@@ -41,7 +41,7 @@ import {
   USE_READ,
   USE_WRITE,
   yieldsInteriorPointer,
-} from "./attributes";
+} from "./attributes"
 import {
   arrayMethodName,
   builtinNameOf,
@@ -57,12 +57,12 @@ import {
   storesInlineElements,
   unwrapParens,
   unwrapStringPassthrough,
-} from "./emit-util";
-import { FLAG_USING, Node, NodeKind } from "./nodes";
-import { literalLength } from "./emit-arrays";
-import { isResultConstructorCall, resultMethodName } from "./emit-result";
-import { StringSet } from "./map";
-import { Options } from "./options";
+} from "./emit-util"
+import { FLAG_USING, Node, NodeKind } from "./nodes"
+import { literalLength } from "./emit-arrays"
+import { isResultConstructorCall, resultMethodName } from "./emit-result"
+import { StringSet } from "./map"
+import { Options } from "./options"
 import {
   CaptureTarget,
   arrowCallee,
@@ -70,7 +70,7 @@ import {
   chunkDstIndex,
   isMapEntry,
   isSpawnEntry,
-} from "./parallel";
+} from "./parallel"
 import {
   CheckedProgram,
   elementStride,
@@ -78,19 +78,19 @@ import {
   ROLE_CONSTRUCTOR,
   ROLE_FUNCTION,
   StructInfo,
-} from "./program";
-import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "./symbols";
-import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "./types";
+} from "./program"
+import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "./symbols"
+import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "./types"
 
 /** Largest array data block (`[n x T]`) placed on the stack, in bytes. */
-const STACK_ARRAY_BYTES: i32 = 4096;
+const STACK_ARRAY_BYTES: i32 = 4096
 
 /** Where the value of an allocation site ends up. The order is the severity order. */
-export const FLOW_LOCAL: i32 = 0;
-export const FLOW_RETURNED: i32 = 1;
-export const FLOW_LEAKS: i32 = 2;
+export const FLOW_LOCAL: i32 = 0
+export const FLOW_RETURNED: i32 = 1
+export const FLOW_LEAKS: i32 = 2
 
-const worse = (a: i32, b: i32): i32 => (a >= b ? a : b);
+const worse = (a: i32, b: i32): i32 => (a >= b ? a : b)
 
 /**
  * A `spawnPiped` call with its four arguments, or a `spawnPipedWithin` call
@@ -98,12 +98,9 @@ const worse = (a: i32, b: i32): i32 => (a >= b ? a : b);
  * with the wrong count was refused by the checker and grows nothing here.
  */
 const isSpawnPipedArity = (name: string, call: Node): boolean => {
-  const count = call.children[1].children.length;
-  return (
-    (name === "spawnPiped" && count === 4) ||
-    (name === "spawnPipedWithin" && count === 5)
-  );
-};
+  const count = call.children[1].children.length
+  return (name === "spawnPiped" && count === 4) || (name === "spawnPipedWithin" && count === 5)
+}
 
 /**
  * Whether an identifier builtin answers fresh arena memory, which is what makes
@@ -138,7 +135,7 @@ const isAllocatingBuiltin = (name: string): boolean =>
   name === "waitPid" ||
   name === "terminalSize" ||
   name === "readCString" ||
-  name === "readStruct";
+  name === "readStruct"
 
 /**
  * Whether the builtin `name` answers an array whose elements were allocated by
@@ -147,8 +144,7 @@ const isAllocatingBuiltin = (name: string): boolean =>
  * made (docs/security/codegen.md, CG-5). A builtin like it goes here beside its
  * entry in `isAllocatingBuiltin`.
  */
-const answersFreshElements = (name: string): boolean =>
-  name === "readdirSync" || name === "readdirSyncResult";
+const answersFreshElements = (name: string): boolean => name === "readdirSync" || name === "readdirSyncResult"
 
 /**
  * Whether `expr` is a call that answers a `Result` whose payload may be memory
@@ -161,101 +157,85 @@ const answersFreshElements = (name: string): boolean =>
  * payload is a value of this function, followed as its own site; nor is a
  * function whose every returned payload is a literal or a parameter's.
  */
-const isPayloadCall = (
-  program: CheckedProgram,
-  table: TypeTable,
-  facts: FactsTable,
-  expr: Node,
-): boolean => {
-  const e = unwrapParens(expr);
+const isPayloadCall = (program: CheckedProgram, table: TypeTable, facts: FactsTable, expr: Node): boolean => {
+  const e = unwrapParens(expr)
   if (e.kind !== NodeKind.Call) {
-    return false;
+    return false
   }
-  const type = program.nodeTypes[e.id];
-  if (
-    type < 0 ||
-    !table.isResult(table.stripNull(type)) ||
-    isResultConstructorCall(program, table, e)
-  ) {
-    return false;
+  const type = program.nodeTypes[e.id]
+  if (type < 0 || !table.isResult(table.stripNull(type)) || isResultConstructorCall(program, table, e)) {
+    return false
   }
-  const callee = program.nodeCallees[e.id];
+  const callee = program.nodeCallees[e.id]
   if (callee === null) {
-    const target = e.children[0];
-    if (
-      target.kind === NodeKind.Ident &&
-      program.nodeLocals[target.id] !== null
-    ) {
-      return true;
+    const target = e.children[0]
+    if (target.kind === NodeKind.Ident && program.nodeLocals[target.id] !== null) {
+      return true
     }
-    return isAllocatingBuiltin(builtinNameOf(program, e));
+    return isAllocatingBuiltin(builtinNameOf(program, e))
   }
-  const g = facts.get(callee.name);
-  return g !== null && g.returnsFreshPayload;
-};
+  const g = facts.get(callee.name)
+  return g !== null && g.returnsFreshPayload
+}
 
 /**
  * Whether `expr` is a listing, whose elements are followed as the listing
  * itself: a call of such a builtin, or of a function that returns an array
  * holding elements allocated by the call (`FunctionFacts.returnsFreshElements`).
  */
-const isListingCall = (
-  program: CheckedProgram,
-  facts: FactsTable,
-  expr: Node,
-): boolean => {
-  const e = unwrapParens(expr);
+const isListingCall = (program: CheckedProgram, facts: FactsTable, expr: Node): boolean => {
+  const e = unwrapParens(expr)
   if (e.kind !== NodeKind.Call) {
-    return false;
+    return false
   }
-  const callee = program.nodeCallees[e.id];
+  const callee = program.nodeCallees[e.id]
   if (callee === null) {
-    return answersFreshElements(builtinNameOf(program, e));
+    return answersFreshElements(builtinNameOf(program, e))
   }
-  const g = facts.get(callee.name);
-  return g !== null && g.returnsFreshElements;
-};
+  const g = facts.get(callee.name)
+  return g !== null && g.returnsFreshElements
+}
 
 export class EscapeResult {
   /** Node id -> the allocation there is lowered to an entry-block alloca. */
-  stackSites: boolean[];
+  stackSites: boolean[]
   /** Locals that only ever hold a stack object (their fields are own memory). */
-  stackLocals: Local[];
+  stackLocals: Local[]
   /** The body performs an arena allocation whose flow is `local`. */
-  directArena: boolean;
+  directArena: boolean
   /** Some direct allocation `leaks`. */
-  allocLeaks: boolean;
+  allocLeaks: boolean
   /**
    * WP9: some direct allocation is reachable after this function returns other
    * than through its return value. Refines `allocLeaks`, which also counts a
    * value assigned to a local of this frame; see the header.
    */
-  allocEscapes: boolean;
+  allocEscapes: boolean
   /** Some direct allocation is `returned`. */
-  returnsAllocation: boolean;
+  returnsAllocation: boolean
   /**
    * The array this function returns may hold elements allocated during the
    * call: a value stored into a returned fresh array (`storedIntoReturnedArray`),
    * or a listing returned on. Its callers follow those elements as the call
    * itself (`isListingCall`).
    */
-  returnsFreshElements: boolean;
+  returnsFreshElements: boolean
   /**
    * The `Result` this function returns may hold a payload allocated during
    * the call: an allocation returned inside it, or a payload call
    * (`isPayloadCall`) returned on. Its callers follow that payload's reads as
    * the call itself (`carriesPayload`).
    */
-  returnsFreshPayload: boolean;
+  returnsFreshPayload: boolean
   /** Calls to pointer-returning user functions, with the flow of each result. */
-  callSites: CallSite[];
+  callSites: CallSite[]
   /**
    * Where `allocEscapes` was first set: the allocation site, the call whose
    * result escapes, the `push`, or the by-value `Result` parameter. Null
    * exactly when `allocEscapes` is false. The arena-loop diagnostic names its
    * line as the reason a function gets no scope.
    */
-  escapeSite: Node | null;
+  escapeSite: Node | null
   /**
    * WP17: names of the by-value `Result` parameters whose unpacked object may
    * be an entry-block alloca. The word arrives in a register, so the object
@@ -264,15 +244,15 @@ export class EscapeResult {
    * the frame (an object literal, `push`), which is exactly what
    * `localOutcome` decides for a local holding an allocation.
    */
-  stackParams: StringSet;
+  stackParams: StringSet
   /**
    * Every allocation site, `push` and by-value `Result` parameter whose value
    * `escapes`, in the order `decide` met them. The per-pass rule
    * (`decideLoopScopes`) asks which of them lie inside a loop body.
    */
-  escapingNodes: Node[];
+  escapingNodes: Node[]
   /** Every site of this body that bumps the arena itself: an allocation that is not an alloca, a `push`, a logged number. */
-  arenaNodes: Node[];
+  arenaNodes: Node[]
   /**
    * The flow of each `arenaNodes` site, parallel to it: `FLOW_LOCAL`,
    * `FLOW_RETURNED` or `FLOW_LEAKS`. Kept for the placement report
@@ -280,14 +260,14 @@ export class EscapeResult {
    * from one nothing here releases; every other reader wants only the
    * aggregates above.
    */
-  arenaFlows: i32[];
+  arenaFlows: i32[]
   /**
    * Every `xs[i] = v` and `xs.push(v)` whose value takes `xs`'s outcome
    * (`storedIntoReturnedArray`), and its `xs`. The value is in memory all the
    * same, so a pass or a block that did not declare `xs` may not release it.
    */
-  carriedStores: Node[];
-  carriers: Local[];
+  carriedStores: Node[]
+  carriers: Local[]
   /**
    * The parameter, by index, whose elements this function fills with strings
    * the call allocated, or -1. A map's chunk loop stores each answer into
@@ -299,73 +279,73 @@ export class EscapeResult {
    * function that fills a parameter is never `contained`, so no scope of its
    * own releases what it stored.
    */
-  fillsParam: i32;
+  fillsParam: i32
   /**
    * The `string[]` parameters, by name, whose elements this function neither
    * keeps past the call nor hands back (`decideElementParams`). A caller's
    * listing passed to one of them is not handed on, so the caller's frame
    * may still release its strings (`passesToFreeElements`).
    */
-  freeElementParams: string[];
+  freeElementParams: string[]
 
   constructor(nodeCount: i32) {
-    this.escapingNodes = [];
-    this.arenaNodes = [];
-    this.arenaFlows = [];
-    this.carriedStores = [];
-    this.carriers = [];
-    this.stackSites = new Array<boolean>(nodeCount);
-    this.stackLocals = [];
-    this.stackParams = new StringSet();
-    this.directArena = false;
-    this.allocLeaks = false;
-    this.allocEscapes = false;
-    this.returnsAllocation = false;
-    this.returnsFreshElements = false;
-    this.returnsFreshPayload = false;
-    this.callSites = [];
-    this.escapeSite = null;
-    this.fillsParam = -1;
-    this.freeElementParams = [];
+    this.escapingNodes = []
+    this.arenaNodes = []
+    this.arenaFlows = []
+    this.carriedStores = []
+    this.carriers = []
+    this.stackSites = new Array<boolean>(nodeCount)
+    this.stackLocals = []
+    this.stackParams = new StringSet()
+    this.directArena = false
+    this.allocLeaks = false
+    this.allocEscapes = false
+    this.returnsAllocation = false
+    this.returnsFreshElements = false
+    this.returnsFreshPayload = false
+    this.callSites = []
+    this.escapeSite = null
+    this.fillsParam = -1
+    this.freeElementParams = []
   }
 
   /** Set `allocEscapes`, remembering `node` unless an earlier escape already is its site. */
   noteEscape(node: Node): void {
-    this.escapingNodes.push(node);
-    this.allocEscapes = true;
+    this.escapingNodes.push(node)
+    this.allocEscapes = true
     if (this.escapeSite === null) {
-      this.escapeSite = node;
+      this.escapeSite = node
     }
   }
 }
 
 /** One allocation expression. */
 class Site {
-  node: Node;
+  node: Node
   /** Struct or array of a known size within budget: may become an alloca. */
-  stackable: boolean;
+  stackable: boolean
   /** A user call: the site counts only if the callee allocates (fixpoint). Empty otherwise. */
-  callee: string;
+  callee: string
 
   constructor(node: Node, stackable: boolean) {
-    this.node = node;
-    this.stackable = stackable;
-    this.callee = "";
+    this.node = node
+    this.stackable = stackable
+    this.callee = ""
   }
 }
 
 /** The flow of one value, and whether every local on the path is a fixed binding. */
 class Outcome {
-  flow: i32;
+  flow: i32
   /** No local on the path is ever reassigned (required for the stack). */
-  stable: boolean;
+  stable: boolean
   /**
    * WP9: the value is reachable after this function returns, other than
    * through its return value. Always false for a `local` or `returned` flow;
    * false for a `leaks` flow whose only cause is an assignment to a local of
    * this frame, whose own outcome it takes instead.
    */
-  escapes: boolean;
+  escapes: boolean
   /**
    * Stable but for a `let` on the path being assigned again: whatever the
    * local holds when it is read, nothing else keeps a pointer to it. A
@@ -373,54 +353,54 @@ class Outcome {
    * its own alloca (`decide`), because each site then runs once a call and
    * the slot it fills is never written again while the local can name it.
    */
-  settled: boolean;
+  settled: boolean
 
   constructor(flow: i32, stable: boolean, escapes: boolean) {
-    this.flow = flow;
-    this.stable = stable;
-    this.escapes = escapes;
-    this.settled = stable;
+    this.flow = flow
+    this.stable = stable
+    this.escapes = escapes
+    this.settled = stable
   }
 }
 
 /** Where a value is stored: a local, the return value, or neither. */
 class FlowTarget {
-  local: Local | null;
-  isReturn: boolean;
+  local: Local | null
+  isReturn: boolean
   /** Neither: the expression whose use decides, the value itself or what the walk followed it into. */
-  used: Node | null;
+  used: Node | null
 
   constructor(local: Local | null, isReturn: boolean) {
-    this.local = local;
-    this.isReturn = isReturn;
-    this.used = null;
+    this.local = local
+    this.isReturn = isReturn
+    this.used = null
   }
 }
 
 class EscapeAnalysis {
-  unit: AnalysisUnit;
-  table: TypeTable;
-  facts: FactsTable;
-  opts: Options;
-  result: EscapeResult;
+  unit: AnalysisUnit
+  table: TypeTable
+  facts: FactsTable
+  opts: Options
+  result: EscapeResult
 
-  sites: Site[];
+  sites: Site[]
   /** Every identifier reference to each local of this function, in source order. */
-  refLocals: Local[];
-  refNodes: Node[][];
-  declarations: Node[];
+  refLocals: Local[]
+  refNodes: Node[][]
+  declarations: Node[]
   /**
    * Calls that grow an array in the arena, checked against the site locals
    * below: `xs.push(v)`, and `spawnPiped` (or `spawnPipedWithin`), which appends to its `stdout` and
    * `stderr` and so appears once for each. `pushReceivers` is parallel to it.
    */
-  pushes: Node[];
-  pushReceivers: Node[];
+  pushes: Node[]
+  pushReceivers: Node[]
   /** Calls of a function that fills one of its parameters (`fillsParam`), decided last. */
-  fills: Node[];
-  logsNumbers: boolean;
+  fills: Node[]
+  logsNumbers: boolean
   /** WP17: this function hands its `Result` back in a register, not as a pointer. */
-  returnsByValueResult: boolean;
+  returnsByValueResult: boolean
   /**
    * The site being decided is a listing (`isListingCall`), so an element
    * read out of it, `xs[i]` or a `for...of` variable, flows as the site does,
@@ -428,7 +408,7 @@ class EscapeAnalysis {
    * (`handsOutElements`). Its outcomes are memoised apart, because the same
    * local read without it answers differently.
    */
-  listing: boolean;
+  listing: boolean
   /**
    * The site being decided answers a `Result` whose payload the same call
    * may have allocated (`isPayloadCall`), so a read of that payload goes wherever the
@@ -436,19 +416,19 @@ class EscapeAnalysis {
    * whoever keeps the payload keeps the allocation. Memoised apart, as a
    * listing is.
    */
-  carriesPayload: boolean;
+  carriesPayload: boolean
   /** Memoised outcomes, keyed by local identity. */
-  outcomeLocals: Local[];
-  outcomeValues: Outcome[];
+  outcomeLocals: Local[]
+  outcomeValues: Outcome[]
   /** The signature being analysed; WP17 reads its parameter list. */
-  sig: FunctionSig;
+  sig: FunctionSig
   /**
    * The locals an arrow argument captures (WP29), once per capture, and
    * beside each the arrow parameter it reaches (`captureTarget`), or null
    * when it is an escape.
    */
-  captured: Local[];
-  captureTargets: (CaptureTarget | null)[];
+  captured: Local[]
+  captureTargets: (CaptureTarget | null)[]
 
   constructor(
     unit: AnalysisUnit,
@@ -457,70 +437,70 @@ class EscapeAnalysis {
     opts: Options,
     nodeCount: i32,
     sig: FunctionSig,
-    returnsByValueResult: boolean,
+    returnsByValueResult: boolean
   ) {
-    this.unit = unit;
-    this.table = table;
-    this.facts = facts;
-    this.opts = opts;
-    this.sig = sig;
-    this.returnsByValueResult = returnsByValueResult;
-    this.result = new EscapeResult(nodeCount);
-    this.sites = [];
-    this.refLocals = [];
-    this.refNodes = [];
-    this.declarations = [];
-    this.pushes = [];
-    this.pushReceivers = [];
-    this.fills = [];
-    this.logsNumbers = false;
-    this.outcomeLocals = [];
-    this.outcomeValues = [];
-    this.listing = false;
-    this.carriesPayload = false;
-    this.captured = [];
-    this.captureTargets = [];
+    this.unit = unit
+    this.table = table
+    this.facts = facts
+    this.opts = opts
+    this.sig = sig
+    this.returnsByValueResult = returnsByValueResult
+    this.result = new EscapeResult(nodeCount)
+    this.sites = []
+    this.refLocals = []
+    this.refNodes = []
+    this.declarations = []
+    this.pushes = []
+    this.pushReceivers = []
+    this.fills = []
+    this.logsNumbers = false
+    this.outcomeLocals = []
+    this.outcomeValues = []
+    this.listing = false
+    this.carriesPayload = false
+    this.captured = []
+    this.captureTargets = []
   }
 
   // ---- Collection -------------------------------------------------------------------
 
   /** The `Local` of the parameter called `name`, from the refs collected, or null. */
   paramLocal(name: string): Local | null {
-    let i = 0;
+    let i = 0
     while (i < this.refLocals.length) {
-      const v = this.refLocals[i];
+      const v = this.refLocals[i]
       if (v.storage === STORAGE_PARAM && v.name === name) {
-        return v;
+        return v
       }
-      i = i + 1;
+      i = i + 1
     }
-    return null;
+    return null
   }
 
   addRef(local: Local, node: Node): void {
-    let i = 0;
+    let i = 0
     while (i < this.refLocals.length) {
       if (this.refLocals[i] === local) {
-        this.refNodes[i].push(node);
-        return;
+        this.refNodes[i].push(node)
+        return
       }
-      i = i + 1;
+      i = i + 1
     }
-    const list: Node[] = [];
-    list.push(node);
-    this.refLocals.push(local);
-    this.refNodes.push(list);
+    const list: Node[] = []
+    list.push(node)
+    this.refLocals.push(local)
+    this.refNodes.push(list)
   }
 
   refsOf(local: Local): Node[] {
-    let i = 0;
+    let i = 0
     while (i < this.refLocals.length) {
       if (this.refLocals[i] === local) {
-        return this.refNodes[i];
+        return this.refNodes[i]
       }
-      i = i + 1;
+      i = i + 1
     }
-    return [];
+    return []
   }
 
   /**
@@ -531,101 +511,88 @@ class EscapeAnalysis {
    * and the `[n x T]` slot the emitter writes would disagree.
    */
   elementSize(elem: i32): i32 {
-    return elementStride(this.unit.program, this.table, elem);
+    return elementStride(this.unit.program, this.table, elem)
   }
 
   visit(node: Node): void {
-    const program = this.unit.program;
+    const program = this.unit.program
     // WP29: an arrow argument's body belongs to the function it was lifted
     // into, whose own walk finds its sites; nothing in it is this function's
     // but the locals it captures. An arrow given to an ordinary function
     // parameter may store those anywhere; a data-parallel form's or a task's
     // keeps them read-only and inside the call, by that form's rules.
     if (node.kind === NodeKind.Arrow) {
-      const lifted = program.nodeCallees[node.id];
+      const lifted = program.nodeCallees[node.id]
       if (lifted !== null && lifted.capturesForCall) {
-        this.noteCaptures(node, lifted);
+        this.noteCaptures(node, lifted)
       }
-      return;
+      return
     }
     if (node.kind === NodeKind.Ident) {
-      const local = program.nodeLocals[node.id];
+      const local = program.nodeLocals[node.id]
       // WP17: a by-value `Result` parameter owns its object, so its uses are
       // walked like a local's: the same alias chain decides alloca or arena.
       if (
         local !== null &&
         (local.storage === STORAGE_LOCAL ||
           (local.storage === STORAGE_PARAM &&
-            this.table.passesResultByValue(
-              local.type,
-              this.sig.resultAbi(this.table),
-            )))
+            this.table.passesResultByValue(local.type, this.sig.resultAbi(this.table))))
       ) {
-        this.addRef(local, node);
+        this.addRef(local, node)
       }
     } else if (node.kind === NodeKind.VarDecl) {
-      this.declarations.push(node);
+      this.declarations.push(node)
     } else if (node.kind === NodeKind.New) {
-      this.visitNew(node);
+      this.visitNew(node)
     } else if (node.kind === NodeKind.Object) {
-      this.sites.push(
-        new Site(node, !this.compactType(program.nodeTypes[node.id])),
-      );
+      this.sites.push(new Site(node, !this.compactType(program.nodeTypes[node.id])))
     } else if (node.kind === NodeKind.Array) {
-      const type = program.nodeTypes[node.id];
+      const type = program.nodeTypes[node.id]
       const stackable =
         type >= 0 &&
         this.table.isArray(type) &&
-        node.children.length * this.elementSize(this.table.refOf(type)) <=
-          STACK_ARRAY_BYTES;
-      this.sites.push(new Site(node, stackable));
-    } else if (
-      node.kind === NodeKind.ForOf &&
-      program.nodeTypes[node.children[1].id] === T_STRING
-    ) {
+        node.children.length * this.elementSize(this.table.refOf(type)) <= STACK_ARRAY_BYTES
+      this.sites.push(new Site(node, stackable))
+    } else if (node.kind === NodeKind.ForOf && program.nodeTypes[node.children[1].id] === T_STRING) {
       // WP28 C1: a `for...of` over a string copies each code point out with
       // `nish_str_new`, so the loop is an allocation site whose value is its
       // variable (`flowTarget`), never an element of an older string.
-      this.sites.push(new Site(node, false));
+      this.sites.push(new Site(node, false))
     } else if (node.kind === NodeKind.Binary) {
-      if (
-        node.text === "+" &&
-        program.nodeTypes[node.children[0].id] === T_STRING
-      ) {
-        this.sites.push(new Site(node, false));
+      if (node.text === "+" && program.nodeTypes[node.children[0].id] === T_STRING) {
+        this.sites.push(new Site(node, false))
       }
     } else if (isTemplateExpression(node)) {
       if (unwrapStringPassthrough(program, node) === node) {
-        this.sites.push(new Site(node, false));
+        this.sites.push(new Site(node, false))
       }
     } else if (node.kind === NodeKind.Call) {
-      this.visitCall(node);
+      this.visitCall(node)
     }
     for (const child of node.children) {
-      this.visit(child);
+      this.visit(child)
     }
   }
 
   /** Each local of this function `arrow` captures, and the arrow parameter it reaches (`captured`). */
   noteCaptures(arrow: Node, lifted: FunctionSig): void {
-    const callee = arrowCallee(this.unit.program, this.unit.parents, arrow);
-    let k = 0;
+    const callee = arrowCallee(this.unit.program, this.unit.parents, arrow)
+    let k = 0
     while (k < lifted.captures.length) {
-      this.captured.push(lifted.captures[k]);
-      const target: CaptureTarget | null =
-        callee === null ? null : captureTarget(callee, lifted, k);
-      this.captureTargets.push(target);
-      k = k + 1;
+      this.captured.push(lifted.captures[k])
+      const target: CaptureTarget | null = callee === null ? null : captureTarget(callee, lifted, k)
+      this.captureTargets.push(target)
+      k = k + 1
     }
   }
 
   isCaptured(v: Local): boolean {
     for (const seen of this.captured) {
       if (seen === v) {
-        return true;
+        return true
       }
     }
-    return false;
+    return false
   }
 
   /**
@@ -634,86 +601,73 @@ class EscapeAnalysis {
    */
   compactType(type: i32): boolean {
     if (type < 0 || !this.table.isStruct(type)) {
-      return false;
+      return false
     }
-    const info = this.unit.program.struct(this.table.nameOf(type));
-    return info !== null && info.compact;
+    const info = this.unit.program.struct(this.table.nameOf(type))
+    return info !== null && info.compact
   }
 
   /** `node` is a `new` of a class with no constructor whose initializers allocate (`[]`, `new`). */
   initializerAllocates(node: Node): boolean {
-    return noCtorInitializerAllocates(this.unit.program, this.table, node);
+    return noCtorInitializerAllocates(this.unit.program, this.table, node)
   }
 
   visitNew(node: Node): void {
     // A `new` checked into a union is recorded as the union; it allocates its class.
-    const type = intrinsicType(this.unit.program, node);
+    const type = intrinsicType(this.unit.program, node)
     if (type >= 0 && this.table.isStruct(type)) {
       // A class with no constructor runs its initializers here, and one that
       // allocates stores into the object what outlives a stack slot.
-      this.sites.push(
-        new Site(
-          node,
-          !this.compactType(type) && !this.initializerAllocates(node),
-        ),
-      );
-      return;
+      this.sites.push(new Site(node, !this.compactType(type) && !this.initializerAllocates(node)))
+      return
     }
     if (type < 0 || !this.table.isArray(type)) {
-      return;
+      return
     }
-    const args = node.children[2];
-    const n = args.children.length > 0 ? literalLength(args.children[0]) : -1;
-    const stackable =
-      n >= 0 &&
-      n * this.elementSize(this.table.refOf(type)) <= STACK_ARRAY_BYTES;
-    this.sites.push(new Site(node, stackable));
+    const args = node.children[2]
+    const n = args.children.length > 0 ? literalLength(args.children[0]) : -1
+    const stackable = n >= 0 && n * this.elementSize(this.table.refOf(type)) <= STACK_ARRAY_BYTES
+    this.sites.push(new Site(node, stackable))
   }
 
   visitCall(call: Node): void {
-    const program = this.unit.program;
-    const callee = program.nodeCallees[call.id];
+    const program = this.unit.program
+    const callee = program.nodeCallees[call.id]
     if (callee !== null) {
-      const g = this.facts.get(callee.name);
+      const g = this.facts.get(callee.name)
       if (g !== null && g.fillsParam >= 0) {
-        this.fills.push(call);
+        this.fills.push(call)
       }
-      const byValue = this.table.passesResultByValue(
-        callee.returnType,
-        callee.resultAbi(this.table),
-      );
+      const byValue = this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
       if (!byValue && this.isPointerResult(callee.returnType)) {
-        const site = new Site(call, false);
+        const site = new Site(call, false)
         // WP27 S3.2: a `string` from a `declare function` is copied into this
         // function's arena at the call (`emitForeignStringResult`), so it is
         // this function's allocation, as `s.substring(...)` is, and no callee's.
         if (!callee.foreign()) {
-          site.callee = callee.name;
+          site.callee = callee.name
         }
-        this.sites.push(site);
+        this.sites.push(site)
       } else if (byValue) {
         // WP17: a `Result` returned in a register is materialised by the
         // *caller*, so the call is an allocation site of this function like
         // `new C(...)` is: an entry-block alloca unless the pointer is handed
         // to something that keeps it, and never memory the callee owns.
-        this.sites.push(new Site(call, true));
+        this.sites.push(new Site(call, true))
       }
-      return;
+      return
     }
     if (isPushCall(program, this.table, call)) {
-      this.pushes.push(call);
-      this.pushReceivers.push(call.children[0].children[0]);
-      return;
+      this.pushes.push(call)
+      this.pushReceivers.push(call.children[0].children[0])
+      return
     }
     // WP14: `s.substring(...)`, `String.fromCharCode(c)` and `parts.join(s)`
     // each bump one string out of the arena, so they are allocation sites
     // exactly as `a + b` is.
-    if (
-      isStringAllocCall(program, call) ||
-      isJoinCall(program, this.table, call)
-    ) {
-      this.sites.push(new Site(call, false));
-      return;
+    if (isStringAllocCall(program, call) || isJoinCall(program, this.table, call)) {
+      this.sites.push(new Site(call, false))
+      return
     }
     // WP16: `r.orReturn()` builds the `Result` this function returns early, so
     // the body hands out arena memory whatever else it does — which is exactly
@@ -722,17 +676,17 @@ class EscapeAnalysis {
     // built at all.
     if (resultMethodName(program, this.table, call) === "orReturn") {
       if (!this.returnsByValueResult) {
-        this.result.returnsAllocation = true;
+        this.result.returnsAllocation = true
       }
-      return;
+      return
     }
-    const target = call.children[0];
+    const target = call.children[0]
     if (target.kind === NodeKind.Ident) {
       // `Ok(v)` / `Err(e)` bump one fixed-size struct, so they are stackable
       // exactly as `new C(...)` is.
       if (isResultConstructorCall(program, this.table, call)) {
-        this.sites.push(new Site(call, true));
-        return;
+        this.sites.push(new Site(call, true))
+        return
       }
       // An identifier builtin that bumps its result out of the arena is an
       // allocation site of its caller, and missing one is not a lost
@@ -746,9 +700,9 @@ class EscapeAnalysis {
       // identifier is the local name, so the builtin is the one the checker
       // recorded: `import { readFileBytesSync as bytesOf }` is the same
       // allocation spelled differently (`mem_read_import_scope`).
-      const builtin = builtinNameOf(program, call);
+      const builtin = builtinNameOf(program, call)
       if (isAllocatingBuiltin(builtin)) {
-        this.sites.push(new Site(call, false));
+        this.sites.push(new Site(call, false))
       }
       // `writeFileSync`, `appendFileSync`, `createFileSync` and the void path
       // bridges build the `Result` they answer as `Err(e)` builds one, so only
@@ -764,39 +718,35 @@ class EscapeAnalysis {
           builtin === "mkdirSyncModeResult") &&
         this.table.isResult(program.nodeTypes[call.id])
       ) {
-        this.sites.push(new Site(call, true));
-        return;
+        this.sites.push(new Site(call, true))
+        return
       }
       // `spawnPiped` and `spawnPipedWithin` grow `stdout` and `stderr` with
       // `nish_array_grow`, as `push` grows its receiver, so each is a push of
       // the call's.
       if (isSpawnPipedArity(builtin, call)) {
         for (const k of [2, 3]) {
-          this.pushes.push(call);
-          this.pushReceivers.push(call.children[1].children[k]);
+          this.pushes.push(call)
+          this.pushReceivers.push(call.children[1].children[k])
         }
       }
-      return;
+      return
     }
-    const name = dottedName(target);
+    const name = dottedName(target)
     // `crypto.getRandomValues(bytes)` builds the `Result` it answers as `Ok(v)`
     // builds one. `isResultSite` does not name it, so only a stable outcome stacks it.
-    if (
-      name === "crypto.getRandomValues" &&
-      this.table.isResult(program.nodeTypes[call.id])
-    ) {
-      this.sites.push(new Site(call, true));
-      return;
+    if (name === "crypto.getRandomValues" && this.table.isResult(program.nodeTypes[call.id])) {
+      this.sites.push(new Site(call, true))
+      return
     }
     if (name === "console.log") {
-      const args = call.children[1];
-      const type =
-        args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1;
+      const args = call.children[1]
+      const type = args.children.length > 0 ? program.nodeTypes[args.children[0].id] : -1
       if (type >= 0 && isNumeric(type)) {
         // `nish_str_from_*` allocates the text; `nish_print` does not retain it.
-        this.logsNumbers = true;
-        this.result.arenaNodes.push(call);
-        this.result.arenaFlows.push(FLOW_LOCAL);
+        this.logsNumbers = true
+        this.result.arenaNodes.push(call)
+        this.result.arenaFlows.push(FLOW_LOCAL)
       }
     }
   }
@@ -809,7 +759,7 @@ class EscapeAnalysis {
    * `visitCall` does.
    */
   isPointerResult(type: i32): boolean {
-    const inner = this.table.stripNull(type);
+    const inner = this.table.stripNull(type)
     // A `Result` (WP16) is a pointer into the arena like the others, so a call
     // that answers one is an allocation site of its caller — unless WP17 packs
     // it into a register, in which case the callee allocated nothing and the
@@ -821,7 +771,7 @@ class EscapeAnalysis {
       this.table.isUnion(inner) ||
       inner === T_STRING ||
       (this.table.isResult(inner) && !this.table.resultByValue(inner))
-    );
+    )
   }
 
   // ---- Flow of one value -------------------------------------------------------------
@@ -833,58 +783,36 @@ class EscapeAnalysis {
    * anything else, a scalar payload and `isOk()` and `isErr()` included.
    */
   payloadRead(node: Node): Node | null {
-    const program = this.unit.program;
-    const type = program.nodeTypes[node.id];
-    if (
-      !this.carriesPayload ||
-      type < 0 ||
-      !this.table.isResult(this.table.stripNull(type))
-    ) {
-      return null;
+    const program = this.unit.program
+    const type = program.nodeTypes[node.id]
+    if (!this.carriesPayload || type < 0 || !this.table.isResult(this.table.stripNull(type))) {
+      return null
     }
-    const access = this.unit.parents.parentOf(node);
-    if (
-      access === null ||
-      access.kind !== NodeKind.Member ||
-      access.children[0] !== node
-    ) {
-      return null;
+    const access = this.unit.parents.parentOf(node)
+    if (access === null || access.kind !== NodeKind.Member || access.children[0] !== node) {
+      return null
     }
-    const above = this.unit.parents.parentOf(access);
-    if (
-      above !== null &&
-      above.kind === NodeKind.Call &&
-      above.children[0] === access
-    ) {
-      const method = resultMethodName(program, this.table, above);
-      const takes =
-        method === "unwrapOr" || method === "expect" || method === "orReturn";
-      return takes && this.isPointerResult(program.nodeTypes[above.id])
-        ? above
-        : null;
+    const above = this.unit.parents.parentOf(access)
+    if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
+      const method = resultMethodName(program, this.table, above)
+      const takes = method === "unwrapOr" || method === "expect" || method === "orReturn"
+      return takes && this.isPointerResult(program.nodeTypes[above.id]) ? above : null
     }
-    const takes = access.text === "value" || access.text === "error";
-    return takes && this.isPointerResult(program.nodeTypes[access.id])
-      ? access
-      : null;
+    const takes = access.text === "value" || access.text === "error"
+    return takes && this.isPointerResult(program.nodeTypes[access.id]) ? access : null
   }
 
   /** The local the value is stored in, or the return value, or neither. */
   flowTarget(expr: Node): FlowTarget {
     if (expr.kind === NodeKind.ForOf) {
       // A string walk's site (`visit`): each code point goes to the variable.
-      return new FlowTarget(
-        this.unit.program.nodeLocals[
-          expr.children[0].children[0].children[0].id
-        ],
-        false,
-      );
+      return new FlowTarget(this.unit.program.nodeLocals[expr.children[0].children[0].children[0].id], false)
     }
-    let node = expr;
+    let node = expr
     for (;;) {
-      const parent = this.unit.parents.parentOf(node);
+      const parent = this.unit.parents.parentOf(node)
       if (parent === null) {
-        return new FlowTarget(null, false);
+        return new FlowTarget(null, false)
       }
       // WP32: `a ?? d` is one of its operands, as a ternary is one of its arms.
       if (
@@ -892,13 +820,13 @@ class EscapeAnalysis {
         (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
         (parent.kind === NodeKind.Binary && parent.text === "??")
       ) {
-        node = parent;
-        continue;
+        node = parent
+        continue
       }
-      const payload = this.payloadRead(node);
+      const payload = this.payloadRead(node)
       if (payload !== null) {
-        node = payload;
-        continue;
+        node = payload
+        continue
       }
       // An inline element used as a value is the address of a slot in this
       // array, so it goes wherever the element goes (`yieldsInteriorPointer`),
@@ -908,42 +836,38 @@ class EscapeAnalysis {
         parent.children[0] === node &&
         (this.listing || yieldsInteriorPointer(this.unit, this.table, parent))
       ) {
-        node = parent;
-        continue;
+        node = parent
+        continue
       }
       if (
         parent.kind === NodeKind.ForOf &&
         parent.children[1] === node &&
-        (this.listing ||
-          storesInlineElements(this.unit.program, this.table, node))
+        (this.listing || storesInlineElements(this.unit.program, this.table, node))
       ) {
         return new FlowTarget(
-          this.unit.program.nodeLocals[
-            parent.children[0].children[0].children[0].id
-          ],
-          false,
-        );
+          this.unit.program.nodeLocals[parent.children[0].children[0].children[0].id],
+          false
+        )
       }
       if (parent.kind === NodeKind.VarDecl && parent.children[2] === node) {
-        return new FlowTarget(this.unit.program.nodeLocals[parent.id], false);
+        return new FlowTarget(this.unit.program.nodeLocals[parent.id], false)
       }
       if (parent.kind === NodeKind.Return) {
-        return new FlowTarget(null, true);
+        return new FlowTarget(null, true)
       }
       // A concise arrow body is the one `return` it means, so what it builds
       // is returned rather than local. The parser normalises the arrow into an
       // NodeKind.FunctionDecl whose body slot holds the expression itself, which is the
       // only place a body is not a block: a method's never is.
       if (
-        (parent.kind === NodeKind.FunctionDecl ||
-          parent.kind === NodeKind.Arrow) &&
+        (parent.kind === NodeKind.FunctionDecl || parent.kind === NodeKind.Arrow) &&
         parent.children[3] === node
       ) {
-        return new FlowTarget(null, true);
+        return new FlowTarget(null, true)
       }
-      const neither = new FlowTarget(null, false);
-      neither.used = node;
-      return neither;
+      const neither = new FlowTarget(null, false)
+      neither.used = node
+      return neither
     }
   }
 
@@ -953,13 +877,13 @@ class EscapeAnalysis {
    * to a parallel region is not kept by it (`markParallelEntry`).
    */
   calleeCaptures(callee: FunctionSig, index: i32): boolean {
-    const g = this.facts.get(callee.name);
+    const g = this.facts.get(callee.name)
     if (g === null || index < 0 || index >= g.paramNames.length) {
-      return true;
+      return true
     }
-    const name = g.paramNames[index];
-    const pointer = g.pointerParam(name);
-    return pointer !== null ? pointer.outlives : g.escaping.has(name);
+    const name = g.paramNames[index]
+    const pointer = g.pointerParam(name)
+    return pointer !== null ? pointer.outlives : g.escaping.has(name)
   }
 
   /**
@@ -977,35 +901,32 @@ class EscapeAnalysis {
    * instance's answer.
    */
   spawnCaptures(callee: FunctionSig, index: i32): boolean {
-    const g = this.facts.get(callee.name);
+    const g = this.facts.get(callee.name)
     if (g === null || index < 0 || index >= g.paramNames.length) {
-      return true;
+      return true
     }
-    const pointer = g.pointerParam(g.paramNames[index]);
+    const pointer = g.pointerParam(g.paramNames[index])
     if (pointer === null) {
-      return true;
+      return true
     }
-    let i = 0;
-    while (
-      i < pointer.passedToCallees.length &&
-      i < pointer.passedToIndices.length
-    ) {
-      const target = this.facts.get(pointer.passedToCallees[i]);
+    let i = 0
+    while (i < pointer.passedToCallees.length && i < pointer.passedToIndices.length) {
+      const target = this.facts.get(pointer.passedToCallees[i])
       if (target === null) {
-        return true;
+        return true
       }
-      const at = pointer.passedToIndices[i];
+      const at = pointer.passedToIndices[i]
       if (at < 0 || at >= target.paramNames.length) {
-        return true;
+        return true
       }
-      const name = target.paramNames[at];
-      const kept = target.pointerParam(name);
+      const name = target.paramNames[at]
+      const kept = target.pointerParam(name)
       if (kept !== null ? kept.outlives : target.escaping.has(name)) {
-        return true;
+        return true
       }
-      i = i + 1;
+      i = i + 1
     }
-    return false;
+    return false
   }
 
   /**
@@ -1018,11 +939,11 @@ class EscapeAnalysis {
    * conservative answer.
    */
   assignedLocal(expr: Node): Local | null {
-    let node = expr;
+    let node = expr
     for (;;) {
-      const parent = this.unit.parents.parentOf(node);
+      const parent = this.unit.parents.parentOf(node)
       if (parent === null) {
-        return null;
+        return null
       }
       if (
         parent.kind === NodeKind.Paren ||
@@ -1030,16 +951,15 @@ class EscapeAnalysis {
         (parent.kind === NodeKind.Binary && parent.text === "??") ||
         (parent.kind === NodeKind.Index &&
           parent.children[0] === node &&
-          (this.listing ||
-            yieldsInteriorPointer(this.unit, this.table, parent)))
+          (this.listing || yieldsInteriorPointer(this.unit, this.table, parent)))
       ) {
-        node = parent;
-        continue;
+        node = parent
+        continue
       }
-      const payload = this.payloadRead(node);
+      const payload = this.payloadRead(node)
       if (payload !== null) {
-        node = payload;
-        continue;
+        node = payload
+        continue
       }
       if (
         parent.kind !== NodeKind.Binary ||
@@ -1047,74 +967,57 @@ class EscapeAnalysis {
         !isAssignmentOperator(parent.text) ||
         parent.children[0].kind !== NodeKind.Ident
       ) {
-        return null;
+        return null
       }
-      const target = this.unit.program.nodeLocals[parent.children[0].id];
+      const target = this.unit.program.nodeLocals[parent.children[0].id]
       if (target === null || target.storage !== STORAGE_LOCAL) {
-        return null;
+        return null
       }
-      return target;
+      return target
     }
   }
 
   useOutcome(expr: Node, visiting: Local[]): Outcome {
-    const found = classifyUse(this.unit, this.table, expr);
-    const handsOn =
-      found.kind === USE_ARGUMENT ||
-      found.kind === USE_READ ||
-      found.kind === USE_WRITE;
-    if (
-      this.listing &&
-      handsOn &&
-      this.handsOutElements(expr) &&
-      !this.passesToFreeElements(found)
-    ) {
-      return new Outcome(FLOW_LEAKS, true, true);
+    const found = classifyUse(this.unit, this.table, expr)
+    const handsOn = found.kind === USE_ARGUMENT || found.kind === USE_READ || found.kind === USE_WRITE
+    if (this.listing && handsOn && this.handsOutElements(expr) && !this.passesToFreeElements(found)) {
+      return new Outcome(FLOW_LEAKS, true, true)
     }
-    if (
-      found.kind === USE_NONE ||
-      found.kind === USE_READ ||
-      found.kind === USE_WRITE
-    ) {
-      return new Outcome(FLOW_LOCAL, true, false);
+    if (found.kind === USE_NONE || found.kind === USE_READ || found.kind === USE_WRITE) {
+      return new Outcome(FLOW_LOCAL, true, false)
     }
     if (found.kind === USE_ARGUMENT) {
-      return this.argumentOutcome(found.callee, found.index);
+      return this.argumentOutcome(found.callee, found.index)
     }
     // Held by a local of this frame, as `x = <expr>` is below: not a fixed
     // binding, and kept past the pass that pushed it, but not reachable by
     // the caller.
     if (this.pushedIntoJoinedParts(expr)) {
-      return new Outcome(FLOW_LEAKS, true, false);
+      return new Outcome(FLOW_LEAKS, true, false)
     }
-    const carried = this.storedIntoReturnedArray(expr, visiting);
+    const carried = this.storedIntoReturnedArray(expr, visiting)
     if (carried !== null) {
-      return carried;
+      return carried
     }
-    const target = this.assignedLocal(expr);
+    const target = this.assignedLocal(expr)
     if (target === null) {
-      return new Outcome(FLOW_LEAKS, true, true);
+      return new Outcome(FLOW_LEAKS, true, true)
     }
     // `visiting` keeps every local entered for this site, not just the path,
     // so one in it without a memo is still being decided: a cycle back into
     // it (`r = c ? r : Ok(0)`) gets a placeholder, not the local's outcome.
-    const pending =
-      this.memoised(target) === null && holdsLocal(visiting, target);
-    const held = this.localOutcome(target, visiting);
+    const pending = this.memoised(target) === null && holdsLocal(visiting, target)
+    const held = this.localOutcome(target, visiting)
     // A `Result` assigned to a `let` of this frame goes where the `let` goes:
     // its flow and whether it is settled are the local's, and it is never
     // `stable`, so the slot rule for `const` still refuses it. A cycle keeps
     // the old answer.
-    if (
-      !this.listing &&
-      !pending &&
-      this.table.isResult(this.table.stripNull(target.type))
-    ) {
-      const followed = new Outcome(held.flow, false, held.escapes);
-      followed.settled = held.settled;
-      return followed;
+    if (!this.listing && !pending && this.table.isResult(this.table.stripNull(target.type))) {
+      const followed = new Outcome(held.flow, false, held.escapes)
+      followed.settled = held.settled
+      return followed
     }
-    return new Outcome(FLOW_LEAKS, true, held.escapes);
+    return new Outcome(FLOW_LEAKS, true, held.escapes)
   }
 
   /**
@@ -1127,12 +1030,9 @@ class EscapeAnalysis {
     if (
       callee !== null &&
       index < callee.paramTypes.length &&
-      this.table.passesResultByValue(
-        callee.paramTypes[index],
-        callee.resultAbi(this.table),
-      )
+      this.table.passesResultByValue(callee.paramTypes[index], callee.resultAbi(this.table))
     ) {
-      return new Outcome(FLOW_LOCAL, true, false);
+      return new Outcome(FLOW_LOCAL, true, false)
     }
     // WP27 S3.1 and WP53 B1.2: a `string` or a `u8[]` handed to a `declare
     // function` is borrowed for the length of the call, and the C function
@@ -1143,21 +1043,16 @@ class EscapeAnalysis {
     // What C writes through a `u8[]` is recorded as a write by the foreign
     // facts, not here.
     if (callee !== null && callee.foreign()) {
-      return new Outcome(FLOW_LOCAL, true, false);
+      return new Outcome(FLOW_LOCAL, true, false)
     }
     // WP29 P2: held by the scope until it joins, inside this frame. Not a
     // fixed binding: a stack slot a later pass reuses could be overwritten
     // before the join, so the arena keeps it (`spawnCaptures`).
-    if (
-      callee !== null &&
-      isSpawnEntry(callee) &&
-      !this.spawnCaptures(callee, index)
-    ) {
-      return new Outcome(FLOW_LOCAL, false, false);
+    if (callee !== null && isSpawnEntry(callee) && !this.spawnCaptures(callee, index)) {
+      return new Outcome(FLOW_LOCAL, false, false)
     }
-    const captures =
-      callee === null ? true : this.calleeCaptures(callee, index);
-    return new Outcome(captures ? FLOW_LEAKS : FLOW_LOCAL, true, captures);
+    const captures = callee === null ? true : this.calleeCaptures(callee, index)
+    return new Outcome(captures ? FLOW_LEAKS : FLOW_LOCAL, true, captures)
   }
 
   /**
@@ -1175,35 +1070,35 @@ class EscapeAnalysis {
    * way is an ordinary one that only forwards the value.
    */
   captureOutcome(v: Local): Outcome | null {
-    let flow = FLOW_LOCAL;
-    let stable = true;
-    let settled = true;
-    let escapes = false;
-    let i = 0;
+    let flow = FLOW_LOCAL
+    let stable = true
+    let settled = true
+    let escapes = false
+    let i = 0
     while (i < this.captured.length && i < this.captureTargets.length) {
       if (this.captured[i] === v) {
-        const target = this.captureTargets[i];
+        const target = this.captureTargets[i]
         if (target === null) {
-          return null;
+          return null
         }
-        let step = this.argumentOutcome(target.sig, target.index);
+        let step = this.argumentOutcome(target.sig, target.index)
         if (
           this.listing &&
           this.table.isArray(this.table.stripNull(v.type)) &&
           !this.elementsFreeAt(target.sig, target.index)
         ) {
-          step = new Outcome(FLOW_LEAKS, true, true);
+          step = new Outcome(FLOW_LEAKS, true, true)
         }
-        flow = worse(flow, step.flow);
-        stable = stable && step.stable;
-        settled = settled && step.settled;
-        escapes = escapes || step.escapes;
+        flow = worse(flow, step.flow)
+        stable = stable && step.stable
+        settled = settled && step.settled
+        escapes = escapes || step.escapes
       }
-      i = i + 1;
+      i = i + 1
     }
-    const outcome = new Outcome(flow, stable, escapes);
-    outcome.settled = settled;
-    return outcome;
+    const outcome = new Outcome(flow, stable, escapes)
+    outcome.settled = settled
+    return outcome
   }
 
   /**
@@ -1230,32 +1125,23 @@ class EscapeAnalysis {
    * string parameter pushed onto `parts` (#503).
    */
   pushedIntoJoinedParts(expr: Node): boolean {
-    const v = pushedOnto(this.unit, this.table, expr);
+    const v = pushedOnto(this.unit, this.table, expr)
     if (
       v === null ||
       v.storage !== STORAGE_LOCAL ||
-      !isJoinedParts(
-        this.unit,
-        this.table,
-        v,
-        this.declarationOf(v),
-        this.refsOf(v),
-      )
+      !isJoinedParts(this.unit, this.table, v, this.declarationOf(v), this.refsOf(v))
     ) {
-      return false;
+      return false
     }
-    const visiting: Local[] = [];
-    return this.localOutcome(v, visiting).flow === FLOW_LOCAL;
+    const visiting: Local[] = []
+    return this.localOutcome(v, visiting).flow === FLOW_LOCAL
   }
 
   /** `receiver` names a local of this function bound to its own array literal or `new Array`, or null. */
   freshArrayLocal(receiver: Node): Local | null {
-    const e = unwrapParens(receiver);
-    const v: Local | null =
-      e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null;
-    return v !== null && isFreshArrayLocal(this.table, v, this.declarationOf(v))
-      ? v
-      : null;
+    const e = unwrapParens(receiver)
+    const v: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
+    return v !== null && isFreshArrayLocal(this.table, v, this.declarationOf(v)) ? v : null
   }
 
   /**
@@ -1283,43 +1169,34 @@ class EscapeAnalysis {
    * the value is never an alloca whose one slot every pass would share.
    */
   storedIntoReturnedArray(expr: Node, visiting: Local[]): Outcome | null {
-    const program = this.unit.program;
-    let node = expr;
-    let parent = this.unit.parents.parentOf(node);
+    const program = this.unit.program
+    let node = expr
+    let parent = this.unit.parents.parentOf(node)
     while (parent !== null && parent.kind === NodeKind.Paren) {
-      node = parent;
-      parent = this.unit.parents.parentOf(node);
+      node = parent
+      parent = this.unit.parents.parentOf(node)
     }
     if (parent === null) {
-      return null;
+      return null
     }
-    let receiver: Node | null = null;
+    let receiver: Node | null = null
     // An assignment's value is its right-hand side, so `h.f = (xs[0] = v)`
     // stores `v` twice: only a store standing as its own statement is carried.
     // A push answers the new length, a number, wherever it stands.
-    if (
-      parent.kind === NodeKind.Binary &&
-      parent.text === "=" &&
-      parent.children[1] === node
-    ) {
-      const target = unwrapParens(parent.children[0]);
+    if (parent.kind === NodeKind.Binary && parent.text === "=" && parent.children[1] === node) {
+      const target = unwrapParens(parent.children[0])
       if (target.kind === NodeKind.Index && this.standsAlone(parent)) {
-        receiver = target.children[0];
+        receiver = target.children[0]
       }
     } else if (parent.kind === NodeKind.List) {
-      const call = this.unit.parents.parentOf(parent);
-      if (
-        call !== null &&
-        isPushCall(program, this.table, call) &&
-        call.children[1] === parent
-      ) {
-        receiver = call.children[0].children[0];
+      const call = this.unit.parents.parentOf(parent)
+      if (call !== null && isPushCall(program, this.table, call) && call.children[1] === parent) {
+        receiver = call.children[0].children[0]
       }
     }
-    const v: Local | null =
-      receiver === null ? null : this.freshArrayLocal(receiver);
+    const v: Local | null = receiver === null ? null : this.freshArrayLocal(receiver)
     if (receiver !== null && v === null && parent.kind === NodeKind.Binary) {
-      return this.storedIntoChunkDst(parent, receiver);
+      return this.storedIntoChunkDst(parent, receiver)
     }
     // Only a string is carried. A string is one flat block, so the caller
     // follows all of it by following the array's elements; an array or an
@@ -1327,28 +1204,24 @@ class EscapeAnalysis {
     // level down, so it keeps escaping as it always did. An array an arrow
     // captures is never a carrier: the arrow's reads are not among `refsOf`,
     // so `isCarrierUse` would pass an element the arrow keeps.
-    if (
-      v === null ||
-      this.table.stripNull(this.table.refOf(v.type)) !== T_STRING ||
-      this.isCaptured(v)
-    ) {
-      return null;
+    if (v === null || this.table.stripNull(this.table.refOf(v.type)) !== T_STRING || this.isCaptured(v)) {
+      return null
     }
     for (const ref of this.refsOf(v)) {
       if (!this.isCarrierUse(ref)) {
-        return null;
+        return null
       }
     }
-    const outcome = this.localOutcome(v, visiting);
+    const outcome = this.localOutcome(v, visiting)
     if (outcome.escapes || outcome.flow === FLOW_LEAKS) {
-      return null;
+      return null
     }
     if (outcome.flow === FLOW_RETURNED) {
-      this.result.returnsFreshElements = true;
+      this.result.returnsFreshElements = true
     }
-    this.result.carriedStores.push(parent);
-    this.result.carriers.push(v);
-    return new Outcome(outcome.flow, false, false);
+    this.result.carriedStores.push(parent)
+    this.result.carriers.push(v)
+    return new Outcome(outcome.flow, false, false)
   }
 
   /**
@@ -1359,10 +1232,9 @@ class EscapeAnalysis {
    * the loop does not release the string it just stored.
    */
   storedIntoChunkDst(store: Node, receiver: Node): Outcome | null {
-    const at = chunkDstIndex(this.sig);
-    const e = unwrapParens(receiver);
-    const v: Local | null =
-      e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null;
+    const at = chunkDstIndex(this.sig)
+    const e = unwrapParens(receiver)
+    const v: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
     if (
       at < 0 ||
       at >= this.sig.paramNames.length ||
@@ -1370,15 +1242,14 @@ class EscapeAnalysis {
       v === null ||
       v.storage !== STORAGE_PARAM ||
       v.name !== this.sig.paramNames[at] ||
-      this.table.stripNull(this.table.refOf(this.sig.paramTypes[at])) !==
-        T_STRING
+      this.table.stripNull(this.table.refOf(this.sig.paramTypes[at])) !== T_STRING
     ) {
-      return null;
+      return null
     }
-    this.result.fillsParam = at;
-    this.result.carriedStores.push(store);
-    this.result.carriers.push(v);
-    return new Outcome(FLOW_LEAKS, false, false);
+    this.result.fillsParam = at
+    this.result.carriedStores.push(store)
+    this.result.carriers.push(v)
+    return new Outcome(FLOW_LEAKS, false, false)
   }
 
   /**
@@ -1392,12 +1263,11 @@ class EscapeAnalysis {
    * could hand a string on, and is an escape.
    */
   decideFills(): void {
-    const program = this.unit.program;
+    const program = this.unit.program
     for (const call of this.fills) {
-      const callee = program.nodeCallees[call.id];
-      const g: FunctionFacts | null =
-        callee === null ? null : this.facts.get(callee.name);
-      const args = call.children[1];
+      const callee = program.nodeCallees[call.id]
+      const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
+      const args = call.children[1]
       if (
         callee === null ||
         callee.role !== ROLE_FUNCTION ||
@@ -1405,51 +1275,46 @@ class EscapeAnalysis {
         g.fillsParam < 0 ||
         g.fillsParam >= args.children.length
       ) {
-        this.result.noteEscape(call);
-        continue;
+        this.result.noteEscape(call)
+        continue
       }
-      const arg = unwrapParens(args.children[g.fillsParam]);
-      const v: Local | null =
-        arg.kind === NodeKind.Ident ? program.nodeLocals[arg.id] : null;
+      const arg = unwrapParens(args.children[g.fillsParam])
+      const v: Local | null = arg.kind === NodeKind.Ident ? program.nodeLocals[arg.id] : null
       if (v !== null && v.storage === STORAGE_PARAM && this.forwardsFill(v)) {
-        const at = this.sig.paramNames.indexOf(v.name);
-        if (
-          at >= 0 &&
-          (this.result.fillsParam < 0 || this.result.fillsParam === at)
-        ) {
-          this.result.fillsParam = at;
-          this.result.carriedStores.push(call);
-          this.result.carriers.push(v);
-          continue;
+        const at = this.sig.paramNames.indexOf(v.name)
+        if (at >= 0 && (this.result.fillsParam < 0 || this.result.fillsParam === at)) {
+          this.result.fillsParam = at
+          this.result.carriedStores.push(call)
+          this.result.carriers.push(v)
+          continue
         }
       }
-      const made: Local | null = v === null ? null : this.freshArrayLocal(arg);
+      const made: Local | null = v === null ? null : this.freshArrayLocal(arg)
       if (v !== null && made !== null && made === v && this.onlyFilled(v)) {
-        const fresh: Local[] = [];
-        const outcome = this.localOutcome(v, fresh);
+        const fresh: Local[] = []
+        const outcome = this.localOutcome(v, fresh)
         if (!outcome.escapes && outcome.flow !== FLOW_LEAKS) {
           if (outcome.flow === FLOW_RETURNED) {
-            this.result.returnsFreshElements = true;
+            this.result.returnsFreshElements = true
           }
-          this.result.carriedStores.push(call);
-          this.result.carriers.push(v);
-          continue;
+          this.result.carriedStores.push(call)
+          this.result.carriers.push(v)
+          continue
         }
       }
-      this.result.noteEscape(call);
+      this.result.noteEscape(call)
     }
   }
 
   /** `ref` is the argument a call in `fills` passes where its callee fills. */
   isFillArgument(ref: Node): boolean {
-    let node = ref;
-    let list = this.unit.parents.parentOf(node);
+    let node = ref
+    let list = this.unit.parents.parentOf(node)
     while (list !== null && list.kind === NodeKind.Paren) {
-      node = list;
-      list = this.unit.parents.parentOf(node);
+      node = list
+      list = this.unit.parents.parentOf(node)
     }
-    const call: Node | null =
-      list === null ? null : this.unit.parents.parentOf(list);
+    const call: Node | null = list === null ? null : this.unit.parents.parentOf(list)
     if (
       list === null ||
       call === null ||
@@ -1457,17 +1322,16 @@ class EscapeAnalysis {
       call.kind !== NodeKind.Call ||
       call.children[1] !== list
     ) {
-      return false;
+      return false
     }
-    const callee = this.unit.program.nodeCallees[call.id];
-    const g: FunctionFacts | null =
-      callee === null ? null : this.facts.get(callee.name);
+    const callee = this.unit.program.nodeCallees[call.id]
+    const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
     return (
       g !== null &&
       g.fillsParam >= 0 &&
       g.fillsParam < list.children.length &&
       list.children[g.fillsParam] === node
-    );
+    )
   }
 
   /**
@@ -1476,24 +1340,24 @@ class EscapeAnalysis {
    * pass it where a callee fills and read its length.
    */
   forwardsFill(v: Local): boolean {
-    const body = this.sig.body();
+    const body = this.sig.body()
     if (this.sig.lifted || this.sig.role !== ROLE_FUNCTION || body === null) {
-      return false;
+      return false
     }
-    const refs: Node[] = [];
-    identRefs(this.unit.program, body, v, refs);
+    const refs: Node[] = []
+    identRefs(this.unit.program, body, v, refs)
     for (const ref of refs) {
-      const access = this.unit.parents.parentOf(ref);
+      const access = this.unit.parents.parentOf(ref)
       const length =
         access !== null &&
         access.kind === NodeKind.Member &&
         access.children[0] === ref &&
-        access.text === "length";
+        access.text === "length"
       if (!length && !this.isFillArgument(ref)) {
-        return false;
+        return false
       }
     }
-    return true;
+    return true
   }
 
   /**
@@ -1501,46 +1365,43 @@ class EscapeAnalysis {
    * callee fills, and no arrow names it, whose uses the collection skips.
    */
   onlyFilled(v: Local): boolean {
-    const body = this.sig.body();
-    if (
-      body === null ||
-      this.table.stripNull(this.table.refOf(v.type)) !== T_STRING
-    ) {
-      return false;
+    const body = this.sig.body()
+    if (body === null || this.table.stripNull(this.table.refOf(v.type)) !== T_STRING) {
+      return false
     }
-    const refs: Node[] = [];
-    identRefs(this.unit.program, body, v, refs);
+    const refs: Node[] = []
+    identRefs(this.unit.program, body, v, refs)
     if (refs.length !== this.refsOf(v).length) {
-      return false;
+      return false
     }
     for (const ref of refs) {
       if (!this.isCarrierUse(ref) && !this.isFillArgument(ref)) {
-        return false;
+        return false
       }
     }
-    return true;
+    return true
   }
 
   /** `node` is a statement's whole expression, so its value is dropped. */
   standsAlone(node: Node): boolean {
-    let at = node;
-    let parent = this.unit.parents.parentOf(at);
+    let at = node
+    let parent = this.unit.parents.parentOf(at)
     while (parent !== null && parent.kind === NodeKind.Paren) {
-      at = parent;
-      parent = this.unit.parents.parentOf(at);
+      at = parent
+      parent = this.unit.parents.parentOf(at)
     }
-    return parent !== null && parent.kind === NodeKind.ExprStmt;
+    return parent !== null && parent.kind === NodeKind.ExprStmt
   }
 
   /** `ref` is `xs[i] = v`, `xs.push(v)`, `xs.length`, a tested `xs[i]`, or `return xs`, and nothing else. */
   isCarrierUse(ref: Node): boolean {
-    const program = this.unit.program;
-    const access = this.unit.parents.parentOf(ref);
+    const program = this.unit.program
+    const access = this.unit.parents.parentOf(ref)
     if (access === null) {
-      return false;
+      return false
     }
     if (access.kind === NodeKind.Index && access.children[0] === ref) {
-      const above = this.unit.parents.parentOf(access);
+      const above = this.unit.parents.parentOf(access)
       if (
         above !== null &&
         above.kind === NodeKind.Binary &&
@@ -1548,35 +1409,30 @@ class EscapeAnalysis {
         isAssignmentOperator(above.text)
       ) {
         // A compound store reads the element it replaces.
-        return above.text === "=";
+        return above.text === "="
       }
-      return classifyUse(this.unit, this.table, access).kind === USE_NONE;
+      return classifyUse(this.unit, this.table, access).kind === USE_NONE
     }
     if (access.kind === NodeKind.Member && access.children[0] === ref) {
-      const above = this.unit.parents.parentOf(access);
-      if (
-        above !== null &&
-        above.kind === NodeKind.Call &&
-        above.children[0] === access
-      ) {
-        return isPushCall(program, this.table, above);
+      const above = this.unit.parents.parentOf(access)
+      if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
+        return isPushCall(program, this.table, above)
       }
       // An assignment to `length` is refused for every array, so this is a read.
-      return access.text === "length";
+      return access.text === "length"
     }
-    let node = ref;
-    let parent: Node | null = access;
+    let node = ref
+    let parent: Node | null = access
     while (parent !== null && parent.kind === NodeKind.Paren) {
-      node = parent;
-      parent = this.unit.parents.parentOf(node);
+      node = parent
+      parent = this.unit.parents.parentOf(node)
     }
     return (
       parent !== null &&
       (parent.kind === NodeKind.Return ||
-        ((parent.kind === NodeKind.FunctionDecl ||
-          parent.kind === NodeKind.Arrow) &&
+        ((parent.kind === NodeKind.FunctionDecl || parent.kind === NodeKind.Arrow) &&
           parent.children[3] === node))
-    );
+    )
   }
 
   /**
@@ -1587,34 +1443,26 @@ class EscapeAnalysis {
    * element read, a `for...of`, a local and a `return` are followed already.
    */
   handsOutElements(expr: Node): boolean {
-    const program = this.unit.program;
-    const type = program.nodeTypes[expr.id];
+    const program = this.unit.program
+    const type = program.nodeTypes[expr.id]
     if (type < 0 || !this.table.isArray(this.table.stripNull(type))) {
-      return false;
+      return false
     }
-    let node = expr;
-    let access = this.unit.parents.parentOf(node);
+    let node = expr
+    let access = this.unit.parents.parentOf(node)
     while (access !== null && access.kind === NodeKind.Paren) {
-      node = access;
-      access = this.unit.parents.parentOf(node);
+      node = access
+      access = this.unit.parents.parentOf(node)
     }
-    if (
-      access === null ||
-      access.kind !== NodeKind.Member ||
-      access.children[0] !== node
-    ) {
-      return true;
+    if (access === null || access.kind !== NodeKind.Member || access.children[0] !== node) {
+      return true
     }
-    const above = this.unit.parents.parentOf(access);
-    if (
-      above !== null &&
-      above.kind === NodeKind.Call &&
-      above.children[0] === access
-    ) {
-      const method = arrayMethodName(program, this.table, above);
-      return method !== "join" && method !== "indexOf" && method !== "push";
+    const above = this.unit.parents.parentOf(access)
+    if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
+      const method = arrayMethodName(program, this.table, above)
+      return method !== "join" && method !== "indexOf" && method !== "push"
     }
-    return access.text !== "length";
+    return access.text !== "length"
   }
 
   /**
@@ -1623,48 +1471,44 @@ class EscapeAnalysis {
    * whether the callee keeps the array itself is `calleeCaptures`'s answer.
    */
   passesToFreeElements(found: ParamUse): boolean {
-    const callee = found.callee;
-    return (
-      found.kind === USE_ARGUMENT &&
-      callee !== null &&
-      this.elementsFreeAt(callee, found.index)
-    );
+    const callee = found.callee
+    return found.kind === USE_ARGUMENT && callee !== null && this.elementsFreeAt(callee, found.index)
   }
 
   /** Whether `callee` proved it keeps no element of its parameter `index` (`elementsFree`). */
   elementsFreeAt(callee: FunctionSig, index: i32): boolean {
-    const g = this.facts.get(callee.name);
+    const g = this.facts.get(callee.name)
     if (g === null || index < 0 || index >= g.paramNames.length) {
-      return false;
+      return false
     }
-    const pointer = g.pointerParam(g.paramNames[index]);
-    return pointer !== null && pointer.elementsFree;
+    const pointer = g.pointerParam(g.paramNames[index])
+    return pointer !== null && pointer.elementsFree
   }
 
   memoised(v: Local): Outcome | null {
-    let i = 0;
+    let i = 0
     while (i < this.outcomeLocals.length) {
       if (this.outcomeLocals[i] === v) {
-        return this.outcomeValues[i];
+        return this.outcomeValues[i]
       }
-      i = i + 1;
+      i = i + 1
     }
-    return null;
+    return null
   }
 
   localOutcome(v: Local, visiting: Local[]): Outcome {
-    const known = this.memoised(v);
+    const known = this.memoised(v)
     if (known !== null) {
-      return known;
+      return known
     }
     // What the arrows that capture it do with it (`captureOutcome`), joined
     // with its other uses below. A capture with no target is an escape.
-    let captures: Outcome | null = new Outcome(FLOW_LOCAL, true, false);
+    let captures: Outcome | null = new Outcome(FLOW_LOCAL, true, false)
     if (this.isCaptured(v)) {
-      captures = this.captureOutcome(v);
+      captures = this.captureOutcome(v)
     }
     if (captures === null) {
-      return new Outcome(FLOW_LEAKS, false, true);
+      return new Outcome(FLOW_LEAKS, false, true)
     }
     for (const seen of visiting) {
       if (seen === v) {
@@ -1672,16 +1516,16 @@ class EscapeAnalysis {
         // follows `y = x`, and two locals assigned to each other do cycle. The
         // re-entry is therefore pessimistic about escaping and optimistic about
         // the flow, which is what the existing decisions were computed with.
-        return new Outcome(FLOW_LOCAL, true, true);
+        return new Outcome(FLOW_LOCAL, true, true)
       }
     }
-    visiting.push(v);
-    let flow = captures.flow;
-    let stable = captures.stable;
-    let settled = captures.settled;
-    let escapes = captures.escapes;
+    visiting.push(v)
+    let flow = captures.flow
+    let stable = captures.stable
+    let settled = captures.settled
+    let escapes = captures.escapes
     for (const ref of this.refsOf(v)) {
-      const parent = this.unit.parents.parentOf(ref);
+      const parent = this.unit.parents.parentOf(ref)
       if (
         parent !== null &&
         parent.kind === NodeKind.Binary &&
@@ -1690,46 +1534,42 @@ class EscapeAnalysis {
       ) {
         // `x = other`: the object is no longer named by `x`, and the stack
         // rule wants a fixed binding.
-        stable = false;
-        continue;
+        stable = false
+        continue
       }
-      const step = this.valueOutcome(ref, visiting);
-      flow = worse(flow, step.flow);
-      stable = stable && step.stable;
-      settled = settled && step.settled;
-      escapes = escapes || step.escapes;
+      const step = this.valueOutcome(ref, visiting)
+      flow = worse(flow, step.flow)
+      stable = stable && step.stable
+      settled = settled && step.settled
+      escapes = escapes || step.escapes
     }
-    const outcome = new Outcome(flow, stable, escapes);
-    outcome.settled = settled;
-    this.outcomeLocals.push(v);
-    this.outcomeValues.push(outcome);
-    return outcome;
+    const outcome = new Outcome(flow, stable, escapes)
+    outcome.settled = settled
+    this.outcomeLocals.push(v)
+    this.outcomeValues.push(outcome)
+    return outcome
   }
 
   valueOutcome(expr: Node, visiting: Local[]): Outcome {
-    const target = this.flowTarget(expr);
+    const target = this.flowTarget(expr)
     if (target.isReturn) {
       // WP17: `return r` on a by-value `Result` copies the two live words into
       // the return register; the object itself does not leave the frame, so it
       // is as local as one that is never returned at all. A by-value one
       // handed through under a new error type is rebuilt (`retypeOkResult`).
       const copied =
-        this.returnsByValueResult ||
-        this.table.resultByValue(this.unit.program.nodeTypes[expr.id]);
-      return new Outcome(copied ? FLOW_LOCAL : FLOW_RETURNED, true, false);
+        this.returnsByValueResult || this.table.resultByValue(this.unit.program.nodeTypes[expr.id])
+      return new Outcome(copied ? FLOW_LOCAL : FLOW_RETURNED, true, false)
     }
-    const local = target.local;
+    const local = target.local
     if (local !== null) {
-      return this.localOutcome(local, visiting);
+      return this.localOutcome(local, visiting)
     }
     // A listing's element is followed out of the listing, so it is the
     // element's use that decides (`holder.name = names[0]` stores it), and
     // so is a payload's (`names.push(r.value)` keeps it).
-    const used = target.used;
-    return this.useOutcome(
-      (this.listing || this.carriesPayload) && used !== null ? used : expr,
-      visiting,
-    );
+    const used = target.used
+    return this.useOutcome((this.listing || this.carriesPayload) && used !== null ? used : expr, visiting)
   }
 
   /**
@@ -1750,22 +1590,22 @@ class EscapeAnalysis {
    * conservative answer.
    */
   decideElementParams(body: Node, from: i32): void {
-    const program = this.unit.program;
-    let i = from;
+    const program = this.unit.program
+    let i = from
     while (i < this.sig.paramNames.length && i < this.sig.paramTypes.length) {
-      const type = this.table.stripNull(this.sig.paramTypes[i]);
+      const type = this.table.stripNull(this.sig.paramTypes[i])
       if (
         type >= 0 &&
         this.table.isArray(type) &&
         this.table.stripNull(this.table.refOf(type)) === T_STRING
       ) {
-        const refs: Node[] = [];
-        paramRefs(program, body, this.sig.paramNames[i], refs);
+        const refs: Node[] = []
+        paramRefs(program, body, this.sig.paramNames[i], refs)
         if (this.elementsStay(refs)) {
-          this.result.freeElementParams.push(this.sig.paramNames[i]);
+          this.result.freeElementParams.push(this.sig.paramNames[i])
         }
       }
-      i = i + 1;
+      i = i + 1
     }
   }
 
@@ -1775,42 +1615,42 @@ class EscapeAnalysis {
    * (`storedIntoReturnedArray`, `storedIntoChunkDst`) is put back after it.
    */
   elementsStay(refs: Node[]): boolean {
-    const memoLocals = this.outcomeLocals;
-    const memoValues = this.outcomeValues;
-    const carriedStores = this.result.carriedStores;
-    const carriers = this.result.carriers;
-    const returnsFreshElements = this.result.returnsFreshElements;
-    const fillsParam = this.result.fillsParam;
-    this.outcomeLocals = [];
-    this.outcomeValues = [];
-    this.result.carriedStores = [];
-    this.result.carriers = [];
-    this.listing = true;
-    let stays = true;
-    let k = 0;
+    const memoLocals = this.outcomeLocals
+    const memoValues = this.outcomeValues
+    const carriedStores = this.result.carriedStores
+    const carriers = this.result.carriers
+    const returnsFreshElements = this.result.returnsFreshElements
+    const fillsParam = this.result.fillsParam
+    this.outcomeLocals = []
+    this.outcomeValues = []
+    this.result.carriedStores = []
+    this.result.carriers = []
+    this.listing = true
+    let stays = true
+    let k = 0
     while (stays && k < refs.length) {
-      const ref = refs[k];
-      const parent = this.unit.parents.parentOf(ref);
+      const ref = refs[k]
+      const parent = this.unit.parents.parentOf(ref)
       const rebinds =
         parent !== null &&
         parent.kind === NodeKind.Binary &&
         parent.children[0] === ref &&
-        isAssignmentOperator(parent.text);
+        isAssignmentOperator(parent.text)
       if (!rebinds) {
-        const fresh: Local[] = [];
-        const step = this.valueOutcome(ref, fresh);
-        stays = step.flow === FLOW_LOCAL && !step.escapes;
+        const fresh: Local[] = []
+        const step = this.valueOutcome(ref, fresh)
+        stays = step.flow === FLOW_LOCAL && !step.escapes
       }
-      k = k + 1;
+      k = k + 1
     }
-    this.listing = false;
-    this.outcomeLocals = memoLocals;
-    this.outcomeValues = memoValues;
-    this.result.carriedStores = carriedStores;
-    this.result.carriers = carriers;
-    this.result.returnsFreshElements = returnsFreshElements;
-    this.result.fillsParam = fillsParam;
-    return stays;
+    this.listing = false
+    this.outcomeLocals = memoLocals
+    this.outcomeValues = memoValues
+    this.result.carriedStores = carriedStores
+    this.result.carriers = carriers
+    this.result.returnsFreshElements = returnsFreshElements
+    this.result.fillsParam = fillsParam
+    return stays
   }
 
   // ---- Decisions ----------------------------------------------------------------------
@@ -1818,17 +1658,14 @@ class EscapeAnalysis {
   /** `Ok(v)`, `Err(e)`, or a call answering a by-value `Result`. */
   isResultSite(node: Node): boolean {
     if (node.kind !== NodeKind.Call) {
-      return false;
+      return false
     }
-    const program = this.unit.program;
-    const callee = program.nodeCallees[node.id];
+    const program = this.unit.program
+    const callee = program.nodeCallees[node.id]
     if (callee !== null) {
-      return this.table.passesResultByValue(
-        callee.returnType,
-        callee.resultAbi(this.table),
-      );
+      return this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
     }
-    return isResultConstructorCall(program, this.table, node);
+    return isResultConstructorCall(program, this.table, node)
   }
 
   /**
@@ -1838,51 +1675,42 @@ class EscapeAnalysis {
    */
   returnsFreshPayloadVia(node: Node): boolean {
     if (!this.table.isResult(this.table.stripNull(this.sig.returnType))) {
-      return false;
+      return false
     }
     if (this.carriesPayload) {
-      return true;
+      return true
     }
-    const type = this.unit.program.nodeTypes[node.id];
-    return !(type >= 0 && this.table.isResult(this.table.stripNull(type)));
+    const type = this.unit.program.nodeTypes[node.id]
+    return !(type >= 0 && this.table.isResult(this.table.stripNull(type)))
   }
 
   /** Whether `node` can run more than once a call: a loop of this function encloses it. */
   inLoop(node: Node): boolean {
-    let at = this.unit.parents.parentOf(node);
-    while (
-      at !== null &&
-      at.kind !== NodeKind.Arrow &&
-      at.kind !== NodeKind.FunctionDecl
-    ) {
+    let at = this.unit.parents.parentOf(node)
+    while (at !== null && at.kind !== NodeKind.Arrow && at.kind !== NodeKind.FunctionDecl) {
       if (isLoopKind(at)) {
-        return true;
+        return true
       }
-      at = this.unit.parents.parentOf(at);
+      at = this.unit.parents.parentOf(at)
     }
-    return false;
+    return false
   }
 
   decide(): void {
     for (const site of this.sites) {
-      const fresh: Local[] = [];
+      const fresh: Local[] = []
       // A listing's outcomes, and a payload site's, are kept apart from every
       // other site's: the ordinary memo is set aside while it is decided, and
       // comes back after.
-      const memoLocals = this.outcomeLocals;
-      const memoValues = this.outcomeValues;
-      this.listing = isListingCall(this.unit.program, this.facts, site.node);
-      this.carriesPayload = isPayloadCall(
-        this.unit.program,
-        this.table,
-        this.facts,
-        site.node,
-      );
+      const memoLocals = this.outcomeLocals
+      const memoValues = this.outcomeValues
+      this.listing = isListingCall(this.unit.program, this.facts, site.node)
+      this.carriesPayload = isPayloadCall(this.unit.program, this.table, this.facts, site.node)
       if (this.listing || this.carriesPayload) {
-        this.outcomeLocals = [];
-        this.outcomeValues = [];
+        this.outcomeLocals = []
+        this.outcomeValues = []
       }
-      const outcome = this.valueOutcome(site.node, fresh);
+      const outcome = this.valueOutcome(site.node, fresh)
       // A listing returned on is this function's own: its callers follow it
       // too. An element of one returned alone is a fresh string like any other.
       if (
@@ -1890,64 +1718,50 @@ class EscapeAnalysis {
         outcome.flow === FLOW_RETURNED &&
         this.table.isArray(this.table.stripNull(this.sig.returnType))
       ) {
-        this.result.returnsFreshElements = true;
+        this.result.returnsFreshElements = true
       }
       // A payload call returned on, or an allocation returned inside the
       // `Result` (`Ok(a + b)`), is a fresh payload its callers follow too. A
       // `Result` call that carries none returned on hands back no new memory
       // but its own object, which the caller's site is.
-      if (
-        outcome.flow === FLOW_RETURNED &&
-        this.returnsFreshPayloadVia(site.node)
-      ) {
-        this.result.returnsFreshPayload = true;
+      if (outcome.flow === FLOW_RETURNED && this.returnsFreshPayloadVia(site.node)) {
+        this.result.returnsFreshPayload = true
       }
-      this.listing = false;
-      this.carriesPayload = false;
-      this.outcomeLocals = memoLocals;
-      this.outcomeValues = memoValues;
-      let flow = outcome.flow;
-      let escapes = outcome.escapes;
+      this.listing = false
+      this.carriesPayload = false
+      this.outcomeLocals = memoLocals
+      this.outcomeValues = memoValues
+      let flow = outcome.flow
+      let escapes = outcome.escapes
       // A `new` object is also handed to its constructor as `this`; a
       // constructor that captures it makes the object escape however the
       // local is used afterwards.
       if (site.node.kind === NodeKind.New) {
-        const ctor = constructorOf(
-          this.unit.program,
-          this.table,
-          intrinsicType(this.unit.program, site.node),
-        );
+        const ctor = constructorOf(this.unit.program, this.table, intrinsicType(this.unit.program, site.node))
         if (ctor !== null && this.calleeCaptures(ctor, 0)) {
-          flow = FLOW_LEAKS;
+          flow = FLOW_LEAKS
           // The constructor stored `this` somewhere the caller may reach.
-          escapes = true;
+          escapes = true
         }
         // A class with no constructor runs its initializers here: one that
         // allocates stores into the object what `analyzeEscapes` charges a
         // constructor for, and a field read (`o.child`) hands it on unseen,
         // so it leaks and escapes as the constructor's would.
         if (ctor === null && this.initializerAllocates(site.node)) {
-          flow = FLOW_LEAKS;
-          escapes = true;
+          flow = FLOW_LEAKS
+          escapes = true
         }
       }
       if (escapes) {
-        this.result.noteEscape(site.node);
+        this.result.noteEscape(site.node)
       }
       if (site.callee.length > 0) {
-        this.result.callSites.push(
-          new CallSite(site.callee, flow, escapes, site.node),
-        );
-        continue;
+        this.result.callSites.push(new CallSite(site.callee, flow, escapes, site.node))
+        continue
       }
-      if (
-        site.stackable &&
-        this.opts.stackAlloc &&
-        flow === FLOW_LOCAL &&
-        outcome.stable
-      ) {
-        this.result.stackSites[site.node.id] = true;
-        continue;
+      if (site.stackable && this.opts.stackAlloc && flow === FLOW_LOCAL && outcome.stable) {
+        this.result.stackSites[site.node.id] = true
+        continue
       }
       if (
         site.stackable &&
@@ -1958,75 +1772,70 @@ class EscapeAnalysis {
         this.isResultSite(site.node) &&
         !this.inLoop(site.node)
       ) {
-        this.result.stackSites[site.node.id] = true;
-        continue;
+        this.result.stackSites[site.node.id] = true
+        continue
       }
-      this.result.arenaNodes.push(site.node);
-      this.result.arenaFlows.push(flow);
+      this.result.arenaNodes.push(site.node)
+      this.result.arenaFlows.push(flow)
       if (flow === FLOW_LOCAL) {
-        this.result.directArena = true;
+        this.result.directArena = true
       } else if (flow === FLOW_RETURNED) {
-        this.result.returnsAllocation = true;
+        this.result.returnsAllocation = true
       } else {
-        this.result.allocLeaks = true;
+        this.result.allocLeaks = true
       }
     }
 
-    this.decideFills();
+    this.decideFills()
 
     // WP17: the same decision for each by-value `Result` parameter. A
     // parameter never referenced has no refs and therefore no way to escape,
     // so its object stays an alloca (and the unpack is dead code the optimiser
     // removes).
-    let p = 0;
+    let p = 0
     while (p < this.sig.paramNames.length) {
-      if (
-        this.table.passesResultByValue(
-          this.sig.paramTypes[p],
-          this.sig.resultAbi(this.table),
-        )
-      ) {
-        const name = this.sig.paramNames[p];
-        const v = this.paramLocal(name);
-        let flow = FLOW_LOCAL;
-        let stable = true;
+      if (this.table.passesResultByValue(this.sig.paramTypes[p], this.sig.resultAbi(this.table))) {
+        const name = this.sig.paramNames[p]
+        const v = this.paramLocal(name)
+        let flow = FLOW_LOCAL
+        let stable = true
         if (v !== null) {
-          const fresh: Local[] = [];
-          const outcome = this.localOutcome(v, fresh);
-          flow = outcome.flow;
-          stable = outcome.stable;
+          const fresh: Local[] = []
+          const outcome = this.localOutcome(v, fresh)
+          flow = outcome.flow
+          stable = outcome.stable
           if (outcome.escapes) {
-            this.result.noteEscape(this.refsOf(v)[0]);
+            this.result.noteEscape(this.refsOf(v)[0])
           }
         }
         if (this.opts.stackAlloc && flow === FLOW_LOCAL && stable) {
-          this.result.stackParams.add(name);
+          this.result.stackParams.add(name)
         } else if (flow === FLOW_LOCAL) {
-          this.result.directArena = true;
+          this.result.directArena = true
         } else {
-          this.result.allocLeaks = true;
+          this.result.allocLeaks = true
         }
       }
-      p = p + 1;
+      p = p + 1
     }
 
     // Locals that hold nothing but a stack object: their initializer is a
     // stack site or such a local, and they are never reassigned. Source order
     // is declaration order, so an alias sees its source decided first.
     for (const decl of this.declarations) {
-      const v = this.unit.program.nodeLocals[decl.id];
+      const v = this.unit.program.nodeLocals[decl.id]
       if (v === null || decl.children[2].kind === NodeKind.Empty) {
-        continue;
+        continue
       }
-      const init = unwrapParens(decl.children[2]);
-      let holds = this.result.stackSites[init.id];
+      const init = unwrapParens(decl.children[2])
+      let holds = this.result.stackSites[init.id]
       if (!holds && init.kind === NodeKind.Ident) {
-        const alias = this.unit.program.nodeLocals[init.id];
-        holds = alias !== null && this.holdsStackObject(alias);
+        const alias = this.unit.program.nodeLocals[init.id]
+        holds = alias !== null && this.holdsStackObject(alias)
       }
-      const visiting: Local[] = [];
+      const visiting: Local[] = []
       if (holds && this.localOutcome(v, visiting).stable) {
-        this.result.stackLocals.push(v);
+        this.result.stackLocals.push(v)
       }
     }
 
@@ -2034,83 +1843,78 @@ class EscapeAnalysis {
     // allocation of this function that flows `local` (the growth dies with
     // it); a leak otherwise (a parameter, a field, an element, a returned array).
     for (let k = 0; k < this.pushes.length; k++) {
-      const push = this.pushes[k];
-      const receiver = unwrapParens(this.pushReceivers[k]);
-      let v: Local | null = null;
+      const push = this.pushes[k]
+      const receiver = unwrapParens(this.pushReceivers[k])
+      let v: Local | null = null
       if (receiver.kind === NodeKind.Ident) {
-        v = this.unit.program.nodeLocals[receiver.id];
+        v = this.unit.program.nodeLocals[receiver.id]
       }
-      let owned = false;
+      let owned = false
       // Someone else's array: the growth lives as long as that array does.
-      let growth = FLOW_LEAKS;
+      let growth = FLOW_LEAKS
       // WP9: the growth is reachable exactly where the array it belongs to is.
       // An array this function allocated and only keeps or returns takes its
       // growth with it; anyone else's array leaves it reachable by the caller.
-      let escapes = true;
+      let escapes = true
       if (v !== null && v.storage === STORAGE_LOCAL && this.ownsSite(v)) {
-        const visiting: Local[] = [];
-        const outcome = this.localOutcome(v, visiting);
-        owned = outcome.flow === FLOW_LOCAL;
-        growth = outcome.flow;
-        escapes = outcome.escapes;
+        const visiting: Local[] = []
+        const outcome = this.localOutcome(v, visiting)
+        owned = outcome.flow === FLOW_LOCAL
+        growth = outcome.flow
+        escapes = outcome.escapes
       }
       if (escapes) {
-        this.result.noteEscape(push);
+        this.result.noteEscape(push)
       }
-      this.result.arenaNodes.push(push);
-      this.result.arenaFlows.push(growth);
+      this.result.arenaNodes.push(push)
+      this.result.arenaFlows.push(growth)
       if (owned) {
-        this.result.directArena = true;
+        this.result.directArena = true
       } else {
-        this.result.allocLeaks = true;
+        this.result.allocLeaks = true
       }
     }
     if (this.logsNumbers) {
-      this.result.directArena = true;
+      this.result.directArena = true
     }
   }
 
   holdsStackObject(local: Local): boolean {
     for (const candidate of this.result.stackLocals) {
       if (candidate === local) {
-        return true;
+        return true
       }
     }
-    return false;
+    return false
   }
 
   /** `v` was initialised by an allocation site of this function, directly or through an alias. */
   ownsSite(v: Local): boolean {
-    const decl = this.declarationOf(v);
+    const decl = this.declarationOf(v)
     if (decl === null || decl.children[2].kind === NodeKind.Empty) {
-      return false;
+      return false
     }
-    const init = unwrapParens(decl.children[2]);
+    const init = unwrapParens(decl.children[2])
     for (const site of this.sites) {
       if (site.node === init) {
-        return true;
+        return true
       }
     }
     if (init.kind !== NodeKind.Ident) {
-      return false;
+      return false
     }
-    const alias = this.unit.program.nodeLocals[init.id];
-    return (
-      alias !== null &&
-      alias.storage === STORAGE_LOCAL &&
-      alias !== v &&
-      this.ownsSite(alias)
-    );
+    const alias = this.unit.program.nodeLocals[init.id]
+    return alias !== null && alias.storage === STORAGE_LOCAL && alias !== v && this.ownsSite(alias)
   }
 
   declarationOf(v: Local): Node | null {
     for (const decl of this.declarations) {
-      const declared = this.unit.program.nodeLocals[decl.id];
+      const declared = this.unit.program.nodeLocals[decl.id]
       if (declared !== null && declared === v) {
-        return decl;
+        return decl
       }
     }
-    return null;
+    return null
   }
 }
 
@@ -2132,18 +1936,15 @@ class EscapeAnalysis {
  * `allocates` is not part of the proof, only of the profit: a callee that never
  * bumps the arena has nothing to reclaim, so the pair of calls is skipped.
  */
-export const reclaimsReturnedString = (
-  callee: FunctionSig,
-  facts: FactsTable,
-): boolean => {
+export const reclaimsReturnedString = (callee: FunctionSig, facts: FactsTable): boolean => {
   // WP27 S3.2: a `declare function`'s copy is the caller's own allocation, the
   // last one the call makes, so there is nothing under it to reclaim.
   if (callee.returnType !== T_STRING || callee.foreign() || facts.noElision) {
-    return false;
+    return false
   }
-  const g = facts.get(callee.name);
-  return g !== null && g.allocates && !g.allocEscapes && g.fillsParam < 0;
-};
+  const g = facts.get(callee.name)
+  return g !== null && g.allocates && !g.allocEscapes && g.fillsParam < 0
+}
 
 /**
  * WP6: is this call the last thing its function does?
@@ -2198,38 +1999,35 @@ export const marksTailCall = (
   caller: FunctionFacts,
   callee: FunctionSig,
   argTypes: i32[],
-  facts: FactsTable,
+  facts: FactsTable
 ): boolean => {
   if (
     table.passesResultByValue(callee.returnType, callee.resultAbi(table)) ||
     reclaimsReturnedString(callee, facts)
   ) {
-    return false;
+    return false
   }
   if (argTypes.length > callee.paramTypes.length) {
-    return false;
+    return false
   }
   // A parameter the call leaves out passes its default, a constant or an
   // earlier argument, which is as much a scalar as the parameter's type.
   for (let k = argTypes.length; k < callee.paramTypes.length; k = k + 1) {
-    if (
-      callee.defaultOf(k) === null ||
-      !isScalarArgument(table, callee.paramTypes[k])
-    ) {
-      return false;
+    if (callee.defaultOf(k) === null || !isScalarArgument(table, callee.paramTypes[k])) {
+      return false
     }
   }
   for (const type of argTypes) {
     if (!isScalarArgument(table, type)) {
-      return false;
+      return false
     }
   }
-  const g = facts.get(callee.name);
+  const g = facts.get(callee.name)
   if (g === null) {
-    return false;
+    return false
   }
-  return !caller.arenaScope || !g.readsArenaState;
-};
+  return !caller.arenaScope || !g.readsArenaState
+}
 
 /**
  * A value that cannot name this frame's memory, so neither a release below it
@@ -2239,10 +2037,7 @@ export const marksTailCall = (
  * someone on purpose.
  */
 export const isScalarArgument = (table: TypeTable, type: i32): boolean =>
-  isNumeric(type) ||
-  type === T_BOOL ||
-  table.enumBase(type) >= 0 ||
-  table.isHostHandle(type);
+  isNumeric(type) || type === T_BOOL || table.enumBase(type) >= 0 || table.isHostHandle(type)
 
 /**
  * Whether nothing that existed before a call to `sig` can be made to hold a
@@ -2282,105 +2077,78 @@ export const isScalarArgument = (table: TypeTable, type: i32): boolean =>
  * is for: it hands three fresh lists to a callee that returns one of them, which
  * the per-value analysis above has to count as a capture.
  */
-export const rootsHoldNoPointer = (
-  program: CheckedProgram,
-  table: TypeTable,
-  sig: FunctionSig,
-): boolean => {
+export const rootsHoldNoPointer = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean => {
   for (const type of sig.paramTypes) {
     if (!holdsNoPointerSlot(program, table, type)) {
-      return false;
+      return false
     }
   }
-  return true;
-};
+  return true
+}
 
-const holdsNoPointerSlot = (
-  program: CheckedProgram,
-  table: TypeTable,
-  type: i32,
-): boolean => {
+const holdsNoPointerSlot = (program: CheckedProgram, table: TypeTable, type: i32): boolean => {
   if (isScalarArgument(table, type)) {
-    return true;
+    return true
   }
-  const inner = table.stripNull(type);
+  const inner = table.stripNull(type)
   if (inner === T_STRING) {
-    return true;
+    return true
   }
   if (!table.isStruct(inner)) {
-    return false;
+    return false
   }
-  const info = program.struct(table.nameOf(inner));
+  const info = program.struct(table.nameOf(inner))
   if (info === null) {
-    return false;
+    return false
   }
   for (const field of info.fields) {
     if (!isScalarArgument(table, field.type)) {
-      return false;
+      return false
     }
   }
-  return true;
-};
+  return true
+}
 
 /** Every identifier under `node` that names `local`, arrow bodies included. */
-const identRefs = (
-  program: CheckedProgram,
-  node: Node,
-  local: Local,
-  out: Node[],
-): void => {
-  const named: Local | null =
-    node.kind === NodeKind.Ident ? program.nodeLocals[node.id] : null;
+const identRefs = (program: CheckedProgram, node: Node, local: Local, out: Node[]): void => {
+  const named: Local | null = node.kind === NodeKind.Ident ? program.nodeLocals[node.id] : null
   if (named !== null && named === local) {
-    out.push(node);
+    out.push(node)
   }
   for (const child of node.children) {
-    identRefs(program, child, local, out);
+    identRefs(program, child, local, out)
   }
-};
+}
 
 /** Every reference to the parameter called `name` in `node`. */
-const paramRefs = (
-  program: CheckedProgram,
-  node: Node,
-  name: string,
-  out: Node[],
-): void => {
+const paramRefs = (program: CheckedProgram, node: Node, name: string, out: Node[]): void => {
   if (node.kind === NodeKind.Ident) {
-    const local = program.nodeLocals[node.id];
-    if (
-      local !== null &&
-      local.storage === STORAGE_PARAM &&
-      local.name === name
-    ) {
-      out.push(node);
+    const local = program.nodeLocals[node.id]
+    if (local !== null && local.storage === STORAGE_PARAM && local.name === name) {
+      out.push(node)
     }
   }
   for (const child of node.children) {
-    paramRefs(program, child, name, out);
+    paramRefs(program, child, name, out)
   }
-};
+}
 
 /** `node` writes an arrow or a function inside it. */
 const namesNestedFunction = (node: Node): boolean => {
   for (const child of node.children) {
-    if (
-      child.kind === NodeKind.Arrow ||
-      child.kind === NodeKind.FunctionDecl ||
-      namesNestedFunction(child)
-    ) {
-      return true;
+    if (child.kind === NodeKind.Arrow || child.kind === NodeKind.FunctionDecl || namesNestedFunction(child)) {
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 export const analyzeEscapes = (
   unit: AnalysisUnit,
   table: TypeTable,
   sig: FunctionSig,
   facts: FactsTable,
-  opts: Options,
+  opts: Options
 ): EscapeResult => {
   const analysis = new EscapeAnalysis(
     unit,
@@ -2389,37 +2157,35 @@ export const analyzeEscapes = (
     opts,
     unit.program.nodeTypes.length,
     sig,
-    table.passesResultByValue(sig.returnType, sig.resultAbi(table)),
-  );
-  const body = sig.body();
+    table.passesResultByValue(sig.returnType, sig.resultAbi(table))
+  )
+  const body = sig.body()
   if (body === null) {
-    return analysis.result;
+    return analysis.result
   }
-  analysis.visit(body);
-  analysis.decide();
+  analysis.visit(body)
+  analysis.decide()
   // The prologue stores the initializers before the body runs
   // (`emitConstructorPrologue`), and the walk above sees only the body. One
   // that allocates is `this.f = []` written first: stored into the object the
   // caller holds, so it leaks and escapes.
-  const owner: StructInfo | null =
-    sig.role === ROLE_CONSTRUCTOR ? sig.owner : null;
-  const initializer: Node | null =
-    owner !== null ? owner.allocatingInitializer() : null;
+  const owner: StructInfo | null = sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
+  const initializer: Node | null = owner !== null ? owner.allocatingInitializer() : null
   if (initializer !== null) {
-    analysis.result.allocLeaks = true;
-    analysis.result.noteEscape(initializer);
+    analysis.result.allocLeaks = true
+    analysis.result.noteEscape(initializer)
   }
   // An arrow's written parameters keep the conservative answer. Its captures
   // are decided, because the function that wrote the arrow reads each one as
   // an argument to it (`captureTarget`), and a capture this proves nothing
   // about would read as kept anyway.
   if (!sig.lifted && !namesNestedFunction(body)) {
-    analysis.decideElementParams(body, 0);
+    analysis.decideElementParams(body, 0)
   } else if (sig.lifted && sig.capturesForCall && !namesNestedFunction(body)) {
-    analysis.decideElementParams(body, sig.writtenArity());
+    analysis.decideElementParams(body, sig.writtenArity())
   }
-  return analysis.result;
-};
+  return analysis.result
+}
 
 // ---- Per-pass arena scopes ----------------------------------------------------------------
 //
@@ -2477,111 +2243,105 @@ export const analyzeEscapes = (
 export const holdsLocal = (list: Local[], local: Local): boolean => {
   for (const candidate of list) {
     if (candidate === local) {
-      return true;
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 /** Why a loop's passes are not scoped, for the arena-loop diagnostic. */
-const LOOP_NOTHING: i32 = 0;
+const LOOP_NOTHING: i32 = 0
 /** An allocation of the pass is stored into memory (`at`). */
-const LOOP_STORED: i32 = 1;
+const LOOP_STORED: i32 = 1
 /** A callee stores an allocation into memory (`name`). */
-const LOOP_CALLEE_STORES: i32 = 2;
+const LOOP_CALLEE_STORES: i32 = 2
 /** The pass keeps an allocation in a local declared outside the loop (`at`, `name`). */
-const LOOP_OUTER_LOCAL: i32 = 3;
+const LOOP_OUTER_LOCAL: i32 = 3
 /** The pass grows an array older than itself (`at`, `name`). */
-const LOOP_OUTER_PUSH: i32 = 4;
+const LOOP_OUTER_PUSH: i32 = 4
 /** The pass returns an allocation (`at`). */
-const LOOP_RETURN: i32 = 5;
+const LOOP_RETURN: i32 = 5
 /** The function takes an `Arena.mark` of its own. */
-const LOOP_CONTROL: i32 = 6;
+const LOOP_CONTROL: i32 = 6
 /** A callee has no facts to read (`name`). */
-const LOOP_UNSEEN: i32 = 7;
+const LOOP_UNSEEN: i32 = 7
 /** A `using a = arena()` block stores what it allocated into a field (`at`). Blocks only, as is the one below. */
-const BLOCK_FIELD: i32 = 8;
+const BLOCK_FIELD: i32 = 8
 /** A `using a = arena()` block stores what it allocated into an array element (`at`). */
-const BLOCK_ELEMENT: i32 = 9;
+const BLOCK_ELEMENT: i32 = 9
 /**
  * A `using a = arena()` block files a task on a scope declared outside it, or a
  * pass hands one what it allocated (`at`, `name`).
  */
-const BLOCK_SPAWN: i32 = 10;
+const BLOCK_SPAWN: i32 = 10
 
 /** The walk over one loop body that decides its `LoopScope`. */
 class PassWalk {
-  unit: AnalysisUnit;
-  table: TypeTable;
-  facts: FactsTable;
-  scope: LoopScope;
+  unit: AnalysisUnit
+  table: TypeTable
+  facts: FactsTable
+  scope: LoopScope
   /** The locals the body declares, nested loops' included: a fresh binding every pass. */
-  locals: Local[];
+  locals: Local[]
   /** The `const` variables of the `for...of` loops nested in the body, and the arrays they walk. */
-  elementLocals: Local[];
-  elementSources: Node[];
+  elementLocals: Local[]
+  elementSources: Node[]
   /** The body's own locals it binds to a `readdirSync` listing, whose elements are as new as it (CG-5). */
-  listingLocals: Local[];
+  listingLocals: Local[]
   /** The pass bumps the arena, itself or through a callee that leaves memory behind. */
-  allocates: boolean;
+  allocates: boolean
   /**
    * The walk is over a `using a = arena()` block rather than a loop's pass
    * (`decideArenaBlock`): the release is the program's, so arena control and
    * a task filed on an outer scope are refused here rather than for the whole
    * function, and the stores the loop rule leaves to `escapingNodes` are named.
    */
-  block: boolean;
+  block: boolean
   /** The function returns a `Result` packed into a register (WP17), which a block, or a pass from a register call, may hand back. */
-  returnsByValue: boolean;
+  returnsByValue: boolean
   /**
    * The block's own `using` declarators ahead of its `arena()`: disposed
    * after the arena releases, so as old as the block. A scope declared there
    * joins once the block has released what its tasks were handed.
    */
-  outer: Local[];
+  outer: Local[]
 
-  constructor(
-    unit: AnalysisUnit,
-    table: TypeTable,
-    facts: FactsTable,
-    scope: LoopScope,
-  ) {
-    this.unit = unit;
-    this.table = table;
-    this.facts = facts;
-    this.scope = scope;
-    this.locals = [];
-    this.elementLocals = [];
-    this.elementSources = [];
-    this.allocates = false;
-    this.listingLocals = [];
-    this.block = false;
-    this.returnsByValue = false;
-    this.outer = [];
+  constructor(unit: AnalysisUnit, table: TypeTable, facts: FactsTable, scope: LoopScope) {
+    this.unit = unit
+    this.table = table
+    this.facts = facts
+    this.scope = scope
+    this.locals = []
+    this.elementLocals = []
+    this.elementSources = []
+    this.allocates = false
+    this.listingLocals = []
+    this.block = false
+    this.returnsByValue = false
+    this.outer = []
   }
 
   /** `receiver` is a listing this pass made: the call itself, or one of the body's locals bound to one. */
   isPassListing(receiver: Node): boolean {
-    const e = unwrapParens(receiver);
+    const e = unwrapParens(receiver)
     if (isListingCall(this.unit.program, this.facts, e)) {
-      return true;
+      return true
     }
-    const local: Local | null =
-      e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null;
-    return local !== null && holdsLocal(this.listingLocals, local);
+    const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
+    return local !== null && holdsLocal(this.listingLocals, local)
   }
 
   /** Record the first reason, in the order the body is read. */
   refuse(why: i32, at: Node | null, name: string): void {
     if (this.scope.why === LOOP_NOTHING) {
-      this.scope.why = why;
-      this.scope.at = at;
-      this.scope.name = name;
+      this.scope.why = why
+      this.scope.at = at
+      this.scope.name = name
     }
   }
 
   declaredInPass(local: Local): boolean {
-    return holdsLocal(this.locals, local) && !holdsLocal(this.outer, local);
+    return holdsLocal(this.locals, local) && !holdsLocal(this.outer, local)
   }
 
   /**
@@ -2591,17 +2351,13 @@ class PassWalk {
    * the pass's own locals.
    */
   refuseCarriedStores(f: FunctionFacts, start: i32, end: i32): void {
-    let i = 0;
+    let i = 0
     while (i < f.carriedStores.length) {
-      const store = f.carriedStores[i];
-      if (
-        store.start >= start &&
-        store.end <= end &&
-        !this.declaredInPass(f.carriers[i])
-      ) {
-        this.refuse(LOOP_STORED, store, "");
+      const store = f.carriedStores[i]
+      if (store.start >= start && store.end <= end && !this.declaredInPass(f.carriers[i])) {
+        this.refuse(LOOP_STORED, store, "")
       }
-      i = i + 1;
+      i = i + 1
     }
   }
 
@@ -2610,100 +2366,82 @@ class PassWalk {
    * listed is assumed fresh.
    */
   isOld(expr: Node): boolean {
-    const program = this.unit.program;
-    const e = unwrapParens(expr);
-    const type = program.nodeTypes[e.id];
+    const program = this.unit.program
+    const e = unwrapParens(expr)
+    const type = program.nodeTypes[e.id]
     if (type >= 0 && isScalarArgument(this.table, type)) {
-      return true;
+      return true
     }
-    if (
-      e.kind === NodeKind.Null ||
-      e.kind === NodeKind.String ||
-      e.kind === NodeKind.This
-    ) {
-      return true;
+    if (e.kind === NodeKind.Null || e.kind === NodeKind.String || e.kind === NodeKind.This) {
+      return true
     }
     if (e.kind === NodeKind.Ident) {
-      const local = program.nodeLocals[e.id];
+      const local = program.nodeLocals[e.id]
       if (local === null || !this.declaredInPass(local)) {
-        return true;
+        return true
       }
       // A `const` element of an array older than the pass is as old as a read of it.
-      let i = 0;
+      let i = 0
       while (i < this.elementLocals.length) {
         if (this.elementLocals[i] === local) {
-          return this.isOld(this.elementSources[i]);
+          return this.isOld(this.elementSources[i])
         }
-        i = i + 1;
+        i = i + 1
       }
-      return false;
+      return false
     }
     if (e.kind === NodeKind.Member) {
-      return true;
+      return true
     }
     if (e.kind === NodeKind.Index) {
       // An element of a listing's element (`rows[i][j]`) is as new as the listing.
-      const holder = unwrapParens(e.children[0]);
-      if (
-        this.isPassListing(holder) ||
-        (holder.kind === NodeKind.Index && !this.isOld(holder))
-      ) {
-        return false;
+      const holder = unwrapParens(e.children[0])
+      if (this.isPassListing(holder) || (holder.kind === NodeKind.Index && !this.isOld(holder))) {
+        return false
       }
-      return (
-        !storesInlineElements(program, this.table, e.children[0]) ||
-        this.isOld(e.children[0])
-      );
+      return !storesInlineElements(program, this.table, e.children[0]) || this.isOld(e.children[0])
     }
     if (e.kind === NodeKind.Conditional) {
-      return this.isOld(e.children[1]) && this.isOld(e.children[2]);
+      return this.isOld(e.children[1]) && this.isOld(e.children[2])
     }
     // WP32: `m.get(k) ?? d` is a value read out of the map, or `d`. A
     // `T | null` on the left is either operand, as a ternary's arms are: a
     // fresh object there is as new as it would be on its own.
     if (e.kind === NodeKind.Binary && e.text === "??") {
       if (!coalescesMaybe(program, this.table, e)) {
-        return this.isOld(e.children[0]) && this.isOld(e.children[1]);
+        return this.isOld(e.children[0]) && this.isOld(e.children[1])
       }
-      return this.isOld(e.children[1]);
+      return this.isOld(e.children[1])
     }
     // A call that answers a `Result` in a register (WP17) is boxed by this
     // function, in the pass, however little its callee allocates (#899).
     if (e.kind === NodeKind.Call && !this.answersInRegister(e)) {
-      const callee = program.nodeCallees[e.id];
-      const g: FunctionFacts | null =
-        callee === null ? null : this.facts.get(callee.name);
-      return g !== null && !g.allocates;
+      const callee = program.nodeCallees[e.id]
+      const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
+      return g !== null && !g.allocates
     }
-    return false;
+    return false
   }
 
   /** `expr` calls a function that answers a `Result` in a register, which the caller boxes (WP17). */
   answersInRegister(expr: Node): boolean {
-    const e = unwrapParens(expr);
-    const callee: FunctionSig | null =
-      e.kind === NodeKind.Call ? this.unit.program.nodeCallees[e.id] : null;
-    return (
-      callee !== null &&
-      this.table.passesResultByValue(
-        callee.returnType,
-        callee.resultAbi(this.table),
-      )
-    );
+    const e = unwrapParens(expr)
+    const callee: FunctionSig | null = e.kind === NodeKind.Call ? this.unit.program.nodeCallees[e.id] : null
+    return callee !== null && this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
   }
 
   /** A call of `callee` in the pass, at `node`. */
   visitCallee(callee: FunctionSig, node: Node): void {
-    const g = this.facts.get(callee.name);
+    const g = this.facts.get(callee.name)
     if (g === null) {
-      this.refuse(LOOP_UNSEEN, node, callee.sourceName);
-      return;
+      this.refuse(LOOP_UNSEEN, node, callee.sourceName)
+      return
     }
     if (g.allocEscapes) {
-      this.refuse(LOOP_CALLEE_STORES, node, callee.sourceName);
+      this.refuse(LOOP_CALLEE_STORES, node, callee.sourceName)
     }
     if (g.netAllocates) {
-      this.allocates = true;
+      this.allocates = true
     }
     // A task runs, and its answer is stored, when its scope joins: after this
     // block has released, for a scope the block did not declare. A pass may
@@ -2712,26 +2450,19 @@ class PassWalk {
     // block's own `using` declares ahead of its last `arena()` joins after
     // that release as well, and is held to the pass's rule.
     if (isSpawnEntry(callee) && node.children[0].kind === NodeKind.Member) {
-      const receiver = unwrapParens(node.children[0].children[0]);
+      const receiver = unwrapParens(node.children[0].children[0])
       const local: Local | null =
-        receiver.kind === NodeKind.Ident
-          ? this.unit.program.nodeLocals[receiver.id]
-          : null;
+        receiver.kind === NodeKind.Ident ? this.unit.program.nodeLocals[receiver.id] : null
       if (local === null || !this.declaredInPass(local)) {
-        const args = node.children[1].children;
-        let handsNew =
-          this.block && (local === null || !holdsLocal(this.outer, local));
-        let i = 0;
+        const args = node.children[1].children
+        let handsNew = this.block && (local === null || !holdsLocal(this.outer, local))
+        let i = 0
         while (!handsNew && i < args.length) {
-          handsNew = !this.isOld(args[i]);
-          i = i + 1;
+          handsNew = !this.isOld(args[i])
+          i = i + 1
         }
         if (handsNew) {
-          this.refuse(
-            BLOCK_SPAWN,
-            node,
-            receiver.kind === NodeKind.Ident ? receiver.text : "",
-          );
+          this.refuse(BLOCK_SPAWN, node, receiver.kind === NodeKind.Ident ? receiver.text : "")
         }
       }
     }
@@ -2742,45 +2473,33 @@ class PassWalk {
    * `stderr`: fine for an array this pass made, a leak into any other.
    */
   visitPush(call: Node, grown: Node): void {
-    const program = this.unit.program;
-    const receiver = unwrapParens(grown);
-    const local: Local | null =
-      receiver.kind === NodeKind.Ident ? program.nodeLocals[receiver.id] : null;
-    if (
-      local !== null &&
-      !local.mutable &&
-      this.declaredInPass(local) &&
-      this.freshArray(local)
-    ) {
-      return;
+    const program = this.unit.program
+    const receiver = unwrapParens(grown)
+    const local: Local | null = receiver.kind === NodeKind.Ident ? program.nodeLocals[receiver.id] : null
+    if (local !== null && !local.mutable && this.declaredInPass(local) && this.freshArray(local)) {
+      return
     }
-    this.refuse(
-      LOOP_OUTER_PUSH,
-      call,
-      receiver.kind === NodeKind.Ident ? receiver.text : "",
-    );
+    this.refuse(LOOP_OUTER_PUSH, call, receiver.kind === NodeKind.Ident ? receiver.text : "")
   }
 
   /** The body declares `local` with a fresh array: a literal or `new Array`. */
   freshArray(local: Local): boolean {
-    return this.initialiserIsFresh(this.scope.body, local);
+    return this.initialiserIsFresh(this.scope.body, local)
   }
 
   initialiserIsFresh(node: Node, local: Local): boolean {
     const declared: Local | null =
-      node.kind === NodeKind.VarDecl
-        ? this.unit.program.nodeLocals[node.id]
-        : null;
+      node.kind === NodeKind.VarDecl ? this.unit.program.nodeLocals[node.id] : null
     if (declared !== null && declared === local) {
-      const init = unwrapParens(node.children[2]);
-      return init.kind === NodeKind.Array || init.kind === NodeKind.New;
+      const init = unwrapParens(node.children[2])
+      return init.kind === NodeKind.Array || init.kind === NodeKind.New
     }
     for (const child of node.children) {
       if (this.initialiserIsFresh(child, local)) {
-        return true;
+        return true
       }
     }
-    return false;
+    return false
   }
 
   /**
@@ -2789,122 +2508,92 @@ class PassWalk {
    * use of it can be.
    */
   visit(node: Node): void {
-    const program = this.unit.program;
+    const program = this.unit.program
     if (node.kind === NodeKind.Arrow) {
-      return;
+      return
     }
     if (node.kind === NodeKind.VarDecl) {
-      const local = program.nodeLocals[node.id];
+      const local = program.nodeLocals[node.id]
       if (local !== null) {
-        this.locals.push(local);
+        this.locals.push(local)
         if (this.isPassListing(node.children[2])) {
-          this.listingLocals.push(local);
+          this.listingLocals.push(local)
         }
       }
     } else if (node.kind === NodeKind.ForOf) {
-      const variable =
-        program.nodeLocals[node.children[0].children[0].children[0].id];
+      const variable = program.nodeLocals[node.children[0].children[0].children[0].id]
       // A string walk's variable is a fresh copy of each code point, not an
       // element of the string, so it is the pass's own allocation.
-      if (
-        variable !== null &&
-        !variable.mutable &&
-        program.nodeTypes[node.children[1].id] !== T_STRING
-      ) {
-        this.elementLocals.push(variable);
-        this.elementSources.push(node.children[1]);
+      if (variable !== null && !variable.mutable && program.nodeTypes[node.children[1].id] !== T_STRING) {
+        this.elementLocals.push(variable)
+        this.elementSources.push(node.children[1])
       }
     }
     if (node.kind === NodeKind.Call) {
-      const callee = program.nodeCallees[node.id];
+      const callee = program.nodeCallees[node.id]
       if (callee !== null) {
-        this.visitCallee(callee, node);
+        this.visitCallee(callee, node)
       } else if (isPushCall(program, this.table, node)) {
-        this.visitPush(node, node.children[0].children[0]);
+        this.visitPush(node, node.children[0].children[0])
       } else if (isSpawnPipedArity(builtinNameOf(program, node), node)) {
-        this.visitPush(node, node.children[1].children[2]);
-        this.visitPush(node, node.children[1].children[3]);
+        this.visitPush(node, node.children[1].children[2])
+        this.visitPush(node, node.children[1].children[3])
       } else if (resultMethodName(program, this.table, node) === "orReturn") {
         // A block's release follows the packing of a register `Result`, whose
         // payloads are numbers; a pass's release does not wait for anything.
         if (!this.block || !this.returnsByValue) {
-          this.scope.handsBack = true;
-          this.refuse(LOOP_RETURN, node, "");
+          this.scope.handsBack = true
+          this.refuse(LOOP_RETURN, node, "")
         }
       }
     } else if (node.kind === NodeKind.New) {
-      const ctor = constructorOf(
-        program,
-        this.table,
-        intrinsicType(program, node),
-      );
+      const ctor = constructorOf(program, this.table, intrinsicType(program, node))
       if (ctor !== null) {
-        this.visitCallee(ctor, node);
+        this.visitCallee(ctor, node)
       } else if (noCtorInitializerAllocates(program, this.table, node)) {
         // The initializers' allocation is stored into the object, which a
         // field read (`isOld`) hands out of the pass unseen.
-        this.allocates = true;
-        this.refuse(LOOP_STORED, node, "");
+        this.allocates = true
+        this.refuse(LOOP_STORED, node, "")
       }
-    } else if (
-      node.kind === NodeKind.Binary &&
-      isAssignmentOperator(node.text)
-    ) {
-      const target = unwrapParens(node.children[0]);
-      const local: Local | null =
-        target.kind === NodeKind.Ident ? program.nodeLocals[target.id] : null;
+    } else if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
+      const target = unwrapParens(node.children[0])
+      const local: Local | null = target.kind === NodeKind.Ident ? program.nodeLocals[target.id] : null
       if (
         local !== null &&
         !this.declaredInPass(local) &&
         !isScalarArgument(this.table, local.type) &&
         (node.text !== "=" || !this.isOld(node.children[1]))
       ) {
-        this.refuse(LOOP_OUTER_LOCAL, node, local.name);
+        this.refuse(LOOP_OUTER_LOCAL, node, local.name)
       }
-      if (
-        local !== null &&
-        this.declaredInPass(local) &&
-        this.isPassListing(node.children[1])
-      ) {
-        this.listingLocals.push(local);
+      if (local !== null && this.declaredInPass(local) && this.isPassListing(node.children[1])) {
+        this.listingLocals.push(local)
       }
-      if (
-        this.block &&
-        (target.kind === NodeKind.Member || target.kind === NodeKind.Index)
-      ) {
-        const type = program.nodeTypes[target.id];
+      if (this.block && (target.kind === NodeKind.Member || target.kind === NodeKind.Index)) {
+        const type = program.nodeTypes[target.id]
         if (
           !(type >= 0 && isScalarArgument(this.table, type)) &&
           (node.text !== "=" || !this.isOld(node.children[1]))
         ) {
-          this.refuse(
-            target.kind === NodeKind.Member ? BLOCK_FIELD : BLOCK_ELEMENT,
-            node,
-            "",
-          );
+          this.refuse(target.kind === NodeKind.Member ? BLOCK_FIELD : BLOCK_ELEMENT, node, "")
         }
       }
     } else if (node.kind === NodeKind.Return) {
-      const value = node.children[0];
+      const value = node.children[0]
       // A block hands back nothing through a `void` call. A function that
       // answers a `Result` in a register packs every `return` value before
       // the release (`emitReturnValue`), whatever its form: `f()`,
       // `c ? f() : g()` or `a ?? f()` from a pass, as from a block. The
       // caller's box `isOld` counts as new is read out before the release.
-      const handsNothing =
-        this.returnsByValue ||
-        (this.block && program.nodeTypes[value.id] === T_VOID);
-      if (
-        value.kind !== NodeKind.Empty &&
-        !handsNothing &&
-        !this.isOld(value)
-      ) {
-        this.scope.handsBack = true;
-        this.refuse(LOOP_RETURN, node, "");
+      const handsNothing = this.returnsByValue || (this.block && program.nodeTypes[value.id] === T_VOID)
+      if (value.kind !== NodeKind.Empty && !handsNothing && !this.isOld(value)) {
+        this.scope.handsBack = true
+        this.refuse(LOOP_RETURN, node, "")
       }
     }
     for (const child of node.children) {
-      this.visit(child);
+      this.visit(child)
     }
   }
 }
@@ -2912,23 +2601,22 @@ class PassWalk {
 /** The statement a loop runs on every pass. */
 const loopBody = (loop: Node): Node => {
   if (loop.kind === NodeKind.While) {
-    return loop.children[1];
+    return loop.children[1]
   }
   if (loop.kind === NodeKind.Do) {
-    return loop.children[0];
+    return loop.children[0]
   }
-  return loop.kind === NodeKind.For ? loop.children[3] : loop.children[2];
-};
+  return loop.kind === NodeKind.For ? loop.children[3] : loop.children[2]
+}
 
-const within = (outer: Node, node: Node): boolean =>
-  node.start >= outer.start && node.end <= outer.end;
+const within = (outer: Node, node: Node): boolean => node.start >= outer.start && node.end <= outer.end
 
 /** A `for`, `for...of`, `while` or `do...while`: a statement that can have a pass scope. */
 export const isLoopKind = (node: Node): boolean =>
   node.kind === NodeKind.For ||
   node.kind === NodeKind.ForOf ||
   node.kind === NodeKind.While ||
-  node.kind === NodeKind.Do;
+  node.kind === NodeKind.Do
 
 /**
  * Decide the per-pass scope of every loop in `sig`, into `f.loopScopes`, once
@@ -2939,9 +2627,9 @@ export const decideLoopScopes = (
   table: TypeTable,
   sig: FunctionSig,
   f: FunctionFacts,
-  facts: FactsTable,
+  facts: FactsTable
 ): void => {
-  const body = sig.body();
+  const body = sig.body()
   // A function that allocates nothing, itself or through a callee, has no
   // pass to reclaim and no loop the arena-loop diagnostic could name.
   if (body !== null && f.allocates) {
@@ -2951,10 +2639,10 @@ export const decideLoopScopes = (
       f,
       facts,
       table.passesResultByValue(sig.returnType, sig.resultAbi(table)),
-      body,
-    );
+      body
+    )
   }
-};
+}
 
 /**
  * Every loop under `node`, found through statements alone: a loop is a
@@ -2967,14 +2655,14 @@ const collectLoopScopes = (
   f: FunctionFacts,
   facts: FactsTable,
   returnsByValue: boolean,
-  node: Node,
+  node: Node
 ): void => {
-  const kind = node.kind;
+  const kind = node.kind
   if (isLoopKind(node)) {
-    const scope = new LoopScope(node, loopBody(node));
-    decidePass(unit, table, f, facts, returnsByValue, scope);
-    f.loopScopes.push(scope);
-    collectLoopScopes(unit, table, f, facts, returnsByValue, scope.body);
+    const scope = new LoopScope(node, loopBody(node))
+    decidePass(unit, table, f, facts, returnsByValue, scope)
+    f.loopScopes.push(scope)
+    collectLoopScopes(unit, table, f, facts, returnsByValue, scope.body)
   } else if (
     kind === NodeKind.Block ||
     kind === NodeKind.Labeled ||
@@ -2984,13 +2672,13 @@ const collectLoopScopes = (
     kind === NodeKind.Default
   ) {
     for (const child of node.children) {
-      collectLoopScopes(unit, table, f, facts, returnsByValue, child);
+      collectLoopScopes(unit, table, f, facts, returnsByValue, child)
     }
   } else if (kind === NodeKind.If) {
-    collectLoopScopes(unit, table, f, facts, returnsByValue, node.children[1]);
-    collectLoopScopes(unit, table, f, facts, returnsByValue, node.children[2]);
+    collectLoopScopes(unit, table, f, facts, returnsByValue, node.children[1])
+    collectLoopScopes(unit, table, f, facts, returnsByValue, node.children[2])
   }
-};
+}
 
 const decidePass = (
   unit: AnalysisUnit,
@@ -2998,30 +2686,30 @@ const decidePass = (
   f: FunctionFacts,
   facts: FactsTable,
   returnsByValue: boolean,
-  scope: LoopScope,
+  scope: LoopScope
 ): void => {
-  const walk = new PassWalk(unit, table, facts, scope);
-  walk.returnsByValue = returnsByValue;
+  const walk = new PassWalk(unit, table, facts, scope)
+  walk.returnsByValue = returnsByValue
   if (f.managesArena) {
-    walk.refuse(LOOP_CONTROL, null, "");
-    return;
+    walk.refuse(LOOP_CONTROL, null, "")
+    return
   }
-  const body = scope.body;
+  const body = scope.body
   for (const node of f.escapingNodes) {
     if (within(body, node)) {
-      walk.refuse(LOOP_STORED, node, "");
+      walk.refuse(LOOP_STORED, node, "")
     }
   }
   for (const node of f.arenaNodes) {
     if (within(body, node)) {
-      walk.allocates = true;
+      walk.allocates = true
     }
   }
-  walk.visit(body);
-  walk.refuseCarriedStores(f, body.start, body.end);
-  scope.allocates = walk.allocates;
-  scope.scoped = scope.why === LOOP_NOTHING && walk.allocates;
-};
+  walk.visit(body)
+  walk.refuseCarriedStores(f, body.start, body.end)
+  scope.allocates = walk.allocates
+  scope.scoped = scope.why === LOOP_NOTHING && walk.allocates
+}
 
 /**
  * Whether `body` allocates, read off the facts without the walk: an
@@ -3036,112 +2724,92 @@ const passCallsAllocate = (
   table: TypeTable,
   f: FunctionFacts,
   facts: FactsTable,
-  body: Node,
+  body: Node
 ): boolean => {
   for (const node of f.arenaNodes) {
     if (within(body, node)) {
-      return true;
+      return true
     }
   }
-  return callsLeaveMemory(unit.program, table, facts, body);
-};
+  return callsLeaveMemory(unit.program, table, facts, body)
+}
 
 /**
  * Whether `node` itself calls a function that leaves memory behind: a call,
  * or a `new` whose constructor does, as `PassWalk.visit` charges them.
  */
-const leavesMemory = (
-  program: CheckedProgram,
-  table: TypeTable,
-  facts: FactsTable,
-  node: Node,
-): boolean => {
-  const callee = calleeAt(program, table, node);
+const leavesMemory = (program: CheckedProgram, table: TypeTable, facts: FactsTable, node: Node): boolean => {
+  const callee = calleeAt(program, table, node)
   if (callee === null) {
-    return false;
+    return false
   }
   // A callee with no facts may allocate, as `PassWalk.visitCallee` refuses it.
-  const g = facts.get(callee.name);
-  return g === null || g.netAllocates;
-};
+  const g = facts.get(callee.name)
+  return g === null || g.netAllocates
+}
 
 /** `node` is a `new` of a class with no constructor whose initializers allocate (`[]`, `new`). */
-const noCtorInitializerAllocates = (
-  program: CheckedProgram,
-  table: TypeTable,
-  node: Node,
-): boolean => {
-  const type = intrinsicType(program, node);
+const noCtorInitializerAllocates = (program: CheckedProgram, table: TypeTable, node: Node): boolean => {
+  const type = intrinsicType(program, node)
   if (node.kind !== NodeKind.New || type < 0 || !table.isStruct(type)) {
-    return false;
+    return false
   }
-  const info = program.struct(table.nameOf(type));
-  return (
-    info !== null && info.ctor === null && info.allocatingInitializer() !== null
-  );
-};
+  const info = program.struct(table.nameOf(type))
+  return info !== null && info.ctor === null && info.allocatingInitializer() !== null
+}
 
 /** The function `node` itself runs: a call's callee, or a `new`'s constructor; null for anything else. */
-const calleeAt = (
-  program: CheckedProgram,
-  table: TypeTable,
-  node: Node,
-): FunctionSig | null => {
+const calleeAt = (program: CheckedProgram, table: TypeTable, node: Node): FunctionSig | null => {
   if (node.kind === NodeKind.Call) {
-    return program.nodeCallees[node.id];
+    return program.nodeCallees[node.id]
   }
   if (node.kind === NodeKind.New) {
-    return constructorOf(program, table, intrinsicType(program, node));
+    return constructorOf(program, table, intrinsicType(program, node))
   }
-  return null;
-};
+  return null
+}
 
 /** A call or `new` under `node` that leaves memory behind. An arrow's body is another function's. */
 const callsLeaveMemory = (
   program: CheckedProgram,
   table: TypeTable,
   facts: FactsTable,
-  node: Node,
+  node: Node
 ): boolean => {
   if (node.kind === NodeKind.Arrow) {
-    return false;
+    return false
   }
   if (leavesMemory(program, table, facts, node)) {
-    return true;
+    return true
   }
   for (const child of node.children) {
     if (callsLeaveMemory(program, table, facts, child)) {
-      return true;
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 /**
  * A call or `new` under `node` into a function this analysis has no facts
  * for, which `PassWalk.visitCallee` refuses without counting it as
  * allocating. An arrow's body is another function's.
  */
-const callsUnseen = (
-  program: CheckedProgram,
-  table: TypeTable,
-  facts: FactsTable,
-  node: Node,
-): boolean => {
+const callsUnseen = (program: CheckedProgram, table: TypeTable, facts: FactsTable, node: Node): boolean => {
   if (node.kind === NodeKind.Arrow) {
-    return false;
+    return false
   }
-  const callee = calleeAt(program, table, node);
+  const callee = calleeAt(program, table, node)
   if (callee !== null && facts.get(callee.name) === null) {
-    return true;
+    return true
   }
   for (const child of node.children) {
     if (callsUnseen(program, table, facts, child)) {
-      return true;
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 // ---- `using a = arena()` ------------------------------------------------------------------
 //
@@ -3170,15 +2838,15 @@ const callsUnseen = (
 /** Whether `stmt` is a `using` declaration that opens an arena: one of its initialisers is `arena()`. */
 export const isArenaUsing = (program: CheckedProgram, stmt: Node): boolean => {
   if (stmt.kind !== NodeKind.Var || (stmt.flags & FLAG_USING) === 0) {
-    return false;
+    return false
   }
   for (const decl of stmt.children[0].children) {
     if (isArenaCall(program, unwrapParens(decl.children[2]))) {
-      return true;
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 /**
  * Decide the block that `using` (statement `from` of `block`) opens: the
@@ -3193,53 +2861,46 @@ const decideArenaBlock = (
   sig: FunctionSig,
   f: FunctionFacts,
   block: Node,
-  from: i32,
+  from: i32
 ): LoopScope => {
-  const scope = new LoopScope(block, block);
-  const walk = new PassWalk(unit, table, facts, scope);
-  walk.block = true;
-  walk.returnsByValue = table.passesResultByValue(
-    sig.returnType,
-    sig.resultAbi(table),
-  );
+  const scope = new LoopScope(block, block)
+  const walk = new PassWalk(unit, table, facts, scope)
+  walk.block = true
+  walk.returnsByValue = table.passesResultByValue(sig.returnType, sig.resultAbi(table))
   // Every declarator ahead of the statement's last `arena()` is disposed after
   // that arena releases: in `using a = arena(), s = scope(), b = arena()`, `b`
   // releases before `s` joins.
-  const decls = block.children[from].children[0].children;
-  let last = 0;
-  let d = 0;
+  const decls = block.children[from].children[0].children
+  let last = 0
+  let d = 0
   while (d < decls.length) {
     if (isArenaCall(unit.program, unwrapParens(decls[d].children[2]))) {
-      last = d;
+      last = d
     }
-    d = d + 1;
+    d = d + 1
   }
-  d = 0;
+  d = 0
   while (d < last && d < decls.length) {
-    const local = unit.program.nodeLocals[decls[d].id];
+    const local = unit.program.nodeLocals[decls[d].id]
     if (local !== null) {
-      walk.outer.push(local);
+      walk.outer.push(local)
     }
-    d = d + 1;
+    d = d + 1
   }
-  let i = from;
+  let i = from
   while (i < block.children.length) {
-    walk.visit(block.children[i]);
-    i = i + 1;
+    walk.visit(block.children[i])
+    i = i + 1
   }
-  const start = block.children[from].start;
+  const start = block.children[from].start
   for (const node of f.escapingNodes) {
-    if (
-      node.start >= start &&
-      node.end <= block.end &&
-      !initialisesUsing(unit, node)
-    ) {
-      walk.refuse(LOOP_STORED, node, "");
+    if (node.start >= start && node.end <= block.end && !initialisesUsing(unit, node)) {
+      walk.refuse(LOOP_STORED, node, "")
     }
   }
-  walk.refuseCarriedStores(f, start, block.end);
-  return scope;
-};
+  walk.refuseCarriedStores(f, start, block.end)
+  return scope
+}
 
 /**
  * `node` initialises a declarator of a `using` statement. Inside a block that
@@ -3249,131 +2910,114 @@ const decideArenaBlock = (
  * ahead of a `return`'s release on that edge (`emitScopeJoins`).
  */
 const initialisesUsing = (unit: AnalysisUnit, node: Node): boolean => {
-  let at = node;
-  let parent = unit.parents.parentOf(at);
+  let at = node
+  let parent = unit.parents.parentOf(at)
   while (parent !== null && parent.kind === NodeKind.Paren) {
-    at = parent;
-    parent = unit.parents.parentOf(at);
+    at = parent
+    parent = unit.parents.parentOf(at)
   }
-  if (
-    parent === null ||
-    parent.kind !== NodeKind.VarDecl ||
-    parent.children[2] !== at
-  ) {
-    return false;
+  if (parent === null || parent.kind !== NodeKind.VarDecl || parent.children[2] !== at) {
+    return false
   }
-  const list = unit.parents.parentOf(parent);
-  const stmt: Node | null = list === null ? null : unit.parents.parentOf(list);
-  return (
-    stmt !== null &&
-    stmt.kind === NodeKind.Var &&
-    (stmt.flags & FLAG_USING) !== 0
-  );
-};
+  const list = unit.parents.parentOf(parent)
+  const stmt: Node | null = list === null ? null : unit.parents.parentOf(list)
+  return stmt !== null && stmt.kind === NodeKind.Var && (stmt.flags & FLAG_USING) !== 0
+}
 
 /**
  * The text of `node` as the program wrote it, quoted as code: in double
  * backticks when it holds one itself, which a template literal does.
  */
 const sourceText = (unit: AnalysisUnit, node: Node): string => {
-  const text = unit.program.source.text.substring(node.start, node.end);
-  return text.indexOf("`") >= 0 ? `\`\` ${text} \`\`` : `\`${text}\``;
-};
+  const text = unit.program.source.text.substring(node.start, node.end)
+  return text.indexOf("`") >= 0 ? `\`\` ${text} \`\`` : `\`${text}\``
+}
 
 /** Why the block that `using` opens is refused, in words, or `""` when it passes. */
-const arenaBlockMessage = (
-  unit: AnalysisUnit,
-  scope: LoopScope,
-  using: Node,
-): string => {
-  const source = unit.program.source;
-  const block = `the \`using arena()\` block at ${source.lineOf(using.start)}:${source.columnOf(using.start)}`;
-  const at = scope.at;
-  const why = scope.why;
+const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): string => {
+  const source = unit.program.source
+  const block = `the \`using arena()\` block at ${source.lineOf(using.start)}:${source.columnOf(using.start)}`
+  const at = scope.at
+  const why = scope.why
   if (at === null || why === LOOP_NOTHING) {
-    return "";
+    return ""
   }
-  const value =
-    at.kind === NodeKind.Binary
-      ? sourceText(unit, at.children[1])
-      : sourceText(unit, at);
-  const inside = `${value} may be allocated inside ${block}`;
+  const value = at.kind === NodeKind.Binary ? sourceText(unit, at.children[1]) : sourceText(unit, at)
+  const inside = `${value} may be allocated inside ${block}`
   if (why === LOOP_OUTER_LOCAL) {
     return (
       `${inside} and is assigned to \`${scope.name}\`, which is declared outside the block: the block releases ` +
       "what it allocated when it ends, and the local would outlive it pointing into freed memory"
-    );
+    )
   }
   if (why === BLOCK_FIELD) {
     return (
       `${inside} and is stored into a field of ${sourceText(unit, at.children[0].children[0])}: the block ` +
       "releases what it allocated when it ends, and nothing proves the object it is stored into ends with it " +
       "(allocate what must outlive the block before the block opens)"
-    );
+    )
   }
   if (why === BLOCK_ELEMENT) {
     return (
       `${inside} and is stored into an element of ${sourceText(unit, at.children[0].children[0])}: the block ` +
       "releases what it allocated when it ends, and nothing proves the array it is stored into ends with it " +
       "(allocate what must outlive the block before the block opens)"
-    );
+    )
   }
   if (why === LOOP_STORED) {
     return (
       `${inside} and is stored into memory — handed to a callee that keeps it, or held by an object or an array — ` +
       "where this analysis stops following it, so nothing proves it is gone when the block releases"
-    );
+    )
   }
   if (why === LOOP_OUTER_PUSH) {
-    const array = scope.name.length > 0 ? `\`${scope.name}\`` : "an array";
+    const array = scope.name.length > 0 ? `\`${scope.name}\`` : "an array"
     return (
       `${value} grows ${array} inside ${block}, and the array is older than the block: a \`push\` moves ` +
       "the array's storage into the arena, which the block releases when it ends (push only onto a `const` the block " +
       "binds to a fresh array)"
-    );
+    )
   }
   if (why === LOOP_RETURN) {
-    const how = at.kind === NodeKind.Return ? "`return`" : "`orReturn()`";
-    const handed =
-      at.kind === NodeKind.Return ? sourceText(unit, at.children[0]) : value;
+    const how = at.kind === NodeKind.Return ? "`return`" : "`orReturn()`"
+    const handed = at.kind === NodeKind.Return ? sourceText(unit, at.children[0]) : value
     return (
       `${handed} may be allocated inside ${block} and is handed back by ${how}: the block releases what it ` +
       "allocated before the function returns, so the caller would be handed freed memory"
-    );
+    )
   }
   if (why === LOOP_CALLEE_STORES) {
     const stores =
       `\`${scope.name}\` is called inside ${block} and stores an allocation into memory, where this analysis stops ` +
-      "following it: what it stores may be the block's and outlive the release";
+      "following it: what it stores may be the block's and outlive the release"
     // A map whose body answers arrays stores each one into its result, as a
     // loop that pushes arrays would; one that answers numbers or strings is
     // followed (`storedIntoChunkDst`) and may stay in the block. A `spawn`
     // that stores its task's array gets the plain message.
-    const callee: FunctionSig | null =
-      at.kind === NodeKind.Call ? unit.program.nodeCallees[at.id] : null;
+    const callee: FunctionSig | null = at.kind === NodeKind.Call ? unit.program.nodeCallees[at.id] : null
     if (callee !== null && isMapEntry(callee)) {
       return (
         stores +
         " (a map whose body answers arrays stores each one into its result, which the block cannot follow: run that map " +
         "outside the block, or answer numbers or strings, which a map inside a block may)"
-      );
+      )
     }
-    return stores;
+    return stores
   }
   if (why === LOOP_UNSEEN) {
     return (
       `\`${scope.name}\` is called inside ${block}, and this analysis cannot see what it does with memory, so ` +
       "nothing proves that what the block allocated is gone when it releases"
-    );
+    )
   }
   if (why === BLOCK_SPAWN) {
     return (
       `${value} files a task on \`${scope.name}\` inside ${block}, and that scope is declared outside the block: ` +
       "the task runs, and its answer is stored, when the scope joins, after the block has released what it allocated"
-    );
+    )
   }
-  return "";
-};
+  return ""
+}
 
 /**
  * Every `using a = arena()` block of `sig`'s body under `node`, refused or
@@ -3386,30 +3030,30 @@ const findArenaBlocks = (
   sig: FunctionSig,
   f: FunctionFacts,
   node: Node,
-  out: ArenaFinding[],
+  out: ArenaFinding[]
 ): void => {
   if (node.kind === NodeKind.Arrow) {
-    return;
+    return
   }
   if (node.kind === NodeKind.Block) {
-    let i = 0;
+    let i = 0
     while (i < node.children.length) {
-      const stmt = node.children[i];
+      const stmt = node.children[i]
       if (isArenaUsing(unit.program, stmt)) {
-        const scope = decideArenaBlock(unit, table, facts, sig, f, node, i);
-        const message = arenaBlockMessage(unit, scope, stmt);
-        const at = scope.at;
+        const scope = decideArenaBlock(unit, table, facts, sig, f, node, i)
+        const message = arenaBlockMessage(unit, scope, stmt)
+        const at = scope.at
         if (at !== null && message.length > 0) {
-          out.push(new ArenaFinding(at, message));
+          out.push(new ArenaFinding(at, message))
         }
       }
-      i = i + 1;
+      i = i + 1
     }
   }
   for (const child of node.children) {
-    findArenaBlocks(unit, table, facts, sig, f, child, out);
+    findArenaBlocks(unit, table, facts, sig, f, child, out)
   }
-};
+}
 
 /**
  * The refusals of every `using a = arena()` block in one module, judged once
@@ -3420,30 +3064,30 @@ const findArenaBlocks = (
 export const arenaBlockFindings = (
   unit: AnalysisUnit,
   table: TypeTable,
-  facts: FactsTable,
+  facts: FactsTable
 ): ArenaFinding[] => {
-  const out: ArenaFinding[] = [];
-  const program = unit.program;
+  const out: ArenaFinding[] = []
+  const program = unit.program
   if (program.source.text.indexOf("arena") < 0) {
-    return out;
+    return out
   }
   for (const sig of program.functions) {
-    const body = sig.body();
-    const f = facts.get(sig.name);
+    const body = sig.body()
+    const f = facts.get(sig.name)
     if (body === null || f === null || !sig.definedIn(program.source)) {
-      continue;
+      continue
     }
-    const instance = sig.instance;
+    const instance = sig.instance
     if (instance !== null) {
-      program.enterInstance(instance);
+      program.enterInstance(instance)
     }
-    findArenaBlocks(unit, table, facts, sig, f, body, out);
+    findArenaBlocks(unit, table, facts, sig, f, body, out)
     if (instance !== null) {
-      program.leaveInstance();
+      program.leaveInstance()
     }
   }
-  return out;
-};
+  return out
+}
 
 // ---- The arena-loop diagnostic ------------------------------------------------------------
 //
@@ -3456,12 +3100,12 @@ export const arenaBlockFindings = (
 
 /** One arena-loop warning: where it goes, and what it says. */
 export class ArenaFinding {
-  node: Node;
-  message: string;
+  node: Node
+  message: string
 
   constructor(node: Node, message: string) {
-    this.node = node;
-    this.message = message;
+    this.node = node
+    this.message = message
   }
 }
 
@@ -3481,17 +3125,14 @@ export class ArenaFinding {
  * could release that pass, so there is no rewrite to name. A generic instantiation is not
  * walked, so that a template instantiated twice warns once, at its template.
  */
-export const arenaLoopFindings = (
-  unit: AnalysisUnit,
-  facts: FactsTable,
-): ArenaFinding[] => {
-  const out: ArenaFinding[] = [];
+export const arenaLoopFindings = (unit: AnalysisUnit, facts: FactsTable): ArenaFinding[] => {
+  const out: ArenaFinding[] = []
   for (const sig of unit.program.functions) {
     if (!sig.definedIn(unit.program.source) || sig.instance !== null) {
-      continue;
+      continue
     }
-    const f = facts.get(sig.name);
-    const body = sig.body();
+    const f = facts.get(sig.name)
+    const body = sig.body()
     if (
       f === null ||
       body === null ||
@@ -3499,15 +3140,15 @@ export const arenaLoopFindings = (
       f.managesArena ||
       calleeWhere(facts, f, CALLEE_GARBAGE) === null
     ) {
-      continue;
+      continue
     }
-    const reason = noScopeReason(unit, facts, f);
+    const reason = noScopeReason(unit, facts, f)
     if (reason.length > 0) {
-      findArenaLoops(unit, facts, f, reason, body, null, false, false, out);
+      findArenaLoops(unit, facts, f, reason, body, null, false, false, out)
     }
   }
-  return out;
-};
+  return out
+}
 
 /**
  * `loop` is the innermost loop around `node` and `reclaimed` says whether a
@@ -3523,206 +3164,156 @@ const findArenaLoops = (
   loop: LoopScope | null,
   reclaimed: boolean,
   head: boolean,
-  out: ArenaFinding[],
+  out: ArenaFinding[]
 ): void => {
   if (node.kind === NodeKind.Arrow) {
-    return;
+    return
   }
-  if (
-    loop !== null &&
-    !reclaimed &&
-    !loop.handsBack &&
-    node.kind === NodeKind.Call
-  ) {
-    const callee = unit.program.nodeCallees[node.id];
-    const g: FunctionFacts | null =
-      callee === null ? null : facts.get(callee.name);
+  if (loop !== null && !reclaimed && !loop.handsBack && node.kind === NodeKind.Call) {
+    const callee = unit.program.nodeCallees[node.id]
+    const g: FunctionFacts | null = callee === null ? null : facts.get(callee.name)
     const why = head
       ? "the call is in the loop's condition or update, which run outside the scope each pass takes"
-      : passReason(unit, loop);
-    if (
-      callee !== null &&
-      g !== null &&
-      leavesGarbage(g) &&
-      diesWithPass(f, g, node) &&
-      why.length > 0
-    ) {
+      : passReason(unit, loop)
+    if (callee !== null && g !== null && leavesGarbage(g) && diesWithPass(f, g, node) && why.length > 0) {
       // One refusal often stops both scopes; it is named once.
       const fn =
         why === reason
           ? `and neither can \`${f.sourceName}\` when it returns`
-          : `and \`${f.sourceName}\` cannot release it when it returns because ${reason}`;
+          : `and \`${f.sourceName}\` cannot release it when it returns because ${reason}`
       out.push(
         new ArenaFinding(
           node.children[0],
           `\`${callee.sourceName}\` leaves arena memory behind on every pass of this loop, which cannot release it ` +
             `after each pass because ${why}, ${fn}, so all of it lives as long as the caller's memory does. Keep ` +
             "what a pass allocates out of locals declared outside the loop and out of memory older than the pass, " +
-            "or open the loop body with `using a = arena()`",
-        ),
-      );
+            "or open the loop body with `using a = arena()`"
+        )
+      )
     }
   }
-  const isLoop = isLoopKind(node);
-  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null;
+  const isLoop = isLoopKind(node)
+  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null
   // What a block allocates after its `using a = arena()` is released when the
   // block ends, on every pass that runs it (`arenaBlockFindings` proved it).
-  let released = reclaimed;
-  let i = 0;
+  let released = reclaimed
+  let i = 0
   while (i < node.children.length) {
-    const child = node.children[i];
-    released =
-      released ||
-      (node.kind === NodeKind.Block && isArenaUsing(unit.program, child));
+    const child = node.children[i]
+    released = released || (node.kind === NodeKind.Block && isArenaUsing(unit.program, child))
     // A `for` initialiser and a `for...of` iterable run once, before the first pass.
-    const once =
-      (node.kind === NodeKind.For && i === 0) ||
-      (node.kind === NodeKind.ForOf && i === 1);
+    const once = (node.kind === NodeKind.For && i === 0) || (node.kind === NodeKind.ForOf && i === 1)
     if (scope === null || once) {
-      findArenaLoops(unit, facts, f, reason, child, loop, released, head, out);
+      findArenaLoops(unit, facts, f, reason, child, loop, released, head, out)
     } else if (child === scope.body) {
-      findArenaLoops(
-        unit,
-        facts,
-        f,
-        reason,
-        child,
-        scope,
-        reclaimed || scope.scoped,
-        false,
-        out,
-      );
+      findArenaLoops(unit, facts, f, reason, child, scope, reclaimed || scope.scoped, false, out)
     } else {
-      findArenaLoops(
-        unit,
-        facts,
-        f,
-        reason,
-        child,
-        scope,
-        reclaimed,
-        scope.scoped,
-        out,
-      );
+      findArenaLoops(unit, facts, f, reason, child, scope, reclaimed, scope.scoped, out)
     }
-    i = i + 1;
+    i = i + 1
   }
-};
+}
 
 export const loopScopeOf = (f: FunctionFacts, loop: Node): LoopScope | null => {
   for (const scope of f.loopScopes) {
     if (scope.loop === loop) {
-      return scope;
+      return scope
     }
   }
-  return null;
-};
+  return null
+}
 
 /** What refused `loop`'s passes their scope, in words for the diagnostic, or `""`. */
 const passReason = (unit: AnalysisUnit, loop: LoopScope): string => {
-  const at = loop.at;
-  const line = at === null ? "" : `${unit.program.source.lineOf(at.start)}`;
-  const why = loop.why;
+  const at = loop.at
+  const line = at === null ? "" : `${unit.program.source.lineOf(at.start)}`
+  const why = loop.why
   if (why === LOOP_STORED) {
-    return `the allocation on line ${line} is stored into memory, where this analysis stops following it`;
+    return `the allocation on line ${line} is stored into memory, where this analysis stops following it`
   }
   if (why === LOOP_CALLEE_STORES) {
-    return `it calls \`${loop.name}\`, which stores an allocation into memory, where this analysis stops following it`;
+    return `it calls \`${loop.name}\`, which stores an allocation into memory, where this analysis stops following it`
   }
   if (why === LOOP_OUTER_LOCAL) {
-    return `line ${line} keeps what the pass allocated in \`${loop.name}\`, which is declared outside the loop`;
+    return `line ${line} keeps what the pass allocated in \`${loop.name}\`, which is declared outside the loop`
   }
   if (why === LOOP_OUTER_PUSH) {
     return loop.name.length > 0
       ? `line ${line} grows \`${loop.name}\`, an array older than the pass`
-      : `line ${line} grows an array older than the pass`;
+      : `line ${line} grows an array older than the pass`
   }
   if (why === LOOP_RETURN) {
-    return `line ${line} returns what the pass allocated`;
+    return `line ${line} returns what the pass allocated`
   }
   if (why === LOOP_UNSEEN) {
-    return `it calls \`${loop.name}\`, whose memory this analysis cannot see`;
+    return `it calls \`${loop.name}\`, whose memory this analysis cannot see`
   }
   if (why === BLOCK_SPAWN) {
-    return `line ${line} hands what the pass allocated to a task of \`${loop.name}\`, which runs when that scope joins, after the pass`;
+    return `line ${line} hands what the pass allocated to a task of \`${loop.name}\`, which runs when that scope joins, after the pass`
   }
-  return "";
-};
+  return ""
+}
 
 /**
  * The call's result is garbage once the pass is over: a number, a `boolean` or
  * nothing, or a pointer that flows `local` and does not escape.
  */
-const diesWithPass = (
-  f: FunctionFacts,
-  g: FunctionFacts,
-  call: Node,
-): boolean => {
+const diesWithPass = (f: FunctionFacts, g: FunctionFacts, call: Node): boolean => {
   if (g.returnsScalar) {
-    return true;
+    return true
   }
   for (const site of f.callSites) {
     if (site.node === call) {
-      return site.flow === FLOW_LOCAL && !site.escapes;
+      return site.flow === FLOW_LOCAL && !site.escapes
     }
   }
-  return false;
-};
+  return false
+}
 
 /**
  * Why `f` has no automatic arena scope, in words for the diagnostic, or `""`
  * when nothing refused it. The order is the rule's, so the reason named is the
  * first one a reader would have to fix.
  */
-const noScopeReason = (
-  unit: AnalysisUnit,
-  facts: FactsTable,
-  f: FunctionFacts,
-): string => {
+const noScopeReason = (unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts): string => {
   if (!f.returnsScalar) {
-    return "it returns a value that is not a number, a boolean, an enum or nothing";
+    return "it returns a value that is not a number, a boolean, an enum or nothing"
   }
   if (!f.contained) {
-    const site = f.escapeSite;
+    const site = f.escapeSite
     if (site !== null) {
-      return `the allocation on line ${unit.program.source.lineOf(site.start)} is stored into memory, where this analysis stops following it`;
+      return `the allocation on line ${unit.program.source.lineOf(site.start)} is stored into memory, where this analysis stops following it`
     }
-    const leaky = calleeWhere(facts, f, CALLEE_ESCAPES);
+    const leaky = calleeWhere(facts, f, CALLEE_ESCAPES)
     if (leaky !== null) {
-      return `it calls \`${leaky.sourceName}\`, which stores an allocation into memory, where this analysis stops following it`;
+      return `it calls \`${leaky.sourceName}\`, which stores an allocation into memory, where this analysis stops following it`
     }
   }
-  return "";
-};
+  return ""
+}
 
 /** What `calleeWhere` looks for. */
-const CALLEE_ESCAPES: i32 = 0;
-const CALLEE_GARBAGE: i32 = 1;
+const CALLEE_ESCAPES: i32 = 0
+const CALLEE_GARBAGE: i32 = 1
 
 /** A callee's allocations are garbage once its result is: it leaves memory behind and lets none of it escape. */
-const leavesGarbage = (g: FunctionFacts): boolean =>
-  g.netAllocates && g.contained;
+const leavesGarbage = (g: FunctionFacts): boolean => g.netAllocates && g.contained
 
 /** The first callee that lets an allocation escape or leaves garbage, by `mode`. */
-const calleeWhere = (
-  facts: FactsTable,
-  f: FunctionFacts,
-  mode: i32,
-): FunctionFacts | null => {
-  let c = 0;
+const calleeWhere = (facts: FactsTable, f: FunctionFacts, mode: i32): FunctionFacts | null => {
+  let c = 0
   while (c < f.callees.size()) {
-    const g = facts.get(f.callees.at(c));
+    const g = facts.get(f.callees.at(c))
     if (
       g !== null &&
-      ((mode === CALLEE_ESCAPES && g.allocEscapes) ||
-        (mode === CALLEE_GARBAGE && leavesGarbage(g)))
+      ((mode === CALLEE_ESCAPES && g.allocEscapes) || (mode === CALLEE_GARBAGE && leavesGarbage(g)))
     ) {
-      return g;
+      return g
     }
-    c = c + 1;
+    c = c + 1
   }
-  return null;
-};
+  return null
+}
 
 /**
  * Where `f`'s `allocLeaks` comes from, when a callee's: `allocLeaks` flows up
@@ -3731,50 +3322,43 @@ const calleeWhere = (
  * back through a recursion names the first callee that has it. Null when no
  * callee of `f` but `f` itself leaks.
  */
-const leakRoot = (
-  facts: FactsTable,
-  f: FunctionFacts,
-): FunctionFacts | null => {
-  const seen: FunctionFacts[] = [f];
-  const root = ownLeak(facts, f, seen);
+const leakRoot = (facts: FactsTable, f: FunctionFacts): FunctionFacts | null => {
+  const seen: FunctionFacts[] = [f]
+  const root = ownLeak(facts, f, seen)
   if (root === null) {
-    return seen.length > 1 ? seen[1] : null;
+    return seen.length > 1 ? seen[1] : null
   }
-  return root === f ? null : root;
-};
+  return root === f ? null : root
+}
 
 /**
  * The first function down `f`'s calls with `allocLeaks` none of whose other
  * callees has it: `f` itself when none does. Null when every callee that has
  * it is in `seen`, the functions already searched, or leads only back there.
  */
-const ownLeak = (
-  facts: FactsTable,
-  f: FunctionFacts,
-  seen: FunctionFacts[],
-): FunctionFacts | null => {
-  let leaksBelow = false;
-  let c = 0;
+const ownLeak = (facts: FactsTable, f: FunctionFacts, seen: FunctionFacts[]): FunctionFacts | null => {
+  let leaksBelow = false
+  let c = 0
   while (c < f.callees.size()) {
-    const g = facts.get(f.callees.at(c));
+    const g = facts.get(f.callees.at(c))
     if (g !== null && g !== f && g.allocLeaks) {
-      leaksBelow = true;
+      leaksBelow = true
       // A leak of its own is where the doubt starts, whatever its callees do.
       if (g.leaksItself) {
-        return g;
+        return g
       }
       if (!holdsFacts(seen, g)) {
-        seen.push(g);
-        const found = ownLeak(facts, g, seen);
+        seen.push(g)
+        const found = ownLeak(facts, g, seen)
         if (found !== null) {
-          return found;
+          return found
         }
       }
     }
-    c = c + 1;
+    c = c + 1
   }
-  return leaksBelow ? null : f;
-};
+  return leaksBelow ? null : f
+}
 
 /**
  * The first allocation `f` itself holds past its return, the one
@@ -3788,23 +3372,23 @@ const ownLeakNode = (
   facts: FactsTable,
   f: FunctionFacts,
   kept: AnalysisUnit | null,
-  table: TypeTable,
+  table: TypeTable
 ): Node | null => {
-  let first: Node | null = null;
-  let i = 0;
+  let first: Node | null = null
+  let i = 0
   while (i < f.arenaNodes.length && i < f.arenaFlows.length) {
-    const node = f.arenaNodes[i];
+    const node = f.arenaNodes[i]
     if (
       f.arenaFlows[i] === FLOW_LEAKS &&
       (first === null || node.start < first.start) &&
       !handedOn(kept, table, node)
     ) {
-      first = node;
+      first = node
     }
-    i = i + 1;
+    i = i + 1
   }
   for (const site of f.callSites) {
-    const g = facts.get(site.callee);
+    const g = facts.get(site.callee)
     if (
       site.flow === FLOW_LEAKS &&
       g !== null &&
@@ -3812,11 +3396,11 @@ const ownLeakNode = (
       (first === null || site.node.start < first.start) &&
       !handedOn(kept, table, site.node)
     ) {
-      first = site.node;
+      first = site.node
     }
   }
-  return first;
-};
+  return first
+}
 
 /**
  * Whether `node`, in `unit` when there is one, is handed on rather than kept:
@@ -3824,16 +3408,12 @@ const ownLeakNode = (
  * returns. An element of an array or object literal is handed on with the
  * literal, and so is one of a literal that is only read (`[a, b].join(",")`).
  */
-const handedOn = (
-  unit: AnalysisUnit | null,
-  table: TypeTable,
-  node: Node,
-): boolean => {
+const handedOn = (unit: AnalysisUnit | null, table: TypeTable, node: Node): boolean => {
   if (unit === null) {
-    return false;
+    return false
   }
-  let value = node;
-  let parent = unit.parents.parentOf(value);
+  let value = node
+  let parent = unit.parents.parentOf(value)
   while (
     parent !== null &&
     (parent.kind === NodeKind.Paren ||
@@ -3841,42 +3421,30 @@ const handedOn = (
       parent.kind === NodeKind.Object ||
       parent.kind === NodeKind.Property)
   ) {
-    value = parent;
-    parent = unit.parents.parentOf(value);
+    value = parent
+    parent = unit.parents.parentOf(value)
   }
-  const found = classifyUse(unit, table, value).kind;
-  if (
-    found === USE_ARGUMENT ||
-    (value !== node && (found === USE_NONE || found === USE_READ))
-  ) {
-    return true;
+  const found = classifyUse(unit, table, value).kind
+  if (found === USE_ARGUMENT || (value !== node && (found === USE_NONE || found === USE_READ))) {
+    return true
   }
-  const call: Node | null =
-    parent === null ? null : unit.parents.parentOf(parent);
-  if (
-    parent === null ||
-    parent.kind !== NodeKind.List ||
-    call === null ||
-    call.kind !== NodeKind.Call
-  ) {
-    return false;
+  const call: Node | null = parent === null ? null : unit.parents.parentOf(parent)
+  if (parent === null || parent.kind !== NodeKind.List || call === null || call.kind !== NodeKind.Call) {
+    return false
   }
-  const name =
-    unit.program.nodeCallees[call.id] === null
-      ? builtinNameOf(unit.program, call)
-      : "";
-  return name === "spawnSync" || name === "spawnSyncTo";
-};
+  const name = unit.program.nodeCallees[call.id] === null ? builtinNameOf(unit.program, call) : ""
+  return name === "spawnSync" || name === "spawnSyncTo"
+}
 
 /** Whether `list` holds `f`. */
 const holdsFacts = (list: FunctionFacts[], f: FunctionFacts): boolean => {
   for (const g of list) {
     if (g === f) {
-      return true;
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 // ---- The kept-memory diagnostic (NL9019) --------------------------------------------------
 //
@@ -3904,29 +3472,29 @@ const holdsFacts = (list: FunctionFacts[], f: FunctionFacts): boolean => {
 export const loopReachedFunctions = (
   units: AnalysisUnit[],
   table: TypeTable,
-  facts: FactsTable,
+  facts: FactsTable
 ): StringSet => {
-  const reached = new StringSet();
+  const reached = new StringSet()
   for (const unit of units) {
-    const program = unit.program;
+    const program = unit.program
     for (const sig of program.functions) {
-      const f = facts.get(sig.name);
-      const body = sig.body();
+      const f = facts.get(sig.name)
+      const body = sig.body()
       if (!sig.definedIn(program.source) || f === null || body === null) {
-        continue;
+        continue
       }
-      const instance = sig.instance;
+      const instance = sig.instance
       if (instance !== null) {
-        program.enterInstance(instance);
+        program.enterInstance(instance)
       }
-      collectPassCalls(program, table, f, body, false, false, reached);
+      collectPassCalls(program, table, f, body, false, false, reached)
       if (instance !== null) {
-        program.leaveInstance();
+        program.leaveInstance()
       }
     }
   }
-  return reached;
-};
+  return reached
+}
 
 /**
  * Each function a call or `new` under `node` runs, when it runs on a pass
@@ -3940,45 +3508,33 @@ const collectPassCalls = (
   node: Node,
   inLoop: boolean,
   released: boolean,
-  reached: StringSet,
+  reached: StringSet
 ): void => {
   if (node.kind === NodeKind.Arrow) {
-    return;
+    return
   }
   if (inLoop && !released) {
-    const callee = calleeAt(program, table, node);
+    const callee = calleeAt(program, table, node)
     if (callee !== null) {
-      reached.add(callee.name);
+      reached.add(callee.name)
     }
   }
-  const isLoop = isLoopKind(node);
-  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null;
-  let free = released;
-  let i = 0;
+  const isLoop = isLoopKind(node)
+  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null
+  let free = released
+  let i = 0
   while (i < node.children.length) {
-    const child = node.children[i];
-    free =
-      free || (node.kind === NodeKind.Block && isArenaUsing(program, child));
+    const child = node.children[i]
+    free = free || (node.kind === NodeKind.Block && isArenaUsing(program, child))
     // A `for` initialiser and a `for...of` iterable run once, before the first pass.
-    const once =
-      (node.kind === NodeKind.For && i === 0) ||
-      (node.kind === NodeKind.ForOf && i === 1);
-    const pass = isLoop && !once;
+    const once = (node.kind === NodeKind.For && i === 0) || (node.kind === NodeKind.ForOf && i === 1)
+    const pass = isLoop && !once
     // The condition and the update run outside the bracket the body takes.
-    const scoped =
-      pass && scope !== null && scope.scoped && child === scope.body;
-    collectPassCalls(
-      program,
-      table,
-      f,
-      child,
-      inLoop || pass,
-      pass ? released || scoped : free,
-      reached,
-    );
-    i = i + 1;
+    const scoped = pass && scope !== null && scope.scoped && child === scope.body
+    collectPassCalls(program, table, f, child, inLoop || pass, pass ? released || scoped : free, reached)
+    i = i + 1
   }
-};
+}
 
 /**
  * The NL9019 warnings of one module: each function `reached` names (a direct
@@ -3997,15 +3553,15 @@ export const keptMemoryFindings = (
   unit: AnalysisUnit,
   table: TypeTable,
   facts: FactsTable,
-  reached: StringSet,
+  reached: StringSet
 ): ArenaFinding[] => {
-  const out: ArenaFinding[] = [];
-  const program = unit.program;
+  const out: ArenaFinding[] = []
+  const program = unit.program
   // The declarations already warned at, by node id: instances share their template's.
-  const said = new StringSet();
+  const said = new StringSet()
   for (const sig of program.functions) {
-    const f = facts.get(sig.name);
-    const body = sig.body();
+    const f = facts.get(sig.name)
+    const body = sig.body()
     if (
       !sig.definedIn(program.source) ||
       f === null ||
@@ -4013,18 +3569,18 @@ export const keptMemoryFindings = (
       !reached.has(sig.name) ||
       said.has(`${sig.decl.id}`)
     ) {
-      continue;
+      continue
     }
-    const instance = sig.instance;
+    const instance = sig.instance
     if (instance !== null) {
-      program.enterInstance(instance);
+      program.enterInstance(instance)
     }
-    const held = keptOwnAllocation(unit, table, facts, sig, f, body);
+    const held = keptOwnAllocation(unit, table, facts, sig, f, body)
     if (instance !== null) {
-      program.leaveInstance();
+      program.leaveInstance()
     }
     if (held !== null) {
-      said.add(`${sig.decl.id}`);
+      said.add(`${sig.decl.id}`)
       out.push(
         new ArenaFinding(
           sig.decl,
@@ -4033,13 +3589,13 @@ export const keptMemoryFindings = (
             `${program.source.lineOf(held.start)}, where this analysis does not prove it dead when the function ` +
             "returns (a local assigned more than once, or an array of its own). " +
             "Give each value its own `const`, open a block with `using a = arena()` around the work, or keep " +
-            "what must outlive the call in a region",
-        ),
-      );
+            "what must outlive the call in a region"
+        )
+      )
     }
   }
-  return out;
-};
+  return out
+}
 
 /** The first allocation `f` holds of its own when it answers no memory and holds nothing else; `null` otherwise. */
 const keptOwnAllocation = (
@@ -4048,7 +3604,7 @@ const keptOwnAllocation = (
   facts: FactsTable,
   sig: FunctionSig,
   f: FunctionFacts,
-  body: Node,
+  body: Node
 ): Node | null => {
   if (
     sig.role === ROLE_CONSTRUCTOR ||
@@ -4060,38 +3616,30 @@ const keptOwnAllocation = (
     noScopeReason(unit, facts, f).length > 0 ||
     keptAllocation(unit, table, facts, f, body) === null
   ) {
-    return null;
+    return null
   }
-  return ownLeakNode(facts, f, unit, table);
-};
+  return ownLeakNode(facts, f, unit, table)
+}
 
 /**
  * Whether NL9019 could warn in any of `units` at all: some function there may
  * keep an allocation of its own. When none can, the whole-program walk of
  * `loopReachedFunctions` is skipped; with elision off, nothing is kept.
  */
-export const mayKeepMemory = (
-  units: AnalysisUnit[],
-  facts: FactsTable,
-): boolean => {
+export const mayKeepMemory = (units: AnalysisUnit[], facts: FactsTable): boolean => {
   if (facts.noElision) {
-    return false;
+    return false
   }
   for (const unit of units) {
     for (const sig of unit.program.functions) {
-      const f = facts.get(sig.name);
-      if (
-        f !== null &&
-        f.leaksItself &&
-        !f.arenaScope &&
-        sig.definedIn(unit.program.source)
-      ) {
-        return true;
+      const f = facts.get(sig.name)
+      if (f !== null && f.leaksItself && !f.arenaScope && sig.definedIn(unit.program.source)) {
+        return true
       }
     }
   }
-  return false;
-};
+  return false
+}
 
 // ---- `--explain-memory` -------------------------------------------------------------------
 //
@@ -4110,29 +3658,29 @@ export const mayKeepMemory = (
 
 /** What `--explain-memory` found across the root package's modules: the lines, and the counts its summary adds up. */
 export class MemoryReport {
-  notes: ArenaFinding[];
+  notes: ArenaFinding[]
   /** Loops whose passes allocate, and how many of them keep what they allocated. */
-  loops: i32;
-  loopsKept: i32;
+  loops: i32
+  loopsKept: i32
   /** Functions that answer no memory and leave memory behind, and how many of them keep it. */
-  functions: i32;
-  functionsKept: i32;
+  functions: i32
+  functionsKept: i32
 
   constructor() {
-    this.notes = [];
-    this.loops = 0;
-    this.loopsKept = 0;
-    this.functions = 0;
-    this.functionsKept = 0;
+    this.notes = []
+    this.loops = 0
+    this.loopsKept = 0
+    this.functions = 0
+    this.functionsKept = 0
   }
 }
 
 /** Why no automatic scope is taken under `--no-elision`. */
-const NO_ELISION_REASON: string = "`--no-elision` takes no automatic scope";
+const NO_ELISION_REASON: string = "`--no-elision` takes no automatic scope"
 
 /** Why a function that calls `Arena.mark` takes no automatic scope, after its subject. */
 const ARENA_MARK_REASON: string =
-  "calls `Arena.mark` itself, and no automatic scope moves the position it reads";
+  "calls `Arena.mark` itself, and no automatic scope moves the position it reads"
 
 /**
  * The `--explain-memory` lines of one module, in the order the program lists
@@ -4146,25 +3694,25 @@ export const explainMemory = (
   unit: AnalysisUnit,
   table: TypeTable,
   facts: FactsTable,
-  out: MemoryReport,
+  out: MemoryReport
 ): void => {
-  const program = unit.program;
+  const program = unit.program
   for (const sig of program.functions) {
-    const f = facts.get(sig.name);
-    const body = sig.body();
+    const f = facts.get(sig.name)
+    const body = sig.body()
     if (!sig.definedIn(program.source) || f === null || body === null) {
-      continue;
+      continue
     }
-    const instance = sig.instance;
+    const instance = sig.instance
     if (instance !== null) {
-      program.enterInstance(instance);
+      program.enterInstance(instance)
     }
-    explainFunction(unit, table, facts, sig, f, body, out);
+    explainFunction(unit, table, facts, sig, f, body, out)
     if (instance !== null) {
-      program.leaveInstance();
+      program.leaveInstance()
     }
   }
-};
+}
 
 /** The `--explain-memory` lines of one function: its own, then its loops'. */
 const explainFunction = (
@@ -4174,44 +3722,33 @@ const explainFunction = (
   sig: FunctionSig,
   f: FunctionFacts,
   body: Node,
-  out: MemoryReport,
+  out: MemoryReport
 ): void => {
-  const entry = unit.program.entryMain;
-  const isMain = entry !== null && entry === sig;
+  const entry = unit.program.entryMain
+  const isMain = entry !== null && entry === sig
   // A function that answers memory hands what it allocated to its caller
   // (see the header): only one that answers none can keep it. One with no
   // scope of its own still keeps nothing when every allocation it leaves is
   // inside a scoped pass or a `using a = arena()` block. A constructor
   // answers the object it builds.
-  if (
-    f.returnsScalar &&
-    sig.role !== ROLE_CONSTRUCTOR &&
-    (f.arenaScope || f.netAllocates)
-  ) {
-    out.functions = out.functions + 1;
-    const kept: Node | null = f.arenaScope
-      ? null
-      : keptAllocation(unit, table, facts, f, body);
+  if (f.returnsScalar && sig.role !== ROLE_CONSTRUCTOR && (f.arenaScope || f.netAllocates)) {
+    out.functions = out.functions + 1
+    const kept: Node | null = f.arenaScope ? null : keptAllocation(unit, table, facts, f, body)
     if (kept !== null) {
-      out.functionsKept = out.functionsKept + 1;
-      const until = isMain
-        ? "for the rest of the run"
-        : "until the memory of its caller is released";
-      const reason = keptReason(unit, table, facts, f, kept);
+      out.functionsKept = out.functionsKept + 1
+      const until = isMain ? "for the rest of the run" : "until the memory of its caller is released"
+      const reason = keptReason(unit, table, facts, f, kept)
       out.notes.push(
-        new ArenaFinding(
-          sig.decl,
-          `\`${f.sourceName}\` keeps what it allocates ${until}, because ${reason}`,
-        ),
-      );
+        new ArenaFinding(sig.decl, `\`${f.sourceName}\` keeps what it allocates ${until}, because ${reason}`)
+      )
     }
   }
   // Every loop of the body has its entry in `f.loopScopes`
   // (`collectLoopScopes` descends into each statement that can hold one).
   if (f.allocates) {
-    explainLoops(unit, table, facts, f, isMain, body, null, null, out);
+    explainLoops(unit, table, facts, f, isMain, body, null, null, out)
   }
-};
+}
 
 /**
  * The first allocation under `body` that is still held when the function
@@ -4224,23 +3761,23 @@ const keptAllocation = (
   table: TypeTable,
   facts: FactsTable,
   f: FunctionFacts,
-  body: Node,
+  body: Node
 ): Node | null => {
-  const starts: i32[] = [];
-  const ends: i32[] = [];
-  collectReleased(unit, f, body, starts, ends);
-  let first = firstLeavingCall(unit.program, table, facts, body, starts, ends);
+  const starts: i32[] = []
+  const ends: i32[] = []
+  collectReleased(unit, f, body, starts, ends)
+  let first = firstLeavingCall(unit.program, table, facts, body, starts, ends)
   for (const node of f.arenaNodes) {
     if (
       within(body, node) &&
       !inReleased(node, starts, ends) &&
       (first === null || node.start < first.start)
     ) {
-      first = node;
+      first = node
     }
   }
-  return first;
-};
+  return first
+}
 
 /**
  * The source ranges under `node` whose allocations go back before the
@@ -4252,41 +3789,38 @@ const collectReleased = (
   f: FunctionFacts,
   node: Node,
   starts: i32[],
-  ends: i32[],
+  ends: i32[]
 ): void => {
   if (node.kind === NodeKind.Arrow) {
-    return;
+    return
   }
-  const isLoop = isLoopKind(node);
-  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null;
+  const isLoop = isLoopKind(node)
+  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null
   for (const child of node.children) {
     if (scope !== null && scope.scoped && child === scope.body) {
-      starts.push(child.start);
-      ends.push(child.end);
-    } else if (
-      node.kind === NodeKind.Block &&
-      isArenaUsing(unit.program, child)
-    ) {
-      starts.push(child.start);
-      ends.push(node.end);
-      return;
+      starts.push(child.start)
+      ends.push(child.end)
+    } else if (node.kind === NodeKind.Block && isArenaUsing(unit.program, child)) {
+      starts.push(child.start)
+      ends.push(node.end)
+      return
     } else {
-      collectReleased(unit, f, child, starts, ends);
+      collectReleased(unit, f, child, starts, ends)
     }
   }
-};
+}
 
 /** Whether `node` lies in one of the ranges `collectReleased` found. */
 const inReleased = (node: Node, starts: i32[], ends: i32[]): boolean => {
-  let i = 0;
+  let i = 0
   while (i < starts.length && i < ends.length) {
     if (node.start >= starts[i] && node.end <= ends[i]) {
-      return true;
+      return true
     }
-    i = i + 1;
+    i = i + 1
   }
-  return false;
-};
+  return false
+}
 
 /** The first call or `new` under `node`, outside the released ranges, that leaves memory behind. */
 const firstLeavingCall = (
@@ -4295,22 +3829,22 @@ const firstLeavingCall = (
   facts: FactsTable,
   node: Node,
   starts: i32[],
-  ends: i32[],
+  ends: i32[]
 ): Node | null => {
   if (node.kind === NodeKind.Arrow || inReleased(node, starts, ends)) {
-    return null;
+    return null
   }
   if (leavesMemory(program, table, facts, node)) {
-    return node;
+    return node
   }
   for (const child of node.children) {
-    const hit = firstLeavingCall(program, table, facts, child, starts, ends);
+    const hit = firstLeavingCall(program, table, facts, child, starts, ends)
     if (hit !== null) {
-      return hit;
+      return hit
     }
   }
-  return null;
-};
+  return null
+}
 
 /**
  * Why `f` has no scope, for `--explain-memory`: `noScopeReason`'s answer
@@ -4321,36 +3855,34 @@ const keptReason = (
   table: TypeTable,
   facts: FactsTable,
   f: FunctionFacts,
-  kept: Node,
+  kept: Node
 ): string => {
   if (facts.noElision) {
-    return NO_ELISION_REASON;
+    return NO_ELISION_REASON
   }
   // `Arena.mark` refuses a pass its scope, not the function (`LOOP_CONTROL`).
-  const reason = noScopeReason(unit, facts, f);
+  const reason = noScopeReason(unit, facts, f)
   if (reason.length > 0) {
-    return reason;
+    return reason
   }
   if (f.feedsTasks) {
-    return "a task it files holds what it allocated after it returns";
+    return "a task it files holds what it allocated after it returns"
   }
   if (f.fillsParam >= 0 && f.fillsParam < f.paramNames.length) {
-    return `it fills \`${f.paramNames[f.fillsParam]}\` with what it allocated, and that memory is its caller's`;
+    return `it fills \`${f.paramNames[f.fillsParam]}\` with what it allocated, and that memory is its caller's`
   }
-  const program = unit.program;
-  const line = program.source.lineOf(kept.start);
+  const program = unit.program
+  const line = program.source.lineOf(kept.start)
   // A leak of its own is the one to fix first: a callee's would not
   // give this function its scope back while its own remains.
   if (f.leaksItself) {
-    const held = ownLeakNode(facts, f, null, table);
+    const held = ownLeakNode(facts, f, null, table)
     const where =
-      held === null
-        ? ""
-        : `; the first allocation it holds is on line ${program.source.lineOf(held.start)}`;
+      held === null ? "" : `; the first allocation it holds is on line ${program.source.lineOf(held.start)}`
     return (
       "an allocation it makes is held where this analysis does not prove it dead when it returns (a local " +
       `assigned more than once, an array of its own, or a callee that keeps its argument)${where}`
-    );
+    )
   }
   // What a callee leaves behind is the caller's to release, and with no
   // scope of its own this function releases none of it.
@@ -4358,23 +3890,20 @@ const keptReason = (
   // allocation kept, not a call to blame.
   const callee: FunctionSig | null = leavesMemory(program, table, facts, kept)
     ? calleeAt(program, table, kept)
-    : null;
+    : null
   if (callee !== null) {
-    const what =
-      facts.get(callee.name) === null
-        ? ", which this analysis cannot see into,"
-        : "";
-    return `\`${callee.sourceName}\`${what} called on line ${line}, leaves memory behind that no scope of this function takes back`;
+    const what = facts.get(callee.name) === null ? ", which this analysis cannot see into," : ""
+    return `\`${callee.sourceName}\`${what} called on line ${line}, leaves memory behind that no scope of this function takes back`
   }
-  const root: FunctionFacts | null = f.allocLeaks ? leakRoot(facts, f) : null;
+  const root: FunctionFacts | null = f.allocLeaks ? leakRoot(facts, f) : null
   if (root !== null) {
     return (
       `it calls into \`${root.sourceName}\`, which holds an allocation this analysis does not prove dead, and ` +
       `that doubt passes to every caller, so it does not prove dead what line ${line} allocates either`
-    );
+    )
   }
-  return `what line ${line} allocates is held where this analysis cannot prove it dead when the function returns`;
-};
+  return `what line ${line} allocates is held where this analysis cannot prove it dead when the function returns`
+}
 
 /**
  * Every loop under `node` whose passes allocate: counted, and explained when
@@ -4392,112 +3921,103 @@ const explainLoops = (
   node: Node,
   pass: LoopScope | null,
   block: Node | null,
-  out: MemoryReport,
+  out: MemoryReport
 ): void => {
   if (node.kind === NodeKind.Arrow) {
-    return;
+    return
   }
-  const isLoop = isLoopKind(node);
-  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null;
-  let inner = pass;
-  let lateCondition: Node | null = null;
-  let until = "";
+  const isLoop = isLoopKind(node)
+  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null
+  let inner = pass
+  let lateCondition: Node | null = null
+  let until = ""
   if (scope !== null) {
     // The condition and the update run outside the bracket the body takes,
     // so what they allocate stays whether or not the body is scoped.
-    const condition = loopCondition(node);
-    const update = loopUpdate(node);
-    const conditionKeeps =
-      condition !== null && passCallsAllocate(unit, table, f, facts, condition);
-    const updateKeeps =
-      update !== null && passCallsAllocate(unit, table, f, facts, update);
+    const condition = loopCondition(node)
+    const update = loopUpdate(node)
+    const conditionKeeps = condition !== null && passCallsAllocate(unit, table, f, facts, condition)
+    const updateKeeps = update !== null && passCallsAllocate(unit, table, f, facts, update)
     // The pass decision read `netAllocates` with every scope in place, and
     // walked no pass it refused for `Arena.mark`; `--no-elision` took the
     // scopes away, so a call into a function a scope had emptied allocates again.
     // A callee this analysis cannot see may allocate: the pass is listed
     // with that reason rather than counted as allocating nothing.
-    const unwalked = facts.noElision || scope.why === LOOP_CONTROL;
+    const unwalked = facts.noElision || scope.why === LOOP_CONTROL
     const allocates =
       scope.allocates ||
       (!scope.scoped && callsUnseen(unit.program, table, facts, scope.body)) ||
-      (unwalked && passCallsAllocate(unit, table, f, facts, scope.body));
+      (unwalked && passCallsAllocate(unit, table, f, facts, scope.body))
     if (allocates || conditionKeeps || updateKeeps) {
-      out.loops = out.loops + 1;
+      out.loops = out.loops + 1
       // A pass with no scope still keeps nothing when every allocation in it
       // goes back with a scoped loop or a `using a = arena()` block inside it.
       const bodyKeeps =
-        allocates &&
-        !scope.scoped &&
-        keptAllocation(unit, table, facts, f, scope.body) !== null;
+        allocates && !scope.scoped && keptAllocation(unit, table, facts, f, scope.body) !== null
       if (bodyKeeps || conditionKeeps || updateKeeps) {
-        out.loopsKept = out.loopsKept + 1;
+        out.loopsKept = out.loopsKept + 1
       }
-      until = keptUntil(unit, f, isMain, pass, block);
+      until = keptUntil(unit, f, isMain, pass, block)
       if (bodyKeeps) {
-        const reason = loopKeptReason(unit, facts, scope);
+        const reason = loopKeptReason(unit, facts, scope)
         out.notes.push(
-          new ArenaFinding(
-            node,
-            `this loop keeps what each pass allocates ${until}, because ${reason}`,
-          ),
-        );
+          new ArenaFinding(node, `this loop keeps what each pass allocates ${until}, because ${reason}`)
+        )
       }
       if (conditionKeeps && condition !== null) {
         if (node.kind === NodeKind.Do) {
-          lateCondition = condition;
+          lateCondition = condition
         } else {
-          out.notes.push(headNote(condition, "condition", until));
+          out.notes.push(headNote(condition, "condition", until))
         }
       }
       if (updateKeeps && update !== null) {
-        out.notes.push(headNote(update, "update", until));
+        out.notes.push(headNote(update, "update", until))
       }
       if (scope.scoped) {
-        inner = scope;
+        inner = scope
       }
     }
   }
-  let held = block;
+  let held = block
   for (const child of node.children) {
     if (node.kind === NodeKind.Block && isArenaUsing(unit.program, child)) {
-      held = child;
+      held = child
     }
-    let childPass = pass;
+    let childPass = pass
     if (scope !== null && child === scope.body) {
-      childPass = inner;
+      childPass = inner
     }
-    explainLoops(unit, table, facts, f, isMain, child, childPass, held, out);
+    explainLoops(unit, table, facts, f, isMain, child, childPass, held, out)
   }
   if (lateCondition !== null) {
-    out.notes.push(headNote(lateCondition, "condition", until));
+    out.notes.push(headNote(lateCondition, "condition", until))
   }
-};
+}
 
 /** The line for a loop condition or update that allocates on every pass. */
 const headNote = (head: Node, part: string, until: string): ArenaFinding =>
   new ArenaFinding(
     head,
-    `this loop's ${part} allocates on every pass, outside the scope a pass takes, and keeps it ${until}`,
-  );
+    `this loop's ${part} allocates on every pass, outside the scope a pass takes, and keeps it ${until}`
+  )
 
 /** The node of `loop` that is tested before or after every pass, or null for a `for...of`. */
 const loopCondition = (loop: Node): Node | null => {
   switch (loop.kind) {
     case NodeKind.While:
-      return loop.children.length > 0 ? loop.children[0] : null;
+      return loop.children.length > 0 ? loop.children[0] : null
     case NodeKind.Do:
     case NodeKind.For:
-      return loop.children.length > 1 ? loop.children[1] : null;
+      return loop.children.length > 1 ? loop.children[1] : null
     default:
-      return null;
+      return null
   }
-};
+}
 
 /** The node of a `for` that runs after every pass, or null. */
 const loopUpdate = (loop: Node): Node | null =>
-  loop.kind === NodeKind.For && loop.children.length > 2
-    ? loop.children[2]
-    : null;
+  loop.kind === NodeKind.For && loop.children.length > 2 ? loop.children[2] : null
 
 /** Where a loop's kept memory goes back: the nearest bracket around it, or the function's own end. */
 export const keptUntil = (
@@ -4505,38 +4025,30 @@ export const keptUntil = (
   f: FunctionFacts,
   isMain: boolean,
   pass: LoopScope | null,
-  block: Node | null,
+  block: Node | null
 ): string => {
-  const source = unit.program.source;
+  const source = unit.program.source
   // The nearer of the two brackets releases first.
   if (block !== null && (pass === null || block.start > pass.loop.start)) {
-    return `until the \`using a = arena()\` block of line ${source.lineOf(block.start)} ends`;
+    return `until the \`using a = arena()\` block of line ${source.lineOf(block.start)} ends`
   }
   if (pass !== null) {
-    return `until the pass of the loop on line ${source.lineOf(pass.loop.start)} ends`;
+    return `until the pass of the loop on line ${source.lineOf(pass.loop.start)} ends`
   }
   if (f.arenaScope) {
-    return `until \`${f.sourceName}\` returns`;
+    return `until \`${f.sourceName}\` returns`
   }
-  return isMain
-    ? "for the rest of the run"
-    : `until the memory of \`${f.sourceName}\`'s caller is released`;
-};
+  return isMain ? "for the rest of the run" : `until the memory of \`${f.sourceName}\`'s caller is released`
+}
 
 /** Why a loop that allocates has no scope of its own, for `--explain-memory`. */
-export const loopKeptReason = (
-  unit: AnalysisUnit,
-  facts: FactsTable,
-  scope: LoopScope,
-): string => {
+export const loopKeptReason = (unit: AnalysisUnit, facts: FactsTable, scope: LoopScope): string => {
   if (facts.noElision) {
-    return NO_ELISION_REASON;
+    return NO_ELISION_REASON
   }
   if (scope.why === LOOP_CONTROL) {
-    return `the function ${ARENA_MARK_REASON}`;
+    return `the function ${ARENA_MARK_REASON}`
   }
-  const reason = passReason(unit, scope);
-  return reason.length > 0
-    ? reason
-    : "nothing proves that what a pass allocated is unreachable once it ends";
-};
+  const reason = passReason(unit, scope)
+  return reason.length > 0 ? reason : "nothing proves that what a pass allocated is unreachable once it ends"
+}

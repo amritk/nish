@@ -19,8 +19,7 @@ import { installHost } from "./core/host.mjs";
  */
 function fileErrno(path, e) {
   if (path.includes("\0")) return -2;
-  if (e.code === "ERR_FS_FILE_TOO_LARGE" || e.code === "ERR_STRING_TOO_LONG")
-    return -27;
+  if (e.code === "ERR_FS_FILE_TOO_LARGE" || e.code === "ERR_STRING_TOO_LONG") return -27;
   return negErrno(e);
 }
 
@@ -80,24 +79,12 @@ const APPEND_FLAGS = O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW;
 
 /** `writeFileSync(path, data)`: 0, or a negative errno, which `runtime/core/host.mjs` makes the builtin's `Err`. */
 function writeFileSync(path, data) {
-  return putFile(path, () =>
-    fs.writeFileSync(path, data, {
-      encoding: "utf8",
-      flag: WRITE_FLAGS,
-      mode: 0o644,
-    }),
-  );
+  return putFile(path, () => fs.writeFileSync(path, data, { encoding: "utf8", flag: WRITE_FLAGS, mode: 0o644 }));
 }
 
 /** `appendFileSync(path, data)`: 0, or a negative errno, as `writeFileSync`. */
 function appendFileSync(path, data) {
-  return putFile(path, () =>
-    fs.appendFileSync(path, data, {
-      encoding: "utf8",
-      flag: APPEND_FLAGS,
-      mode: 0o644,
-    }),
-  );
+  return putFile(path, () => fs.appendFileSync(path, data, { encoding: "utf8", flag: APPEND_FLAGS, mode: 0o644 }));
 }
 
 /**
@@ -128,12 +115,7 @@ const unlinkSync = (path) => errnoOr(0, () => fs.unlinkSync(path));
 
 /** `writeFileBytesSync(path, bytes)`: the byte count, or a negative errno; mode 0644 and `WRITE_FLAGS`. */
 const writeFileBytesSync = (path, bytes) =>
-  errnoOr(bytes.length, () =>
-    fs.writeFileSync(path, Uint8Array.from(bytes), {
-      flag: WRITE_FLAGS,
-      mode: 0o644,
-    }),
-  );
+  errnoOr(bytes.length, () => fs.writeFileSync(path, Uint8Array.from(bytes), { flag: WRITE_FLAGS, mode: 0o644 }));
 
 /**
  * `writeFileSyncMode` and `createFileExclusiveSync`'s shared body, as
@@ -203,10 +185,7 @@ function fileOpen(path) {
   if (path.includes("\0")) return -2;
   let fd;
   try {
-    fd = fs.openSync(
-      path,
-      fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0),
-    );
+    fd = fs.openSync(path, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
   } catch (e) {
     return fileErr(e);
   }
@@ -267,18 +246,14 @@ function fileClose(fd) {
 }
 
 /** `writeFileSyncMode(path, data, mode)`: `WRITE_FLAGS`, so a link at the path is refused. */
-const writeFileSyncMode = (path, data, mode) =>
-  putFileMode(path, data, WRITE_FLAGS, mode);
+const writeFileSyncMode = (path, data, mode) => putFileMode(path, data, WRITE_FLAGS, mode);
 
 /** `createFileExclusiveSync(path, data, mode)`: `"wx"`, -17 when anything is at the path. */
-const createFileExclusiveSync = (path, data, mode) =>
-  putFileMode(path, data, "wx", mode);
+const createFileExclusiveSync = (path, data, mode) => putFileMode(path, data, "wx", mode);
 
 /** `mkdirSyncMode(path, mode)`: 0, or a negative errno; -17 for a path already there. */
 const mkdirSyncMode = (path, mode) =>
-  mode >= 0 && mode <= 0o777
-    ? errnoOr(0, () => fs.mkdirSync(path, { mode }))
-    : -22;
+  mode >= 0 && mode <= 0o777 ? errnoOr(0, () => fs.mkdirSync(path, { mode })) : -22;
 
 /**
  * `writeBytes`'s write, after the core checked the range `[from, to)`: every
@@ -288,8 +263,7 @@ const mkdirSyncMode = (path, mode) =>
 function writeBytes(bytes, from, to) {
   const buf = Uint8Array.from(bytes.slice(from, to));
   return errnoOr(buf.length, () => {
-    for (let at = 0; at < buf.length; )
-      at += fs.writeSync(1, buf, at, buf.length - at);
+    for (let at = 0; at < buf.length; ) at += fs.writeSync(1, buf, at, buf.length - at);
   });
 }
 
@@ -363,9 +337,7 @@ function readdirSyncResult(path) {
   } catch (e) {
     return fileErrno(path, e);
   }
-  return names.sort((a, b) =>
-    Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8")),
-  );
+  return names.sort((a, b) => Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8")));
 }
 
 /**
@@ -448,8 +420,7 @@ function spawnImpl(argv, out, err) {
       stdio: ["inherit", stream(out), stream(err)],
     });
     if (r.error !== undefined) return -1;
-    if (r.signal !== null && r.signal !== undefined)
-      return 128 + (os.constants.signals[r.signal] ?? 0);
+    if (r.signal !== null && r.signal !== undefined) return 128 + (os.constants.signals[r.signal] ?? 0);
     return r.status === null ? -1 : r.status;
   } catch {
     // A path that cannot be opened is, natively, a file action the child could
@@ -511,18 +482,14 @@ function spawnPipedWithin(argv, input, timeoutMs) {
   } catch {
     return [-1, [], []];
   }
-  const bytes = (b) =>
-    b === null || b === undefined ? [] : Array.from(b.subarray(0, PIPED_CAP));
+  const bytes = (b) => (b === null || b === undefined ? [] : Array.from(b.subarray(0, PIPED_CAP)));
   const out = bytes(r.stdout);
   const err = bytes(r.stderr);
   // `EPIPE` is the child closing its stdin unread, which Node reports with
   // the status it still waited for; the runtime ignores it the same way.
-  if (r.error !== undefined && r.error.code === "ETIMEDOUT")
-    return [-3, out, err];
-  if (r.error !== undefined && r.error.code !== "EPIPE")
-    return [r.error.code === "ENOBUFS" ? -2 : -1, out, err];
-  if (r.signal !== null && r.signal !== undefined)
-    return [128 + (os.constants.signals[r.signal] ?? 0), out, err];
+  if (r.error !== undefined && r.error.code === "ETIMEDOUT") return [-3, out, err];
+  if (r.error !== undefined && r.error.code !== "EPIPE") return [r.error.code === "ENOBUFS" ? -2 : -1, out, err];
+  if (r.signal !== null && r.signal !== undefined) return [128 + (os.constants.signals[r.signal] ?? 0), out, err];
   return [r.status === null ? -1 : r.status, out, err];
 }
 
@@ -533,8 +500,7 @@ function spawnPipedWithin(argv, input, timeoutMs) {
  * `os.constants.errno` turns back into the number (-3 for no such process).
  */
 function kill(pid, sig) {
-  if (pid <= 0 || !(sig === 0 || sig === 2 || sig === 9 || sig === 15))
-    return -22;
+  if (pid <= 0 || !(sig === 0 || sig === 2 || sig === 9 || sig === 15)) return -22;
   return errnoOr(0, () => process.kill(pid, sig));
 }
 
@@ -547,9 +513,7 @@ function kill(pid, sig) {
  */
 function availableParallelism() {
   const n = os.availableParallelism();
-  const want = /^[0-9]+$/.test(process.env.NISH_NUM_THREADS ?? "")
-    ? Number(process.env.NISH_NUM_THREADS)
-    : 0;
+  const want = /^[0-9]+$/.test(process.env.NISH_NUM_THREADS ?? "") ? Number(process.env.NISH_NUM_THREADS) : 0;
   return want > 0 && want < n ? want : n;
 }
 
@@ -608,10 +572,7 @@ function statMtimeSync(path) {
 function lstatOwnerModeSync(path) {
   try {
     const st = fs.lstatSync(path);
-    return BigInt.asIntN(
-      64,
-      (BigInt(st.uid >>> 0) << 32n) | BigInt(st.mode >>> 0),
-    );
+    return BigInt.asIntN(64, (BigInt(st.uid >>> 0) << 32n) | BigInt(st.mode >>> 0));
   } catch {
     return -1n;
   }
@@ -642,8 +603,7 @@ function isTerminal(fd) {
 
 function terminalSize() {
   for (const stream of [process.stdout, process.stderr]) {
-    if (stream.isTTY && stream.columns !== undefined)
-      return [stream.columns, stream.rows];
+    if (stream.isTTY && stream.columns !== undefined) return [stream.columns, stream.rows];
   }
   return [-25, 0];
 }

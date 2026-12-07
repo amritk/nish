@@ -15,7 +15,7 @@
 // to stay in the same order as stage0's table — the `.err` goldens match on
 // the whole sentence.
 
-import { BUILTIN_SCHEME } from "./branding";
+import { BUILTIN_SCHEME } from "./branding"
 
 /** One name a `nish:` module exports, and the builtin it stands for. */
 export class BuiltinExport {
@@ -24,7 +24,7 @@ export class BuiltinExport {
    * exported name where the global form is dotted: `nish:process` exports
    * `exit`, and both compilers know it as `process.exit`.
    */
-  canonical: string;
+  canonical: string
   /**
    * The two halves of `canonical`, so that a dotted builtin can be dispatched
    * without taking the name apart again: `"process"` and `"exit"` for
@@ -33,20 +33,20 @@ export class BuiltinExport {
    * neither; here every builtin is reached through a namespace and a member,
    * so the pair is what the checkers actually want.
    */
-  namespace: string;
-  member: string;
+  namespace: string
+  member: string
   /**
    * Whether the name is read as a value rather than called. The two take
    * different paths on both sides, so the kind is carried rather than guessed
    * from the name.
    */
-  isProperty: boolean;
+  isProperty: boolean
 
   constructor(namespace: string, member: string, isProperty: boolean) {
-    this.canonical = namespace.length > 0 ? `${namespace}.${member}` : member;
-    this.namespace = namespace;
-    this.member = member;
-    this.isProperty = isProperty;
+    this.canonical = namespace.length > 0 ? `${namespace}.${member}` : member
+    this.namespace = namespace
+    this.member = member
+    this.isProperty = isProperty
   }
 }
 
@@ -56,8 +56,7 @@ export class BuiltinExport {
  * unknown `nish:sqlite` has to be reported as a bad module rather than as the
  * missing file it would become if it fell through to path resolution.
  */
-export const isNishSpecifier = (specifier: string): boolean =>
-  specifier.startsWith(BUILTIN_SCHEME);
+export const isNishSpecifier = (specifier: string): boolean => specifier.startsWith(BUILTIN_SCHEME)
 
 /**
  * `nish:unsafe`: the functions whose behaviour depends on the program being
@@ -72,7 +71,7 @@ export const isNishSpecifier = (specifier: string): boolean =>
  * where C documents that it sets errno. The eight are reached only through an import of this module
  * (`isUnsafeExport`, and `checkBuiltinFunction` for the global spelling).
  */
-export const unsafeModule = (): string => `${BUILTIN_SCHEME}unsafe`;
+export const unsafeModule = (): string => `${BUILTIN_SCHEME}unsafe`
 
 /** Whether `nish:unsafe` exports `name`. */
 export const isUnsafeExport = (name: string): boolean =>
@@ -83,7 +82,7 @@ export const isUnsafeExport = (name: string): boolean =>
   name === "wrappingMul" ||
   name === "readCString" ||
   name === "readStruct" ||
-  name === "cErrno";
+  name === "cErrno"
 
 /**
  * `nish:panic`: `misuse(message)`, a panic its author meant, for a caller's
@@ -93,7 +92,7 @@ export const isUnsafeExport = (name: string): boolean =>
  * `--deny-misuse` (`src/panics.ts`). Reached only through an import
  * (`checkBuiltinFunction` refuses the global spelling).
  */
-export const PANIC_SPECIFIER: string = "nish:panic";
+export const PANIC_SPECIFIER: string = "nish:panic"
 
 /**
  * `nish:simd` (WP38 S3, docs/LANGUAGE.md, "Vectors"): the six 128-bit vector
@@ -102,13 +101,13 @@ export const PANIC_SPECIFIER: string = "nish:panic";
  * function called, only under an import of this module, so a program that
  * never imports it reads exactly as it did before vectors existed.
  */
-export const SIMD_SPECIFIER: string = "nish:simd";
+export const SIMD_SPECIFIER: string = "nish:simd"
 
 /** The six vector type names, which are also their constructors, in table order. */
-const SIMD_TYPE_NAMES: string = "u8x16, u16x8, i32x4, u32x4, f32x4, f64x2";
+const SIMD_TYPE_NAMES: string = "u8x16, u16x8, i32x4, u32x4, f32x4, f64x2"
 
 /** The four mask type names, narrowest lane first; a mask is a type and not a function. */
-const SIMD_MASK_NAMES: string = "mask8x16, mask16x8, mask32x4, mask64x2";
+const SIMD_MASK_NAMES: string = "mask8x16, mask16x8, mask32x4, mask64x2"
 
 /**
  * The lane operations (WP38 S3 "s3-ops", docs/wp38-simd.md §3.2), in the
@@ -119,7 +118,7 @@ const SIMD_MASK_NAMES: string = "mask8x16, mask16x8, mask32x4, mask64x2";
 const SIMD_OP_NAMES: string =
   "add, sub, mul, div, neg, abs, sqrt, addWrapping, subWrapping, mulWrapping, and, or, xor, not, min, max, " +
   "eq, ne, lt, le, gt, ge, select, any, all, bitmask, sum, sumWrapping, shuffle, shl, shr, rotl, rotr, " +
-  "asU8x16, asU16x8, asI32x4, asU32x4, asF32x4, asF64x2";
+  "asU8x16, asU16x8, asI32x4, asU32x4, asF32x4, asF64x2"
 
 /**
  * Whether `nish:simd` exports `name`: a type (which is also its constructor),
@@ -134,30 +133,30 @@ export const isSimdExport = (name: string): boolean =>
   name === "extract" ||
   name === "replace" ||
   simdMaskWidth(name) > 0 ||
-  isSimdOp(name);
+  isSimdOp(name)
 
 /** Whether `name` is one of the lane operations in `SIMD_OP_NAMES`. */
 export const isSimdOp = (name: string): boolean => {
   if (name.length === 0 || name.indexOf(",") >= 0 || name.indexOf(" ") >= 0) {
-    return false;
+    return false
   }
-  const list = `, ${SIMD_OP_NAMES}, `;
-  return list.indexOf(`, ${name}, `) >= 0;
-};
+  const list = `, ${SIMD_OP_NAMES}, `
+  return list.indexOf(`, ${name}, `) >= 0
+}
 
 /** The lane width in bits a mask type's name spells (`32` for `mask32x4`), or 0 for anything else. */
 export const simdMaskWidth = (name: string): i32 => {
   if (name === "mask8x16") {
-    return 8;
+    return 8
   }
   if (name === "mask16x8") {
-    return 16;
+    return 16
   }
   if (name === "mask32x4") {
-    return 32;
+    return 32
   }
-  return name === "mask64x2" ? 64 : 0;
-};
+  return name === "mask64x2" ? 64 : 0
+}
 
 /**
  * The lane name of a vector type name: `u8` for `u8x16`, and "" for anything
@@ -165,22 +164,22 @@ export const simdMaskWidth = (name: string): i32 => {
  */
 export const simdTypeLane = (name: string): string => {
   if (name === "u8x16") {
-    return "u8";
+    return "u8"
   }
   if (name === "u16x8") {
-    return "u16";
+    return "u16"
   }
   if (name === "i32x4") {
-    return "i32";
+    return "i32"
   }
   if (name === "u32x4") {
-    return "u32";
+    return "u32"
   }
   if (name === "f32x4") {
-    return "f32";
+    return "f32"
   }
-  return name === "f64x2" ? "f64" : "";
-};
+  return name === "f64x2" ? "f64" : ""
+}
 
 /**
  * The type a `splat` or `load` name is of, as the type spells it: `u8x16` for
@@ -189,20 +188,20 @@ export const simdTypeLane = (name: string): string => {
  */
 export const simdSuffix = (name: string, prefix: string): string => {
   if (!name.startsWith(prefix) || name.length <= prefix.length) {
-    return "";
+    return ""
   }
   // The six lane types start with `u`, `i` or `f`, so those three capitals are
   // the only ones a type name can follow the prefix with.
-  const first = name.charCodeAt(prefix.length);
-  const rest = name.slice(prefix.length + 1);
+  const first = name.charCodeAt(prefix.length)
+  const rest = name.slice(prefix.length + 1)
   if (first === 85) {
-    return `u${rest}`;
+    return `u${rest}`
   }
   if (first === 73) {
-    return `i${rest}`;
+    return `i${rest}`
   }
-  return first === 70 ? `f${rest}` : "";
-};
+  return first === 70 ? `f${rest}` : ""
+}
 
 /**
  * `nish:async` (WP49, docs/LANGUAGE.md, "Async functions"): `spawn`, which
@@ -218,7 +217,7 @@ export const simdSuffix = (name: string, prefix: string): string => {
  * which hands a task its spawner's memory in place: the identity at run time,
  * and a borrow the region walk holds to reads (`src/region-rules.ts`).
  */
-const ASYNC_SPECIFIER: string = "nish:async";
+const ASYNC_SPECIFIER: string = "nish:async"
 
 const isAsyncExport = (name: string): boolean =>
   name === "spawn" ||
@@ -232,7 +231,7 @@ const isAsyncExport = (name: string): boolean =>
   name === "cancel" ||
   name === "cancelled" ||
   name === "cancelAfter" ||
-  name === "lend";
+  name === "lend"
 
 /**
  * Whether `canonical`, a builtin's canonical name, is a `nish:async` call on
@@ -245,7 +244,7 @@ export const isExecutorCall = (canonical: string): boolean =>
   canonical.startsWith("async.") &&
   canonical !== "async.spawn" &&
   canonical !== "async.awaitAll" &&
-  canonical !== "async.lend";
+  canonical !== "async.lend"
 
 /**
  * `nish:compact` (WP48): the marker interfaces a class names to pick its
@@ -256,11 +255,10 @@ export const isExecutorCall = (canonical: string): boolean =>
  * `Compact` forces what the compact-class rule (`src/compact-rule.ts`) would
  * otherwise decide, and `Wide` keeps the rule from picking the class.
  */
-export const COMPACT_SPECIFIER: string = "nish:compact";
+export const COMPACT_SPECIFIER: string = "nish:compact"
 
 /** Whether `name` is one of `nish:compact`'s two marker interfaces. */
-export const isCompactExport = (name: string): boolean =>
-  name === "Compact" || name === "Wide";
+export const isCompactExport = (name: string): boolean => name === "Compact" || name === "Wide"
 
 /** Whether the specifier is a module that exists. */
 export const isNishModule = (specifier: string): boolean =>
@@ -274,11 +272,11 @@ export const isNishModule = (specifier: string): boolean =>
   specifier === unsafeModule() ||
   specifier === COMPACT_SPECIFIER ||
   specifier === PANIC_SPECIFIER ||
-  isNishSourceModule(specifier);
+  isNishSourceModule(specifier)
 
 /** Every module name, for the diagnostic that lists them. */
 export const nishModuleNames = (): string =>
-  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}`;
+  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}`
 
 /**
  * `nish:secret`: key material and the rules that keep it in (docs/LANGUAGE.md,
@@ -289,7 +287,7 @@ export const nishModuleNames = (): string =>
  * like a standard-library module, and the rules are keyed on that module
  * (`src/secret.ts`). Its one primitive, `wipe`, is lowered by the emitter.
  */
-export const SECRET_SPECIFIER: string = "nish:secret";
+export const SECRET_SPECIFIER: string = "nish:secret"
 
 /**
  * `nish:region`: memory a program frees when it says so (docs/LANGUAGE.md,
@@ -297,11 +295,11 @@ export const SECRET_SPECIFIER: string = "nish:secret";
  * whose rules are keyed on that module (`src/region-check.ts`) and whose
  * five functions the emitter writes (`src/emit-region.ts`).
  */
-export const REGION_SPECIFIER: string = "nish:region";
+export const REGION_SPECIFIER: string = "nish:region"
 
 /** Whether a `nish:` specifier is one with source behind it, resolved and bound as a module rather than renamed. */
 export const isNishSourceModule = (specifier: string): boolean =>
-  specifier === SECRET_SPECIFIER || specifier === REGION_SPECIFIER;
+  specifier === SECRET_SPECIFIER || specifier === REGION_SPECIFIER
 
 /**
  * Whether an import names a builtin the checker renames, with no file behind
@@ -309,39 +307,39 @@ export const isNishSourceModule = (specifier: string): boolean =>
  * that it is still reported as a bad module rather than as a missing file.
  */
 export const isBuiltinSpecifier = (specifier: string): boolean =>
-  isNishSpecifier(specifier) && !isNishSourceModule(specifier);
+  isNishSpecifier(specifier) && !isNishSourceModule(specifier)
 
 /** The names one module exports, in table order, for the diagnostic that lists them. */
 export const nishModuleExports = (specifier: string): string => {
   if (specifier === `${BUILTIN_SCHEME}fs`) {
-    return "readFileSync, readFileBytesSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, writeFileBytesSync, writeFileSyncMode, createFileExclusiveSync, readBytesSync, createFileSync, mkdirSyncMode, renameSyncResult, unlinkSyncResult, mkdirSyncResult, mkdirSyncModeResult, readdirSyncResult, realpathSyncResult, fileOpen, fileReadAt, fileSize, fileClose";
+    return "readFileSync, readFileBytesSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, writeFileBytesSync, writeFileSyncMode, createFileExclusiveSync, readBytesSync, createFileSync, mkdirSyncMode, renameSyncResult, unlinkSyncResult, mkdirSyncResult, mkdirSyncModeResult, readdirSyncResult, realpathSyncResult, fileOpen, fileReadAt, fileSize, fileClose"
   }
   if (specifier === `${BUILTIN_SCHEME}process`) {
-    return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch";
+    return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
   }
   if (specifier === `${BUILTIN_SCHEME}net`) {
-    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, udpSendBatch, udpRecvBatch, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE";
+    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, udpSendBatch, udpRecvBatch, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE"
   }
   if (specifier === `${BUILTIN_SCHEME}term`) {
-    return "readStdin, waitStdin, isTerminal, terminalSize, setRawMode, setTerminalRestore";
+    return "readStdin, waitStdin, isTerminal, terminalSize, setRawMode, setTerminalRestore"
   }
   if (specifier === SIMD_SPECIFIER) {
-    return `${SIMD_TYPE_NAMES}, splatU8x16, splatU16x8, splatI32x4, splatU32x4, splatF32x4, splatF64x2, loadU8x16, loadU16x8, loadI32x4, loadU32x4, loadF32x4, loadF64x2, store, extract, replace, ${SIMD_MASK_NAMES}, ${SIMD_OP_NAMES}`;
+    return `${SIMD_TYPE_NAMES}, splatU8x16, splatU16x8, splatI32x4, splatU32x4, splatF32x4, splatF64x2, loadU8x16, loadU16x8, loadI32x4, loadU32x4, loadF32x4, loadF64x2, store, extract, replace, ${SIMD_MASK_NAMES}, ${SIMD_OP_NAMES}`
   }
   if (specifier === ASYNC_SPECIFIER) {
-    return "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend";
+    return "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend"
   }
   if (specifier === unsafeModule()) {
-    return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno";
+    return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno"
   }
   if (specifier === COMPACT_SPECIFIER) {
-    return "Compact, Wide";
+    return "Compact, Wide"
   }
   if (specifier === PANIC_SPECIFIER) {
-    return "misuse";
+    return "misuse"
   }
-  return "write, writeError, writeBytes, panic";
-};
+  return "write, writeError, writeBytes, panic"
+}
 
 /**
  * WP34 N5: the parameters of a `nish:net` function, one letter each, or "" for
@@ -360,138 +358,128 @@ export const nishModuleExports = (specifier: string): string => {
  */
 export const netSignature = (name: string): string => {
   if (name === "netAddress") {
-    return "wsi";
+    return "wsi"
   }
-  if (
-    name === "netLocalPort" ||
-    name === "netClose" ||
-    name === "connectResult" ||
-    name === "netMss"
-  ) {
-    return "i";
+  if (name === "netLocalPort" || name === "netClose" || name === "connectResult" || name === "netMss") {
+    return "i"
   }
   if (name === "tcpListen") {
-    return "sii";
+    return "sii"
   }
   if (name === "tcpListenFlags") {
-    return "siii";
+    return "siii"
   }
   if (name === "tcpAccept") {
-    return "iw";
+    return "iw"
   }
   if (name === "netRead") {
-    return "iwnn";
+    return "iwnn"
   }
   if (name === "netWrite") {
-    return "irnn";
+    return "irnn"
   }
   if (name === "netWrite2") {
-    return "irnnrnn";
+    return "irnnrnn"
   }
   if (name === "tcpConnect") {
-    return "r";
+    return "r"
   }
   if (name === "netShutdown") {
-    return "ii";
+    return "ii"
   }
   if (name === "udpBind") {
-    return "sii";
+    return "sii"
   }
   if (name === "udpSendTo") {
-    return "irnnrii";
+    return "irnnrii"
   }
   if (name === "udpRecvFrom") {
-    return "iwnnwm";
+    return "iwnnwm"
   }
   if (name === "udpSendBatch") {
-    return "irvvrvvi";
+    return "irvvrvvi"
   }
   if (name === "udpRecvBatch") {
-    return "iwiimw";
+    return "iwiimw"
   }
   if (name === "pollAdd" || name === "pollModify") {
-    return "iiii";
+    return "iiii"
   }
   if (name === "pollRemove") {
-    return "ii";
+    return "ii"
   }
   if (name === "pollWait") {
-    return "imi";
+    return "imi"
   }
   if (name === "pollWaitBatch" || name === "pollWaitBatchUs") {
-    return "imiii";
+    return "imiii"
   }
   if (name === "netSetOption") {
-    return "iii";
+    return "iii"
   }
   if (name === "unixListen") {
-    return "sii";
+    return "sii"
   }
   if (name === "unixListenMode") {
-    return "siii";
+    return "siii"
   }
   if (name === "unixConnect") {
-    return "s";
+    return "s"
   }
   if (name === "unixAccept") {
-    return "i";
+    return "i"
   }
   if (name === "unixSocketPair" || name === "peerCredentials") {
-    return "im";
+    return "im"
   }
   if (name === "sendFd") {
-    return "iirnn";
+    return "iirnn"
   }
   if (name === "recvFd") {
-    return "iwnnm";
+    return "iwnnm"
   }
-  return "";
-};
+  return ""
+}
 
 /**
  * `i`: an `i32` (a descriptor, a port, a backlog, `how`, flags, a segment
  * size, ECN bits, a loop, readiness events, a token, a timeout).
  */
-export const NET_INT: i32 = 105;
+export const NET_INT: i32 = 105
 /** `s`: a `string`, a numeric host. */
-export const NET_STRING: i32 = 115;
+export const NET_STRING: i32 = 115
 /** `w`: a `u8[]` the call writes. */
-const NET_WRITTEN: i32 = 119;
+const NET_WRITTEN: i32 = 119
 /** `r`: a `u8[]` the call only reads. */
-const NET_READ: i32 = 114;
+const NET_READ: i32 = 114
 /** `m`: an `i32[]` the call writes, `udpRecvFrom`'s `meta` and `pollWait`'s `ready`. */
-const NET_WORDS: i32 = 109;
+const NET_WORDS: i32 = 109
 /** `v`: an `i32[]` the call only reads, `udpSendBatch`'s offsets, lengths and segment sizes. */
-const NET_READ_WORDS: i32 = 118;
+const NET_READ_WORDS: i32 = 118
 /**
  * `n`: an `i32` offset or length into the `u8[]` before it, which the call
  * range-checks in the IR and hands to the runtime widened to an `i64`.
  */
-export const NET_RANGE: i32 = 110;
+export const NET_RANGE: i32 = 110
 /** `l`: an `i64` passed as it is, `fileReadAt`'s position. */
-export const NET_WIDE: i32 = 108;
+export const NET_WIDE: i32 = 108
 
 /** Whether a letter is an array the call writes the elements of: `w` and `m`. */
-export const isNetWrittenLetter = (letter: i32): boolean =>
-  letter === NET_WRITTEN || letter === NET_WORDS;
+export const isNetWrittenLetter = (letter: i32): boolean => letter === NET_WRITTEN || letter === NET_WORDS
 
 /** Whether a letter is an array at all: the two written ones, `r` and `v`. */
 export const isNetBufferLetter = (letter: i32): boolean =>
-  isNetWrittenLetter(letter) ||
-  letter === NET_READ ||
-  letter === NET_READ_WORDS;
+  isNetWrittenLetter(letter) || letter === NET_READ || letter === NET_READ_WORDS
 
 /** Whether a buffer letter is an `i32[]` rather than a `u8[]`: `m` and `v`. */
-export const isNetWordsLetter = (letter: i32): boolean =>
-  letter === NET_WORDS || letter === NET_READ_WORDS;
+export const isNetWordsLetter = (letter: i32): boolean => letter === NET_WORDS || letter === NET_READ_WORDS
 
 /**
  * Whether a `nish:net` call answers a `Result<i32, i32>` rather than a bare
  * `i32`: the two batch calls, whose count is `Ok` and whose negative errno
  * from the runtime is `Err` of its magnitude.
  */
-export const netAnswersResult = (name: string): boolean =>
-  name === "udpSendBatch" || name === "udpRecvBatch";
+export const netAnswersResult = (name: string): boolean => name === "udpSendBatch" || name === "udpRecvBatch"
 
 /**
  * The buffer letters of a call that takes a range-checked `(buf, off, len)`
@@ -503,13 +491,13 @@ export const netAnswersResult = (name: string): boolean =>
  */
 export const bufferSignature = (name: string): string => {
   if (name === "readStdin") {
-    return "wnn";
+    return "wnn"
   }
   if (name === "fileReadAt") {
-    return "iwnnl";
+    return "iwnnl"
   }
-  return name === "writeBytes" ? "rnn" : netSignature(name);
-};
+  return name === "writeBytes" ? "rnn" : netSignature(name)
+}
 
 /**
  * Where a `nish:net` call's first range-checked `(buf, off, len)` triple
@@ -519,24 +507,24 @@ export const bufferSignature = (name: string): string => {
  * `writeBytes` one at 0.
  */
 export const netRangeBuffer = (name: string): i32 => {
-  const at = bufferSignature(name).indexOf("n");
-  return at < 0 ? -1 : at - 1;
-};
+  const at = bufferSignature(name).indexOf("n")
+  return at < 0 ? -1 : at - 1
+}
 
 /**
  * Whether argument `at` of `name` is the buffer of a range-checked triple: a
  * buffer letter followed by two `n`s. The emitter checks each such triple.
  */
 export const isNetRangeBuffer = (name: string, at: i32): boolean => {
-  const params = bufferSignature(name);
+  const params = bufferSignature(name)
   return (
     at >= 0 &&
     at + 2 < params.length &&
     isNetBufferLetter(params.charCodeAt(at)) &&
     params.charCodeAt(at + 1) === NET_RANGE &&
     params.charCodeAt(at + 2) === NET_RANGE
-  );
-};
+  )
+}
 
 /**
  * The runtime-net.c symbol a `nish:net` function lowers to: `nish_` and the
@@ -544,18 +532,18 @@ export const isNetRangeBuffer = (name: string, at: i32): boolean => {
  * rather than listed, so a new export cannot fall through to another's.
  */
 export const netSymbol = (name: string): string => {
-  const parts: string[] = ["nish_"];
+  const parts: string[] = ["nish_"]
   for (let i = 0; i < name.length; i++) {
-    const c = name.charCodeAt(i);
+    const c = name.charCodeAt(i)
     if (c >= 65 && c <= 90) {
-      parts.push("_");
-      parts.push(String.fromCharCode(c + 32));
+      parts.push("_")
+      parts.push(String.fromCharCode(c + 32))
     } else {
-      parts.push(String.fromCharCode(c));
+      parts.push(String.fromCharCode(c))
     }
   }
-  return parts.join("");
-};
+  return parts.join("")
+}
 
 /**
  * The number an integer constant of `nish:net` folds to, or 0 for a name
@@ -574,49 +562,47 @@ export const netSymbol = (name: string): string => {
  */
 export const netOption = (name: string): i32 => {
   if (name === "NET_TCP_NODELAY") {
-    return 1;
+    return 1
   }
   if (name === "NET_TCP_QUICKACK") {
-    return 2;
+    return 2
   }
   if (name === "NET_SO_KEEPALIVE") {
-    return 3;
+    return 3
   }
   if (name === "NET_SO_SNDBUF") {
-    return 4;
+    return 4
   }
   if (name === "NET_SO_RCVBUF") {
-    return 5;
+    return 5
   }
   if (name === "NET_RING_RESERVE") {
-    return 6;
+    return 6
   }
   if (name === "NET_UNIX_UNLINK_STALE" || name === "NET_UNIX_STREAM") {
-    return 1;
+    return 1
   }
   if (name === "NET_UNIX_SEQPACKET") {
-    return 2;
+    return 2
   }
   if (name === "NET_LISTEN_RING") {
-    return 8;
+    return 8
   }
   if (name === "NET_LISTEN_RING_WIDE") {
-    return 16;
+    return 16
   }
   if (name === "NET_LISTEN_RING_SPREAD") {
-    return 32;
+    return 32
   }
-  return 0;
-};
+  return 0
+}
 
 /**
  * Whether `nish:net` exports `name`: every name with a signature, and
  * `pollCreate` and `netRingState`, whose are empty.
  */
 export const isNetExport = (name: string): boolean =>
-  netSignature(name).length > 0 ||
-  name === "pollCreate" ||
-  name === "netRingState";
+  netSignature(name).length > 0 || name === "pollCreate" || name === "netRingState"
 
 /**
  * `nish:term`: the terminal a program runs in (docs/LANGUAGE.md, "Terminal
@@ -630,7 +616,7 @@ export const isTermExport = (name: string): boolean =>
   name === "isTerminal" ||
   name === "terminalSize" ||
   name === "setRawMode" ||
-  name === "setTerminalRestore";
+  name === "setTerminalRestore"
 
 /**
  * WP44: the four builtins that read a regular file a window at a time
@@ -638,16 +624,10 @@ export const isTermExport = (name: string): boolean =>
  * not `net`, so they stay out of `isNetExport`.
  */
 export const isFileStreamExport = (name: string): boolean =>
-  name === "fileOpen" ||
-  name === "fileReadAt" ||
-  name === "fileSize" ||
-  name === "fileClose";
+  name === "fileOpen" || name === "fileReadAt" || name === "fileSize" || name === "fileClose"
 
 /** The builtin `specifier` exports under `name`, or null when it exports no such name. */
-export const nishExport = (
-  specifier: string,
-  name: string,
-): BuiltinExport | null => {
+export const nishExport = (specifier: string, name: string): BuiltinExport | null => {
   if (specifier === `${BUILTIN_SCHEME}fs`) {
     if (
       name === "readFileSync" ||
@@ -675,13 +655,13 @@ export const nishExport = (
       name === "realpathSyncResult" ||
       isFileStreamExport(name)
     ) {
-      return new BuiltinExport("", name, false);
+      return new BuiltinExport("", name, false)
     }
-    return null;
+    return null
   }
   if (specifier === `${BUILTIN_SCHEME}process`) {
     if (name === "exit") {
-      return new BuiltinExport("process", "exit", false);
+      return new BuiltinExport("process", "exit", false)
     }
     if (
       name === "getenv" ||
@@ -703,47 +683,42 @@ export const nishExport = (
       name === "signalFd" ||
       name === "readSignal"
     ) {
-      return new BuiltinExport("", name, false);
+      return new BuiltinExport("", name, false)
     }
     if (name === "argv" || name === "platform" || name === "arch") {
-      return new BuiltinExport("process", name, true);
+      return new BuiltinExport("process", name, true)
     }
-    return null;
+    return null
   }
   if (specifier === `${BUILTIN_SCHEME}io`) {
-    if (
-      name === "write" ||
-      name === "writeError" ||
-      name === "writeBytes" ||
-      name === "panic"
-    ) {
-      return new BuiltinExport("", name, false);
+    if (name === "write" || name === "writeError" || name === "writeBytes" || name === "panic") {
+      return new BuiltinExport("", name, false)
     }
-    return null;
+    return null
   }
   if (specifier === `${BUILTIN_SCHEME}net`) {
     if (netOption(name) > 0) {
-      return new BuiltinExport("", name, true);
+      return new BuiltinExport("", name, true)
     }
-    return isNetExport(name) ? new BuiltinExport("", name, false) : null;
+    return isNetExport(name) ? new BuiltinExport("", name, false) : null
   }
   if (specifier === `${BUILTIN_SCHEME}term`) {
-    return isTermExport(name) ? new BuiltinExport("", name, false) : null;
+    return isTermExport(name) ? new BuiltinExport("", name, false) : null
   }
   if (specifier === SIMD_SPECIFIER) {
-    return isSimdExport(name) ? new BuiltinExport("", name, false) : null;
+    return isSimdExport(name) ? new BuiltinExport("", name, false) : null
   }
   if (specifier === ASYNC_SPECIFIER) {
-    return isAsyncExport(name) ? new BuiltinExport("async", name, false) : null;
+    return isAsyncExport(name) ? new BuiltinExport("async", name, false) : null
   }
   if (specifier === unsafeModule()) {
-    return isUnsafeExport(name) ? new BuiltinExport("", name, false) : null;
+    return isUnsafeExport(name) ? new BuiltinExport("", name, false) : null
   }
   if (specifier === COMPACT_SPECIFIER) {
-    return isCompactExport(name) ? new BuiltinExport("", name, false) : null;
+    return isCompactExport(name) ? new BuiltinExport("", name, false) : null
   }
   if (specifier === PANIC_SPECIFIER) {
-    return name === "misuse" ? new BuiltinExport("", name, false) : null;
+    return name === "misuse" ? new BuiltinExport("", name, false) : null
   }
-  return null;
-};
+  return null
+}

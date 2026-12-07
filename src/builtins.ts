@@ -13,12 +13,12 @@
 // here `checkStatement` records the expression it is about to check so the
 // builtin can compare against it. One field instead of a parent chain.
 
-import { typedArrayElement } from "./annotations";
-import { readonlyWriteMessage, typedArraySpelling } from "./arrays";
-import { CheckContext } from "./context";
-import { checkExpression, literalOperand } from "./expressions";
-import { internalErrorFor } from "./ice";
-import { bitCountTop, checkIndexArgument } from "./members";
+import { typedArrayElement } from "./annotations"
+import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
+import { CheckContext } from "./context"
+import { checkExpression, literalOperand } from "./expressions"
+import { internalErrorFor } from "./ice"
+import { bitCountTop, checkIndexArgument } from "./members"
 import {
   isFileStreamExport,
   isNetBufferLetter,
@@ -34,13 +34,13 @@ import {
   netSignature,
   PANIC_SPECIFIER,
   unsafeModule,
-} from "./nish-modules";
-import { Node, NodeKind } from "./nodes";
-import { checkSimdCall } from "./simd";
-import { opaqueReferenceMessage } from "./fnrefs";
-import { routedBuiltinLocal } from "./std-modules";
-import { Scope } from "./symbols";
-import { layoutClass } from "./structs";
+} from "./nish-modules"
+import { Node, NodeKind } from "./nodes"
+import { checkSimdCall } from "./simd"
+import { opaqueReferenceMessage } from "./fnrefs"
+import { routedBuiltinLocal } from "./std-modules"
+import { Scope } from "./symbols"
+import { layoutClass } from "./structs"
 import {
   isNumeric,
   R_UNKNOWN,
@@ -57,7 +57,7 @@ import {
   T_U64,
   T_U8,
   T_VOID,
-} from "./types";
+} from "./types"
 
 /** `Math.sqrt` and friends: one `f64` in, one `f64` out. */
 const isF64Unary = (name: string): boolean =>
@@ -70,11 +70,10 @@ const isF64Unary = (name: string): boolean =>
   name === "cos" ||
   name === "tan" ||
   name === "exp" ||
-  name === "log";
+  name === "log"
 
 /** `Math.pow`, `atan2` and `hypot`: two `f64` in, one `f64` out. */
-const isF64Binary = (name: string): boolean =>
-  name === "pow" || name === "atan2" || name === "hypot";
+const isF64Binary = (name: string): boolean => name === "pow" || name === "atan2" || name === "hypot"
 
 /** Whether a bare identifier names a builtin namespace rather than a value. */
 const isNamespace = (name: string): boolean =>
@@ -84,7 +83,7 @@ const isNamespace = (name: string): boolean =>
   name === "String" ||
   name === "Arena" ||
   name === "Date" ||
-  name === "crypto";
+  name === "crypto"
 
 /**
  * WP34 N3. `Date` is a namespace with one member, the wall clock. Everything
@@ -93,7 +92,7 @@ const isNamespace = (name: string): boolean =>
  * each is refused by this one rule, wherever the checker meets it.
  */
 export const dateRefusal = (what: string): string =>
-  `\`${what}\` is refused: Nish has no \`Date\` object; the one \`Date\` member is \`Date.now()\`, the wall clock in milliseconds`;
+  `\`${what}\` is refused: Nish has no \`Date\` object; the one \`Date\` member is \`Date.now()\`, the wall clock in milliseconds`
 
 /**
  * The same for `crypto`, whose one member is the entropy source, answering a
@@ -101,49 +100,35 @@ export const dateRefusal = (what: string): string =>
  */
 export const cryptoRefusal = (what: string): string =>
   `\`${what}\` is refused: the one \`crypto\` member is \`crypto.getRandomValues(bytes)\`, ` +
-  "which answers `Ok(bytes)` or `Err(errno)`";
+  "which answers `Ok(bytes)` or `Err(errno)`"
 
 /**
  * Refuses a builtin that reaches the operating system when `refused`, on a wasm
  * build that has none to reach. True when the call was refused.
  */
-const refuseWhen = (
-  ctx: CheckContext,
-  refused: boolean,
-  call: Node,
-  name: string,
-): boolean => {
+const refuseWhen = (ctx: CheckContext, refused: boolean, call: Node, name: string): boolean => {
   if (!refused) {
-    return false;
+    return false
   }
-  ctx.error(
-    call,
-    `\`${name}\` reaches the operating system, and a wasm32 build has none to reach`,
-  );
-  return true;
-};
+  ctx.error(call, `\`${name}\` reaches the operating system, and a wasm32 build has none to reach`)
+  return true
+}
 
 /**
  * WP34 N3. The host builtins call `runtime-host.c`, which is empty on a wasm
  * target, so there they are refused here rather than failing to link. True
  * when the call was refused.
  */
-export const refuseOnWasm = (
-  ctx: CheckContext,
-  call: Node,
-  name: string,
-): boolean => refuseWhen(ctx, ctx.wasm, call, name);
+export const refuseOnWasm = (ctx: CheckContext, call: Node, name: string): boolean =>
+  refuseWhen(ctx, ctx.wasm, call, name)
 
 /**
  * `nish:term` runs under WASI, whose libc has `read` and `poll` on stdin, so
  * only a freestanding wasm32 build, whose `runtime-wasm.c` has no stdin, refuses
  * it. True when the call was refused.
  */
-const refuseOnFreestandingWasm = (
-  ctx: CheckContext,
-  call: Node,
-  name: string,
-): boolean => refuseWhen(ctx, ctx.wasmFreestanding, call, name);
+const refuseOnFreestandingWasm = (ctx: CheckContext, call: Node, name: string): boolean =>
+  refuseWhen(ctx, ctx.wasmFreestanding, call, name)
 
 /**
  * WP44 Q7. The four `file*` builtins read through a libc a freestanding
@@ -151,49 +136,45 @@ const refuseOnFreestandingWasm = (
  * so the refusal is keyed on the target, with words of its own that name the
  * build that has one. True when the call was refused.
  */
-const refuseFileOnFreestandingWasm = (
-  ctx: CheckContext,
-  call: Node,
-  name: string,
-): boolean => {
+const refuseFileOnFreestandingWasm = (ctx: CheckContext, call: Node, name: string): boolean => {
   if (!ctx.wasmFreestanding) {
-    return false;
+    return false
   }
   ctx.error(
     call,
-    `\`${name}\` reads a file, and a freestanding wasm32 build has no file system to read (build with \`--profile wasi\`)`,
-  );
-  return true;
-};
+    `\`${name}\` reads a file, and a freestanding wasm32 build has no file system to read (build with \`--profile wasi\`)`
+  )
+  return true
+}
 
 /** The type a plain-identifier builtin converts to, or -1 when the name is not one. */
 export const conversionTarget = (name: string): i32 => {
   if (name === "toI32") {
-    return T_I32;
+    return T_I32
   }
   if (name === "toI64") {
-    return T_I64;
+    return T_I64
   }
   if (name === "toU8") {
-    return T_U8;
+    return T_U8
   }
   if (name === "toU16") {
-    return T_U16;
+    return T_U16
   }
   if (name === "toU32") {
-    return T_U32;
+    return T_U32
   }
   if (name === "toU64") {
-    return T_U64;
+    return T_U64
   }
   if (name === "toF32") {
-    return T_F32;
+    return T_F32
   }
   if (name === "toF64") {
-    return T_F64;
+    return T_F64
   }
-  return -1;
-};
+  return -1
+}
 
 /**
  * The path bridges (#2888): `renameSyncResult`, `unlinkSyncResult`,
@@ -206,11 +187,11 @@ export const isPathBridge = (name: string): boolean =>
   name === "mkdirSyncResult" ||
   name === "mkdirSyncModeResult" ||
   name === "readdirSyncResult" ||
-  name === "realpathSyncResult";
+  name === "realpathSyncResult"
 
 export const isBuiltinFunction = (name: string): boolean => {
   if (conversionTarget(name) >= 0) {
-    return true;
+    return true
   }
   return (
     name === "f64ToBits" ||
@@ -277,12 +258,11 @@ export const isBuiltinFunction = (name: string): boolean => {
     isNetExport(name) ||
     isUnsafeExport(name) ||
     name === "misuse"
-  );
-};
+  )
+}
 
 /** `console.log(x)`, `write(s)` and the rest accept these and nothing else. */
-const isStringifiable = (type: i32): boolean =>
-  isNumeric(type) || type === T_BOOL || type === T_STRING;
+const isStringifiable = (type: i32): boolean => isNumeric(type) || type === T_BOOL || type === T_STRING
 
 /**
  * The arity wording every builtin and every array or string method uses:
@@ -294,52 +274,42 @@ export const checkBuiltinArity = (
   call: Node,
   name: string,
   args: Node,
-  arity: i32,
+  arity: i32
 ): boolean => {
   if (args.children.length === arity) {
-    return true;
+    return true
   }
-  const plural = arity === 1 ? "" : "s";
-  ctx.error(
-    call,
-    `\`${name}\` expects exactly ${arity} argument${plural}, got ${args.children.length}`,
-  );
-  return false;
-};
+  const plural = arity === 1 ? "" : "s"
+  ctx.error(call, `\`${name}\` expects exactly ${arity} argument${plural}, got ${args.children.length}`)
+  return false
+}
 
 /** A `void` builtin used as a value; the check stage0 makes against the parent node. */
-export const requireStatementPosition = (
-  ctx: CheckContext,
-  call: Node,
-  name: string,
-): void => {
-  const statement = ctx.statementExpression;
+export const requireStatementPosition = (ctx: CheckContext, call: Node, name: string): void => {
+  const statement = ctx.statementExpression
   if (statement === null || statement !== call) {
-    ctx.error(
-      call,
-      `\`${name}\` returns void and can only be used as a statement`,
-    );
+    ctx.error(call, `\`${name}\` returns void and can only be used as a statement`)
   }
-};
+}
 
 export const checkArgumentType = (
   ctx: CheckContext,
   arg: Node,
   scope: Scope,
   name: string,
-  want: i32,
+  want: i32
 ): void => {
-  const got = checkExpression(ctx, arg, scope, want);
+  const got = checkExpression(ctx, arg, scope, want)
   if (got !== T_ERROR && got !== want) {
     // "an argument of type" rather than the bare type, so the message has a
     // literal run a diagnostic code can be derived from; stage0 words it the
     // same way in stage0's `src/checker/builtins.ts` and stage0's `src/checker/math.ts`.
     ctx.error(
       arg,
-      `\`${name}\` expects an argument of type ${ctx.table.typeName(want)}, got ${ctx.table.typeName(got)}`,
-    );
+      `\`${name}\` expects an argument of type ${ctx.table.typeName(want)}, got ${ctx.table.typeName(got)}`
+    )
   }
-};
+}
 
 /**
  * `ctSelect(mask, a, b)` and `ctEq(a, b)` (WP34 N6): every operand one type,
@@ -349,13 +319,7 @@ export const checkArgumentType = (
  * signed type reads as -1, and a mask narrower than a word is not what the
  * limb arithmetic the crypto lanes write deals in.
  */
-const checkConstantTime = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  name: string,
-  args: Node,
-): i32 =>
+const checkConstantTime = (ctx: CheckContext, call: Node, scope: Scope, name: string, args: Node): i32 =>
   checkOneWordType(
     ctx,
     call,
@@ -365,8 +329,8 @@ const checkConstantTime = (
     name === "ctSelect" ? 3 : 2,
     T_U32,
     T_U64,
-    "u32 or u64 operands (convert with toU32 or toU64)",
-  );
+    "u32 or u64 operands (convert with toU32 or toU64)"
+  )
 
 /**
  * `mulHigh(a, b)` (WP41): the high 64 bits of the 128-bit product of two
@@ -376,45 +340,31 @@ const checkConstantTime = (
  * literal takes that type, and one that does not fit is the literal's own
  * refusal.
  */
-const checkMulHigh = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  name: string,
-  args: Node,
-): i32 => {
+const checkMulHigh = (ctx: CheckContext, call: Node, scope: Scope, name: string, args: Node): i32 => {
   if (!checkBuiltinArity(ctx, call, name, args, 2)) {
-    return T_ERROR;
+    return T_ERROR
   }
-  const first = checkMulHighOperand(ctx, args.children[0], scope, name);
-  const second = checkMulHighOperand(ctx, args.children[1], scope, name);
-  return first && second ? T_U64 : T_ERROR;
-};
+  const first = checkMulHighOperand(ctx, args.children[0], scope, name)
+  const second = checkMulHighOperand(ctx, args.children[1], scope, name)
+  return first && second ? T_U64 : T_ERROR
+}
 
 /**
  * One `mulHigh` operand, checked against `u64`: true when it is one, and
  * false after an error otherwise. Called once per operand rather than from a
  * loop, whose passes would each keep the error's type name (NL9011).
  */
-const checkMulHighOperand = (
-  ctx: CheckContext,
-  arg: Node,
-  scope: Scope,
-  name: string,
-): boolean => {
-  const got = checkExpression(ctx, arg, scope, T_U64);
+const checkMulHighOperand = (ctx: CheckContext, arg: Node, scope: Scope, name: string): boolean => {
+  const got = checkExpression(ctx, arg, scope, T_U64)
   if (got === T_ERROR) {
-    return false;
+    return false
   }
   if (got !== T_U64) {
-    ctx.error(
-      arg,
-      `\`${name}\` takes u64 operands (convert with toU64), got ${ctx.table.typeName(got)}`,
-    );
-    return false;
+    ctx.error(arg, `\`${name}\` takes u64 operands (convert with toU64), got ${ctx.table.typeName(got)}`)
+    return false
   }
-  return true;
-};
+  return true
+}
 
 /**
  * `wrappingAdd(a, b)`, `wrappingSub(a, b)` and `wrappingMul(a, b)`, from
@@ -423,13 +373,7 @@ const checkMulHighOperand = (
  * `+ - *` carry `nsw`: an unsigned operator already wraps, and a narrower
  * width than a word has no instruction of its own to wrap in.
  */
-const checkWrapping = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  name: string,
-  args: Node,
-): i32 =>
+const checkWrapping = (ctx: CheckContext, call: Node, scope: Scope, name: string, args: Node): i32 =>
   checkOneWordType(
     ctx,
     call,
@@ -439,8 +383,8 @@ const checkWrapping = (
     2,
     T_I32,
     T_I64,
-    "i32 or i64 operands (convert with toI32 or toI64)",
-  );
+    "i32 or i64 operands (convert with toI32 or toI64)"
+  )
 
 /**
  * Every operand one type, and that type `narrow` or `wide`, which is also the
@@ -459,57 +403,49 @@ const checkOneWordType = (
   arity: i32,
   narrow: i32,
   wide: i32,
-  takes: string,
+  takes: string
 ): i32 => {
   if (!checkBuiltinArity(ctx, call, name, args, arity)) {
-    return T_ERROR;
+    return T_ERROR
   }
-  let lead = 0;
+  let lead = 0
   while (lead < arity - 1 && literalOperand(args.children[lead])) {
-    lead = lead + 1;
+    lead = lead + 1
   }
-  const type = checkExpression(ctx, args.children[lead], scope, -1);
+  const type = checkExpression(ctx, args.children[lead], scope, -1)
   // The type is judged first, at the operand it was read from: a boolean mask
   // is told the types the builtin takes rather than that it differs from `a`,
   // and a literal is never measured against a type that was not admissible
   // (`ctSelect(m, 0x80000000, 0)` on an `i32` mask is NL2399, not "does not
   // fit in i32"). Every other operand is still checked, so an error inside
   // one is reported too.
-  const admitted = type === narrow || type === wide;
+  const admitted = type === narrow || type === wide
   if (type !== T_ERROR && !admitted) {
-    ctx.error(
-      args.children[lead],
-      `\`${name}\` takes ${takes}, got ${ctx.table.typeName(type)}`,
-    );
+    ctx.error(args.children[lead], `\`${name}\` takes ${takes}, got ${ctx.table.typeName(type)}`)
   }
-  let other = -1;
-  let failed = !admitted;
+  let other = -1
+  let failed = !admitted
   for (let i = 0; i < arity; i++) {
     if (i !== lead && (admitted || !literalOperand(args.children[i]))) {
-      const got = checkExpression(
-        ctx,
-        args.children[i],
-        scope,
-        admitted ? type : -1,
-      );
+      const got = checkExpression(ctx, args.children[i], scope, admitted ? type : -1)
       if (got === T_ERROR) {
-        failed = true;
+        failed = true
       } else if (admitted && got !== type && other < 0) {
-        other = got;
+        other = got
       }
     }
   }
   if (failed) {
-    return T_ERROR;
+    return T_ERROR
   }
   if (other >= 0) {
     return ctx.errorType(
       call,
-      `\`${name}\` needs every operand of one type, got ${ctx.table.typeName(type)} and ${ctx.table.typeName(other)}`,
-    );
+      `\`${name}\` needs every operand of one type, got ${ctx.table.typeName(type)} and ${ctx.table.typeName(other)}`
+    )
   }
-  return type;
-};
+  return type
+}
 
 /**
  * `uncheckedGet(xs, i)` and `uncheckedSet(xs, i, v)`, from `nish:unsafe`: the
@@ -523,47 +459,38 @@ const checkOneWordType = (
  * number is copied in and out and is held by nothing. A `readonly` array is
  * read and never written, as everywhere else.
  */
-const checkUncheckedAccess = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  name: string,
-  args: Node,
-): i32 => {
-  const store = name === "uncheckedSet";
+const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name: string, args: Node): i32 => {
+  const store = name === "uncheckedSet"
   if (!checkBuiltinArity(ctx, call, name, args, store ? 3 : 2)) {
-    return store ? T_VOID : T_ERROR;
+    return store ? T_VOID : T_ERROR
   }
-  const receiver = args.children[0];
-  const array = checkExpression(ctx, receiver, scope, -1);
-  let elem = T_ERROR;
+  const receiver = args.children[0]
+  const array = checkExpression(ctx, receiver, scope, -1)
+  let elem = T_ERROR
   if (array !== T_ERROR) {
     if (!ctx.table.isArray(array) || !isNumeric(ctx.table.refOf(array))) {
       ctx.error(
         receiver,
-        `\`${name}\` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`,
-      );
+        `\`${name}\` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`
+      )
     } else if (store && ctx.table.isReadonlyArray(array)) {
-      ctx.error(
-        receiver,
-        readonlyWriteMessage(ctx, array, `\`${name}\` through`),
-      );
+      ctx.error(receiver, readonlyWriteMessage(ctx, array, `\`${name}\` through`))
     } else {
-      elem = ctx.table.refOf(array);
+      elem = ctx.table.refOf(array)
     }
   }
-  checkArgumentType(ctx, args.children[1], scope, name, T_I32);
+  checkArgumentType(ctx, args.children[1], scope, name, T_I32)
   if (!store) {
-    return elem;
+    return elem
   }
   if (elem === T_ERROR) {
-    checkExpression(ctx, args.children[2], scope, -1);
+    checkExpression(ctx, args.children[2], scope, -1)
   } else {
-    checkArgumentType(ctx, args.children[2], scope, name, elem);
+    checkArgumentType(ctx, args.children[2], scope, name, elem)
   }
-  requireStatementPosition(ctx, call, name);
-  return T_VOID;
-};
+  requireStatementPosition(ctx, call, name)
+  return T_VOID
+}
 
 /**
  * A `nish:unsafe` function called by its global name. The eight are declared
@@ -573,7 +500,7 @@ const checkUncheckedAccess = (
  * makes every module that takes one say so where a reader looks first.
  */
 const unsafeImportMessage = (name: string): string =>
-  `\`${name}\` is a \`${unsafeModule()}\` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add \`import { ${name} } from "${unsafeModule()}"\``;
+  `\`${name}\` is a \`${unsafeModule()}\` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add \`import { ${name} } from "${unsafeModule()}"\``
 
 /**
  * `misuse` is reached only through `nish:panic`, for the reason the unsafe
@@ -581,7 +508,7 @@ const unsafeImportMessage = (name: string): string =>
  * makes each module that takes that allowance say so at its top.
  */
 const misuseImportMessage = (): string =>
-  `\`misuse\` is a \`${PANIC_SPECIFIER}\` name and is used only through an import of it: add \`import { misuse } from "${PANIC_SPECIFIER}"\``;
+  `\`misuse\` is a \`${PANIC_SPECIFIER}\` name and is used only through an import of it: add \`import { misuse } from "${PANIC_SPECIFIER}"\``
 
 // ---- Namespace properties -----------------------------------------------------------
 
@@ -590,20 +517,20 @@ export const checkNamespaceProperty = (
   ctx: CheckContext,
   expr: Node,
   namespace: string,
-  member: string,
+  member: string
 ): i32 => {
   if (namespace === "Math" && (member === "PI" || member === "E")) {
-    return T_F64;
+    return T_F64
   }
   if (namespace === "process" && member === "argv") {
     if (!ctx.entryHasMain) {
       return ctx.errorType(
         expr,
-        "`process.argv` requires a `main` entry point (this program has no `export function main`)",
-      );
+        "`process.argv` requires a `main` entry point (this program has no `export function main`)"
+      )
     }
-    ctx.program.usesArgv = true;
-    return ctx.table.arrayOf(T_STRING);
+    ctx.program.usesArgv = true
+    return ctx.table.arrayOf(T_STRING)
   }
   // WP14 §7a. What machine the *program* runs on, and unlike `process.argv`
   // there is nothing for an entry wrapper to build, so no rule is attached: a
@@ -612,27 +539,24 @@ export const checkNamespaceProperty = (
   // language does; the spellings are Node's, so `src/target.ts` composes the
   // triple from them exactly as stage0's `src/codegen/target.ts` does.
   if (namespace === "process" && (member === "platform" || member === "arch")) {
-    return T_STRING;
+    return T_STRING
   }
   // `nish:net`'s socket option ids, the one integer constants a `nish:`
   // module exports: read as a value like `platform`, and folded to the id.
   if (namespace === "" && netOption(member) > 0) {
-    return T_I32;
+    return T_I32
   }
   if (namespace === "Date") {
-    return ctx.errorType(expr, dateRefusal(`Date.${member}`));
+    return ctx.errorType(expr, dateRefusal(`Date.${member}`))
   }
   if (namespace === "crypto") {
-    return ctx.errorType(expr, cryptoRefusal(`crypto.${member}`));
+    return ctx.errorType(expr, cryptoRefusal(`crypto.${member}`))
   }
   if (!isNamespace(namespace)) {
-    return ctx.errorType(
-      expr.children[0],
-      `Unknown identifier \`${namespace}\``,
-    );
+    return ctx.errorType(expr.children[0], `Unknown identifier \`${namespace}\``)
   }
-  return ctx.errorType(expr, `Unknown builtin \`${namespace}.${member}\``);
-};
+  return ctx.errorType(expr, `Unknown builtin \`${namespace}.${member}\``)
+}
 
 // ---- Dotted calls -------------------------------------------------------------------
 
@@ -652,7 +576,7 @@ const SUPPORTED_BUILTINS: string =
   "Math.trunc, Math.round, Math.sin, Math.cos, Math.tan, Math.exp, Math.log, Math.pow, Math.atan2, " +
   "Math.hypot, Math.abs, Math.sign, Math.min, Math.max, Math.clz32, Math.ctz32, Math.popcount32, Math.clz64, " +
   "Math.ctz64, Math.popcount64, Math.imul, Math.random, process.exit, " +
-  "Arena.mark, Arena.used, Date.now, crypto.getRandomValues";
+  "Arena.mark, Arena.used, Date.now, crypto.getRandomValues"
 
 /**
  * Whether `arg` holds a function reference, possibly `null`: a local, a field
@@ -661,31 +585,24 @@ const SUPPORTED_BUILTINS: string =
  * function's source. A field or element is checked for its type; any other
  * argument is left unchecked, as the call is refused either way.
  */
-const namesReference = (
-  ctx: CheckContext,
-  arg: Node,
-  scope: Scope,
-): boolean => {
+const namesReference = (ctx: CheckContext, arg: Node, scope: Scope): boolean => {
   if (arg.kind === NodeKind.Member || arg.kind === NodeKind.Index) {
-    const got = checkExpression(ctx, arg, scope, -1);
-    return got !== T_ERROR && ctx.table.isFnRef(ctx.table.stripNull(got));
+    const got = checkExpression(ctx, arg, scope, -1)
+    return got !== T_ERROR && ctx.table.isFnRef(ctx.table.stripNull(got))
   }
   if (arg.kind !== NodeKind.Ident) {
-    return false;
+    return false
   }
-  const local = scope.lookup(arg.text);
+  const local = scope.lookup(arg.text)
   if (local !== null) {
-    return ctx.table.isFnRef(ctx.table.stripNull(scope.typeOf(local)));
+    return ctx.table.isFnRef(ctx.table.stripNull(scope.typeOf(local)))
   }
-  return ctx.signature(arg.text) !== null;
-};
+  return ctx.signature(arg.text) !== null
+}
 
 /** stage0's one sentence for a call whose dotted name is not a builtin. */
 const unknownBuiltin = (ctx: CheckContext, at: Node, name: string): i32 =>
-  ctx.errorType(
-    at,
-    `Unknown builtin \`${name}\` (supported: ${SUPPORTED_BUILTINS})`,
-  );
+  ctx.errorType(at, `Unknown builtin \`${name}\` (supported: ${SUPPORTED_BUILTINS})`)
 
 /**
  * A dotted builtin reached without its dot, because a `nish:` import renamed
@@ -697,78 +614,60 @@ export const checkImportedDottedBuiltin = (
   call: Node,
   scope: Scope,
   namespace: string,
-  member: string,
-): i32 =>
-  checkProcess(
-    ctx,
-    call,
-    call.children[1],
-    `${namespace}.${member}`,
-    member,
-    scope,
-  );
+  member: string
+): i32 => checkProcess(ctx, call, call.children[1], `${namespace}.${member}`, member, scope)
 
-export const checkBuiltinCall = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-): i32 => {
-  const access = call.children[0];
-  const receiver = access.children[0];
-  const args = call.children[1];
+export const checkBuiltinCall = (ctx: CheckContext, call: Node, scope: Scope): i32 => {
+  const access = call.children[0]
+  const receiver = access.children[0]
+  const args = call.children[1]
   if (receiver.kind !== NodeKind.Ident) {
-    return ctx.errorType(
-      call,
-      "Only direct calls to named functions are supported",
-    );
+    return ctx.errorType(call, "Only direct calls to named functions are supported")
   }
-  const namespace = receiver.text;
-  const member = access.text;
-  const name = `${namespace}.${member}`;
+  const namespace = receiver.text
+  const member = access.text
+  const name = `${namespace}.${member}`
   if (!isNamespace(namespace)) {
     if (
       name === "JSON.stringify" &&
       args.children.length === 1 &&
       namesReference(ctx, args.children[0], scope)
     ) {
-      return ctx.errorType(
-        args.children[0],
-        opaqueReferenceMessage(ctx.textOf(args.children[0])),
-      );
+      return ctx.errorType(args.children[0], opaqueReferenceMessage(ctx.textOf(args.children[0])))
     }
     // stage0 looks the whole dotted name up in one table and names the call,
     // not the receiver: the callee is what was not found.
-    return unknownBuiltin(ctx, call.children[0], name);
+    return unknownBuiltin(ctx, call.children[0], name)
   }
   if (namespace === "console") {
-    return checkConsole(ctx, call, args, name, member, scope);
+    return checkConsole(ctx, call, args, name, member, scope)
   }
   if (namespace === "Math") {
-    return checkMath(ctx, call, args, name, member, scope);
+    return checkMath(ctx, call, args, name, member, scope)
   }
   if (namespace === "process") {
-    return checkProcess(ctx, call, args, name, member, scope);
+    return checkProcess(ctx, call, args, name, member, scope)
   }
   if (namespace === "Arena") {
-    return checkArena(ctx, call, args, name, member);
+    return checkArena(ctx, call, args, name, member)
   }
   if (namespace === "Date") {
-    return checkDate(ctx, call, args, name, member);
+    return checkDate(ctx, call, args, name, member)
   }
   if (namespace === "crypto") {
-    return checkCrypto(ctx, call, args, name, member, scope);
+    return checkCrypto(ctx, call, args, name, member, scope)
   }
   if (member === "fromCharCode") {
     if (checkBuiltinArity(ctx, call, "String.fromCharCode", args, 1)) {
-      checkIndexArgument(ctx, args.children[0], scope, "String.fromCharCode");
+      checkIndexArgument(ctx, args.children[0], scope, "String.fromCharCode")
     }
-    return T_STRING;
+    return T_STRING
   }
   if (member === "fromBytes") {
-    return checkFromBytes(ctx, call, args, scope);
+    return checkFromBytes(ctx, call, args, scope)
   }
-  return unknownBuiltin(ctx, call.children[0], name);
-};
+  return unknownBuiltin(ctx, call.children[0], name)
+}
 
 /**
  * `String.fromBytes(bytes, start, end)`: the string of `bytes[start..end)`,
@@ -777,28 +676,20 @@ export const checkBuiltinCall = (
  * not, since the call only reads them; the two ends are numbers, converted as
  * `fromCharCode`'s is, and the range is checked when it runs.
  */
-const checkFromBytes = (
-  ctx: CheckContext,
-  call: Node,
-  args: Node,
-  scope: Scope,
-): i32 => {
+const checkFromBytes = (ctx: CheckContext, call: Node, args: Node, scope: Scope): i32 => {
   if (!checkBuiltinArity(ctx, call, "String.fromBytes", args, 3)) {
-    return T_STRING;
+    return T_STRING
   }
-  const bytes = args.children[0];
-  const got = checkExpression(ctx, bytes, scope, ctx.table.arrayOf(T_U8));
-  const want = ctx.table.readonlyArrayOf(T_U8);
+  const bytes = args.children[0]
+  const got = checkExpression(ctx, bytes, scope, ctx.table.arrayOf(T_U8))
+  const want = ctx.table.readonlyArrayOf(T_U8)
   if (got !== T_ERROR && !ctx.table.assignable(got, want)) {
-    ctx.error(
-      bytes,
-      `\`String.fromBytes\` expects an argument of type u8[], got ${ctx.table.typeName(got)}`,
-    );
+    ctx.error(bytes, `\`String.fromBytes\` expects an argument of type u8[], got ${ctx.table.typeName(got)}`)
   }
-  checkIndexArgument(ctx, args.children[1], scope, "String.fromBytes");
-  checkIndexArgument(ctx, args.children[2], scope, "String.fromBytes");
-  return T_STRING;
-};
+  checkIndexArgument(ctx, args.children[1], scope, "String.fromBytes")
+  checkIndexArgument(ctx, args.children[2], scope, "String.fromBytes")
+  return T_STRING
+}
 
 const checkConsole = (
   ctx: CheckContext,
@@ -806,32 +697,26 @@ const checkConsole = (
   args: Node,
   name: string,
   member: string,
-  scope: Scope,
+  scope: Scope
 ): i32 => {
   if (member !== "log" && member !== "error") {
-    return unknownBuiltin(ctx, call.children[0], name);
+    return unknownBuiltin(ctx, call.children[0], name)
   }
   if (args.children.length !== 1) {
-    return ctx.errorType(
-      call,
-      `\`${name}\` expects exactly 1 argument, got ${args.children.length}`,
-    );
+    return ctx.errorType(call, `\`${name}\` expects exactly 1 argument, got ${args.children.length}`)
   }
-  const got = checkExpression(ctx, args.children[0], scope, -1);
+  const got = checkExpression(ctx, args.children[0], scope, -1)
   if (got !== T_ERROR && ctx.table.isFnRef(ctx.table.stripNull(got))) {
-    ctx.error(
-      args.children[0],
-      opaqueReferenceMessage(ctx.textOf(args.children[0])),
-    );
+    ctx.error(args.children[0], opaqueReferenceMessage(ctx.textOf(args.children[0])))
   } else if (got !== T_ERROR && !isStringifiable(got)) {
     ctx.error(
       args.children[0],
-      `\`${name}\` accepts string, number, or boolean, got ${ctx.table.typeName(got)}`,
-    );
+      `\`${name}\` accepts string, number, or boolean, got ${ctx.table.typeName(got)}`
+    )
   }
-  requireStatementPosition(ctx, call, name);
-  return T_VOID;
-};
+  requireStatementPosition(ctx, call, name)
+  return T_VOID
+}
 
 /**
  * One operand of `Math.imul`: an `i32` or a `u32`, for `Math.clz32`'s reason.
@@ -839,15 +724,15 @@ const checkConsole = (
  * builds for a diagnostic is not an allocation the loop keeps.
  */
 const checkImulOperand = (ctx: CheckContext, arg: Node, scope: Scope): void => {
-  const got = checkExpression(ctx, arg, scope, T_I32);
-  const base = got === T_ERROR ? T_ERROR : ctx.table.baseOf(got);
+  const got = checkExpression(ctx, arg, scope, T_I32)
+  const base = got === T_ERROR ? T_ERROR : ctx.table.baseOf(got)
   if (base !== T_ERROR && base !== T_I32 && base !== T_U32) {
     ctx.error(
       arg,
-      `\`Math.imul\` expects an i32 or a u32, got ${ctx.table.typeName(got)} (convert with toI32 or toU32)`,
-    );
+      `\`Math.imul\` expects an i32 or a u32, got ${ctx.table.typeName(got)} (convert with toI32 or toU32)`
+    )
   }
-};
+}
 
 /**
  * Under `--deterministic`, record the `std/math.ts` function the checker's
@@ -859,11 +744,11 @@ const checkImulOperand = (ctx: CheckContext, arg: Node, scope: Scope): void => {
  * as any other function.
  */
 const bindRouted = (ctx: CheckContext, call: Node, name: string): void => {
-  const at = ctx.sigs.get(routedBuiltinLocal(name), -1);
+  const at = ctx.sigs.get(routedBuiltinLocal(name), -1)
   if (at >= 0) {
-    ctx.program.nodeCallees[call.id] = ctx.program.functions[at];
+    ctx.program.nodeCallees[call.id] = ctx.program.functions[at]
   }
-};
+}
 
 const checkMath = (
   ctx: CheckContext,
@@ -871,80 +756,71 @@ const checkMath = (
   args: Node,
   name: string,
   member: string,
-  scope: Scope,
+  scope: Scope
 ): i32 => {
   if (isF64Unary(member) || isF64Binary(member)) {
-    const arity = isF64Binary(member) ? 2 : 1;
+    const arity = isF64Binary(member) ? 2 : 1
     if (checkBuiltinArity(ctx, call, name, args, arity)) {
       for (const arg of args.children) {
-        requireF64(ctx, name, arg, scope);
+        requireF64(ctx, name, arg, scope)
       }
     }
     // `std/math.ts`'s, bound by the checker's `importMath` under this spelling:
     // `atan2`, `tan` and `hypot` always, and on a page module or under
     // `--deterministic` `sin`, `cos`, `exp`, `log` and `pow` too. Everywhere
     // else those five stay intrinsics.
-    const at = ctx.sigs.get(name, -1);
+    const at = ctx.sigs.get(name, -1)
     if (at >= 0) {
-      ctx.program.nodeCallees[call.id] = ctx.program.functions[at];
+      ctx.program.nodeCallees[call.id] = ctx.program.functions[at]
     } else if (member === "atan2" || member === "tan" || member === "hypot") {
       // `importMath` binds every such call its scan finds, so one it missed
       // would otherwise reach the emitter as a builtin it has no lowering for.
       process.exit(
-        internalErrorFor(
-          `checker: \`${name}\` has no \`nish/math\` import (importMath)`,
-          ctx.table.json,
-        ),
-      );
+        internalErrorFor(`checker: \`${name}\` has no \`nish/math\` import (importMath)`, ctx.table.json)
+      )
     }
-    return T_F64;
+    return T_F64
   }
   if (member === "abs") {
     if (!checkBuiltinArity(ctx, call, name, args, 1)) {
-      return T_F64;
+      return T_F64
     }
-    const got = checkExpression(ctx, args.children[0], scope, ctx.numberType());
+    const got = checkExpression(ctx, args.children[0], scope, ctx.numberType())
     if (got !== T_ERROR && !isNumeric(got)) {
-      return ctx.errorType(
-        args.children[0],
-        `\`Math.abs\` expects a number, got ${ctx.table.typeName(got)}`,
-      );
+      return ctx.errorType(args.children[0], `\`Math.abs\` expects a number, got ${ctx.table.typeName(got)}`)
     }
-    return got;
+    return got
   }
   // `-1`, `0` or `1` in the operand's own type, and for a float `-0` or NaN
   // as JavaScript answers them.
   if (member === "sign") {
     if (!checkBuiltinArity(ctx, call, name, args, 1)) {
-      return T_ERROR;
+      return T_ERROR
     }
-    const got = checkExpression(ctx, args.children[0], scope, ctx.numberType());
+    const got = checkExpression(ctx, args.children[0], scope, ctx.numberType())
     if (got !== T_ERROR && !isNumeric(got)) {
-      return ctx.errorType(
-        args.children[0],
-        `\`Math.sign\` expects a number, got ${ctx.table.typeName(got)}`,
-      );
+      return ctx.errorType(args.children[0], `\`Math.sign\` expects a number, got ${ctx.table.typeName(got)}`)
     }
     // A ranged operand's base: `Math.sign` of an `integer<5, 9>` is 1, outside it.
-    return got === T_ERROR ? T_ERROR : ctx.table.baseOf(got);
+    return got === T_ERROR ? T_ERROR : ctx.table.baseOf(got)
   }
   if (member === "min" || member === "max") {
     if (!checkBuiltinArity(ctx, call, name, args, 2)) {
-      return T_ERROR;
+      return T_ERROR
     }
-    const a = checkExpression(ctx, args.children[0], scope, -1);
-    const b = checkExpression(ctx, args.children[1], scope, a);
+    const a = checkExpression(ctx, args.children[0], scope, -1)
+    const b = checkExpression(ctx, args.children[1], scope, a)
     if (a === T_ERROR || b === T_ERROR) {
-      return T_ERROR;
+      return T_ERROR
     }
     if (!isNumeric(a) || a !== b) {
-      const x = ctx.table.typeName(a);
+      const x = ctx.table.typeName(a)
       return ctx.errorType(
         call,
-        `\`${name}\` requires two operands of the same numeric type, got ${x} and ${ctx.table.typeName(b)}`,
-      );
+        `\`${name}\` requires two operands of the same numeric type, got ${x} and ${ctx.table.typeName(b)}`
+      )
     }
-    return a;
+    return a
   }
   // The bit counts. `clz32` is the leading zero bits of a 32-bit integer.
   // JavaScript reads any number through ToUint32 first; here the operand must
@@ -956,69 +832,57 @@ const checkMath = (
   // `integer<0, 32>` or `integer<0, 64>` (WP31) because that is what it is:
   // `31 - Math.clz32(b)`, the index of a bit, then needs no overflow check, and
   // a ranged value reads as an `i32` everywhere else.
-  const top = bitCountTop(member);
+  const top = bitCountTop(member)
   if (top >= 0) {
-    const answer = ctx.table.rangedOf(0, top);
+    const answer = ctx.table.rangedOf(0, top)
     if (!checkBuiltinArity(ctx, call, name, args, 1)) {
-      return answer;
+      return answer
     }
-    const wide = top === 64;
-    const got = checkExpression(
-      ctx,
-      args.children[0],
-      scope,
-      wide ? T_I64 : T_I32,
-    );
-    const base = got === T_ERROR ? T_ERROR : ctx.table.baseOf(got);
-    const fits = wide
-      ? base === T_I64 || base === T_U64
-      : base === T_I32 || base === T_U32;
+    const wide = top === 64
+    const got = checkExpression(ctx, args.children[0], scope, wide ? T_I64 : T_I32)
+    const base = got === T_ERROR ? T_ERROR : ctx.table.baseOf(got)
+    const fits = wide ? base === T_I64 || base === T_U64 : base === T_I32 || base === T_U32
     if (base !== T_ERROR && !fits) {
-      const want = wide ? "an i64 or a u64" : "an i32 or a u32";
-      const convert = wide ? "toI64 or toU64" : "toI32 or toU32";
+      const want = wide ? "an i64 or a u64" : "an i32 or a u32"
+      const convert = wide ? "toI64 or toU64" : "toI32 or toU32"
       ctx.error(
         args.children[0],
-        `\`${name}\` expects ${want}, got ${ctx.table.typeName(got)} (convert with ${convert})`,
-      );
+        `\`${name}\` expects ${want}, got ${ctx.table.typeName(got)} (convert with ${convert})`
+      )
     }
-    return answer;
+    return answer
   }
   // The low 32 bits of the product, as a signed `i32`. Either operand may be
   // an `i32` or a `u32` for `clz32`'s reason: its bits are what ToInt32 would
   // give, so the wrapping `mul` is JavaScript's answer.
   if (member === "imul") {
     if (checkBuiltinArity(ctx, call, name, args, 2)) {
-      checkImulOperand(ctx, args.children[0], scope);
-      checkImulOperand(ctx, args.children[1], scope);
+      checkImulOperand(ctx, args.children[0], scope)
+      checkImulOperand(ctx, args.children[1], scope)
     }
-    return T_I32;
+    return T_I32
   }
   if (member === "random") {
-    checkBuiltinArity(ctx, call, name, args, 0);
-    return T_F64;
+    checkBuiltinArity(ctx, call, name, args, 0)
+    return T_F64
   }
-  return unknownBuiltin(ctx, call.children[0], name);
-};
+  return unknownBuiltin(ctx, call.children[0], name)
+}
 
-const requireF64 = (
-  ctx: CheckContext,
-  name: string,
-  arg: Node,
-  scope: Scope,
-): void => {
-  const got = checkExpression(ctx, arg, scope, T_F64);
+const requireF64 = (ctx: CheckContext, name: string, arg: Node, scope: Scope): void => {
+  const got = checkExpression(ctx, arg, scope, T_F64)
   if (got === T_F64 || got === T_ERROR) {
-    return;
+    return
   }
   if (isNumeric(got)) {
     ctx.error(
       arg,
-      `\`${name}\` requires an f64 argument, got ${ctx.table.typeName(got)} (use --number-mode f64 or toF64(x))`,
-    );
-    return;
+      `\`${name}\` requires an f64 argument, got ${ctx.table.typeName(got)} (use --number-mode f64 or toF64(x))`
+    )
+    return
   }
-  ctx.error(arg, `\`${name}\` expects f64, got ${ctx.table.typeName(got)}`);
-};
+  ctx.error(arg, `\`${name}\` expects f64, got ${ctx.table.typeName(got)}`)
+}
 
 const checkProcess = (
   ctx: CheckContext,
@@ -1026,31 +890,25 @@ const checkProcess = (
   args: Node,
   name: string,
   member: string,
-  scope: Scope,
+  scope: Scope
 ): i32 => {
   if (member !== "exit") {
-    return unknownBuiltin(ctx, call.children[0], name);
+    return unknownBuiltin(ctx, call.children[0], name)
   }
   if (checkBuiltinArity(ctx, call, name, args, 1)) {
-    checkArgumentType(ctx, args.children[0], scope, name, T_I32);
+    checkArgumentType(ctx, args.children[0], scope, name, T_I32)
   }
-  requireStatementPosition(ctx, call, name);
-  return T_VOID;
-};
+  requireStatementPosition(ctx, call, name)
+  return T_VOID
+}
 
-const checkArena = (
-  ctx: CheckContext,
-  call: Node,
-  args: Node,
-  name: string,
-  member: string,
-): i32 => {
+const checkArena = (ctx: CheckContext, call: Node, args: Node, name: string, member: string): i32 => {
   if (member === "mark" || member === "used") {
-    checkBuiltinArity(ctx, call, name, args, 0);
-    return T_I64;
+    checkBuiltinArity(ctx, call, name, args, 0)
+    return T_I64
   }
-  return unknownBuiltin(ctx, call.children[0], name);
-};
+  return unknownBuiltin(ctx, call.children[0], name)
+}
 
 /**
  * WP34 N3: `Date.now()`, the wall clock in whole milliseconds since the epoch,
@@ -1058,21 +916,15 @@ const checkArena = (
  * milliseconds overflowed in January 1970, and a double holds every
  * millisecond exactly for the next 285,000 years.
  */
-const checkDate = (
-  ctx: CheckContext,
-  call: Node,
-  args: Node,
-  name: string,
-  member: string,
-): i32 => {
+const checkDate = (ctx: CheckContext, call: Node, args: Node, name: string, member: string): i32 => {
   if (member !== "now") {
-    return ctx.errorType(call.children[0], dateRefusal(name));
+    return ctx.errorType(call.children[0], dateRefusal(name))
   }
   if (checkBuiltinArity(ctx, call, name, args, 0)) {
-    refuseOnWasm(ctx, call, name);
+    refuseOnWasm(ctx, call, name)
   }
-  return T_F64;
-};
+  return T_F64
+}
 
 /**
  * WP34 N3: `crypto.getRandomValues(bytes)` fills every byte of a `u8[]` from
@@ -1091,19 +943,16 @@ const checkCrypto = (
   args: Node,
   name: string,
   member: string,
-  scope: Scope,
+  scope: Scope
 ): i32 => {
   if (member !== "getRandomValues") {
-    return ctx.errorType(call.children[0], cryptoRefusal(name));
+    return ctx.errorType(call.children[0], cryptoRefusal(name))
   }
-  if (
-    checkBuiltinArity(ctx, call, name, args, 1) &&
-    !refuseOnWasm(ctx, call, name)
-  ) {
-    checkBuffer(ctx, args.children[0], scope, name, T_U8, true);
+  if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
+    checkBuffer(ctx, args.children[0], scope, name, T_U8, true)
   }
-  return ctx.table.resultOf(ctx.table.arrayOf(T_U8), T_I32, R_UNKNOWN);
-};
+  return ctx.table.resultOf(ctx.table.arrayOf(T_U8), T_I32, R_UNKNOWN)
+}
 
 /**
  * `readCString(p)`, from `nish:unsafe` (WP27 S3.3, `docs/wp27-ffi.md` §8e):
@@ -1115,17 +964,12 @@ const checkCrypto = (
  * nothing can test — that the address is a C string, and still live — is why
  * the call is in `nish:unsafe`.
  */
-const checkReadCString = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  args: Node,
-): i32 => {
+const checkReadCString = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
   if (checkBuiltinArity(ctx, call, "readCString", args, 1)) {
-    checkArgumentType(ctx, args.children[0], scope, "readCString", T_CPTR);
+    checkArgumentType(ctx, args.children[0], scope, "readCString", T_CPTR)
   }
-  return T_STRING;
-};
+  return T_STRING
+}
 
 /**
  * `readStruct(p)`, from `nish:unsafe` (WP27 S4.2, `docs/wp27-ffi.md` §9h): the
@@ -1136,34 +980,28 @@ const checkReadCString = (
  * type. That type is the decision, so a `type` alias and a `| null` arrive
  * here as the layout itself.
  */
-const checkReadStruct = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  args: Node,
-  want: i32,
-): i32 => {
+const checkReadStruct = (ctx: CheckContext, call: Node, scope: Scope, args: Node, want: i32): i32 => {
   if (checkBuiltinArity(ctx, call, "readStruct", args, 1)) {
-    checkArgumentType(ctx, args.children[0], scope, "readStruct", T_CPTR);
+    checkArgumentType(ctx, args.children[0], scope, "readStruct", T_CPTR)
   }
   if (want === T_ERROR) {
-    return T_ERROR; // typed by its context alone, and the context was refused
+    return T_ERROR // typed by its context alone, and the context was refused
   }
   if (want < 0) {
     return ctx.errorType(
       call,
-      "`readStruct(p)` needs a contextual `declare class` type to copy into (annotate it, e.g. `const s: Stat = readStruct(p)`)",
-    );
+      "`readStruct(p)` needs a contextual `declare class` type to copy into (annotate it, e.g. `const s: Stat = readStruct(p)`)"
+    )
   }
-  const layout = ctx.table.stripNull(want);
+  const layout = ctx.table.stripNull(want)
   if (layoutClass(ctx.program, ctx.table, layout) === null) {
     return ctx.errorType(
       call,
-      `\`readStruct(p)\` copies into a \`declare class\` layout, and ${ctx.table.typeName(want)} is not one`,
-    );
+      `\`readStruct(p)\` copies into a \`declare class\` layout, and ${ctx.table.typeName(want)} is not one`
+    )
   }
-  return layout;
-};
+  return layout
+}
 
 /**
  * `cErrno()`, from `nish:unsafe` (WP27 S5, `docs/wp27-ffi.md` §10): the errno
@@ -1173,32 +1011,25 @@ const checkReadStruct = (
  * errno, and refuses it.
  */
 const checkCErrno = (ctx: CheckContext, call: Node, args: Node): i32 => {
-  if (
-    !refuseOnFreestandingWasm(ctx, call, "cErrno") &&
-    checkBuiltinArity(ctx, call, "cErrno", args, 0)
-  ) {
-    ctx.program.capturesErrno = true;
+  if (!refuseOnFreestandingWasm(ctx, call, "cErrno") && checkBuiltinArity(ctx, call, "cErrno", args, 0)) {
+    ctx.program.capturesErrno = true
   }
-  return T_I32;
-};
+  return T_I32
+}
 
 // ---- Plain calls ----------------------------------------------------------------------
 
 /** `toI32(x)`, `parseInt(s)`, `readFileSync(p)`, `panic(m)`, ... */
-export const checkBuiltinFunction = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-): i32 => {
-  const name = call.children[0].text;
+export const checkBuiltinFunction = (ctx: CheckContext, call: Node, scope: Scope): i32 => {
+  const name = call.children[0].text
   if (isUnsafeExport(name)) {
-    return ctx.errorType(call.children[0], unsafeImportMessage(name));
+    return ctx.errorType(call.children[0], unsafeImportMessage(name))
   }
   if (name === "misuse") {
-    return ctx.errorType(call.children[0], misuseImportMessage());
+    return ctx.errorType(call.children[0], misuseImportMessage())
   }
-  return checkBuiltinFunctionNamed(ctx, call, scope, name, -1);
-};
+  return checkBuiltinFunctionNamed(ctx, call, scope, name, -1)
+}
 
 /**
  * The same, under a name the call site does not spell. A `nish:` import binds
@@ -1211,108 +1042,105 @@ export const checkBuiltinFunctionNamed = (
   call: Node,
   scope: Scope,
   name: string,
-  want: i32,
+  want: i32
 ): i32 => {
-  const args = call.children[1];
+  const args = call.children[1]
   if (isSimdExport(name)) {
-    return checkSimdCall(ctx, call, scope, name);
+    return checkSimdCall(ctx, call, scope, name)
   }
 
-  const target = conversionTarget(name);
+  const target = conversionTarget(name)
   if (target >= 0) {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       // `toF32(2.75)` and `toF64(3)` give the literal the target type, so they
       // read naturally in i32 mode; `toI32`/`toI64` leave an integer alone.
-      const literal = target === T_F32 || target === T_F64 ? target : -1;
-      const got = checkExpression(ctx, args.children[0], scope, literal);
+      const literal = target === T_F32 || target === T_F64 ? target : -1
+      const got = checkExpression(ctx, args.children[0], scope, literal)
       if (got !== T_ERROR && !isNumeric(got)) {
         ctx.error(
           args.children[0],
-          `\`${name}\` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`,
-        );
+          `\`${name}\` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`
+        )
       }
     }
-    return target;
+    return target
   }
   if (name === "f64ToBits" || name === "bitsToF64") {
-    const from = name === "f64ToBits" ? T_F64 : T_I64;
+    const from = name === "f64ToBits" ? T_F64 : T_I64
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, from);
+      checkArgumentType(ctx, args.children[0], scope, name, from)
     }
     if (name === "f64ToBits") {
-      bindRouted(ctx, call, name);
+      bindRouted(ctx, call, name)
     }
-    return name === "f64ToBits" ? T_I64 : T_F64;
+    return name === "f64ToBits" ? T_I64 : T_F64
   }
   if (name === "f32ToBits") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_F32);
+      checkArgumentType(ctx, args.children[0], scope, name, T_F32)
     }
-    bindRouted(ctx, call, name);
-    return T_I32;
+    bindRouted(ctx, call, name)
+    return T_I32
   }
   // Not routed: the pattern reaches the bitcast as given, NaN payloads included.
   if (name === "bitsToF32") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_I32);
+      checkArgumentType(ctx, args.children[0], scope, name, T_I32)
     }
-    return T_F32;
+    return T_F32
   }
   if (name === "ctSelect" || name === "ctEq") {
-    return checkConstantTime(ctx, call, scope, name, args);
+    return checkConstantTime(ctx, call, scope, name, args)
   }
   if (name === "mulHigh") {
-    return checkMulHigh(ctx, call, scope, name, args);
+    return checkMulHigh(ctx, call, scope, name, args)
   }
   if (name === "mulHighIsNative") {
-    checkBuiltinArity(ctx, call, name, args, 0);
-    return T_BOOL;
+    checkBuiltinArity(ctx, call, name, args, 0)
+    return T_BOOL
   }
   // Reached only through a `nish:unsafe` import (`checkBuiltinFunction`), so
   // every call here is a site the module chose; each is recorded for the
   // `--emit-checked` dump, whatever its arguments turn out to be.
   if (isUnsafeExport(name)) {
-    ctx.program.noteUnsafeCall(call, name);
+    ctx.program.noteUnsafeCall(call, name)
     if (name === "readCString") {
-      return checkReadCString(ctx, call, scope, args);
+      return checkReadCString(ctx, call, scope, args)
     }
     if (name === "readStruct") {
-      return checkReadStruct(ctx, call, scope, args, want);
+      return checkReadStruct(ctx, call, scope, args, want)
     }
     if (name === "cErrno") {
-      return checkCErrno(ctx, call, args);
+      return checkCErrno(ctx, call, args)
     }
     return name === "uncheckedGet" || name === "uncheckedSet"
       ? checkUncheckedAccess(ctx, call, scope, name, args)
-      : checkWrapping(ctx, call, scope, name, args);
+      : checkWrapping(ctx, call, scope, name, args)
   }
   if (name === "parseInt" || name === "parseFloat") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      const got = checkExpression(ctx, args.children[0], scope, T_STRING);
+      const got = checkExpression(ctx, args.children[0], scope, T_STRING)
       if (got !== T_ERROR && got !== T_STRING) {
-        ctx.error(
-          args.children[0],
-          `\`${name}\` expects a string, got ${ctx.table.typeName(got)}`,
-        );
+        ctx.error(args.children[0], `\`${name}\` expects a string, got ${ctx.table.typeName(got)}`)
       } else if (got === T_STRING && name === "parseFloat") {
-        bindRouted(ctx, call, name);
+        bindRouted(ctx, call, name)
       }
     }
-    return name === "parseInt" ? T_I32 : T_F64;
+    return name === "parseInt" ? T_I32 : T_F64
   }
   if (name === "Number") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      const got = checkExpression(ctx, args.children[0], scope, T_F64);
+      const got = checkExpression(ctx, args.children[0], scope, T_F64)
       if (got !== T_ERROR && !isStringifiable(got)) {
         ctx.error(
           args.children[0],
-          `\`Number\` expects a string, number, or boolean, got ${ctx.table.typeName(got)}`,
-        );
+          `\`Number\` expects a string, number, or boolean, got ${ctx.table.typeName(got)}`
+        )
       } else if (got === T_STRING) {
-        bindRouted(ctx, call, name);
+        bindRouted(ctx, call, name)
       }
     }
-    return T_F64;
+    return T_F64
   }
   // `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
   // whose `Err` is a positive errno, where Node throws: they never exit, so
@@ -1320,9 +1148,9 @@ export const checkBuiltinFunctionNamed = (
   // call that drops the answer.
   if (name === "readFileSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return ctx.table.resultOf(T_STRING, T_I32, R_UNKNOWN);
+    return ctx.table.resultOf(T_STRING, T_I32, R_UNKNOWN)
   }
   // WP34 N2. The file's bytes as they are on disk, for a DER key or a packet
   // capture: no UTF-8 is assumed, so a zero byte and a byte of 0x80 or above
@@ -1331,80 +1159,71 @@ export const checkBuiltinFunctionNamed = (
   // program that wants one writes the `panic` itself.
   if (name === "readFileBytesSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return ctx.table.nullableOf(ctx.table.arrayOf(T_U8));
+    return ctx.table.nullableOf(ctx.table.arrayOf(T_U8))
   }
   // The `Result` form of `readFileBytesSync`: the bytes as they are on disk,
   // or the errno the open or read failed with.
   if (name === "readBytesSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return ctx.table.resultOf(ctx.table.arrayOf(T_U8), T_I32, R_UNKNOWN);
+    return ctx.table.resultOf(ctx.table.arrayOf(T_U8), T_I32, R_UNKNOWN)
   }
   if (name === "writeFileSync") {
-    return checkWriteFileSync(ctx, call, scope, args);
+    return checkWriteFileSync(ctx, call, scope, args)
   }
   // The `Result` form of `createFileExclusiveSync`: `Err(17)` when the path
   // exists, and the mode set before the first byte as `writeFileSync`'s.
   if (name === "createFileSync") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 3) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[2], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
     }
-    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN);
+    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
   }
   if (name === "appendFileSync") {
     if (checkBuiltinArity(ctx, call, name, args, 2)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
     }
-    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN);
+    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
   }
   if (name === "write" || name === "writeError") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    requireStatementPosition(ctx, call, name);
-    return T_VOID;
+    requireStatementPosition(ctx, call, name)
+    return T_VOID
   }
   // `misuse` is `panic` under another name: one check, one lowering, one
   // exit. Only the no-panic scope tells them apart (`src/panics.ts`).
   if (name === "panic" || name === "misuse") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    requireStatementPosition(ctx, call, name);
-    return T_VOID;
+    requireStatementPosition(ctx, call, name)
+    return T_VOID
   }
   // WP14 D4. `mkdirSync` answers a boolean rather than exiting, for the reason
   // `readFileSync` answers a `Result`: there are no exceptions, so the driver
   // has to be able to phrase its own diagnostic.
   if (name === "mkdirSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return T_BOOL;
+    return T_BOOL
   }
   // `spawnSync` is checked down to the element type — a `number[]` is not a
   // command line — which an interned type id gives for nothing here and cost
   // stage0's `src/checker/builtins.ts` a change from comparing kinds to `sameType`.
   if (name === "spawnSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(
-        ctx,
-        args.children[0],
-        scope,
-        name,
-        ctx.table.arrayOf(T_STRING),
-      );
+      checkArgumentType(ctx, args.children[0], scope, name, ctx.table.arrayOf(T_STRING))
     }
-    return ctx.numberType();
+    return ctx.numberType()
   }
   // `spawnSyncTo` is that same run with a stream sent to a file, and it is a
   // second builtin rather than two more parameters on the first because the
@@ -1414,17 +1233,11 @@ export const checkBuiltinFunctionNamed = (
   // about the type, so it is stated in `docs/LANGUAGE.md` and not here.
   if (name === "spawnSyncTo") {
     if (checkBuiltinArity(ctx, call, name, args, 3)) {
-      checkArgumentType(
-        ctx,
-        args.children[0],
-        scope,
-        name,
-        ctx.table.arrayOf(T_STRING),
-      );
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[2], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, ctx.table.arrayOf(T_STRING))
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_STRING)
     }
-    return ctx.numberType();
+    return ctx.numberType()
   }
   // A directory's entries, or null when it cannot be read. Nullable because
   // there are no exceptions, so the caller has to be able to phrase its own
@@ -1433,9 +1246,9 @@ export const checkBuiltinFunctionNamed = (
   // `.` and `..`, neither of which this phase can say anything about.
   if (name === "readdirSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return ctx.table.nullableOf(ctx.table.arrayOf(T_STRING));
+    return ctx.table.nullableOf(ctx.table.arrayOf(T_STRING))
   }
   // The monotonic clock, an `i64` in either number mode rather than
   // `ctx.numberType()`: the default `number` is an `i32` and would overflow
@@ -1444,16 +1257,16 @@ export const checkBuiltinFunctionNamed = (
   // only the difference between two reads means anything. Zero arguments, which
   // `checkBuiltinArity` words the way `Math.random` already does.
   if (name === "monotonicNanos") {
-    checkBuiltinArity(ctx, call, name, args, 0);
-    return T_I64;
+    checkBuiltinArity(ctx, call, name, args, 0)
+    return T_I64
   }
   // The wall clock, nanoseconds since the Unix epoch, an `i64` for the reason
   // `monotonicNanos` is one. Unlike that clock it can step backwards when the
   // system time is set, which is why the two are separate names: this one is
   // for a timestamp, the other for a duration.
   if (name === "wallClockNanos") {
-    checkBuiltinArity(ctx, call, name, args, 0);
-    return T_I64;
+    checkBuiltinArity(ctx, call, name, args, 0)
+    return T_I64
   }
   // `using a = arena()`: the arena's mark, taken where the block's arena opens
   // and released to on every edge that leaves the block. The language spells
@@ -1461,17 +1274,17 @@ export const checkBuiltinFunctionNamed = (
   // `src/parallel.ts`); here it is the `i64` the emitter keeps the mark in,
   // and the binding's slot is where the block's exits load it from.
   if (name === "arena") {
-    checkBuiltinArity(ctx, call, name, args, 0);
-    return T_I64;
+    checkBuiltinArity(ctx, call, name, args, 0)
+    return T_I64
   }
   // WP14 §7a. One `stat`, answering the one question a driver asks of a path
   // it was handed: is `-o out` a directory that is already there? A value like
   // `mkdirSync`'s, never an exit.
   if (name === "isDirectorySync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return T_BOOL;
+    return T_BOOL
   }
   // WP19 R1. One environment variable, or null when it is unset — nullable
   // rather than an empty string because "unset" and "set to nothing" are
@@ -1480,9 +1293,9 @@ export const checkBuiltinFunctionNamed = (
   // Phase 0 refuses.
   if (name === "getenv") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return ctx.table.nullableOf(T_STRING);
+    return ctx.table.nullableOf(T_STRING)
   }
   // WP19 §5a item 4. The path with its symbolic links resolved, or null when
   // it does not resolve — nullable for `getenv`'s reason, that "not there" is
@@ -1490,9 +1303,9 @@ export const checkBuiltinFunctionNamed = (
   // compiler reached through a symlink find the package it was installed in.
   if (name === "realpathSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return ctx.table.nullableOf(T_STRING);
+    return ctx.table.nullableOf(T_STRING)
   }
   // WP34 N3. The file's modification time in milliseconds, with the
   // sub-millisecond part the file system keeps, as Node's `mtimeMs` is. An
@@ -1500,13 +1313,10 @@ export const checkBuiltinFunctionNamed = (
   // cannot be stat'd: a scalar has no null, and NaN is JavaScript's own answer
   // for a time that is not one (`Date.parse`). A directory has a time.
   if (name === "statMtimeSync") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return T_F64;
+    return T_F64
   }
   // WP34 N3. A descriptor, rather than a handler a function value would need,
   // that becomes readable when SIGTERM or SIGINT arrives, and the blocking
@@ -1514,18 +1324,15 @@ export const checkBuiltinFunctionNamed = (
   // descriptor is one: an `f64` fd is refused, not converted.
   if (name === "signalFd") {
     if (checkBuiltinArity(ctx, call, name, args, 0)) {
-      refuseOnWasm(ctx, call, name);
+      refuseOnWasm(ctx, call, name)
     }
-    return T_I32;
+    return T_I32
   }
   if (name === "readSignal") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_I32)
     }
-    return T_I32;
+    return T_I32
   }
   // #385. Every byte of a `u8[]` set to zero by `nish_wipe`, whose stores no
   // optimisation may drop: the one way to clear a key once it is used, since
@@ -1536,10 +1343,10 @@ export const checkBuiltinFunctionNamed = (
   // `nish_wipe` is in runtime.c, which the wasi profile links.
   if (name === "secureZero") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkBuffer(ctx, args.children[0], scope, name, T_U8, true);
+      checkBuffer(ctx, args.children[0], scope, name, T_U8, true)
     }
-    requireStatementPosition(ctx, call, name);
-    return T_VOID;
+    requireStatementPosition(ctx, call, name)
+    return T_VOID
   }
   // #386, runtime-host.c (RT-9). Who owns a path and whether it runs, which a
   // driver asks before it trusts a directory or a program it found on its own
@@ -1552,19 +1359,16 @@ export const checkBuiltinFunctionNamed = (
   // is a `u32`, and the packed answer needs all 64 bits. Refused on wasm, as
   // `statMtimeSync` is, because runtime-host.c is empty on a wasm build.
   if (name === "lstatOwnerModeSync" || name === "isExecutableSync") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return name === "isExecutableSync" ? T_BOOL : T_I64;
+    return name === "isExecutableSync" ? T_BOOL : T_I64
   }
   if (name === "geteuid") {
     if (checkBuiltinArity(ctx, call, name, args, 0)) {
-      refuseOnWasm(ctx, call, name);
+      refuseOnWasm(ctx, call, name)
     }
-    return T_I64;
+    return T_I64
   }
   // WP34 N12. `spawnSync` without its wait, and the two calls that let a
   // supervisor manage the children it starts. Each is `i32` in either number
@@ -1575,19 +1379,10 @@ export const checkBuiltinFunctionNamed = (
   // on wasi, so they are refused there rather than lowered to a call that
   // cannot succeed.
   if (name === "spawn") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(
-        ctx,
-        args.children[0],
-        scope,
-        name,
-        ctx.table.arrayOf(T_STRING),
-      );
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, ctx.table.arrayOf(T_STRING))
     }
-    return T_I32;
+    return T_I32
   }
   // `spawnSync` with the child's three streams on pipes: `stdin` is read and
   // never written, so a `readonly u8[]` is accepted there, and the two output
@@ -1597,82 +1392,58 @@ export const checkBuiltinFunctionNamed = (
   // `spawnPipedWithin` is the same run with a deadline, its fifth argument an
   // `i32` of milliseconds where a negative one means none, as `pollWait`'s is.
   if (name === "spawnPiped" || name === "spawnPipedWithin") {
-    const within = name === "spawnPipedWithin";
-    if (
-      checkBuiltinArity(ctx, call, name, args, within ? 5 : 4) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(
-        ctx,
-        args.children[0],
-        scope,
-        name,
-        ctx.table.arrayOf(T_STRING),
-      );
-      checkBuffer(ctx, args.children[1], scope, name, T_U8, false);
-      checkBuffer(ctx, args.children[2], scope, name, T_U8, true);
-      checkBuffer(ctx, args.children[3], scope, name, T_U8, true);
+    const within = name === "spawnPipedWithin"
+    if (checkBuiltinArity(ctx, call, name, args, within ? 5 : 4) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, ctx.table.arrayOf(T_STRING))
+      checkBuffer(ctx, args.children[1], scope, name, T_U8, false)
+      checkBuffer(ctx, args.children[2], scope, name, T_U8, true)
+      checkBuffer(ctx, args.children[3], scope, name, T_U8, true)
       if (within) {
-        checkArgumentType(ctx, args.children[4], scope, name, T_I32);
+        checkArgumentType(ctx, args.children[4], scope, name, T_I32)
       }
     }
-    return T_I32;
+    return T_I32
   }
   // `spawn` with descriptors handed on: the child gets `fds[i]` as `3 + i`.
   // The array is only read, so a `readonly i32[]` is accepted, and the pid is
   // `i32` as `spawn`'s is.
   if (name === "spawnWithFds") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 2) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(
-        ctx,
-        args.children[0],
-        scope,
-        name,
-        ctx.table.arrayOf(T_STRING),
-      );
-      checkBuffer(ctx, args.children[1], scope, name, T_I32, false);
+    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, ctx.table.arrayOf(T_STRING))
+      checkBuffer(ctx, args.children[1], scope, name, T_I32, false)
     }
-    return T_I32;
+    return T_I32
   }
   if (name === "kill" || name === "waitPid") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 2) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_I32);
-      checkArgumentType(ctx, args.children[1], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_I32)
+      checkArgumentType(ctx, args.children[1], scope, name, T_I32)
     }
-    return name === "kill" ? T_I32 : ctx.table.arrayOf(T_I32);
+    return name === "kill" ? T_I32 : ctx.table.arrayOf(T_I32)
   }
   // WP34 N12. The CPUs this process may use, at least 1, and the bytes of
   // physical memory, or -1. Neither reaches anything a wasm32 build could
   // answer for the host it runs on, so both are refused there too.
   if (name === "availableParallelism" || name === "totalMemory") {
     if (checkBuiltinArity(ctx, call, name, args, 0)) {
-      refuseOnWasm(ctx, call, name);
+      refuseOnWasm(ctx, call, name)
     }
-    return name === "totalMemory" ? T_I64 : T_I32;
+    return name === "totalMemory" ? T_I64 : T_I32
   }
   // This process's nice value, its move to `SCHED_IDLE` and its CPU pin, each
   // 0 or a negative errno. A wasm32 build schedules nothing of the host's, and
   // runtime-os.c answers -ENOSYS there, so all three are refused as `kill` is.
   if (name === "setNice" || name === "setCpuAffinity") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_I32)
     }
-    return T_I32;
+    return T_I32
   }
   if (name === "setIdlePriority") {
     if (checkBuiltinArity(ctx, call, name, args, 0)) {
-      refuseOnWasm(ctx, call, name);
+      refuseOnWasm(ctx, call, name)
     }
-    return T_I32;
+    return T_I32
   }
   // `nish:term`, runtime-term.c. `readStdin` is `netRead` without the
   // descriptor: the `u8[]` it writes and the range of it, checked as
@@ -1680,75 +1451,60 @@ export const checkBuiltinFunctionNamed = (
   // and `poll` for stdin, and the three TTY questions answer "not a terminal"
   // there.
   if (name === "readStdin") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 3) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkBuffer(ctx, args.children[0], scope, name, T_U8, true);
-      checkArgumentType(ctx, args.children[1], scope, name, T_I32);
-      checkArgumentType(ctx, args.children[2], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkBuffer(ctx, args.children[0], scope, name, T_U8, true)
+      checkArgumentType(ctx, args.children[1], scope, name, T_I32)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
     }
-    return T_I32;
+    return T_I32
   }
   // WP44: a regular file read a window at a time. `fileReadAt` is `netRead`
   // with an `i64` position after the window, whose range is checked as
   // `netRead`'s is; positions and sizes are `i64` in both number modes, so a
   // file past 2^31 - 1 bytes is readable.
   if (isFileStreamExport(name)) {
-    const arity = name === "fileReadAt" ? 5 : 1;
-    if (
-      checkBuiltinArity(ctx, call, name, args, arity) &&
-      !refuseFileOnFreestandingWasm(ctx, call, name)
-    ) {
+    const arity = name === "fileReadAt" ? 5 : 1
+    if (checkBuiltinArity(ctx, call, name, args, arity) && !refuseFileOnFreestandingWasm(ctx, call, name)) {
       if (name === "fileOpen") {
-        checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+        checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       } else {
-        checkArgumentType(ctx, args.children[0], scope, name, T_I32);
+        checkArgumentType(ctx, args.children[0], scope, name, T_I32)
       }
       if (name === "fileReadAt") {
-        checkBuffer(ctx, args.children[1], scope, name, T_U8, true);
-        checkArgumentType(ctx, args.children[2], scope, name, T_I32);
-        checkArgumentType(ctx, args.children[3], scope, name, T_I32);
-        checkArgumentType(ctx, args.children[4], scope, name, T_I64);
+        checkBuffer(ctx, args.children[1], scope, name, T_U8, true)
+        checkArgumentType(ctx, args.children[2], scope, name, T_I32)
+        checkArgumentType(ctx, args.children[3], scope, name, T_I32)
+        checkArgumentType(ctx, args.children[4], scope, name, T_I64)
       }
     }
-    return name === "fileSize" ? T_I64 : T_I32;
+    return name === "fileSize" ? T_I64 : T_I32
   }
   // The frame clock: a timeout in milliseconds, negative for none, and
   // whether stdin is readable when it ends. An `i32`, as `pollWait`'s is.
   if (name === "waitStdin" || name === "isTerminal") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_I32)
     }
-    return T_BOOL;
+    return T_BOOL
   }
   // A fresh `[columns, rows]`, or `[-errno, 0]`, as `waitPid` answers a pair.
   if (name === "terminalSize") {
     if (checkBuiltinArity(ctx, call, name, args, 0)) {
-      refuseOnFreestandingWasm(ctx, call, name);
+      refuseOnFreestandingWasm(ctx, call, name)
     }
-    return ctx.table.arrayOf(T_I32);
+    return ctx.table.arrayOf(T_I32)
   }
   if (name === "setRawMode") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_BOOL);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_BOOL)
     }
-    return T_I32;
+    return T_I32
   }
   if (name === "setTerminalRestore") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return T_I32;
+    return T_I32
   }
   // Replacing and removing a file, and bytes out: an `i32`, `>= 0` on success
   // and a negative errno otherwise, never an exit, so a program that writes
@@ -1758,106 +1514,79 @@ export const checkBuiltinFunctionNamed = (
   // `(bytes, off, len)` without the descriptor, as `readStdin` takes
   // `netRead`'s.
   if (name === "renameSync") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 2) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING);
+    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
     }
-    return T_I32;
+    return T_I32
   }
   if (name === "unlinkSync") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 1) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return T_I32;
+    return T_I32
   }
   if (name === "writeFileBytesSync") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 2) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkBuffer(ctx, args.children[1], scope, name, T_U8, false);
+    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkBuffer(ctx, args.children[1], scope, name, T_U8, false)
     }
-    return T_I32;
+    return T_I32
   }
   // A file or directory with an explicit mode (runtime-os.c): an `i32` as
   // above, the mode an `i32` the runtime range-checks.
   if (name === "writeFileSyncMode" || name === "createFileExclusiveSync") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 3) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[2], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
     }
-    return T_I32;
+    return T_I32
   }
   if (name === "mkdirSyncMode") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 2) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[1], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_I32)
     }
-    return T_I32;
+    return T_I32
   }
   // The path bridges (#2888): each is its twin's call, arity and refusal, its
   // answer a `Result` whose `Err` is the positive errno. They stand in for the
   // twins until a release lets `src/` call the twins' own `Result` forms.
   if (isPathBridge(name)) {
-    const twin = name.slice(0, name.length - 6);
-    const arity = twin === "renameSync" || twin === "mkdirSyncMode" ? 2 : 1;
-    const refused =
-      twin === "renameSync" ||
-      twin === "unlinkSync" ||
-      twin === "mkdirSyncMode";
+    const twin = name.slice(0, name.length - 6)
+    const arity = twin === "renameSync" || twin === "mkdirSyncMode" ? 2 : 1
+    const refused = twin === "renameSync" || twin === "unlinkSync" || twin === "mkdirSyncMode"
     if (
       checkBuiltinArity(ctx, call, name, args, arity) &&
       !(refused && refuseOnFreestandingWasm(ctx, call, name))
     ) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       if (arity === 2) {
-        checkArgumentType(
-          ctx,
-          args.children[1],
-          scope,
-          name,
-          twin === "renameSync" ? T_STRING : T_I32,
-        );
+        checkArgumentType(ctx, args.children[1], scope, name, twin === "renameSync" ? T_STRING : T_I32)
       }
     }
-    const ok =
-      twin === "readdirSync"
-        ? ctx.table.arrayOf(T_STRING)
-        : twin === "realpathSync"
-          ? T_STRING
-          : T_VOID;
-    return ctx.table.resultOf(ok, T_I32, R_UNKNOWN);
+    let ok = T_VOID
+    if (twin === "readdirSync") {
+      ok = ctx.table.arrayOf(T_STRING)
+    } else if (twin === "realpathSync") {
+      ok = T_STRING
+    }
+    return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)
   }
   if (name === "writeBytes") {
-    if (
-      checkBuiltinArity(ctx, call, name, args, 3) &&
-      !refuseOnFreestandingWasm(ctx, call, name)
-    ) {
-      checkBuffer(ctx, args.children[0], scope, name, T_U8, false);
-      checkArgumentType(ctx, args.children[1], scope, name, T_I32);
-      checkArgumentType(ctx, args.children[2], scope, name, T_I32);
+    if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
+      checkBuffer(ctx, args.children[0], scope, name, T_U8, false)
+      checkArgumentType(ctx, args.children[1], scope, name, T_I32)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
     }
-    return T_I32;
+    return T_I32
   }
   if (isNetExport(name)) {
-    return checkNet(ctx, call, scope, name);
+    return checkNet(ctx, call, scope, name)
   }
-  return ctx.errorType(call.children[0], `Unknown function \`${name}\``);
-};
+  return ctx.errorType(call.children[0], `Unknown function \`${name}\``)
+}
 
 /**
  * WP34 N5, `nish:net`: each argument against its letter in `netSignature`, and
@@ -1868,45 +1597,25 @@ export const checkBuiltinFunctionNamed = (
  * refused there as the host builtins are, but `netMss`: it answers a fact
  * whose absence is `-1` anywhere, so a wasm build compiles it to that.
  */
-const checkNet = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  name: string,
-): i32 => {
-  const params = netSignature(name);
-  const args = call.children[1];
+const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i32 => {
+  const params = netSignature(name)
+  const args = call.children[1]
   if (
     checkBuiltinArity(ctx, call, name, args, params.length) &&
     (name === "netMss" || !refuseOnWasm(ctx, call, name))
   ) {
     for (let i = 0; i < params.length && i < args.children.length; i++) {
-      const param = params.charCodeAt(i);
-      const arg = args.children[i];
+      const param = params.charCodeAt(i)
+      const arg = args.children[i]
       if (isNetBufferLetter(param)) {
-        checkBuffer(
-          ctx,
-          arg,
-          scope,
-          name,
-          isNetWordsLetter(param) ? T_I32 : T_U8,
-          isNetWrittenLetter(param),
-        );
+        checkBuffer(ctx, arg, scope, name, isNetWordsLetter(param) ? T_I32 : T_U8, isNetWrittenLetter(param))
       } else {
-        checkArgumentType(
-          ctx,
-          arg,
-          scope,
-          name,
-          param === NET_STRING ? T_STRING : T_I32,
-        );
+        checkArgumentType(ctx, arg, scope, name, param === NET_STRING ? T_STRING : T_I32)
       }
     }
   }
-  return netAnswersResult(name)
-    ? ctx.table.resultOf(T_I32, T_I32, R_UNKNOWN)
-    : T_I32;
-};
+  return netAnswersResult(name) ? ctx.table.resultOf(T_I32, T_I32, R_UNKNOWN) : T_I32
+}
 
 /**
  * `writeFileSync`'s three forms, each answering `Result<void, i32>`:
@@ -1916,52 +1625,41 @@ const checkNet = (
  * freestanding wasm32 build refuses them as it refuses those; an array
  * literal is checked as the buffer it can only be.
  */
-const checkWriteFileSync = (
-  ctx: CheckContext,
-  call: Node,
-  scope: Scope,
-  args: Node,
-): i32 => {
-  const name = "writeFileSync";
-  const answer = ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN);
+const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
+  const name = "writeFileSync"
+  const answer = ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
   if (args.children.length === 3) {
     if (!refuseOnFreestandingWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING);
-      checkArgumentType(ctx, args.children[2], scope, name, T_I32);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
     }
-    return answer;
+    return answer
   }
   if (args.children.length !== 2) {
-    ctx.error(
-      call,
-      `\`${name}\` expects exactly 2 arguments, or 3 with a mode, got ${args.children.length}`,
-    );
-    return answer;
+    ctx.error(call, `\`${name}\` expects exactly 2 arguments, or 3 with a mode, got ${args.children.length}`)
+    return answer
   }
-  const data = args.children[1];
+  const data = args.children[1]
   if (data.kind === NodeKind.Array) {
     if (!refuseOnFreestandingWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-      checkBuffer(ctx, data, scope, name, T_U8, false);
+      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+      checkBuffer(ctx, data, scope, name, T_U8, false)
     }
-    return answer;
+    return answer
   }
-  checkArgumentType(ctx, args.children[0], scope, name, T_STRING);
-  const got = checkExpression(ctx, data, scope, T_STRING);
+  checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
+  const got = checkExpression(ctx, data, scope, T_STRING)
   if (got === T_ERROR || got === T_STRING) {
-    return answer;
+    return answer
   }
   if (ctx.table.isArray(got) && ctx.table.refOf(got) === T_U8) {
-    refuseOnFreestandingWasm(ctx, call, name);
-    return answer;
+    refuseOnFreestandingWasm(ctx, call, name)
+    return answer
   }
-  ctx.error(
-    data,
-    `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(got)}`,
-  );
-  return answer;
-};
+  ctx.error(data, `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(got)}`)
+  return answer
+}
 
 /**
  * A `u8[]` a builtin writes (`written`) or only reads: `crypto.getRandomValues`'s,
@@ -1979,12 +1677,12 @@ const checkBuffer = (
   scope: Scope,
   name: string,
   element: i32,
-  written: boolean,
+  written: boolean
 ): void => {
-  const want = ctx.table.arrayOf(element);
-  const got = checkExpression(ctx, arg, scope, want);
+  const want = ctx.table.arrayOf(element)
+  const got = checkExpression(ctx, arg, scope, want)
   if (got === T_ERROR) {
-    return;
+    return
   }
   // `spawnPiped` and `spawnPipedWithin` append to their two output arrays, so one spelled with a
   // typed-array name is refused as `push` refuses that receiver: the name
@@ -1993,29 +1691,28 @@ const checkBuffer = (
   const alias =
     written && (name === "spawnPiped" || name === "spawnPipedWithin")
       ? typedArraySpelling(ctx, arg, scope)
-      : "";
+      : ""
   if (typedArrayElement(alias) >= 0) {
     ctx.error(
       arg,
-      `\`${name}\` appends to this array, spelled \`${alias}\`, whose length is fixed: declare it \`u8[]\``,
-    );
-    return;
+      `\`${name}\` appends to this array, spelled \`${alias}\`, whose length is fixed: declare it \`u8[]\``
+    )
+    return
   }
   if (got === want) {
-    return;
+    return
   }
-  const readonlyWant =
-    ctx.table.isReadonlyArray(got) && ctx.table.refOf(got) === element;
+  const readonlyWant = ctx.table.isReadonlyArray(got) && ctx.table.refOf(got) === element
   if (readonlyWant && written) {
-    ctx.error(arg, readonlyWriteMessage(ctx, got, `\`${name}\` through`));
+    ctx.error(arg, readonlyWriteMessage(ctx, got, `\`${name}\` through`))
   } else if (!readonlyWant) {
-    let what = written ? "fills a `u8[]`" : "sends from a `u8[]`";
+    let what = written ? "fills a `u8[]`" : "sends from a `u8[]`"
     if (element !== T_U8) {
-      what = written ? "fills an `i32[]`" : "takes an `i32[]`";
+      what = written ? "fills an `i32[]`" : "takes an `i32[]`"
     }
-    ctx.error(arg, `\`${name}\` ${what}, got ${ctx.table.typeName(got)}`);
+    ctx.error(arg, `\`${name}\` ${what}, got ${ctx.table.typeName(got)}`)
   }
-};
+}
 
 /**
  * Whether an expression statement ends the path: `process.exit(n)` and
@@ -2031,39 +1728,30 @@ const checkBuffer = (
  * (`tests/cases/bounds_guard_shadowed_exit`, `bounds_guard_shadowed_panic`).
  * Every caller asks after the expression has been checked.
  */
-export const terminatesControlFlow = (
-  ctx: CheckContext,
-  expr: Node,
-): boolean => {
-  if (
-    expr.kind !== NodeKind.Call ||
-    ctx.program.nodeCallees[expr.id] !== null
-  ) {
-    return false;
+export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean => {
+  if (expr.kind !== NodeKind.Call || ctx.program.nodeCallees[expr.id] !== null) {
+    return false
   }
-  const callee = expr.children[0];
+  const callee = expr.children[0]
   if (callee.kind === NodeKind.Ident) {
     // An import is unambiguous: `exit` from `nish:process` ends the path, and
     // so does an `as` rename of it, while an identifier that only looks like
     // one still has to pass the test below.
-    const imported = ctx.program.builtinImport(callee.text);
+    const imported = ctx.program.builtinImport(callee.text)
     if (imported !== null) {
       return (
         imported.canonical === "process.exit" ||
         imported.canonical === "panic" ||
         imported.canonical === "misuse"
-      );
+      )
     }
-    return callee.text === "panic" && ctx.signature("panic") === null;
+    return callee.text === "panic" && ctx.signature("panic") === null
   }
-  if (
-    callee.kind !== NodeKind.Member ||
-    callee.children[0].kind !== NodeKind.Ident
-  ) {
-    return false;
+  if (callee.kind !== NodeKind.Member || callee.children[0].kind !== NodeKind.Ident) {
+    return false
   }
-  return callee.children[0].text === "process" && callee.text === "exit";
-};
+  return callee.children[0].text === "process" && callee.text === "exit"
+}
 
 /**
  * Whether an expression *is* `process.argv`. The array is built once by the
@@ -2071,37 +1759,27 @@ export const terminatesControlFlow = (
  * way it likes and may not write it: a store, a `push` or a `pop` would
  * change what every other module sees and would outlive the arena it was made in.
  */
-export const isArgvExpression = (
-  ctx: CheckContext,
-  expr: Node,
-  scope: Scope,
-): boolean => {
+export const isArgvExpression = (ctx: CheckContext, expr: Node, scope: Scope): boolean => {
   // `(process.argv).push(...)` is the same write as `process.argv.push(...)`,
   // so the parentheses are stepped through rather than hiding it.
-  let inner = expr;
+  let inner = expr
   while (inner.kind === NodeKind.Paren) {
-    inner = inner.children[0];
+    inner = inner.children[0]
   }
   // The same array under `import { argv } from "nish:process"`, where there is
   // no `process.` to match on. Read-only is a fact about the array the entry
   // wrapper built, not about how a module spells its name.
   if (inner.kind === NodeKind.Ident) {
-    const imported = ctx.program.builtinImport(inner.text);
-    return (
-      imported !== null &&
-      imported.canonical === "process.argv" &&
-      scope.lookup(inner.text) === null
-    );
+    const imported = ctx.program.builtinImport(inner.text)
+    return imported !== null && imported.canonical === "process.argv" && scope.lookup(inner.text) === null
   }
   if (inner.kind !== NodeKind.Member || inner.text !== "argv") {
-    return false;
+    return false
   }
-  const receiver = inner.children[0];
+  const receiver = inner.children[0]
   if (receiver.kind !== NodeKind.Ident || receiver.text !== "process") {
-    return false;
+    return false
   }
   // A local called `process` shadows the namespace, as it would in TypeScript.
-  return (
-    scope.lookup("process") === null && ctx.program.constant("process") === null
-  );
-};
+  return scope.lookup("process") === null && ctx.program.constant("process") === null
+}
