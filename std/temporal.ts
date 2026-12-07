@@ -5068,7 +5068,7 @@ export class Duration {
     // The seconds and their fractions are one decimal number, balanced. Every
     // field times `k` is not negative, so each division here truncates as a
     // floor would.
-    // The constructor bounds the sum below 2^53, so the `u64` sums are exact.
+    // `durationOf` bounds the sum below 2^53, so the `u64` sums are exact.
     const ms: u64 = toU64(temporalMagnitude(this.milliseconds, k))
     const us: u64 = toU64(temporalMagnitude(this.microseconds, k))
     const ns: u64 = toU64(temporalMagnitude(this.nanoseconds, k))
@@ -5294,7 +5294,7 @@ const temporalDurationSettings = (
 }
 
 /**
- * The constructor's test that the time fields, of one sign, come to under
+ * `durationOf`'s test that the time fields, of one sign, come to under
  * 2^53 seconds, a `RangeError` where they do not: each field's own bound
  * first, so that their sum fits an `i64`, then the sum.
  */
@@ -5347,7 +5347,7 @@ const TEMPORAL_MIXED_SIGNS: i32 = 2
 /**
  * The magnitude of the whole seconds of the time fields, rounded toward
  * zero, for fields that share one sign and are each within the bounds the
- * constructor checks first, so that the sum fits an `i64`: the fields' own
+ * factory checks first, so that the sum fits an `i64`: the fields' own
  * whole seconds plus the seconds their remainders carry.
  */
 const temporalWholeSeconds = (
