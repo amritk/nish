@@ -29206,12 +29206,6 @@ const DECLARED = [
     changelog: PAYLOAD_KEEPS_ARENA,
     why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
   },
-  {
-    program: "tests/link/deny_panics_entropy/main.ts",
-    file: "key.ll",
-    changelog: PAYLOAD_KEEPS_ARENA,
-    why: "`key` returns `Ok(filled.value)`, the payload of `crypto.getRandomValues`' `Result<u8[], i32>`, so the analysis now counts that call as the allocation site and the payload as escaping: its `nish_result.arr.u8.i32` slot moves from an alloca to `nish_alloc_struct(24)`. Sound but conservative: getRandomValues hands back the array it was given, so here the slot need not outlive `key`; a per-builtin note of which payloads are fresh memory would keep the alloca",
-  },
 ]
 
 /**

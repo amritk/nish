@@ -72,10 +72,10 @@ function loop(n: i32): i32 -> @loop [exported]
   callee +2:15 new File -> @File.constructor
   callee +9:21 File.read -> @File.read
 function pair(fail: i32): Result<i32, i32> -> @pair
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: via File.constructor
   escaping: fail
-  calls: File.constructor File.read counted_fclose nish_alloc_struct nish_panic_overflow pathFor
+  calls: File.constructor File.read counted_fclose nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow pathFor
   stackSites=3 stackLocals=2
   local +0:9 a: File (const)
   callee +0:13 new File -> @File.constructor
@@ -85,10 +85,10 @@ function pair(fail: i32): Result<i32, i32> -> @pair
   callee +1:13 File.read -> @File.read
   callee +1:24 File.read -> @File.read
 function pairOf(fail: i32): i32 -> @pairOf [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pair
   escaping: fail
-  calls: nish_arena_mark nish_arena_release pair
+  calls: pair
   stackSites=1 stackLocals=0
   callee +0:10 pair -> @pair
 function doubled(n: i32): i32 -> @doubled [exported]
