@@ -42111,10 +42111,12 @@ if (!only || "handler-ring sends".includes(only)) {
     run(2, 0.25, line, sig(8080, 100) + sig(8081, 50) + sig(8080, 400)),
     run(0, 0.25, line, ""),
     run(2, 0.25, "sent=60000", both),
+    // A signal line with no sends= field counts 0, not the line before it.
+    run(2, 0.25, line, sig(8080, 100) + sig(8081, 50) + sig(8080, 400) + "uring-stats signal port=8081 live=9\n"),
   ]
   check(
     "handler-ring: sends.awk counts the SENDs between the two signals per response, n/a when a batch is short",
-    got.join(" | ") === "sends_rsp=2.000 | sends_rsp=n/a | sends_rsp=n/a | sends_rsp=n/a",
+    got.join(" | ") === "sends_rsp=2.000 | sends_rsp=n/a | sends_rsp=n/a | sends_rsp=n/a | sends_rsp=1.000",
     got.join(" | ")
   )
   const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")

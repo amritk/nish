@@ -21,6 +21,7 @@ BEGIN {
 }
 /^uring-stats signal / {
   n++
+  s = 0
   for (i = 3; i <= NF; i++) if (substr($i, 1, 6) == "sends=") s = substr($i, 7) + 0
   if (n <= mark) a += s
   else b += s
