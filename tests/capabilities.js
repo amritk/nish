@@ -72,7 +72,9 @@ if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isPathB
   )
 }
 if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isFdBridge(name)")) {
-  problems.push("builtins.ts: `isBuiltinFunction` no longer admits `isFdBridge(name)`; read its new shape here")
+  problems.push(
+    "builtins.ts: `isBuiltinFunction` no longer admits `isFdBridge(name)`; read its new shape here"
+  )
 }
 // The `nish:net` option ids (`NET_TCP_NODELAY`, ...): properties the checker
 // folds through `netOption`, not through `checkNamespaceProperty`'s lines.

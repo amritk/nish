@@ -1422,14 +1422,18 @@ const emitFdBridge = (emitter: Emitter, name: string, expr: Node): string => {
     return emitNetCall(emitter, expr, name)
   }
   if (name === "fileOpenResult") {
-    const fd = emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`)
+    const fd = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`
+    )
     return emitCountResult(emitter, type, fd, expr)
   }
   if (name === "lstatOwnerModeSyncResult" || name === "statMtimeSyncResult") {
     const value = name === "statMtimeSyncResult" ? "double" : "i64"
     const runtime = emitter.useRuntime(fdBridgeRuntime(name))
     const slot = emitter.fn.emitAlloca("stat.out", value, 8)
-    const status = emitter.fn.emitValue(`call i32 ${runtime}(${stringArgs(emitter, expr)}, ${value}* ${slot})`)
+    const status = emitter.fn.emitValue(
+      `call i32 ${runtime}(${stringArgs(emitter, expr)}, ${value}* ${slot})`
+    )
     const read = emitter.fn.emitValue(`load ${value}, ${value}* ${slot}, align 8`)
     return emitStatusResult(emitter, type, read, status, expr)
   }
