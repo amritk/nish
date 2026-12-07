@@ -47,15 +47,27 @@ const fill = (
       year = 10000 + i
     }
     dates.push(plainDateOf(year, 1 + (i % 12), 1 + ((i * 13) % 28)).orReturn())
-    times.push(plainTimeOf(i % 24, (i * 7) % 60, (i * 11) % 60, i % 1000, (i * 3) % 1000, (i * 7) % 1000).orReturn())
+    times.push(
+      plainTimeOf(i % 24, (i * 7) % 60, (i * 11) % 60, i % 1000, (i * 3) % 1000, (i * 7) % 1000).orReturn()
+    )
     dateTimes.push(
-      plainDateTimeOf(year, 1 + (i % 12), 1 + ((i * 5) % 28), i % 24, (i * 7) % 60, (i * 11) % 60, i % 1000).orReturn()
+      plainDateTimeOf(
+        year,
+        1 + (i % 12),
+        1 + ((i * 5) % 28),
+        i % 24,
+        (i * 7) % 60,
+        (i * 11) % 60,
+        i % 1000
+      ).orReturn()
     )
     const k: i64 = toI64(i)
     durations.push(
       durationOf(k % 3, k % 12, k % 5, k % 28, k % 24, k % 60, k % 60, (k * 37) % 1000, k % 1000).orReturn()
     )
-    instants.push(instantFrom(`${2000 + (i % 50)}-0${1 + (i % 9)}-1${i % 10}T0${i % 10}:30:00.${100 + i}Z`).orReturn())
+    instants.push(
+      instantFrom(`${2000 + (i % 50)}-0${1 + (i % 9)}-1${i % 10}T0${i % 10}:30:00.${100 + i}Z`).orReturn()
+    )
   }
   return Ok()
 }

@@ -2733,6 +2733,8 @@ const COMPRESS_PANIC_FREE = "make checksum, zlib and gzip panic-free"
 const TERM_TS_PANIC_FREE = "std/term.ts panic-free"
 /** The changelog words of WP87 S1: std/temporal.ts proves or drops its panic sites and gains Result forms. */
 const TEMPORAL_PANIC_FREE = "std/temporal.ts panic-free"
+/** The changelog words of WP87 S3, whose PR subject keeps them: every fallible std/temporal.ts call answers a Result. */
+const TEMPORAL_RESULTS = "temporal's fallible calls return a Result"
 /** The changelog words of WP86 S2: std/yaml.ts proves its indexes and arithmetic, and parseYaml builds under the no-panic default. */
 const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
 /** The changelog words of WP86 S3, whose PR subject keeps them: YamlLineIndex column and byteColumn answer a Result. */

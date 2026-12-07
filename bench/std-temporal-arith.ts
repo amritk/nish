@@ -6,7 +6,16 @@
 // std/ ratchet counts, so a fix to one of them shows here as a count that
 // holds or falls. Each fallible call returns a Result the walk unwraps with
 // orReturn. It prints a sum of the answers.
-import { Duration, durationOf, Instant, instantFrom, PlainDate, plainDateOf, PlainDateTime, plainDateTimeOf } from "nish/temporal"
+import {
+  Duration,
+  durationOf,
+  Instant,
+  instantFrom,
+  PlainDate,
+  plainDateOf,
+  PlainDateTime,
+  plainDateTimeOf,
+} from "nish/temporal"
 
 /** How many distinct values each round walks. */
 const VALUES: i32 = 256
@@ -20,7 +29,14 @@ const walk = (n: i32): Result<i64, string> => {
   for (let i: i32 = 0; i < VALUES; i++) {
     dates.push(plainDateOf(1900 + ((i * 7) % 400), 1 + (i % 12), 1 + ((i * 13) % 28)).orReturn())
     dateTimes.push(
-      plainDateTimeOf(1900 + ((i * 11) % 400), 1 + (i % 12), 1 + ((i * 5) % 28), i % 24, (i * 7) % 60, (i * 11) % 60).orReturn()
+      plainDateTimeOf(
+        1900 + ((i * 11) % 400),
+        1 + (i % 12),
+        1 + ((i * 5) % 28),
+        i % 24,
+        (i * 7) % 60,
+        (i * 11) % 60
+      ).orReturn()
     )
     instants.push(instantFrom(`${2000 + (i % 50)}-0${1 + (i % 9)}-1${i % 10}T0${i % 10}:30:00Z`).orReturn())
     const k: i64 = toI64(i)

@@ -256,7 +256,8 @@ const temporalMagnitude = (x: i64, negative: boolean): i64 => (negative ? tempor
 const temporalSigned = (x: i64, negative: boolean): i64 => (negative ? temporalMinus(0, x) : x)
 
 /** `a * k` for a factor `k` from 1 to 2^20, or a `RangeError` where it leaves the i64 range. */
-const temporalMul = (a: i64, k: integer<1, 1048576>): Result<i64, string> => temporalChecked(temporalTimes(a, k))
+const temporalMul = (a: i64, k: integer<1, 1048576>): Result<i64, string> =>
+  temporalChecked(temporalTimes(a, k))
 
 // The divisions. Every divisor here is a constant from 2 to a day's
 // nanoseconds, or a rounding increment `temporalIncrement` has bounded to that
@@ -577,16 +578,20 @@ const temporalPutFraction = (out: u8[], at: i32, ns: i32): i32 => {
     low
   )
   // With both groups zero the eight zeros are all, and `1` drops no more.
-  const group: i32 = low !== 0 ? low : middle !== 0 ? middle : 1
   // Each step takes a constant from an `i32` widened to `i64`, which cannot overflow.
-  const past: i32 = low !== 0 ? end : middle !== 0 ? toI32(toI64(end) - 4) : toI32(toI64(end) - 8)
-  return group % 10 !== 0
-    ? past
-    : group % 100 !== 0
-      ? toI32(toI64(past) - 1)
-      : group % 1000 !== 0
-        ? toI32(toI64(past) - 2)
-        : toI32(toI64(past) - 3)
+  let group: i32 = low
+  let past: i32 = end
+  if (low === 0) {
+    group = middle !== 0 ? middle : 1
+    past = middle !== 0 ? toI32(toI64(end) - 4) : toI32(toI64(end) - 8)
+  }
+  if (group % 10 !== 0) {
+    return past
+  }
+  if (group % 100 !== 0) {
+    return toI32(toI64(past) - 1)
+  }
+  return group % 1000 !== 0 ? toI32(toI64(past) - 2) : toI32(toI64(past) - 3)
 }
 
 /** Write `HH:MM:SS` and the fraction of the second. */
@@ -893,7 +898,14 @@ const temporalCivilDay = (civil: i64): i32 => toI32(civil % 32)
 const temporalTimeOfNanos = (ns: i64): Result<PlainTime, string> => {
   const sub: i64 = temporalFloorMod(ns, TEMPORAL_NS_PER_SECOND)
   const secs: i64 = temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND)
-  return plainTimeOf(toI32(temporalTruncDiv(secs, 3600)), toI32(temporalTruncDiv(secs, 60) % 60), toI32(secs % 60), toI32(temporalTruncDiv(sub, 1000000)), toI32(temporalTruncDiv(sub, 1000) % 1000), toI32(sub % 1000))
+  return plainTimeOf(
+    toI32(temporalTruncDiv(secs, 3600)),
+    toI32(temporalTruncDiv(secs, 60) % 60),
+    toI32(secs % 60),
+    toI32(temporalTruncDiv(sub, 1000000)),
+    toI32(temporalTruncDiv(sub, 1000) % 1000),
+    toI32(sub % 1000)
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -1043,7 +1055,10 @@ const temporalDurationSpan = (d: Duration, withDays: boolean): TemporalSpan =>
  * allocated: the sum stays below 2^53 for every valid duration.
  */
 const temporalDurationSeconds = (d: Duration, withDays: boolean): i64 => {
-  let seconds: i64 = temporalPlus(temporalPlus(temporalTimes(d.hours, 3600), temporalTimes(d.minutes, 60)), d.seconds)
+  let seconds: i64 = temporalPlus(
+    temporalPlus(temporalTimes(d.hours, 3600), temporalTimes(d.minutes, 60)),
+    d.seconds
+  )
   if (withDays) {
     seconds = temporalPlus(seconds, temporalTimes(d.days, 86400))
   }
@@ -1188,7 +1203,10 @@ const temporalBalance = (span: TemporalSpan, largest: i32): Result<Duration, str
       ms = 0
     } else {
       ns = temporalPlus(
-        temporalPlus(temporalPlus(temporalTimes(temporalTimes(s, 1000000), 1000), temporalTimes(ms, 1000000)), temporalTimes(us, 1000)),
+        temporalPlus(
+          temporalPlus(temporalTimes(temporalTimes(s, 1000000), 1000), temporalTimes(ms, 1000000)),
+          temporalTimes(us, 1000)
+        ),
         ns
       )
       ms = 0
@@ -1220,7 +1238,18 @@ const temporalBalance = (span: TemporalSpan, largest: i32): Result<Duration, str
       )
     )
   }
-  return durationOf(0, 0, 0, temporalSigned(days, neg), temporalSigned(hours, neg), temporalSigned(minutes, neg), temporalSigned(seconds, neg), temporalSigned(ms, neg), temporalSigned(us, neg), temporalSigned(ns, neg))
+  return durationOf(
+    0,
+    0,
+    0,
+    temporalSigned(days, neg),
+    temporalSigned(hours, neg),
+    temporalSigned(minutes, neg),
+    temporalSigned(seconds, neg),
+    temporalSigned(ms, neg),
+    temporalSigned(us, neg),
+    temporalSigned(ns, neg)
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -1414,10 +1443,10 @@ const temporalIncrementNanos = (unit: i32, inc: i32): Result<i64, string> => {
     return Ok(toI64(inc) * TEMPORAL_NS_PER_SECOND)
   }
   if (unit === TEMPORAL_UNIT_MINUTE) {
-    return temporalMul((temporalMul(toI64(inc) * 60, 1000000)).orReturn(), 1000)
+    return temporalMul(temporalMul(toI64(inc) * 60, 1000000).orReturn(), 1000)
   }
   if (unit === TEMPORAL_UNIT_HOUR) {
-    return temporalMul((temporalMul(toI64(inc) * 3600, 1000000)).orReturn(), 1000)
+    return temporalMul(temporalMul(toI64(inc) * 3600, 1000000).orReturn(), 1000)
   }
   return Ok(TEMPORAL_NS_PER_DAY)
 }
@@ -1457,16 +1486,23 @@ const temporalDayIn = (unit: i32): i64 => {
  * Raise unless `inc` is from 1 to 10^9 and, where `maximum` is not 0, at
  * most `maximum` (less one unless `inclusive`) and a divisor of it.
  */
-const temporalCheckIncrement = (what: string, inc: i32, maximum: i64, inclusive: boolean): Result<void, string> => {
+const temporalCheckIncrement = (
+  what: string,
+  inc: i32,
+  maximum: i64,
+  inclusive: boolean
+): Result<void, string> => {
   if (inc < 1 || inc > 1000000000) {
     return Err(temporalRangeText(`${what}: roundingIncrement ${inc} is outside 1 to 1000000000`))
   }
   const most: i64 = inclusive ? maximum : temporalSub(maximum, 1).orReturn()
   const over = toI64(inc) > most
   if (maximum !== 0 && (over || (inc >= 2 && temporalFloorMod(maximum, toI64(inc)) !== 0))) {
-    return Err(temporalRangeText(
-      `${what}: roundingIncrement ${inc} ${over ? `exceeds ${most}` : `does not divide ${maximum}`}`
-    ))
+    return Err(
+      temporalRangeText(
+        `${what}: roundingIncrement ${inc} ${over ? `exceeds ${most}` : `does not divide ${maximum}`}`
+      )
+    )
   }
   return Ok()
 }
@@ -1522,7 +1558,12 @@ const temporalRoundDaysUnsigned = (m: TemporalSpan, k: i64, umode: i32): Result<
  * `span` rounded to `inc` of `smallest`, a day at most, by the signed mode
  * `mode` (Temporal's RoundTimeDurationToIncrement).
  */
-const temporalRoundSpan = (span: TemporalSpan, smallest: i32, inc: i32, mode: i32): Result<TemporalSpan, string> => {
+const temporalRoundSpan = (
+  span: TemporalSpan,
+  smallest: i32,
+  inc: i32,
+  mode: i32
+): Result<TemporalSpan, string> => {
   const negative: boolean = span.sign() < 0
   const m: TemporalSpan = negative ? span.negated().orReturn() : span
   const umode: i32 = temporalUnsignedMode(mode, negative)
@@ -1538,7 +1579,10 @@ const temporalSpanCompare = (a: TemporalSpan, b: TemporalSpan): i32 => {
   if (a.seconds !== b.seconds) {
     return a.seconds < b.seconds ? -1 : 1
   }
-  return a.nanos === b.nanos ? 0 : a.nanos < b.nanos ? -1 : 1
+  if (a.nanos === b.nanos) {
+    return 0
+  }
+  return a.nanos < b.nanos ? -1 : 1
 }
 
 /** `x` rounded toward zero to a multiple of `inc`, from 1 to 10^9. */
@@ -1714,15 +1758,23 @@ const temporalDifferenceSettings = (
     return Err(temporalRangeText(`${what}: largestUnit is smaller than smallestUnit`))
   }
   temporalCheckIncrement(what, inc, temporalMaxIncrement(smallest), false).orReturn()
-  return Ok(new TemporalSettings(largest, smallest, inc, since ? temporalNegatedMode(parsedMode) : parsedMode))
+  return Ok(
+    new TemporalSettings(largest, smallest, inc, since ? temporalNegatedMode(parsedMode) : parsedMode)
+  )
 }
 
 /**
  * A time difference rounded and balanced by `s`, negated for `since`
  * (Temporal's DifferenceInstant and DifferenceTemporalPlainTime).
  */
-const temporalTimeDifference = (span: TemporalSpan, s: TemporalSettings, since: boolean): Result<Duration, string> => {
-  const rounded: TemporalSpan = s.rounds() ? temporalRoundSpan(span, s.smallest, s.inc, s.mode).orReturn() : span
+const temporalTimeDifference = (
+  span: TemporalSpan,
+  s: TemporalSettings,
+  since: boolean
+): Result<Duration, string> => {
+  const rounded: TemporalSpan = s.rounds()
+    ? temporalRoundSpan(span, s.smallest, s.inc, s.mode).orReturn()
+    : span
   const d: Duration = temporalBalance(rounded, s.largest).orReturn()
   return Ok(since ? d.negated() : d)
 }
@@ -1798,7 +1850,18 @@ class TemporalDiff {
    */
   toDuration(timeLargest: i32): Result<Duration, string> {
     const t: Duration = temporalBalance(this.time, timeLargest).orReturn()
-    return durationOf(this.years, this.months, this.weeks, temporalAdd(this.days, t.days).orReturn(), t.hours, t.minutes, t.seconds, t.milliseconds, t.microseconds, t.nanoseconds)
+    return durationOf(
+      this.years,
+      this.months,
+      this.weeks,
+      temporalAdd(this.days, t.days).orReturn(),
+      t.hours,
+      t.minutes,
+      t.seconds,
+      t.milliseconds,
+      t.microseconds,
+      t.nanoseconds
+    )
   }
 }
 
@@ -1809,7 +1872,11 @@ const temporalZeroSpan = (): TemporalSpan => new TemporalSpan(0, 0)
  * The instant the wall-clock time `nanoOfDay` on `epochDay` stands for in
  * `zone`, resolved as `compatible`; as UTC where `zone` is null.
  */
-const temporalLocalEpoch = (zone: TemporalZone | null, epochDay: i64, nanoOfDay: i64): Result<TemporalSpan, string> => {
+const temporalLocalEpoch = (
+  zone: TemporalZone | null,
+  epochDay: i64,
+  nanoOfDay: i64
+): Result<TemporalSpan, string> => {
   const local: i64 = temporalAdd(
     temporalMul(epochDay, 86400).orReturn(),
     temporalFloorDiv(nanoOfDay, TEMPORAL_NS_PER_SECOND)
@@ -1848,7 +1915,12 @@ const temporalOriginPlus = (
 ): Result<TemporalSpan, string> =>
   temporalLocalEpoch(
     zone,
-    temporalDatePlus(epochDay, years, months, temporalAdd(temporalMul(weeks, 7).orReturn(), days).orReturn()).orReturn(),
+    temporalDatePlus(
+      epochDay,
+      years,
+      months,
+      temporalAdd(temporalMul(weeks, 7).orReturn(), days).orReturn()
+    ).orReturn(),
     nanoOfDay
   )
 
@@ -1901,7 +1973,10 @@ const temporalDateUntil = (one: i64, two: i64, largest: i32): Result<TemporalDif
       }
     }
     const base: i64 = temporalPlus(temporalTimes(temporalPlus(toI64(y1), years), 12), toI64(m1))
-    const target: i64 = temporalPlus(temporalTimes(toI64(temporalCivilYear(c2)), 12), toI64(temporalCivilMonth(c2)))
+    const target: i64 = temporalPlus(
+      temporalTimes(toI64(temporalCivilYear(c2)), 12),
+      toI64(temporalCivilMonth(c2))
+    )
     months = temporalMinus(target, base)
     if (months !== 0 && byDay === sign) {
       months = temporalMinus(months, toI64(sign))
@@ -1930,14 +2005,20 @@ const temporalDateUntil = (one: i64, two: i64, largest: i32): Result<TemporalDif
  * The difference from one wall-clock date-time to another, in units up to
  * `largest` (Temporal's DifferenceISODateTime).
  */
-const temporalDateTimeUntil = (e1: i64, t1: i64, e2: i64, t2: i64, largest: i32): Result<TemporalDiff, string> => {
+const temporalDateTimeUntil = (
+  e1: i64,
+  t1: i64,
+  e2: i64,
+  t2: i64,
+  largest: i32
+): Result<TemporalDiff, string> => {
   let time: TemporalSpan = temporalSpan(0, temporalSub(t2, t1).orReturn()).orReturn()
   const timeSign: i32 = time.sign()
   let adjusted: i64 = e2
   const dateSign: i32 = temporalSign(temporalSub(e2, e1).orReturn())
   if (timeSign !== 0 && dateSign !== 0 && timeSign !== dateSign) {
     adjusted = temporalAdd(e2, toI64(timeSign)).orReturn()
-    time = (time.plus(new TemporalSpan(timeSign > 0 ? -86400 : 86400, 0))).orReturn()
+    time = time.plus(new TemporalSpan(timeSign > 0 ? -86400 : 86400, 0)).orReturn()
   }
   const date: TemporalDiff = temporalDateUntil(
     e1,
@@ -1945,7 +2026,15 @@ const temporalDateTimeUntil = (e1: i64, t1: i64, e2: i64, t2: i64, largest: i32)
     largest > TEMPORAL_UNIT_DAY ? largest : TEMPORAL_UNIT_DAY
   ).orReturn()
   if (largest < TEMPORAL_UNIT_DAY) {
-    return Ok(new TemporalDiff(0, 0, 0, 0, time.plus(new TemporalSpan(temporalMul(date.days, 86400).orReturn(), 0)).orReturn()))
+    return Ok(
+      new TemporalDiff(
+        0,
+        0,
+        0,
+        0,
+        time.plus(new TemporalSpan(temporalMul(date.days, 86400).orReturn(), 0)).orReturn()
+      )
+    )
   }
   return Ok(new TemporalDiff(date.years, date.months, date.weeks, date.days, time))
 }
@@ -2061,7 +2150,9 @@ const temporalNudgeDayOrTime = (
   smallest: i32,
   mode: i32
 ): Result<TemporalNudge, string> => {
-  const time: TemporalSpan = d.time.plus(new TemporalSpan(temporalMul(d.days, 86400).orReturn(), 0)).orReturn()
+  const time: TemporalSpan = d.time
+    .plus(new TemporalSpan(temporalMul(d.days, 86400).orReturn(), 0))
+    .orReturn()
   const rounded: TemporalSpan = temporalRoundSpan(time, smallest, inc, mode).orReturn()
   const wholeDays: i64 = time.truncDays().orReturn()
   const roundedDays: i64 = rounded.truncDays().orReturn()
@@ -2070,10 +2161,12 @@ const temporalNudgeDayOrTime = (
   if (largest < TEMPORAL_UNIT_DAY) {
     return Ok(new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, 0, rounded), epoch, expanded))
   }
-  const rest: TemporalSpan = rounded.plus(
-    temporalSpan(temporalMul(temporalSub(0, roundedDays).orReturn(), 86400).orReturn(), 0).orReturn()
-  ).orReturn()
-  return Ok(new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, roundedDays, rest), epoch, expanded))
+  const rest: TemporalSpan = rounded
+    .plus(temporalSpan(temporalMul(temporalSub(0, roundedDays).orReturn(), 86400).orReturn(), 0).orReturn())
+    .orReturn()
+  return Ok(
+    new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, roundedDays, rest), epoch, expanded)
+  )
 }
 
 /** Temporal's NudgeToZonedTime: round the time of `d` in `unit`, an hour at most, within its day in `zone`. */
@@ -2087,9 +2180,18 @@ const temporalNudgeZoned = (
   unit: i32,
   mode: i32
 ): Result<TemporalNudge, string> => {
-  const startDay: i64 = temporalDatePlus(e1, d.years, d.months, temporalAdd(temporalMul(d.weeks, 7).orReturn(), d.days).orReturn()).orReturn()
+  const startDay: i64 = temporalDatePlus(
+    e1,
+    d.years,
+    d.months,
+    temporalAdd(temporalMul(d.weeks, 7).orReturn(), d.days).orReturn()
+  ).orReturn()
   const start: TemporalSpan = temporalLocalEpoch(zone, startDay, t1).orReturn()
-  const end: TemporalSpan = temporalLocalEpoch(zone, temporalAdd(startDay, toI64(sign)).orReturn(), t1).orReturn()
+  const end: TemporalSpan = temporalLocalEpoch(
+    zone,
+    temporalAdd(startDay, toI64(sign)).orReturn(),
+    t1
+  ).orReturn()
   const daySpan: TemporalSpan = end.plus(start.negated().orReturn()).orReturn()
   const rounded: TemporalSpan = temporalRoundSpan(d.time, unit, inc, mode).orReturn()
   const beyond: TemporalSpan = rounded.plus(daySpan.negated().orReturn()).orReturn()
@@ -2097,13 +2199,21 @@ const temporalNudgeZoned = (
   if (past === 0 || past === sign) {
     const again: TemporalSpan = temporalRoundSpan(beyond, unit, inc, mode).orReturn()
     const days: i64 = temporalAdd(d.days, toI64(sign)).orReturn()
-    return Ok(new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, days, again), end.plus(again).orReturn(), true))
+    return Ok(
+      new TemporalNudge(
+        new TemporalDiff(d.years, d.months, d.weeks, days, again),
+        end.plus(again).orReturn(),
+        true
+      )
+    )
   }
-  return Ok(new TemporalNudge(
-    new TemporalDiff(d.years, d.months, d.weeks, d.days, rounded),
-    start.plus(rounded).orReturn(),
-    false
-  ))
+  return Ok(
+    new TemporalNudge(
+      new TemporalDiff(d.years, d.months, d.weeks, d.days, rounded),
+      start.plus(rounded).orReturn(),
+      false
+    )
+  )
 }
 
 /** Temporal's BubbleRelativeDuration: carry a rounded-up unit on into the larger ones, up to `largest`. */
@@ -2119,21 +2229,45 @@ const temporalBubble = (
 ): Result<TemporalDiff, string> => {
   let out: TemporalDiff = d
   if (from < TEMPORAL_UNIT_WEEK && largest === TEMPORAL_UNIT_WEEK) {
-    const week: TemporalDiff | null = temporalBubbleTo(TEMPORAL_UNIT_WEEK, sign, out, nudged, e1, t1, zone).orReturn()
+    const week: TemporalDiff | null = temporalBubbleTo(
+      TEMPORAL_UNIT_WEEK,
+      sign,
+      out,
+      nudged,
+      e1,
+      t1,
+      zone
+    ).orReturn()
     if (week === null) {
       return Ok(out)
     }
     out = week
   }
   if (from < TEMPORAL_UNIT_MONTH && largest >= TEMPORAL_UNIT_MONTH) {
-    const month: TemporalDiff | null = temporalBubbleTo(TEMPORAL_UNIT_MONTH, sign, out, nudged, e1, t1, zone).orReturn()
+    const month: TemporalDiff | null = temporalBubbleTo(
+      TEMPORAL_UNIT_MONTH,
+      sign,
+      out,
+      nudged,
+      e1,
+      t1,
+      zone
+    ).orReturn()
     if (month === null) {
       return Ok(out)
     }
     out = month
   }
   if (from < TEMPORAL_UNIT_YEAR && largest >= TEMPORAL_UNIT_YEAR) {
-    const year: TemporalDiff | null = temporalBubbleTo(TEMPORAL_UNIT_YEAR, sign, out, nudged, e1, t1, zone).orReturn()
+    const year: TemporalDiff | null = temporalBubbleTo(
+      TEMPORAL_UNIT_YEAR,
+      sign,
+      out,
+      nudged,
+      e1,
+      t1,
+      zone
+    ).orReturn()
     if (year === null) {
       return Ok(out)
     }
@@ -2212,7 +2346,11 @@ const temporalRoundRelative = (
 }
 
 /** The settings of a date's difference: units from a day up, days by default. */
-const temporalDateSettings = (what: string, options: DifferenceOptions, since: boolean): Result<TemporalSettings, string> =>
+const temporalDateSettings = (
+  what: string,
+  options: DifferenceOptions,
+  since: boolean
+): Result<TemporalSettings, string> =>
   temporalDifferenceSettings(
     what,
     options,
@@ -2240,14 +2378,13 @@ const temporalWallDifference = (
   const d: TemporalDiff = s.rounds()
     ? temporalRoundRelative(exact, temporalLocalEpoch(null, e2, t2).orReturn(), e1, t1, null, s).orReturn()
     : exact
-  const out: Duration = (d.toDuration(s.largest > TEMPORAL_UNIT_DAY ? TEMPORAL_UNIT_DAY : s.largest)).orReturn()
+  const out: Duration = d.toDuration(s.largest > TEMPORAL_UNIT_DAY ? TEMPORAL_UNIT_DAY : s.largest).orReturn()
   return Ok(since ? out.negated() : out)
 }
 
 /** Raise Temporal's `TypeError` for a `with` that names no field. */
-const temporalNoFields = (what: string): Result<void, string> => {
-  return Err(`TypeError: ${what}: name at least one field to change`)
-}
+const temporalNoFields = (what: string): Result<void, string> =>
+  Err(`TypeError: ${what}: name at least one field to change`)
 
 /** Whether `overflow` is `"reject"`, raising on anything but it and `"constrain"`. */
 const temporalRejects = (what: string, options: AssignOptions | null): Result<boolean, string> => {
@@ -2276,7 +2413,13 @@ const temporalClamp = (x: i32, most: i32, reject: boolean): i32 => {
 }
 
 /** The date `with` lands on: a month or day under 1 raises; past their range they clamp unless `reject`. */
-const temporalRegulatedDate = (what: string, year: i32, month: i32, day: i32, reject: boolean): Result<PlainDate, string> => {
+const temporalRegulatedDate = (
+  what: string,
+  year: i32,
+  month: i32,
+  day: i32,
+  reject: boolean
+): Result<PlainDate, string> => {
   if (month < 1 || day < 1) {
     return Err(temporalRangeText(`${what}: month and day start at 1`))
   }
@@ -2962,7 +3105,7 @@ const temporalReadDateTime = (text: string): TemporalReader => {
  * answers a `RangeError` in a `Result`.
  */
 enum TemporalSeal {
-  Checked
+  Checked,
 }
 
 /**
@@ -3026,13 +3169,13 @@ export class PlainDate {
    * @internal The date `isoYear-isoMonth-isoDay`, which `plainDateOf` has
    * checked; `epochDay` is its days since 1970-01-01.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param isoYear the year
    * @param isoMonth the month, 1 to 12
    * @param isoDay the day of the month, from 1
    * @param epochDay the days since 1970-01-01
    */
-  constructor(seal: TemporalSeal, isoYear: i32, isoMonth: i32, isoDay: i32, epochDay: i64) {
+  constructor(_seal: TemporalSeal, isoYear: i32, isoMonth: i32, isoDay: i32, epochDay: i64) {
     const y: i64 = toI64(isoYear)
     const leap: boolean = temporalIsLeapYear(y)
     const doy: i32 = temporalDayOfYear(isoMonth, isoDay, leap)
@@ -3220,7 +3363,15 @@ export class PlainDate {
    * @returns the date-time
    */
   toPlainDateTime(time: PlainTime): Result<PlainDateTime, string> {
-    return temporalDateTimeAt(this, time.hour, time.minute, time.second, time.millisecond, time.microsecond, time.nanosecond)
+    return temporalDateTimeAt(
+      this,
+      time.hour,
+      time.minute,
+      time.second,
+      time.millisecond,
+      time.microsecond,
+      time.nanosecond
+    )
   }
 
   /**
@@ -3268,7 +3419,11 @@ export const plainDateFromOrNull = (text: string): PlainDate | null => {
   if (text.length === 10) {
     const civil: i64 = temporalFastDate(text)
     if (civil >= 0) {
-      const made: Result<PlainDate, string> = plainDateOf(temporalCivilYear(civil), temporalCivilMonth(civil), temporalCivilDay(civil))
+      const made: Result<PlainDate, string> = plainDateOf(
+        temporalCivilYear(civil),
+        temporalCivilMonth(civil),
+        temporalCivilDay(civil)
+      )
       if (!made.ok) {
         return null
       }
@@ -3361,11 +3516,11 @@ export class PlainYearMonth {
   /**
    * @internal The month `isoYear-isoMonth`, which `plainYearMonthOf` has checked.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param isoYear the year
    * @param isoMonth the month, 1 to 12
    */
-  constructor(seal: TemporalSeal, isoYear: i32, isoMonth: i32) {
+  constructor(_seal: TemporalSeal, isoYear: i32, isoMonth: i32) {
     const leap: boolean = temporalIsLeapYear(toI64(isoYear))
     this.year = isoYear
     this.month = isoMonth
@@ -3433,7 +3588,15 @@ export class PlainYearMonth {
       return Err(temporalRangeText("PlainYearMonth.add: only years and months can be added"))
     }
     const first: i64 = temporalFirstOfMonth("PlainYearMonth.add", this.year, this.month).orReturn()
-    const moved: i64 = temporalMovedEpochDay(this.year, this.month, 1, first, duration.years, duration.months, 0)
+    const moved: i64 = temporalMovedEpochDay(
+      this.year,
+      this.month,
+      1,
+      first,
+      duration.years,
+      duration.months,
+      0
+    )
     if (!temporalDayInRange(moved)) {
       return Err(temporalDayRangeText(moved))
     }
@@ -3623,11 +3786,11 @@ export class PlainMonthDay {
   /**
    * @internal The day `isoMonth-isoDay`, which `plainMonthDayOf` has checked.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param isoMonth the month, 1 to 12
    * @param isoDay the day of the month, from 1
    */
-  constructor(seal: TemporalSeal, isoMonth: i32, isoDay: i32) {
+  constructor(_seal: TemporalSeal, isoMonth: i32, isoDay: i32) {
     this.month = isoMonth
     this.day = isoDay
     this.monthCode = temporalMonthCode(isoMonth)
@@ -3783,7 +3946,7 @@ export class PlainTime {
    * @internal The time `hour:minute:second.millisecond microsecond
    * nanosecond`, whose fields `plainTimeOf` has checked.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param hour 0 to 23
    * @param minute 0 to 59
    * @param second 0 to 59
@@ -3792,7 +3955,7 @@ export class PlainTime {
    * @param nanosecond 0 to 999
    */
   constructor(
-    seal: TemporalSeal,
+    _seal: TemporalSeal,
     hour: i32,
     minute: i32,
     second: i32,
@@ -3866,7 +4029,7 @@ export class PlainTime {
     const seconds: i32 = temporalModSmall(span.seconds, 86400)
     // `seconds` is below a day and `span.nanos` below a second, so their sum
     // in nanoseconds is under 10^14; `nanoOfDay` is below a day's nanoseconds.
-    const ns: i64 = (temporalAdd(toI64(seconds) * 1000000000 + toI64(span.nanos), this.nanoOfDay)).orReturn()
+    const ns: i64 = temporalAdd(toI64(seconds) * 1000000000 + toI64(span.nanos), this.nanoOfDay).orReturn()
     return temporalTimeOfNanos(temporalFloorMod(ns, TEMPORAL_NS_PER_DAY))
   }
 
@@ -3889,7 +4052,10 @@ export class PlainTime {
    * @returns the difference
    */
   until(other: PlainTime, options: DifferenceOptions | null = null): Result<Duration, string> {
-    const span: TemporalSpan = temporalSpan(0, temporalSub(other.nanoOfDay, this.nanoOfDay).orReturn()).orReturn()
+    const span: TemporalSpan = temporalSpan(
+      0,
+      temporalSub(other.nanoOfDay, this.nanoOfDay).orReturn()
+    ).orReturn()
     if (options === null) {
       return temporalBalance(span, TEMPORAL_UNIT_HOUR)
     }
@@ -3930,7 +4096,11 @@ export class PlainTime {
       TEMPORAL_UNIT_HOUR,
       TEMPORAL_UNIT_NANOSECOND
     ).orReturn()
-    return temporalTimeDifference(temporalSpan(0, temporalSub(other.nanoOfDay, this.nanoOfDay).orReturn()).orReturn(), s, true)
+    return temporalTimeDifference(
+      temporalSpan(0, temporalSub(other.nanoOfDay, this.nanoOfDay).orReturn()).orReturn(),
+      s,
+      true
+    )
   }
 
   /**
@@ -3952,7 +4122,7 @@ export class PlainTime {
       temporalIncrementNanos(unit, inc).orReturn(),
       temporalUnsignedMode(mode, false)
     ).orReturn()
-    return (temporalTimeOfNanos(toI64(temporalModSmall(r.seconds, 86400)) * 1000000000 + toI64(r.nanos)))
+    return temporalTimeOfNanos(toI64(temporalModSmall(r.seconds, 86400)) * 1000000000 + toI64(r.nanos))
   }
 
   /**
@@ -3977,7 +4147,14 @@ export class PlainTime {
       temporalNoFields(what).orReturn()
     }
     const reject: boolean = temporalRejects(what, options).orReturn()
-    return plainTimeOf(temporalClamp(temporalField(fields.hour!, this.hour), 23, reject), temporalClamp(temporalField(fields.minute!, this.minute), 59, reject), temporalClamp(temporalField(fields.second!, this.second), 59, reject), temporalClamp(temporalField(fields.millisecond!, this.millisecond), 999, reject), temporalClamp(temporalField(fields.microsecond!, this.microsecond), 999, reject), temporalClamp(temporalField(fields.nanosecond!, this.nanosecond), 999, reject))
+    return plainTimeOf(
+      temporalClamp(temporalField(fields.hour!, this.hour), 23, reject),
+      temporalClamp(temporalField(fields.minute!, this.minute), 59, reject),
+      temporalClamp(temporalField(fields.second!, this.second), 59, reject),
+      temporalClamp(temporalField(fields.millisecond!, this.millisecond), 999, reject),
+      temporalClamp(temporalField(fields.microsecond!, this.microsecond), 999, reject),
+      temporalClamp(temporalField(fields.nanosecond!, this.nanosecond), 999, reject)
+    )
   }
 }
 
@@ -4013,7 +4190,14 @@ export const plainTimeFromOrNull = (text: string): PlainTime | null => {
     if (!full.hasTime || full.utc) {
       return null
     }
-    const made: Result<PlainTime, string> = plainTimeOf(full.hour, full.minute, full.second, toI32(full.fraction / 1000000), toI32(full.fraction / 1000) % 1000, full.fraction % 1000)
+    const made: Result<PlainTime, string> = plainTimeOf(
+      full.hour,
+      full.minute,
+      full.second,
+      toI32(full.fraction / 1000000),
+      toI32(full.fraction / 1000) % 1000,
+      full.fraction % 1000
+    )
     if (!made.ok) {
       return null
     }
@@ -4034,7 +4218,14 @@ export const plainTimeFromOrNull = (text: string): PlainTime | null => {
   if (!designated && temporalLooksLikeYearMonthOrMonthDay(text)) {
     return null
   }
-  const made2: Result<PlainTime, string> = plainTimeOf(r.hour, r.minute, r.second, toI32(r.fraction / 1000000), toI32(r.fraction / 1000) % 1000, r.fraction % 1000)
+  const made2: Result<PlainTime, string> = plainTimeOf(
+    r.hour,
+    r.minute,
+    r.second,
+    toI32(r.fraction / 1000000),
+    toI32(r.fraction / 1000) % 1000,
+    r.fraction % 1000
+  )
   if (!made2.ok) {
     return null
   }
@@ -4150,7 +4341,9 @@ const temporalDateTimeAt = (
   ) {
     return Err(temporalRangeText("PlainDateTime: the date-time is outside Temporal's range"))
   }
-  return Ok(new PlainDateTime(TemporalSeal.Checked, date, hour, minute, second, millisecond, microsecond, nanosecond))
+  return Ok(
+    new PlainDateTime(TemporalSeal.Checked, date, hour, minute, second, millisecond, microsecond, nanosecond)
+  )
 }
 
 /**
@@ -4207,7 +4400,7 @@ export class PlainDateTime {
    * @internal The date-time of `date` at a time of day whose fields
    * `plainDateTimeOf` has checked, as is the moment's range.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param date the date
    * @param hour 0 to 23
    * @param minute 0 to 59
@@ -4217,7 +4410,7 @@ export class PlainDateTime {
    * @param nanosecond 0 to 999
    */
   constructor(
-    seal: TemporalSeal,
+    _seal: TemporalSeal,
     date: PlainDate,
     hour: i32,
     minute: i32,
@@ -4321,7 +4514,15 @@ export class PlainDateTime {
    * @returns the time
    */
   toPlainTime(): PlainTime {
-    return new PlainTime(TemporalSeal.Checked, this.hour, this.minute, this.second, this.millisecond, this.microsecond, this.nanosecond)
+    return new PlainTime(
+      TemporalSeal.Checked,
+      this.hour,
+      this.minute,
+      this.second,
+      this.millisecond,
+      this.microsecond,
+      this.nanosecond
+    )
   }
 
   /**
@@ -4345,8 +4546,15 @@ export class PlainDateTime {
    */
   toZonedDateTime(timeZoneId: string): Result<ZonedDateTime, string> {
     const zone: TemporalZone = temporalZoneOf(timeZoneId).orReturn()
-    const local: i64 = (temporalAdd(temporalMul(this.epochDay, 86400).orReturn(), this.nanoOfDay / TEMPORAL_NS_PER_SECOND)).orReturn()
-    return (temporalZoned(temporalResolveLocal(zone, local, TEMPORAL_COMPATIBLE).orReturn(), this.nanoOfDay % TEMPORAL_NS_PER_SECOND, zone))
+    const local: i64 = temporalAdd(
+      temporalMul(this.epochDay, 86400).orReturn(),
+      this.nanoOfDay / TEMPORAL_NS_PER_SECOND
+    ).orReturn()
+    return temporalZoned(
+      temporalResolveLocal(zone, local, TEMPORAL_COMPATIBLE).orReturn(),
+      this.nanoOfDay % TEMPORAL_NS_PER_SECOND,
+      zone
+    )
   }
 
   /**
@@ -4373,7 +4581,10 @@ export class PlainDateTime {
     let nanoOfDay: i64 = this.nanoOfDay
     if (!temporalNoTime(duration)) {
       const nanos: i64 = temporalPlus(temporalDurationNanos(duration), this.nanoOfDay)
-      const total: i64 = temporalPlus(temporalDurationSeconds(duration, false), temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND))
+      const total: i64 = temporalPlus(
+        temporalDurationSeconds(duration, false),
+        temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND)
+      )
       if (nanos === TEMPORAL_OVERFLOW || total === TEMPORAL_OVERFLOW) {
         return Err(TEMPORAL_RANGE_ERROR)
       }
@@ -4396,7 +4607,17 @@ export class PlainDateTime {
     const civil: i64 = temporalCivilOfEpochDay(epochDay)
     const secs: i64 = toI64(nanoOfDay / TEMPORAL_NS_PER_SECOND)
     const sub: i32 = toI32(nanoOfDay % TEMPORAL_NS_PER_SECOND)
-    return plainDateTimeOf(temporalCivilYear(civil), temporalCivilMonth(civil), temporalCivilDay(civil), toI32(secs / 3600), toI32(toI64(secs / 60) % 60), toI32(secs % 60), toI32(sub / 1000000), toI32(sub / 1000) % 1000, sub % 1000)
+    return plainDateTimeOf(
+      temporalCivilYear(civil),
+      temporalCivilMonth(civil),
+      temporalCivilDay(civil),
+      toI32(secs / 3600),
+      toI32(toI64(secs / 60) % 60),
+      toI32(secs % 60),
+      toI32(sub / 1000000),
+      toI32(sub / 1000) % 1000,
+      sub % 1000
+    )
   }
 
   /**
@@ -4467,10 +4688,15 @@ export class PlainDateTime {
       temporalIncrementNanos(unit, inc).orReturn(),
       temporalUnsignedMode(mode, false)
     ).orReturn()
-    const day: i64 = r.seconds >= TEMPORAL_SECONDS_PER_DAY ? temporalAdd(this.epochDay, 1).orReturn() : this.epochDay
-    return temporalDateOfEpochDay(day).orReturn().toPlainDateTime(
-      (temporalTimeOfNanos(toI64(temporalModSmall(r.seconds, 86400)) * 1000000000 + toI64(r.nanos))).orReturn()
-    )
+    const day: i64 =
+      r.seconds >= TEMPORAL_SECONDS_PER_DAY ? temporalAdd(this.epochDay, 1).orReturn() : this.epochDay
+    return temporalDateOfEpochDay(day)
+      .orReturn()
+      .toPlainDateTime(
+        temporalTimeOfNanos(
+          toI64(temporalModSmall(r.seconds, 86400)) * 1000000000 + toI64(r.nanos)
+        ).orReturn()
+      )
   }
 
   /**
@@ -4506,7 +4732,14 @@ export class PlainDateTime {
       reject
     ).orReturn()
     return date.toPlainDateTime(
-      plainTimeOf(temporalClamp(temporalField(fields.hour!, this.hour), 23, reject), temporalClamp(temporalField(fields.minute!, this.minute), 59, reject), temporalClamp(temporalField(fields.second!, this.second), 59, reject), temporalClamp(temporalField(fields.millisecond!, this.millisecond), 999, reject), temporalClamp(temporalField(fields.microsecond!, this.microsecond), 999, reject), temporalClamp(temporalField(fields.nanosecond!, this.nanosecond), 999, reject)).orReturn()
+      plainTimeOf(
+        temporalClamp(temporalField(fields.hour!, this.hour), 23, reject),
+        temporalClamp(temporalField(fields.minute!, this.minute), 59, reject),
+        temporalClamp(temporalField(fields.second!, this.second), 59, reject),
+        temporalClamp(temporalField(fields.millisecond!, this.millisecond), 999, reject),
+        temporalClamp(temporalField(fields.microsecond!, this.microsecond), 999, reject),
+        temporalClamp(temporalField(fields.nanosecond!, this.nanosecond), 999, reject)
+      ).orReturn()
     )
   }
 }
@@ -4529,7 +4762,10 @@ const temporalDateTimeSettings = (
 
 /** The span from `a` to `b`, every day 24 hours. */
 const temporalDateTimeSpan = (a: PlainDateTime, b: PlainDateTime): TemporalSpan =>
-  temporalSpanOf(temporalTimes(temporalMinus(b.epochDay, a.epochDay), 86400), temporalMinus(b.nanoOfDay, a.nanoOfDay))
+  temporalSpanOf(
+    temporalTimes(temporalMinus(b.epochDay, a.epochDay), 86400),
+    temporalMinus(b.nanoOfDay, a.nanoOfDay)
+  )
 
 /**
  * `Temporal.PlainDateTime.from(text)`: the date-time an RFC 9557 string
@@ -4563,7 +4799,17 @@ export const plainDateTimeFromOrNull = (text: string): PlainDateTime | null => {
     if (nanoOfDay >= 0) {
       const secs: i32 = toI32(nanoOfDay / TEMPORAL_NS_PER_SECOND)
       const sub: i32 = toI32(nanoOfDay % TEMPORAL_NS_PER_SECOND)
-      const made: Result<PlainDateTime, string> = plainDateTimeOf(temporalCivilYear(civil), temporalCivilMonth(civil), temporalCivilDay(civil), toI32(secs / 3600), toI32(secs / 60) % 60, secs % 60, toI32(sub / 1000000), toI32(sub / 1000) % 1000, sub % 1000)
+      const made: Result<PlainDateTime, string> = plainDateTimeOf(
+        temporalCivilYear(civil),
+        temporalCivilMonth(civil),
+        temporalCivilDay(civil),
+        toI32(secs / 3600),
+        toI32(secs / 60) % 60,
+        secs % 60,
+        toI32(sub / 1000000),
+        toI32(sub / 1000) % 1000,
+        sub % 1000
+      )
       if (!made.ok) {
         return null
       }
@@ -4574,7 +4820,17 @@ export const plainDateTimeFromOrNull = (text: string): PlainDateTime | null => {
   if (!r.ok || r.utc || !r.isoCalendar || !temporalReadInRange(r, true)) {
     return null
   }
-  const made2: Result<PlainDateTime, string> = plainDateTimeOf(r.year, r.month, r.day, r.hour, r.minute, r.second, toI32(r.fraction / 1000000), toI32(r.fraction / 1000) % 1000, r.fraction % 1000)
+  const made2: Result<PlainDateTime, string> = plainDateTimeOf(
+    r.year,
+    r.month,
+    r.day,
+    r.hour,
+    r.minute,
+    r.second,
+    toI32(r.fraction / 1000000),
+    toI32(r.fraction / 1000) % 1000,
+    r.fraction % 1000
+  )
   if (!made2.ok) {
     return null
   }
@@ -4629,8 +4885,8 @@ export const durationOf = (
   microseconds: i64 = 0,
   nanoseconds: i64 = 0
 ): Result<Duration, string> => {
-  // The checks are written out here, not a call of `temporalDurationProblem`,
-  // because every `until` and `add` builds a `Duration` through it: as a call they cost
+  // The checks are written out here, not a call of a helper, because every
+  // `until` and `add` builds a `Duration` through it: as a call they cost
   // `until` on a date 70% (bench/temporal.ts). Each bound is tested on both
   // sides. The least `i64` as microseconds or nanoseconds is within them, so
   // a guard after them refuses it.
@@ -4732,7 +4988,7 @@ export class Duration {
    * @internal The duration of fields `durationOf` has checked, which share
    * the sign `sign`.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param years years
    * @param months months
    * @param weeks weeks
@@ -4746,7 +5002,7 @@ export class Duration {
    * @param sign -1, 0 or 1
    */
   constructor(
-    seal: TemporalSeal,
+    _seal: TemporalSeal,
     years: i64,
     months: i64,
     weeks: i64,
@@ -4864,7 +5120,20 @@ export class Duration {
    * @returns the negated duration
    */
   negated(): Duration {
-    return new Duration(TemporalSeal.Checked, temporalNegField(this.years), temporalNegField(this.months), temporalNegField(this.weeks), temporalNegField(this.days), temporalNegField(this.hours), temporalNegField(this.minutes), temporalNegField(this.seconds), temporalNegField(this.milliseconds), temporalNegField(this.microseconds), temporalNegField(this.nanoseconds), 0 - this.sign)
+    return new Duration(
+      TemporalSeal.Checked,
+      temporalNegField(this.years),
+      temporalNegField(this.months),
+      temporalNegField(this.weeks),
+      temporalNegField(this.days),
+      temporalNegField(this.hours),
+      temporalNegField(this.minutes),
+      temporalNegField(this.seconds),
+      temporalNegField(this.milliseconds),
+      temporalNegField(this.microseconds),
+      temporalNegField(this.nanoseconds),
+      0 - this.sign
+    )
   }
 
   /**
@@ -4931,7 +5200,9 @@ export class Duration {
     const what: string = "Duration.round"
     const s: TemporalSettings = temporalDurationSettings(what, options, temporalLargestUnit(this)).orReturn()
     const span: TemporalSpan = temporalSpanOfDuration(this, true).orReturn()
-    const rounded: TemporalSpan = s.rounds() ? temporalRoundSpan(span, s.smallest, s.inc, s.mode).orReturn() : span
+    const rounded: TemporalSpan = s.rounds()
+      ? temporalRoundSpan(span, s.smallest, s.inc, s.mode).orReturn()
+      : span
     return temporalBalance(rounded, s.largest)
   }
 
@@ -4990,7 +5261,11 @@ const temporalUnitSeconds = (unit: i32): i64 => {
  * `existing`, the duration's own; neither unit, nor `existing`, may be a
  * week or larger.
  */
-const temporalDurationSettings = (what: string, options: RoundOptions, existing: i32): Result<TemporalSettings, string> => {
+const temporalDurationSettings = (
+  what: string,
+  options: RoundOptions,
+  existing: i32
+): Result<TemporalSettings, string> => {
   let largest: i32 = temporalParseUnit(what, options.largestUnit!).orReturn()
   const inc: i32 = options.roundingIncrement!
   temporalCheckIncrement(what, inc, 0, false).orReturn()
@@ -5045,7 +5320,10 @@ const temporalCheckLength = (
   ) {
     return Err(temporalRangeText("Duration: the time fields come to 2^53 seconds or more"))
   }
-  if (temporalWholeSeconds(days, hours, minutes, seconds, milliseconds, microseconds, nanoseconds).orReturn() > m) {
+  if (
+    temporalWholeSeconds(days, hours, minutes, seconds, milliseconds, microseconds, nanoseconds).orReturn() >
+    m
+  ) {
     return Err(temporalRangeText("Duration: the time fields come to 2^53 seconds or more"))
   }
   return Ok()
@@ -5124,78 +5402,6 @@ const temporalWholeSeconds = (
   return whole < 0 ? temporalSub(0, whole) : Ok(whole)
 }
 
-/**
- * Why the ten fields make no valid `Duration`, or `""` when they make one,
- * by `durationOf`'s own checks, for `durationFromOrNull` to answer `null`
- * where `durationOf` would answer `Err`:
- * two non-zero fields with different signs, `years`, `months` or `weeks` at
- * 2^32 or past, or the rest coming to 2^53 seconds or more (Temporal's
- * IsValidDuration). Every bound is tested on both sides. The least `i64` as
- * microseconds or nanoseconds is within them; `durationOf` refuses it, and
- * `durationFromOrNull` never reads it, as every field it reads is below 10^16.
- */
-const temporalDurationProblem = (
-  years: i64,
-  months: i64,
-  weeks: i64,
-  days: i64,
-  hours: i64,
-  minutes: i64,
-  seconds: i64,
-  milliseconds: i64,
-  microseconds: i64,
-  nanoseconds: i64
-): Result<string, string> => {
-  const positive: boolean =
-    years > 0 ||
-    months > 0 ||
-    weeks > 0 ||
-    days > 0 ||
-    hours > 0 ||
-    minutes > 0 ||
-    seconds > 0 ||
-    milliseconds > 0 ||
-    microseconds > 0 ||
-    nanoseconds > 0
-  const negative: boolean =
-    years < 0 ||
-    months < 0 ||
-    weeks < 0 ||
-    days < 0 ||
-    hours < 0 ||
-    minutes < 0 ||
-    seconds < 0 ||
-    milliseconds < 0 ||
-    microseconds < 0 ||
-    nanoseconds < 0
-  if (positive && negative) {
-    return Ok("the fields have mixed signs")
-  }
-  const c: i64 = TEMPORAL_MAX_CALENDAR_FIELD
-  const low: i64 = TEMPORAL_MIN_CALENDAR_FIELD
-  if (years <= low || years >= c || months <= low || months >= c || weeks <= low || weeks >= c) {
-    return Ok("years, months and weeks must each be below 2^32")
-  }
-  // Each field alone within the 2^53-second bound keeps the sum inside an i64.
-  const m: i64 = TEMPORAL_MAX_DURATION_SECONDS
-  if (
-    days < -104249991374 ||
-    days > 104249991374 ||
-    hours < -2501999792983 ||
-    hours > 2501999792983 ||
-    minutes < -150119987579016 ||
-    minutes > 150119987579016 ||
-    seconds < TEMPORAL_MIN_DURATION_SECONDS ||
-    seconds > m
-  ) {
-    return Ok("the time fields come to 2^53 seconds or more")
-  }
-  if (temporalWholeSeconds(days, hours, minutes, seconds, milliseconds, microseconds, nanoseconds).orReturn() > m) {
-    return Ok("the time fields come to 2^53 seconds or more")
-  }
-  return Ok("")
-}
-
 /** The largest unit `d` has a non-zero field in, or nanoseconds when it is blank. */
 const temporalLargestUnit = (d: Duration): i32 => {
   if (d.years !== 0) {
@@ -5269,7 +5475,6 @@ export const durationFromOrNull = (text: string): Duration | null => {
   let inTime: boolean = false
   let any: boolean = false
   let fractionSeen: boolean = false
-  let longest: i32 = 0
   while (!r.done()) {
     const c: i32 = r.peek(toI32(0))
     if (c === 84 || c === 116) {
@@ -5296,9 +5501,6 @@ export const durationFromOrNull = (text: string): Duration | null => {
       n = n * 10 + toU64(r.peek(toI32(0))) - 48
       count = count + 1
       r.step()
-    }
-    if (count > longest) {
-      longest = count
     }
     const beforeFraction: i32 = r.at
     const fraction: i32 = r.fractionDigits()
@@ -5349,7 +5551,18 @@ export const durationFromOrNull = (text: string): Duration | null => {
       values[i] = temporalNegField(values[i])
     }
   }
-  const made: Result<Duration, string> = durationOf(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], values[9])
+  const made: Result<Duration, string> = durationOf(
+    values[0],
+    values[1],
+    values[2],
+    values[3],
+    values[4],
+    values[5],
+    values[6],
+    values[7],
+    values[8],
+    values[9]
+  )
   if (!made.ok) {
     return null
   }
@@ -5412,7 +5625,12 @@ export const durationCompare = (a: Duration, b: Duration): Result<i32, string> =
   if (a.years !== 0 || a.months !== 0 || a.weeks !== 0 || b.years !== 0 || b.months !== 0 || b.weeks !== 0) {
     return Err(temporalRangeText("Duration: comparing years, months or weeks needs a relativeTo date"))
   }
-  return Ok(temporalSpanCompare(temporalSpanOfDuration(a, true).orReturn(), temporalSpanOfDuration(b, true).orReturn()))
+  return Ok(
+    temporalSpanCompare(
+      temporalSpanOfDuration(a, true).orReturn(),
+      temporalSpanOfDuration(b, true).orReturn()
+    )
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -5454,11 +5672,11 @@ export class Instant {
    * @internal The instant `seconds` and `nanos` after the epoch, which
    * `instantOf` has normalized and checked.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param seconds whole seconds since the epoch
    * @param nanos the nanoseconds past them, 0 to 999,999,999
    */
-  constructor(seal: TemporalSeal, seconds: i64, nanos: i32) {
+  constructor(_seal: TemporalSeal, seconds: i64, nanos: i32) {
     this.epochSeconds = seconds
     this.nanosecondOfSecond = nanos
     // In range, `seconds` is within ±8.64 × 10^12, so the milliseconds are an
@@ -5564,7 +5782,9 @@ export class Instant {
    */
   add(duration: Duration): Result<Instant, string> {
     if (duration.years !== 0 || duration.months !== 0 || duration.weeks !== 0 || duration.days !== 0) {
-      return Err(temporalRangeText("Instant: a duration with days or larger units cannot be added to an instant"))
+      return Err(
+        temporalRangeText("Instant: a duration with days or larger units cannot be added to an instant")
+      )
     }
     const span: TemporalSpan = temporalDurationSpan(duration, false)
     const seconds: i64 = temporalPlus(this.epochSeconds, span.seconds)
@@ -5700,13 +5920,13 @@ const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): Result<i
       return Err(temporalRangeText(outside))
     }
     if (q < 1844674407) {
-      return Ok((
+      return Ok(
         toI64(q) * 2000000000 +
-        toI64(q) * 2000000000 +
-        toI64(q) * 1000000000 +
-        toI64(r) * 1000000000 +
-        toI64(nanos)
-      ))
+          toI64(q) * 2000000000 +
+          toI64(q) * 1000000000 +
+          toI64(r) * 1000000000 +
+          toI64(nanos)
+      )
     }
     // The last q: 2^63 - 1 is 5 * 1,844,674,407 + 1 seconds and 854,775,807 ns.
     if (q > 1844674407 || r > 1) {
@@ -5718,7 +5938,9 @@ const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): Result<i
     if (nanos > 854775807) {
       return Err(temporalRangeText(outside))
     }
-    return Ok(toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + 1000000000 + toI64(nanos))
+    return Ok(
+      toI64(q) * 2000000000 + toI64(q) * 2000000000 + toI64(q) * 1000000000 + 1000000000 + toI64(nanos)
+    )
   }
   // Below zero, `seconds` is -5q - k with k from 0 to 4.
   const q: i32 = toI32(seconds / -5)
@@ -5735,33 +5957,35 @@ const temporalEpochNanosI64 = (seconds: i64, nanos: i32, what: string): Result<i
     return Err(temporalRangeText(outside))
   }
   if (q < 1844674407) {
-    return Ok((
+    return Ok(
       toI64(q) * -2000000000 +
-      toI64(q) * -2000000000 +
-      toI64(q) * -1000000000 -
-      toI64(k) * 1000000000 +
-      toI64(nanos)
-    ))
+        toI64(q) * -2000000000 +
+        toI64(q) * -1000000000 -
+        toI64(k) * 1000000000 +
+        toI64(nanos)
+    )
   }
   // The last q: -2^63 is -5 * 1,844,674,407 - 2 seconds and 145,224,192 ns.
   if (q > 1844674407 || k > 2) {
     return Err(temporalRangeText(outside))
   }
   if (k < 2) {
-    return Ok((
+    return Ok(
       toI64(q) * -2000000000 +
-      toI64(q) * -2000000000 +
-      toI64(q) * -1000000000 -
-      toI64(k) * 1000000000 +
-      toI64(nanos)
-    ))
+        toI64(q) * -2000000000 +
+        toI64(q) * -1000000000 -
+        toI64(k) * 1000000000 +
+        toI64(nanos)
+    )
   }
   // Counting up from -2^63 itself, so no step reaches below it.
   const u: i32 = 999999999 - nanos
   if (u < 0 || u > 854775807) {
     return Err(temporalRangeText(outside))
   }
-  return Ok(toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - 1000000000 - toI64(u) - 1)
+  return Ok(
+    toI64(q) * -2000000000 + toI64(q) * -2000000000 + toI64(q) * -1000000000 - 1000000000 - toI64(u) - 1
+  )
 }
 
 /**
@@ -5853,7 +6077,11 @@ const temporalInstantParse = (text: string): Result<Instant | null, string> => {
         temporalMinus(
           temporalPlus(
             temporalTimes(
-              temporalEpochDayOf(temporalCivilYear(civil), temporalCivilMonth(civil), temporalCivilDay(civil)),
+              temporalEpochDayOf(
+                temporalCivilYear(civil),
+                temporalCivilMonth(civil),
+                temporalCivilDay(civil)
+              ),
               86400
             ),
             nanoOfDay / TEMPORAL_NS_PER_SECOND
@@ -5881,7 +6109,10 @@ const temporalInstantParse = (text: string): Result<Instant | null, string> => {
   )
   const nanos: i64 = temporalMinus(toI64(r.fraction), r.offsetNanos)
   const exactSeconds: i64 = temporalChecked(
-    temporalPlus(seconds, nanos === TEMPORAL_OVERFLOW ? nanos : temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND))
+    temporalPlus(
+      seconds,
+      nanos === TEMPORAL_OVERFLOW ? nanos : temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND)
+    )
   ).orReturn()
   const exactNanos: i64 = temporalFloorMod(nanos, TEMPORAL_NS_PER_SECOND)
   if (!temporalInstantInRange(exactSeconds, exactNanos)) {
@@ -5923,7 +6154,11 @@ export const nowInstant = (): Instant => {
   const ns: i64 = wallClockNanos()
   // Any i64 of nanoseconds is within 293 years of the epoch, inside
   // Temporal's ±10^8 days, so the clock's reading needs no range check.
-  return new Instant(TemporalSeal.Checked, temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND), temporalModSmall(ns, 1000000000))
+  return new Instant(
+    TemporalSeal.Checked,
+    temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND),
+    temporalModSmall(ns, 1000000000)
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -6125,13 +6360,18 @@ export const zonedDateTimeOf = (
   epochSeconds: i64,
   nanoseconds: i64,
   timeZoneId: string
-): Result<ZonedDateTime, string> => temporalZoned(epochSeconds, nanoseconds, temporalZoneOf(timeZoneId).orReturn())
+): Result<ZonedDateTime, string> =>
+  temporalZoned(epochSeconds, nanoseconds, temporalZoneOf(timeZoneId).orReturn())
 
 /**
  * The moment `epochSeconds` and `nanoseconds` after the epoch in the zone
  * `z`, or a `RangeError` outside Temporal's range.
  */
-const temporalZoned = (epochSeconds: i64, nanoseconds: i64, z: TemporalZone): Result<ZonedDateTime, string> => {
+const temporalZoned = (
+  epochSeconds: i64,
+  nanoseconds: i64,
+  z: TemporalZone
+): Result<ZonedDateTime, string> => {
   const span: TemporalSpan = temporalSpan(epochSeconds, nanoseconds).orReturn()
   const seconds: i64 = span.seconds
   if (!temporalInstantInRange(seconds, toI64(span.nanos))) {
@@ -6240,7 +6480,7 @@ export class ZonedDateTime {
    * @internal The moment `seconds` and `nanos` after the epoch in the zone
    * `z`, which `temporalZoned` has checked, with what it read of the zone.
    *
-   * @param seal what only this module can name
+   * @param _seal what only this module can name
    * @param z the zone
    * @param seconds whole seconds since the epoch, in Temporal's range
    * @param nanos the nanoseconds past them, 0 to 999,999,999
@@ -6251,7 +6491,7 @@ export class ZonedDateTime {
    * @param hoursInDay the hours in that day in the zone
    */
   constructor(
-    seal: TemporalSeal,
+    _seal: TemporalSeal,
     z: TemporalZone,
     seconds: i64,
     nanos: i32,
@@ -6386,7 +6626,11 @@ export class ZonedDateTime {
       seconds = temporalResolveLocal(this.zone, local, TEMPORAL_COMPATIBLE).orReturn()
     }
     const span: TemporalSpan = temporalSpanOfDuration(duration, false).orReturn()
-    return temporalZoned(temporalAdd(seconds, span.seconds).orReturn(), toI64(this.nanosecondOfSecond) + toI64(span.nanos), this.zone)
+    return temporalZoned(
+      temporalAdd(seconds, span.seconds).orReturn(),
+      toI64(this.nanosecondOfSecond) + toI64(span.nanos),
+      this.zone
+    )
   }
 
   /**
@@ -6455,7 +6699,10 @@ export class ZonedDateTime {
       // The day may be 23 or 25 hours long, so the answer is its start or its
       // end: the progress into it against what is left decides which.
       const progress: i64 = temporalAdd(
-        temporalMul(temporalMul(temporalSub(this.epochSeconds, start).orReturn(), 1000000).orReturn(), 1000).orReturn(),
+        temporalMul(
+          temporalMul(temporalSub(this.epochSeconds, start).orReturn(), 1000000).orReturn(),
+          1000
+        ).orReturn(),
         toI64(this.nanosecondOfSecond)
       ).orReturn()
       const left: i64 = temporalSub(
@@ -6464,7 +6711,7 @@ export class ZonedDateTime {
       ).orReturn()
       const cmp: i32 = temporalCompareI64(progress, left)
       const away: boolean = temporalRoundsAway(umode, progress !== 0, cmp, false)
-      return Ok((temporalZoned(away ? end : start, 0, this.zone)).orReturn())
+      return Ok(temporalZoned(away ? end : start, 0, this.zone).orReturn())
     }
     temporalCheckIncrement(what, inc, temporalMaxIncrement(unit), false).orReturn()
     const r: TemporalSpan = temporalRoundUnsigned(
@@ -6527,7 +6774,8 @@ export class ZonedDateTime {
         return Ok(temporalNoZonedDateTime())
       }
     } else {
-      const from: i64 = this.nanosecondOfSecond > 0 ? this.epochSeconds : temporalSub(this.epochSeconds, 1).orReturn()
+      const from: i64 =
+        this.nanosecondOfSecond > 0 ? this.epochSeconds : temporalSub(this.epochSeconds, 1).orReturn()
       when = z.previousTransition(from)
       if (!z.changesAt(when) || when < TEMPORAL_MIN_EPOCH_SECOND) {
         return Ok(temporalNoZonedDateTime())
@@ -6560,7 +6808,15 @@ export class ZonedDateTime {
    * @returns the time
    */
   toPlainTime(): PlainTime {
-    return new PlainTime(TemporalSeal.Checked, this.hour, this.minute, this.second, this.millisecond, this.microsecond, this.nanosecond)
+    return new PlainTime(
+      TemporalSeal.Checked,
+      this.hour,
+      this.minute,
+      this.second,
+      this.millisecond,
+      this.microsecond,
+      this.nanosecond
+    )
   }
 
   /**
@@ -6571,7 +6827,16 @@ export class ZonedDateTime {
   toPlainDateTime(): PlainDateTime {
     // An offset is under a day, so the local time is never the first midnight
     // a date-time refuses.
-    return new PlainDateTime(TemporalSeal.Checked, this.toPlainDate(), this.hour, this.minute, this.second, this.millisecond, this.microsecond, this.nanosecond)
+    return new PlainDateTime(
+      TemporalSeal.Checked,
+      this.toPlainDate(),
+      this.hour,
+      this.minute,
+      this.second,
+      this.millisecond,
+      this.microsecond,
+      this.nanosecond
+    )
   }
 }
 
@@ -6586,7 +6851,11 @@ const temporalOffsetText = (seconds: i64): string => {
  * `b`, in units up to `largest`, a day at least, the date part ending on the
  * last day whose wall-clock time of `a` does not pass `b`.
  */
-const temporalZonedDiff = (a: ZonedDateTime, b: ZonedDateTime, largest: i32): Result<TemporalDiff, string> => {
+const temporalZonedDiff = (
+  a: ZonedDateTime,
+  b: ZonedDateTime,
+  largest: i32
+): Result<TemporalDiff, string> => {
   const exact: TemporalSpan = temporalZonedSpan(a, b).orReturn()
   const sign: i32 = exact.sign()
   if (sign === 0) {
@@ -6608,7 +6877,9 @@ const temporalZonedDiff = (a: ZonedDateTime, b: ZonedDateTime, largest: i32): Re
     correction = 2
     rest = temporalZonedRest(a, b, correction, sign).orReturn()
   }
-  const day: i64 = (sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)).orReturn()
+  const day: i64 = (
+    sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)
+  ).orReturn()
   const time: TemporalSpan = rest ?? temporalZeroSpan()
   const date: TemporalDiff = temporalDateUntil(
     a.epochDay,
@@ -6629,12 +6900,17 @@ const temporalZonedRest = (
   correction: i64,
   sign: i32
 ): Result<TemporalSpan | null, string> => {
-  const day: i64 = (sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)).orReturn()
+  const day: i64 = (
+    sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)
+  ).orReturn()
   const left: TemporalSpan = temporalLocalEpoch(a.zone, day, a.nanoOfDay).orReturn()
   const rest: TemporalSpan = temporalSpan(
     temporalSub(b.epochSeconds, left.seconds).orReturn(),
     toI64(b.nanosecondOfSecond)
-  ).orReturn().plus(temporalSpan(0, toI64(0) - toI64(left.nanos)).orReturn()).orReturn()
+  )
+    .orReturn()
+    .plus(temporalSpan(0, toI64(0) - toI64(left.nanos)).orReturn())
+    .orReturn()
   const past: i32 = rest.sign()
   if (past !== 0 && past !== sign) {
     const none: TemporalSpan | null = null
@@ -6668,7 +6944,9 @@ const temporalZonedDifference = (
     return Ok(temporalTimeDifference(temporalZonedSpan(a, b).orReturn(), s, since).orReturn())
   }
   if (a.timeZoneId !== b.timeZoneId) {
-    return Err(temporalRangeText(`${what}: a largestUnit of a day or more needs both moments in one time zone`))
+    return Err(
+      temporalRangeText(`${what}: a largestUnit of a day or more needs both moments in one time zone`)
+    )
   }
   const exact: TemporalDiff = temporalZonedDiff(a, b, s.largest).orReturn()
   const d: TemporalDiff = s.rounds()
@@ -6717,7 +6995,9 @@ const temporalResolveRead = (r: TemporalReader, zone: TemporalZone, epochDay: i6
   for (const o of zone.candidates(local)) {
     const exact: boolean = temporalMul(temporalMul(o, 1000000).orReturn(), 1000).orReturn() === r.offsetNanos
     const rounded: boolean =
-      wholeMinutes && temporalMul(temporalMul(temporalOffsetToMinute(o), 1000000).orReturn(), 1000).orReturn() === r.offsetNanos
+      wholeMinutes &&
+      temporalMul(temporalMul(temporalOffsetToMinute(o), 1000000).orReturn(), 1000).orReturn() ===
+        r.offsetNanos
     if (exact || rounded) {
       return temporalSub(local, o)
     }
@@ -6774,7 +7054,11 @@ const temporalZonedDateTimeParse = (text: string): Result<ZonedDateTime | null, 
   if (zone === null) {
     return Ok(temporalNoZonedDateTime())
   }
-  const seconds: i64 = temporalResolveRead(r, zone, temporalEpochDay(r.year, r.month, r.day).orReturn()).orReturn()
+  const seconds: i64 = temporalResolveRead(
+    r,
+    zone,
+    temporalEpochDay(r.year, r.month, r.day).orReturn()
+  ).orReturn()
   const nanos: i64 = r.hasTime ? toI64(r.fraction) : 0
   const offsetNanos: i64 = !r.utc && r.hasOffset ? r.offsetNanos : 0
   const exact: i64 = temporalSub(nanos, temporalFloorMod(offsetNanos, TEMPORAL_NS_PER_SECOND)).orReturn()
@@ -6885,7 +7169,13 @@ const temporalNowZone = (id: string): Result<TemporalZone, string> =>
 export const nowZonedDateTimeISO = (timeZoneId: string = ""): Result<ZonedDateTime, string> => {
   const zone: TemporalZone = temporalNowZone(timeZoneId).orReturn()
   const ns: i64 = wallClockNanos()
-  return Ok(temporalZoned(temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND), temporalFloorMod(ns, TEMPORAL_NS_PER_SECOND), zone).orReturn())
+  return Ok(
+    temporalZoned(
+      temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND),
+      temporalFloorMod(ns, TEMPORAL_NS_PER_SECOND),
+      zone
+    ).orReturn()
+  )
 }
 
 /**
