@@ -18,7 +18,7 @@ import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
 import { CheckContext } from "./context"
 import { checkExpression, literalOperand } from "./expressions"
 import { internalErrorFor } from "./ice"
-import { checkIndexArgument, CLZ32_TOP } from "./members"
+import { bitCountTop, checkIndexArgument } from "./members"
 import {
   isFileStreamExport,
   isNetBufferLetter,
@@ -556,7 +556,8 @@ export const checkNamespaceProperty = (
 const SUPPORTED_BUILTINS: string =
   "console.log, console.error, String.fromCharCode, String.fromBytes, Math.sqrt, Math.floor, Math.ceil, " +
   "Math.trunc, Math.round, Math.sin, Math.cos, Math.tan, Math.exp, Math.log, Math.pow, Math.atan2, " +
-  "Math.hypot, Math.abs, Math.sign, Math.min, Math.max, Math.clz32, Math.imul, Math.random, process.exit, " +
+  "Math.hypot, Math.abs, Math.sign, Math.min, Math.max, Math.clz32, Math.ctz32, Math.popcount32, Math.clz64, " +
+  "Math.ctz64, Math.popcount64, Math.imul, Math.random, process.exit, " +
   "Arena.mark, Arena.used, Date.now, crypto.getRandomValues"
 
 /**
@@ -803,24 +804,32 @@ const checkMath = (
     }
     return a
   }
-  // The leading zero bits of a 32-bit integer. JavaScript reads any number
-  // through ToUint32 first; here the operand must already be one of the two
-  // 32-bit integer types, whose bits are the ones ToUint32 would give, so the
-  // answer is JavaScript's and there is no conversion to hide. The answer is an
-  // `integer<0, 32>` (WP31) because that is what it is: `31 - Math.clz32(b)`,
-  // the index of a bit, then needs no overflow check, and a ranged value reads
-  // as an `i32` everywhere else.
-  if (member === "clz32") {
-    const answer = ctx.table.rangedOf(0, CLZ32_TOP)
+  // The bit counts. `clz32` is the leading zero bits of a 32-bit integer.
+  // JavaScript reads any number through ToUint32 first; here the operand must
+  // already be one of the two 32-bit integer types, whose bits are the ones
+  // ToUint32 would give, so the answer is JavaScript's and there is no
+  // conversion to hide. `ctz32` and `popcount32` (trailing zeros, set bits) take
+  // the same operands; `clz64`, `ctz64` and `popcount64` take an `i64` or a
+  // `u64`, whose two's-complement bits they count. The answer is an
+  // `integer<0, 32>` or `integer<0, 64>` (WP31) because that is what it is:
+  // `31 - Math.clz32(b)`, the index of a bit, then needs no overflow check, and
+  // a ranged value reads as an `i32` everywhere else.
+  const top = bitCountTop(member)
+  if (top >= 0) {
+    const answer = ctx.table.rangedOf(0, top)
     if (!checkBuiltinArity(ctx, call, name, args, 1)) {
       return answer
     }
-    const got = checkExpression(ctx, args.children[0], scope, T_I32)
+    const wide = top === 64
+    const got = checkExpression(ctx, args.children[0], scope, wide ? T_I64 : T_I32)
     const base = got === T_ERROR ? T_ERROR : ctx.table.baseOf(got)
-    if (base !== T_ERROR && base !== T_I32 && base !== T_U32) {
+    const fits = wide ? base === T_I64 || base === T_U64 : base === T_I32 || base === T_U32
+    if (base !== T_ERROR && !fits) {
+      const want = wide ? "an i64 or a u64" : "an i32 or a u32"
+      const convert = wide ? "toI64 or toU64" : "toI32 or toU32"
       ctx.error(
         args.children[0],
-        `\`Math.clz32\` expects an i32 or a u32, got ${ctx.table.typeName(got)} (convert with toI32 or toU32)`
+        `\`${name}\` expects ${want}, got ${ctx.table.typeName(got)} (convert with ${convert})`
       )
     }
     return answer

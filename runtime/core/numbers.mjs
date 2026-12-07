@@ -178,6 +178,52 @@ export function absI64(x) {
   return BigInt.asIntN(64, x < 0n ? -x : x);
 }
 
+/** `llvm.cttz.i64(x, false)`: the trailing zero bits of an i64 or u64, 64 for a zero. */
+export function ctz64(x) {
+  let w = BigInt.asUintN(64, x);
+  if (w === 0n) return 64;
+  let n = 0;
+  while ((w & 1n) === 0n) {
+    w >>= 1n;
+    n++;
+  }
+  return n;
+}
+
+/** `llvm.ctlz.i64(x, false)`: the leading zero bits of an i64 or u64, 64 for a zero. */
+export function clz64(x) {
+  const w = BigInt.asUintN(64, x);
+  return w === 0n ? 64 : 64 - w.toString(2).length;
+}
+
+/** `llvm.ctpop.i64`: the set bits of an i64 or u64, counting a negative one's two's complement. */
+export function popcount64(x) {
+  let w = BigInt.asUintN(64, x);
+  let n = 0;
+  while (w !== 0n) {
+    n += Number(w & 1n);
+    w >>= 1n;
+  }
+  return n;
+}
+
+/** `llvm.cttz.i32(x, false)`: the trailing zero bits of an i32 or u32, 32 for a zero. */
+export function ctz32(x) {
+  const w = x >>> 0;
+  return w === 0 ? 32 : 31 - Math.clz32(w & -w);
+}
+
+/** `llvm.ctpop.i32`: the set bits of an i32 or u32. */
+export function popcount32(x) {
+  let w = x >>> 0;
+  let n = 0;
+  while (w !== 0) {
+    w &= w - 1;
+    n++;
+  }
+  return n;
+}
+
 /** `Math.sign` on an i64 or u64, which Math rejects as a BigInt. */
 export function signI64(x) {
   return x > 0n ? 1n : x < 0n ? -1n : 0n;
