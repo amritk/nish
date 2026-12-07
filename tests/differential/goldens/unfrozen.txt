@@ -550,6 +550,7 @@ cases/mem_loop_scope_escape added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_forof added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_interior added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_threads added after R6: no rewriter to freeze it with
+cases/mem_read_value_scope added after R6: no rewriter to freeze it with
 cases/mem_readdir_scope stale since R6: tests/cases/mem_readdir_scope.ts changed since the rewrite was frozen (01b245394bb86557 -> 8755257eafe33841)
 cases/mem_reclaim_guards stale since R6: tests/cases/mem_reclaim_guards.ts changed since the rewrite was frozen (e4af7d4a1888fb72 -> 034139e9618f89a5)
 cases/mem_return_array_callee added after R6: no rewriter to freeze it with

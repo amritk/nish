@@ -144,6 +144,24 @@ const isAllocatingBuiltin = (name: string): boolean =>
 const answersFreshElements = (name: string): boolean => name === "readdirSync"
 
 /**
+ * Whether `expr` is a call that answers a `Result` it did not build from
+ * parts this function sees, so its payload may be memory the same call
+ * allocated: `readFileSync`'s string, `readdirSync`'s array, or whatever a
+ * function returning one handed back. Reading the payload out (`r.value`,
+ * `r.unwrapOr(d)`, ...) hands that memory on, so the walk follows the read as
+ * the site itself (`carriesPayload`). `Ok(v)` and `Err(e)` are not: their
+ * payload is a value of this function, followed as its own site.
+ */
+const isPayloadCall = (program: CheckedProgram, table: TypeTable, expr: Node): boolean => {
+  const e = unwrapParens(expr)
+  return (
+    e.kind === NodeKind.Call &&
+    table.isResult(table.stripNull(program.nodeTypes[e.id])) &&
+    !isResultConstructorCall(program, table, e)
+  )
+}
+
+/**
  * Whether `expr` is a listing, whose elements are followed as the listing
  * itself: a call of such a builtin, or of a function that returns an array
  * holding elements allocated by the call (`FunctionFacts.returnsFreshElements`).
@@ -366,6 +384,13 @@ class EscapeAnalysis {
    * local read without it answers differently.
    */
   listing: boolean
+  /**
+   * The site being decided answers a `Result` whose payload the same call
+   * may have allocated (`isPayloadCall`), so a read of that payload goes wherever the
+   * site does (`payloadRead`). Missing it rewound the string `return r.value`
+   * handed back. Memoised apart, as a listing is.
+   */
+  carriesPayload: boolean
   /** Memoised outcomes, keyed by local identity. */
   outcomeLocals: Local[]
   outcomeValues: Outcome[]
@@ -406,6 +431,7 @@ class EscapeAnalysis {
     this.outcomeLocals = []
     this.outcomeValues = []
     this.listing = false
+    this.carriesPayload = false
     this.captured = []
     this.captureTargets = []
   }
@@ -717,6 +743,31 @@ class EscapeAnalysis {
 
   // ---- Flow of one value -------------------------------------------------------------
 
+  /**
+   * Under `carriesPayload`, the read that takes `node`'s payload out when
+   * that payload is a pointer: the `node.value` or `node.error` access, or the
+   * `node.unwrapOr(d)`, `node.expect(m)` or `node.orReturn()` call. Null for
+   * anything else, a scalar payload and `isOk()` and `isErr()` included.
+   */
+  payloadRead(node: Node): Node | null {
+    const program = this.unit.program
+    if (!this.carriesPayload || !this.table.isResult(this.table.stripNull(program.nodeTypes[node.id]))) {
+      return null
+    }
+    const access = this.unit.parents.parentOf(node)
+    if (access === null || access.kind !== NodeKind.Member || access.children[0] !== node) {
+      return null
+    }
+    const above = this.unit.parents.parentOf(access)
+    if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
+      const method = resultMethodName(program, this.table, above)
+      const takes = method === "unwrapOr" || method === "expect" || method === "orReturn"
+      return takes && this.isPointerResult(program.nodeTypes[above.id]) ? above : null
+    }
+    const takes = access.text === "value" || access.text === "error"
+    return takes && this.isPointerResult(program.nodeTypes[access.id]) ? access : null
+  }
+
   /** The local the value is stored in, or the return value, or neither. */
   flowTarget(expr: Node): FlowTarget {
     if (expr.kind === NodeKind.ForOf) {
@@ -736,6 +787,11 @@ class EscapeAnalysis {
         (parent.kind === NodeKind.Binary && parent.text === "??")
       ) {
         node = parent
+        continue
+      }
+      const payload = this.payloadRead(node)
+      if (payload !== null) {
+        node = payload
         continue
       }
       // An inline element used as a value is the address of a slot in this
@@ -864,6 +920,11 @@ class EscapeAnalysis {
           (this.listing || yieldsInteriorPointer(this.unit, this.table, parent)))
       ) {
         node = parent
+        continue
+      }
+      const payload = this.payloadRead(node)
+      if (payload !== null) {
+        node = payload
         continue
       }
       if (
@@ -1471,9 +1532,10 @@ class EscapeAnalysis {
       return this.localOutcome(local, visiting)
     }
     // A listing's element is followed out of the listing, so it is the
-    // element's use that decides (`holder.name = names[0]` stores it).
+    // element's use that decides (`holder.name = names[0]` stores it), and
+    // so is a payload's (`names.push(r.value)` keeps it).
     const used = target.used
-    return this.useOutcome(this.listing && used !== null ? used : expr, visiting)
+    return this.useOutcome((this.listing || this.carriesPayload) && used !== null ? used : expr, visiting)
   }
 
   /**
@@ -1587,12 +1649,14 @@ class EscapeAnalysis {
   decide(): void {
     for (const site of this.sites) {
       const fresh: Local[] = []
-      // A listing's outcomes are kept apart from every other site's: the
-      // ordinary memo is set aside while it is decided, and comes back after.
+      // A listing's outcomes, and a payload site's, are kept apart from every
+      // other site's: the ordinary memo is set aside while it is decided, and
+      // comes back after.
       const memoLocals = this.outcomeLocals
       const memoValues = this.outcomeValues
       this.listing = isListingCall(this.unit.program, this.facts, site.node)
-      if (this.listing) {
+      this.carriesPayload = isPayloadCall(this.unit.program, this.table, site.node)
+      if (this.listing || this.carriesPayload) {
         this.outcomeLocals = []
         this.outcomeValues = []
       }
@@ -1607,6 +1671,7 @@ class EscapeAnalysis {
         this.result.returnsFreshElements = true
       }
       this.listing = false
+      this.carriesPayload = false
       this.outcomeLocals = memoLocals
       this.outcomeValues = memoValues
       let flow = outcome.flow
