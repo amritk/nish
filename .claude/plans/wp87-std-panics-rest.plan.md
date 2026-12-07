@@ -42,19 +42,25 @@ stages:
         content: Lower tests/std-panics.json to the new exact per-module counts and lower each instruction count that fell to CI's figure, with the before and after table in the PR body — see WP87 S2
         status: pending
   - id: s3-release-temporal
-    title: WP87 S3 — the slice sites left in release and temporal
-    goal: The 6 slice sites in std/release.ts and temporal's slice and panic site are proven, removed or turned into a Result, their counts in tests/std-panics.json fall, and a --deny-panics caller of nish/release or nish/temporal needs no --allow-panics for them.
+    title: WP87 S3 — temporal's fallible calls return a Result
+    goal: "Done when: every public std/temporal.ts call that can fail (X.from, a new static X.of factory per class, and add, subtract, with, round, until and since where they can fail) returns a Result; the throwing constructors are internal; the try* twins are removed; the global Temporal binds the Result forms and refuses new Temporal.X(...) naming X.of; temporal's panic count in tests/std-panics.json is 0. The release half merged in #2867."
     issue: 2309
-    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node tests/run.js temporal
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js temporal && node tests/run.js link && node tests/run.js differential && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/gen-diagnostic-codes.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && WASI_SYSROOT=/usr node tests/run.js wasi
     todos:
       - id: s3-recount
-        content: Recount base64, release, temporal and text against tests/std-panics.json on main and drop the modules already at zero from the stage — see WP87 S3
+        content: Recount temporal in tests/std-panics.json on main and list every public entry that reaches temporalThrow (constructors, from, the arithmetic and rounding methods) — see WP87 S3
         status: pending
-      - id: s3-release
-        content: Prove or remove the 6 slice sites in std/release.ts — see WP87 S3
+      - id: s3-api
+        content: Turn every listed entry into its Result form (X.from, X.of, add/subtract/with/round/until/since where they can fail), make the throwing constructors internal, remove temporalThrow and the try* twins, and move every std caller — see WP87 S3
         status: pending
-      - id: s3-temporal
-        content: Prove temporalText's String.fromBytes slice and clear temporal's panic site in std/temporal.ts — see WP87 S3
+      - id: s3-global
+        content: Bind the global Temporal (src/temporal-global.ts) to the Result forms, refuse new Temporal.X(...) with a message naming X.of (a tests/link negative with expected.err), and narrow the Node differential twin and docs/LANGUAGE.md's parity claim — see WP87 S3
+        status: pending
+      - id: s3-slice
+        content: Prove temporalText's String.fromBytes slice if the prover now reaches it (#2208 closed); otherwise leave it counted and say so in the PR — see WP87 S3
+        status: pending
+      - id: s3-pins
+        content: Move the link tests, benches, fuzz target, guide pages and docs to the Result forms; regenerate pins, goldens, docs/reference and the cookbook; add nish-cmp DECLARED and file exit entries; lower tests/std-panics.json; take instruction counts from CI and raise none — see WP87 S3
         status: pending
   - id: s4-sqlite-crossings
     title: WP87 S4 — the ffi-nul and overflow sites at std/sqlite.ts's adapter crossings
@@ -115,17 +121,17 @@ Sites as of 071ed014 (131): math 48, base64 25, random 5, regex 2, release 20, s
 
 Waits for WP96 S1 (#2500) for the caller contract sites of `Rng.nextInt`, `toFixed`.
 
-## WP87 S3 — the slice sites left in release and temporal
+## WP87 S3 — temporal's fallible calls return a Result
 
-Issue #2309. WP87 closed with non-explicit panic sites left. The owner decided on #2304 that this issue owns them, not a new WP87 stage. `tests/std-panics.json` on main (2026-12-02) counts:
+Issue #2309. The release half merged in #2867 (bde72c95). The owner decided on #2309 (comments of 2026-12-06 and 2026-12-07, run 4) to do for Temporal what #2589 and #2604 did for the file builtins. A TC39 name keeps its name and returns a `Result`, and Node parity is given up where a call can fail.
 
-| module | sites |
-| --- | --- |
-| [`std/release.ts`](../../std/release.ts) | slice 6 |
-| [`std/temporal.ts`](../../std/temporal.ts) | slice 1 (`temporalText`'s `String.fromBytes` slice), panic 1 |
-| `std/base64.ts`, `std/text.ts` | none left on main; recount before starting |
+**Owns:** `std/temporal*.ts`, `src/temporal-global.ts`, `src/checker.ts` (the Temporal binding only), `src/codes.ts`, `src/emit-ts*.ts` (only if the global's binding needs it), `tests/**`, `bench/**`, `examples/**`, `docs/LANGUAGE.md`, `docs/AI.md`, `docs/guide/**`, `docs/wp64-temporal.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `scalar.config.json`
 
-Each site is proven by a guard the bounds walk reads, removed, or (for a prover gap) left counted until the prover catches up. None goes on the `kept` list. The panic follows the package's panic order: a compile error where the compiler can know, else a `Result`. Lower the counts and drop any opt-out the change leaves stale.
+- **API.** Each class gets a static `X.of(...)` that returns `Result<X, string>`, with the `RangeError: …` text as its error. `X.from(text)` returns a Result. Methods that can fail (`add`, `subtract`, `with`, `round`, `until`, `since`, and any other the recount finds) return a Result. Methods that cannot fail keep their plain return. The throwing constructors become internal: not exported, or reachable only through `of`. `temporalThrow` and `temporalRangeError` go. The arithmetic helpers return an error the public call turns into `Err`.
+- **Twins.** `tryPlainDate`, `tryPlainDateFrom`, `PlainDate.tryAdd` and `tryZonedDateTimeFrom` are removed in this PR. `tests/link/std_temporal_result` moves to the new names.
+- **Global.** `src/temporal-global.ts` binds the Result forms. `new Temporal.X(...)` is refused with a message naming `Temporal.X.of`. That is a new diagnostic code unless the subset refusal already covers it, and either way it gets a `tests/link` negative with an `expected.err`. `tests/differential/corpus/temporal_global.ts` keeps only the calls that cannot fail, and `docs/LANGUAGE.md`'s `Temporal` section is narrowed to say which calls print the same lines as Node.
+- **Slice.** `temporalText`'s `String.fromBytes` slice is proven if the prover now reaches it (#2208 is closed). Otherwise it stays counted, and the PR says so.
+- **Pins.** Follow the package rules above: exact `tests/std-panics.json` counts (temporal `panic` 0), no instruction-count rise, `DECLARED` and `file: "exit"` entries for every corpus program that moves or flips, regenerated pins, goldens, reference and cookbook, and the guide's dates-and-times page.
 
 ## WP87 S4 — the ffi-nul and overflow sites at std/sqlite.ts's adapter crossings
 
