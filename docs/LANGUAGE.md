@@ -10562,7 +10562,8 @@ too, where only a read of the bits back through `f32ToBits` gives
   it from a `DataView`; a JS number cannot carry an f32 NaN payload, so there
   a NaN pattern gives some NaN.
 - *Tests:* `conv_f32_bits_inverse`; `reject_bitstof32_type`
-  (`` `bitsToF32` expects an argument of type i32, got f64 ``).
+  (`` `bitsToF32` expects an argument of type i32, got f64 ``),
+  `reject_bitstof32_i64`.
 
 **`Number(x: string | i32 | i64 | f64 | boolean): f64`** parses a string with
 JavaScript's `Number(s)` rules (below). A `boolean` converts with `true` as

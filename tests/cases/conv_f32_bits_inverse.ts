@@ -1,7 +1,7 @@
 // bitsToF32 reads 32 bits as an f32: one `bitcast`, never a conversion, and the
-// inverse of f32ToBits for every pattern but a NaN, which f32ToBits reads back
-// as the canonical quiet NaN only under `--deterministic`, so a NaN is checked
-// as a NaN.
+// inverse of f32ToBits for every pattern but a NaN: under Node a NaN pattern
+// gives some NaN, and `--deterministic` reads every NaN back as 0x7FC00000, so a
+// NaN is checked as a NaN.
 export const float = (b: i32): f32 => bitsToF32(b);
 
 const roundTrip = (b: i32): string => `${f32ToBits(float(b)) === b}`;
