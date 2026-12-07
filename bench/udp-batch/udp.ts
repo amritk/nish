@@ -10,9 +10,8 @@
 //
 // Both sides send the same bytes from the same buffer to the same address;
 // the rounds, the retries and the timing around them are loops this bench
-// wrote. A loopback send queues the datagram on the receiver before it
-// returns, so a round's receive finds its 64 waiting; the receiver's buffer
-// holds one round, which is why the rounds alternate. A short send count is
+// wrote. Each round's receive follows its send, so the receiver's buffer
+// holds at most one round. A short send count is
 // resent from where it stopped, and an Err(11) (-11) or an Ok(0) on either
 // side is retried at most MISSES times in a row, after which the round's
 // missing datagrams count as lost: a dropped datagram ends the round, never hangs it.
@@ -73,10 +72,10 @@ const sendBatch = (
       misses = MISSES
     }
   }
-  if (done < ROUND) {
-    for (let i = 0; i < ROUND && i < offs.length; i++) {
-      offs[i] = i * size
-    }
+  // A short count shifted the offsets: put them back for the next round,
+  // whether or not the resend completed this one.
+  for (let i = 0; i < ROUND && i < offs.length; i++) {
+    offs[i] = i * size
   }
   t.sent += done
 }

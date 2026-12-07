@@ -11,9 +11,14 @@
 // each run's batch rate over the same run's single rate. Calls per datagram are
 // the builtin calls the program counted, retries included. Then, when strace
 // is installed, one more run of each side under `strace -f -c` counts the
-// system calls it made. With `--cpu` every run is pinned there with taskset.
+// system calls it made. With `--cpu` the timed runs are pinned there with
+// taskset; the strace runs are not.
 //
-// Linux only (strace, taskset), run from the repository root.
+// A run that lost or cut datagrams is printed and still enters the medians,
+// and receive calls per datagram divide by the datagrams sent: the figures
+// hold only while no run lost one.
+//
+// Linux only (strace and taskset optional), run from the repository root.
 import { execFileSync, spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync } from "node:fs"
 import { cpus, release } from "node:os"
@@ -28,6 +33,10 @@ const runs = Number(opt("--runs", "5"))
 const count = Number(opt("--count", "640000"))
 const size = Number(opt("--size", "64"))
 const cpu = opt("--cpu", null)
+if (!(runs >= 3)) {
+  console.log("--runs takes at least 3")
+  process.exit(2)
+}
 const out = "build/udp-batch"
 mkdirSync(out, { recursive: true })
 
