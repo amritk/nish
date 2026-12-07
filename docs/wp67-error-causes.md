@@ -1,10 +1,11 @@
 # WP67: Error as the base, Failure for applications, and every error keeps its cause
 
-**Status: S1 to S7 built** (the `Error` base, the error-type rule, the
+**Status: landed** (the `Error` base, the error-type rule, the
 `Failure` core and `r.context`; the class tag, context, time and the chain
 queries; rendering a chain; `expect` printing the chain; std keeping its
 causes; the guard; the user guide); S8, the compiler adopting causes for its
-own errors, waits on a release. The stages are in §10 and on
+own errors, closed with nothing to change: `src/` converts no `Result` error.
+The stages are in §10 and on
 [the tracking issue](https://github.com/amritk/nish/issues/2576).
 [LANGUAGE.md](LANGUAGE.md#the-error-base-and-failure) is normative for what S1
 built.
@@ -748,9 +749,17 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   chain, logging and the client form, and the guard, and its
   `ConfigError.BadPort` example keeps its cause; [`AI.md`](AI.md) carries the
   same idiom.
-- **S8 — the compiler.** After a release ships S1 to S6. The guard already
-  holds for `src/` (S6), so S8 is the adoption: the compiler's own errors keep
-  their causes.
+- **S8 — the compiler.** Closed as met once 0.59.0, which ships S1 to S6,
+  became the seed (owner's decision on #2576). The 0.59.0 seed refuses a
+  dropped cause with NL2851, and the guard exempts only `std/failure.ts`
+  (`checkKeptCause`, `src/result.ts`). The seed builds `src/`, so `src/`
+  compiles under the guard with zero hits, and S8 has nothing to turn on.
+  Its inventory is empty: `src/` builds no `Err(...)`, and none of its
+  three `Result` locals converts one error into another. Two
+  (`src/break-director.ts` and `src/break.ts`, both `fb.tryResize`) return on
+  `Err`. The third (`runTerminal` in `src/break.ts`) prints a fixed sentence.
+  The compiler's other failures are null faults or diagnostics, not `Result`
+  errors, so no site has a cause to keep.
 
 ## 11. Decisions
 
