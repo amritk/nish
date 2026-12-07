@@ -874,6 +874,8 @@ cases/unsafe_wrapping added after R6: no rewriter to freeze it with
 cases/wall_clock added after R6: no rewriter to freeze it with
 cases/wasm_math_std added after R6: no rewriter to freeze it with
 cases/wasm_union_generic added after R6: no rewriter to freeze it with
+cases/wide_literal_i64 added after R6: no rewriter to freeze it with
+cases/wide_literal_u64 added after R6: no rewriter to freeze it with
 cases/wipe_bytes added after R6: no rewriter to freeze it with
 corpus/bit_fnv1a stale since R6: its flags moved: the store holds `--wrapping` and `corpus/bit_fnv1a.args` now says `(none)`
 corpus/bit_i64 stale since R6: tests/differential/corpus/bit_i64.ts changed since the rewrite was frozen (37bc5d4b4613df3f -> f7c5558235ba86d2)
