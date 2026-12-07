@@ -1,6 +1,6 @@
 // WP64 S2: the global `Temporal`, bound to `nish/temporal` (docs/wp64-temporal.md §6).
 //
-// A module that writes `Temporal.PlainDate.from(s)`, `new Temporal.PlainTime(13, 5)`
+// A module that writes `Temporal.PlainDate.from(s)`, `Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`
 // or `let d: Temporal.PlainDate` is given an import from `nish/temporal` for each
 // dotted name it spells, with the dotted spelling as the local name, which no
 // declaration can take. That is how `Math.atan2` is `std/math.ts`'s

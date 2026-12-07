@@ -357,7 +357,7 @@ The global `Temporal` is the subset of TC39's Temporal that
 [`nish/temporal`](../temporal.md) implements, with no import: the ISO
 8601 calendar's dates, times, date-times, durations and instants, and no time
 zone. A module that writes `Temporal.PlainDate.from(s)`,
-`Temporal.PlainTime.of(13, 5)`, `Temporal.Now.instant()` or a type
+`Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`, `Temporal.Now.instant()` or a type
 `Temporal.PlainDate` is compiled as if it imported that name from
 `nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
 module's class and a call is its function. A call that can fail returns a
