@@ -2044,7 +2044,8 @@ const judgePop = (walk: BoundsWalk, state: State, call: Node): void => {
  * A literal the checker accepted fits its type, so a value read here past
  * `i64` (which `parseIntegerLiteral` wraps) is never one an `i32` operand holds:
  * a `u64` at or above 2^63, and the 2^63 under `i64`'s minimum, read below
- * zero, and every caller takes a value below zero as no literal.
+ * zero, and every caller takes a value below zero as no literal
+ * (`tests/cases/wide_literal_bounds` pins the verdicts that rest on it).
  */
 const anyLiteral = (expr: Node): i64 => {
   const e = unwrapBoundsParens(expr)

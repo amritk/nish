@@ -14334,7 +14334,12 @@ const constWidths = () =>
 /** This change's release-note words: the squash subject carries them verbatim. */
 const BODY_LITERALS = "read i64 and u64 literals above 2^53 exactly in function bodies"
 const bodyLiterals = () =>
-  ["tests/cases/wide_literal_i64.ts", "tests/cases/wide_literal_u64.ts"].map((program) => ({
+  [
+    "tests/cases/wide_literal_bounds.ts",
+    "tests/cases/wide_literal_i64.ts",
+    "tests/cases/wide_literal_i64_min.ts",
+    "tests/cases/wide_literal_u64.ts",
+  ].map((program) => ({
     program,
     file: "exit",
     changelog: BODY_LITERALS,
