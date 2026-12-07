@@ -39,8 +39,8 @@ class Tally {
   sent: i32 = 0
   got: i32 = 0
   bad: i32 = 0
-  sendNs: i64 = toI64(0)
-  recvNs: i64 = toI64(0)
+  sendNs: i64 = 0
+  recvNs: i64 = 0
   sendCalls: i32 = 0
   recvCalls: i32 = 0
 }
@@ -60,7 +60,7 @@ const sendBatch = (
   let misses = 0
   while (done < ROUND && misses < MISSES) {
     const r = udpSendBatch(fd, out, offs, lens, to, zeros, zeros, ROUND - done)
-    t.sendCalls++
+    t.sendCalls += 1
     if (r.isOk()) {
       done += r.value
       misses = 0
@@ -85,15 +85,15 @@ const sendBatch = (
 const sendSingle = (fd: i32, out: readonly u8[], to: readonly u8[], size: i32, t: Tally): void => {
   for (let i = 0; i < ROUND; i++) {
     let n = udpSendTo(fd, out, i * size, size, to, 0, 0)
-    t.sendCalls++
+    t.sendCalls += 1
     let misses = 0
     while (n === -11 && misses < MISSES) {
       n = udpSendTo(fd, out, i * size, size, to, 0, 0)
-      t.sendCalls++
+      t.sendCalls += 1
       misses++
     }
     if (n === size) {
-      t.sent++
+      t.sent += 1
     }
   }
 }
@@ -104,11 +104,11 @@ const recvBatch = (fd: i32, buf: u8[], size: i32, lens: i32[], from: u8[], want:
   let misses = 0
   while (got < want && misses < MISSES) {
     const r = udpRecvBatch(fd, buf, size, want - got, lens, from)
-    t.recvCalls++
+    t.recvCalls += 1
     if (r.isOk()) {
       for (let k = 0; k < r.value && k < lens.length; k++) {
         if (lens[k] !== size) {
-          t.bad++
+          t.bad += 1
         }
       }
       got += r.value
@@ -128,10 +128,10 @@ const recvSingle = (fd: i32, buf: u8[], size: i32, from: u8[], meta: i32[], want
   let misses = 0
   while (got < want && misses < MISSES) {
     const n = udpRecvFrom(fd, buf, 0, size, from, meta)
-    t.recvCalls++
+    t.recvCalls += 1
     if (n >= 0) {
       if (n !== size) {
-        t.bad++
+        t.bad += 1
       }
       got++
       misses = 0
@@ -173,7 +173,7 @@ export const main = (): i32 => {
   const offs: i32[] = new Array<i32>(ROUND)
   const lens: i32[] = new Array<i32>(ROUND)
   const zeros: i32[] = new Array<i32>(ROUND)
-  for (let i = 0; i < ROUND; i++) {
+  for (let i = 0; i < ROUND && i < offs.length && i < lens.length; i++) {
     offs[i] = i * size
     lens[i] = size
   }
