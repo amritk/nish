@@ -1428,17 +1428,103 @@ entry:
 
 define void @nish.setF32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, float noundef %v) #0 {
 entry:
+  %u.addr = alloca i32, align 4
   call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.26 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
   %0 = bitcast float %v to i32
-  call void @nish.setI32LE(%struct.nish_array* %b, i32 %off, i32 %0)
+  store i32 %0, i32* %u.addr, align 4
+  %1 = sext i32 %off to i64
+  %2 = load i32, i32* %u.addr, align 4
+  %3 = and i32 %2, 255
+  %4 = trunc i32 %3 to i8
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %6 = load i8*, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %7 = bitcast i8* %6 to i8*
+  %8 = getelementptr inbounds i8, i8* %7, i64 %1
+  store i8 %4, i8* %8, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %9 = add nsw i32 %off, 1
+  %10 = sext i32 %9 to i64
+  %11 = load i32, i32* %u.addr, align 4
+  %12 = lshr i32 %11, 8
+  %13 = and i32 %12, 255
+  %14 = trunc i32 %13 to i8
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %16 = load i8*, i8** %15, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %17 = bitcast i8* %16 to i8*
+  %18 = getelementptr inbounds i8, i8* %17, i64 %10
+  store i8 %14, i8* %18, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %19 = add nsw i32 %off, 2
+  %20 = sext i32 %19 to i64
+  %21 = load i32, i32* %u.addr, align 4
+  %22 = lshr i32 %21, 16
+  %23 = and i32 %22, 255
+  %24 = trunc i32 %23 to i8
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %26 = load i8*, i8** %25, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %27 = bitcast i8* %26 to i8*
+  %28 = getelementptr inbounds i8, i8* %27, i64 %20
+  store i8 %24, i8* %28, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %29 = add nsw i32 %off, 3
+  %30 = sext i32 %29 to i64
+  %31 = load i32, i32* %u.addr, align 4
+  %32 = lshr i32 %31, 24
+  %33 = and i32 %32, 255
+  %34 = trunc i32 %33 to i8
+  %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %36 = load i8*, i8** %35, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %37 = bitcast i8* %36 to i8*
+  %38 = getelementptr inbounds i8, i8* %37, i64 %30
+  store i8 %34, i8* %38, align 1, !alias.scope !4, !noalias !3, !tbaa !13
   ret void
 }
 
 define void @nish.setF32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %b, i32 noundef %off, float noundef %v) #0 {
 entry:
+  %u.addr = alloca i32, align 4
   call void @nish.bytesWindow(i8* bitcast ({ i64, [64 x i8] }* @.str.27 to i8*), %struct.nish_array* %b, i32 %off, i32 4)
   %0 = bitcast float %v to i32
-  call void @nish.setI32BE(%struct.nish_array* %b, i32 %off, i32 %0)
+  store i32 %0, i32* %u.addr, align 4
+  %1 = sext i32 %off to i64
+  %2 = load i32, i32* %u.addr, align 4
+  %3 = lshr i32 %2, 24
+  %4 = and i32 %3, 255
+  %5 = trunc i32 %4 to i8
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %7 = load i8*, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %8 = bitcast i8* %7 to i8*
+  %9 = getelementptr inbounds i8, i8* %8, i64 %1
+  store i8 %5, i8* %9, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %10 = add nsw i32 %off, 1
+  %11 = sext i32 %10 to i64
+  %12 = load i32, i32* %u.addr, align 4
+  %13 = lshr i32 %12, 16
+  %14 = and i32 %13, 255
+  %15 = trunc i32 %14 to i8
+  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %17 = load i8*, i8** %16, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %18 = bitcast i8* %17 to i8*
+  %19 = getelementptr inbounds i8, i8* %18, i64 %11
+  store i8 %15, i8* %19, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %20 = add nsw i32 %off, 2
+  %21 = sext i32 %20 to i64
+  %22 = load i32, i32* %u.addr, align 4
+  %23 = lshr i32 %22, 8
+  %24 = and i32 %23, 255
+  %25 = trunc i32 %24 to i8
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %27 = load i8*, i8** %26, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %28 = bitcast i8* %27 to i8*
+  %29 = getelementptr inbounds i8, i8* %28, i64 %21
+  store i8 %25, i8* %29, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %30 = add nsw i32 %off, 3
+  %31 = sext i32 %30 to i64
+  %32 = load i32, i32* %u.addr, align 4
+  %33 = and i32 %32, 255
+  %34 = trunc i32 %33 to i8
+  %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %36 = load i8*, i8** %35, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %37 = bitcast i8* %36 to i8*
+  %38 = getelementptr inbounds i8, i8* %37, i64 %31
+  store i8 %34, i8* %38, align 1, !alias.scope !4, !noalias !3, !tbaa !13
   ret void
 }
 

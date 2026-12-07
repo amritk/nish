@@ -529,7 +529,11 @@ export const setF64BE = (b: u8[], off: i32, v: f64): void => {
  */
 export const setF32LE = (b: u8[], off: i32, v: f32): void => {
   bytesWindow("setF32LE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
-  setI32LE(b, off, f32ToBits(v))
+  const u: u32 = toU32(f32ToBits(v))
+  b[off] = toU8(u & 255)
+  b[off + 1] = toU8((u >> 8) & 255)
+  b[off + 2] = toU8((u >> 16) & 255)
+  b[off + 3] = toU8((u >> 24) & 255)
 }
 
 /**
@@ -543,7 +547,11 @@ export const setF32LE = (b: u8[], off: i32, v: f32): void => {
  */
 export const setF32BE = (b: u8[], off: i32, v: f32): void => {
   bytesWindow("setF32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
-  setI32BE(b, off, f32ToBits(v))
+  const u: u32 = toU32(f32ToBits(v))
+  b[off] = toU8((u >> 24) & 255)
+  b[off + 1] = toU8((u >> 16) & 255)
+  b[off + 2] = toU8((u >> 8) & 255)
+  b[off + 3] = toU8(u & 255)
 }
 
 // ---- Byte-class runs and the byte copy (WP38 S6a) ----------------------------------------
