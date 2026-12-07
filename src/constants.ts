@@ -440,7 +440,8 @@ const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
   // An element folds as a constant of the element type would, so a shift's
   // count masks to the element's width and `~` stays in its range. One that
   // names a constant of another type (`BASE * 2` over an i32 `BASE`) folds
-  // at that type's width as it always has, and its value is range-checked.
+  // at that type's width as it always has, and its value is range-checked,
+  // as is a bare literal, so `256` in a u8 table names its element.
   let wide = T_I32
   if (elem === T_U32 || elem === T_I64) {
     wide = T_I64 // u32 needs 64 bits to hold 4294967295
@@ -455,7 +456,8 @@ const foldTable = (ctx: CheckContext, info: ConstInfo): void => {
   let i = 0
   while (i < elements.length) {
     const element = elements[i]
-    const expected = elem === T_F64 || !namesOtherType(info, element, elem) ? elem : wide
+    const bare = element.kind === NodeKind.Number
+    const expected = elem === T_F64 || (!bare && !namesOtherType(info, element, elem)) ? elem : wide
     const value = fold(ctx, info, element, expected)
     if (ctx.errored) {
       info.folding = false

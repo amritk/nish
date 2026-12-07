@@ -34,9 +34,9 @@ unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
 unsafe call 218:17 wrappingAdd (node 918)
 unsafe call 218:29 wrappingMul (node 922)
-unsafe call 1125:42 wrappingAdd (node 5677)
-unsafe call 1127:42 wrappingSub (node 5697)
-unsafe call 1129:42 wrappingMul (node 5717)
+unsafe call 1132:42 wrappingAdd (node 5691)
+unsafe call 1134:42 wrappingSub (node 5711)
+unsafe call 1136:42 wrappingMul (node 5731)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -260,25 +260,26 @@ function foldTable(ctx: CheckContext, info: ConstInfo): void -> @foldTable
   local +1:9 elem: i32 (const)
   local +2:9 max: i64 (const)
   callee +2:15 unsignedMax -> @unsignedMax
-  local +7:7 wide: i32 (let)
-  local +11:9 elements: Node[] (const)
-  callee +11:20 unwrapParens -> @unwrapParens
-  local +12:9 spelled: string (const)
-  callee +12:19 TypeTable.typeName -> @TypeTable.typeName
-  local +13:7 ok: boolean (let)
-  local +16:7 mistyped: i32 (let)
-  local +17:7 mistypedAs: i32 (let)
-  local +18:7 i: i32 (let)
-  local +20:11 element: Node (const)
-  local +21:11 expected: i32 (const)
-  callee +21:41 namesOtherType -> @namesOtherType
-  local +22:11 value: ConstValue (const)
-  callee +22:19 fold -> @fold
-  local +40:13 v: i64 (const)
-  local +41:13 fits: boolean (const)
-  callee +43:9 reject -> @reject
-  callee +56:5 reject -> @reject
-  callee +60:105 TypeTable.typeName -> @TypeTable.typeName
+  local +8:7 wide: i32 (let)
+  local +12:9 elements: Node[] (const)
+  callee +12:20 unwrapParens -> @unwrapParens
+  local +13:9 spelled: string (const)
+  callee +13:19 TypeTable.typeName -> @TypeTable.typeName
+  local +14:7 ok: boolean (let)
+  local +17:7 mistyped: i32 (let)
+  local +18:7 mistypedAs: i32 (let)
+  local +19:7 i: i32 (let)
+  local +21:11 element: Node (const)
+  local +22:11 bare: boolean (const)
+  local +23:11 expected: i32 (const)
+  callee +23:51 namesOtherType -> @namesOtherType
+  local +24:11 value: ConstValue (const)
+  callee +24:19 fold -> @fold
+  local +42:13 v: i64 (const)
+  local +43:13 fits: boolean (const)
+  callee +45:9 reject -> @reject
+  callee +58:5 reject -> @reject
+  callee +62:105 TypeTable.typeName -> @TypeTable.typeName
 function fold(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32): ConstValue -> @fold
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
@@ -481,22 +482,22 @@ function foldUnary(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
   callee +8:21 TypeTable.typeName -> @TypeTable.typeName
   local +9:11 text: string (const)
   callee +10:12 reject -> @reject
-  local +12:9 operand: ConstValue (const)
-  callee +12:19 fold -> @fold
-  callee +16:28 isIntegerConstant -> @isIntegerConstant
-  callee +17:10 fitsWhereRead -> @fitsWhereRead
-  callee +18:14 new ConstValue -> @ConstValue.constructor
-  callee +20:12 intValue -> @intValue
-  callee +23:9 isUnsigned -> @isUnsigned
-  callee +24:14 intValue -> @intValue
-  callee +24:37 wrapSub -> @wrapSub
-  callee +29:14 narrowConstant -> @narrowConstant
-  callee +34:9 subOverflows -> @subOverflows
-  callee +35:9 wrapSub -> @wrapSub
-  callee +39:14 floatOf -> @floatOf
-  callee +43:12 boolValue -> @boolValue
-  callee +45:10 reject -> @reject
-  callee +49:55 valueTypeName -> @valueTypeName
+  local +17:9 operand: ConstValue (const)
+  callee +17:19 fold -> @fold
+  callee +21:28 isIntegerConstant -> @isIntegerConstant
+  callee +22:10 fitsWhereRead -> @fitsWhereRead
+  callee +23:14 new ConstValue -> @ConstValue.constructor
+  callee +25:12 intValue -> @intValue
+  callee +28:9 isUnsigned -> @isUnsigned
+  callee +29:14 intValue -> @intValue
+  callee +29:37 wrapSub -> @wrapSub
+  callee +34:14 narrowConstant -> @narrowConstant
+  callee +39:9 subOverflows -> @subOverflows
+  callee +40:9 wrapSub -> @wrapSub
+  callee +44:14 floatOf -> @floatOf
+  callee +48:12 boolValue -> @boolValue
+  callee +50:10 reject -> @reject
+  callee +54:55 valueTypeName -> @valueTypeName
 function foldsToBool(op: string): boolean -> @foldsToBool
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
