@@ -29,7 +29,21 @@ import { acceptStorageLength, checkStorage } from "./module-storage"
 import { CheckedProgram, ConstInfo } from "./program"
 import { StringBuilder } from "./strings"
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
-import { T_BOOL, T_ERROR, T_F32, T_F64, T_I32, T_I64, T_STRING, T_U16, T_U32, T_U64, T_U8, intBits, isUnsigned } from "./types"
+import {
+  T_BOOL,
+  T_ERROR,
+  T_F32,
+  T_F64,
+  T_I32,
+  T_I64,
+  T_STRING,
+  T_U16,
+  T_U32,
+  T_U64,
+  T_U8,
+  intBits,
+  isUnsigned,
+} from "./types"
 
 /**
  * A folded value. One class with a type discriminant rather than the
@@ -618,7 +632,13 @@ const fitsWhereRead = (ctx: CheckContext, info: ConstInfo, node: Node, value: Co
  * value. The argument folds as the checker types it: a bare literal takes
  * the target type under `toF32` and `toF64`, and the number mode's otherwise.
  */
-const foldConversion = (ctx: CheckContext, info: ConstInfo, expr: Node, name: string, target: i32): ConstValue => {
+const foldConversion = (
+  ctx: CheckContext,
+  info: ConstInfo,
+  expr: Node,
+  name: string,
+  target: i32
+): ConstValue => {
   const args = expr.children[1].children
   if (args.length !== 1) {
     return reject(ctx, info, expr, `\`${name}\` expects exactly 1 argument, got ${args.length}`)
@@ -707,7 +727,13 @@ const foldNumber = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i3
  * literal past its range a constant may write, and only under a minus
  * (`foldUnary`).
  */
-const literalOf = (ctx: CheckContext, info: ConstInfo, expr: Node, type: i32, bits: LiteralBits): ConstValue => {
+const literalOf = (
+  ctx: CheckContext,
+  info: ConstInfo,
+  expr: Node,
+  type: i32,
+  bits: LiteralBits
+): ConstValue => {
   let fits = !bits.over
   if (type !== T_U64) {
     fits = fits && bits.value >= toI64(0)

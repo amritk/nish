@@ -280,12 +280,15 @@ const scalarText = (walk: Walk, decl: Node, init: Node, type: i32): string | nul
 /** The module constant `decl` declares, folded at `type`, or null for any other declaration. */
 const foldedConstant = (walk: Walk, decl: Node, type: i32): ConstInfo | null => {
   const constant = walk.program.constant(decl.children[0].text)
-  return constant !== null && constant.decl === decl && constant.folded && constant.type === type ? constant : null
+  return constant !== null && constant.decl === decl && constant.folded && constant.type === type
+    ? constant
+    : null
 }
 
 /** Whether `node` is a number literal, parenthesised or not. */
 const isBareNumber = (node: Node): boolean =>
-  node.kind === NodeKind.Number || (node.kind === NodeKind.Paren && node.children.length === 1 && isBareNumber(node.children[0]))
+  node.kind === NodeKind.Number ||
+  (node.kind === NodeKind.Paren && node.children.length === 1 && isBareNumber(node.children[0]))
 
 /**
  * Whether `node` is only literals, names, parentheses, unary minus and
@@ -328,6 +331,7 @@ const intText = (type: i32, value: i64): string => {
 
 /** A float as a TypeScript literal, `NaN` and `-0` included. */
 const numberText = (x: f64): string => {
+  // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
   if (x !== x) {
     return "NaN"
   }
