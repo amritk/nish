@@ -329,7 +329,7 @@ messages are exact for the cases cited; other entries quote the checker
   `reject_null_field_access`, `reject_null_compare_two`,
   `reject_null_narrowing_leaks`, `reject_null_narrowing_assigned`,
   `reject_null_narrowing_assigned_in_chain`,
-  `reject_readfile_or_null_unchecked`, `reject_readdir_unchecked`)
+  `reject_readdir_unchecked`)
 - **non-integer literal in i32 mode**:
   `` Non-integer literal `1.5` in i32 number mode (use --number-mode f64) ``
   (`reject_float_in_i32`)

@@ -14279,8 +14279,11 @@ const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fal
 /** #2595's release-note words: the squash subject carries them. */
 const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors into results"
 
-// The WP87 S3 subject: the slice sites left in std/release.ts are proven.
-const RELEASE_SLICES = "Prove the slice sites left in release"
+/** The release-note words of the change that removes `readFileSyncOrNull`. */
+const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
+
+/** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
+const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
 
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
@@ -29175,9 +29178,33 @@ const DECLARED = [
   },
   {
     program: "tests/link/std_release_no_panics/main.ts",
+    file: "release.ll",
+    changelog: READFILE_OR_NULL_GONE,
+    why: "releaseCacheRead reads the cache with readFileSync's Result where it called readFileSyncOrNull, so std/release.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/fs_readfile_or_null_gone/main.ts",
     file: "exit",
-    changelog: RELEASE_SLICES,
-    why: "release's six slice sites are proven by guards on the lengths, so a noPanic module can call releaseTagFromLocation and the cache helpers, where the seed refuses the call for its slice at std/release.ts",
+    changelog: READFILE_OR_NULL_GONE,
+    why: "a negative new in this change: it calls readFileSyncOrNull, which the seed still declares and compiles and the candidate refuses as an unknown function",
+  },
+  {
+    program: "tests/cases/mem_read_value_scope.ts",
+    file: "mem_read_value_scope.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "a case new in this change: the seed brackets each function that returns `readFileSync(...).value` (or unwrapOr, expect, a ternary, a local) with an arena mark and release, freeing the bytes it returns; the candidate follows the payload read and drops the bracket, while `lengthOf`, which reads only the payload's length, keeps it",
+  },
+  {
+    program: "tests/cases/panics_io_exit.ts",
+    file: "panics_io_exit.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "the function whose `readFileSync` payload leaves it no longer calls `nish_arena_mark` and `nish_arena_release` around the read: the escape analysis follows the `.value` read to where the bytes go",
+  },
+  {
+    program: "tests/link/caps_package/main.ts",
+    file: "index.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
   },
 ]
 

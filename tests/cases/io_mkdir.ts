@@ -1,6 +1,6 @@
 // `mkdirSync` (WP14 D4): one directory, never recursive, answering whether a
 // directory is there afterwards rather than exiting — the same bargain
-// `readFileSyncOrNull` makes, so a driver phrases its own diagnostic. The last
+// `readFileSync`'s `Result` makes, so a driver phrases its own diagnostic. The last
 // two cases are the failures: no parent to create it in, and a plain file
 // already sitting at the path.
 export const main = (): number => {

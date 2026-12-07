@@ -7,8 +7,8 @@ import { withNul } from "./lib";
 export const main = (): number => {
   const readme = withNul("README.md", ".txt");
   console.log(`endsWith .txt: ${readme.endsWith(".txt")}`);
-  const text = readFileSyncOrNull(readme);
-  console.log(`readFileSyncOrNull: ${text === null ? "null" : "read"}`);
+  const text = readFileSync(readme);
+  console.log(`readFileSync: ${text.isErr() ? "err" : "read"}`);
   const bytes = readFileBytesSync(readme);
   console.log(`readFileBytesSync: ${bytes === null ? "null" : "read"}`);
   const dir = withNul("tests", "x");

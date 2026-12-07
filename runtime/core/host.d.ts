@@ -42,7 +42,6 @@ export declare function exit(code: i32): never;
 export declare function argv(): string[];
 /** `readFileSync(path)`: `Ok(text)`, or `Err(errno)`. */
 export declare function readFileSync(path: string): Result<string, i32>;
-export declare function readFileSyncOrNull(path: string): string | null;
 export declare function readFileBytesSync(path: string): u8[] | null;
 export declare function fileOpen(path: string): i32;
 export declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;

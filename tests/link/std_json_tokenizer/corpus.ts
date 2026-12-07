@@ -62,7 +62,8 @@ const jtUnpack = (text: string): u8[] | null => {
 /** Every file of the corpus, in name order; empty when the file is missing or a line is malformed. */
 export const jtLoadCorpus = (): JtCase[] => {
   const cases: JtCase[] = [];
-  const text = readFileSyncOrNull(JT_CORPUS_PATH);
+  const textRead = readFileSync(JT_CORPUS_PATH);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return cases;
   }

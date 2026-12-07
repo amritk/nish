@@ -1,4 +1,6 @@
 %struct.nish_result.void.i32 = type { i1, i32 }
+%struct.nish_result.str.i32 = type { i1, i8*, i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"build/test/io_unlink.txt\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"doomed\0A\00" }, align 8
@@ -10,23 +12,50 @@
 @.str.7 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"build/test/io_unlink_dir\00" }, align 8
 @.str.8 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"directory refused: \00" }, align 8
 @.str.9 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"directory kept: \00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
 
-declare void @nish_free_arena() #1
-declare noundef i64 @nish_arena_mark() #1
-declare void @nish_arena_release(i64 noundef) #1
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
-declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
-declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
-declare noalias noundef align 8 i8* @nish_read_file_or_null(i8* noundef nonnull readonly align 8 nocapture) #0
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
+declare noundef i32 @nish_read_file(i8* noundef nonnull readonly align 8 nocapture, i8** noundef nonnull nocapture writeonly) #0
 declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_unlink(i8* noundef nonnull readonly align 8 nocapture) #0
-declare zeroext i1 @nish_mkdir(i8* noundef nonnull readonly align 8 nocapture) #1
-declare zeroext i1 @nish_is_dir(i8* noundef nonnull readonly align 8 nocapture) #1
+declare zeroext i1 @nish_mkdir(i8* noundef nonnull readonly align 8 nocapture) #2
+declare zeroext i1 @nish_is_dir(i8* noundef nonnull readonly align 8 nocapture) #2
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
 
 define noundef i32 @nish_main() #0 {
 entry:
   %file.addr = alloca i8*, align 8
   %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %read.out = alloca i8*, align 8
   %dir.addr = alloca i8*, align 8
   %refused.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
@@ -54,41 +83,53 @@ if.end:
   %11 = call i8* @nish_str_concat(i8* bitcast ({ i64, [9 x i8] }* @.str.2 to i8*), i8* %10)
   call void @nish_print(i8* %11)
   %12 = load i8*, i8** %file.addr, align 8
-  %13 = call i8* @nish_read_file_or_null(i8* %12)
-  %14 = icmp eq i8* %13, null
-  %15 = select i1 %14, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
-  %16 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*), i8* %15)
-  call void @nish_print(i8* %16)
-  %17 = load i8*, i8** %file.addr, align 8
-  %18 = call i32 @nish_unlink(i8* %17)
-  %19 = call i8* @nish_str_from_i32(i32 %18)
-  %20 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.6 to i8*), i8* %19)
-  call void @nish_print(i8* %20)
+  %13 = call i32 @nish_read_file(i8* %12, i8** %read.out)
+  %14 = load i8*, i8** %read.out, align 8
+  %15 = call i8* @nish_alloc_struct(i64 24)
+  %16 = bitcast i8* %15 to %struct.nish_result.str.i32*
+  %17 = icmp eq i32 %13, 0
+  %18 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %16, i32 0, i32 0
+  store i1 %17, i1* %18, align 1
+  %19 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %16, i32 0, i32 1
+  store i8* %14, i8** %19, align 8
+  %20 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %16, i32 0, i32 2
+  store i32 %13, i32* %20, align 4
+  %21 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %16, i32 0, i32 0
+  %22 = load i1, i1* %21, align 1
+  %23 = xor i1 %22, true
+  %24 = select i1 %23, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
+  %25 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*), i8* %24)
+  call void @nish_print(i8* %25)
+  %26 = load i8*, i8** %file.addr, align 8
+  %27 = call i32 @nish_unlink(i8* %26)
+  %28 = call i8* @nish_str_from_i32(i32 %27)
+  %29 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.6 to i8*), i8* %28)
+  call void @nish_print(i8* %29)
   store i8* bitcast ({ i64, [25 x i8] }* @.str.7 to i8*), i8** %dir.addr, align 8
-  %21 = load i8*, i8** %dir.addr, align 8
-  %22 = call zeroext i1 @nish_mkdir(i8* %21)
-  %23 = load i8*, i8** %dir.addr, align 8
-  %24 = call i32 @nish_unlink(i8* %23)
-  store i32 %24, i32* %refused.addr, align 4
-  %25 = load i32, i32* %refused.addr, align 4
-  %26 = icmp eq i32 %25, -21
-  br i1 %26, label %lor.end, label %lor.rhs
+  %30 = load i8*, i8** %dir.addr, align 8
+  %31 = call zeroext i1 @nish_mkdir(i8* %30)
+  %32 = load i8*, i8** %dir.addr, align 8
+  %33 = call i32 @nish_unlink(i8* %32)
+  store i32 %33, i32* %refused.addr, align 4
+  %34 = load i32, i32* %refused.addr, align 4
+  %35 = icmp eq i32 %34, -21
+  br i1 %35, label %lor.end, label %lor.rhs
 
 lor.rhs:
-  %27 = load i32, i32* %refused.addr, align 4
-  %28 = icmp eq i32 %27, -1
+  %36 = load i32, i32* %refused.addr, align 4
+  %37 = icmp eq i32 %36, -1
   br label %lor.end
 
 lor.end:
-  %29 = phi i1 [ true, %if.end ], [ %28, %lor.rhs ]
-  %30 = select i1 %29, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
-  %31 = call i8* @nish_str_concat(i8* bitcast ({ i64, [20 x i8] }* @.str.8 to i8*), i8* %30)
-  call void @nish_print(i8* %31)
-  %32 = load i8*, i8** %dir.addr, align 8
-  %33 = call zeroext i1 @nish_is_dir(i8* %32)
-  %34 = select i1 %33, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
-  %35 = call i8* @nish_str_concat(i8* bitcast ({ i64, [17 x i8] }* @.str.9 to i8*), i8* %34)
-  call void @nish_print(i8* %35)
+  %38 = phi i1 [ true, %if.end ], [ %37, %lor.rhs ]
+  %39 = select i1 %38, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
+  %40 = call i8* @nish_str_concat(i8* bitcast ({ i64, [20 x i8] }* @.str.8 to i8*), i8* %39)
+  call void @nish_print(i8* %40)
+  %41 = load i8*, i8** %dir.addr, align 8
+  %42 = call zeroext i1 @nish_is_dir(i8* %41)
+  %43 = select i1 %42, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
+  %44 = call i8* @nish_str_concat(i8* bitcast ({ i64, [17 x i8] }* @.str.9 to i8*), i8* %43)
+  call void @nish_print(i8* %44)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -101,7 +142,9 @@ entry:
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}

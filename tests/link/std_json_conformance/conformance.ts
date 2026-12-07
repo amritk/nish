@@ -75,7 +75,8 @@ class JcReason {
 /** Every case of the data file at `path`, in file order; empty when it is missing. */
 const jcLoadCases = (path: string): JcCase[] => {
   const cases: JcCase[] = [];
-  const text = readFileSyncOrNull(path);
+  const textRead = readFileSync(path);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return cases;
   }
@@ -293,7 +294,8 @@ class JcRegister {
 /** divergences.txt, read; a malformed line, an unknown reason or a name listed twice is a problem. */
 const jcLoadRegister = (): JcRegister => {
   const reg = new JcRegister();
-  const text = readFileSyncOrNull(JC_DIVERGENCES_PATH);
+  const textRead = readFileSync(JC_DIVERGENCES_PATH);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     reg.problems.push(`no ${JC_DIVERGENCES_PATH}`);
     return reg;

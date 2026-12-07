@@ -2937,7 +2937,7 @@ a `\u` escape `nish/json` decodes) is one unit per byte, and counts its bytes.
 
 **Files and the system.** `readFileSync(path)` (`Result<string, i32>`: the
 contents, or `Err` of the positive errno, `2` missing, `21` a directory),
-`readFileSyncOrNull(path)` (`string | null`), `readFileBytesSync(path)`
+`readFileBytesSync(path)`
 (`u8[] | null`, the bytes as they are on disk), and a file a window at a
 time: `fileOpen(path)` (an `i32` descriptor for a regular file, or a negative
 Linux errno: `-2` missing, `-13` denied, `-21` a directory, `-22` not a
@@ -3816,8 +3816,8 @@ const ratio = (a: i32, d: i32): i32 => {
 };
 
 const size = (path: string): i32 => {
-  const text = readFileSyncOrNull(path);
-  return text === null ? -1 : text.length;
+  const text = readFileSync(path);
+  return text.isErr() ? -1 : text.value.length;
 };
 
 export const main = (): i32 => {
@@ -3880,7 +3880,7 @@ but never allowed: importing `nish:unsafe` is the opt-in.
 
 <!-- nish:err NL2459 --deny fs.read -->
 ```ts
-const settings = (): string => readFileSyncOrNull("settings.txt") ?? "";
+const settings = (): string => readFileSync("settings.txt").unwrapOr("");
 
 export const main = (): i32 => settings().length;
 ```

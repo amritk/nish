@@ -316,7 +316,8 @@ const stop = (sup: i32): boolean => signal(sup, 15) && exitCode(sup, 10000) === 
 
 /** The text of `path`, or "". */
 const text = (path: string): string => {
-  const read: string | null = readFileSyncOrNull(path);
+  const file = readFileSync(path);
+  const read: string | null = file.isErr() ? null : file.value;
   return read === null ? "" : read;
 };
 

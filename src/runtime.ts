@@ -596,19 +596,12 @@ export class RuntimeTable {
     this.add(exit)
     // The file calls answer 0 or a positive errno, which the builtin makes its
     // `Result`, `nish_read_file` its string through the out-pointer. None is
-    // `willreturn`: every one of them, `nish_read_file_or_null` included,
-    // blocks in `open()` on a FIFO until something opens its other end.
+    // `willreturn`: every one of them blocks in `open()` on a FIFO until
+    // something opens its other end.
     this.add(
       mayNotReturn(
         "nish_read_file",
         `declare noundef i32 @nish_read_file(${STR_NOCAP}, i8** noundef nonnull nocapture writeonly)`,
-        EFFECT_WRITE
-      )
-    )
-    this.add(
-      mayNotReturn(
-        "nish_read_file_or_null",
-        `declare noalias noundef align 8 i8* @nish_read_file_or_null(${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )
@@ -846,10 +839,10 @@ export class RuntimeTable {
     )
     // WP34 N2: `readFileBytesSync`. `nish_readdir`'s shape — a fresh array
     // header per call, so `noalias`, and null for a file that cannot be read,
-    // so no `nonnull` — for `nish_read_file_or_null`'s reasons: it allocates,
+    // so no `nonnull` — for `nish_read_file`'s reasons: it allocates,
     // and the file is not memory LLVM tracks, so two reads either side of a
     // `writeFileSync` must not fold into one. Not `willreturn`, for the FIFO
-    // `nish_read_file_or_null` can block on.
+    // `nish_read_file` can block on.
     this.add(
       mayNotReturn(
         "nish_read_file_bytes",

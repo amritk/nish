@@ -1552,10 +1552,10 @@ function Importer.readOverrides(this: Importer, path: string, headerName: string
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: headerName
-  calls: CJson.at CJson.clear CJson.keyAt CJson.keyIs CJson.kind CJson.length CJson.parseText CJson.stringEquals Importer.checkOverride Importer.decideNames Importer.fail Importer.readAllow Importer.readFunctionOverrides Importer.refuseDuplicate globMatches nish_read_file_or_null nish_str_concat
+  calls: CJson.at CJson.clear CJson.keyAt CJson.keyIs CJson.kind CJson.length CJson.parseText CJson.stringEquals Importer.checkOverride Importer.decideNames Importer.fail Importer.readAllow Importer.readFunctionOverrides Importer.refuseDuplicate globMatches nish_read_file nish_str_concat
   pointer this: size=272 writesThrough=true captured=false passedTo=Importer.fail#0 Importer.fail#0 Importer.fail#0 Importer.refuseDuplicate#0 Importer.fail#0 Importer.readAllow#0 Importer.fail#0 Importer.fail#0 Importer.fail#0 Importer.decideNames#0 Importer.readFunctionOverrides#0 Importer.checkOverride#0
   stackSites=0 stackLocals=0
-  local -59:11 text: string | null (const)
+  local -59:11 read: Result<string, i32> (const)
   callee -57:7 Importer.fail -> @Importer.fail
   callee -54:5 CJson.clear -> @CJson.clear
   local -53:11 root: i32 (const)

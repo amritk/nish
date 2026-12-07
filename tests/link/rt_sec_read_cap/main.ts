@@ -21,8 +21,6 @@ export const main = (): number => {
   }
   const bytes = readFileBytesSync(path);
   console.log(bytes === null ? "readFileBytesSync: null" : `readFileBytesSync: ${bytes.length} ${lastOf(bytes)}`);
-  const text = readFileSyncOrNull(path);
-  console.log(text === null ? "readFileSyncOrNull: null" : `readFileSyncOrNull: ${text.length}`);
   // readFileSync answers the errno, EFBIG (27).
   const sure = readFileSync(path);
   console.log(sure.isErr() ? `readFileSync: errno ${sure.error}` : `readFileSync: ${sure.value.length}`);

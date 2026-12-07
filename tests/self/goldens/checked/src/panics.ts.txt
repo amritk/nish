@@ -330,7 +330,7 @@ function callsMayPanic(facts: FactsTable, may: boolean[], ordered: PanicSite[][]
   pointer may: size=0 writesThrough=false captured=false passedTo=callMayPanic#1 mayPanicAt#1 windowMayPanic#1
   pointer ordered: size=0 writesThrough=true captured=false passedTo=callMayPanic#2
   pointer sites: size=0 writesThrough=false captured=false passedTo=panics$.namedBy#0
-  pointer f: size=472 writesThrough=false captured=false
+  pointer f: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 site: PanicSite (const)
   callee +1:9 isCallSite -> @isCallSite
@@ -483,7 +483,7 @@ function firstPanic(facts: FactsTable, may: boolean[], reach: PanicSite | null[]
   pointer reach: size=0 writesThrough=false captured=false passedTo=heldReachOf#2 reachOf#1 reachOf#1
   pointer ordered: size=0 writesThrough=true captured=false passedTo=callMayPanic#2 heldReachOf#3
   pointer sites: size=0 writesThrough=false captured=false passedTo=panics$.namedBy#0 panics$.namedBy#0
-  pointer f: size=472 writesThrough=false captured=false
+  pointer f: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 site: PanicSite (const)
   callee +4:9 panicsHere -> @panicsHere
@@ -534,7 +534,7 @@ function keepSites(program: CheckedProgram, facts: FactsTable, may: boolean[], r
   pointer reach: size=0 writesThrough=false captured=false passedTo=heldReachOf#2 reachOf#1 reachOf#1
   pointer ordered: size=0 writesThrough=true captured=false passedTo=heldReachOf#3
   pointer sig: size=336 writesThrough=false captured=false passedTo=contractCheck#0 sliceCheck#0 forwardSite#0 hostProof#1
-  pointer f: size=472 writesThrough=false captured=false
+  pointer f: size=480 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   local -35:9 sites: PanicSite[] (const)
   local -34:9 named: StringSet (const)

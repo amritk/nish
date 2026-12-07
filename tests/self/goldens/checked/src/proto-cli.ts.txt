@@ -64,7 +64,7 @@ function protoShellWord(path: string): string -> @protoShellWord
 function protoCommand(argv: string[]): i32 -> @protoCommand [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via protoArgs
-  calls: basename emitProto nish_read_file_or_null nish_realpath nish_str_concat nish_str_eq nish_str_from_i32 nish_write parseProto protoArgs protoShellWord protoUnsafePath protoUsage sha256Hex writeTextFile
+  calls: basename emitProto nish_read_file nish_realpath nish_str_concat nish_str_eq nish_str_from_i32 nish_write parseProto protoArgs protoShellWord protoUnsafePath protoUsage sha256Hex writeTextFile
   pointer argv: size=0 writesThrough=false captured=false passedTo=protoArgs#0
   stackSites=0 stackLocals=0
   local +0:9 args: ProtoArgs (const)
@@ -73,18 +73,19 @@ function protoCommand(argv: string[]): i32 -> @protoCommand [exported]
   callee +4:38 protoUnsafePath -> @protoUnsafePath
   callee +5:5 protoUsage -> @protoUsage
   local +11:9 inAbs: string | null (const)
-  local +12:9 text: string | null (const)
+  local +12:9 read: Result<string, i32> (const)
   callee +14:5 protoUsage -> @protoUsage
-  local +17:9 outAbs: string | null (const)
-  callee +19:5 protoUsage -> @protoUsage
-  local +22:9 file: ProtoFile (const)
-  callee +22:16 parseProto -> @parseProto
-  local +27:9 command: string (const)
-  callee +27:35 protoShellWord -> @protoShellWord
-  callee +27:68 protoShellWord -> @protoShellWord
-  local +28:9 module: string (const)
-  callee +28:18 emitProto -> @emitProto
-  callee +28:34 basename -> @basename
-  callee +28:56 sha256Hex -> @sha256Hex
-  local +30:11 old: string | null (const)
-  callee +37:3 writeTextFile -> @writeTextFile
+  local +17:9 text: string (const)
+  local +18:9 outAbs: string | null (const)
+  callee +20:5 protoUsage -> @protoUsage
+  local +23:9 file: ProtoFile (const)
+  callee +23:16 parseProto -> @parseProto
+  local +28:9 command: string (const)
+  callee +28:35 protoShellWord -> @protoShellWord
+  callee +28:68 protoShellWord -> @protoShellWord
+  local +29:9 module: string (const)
+  callee +29:18 emitProto -> @emitProto
+  callee +29:34 basename -> @basename
+  callee +29:56 sha256Hex -> @sha256Hex
+  local +31:11 old: Result<string, i32> (const)
+  callee +38:3 writeTextFile -> @writeTextFile

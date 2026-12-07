@@ -31,7 +31,7 @@
 // <self> env-child`, which prints what it loaded on one line. With neither
 // variable set the child is compared with the parent's own load of the system
 // defaults, so the check holds whatever the host's /etc holds.
-import { mkdirSync, readFileSyncOrNull, realpathSync, writeFileSync } from "nish:fs"
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "nish:fs"
 import { spawnSync, spawnSyncTo } from "nish:process"
 import { Suite } from "nish/testing"
 import { derToPem, pemToDer } from "nish/crypto/x509"
@@ -86,7 +86,8 @@ const child = (tag: string, vars: string[]): string => {
   argv.push(selfPath())
   argv.push("env-child")
   const code: i32 = spawnSyncTo(argv, out, "")
-  const text: string | null = readFileSyncOrNull(out)
+  const textRead = readFileSync(out)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   if (code !== 0 || text === null) {
     return `the child exited ${code}`
   }
@@ -262,7 +263,8 @@ const bundleSuite = (): i32 => {
 
 const capSuite = (): i32 => {
   const t = new Suite("pki-roots: a FIFO, and the caps")
-  const a: string | null = readFileSyncOrNull(`${F}env-file.pem`)
+  const aRead = readFileSync(`${F}env-file.pem`)
+  const a: string | null = aRead.isErr() ? null : aRead.value
   if (a === null) {
     t.fail("root A reads", "fixtures/env-file.pem is missing")
     return t.done()

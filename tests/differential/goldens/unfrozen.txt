@@ -420,6 +420,7 @@ cases/io_readdir_null stale since R6: tests/cases/io_readdir_null.ts changed sin
 cases/io_rename added after R6: no rewriter to freeze it with
 cases/io_spawn_piped added after R6: no rewriter to freeze it with
 cases/io_spawn_piped_within added after R6: no rewriter to freeze it with
+cases/io_spawn_to stale since R6: tests/cases/io_spawn_to.ts changed since the rewrite was frozen (838e303ec96a1255 -> 17b095337def9857)
 cases/io_streams stale since R6: tests/cases/io_streams.ts changed since the rewrite was frozen (003f7fca9eafb5db -> 06396c589ab83b79)
 cases/io_unlink added after R6: no rewriter to freeze it with
 cases/io_write_bytes added after R6: no rewriter to freeze it with
@@ -532,6 +533,7 @@ cases/mem_capture_forward_keep added after R6: no rewriter to freeze it with
 cases/mem_capture_read_scope added after R6: no rewriter to freeze it with
 cases/mem_capture_read_stack added after R6: no rewriter to freeze it with
 cases/mem_file_stream_flat added after R6: no rewriter to freeze it with
+cases/mem_getenv_scope stale since R6: tests/cases/mem_getenv_scope.ts changed since the rewrite was frozen (78d67350da7c2022 -> b8ddc3bec8825bb3)
 cases/mem_join_parts_alias added after R6: no rewriter to freeze it with
 cases/mem_join_parts_captured added after R6: no rewriter to freeze it with
 cases/mem_join_parts_forof added after R6: no rewriter to freeze it with
@@ -548,6 +550,7 @@ cases/mem_loop_scope_escape added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_forof added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_interior added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_threads added after R6: no rewriter to freeze it with
+cases/mem_read_value_scope added after R6: no rewriter to freeze it with
 cases/mem_readdir_scope stale since R6: tests/cases/mem_readdir_scope.ts changed since the rewrite was frozen (01b245394bb86557 -> 8755257eafe33841)
 cases/mem_reclaim_guards stale since R6: tests/cases/mem_reclaim_guards.ts changed since the rewrite was frozen (e4af7d4a1888fb72 -> 034139e9618f89a5)
 cases/mem_return_array_callee added after R6: no rewriter to freeze it with
@@ -870,6 +873,7 @@ corpus/int_wrap stale since R6: its flags moved: the store holds `--wrapping` an
 corpus/io_missing_file stale since R6: tests/differential/corpus/io_missing_file.ts changed since the rewrite was frozen (ce3156994fbf62c5 -> 003d71144c0f008b)
 corpus/io_panic stale since R6: tests/differential/corpus/io_panic.ts changed since the rewrite was frozen (3dca48f5cb2f1f75 -> fe96a60d2bbf92ed)
 corpus/io_roundtrip stale since R6: tests/differential/corpus/io_roundtrip.ts changed since the rewrite was frozen (65eedb356c0121dd -> e901a24f90193002)
+corpus/io_streams stale since R6: tests/differential/corpus/io_streams.ts changed since the rewrite was frozen (8fae812d765fe746 -> d61acde2c38f348d)
 corpus/prng_lcg stale since R6: its flags moved: the store holds `--wrapping` and `corpus/prng_lcg.args` now says `(none)`
 corpus/recursion stale since R6: its flags moved: the store holds `--wrapping` and `corpus/recursion.args` now says `(none)`
 corpus/temporal_global added after R6: no rewriter to freeze it with

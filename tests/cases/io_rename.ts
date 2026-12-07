@@ -14,7 +14,7 @@ export const main = (): number => {
   }
   console.log(`rename: ${renameSync(from, to)}`);
   console.log(`target: ${readFileSync(to).unwrapOr("")}`);
-  console.log(`source gone: ${readFileSyncOrNull(from) === null}`);
+  console.log(`source gone: ${readFileSync(from).isErr()}`);
   console.log(`missing source: ${renameSync(from, to)}`);
   console.log(`target kept: ${readFileSync(to).unwrapOr("")}`);
   return 0;

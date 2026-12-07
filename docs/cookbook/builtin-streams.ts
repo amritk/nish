@@ -5,10 +5,10 @@ const report = (problem: string): void => {
 }
 
 const load = (path: string): number => {
-  const text = readFileSyncOrNull(path)
-  if (text === null) {
+  const text = readFileSync(path)
+  if (text.isErr()) {
     panic(`cannot read ${path}`)
   } else {
-    return text.length
+    return text.value.length
   }
 }

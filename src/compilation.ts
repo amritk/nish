@@ -419,7 +419,7 @@ export class EmittedModule {
 /** Whether a file is there to read; its text is dropped with the arena that read it. */
 const hasFile = (path: string): boolean => {
   using _a = arena()
-  return readFileSyncOrNull(path) !== null
+  return readFileSync(path).isOk()
 }
 
 /** The performance warnings whose finding is memory that stays allocated after nothing can reach it (`--deny-retention`). */
@@ -958,8 +958,8 @@ export class Compilation {
     if (at >= 0) {
       return true
     }
-    const text = readFileSyncOrNull(path)
-    if (text === null) {
+    const loaded = readFileSync(path)
+    if (loaded.isErr()) {
       // A root has no importer to point at, so this is not a diagnostic with a
       // span. Record it and let the driver report it in whichever shape was
       // asked for; an *import* that cannot be read is reported below, against
@@ -967,6 +967,7 @@ export class Compilation {
       this.unreadableRoot = path
       return false
     }
+    const text = loaded.value
     const host = this.hostIdentities.has(identity)
     const read: HostText | null = host ? hostModuleText(text) : null
     const source = new SourceFile(name, read === null ? this.tzdataText(name, path, text) : read.text)
@@ -1163,7 +1164,7 @@ export class Compilation {
       {
         // The file's text is read only to see that it is there; the pass drops it.
         using _a = arena()
-        missing = readFileSyncOrNull(target) === null
+        missing = readFileSync(target).isErr()
       }
       if (missing) {
         checker.ctx.errorAtSpecifier(
@@ -1257,10 +1258,11 @@ export class Compilation {
     ) {
       return text
     }
-    const zones = readFileSyncOrNull(normalizePath(`${this.libraryRoot()}/${TZDATA_ZONES_MODULE}`))
-    if (zones === null) {
+    const zonesRead = readFileSync(normalizePath(`${this.libraryRoot()}/${TZDATA_ZONES_MODULE}`))
+    if (zonesRead.isErr()) {
       return text
     }
+    const zones = zonesRead.value
     const sources: string[] = []
     for (const unit of this.modules) {
       if (!isStdModule(this.libraryRoot(), unit.name, unit.path)) {
@@ -1321,12 +1323,12 @@ export class Compilation {
     const wasm = isWasmBuild(this.opts)
     const nativePath = wasm ? partner : picked
     const twinPath = wasm ? picked : partner
-    const nativeText = readFileSyncOrNull(nativePath)
-    const twinText = readFileSyncOrNull(twinPath)
-    if (nativeText === null || twinText === null) {
+    const nativeRead = readFileSync(nativePath)
+    const twinRead = readFileSync(twinPath)
+    if (nativeRead.isErr() || twinRead.isErr()) {
       return ""
     }
-    const detail = twinMismatch(nativePath, nativeText, twinPath, twinText)
+    const detail = twinMismatch(nativePath, nativeRead.value, twinPath, twinRead.value)
     return detail.length === 0
       ? ""
       : `\`${twinPath}\` is the wasm32 twin of \`${nativePath}\` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: ${detail}`
@@ -1482,14 +1484,14 @@ export class Compilation {
       packageDir = foundDir.startsWith("/") ? identity : relativePath(this.workingDir, identity)
     }
     const manifestPath = joinPath([packageDir, "package.json"])
-    const manifest = readFileSyncOrNull(manifestPath)
     const mode = this.opts.numberMode === NUMBER_MODE_F64 ? "f64" : "i32"
     const otherMode = mode === "f64" ? "i32" : "f64"
     // `findPackageDir` only answers a directory whose manifest it could read, so
-    // the null here is a file that vanished between the two reads. It takes the
+    // an `Err` here is a file that vanished between the two reads. It takes the
     // same route as a manifest with nothing in it for us, which is the honest
     // answer: this compiler found no Nish entry point in that package.
-    const text = manifest === null ? "" : manifest
+    const manifest = readFileSync(manifestPath)
+    const text = manifest.unwrapOr("")
     // One package name at two real directories is two copies of it (npm's
     // duplicates, or §7's diamond), and a program compiles one copy of a
     // package: refused in words, where it used to be refused by accident as a
@@ -1543,7 +1545,7 @@ export class Compilation {
       // scan got a file out of compiles, as it did under S2. A manifest that
       // vanished between the two reads is not malformed, only gone, and takes
       // the general answer at the bottom.
-      const brokenAt = manifest === null ? -1 : manifestMalformedAt(text)
+      const brokenAt = manifest.isErr() ? -1 : manifestMalformedAt(text)
       if (brokenAt >= 0) {
         failed.error = `Package \`${parsed.name}\` has a malformed manifest: ${manifestPath}:${lineOf(text, brokenAt)}:${columnOf(text, brokenAt)} is not well-formed JSON, so this compiler could not read an entry point out of it`
         return failed
@@ -1631,7 +1633,7 @@ export class Compilation {
     while (searching && steps <= PACKAGE_WALK_LIMIT) {
       if (basename(dir) !== PACKAGE_ROOT_SEGMENT) {
         const candidate = joinPath([dir, PACKAGE_ROOT_SEGMENT, name])
-        if (readFileSyncOrNull(joinPath([candidate, "package.json"])) !== null) {
+        if (readFileSync(joinPath([candidate, "package.json"])).isOk()) {
           return candidate
         }
       }
@@ -2119,7 +2121,7 @@ export class Compilation {
     while (i < host.list.entries.length && i < host.list.offsets.length && i < host.list.ends.length) {
       const entry = host.list.entries[i]
       const path = joinPath([dir, entry])
-      if (readFileSyncOrNull(path) === null) {
+      if (readFileSync(path).isErr()) {
         this.sink.report(
           source,
           host.list.offsets[i],
@@ -2187,12 +2189,14 @@ export class Compilation {
       this.opts.compat = false
       this.opts.compatFeatures = []
       const dir = this.manifestDirAbove(entryPath)
-      const text: string | null = dir === null ? null : readFileSyncOrNull(joinPath([dir, "package.json"]))
-      if (text !== null) {
-        const nish = manifestNish(text, PACKAGE_CONDITION)
-        if (nish.problem.length === 0 && nish.compatAt >= 0) {
-          this.opts.compat = true
-          this.opts.compatFeatures = this.compatAsked(manifestCompat(text, nish.compatAt))
+      if (dir !== null) {
+        const read = readFileSync(joinPath([dir, "package.json"]))
+        if (read.isOk()) {
+          const nish = manifestNish(read.value, PACKAGE_CONDITION)
+          if (nish.problem.length === 0 && nish.compatAt >= 0) {
+            this.opts.compat = true
+            this.opts.compatFeatures = this.compatAsked(manifestCompat(read.value, nish.compatAt))
+          }
         }
       }
     }
@@ -2266,8 +2270,8 @@ export class Compilation {
       return null
     }
     const manifestPath = joinPath([dir, "package.json"])
-    const text = readFileSyncOrNull(manifestPath)
-    return text === null ? null : new SourceFile(manifestPath, text)
+    const read = readFileSync(manifestPath)
+    return read.isErr() ? null : new SourceFile(manifestPath, read.value)
   }
 
   /**
@@ -2965,11 +2969,13 @@ export class Compilation {
     const manifestDir = this.manifestDirAbove(entryPath)
     const dir = manifestDir !== null ? manifestDir : dirname(normalizePath(entryPath))
     this.capabilityLockPath = joinPath([dir, capabilityLockName()])
-    const text: string | null = this.opts.updateCapabilityLock
-      ? null
-      : readFileSyncOrNull(this.capabilityLockPath)
-    if (!this.opts.updateCapabilityLock && text === null) {
-      return
+    let text: string | null = null
+    if (!this.opts.updateCapabilityLock) {
+      const stored = readFileSync(this.capabilityLockPath)
+      if (stored.isErr()) {
+        return
+      }
+      text = stored.value
     }
     const reach = dependencyPackages(this)
     const facts = this.analyze()
@@ -3138,7 +3144,7 @@ export class Compilation {
     let dir = dirname(normalizePath(path))
     let steps = 0
     while (steps < PACKAGE_WALK_LIMIT) {
-      if (readFileSyncOrNull(joinPath([dir, "package.json"])) !== null) {
+      if (readFileSync(joinPath([dir, "package.json"])).isOk()) {
         return dir
       }
       const parent = parentDirectory(dir)

@@ -52,6 +52,5 @@ const cannotWrite = (path: string): i32 => {
  * @param text what is added at its end
  */
 export const appendTextFile = (path: string, text: string): void => {
-  const before = readFileSyncOrNull(path)
-  writeTextFile(path, before === null ? text : before + text)
+  writeTextFile(path, readFileSync(path).unwrapOr("") + text)
 }

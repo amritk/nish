@@ -39,9 +39,10 @@ const testSave = (t: Suite, scratch: string): void => {
   t.ok("no directory before the first save", !isDirectorySync(`${scratch}/xdg`))
   t.ok("a save into a directory not there yet answers true", saveBreakSettings(path, new BreakSettings()))
   t.ok("and makes it", isDirectorySync(`${scratch}/xdg/nish`))
-  const text: string | null = readFileSyncOrNull(path)
+  const textRead = readFileSync(path)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   t.eqStr("and writes exactly the seven lines", text !== null ? text : "(no file)", DEFAULTS)
-  t.ok("leaving no temporary beside it", readFileSyncOrNull(`${path}.tmp`) === null)
+  t.ok("leaving no temporary beside it", readFileSync(`${path}.tmp`).isErr())
   t.ok("nowhere to save answers false", !saveBreakSettings("", new BreakSettings()))
   t.ok("a directory where the file goes answers false", !saveBreakSettings(`${scratch}/xdg/nish`, new BreakSettings()))
 }
@@ -131,7 +132,8 @@ const testHostile = (t: Suite, scratch: string): void => {
   const path: string = breakSettingsPath(odd, "")
   t.eqStr("a hostile XDG_CONFIG_HOME is joined as text", path, `${odd}/nish/break`)
   t.ok("and the save lands under it, made without a shell", saveBreakSettings(path, parseBreakSettings(hostile)))
-  const text: string | null = readFileSyncOrNull(path)
+  const textRead = readFileSync(path)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   t.eqStr("holding only the defaults' seven lines", text !== null ? text : "(no file)", DEFAULTS)
 }
 

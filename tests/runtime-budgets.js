@@ -117,8 +117,8 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * Measured 1,251 bytes on 2026-09-14 with clang 18.1.3 on linux-x64 (`.text` 1,216 plus
  * `.text.unlikely.` 35, which is `nish_io_fail`), for the file I/O, the directory and
  * subprocess calls, `getenv`, the monotonic clock and the two constant host strings. It
- * was 1,190 until WP21 S2 put the `fstat`/`S_ISDIR` guard in `nish_read_file_or_null`,
- * which is 61 of those bytes and is what makes reading a directory answer null rather
+ * was 1,190 until WP21 S2 put the `fstat`/`S_ISDIR` guard in the reader (now
+ * `nish_read_into`), which is 61 of those bytes and is what makes reading a directory answer null rather
  * than ask the arena for `LONG_MAX`.
  *
  * **Raised to 1,536 on 2026-09-20 by `nish_realpath`**, which is what the paragraph
@@ -142,7 +142,7 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * WP34 N2's `nish_read_file_bytes` (`readFileBytesSync`) spends **46** of the 189:
  * measured **1,393 bytes** on 2026-09-28 (`.text` 1,358 plus `.text.unlikely.` 35) with
  * clang 18 on linux-x64, leaving 143. It is that small because it reads nothing itself:
- * it hands the bytes `nish_read_file_or_null` already put in the arena to a fresh array
+ * it hands the bytes `nish_read_into` already put in the arena to a fresh array
  * header, so there is one read path and one `S_ISDIR` guard for both builtins.
  *
  * It measured **1,530 bytes** at the head WP34 N12 started from, 6 under the ceiling.
@@ -216,7 +216,7 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * `nish_file_size` 50, `nish_file_close` 27 (each before the refusal of a negative descriptor,
  * -9 before the call, which WASI would otherwise answer -22, which added 26 across the three) and `nish_fs_err` 96, the errno table by name
  * that gives Darwin and WASI Linux's numbers (its 76-byte jump table is `.rodata`). They
- * are file reads beside `nish_read_file_or_null`, and §7 links them into a WASI build
+ * are file reads beside `nish_read_into`, and §7 links them into a WASI build
  * through this file, so they are here rather than in a unit of their own. The budget is the
  * next 256-byte boundary, leaving 183. The 480 bytes are the same before and after
  * `spawnPipedWithin` (5,338 from 4,858 without it).

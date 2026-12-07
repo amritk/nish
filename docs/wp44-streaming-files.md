@@ -2,7 +2,7 @@
 
 **Status: decided on 2026-11-11 (§9); done: F1, F2 and F3 built.** This note answers
 [#710](https://github.com/amritk/nish/issues/710). Today a Nish program reads a
-file only whole. `readFileSync`, `readFileSyncOrNull` and `readFileBytesSync`
+file only whole. `readFileSync` and `readFileBytesSync`
 each return the entire file as one arena value, and refuse a file past
 2^31 − 1 bytes ([LANGUAGE.md](LANGUAGE.md#file-io)). This package adds four
 builtins. With them, a program reads a file a window at a time, into a `u8[]`
@@ -132,7 +132,7 @@ part of this package.
   closed again and refused: a directory is `-21`, and a FIFO or a device is
   `-22`. A Unix-domain socket never gets that far, since `open(2)` on one
   fails with `ENXIO`, `-6`. So every descriptor `fileOpen` gives out has a
-  size and can be read positionally. `readFileSyncOrNull` refuses
+  size and can be read positionally. `readFileSync` refuses
   directories too, but differs in two places. It opens without `O_NONBLOCK`,
   so it blocks on a FIFO with no writer (which is why `nish_read_file_bytes`
   is not `willreturn`). And it reads a character device such as `/dev/null`
@@ -326,7 +326,7 @@ integer cannot arise, because `i64` has no fractions.
 | Target | What the four do |
 | --- | --- |
 | native Linux, Darwin | as §3; Darwin's errno is mapped to Linux's numbers |
-| `--profile wasi` | compiled and linked through `runtime-os.c` over wasi-libc, as `readFileSyncOrNull` already is when the compiler itself links into `nish.wasm` (`tests/run.js`, "web: src/ links into one wasi module") |
+| `--profile wasi` | compiled and linked through `runtime-os.c` over wasi-libc, as `readFileSync` already is when the compiler itself links into `nish.wasm` (`tests/run.js`, "web: src/ links into one wasi module") |
 | `--target wasm32` (freestanding), `--profile wasm` | refused (§9 Q7) |
 
 **WASI.** No new import is written by hand. wasi-libc lowers `open` to

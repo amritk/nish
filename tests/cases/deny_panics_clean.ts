@@ -1,8 +1,8 @@
 // --deny-panics (docs/LANGUAGE.md, "The no-panic scope"): a module whose every
 // check is proven away compiles under the flag, and its IR has no panic path
 // left. Each function is one proof: a guarded index, a guarded and a constant
-// divisor, a guarded `pop`, a guarded range entry, and `readFileSyncOrNull`
-// where `readFileSync` would exit.
+// divisor, a guarded `pop`, a guarded range entry, and `readFileSync`, whose
+// `Err` is an answer rather than an exit.
 type Digit = integer<0, 9>;
 
 const at = (xs: i32[], i: i32): i32 => {
@@ -36,11 +36,11 @@ const digit = (n: i32): Digit => {
 };
 
 const size = (path: string): i32 => {
-  const text = readFileSyncOrNull(path);
-  if (text === null) {
+  const text = readFileSync(path);
+  if (text.isErr()) {
     return -1;
   }
-  return text.length;
+  return text.value.length;
 };
 
 export const main = (): number => {

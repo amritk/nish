@@ -338,19 +338,13 @@ The `NUL`-terminated bytes at `p`, copied into a new string of the program's own
 
 <scalar-card title="read​File​Bytes​Sync" icon="phosphor/regular/function" href="#readfilebytessync">
 
-The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, a byte of 0x80 or above and an invalid sequence all come back unchanged, and `length` is the file's size — or `null` for exactly the paths `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that cannot be searched.
+The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, a byte of 0x80 or above and an invalid sequence all come back unchanged, and `length` is the file's size — or `null` for exactly the paths `readFileSync` answers an `Err` for: missing, a directory, a parent that cannot be searched.
 
 </scalar-card>
 
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
 The whole file as one string, or the errno of the read that failed: `Err(2)` (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a directory, `Err(20)` (ENOTDIR) for a parent that is not a directory.
-
-</scalar-card>
-
-<scalar-card title="read​File​Sync​Or​Null" icon="phosphor/regular/function" href="#readfilesyncornull">
-
-The same read, answering `null` for every path `readFileSync` answers an `Err` for: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
 
 </scalar-card>
 
@@ -1544,7 +1538,7 @@ the process's effective uid.
 Whether a directory is at `path` right now. One `stat`, and never an exit.
 The answer is a fact about the file system as the call runs and can be stale
 by the time the caller acts on it: `mkdirSync` is still the call that decides
-whether a directory was made, and `readFileSyncOrNull` is still the way to
+whether a directory was made, and `readFileSync` is still the way to
 read a file without racing a check against it. Capability: fs.read.
 
 ```ts
@@ -2759,7 +2753,7 @@ a copy of the bytes before the first `NUL`.
 The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
 a byte of 0x80 or above and an invalid sequence all come back unchanged, and
 `length` is the file's size — or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
+`readFileSync` answers an `Err` for: missing, a directory, a parent that
 cannot be searched. The array is an ordinary arena
 `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
 longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
@@ -2809,31 +2803,6 @@ the file to read.
 <scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
 `Ok` of its contents, or `Err` of a positive errno.
-
-</scalar-field>
-
-### readFileSyncOrNull
-
-The same read, answering `null` for every path `readFileSync` answers an
-`Err` for: a missing path, a directory, a parent that cannot be searched, a
-pipe with no length to ask for. The call subsumes an `existsSync` and has no
-time-of-check race. The result is narrowed with `if (text !== null)` like
-any other nullable. The 2^31 - 1 byte limit and the NUL rule of
-`readFileSync` apply. Capability: fs.read.
-
-```ts
-const readFileSyncOrNull: (path: string) => string | null
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to read.
-
-</scalar-field>
-
-<scalar-field name="returns" type="string | null">
-
-its contents, or `null`.
 
 </scalar-field>
 

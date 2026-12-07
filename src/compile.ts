@@ -449,7 +449,7 @@ const reportLoadFailure = (compilation: Compilation, json: boolean): void => {
     // stage0 answers a root it cannot open with the syscall it failed at,
     // on stderr with an `error:` prefix, or as one JSON object under
     // `--json` (stage0's `src/index.ts`). The errno itself stays stage0's: Node names
-    // it, and `readFileSyncOrNull` answers null without saying why.
+    // it, and `Compilation.discover` keeps only the path `readFileSync` failed on.
     reportRootFailure(`cannot open ${compilation.unreadableRoot}`, json)
   } else if (compilation.sink.hasErrors()) {
     report(compilation, json)
@@ -2234,7 +2234,7 @@ class PackageSearch {
  * is asked about, since the answer is a process.
  */
 const considerRoot = (search: PackageSearch, dir: string): void => {
-  const hasScript = readFileSyncOrNull(`${dir}/scripts/build.sh`) !== null
+  const hasScript = readFileSync(`${dir}/scripts/build.sh`).isOk()
   const distrust = hasScript ? distrustOf(dir, true, false) : ""
   if (distrust.length > 0) {
     search.refused.push(`${dir}, which ${distrust}`)
@@ -2370,8 +2370,9 @@ const readDependencyLinks = (
   const dependency = packages[at]
   const real = realpathSync(dependency.dir)
   const path = joinPath([dependency.dir, "package.json"])
-  const text = readFileSyncOrNull(path)
-  if (real !== null && skip.indexOf(real) < 0 && text !== null) {
+  const read = readFileSync(path)
+  if (real !== null && skip.indexOf(real) < 0 && read.isOk()) {
+    const text = read.value
     skip.push(real)
     const source = new SourceFile(path, text)
     const nish = manifestNish(text, PACKAGE_CONDITION)
@@ -2595,9 +2596,9 @@ const readLinkIncludes = (
       const argv: string[] = ["bash", `${root}/scripts/build.sh`, "--link-depends", source]
       pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange)
       const status = spawnSyncTo(argv, scratch, "/dev/null")
-      const text = readFileSyncOrNull(scratch)
-      if (status === 0 && text !== null) {
-        paths = makeRulePaths(text)
+      const read = readFileSync(scratch)
+      if (status === 0 && read.isOk()) {
+        paths = makeRulePaths(read.value)
       }
       const forget: string[] = ["rm", "-f", "--", scratch]
       spawnSync(forget)
@@ -2610,7 +2611,7 @@ const readLinkIncludes = (
         // A listed path that cannot be read keys nothing: clang writes a
         // backslash in a directory name as `/`, so the name it lists is not
         // the file it read.
-        if (readFileSyncOrNull(path) === null) {
+        if (readFileSync(path).isErr()) {
           links.includesUnlisted = true
         }
       }
@@ -2676,8 +2677,8 @@ const cachedBinary = (
   cached.entry = `${cacheRoot}/${sha256Hex(key)}`
   cached.binary = `${cached.entry}/${file}`
   const keyFile = `${cached.entry}/key`
-  const stored = readFileSyncOrNull(keyFile)
-  if (stored === null || stored !== key || links.includesUnlisted) {
+  const stored = readFileSync(keyFile)
+  if (stored.isErr() || stored.value !== key || links.includesUnlisted) {
     cached.status = buildIntoCache(
       emitted,
       pkg,
@@ -2762,8 +2763,8 @@ const cachedTool = (
   if (!makeDirectory(tool.dir)) {
     return toolFailed(tool, `${name}: cannot create ${tool.dir}`, json)
   }
-  const written = readFileSyncOrNull(file)
-  if (written === null || written !== source) {
+  const written = readFileSync(file)
+  if (written.isErr() || written.value !== source) {
     // Beside it and renamed over it, so a run compiling it at the same time never reads half a file.
     const temp = `${file}.${wallClockNanos()}.tmp`
     if (writeFileSyncMode(temp, source, 0o600) < 0 || renameSync(temp, file) < 0) {
@@ -2833,8 +2834,8 @@ const runWatch = (pkg: PackageSearch, entry: string, argsFrom: i32, json: boolea
   const dir = tool.dir
   const driver = `${dir}/driver-${hexOfI64(monotonicNanos(), 16)}`
   spawnSyncTo(["sh", "-c", "echo $PPID"], driver, "/dev/null")
-  const pidText = readFileSyncOrNull(driver)
-  const pid = pidText === null ? "" : splitByte(pidText, 10)[0]
+  const pidRead = readFileSync(driver)
+  const pid = pidRead.isErr() ? "" : splitByte(pidRead.value, 10)[0]
   if (pid.length === 0 || parseInt(pid) <= 1) {
     reportToolchainFailure(
       "run: cannot find this process's id to watch it with (sh -c 'echo $PPID' failed)",
@@ -3157,9 +3158,9 @@ const linkProgram = (
   if (quiet) {
     return 0
   }
-  const binary = readFileSyncOrNull(link)
-  if (binary !== null) {
-    console.error(`linked ${link}: ${binary.length} bytes (${profile})`)
+  const binary = readFileSync(link)
+  if (binary.isOk()) {
+    console.error(`linked ${link}: ${binary.value.length} bytes (${profile})`)
   }
   return 0
 }
@@ -3315,13 +3316,14 @@ const cachedRuntime = (
   }
   const ask: string[] = [cc, "--version"]
   const answered = spawnSyncTo(ask, probe, "/dev/null")
-  const version = readFileSyncOrNull(probe)
+  const versionRead = readFileSync(probe)
   const forget: string[] = ["rm", "-f", "--", probe]
   spawnSync(forget)
   const runtimeDir = realpathSync(`${root}/runtime`)
-  if (answered !== 0 || version === null || runtimeDir === null) {
+  if (answered !== 0 || versionRead.isErr() || runtimeDir === null) {
     return none
   }
+  const version = versionRead.value
   const key = runtimeCacheKey(
     root,
     runtimeDir,
@@ -3428,8 +3430,8 @@ const stageModule = (
   const stem = basenameWithout(output, ".ll")
   const key = moduleCacheKey(recipe, stem, ir)
   const entry = `${cacheRoot}/${sha256Hex(key)}`
-  const stored = readFileSyncOrNull(`${entry}/key`)
-  if (stored !== null && stored === key) {
+  const stored = readFileSync(`${entry}/key`)
+  if (stored.isOk() && stored.value === key) {
     copy.push(`${entry}/${stem}.o`)
   } else {
     staged.objects.push(`${staged.dir}/${stem}.o`)
@@ -3567,8 +3569,8 @@ const cachedEntry = (
 ): string | null => {
   const cacheEntry = `${cacheRoot}/${sha256Hex(key)}`
   const keyFile = `${cacheEntry}/key`
-  const stored = readFileSyncOrNull(keyFile)
-  if (stored !== null && stored === key) {
+  const stored = readFileSync(keyFile)
+  if (stored.isOk() && stored.value === key) {
     return cacheEntry
   }
   const work = makeScratchDirectory(cacheEntry)

@@ -20,7 +20,7 @@
 //   5. a skip marker a lying producer wrote, alone at the end of the data or
 //      in the middle of a lap, is answered: tryPop answers RING_CORRUPT,
 //      popBatch takes nothing and peek lends nothing.
-import { readFileSyncOrNull } from "nish:fs"
+import { readFileSync } from "nish:fs"
 import { monotonicNanos, spawn, spawnSyncTo, waitPid } from "nish:process"
 import { attachSpscRing, initSpscRing, RING_CORRUPT, RING_EMPTY, SpscRing } from "nish/sync/ring"
 import { createRegion, openRegion, RELAXED, SEQ_CST, SHM_UNSUPPORTED, SharedRegion, unlinkRegion } from "nish/sync/shm"
@@ -462,7 +462,8 @@ const panics = (t: Suite, name: string, what: string, needle: string): void => {
   const err: string = `build/sync-ring-inplace-${what}.err`
   const rc: i32 = spawnSyncTo([process.argv[0], "child", name, what], "", err)
   t.eqI32(`${what}: the child exits 1`, rc, 1)
-  const text: string | null = readFileSyncOrNull(err)
+  const textRead = readFileSync(err)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   t.contains(`${what}: and says why`, text === null ? "" : text, needle)
 }
 

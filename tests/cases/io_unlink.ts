@@ -8,7 +8,7 @@ export const main = (): number => {
     return 1;
   }
   console.log(`unlink: ${unlinkSync(file)}`);
-  console.log(`gone: ${readFileSyncOrNull(file) === null}`);
+  console.log(`gone: ${readFileSync(file).isErr()}`);
   console.log(`missing: ${unlinkSync(file)}`);
   const dir = "build/test/io_unlink_dir";
   mkdirSync(dir);

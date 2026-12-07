@@ -12,7 +12,7 @@
 import { HTTP_E_BODY_TOO_LARGE, HTTP_E_CONNECT_TIMEOUT, HTTP_E_DNS, HTTP_E_IO, HTTP_E_NONE, HTTP_E_PROTOCOL, HTTP_E_PROXY, HTTP_E_PROXY_REFUSED, HTTP_E_READ_TIMEOUT, HTTP_E_REDIRECT_REFUSED, HTTP_E_REFUSED, HTTP_E_REQUEST, HTTP_E_TLS, HTTP_E_TOO_MANY_REDIRECTS, HTTP_E_TOTAL_TIMEOUT, HTTP_E_URL, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, httpChooseProxy, httpErrorName, fetchSync, httpNoProxyMatch, httpProxyFor } from "nish/net/fetch";
 import { netAddress, netClose, netLocalPort, netRead, netWrite, pollAdd, pollCreate, pollRemove, pollWait, tcpAccept, tcpConnect, tcpListen } from "nish:net";
 import { kill, monotonicNanos, platform, spawn, spawnSyncTo, waitPid } from "nish:process";
-import { readFileSyncOrNull, realpathSync, unlinkSync } from "nish:fs";
+import { readFileSync, realpathSync, unlinkSync } from "nish:fs";
 
 const selfPath = (): string => {
   const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
@@ -73,7 +73,8 @@ const readByClient = (server: i32, client: i32): i32 => {
   if (spawnSyncTo(["cat", "/proc/net/tcp"], copy, "") !== 0) {
     return -1;
   }
-  const table: string | null = readFileSyncOrNull(copy);
+  const tableRead = readFileSync(copy);
+  const table: string | null = tableRead.isErr() ? null : tableRead.value;
   unlinkSync(copy);
   if (table === null) {
     return -1;

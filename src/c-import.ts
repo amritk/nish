@@ -2601,13 +2601,13 @@ class Importer {
 
   /** Reads the override file; a mistake in it is a failure, never a no-op. */
   readOverrides(path: string, headerName: string): void {
-    const text = readFileSyncOrNull(path)
-    if (text === null) {
+    const read = readFileSync(path)
+    if (read.isErr()) {
       this.fail(`cannot read ${path}`, 1)
       return
     }
     this.doc.clear()
-    const root = this.doc.parseText(text)
+    const root = this.doc.parseText(read.value)
     if (root < 0) {
       this.fail(`overrides: ${path} is not JSON, or holds one key twice in an object`, 1)
       return

@@ -46,15 +46,6 @@ function putFile(path, f) {
   }
 }
 
-/** `readFileSyncOrNull(path)`: the text, or null. */
-function readFileSyncOrNull(path) {
-  try {
-    return fs.readFileSync(path, "utf8");
-  } catch {
-    return null;
-  }
-}
-
 /** `readFileBytesSync(path)` (WP34 N2): the bytes as a plain array of numbers, or null. */
 function readFileBytesSync(path) {
   try {
@@ -588,7 +579,6 @@ function terminalSize() {
 /** The host-bound builtins by name, for the host's `call`. */
 const CALLS = {
   readFileSync,
-  readFileSyncOrNull,
   readFileBytesSync,
   fileOpen,
   fileReadAt,

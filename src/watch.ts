@@ -242,8 +242,8 @@ const swap = (w: Watch, binary: string, server: boolean): void => {
 const finishBuild = (w: Watch, status: i32): void => {
   const took: i64 = millisSince(w.builtFrom)
   const keeps: string = w.program > 0 ? "the running program keeps running" : "waiting for a change"
-  const text: string | null = readFileSyncOrNull(w.state)
-  const lines: string[] = text === null ? [] : splitLines(text)
+  const read = readFileSync(w.state)
+  const lines: string[] = read.isErr() ? [] : splitLines(read.value)
   // A failed build still names the modules it loaded, so a fix to any of them
   // rebuilds, not only a fix to the files the last good build read.
   watchFiles(w, lines)

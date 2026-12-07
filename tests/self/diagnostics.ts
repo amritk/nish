@@ -33,8 +33,10 @@ export const main = (): number => {
     console.error("usage: diagnostics <fixture> <second>")
     return 2
   }
-  const firstText = readFileSyncOrNull(process.argv[1])
-  const secondText = readFileSyncOrNull(process.argv[2])
+  const firstTextRead = readFileSync(process.argv[1])
+  const firstText: string | null = firstTextRead.isErr() ? null : firstTextRead.value
+  const secondTextRead = readFileSync(process.argv[2])
+  const secondText: string | null = secondTextRead.isErr() ? null : secondTextRead.value
   if (firstText === null || secondText === null) {
     console.error("diagnostics: cannot read the fixtures")
     return 1

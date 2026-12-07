@@ -69,7 +69,8 @@ const jvHexValue = (c: i32): i32 => {
 /** Every file of tests/json-suite/test-parsing.txt, `%XX` decoded; empty when it is missing or malformed. */
 export const jvLoadCorpus = (): JvCase[] => {
   const cases: JvCase[] = [];
-  const text = readFileSyncOrNull("tests/json-suite/test-parsing.txt");
+  const textRead = readFileSync("tests/json-suite/test-parsing.txt");
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return cases;
   }

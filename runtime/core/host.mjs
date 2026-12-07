@@ -135,10 +135,6 @@ export function readFileSync(path) {
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
 
-export function readFileSyncOrNull(path) {
-  return host.call("readFileSyncOrNull", [path]);
-}
-
 export function readFileBytesSync(path) {
   return host.call("readFileBytesSync", [path]);
 }

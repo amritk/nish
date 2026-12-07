@@ -8,7 +8,7 @@
 //
 //   build/nish bench/wp46-memory/sessions-region.ts --link build/wp46/sessions-region
 //   build/wp46/sessions-region <requests> <live> <every>
-import { readFileSyncOrNull } from "nish:fs"
+import { readFileSync } from "nish:fs"
 import { spawnSyncTo } from "nish:process"
 import { Region, enterWith, free, regionWith } from "nish:region"
 import { H1_END, H1_NEED_MORE, H1_REQUEST, Http1Config, Http1Connection } from "nish/net/http1-server"
@@ -80,10 +80,11 @@ const anonBytes = (argv: string[], scratch: string, pages: i64[]): i64 => {
   if (spawnSyncTo(argv, scratch, "") !== 0) {
     return -1
   }
-  const text: string | null = readFileSyncOrNull(scratch)
-  if (text === null) {
+  const read = readFileSync(scratch)
+  if (read.isErr()) {
     return -1
   }
+  const text: string = read.value
   let field: i32 = 0
   let value: i64 = 0
   let digits: boolean = false

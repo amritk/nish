@@ -17,7 +17,6 @@ import {
   mkdirSyncMode,
   readFileBytesSync,
   readFileSync,
-  readFileSyncOrNull,
   readdirSync,
   realpathSync,
   renameSync,
@@ -107,12 +106,6 @@ The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero byte, a 
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
 Read the whole file as one arena string, or answer the errno of the read that failed (`Err(2)` for a missing path).
-
-</scalar-card>
-
-<scalar-card title="read​File​Sync​Or​Null" icon="phosphor/regular/function" href="#readfilesyncornull">
-
-The same read as `readFileSync`, answering `null` where that call answers an `Err`: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
 
 </scalar-card>
 
@@ -407,7 +400,7 @@ The size, or a negative errno.
 
 One `stat` of `path`. The answer can be stale by the time the caller acts
 on it: `mkdirSync` is still the call that decides whether a directory was
-made, and `readFileSyncOrNull` the way to read a file without racing a
+made, and `readFileSync` the way to read a file without racing a
 check against it.
 
 ```ts
@@ -504,8 +497,8 @@ The file to read.
 
 <scalar-field name="returns" type="u8[] | null">
 
-The bytes, or `null` for exactly the paths `readFileSyncOrNull`
-  answers `null` for.
+The bytes, or `null` for exactly the paths `readFileSync`
+  answers an `Err` for.
 
 </scalar-field>
 
@@ -528,30 +521,6 @@ The file to read.
 <scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
 `Ok` of the file's contents, or `Err` of a positive errno.
-
-</scalar-field>
-
-### readFileSyncOrNull
-
-The same read as `readFileSync`, answering `null` where that call
-answers an `Err`: a missing path, a directory, a parent that cannot be
-searched, a pipe with no length to ask for. It subsumes an `existsSync`
-and has no time-of-check race; narrow the result with
-`if (text !== null)`.
-
-```ts
-const readFileSyncOrNull: (path: string) => string | null
-```
-
-<scalar-field name="path" type="string" required>
-
-The file to read.
-
-</scalar-field>
-
-<scalar-field name="returns" type="string | null">
-
-The file's contents, or `null` when it cannot be read as a file.
 
 </scalar-field>
 

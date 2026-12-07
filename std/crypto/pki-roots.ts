@@ -39,7 +39,7 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
-import { readdirSync, readFileSyncOrNull, realpathSync } from "nish:fs"
+import { readdirSync, readFileSync, realpathSync } from "nish:fs"
 import { getenv } from "nish:process"
 import { X509Certificate, pemToDer, x509ParseCertificate } from "nish/crypto/x509"
 
@@ -281,10 +281,14 @@ const pkiRootsFile = (load: PkiRootsLoad, path: string): boolean => {
     return true
   }
   const real: string | null = pkiRootsRegular(path)
-  const text: string | null = real === null ? null : readFileSyncOrNull(real)
-  if (text === null) {
+  if (real === null) {
     return false
   }
+  const read = readFileSync(real)
+  if (read.isErr()) {
+    return false
+  }
+  const text: string = read.value
   load.files = files + 1
   load.out.sources.push(path)
   if (toI32(text.length) > PKI_ROOTS_MAX_FILE_BYTES) {

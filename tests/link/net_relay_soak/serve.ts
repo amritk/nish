@@ -5,7 +5,7 @@
 // in the current chunk (`Arena.mark`, `Arena.used`), and the resident set
 // from /proc/<pid>/statm, its anonymous and its file-backed parts apart (`ps`'s
 // whole set where there is no /proc, Darwin).
-import { appendFileSync, readFileSyncOrNull, writeFileSync } from "nish:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "nish:fs";
 import { netLocalPort } from "nish:net";
 import { monotonicNanos, spawnSyncTo } from "nish:process";
 import { Secret, secret, wipe } from "nish:secret";
@@ -46,7 +46,8 @@ export const residentPages = (argv: string[], scratch: string, pages: i64[]): bo
   if (spawnSyncTo(argv, scratch, "") !== 0) {
     return false;
   }
-  const text: string | null = readFileSyncOrNull(scratch);
+  const textRead = readFileSync(scratch);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return false;
   }

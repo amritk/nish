@@ -32855,14 +32855,14 @@ attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-random -->
 
-### Streams, `readFileSyncOrNull` and `panic`
+### Streams, `readFileSync` and `panic`
 
 `console.error` and the newline-free writes are one `nish_write(s, fd,
 newline)`; `console.log` keeps its own one-argument `nish_print`. `panic` needs
 no runtime function of its own — the message goes through `nish_write` and the
 `noreturn` `nish_exit` closes the block, which is what lets `load` end without
-a `ret` on that path. `readFileSyncOrNull` returns a pointer that may be
-`null`, so the checker makes the caller narrow it before it can be read.
+a `ret` on that path. `readFileSync` answers a `Result`, so the checker makes
+the caller test it with `isErr()` before it can read `.value`.
 
 <!-- cookbook:begin builtin-streams -->
 ```ts
@@ -32873,25 +32873,54 @@ const report = (problem: string): void => {
 }
 
 const load = (path: string): number => {
-  const text = readFileSyncOrNull(path)
-  if (text === null) {
+  const text = readFileSync(path)
+  if (text.isErr()) {
     panic(`cannot read ${path}`)
   } else {
-    return text.length
+    return text.value.length
   }
 }
 ```
 
 ```llvm
+%struct.nish_result.str.i32 = type { i1, i8*, i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
 @.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"progress: \00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"cannot read \00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
 
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
 declare void @nish_write(i8* noundef nonnull readonly align 8 nocapture, i32 noundef, i1 noundef zeroext) #0
-declare noalias noundef align 8 i8* @nish_read_file_or_null(i8* noundef nonnull readonly align 8 nocapture) #1
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+declare noundef i32 @nish_read_file(i8* noundef nonnull readonly align 8 nocapture, i8** noundef nonnull nocapture writeonly) #1
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
 
 define internal void @report(i8* noundef nonnull noalias readonly align 8 nocapture %problem) #0 {
 entry:
@@ -32903,31 +32932,48 @@ entry:
 
 define internal noundef i32 @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #1 {
 entry:
-  %text.addr = alloca i8*, align 8
+  %text.addr = alloca %struct.nish_result.str.i32*, align 8
+  %read.out = alloca i8*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call i8* @nish_read_file_or_null(i8* %path)
-  store i8* %0, i8** %text.addr, align 8
-  %1 = load i8*, i8** %text.addr, align 8
-  %2 = icmp eq i8* %1, null
-  br i1 %2, label %if.then, label %if.else
+  %0 = call i32 @nish_read_file(i8* %path, i8** %read.out)
+  %1 = load i8*, i8** %read.out, align 8
+  %2 = call i8* @nish_alloc_struct(i64 24)
+  %3 = bitcast i8* %2 to %struct.nish_result.str.i32*
+  %4 = icmp eq i32 %0, 0
+  %5 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 0
+  store i1 %4, i1* %5, align 1
+  %6 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 1
+  store i8* %1, i8** %6, align 8
+  %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
+  store i32 %0, i32* %7, align 4
+  store %struct.nish_result.str.i32* %3, %struct.nish_result.str.i32** %text.addr, align 8
+  %8 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %text.addr, align 8
+  %9 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %8, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  %11 = xor i1 %10, true
+  br i1 %11, label %if.then, label %if.else
 
 if.then:
-  %3 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.1 to i8*), i8* %path)
-  call void @nish_panic(i8* %3)
+  %12 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.1 to i8*), i8* %path)
+  call void @nish_panic(i8* %12)
   unreachable
 
 if.else:
-  %4 = load i8*, i8** %text.addr, align 8
-  %5 = bitcast i8* %4 to i64*
-  %6 = load i64, i64* %5, align 8
-  %7 = trunc i64 %6 to i32
+  %13 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %text.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %13, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
+  %16 = bitcast i8* %15 to i64*
+  %17 = load i64, i64* %16, align 8
+  %18 = trunc i64 %17 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %7
+  ret i32 %18
 }
 
 attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
-attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -34205,8 +34251,7 @@ attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 `getenv` is the only environment read the language has, and it is a call rather
 than `process.env.CC` because member access on a key chosen at runtime is what
 Phase 0 refuses. The lowering is one call whose result may be null, so the IR
-below is the same shape `readFileSyncOrNull` produces: an `i8*` and an `icmp eq
-... null` that the `T | null` narrowing reads directly, with no tag and no
+below is an `i8*` and an `icmp eq ... null` that the `T | null` narrowing reads directly, with no tag and no
 unwrapping. The declaration is `noalias` — every call answers a fresh arena
 copy of the value, unlike `nish_platform`, which hands back the same constant
 every time — and it is not `readnone`: it allocates, and the environment is not
@@ -34379,7 +34424,7 @@ attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 
 One call, `nish_read_file_bytes`, answers the array header or null, which is the
 language's `u8[] | null` as it is. The runtime reads the file through the same
-path as `readFileSyncOrNull` and hands the bytes it put in the arena to a fresh
+path as `readFileSync` and hands the bytes it put in the arena to a fresh
 header with `len == cap`, so nothing is copied twice and nothing assumes UTF-8.
 The declaration is `noalias` without `nonnull`, like `nish_readdir`'s, and the
 call is not `readnone`: it allocates, and the file is not memory LLVM tracks.
@@ -34777,7 +34822,6 @@ slow:
 define internal noundef nonnull align 8 i8* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
   %read.out = alloca i8*, align 8
-  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_read_file(i8* %path, i8** %read.out)
   %1 = load i8*, i8** %read.out, align 8
   %2 = call i8* @nish_alloc_struct(i64 24)
@@ -34803,7 +34847,6 @@ res.alt:
 
 res.end:
   %12 = phi i8* [ %11, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), %res.alt ]
-  call void @nish_arena_release(i64 %arena.mark)
   ret i8* %12
 }
 
@@ -36329,7 +36372,6 @@ declare noalias noundef nonnull align 8 i8* @nish_str_from_u64(i64 noundef) #2
 declare noundef double @nish_random() #2
 declare void @nish_exit(i32 noundef) #7
 declare noundef i32 @nish_read_file(i8* noundef nonnull readonly align 8 nocapture, i8** noundef nonnull nocapture writeonly) #3
-declare noalias noundef align 8 i8* @nish_read_file_or_null(i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_append_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_rename(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3

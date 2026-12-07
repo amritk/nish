@@ -978,11 +978,6 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     const text = emitter.fn.emitValue(`load i8*, i8** ${slot}, align 8`)
     return emitStatusResult(emitter, emitter.typeOf(expr), text, status, expr)
   }
-  if (name === "readFileSyncOrNull") {
-    return emitter.fn.emitValue(
-      `call i8* ${emitter.useRuntime("nish_read_file_or_null")}(${stringArgs(emitter, expr)})`
-    )
-  }
   if (name === "writeFileSync") {
     const status = emitter.fn.emitValue(
       `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`
@@ -1145,7 +1140,7 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_set_idle_priority")}()`)
   }
   // One call answering the array header, which may be null. The same shape as
-  // `readFileSyncOrNull` one type up: the checker typed it `string[] | null` and
+  // `realpathSync` one type up: the checker typed it `string[] | null` and
   // an ordinary null compare narrows it, so nothing here has to know that a
   // nullable array is a nullable pointer.
   if (name === "readdirSync") {
@@ -1171,8 +1166,8 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
       `call zeroext i1 ${emitter.useRuntime("nish_is_dir")}(${stringArgs(emitter, expr)})`
     )
   }
-  // WP19 R1: one call, and the runtime's null is already the language's — the
-  // same shape as `readFileSyncOrNull` down to the LLVM type.
+  // WP19 R1: one call, and the runtime's null is already the language's, down
+  // to the LLVM type.
   if (name === "realpathSync") {
     return emitter.fn.emitValue(
       `call i8* ${emitter.useRuntime("nish_realpath")}(${stringArgs(emitter, expr)})`
@@ -1378,10 +1373,6 @@ export const identifierBuiltinCalleesNamed = (
   }
   if (name === "readFileSync") {
     out.push("nish_read_file")
-    return out
-  }
-  if (name === "readFileSyncOrNull") {
-    out.push("nish_read_file_or_null")
     return out
   }
   if (name === "writeFileSync") {

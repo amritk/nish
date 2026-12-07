@@ -1,1 +1,1 @@
-export const exists = (path: string): boolean => readFileSyncOrNull(path) !== null;
+export const exists = (path: string): boolean => readFileSync(path).isOk();

@@ -442,9 +442,9 @@ function EmittedModule.constructor(this: EmittedModule, stem: string, ir: string
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function hasFile(path: string): boolean -> @hasFile
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
-  calls: nish_arena_mark nish_arena_release nish_read_file_or_null
+  calls: nish_arena_mark nish_arena_release nish_read_file
   stackSites=0 stackLocals=0
   local +0:9 _a: i64 (const)
 function isRetentionCode(code: string): boolean -> @isRetentionCode
@@ -618,105 +618,106 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: name packageOverride path
-  calls: CheckContext.errorAtSpecifier Checker.constructor Checker.declareNames Compilation.discover Compilation.hostModules Compilation.identityOf Compilation.libraryRoot Compilation.manifestDirAbove Compilation.markDependency Compilation.packageOf Compilation.resolveSpecifier Compilation.twinMismatchOf Compilation.tzdataText Compilation.tzdataWaits DiagnosticSink.add DiagnosticSink.count DiagnosticSink.report DiagnosticSink.reportFix ModuleUnit.constructor Parser.constructor Parser.parseSourceFile SourceFile.constructor StringMap.get StringMap.has StringMap.set StringSet.has buildsPageModule dataModelRefusal dirname dropRefused fsSpecifierFix hostModuleText hostSignatureProblems isBuiltinSpecifier isFreestandingWasmBuild isStdModule isWasmBuild liftDefaults liftScript markHostFunctions nish_alloc_struct nish_arena_release nish_array_grow nish_getenv nish_panic_overflow nish_read_file_or_null nish_str_at nish_str_concat nish_str_eq normalizePath packageDirOf recordOverloads relativePath stdModuleNames threadsModuleName validate
+  calls: CheckContext.errorAtSpecifier Checker.constructor Checker.declareNames Compilation.discover Compilation.hostModules Compilation.identityOf Compilation.libraryRoot Compilation.manifestDirAbove Compilation.markDependency Compilation.packageOf Compilation.resolveSpecifier Compilation.twinMismatchOf Compilation.tzdataText Compilation.tzdataWaits DiagnosticSink.add DiagnosticSink.count DiagnosticSink.report DiagnosticSink.reportFix ModuleUnit.constructor Parser.constructor Parser.parseSourceFile SourceFile.constructor StringMap.get StringMap.has StringMap.set StringSet.has buildsPageModule dataModelRefusal dirname dropRefused fsSpecifierFix hostModuleText hostSignatureProblems isBuiltinSpecifier isFreestandingWasmBuild isStdModule isWasmBuild liftDefaults liftScript markHostFunctions nish_alloc_struct nish_arena_release nish_array_grow nish_getenv nish_panic_overflow nish_read_file nish_str_at nish_str_concat nish_str_eq normalizePath packageDirOf recordOverloads relativePath stdModuleNames threadsModuleName validate
   pointer this: size=288 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.tzdataText#0 Compilation.manifestDirAbove#0 Compilation.packageOf#0 Compilation.markDependency#0 Compilation.libraryRoot#0 Compilation.hostModules#0 Compilation.resolveSpecifier#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.tzdataWaits#0 Compilation.discover#0 Compilation.twinMismatchOf#0
   stackSites=1 stackLocals=1
   local -11:11 identity: string (const)
   callee -11:22 Compilation.identityOf -> @Compilation.identityOf
   local -10:11 at: i32 (const)
   callee -10:16 StringMap.get -> @StringMap.get
-  local -6:11 text: string | null (const)
-  local +3:11 host: boolean (const)
-  callee +3:18 StringSet.has -> @StringSet.has
-  local +4:11 read: HostText | null (const)
-  callee +4:42 hostModuleText -> @hostModuleText
-  local +5:11 source: SourceFile (const)
-  callee +5:20 new SourceFile -> @SourceFile.constructor
-  callee +5:57 Compilation.tzdataText -> @Compilation.tzdataText
-  local +6:11 isEntry: boolean (const)
-  callee +8:29 packageDirOf -> @packageDirOf
-  local +9:13 manifest: string | null (const)
-  callee +9:24 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
-  callee +10:43 dirname -> @dirname
-  callee +10:51 normalizePath -> @normalizePath
-  local +14:11 packageName: string (const)
-  callee +14:72 Compilation.packageOf -> @Compilation.packageOf
-  callee +15:5 Compilation.markDependency -> @Compilation.markDependency
-  callee +17:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +21:11 modelRefusal: DataModelRefusal | null (const)
-  callee +21:26 dataModelRefusal -> @dataModelRefusal
-  callee +21:56 isWasmBuild -> @isWasmBuild
-  callee +23:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +26:11 parser: Parser (const)
-  callee +26:20 new Parser -> @Parser.constructor
-  local +27:11 file: Node (const)
-  callee +27:18 Parser.parseSourceFile -> @Parser.parseSourceFile
-  local +40:16 diagnostic: Diagnostic (const)
-  callee +41:7 DiagnosticSink.add -> @DiagnosticSink.add
-  local +46:9 refusals: HostRefusal[] (let)
-  local +50:18 refusal: HostRefusal (const)
-  callee +50:29 hostSignatureProblems -> @hostSignatureProblems
-  callee +53:7 dropRefused -> @dropRefused
-  callee +54:7 markHostFunctions -> @markHostFunctions
-  callee +59:7 liftScript -> @liftScript
-  local +62:11 lifted: DefaultWrappers (const)
-  callee +62:20 liftDefaults -> @liftDefaults
-  local +67:11 checker: Checker (const)
-  callee +67:21 new Checker -> @Checker.constructor
-  callee +78:24 isWasmBuild -> @isWasmBuild
-  callee +79:36 isFreestandingWasmBuild -> @isFreestandingWasmBuild
-  callee +80:30 buildsPageModule -> @buildsPageModule
-  callee +81:28 isStdModule -> @isStdModule
-  callee +81:40 Compilation.libraryRoot -> @Compilation.libraryRoot
-  callee +83:9 relativePath -> @relativePath
-  callee +101:5 recordOverloads -> @recordOverloads
-  local +102:11 unit: ModuleUnit (const)
-  callee +102:18 new ModuleUnit -> @ModuleUnit.constructor
-  callee +110:41 threadsModuleName -> @threadsModuleName
-  callee +113:5 StringMap.set -> @StringMap.set
-  callee +116:29 Compilation.hostModules -> @Compilation.hostModules
-  local +129:11 beforeValidation: i32 (const)
-  callee +129:30 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +130:5 validate -> @validate
-  local +131:11 failedValidation: boolean (const)
-  callee +131:30 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +132:54 DiagnosticSink.count -> @DiagnosticSink.count
-  local +142:11 beforeNames: i32 (const)
-  callee +142:25 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +143:5 Checker.declareNames -> @Checker.declareNames
-  callee +155:29 DiagnosticSink.count -> @DiagnosticSink.count
-  local +156:11 signaturesFailed: boolean (const)
-  local +157:11 dir: string (const)
-  callee +157:17 dirname -> @dirname
-  local +158:9 ok: boolean (let)
-  local +164:9 failedDecl: Node | null (let)
-  local +165:16 imp: ImportBinding (const)
-  callee +167:11 isBuiltinSpecifier -> @isBuiltinSpecifier
-  callee +170:11 StringMap.has -> @StringMap.has
-  local +177:13 found: ResolvedModule (const)
-  callee +177:21 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
-  local +181:15 fix: Edit[] (const)
-  callee +183:13 fsSpecifierFix -> @fsSpecifierFix
-  callee +186:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
-  callee +188:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +194:13 target: string (const)
-  local +195:11 missing: boolean (let)
-  local +198:15 _a: i64 (const)
-  callee +202:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  callee +205:91 stdModuleNames -> @stdModuleNames
-  callee +213:10 buildsPageModule -> @buildsPageModule
-  callee +215:9 StringSet.has -> @StringSet.has
-  callee +215:33 Compilation.identityOf -> @Compilation.identityOf
-  callee +217:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +230:13 targetIdentity: string (const)
-  callee +230:30 Compilation.identityOf -> @Compilation.identityOf
-  callee +233:11 Compilation.tzdataWaits -> @Compilation.tzdataWaits
-  callee +238:12 Compilation.discover -> @Compilation.discover
-  callee +243:9 StringMap.set -> @StringMap.set
-  callee +243:42 StringMap.get -> @StringMap.get
-  local +244:15 mismatch: string (const)
-  callee +244:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
-  callee +246:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local -6:11 loaded: Result<string, i32> (const)
+  local +3:11 text: string (const)
+  local +4:11 host: boolean (const)
+  callee +4:18 StringSet.has -> @StringSet.has
+  local +5:11 read: HostText | null (const)
+  callee +5:42 hostModuleText -> @hostModuleText
+  local +6:11 source: SourceFile (const)
+  callee +6:20 new SourceFile -> @SourceFile.constructor
+  callee +6:57 Compilation.tzdataText -> @Compilation.tzdataText
+  local +7:11 isEntry: boolean (const)
+  callee +9:29 packageDirOf -> @packageDirOf
+  local +10:13 manifest: string | null (const)
+  callee +10:24 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
+  callee +11:43 dirname -> @dirname
+  callee +11:51 normalizePath -> @normalizePath
+  local +15:11 packageName: string (const)
+  callee +15:72 Compilation.packageOf -> @Compilation.packageOf
+  callee +16:5 Compilation.markDependency -> @Compilation.markDependency
+  callee +18:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +22:11 modelRefusal: DataModelRefusal | null (const)
+  callee +22:26 dataModelRefusal -> @dataModelRefusal
+  callee +22:56 isWasmBuild -> @isWasmBuild
+  callee +24:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +27:11 parser: Parser (const)
+  callee +27:20 new Parser -> @Parser.constructor
+  local +28:11 file: Node (const)
+  callee +28:18 Parser.parseSourceFile -> @Parser.parseSourceFile
+  local +41:16 diagnostic: Diagnostic (const)
+  callee +42:7 DiagnosticSink.add -> @DiagnosticSink.add
+  local +47:9 refusals: HostRefusal[] (let)
+  local +51:18 refusal: HostRefusal (const)
+  callee +51:29 hostSignatureProblems -> @hostSignatureProblems
+  callee +54:7 dropRefused -> @dropRefused
+  callee +55:7 markHostFunctions -> @markHostFunctions
+  callee +60:7 liftScript -> @liftScript
+  local +63:11 lifted: DefaultWrappers (const)
+  callee +63:20 liftDefaults -> @liftDefaults
+  local +68:11 checker: Checker (const)
+  callee +68:21 new Checker -> @Checker.constructor
+  callee +79:24 isWasmBuild -> @isWasmBuild
+  callee +80:36 isFreestandingWasmBuild -> @isFreestandingWasmBuild
+  callee +81:30 buildsPageModule -> @buildsPageModule
+  callee +82:28 isStdModule -> @isStdModule
+  callee +82:40 Compilation.libraryRoot -> @Compilation.libraryRoot
+  callee +84:9 relativePath -> @relativePath
+  callee +102:5 recordOverloads -> @recordOverloads
+  local +103:11 unit: ModuleUnit (const)
+  callee +103:18 new ModuleUnit -> @ModuleUnit.constructor
+  callee +111:41 threadsModuleName -> @threadsModuleName
+  callee +114:5 StringMap.set -> @StringMap.set
+  callee +117:29 Compilation.hostModules -> @Compilation.hostModules
+  local +130:11 beforeValidation: i32 (const)
+  callee +130:30 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +131:5 validate -> @validate
+  local +132:11 failedValidation: boolean (const)
+  callee +132:30 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +133:54 DiagnosticSink.count -> @DiagnosticSink.count
+  local +143:11 beforeNames: i32 (const)
+  callee +143:25 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +144:5 Checker.declareNames -> @Checker.declareNames
+  callee +156:29 DiagnosticSink.count -> @DiagnosticSink.count
+  local +157:11 signaturesFailed: boolean (const)
+  local +158:11 dir: string (const)
+  callee +158:17 dirname -> @dirname
+  local +159:9 ok: boolean (let)
+  local +165:9 failedDecl: Node | null (let)
+  local +166:16 imp: ImportBinding (const)
+  callee +168:11 isBuiltinSpecifier -> @isBuiltinSpecifier
+  callee +171:11 StringMap.has -> @StringMap.has
+  local +178:13 found: ResolvedModule (const)
+  callee +178:21 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
+  local +182:15 fix: Edit[] (const)
+  callee +184:13 fsSpecifierFix -> @fsSpecifierFix
+  callee +187:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
+  callee +189:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +195:13 target: string (const)
+  local +196:11 missing: boolean (let)
+  local +199:15 _a: i64 (const)
+  callee +203:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee +206:91 stdModuleNames -> @stdModuleNames
+  callee +214:10 buildsPageModule -> @buildsPageModule
+  callee +216:9 StringSet.has -> @StringSet.has
+  callee +216:33 Compilation.identityOf -> @Compilation.identityOf
+  callee +218:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +231:13 targetIdentity: string (const)
+  callee +231:30 Compilation.identityOf -> @Compilation.identityOf
+  callee +234:11 Compilation.tzdataWaits -> @Compilation.tzdataWaits
+  callee +239:12 Compilation.discover -> @Compilation.discover
+  callee +244:9 StringMap.set -> @StringMap.set
+  callee +244:42 StringMap.get -> @StringMap.get
+  local +245:15 mismatch: string (const)
+  callee +245:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
+  callee +247:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
 function Compilation.tzdataSpecifier(this: Compilation, specifier: string): string -> @Compilation.tzdataSpecifier [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: specifier
@@ -740,22 +741,23 @@ function Compilation.tzdataWaits(this: Compilation, found: ResolvedModule, ident
   callee +0:73 StringMap.get -> @StringMap.get
 function Compilation.tzdataText(this: Compilation, name: string, path: string, text: string): string -> @Compilation.tzdataText [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_or_null
+  sharedWrite: via nish_read_file
   escaping: name path text
-  calls: Compilation.libraryRoot isStdModule nish_array_grow nish_read_file_or_null nish_str_concat nish_str_eq normalizePath tzdataTablesText
+  calls: Compilation.libraryRoot isStdModule nish_array_grow nish_read_file nish_str_concat nish_str_eq normalizePath tzdataTablesText
   pointer this: size=288 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.libraryRoot#0 Compilation.libraryRoot#0
   stackSites=1 stackLocals=1
   callee +0:8 isStdModule -> @isStdModule
   callee +0:20 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +4:11 zones: string | null (const)
-  callee +4:38 normalizePath -> @normalizePath
-  callee +4:55 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +8:11 sources: string[] (const)
-  local +9:16 unit: ModuleUnit (const)
-  callee +10:12 isStdModule -> @isStdModule
-  callee +10:24 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +14:11 tables: string | null (const)
-  callee +14:20 tzdataTablesText -> @tzdataTablesText
+  local +4:11 zonesRead: Result<string, i32> (const)
+  callee +4:36 normalizePath -> @normalizePath
+  callee +4:53 Compilation.libraryRoot -> @Compilation.libraryRoot
+  local +8:11 zones: string (const)
+  local +9:11 sources: string[] (const)
+  local +10:16 unit: ModuleUnit (const)
+  callee +11:12 isStdModule -> @isStdModule
+  callee +11:24 Compilation.libraryRoot -> @Compilation.libraryRoot
+  local +15:11 tables: string | null (const)
+  callee +15:20 tzdataTablesText -> @tzdataTablesText
 function Compilation.tzdataSettle(this: Compilation): boolean -> @Compilation.tzdataSettle [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -784,7 +786,7 @@ function Compilation.twinMismatchOf(this: Compilation, picked: string): string -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: picked
-  calls: StringMap.get StringSet.add StringSet.has isWasmBuild nish_panic_index nish_read_file_or_null nish_str_concat twinMismatch
+  calls: StringMap.get StringSet.add StringSet.has isWasmBuild nish_panic_index nish_read_file nish_str_concat twinMismatch
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
@@ -796,8 +798,8 @@ function Compilation.twinMismatchOf(this: Compilation, picked: string): string -
   callee +6:18 isWasmBuild -> @isWasmBuild
   local +7:11 nativePath: string (const)
   local +8:11 twinPath: string (const)
-  local +9:11 nativeText: string | null (const)
-  local +10:11 twinText: string | null (const)
+  local +9:11 nativeRead: Result<string, i32> (const)
+  local +10:11 twinRead: Result<string, i32> (const)
   local +14:11 detail: string (const)
   callee +14:20 twinMismatch -> @twinMismatch
 function Compilation.resolveSpecifier(this: Compilation, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveSpecifier [exported method]
@@ -843,7 +845,7 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:7
   escaping: dir specifier
-  calls: Compilation.compatCeiling Compilation.findPackageDir Compilation.identityOf Compilation.recordTwin PackageCopy.constructor StringMap.get StringMap.set columnOf describeVersion isWasmBuild joinPath lineOf manifestEngineCheck manifestEngineRange manifestMalformedAt manifestVersion nishExportEntry nish_alloc_struct nish_array_grow nish_panic_index nish_read_file_or_null nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 packageConditionFor parseBareSpecifier relativePath resolvePath
+  calls: Compilation.compatCeiling Compilation.findPackageDir Compilation.identityOf Compilation.recordTwin PackageCopy.constructor StringMap.get StringMap.set columnOf describeVersion isWasmBuild joinPath lineOf manifestEngineCheck manifestEngineRange manifestMalformedAt manifestVersion nishExportEntry nish_alloc_struct nish_array_grow nish_panic_index nish_read_file nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 packageConditionFor parseBareSpecifier relativePath resolvePath
   pointer this: size=288 writesThrough=false captured=false passedTo=Compilation.findPackageDir#0 Compilation.identityOf#0 Compilation.compatCeiling#0 Compilation.recordTwin#0
   stackSites=3 stackLocals=0
   local -44:11 failed: ResolvedModule (const)
@@ -858,9 +860,9 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   callee -19:58 relativePath -> @relativePath
   local -17:11 manifestPath: string (const)
   callee -17:26 joinPath -> @joinPath
-  local -16:11 manifest: string | null (const)
-  local -15:11 mode: string (const)
-  local -14:11 otherMode: string (const)
+  local -16:11 mode: string (const)
+  local -15:11 otherMode: string (const)
+  local -10:11 manifest: Result<string, i32> (const)
   local -9:11 text: string (const)
   local -4:11 version: string (const)
   callee -4:21 manifestVersion -> @manifestVersion
@@ -884,7 +886,7 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   callee +29:7 packageConditionFor -> @packageConditionFor
   callee +31:7 packageConditionFor -> @packageConditionFor
   local +45:13 brokenAt: i32 (const)
-  callee +45:49 manifestMalformedAt -> @manifestMalformedAt
+  callee +45:48 manifestMalformedAt -> @manifestMalformedAt
   callee +47:96 lineOf -> @lineOf
   callee +47:122 columnOf -> @columnOf
   callee +51:127 packageConditionFor -> @packageConditionFor
@@ -903,9 +905,9 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   local +97:11 resolved: ResolvedModule (const)
 function Compilation.findPackageDir(this: Compilation, from: string, name: string): string | null -> @Compilation.findPackageDir [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_or_null
+  sharedWrite: via nish_read_file
   escaping: from name
-  calls: basename joinPath nish_read_file_or_null nish_str_eq normalizePath parentDirectory
+  calls: basename joinPath nish_read_file nish_str_eq normalizePath parentDirectory
   pointer this: size=288 writesThrough=false captured=false
   stackSites=2 stackLocals=0
   local +0:9 dir: string (let)
@@ -915,7 +917,7 @@ function Compilation.findPackageDir(this: Compilation, from: string, name: strin
   callee +5:11 basename -> @basename
   local +6:15 candidate: string (const)
   callee +6:27 joinPath -> @joinPath
-  callee +7:32 joinPath -> @joinPath
+  callee +7:26 joinPath -> @joinPath
   local +11:13 parent: string (const)
   callee +11:22 parentDirectory -> @parentDirectory
 function Compilation.markHostDescribed(this: Compilation): void -> @Compilation.markHostDescribed [exported method]
@@ -1129,7 +1131,7 @@ function Compilation.reportHostRefusals(this: Compilation): void -> @Compilation
 function Compilation.hostModules(this: Compilation): StringSet -> @Compilation.hostModules [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: +0:7
-  calls: Compilation.identityOf Compilation.rootManifest DiagnosticSink.report StringSet.add StringSet.constructor dirname joinPath manifestHost manifestNish nish_alloc_struct nish_panic_index nish_read_file_or_null nish_str_concat
+  calls: Compilation.identityOf Compilation.rootManifest DiagnosticSink.report StringSet.add StringSet.constructor dirname joinPath manifestHost manifestNish nish_alloc_struct nish_panic_index nish_read_file nish_str_concat
   pointer this: size=288 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.rootManifest#0 Compilation.identityOf#0
   stackSites=1 stackLocals=0
   local -16:11 out: StringSet (const)
@@ -1175,17 +1177,17 @@ function Compilation.settleDialect(this: Compilation, entryPath: string): void -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: entryPath
-  calls: Compilation.compatAsked Compilation.manifestDirAbove joinPath manifestCompat manifestNish nish_read_file_or_null
+  calls: Compilation.compatAsked Compilation.manifestDirAbove joinPath manifestCompat manifestNish nish_read_file
   pointer this: size=288 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.compatAsked#0
   stackSites=1 stackLocals=0
   local +2:13 dir: string | null (const)
   callee +2:19 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
-  local +3:13 text: string | null (const)
-  callee +3:76 joinPath -> @joinPath
-  local +5:15 nish: NishManifest (const)
-  callee +5:22 manifestNish -> @manifestNish
-  callee +8:38 Compilation.compatAsked -> @Compilation.compatAsked
-  callee +8:55 manifestCompat -> @manifestCompat
+  local +4:15 read: Result<string, i32> (const)
+  callee +4:35 joinPath -> @joinPath
+  local +6:17 nish: NishManifest (const)
+  callee +6:24 manifestNish -> @manifestNish
+  callee +9:40 Compilation.compatAsked -> @Compilation.compatAsked
+  callee +9:57 manifestCompat -> @manifestCompat
 function Compilation.compatAsked(this: Compilation, asked: ManifestCompat): string[] -> @Compilation.compatAsked [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: compatFeatureNames compatHasFeature nish_array_grow
@@ -1217,7 +1219,7 @@ function Compilation.readCompat(this: Compilation, source: SourceFile | null, ni
 function Compilation.rootManifest(this: Compilation): SourceFile | null -> @Compilation.rootManifest [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.manifestDirAbove
-  calls: Compilation.entry Compilation.manifestDirAbove SourceFile.constructor joinPath nish_alloc_struct nish_read_file_or_null
+  calls: Compilation.entry Compilation.manifestDirAbove SourceFile.constructor joinPath nish_alloc_struct nish_read_file
   pointer this: size=288 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.entry#0
   stackSites=1 stackLocals=0
   local +0:11 dir: string | null (const)
@@ -1225,8 +1227,8 @@ function Compilation.rootManifest(this: Compilation): SourceFile | null -> @Comp
   callee +0:39 Compilation.entry -> @Compilation.entry
   local +4:11 manifestPath: string (const)
   callee +4:26 joinPath -> @joinPath
-  local +5:11 text: string | null (const)
-  callee +6:35 new SourceFile -> @SourceFile.constructor
+  local +5:11 read: Result<string, i32> (const)
+  callee +6:34 new SourceFile -> @SourceFile.constructor
 function Compilation.readRootNish(this: Compilation, source: SourceFile | null): NishManifest | null -> @Compilation.readRootNish [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
@@ -1574,7 +1576,7 @@ function Compilation.reportNarrowGrant(this: Compilation, source: SourceFile, si
 function Compilation.checkCapabilityLock(this: Compilation): void -> @Compilation.checkCapabilityLock [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Compilation.analyze Compilation.entry Compilation.manifestDirAbove Compilation.reportArgumentGrowth Compilation.reportLockGrowth Compilation.widenedArguments DiagnosticSink.report SourceFile.constructor capabilityLockName capabilityLockText dependencyMasks dependencyPackages dependencyWitness dirname functionIndex joinPath nish_alloc_struct nish_array_grow nish_panic_index nish_read_file_or_null nish_str_concat nish_str_eq normalizePath readCapabilityLock
+  calls: Compilation.analyze Compilation.entry Compilation.manifestDirAbove Compilation.reportArgumentGrowth Compilation.reportLockGrowth Compilation.widenedArguments DiagnosticSink.report SourceFile.constructor capabilityLockName capabilityLockText dependencyMasks dependencyPackages dependencyWitness dirname functionIndex joinPath nish_alloc_struct nish_array_grow nish_panic_index nish_read_file nish_str_concat nish_str_eq normalizePath readCapabilityLock
   pointer this: size=288 writesThrough=true captured=false passedTo=Compilation.entry#0 Compilation.manifestDirAbove#0 dependencyPackages#0 Compilation.analyze#0 functionIndex#0 Compilation.widenedArguments#0 Compilation.reportArgumentGrowth#0 Compilation.reportLockGrowth#0
   stackSites=5 stackLocals=4
   local -3:11 entryPath: string (const)
@@ -1586,43 +1588,44 @@ function Compilation.checkCapabilityLock(this: Compilation): void -> @Compilatio
   callee -1:62 normalizePath -> @normalizePath
   callee +0:31 joinPath -> @joinPath
   callee +0:46 capabilityLockName -> @capabilityLockName
-  local +1:11 text: string | null (const)
-  local +7:11 reach: DependencyReach (const)
-  callee +7:19 dependencyPackages -> @dependencyPackages
-  local +8:11 facts: FactsTable (const)
-  callee +8:19 Compilation.analyze -> @Compilation.analyze
-  local +9:11 index: FunctionIndex (const)
-  callee +9:19 functionIndex -> @functionIndex
-  callee +10:5 dependencyMasks -> @dependencyMasks
-  local +12:13 scoped: i32[] (const)
-  local +13:13 argRows: i32[] (const)
-  local +14:13 argTexts: string[] (const)
-  local +15:11 q: i32 (let)
-  local +17:15 g: i32 (const)
-  local +19:13 j: i32 (let)
-  callee +29:33 capabilityLockText -> @capabilityLockText
-  local +32:11 source: SourceFile (const)
-  callee +32:20 new SourceFile -> @SourceFile.constructor
-  local +33:11 lock: CapabilityLock (const)
-  callee +33:18 readCapabilityLock -> @readCapabilityLock
-  callee +35:7 DiagnosticSink.report -> @DiagnosticSink.report
-  local +43:9 p: i32 (let)
-  local +45:13 name: string (const)
-  local +46:13 row: i32 (const)
-  local +47:13 recorded: i32 (const)
-  local +48:13 grown: i32 (const)
-  local +49:13 g: i32 (const)
-  local +50:11 c: i32 (let)
-  local +52:15 widened: string (const)
-  callee +57:15 Compilation.widenedArguments -> @Compilation.widenedArguments
-  local +60:17 chain: WitnessHop[] (const)
-  callee +60:25 dependencyWitness -> @dependencyWitness
-  local +61:17 at: SourceFile | null (const)
-  local +62:17 site: Node | null (const)
-  local +64:19 hops: string[] (const)
-  local +65:24 hop: WitnessHop (const)
-  callee +69:15 Compilation.reportArgumentGrowth -> @Compilation.reportArgumentGrowth
-  callee +71:15 Compilation.reportLockGrowth -> @Compilation.reportLockGrowth
+  local +1:9 text: string | null (let)
+  local +3:13 stored: Result<string, i32> (const)
+  local +9:11 reach: DependencyReach (const)
+  callee +9:19 dependencyPackages -> @dependencyPackages
+  local +10:11 facts: FactsTable (const)
+  callee +10:19 Compilation.analyze -> @Compilation.analyze
+  local +11:11 index: FunctionIndex (const)
+  callee +11:19 functionIndex -> @functionIndex
+  callee +12:5 dependencyMasks -> @dependencyMasks
+  local +14:13 scoped: i32[] (const)
+  local +15:13 argRows: i32[] (const)
+  local +16:13 argTexts: string[] (const)
+  local +17:11 q: i32 (let)
+  local +19:15 g: i32 (const)
+  local +21:13 j: i32 (let)
+  callee +31:33 capabilityLockText -> @capabilityLockText
+  local +34:11 source: SourceFile (const)
+  callee +34:20 new SourceFile -> @SourceFile.constructor
+  local +35:11 lock: CapabilityLock (const)
+  callee +35:18 readCapabilityLock -> @readCapabilityLock
+  callee +37:7 DiagnosticSink.report -> @DiagnosticSink.report
+  local +45:9 p: i32 (let)
+  local +47:13 name: string (const)
+  local +48:13 row: i32 (const)
+  local +49:13 recorded: i32 (const)
+  local +50:13 grown: i32 (const)
+  local +51:13 g: i32 (const)
+  local +52:11 c: i32 (let)
+  local +54:15 widened: string (const)
+  callee +59:15 Compilation.widenedArguments -> @Compilation.widenedArguments
+  local +62:17 chain: WitnessHop[] (const)
+  callee +62:25 dependencyWitness -> @dependencyWitness
+  local +63:17 at: SourceFile | null (const)
+  local +64:17 site: Node | null (const)
+  local +66:19 hops: string[] (const)
+  local +67:24 hop: WitnessHop (const)
+  callee +71:15 Compilation.reportArgumentGrowth -> @Compilation.reportArgumentGrowth
+  callee +73:15 Compilation.reportLockGrowth -> @Compilation.reportLockGrowth
 function Compilation.widenedArguments(this: Compilation, lock: CapabilityLock, row: i32, g: i32, c: i32): string -> @Compilation.widenedArguments [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: c g row
@@ -1682,16 +1685,16 @@ function Compilation.refusedBy(this: Compilation, c: i32): string -> @Compilatio
   callee +8:27 capabilityNames -> @capabilityNames
 function Compilation.manifestDirAbove(this: Compilation, path: string): string | null -> @Compilation.manifestDirAbove [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_or_null
+  sharedWrite: via nish_read_file
   escaping: path
-  calls: Compilation.identityOf dirname joinPath nish_read_file_or_null nish_str_eq normalizePath parentDirectory
+  calls: Compilation.identityOf dirname joinPath nish_read_file nish_str_eq normalizePath parentDirectory
   pointer this: size=288 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.identityOf#0
   stackSites=1 stackLocals=0
   local +0:9 dir: string (let)
   callee +0:15 dirname -> @dirname
   callee +0:23 normalizePath -> @normalizePath
   local +1:9 steps: i32 (let)
-  callee +3:30 joinPath -> @joinPath
+  callee +3:24 joinPath -> @joinPath
   local +6:13 parent: string (const)
   callee +6:22 parentDirectory -> @parentDirectory
   callee +7:34 Compilation.identityOf -> @Compilation.identityOf
@@ -2711,7 +2714,7 @@ function passedOnlyTo(f: FunctionFacts | null, name: string): string -> @passedO
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: FunctionFacts.pointerParam StringSet.has nish_panic_index nish_panic_overflow nish_str_eq
-  pointer f: size=472 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
+  pointer f: size=480 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
   stackSites=0 stackLocals=0
   callee +0:21 StringSet.has -> @StringSet.has
   callee +0:49 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
