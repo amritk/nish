@@ -535,8 +535,9 @@ export const main = (): i32 => {
   On a loop whose only other descriptor is `signalFd()`, a signal ends the
   batch within 10 ms, unless `signalFd()` was closed; then it waits as any
   other descriptor does.
-- With no ring listener, with a `minEvents` of 1 or a `maxWaitMs` of 0, and
-  on macOS, it is `pollWait`.
+- With no ring listener, or with a `minEvents` of 1 or a `maxWaitMs` of 0,
+  it is `pollWait`. On macOS the code makes it `pollWait` too, but no test
+  has run there: the project's macOS network CI job is off.
 - The runtime fills a batch from at most 64 events, so a `minEvents` above
   64 waits as 64 does. A process with two or more open ring listeners does
   not batch: each call answers as `pollWait` would.

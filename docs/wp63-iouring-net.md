@@ -448,7 +448,10 @@ bit, and falls back to descriptors, silently and for the whole process, when
 any of these holds:
 
 - the platform is not Linux. macOS keeps kqueue and wasi has no sockets, so
-  the bit is accepted and does nothing;
+  the bit is accepted and does nothing. There `pollWaitBatch` is `pollWait`
+  by its code, but no CI run has executed that branch, since the
+  `runtime-net (macos-latest)` job is `if: false` (NURING-68, decided,
+  untested);
 - `io_uring_setup` answers `-ENOSYS`, or the kernel lacks a flag in §2. That
   shows as `-EINVAL` from setup, or as a missing feature bit;
 - `io_uring_setup` answers `-EPERM`. That is `kernel.io_uring_disabled` set

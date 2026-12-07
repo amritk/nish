@@ -2583,7 +2583,8 @@ without timed waits, and a set of several rings once idle, check `minEvents` onc
 `maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
 wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
 The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
-listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
+listener answers as `pollWait` does; so does Darwin by its code, which no CI run has executed
+(the macOS network job is off). A descriptor that becomes ready during the
 second wait, `signalFd()` included, is left to the next call, which takes it at once but waits
 its own window if its batch is short, so a loop of these calls reports it up to twice
 `maxWaitMs` after it came. `minEvents` of 1 or
@@ -2653,9 +2654,10 @@ wait starts only once an event is in. Where the ring cannot wait with a timeout 
 without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
 rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
 short window there costs up to a millisecond a slice. The batch counts the slots and listeners
-of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
-does. A descriptor that becomes ready during the second wait, `signalFd()` included, is left
-to the next call, which takes it at once but waits its own window if its batch is short, so a
+of a `NET_LISTEN_RING` listener; a loop with no ring listener answers as `pollWait` does, and
+so does Darwin by its code, which no CI run has executed (the macOS network job is off). A
+descriptor that becomes ready during the second wait, `signalFd()` included, is left to the
+next call, which takes it at once but waits its own window if its batch is short, so a
 loop of these calls reports it up to twice `maxWaitUs` after it came (each window rounded up to
 the millisecond in the slices). `minEvents` of 1 or
 less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a

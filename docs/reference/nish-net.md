@@ -1012,7 +1012,8 @@ window shorter than a millisecond costs one enter and no sleep when work
 is already queued. Where the ring cannot wait with a timeout, the window
 is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds.
 An idle loop is not woken every `maxWaitUs`. A loop with no ring
-listener, and Darwin, answer as `pollWait` does.
+listener answers as `pollWait` does, and so does Darwin by its code,
+which no CI run has executed (the macOS network job is off).
 
 ```ts
 const pollWaitBatchUs: (

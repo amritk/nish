@@ -589,7 +589,8 @@ the record that found it. The notes below the table name each such finding.
     `pollWaitBatch` loop that hears an ordinary descriptor or a signal up to
     twice `maxWaitMs` after it came, is open, its bound pinned: open +1 Low.
     NURING-67 (Low), the 64-event cap on one batch, is decided and moves no
-    count.
+    count. NURING-68 (Low), `pollWaitBatch`'s Darwin branch, never run in CI,
+    is decided, untested, and moves no count.
 39. SHA3-3 (Low), the sponge left unwiped, a gate on passing it a secret;
     SHA3-6 (Low), a one-shot's output allocated at the caller's length; and
     SHA3-4 and SHA3-5 (Low), the f64 absorb path for an array over 2^31 − 1
