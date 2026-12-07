@@ -467,17 +467,17 @@ function EscapeAnalysis.visitCall(this: EscapeAnalysis, call: Node): void -> @Es
   callee +64:23 builtinNameOf -> @builtinNameOf
   callee +65:11 isAllocatingBuiltin -> @isAllocatingBuiltin
   callee +66:25 new Site -> @Site.constructor
-  callee +80:9 TypeTable.isResult -> @TypeTable.isResult
-  callee +82:25 new Site -> @Site.constructor
-  callee +88:11 isSpawnPipedArity -> @isSpawnPipedArity
-  local +89:20 k: i32 (const)
-  local +96:11 name: string (const)
-  callee +96:18 dottedName -> @dottedName
-  callee +99:46 TypeTable.isResult -> @TypeTable.isResult
-  callee +100:23 new Site -> @Site.constructor
-  local +104:13 args: Node (const)
-  local +105:13 type: i32 (const)
-  callee +106:24 isNumeric -> @isNumeric
+  callee +81:9 TypeTable.isResult -> @TypeTable.isResult
+  callee +83:25 new Site -> @Site.constructor
+  callee +89:11 isSpawnPipedArity -> @isSpawnPipedArity
+  local +90:20 k: i32 (const)
+  local +97:11 name: string (const)
+  callee +97:18 dottedName -> @dottedName
+  callee +100:46 TypeTable.isResult -> @TypeTable.isResult
+  callee +101:23 new Site -> @Site.constructor
+  local +105:13 args: Node (const)
+  local +106:13 type: i32 (const)
+  callee +107:24 isNumeric -> @isNumeric
 function EscapeAnalysis.isPointerResult(this: EscapeAnalysis, type: i32): boolean -> @EscapeAnalysis.isPointerResult [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type

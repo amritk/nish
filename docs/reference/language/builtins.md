@@ -2238,7 +2238,7 @@ a NUL in it, `Err(20)` for a plain file as a parent. A `wasm32` build refuses
 both, as it refuses their twins. Under `--emit-ts` the Node host answers the
 same numbers.
 
-- *Tests:* `io_fd_bridges`; `reject_fd_bridge_result_discarded`.
+- *Tests:* `io_fd_bridges`; `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`.
 
 The ones that answer an `i32` answer the platform's errno values,
 untranslated, and the same numbers under Node; the ones shown here are

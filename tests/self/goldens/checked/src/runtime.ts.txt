@@ -145,7 +145,7 @@ function RuntimeTable.build(this: RuntimeTable): void -> @RuntimeTable.build [ex
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RuntimeTable.addWrites
   calls: RuntimeFunction.constructor RuntimeTable.add RuntimeTable.addWrites RuntimeTable.buildIntrinsics attrs1 attrs2 attrs3 mayNotReturn nish_alloc_struct nish_str_concat plain
-  pointer this: size=16 writesThrough=false captured=false passedTo=RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.buildIntrinsics#0
+  pointer this: size=16 writesThrough=false captured=false passedTo=RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.addWrites#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.add#0 RuntimeTable.buildIntrinsics#0
   stackSites=2 stackLocals=0
   local +0:11 grow: RuntimeFunction (const)
   callee +0:18 new RuntimeFunction -> @RuntimeFunction.constructor
@@ -364,178 +364,176 @@ function RuntimeTable.build(this: RuntimeTable): void -> @RuntimeTable.build [ex
   callee +705:7 plain -> @plain
   callee +714:5 RuntimeTable.add -> @RuntimeTable.add
   callee +714:14 plain -> @plain
-  callee +721:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +721:14 plain -> @plain
-  callee +722:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +722:14 plain -> @plain
-  callee +723:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +724:7 plain -> @plain
-  callee +728:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +728:14 plain -> @plain
+  callee +717:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +718:7 plain -> @plain
   callee +730:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +731:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +734:9 attrs1 -> @attrs1
+  callee +730:14 plain -> @plain
+  callee +733:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +734:7 plain -> @plain
+  callee +740:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +740:14 plain -> @plain
+  callee +741:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +742:7 plain -> @plain
+  callee +746:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +746:14 plain -> @plain
   callee +748:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +749:7 mayNotReturn -> @mayNotReturn
-  callee +755:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +756:7 mayNotReturn -> @mayNotReturn
-  callee +758:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +758:14 plain -> @plain
-  callee +759:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +760:7 plain -> @plain
+  callee +749:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +752:9 attrs1 -> @attrs1
   callee +766:5 RuntimeTable.add -> @RuntimeTable.add
   callee +767:7 mayNotReturn -> @mayNotReturn
   callee +773:5 RuntimeTable.add -> @RuntimeTable.add
   callee +774:7 mayNotReturn -> @mayNotReturn
-  callee +790:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +791:7 plain -> @plain
-  callee +797:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +798:7 plain -> @plain
-  callee +800:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +801:7 plain -> @plain
-  callee +807:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +808:7 plain -> @plain
-  callee +814:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +815:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +818:9 attrs1 -> @attrs1
-  callee +822:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +823:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +826:9 attrs1 -> @attrs1
-  callee +830:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +831:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +834:9 attrs1 -> @attrs1
-  callee +839:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +840:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +843:9 attrs1 -> @attrs1
-  callee +847:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +848:7 plain -> @plain
-  callee +855:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +856:7 plain -> @plain
+  callee +776:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +776:14 plain -> @plain
+  callee +777:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +778:7 plain -> @plain
+  callee +784:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +785:7 mayNotReturn -> @mayNotReturn
+  callee +791:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +792:7 mayNotReturn -> @mayNotReturn
+  callee +808:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +809:7 plain -> @plain
+  callee +815:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +816:7 plain -> @plain
+  callee +818:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +819:7 plain -> @plain
+  callee +825:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +826:7 plain -> @plain
+  callee +832:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +833:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +836:9 attrs1 -> @attrs1
+  callee +840:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +841:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +844:9 attrs1 -> @attrs1
+  callee +848:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +849:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +852:9 attrs1 -> @attrs1
+  callee +857:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +858:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +861:9 attrs1 -> @attrs1
   callee +865:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +865:14 plain -> @plain
-  callee +866:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +867:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +870:9 attrs1 -> @attrs1
-  callee +878:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +879:7 plain -> @plain
-  callee +881:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +882:7 plain -> @plain
-  callee +889:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +890:7 plain -> @plain
+  callee +866:7 plain -> @plain
+  callee +873:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +874:7 plain -> @plain
+  callee +883:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +883:14 plain -> @plain
+  callee +884:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +885:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +888:9 attrs1 -> @attrs1
   callee +896:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +897:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +900:9 attrs1 -> @attrs1
-  callee +904:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +905:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +908:9 attrs1 -> @attrs1
-  callee +915:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +916:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +919:9 attrs1 -> @attrs1
-  callee +923:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +924:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +927:9 attrs1 -> @attrs1
-  callee +937:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +937:14 plain -> @plain
+  callee +897:7 plain -> @plain
+  callee +899:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +900:7 plain -> @plain
+  callee +907:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +908:7 plain -> @plain
+  callee +914:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +915:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +918:9 attrs1 -> @attrs1
+  callee +922:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +923:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +926:9 attrs1 -> @attrs1
+  callee +933:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +934:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +937:9 attrs1 -> @attrs1
   callee +941:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +941:14 plain -> @plain
-  callee +942:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +943:7 plain -> @plain
-  callee +949:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +950:7 plain -> @plain
-  callee +956:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +957:7 plain -> @plain
-  callee +963:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +964:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +967:9 attrs1 -> @attrs1
-  callee +973:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +974:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +977:9 attrs1 -> @attrs1
-  callee +982:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +983:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +986:9 attrs1 -> @attrs1
-  callee +993:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +994:7 plain -> @plain
+  callee +942:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +945:9 attrs1 -> @attrs1
+  callee +955:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +955:14 plain -> @plain
+  callee +959:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +959:14 plain -> @plain
+  callee +960:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +961:7 plain -> @plain
+  callee +967:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +968:7 plain -> @plain
+  callee +974:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +975:7 plain -> @plain
+  callee +981:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +982:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +985:9 attrs1 -> @attrs1
+  callee +991:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +992:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +995:9 attrs1 -> @attrs1
   callee +1000:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1001:7 plain -> @plain
-  callee +1007:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1007:14 plain -> @plain
-  callee +1008:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1009:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1012:9 attrs1 -> @attrs1
-  callee +1016:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1017:7 plain -> @plain
+  callee +1001:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1004:9 attrs1 -> @attrs1
+  callee +1011:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1012:7 plain -> @plain
+  callee +1018:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1019:7 plain -> @plain
+  callee +1025:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1025:14 plain -> @plain
   callee +1026:5 RuntimeTable.add -> @RuntimeTable.add
   callee +1027:7 new RuntimeFunction -> @RuntimeFunction.constructor
   callee +1030:9 attrs1 -> @attrs1
   callee +1034:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1035:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1038:9 attrs1 -> @attrs1
-  callee +1042:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1043:7 plain -> @plain
-  callee +1056:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1057:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1060:9 attrs3 -> @attrs3
-  callee +1064:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1065:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1068:9 attrs3 -> @attrs3
-  callee +1077:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1079:7 plain -> @plain
-  callee +1090:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1092:7 mayNotReturn -> @mayNotReturn
-  local +1101:11 panic: RuntimeFunction (const)
-  callee +1101:19 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1104:7 attrs3 -> @attrs3
+  callee +1035:7 plain -> @plain
+  callee +1044:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1045:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1048:9 attrs1 -> @attrs1
+  callee +1052:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1053:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1056:9 attrs1 -> @attrs1
+  callee +1060:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1061:7 plain -> @plain
+  callee +1074:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1075:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1078:9 attrs3 -> @attrs3
+  callee +1082:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1083:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1086:9 attrs3 -> @attrs3
+  callee +1095:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1097:7 plain -> @plain
   callee +1108:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  local +1113:11 panicChain: RuntimeFunction (const)
-  callee +1113:24 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1116:7 attrs3 -> @attrs3
-  callee +1120:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  local +1122:11 panicIndex: RuntimeFunction (const)
-  callee +1122:24 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1125:7 attrs3 -> @attrs3
-  callee +1129:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  local +1134:11 panicSlice: RuntimeFunction (const)
-  callee +1134:24 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1137:7 attrs3 -> @attrs3
-  callee +1141:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  local +1143:11 panicDiv: RuntimeFunction (const)
-  callee +1143:22 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1146:7 attrs3 -> @attrs3
-  callee +1150:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  local +1162:11 panicOverflow: RuntimeFunction (const)
-  callee +1162:27 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1165:7 attrs3 -> @attrs3
-  callee +1169:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1176:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1177:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1180:9 attrs1 -> @attrs1
-  callee +1189:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1190:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1193:9 attrs1 -> @attrs1
-  callee +1197:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1198:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1201:9 attrs1 -> @attrs1
-  callee +1208:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1209:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1212:9 attrs1 -> @attrs1
-  callee +1222:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1224:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1227:9 attrs1 -> @attrs1
-  callee +1238:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1240:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1243:9 attrs1 -> @attrs1
-  callee +1247:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1249:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1252:9 attrs1 -> @attrs1
+  callee +1110:7 mayNotReturn -> @mayNotReturn
+  local +1119:11 panic: RuntimeFunction (const)
+  callee +1119:19 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1122:7 attrs3 -> @attrs3
+  callee +1126:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  local +1131:11 panicChain: RuntimeFunction (const)
+  callee +1131:24 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1134:7 attrs3 -> @attrs3
+  callee +1138:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  local +1140:11 panicIndex: RuntimeFunction (const)
+  callee +1140:24 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1143:7 attrs3 -> @attrs3
+  callee +1147:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  local +1152:11 panicSlice: RuntimeFunction (const)
+  callee +1152:24 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1155:7 attrs3 -> @attrs3
+  callee +1159:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  local +1161:11 panicDiv: RuntimeFunction (const)
+  callee +1161:22 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1164:7 attrs3 -> @attrs3
+  callee +1168:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  local +1180:11 panicOverflow: RuntimeFunction (const)
+  callee +1180:27 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1183:7 attrs3 -> @attrs3
+  callee +1187:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1194:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1195:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1198:9 attrs1 -> @attrs1
+  callee +1207:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1208:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1211:9 attrs1 -> @attrs1
+  callee +1215:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1216:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1219:9 attrs1 -> @attrs1
+  callee +1226:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1227:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1230:9 attrs1 -> @attrs1
+  callee +1240:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1242:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1245:9 attrs1 -> @attrs1
   callee +1256:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
   callee +1258:7 new RuntimeFunction -> @RuntimeFunction.constructor
   callee +1261:9 attrs1 -> @attrs1
-  callee +1278:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1280:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1283:9 attrs1 -> @attrs1
-  callee +1287:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1289:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1292:9 attrs1 -> @attrs1
+  callee +1265:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1267:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1270:9 attrs1 -> @attrs1
+  callee +1274:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1276:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1279:9 attrs1 -> @attrs1
   callee +1296:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
   callee +1298:7 new RuntimeFunction -> @RuntimeFunction.constructor
   callee +1301:9 attrs1 -> @attrs1
@@ -554,58 +552,64 @@ function RuntimeTable.build(this: RuntimeTable): void -> @RuntimeTable.build [ex
   callee +1341:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
   callee +1343:7 new RuntimeFunction -> @RuntimeFunction.constructor
   callee +1346:9 attrs1 -> @attrs1
-  callee +1353:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1355:7 plain -> @plain
-  callee +1362:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1364:7 plain -> @plain
-  callee +1366:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
-  callee +1368:7 plain -> @plain
-  callee +1375:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1375:14 plain -> @plain
-  callee +1376:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1376:14 plain -> @plain
-  callee +1377:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1378:7 plain -> @plain
-  callee +1386:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1387:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1390:9 attrs3 -> @attrs3
-  callee +1403:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1404:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1407:9 attrs2 -> @attrs2
-  callee +1411:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1412:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1415:9 attrs2 -> @attrs2
-  callee +1419:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1420:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1423:9 attrs2 -> @attrs2
-  callee +1427:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1428:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1431:9 attrs2 -> @attrs2
-  callee +1439:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1440:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1443:9 attrs3 -> @attrs3
-  callee +1447:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1448:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1451:9 attrs2 -> @attrs2
-  callee +1458:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1459:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1462:9 attrs3 -> @attrs3
-  callee +1466:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1467:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1470:9 attrs2 -> @attrs2
-  callee +1479:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1480:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1483:9 attrs3 -> @attrs3
-  callee +1487:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1488:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1491:9 attrs2 -> @attrs2
-  callee +1496:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1497:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1500:9 attrs3 -> @attrs3
-  callee +1504:5 RuntimeTable.add -> @RuntimeTable.add
-  callee +1505:7 new RuntimeFunction -> @RuntimeFunction.constructor
-  callee +1508:9 attrs2 -> @attrs2
-  callee +1512:5 RuntimeTable.buildIntrinsics -> @RuntimeTable.buildIntrinsics
+  callee +1350:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1352:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1355:9 attrs1 -> @attrs1
+  callee +1359:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1361:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1364:9 attrs1 -> @attrs1
+  callee +1371:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1373:7 plain -> @plain
+  callee +1380:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1382:7 plain -> @plain
+  callee +1384:5 RuntimeTable.addWrites -> @RuntimeTable.addWrites
+  callee +1386:7 plain -> @plain
+  callee +1393:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1393:14 plain -> @plain
+  callee +1394:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1394:14 plain -> @plain
+  callee +1395:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1396:7 plain -> @plain
+  callee +1404:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1405:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1408:9 attrs3 -> @attrs3
+  callee +1421:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1422:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1425:9 attrs2 -> @attrs2
+  callee +1429:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1430:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1433:9 attrs2 -> @attrs2
+  callee +1437:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1438:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1441:9 attrs2 -> @attrs2
+  callee +1445:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1446:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1449:9 attrs2 -> @attrs2
+  callee +1457:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1458:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1461:9 attrs3 -> @attrs3
+  callee +1465:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1466:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1469:9 attrs2 -> @attrs2
+  callee +1476:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1477:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1480:9 attrs3 -> @attrs3
+  callee +1484:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1485:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1488:9 attrs2 -> @attrs2
+  callee +1497:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1498:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1501:9 attrs3 -> @attrs3
+  callee +1505:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1506:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1509:9 attrs2 -> @attrs2
+  callee +1514:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1515:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1518:9 attrs3 -> @attrs3
+  callee +1522:5 RuntimeTable.add -> @RuntimeTable.add
+  callee +1523:7 new RuntimeFunction -> @RuntimeFunction.constructor
+  callee +1526:9 attrs2 -> @attrs2
+  callee +1530:5 RuntimeTable.buildIntrinsics -> @RuntimeTable.buildIntrinsics
 function RuntimeTable.buildIntrinsics(this: RuntimeTable): void -> @RuntimeTable.buildIntrinsics [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RuntimeTable.addIntrinsic
