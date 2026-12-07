@@ -33652,6 +33652,12 @@ if (dealtHere("releaseChecks")) {
         "a negative: assigning an error's readonly `message`, refused by tsc as by nish (TS2540)",
       ],
       [
+        "net_udp_batch_readonly.ts",
+        // The negative pins that `udpRecvBatch` refuses a readonly `lens`
+        // (its `.err`); tsc refuses the argument too, with TS2345.
+        "a negative: a readonly `lens` passed to `udpRecvBatch`, refused by tsc as by nish (TS2345)",
+      ],
+      [
         "failure_core_wrap.ts",
         // WP67 S1 (Decided Q1): `e.wrap(...)` on any error value is nish's
         // spelling; runtime/nish.d.ts can declare `wrap` only on `Failure`, and
