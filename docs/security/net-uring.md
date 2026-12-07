@@ -518,7 +518,8 @@ verdict, and a kernel that refuses rings, takes no filter or has no
   when the path stops answering at once. With `nr_nsets > 0` dropped it
   still passes (`refused: two waits for 8 on a descriptor listener answered
   an accept and a byte in 0 ms`); with `nr_nsets > 0` and `!S` both dropped
-  it passes the same way, on `!held`. Before/after: with `nr_nsets > 0`
+  it passes on `!held`, printing the same line (`refused: two waits for 8 on
+  a descriptor listener answered an accept and a byte in 0 ms`). Before/after: with `nr_nsets > 0`
   dropped and `nr_batch`'s `!S` return made to sleep out `maxWaitMs` first
   (`poll(NULL, 0, max_wait_us / 1000)`), which runs before `!held` is
   reached, it fails (`a wait for 8 with one byte due answered 1 after 6006
