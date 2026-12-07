@@ -18,12 +18,13 @@
 #   bash bench/http-server-ring/burst.sh --conns 200000 --cps 20000 --rounds 1 --designs ring-wide
 #   bash bench/http-server-ring/burst.sh --nofile 2000 --designs ring-wide   # several rings
 #
-# A ring set opens a ring for each RLIMIT_NOFILE's worth of slots (the
-# fixed-file table's cap), so --conns above the server's descriptor limit, or
-# a --nofile below it, runs the set on several rings. epoll holds a
-# descriptor a connection, so above that limit it cannot hold them all: the
-# accept queue overflows and the burst no longer runs at --cps. Compare it
-# at --conns under the limit.
+# A ring holds up to RLIMIT_NOFILE slots (the fixed-file table's cap), and
+# at most 65,536 wide or 16,384 narrow; a set opens another ring when the one
+# taking connections is full, so --conns above that, or a --nofile below it,
+# runs the set on several rings. epoll holds a descriptor a connection, so
+# above the descriptor limit it cannot hold them all: the accept queue
+# overflows and the burst no longer runs at --cps. Compare it at --conns
+# under the limit.
 #
 # Per design, the summary gives the medians over rounds of the burst's and
 # the steady window's server CPU per event (an accepted connection's first
@@ -32,9 +33,10 @@
 # from the spread over rounds), minor faults per event, and the accept
 # queue's deepest and mean length, overflows and the burst's latency from
 # connect() to first answer. With perf on the PATH (or PERF naming one),
-# each window also runs `perf stat` on the server, and the summary adds its
-# exact task-clock per event, io_uring_enter calls, io_uring completions
-# and accept SQEs submitted per event, and context switches per event; on
+# each window also runs `perf stat` on the server, its counters switched on
+# and off at the window's edges, and the summary adds its task-clock per
+# event, io_uring_enter calls, io_uring completions and accept SQEs
+# submitted per event, and context switches per event; on
 # epoll the io_uring counts are 0. gen_lag_ms is how far loadgen fell behind
 # its connect schedule: a burst whose generator lagged was paced by the
 # generator, not the server, and its rate is not --cps.
