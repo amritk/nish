@@ -39,9 +39,12 @@ and `io_nish_import_global` and comparing the two bodies.
 `appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`,
 `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, and the path bridges `renameSyncResult`, `unlinkSyncResult`,
-`mkdirSyncResult`, `mkdirSyncModeResult`, `readdirSyncResult` and
-`realpathSyncResult`.
+`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, the path
+bridges `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
+`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult`, and the
+descriptor and stat bridges `fileOpenResult`, `fileReadAtResult`,
+`fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` and
+`statMtimeSyncResult`.
 
 **[`nish:process`](../nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -2202,11 +2205,52 @@ system to read (build with `--profile wasi`) `` (NL2718;
 `reject_file_open_wasm`). The `--profile wasm` runtime defines the four
 answering `-38` (`ENOSYS`), so a link that names them never fails.
 
-The ones that answer an `i32` answer the platform's errno values,
-untranslated, and the same numbers under Node; the ones shown here are
-Linux's, so compare against a negative result. A `wasm32` build has none of
-these, and a WASI build answers `-ENOSYS` from the three that take a mode, as
-WASI has no file modes to set.
+### The descriptor and stat bridges
+
+Six more builtins answer `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`,
+`lstatOwnerModeSync` and `statMtimeSync` as a `Result` whose `Err` is the
+**positive** errno (#2889), as the [path bridges](#the-path-bridges) do for
+the path calls. Each is deprecated from the start, a bridge for the rolling
+freeze that goes once its twin answers a `Result` itself; the twins keep
+their answers. They are exported by `nish:fs` and global, and the answer must
+be handled, or the call is refused as
+`` `Result<void, i32>` must be handled, not discarded ``.
+
+| Function | Takes | Gives | Capability |
+| --- | --- | --- | --- |
+| `fileOpenResult` | `string` | `Result<i32, i32>` | `fs.read` |
+| `fileReadAtResult` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | `fs.read` |
+| `fileSizeResult` | `i32` | `Result<i64, i32>` | `fs.read` |
+| `fileCloseResult` | `i32` | `Result<void, i32>` | `fs.read` |
+| `lstatOwnerModeSyncResult` | `string` | `Result<i64, i32>` | `fs.read` |
+| `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
+
+The four descriptor bridges are `Ok` where their twin answers a count, size,
+descriptor or `0`, and `Err(n)` where it answers `-n`. Natively, under Node and
+under `--profile wasi`, that is `Err(2)` for a missing path or a NUL in it,
+`Err(21)` for a directory, `Err(9)` for a closed descriptor, `Err(22)` for a
+negative position: `runtime-os.c`'s `nish_fs_err` gives their twins
+Linux's numbers on every target, WASI's own (`EBADF` 8, `ENOENT` 44)
+included, and the bridges hand those on. `fileReadAtResult` checks its
+window as `fileReadAt` does and panics the same way. They are refused on a
+freestanding `wasm32` build and read through WASI under `--profile wasi`, as
+their twins do. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `Ok`
+of the word or time their twin answers, and `Err` of the errno the `lstat` or
+`stat` set where the twin answers `-1` or NaN: on Linux, `Err(2)` for a
+missing path or a NUL in it, `Err(20)` for a plain file as a parent. A `wasm32` build refuses
+both, as it refuses their twins. Under `--emit-ts` the Node host answers the
+same numbers.
+
+- *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
+
+The three that take a mode, `writeFileSync`'s mode form,
+`createFileExclusiveSync` and `mkdirSyncMode`, answer the platform's errno
+values, untranslated, and the same numbers under Node; the ones shown here
+are Linux's, so compare against a negative result. The window functions and
+their bridges above are the exception: `runtime-os.c`'s `nish_fs_err` gives
+them Linux's numbers on every target. A `wasm32` build has none of the mode
+functions, and a WASI build answers `-ENOSYS` from all three, as WASI has no
+file modes to set.
 
 **Bytes out, and the string route.** A native string is `{len, bytes}`,
 never validated as UTF-8, and `write`, `writeError`, `writeFileSync` and
@@ -5665,12 +5709,12 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `statMtimeSyncResult` |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` |
 | `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |

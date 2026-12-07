@@ -337,7 +337,11 @@ export const builtinPanicKind = (name: string): i32 => {
   // the range of their buffer the way `dst.set(src, at)` does, through the
   // slice panic (`emitNetCall`).
   if (
-    (isNetExport(name) || isTermExport(name) || name === "writeBytes" || name === "fileReadAt") &&
+    (isNetExport(name) ||
+      isTermExport(name) ||
+      name === "writeBytes" ||
+      name === "fileReadAt" ||
+      name === "fileReadAtResult") &&
     netRangeBuffer(name) >= 0
   ) {
     return PANIC_SLICE

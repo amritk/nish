@@ -189,6 +189,20 @@ export const isPathBridge = (name: string): boolean =>
   name === "readdirSyncResult" ||
   name === "realpathSyncResult"
 
+/**
+ * The descriptor and stat bridges (#2889): `fileOpenResult`,
+ * `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
+ * `lstatOwnerModeSyncResult` and `statMtimeSyncResult`, each its twin
+ * answering a `Result` whose `Err` is the positive errno.
+ */
+export const isFdBridge = (name: string): boolean =>
+  name === "fileOpenResult" ||
+  name === "fileReadAtResult" ||
+  name === "fileSizeResult" ||
+  name === "fileCloseResult" ||
+  name === "lstatOwnerModeSyncResult" ||
+  name === "statMtimeSyncResult"
+
 export const isBuiltinFunction = (name: string): boolean => {
   if (conversionTarget(name) >= 0) {
     return true
@@ -246,6 +260,7 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "createFileExclusiveSync" ||
     name === "mkdirSyncMode" ||
     isPathBridge(name) ||
+    isFdBridge(name) ||
     name === "writeBytes" ||
     name === "setNice" ||
     name === "setIdlePriority" ||
@@ -1571,6 +1586,35 @@ export const checkBuiltinFunctionNamed = (
       ok = ctx.table.arrayOf(T_STRING)
     } else if (twin === "realpathSync") {
       ok = T_STRING
+    }
+    return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)
+  }
+  // The descriptor and stat bridges (#2889): each is its twin's call, arity,
+  // argument types and refusal, its answer a `Result` whose `Err` is the
+  // positive errno and whose `Ok` is the twin's answer on success.
+  if (isFdBridge(name)) {
+    const twin = name.slice(0, name.length - 6)
+    const stat = twin === "lstatOwnerModeSync" || twin === "statMtimeSync"
+    if (
+      checkBuiltinArity(ctx, call, name, args, twin === "fileReadAt" ? 5 : 1) &&
+      !(stat ? refuseOnWasm(ctx, call, name) : refuseFileOnFreestandingWasm(ctx, call, name))
+    ) {
+      const path = stat || twin === "fileOpen"
+      checkArgumentType(ctx, args.children[0], scope, name, path ? T_STRING : T_I32)
+      if (twin === "fileReadAt") {
+        checkBuffer(ctx, args.children[1], scope, name, T_U8, true)
+        checkArgumentType(ctx, args.children[2], scope, name, T_I32)
+        checkArgumentType(ctx, args.children[3], scope, name, T_I32)
+        checkArgumentType(ctx, args.children[4], scope, name, T_I64)
+      }
+    }
+    let ok = T_I32
+    if (twin === "fileClose") {
+      ok = T_VOID
+    } else if (twin === "fileSize" || twin === "lstatOwnerModeSync") {
+      ok = T_I64
+    } else if (twin === "statMtimeSync") {
+      ok = T_F64
     }
     return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)
   }

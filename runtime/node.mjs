@@ -560,6 +560,32 @@ function statMtimeSync(path) {
 }
 
 /**
+ * `statMtimeSyncResult(path)` (#2889): `mtimeMs`, or the negative errno the
+ * `stat` threw (`fileErrno`'s, so a NUL is -2 as natively) as a bigint, so a
+ * time before 1970, a negative number, is never read as one.
+ */
+function statMtimeSyncResult(path) {
+  try {
+    return fs.statSync(path).mtimeMs;
+  } catch (e) {
+    return BigInt(fileErrno(path, e));
+  }
+}
+
+/**
+ * `lstatOwnerModeSyncResult(path)` (#2889): `lstatOwnerModeSync`'s word as a
+ * bigint, or the negative errno the `lstat` threw as a number (`fileErrno`'s).
+ */
+function lstatOwnerModeSyncResult(path) {
+  try {
+    const st = fs.lstatSync(path);
+    return BigInt.asIntN(64, (BigInt(st.uid >>> 0) << 32n) | BigInt(st.mode >>> 0));
+  } catch (e) {
+    return fileErrno(path, e);
+  }
+}
+
+/**
  * The RT-9 owner checks (#386): `lstatOwnerModeSync(path)` is the owner's uid
  * in the high 32 bits and `st_mode` in the low 32 of one `lstat`, so a
  * symbolic link answers for itself, or -1 when the path does not resolve or
@@ -646,7 +672,9 @@ const CALLS = {
   monotonicNanos,
   wallClockNanos,
   statMtimeSync,
+  statMtimeSyncResult,
   lstatOwnerModeSync,
+  lstatOwnerModeSyncResult,
   geteuid,
   isExecutableSync,
   isTerminal,

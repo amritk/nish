@@ -114,9 +114,21 @@ Close a descriptor `fileOpen` gave.
 
 </scalar-card>
 
+<scalar-card title="file​Close​Result" icon="phosphor/regular/function" href="#filecloseresult">
+
+`fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is closed, else `Err` of the positive errno (`Err(9)` EBADF for one already closed, unless its number has been handed out again since).
+
+</scalar-card>
+
 <scalar-card title="file​Open" icon="phosphor/regular/function" href="#fileopen">
 
 Open a regular file to read a window at a time (WP44): read-only, close-on-exec and non-blocking, so a FIFO or a device never waits.
+
+</scalar-card>
+
+<scalar-card title="file​Open​Result" icon="phosphor/regular/function" href="#fileopenresult">
+
+`fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor, else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory, `Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES).
 
 </scalar-card>
 
@@ -126,9 +138,21 @@ Read up to `len` bytes from byte `pos` of the file into `buf[off .. off + len)`,
 
 </scalar-card>
 
+<scalar-card title="file​Read​At​Result" icon="phosphor/regular/function" href="#filereadatresult">
+
+`fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into `buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err` of the positive errno (`Err(9)` EBADF for a closed or negative descriptor, `Err(22)` EINVAL for a negative `pos`).
+
+</scalar-card>
+
 <scalar-card title="file​Size" icon="phosphor/regular/function" href="#filesize">
 
 The file's size in bytes now, from `fstat`: a file may grow or shrink between this and a read, which then answers what is there.
+
+</scalar-card>
+
+<scalar-card title="file​Size​Result" icon="phosphor/regular/function" href="#filesizeresult">
+
+`fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now, from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed descriptor).
 
 </scalar-card>
 
@@ -177,6 +201,12 @@ Send `sig` to `pid`.
 <scalar-card title="lstat​Owner​Mode​Sync" icon="phosphor/regular/function" href="#lstatownermodesync">
 
 One `lstat` of `path`, so a symbolic link answers for itself and not for what it names: the owner's uid in the high 32 bits and `st_mode` (the file type and the permission bits) in the low 32, or -1 when the path does not resolve or holds a NUL (#386).
+
+</scalar-card>
+
+<scalar-card title="lstat​Owner​Mode​Sync​Result" icon="phosphor/regular/function" href="#lstatownermodesyncresult">
+
+`lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) | st_mode` from one `lstat`, which does not follow a final symbolic link, else `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)` EACCES), where `lstatOwnerModeSync` answers -1 for all of them.
 
 </scalar-card>
 
@@ -525,6 +555,12 @@ The same run with each stream sent to a file rather than inherited: each non-emp
 <scalar-card title="stat​Mtime​Sync" icon="phosphor/regular/function" href="#statmtimesync">
 
 The modification time of `path` in milliseconds since the epoch, with the sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs` is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print the same digits.
+
+</scalar-card>
+
+<scalar-card title="stat​Mtime​Sync​Result" icon="phosphor/regular/function" href="#statmtimesyncresult">
+
+`statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification time in milliseconds since the epoch, the same digits `statMtimeSync` prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where `statMtimeSync` answers NaN for all of them.
 
 </scalar-card>
 
@@ -1489,6 +1525,29 @@ a descriptor from `fileOpen`.
 
 </scalar-field>
 
+### fileCloseResult
+
+`fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is
+closed, else `Err` of the positive errno (`Err(9)` EBADF for one already
+closed, unless its number has been handed out again since). The result must
+be handled. Capability: fs.read.
+
+```ts
+const fileCloseResult: (fd: i32) => Result<void, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+a descriptor from `fileOpenResult` or `fileOpen`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok`, or `Err` of a positive errno.
+
+</scalar-field>
+
 ### fileOpen
 
 Open a regular file to read a window at a time (WP44): read-only,
@@ -1514,6 +1573,31 @@ a descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
   `-13` EACCES, `-20` ENOTDIR, `-21` EISDIR, `-22` EINVAL for a FIFO or
   device, `-6` ENXIO for a socket, `-23` ENFILE, `-24` EMFILE, `-36`
   ENAMETOOLONG, `-40` ELOOP; anything else is `-5` EIO.
+
+</scalar-field>
+
+### fileOpenResult
+
+`fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor,
+else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT
+for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory,
+`Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES). The result must be
+handled. A freestanding `wasm32` build refuses it; `--profile wasi` opens
+through WASI. Capability: fs.read.
+
+```ts
+const fileOpenResult: (path: string) => Result<i32, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to open.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+`Ok` of a descriptor, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -1574,6 +1658,61 @@ the bytes read, `0` at end of file (and for a `len` of `0`, even on
 
 </scalar-field>
 
+### fileReadAtResult
+
+`fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into
+`buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err`
+of the positive errno (`Err(9)` EBADF for a closed or negative descriptor,
+`Err(22)` EINVAL for a negative `pos`). The window is checked as
+`fileReadAt` checks it and panics the same way when it falls outside `buf`.
+The result must be handled. Capability: fs.read.
+
+```ts
+const fileReadAtResult: (
+  fd: i32,
+  buf: u8[],
+  off: i32,
+  len: i32,
+  pos: i64,
+) => Result<i32, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+a descriptor from `fileOpenResult` or `fileOpen`.
+
+</scalar-field>
+
+<scalar-field name="buf" type="u8[]" required>
+
+the array the bytes land in; its length is unchanged.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+where in `buf` the first byte lands.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+the most bytes to read.
+
+</scalar-field>
+
+<scalar-field name="pos" type="i64" required>
+
+the file offset to read from, an `i64`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+`Ok` of the count read, or `Err` of a positive errno.
+
+</scalar-field>
+
 ### fileSize
 
 The file's size in bytes now, from `fstat`: a file may grow or shrink between
@@ -1593,6 +1732,28 @@ a descriptor from `fileOpen`.
 
 the size, an `i64` past 2^31 when the file is, or a negative errno
   (`-9` EBADF for a closed descriptor).
+
+</scalar-field>
+
+### fileSizeResult
+
+`fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now,
+from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed
+descriptor). The result must be handled. Capability: fs.read.
+
+```ts
+const fileSizeResult: (fd: i32) => Result<i64, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+a descriptor from `fileOpenResult` or `fileOpen`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
+
+`Ok` of the size, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -1815,6 +1976,33 @@ the path to stat, not followed through a final link.
 <scalar-field name="returns" type="i64">
 
 `(uid << 32) | st_mode`, or -1.
+
+</scalar-field>
+
+### lstatOwnerModeSyncResult
+
+`lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) |
+st_mode` from one `lstat`, which does not follow a final symbolic link, else
+`Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
+holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
+EACCES), where `lstatOwnerModeSync` answers -1 for all of them. The result
+must be handled. A `wasm32` build refuses it. Capability: fs.read.
+
+```ts
+const lstatOwnerModeSyncResult: (
+  path: string,
+) => Result<i64, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the path to stat, not followed through a final link.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
+
+`Ok` of the owner-and-mode word, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -4042,6 +4230,34 @@ the file to stat.
 
 milliseconds since the epoch, or NaN when it cannot be stat'd —
   missing, or a parent that cannot be searched.
+
+</scalar-field>
+
+### statMtimeSyncResult
+
+`statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification
+time in milliseconds since the epoch, the same digits `statMtimeSync`
+prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing
+path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where
+`statMtimeSync` answers NaN for all of them. `stat` follows a symbolic link.
+The result must be handled. A `wasm32` build and the `wasi` profile refuse
+it. Capability: clock.
+
+```ts
+const statMtimeSyncResult: (
+  path: string,
+) => Result<f64, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to stat.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;f64, i32&gt;">
+
+`Ok` of milliseconds since the epoch, or `Err` of a positive errno.
 
 </scalar-field>
 

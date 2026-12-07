@@ -851,6 +851,10 @@ int32_t nish_random_fill(nish_array *bytes);
  * sub-millisecond fraction, computed as Node's `mtimeMs` is, or NaN when
  * `stat` fails. Follows a symbolic link. */
 double nish_stat_mtime(const nish_str *path);
+/* `statMtimeSyncResult(path)` (#2889): the same reading written to `*out`,
+   answering 0, or the positive errno `stat` failed with (`EIO` when it set
+   none), `*out` then unwritten. */
+int32_t nish_stat_mtime_into(const nish_str *path, double *out);
 /* `signalFd()`: a descriptor that becomes readable when SIGTERM or SIGINT
  * arrives: the read end of a pipe that a `sigaction` handler writes each
  * signal's number to, whichever thread the signal lands on. Nothing is
@@ -877,6 +881,10 @@ void nish_signal_fd_closing(int32_t fd);
  * `nish_euid()`: the effective uid. `nish_is_executable(path)`:
  * `access(path, X_OK)`, for the real uid. */
 int64_t nish_lstat_owner_mode(const nish_str *path);
+/* `lstatOwnerModeSyncResult(path)` (#2889): the same word written to `*out`,
+   answering 0, or the positive errno `lstat` failed with (`EIO` when it set
+   none), `*out` then unwritten. */
+int32_t nish_lstat_owner_mode_into(const nish_str *path, int64_t *out);
 int64_t nish_euid(void);
 bool nish_is_executable(const nish_str *path);
 

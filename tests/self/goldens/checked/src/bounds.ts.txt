@@ -2337,8 +2337,8 @@ function windowCallName(ctx: CheckContext, call: Node): string -> @windowCallNam
   local +0:9 callee: Node (const)
   local +4:9 imported: string (const)
   local +5:9 name: string (const)
-  callee +6:82 isNetExport -> @isNetExport
-  callee +9:10 netRangeBuffer -> @netRangeBuffer
+  callee +11:6 isNetExport -> @isNetExport
+  callee +15:10 netRangeBuffer -> @netRangeBuffer
 function windowArgsFit(target: FunctionSig, count: i32): boolean -> @windowArgsFit
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer target: size=336 writesThrough=false captured=false

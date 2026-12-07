@@ -3929,7 +3929,7 @@ const isArraySet = (ctx: CheckContext, call: Node): boolean => {
 
 /**
  * The name of a builtin buffer call that checks a `(buf, off, len)` window
- * (`emitNetCall`): `writeBytes`, `readStdin`, `fileReadAt` and the `nish:net`
+ * (`emitNetCall`): `writeBytes`, `readStdin`, `fileReadAt` (and its bridge) and the `nish:net`
  * ones, by the name the checker resolved, or "" for any other call.
  */
 const windowCallName = (ctx: CheckContext, call: Node): string => {
@@ -3939,7 +3939,13 @@ const windowCallName = (ctx: CheckContext, call: Node): string => {
   }
   const imported = ctx.program.nodeBuiltins[call.id]
   const name = imported.length > 0 ? imported : callee.text
-  if (name !== "writeBytes" && name !== "readStdin" && name !== "fileReadAt" && !isNetExport(name)) {
+  if (
+    name !== "writeBytes" &&
+    name !== "readStdin" &&
+    name !== "fileReadAt" &&
+    name !== "fileReadAtResult" &&
+    !isNetExport(name)
+  ) {
     return ""
   }
   return netRangeBuffer(name) >= 0 ? name : ""

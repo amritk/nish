@@ -214,6 +214,27 @@ HTTP this way. All four need `fs.read`, work natively, under Node and under
 `--profile wasi`, and are refused on freestanding `wasm32` (NL2718); see
 [File I/O](../../reference/language/builtins.md#a-file-a-window-at-a-time).
 
+`fileOpenResult`, `fileReadAtResult`, `fileSizeResult` and `fileCloseResult`
+are the same four calls answering a `Result` with a positive errno where the
+twin answers a negative errno, and `fileCloseResult` on a descriptor already
+closed is `Err(9)`. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` do
+the same for `lstatOwnerModeSync` and `statMtimeSync`, which answer `-1` and
+`NaN` without saying why. Every one of them must be handled, the close's
+included:
+
+<!-- nish:ok -->
+```ts
+const size = (path: string): Result<i64, i32> => {
+  const fd = fileOpenResult(path).orReturn()
+  const n = fileSizeResult(fd)
+  fileCloseResult(fd).orReturn()
+  return n
+}
+```
+
+Like the path bridges they are deprecated from the start: once each twin
+answers a `Result` itself, use the twin.
+
 Writing a secret to disk, a key or a token, takes three things
 `writeFileSync` does not give. `writeFileSync(path, data, 0o600)` leaves
 the file at exactly the mode you name, set before the first byte is written,

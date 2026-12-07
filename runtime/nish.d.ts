@@ -1648,6 +1648,84 @@ declare function readdirSyncResult(path: string): Result<string[], i32>;
  */
 declare function realpathSyncResult(path: string): Result<string, i32>;
 /**
+ * `fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor,
+ * else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT
+ * for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory,
+ * `Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES). The result must be
+ * handled. A freestanding `wasm32` build refuses it; `--profile wasi` opens
+ * through WASI. Capability: fs.read.
+ *
+ * @param path the file to open.
+ * @returns `Ok` of a descriptor, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `fileOpen` once it returns a Result.
+ */
+declare function fileOpenResult(path: string): Result<i32, i32>;
+/**
+ * `fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into
+ * `buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err`
+ * of the positive errno (`Err(9)` EBADF for a closed or negative descriptor,
+ * `Err(22)` EINVAL for a negative `pos`). The window is checked as
+ * `fileReadAt` checks it and panics the same way when it falls outside `buf`.
+ * The result must be handled. Capability: fs.read.
+ *
+ * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+ * @param buf the array the bytes land in; its length is unchanged.
+ * @param off where in `buf` the first byte lands.
+ * @param len the most bytes to read.
+ * @param pos the file offset to read from, an `i64`.
+ * @returns `Ok` of the count read, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `fileReadAt` once it returns a Result.
+ */
+declare function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
+/**
+ * `fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now,
+ * from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed
+ * descriptor). The result must be handled. Capability: fs.read.
+ *
+ * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+ * @returns `Ok` of the size, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `fileSize` once it returns a Result.
+ */
+declare function fileSizeResult(fd: i32): Result<i64, i32>;
+/**
+ * `fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is
+ * closed, else `Err` of the positive errno (`Err(9)` EBADF for one already
+ * closed, unless its number has been handed out again since). The result must
+ * be handled. Capability: fs.read.
+ *
+ * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+ * @returns `Ok`, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `fileClose` once it returns a Result.
+ */
+declare function fileCloseResult(fd: i32): Result<void, i32>;
+/**
+ * `lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) |
+ * st_mode` from one `lstat`, which does not follow a final symbolic link, else
+ * `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
+ * holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
+ * EACCES), where `lstatOwnerModeSync` answers -1 for all of them. The result
+ * must be handled. A `wasm32` build refuses it. Capability: fs.read.
+ *
+ * @param path the path to stat, not followed through a final link.
+ * @returns `Ok` of the owner-and-mode word, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `lstatOwnerModeSync` once it returns a Result.
+ */
+declare function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
+/**
+ * `statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification
+ * time in milliseconds since the epoch, the same digits `statMtimeSync`
+ * prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing
+ * path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where
+ * `statMtimeSync` answers NaN for all of them. `stat` follows a symbolic link.
+ * The result must be handled. A `wasm32` build and the `wasi` profile refuse
+ * it. Capability: clock.
+ *
+ * @param path the file to stat.
+ * @returns `Ok` of milliseconds since the epoch, or `Err` of a positive errno.
+ * @deprecated bridge for the rolling freeze; use `statMtimeSync` once it returns a Result.
+ */
+declare function statMtimeSyncResult(path: string): Result<f64, i32>;
+/**
  * Run `argv[0]`, searched on `PATH`, with `argv` as its argument vector, and
  * wait for it. The child inherits this process's environment, streams and
  * working directory. The argument is checked down to its element type: an
@@ -3504,6 +3582,85 @@ declare module "nish:fs" {
    * @deprecated bridge for the rolling freeze; use `realpathSync` once it returns a Result.
    */
   export function realpathSyncResult(path: string): Result<string, i32>;
+  /**
+   * `fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor,
+   * else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT
+   * for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory,
+   * `Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES). The result must be
+   * handled. A freestanding `wasm32` build refuses it; `--profile wasi` opens
+   * through WASI. Capability: fs.read.
+   *
+   * @param path the file to open.
+   * @returns `Ok` of a descriptor, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `fileOpen` once it returns a Result.
+   */
+  export function fileOpenResult(path: string): Result<i32, i32>;
+  /**
+   * `fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into
+   * `buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err`
+   * of the positive errno (`Err(9)` EBADF for a closed or negative descriptor,
+   * `Err(22)` EINVAL for a negative `pos`). The window is checked as
+   * `fileReadAt` checks it and panics the same way when it falls outside `buf`.
+   * The result must be handled. Capability: fs.read.
+   *
+   * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+   * @param buf the array the bytes land in; its length is unchanged.
+   * @param off where in `buf` the first byte lands.
+   * @param len the most bytes to read.
+   * @param pos the file offset to read from, an `i64`.
+   * @returns `Ok` of the count read, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `fileReadAt` once it returns a Result.
+   */
+  export function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
+  /**
+   * `fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now,
+   * from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed
+   * descriptor). The result must be handled. Capability: fs.read.
+   *
+   * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+   * @returns `Ok` of the size, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `fileSize` once it returns a Result.
+   */
+  export function fileSizeResult(fd: i32): Result<i64, i32>;
+  /**
+   * `fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is
+   * closed, else `Err` of the positive errno (`Err(9)` EBADF for one already
+   * closed, unless its number has been handed out again since). The result must
+   * be handled. Capability: fs.read.
+   *
+   * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+   * @returns `Ok`, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `fileClose` once it returns a Result.
+   */
+  export function fileCloseResult(fd: i32): Result<void, i32>;
+  /**
+   * `lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) |
+   * st_mode` from one `lstat`, which does not follow a final symbolic link, else
+   * `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
+   * holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
+   * EACCES), where `lstatOwnerModeSync` answers -1 for all of them. The result
+   * must be handled. A `wasm32` build refuses it. Capability: fs.read. Its twin
+   * `lstatOwnerModeSync` is a global only, not exported by `nish:fs`.
+   *
+   * @param path the path to stat, not followed through a final link.
+   * @returns `Ok` of the owner-and-mode word, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `lstatOwnerModeSync` once it returns a Result.
+   */
+  export function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
+  /**
+   * `statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification
+   * time in milliseconds since the epoch, the same digits `statMtimeSync`
+   * prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing
+   * path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where
+   * `statMtimeSync` answers NaN for all of them. `stat` follows a symbolic link.
+   * The result must be handled. A `wasm32` build and the `wasi` profile refuse
+   * it. Capability: clock.
+   *
+   * @param path the file to stat.
+   * @returns `Ok` of milliseconds since the epoch, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; use `statMtimeSync` once it returns a Result.
+   */
+  export function statMtimeSyncResult(path: string): Result<f64, i32>;
   /**
    * The path's modification time, following symbolic links, as Node's
    * `mtimeMs`: milliseconds since the epoch with the sub-millisecond fraction

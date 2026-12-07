@@ -186,24 +186,24 @@ function nishExport(specifier: string, name: string): BuiltinExport | null -> @n
   calls: BuiltinExport.constructor isAsyncExport isCompactExport isFileStreamExport isNetExport isSimdExport isTermExport isUnsafeExport netOption nish_alloc_struct nish_str_concat nish_str_eq unsafeModule
   stackSites=0 stackLocals=0
   callee +0:7 isFileStreamExport -> @isFileStreamExport
-  callee +2:14 new BuiltinExport -> @BuiltinExport.constructor
-  callee +8:14 new BuiltinExport -> @BuiltinExport.constructor
-  callee +30:14 new BuiltinExport -> @BuiltinExport.constructor
-  callee +33:14 new BuiltinExport -> @BuiltinExport.constructor
-  callee +39:14 new BuiltinExport -> @BuiltinExport.constructor
-  callee +44:9 netOption -> @netOption
-  callee +45:14 new BuiltinExport -> @BuiltinExport.constructor
-  callee +47:12 isNetExport -> @isNetExport
-  callee +47:32 new BuiltinExport -> @BuiltinExport.constructor
-  callee +50:12 isTermExport -> @isTermExport
-  callee +50:33 new BuiltinExport -> @BuiltinExport.constructor
-  callee +53:12 isSimdExport -> @isSimdExport
-  callee +53:33 new BuiltinExport -> @BuiltinExport.constructor
-  callee +56:12 isAsyncExport -> @isAsyncExport
-  callee +56:34 new BuiltinExport -> @BuiltinExport.constructor
-  callee +58:21 unsafeModule -> @unsafeModule
-  callee +59:12 isUnsafeExport -> @isUnsafeExport
-  callee +59:35 new BuiltinExport -> @BuiltinExport.constructor
-  callee +62:12 isCompactExport -> @isCompactExport
-  callee +62:36 new BuiltinExport -> @BuiltinExport.constructor
-  callee +65:32 new BuiltinExport -> @BuiltinExport.constructor
+  callee +6:14 new BuiltinExport -> @BuiltinExport.constructor
+  callee +12:14 new BuiltinExport -> @BuiltinExport.constructor
+  callee +34:14 new BuiltinExport -> @BuiltinExport.constructor
+  callee +37:14 new BuiltinExport -> @BuiltinExport.constructor
+  callee +43:14 new BuiltinExport -> @BuiltinExport.constructor
+  callee +48:9 netOption -> @netOption
+  callee +49:14 new BuiltinExport -> @BuiltinExport.constructor
+  callee +51:12 isNetExport -> @isNetExport
+  callee +51:32 new BuiltinExport -> @BuiltinExport.constructor
+  callee +54:12 isTermExport -> @isTermExport
+  callee +54:33 new BuiltinExport -> @BuiltinExport.constructor
+  callee +57:12 isSimdExport -> @isSimdExport
+  callee +57:33 new BuiltinExport -> @BuiltinExport.constructor
+  callee +60:12 isAsyncExport -> @isAsyncExport
+  callee +60:34 new BuiltinExport -> @BuiltinExport.constructor
+  callee +62:21 unsafeModule -> @unsafeModule
+  callee +63:12 isUnsafeExport -> @isUnsafeExport
+  callee +63:35 new BuiltinExport -> @BuiltinExport.constructor
+  callee +66:12 isCompactExport -> @isCompactExport
+  callee +66:36 new BuiltinExport -> @BuiltinExport.constructor
+  callee +69:32 new BuiltinExport -> @BuiltinExport.constructor

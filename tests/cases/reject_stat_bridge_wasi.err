@@ -1,0 +1,2 @@
+reject_stat_bridge_wasi.ts:5:17: error: `lstatOwnerModeSyncResult` reaches the operating system, and a wasm32 build has none to reach
+reject_stat_bridge_wasi.ts:6:17: error: `statMtimeSyncResult` reaches the operating system, and a wasm32 build has none to reach

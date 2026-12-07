@@ -715,7 +715,8 @@ class EscapeAnalysis {
           builtin === "renameSyncResult" ||
           builtin === "unlinkSyncResult" ||
           builtin === "mkdirSyncResult" ||
-          builtin === "mkdirSyncModeResult") &&
+          builtin === "mkdirSyncModeResult" ||
+          builtin === "fileCloseResult") &&
         this.table.isResult(program.nodeTypes[call.id])
       ) {
         this.sites.push(new Site(call, true))

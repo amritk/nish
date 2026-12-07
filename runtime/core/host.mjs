@@ -169,6 +169,32 @@ export function fileClose(fd) {
   return host.call("fileClose", [fd]);
 }
 
+// The Result-shaped bridges for the descriptor calls (#2889): the same host
+// calls, the negative errno made `Err` and anything else `Ok`.
+
+/** `fileOpenResult(path)`: `Ok` with the descriptor, or `Err(errno)`. */
+export function fileOpenResult(path) {
+  const r = host.call("fileOpen", [path]);
+  return r < 0 ? Err(-r) : Ok(r);
+}
+
+/** `fileReadAtResult(fd, buf, off, len, pos)`: `Ok` with the count, or `Err(errno)`; the window as `fileReadAt` checks it. */
+export function fileReadAtResult(fd, buf, off, len, pos) {
+  const r = fileReadAt(fd, buf, off, len, pos);
+  return r < 0 ? Err(-r) : Ok(r);
+}
+
+/** `fileSizeResult(fd)`: `Ok` with the size, or `Err(errno)`. */
+export function fileSizeResult(fd) {
+  const r = host.call("fileSize", [fd]);
+  return r < 0n ? Err(Number(-r)) : Ok(r);
+}
+
+/** `fileCloseResult(fd)`: `Ok`, or `Err(errno)`. */
+export function fileCloseResult(fd) {
+  return statusResult(host.call("fileClose", [fd]));
+}
+
 /** The `Result<void, i32>` a writer's 0 (or byte count) or negative errno stands for. */
 function statusResult(status) {
   return status < 0 ? Err(-status) : Ok();
@@ -345,6 +371,18 @@ export function statMtimeSync(path) {
 
 export function lstatOwnerModeSync(path) {
   return host.call("lstatOwnerModeSync", [path]);
+}
+
+/** `statMtimeSyncResult(path)` (#2889): `Ok` with `mtimeMs`, or `Err(errno)`; the host answers the errno as a negative bigint. */
+export function statMtimeSyncResult(path) {
+  const r = host.call("statMtimeSyncResult", [path]);
+  return typeof r === "bigint" ? Err(Number(-r)) : Ok(r);
+}
+
+/** `lstatOwnerModeSyncResult(path)` (#2889): `Ok` with the owner-and-mode word, or `Err(errno)`. */
+export function lstatOwnerModeSyncResult(path) {
+  const r = host.call("lstatOwnerModeSyncResult", [path]);
+  return typeof r === "number" ? Err(-r) : Ok(r);
 }
 
 export function geteuid() {
