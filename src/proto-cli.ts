@@ -139,11 +139,12 @@ export const protoCommand = (argv: string[]): i32 => {
     return 2
   }
   const inAbs = realpathSync(args.input)
-  const text = readFileSyncOrNull(args.input)
-  if (inAbs === null || text === null) {
+  const read = readFileSync(args.input)
+  if (inAbs === null || read.isErr()) {
     protoUsage(args, `cannot read ${args.input}`)
     return 2
   }
+  const text = read.value
   const outAbs = realpathSync(args.out)
   if (outAbs !== null && outAbs === inAbs) {
     protoUsage(args, `-o ${args.out} is the .proto itself, which the module would overwrite`)
@@ -157,8 +158,8 @@ export const protoCommand = (argv: string[]): i32 => {
   const command = `${CLI} proto ${protoShellWord(args.input)} -o ${protoShellWord(args.out)}`
   const module = emitProto(file, basename(args.input), sha256Hex(text), command)
   if (args.check) {
-    const old = readFileSyncOrNull(args.out)
-    if (old === null || old !== module) {
+    const old = readFileSync(args.out)
+    if (old.isErr() || old.value !== module) {
       console.error(`proto: ${args.out} is stale; regenerate it`)
       return 1
     }

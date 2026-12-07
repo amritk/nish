@@ -518,8 +518,8 @@ export const sha256Hex = (text: string): string => {
  * is carried whole.
  */
 const fileFingerprint = (path: string): string => {
-  const text = readFileSyncOrNull(path)
-  return text === null ? "-" : sha256Hex(text)
+  const read = readFileSync(path)
+  return read.isErr() ? "-" : sha256Hex(read.value)
 }
 
 /** The line for `runtime/nish.h`, the header the runtime units and SQLite's units include. */

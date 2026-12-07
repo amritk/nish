@@ -230,8 +230,13 @@ const installChannel = (real: string, wrapper: string | null): InstallChannel =>
 }
 
 /** The wrapper a curl install would have put beside the compiler at the real path `real`, or null. */
-const wrapperBeside = (real: string): string | null =>
-  real.endsWith(`/libexec/${CLI}`) ? readFileSyncOrNull(`${dirname(dirname(real))}/bin/${CLI}`) : null
+const wrapperBeside = (real: string): string | null => {
+  if (!real.endsWith(`/libexec/${CLI}`)) {
+    return null
+  }
+  const read = readFileSync(`${dirname(dirname(real))}/bin/${CLI}`)
+  return read.isErr() ? null : read.value
+}
 
 /**
  * The notice's cache: `$XDG_CACHE_HOME/nish/release/notice-<version>`, else
@@ -406,8 +411,8 @@ export const updateNotice = (suppressed: boolean): boolean => {
   }
   let cache: NoticeCache | null = null
   if (status === PROBE_TRUSTED) {
-    const text = readFileSyncOrNull(path)
-    cache = text === null ? null : parseNoticeCache(text)
+    const read = readFileSync(path)
+    cache = read.isErr() ? null : parseNoticeCache(read.value)
   }
   const now = wallClockMs()
   if (cache !== null && cache.newer.length > 0 && cache.newer !== VERSION) {
@@ -577,11 +582,11 @@ const askLatest = (helper: string, base: string, out: string): Latest | null => 
   if (spawnSyncTo([helper, "latest", base, VERSION], out, "/dev/null") !== 0) {
     return null
   }
-  const text = readFileSyncOrNull(out)
-  if (text === null) {
+  const read = readFileSync(out)
+  if (read.isErr()) {
     return null
   }
-  const lines = splitByte(text, 10)
+  const lines = splitByte(read.value, 10)
   if (lines.length < 2 || !validVersion(lines[0])) {
     return null
   }
