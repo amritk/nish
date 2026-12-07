@@ -1925,6 +1925,60 @@ median over the rounds, with the lowest and highest beside it. When `strace`
 is installed, one more run of `stream` and `idle` under `strace -f -c` counts
 the system calls a message costs: a busy ring's target is 0.
 
+## Connection bursts on a ring listener
+
+`http-server-ring/burst.sh` measures what the `http-server-ring` server pays
+per event while connections arrive fast, against what it pays once they are
+up. Its `loadgen -k` opens `--conns` keep-alive connections (50,000 by
+default) at a fixed `--cps` connects a second (5,000), and each sends one
+request the moment it is up and then idles, as a client of a ramp does. Once
+every connection has answered, it offers `--rate` requests a second over the
+same connections for the steady window. Every round runs `ring-wide`
+(`NET_LISTEN_RING | NET_LISTEN_RING_WIDE`), `ring` (a narrow ring) and
+`epoll` (descriptors), in an order rotated by one each round. Linux only.
+
+For each design and phase, the summary gives the median over rounds of the
+following, each per event (a connection's first answer in the burst, an
+answer in the steady window):
+
+- `srv_us`, `user_us` and `sys_us`: the server's CPU, from
+  `/proc/<pid>/stat`, so tick-grained;
+- `tc_us`: `perf stat`'s task-clock, the exact figure to compare. perf's
+  counters are switched on and off at the window's edges, so they cover the
+  same span as the answers they are divided by;
+- `enters`, `cqes` and `accept_sqes`: `io_uring_enter` calls, io_uring
+  completions and accept SQEs submitted (0 on epoll);
+- `cs`: context switches;
+- `minflt`: minor faults.
+
+The burst rows add the listener's deepest accept queue (`q_max`, sampled
+every 10 ms through sock_diag), its overflows, and the latency from
+`connect()` to the first answer. `gen_lag_ms` is how far the generator fell
+behind its schedule; a burst that lagged was paced by the generator, not the
+server.
+
+The perf columns need a `perf` that runs on this kernel (`PERF` names one);
+without one they read `n/a`. A ring holds up to `RLIMIT_NOFILE` connections
+(its fixed-file table's cap), and at most 65,536 wide or 16,384 narrow. A set
+opens another ring when the one taking new connections is full, so `--conns` above that, or a
+`--nofile` that lowers the limit, runs the set on several rings. `epoll`
+holds a descriptor for each connection, so above that limit it cannot hold
+them all and its accept queue overflows. Compare it only at a `--conns` under
+the limit.
+
+```bash
+npm run build
+PERF=/usr/lib/linux-tools/<version>/perf bash bench/http-server-ring/burst.sh
+bash bench/http-server-ring/burst.sh --conns 200000 --cps 20000 --rounds 1 --designs ring-wide
+bash bench/http-server-ring/burst.sh --nofile 2000 --conns 15000 --designs ring-wide   # several rings
+```
+
+On loopback, the server's half of each handshake runs in softirq on the CPU
+that sent the packet, which is the client's. A server with remote clients
+pays all of it on the CPUs that take the NIC's interrupts, which on a single
+vCPU is the server's own. `cpu_softirq_us` in `loadgen`'s lines is the server
+CPU's share. A burst row's `sys_us` here therefore understates what such a server pays.
+
 ## Ring runtime instructions per request
 
 `http-server-ring/callgrind.sh` counts what one HTTP request costs the ring
