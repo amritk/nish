@@ -1,6 +1,6 @@
 // WP89 S17's checks: examples/gfx/demos/terrain.ts, a landscape that
 // terrain-sim.ts renders on the CPU, a column band a thread, and the demo
-// presents through the pixel-art chain. With no GPU first: bench/gfx-terrain/
+// presents. With no GPU first: bench/gfx-terrain/
 // main.ts draws the fixed frame (a 2048-texel map at 320x180, --time 40, where
 // the camera faces the low sun) and its 16 by 9 grid matches
 // tests/gfx/grids/terrain-bench.txt; a build of the renderer with any of its
@@ -9,13 +9,8 @@
 // and on three, and its C twin bench/gfx-terrain/frame.c, built as
 // bench/gfx-terrain/run.mjs builds it, answers the same hash and grid plain
 // and with pthreads; a one-op edit to the C misses the hash.
-// Then on the GPU: the demo's frame, at --scale 1, reads back as
-// tests/gfx/grids/terrain-pixel.txt by default and as the bench's golden under
-// --style none, and the two differ in most cells. The pixel frame's own
-// colours are read too: only the palette's 16 inks, mixed along its rows as
-// the dither mixes them, the golden terrain-inks.txt's set; builds with the
-// dither off, the inks shifted, the snap bypassed or one ink drawn as
-// another miss those. The automatic scale, driven by --frame-ms or the
+// Then on the GPU: the demo's frame, at --scale 1, reads back as the
+// bench's golden and as this run's bench frame. The automatic scale, driven by --frame-ms or the
 // closed-loop --frame-cost so no check depends on the runner's speed, holds
 // at 16 ms, lowers at 40 ms, raises at 5 ms, rides out a stall every 7th
 // frame, settles where a frame's cost meets the period, follows a mid-run
@@ -33,7 +28,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { gfxPrefix } from "./game.js"
-import { matchGrid, readGrid, gridDifference, parseGrid, updatingGrids } from "../grid.js"
+import { matchGrid, readGrid, gridDifference } from "../grid.js"
 
 const DEMOS = path.join("examples", "gfx", "demos")
 const BENCH = path.join("bench", "gfx-terrain")
@@ -61,62 +56,6 @@ const RUN = [
 // How far a cell's mean may differ in a channel from its golden: each cell
 // averages 20 by 20 pixels, so one device's rounding moves it by less.
 const TOLERANCE = 3
-
-// The pixel-art frame's tolerance. The chain snaps each pixel to a palette
-// and a dither, so a scene colour within 3 lands on another ink on another
-// rasteriser: at --time 40 the recorded grid (lavapipe on LLVM 20.1.2) was
-// 10 a channel from llvmpipe on LLVM 21.1.8 and from Metal in CI, which were
-// 9 apart, a margin of 2 docs/wp89-gfx.md §19 records as a risk. A grid
-// within 12 does not see a small shift of the inks (0.04 moves no cell past
-// 11), so the ink checks below read the frame's colours themselves.
-const PIXEL_TOLERANCE = 12
-
-// The cells over PIXEL_TOLERANCE between the demo's own pixel and --style
-// none frames: 125 of 144 measured on lavapipe, so at least 100 holds that
-// the pixel grid's tolerance still tells the chain's frame from the scene.
-const PIXEL_APART_CELLS = 100
-
-// The pixel run's `inks` line against tests/gfx/grids/terrain-inks.txt: an
-// ink drawn on fewer pixels than this may come and go between rasterisers
-// (at --time 39.5 and 40.2, inks of 144 to 272 pixels fell to 16 to 64), so
-// only inks on at least this many in the golden must be drawn at all, and a
-// run may add no ink on this many that the golden lacks.
-const INK_PIXELS = 100
-const INKS_GOLDEN = path.join(import.meta.dirname, "..", "grids", "terrain-inks.txt")
-
-// The pixel chain's mutants, in chain.ts, each with the ink check it must
-// fail. Against terrain-pixel.txt at 12 (lavapipe): dither off misses by 47
-// in 82 cells and snap bypassed by 36 in 123, but inks shifted 0.04 come
-// within 11 in every cell and ink 9 drawn as ink 10 misses by 13 in 1, which
-// is why the inks are read. The base frame (320x180, --time 40) draws 11
-// inks and changes ink 7460 times along its rows; dither off changes 1208.
-const PIXEL_MUTANTS = [
-  [
-    "its dither off",
-    [["(bayer(vec2<u32>(p.xy)) - 0.5) * u[0].z", "(bayer(vec2<u32>(p.xy)) - 0.5) * u[0].z * 0.0"]],
-    "mixed",
-  ],
-  [
-    "its inks shifted by 0.04",
-    [["      best = PALETTE[i];", "      best = PALETTE[i] + vec3<f32>(0.04, 0.0, -0.04);"]],
-    "palette",
-  ],
-  [
-    "its palette snap bypassed",
-    [["return vec4<f32>(best, 1.0);\n}\n`\n\n// A copy", "return vec4<f32>(c, 1.0);\n}\n`\n\n// A copy"]],
-    "palette",
-  ],
-  [
-    "its ink 9 drawn as ink 10",
-    [
-      [
-        "vec3<f32>(0.27, 0.66, 0.30), vec3<f32>(0.62, 0.85, 0.42)",
-        "vec3<f32>(0.62, 0.85, 0.42), vec3<f32>(0.62, 0.85, 0.42)",
-      ],
-    ],
-    "set",
-  ],
-]
 
 // The hash checks' map and frame: a 256-texel map makes fast.
 const HASH_RUN = ["--side", "256", "--size", "320x180", "--frames", "1", "--time", TIME]
@@ -201,10 +140,10 @@ const BAD_FLAGS = [
 // frame alike; --frame-cost closes the loop, a frame costing FULL ms times
 // the drawn share squared (its pixels), LATER from frame AT on: a smooth
 // scale settles in a move or two and does not hunt. --frame-work times the
-// work apart from the interval, as a CPU-only host's frame (the chain, upload
-// and present on other threads) or a vsync-held one does.
+// work apart from the interval, as a CPU-only host's frame (the upload and
+// present on other threads) or a vsync-held one does.
 const AUTO_RUN = ["--offscreen", "--size", "64x36", "--frames", "120", "--bench", "0"]
-const CAP_RUN = ["--offscreen", "--size", "1920x1080", "--frames", "40", "--bench", "0", "--style", "none"]
+const CAP_RUN = ["--offscreen", "--size", "1920x1080", "--frames", "40", "--bench", "0"]
 const AUTO_CASES = [
   [
     "16 ms frames hold the scale at 32 64ths",
@@ -253,19 +192,7 @@ const AUTO_CASES = [
   ],
   [
     "3840x2160 frames of 16 ms start at the 960x540 cap's 16 64ths and never move it",
-    [
-      "--offscreen",
-      "--size",
-      "3840x2160",
-      "--frames",
-      "40",
-      "--bench",
-      "0",
-      "--style",
-      "none",
-      "--frame-ms",
-      "16",
-    ],
+    ["--offscreen", "--size", "3840x2160", "--frames", "40", "--bench", "0", "--frame-ms", "16"],
     { scale: 16, least: 16, moves: 0 },
   ],
 ]
@@ -435,113 +362,6 @@ const scaleOf = (ran) => {
   return m ? { scale: Number(m[1]), least: Number(m[2]), moves: Number(m[3]) } : null
 }
 
-/** How many cells of two equal-shaped grids differ by more than `tolerance` in a channel. */
-const cellsApart = (want, got, tolerance) => {
-  const a = parseGrid(want)
-  const b = parseGrid(got)
-  let n = 0
-  for (const [r, row] of a.entries()) {
-    for (const [c, x] of row.entries()) {
-      const y = b[r]?.[c]
-      n += x === null || !y || x.some((v, i) => !(Math.abs(v - y[i]) <= tolerance)) ? 1 : 0
-    }
-  }
-  return n
-}
-
-/** An `inks rrggbb:N ... other:N mixed:N` line parsed: its inks, other and mixed, or null. */
-const inksOfLine = (line) => {
-  if (!line?.startsWith("inks ")) {
-    return null
-  }
-  const inks = new Map()
-  let other = null
-  let mixed = null
-  for (const token of line.trim().split(" ").slice(1)) {
-    const [key, count] = token.split(":")
-    if (key === "other") {
-      other = Number(count)
-    } else if (key === "mixed") {
-      mixed = Number(count)
-    } else if (/^[0-9a-f]{6}$/.test(key)) {
-      inks.set(key, Number(count))
-    }
-  }
-  return other === null || mixed === null ? null : { inks, other, mixed }
-}
-
-/** The run's `inks` line parsed, or null. */
-const inksOf = (ran) => inksOfLine((ran?.stdout ?? "").split("\n").find((l) => l.startsWith("inks ")))
-
-/** chain.ts's PIXEL_WGSL palette, each ink as 0..255 RGB. */
-const paletteOf = (root) => {
-  const text = fs.readFileSync(path.join(root, DEMOS, "chain.ts"), "utf8")
-  const from = text.indexOf("const PALETTE")
-  const body = from < 0 ? "" : text.slice(from, text.indexOf(");", from))
-  return [...body.matchAll(/vec3<f32>\(([\d.]+), ([\d.]+), ([\d.]+)\)/g)].map((m) =>
-    [1, 2, 3].map((i) => Math.round(255 * Number(m[i])))
-  )
-}
-
-/** The index of the palette ink an `rrggbb` key is within 1 a channel of, or -1. */
-const inkOf = (key, palette) => {
-  const rgb = [0, 2, 4].map((i) => Number.parseInt(key.slice(i, i + 2), 16))
-  return palette.findIndex((ink) => ink.every((v, i) => Math.abs(v - rgb[i]) <= 1))
-}
-
-/**
- * Counts by `rrggbb` key summed by the palette ink each is within 1 of,
- * keyed `ink N`; a key on no ink keeps its hex.
- */
-const byInk = (counts, palette) => {
-  const out = new Map()
-  for (const [key, n] of counts) {
-    const ink = inkOf(key, palette)
-    const name = ink < 0 ? key : `ink ${ink}`
-    out.set(name, (out.get(name) ?? 0) + n)
-  }
-  return out
-}
-
-/**
- * The pixel run's inks against the palette and the golden: what the first of
- * "palette" (every pixel one of the 16 inks within 1), "mixed" (its ink
- * changes along its rows within half to twice the golden's) and "set" (the
- * golden's inks of INK_PIXELS or more drawn, and no new one that many) it
- * fails, each null when it holds.
- */
-const inkVerdicts = (got, palette, golden) => {
-  if (got === null || golden === null) {
-    const why = got === null ? "no inks line" : "no golden inks"
-    return { palette: why, mixed: why, set: why }
-  }
-  const off = [...got.inks.keys()].filter((key) => inkOf(key, palette) < 0)
-  // The set is compared by palette ink, not by hex: a channel on a rounding
-  // tie reads 1 apart between rasterisers (ink 9's blue, 0.30, is 76.5 of
-  // 255: 4c on lavapipe, 4d on Metal).
-  const gotSet = byInk(got.inks, palette)
-  const goldenSet = byInk(golden.inks, palette)
-  const missing = [...goldenSet].filter(([key, n]) => n >= INK_PIXELS && !gotSet.has(key)).map(([k]) => k)
-  const added = [...gotSet].filter(([key, n]) => n >= INK_PIXELS && !goldenSet.has(key)).map(([k]) => k)
-  let onPalette = null
-  if (palette.length !== 16) {
-    onPalette = `${palette.length} inks read from chain.ts`
-  } else if (got.other !== 0 || off.length > 0) {
-    onPalette = `other ${got.other}, off the palette: ${off.join(" ")}`
-  }
-  return {
-    palette: onPalette,
-    mixed:
-      got.mixed >= golden.mixed / 2 && got.mixed <= golden.mixed * 2
-        ? null
-        : `mixed ${got.mixed}, the golden's ${golden.mixed}`,
-    set:
-      missing.length > 0 || added.length > 0
-        ? `missing ${missing.join(" ")}, added ${added.join(" ")}`
-        : null,
-  }
-}
-
 /**
  * The checks that need no GPU: the bench's frame against its golden and the
  * looks' mutants, its hash across thread counts, and its C twin. Answers the
@@ -709,85 +529,25 @@ export default (harness) => {
     return
   }
 
-  // The default run, pixel art, and --style none against their goldens.
+  // The default run against the bench's golden: the demo presents the frame
+  // bench/gfx-terrain/main.ts draws.
   const firstBench = benchOf(first)
-  const pixelDiffers =
-    first.status === 0 && firstBench?.style === "pixel" && firstBench?.scale === 1
-      ? matchGrid("terrain-pixel", gridOfRun(first), PIXEL_TOLERANCE)
-      : "not run"
-  check(
-    `gfx: examples/gfx/demos/terrain.ts at 320x180, --scale 1 and --time ${TIME} reads back as tests/gfx/grids/terrain-pixel.txt, its --bench line naming style pixel`,
-    pixelDiffers === null,
-    `${pixelDiffers}\n${shown(first)}`
-  )
-  const plain = run(exe, [...RUN, "--style", "none"])
-  const plainBench = benchOf(plain)
-  const plainGrid = plain.status === 0 && plainBench?.style === "none" ? gridOfRun(plain) : null
+  const firstGrid = first.status === 0 && firstBench?.scale === 1 ? gridOfRun(first) : null
   const benchWant = readGrid("terrain-bench")
   const plainDiffers =
-    plainGrid === null || benchWant === null ? "not run" : gridDifference(benchWant, plainGrid, TOLERANCE)
+    firstGrid === null || benchWant === null ? "not run" : gridDifference(benchWant, firstGrid, TOLERANCE)
   check(
-    `gfx: examples/gfx/demos/terrain.ts --style none at 320x180, --scale 1 and --time ${TIME} reads back as tests/gfx/grids/terrain-bench.txt`,
+    `gfx: examples/gfx/demos/terrain.ts at 320x180, --scale 1 and --time ${TIME} reads back as tests/gfx/grids/terrain-bench.txt`,
     plainDiffers === null,
-    `${plainDiffers}\n${shown(plain)}`
+    `${plainDiffers}\n${shown(first)}`
   )
   const sameDiffers =
-    plainGrid !== null && benchGrid !== null ? gridDifference(benchGrid, plainGrid, TOLERANCE) : "not run"
+    firstGrid !== null && benchGrid !== null ? gridDifference(benchGrid, firstGrid, TOLERANCE) : "not run"
   check(
-    `gfx: examples/gfx/demos/terrain.ts --style none presents the frame bench/gfx-terrain/main.ts draws, its grid within ${TOLERANCE} of the bench's in every channel`,
+    `gfx: examples/gfx/demos/terrain.ts presents the frame bench/gfx-terrain/main.ts draws, its grid within ${TOLERANCE} of the bench's in every channel`,
     sameDiffers === null,
-    `${sameDiffers}\n${shown(plain)}`
+    `${sameDiffers}\n${shown(first)}`
   )
-  const pixelGrid = first.status === 0 ? gridOfRun(first) : null
-  const apart =
-    pixelGrid !== null && plainGrid !== null ? cellsApart(pixelGrid, plainGrid, PIXEL_TOLERANCE) : 0
-  check(
-    `gfx: examples/gfx/demos/terrain.ts's pixel and --style none frames at --time ${TIME} differ by more than ${PIXEL_TOLERANCE} in at least ${PIXEL_APART_CELLS} of 144 cells, so that tolerance still sees the style chain`,
-    apart >= PIXEL_APART_CELLS,
-    `${apart} cells apart\n${shown(first)}\n${shown(plain)}`
-  )
-
-  // The pixel frame's inks: only the palette's, its dither's mix, and the
-  // golden's set. UPDATE_GFX_GRIDS=1 rewrites the golden from this run.
-  const palette = paletteOf(root)
-  const firstInks = inksOf(first)
-  if (updatingGrids() && firstInks !== null) {
-    const line = (first.stdout ?? "").split("\n").find((l) => l.startsWith("inks "))
-    if (!fs.existsSync(INKS_GOLDEN) || fs.readFileSync(INKS_GOLDEN, "utf8").trim() !== line.trim()) {
-      fs.writeFileSync(INKS_GOLDEN, `${line.trim()}\n`)
-    }
-  }
-  const goldenInks = fs.existsSync(INKS_GOLDEN)
-    ? inksOfLine(fs.readFileSync(INKS_GOLDEN, "utf8").trim())
-    : null
-  const verdicts = inkVerdicts(firstInks, palette, goldenInks)
-  const INK_CHECKS = {
-    palette: "draws only chain.ts's 16 inks, each within 1 a channel, and no other colour",
-    mixed: "changes ink along its rows within half to twice as often as tests/gfx/grids/terrain-inks.txt",
-    set: `draws every ink of tests/gfx/grids/terrain-inks.txt on ${INK_PIXELS} pixels or more, and no other on that many`,
-  }
-  for (const [part, what] of Object.entries(INK_CHECKS)) {
-    check(
-      `gfx: examples/gfx/demos/terrain.ts at 320x180, --scale 1 and --time ${TIME} ${what}`,
-      verdicts[part] === null,
-      `${verdicts[part]}\n${shown(first)}`
-    )
-  }
-  PIXEL_MUTANTS.forEach(([what, edits, part], n) => {
-    const dir = path.join(buildDir, `terrain-pixel-${n}`)
-    const applied = mutate(root, dir, "chain.ts", edits)
-    const mutantExe = path.join(buildDir, `terrain-pixel-${n}-exe`)
-    const mutantBuilt = applied ? link(nish, root, prefix, path.join(dir, "terrain.ts"), mutantExe) : null
-    const ran = mutantBuilt?.status === 0 ? run(mutantExe, RUN) : null
-    const got = ran?.status === 0 ? inkVerdicts(inksOf(ran), palette, goldenInks) : null
-    check(
-      `gfx: examples/gfx/demos/terrain.ts with chain.ts built with ${what} fails "${INK_CHECKS[part]}"`,
-      got !== null && goldenInks !== null && got[part] !== null,
-      applied
-        ? `${got?.[part]}\n${shown(ran ?? mutantBuilt)}`
-        : `the mutation for ${what} is not in chain.ts exactly once`
-    )
-  })
 
   // The automatic scale, by --frame-ms, --frame-work and --frame-cost, and its mutants.
   const sameScale = (got, want) =>

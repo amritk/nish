@@ -20,7 +20,7 @@
 // the middle a wireframe cube turns around a dark octahedron and lights
 // what is near it; the camera circles them in a ring road the city leaves
 // open. The alpha it writes is the first ray's distance over FAR, 1 for
-// the sky, which chain.ts's ink reads as depth.
+// the sky; the present ignores it.
 //
 // A frame is one 64-byte uniform write and one draw of three vertices. A
 // mouse drag or a touch turns the view and lets it ease back on release.

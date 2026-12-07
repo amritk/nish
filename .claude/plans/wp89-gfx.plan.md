@@ -716,6 +716,8 @@ Added during the run ([#2639](https://github.com/amritk/nish/issues/2639)); the 
 
 ## WP89 S13 — art styles, a post-process chain every demo can switch
 
+> **Removed after S20's first runs.** The chains that drew below the window's size made the demos grainy, so `chain.ts`, `styles.ts` and `--style` are gone and every demo presents its scene as drawn (`docs/wp89-gfx.md` §13). What follows is the stage as built.
+
 The same scene can look like a neon poster, an inked comic or a 16-colour pixel-art game. This stage builds the chain once, in the demo harness's directory, so every later demo has its own signature style and can switch to the others live (Tab cycles, the HUD names the style). Depends on S5's textures and samplers, S9's offscreen scene target (the scale controller already renders the scene offscreen and upscales it), and S12.
 
 - **`examples/gfx/demos/styles.ts`.** The scene draws into the S9 target; two ping-pong targets of the surface's size, made before the first frame and again only on a resize, carry the chain; the last pass writes the surface. A demo that writes depth or a normal into its target's alpha (raymarch, diorama) gets the outline passes' best result; one that does not falls back to colour edges.
@@ -800,7 +802,7 @@ A software renderer in Nish, drawing every pixel on the CPU at full native size,
 - **`examples/gfx/demos/terrain.ts`.**
   - At start-up a height map and a colour map (2048×2048) are generated in Nish from fractal noise with erosion-like ridges, and a sky gradient with a sun.
   - Each frame casts one ray per screen column across the height map, front to back with a y-buffer, filling spans and blending to fog with distance. The camera flies a path; the pointer steers.
-  - Its look is pixel art: rendered at native size, then S13's pixel-art pass quantises it to a 16-colour palette with dithering, or left at full colour with `--style none` for the throughput figures.
+  - It presents the frame in full colour (S13's pixel-art pass, its first look, went with the style chains).
   - Columns split across cores with `parallelMapInto` into a `nish/raster` `Int32Array` framebuffer allocated once per size, presented by `std/gfx/framebuffer.ts` as one texture upload a frame.
   - On wasm32 it runs on however many threads the threads guide says `parallelMapInto` has there, and the stage states which.
 - **`bench/gfx-terrain`.** Renders offscreen with no GPU and prints megapixels per second and FPS at 1920×1080, 2560×1440 and 3840×2160 for 1, 2, 4 and every core. It pins an instruction-count row for one 320×180 frame and zero allocations per frame, and checks the offscreen frame at a fixed time against its reference grid.

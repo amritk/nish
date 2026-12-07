@@ -31,7 +31,6 @@ import {
   KEY_SPACE,
   MOUSE_LEFT,
 } from "nish/term"
-import { chainSetup } from "./chain.ts"
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 import {
@@ -84,8 +83,8 @@ const HZ_DEFAULT: f64 = 60.0
 // The seed every particle's start is hashed from.
 const SEED: i32 = 7
 // The steps each frame takes under `--time`, and their dt: with the seed,
-// the clear and the splat, 43 of a frame's 64 draws, and the chain's at most
-// 6 and the particles' draw.
+// the clear and the splat, 43 of a frame's 64 draws, and the particles'
+// draw.
 const TIME_STEPS: i32 = 40
 const TIME_DT: f64 = 0.016666666666666666
 // The longest dt a frame steps by, so a stall does not throw the particles.
@@ -178,8 +177,8 @@ const U = new Float32Array(16)
 
 /**
  * Declares the particles' storage and the splat's sums (bindings 0 and 1 of
- * every compute shader), the compute shaders and the draws, then the
- * chain's, before the first frame.
+ * every compute shader), the compute shaders and the draws, before the
+ * first frame.
  */
 export const particlesSetup = (): void => {
   const cap: i32 = toI32(STATE[CAP])
@@ -196,7 +195,6 @@ export const particlesSetup = (): void => {
   IDS[6] = gfxCompute(splat, "clear")
   IDS[7] = gfxCompute(splat, "splat")
   IDS[8] = gfxShader(particleResolveWgsl(), GFX_FORMAT_SCENE)
-  chainSetup()
 }
 
 /** Sends the 16 floats in `u` as the uniform block the next dispatch or draw reads. */
@@ -446,8 +444,7 @@ const autoStep = (ms: f64): void => {
 /**
  * The automatic count's `next` from `count` after a window whose median frame
  * took `frameMs`, held at `count` when the last drop did not speed the frame:
- * then the frame's cost is not the particles (a stalled device, a slow
- * chain), and lowering again only empties the screen. A frame past
+ * then the frame's cost is not the particles (a stalled device), and lowering again only empties the screen. A frame past
  * AUTO_WORSE of the last drop's lowers it anyway. Records the drop it makes,
  * and forgets it once a window lands in the band (or at the floor or the
  * cap): a later slowdown is a new load, judged afresh, not the old drop's.
@@ -508,7 +505,7 @@ export const particlesTick = (): void => {
   STATE[POINTER_Y] = (one - (toF64(input.mouseY) / h) * 2.0) / scaleY()
 }
 
-/** A frame: the HUD, the only sprites, over the styled particles. */
+/** A frame: the HUD, the only sprites, over the particles. */
 export const particlesFrame = (alpha: f64): void => {
   demoFrame()
   const batch = new SpriteBatch(new Camera2D(demoWidth(), demoHeight()))

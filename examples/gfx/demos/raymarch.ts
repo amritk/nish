@@ -2,20 +2,17 @@
 // courtyard on the demo harness. The camera flies its spline; a mouse drag
 // or a touch turns the view; keys 1 to 4 pick a preset of march steps,
 // shadow samples and reflection bounces, and the HUD (F1) shows the scale
-// the frame drew at. Then chain.ts restyles the frame: ink, outlining the
-// depth the scene writes into alpha, unless `--style` names another; Tab
-// steps through the styles. The scene draws under dynamic resolution, into
-// the top left of the scene target, so a slow frame trades pixels for time.
-//
-//   --style NAME none, neon, ink, pixel, riso or crt (ink by default)
+// the frame drew at. The scene draws under dynamic resolution, into the top
+// left of the scene target, so a slow frame trades pixels for time, and is
+// presented as drawn, with no post-processing pass after it.
 //
 //   --scale S    hold the scale at S, 0.25 to 1 in sixteenths
 //   --preset N   start on preset N, 1 to 4 (3 by default)
 //   --grid       after the run, print the last frame as a 16 by 9 grid of
 //                each cell's mean `r,g,b`, a row a line (offscreen only)
 //   --held       after the --bench line, print a JSON line of the most arena
-//                bytes a step (past gfxReadInput's), the scene hook, the post
-//                hook and gfxReadInput each held, over the frames from the
+//                bytes a step (past gfxReadInput's), the scene hook and
+//                gfxReadInput each held, over the frames from the
 //                third on, then the events the steps read: all of them,
 //                the keys that picked a preset, the left presses that
 //                started a mouse drag, the steps a touch drove the view in,
@@ -41,10 +38,8 @@ import {
   MOUSE_LEFT,
 } from "nish/term"
 import { argv } from "nish:process"
-import { chainDepthInAlpha, chainPost, chainSetup } from "./chain.ts"
 import { demoArgs, demoReport, numberOf } from "./cli.ts"
 import {
-  demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
   demoFrames,
@@ -80,23 +75,22 @@ const ROWS: i32 = 9
 const CLOCK = new Float64Array(2)
 
 // The arena the hooks outside draw hold, for --held: [0] the scene hooks
-// run; the most [1] a step held after gfxReadInput, [2] the scene hook, [3]
-// the post hook and [4] gfxReadInput itself, whose input std/gfx allocates;
-// [5] the input events the steps read, [6] 1 under --drive and [7] its
+// run; the most [1] a step held after gfxReadInput, [2] the scene hook and
+// [3] gfxReadInput itself, whose input std/gfx allocates;
+// [4] the input events the steps read, [5] 1 under --drive and [6] its
 // steps. What each input path did is counted by raymarch-scene.ts in the
 // branch that does it, and read with raymarchCount.
 // Each is the arena mark at the hook's end less the one at its start: a
 // hook that reads Arena.mark gets no arena scope of its own, so what its
 // body allocates, and what a callee returns to it, is still held at its end.
-const HELD = new Float64Array(8)
+const HELD = new Float64Array(7)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
-const HELD_POST: i32 = 3
-const HELD_READ: i32 = 4
-const HELD_EVENTS: i32 = 5
-const DRIVE: i32 = 6
-const DRIVE_STEP: i32 = 7
+const HELD_READ: i32 = 3
+const HELD_EVENTS: i32 = 4
+const DRIVE: i32 = 5
+const DRIVE_STEP: i32 = 6
 
 /** The drag's pointer `t` moves into it, from the left of the frame to the right. */
 const dragX = (t: i32): i32 => 40 + t * 40
@@ -133,16 +127,14 @@ const drive = (): void => {
 /** Records the bytes held since `start` as hook `at`'s, once two frames have drawn: the first two hold the pipelines' first use, as the harness's own measure skips them. */
 const holding = (at: i32, start: i64): void => {
   const bytes: f64 = toF64(Arena.mark()) - toF64(start)
-  if (HELD[HELD_SCENES] > 2.0 && at >= 1 && at <= 4 && bytes > HELD[at]) {
+  if (HELD[HELD_SCENES] > 2.0 && at >= 1 && at <= 3 && bytes > HELD[at]) {
     HELD[at] = bytes
   }
 }
 
-/** Makes the scene's shader, then the style chain's targets and shaders, before the first frame; ink outlines the depth the scene writes into alpha. */
+/** Makes the scene's shader before the first frame. */
 const setup = (): void => {
   raymarchSetup()
-  chainSetup()
-  chainDepthInAlpha(true)
 }
 
 /** The scene: the camera at the clock, then the one draw. */
@@ -152,13 +144,6 @@ const scene = (alpha: f64): void => {
   raymarchCamera(CLOCK[0] / CLOCK[1])
   raymarchDraw()
   holding(HELD_SCENE, start)
-}
-
-/** The style chain after the scene, measured as the scene is. */
-const post = (alpha: f64): void => {
-  const start = Arena.mark()
-  chainPost(alpha)
-  holding(HELD_POST, start)
 }
 
 /** A step: the input the harness, the HUD and the scene read, and the clock unless `--time` fixed it. */
@@ -234,7 +219,6 @@ export const main = (): i32 => {
     console.error(bad)
     return 2
   }
-  demoDefaultStyle("ink")
   let grid: boolean = false
   let held: boolean = false
   let scale: f64 = -1.0
@@ -278,7 +262,6 @@ export const main = (): i32 => {
   app.step = tick
   app.setup = setup
   app.scene = scene
-  app.post = post
   app.title = "raymarch"
   app.dynamicResolution = true
   if (scale > 0.0) {
@@ -305,7 +288,7 @@ export const main = (): i32 => {
   demoReport("raymarch")
   if (held) {
     console.log(
-      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyPicks":${raymarchCount(RAYMARCH_KEY_PICKS)},"mouseDrags":${raymarchCount(RAYMARCH_MOUSE_DRAGS)},"touchSteps":${raymarchCount(RAYMARCH_TOUCH_STEPS)},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]}}`
+      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyPicks":${raymarchCount(RAYMARCH_KEY_PICKS)},"mouseDrags":${raymarchCount(RAYMARCH_MOUSE_DRAGS)},"touchSteps":${raymarchCount(RAYMARCH_TOUCH_STEPS)},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]}}`
     )
   }
   if (grid && app.offscreen) {

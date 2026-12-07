@@ -1,11 +1,11 @@
 // examples/gfx/demos/prism.ts's checks: the neon city drawn sharp in one
-// fragment shader, with no style pass and no dynamic resolution by default.
+// fragment shader, with no post-processing pass and no dynamic resolution by default.
 // Its frame is drawn natively offscreen at 320x180 at --time 2, and its
 // readback, averaged into a 16 by 9 grid that the program prints with --grid,
 // is matched against tests/gfx/grids/prism.txt; a build with the fog changed
 // must miss it, and preset 1 must draw a different grid than preset 3. A
 // 600-frame run with the HUD under scripted input (--drive) must leave no
-// arena bytes behind and its step, scene and post hooks hold none at their
+// arena bytes behind and its step and scene hooks hold none at their
 // end (--held). Each check reads the program's printed lines and exit
 // status, never a tool's message.
 import fs from "node:fs"
@@ -159,7 +159,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/prism.ts under scripted input pick a preset by key, drag with the mouse and turn by touch, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
+    "gfx: 600 frames of examples/gfx/demos/prism.ts under scripted input pick a preset by key, drag with the mouse and turn by touch, and its step and scene hooks each hold 0 arena bytes at their end (--held)",
     flown.status === 0 &&
       held?.scenes === 600 &&
       held?.keyPicks > 0 &&
@@ -167,8 +167,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
       held?.touchSteps > 0 &&
       held?.driveSteps >= 12 &&
       held?.stepArenaBytes === 0 &&
-      held?.sceneArenaBytes === 0 &&
-      held?.postArenaBytes === 0,
+      held?.sceneArenaBytes === 0,
     shown(flown)
   )
 }

@@ -1,14 +1,11 @@
 // The prism demo: prism-scene.ts's neon city of glass prisms on the demo
 // harness, drawn sharp. The scene renders at the window's full size, with
-// no dynamic resolution and no style pass after it unless one is asked
-// for, so every pixel on screen is one the shader traced; preset 3, the
+// no dynamic resolution unless `--scale` asks for it and no post-processing
+// pass after it, so every pixel on screen is one the shader traced; preset 3, the
 // default, supersamples each pixel 2 by 2. The camera circles the middle;
 // a mouse drag or a touch turns the view; keys 1 to 4 pick a preset of
 // trace steps, samples a pixel and reflection bounces, and the HUD (F1)
-// shows the frame's cost. Tab steps through chain.ts's styles, which read
-// the depth the scene writes into alpha.
-//
-//   --style NAME none, neon, ink, pixel, riso or crt (none by default)
+// shows the frame's cost.
 //
 //   --scale S    draw at S of the window, 0.25 to 1 in sixteenths, under
 //                dynamic resolution (off, at full size, by default)
@@ -16,8 +13,8 @@
 //   --grid       after the run, print the last frame as a 16 by 9 grid of
 //                each cell's mean `r,g,b`, a row a line (offscreen only)
 //   --held       after the --bench line, print a JSON line of the most arena
-//                bytes a step (past gfxReadInput's), the scene hook, the post
-//                hook and gfxReadInput each held, over the frames from the
+//                bytes a step (past gfxReadInput's), the scene hook and
+//                gfxReadInput each held, over the frames from the
 //                third on, then the events the steps read: all of them,
 //                the keys that picked a preset, the left presses that
 //                started a mouse drag, the steps a touch drove the view in,
@@ -43,10 +40,8 @@ import {
   MOUSE_LEFT,
 } from "nish/term"
 import { argv } from "nish:process"
-import { chainDepthInAlpha, chainPost, chainSetup } from "./chain.ts"
 import { demoArgs, demoReport, numberOf } from "./cli.ts"
 import {
-  demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
   demoFrames,
@@ -82,23 +77,22 @@ const ROWS: i32 = 9
 const CLOCK = new Float64Array(2)
 
 // The arena the hooks outside draw hold, for --held: [0] the scene hooks
-// run; the most [1] a step held after gfxReadInput, [2] the scene hook, [3]
-// the post hook and [4] gfxReadInput itself, whose input std/gfx allocates;
-// [5] the input events the steps read, [6] 1 under --drive and [7] its
+// run; the most [1] a step held after gfxReadInput, [2] the scene hook and
+// [3] gfxReadInput itself, whose input std/gfx allocates;
+// [4] the input events the steps read, [5] 1 under --drive and [6] its
 // steps. What each input path did is counted by prism-scene.ts in the
 // branch that does it, and read with prismCount.
 // Each is the arena mark at the hook's end less the one at its start: a
 // hook that reads Arena.mark gets no arena scope of its own, so what its
 // body allocates, and what a callee returns to it, is still held at its end.
-const HELD = new Float64Array(8)
+const HELD = new Float64Array(7)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
-const HELD_POST: i32 = 3
-const HELD_READ: i32 = 4
-const HELD_EVENTS: i32 = 5
-const DRIVE: i32 = 6
-const DRIVE_STEP: i32 = 7
+const HELD_READ: i32 = 3
+const HELD_EVENTS: i32 = 4
+const DRIVE: i32 = 5
+const DRIVE_STEP: i32 = 6
 
 /** The drag's pointer `t` moves into it, from the left of the frame to the right. */
 const dragX = (t: i32): i32 => 40 + t * 40
@@ -135,16 +129,14 @@ const drive = (): void => {
 /** Records the bytes held since `start` as hook `at`'s, once two frames have drawn: the first two hold the pipelines' first use, as the harness's own measure skips them. */
 const holding = (at: i32, start: i64): void => {
   const bytes: f64 = toF64(Arena.mark()) - toF64(start)
-  if (HELD[HELD_SCENES] > 2.0 && at >= 1 && at <= 4 && bytes > HELD[at]) {
+  if (HELD[HELD_SCENES] > 2.0 && at >= 1 && at <= 3 && bytes > HELD[at]) {
     HELD[at] = bytes
   }
 }
 
-/** Makes the scene's shader, then the style chain's targets and shaders, before the first frame; ink outlines the depth the scene writes into alpha. */
+/** Makes the scene's shader before the first frame. */
 const setup = (): void => {
   prismSetup()
-  chainSetup()
-  chainDepthInAlpha(true)
 }
 
 /** The scene: the camera at the clock, then the one draw. */
@@ -154,13 +146,6 @@ const scene = (alpha: f64): void => {
   prismCamera(CLOCK[0] / CLOCK[1])
   prismDraw()
   holding(HELD_SCENE, start)
-}
-
-/** The style chain after the scene, measured as the scene is. */
-const post = (alpha: f64): void => {
-  const start = Arena.mark()
-  chainPost(alpha)
-  holding(HELD_POST, start)
 }
 
 /** A step: the input the harness, the HUD and the scene read, and the clock unless `--time` fixed it. */
@@ -236,7 +221,6 @@ export const main = (): i32 => {
     console.error(bad)
     return 2
   }
-  demoDefaultStyle("none")
   let grid: boolean = false
   let held: boolean = false
   let scale: f64 = -1.0
@@ -280,7 +264,6 @@ export const main = (): i32 => {
   app.step = tick
   app.setup = setup
   app.scene = scene
-  app.post = post
   app.title = "prism"
   app.dynamicResolution = false
   if (scale > 0.0) {
@@ -308,7 +291,7 @@ export const main = (): i32 => {
   demoReport("prism")
   if (held) {
     console.log(
-      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyPicks":${prismCount(PRISM_KEY_PICKS)},"mouseDrags":${prismCount(PRISM_MOUSE_DRAGS)},"touchSteps":${prismCount(PRISM_TOUCH_STEPS)},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]}}`
+      `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyPicks":${prismCount(PRISM_KEY_PICKS)},"mouseDrags":${prismCount(PRISM_MOUSE_DRAGS)},"touchSteps":${prismCount(PRISM_TOUCH_STEPS)},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]}}`
     )
   }
   if (grid && app.offscreen) {
