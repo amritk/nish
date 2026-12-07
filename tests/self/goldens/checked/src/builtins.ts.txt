@@ -834,11 +834,11 @@ function checkNet(ctx: CheckContext, call: Node, scope: Scope, name: string): i3
 function checkWriteFileSync(ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 -> @checkWriteFileSync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.resultOf
-  calls: CheckContext.error TypeTable.isArray TypeTable.refOf TypeTable.resultOf TypeTable.typeName checkArgumentType checkBuffer checkBuiltinArity checkExpression nish_panic_index nish_str_concat refuseOnFreestandingWasm
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkExpression#0 refuseOnFreestandingWasm#0 CheckContext.error#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 refuseOnFreestandingWasm#1
+  calls: CheckContext.error TypeTable.isArray TypeTable.refOf TypeTable.resultOf TypeTable.typeName checkArgumentType checkBuffer checkExpression nish_panic_index nish_str_concat nish_str_from_i32 refuseOnFreestandingWasm
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.error#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkExpression#0 refuseOnFreestandingWasm#0 CheckContext.error#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=refuseOnFreestandingWasm#1 CheckContext.error#1 refuseOnFreestandingWasm#1 refuseOnFreestandingWasm#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkExpression#2
-  pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
+  pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
   local +1:9 answer: i32 (const)
@@ -847,19 +847,19 @@ function checkWriteFileSync(ctx: CheckContext, call: Node, scope: Scope, args: N
   callee +4:7 checkArgumentType -> @checkArgumentType
   callee +5:7 checkArgumentType -> @checkArgumentType
   callee +6:7 checkArgumentType -> @checkArgumentType
-  callee +10:8 checkBuiltinArity -> @checkBuiltinArity
-  local +13:9 data: Node (const)
-  callee +15:10 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +16:7 checkArgumentType -> @checkArgumentType
-  callee +17:7 checkBuffer -> @checkBuffer
-  callee +21:3 checkArgumentType -> @checkArgumentType
-  local +22:9 got: i32 (const)
-  callee +22:15 checkExpression -> @checkExpression
-  callee +26:7 TypeTable.isArray -> @TypeTable.isArray
-  callee +26:33 TypeTable.refOf -> @TypeTable.refOf
-  callee +27:5 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
-  callee +30:3 CheckContext.error -> @CheckContext.error
-  callee +30:74 TypeTable.typeName -> @TypeTable.typeName
+  callee +11:5 CheckContext.error -> @CheckContext.error
+  local +14:9 data: Node (const)
+  callee +16:10 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +17:7 checkArgumentType -> @checkArgumentType
+  callee +18:7 checkBuffer -> @checkBuffer
+  callee +22:3 checkArgumentType -> @checkArgumentType
+  local +23:9 got: i32 (const)
+  callee +23:15 checkExpression -> @checkExpression
+  callee +27:7 TypeTable.isArray -> @TypeTable.isArray
+  callee +27:33 TypeTable.refOf -> @TypeTable.refOf
+  callee +28:5 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
+  callee +31:3 CheckContext.error -> @CheckContext.error
+  callee +31:74 TypeTable.typeName -> @TypeTable.typeName
 function checkBuffer(ctx: CheckContext, arg: Node, scope: Scope, name: string, element: i32, written: boolean): void -> @checkBuffer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.arrayOf

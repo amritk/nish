@@ -1579,7 +1579,8 @@ const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: N
     }
     return answer
   }
-  if (!checkBuiltinArity(ctx, call, name, args, 2)) {
+  if (args.children.length !== 2) {
+    ctx.error(call, `\`${name}\` expects exactly 2 arguments, or 3 with a mode, got ${args.children.length}`)
     return answer
   }
   const data = args.children[1]

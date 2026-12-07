@@ -2954,11 +2954,9 @@ it is; `Result<void, i32>`), `renameSync(from, to)` (`0` or
 a negative errno; atomic on one filesystem, `-18` across two, so write the
 temporary beside the target), `unlinkSync(path)` (`0` or a negative errno; a
 directory is refused), `writeFileSync(path, data, mode)` (the file left
-at exactly `mode` (`0..0o777`), set before the first byte, written in place; a symbolic link refused;
-`Result<void, i32>`), `createFileSync(path, data, mode)` (the
-same, but `Err(17)` when the name exists: a lock file; not
-`readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` or
-`createFileExclusiveSync`, which are deprecated), `mkdirSyncMode(path, mode)`
+at exactly `mode`, `0..0o777`, set before the first byte and written in place;
+a symbolic link refused; `Result<void, i32>`), `createFileSync(path, data, mode)`
+(the same, but `Err(17)` when the name exists: a lock file), `mkdirSyncMode(path, mode)`
 (`0`, `-17` when it exists, the umask applies), `writeBytes(bytes, off, len)` (a `u8[]` range to stdout
 as it is, the length or a negative errno; the range panics like
 `netWrite`'s), `mkdirSync(path)` (one level, `boolean`),
@@ -2978,7 +2976,10 @@ nanoseconds since the Unix epoch; the wall clock, which can step), and, for chec
 trusting it, `lstatOwnerModeSync(path)` (an `i64`: the owner's uid in the high
 32 bits, `st_mode` in the low 32, `-1` when it does not resolve; a symbolic
 link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
-(`boolean`).
+(`boolean`). Do not write `readFileBytesSync`, `writeFileBytesSync`,
+`writeFileSyncMode` or `createFileExclusiveSync`: they are deprecated for
+`readBytesSync`, the byte and mode forms of `writeFileSync`, and
+`createFileSync`.
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are

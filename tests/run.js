@@ -20931,14 +20931,15 @@ if (dealtHere("arrayChecks")) {
 
     /**
      * A fresh allocation per call: `noalias` on a pointer return, as the runtime
-     * table uses it, or a string stored through a `writeonly` out-pointer, as
-     * `nish_read_file` hands back the text of `readFileSync`'s `Ok`.
+     * table uses it, or a string or array stored through a `writeonly` out-pointer, as
+     * `nish_read_file` hands back the text of `readFileSync`'s `Ok` and
+     * `nish_read_bytes` the array of `readBytesSync`'s.
      */
     const allocatesFreshMemory = (fn) => {
       const ret = returnPart(fn)
       return (
         (/\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)) ||
-        /i8\*\* noundef nonnull nocapture writeonly\)$/.test(fn.signature)
+        /(?:i8\*\*|%struct\.nish_array\*\*) noundef nonnull nocapture writeonly\)$/.test(fn.signature)
       )
     }
 
@@ -21127,28 +21128,30 @@ if (dealtHere("arrayChecks")) {
         )
         continue
       }
-      // `readFileSync` answers a `Result<string, i32>`, through an out-parameter
-      // `@nish_read_file` fills (`i8**`), a shape the generator below does not
-      // write, so its probe is written out: the `Result` it returns holds the
-      // string the arena must keep.
-      if (builtin === "readFileSync") {
+      // `readFileSync` and `readBytesSync` answer a `Result<string, i32>` and a
+      // `Result<u8[], i32>`, through an out-parameter `@nish_read_file` (`i8**`)
+      // or `@nish_read_bytes` (`%struct.nish_array**`) fills, a shape the
+      // generator below does not write, so their probe is written out: the
+      // `Result` it returns holds the string or array the arena must keep.
+      const resultReads = { readFileSync: "string", readBytesSync: "u8[]" }
+      if (builtin in resultReads) {
         const probeSrc = [
-          "export const probe = (arg0: string): Result<string, i32> => {",
+          `export const probe = (arg0: string): Result<${resultReads[builtin]}, i32> => {`,
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
           "  const label = `probe ${arg0}`;",
           "  console.log(label);",
-          "  return readFileSync(arg0);",
+          `  return ${builtin}(arg0);`,
           "};",
           "",
         ].join("\n")
-        const probeTs = path.join(buildDir, "alloc_probe_readFileSync.ts")
-        const probeLl = path.join(buildDir, "alloc_probe_readFileSync.ll")
+        const probeTs = path.join(buildDir, `alloc_probe_${builtin}.ts`)
+        const probeLl = path.join(buildDir, `alloc_probe_${builtin}.ll`)
         fs.writeFileSync(probeTs, probeSrc)
         const r = spawnNish([probeTs, "-o", probeLl], { cwd: root, encoding: "utf8" })
         const ir = r.status === 0 ? fs.readFileSync(probeLl, "utf8") : r.stderr
         const body = ir.match(/^define [^\n]*@probe\([^\n]*\{\n([\s\S]*?)^\}/m)?.[1] ?? ""
         check(
-          "readFileSync: a function returning its result keeps the arena (no nish_arena_release before the ret)",
+          `${builtin}: a function returning its result keeps the arena (no nish_arena_release before the ret)`,
           r.status === 0 &&
             body.includes(`@${symbol}(`) &&
             body.includes("@nish_str_concat(") &&
@@ -52837,6 +52840,12 @@ export const main = (): number => {
     const bytes: u8[] = [0x00, 0x80, 0xff];
     const b = writeFileSync(at, bytes);
     r = b.ok ? 0 : -b.error;
+  } else if (op === "setuid") {
+    const w = writeFileSync(at, "secret\\n", 0o4600);
+    r = w.ok ? 0 : -w.error;
+  } else if (op === "setgid") {
+    const c = createFileSync(at, "held\\n", 0o2600);
+    r = c.ok ? 0 : -c.error;
   }
   if (op === "take") {
     return r >= 0 ? 0 : -r;
@@ -52923,8 +52932,16 @@ export const main = (): number => {
         `${run("excl", at("full"), "022", "trap '' XFSZ; ulimit -f 0; ")} left ${fs.existsSync(at("full"))}`,
         `exit 1 excl ${EFBIG} left false`
       )
+      check(
+        `fs_mode: under ${side === "native" ? "the native build" : "runtime/nish.mjs"} the modes read back with fs.statSync are the ones asked for, a link is refused, a taken path is -17 and a failed exclusive create leaves no file`,
+        got.join("\n") === want.join("\n"),
+        `--- want\n${want.join("\n")}\n--- got\n${got.join("\n")}`
+      )
       // The Result forms (#2887) go through the same writers: Ok is 0 here
-      // and Err is the errno negated, as the old forms answer it.
+      // and Err is the errno negated, as the old forms answer it. Each row
+      // below asks one of RT-24's or RT-25's properties of them directly.
+      got.length = 0
+      want.length = 0
       row("Result form", `${run("result600", at("rnew"))} mode ${modeOf(at("rnew"))}`, "exit 0 result600 0 mode 600")
       fs.writeFileSync(at("rold"), "an older and longer text\n", { mode: 0o644 })
       fs.chmodSync(at("rold"), 0o644)
@@ -52949,6 +52966,32 @@ export const main = (): number => {
         `${run("result600", at("link"))} target ${modeOf(at("target"))}`,
         `exit 1 result600 ${ELOOP} target 644`
       )
+      row(
+        "byte form through a link",
+        `${run("bytes", at("link"))} target ${modeOf(at("target"))} ${JSON.stringify(fs.readFileSync(at("target"), "utf8"))} still a link ${fs.lstatSync(at("link")).isSymbolicLink()}`,
+        `exit 1 bytes ${ELOOP} target 644 ${JSON.stringify("the target's own bytes\n")} still a link true`
+      )
+      row(
+        "Result form at setuid 0o4600",
+        `${run("setuid", at("rsetuid"))} made ${fs.existsSync(at("rsetuid"))}`,
+        "exit 1 setuid -22 made false"
+      )
+      row(
+        "createFileSync at setgid 0o2600",
+        `${run("setgid", at("rsetgid"))} made ${fs.existsSync(at("rsetgid"))}`,
+        "exit 1 setgid -22 made false"
+      )
+      fs.symlinkSync(path.basename(at("rnowhere")), at("rdangling"))
+      row(
+        "createFileSync at a dangling link",
+        `${run("create", at("rdangling"))} target made ${fs.existsSync(at("rnowhere"))}`,
+        "exit 1 create -17 target made false"
+      )
+      row(
+        "createFileSync whose write fails",
+        `${run("create", at("rfull"), "022", "trap '' XFSZ; ulimit -f 0; ")} left ${fs.existsSync(at("rfull"))}`,
+        `exit 1 create ${EFBIG} left false`
+      )
       // A directory this user may not write: root writes it anyway, so the
       // rows are asked only of another user.
       if (process.getuid?.() !== 0) {
@@ -52968,7 +53011,7 @@ export const main = (): number => {
         skip(`skipped: fs_mode: ${side}: running as root, so the Result forms' Err(13) in a 0500 directory is not asked`)
       }
       check(
-        `fs_mode: under ${side === "native" ? "the native build" : "runtime/nish.mjs"} the modes read back with fs.statSync are the ones asked for, a link is refused, a taken path is -17 and a failed exclusive create leaves no file`,
+        `fs_mode: under ${side === "native" ? "the native build" : "runtime/nish.mjs"} the Result forms write at the mode asked for, refuse a mode outside 0..0o777 with Err(22) and a link with Err(40), answer Err(17) at a taken path or a dangling link, and a createFileSync whose write fails leaves no file`,
         got.join("\n") === want.join("\n"),
         `--- want\n${want.join("\n")}\n--- got\n${got.join("\n")}`
       )

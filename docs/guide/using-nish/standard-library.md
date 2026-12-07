@@ -125,8 +125,9 @@ reader sees the old file or the new one and never half of either.
 `renameSync` and `unlinkSync` answer a number instead of exiting: `0` on
 success and a negative errno on failure, such as `-2` for a missing path or
 `-18` when the two names are on different filesystems, so the program decides
-what to say. The reads and writes answer a `Result` with a positive errno
-(`Err(2)` for a missing path), which the program must handle.
+what to say. `readFileSync`, `readBytesSync`, `writeFileSync` (every form)
+and `createFileSync` answer a `Result` with a positive errno instead (`Err(2)`
+for a missing path), which the program must handle.
 
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
