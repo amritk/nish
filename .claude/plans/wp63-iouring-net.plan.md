@@ -9,48 +9,47 @@ stages:
     title: WP63 S4 — the ring p99 control at 90,000 connections and the stale doc lines
     goal: bench/handler-ring/run.sh has run ring, epoll and epoll1 at 90,000 connections on a host with a hard nofile limit of at least 100,000, the cause of the tail is confirmed or replaced in BENCHMARKS.md, and the stale lines are fixed.
     verification: bash bench/handler-ring/run.sh --conns 90000 --think 4 --warmup 4 --designs "ring epoll epoll1" && node scripts/gen-reference.mjs --check && node docs/check-links.mjs
-    status: pending
+    status: completed
     issue: 1728
     todos:
       - id: p99-90000
         content: Re-run bench/handler-ring/run.sh at 90,000 connections with the one-epoll-process control on a host whose hard RLIMIT_NOFILE is at least 100,000, or against the owner's SQLite entry — see WP63 S4 p99 control
-        status: pending
+        status: completed
       - id: p99-cause
         content: Confirm the queue-on-one-core cause or replace it in docs/BENCHMARKS.md and docs/wp63-iouring-net.md S4, and settle the pinned-to-one-core conflict — see WP63 S4 p99 control
-        status: pending
+        status: completed
       - id: stale-lines
         content: Fix the loadgen window sentence in docs/BENCHMARKS.md against bench/fd-limit/loadgen.c, and check the security README io_uring row against net-uring.md counts — see WP63 S4 p99 control
-        status: pending
+        status: completed
   - id: ring-inplace-followups
     title: WP63 S6 — ring-in-place follow-ups, peekWait, shared-region lend cost and unpinned copyBytes lowering
     goal: The remaining non-blocking findings of the ring-in-place run are fixed or recorded as declined, and the 10 KB in-place slowdown has its cause measured.
     verification: node tests/run.js ring && node tests/run.js shm && node tests/run.js performance && npm run lint
-    status: pending
+    status: completed
     issue: 1238
     todos:
       - id: ring-peekwait
         content: Add peekWait to std/sync/ring.ts so a peek consumer on a doorbell ring need not poll, with the guide updated — see WP63 S6 ring-in-place follow-ups
-        status: pending
+        status: completed
       - id: ring-single-process-pin
         content: Add a single-process test that reserves against a partly full ring and places a marker against a nonzero head offset — see WP63 S6 ring-in-place follow-ups
-        status: pending
+        status: completed
       - id: shm-lend-walk
         content: Stop giveBack and reuse lends walking the whole window list in std/sync/shm.ts and runtime/runtime-shm.c, or record SHM-6 as accepted — see WP63 S6 ring-in-place follow-ups
-        status: pending
+        status: completed
       - id: copybytes-memmove-pin
         content: Pin that copyBytes lowers to one memmove through src/kernels.ts with a golden or IR check — see WP63 S6 ring-in-place follow-ups
-        status: pending
+        status: completed
       - id: readonly-body-partial-send
         content: Exercise a readonly body through sendBody's partial-send remainder copy in tests/link for std/net/http1-server.ts — see WP63 S6 ring-in-place follow-ups
-        status: pending
+        status: completed
       - id: inplace-10kb-cause
         content: Measure why the in-place path is 18.3 percent slower end to end at 10 KB with a ring sized to fit in cache, and record it in docs/wp47 section 7 — see WP63 S6 ring-in-place follow-ups
-        status: pending
+        status: completed
   - id: s7-batch-wait-gaps
     title: WP63 S7 — ring-batch-wait, the untested batch bounds and the 64-event cap
-    goal: A mixed ring, UDP and signalFd loop proves a datagram and a SIGTERM each end a pollWaitBatch within maxWaitMs, pollWaitBatch runs on a ring listener with EXT_ARG missing and with rings refused, the review leftovers of the ring-batch-wait run are fixed, and NISH_POLL_CHUNK is raised or recorded per the owner's answer.
+    goal: A mixed ring, UDP and signalFd loop proves a datagram and a SIGTERM each end a pollWaitBatch within maxWaitMs, pollWaitBatch runs on a ring listener with EXT_ARG missing and with rings refused, the review leftovers of the ring-batch-wait run are fixed, and the Darwin gap and the 64-event NISH_POLL_CHUNK cap are recorded as accepted.
     issue: 2263
-    labels: [needs-decision]
     verification: node tests/run.js ring && node tests/run.js net_handler && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js link && npm run lint && node docs/check-links.mjs
     todos:
       - id: s7-mixed-loop
@@ -63,28 +62,27 @@ stages:
         content: Fix base-source.sh's grep -c under pipefail, record HANDLER-18's mutation runs, set net_handler_batch's turn ceilings against its wait, and refresh docs/wp7-runtime.md's budget rows — see WP63 S7
         status: pending
       - id: s7-chunk
-        content: Apply the owner's answer on NISH_POLL_CHUNK in runtime/runtime-net.c — see WP63 S7, Decision needed
+        content: Keep NISH_POLL_CHUNK at 64 and record the cap and the Darwin gap as accepted in docs/security/net-uring.md and the pollWaitBatch guide and reference text — see WP63 S7, Decided
         status: pending
   - id: s8-send-coalesce-gaps
-    title: WP63 S8 — ring send coalescing, the large-send mallocs, the bench commit and the PSS rise
-    goal: docs/BENCHMARKS.md's coalesced-sends section names a commit main can reach, NURING-12 matches the code, a bench reads nish_uring_stats under load, and the large-send mallocs and the PSS rise are fixed or recorded per the owner's answer.
+    title: WP63 S8 — ring send coalescing, the bench commit and SENDs under load
+    goal: docs/BENCHMARKS.md's coalesced-sends section names a commit main can reach, a handler-ring run under load reports SENDs per response from the ring statistics, and every item of issue 2260 is either fixed on main (cited) or fixed here.
     issue: 2260
-    labels: [needs-decision]
     after: [s7-batch-wait-gaps]
-    verification: node tests/run.js ring && node tests/run.js budget && node tests/run.js c-symbols && bash bench/handler-ring/run.sh --conns 18000 --designs "ring epoll" && node docs/check-links.mjs && npm run lint
+    verification: node tests/run.js ring && node tests/run.js handler-ring && BENCH_URING_STATS=1 bash bench/handler-ring/run.sh --nodb --conns 18000 --designs "ring ring-copy" && node docs/check-links.mjs && npm run lint
     todos:
       - id: s8-commit
         content: Replace c664c0ed in docs/BENCHMARKS.md with 13e36187, the squash commit main holds — see WP63 S8
         status: pending
       - id: s8-record
         content: Check NURING-12's 256 KiB wording against NURING-44's buffer-memory figure in docs/security/net-uring.md — see WP63 S8
-        status: pending
+        status: completed
       - id: s8-stats
-        content: Read nish_uring_stats in bench/handler-ring and report SENDs per response under load — see WP63 S8
+        content: Have bench/handler-ring print SENDs per response from the uring-stats line under load, run it at 18,000 connections and record the figure with its bench commit — see WP63 S8
         status: pending
       - id: s8-decide
-        content: Apply the owner's answers on the large-send and shutdown mallocs and on the PSS rise — see WP63 S8, Decision needed
-        status: pending
+        content: Large-send and shutdown mallocs fixed by #2271 (NURING-51), the PSS rise attributed by #2271 (net-uring.md, "What the send pool costs a ring process") — cite both in the PR body — see WP63 S8, Decided
+        status: completed
 ---
 
 # WP63 — io_uring direct descriptors for nish:net, follow-ups
@@ -118,9 +116,13 @@ Issue #2263, from the `ring-batch-wait` run (#2249: #2256 `pollWaitBatch` and th
   - Have `run.sh` print the "widest identical-build spread" column, which `docs/BENCHMARKS.md` currently derives by hand.
 - **Kernel profile.** The `io_cqring_wait`, `io_eventfd_signal` and `epoll_wait` shares at 90,000 connections need `perf`, which the bench container lacks. This stage records them as not measured unless a host with `perf` runs them.
 
-### Decision needed
+### Decided (owner, 2026-12-02, on #2263)
 
-`NISH_POLL_CHUNK` (64, `runtime/runtime-net.c:1852`) caps one pass of `nish_poll_wait_batch`, so `minEvents` 256 runs the same path as 64. Raising it changes `ready`'s maximum useful length and NURING-18's half-batch split. Options: (a) keep 64 and document that `minEvents` above 64 is capped (recommended: at 18,000 connections, 64 already gives the 23.7–24.8% CPU cut); (b) raise it to 256 and re-measure at 18k and 96k.
+Add the tests, keep the 64 cap. `NISH_POLL_CHUNK` (64, `runtime/runtime-net.c:2156`) stays; record that it caps one pass of `nish_poll_wait_batch`, so a `minEvents` above 64 runs the same path as 64, as accepted, and record the Darwin `#else` branches as never run. Fix the smaller nits above.
+
+Owns: `tests/link/net_ring_batch/**`, `tests/link/net_handler_batch/**`, `tests/run.js`, `tests/runtime/**`, `bench/handler-ring/**`, `runtime/runtime-net.c` (comments and test hooks only), `docs/security/net-uring.md`, `docs/security/handler.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `docs/BENCHMARKS.md`, `docs/wp63-iouring-net.md`, `docs/guide/using-nish/networking.md`, `runtime/nish.d.ts` (doc comment only), `docs/reference/**` (generated)
+
+Model: default
 
 ## WP63 S8 — ring send coalescing, the large-send mallocs, the bench commit and the PSS rise
 
@@ -130,7 +132,32 @@ Issue #2260 (and tracker #2270), from the `uring-send-coalesce` run (#2247: #225
 - **NURING-12.** Its "up to 256 KiB of its queued sends" holds for bytes. Buffer memory can reach NURING-44's figure. Check the row in [`docs/security/net-uring.md`](../../docs/security/net-uring.md) states both. NURING-44's location already cites `nish_uring_send`.
 - **SENDs under load.** The 2.00 → 1.00 SENDs per response come only from `uring-test`'s `coalesce` and `netwrite` modes. Have `bench/handler-ring` read `nish_uring_stats` and print SENDs per response under real load.
 
-### Decision needed
+### Already on main
+
+#2271 (merged 2026-11-24, "Part of #2270") landed after this issue was filed:
+
+- **Large-send and shutdown mallocs: fixed.** A write fills the slot's last pool buffer and chains more; a shutdown's record is a pool buffer (NURING-51, with `uring-test bigsend` failing on any allocation after warm-up).
+- **The PSS rise: attributed.** `docs/security/net-uring.md`, "What the send pool costs a ring process (issue #2260)", splits it at 18,000 and 96,000 connections into heap, other anonymous (the `mlist`), files and stacks, reconciled with `pool_cached`.
+- **NURING-12 and NURING-44's location: fixed.** NURING-12 states the 23 buffers, 368 KiB; NURING-44 cites `nish_uring_send`.
+
+### Decided (owner, 2026-12-02, on #2260)
+
+Fix the gaps. What is left on `main` is the bench commit (`docs/BENCHMARKS.md` ~4388 still names `c664c0ed`; `13e36187` is reachable from `main`) and a SENDs-per-response figure under real load: the stats line has a `sends` counter, but no record divides it by the responses of a bench run. The PR body cites #2271 for the rest, with each item's record, and carries `Fixes #2260`. A 96,000-connection run needs a hard nofile limit above this container's 20,000: run 18,000, and name 96,000 as not run.
+
+Owns: `bench/handler-ring/**`, `docs/BENCHMARKS.md`, `docs/security/net-uring.md`, `tests/run.js` (handler-ring checks only)
+
+Model: default
+
+### The decision as asked (superseded)
 
 - **Large-send mallocs.** A write above `UR_CHUNK_DATA` (16 KiB less the header), and a pool record a body overflows, take one exact `malloc` in `ur_record`. Each `nish_uring_shutdown` `calloc`s a record. Options: (a) record them as accepted under NURING-44, with a measured response over 16 KiB (recommended); (b) pool large records too.
 - **The PSS rise.** PSS rose 1.6–1.9 MiB at 96k and 0.4 MiB at 18k, with every round after the change above every round before it. The pool's cap is 0.5 MiB a ring. Options: (a) measure where it goes (pool records vs ring memory) and record it (recommended); (b) lower the pool cap; (c) accept it as is.
+
+## Acceptance criteria (this run: s7, s8)
+
+1. A `tests/link/net_ring_batch` case holds a ring listener, a UDP socket and `signalFd()` in one loop and fails when a datagram or a SIGTERM does not end a `pollWaitBatch` within `maxWaitMs` (NURING-46 cites it).
+2. `pollWaitBatch` runs on a ring listener with EXT_ARG missing and with `io_uring_setup` refused, each a named check that fails when its fallback is removed, and the `pollWait` half of the `noepoll.c` run has a check of its own name.
+3. `docs/security/net-uring.md` records the 64-event `NISH_POLL_CHUNK` cap and the never-run Darwin branches as accepted, and the `pollWaitBatch` doc text a user reads says `minEvents` above 64 is capped.
+4. `base-source.sh`'s zero-marker message is reachable under `pipefail`; HANDLER-18 records its mutation runs; `net_handler_batch`'s turn ceilings are justified or tightened; `docs/wp7-runtime.md`'s three budget rows match `tests/runtime-budgets.js`; `run.sh` prints the widest identical-build spread.
+5. `docs/BENCHMARKS.md` names no commit `main` cannot reach in the coalesced-sends section, and a handler-ring run under load records SENDs per response from the ring statistics, with its bench commit.
+6. #2263 and #2260 are closed by merged PRs, and #2260's closing PR cites #2271 for the mallocs, the PSS rise and NURING-12.
