@@ -1681,12 +1681,10 @@ const pathStruct = (ctx: CheckContext, path: Node, scope: Scope): StructInfo | n
  * whenever that is a numeric type, and only otherwise whatever the surrounding
  * context asked for.
  *
- * stage0 has no `want` to thread down here at all — `contextualLiteralType`
- * reaches a literal's binary parent and asks `peekType` about the sibling, and
- * nothing above the operator is consulted (stage0's `src/checker/math.ts`). So in f64
- * mode `toF64((ij * (ij + 1)) / 2 + i + 1)` types the `1` from `ij: i32` and
- * stays integer arithmetic, where taking the `f64` the call wants would make
- * every `+` in it mix widths (bench/spectral.ts).
+ * The sibling wins over a float context: in f64 mode
+ * `toF64((ij * (ij + 1)) / 2 + i + 1)` types the `1` from `ij: i32` and stays
+ * integer arithmetic, where taking the `f64` the call wants would make every
+ * `+` in it mix widths (bench/spectral.ts).
  */
 const literalHint = (other: i32, fallback: i32): i32 => (isNumeric(other) ? other : fallback)
 
@@ -1718,17 +1716,17 @@ export const literalOperand = (node: Node): boolean => {
 }
 
 /**
- * Whether stage0's `peekType` would answer for this node — which is what
- * decides whether a bare literal on the *other* side may take its type.
+ * Whether this node's type is known before it is checked — which is what
+ * decides whether a bare literal on the *other* side may take an integer type
+ * from it (a float type it takes from any shape, `checkOperator`).
  *
  * `docs/LANGUAGE.md` spells the list out: "an already-checked left operand, a
- * variable, a field or element of one of those, or a call to a user function
- * or to `toI32`/`toI64`/…". A sub-expression that is none of those has no type
- * yet as far as that walk is concerned, so the literal stays at the mode's
+ * variable, a field or element of one of those, a call to a user function
+ * or to `toI32`/`toI64`/…, or a method call". A sub-expression that is none of
+ * those gives an integer to no literal, so the literal stays at the mode's
  * default: `0xc0 | (cp >> 6)` in f64 mode is an f64 meeting an i32 and is
  * refused, however obvious the shift's type looks (`src/lexer.ts` under
- * `--number-mode f64`, WP19 §A3). Reading the sibling's *computed* type
- * instead is more useful and is not what the language says.
+ * `--number-mode f64`, WP19 §A3).
  */
 const peekable = (node: Node): boolean => {
   if (node.kind === NodeKind.Paren) {
@@ -1747,7 +1745,7 @@ const peekable = (node: Node): boolean => {
   return node.kind === NodeKind.Ident || node.kind === NodeKind.Member || node.kind === NodeKind.Index
 }
 
-const isArithmetic = (op: string): boolean =>
+const isArithmeticOperator = (op: string): boolean =>
   op === "+" || op === "-" || op === "*" || op === "/" || op === "%"
 
 /**
@@ -1760,7 +1758,7 @@ const threadedWant = (node: Node, floatWant: i32): i32 => {
     return -1
   }
   const inner = unwrapNegation(node)
-  return literalOperand(node) || (inner.kind === NodeKind.Binary && isArithmetic(inner.text)) ? floatWant : -1
+  return literalOperand(node) || (inner.kind === NodeKind.Binary && isArithmeticOperator(inner.text)) ? floatWant : -1
 }
 
 /** `node` with its parentheses and unary minuses taken off. */
@@ -1790,7 +1788,7 @@ const checkOperator = (
   // sub-expression: `const f: f64 = 0.1 + 0.2` is float arithmetic
   // (`docs/LANGUAGE.md`, "Numeric literals"). The sibling still propagates:
   // whichever side is checked first is what the other is checked against.
-  const floatWant = isFloat(want) && isArithmetic(op) ? want : -1
+  const floatWant = isFloat(want) && isArithmeticOperator(op) ? want : -1
   let left = T_ERROR
   let right = T_ERROR
   if (literalOperand(leftNode) && !literalOperand(rightNode)) {

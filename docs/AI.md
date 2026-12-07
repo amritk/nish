@@ -462,7 +462,9 @@ A literal is the mode's default (`i32`, or `f64` in f64 mode) **unless its
 immediate context demands another numeric type**, and the contexts that do are
 a closed list: an annotated initializer, a `return`, an argument to a user
 *function* or to a constructor, the other operand of a binary operator whose
-type is already known, `Math.min` / `Math.max`, the f64-only `Math.*` and
+type is already known (a method call included) or is `f64` / `f32` whatever
+its shape, an operand of `+ - * / %` inside a context that wants `f64` /
+`f32` (`const f: f64 = 0.1 + 0.2`), `Math.min` / `Math.max`, the f64-only `Math.*` and
 `toF64` / `toF32`, `process.exit`, `Number`, an element of an array literal
 that itself has a `T[]` context, a class field's literal initializer, a field
 or element assignment target, a ternary arm taking the conditional's own
@@ -495,7 +497,8 @@ export const main = (): i32 => {
 ```
 
 The same rule refuses `const b: u8 = 1 + 2` — that is a sum of two `i32`
-literals, not a literal in a `u8` context. Name the value first, or convert.
+literals, not a literal in a `u8` context: only a float context reaches an
+operator's operands. Name the value first, or convert.
 
 ## Failure: `Result`, not exceptions
 
