@@ -63,7 +63,7 @@ import { inPlaceChecks } from "./inplace";
 import { n32, n64 } from "./typed";
 
 
-/** 2^62 − 1, the largest varint, as a product: an `i64` literal past 2^53 is refused. */
+/** 2^62 − 1, the largest varint, as a product. */
 const MAX_VARINT: i64 = 1073741824 * 4294967296 - 1;
 
 /** Parses the one frame `hex` spells, from its first byte to its last, into a fresh frame. */

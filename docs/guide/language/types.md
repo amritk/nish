@@ -82,6 +82,34 @@ Sixteen bytes of numbers held as one value — four `i32` lanes, sixteen `u8`
 lanes — are the `nish:simd` vector types, on the [Vectors (SIMD)](simd.md)
 page.
 
+### Constants of every width
+
+A top-level `const` of any number type is computed by the compiler, and every
+use is the value itself. Its initializer may use the shifts and bitwise
+operators on integers, and the conversions `toI32` … `toF64`; each gives the
+value the same expression gives at run time. An `i64` or `u64` constant's
+literal is read exactly, even past 2^53:
+
+<!-- nish:ok -->
+```ts
+const HI: u32 = 0xDEADBEEF;
+const LO: u32 = 0x12345678;
+const WORD: u64 = (toU64(HI) << 32) | toU64(LO);
+const MASK: u64 = 0x1111111111111111;
+const FLAGS: u8 = (1 << 0) | (1 << 3);
+
+export const main = (): i32 => {
+  console.log(`${WORD} ${WORD & MASK} ${FLAGS}`);   // 16045690981402826360 1153220576334057488 9
+  return 0;
+};
+```
+
+A constant that would panic at run time is refused instead: a signed
+overflow, a division by zero, or a literal that does not fit its type. A
+literal past 2^53 inside a function is refused too; name it as a constant, or
+build it from smaller parts. The full rules are under
+[Module constants](../../reference/language/declarations.md#module-constants).
+
 ### `Math`
 
 `Math` gives the functions you know from JavaScript, with JavaScript's
