@@ -32,11 +32,11 @@ import isUnsigned from "./types" -> function @isUnsigned
 unsafe import 31:10 wrappingAdd from "nish:unsafe"
 unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
-unsafe call 204:17 wrappingAdd (node 918)
-unsafe call 204:29 wrappingMul (node 922)
-unsafe call 1065:42 wrappingAdd (node 5485)
-unsafe call 1067:42 wrappingSub (node 5505)
-unsafe call 1069:42 wrappingMul (node 5525)
+unsafe call 218:17 wrappingAdd (node 918)
+unsafe call 218:29 wrappingMul (node 922)
+unsafe call 1100:42 wrappingAdd (node 5509)
+unsafe call 1102:42 wrappingSub (node 5529)
+unsafe call 1104:42 wrappingMul (node 5549)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -331,7 +331,8 @@ function declaresFunction(scope: CheckedProgram, name: string): boolean -> @decl
   pointer scope: size=936 writesThrough=false captured=false passedTo=CheckedProgram.template#0
   stackSites=0 stackLocals=0
   callee +0:7 CheckedProgram.template -> @CheckedProgram.template
-  local +3:14 sig: FunctionSig (const)
+  local +3:14 imp: ImportBinding (const)
+  local +8:14 sig: FunctionSig (const)
 function fitsWhereRead(ctx: CheckContext, info: ConstInfo, node: Node, value: ConstValue): boolean -> @fitsWhereRead
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reject

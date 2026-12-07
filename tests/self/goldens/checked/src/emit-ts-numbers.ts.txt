@@ -11,6 +11,7 @@ import hasFraction from "./emit-util" -> function @hasFraction
 import isAssignmentOperator from "./emit-util" -> function @isAssignmentOperator
 import FLAG_POSTFIX from "./nodes" -> const FLAG_POSTFIX
 import Node from "./nodes" -> struct Node
+import T_BOOL from "./types" -> const T_BOOL
 import T_F32 from "./types" -> const T_F32
 import T_F64 from "./types" -> const T_F64
 import T_I32 from "./types" -> const T_I32
@@ -88,9 +89,9 @@ function wideLiteral(walk: Walk, node: Node): string | null -> @wideLiteral
 function typedConstant(walk: Walk, node: Node, operands: Operands): string | null -> @typedConstant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via typeOf
-  calls: Operands.at between nish_panic_index nish_str_concat nish_str_eq scalarText spelledType tableElement tableText typeOf
-  pointer walk: size=280 writesThrough=true captured=false passedTo=typeOf#0 scalarText#0 tableText#0 between#0 between#0 between#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=scalarText#1 tableText#1
+  calls: Operands.at between foldedBitsText nish_panic_index nish_str_concat nish_str_eq scalarText spelledType tableElement tableText typeOf
+  pointer walk: size=280 writesThrough=true captured=false passedTo=typeOf#0 foldedBitsText#0 scalarText#0 tableText#0 between#0 between#0 between#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=foldedBitsText#1 scalarText#1 tableText#1
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0
   stackSites=0 stackLocals=0
   local +0:9 annotation: Node (const)
@@ -100,14 +101,15 @@ function typedConstant(walk: Walk, node: Node, operands: Operands): string | nul
   local +3:9 spelled: Node (const)
   local +4:9 type: i32 (const)
   callee +4:52 spelledType -> @spelledType
-  callee +5:19 typeOf -> @typeOf
-  local +8:9 value: string | null (const)
-  callee +8:36 scalarText -> @scalarText
-  callee +8:73 tableText -> @tableText
-  callee +9:35 between -> @between
-  callee +12:13 Operands.at -> @Operands.at
-  callee +12:30 between -> @between
-  callee +12:88 between -> @between
+  callee +5:7 typeOf -> @typeOf
+  local +8:7 value: string | null (let)
+  callee +10:13 foldedBitsText -> @foldedBitsText
+  callee +12:32 scalarText -> @scalarText
+  callee +12:69 tableText -> @tableText
+  callee +14:35 between -> @between
+  callee +17:13 Operands.at -> @Operands.at
+  callee +17:30 between -> @between
+  callee +17:88 between -> @between
 function tableElement(annotation: Node, init: Node): Node | null -> @tableElement
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq soleTypeArgument
@@ -161,6 +163,26 @@ function scalarText(walk: Walk, decl: Node, init: Node, type: i32): string | nul
   callee +3:58 signedArithmetic -> @signedArithmetic
   callee +4:12 foldedText -> @foldedText
   callee +6:10 valueText -> @valueText
+function foldedBitsText(walk: Walk, decl: Node, init: Node): string | null -> @foldedBitsText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.constant foldsBits numberText
+  pointer walk: size=280 writesThrough=false captured=false
+  pointer decl: size=40 writesThrough=false captured=false
+  pointer init: size=40 writesThrough=false captured=false passedTo=foldsBits#0
+  stackSites=0 stackLocals=0
+  local +0:9 constant: ConstInfo | null (const)
+  callee +0:20 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +1:75 foldsBits -> @foldsBits
+  callee +7:36 numberText -> @numberText
+function foldsBits(node: Node): boolean -> @foldsBits
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: foldsBits nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 op: string (const)
+  local +5:11 bits: boolean (const)
+  local +10:14 child: Node (const)
+  callee +11:9 foldsBits -> @foldsBits
 function foldedConstant(walk: Walk, decl: Node, type: i32): ConstInfo | null -> @foldedConstant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.constant
@@ -174,7 +196,7 @@ function isBareNumber(node: Node): boolean -> @isBareNumber
   calls: isBareNumber
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:99 isBareNumber -> @isBareNumber
+  callee +0:66 isBareNumber -> @isBareNumber
 function signedArithmetic(node: Node): boolean -> @signedArithmetic
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq signedArithmetic

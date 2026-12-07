@@ -793,15 +793,15 @@ function Checker.collectConstants(this: Checker, stmt: Node): void -> @Checker.c
   callee +17:9 TypeTable.isArray -> @TypeTable.isArray
   callee +18:9 unwrapParens -> @unwrapParens
   callee +20:9 Checker.collectTable -> @Checker.collectTable
-  callee +25:10 isConstantType -> @isConstantType
-  local +27:15 spelled: string (const)
-  callee +27:25 TypeTable.typeName -> @TypeTable.typeName
-  callee +28:9 CheckContext.error -> @CheckContext.error
-  callee +34:11 Checker.nameTaken -> @Checker.nameTaken
-  callee +35:9 CheckContext.error -> @CheckContext.error
-  local +38:13 info: ConstInfo (const)
-  callee +38:20 new ConstInfo -> @ConstInfo.constructor
-  callee +41:7 CheckedProgram.addConstant -> @CheckedProgram.addConstant
+  callee +23:32 isConstantType -> @isConstantType
+  local +24:15 spelled: string (const)
+  callee +24:25 TypeTable.typeName -> @TypeTable.typeName
+  callee +25:9 CheckContext.error -> @CheckContext.error
+  callee +31:11 Checker.nameTaken -> @Checker.nameTaken
+  callee +32:9 CheckContext.error -> @CheckContext.error
+  local +35:13 info: ConstInfo (const)
+  callee +35:20 new ConstInfo -> @ConstInfo.constructor
+  callee +38:7 CheckedProgram.addConstant -> @CheckedProgram.addConstant
 function Checker.collectTable(this: Checker, decl: Node, name: string, exported: boolean, type: i32): void -> @Checker.collectTable [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
