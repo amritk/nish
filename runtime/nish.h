@@ -629,6 +629,7 @@ nish_array *nish_readdir(const nish_str *path);
  * and the bytes live in the arena, so copy what you keep before the next reset
  * or release. */
 nish_array *nish_read_file_bytes(const nish_str *path);
+int32_t nish_read_bytes(const nish_str *path, nish_array **out);
 /* `fileOpen(path)`, `fileReadAt(fd, buf, off, len, pos)`, `fileSize(fd)` and
  * `fileClose(fd)` (WP44): a regular file read a window at a time. `fileOpen`
  * answers a descriptor (`O_RDONLY | O_CLOEXEC | O_NONBLOCK`, so a FIFO with

@@ -25,7 +25,9 @@ import { Err, Ok } from "./result.mjs";
 /** What every member of the default host throws: no adapter has been imported. */
 export class NishNoHost extends Error {
   constructor(name) {
-    super(`\`${name}\` needs a host, and none is installed: import runtime/node.mjs (or another adapter) first`);
+    super(
+      `\`${name}\` needs a host, and none is installed: import runtime/node.mjs (or another adapter) first`,
+    );
     this.name = "NishNoHost";
     this.requested = name;
   }
@@ -97,7 +99,8 @@ export function writeError(s) {
 export function writeBytes(bytes, off, len) {
   const from = toIndex(off);
   const to = from + toIndex(len);
-  if (!(from >= 0 && from <= to && to <= bytes.length)) panicSlice(from, to, bytes.length);
+  if (!(from >= 0 && from <= to && to <= bytes.length))
+    panicSlice(from, to, bytes.length);
   return host.call("writeBytes", [bytes, from, to]);
 }
 
@@ -139,6 +142,12 @@ export function readFileBytesSync(path) {
   return host.call("readFileBytesSync", [path]);
 }
 
+/** `readBytesSync(path)`: `Ok(bytes)`, never decoded, or `Err(errno)`, as `readFileSync`. */
+export function readBytesSync(path) {
+  const r = host.call("readBytesSync", [path]);
+  return typeof r === "number" ? Err(-r) : Ok(r);
+}
+
 export function fileOpen(path) {
   return host.call("fileOpen", [path]);
 }
@@ -151,7 +160,8 @@ export function fileOpen(path) {
 export function fileReadAt(fd, buf, off, len, pos) {
   const from = toIndex(off);
   const to = from + toIndex(len);
-  if (!(from >= 0 && from <= to && to <= buf.length)) panicSlice(from, to, buf.length);
+  if (!(from >= 0 && from <= to && to <= buf.length))
+    panicSlice(from, to, buf.length);
   return host.call("fileReadAt", [fd, buf, from, to - from, BigInt(pos)]);
 }
 
@@ -163,14 +173,30 @@ export function fileClose(fd) {
   return host.call("fileClose", [fd]);
 }
 
-/** The `Result<void, i32>` a writer's 0 or negative errno stands for. */
+/** The `Result<void, i32>` a writer's 0 (or byte count) or negative errno stands for. */
 function statusResult(status) {
   return status < 0 ? Err(-status) : Ok();
 }
 
-/** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`, as the native builtin answers. */
-export function writeFileSync(path, data) {
+/**
+ * `writeFileSync(path, data)`, `(path, bytes)` or `(path, data, mode)`: `Ok`,
+ * or `Err(errno)`, as the native builtin answers. The bytes and mode forms are
+ * `writeFileBytesSync`'s and `writeFileSyncMode`'s bodies, whose byte count
+ * is `Ok`.
+ */
+export function writeFileSync(path, data, mode) {
+  if (mode !== undefined) {
+    return statusResult(host.call("writeFileSyncMode", [path, data, mode]));
+  }
+  if (typeof data !== "string") {
+    return statusResult(host.call("writeFileBytesSync", [path, data]));
+  }
   return statusResult(host.call("writeFileSync", [path, data]));
+}
+
+/** `createFileSync(path, data, mode)`: `Ok`, or `Err(errno)`, `Err(17)` when the path exists. */
+export function createFileSync(path, data, mode) {
+  return statusResult(host.call("createFileExclusiveSync", [path, data, mode]));
 }
 
 /** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`, as `writeFileSync`. */
@@ -255,7 +281,11 @@ export function spawnPiped(argv, input, out, err) {
  * with a deadline the host enforces, and -3 when it passed.
  */
 export function spawnPipedWithin(argv, input, out, err, timeoutMs) {
-  const [status, outBytes, errBytes] = host.call("spawnPipedWithin", [argv, input, timeoutMs]);
+  const [status, outBytes, errBytes] = host.call("spawnPipedWithin", [
+    argv,
+    input,
+    timeoutMs,
+  ]);
   for (const b of outBytes) out.push(b);
   for (const b of errBytes) err.push(b);
   return status;
@@ -346,7 +376,7 @@ export function getRandomValues(bytes) {
  */
 function noProcessReading(name) {
   throw new Error(
-    `\`${name}\` has no synchronous reading under Node: a child is reaped by the event loop, which a synchronous wait never returns to (docs/wp33-round-trip.md)`
+    `\`${name}\` has no synchronous reading under Node: a child is reaped by the event loop, which a synchronous wait never returns to (docs/wp33-round-trip.md)`,
   );
 }
 
@@ -369,7 +399,9 @@ export function waitPid() {
  * Each throws, naming itself, as `runtime/nish.mjs` does.
  */
 function noSchedulingReading(name) {
-  throw new Error(`\`${name}\` has no reading under Node: it changes how the kernel schedules the native program`);
+  throw new Error(
+    `\`${name}\` has no reading under Node: it changes how the kernel schedules the native program`,
+  );
 }
 
 export function setNice() {
@@ -398,7 +430,7 @@ export function setCpuAffinity() {
  */
 export function signalFd() {
   throw new Error(
-    "signalFd has no synchronous reading under Node: a signal reaches the event loop, which a blocking readSignal never returns to (docs/wp33-round-trip.md)"
+    "signalFd has no synchronous reading under Node: a signal reaches the event loop, which a blocking readSignal never returns to (docs/wp33-round-trip.md)",
   );
 }
 
@@ -417,7 +449,7 @@ export function readSignal() {
  */
 export function noNetReading(name) {
   throw new Error(
-    `\`${name}\` has no synchronous reading under Node: a socket is ready only to the event loop, which a program that owns its loop never returns to (docs/wp33-round-trip.md)`
+    `\`${name}\` has no synchronous reading under Node: a socket is ready only to the event loop, which a program that owns its loop never returns to (docs/wp33-round-trip.md)`,
   );
 }
 
@@ -432,7 +464,7 @@ export function noNetReading(name) {
  */
 export function noTermReading(name) {
   throw new Error(
-    `\`${name}\` has no synchronous reading under Node: stdin is read only by the event loop, which a program that owns its loop never returns to (docs/RUN_UNDER_NODE.md)`
+    `\`${name}\` has no synchronous reading under Node: stdin is read only by the event loop, which a program that owns its loop never returns to (docs/RUN_UNDER_NODE.md)`,
   );
 }
 
@@ -450,6 +482,6 @@ export function setRawMode() {
 
 export function setTerminalRestore() {
   throw new Error(
-    "`setTerminalRestore` has no reading under Node: its bytes go out from the native runtime's exit, panic and signal paths, which Node does not run (docs/RUN_UNDER_NODE.md)"
+    "`setTerminalRestore` has no reading under Node: its bytes go out from the native runtime's exit, panic and signal paths, which Node does not run (docs/RUN_UNDER_NODE.md)",
   );
 }

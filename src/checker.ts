@@ -10,8 +10,8 @@
 // WP10's multi-error guarantee, and here it is D1's status returns rather
 // than the six `try`/`catch` sites stage0's `src/` uses.
 
-import { attachOverloads } from "./overloads"
-import { recordAccumulation } from "./accumulate"
+import { attachOverloads } from "./overloads";
+import { recordAccumulation } from "./accumulate";
 import {
   checkExportedLayouts,
   aliasType,
@@ -19,12 +19,17 @@ import {
   rejectRangedIntegerName,
   resolveType,
   typedArrayElement,
-} from "./annotations"
-import { annotationSpelling, checkElementReferences } from "./arrays"
-import { checkExpression, WANT_INFERRED } from "./expressions"
-import { checkDefiniteAssignment } from "./assignment"
-import { enumMemberValue, foldConstant, isTableElement, parseIntegerLiteral } from "./constants"
-import { CheckContext, NUMBER_MODE_F64 } from "./context"
+} from "./annotations";
+import { annotationSpelling, checkElementReferences } from "./arrays";
+import { checkExpression, WANT_INFERRED } from "./expressions";
+import { checkDefiniteAssignment } from "./assignment";
+import {
+  enumMemberValue,
+  foldConstant,
+  isTableElement,
+  parseIntegerLiteral,
+} from "./constants";
+import { CheckContext, NUMBER_MODE_F64 } from "./context";
 import {
   isBuiltinSpecifier,
   isNishModule,
@@ -32,15 +37,15 @@ import {
   nishModuleExports,
   nishModuleNames,
   unsafeModule,
-} from "./nish-modules"
-import { DiagnosticSink, Edit, SourceFile } from "./diagnostics"
+} from "./nish-modules";
+import { DiagnosticSink, Edit, SourceFile } from "./diagnostics";
 import {
   collectFunctionSignature,
   collectImports,
   isExported,
   isOptionalParameter,
   markEntryMain,
-} from "./declarations"
+} from "./declarations";
 import {
   checkDeferredConstraints,
   collectStructTypeParamNames,
@@ -58,9 +63,9 @@ import {
   rejectDollarInSymbolName,
   resolveStructTemplateConstraints,
   resolveTemplateConstraints,
-} from "./generics"
-import { moduleSymbolQualifier } from "./packages"
-import { checkSimdHints } from "./simd-hints"
+} from "./generics";
+import { moduleSymbolQualifier } from "./packages";
+import { checkSimdHints } from "./simd-hints";
 import {
   FLAG_ABSTRACT,
   FLAG_COMPUTED,
@@ -72,18 +77,23 @@ import {
   FLAG_VAR,
   Node,
   NodeKind,
-} from "./nodes"
-import { StringMap, StringSet } from "./map"
+} from "./nodes";
+import { StringMap, StringSet } from "./map";
 import {
   isTemporalClassName,
   scanTemporalNames,
   TEMPORAL_GLOBAL,
   TEMPORAL_SPECIFIER,
   temporalExport,
-} from "./temporal-global"
-import { jsonIsUtf8 } from "./json-typed"
-import { checkStorageUses, isStorageNew, recheckStorage, storageNewNode } from "./module-storage"
-import { declarationName, lateUses, scriptMain } from "./script"
+} from "./temporal-global";
+import { jsonIsUtf8 } from "./json-typed";
+import {
+  checkStorageUses,
+  isStorageNew,
+  recheckStorage,
+  storageNewNode,
+} from "./module-storage";
+import { declarationName, lateUses, scriptMain } from "./script";
 import {
   ARRAY_SPECIFIER,
   arrayMethodLocal,
@@ -131,7 +141,7 @@ import {
   SORT_LOCAL,
   SORT_SPECIFIER,
   stdModuleName,
-} from "./std-modules"
+} from "./std-modules";
 import {
   AliasInfo,
   CheckedProgram,
@@ -147,15 +157,30 @@ import {
   StructInfo,
   StructRegistry,
   StructTemplateInfo,
-} from "./program"
-import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "./bounds"
-import { isAssignmentOperator, isOptionalChain, unwrapParens } from "./emit-util"
-import { checkResultLocalsHandled } from "./result"
-import { isResultConstructorCall } from "./emit-result"
-import { checkHygiene } from "./hygiene"
-import { checkSecretFlow } from "./secret"
-import { checkReturnValue, checkStatements, checkVoidConciseBody, refuseUnsupportedForms } from "./statements"
-import { Local, STORAGE_PARAM, Scope, sourceLocal } from "./symbols"
+} from "./program";
+import {
+  BoundsWalk,
+  Offset,
+  analyzeBounds,
+  isBuiltinConversion,
+  offsetIndex,
+} from "./bounds";
+import {
+  isAssignmentOperator,
+  isOptionalChain,
+  unwrapParens,
+} from "./emit-util";
+import { checkResultLocalsHandled } from "./result";
+import { isResultConstructorCall } from "./emit-result";
+import { checkHygiene } from "./hygiene";
+import { checkSecretFlow } from "./secret";
+import {
+  checkReturnValue,
+  checkStatements,
+  checkVoidConciseBody,
+  refuseUnsupportedForms,
+} from "./statements";
+import { Local, STORAGE_PARAM, Scope, sourceLocal } from "./symbols";
 import {
   checkCompactClass,
   checkInitializerCycle,
@@ -170,8 +195,8 @@ import {
   noteStructTypes,
   referencedStructTypes,
   signatureStructTypes,
-} from "./structs"
-import { handleHeaderMessage, isHandleFieldAnnotation } from "./handles"
+} from "./structs";
+import { handleHeaderMessage, isHandleFieldAnnotation } from "./handles";
 import {
   T_BOOL,
   T_ERROR,
@@ -185,17 +210,17 @@ import {
   T_VOID,
   TypeTable,
   intBits,
-} from "./types"
+} from "./types";
 
 export class Checker {
-  ctx: CheckContext
-  program: CheckedProgram
+  ctx: CheckContext;
+  program: CheckedProgram;
   /** The classes `declareNames` declared, whose layout checks run at the end of pass 1. */
-  declared: StructInfo[]
+  declared: StructInfo[];
   /** Set by `resolveInitializers`: a `new` initializer can be resolved at once. */
-  importsBound: boolean
+  importsBound: boolean;
   /** Instantiations finished before then, whose initializers wait for it. */
-  unresolvedInitializers: StructInfo[]
+  unresolvedInitializers: StructInfo[];
 
   constructor(
     table: TypeTable,
@@ -206,14 +231,26 @@ export class Checker {
     sink: DiagnosticSink,
     numberMode: i32,
     strictExports: boolean,
-    packageName: string
+    packageName: string,
   ) {
-    this.program = new CheckedProgram(source, file, isEntry, nodeCount, packageName)
-    this.program.f64Mode = numberMode === NUMBER_MODE_F64
-    this.declared = []
-    this.importsBound = false
-    this.unresolvedInitializers = []
-    this.ctx = new CheckContext(table, this.program, sink, numberMode, strictExports)
+    this.program = new CheckedProgram(
+      source,
+      file,
+      isEntry,
+      nodeCount,
+      packageName,
+    );
+    this.program.f64Mode = numberMode === NUMBER_MODE_F64;
+    this.declared = [];
+    this.importsBound = false;
+    this.unresolvedInitializers = [];
+    this.ctx = new CheckContext(
+      table,
+      this.program,
+      sink,
+      numberMode,
+      strictExports,
+    );
   }
 
   /**
@@ -231,9 +268,12 @@ export class Checker {
       if (stmt.kind === NodeKind.Import) {
         // One diagnostic per import, as stage0 recovered per statement: a
         // refused import binds nothing, so the next one is still read.
-        this.ctx.errored = false
-        collectImports(this.ctx, stmt)
-      } else if (stmt.kind === NodeKind.Class || stmt.kind === NodeKind.Interface) {
+        this.ctx.errored = false;
+        collectImports(this.ctx, stmt);
+      } else if (
+        stmt.kind === NodeKind.Class ||
+        stmt.kind === NodeKind.Interface
+      ) {
         // WP18 G5: a class or interface with type parameters is a template, not
         // a struct. It declares no layout, so it is registered beside the
         // function templates and the member loop below skips it: its members
@@ -241,50 +281,56 @@ export class Checker {
         // One diagnostic per declaration, as an enum's is: an anonymous class
         // is refused here and nowhere else (NL2018), so an earlier
         // declaration's refusal must not silence it.
-        this.ctx.errored = false
-        const kind = stmt.kind === NodeKind.Class ? STRUCT_CLASS : STRUCT_INTERFACE
-        const what = kind === STRUCT_CLASS ? "class" : "interface"
+        this.ctx.errored = false;
+        const kind =
+          stmt.kind === NodeKind.Class ? STRUCT_CLASS : STRUCT_INTERFACE;
+        const what = kind === STRUCT_CLASS ? "class" : "interface";
         // Nothing is declared for a refused `integer`: the name is refused as a
         // type wherever it is written, whatever the module declares.
         if (rejectRangedIntegerName(this.ctx, stmt.children[0], what)) {
-          continue
+          continue;
         }
         if (isGenericStruct(stmt)) {
-          this.registerStructTemplate(stmt, kind)
+          this.registerStructTemplate(stmt, kind);
         } else {
           // A `class Box$i32` would be one struct type with the instantiation
           // `Box<i32>` wherever either is declared (#193), so the rule a
           // template's name is held to holds here too. The struct is declared
           // all the same, so that an annotation naming it does not add a
           // second diagnostic to the first.
-          rejectDollarInSymbolName(this.ctx, stmt.children[0].text, what, stmt.children[0])
-          const info = declareStruct(this.ctx, stmt, kind)
+          rejectDollarInSymbolName(
+            this.ctx,
+            stmt.children[0].text,
+            what,
+            stmt.children[0],
+          );
+          const info = declareStruct(this.ctx, stmt, kind);
           if (info !== null) {
-            this.declared.push(info)
+            this.declared.push(info);
           }
         }
       } else if (stmt.kind === NodeKind.TypeAlias) {
         // Names first, resolution last: an alias may name a class declared
         // further down the file, or another alias.
-        this.declareAlias(stmt)
+        this.declareAlias(stmt);
       } else if (stmt.kind === NodeKind.Enum) {
         // An enum is complete the moment it is read — its members are
         // literals, not a right-hand side that can name something later — so
         // unlike an alias there is no second pass for it (WP23).
-        this.ctx.errored = false
-        this.declareEnum(stmt)
+        this.ctx.errored = false;
+        this.declareEnum(stmt);
       }
     }
     // WP32: the global `Map` and `Set`, bound before any annotation is resolved.
     // Here rather than in pass 1 because it is an import, and the module it
     // names has to be loaded with the rest.
-    this.importCollections()
-    this.importMath()
-    this.importSort()
-    this.importArrayMethods()
-    this.importFailure()
-    this.importTemporal()
-    this.ctx.errored = false
+    this.importCollections();
+    this.importMath();
+    this.importSort();
+    this.importArrayMethods();
+    this.importFailure();
+    this.importTemporal();
+    this.ctx.errored = false;
   }
 
   /**
@@ -294,10 +340,10 @@ export class Checker {
    */
   markCompact(): void {
     for (const info of this.declared) {
-      info.compact = info.compact || declaresCompact(this.ctx, info.decl)
-      info.wide = info.wide || declaresWide(this.ctx, info.decl)
+      info.compact = info.compact || declaresCompact(this.ctx, info.decl);
+      info.wide = info.wide || declaresWide(this.ctx, info.decl);
       if (info.compact) {
-        this.ctx.compactNames.add(info.name)
+        this.ctx.compactNames.add(info.name);
       }
     }
   }
@@ -313,11 +359,14 @@ export class Checker {
       // Per declaration: stage0 wraps each of these in `sink.recover`, so one
       // rejected class or constant costs its own diagnostic and no more
       // (`collectSignatures` in stage0's `src/checker/index.ts`).
-      this.ctx.errored = false
+      this.ctx.errored = false;
       // An anonymous class is pass 1a's to refuse (NL2018, `declareStruct`),
       // and that is its one diagnostic: nothing in it is swept or collected.
-      if (stmt.kind === NodeKind.Class && stmt.children[0].kind === NodeKind.Empty) {
-        continue
+      if (
+        stmt.kind === NodeKind.Class &&
+        stmt.children[0].kind === NodeKind.Empty
+      ) {
+        continue;
       }
       // WP33 R1: the forms the parser reads for pass 1 to refuse, before the
       // declaration is collected, so a declaration that has one reports that
@@ -331,17 +380,17 @@ export class Checker {
         stmt.kind === NodeKind.ModuleConst ||
         stmt.kind === NodeKind.FunctionDecl
       ) {
-        refuseUnsupportedForms(this.ctx, stmt)
+        refuseUnsupportedForms(this.ctx, stmt);
       }
       if (stmt.kind === NodeKind.Class || stmt.kind === NodeKind.Interface) {
-        const refused = this.ctx.errored
-        const info = this.program.struct(stmt.children[0].text)
+        const refused = this.ctx.errored;
+        const info = this.program.struct(stmt.children[0].text);
         if (info !== null && info.decl === stmt) {
-          collectStructMembers(this.ctx, info)
+          collectStructMembers(this.ctx, info);
           // A struct the sweep refused is registered, so its name resolves,
           // but it has no layout worth checking: `implements` and definite
           // assignment would be a second diagnostic about the same declaration.
-          info.poisoned = info.poisoned || refused
+          info.poisoned = info.poisoned || refused;
         }
         // WP18 G6: a generic one's constraints, for the reason
         // `registerTemplate` resolves a function's. In this loop rather than
@@ -354,44 +403,44 @@ export class Checker {
         // for a declaration the sweep refused, whose refusal is its one
         // diagnostic; an instantiation still resolves the constraints lazily.
         if (!refused) {
-          const template = this.program.structTemplate(stmt.children[0].text)
+          const template = this.program.structTemplate(stmt.children[0].text);
           if (template !== null && template.decl === stmt) {
-            resolveStructTemplateConstraints(template)
-            markTemplateImplements(this.program, stmt)
-            refuseCompactTemplate(this.ctx, stmt)
+            resolveStructTemplateConstraints(template);
+            markTemplateImplements(this.program, stmt);
+            refuseCompactTemplate(this.ctx, stmt);
           }
-          declareMethodTypeParameters(this.ctx, stmt)
+          declareMethodTypeParameters(this.ctx, stmt);
         }
       } else if (stmt.kind === NodeKind.ModuleConst) {
-        this.collectConstants(stmt)
+        this.collectConstants(stmt);
       } else if (stmt.kind === NodeKind.FunctionDecl) {
-        this.collectFunction(stmt)
+        this.collectFunction(stmt);
       } else if (
         stmt.kind !== NodeKind.Import &&
         stmt.kind !== NodeKind.TypeAlias &&
         stmt.kind !== NodeKind.Enum
       ) {
-        refuseTopLevelForm(this.ctx, stmt)
+        refuseTopLevelForm(this.ctx, stmt);
       }
     }
-    this.ctx.errored = false
+    this.ctx.errored = false;
 
     // The checks that need every layout: `implements` compares field lists,
     // and definite assignment needs the fields.
     for (const info of this.declared) {
-      this.ctx.errored = false
+      this.ctx.errored = false;
       if (info.kind === STRUCT_CLASS && !info.poisoned) {
-        checkImplements(this.ctx, info)
-        checkDefiniteAssignment(this.ctx, info)
-        checkCompactClass(this.ctx, info)
+        checkImplements(this.ctx, info);
+        checkDefiniteAssignment(this.ctx, info);
+        checkCompactClass(this.ctx, info);
       }
     }
     // Every instantiation an annotation in this module's signatures asked for
     // now has its members, and so does every struct declared here, so the two
     // checks that need both can run (WP18 G5).
-    this.finishPendingStructs()
+    this.finishPendingStructs();
     // Every record the module's exported types name has its fields now.
-    checkExportedLayouts(this.ctx)
+    checkExportedLayouts(this.ctx);
 
     // Last, exactly where stage0 puts it, so two compilers report one file's
     // diagnostics in one order: every alias is resolved even when nothing
@@ -400,12 +449,12 @@ export class Checker {
     // one is the module that wrote it to resolve, and to report.
     for (const alias of this.program.aliasList) {
       if (alias.origin === this.program.source) {
-        this.ctx.errored = false
-        aliasType(alias)
+        this.ctx.errored = false;
+        aliasType(alias);
       }
     }
-    this.ctx.errored = false
-    this.qualifySymbols()
+    this.ctx.errored = false;
+    this.qualifySymbols();
   }
 
   /**
@@ -423,27 +472,32 @@ export class Checker {
   importCollections(): void {
     // Neither name in the text means neither can be in the tree: most modules
     // stop here without the walk.
-    const text = this.program.source.text
-    if (this.program.isCollections() || (text.indexOf("Map") < 0 && text.indexOf("Set") < 0)) {
-      return
+    const text = this.program.source.text;
+    if (
+      this.program.isCollections() ||
+      (text.indexOf("Map") < 0 && text.indexOf("Set") < 0)
+    ) {
+      return;
     }
-    const names = new CollectionNames()
-    scanCollectionNames(this.program.file, names, this.program, false, false)
-    this.importCollection("Map", names.map)
-    this.importCollection("Set", names.set)
+    const names = new CollectionNames();
+    scanCollectionNames(this.program.file, names, this.program, false, false);
+    this.importCollection("Map", names.map);
+    this.importCollection("Set", names.set);
   }
 
   importCollection(name: string, at: Node | null): void {
     if (at === null || this.nameTaken(name)) {
-      return
+      return;
     }
     for (const imp of this.program.imports) {
       if (imp.localName === name) {
-        return
+        return;
       }
     }
-    this.program.imports.push(new ImportBinding(COLLECTIONS_SPECIFIER, name, name, at, at))
-    this.program.typeNames.add(name)
+    this.program.imports.push(
+      new ImportBinding(COLLECTIONS_SPECIFIER, name, name, at, at),
+    );
+    this.program.typeNames.add(name);
   }
 
   /**
@@ -468,34 +522,42 @@ export class Checker {
    */
   importMath(): void {
     if (this.program.isMathLibrary()) {
-      return
+      return;
     }
-    const calls: Node[] = []
-    const rems: Node[] = []
-    const bits: Node[] = []
-    const parses: Node[] = []
-    const routed = this.ctx.pageModule || this.ctx.deterministic
+    const calls: Node[] = [];
+    const rems: Node[] = [];
+    const bits: Node[] = [];
+    const parses: Node[] = [];
+    const routed = this.ctx.pageModule || this.ctx.deterministic;
     scanMathCalls(
       this.program.file,
       calls,
       routed ? rems : null,
       this.ctx.deterministic ? bits : null,
-      this.ctx.deterministic ? parses : null
-    )
+      this.ctx.deterministic ? parses : null,
+    );
     for (const call of calls) {
-      const name = call.children[0].text
-      this.bindMath(`${name}F64`, `Math.${name}`, call)
+      const name = call.children[0].text;
+      this.bindMath(`${name}F64`, `Math.${name}`, call);
     }
     if (rems.length > 0) {
-      this.bindMath("fmodF64", FLOAT_REM_LOCAL, rems[0])
+      this.bindMath("fmodF64", FLOAT_REM_LOCAL, rems[0]);
     }
     for (const call of bits) {
-      const name = call.children[0].text
-      this.bindMath(name === "f64ToBits" ? "quietBitsF64" : "quietBitsF32", routedBuiltinLocal(name), call)
+      const name = call.children[0].text;
+      this.bindMath(
+        name === "f64ToBits" ? "quietBitsF64" : "quietBitsF32",
+        routedBuiltinLocal(name),
+        call,
+      );
     }
     for (const call of parses) {
-      const name = call.children[0].text
-      this.bindMath(name === "Number" ? "numberExact" : "parseFloatExact", routedBuiltinLocal(name), call)
+      const name = call.children[0].text;
+      this.bindMath(
+        name === "Number" ? "numberExact" : "parseFloatExact",
+        routedBuiltinLocal(name),
+        call,
+      );
     }
   }
 
@@ -506,22 +568,31 @@ export class Checker {
    * imports `Math.atan2`; a module that declares its own `Temporal` keeps it.
    */
   importTemporal(): void {
-    if (this.program.source.text.indexOf(TEMPORAL_GLOBAL) < 0 || this.nameTaken(TEMPORAL_GLOBAL)) {
-      return
+    if (
+      this.program.source.text.indexOf(TEMPORAL_GLOBAL) < 0 ||
+      this.nameTaken(TEMPORAL_GLOBAL)
+    ) {
+      return;
     }
-    const names: string[] = []
-    const at: Node[] = []
-    scanTemporalNames(this.program.file, names, at)
-    let i = 0
+    const names: string[] = [];
+    const at: Node[] = [];
+    scanTemporalNames(this.program.file, names, at);
+    let i = 0;
     while (i < names.length && i < at.length) {
-      const local = names[i]
+      const local = names[i];
       this.program.imports.push(
-        new ImportBinding(TEMPORAL_SPECIFIER, temporalExport(local), local, at[i], at[i])
-      )
+        new ImportBinding(
+          TEMPORAL_SPECIFIER,
+          temporalExport(local),
+          local,
+          at[i],
+          at[i],
+        ),
+      );
       if (isTemporalClassName(local)) {
-        this.program.typeNames.add(local)
+        this.program.typeNames.add(local);
       }
-      i = i + 1
+      i = i + 1;
     }
   }
 
@@ -529,10 +600,12 @@ export class Checker {
   bindMath(name: string, local: string, at: Node): void {
     for (const imp of this.program.imports) {
       if (imp.localName === local) {
-        return
+        return;
       }
     }
-    this.program.imports.push(new ImportBinding(MATH_SPECIFIER, name, local, at, at))
+    this.program.imports.push(
+      new ImportBinding(MATH_SPECIFIER, name, local, at, at),
+    );
   }
 
   /**
@@ -549,11 +622,17 @@ export class Checker {
       this.program.source.text.indexOf("sort") < 0 ||
       !hasSortCall(this.program.file)
     ) {
-      return
+      return;
     }
     this.program.imports.push(
-      new ImportBinding(SORT_SPECIFIER, "sortWith", SORT_LOCAL, this.program.file, this.program.file)
-    )
+      new ImportBinding(
+        SORT_SPECIFIER,
+        "sortWith",
+        SORT_LOCAL,
+        this.program.file,
+        this.program.file,
+      ),
+    );
   }
 
   /**
@@ -566,27 +645,30 @@ export class Checker {
    * nothing instantiates emits nothing.
    */
   importArrayMethods(): void {
-    if (this.program.isMathLibrary() || !mentionsArrayMethod(this.program.source.text)) {
-      return
+    if (
+      this.program.isMathLibrary() ||
+      !mentionsArrayMethod(this.program.source.text)
+    ) {
+      return;
     }
-    const names = new StringSet()
-    scanArrayMethodCalls(this.program.file, names)
+    const names = new StringSet();
+    scanArrayMethodCalls(this.program.file, names);
     for (let i: i32 = 0; i < names.size(); i++) {
-      const name = names.at(i)
+      const name = names.at(i);
       for (let k: i32 = 0; k < arrayMethodTemplateCount(name); k++) {
-        const template = arrayMethodTemplate(name, k)
+        const template = arrayMethodTemplate(name, k);
         this.program.imports.push(
           new ImportBinding(
             ARRAY_SPECIFIER,
             template,
             arrayMethodLocal(template),
             this.program.file,
-            this.program.file
-          )
-        )
+            this.program.file,
+          ),
+        );
       }
       if (name === "forEach" && !this.program.isCollections()) {
-        this.importCollectionForEach()
+        this.importCollectionForEach();
       }
     }
   }
@@ -606,7 +688,7 @@ export class Checker {
    * it and an import would load the file a second time.
    */
   importFailure(): void {
-    const text = this.program.source.text
+    const text = this.program.source.text;
     if (
       this.program.isFailure() ||
       this.program.source.path === stdModuleName(FAILURE_SPECIFIER) ||
@@ -624,59 +706,80 @@ export class Checker {
         text.indexOf("toPublic") < 0) ||
       !usesFailure(this.program.file)
     ) {
-      return
+      return;
     }
-    const at = this.program.file
-    const types = ["Error", "Failure", "FailureCode", "FailureField", "PublicFailure"]
-    const ownFailure = this.nameTaken("Failure") || this.program.importNamed("Failure") !== null
+    const at = this.program.file;
+    const types = [
+      "Error",
+      "Failure",
+      "FailureCode",
+      "FailureField",
+      "PublicFailure",
+    ];
+    const ownFailure =
+      this.nameTaken("Failure") || this.program.importNamed("Failure") !== null;
     for (const name of types) {
-      const own = this.nameTaken(name) || this.program.importNamed(name) !== null
+      const own =
+        this.nameTaken(name) || this.program.importNamed(name) !== null;
       if (!own || name === "FailureCode") {
-        const local = own ? FAILURE_CODE_LOCAL : name
-        this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, name, local, at, at))
-        this.program.typeNames.add(local)
+        const local = own ? FAILURE_CODE_LOCAL : name;
+        this.program.imports.push(
+          new ImportBinding(FAILURE_SPECIFIER, name, local, at, at),
+        );
+        this.program.typeNames.add(local);
         if (name === "FailureCode") {
-          this.program.failureCodeLocal = local
+          this.program.failureCodeLocal = local;
         }
       }
     }
     if (!ownFailure && text.indexOf("Failure") >= 0) {
-      defaultFailureCode(this.program, at)
-      this.program.grewNodes()
+      defaultFailureCode(this.program, at);
+      this.program.grewNodes();
     }
-    this.importFailureCall(ERROR_NEW_LOCAL, "newError")
-    this.importFailureCall(ERROR_TEXT_LOCAL, "newErrorText")
-    this.importFailureCall(ERROR_ENUM_LOCAL, "newErrorEnum")
-    this.importFailureCall(FAILURE_NEW_LOCAL, "failureNew")
-    this.importFailureCall(FAILURE_WRAP_LOCAL, "failureWrap")
-    this.importFailureCall(FAILURE_WRAP_TEXT_LOCAL, "failureWrapText")
-    this.importFailureCall(FAILURE_WRAP_ENUM_LOCAL, "failureWrapEnum")
-    this.importFailureCall(RESULT_CONTEXT_LOCAL, "resultContext")
-    this.importFailureCall(RESULT_CONTEXT_TEXT_LOCAL, "resultContextText")
-    this.importFailureCall(RESULT_CONTEXT_ENUM_LOCAL, "resultContextEnum")
-    this.importFailureCall(RESULT_CONTEXT_VOID_LOCAL, "resultContextVoid")
-    this.importFailureCall(RESULT_CONTEXT_TEXT_VOID_LOCAL, "resultContextTextVoid")
-    this.importFailureCall(RESULT_CONTEXT_ENUM_VOID_LOCAL, "resultContextEnumVoid")
-    this.importFailureCall(FAILURE_WITH_CONTEXT_LOCAL, "failureWithContext")
-    this.importFailureCall(FAILURE_WITH_TIME_LOCAL, "failureWithTime")
-    this.importFailureCall(FAILURE_HAS_CODE_LOCAL, "failureHasCode")
-    this.importFailureCall(FAILURE_HAS_CODE_TEXT_LOCAL, "failureHasCodeText")
-    this.importFailureCall(FAILURE_FIND_CAUSE_LOCAL, "failureFindCause")
-    this.importFailureCall(FAILURE_FIND_CAUSE_TEXT_LOCAL, "failureFindCauseText")
-    this.importFailureCall(FAILURE_CHAIN_LOCAL, "failureErrorChain")
-    this.importFailureCall(FAILURE_CHAIN_TEXT_LOCAL, "failureErrorChainText")
-    this.importFailureCall(FAILURE_CHAIN_ENUM_LOCAL, "failureErrorChainEnum")
-    this.importFailureCall(FAILURE_RENDER_LOCAL, "failureErrorText")
-    this.importFailureCall(FAILURE_RENDER_TEXT_LOCAL, "failureErrorTextText")
-    this.importFailureCall(FAILURE_RENDER_ENUM_LOCAL, "failureErrorTextEnum")
-    this.importFailureCall(FAILURE_TO_LOG_JSON_LOCAL, "failureToLogJson")
-    this.importFailureCall(FAILURE_TO_PUBLIC_LOCAL, "failureToPublic")
-    this.importFailureCall(FAILURE_TO_PUBLIC_JSON_LOCAL, "failureToPublicJson")
+    this.importFailureCall(ERROR_NEW_LOCAL, "newError");
+    this.importFailureCall(ERROR_TEXT_LOCAL, "newErrorText");
+    this.importFailureCall(ERROR_ENUM_LOCAL, "newErrorEnum");
+    this.importFailureCall(FAILURE_NEW_LOCAL, "failureNew");
+    this.importFailureCall(FAILURE_WRAP_LOCAL, "failureWrap");
+    this.importFailureCall(FAILURE_WRAP_TEXT_LOCAL, "failureWrapText");
+    this.importFailureCall(FAILURE_WRAP_ENUM_LOCAL, "failureWrapEnum");
+    this.importFailureCall(RESULT_CONTEXT_LOCAL, "resultContext");
+    this.importFailureCall(RESULT_CONTEXT_TEXT_LOCAL, "resultContextText");
+    this.importFailureCall(RESULT_CONTEXT_ENUM_LOCAL, "resultContextEnum");
+    this.importFailureCall(RESULT_CONTEXT_VOID_LOCAL, "resultContextVoid");
+    this.importFailureCall(
+      RESULT_CONTEXT_TEXT_VOID_LOCAL,
+      "resultContextTextVoid",
+    );
+    this.importFailureCall(
+      RESULT_CONTEXT_ENUM_VOID_LOCAL,
+      "resultContextEnumVoid",
+    );
+    this.importFailureCall(FAILURE_WITH_CONTEXT_LOCAL, "failureWithContext");
+    this.importFailureCall(FAILURE_WITH_TIME_LOCAL, "failureWithTime");
+    this.importFailureCall(FAILURE_HAS_CODE_LOCAL, "failureHasCode");
+    this.importFailureCall(FAILURE_HAS_CODE_TEXT_LOCAL, "failureHasCodeText");
+    this.importFailureCall(FAILURE_FIND_CAUSE_LOCAL, "failureFindCause");
+    this.importFailureCall(
+      FAILURE_FIND_CAUSE_TEXT_LOCAL,
+      "failureFindCauseText",
+    );
+    this.importFailureCall(FAILURE_CHAIN_LOCAL, "failureErrorChain");
+    this.importFailureCall(FAILURE_CHAIN_TEXT_LOCAL, "failureErrorChainText");
+    this.importFailureCall(FAILURE_CHAIN_ENUM_LOCAL, "failureErrorChainEnum");
+    this.importFailureCall(FAILURE_RENDER_LOCAL, "failureErrorText");
+    this.importFailureCall(FAILURE_RENDER_TEXT_LOCAL, "failureErrorTextText");
+    this.importFailureCall(FAILURE_RENDER_ENUM_LOCAL, "failureErrorTextEnum");
+    this.importFailureCall(FAILURE_TO_LOG_JSON_LOCAL, "failureToLogJson");
+    this.importFailureCall(FAILURE_TO_PUBLIC_LOCAL, "failureToPublic");
+    this.importFailureCall(FAILURE_TO_PUBLIC_JSON_LOCAL, "failureToPublicJson");
   }
 
   importFailureCall(local: string, exported: string): void {
-    const at = this.program.file
-    this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, exported, local, at, at))
+    const at = this.program.file;
+    this.program.imports.push(
+      new ImportBinding(FAILURE_SPECIFIER, exported, local, at, at),
+    );
   }
 
   /**
@@ -688,9 +791,9 @@ export class Checker {
    * loaded it.
    */
   importCollectionForEach(): void {
-    this.importCollectionTemplate(FOR_EACH_ENTRY)
-    this.importCollectionTemplate(FOR_EACH_VALUE)
-    this.importCollectionTemplate(FOR_EACH_ELEMENT)
+    this.importCollectionTemplate(FOR_EACH_ENTRY);
+    this.importCollectionTemplate(FOR_EACH_VALUE);
+    this.importCollectionTemplate(FOR_EACH_ELEMENT);
   }
 
   /** Imports the `nish/collections` template `template` under its dotted local (`collectionForEachLocal`). */
@@ -701,9 +804,9 @@ export class Checker {
         template,
         collectionForEachLocal(template),
         this.program.file,
-        this.program.file
-      )
-    )
+        this.program.file,
+      ),
+    );
   }
 
   /**
@@ -730,9 +833,9 @@ export class Checker {
    * that do not.
    */
   qualifySymbols(): void {
-    const prefix = this.program.symbolPrefix
+    const prefix = this.program.symbolPrefix;
     if (prefix.length === 0) {
-      return
+      return;
     }
     for (const sig of this.program.functions) {
       // Pass 1b appends an imported signature to the importer's `functions`
@@ -745,8 +848,12 @@ export class Checker {
       // signature annotation that names `Box<i32>` runs before it, and a
       // `new Box<i32>(v)` in a body runs long after. Qualifying it again would
       // spell the package twice.
-      if (sig.instance === null && !sig.foreign() && sig.definedIn(this.program.source)) {
-        sig.name = `${prefix}${sig.name}`
+      if (
+        sig.instance === null &&
+        !sig.foreign() &&
+        sig.definedIn(this.program.source)
+      ) {
+        sig.name = `${prefix}${sig.name}`;
       }
     }
   }
@@ -770,9 +877,13 @@ export class Checker {
    * instantiation; the clash check still runs over the result, which is what
    * refuses two modules whose paths reduce to one qualifier.
    */
-  qualifyClashing(peers: CheckContext[], modulePath: string, entryPath: string): void {
-    const prefix = this.program.symbolPrefix
-    let qualifier = ""
+  qualifyClashing(
+    peers: CheckContext[],
+    modulePath: string,
+    entryPath: string,
+  ): void {
+    const prefix = this.program.symbolPrefix;
+    let qualifier = "";
     for (const sig of this.program.functions) {
       if (
         sig.owner === null &&
@@ -782,9 +893,9 @@ export class Checker {
         qualifiesClashing(peers, this.ctx, sig.sourceName, sig.exported)
       ) {
         if (qualifier.length === 0) {
-          qualifier = moduleSymbolQualifier(modulePath, entryPath)
+          qualifier = moduleSymbolQualifier(modulePath, entryPath);
         }
-        sig.name = `${prefix}${qualifier}$.${sig.sourceName}`
+        sig.name = `${prefix}${qualifier}$.${sig.sourceName}`;
       }
     }
   }
@@ -796,19 +907,25 @@ export class Checker {
    * came first.
    */
   declareAlias(stmt: Node): void {
-    const nameNode = stmt.children[0]
-    const name = nameNode.text
+    const nameNode = stmt.children[0];
+    const name = nameNode.text;
     if (builtinTypeName(name)) {
-      this.ctx.error(nameNode, `\`${name}\` is a built-in type name and cannot be used for a type alias`)
-      return
+      this.ctx.error(
+        nameNode,
+        `\`${name}\` is a built-in type name and cannot be used for a type alias`,
+      );
+      return;
     }
     if (this.nameTaken(name)) {
-      this.ctx.error(nameNode, `\`${name}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        nameNode,
+        `\`${name}\` is already declared in this module`,
+      );
+      return;
     }
-    const info = new AliasInfo(name, stmt, this.program.source, this.ctx)
-    info.exported = isExported(stmt)
-    this.program.addAlias(info)
+    const info = new AliasInfo(name, stmt, this.program.source, this.ctx);
+    info.exported = isExported(stmt);
+    this.program.addAlias(info);
   }
 
   /**
@@ -827,7 +944,7 @@ export class Checker {
       this.program.templates.has(name) ||
       this.ctx.sigs.has(name) ||
       this.program.constants.has(name)
-    )
+    );
   }
 
   /**
@@ -839,116 +956,136 @@ export class Checker {
    * the type model: an integer, in range, under a name nothing else has taken.
    */
   declareEnum(stmt: Node): void {
-    const nameNode = stmt.children[0]
-    const name = nameNode.text
+    const nameNode = stmt.children[0];
+    const name = nameNode.text;
     // `declare` is written first, so it is the refusal (WP33 R1).
     if ((stmt.flags & FLAG_FOREIGN) !== 0) {
-      this.ctx.error(stmt, "`declare enum` is not supported")
-      return
+      this.ctx.error(stmt, "`declare enum` is not supported");
+      return;
     }
     if (builtinTypeName(name)) {
-      this.ctx.error(nameNode, `\`${name}\` is a built-in type name and cannot be used for an enum`)
-      return
+      this.ctx.error(
+        nameNode,
+        `\`${name}\` is a built-in type name and cannot be used for an enum`,
+      );
+      return;
     }
     if ((stmt.flags & FLAG_CONST) !== 0) {
       this.ctx.error(
         stmt,
-        "`const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing"
-      )
-      return
+        "`const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing",
+      );
+      return;
     }
-    const members = stmt.children[1]
+    const members = stmt.children[1];
     if (members.children.length === 0) {
-      this.ctx.error(nameNode, `Enum \`${name}\` must declare at least one member`)
-      return
+      this.ctx.error(
+        nameNode,
+        `Enum \`${name}\` must declare at least one member`,
+      );
+      return;
     }
-    const type = this.ctx.table.declaredEnumOf(name)
+    const type = this.ctx.table.declaredEnumOf(name);
     const info = new EnumInfo(
       name,
       stmt,
       this.program.source,
       type,
       this.ctx.table.nameOf(type),
-      isExported(stmt)
-    )
+      isExported(stmt),
+    );
     // Phase 0 has seen to it that a string enum's members are all string
     // literals, so its first member says which kind this is.
-    const isString = members.children[0].children[1].kind === NodeKind.String
-    const strings = new StringMap()
-    let next = toI64(0)
+    const isString = members.children[0].children[1].kind === NodeKind.String;
+    const strings = new StringMap();
+    let next = toI64(0);
     for (const member of members.children) {
-      const memberName = member.children[0].text
+      const memberName = member.children[0].text;
       if (info.hasMember(memberName)) {
-        this.ctx.error(member.children[0], `Duplicate member \`${memberName}\` in enum \`${name}\``)
-        return
+        this.ctx.error(
+          member.children[0],
+          `Duplicate member \`${memberName}\` in enum \`${name}\``,
+        );
+        return;
       }
       if (isString) {
         // A string member is its ordinal, so two members of one string would
         // be two values `tsc` reads as one: the string has to name one member.
-        const text = member.children[1].text
+        const text = member.children[1].text;
         if (strings.has(text)) {
-          const first = info.memberNames[strings.get(text, 0)]
+          const first = info.memberNames[strings.get(text, 0)];
           this.ctx.error(
             member.children[1],
-            `Enum member \`${name}.${memberName}\` repeats the string of \`${name}.${first}\`: each member of a string enum has its own string, because the string is how JSON and \`String\` name the member`
-          )
-          return
+            `Enum member \`${name}.${memberName}\` repeats the string of \`${name}.${first}\`: each member of a string enum has its own string, because the string is how JSON and \`String\` name the member`,
+          );
+          return;
         }
         if (!jsonIsUtf8(text)) {
           this.ctx.error(
             member.children[1],
-            `Enum member \`${name}.${memberName}\` is not valid UTF-8: a string enum's values are written to and matched against JSON, which is UTF-8`
-          )
-          return
+            `Enum member \`${name}.${memberName}\` is not valid UTF-8: a string enum's values are written to and matched against JSON, which is UTF-8`,
+          );
+          return;
         }
-        strings.set(text, info.memberNames.length)
-        info.addStringMember(memberName, text)
-        continue
+        strings.set(text, info.memberNames.length);
+        info.addStringMember(memberName, text);
+        continue;
       }
-      let value = next
-      const initializer = member.children[1]
+      let value = next;
+      const initializer = member.children[1];
       if (initializer.kind !== NodeKind.Empty) {
-        const literal = enumMemberValue(initializer)
+        const literal = enumMemberValue(initializer);
         if (!literal.known) {
-          this.ctx.error(initializer, `Enum member \`${name}.${memberName}\` must be an integer literal`)
-          return
+          this.ctx.error(
+            initializer,
+            `Enum member \`${name}.${memberName}\` must be an integer literal`,
+          );
+          return;
         }
-        value = literal.value
+        value = literal.value;
       }
       if (value < I32_MIN || value > I32_MAX) {
-        this.ctx.error(member, `Enum member \`${name}.${memberName}\` does not fit in i32`)
-        return
+        this.ctx.error(
+          member,
+          `Enum member \`${name}.${memberName}\` does not fit in i32`,
+        );
+        return;
       }
-      info.addMember(memberName, toI32(value))
-      next = value + toI64(1)
+      info.addMember(memberName, toI32(value));
+      next = value + toI64(1);
     }
     if (this.nameTaken(name)) {
-      this.ctx.error(nameNode, `\`${name}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        nameNode,
+        `\`${name}\` is already declared in this module`,
+      );
+      return;
     }
     if (isString) {
-      this.ctx.table.markStringEnum(type, info.memberStrings, info.memberNames)
+      this.ctx.table.markStringEnum(type, info.memberStrings, info.memberNames);
     }
-    this.program.addEnum(info)
+    this.program.addEnum(info);
   }
 
   /** One `function` declaration: its signature, its name, and `main`. */
   collectFunction(stmt: Node): void {
     if (rejectRangedIntegerName(this.ctx, stmt.children[0], "function")) {
-      return
+      return;
     }
     // WP29: a function with a function-typed parameter is a template too,
     // with or without type parameters, because each callee it is given names
     // a different function.
     if (isTemplateFunction(stmt)) {
-      this.registerTemplate(stmt)
-      return
+      this.registerTemplate(stmt);
+      return;
     }
-    const sig = collectFunctionSignature(this.ctx, stmt)
-    const name = sig.sourceName
-    attachOverloads(this.ctx, sig, -1, name)
-    if (rejectDollarInSymbolName(this.ctx, name, "function", stmt.children[0])) {
-      return
+    const sig = collectFunctionSignature(this.ctx, stmt);
+    const name = sig.sourceName;
+    attachOverloads(this.ctx, sig, -1, name);
+    if (
+      rejectDollarInSymbolName(this.ctx, name, "function", stmt.children[0])
+    ) {
+      return;
     }
     // Three messages rather than one, because stage0 has three here and a
     // clash is the one thing a reader looks up by its words. A second function
@@ -958,29 +1095,38 @@ export class Checker {
     // order is stage0's `registerFunction`, and so is the node each is
     // reported at: this one at the statement, the two below at the name.
     if (this.ctx.sigs.has(name) || this.program.templates.has(name)) {
-      this.ctx.error(stmt, `Duplicate function \`${name}\``)
-      return
+      this.ctx.error(stmt, `Duplicate function \`${name}\``);
+      return;
     }
     if (this.program.structs.has(name)) {
-      this.ctx.error(stmt.children[0], `\`${name}\` is already declared as a class or interface`)
-      return
+      this.ctx.error(
+        stmt.children[0],
+        `\`${name}\` is already declared as a class or interface`,
+      );
+      return;
     }
     if (this.nameTaken(name)) {
-      this.ctx.error(stmt.children[0], `\`${name}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        stmt.children[0],
+        `\`${name}\` is already declared in this module`,
+      );
+      return;
     }
-    this.ctx.addFunction(sig)
+    this.ctx.addFunction(sig);
     if (sig.exported) {
-      this.program.exports.set(name, this.program.functions.length - 1)
+      this.program.exports.set(name, this.program.functions.length - 1);
     }
     if (name === "main" && sig.exported) {
       // Reported, not returned: stage0 marks the entry anyway, so a module that
       // wrongly declares `main` is still checked as one that has it and the
       // reader gets every follow-on error at once (`tests/link/main_in_import`).
       if (!this.program.isEntry) {
-        this.ctx.error(stmt.children[0], "Only the entry module may declare `export function main`")
+        this.ctx.error(
+          stmt.children[0],
+          "Only the entry module may declare `export function main`",
+        );
       }
-      markEntryMain(this.ctx, sig)
+      markEntryMain(this.ctx, sig);
     }
   }
 
@@ -991,8 +1137,8 @@ export class Checker {
    * parameters, so it never joins `sigs` or `program.functions`.
    */
   registerTemplate(stmt: Node): void {
-    const nameNode = stmt.children[0]
-    const name = nameNode.text
+    const nameNode = stmt.children[0];
+    const name = nameNode.text;
     // A generic `declare function` arrives here rather than at
     // `collectFunctionSignature`, because a function with type parameters is a
     // template before it is anything else. Stage0 refuses it in
@@ -1000,44 +1146,55 @@ export class Checker {
     if ((stmt.flags & FLAG_FOREIGN) !== 0) {
       this.ctx.error(
         stmt,
-        "`declare function` cannot be generic: a C symbol is one function, not a template to instantiate"
-      )
-      return
+        "`declare function` cannot be generic: a C symbol is one function, not a template to instantiate",
+      );
+      return;
     }
     // The order is stage0's: the name's own rules before the ones about what
     // else is declared, because that is the order `collectFunctionTemplate`
     // and `registerTemplate` run in over there.
     if (name.startsWith("nish_")) {
-      this.ctx.error(nameNode, "Function names starting with `nish_` are reserved for the runtime")
-      return
+      this.ctx.error(
+        nameNode,
+        "Function names starting with `nish_` are reserved for the runtime",
+      );
+      return;
     }
     if (rejectDollarInSymbolName(this.ctx, name, "function", nameNode)) {
-      return
+      return;
     }
     if (this.nameTaken(name)) {
-      this.ctx.error(nameNode, `\`${name}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        nameNode,
+        `\`${name}\` is already declared in this module`,
+      );
+      return;
     }
-    const template = new TemplateInfo(name, stmt, this.program.source, this.ctx)
-    template.exported = isExported(stmt)
-    template.typeParams = collectTypeParamNames(stmt)
+    const template = new TemplateInfo(
+      name,
+      stmt,
+      this.program.source,
+      this.ctx,
+    );
+    template.exported = isExported(stmt);
+    template.typeParams = collectTypeParamNames(stmt);
     if (template.exported && name === "main") {
       this.ctx.error(
         nameNode,
-        "`main` cannot be generic: the entry point is called by the C runtime, which has no type arguments to give it"
-      )
-      return
+        "`main` cannot be generic: the entry point is called by the C runtime, which has no type arguments to give it",
+      );
+      return;
     }
     if (refuseUninferable(this.ctx, stmt, template.typeParams, name)) {
-      return
+      return;
     }
     if (refuseNestedFunctionTypes(this.ctx, stmt)) {
-      return
+      return;
     }
-    this.program.addTemplate(template)
+    this.program.addTemplate(template);
     // WP18 G6: here, once, so a constraint that names nothing a constraint may
     // name is reported against the declaration even when nothing calls it.
-    resolveTemplateConstraints(template)
+    resolveTemplateConstraints(template);
   }
 
   /**
@@ -1047,40 +1204,57 @@ export class Checker {
    * parameters, so it is not in `structs` and `Box` on its own is not a type.
    */
   registerStructTemplate(stmt: Node, kind: i32): void {
-    const nameNode = stmt.children[0]
-    const name = nameNode.text
-    const what = kind === STRUCT_CLASS ? "class" : "interface"
+    const nameNode = stmt.children[0];
+    const name = nameNode.text;
+    const what = kind === STRUCT_CLASS ? "class" : "interface";
     // WP27 S4.1: a C struct has one layout, and a template has none until `T`
     // is bound. An abstract or interface `declare` is refused by its header.
-    if (kind === STRUCT_CLASS && (stmt.flags & (FLAG_FOREIGN | FLAG_ABSTRACT)) === FLAG_FOREIGN) {
+    if (
+      kind === STRUCT_CLASS &&
+      (stmt.flags & (FLAG_FOREIGN | FLAG_ABSTRACT)) === FLAG_FOREIGN
+    ) {
       this.ctx.error(
         stmt,
-        "A generic `declare class` is not supported: a C struct layout has no type parameters"
-      )
-      return
+        "A generic `declare class` is not supported: a C struct layout has no type parameters",
+      );
+      return;
     }
     if (name.length === 0) {
-      this.ctx.error(stmt, kind === STRUCT_CLASS ? "Classes must be named" : "Interfaces must be named")
-      return
+      this.ctx.error(
+        stmt,
+        kind === STRUCT_CLASS
+          ? "Classes must be named"
+          : "Interfaces must be named",
+      );
+      return;
     }
     if (name.startsWith("nish_")) {
-      this.ctx.error(nameNode, "Names starting with `nish_` are reserved for the runtime")
-      return
+      this.ctx.error(
+        nameNode,
+        "Names starting with `nish_` are reserved for the runtime",
+      );
+      return;
     }
     if (rejectDollarInSymbolName(this.ctx, name, what, nameNode)) {
-      return
+      return;
     }
-    if (this.program.structs.has(name) || this.program.structTemplates.has(name)) {
-      this.ctx.error(nameNode, `Duplicate declaration of \`${name}\``)
-      return
+    if (
+      this.program.structs.has(name) ||
+      this.program.structTemplates.has(name)
+    ) {
+      this.ctx.error(nameNode, `Duplicate declaration of \`${name}\``);
+      return;
     }
     if (this.ctx.sigs.has(name) || this.program.templates.has(name)) {
-      this.ctx.error(nameNode, `\`${name}\` is already declared as a function`)
-      return
+      this.ctx.error(nameNode, `\`${name}\` is already declared as a function`);
+      return;
     }
     if (this.nameTaken(name)) {
-      this.ctx.error(nameNode, `\`${name}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        nameNode,
+        `\`${name}\` is already declared in this module`,
+      );
+      return;
     }
     // WP53 §4a H: a class owning a C pointer is a handle class, and a handle
     // class has no type parameters.
@@ -1091,15 +1265,24 @@ export class Checker {
           (member.flags & FLAG_STATIC) === 0 &&
           isHandleFieldAnnotation(member.children[1])
         ) {
-          this.ctx.error(nameNode, handleHeaderMessage(name, "have type parameters"))
-          return
+          this.ctx.error(
+            nameNode,
+            handleHeaderMessage(name, "have type parameters"),
+          );
+          return;
         }
       }
     }
-    const template = new StructTemplateInfo(name, kind, stmt, this.program.source, this.ctx)
-    template.exported = isExported(stmt)
-    template.typeParams = collectStructTypeParamNames(stmt)
-    this.program.addStructTemplate(template)
+    const template = new StructTemplateInfo(
+      name,
+      kind,
+      stmt,
+      this.program.source,
+      this.ctx,
+    );
+    template.exported = isExported(stmt);
+    template.typeParams = collectStructTypeParamNames(stmt);
+    this.program.addStructTemplate(template);
   }
 
   /**
@@ -1108,12 +1291,13 @@ export class Checker {
    * `from` is a chain of requests and not a call stack.
    */
   drainInstantiations(): boolean {
-    const worked = this.ctx.pending.length > 0 || this.ctx.pendingFinish.length > 0
-    this.finishPendingStructs()
-    let at = 0
+    const worked =
+      this.ctx.pending.length > 0 || this.ctx.pendingFinish.length > 0;
+    this.finishPendingStructs();
+    let at = 0;
     while (at < this.ctx.pending.length) {
-      const info = this.ctx.pending[at]
-      at = at + 1
+      const info = this.ctx.pending[at];
+      at = at + 1;
       // Appended here rather than at the request, so that `functions` is in the
       // order the bodies are checked and the emitter walks it the same way. A
       // method of an instantiated class is the exception: `collectStructMembers`
@@ -1123,13 +1307,13 @@ export class Checker {
       // collected with its class, so it has a template and is appended here
       // like a function's.
       if (info.template !== null) {
-        this.program.functions.push(info.sig)
+        this.program.functions.push(info.sig);
       }
-      this.checkInstanceBody(info)
-      this.finishPendingStructs()
+      this.checkInstanceBody(info);
+      this.finishPendingStructs();
     }
-    this.ctx.pending = []
-    return worked
+    this.ctx.pending = [];
+    return worked;
   }
 
   /**
@@ -1139,17 +1323,17 @@ export class Checker {
    * the instantiations pass 1 finished before then.
    */
   resolveInitializers(): void {
-    this.importsBound = true
+    this.importsBound = true;
     for (const info of this.declared) {
       if (info.kind === STRUCT_CLASS && !info.poisoned) {
-        resolveNewInitializers(this.ctx, info)
+        resolveNewInitializers(this.ctx, info);
       }
     }
     for (const info of this.unresolvedInitializers) {
-      resolveNewInitializers(this.ctx, info)
+      resolveNewInitializers(this.ctx, info);
     }
-    this.unresolvedInitializers = []
-    this.ctx.errored = false
+    this.unresolvedInitializers = [];
+    this.ctx.errored = false;
   }
 
   /**
@@ -1162,10 +1346,10 @@ export class Checker {
   checkInitializerCycles(reported: StringSet): void {
     for (const info of this.declared) {
       if (info.kind === STRUCT_CLASS && !info.poisoned) {
-        checkInitializerCycle(this.ctx, info, reported)
+        checkInitializerCycle(this.ctx, info, reported);
       }
     }
-    this.ctx.errored = false
+    this.ctx.errored = false;
   }
 
   /**
@@ -1178,44 +1362,44 @@ export class Checker {
    * own rather than the tail of `collectStructMembers`.
    */
   finishPendingStructs(): void {
-    let at = 0
+    let at = 0;
     while (at < this.ctx.pendingFinish.length) {
-      const info = this.ctx.pendingFinish[at]
-      at = at + 1
-      this.ctx.errored = false
+      const info = this.ctx.pendingFinish[at];
+      at = at + 1;
+      this.ctx.errored = false;
       if (info.kind === STRUCT_CLASS && !info.poisoned) {
         if (this.importsBound) {
-          resolveNewInitializers(this.ctx, info)
+          resolveNewInitializers(this.ctx, info);
         } else {
-          this.unresolvedInitializers.push(info)
+          this.unresolvedInitializers.push(info);
         }
-        checkImplements(this.ctx, info)
-        checkDefiniteAssignment(this.ctx, info)
+        checkImplements(this.ctx, info);
+        checkDefiniteAssignment(this.ctx, info);
       }
     }
-    this.ctx.pendingFinish = []
-    this.ctx.errored = false
+    this.ctx.pendingFinish = [];
+    this.ctx.errored = false;
   }
 
   /** One instantiation's body, over its own side tables and with its own type bindings. */
   checkInstanceBody(info: Instantiation): void {
-    const savedBindings = this.ctx.typeBindings
-    const savedInstance = this.ctx.currentInstance
-    const savedStruct = this.ctx.currentStructInstance
-    this.program.enterInstance(info)
-    const savedFunctions = this.ctx.functionBindings
-    this.ctx.typeBindings = info.bindings
-    this.ctx.functionBindings = info.functionBindings
-    this.ctx.currentInstance = info
+    const savedBindings = this.ctx.typeBindings;
+    const savedInstance = this.ctx.currentInstance;
+    const savedStruct = this.ctx.currentStructInstance;
+    this.program.enterInstance(info);
+    const savedFunctions = this.ctx.functionBindings;
+    this.ctx.typeBindings = info.bindings;
+    this.ctx.functionBindings = info.functionBindings;
+    this.ctx.currentInstance = info;
     // A method of an instantiated class continues its class's chain: a body
     // that names `Box<T[]>` expands exactly as a field of that type would.
-    this.ctx.currentStructInstance = info.owner
-    this.checkFunctionBody(info.sig)
-    this.ctx.currentStructInstance = savedStruct
-    this.ctx.currentInstance = savedInstance
-    this.ctx.typeBindings = savedBindings
-    this.ctx.functionBindings = savedFunctions
-    this.program.leaveInstance()
+    this.ctx.currentStructInstance = info.owner;
+    this.checkFunctionBody(info.sig);
+    this.ctx.currentStructInstance = savedStruct;
+    this.ctx.currentInstance = savedInstance;
+    this.ctx.typeBindings = savedBindings;
+    this.ctx.functionBindings = savedFunctions;
+    this.program.leaveInstance();
   }
 
   /**
@@ -1229,30 +1413,39 @@ export class Checker {
     // a top-level `let` the pass 1 sweep's (`refuseUnsupportedForms`), which
     // has refused it already.
     if ((stmt.flags & (FLAG_CONST | FLAG_VAR)) === 0) {
-      return
+      return;
     }
-    const exported = isExported(stmt)
+    const exported = isExported(stmt);
     for (const decl of stmt.children[0].children) {
-      const name = decl.children[0].text
-      if (decl.children[2].kind !== NodeKind.Empty && this.collectStorage(decl, name, exported)) {
-        continue
+      const name = decl.children[0].text;
+      if (
+        decl.children[2].kind !== NodeKind.Empty &&
+        this.collectStorage(decl, name, exported)
+      ) {
+        continue;
       }
       if (decl.children[1].kind === NodeKind.Empty) {
-        this.ctx.error(decl.children[0], `Module constant \`${name}\` needs a type annotation`)
-        continue
+        this.ctx.error(
+          decl.children[0],
+          `Module constant \`${name}\` needs a type annotation`,
+        );
+        continue;
       }
       if (decl.children[2].kind === NodeKind.Empty) {
-        this.ctx.error(decl.children[0], `Module constant \`${name}\` needs an initialiser`)
-        continue
+        this.ctx.error(
+          decl.children[0],
+          `Module constant \`${name}\` needs an initialiser`,
+        );
+        continue;
       }
-      const type = resolveType(decl.children[1], this.ctx)
+      const type = resolveType(decl.children[1], this.ctx);
       if (
         type !== T_ERROR &&
         this.ctx.table.isArray(type) &&
         unwrapParens(decl.children[2]).kind === NodeKind.Array
       ) {
-        this.collectTable(decl, name, exported, type)
-        continue
+        this.collectTable(decl, name, exported, type);
+        continue;
       }
       if (
         type !== T_ERROR &&
@@ -1262,21 +1455,24 @@ export class Checker {
         type !== T_BOOL &&
         type !== T_STRING
       ) {
-        const spelled = this.ctx.table.typeName(type)
+        const spelled = this.ctx.table.typeName(type);
         this.ctx.error(
           decl.children[1],
-          `Module constant \`${name}\` must be a number, boolean, string, or a \`readonly\` array of numbers written out as a literal, not ${spelled}; there is no top-level code to build anything else`
-        )
-        continue
+          `Module constant \`${name}\` must be a number, boolean, string, or a \`readonly\` array of numbers written out as a literal, not ${spelled}; there is no top-level code to build anything else`,
+        );
+        continue;
       }
       if (this.nameTaken(name)) {
-        this.ctx.error(decl.children[0], `\`${name}\` is already declared in this module`)
-        continue
+        this.ctx.error(
+          decl.children[0],
+          `\`${name}\` is already declared in this module`,
+        );
+        continue;
       }
-      const info = new ConstInfo(name, type, decl, this.program.source)
-      info.exported = exported
-      info.scope = this.program
-      this.program.addConstant(info)
+      const info = new ConstInfo(name, type, decl, this.program.source);
+      info.exported = exported;
+      info.scope = this.program;
+      this.program.addConstant(info);
     }
   }
 
@@ -1286,40 +1482,43 @@ export class Checker {
    * with the other constants, once every module has its signatures.
    */
   collectTable(decl: Node, name: string, exported: boolean, type: i32): void {
-    const table = this.ctx.table
-    const elem = table.refOf(type)
+    const table = this.ctx.table;
+    const elem = table.refOf(type);
     if (!isTableElement(elem)) {
       this.ctx.error(
         decl.children[1],
-        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
-      )
-      return
+        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`,
+      );
+      return;
     }
-    const readonly = `readonly ${table.typeName(elem)}[]`
+    const readonly = `readonly ${table.typeName(elem)}[]`;
     if (!table.isReadonlyArray(type)) {
       this.ctx.error(
         decl.children[1],
-        `Constant table \`${name}\` must be declared \`${readonly}\`: its elements are constant data that nothing may write, and a \`${table.typeName(type)}\` could be written through`
-      )
-      return
+        `Constant table \`${name}\` must be declared \`${readonly}\`: its elements are constant data that nothing may write, and a \`${table.typeName(type)}\` could be written through`,
+      );
+      return;
     }
     if (unwrapParens(decl.children[2]).children.length === 0) {
       this.ctx.error(
         decl.children[2],
-        `Constant table \`${name}\` has no elements; a table holds at least one`
-      )
-      return
+        `Constant table \`${name}\` has no elements; a table holds at least one`,
+      );
+      return;
     }
     if (this.nameTaken(name)) {
-      this.ctx.error(decl.children[0], `\`${name}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        decl.children[0],
+        `\`${name}\` is already declared in this module`,
+      );
+      return;
     }
-    const info = new ConstInfo(name, type, decl, this.program.source)
-    info.exported = exported
-    info.scope = this.program
-    info.table = true
-    info.storageElem = elem
-    this.program.addConstant(info)
+    const info = new ConstInfo(name, type, decl, this.program.source);
+    info.exported = exported;
+    info.scope = this.program;
+    info.table = true;
+    info.storageElem = elem;
+    this.program.addConstant(info);
   }
 
   /**
@@ -1330,51 +1529,63 @@ export class Checker {
    * whether a class implements it.
    */
   collectStorage(decl: Node, name: string, exported: boolean): boolean {
-    const init = storageNewNode(decl.children[2])
-    if (init.kind !== NodeKind.New || init.children[0].kind !== NodeKind.Ident) {
-      return false
+    const init = storageNewNode(decl.children[2]);
+    if (
+      init.kind !== NodeKind.New ||
+      init.children[0].kind !== NodeKind.Ident
+    ) {
+      return false;
     }
-    const typed = typedArrayElement(init.children[0].text)
+    const typed = typedArrayElement(init.children[0].text);
     if (!isStorageNew(init, typed)) {
-      return false
+      return false;
     }
-    const typeArgs = init.children[1]
-    let elem = typed
+    const typeArgs = init.children[1];
+    let elem = typed;
     if (typed < 0) {
       if (typeArgs.children.length !== 1) {
-        this.ctx.error(init, "`new Array` needs exactly one type argument, e.g. `new Array<number>(n)`")
-        return true
+        this.ctx.error(
+          init,
+          "`new Array` needs exactly one type argument, e.g. `new Array<number>(n)`",
+        );
+        return true;
       }
-      elem = resolveType(typeArgs.children[0], this.ctx)
+      elem = resolveType(typeArgs.children[0], this.ctx);
     } else if (typeArgs.children.length > 0) {
-      this.ctx.error(init, `\`new ${init.children[0].text}\` takes no type argument`)
-      return true
+      this.ctx.error(
+        init,
+        `\`new ${init.children[0].text}\` takes no type argument`,
+      );
+      return true;
     }
     if (elem === T_ERROR) {
-      return true
+      return true;
     }
-    const type = this.ctx.table.arrayOf(elem)
+    const type = this.ctx.table.arrayOf(elem);
     if (decl.children[1].kind !== NodeKind.Empty) {
-      const declared = resolveType(decl.children[1], this.ctx)
+      const declared = resolveType(decl.children[1], this.ctx);
       if (declared !== T_ERROR && declared !== type) {
         this.ctx.error(
           decl.children[1],
-          `Module storage \`${name}\` is declared ${this.ctx.table.typeName(declared)} but its \`new\` makes ${this.ctx.table.typeName(type)}; annotate it ${this.ctx.table.typeName(type)}, or leave the annotation off`
-        )
-        return true
+          `Module storage \`${name}\` is declared ${this.ctx.table.typeName(declared)} but its \`new\` makes ${this.ctx.table.typeName(type)}; annotate it ${this.ctx.table.typeName(type)}, or leave the annotation off`,
+        );
+        return true;
       }
     }
     if (this.nameTaken(name)) {
-      this.ctx.error(decl.children[0], `\`${name}\` is already declared in this module`)
-      return true
+      this.ctx.error(
+        decl.children[0],
+        `\`${name}\` is already declared in this module`,
+      );
+      return true;
     }
-    const info = new ConstInfo(name, type, decl, this.program.source)
-    info.exported = exported
-    info.scope = this.program
-    info.storage = true
-    info.storageElem = elem
-    this.program.addConstant(info)
-    return true
+    const info = new ConstInfo(name, type, decl, this.program.source);
+    info.exported = exported;
+    info.scope = this.program;
+    info.storage = true;
+    info.storageElem = elem;
+    this.program.addConstant(info);
+    return true;
   }
 
   /**
@@ -1385,7 +1596,7 @@ export class Checker {
    * `context.ts` is how a language without exceptions reaches it.
    */
   checkBodies(): void {
-    this.checkScript()
+    this.checkScript();
     for (const sig of this.program.functions) {
       // WP18 G5: a method of an instantiated class is already in this list —
       // `collectStructMembers` put it where a declared class's method goes —
@@ -1393,13 +1604,17 @@ export class Checker {
       // installed, so `drainInstantiations` is what checks it.
       // WP29: a lifted arrow was checked where it was written, inside the body
       // of the function this loop is on when it is appended.
-      if (sig.instance === null && !sig.lifted && sig.definedIn(this.program.source)) {
-        this.checkFunctionBody(sig)
+      if (
+        sig.instance === null &&
+        !sig.lifted &&
+        sig.definedIn(this.program.source)
+      ) {
+        this.checkFunctionBody(sig);
       }
     }
     // An instantiation a body asked for collects its fields here, after
     // `collectSignatures` drained the list.
-    checkExportedLayouts(this.ctx)
+    checkExportedLayouts(this.ctx);
   }
 
   /**
@@ -1411,77 +1626,88 @@ export class Checker {
    * a name with anything the module declares or imports.
    */
   checkScript(): void {
-    const main = scriptMain(this.program.file)
+    const main = scriptMain(this.program.file);
     if (main === null) {
-      return
+      return;
     }
     for (const late of lateUses(this.program.file, main)) {
-      const name = declarationName(late.decl)
-      const line = this.program.source.lineOf(late.stmt.start)
+      const name = declarationName(late.decl);
+      const line = this.program.source.lineOf(late.stmt.start);
       this.ctx.error(
         name,
-        `\`${name.text}\` is declared below the top-level code on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`
-      )
+        `\`${name.text}\` is declared below the top-level code on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`,
+      );
     }
     for (const stmt of main.children[3].children) {
       if (stmt.kind !== NodeKind.Var) {
-        continue
+        continue;
       }
       for (const decl of stmt.children[0].children) {
-        const name = decl.children[0]
+        const name = decl.children[0];
         if (name.kind !== NodeKind.Ident) {
-          continue
+          continue;
         }
-        this.program.scriptLocals.add(name.text)
-        if (this.nameTaken(name.text) || this.program.builtinImport(name.text) !== null) {
+        this.program.scriptLocals.add(name.text);
+        if (
+          this.nameTaken(name.text) ||
+          this.program.builtinImport(name.text) !== null
+        ) {
           this.ctx.error(
             name,
-            `\`${name.text}\` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one`
-          )
+            `\`${name.text}\` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one`,
+          );
         }
       }
     }
   }
 
   checkFunctionBody(sig: FunctionSig): void {
-    this.ctx.current = sig
-    this.ctx.errored = false
-    this.ctx.loopKinds = []
-    this.ctx.loopBreaks = []
-    this.ctx.loopLabels = []
-    this.ctx.loopFrames = []
-    this.ctx.switchFrames = []
-    this.ctx.flowFrames = []
+    this.ctx.current = sig;
+    this.ctx.errored = false;
+    this.ctx.loopKinds = [];
+    this.ctx.loopBreaks = [];
+    this.ctx.loopLabels = [];
+    this.ctx.loopFrames = [];
+    this.ctx.switchFrames = [];
+    this.ctx.flowFrames = [];
     // A path's variable stands for it within one body only.
-    this.ctx.pathLocals = []
-    this.ctx.pathRoots = []
-    this.ctx.pathKeys = []
-    this.ctx.pathNodes = []
-    const scope = new Scope(null)
-    let i = 0
+    this.ctx.pathLocals = [];
+    this.ctx.pathRoots = [];
+    this.ctx.pathKeys = [];
+    this.ctx.pathNodes = [];
+    const scope = new Scope(null);
+    let i = 0;
     while (i < sig.paramNames.length) {
       // WP29: a compile-time function parameter is no local at all. The body
       // reaches it through `ctx.functionBindings`, and only by calling it or
       // passing it on, so there is nothing for a scope to hold.
       if (sig.isCompileTime(i)) {
-        i = i + 1
-        continue
+        i = i + 1;
+        continue;
       }
       // A parameter is an SSA value, so it is immutable, and `this` is one
       // too — which is what makes `this = x` a parameter assignment error.
-      const local = new Local(sig.paramNames[i], sig.paramTypes[i], false, STORAGE_PARAM)
-      local.origin = parameterOrigin(this.ctx, sig, i)
-      local.typedArray = parameterSpelling(this.ctx, sig, sig.paramNames[i])
+      const local = new Local(
+        sig.paramNames[i],
+        sig.paramTypes[i],
+        false,
+        STORAGE_PARAM,
+      );
+      local.origin = parameterOrigin(this.ctx, sig, i);
+      local.typedArray = parameterSpelling(this.ctx, sig, sig.paramNames[i]);
       if (isOptionalParameter(this.ctx, sig, i)) {
-        this.ctx.optionalLocals.push(local)
+        this.ctx.optionalLocals.push(local);
       }
       if (!scope.declare(local)) {
-        this.ctx.error(sig.decl, `Duplicate parameter \`${sig.paramNames[i]}\``)
+        this.ctx.error(
+          sig.decl,
+          `Duplicate parameter \`${sig.paramNames[i]}\``,
+        );
       }
-      i = i + 1
+      i = i + 1;
     }
-    checkSignatureBody(this.ctx, sig, scope, false)
-    this.ctx.current = null
+    checkSignatureBody(this.ctx, sig, scope, false);
+    this.ctx.current = null;
   }
 
   /**
@@ -1502,11 +1728,11 @@ export class Checker {
         // Per constant, as `sink.recover(() => constValue(info))` makes it in
         // stage0: a cycle is reported once for each constant in it, not once
         // for the program (`tests/cases/reject_const_cycle`).
-        this.ctx.errored = false
-        foldConstant(this.ctx, info)
+        this.ctx.errored = false;
+        foldConstant(this.ctx, info);
       }
     }
-    this.ctx.errored = false
+    this.ctx.errored = false;
   }
 
   /**
@@ -1518,46 +1744,51 @@ export class Checker {
    * reached through a chain of modules does not depend on the binding order.
    */
   closeReachableStructs(declared: StructRegistry): void {
-    const pending: StructInfo[] = []
-    const seen = new StringSet()
+    const pending: StructInfo[] = [];
+    const seen = new StringSet();
     for (const imp of this.program.imports) {
-      const struct = imp.struct
+      const struct = imp.struct;
       if (struct !== null) {
         // The imported class itself is already registered under its name.
-        seen.add(struct.symbol)
-        pending.push(struct)
+        seen.add(struct.symbol);
+        pending.push(struct);
       }
       // An imported *function* drags its types in the same way: `parse(): Node`
       // hands this module `Node` values with no mention of `Node` anywhere.
-      const sig = imp.sig
+      const sig = imp.sig;
       if (sig !== null) {
-        const types: i32[] = []
-        signatureStructTypes(this.ctx.table, sig, types)
-        this.reachAll(declared, seen, pending, types)
+        const types: i32[] = [];
+        signatureStructTypes(this.ctx.table, sig, types);
+        this.reachAll(declared, seen, pending, types);
       }
       // So does an imported module storage: `cells[0].v` reads a `Cell` this
       // module may never name (`tests/link/storage_import_record`).
-      const constant = imp.constant
+      const constant = imp.constant;
       if (constant !== null) {
-        const types: i32[] = []
-        noteStructTypes(this.ctx.table, constant.type, types)
-        this.reachAll(declared, seen, pending, types)
+        const types: i32[] = [];
+        noteStructTypes(this.ctx.table, constant.type, types);
+        this.reachAll(declared, seen, pending, types);
       }
     }
     while (pending.length > 0) {
-      const info = pending.pop()
-      const types: i32[] = []
+      const info = pending.pop();
+      const types: i32[] = [];
       // A self-referential field (`parent: Node | null`) puts the struct's own type in
       // here; `reach` ignores it, since nothing reaches `pending` unless marked seen.
       // @ts-expect-error `pop` is `T` in Nish and `T | undefined` in lib.es5 (runtime/nish.d.ts).
-      referencedStructTypes(this.ctx.table, info, types)
-      this.reachAll(declared, seen, pending, types)
+      referencedStructTypes(this.ctx.table, info, types);
+      this.reachAll(declared, seen, pending, types);
     }
   }
 
-  reachAll(declared: StructRegistry, seen: StringSet, pending: StructInfo[], types: i32[]): void {
+  reachAll(
+    declared: StructRegistry,
+    seen: StringSet,
+    pending: StructInfo[],
+    types: i32[],
+  ): void {
     for (const type of types) {
-      this.reach(declared, seen, pending, type)
+      this.reach(declared, seen, pending, type);
     }
   }
 
@@ -1566,19 +1797,24 @@ export class Checker {
    * declares it and this module has not seen it. It is found by its type, not
    * its name (WP57 S3a), and registered under its symbol.
    */
-  reach(declared: StructRegistry, seen: StringSet, pending: StructInfo[], type: i32): void {
+  reach(
+    declared: StructRegistry,
+    seen: StringSet,
+    pending: StructInfo[],
+    type: i32,
+  ): void {
     if (!seen.add(this.ctx.table.symbolOf(type))) {
-      return
+      return;
     }
-    const info = declared.byType(type)
+    const info = declared.byType(type);
     if (info === null) {
-      return
+      return;
     }
     if (this.program.structByType(type) === null) {
-      this.program.reachableStructs.push(this.program.structList.length)
-      this.program.addStruct(info.symbol, info)
+      this.program.reachableStructs.push(this.program.structList.length);
+      this.program.addStruct(info.symbol, info);
     }
-    pending.push(info)
+    pending.push(info);
   }
 
   /**
@@ -1591,10 +1827,13 @@ export class Checker {
    */
   markBoundImplements(): void {
     for (const stmt of this.program.file.children) {
-      if (stmt.kind === NodeKind.Class && stmt.children[0].kind !== NodeKind.Empty) {
-        const template = this.program.structTemplate(stmt.children[0].text)
+      if (
+        stmt.kind === NodeKind.Class &&
+        stmt.children[0].kind !== NodeKind.Empty
+      ) {
+        const template = this.program.structTemplate(stmt.children[0].text);
         if (template !== null && template.decl === stmt) {
-          markTemplateImplements(this.program, stmt)
+          markTemplateImplements(this.program, stmt);
         }
       }
     }
@@ -1609,21 +1848,21 @@ export class Checker {
   recheckStorage(): void {
     for (const info of this.program.constantList) {
       if (info.storage && info.origin === this.program.source) {
-        recheckStorage(this.ctx, info)
+        recheckStorage(this.ctx, info);
       }
     }
   }
 
   bindImports(targets: CheckedProgram[]): void {
-    let i = 0
+    let i = 0;
     while (i < this.program.imports.length) {
-      this.bindImport(i, targets[i])
-      i = i + 1
+      this.bindImport(i, targets[i]);
+      i = i + 1;
     }
     // A page module's float `%` calls `fmodF64` (`importMath`).
-    const rem = this.ctx.sigs.get(FLOAT_REM_LOCAL, -1)
+    const rem = this.ctx.sigs.get(FLOAT_REM_LOCAL, -1);
     if (rem >= 0) {
-      this.program.floatRemainder = this.program.functions[rem]
+      this.program.floatRemainder = this.program.functions[rem];
     }
   }
 
@@ -1636,36 +1875,41 @@ export class Checker {
    * why) and every other import is left to pass 1b.
    */
   bindTypeImports(targets: (CheckedProgram | null)[]): void {
-    const rest: ImportBinding[] = []
-    let i = 0
+    const rest: ImportBinding[] = [];
+    let i = 0;
     while (i < this.program.imports.length) {
-      const imp = this.program.imports[i]
-      const target: CheckedProgram | null = i < targets.length ? targets[i] : null
-      const declared = declaredEnum(target, imp.importedName)
-      const alias = declaredAlias(target, imp.importedName)
-      this.ctx.errored = false
+      const imp = this.program.imports[i];
+      const target: CheckedProgram | null =
+        i < targets.length ? targets[i] : null;
+      const declared = declaredEnum(target, imp.importedName);
+      const alias = declaredAlias(target, imp.importedName);
+      this.ctx.errored = false;
       if (declared !== null) {
         if (this.claimTypeImport(imp, declared.exported, rest)) {
-          this.program.addEnumAs(imp.localName, declared)
+          this.program.addEnumAs(imp.localName, declared);
         }
-      } else if (target !== null && target.isFailure() && imp.specifier === FAILURE_SPECIFIER) {
-        this.prebindFailureType(imp, target)
-        rest.push(imp)
+      } else if (
+        target !== null &&
+        target.isFailure() &&
+        imp.specifier === FAILURE_SPECIFIER
+      ) {
+        this.prebindFailureType(imp, target);
+        rest.push(imp);
       } else if (alias !== null) {
         // The alias record itself, not its type: its right-hand side is
         // resolved by need, in its own module (`aliasType`), so a chain of
         // aliases across modules and a cycle through them resolve as they do
         // within one.
         if (this.claimTypeImport(imp, alias.exported, rest)) {
-          this.program.addAliasAs(imp.localName, alias)
+          this.program.addAliasAs(imp.localName, alias);
         }
       } else {
-        rest.push(imp)
+        rest.push(imp);
       }
-      i = i + 1
+      i = i + 1;
     }
-    this.program.imports = rest
-    this.ctx.errored = false
+    this.program.imports = rest;
+    this.ctx.errored = false;
   }
 
   /**
@@ -1677,12 +1921,12 @@ export class Checker {
    * `bindStructImport` sees the struct already bound and leaves it.
    */
   prebindFailureType(imp: ImportBinding, target: CheckedProgram): void {
-    const struct = target.struct(imp.importedName)
+    const struct = target.struct(imp.importedName);
     if (struct === null || this.program.structs.has(imp.localName)) {
-      return
+      return;
     }
-    imp.struct = struct
-    this.program.addStruct(imp.localName, struct)
+    imp.struct = struct;
+    this.program.addStruct(imp.localName, struct);
   }
 
   /**
@@ -1695,47 +1939,54 @@ export class Checker {
    * be part of. `earlier` holds the imports written above this one that pass
    * 1b will bind.
    */
-  claimTypeImport(imp: ImportBinding, exported: boolean, earlier: ImportBinding[]): boolean {
+  claimTypeImport(
+    imp: ImportBinding,
+    exported: boolean,
+    earlier: ImportBinding[],
+  ): boolean {
     // Reported, and bound all the same, as an unexported class is: the name
     // still means the enum or the alias, and nothing downstream reports it a
     // second time.
     if (!exported) {
       this.ctx.error(
         imp.node,
-        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
-      )
+        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`,
+      );
     }
     // An import of the name written above this one is the first binding,
     // whatever it names, so this one is the duplicate — not the other way
     // round because the enum or alias happens to be bound first.
     for (const other of earlier) {
       if (other.localName === imp.localName) {
-        this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${other.specifier}\``)
-        return false
+        this.ctx.error(
+          imp.node,
+          `\`${imp.localName}\` is already imported from \`${other.specifier}\``,
+        );
+        return false;
       }
     }
     if (this.nameTaken(imp.localName)) {
-      const other = this.importedType(imp.localName)
+      const other = this.importedType(imp.localName);
       this.ctx.error(
         imp.node,
         other !== null
           ? `\`${imp.localName}\` is already imported from \`${other.specifier}\``
-          : `\`${imp.localName}\` is already declared in this module`
-      )
-      return false
+          : `\`${imp.localName}\` is already declared in this module`,
+      );
+      return false;
     }
-    this.program.typeImports.push(imp)
-    return true
+    this.program.typeImports.push(imp);
+    return true;
   }
 
   /** The import that bound `localName` to an enum or an alias, or `null`. */
   importedType(localName: string): ImportBinding | null {
     for (const imp of this.program.typeImports) {
       if (imp.localName === localName) {
-        return imp
+        return imp;
       }
     }
-    return null
+    return null;
   }
 
   /**
@@ -1749,134 +2000,150 @@ export class Checker {
    * here rather than a silent shadow.
    */
   bindBuiltinImport(index: i32): void {
-    const imp = this.program.imports[index]
+    const imp = this.program.imports[index];
     if (!isNishModule(imp.specifier)) {
       this.ctx.errorAtSpecifier(
         imp.decl,
-        `Unknown builtin module \`${imp.specifier}\` (the builtin modules are ${nishModuleNames()})`
-      )
-      return
+        `Unknown builtin module \`${imp.specifier}\` (the builtin modules are ${nishModuleNames()})`,
+      );
+      return;
     }
-    const exported = nishExport(imp.specifier, imp.importedName)
+    const exported = nishExport(imp.specifier, imp.importedName);
     if (exported === null) {
       this.ctx.error(
         imp.node,
-        `Module \`${imp.specifier}\` has no export \`${imp.importedName}\` (it exports ${nishModuleExports(imp.specifier)})`
-      )
-      return
+        `Module \`${imp.specifier}\` has no export \`${imp.importedName}\` (it exports ${nishModuleExports(imp.specifier)})`,
+      );
+      return;
     }
     if (this.program.importsUsedAsTypes.has(imp.localName)) {
       this.ctx.error(
         imp.node,
-        `\`${imp.localName}\` is a builtin imported from \`${imp.specifier}\`, not a type`
-      )
+        `\`${imp.localName}\` is a builtin imported from \`${imp.specifier}\`, not a type`,
+      );
     }
-    if (this.ctx.sigs.get(imp.localName, -1) >= 0 || this.program.constant(imp.localName) !== null) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
-      return
+    if (
+      this.ctx.sigs.get(imp.localName, -1) >= 0 ||
+      this.program.constant(imp.localName) !== null
+    ) {
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already declared in this module`,
+      );
+      return;
     }
-    let origin = ""
+    let origin = "";
     for (const other of this.program.imports) {
-      if (other.builtin !== null && other.localName === imp.localName && origin.length === 0) {
-        origin = other.specifier
+      if (
+        other.builtin !== null &&
+        other.localName === imp.localName &&
+        origin.length === 0
+      ) {
+        origin = other.specifier;
       }
     }
     if (origin.length > 0) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${origin}\``)
-      return
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already imported from \`${origin}\``,
+      );
+      return;
     }
-    imp.builtin = exported
-    this.program.addBuiltinImport(imp.localName, exported)
+    imp.builtin = exported;
+    this.program.addBuiltinImport(imp.localName, exported);
     if (imp.specifier === unsafeModule()) {
-      this.program.unsafeImports.push(imp)
+      this.program.unsafeImports.push(imp);
     }
   }
 
   bindImport(index: i32, target: CheckedProgram): void {
-    const imp = this.program.imports[index]
+    const imp = this.program.imports[index];
     // An enum or alias written above this import was bound before pass 1
     // (`bindTypeImports`), and a second import of the name it took is the
     // duplicate-import mistake whatever it names, a builtin included.
-    const typeImport = this.importedType(imp.localName)
+    const typeImport = this.importedType(imp.localName);
     if (typeImport !== null) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${typeImport.specifier}\``)
-      return
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already imported from \`${typeImport.specifier}\``,
+      );
+      return;
     }
     // A `nish:` import names a builtin, so it never looks at `target`: there is
     // no module behind it.
     if (isBuiltinSpecifier(imp.specifier)) {
-      this.bindBuiltinImport(index)
-      return
+      this.bindBuiltinImport(index);
+      return;
     }
-    const constant = target.constant(imp.importedName)
+    const constant = target.constant(imp.importedName);
     if (constant !== null && constant.exported) {
-      this.bindConstantImport(index, constant)
-      return
+      this.bindConstantImport(index, constant);
+      return;
     }
-    const struct = target.struct(imp.importedName)
+    const struct = target.struct(imp.importedName);
     if (struct !== null && struct.origin === target.source) {
-      this.bindStructImport(index, struct)
-      return
+      this.bindStructImport(index, struct);
+      return;
     }
     // WP18 G7. `origin` is what tells a declaration from the exporter's own
     // import, exactly as it does for a class above: a template is not
     // re-exported by the module that imported it.
-    const structTemplate = target.structTemplate(imp.importedName)
+    const structTemplate = target.structTemplate(imp.importedName);
     if (structTemplate !== null && structTemplate.origin === target.source) {
-      this.bindStructTemplateImport(index, structTemplate)
-      return
+      this.bindStructTemplateImport(index, structTemplate);
+      return;
     }
-    const template = target.template(imp.importedName)
+    const template = target.template(imp.importedName);
     if (template !== null && template.origin === target.source) {
-      this.bindTemplateImport(index, template)
-      return
+      this.bindTemplateImport(index, template);
+      return;
     }
-    const sig = target.exported(imp.importedName)
+    const sig = target.exported(imp.importedName);
     if (sig === null) {
-      let exists = false
+      let exists = false;
       for (const candidate of target.functions) {
         if (candidate.sourceName === imp.importedName) {
-          exists = true
+          exists = true;
         }
       }
       this.ctx.error(
         imp.node,
         exists
           ? `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
-          : `Module \`${imp.specifier}\` has no exported function \`${imp.importedName}\``
-      )
-      return
+          : `Module \`${imp.specifier}\` has no exported function \`${imp.importedName}\``,
+      );
+      return;
     }
     if (this.program.importsUsedAsTypes.has(imp.localName)) {
       this.ctx.error(
         imp.node,
-        `\`${imp.localName}\` is a function imported from \`${imp.specifier}\`, not a type`
-      )
+        `\`${imp.localName}\` is a function imported from \`${imp.specifier}\`, not a type`,
+      );
     }
     // Two imports of one local name are two symbols under one spelling. Naming
     // the module the name came from first is what makes the second `import`
     // readable (`tests/link/duplicate_import`); a name the module declares
     // itself has no such origin to name.
-    const clashAt = this.ctx.sigs.get(imp.localName, -1)
+    const clashAt = this.ctx.sigs.get(imp.localName, -1);
     if (clashAt >= 0) {
-      const clash = this.program.functions[clashAt]
-      let origin = ""
+      const clash = this.program.functions[clashAt];
+      let origin = "";
       for (const other of this.program.imports) {
-        const bound = other.sig
+        const bound = other.sig;
         if (bound !== null && bound === clash && origin.length === 0) {
-          origin = other.specifier
+          origin = other.specifier;
         }
       }
       this.ctx.error(
         imp.node,
         origin.length > 0
           ? `\`${imp.localName}\` is already imported from \`${origin}\``
-          : `\`${imp.localName}\` is already declared in this module`
-      )
+          : `\`${imp.localName}\` is already declared in this module`,
+      );
     }
-    imp.sig = sig
-    this.ctx.sigs.set(imp.localName, this.program.functions.length)
-    this.program.functions.push(sig)
+    imp.sig = sig;
+    this.ctx.sigs.set(imp.localName, this.program.functions.length);
+    this.program.functions.push(sig);
   }
 
   /**
@@ -1885,36 +2152,45 @@ export class Checker {
    * the exporter, so `import { P as Q }` cannot be honoured.
    */
   bindStructImport(index: i32, struct: StructInfo): void {
-    const imp = this.program.imports[index]
-    const bound = imp.struct
+    const imp = this.program.imports[index];
+    const bound = imp.struct;
     if (bound !== null && bound === struct) {
-      return // bound before pass 1 (`prebindFailureType`)
+      return; // bound before pass 1 (`prebindFailureType`)
     }
     if (!struct.exported) {
       this.ctx.error(
         imp.node,
-        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
-      )
+        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`,
+      );
     }
     // A class the global `Temporal` binds keeps its dotted spelling (WP64 S2).
-    if (imp.localName !== imp.importedName && imp.localName !== `${TEMPORAL_GLOBAL}.${imp.importedName}`) {
-      const what = struct.kind === STRUCT_CLASS ? "Classes" : "Interfaces"
+    if (
+      imp.localName !== imp.importedName &&
+      imp.localName !== `${TEMPORAL_GLOBAL}.${imp.importedName}`
+    ) {
+      const what = struct.kind === STRUCT_CLASS ? "Classes" : "Interfaces";
       this.ctx.error(
         imp.node,
-        `${what} cannot be renamed on import (\`${imp.importedName} as ${imp.localName}\`): the type name is part of the ABI`
-      )
+        `${what} cannot be renamed on import (\`${imp.importedName} as ${imp.localName}\`): the type name is part of the ABI`,
+      );
     }
-    if (this.program.structs.has(imp.localName) || this.ctx.sigs.has(imp.localName)) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
-      return
+    if (
+      this.program.structs.has(imp.localName) ||
+      this.ctx.sigs.has(imp.localName)
+    ) {
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already declared in this module`,
+      );
+      return;
     }
-    imp.struct = struct
-    this.program.addStruct(imp.localName, struct)
-    this.program.typeNames.add(imp.localName)
+    imp.struct = struct;
+    this.program.addStruct(imp.localName, struct);
+    this.program.typeNames.add(imp.localName);
     // `Temporal.PlainDate` is the class `PlainDate`, and a value's type is
     // looked up by that name (`structOf`), so the class is also bound under it.
     if (imp.localName !== imp.importedName) {
-      this.program.addStruct(imp.importedName, struct)
+      this.program.addStruct(imp.importedName, struct);
     }
   }
 
@@ -1935,38 +2211,46 @@ export class Checker {
    * that defines it never learns what anyone else called it.
    */
   bindTemplateImport(index: i32, template: TemplateInfo): void {
-    const imp = this.program.imports[index]
+    const imp = this.program.imports[index];
     if (!template.exported) {
       this.ctx.error(
         imp.node,
-        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
-      )
-      return
+        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`,
+      );
+      return;
     }
     if (this.program.importsUsedAsTypes.has(imp.localName)) {
       this.ctx.error(
         imp.node,
-        `\`${imp.localName}\` is a function imported from \`${imp.specifier}\`, not a type`
-      )
+        `\`${imp.localName}\` is a function imported from \`${imp.specifier}\`, not a type`,
+      );
     }
-    if (this.ctx.sigs.has(imp.localName) || this.program.templates.has(imp.localName)) {
-      let origin = ""
+    if (
+      this.ctx.sigs.has(imp.localName) ||
+      this.program.templates.has(imp.localName)
+    ) {
+      let origin = "";
       for (const other of this.program.imports) {
-        const bound = other.template
-        if (other !== imp && other.localName === imp.localName && origin.length === 0 && bound !== null) {
-          origin = other.specifier
+        const bound = other.template;
+        if (
+          other !== imp &&
+          other.localName === imp.localName &&
+          origin.length === 0 &&
+          bound !== null
+        ) {
+          origin = other.specifier;
         }
       }
       this.ctx.error(
         imp.node,
         origin.length > 0
           ? `\`${imp.localName}\` is already imported from \`${origin}\``
-          : `\`${imp.localName}\` is already declared in this module`
-      )
-      return
+          : `\`${imp.localName}\` is already declared in this module`,
+      );
+      return;
     }
-    imp.template = template
-    this.program.addTemplateAs(imp.localName, template)
+    imp.template = template;
+    this.program.addTemplateAs(imp.localName, template);
   }
 
   /**
@@ -1982,40 +2266,43 @@ export class Checker {
    * `%struct.Box$i32`.
    */
   bindStructTemplateImport(index: i32, template: StructTemplateInfo): void {
-    const imp = this.program.imports[index]
+    const imp = this.program.imports[index];
     if (!template.exported) {
       this.ctx.error(
         imp.node,
-        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
-      )
-      return
+        `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`,
+      );
+      return;
     }
     // Named with no type arguments somewhere in this module's signatures: the
     // arity rule, said in the words a locally declared template says it in.
     if (this.program.importsUsedAsTypes.has(imp.localName)) {
-      let example = ""
-      let i = 0
+      let example = "";
+      let i = 0;
       while (i < template.typeParams.length) {
-        example = i === 0 ? "number" : `${example}, number`
-        i = i + 1
+        example = i === 0 ? "number" : `${example}, number`;
+        i = i + 1;
       }
       this.ctx.error(
         imp.node,
         `\`${template.sourceName}\` is generic: it must be written with its type arguments, e.g. ` +
-          `\`${template.sourceName}<${example}>\``
-      )
-      return
+          `\`${template.sourceName}<${example}>\``,
+      );
+      return;
     }
     if (
       this.ctx.sigs.has(imp.localName) ||
       this.program.structs.has(imp.localName) ||
       this.program.structTemplates.has(imp.localName)
     ) {
-      this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        imp.node,
+        `\`${imp.localName}\` is already declared in this module`,
+      );
+      return;
     }
-    imp.structTemplate = template
-    this.program.addStructTemplateAs(imp.localName, template)
+    imp.structTemplate = template;
+    this.program.addStructTemplateAs(imp.localName, template);
   }
 
   /**
@@ -2029,18 +2316,18 @@ export class Checker {
   makeDeferredInstantiations(): void {
     // WP18 G6: every import is bound, so every class a type argument can name
     // has its `implements` clause, and pass 1's constraint checks can run.
-    checkDeferredConstraints(this.ctx)
+    checkDeferredConstraints(this.ctx);
     for (const request of this.program.deferredInstances) {
-      this.ctx.errored = false
-      this.makeDeferredInstantiation(request)
+      this.ctx.errored = false;
+      this.makeDeferredInstantiation(request);
     }
-    this.ctx.errored = false
-    this.program.deferredInstances = []
+    this.ctx.errored = false;
+    this.program.deferredInstances = [];
   }
 
   makeDeferredInstantiation(request: DeferredInstance): void {
-    const imp = request.imp
-    const template = imp.structTemplate
+    const imp = request.imp;
+    const template = imp.structTemplate;
     if (template === null) {
       // An import that bound to nothing at all already has a diagnostic of its
       // own, and a second one about the same name would only bury it.
@@ -2051,30 +2338,30 @@ export class Checker {
         imp.builtin === null &&
         imp.template === null
       ) {
-        return
+        return;
       }
       this.ctx.error(
         request.at,
         `\`${imp.importedName}\` in \`${imp.specifier}\` takes no type arguments: only a generic ` +
-          "class or interface is written with them"
-      )
-      return
+          "class or interface is written with them",
+      );
+      return;
     }
     if (request.args.length !== template.typeParams.length) {
-      let example = ""
-      let i = 0
+      let example = "";
+      let i = 0;
       while (i < template.typeParams.length) {
-        example = i === 0 ? "number" : `${example}, number`
-        i = i + 1
+        example = i === 0 ? "number" : `${example}, number`;
+        i = i + 1;
       }
       this.ctx.error(
         request.at,
         `\`${template.sourceName}\` is generic: it must be written with its type arguments, e.g. ` +
-          `\`${template.sourceName}<${example}>\``
-      )
-      return
+          `\`${template.sourceName}<${example}>\``,
+      );
+      return;
     }
-    instantiateStruct(this.ctx, template, request.args, request.at)
+    instantiateStruct(this.ctx, template, request.args, request.at);
   }
 
   /**
@@ -2084,57 +2371,77 @@ export class Checker {
    * symbol and no relocation.
    */
   bindConstantImport(index: i32, constant: ConstInfo): void {
-    const imp = this.program.imports[index]
-    const localName = imp.localName
+    const imp = this.program.imports[index];
+    const localName = imp.localName;
     if (
       this.program.constants.has(localName) ||
       this.ctx.sigs.has(localName) ||
       this.program.structs.has(localName)
     ) {
-      this.ctx.error(imp.node, `\`${localName}\` is already declared in this module`)
-      return
+      this.ctx.error(
+        imp.node,
+        `\`${localName}\` is already declared in this module`,
+      );
+      return;
     }
     if (this.program.importsUsedAsTypes.has(localName)) {
       this.ctx.error(
         imp.node,
-        `\`${localName}\` is a constant imported from \`${imp.specifier}\`, not a type`
-      )
+        `\`${localName}\` is a constant imported from \`${imp.specifier}\`, not a type`,
+      );
     }
-    imp.constant = constant
-    this.program.constants.set(localName, this.program.constantList.length)
-    this.program.constantList.push(constant)
+    imp.constant = constant;
+    this.program.constants.set(localName, this.program.constantList.length);
+    this.program.constantList.push(constant);
   }
 }
 
 /** The enum `target` itself declares as `name`, or `null`: a module does not re-export one it imported. */
-const declaredEnum = (target: CheckedProgram | null, name: string): EnumInfo | null =>
-  target === null ? null : target.ownEnum(name)
+const declaredEnum = (
+  target: CheckedProgram | null,
+  name: string,
+): EnumInfo | null => (target === null ? null : target.ownEnum(name));
 
 /** The alias `target` itself declares as `name`, or `null`, for the reason `declaredEnum` answers so. */
-const declaredAlias = (target: CheckedProgram | null, name: string): AliasInfo | null =>
-  target === null ? null : target.ownAlias(name)
+const declaredAlias = (
+  target: CheckedProgram | null,
+  name: string,
+): AliasInfo | null => (target === null ? null : target.ownAlias(name));
 
 /**
  * WP33 R2: the typed-array name parameter `name` of `sig` is declared with,
  * or `""` — `this` and a signature with no parameter list of its own among them.
  */
-export const parameterSpelling = (ctx: CheckContext, sig: FunctionSig, name: string): string => {
-  const at = sig.decl.kind === NodeKind.Constructor ? 0 : 1
-  if (sig.decl.children.length <= at || sig.decl.children[at].kind !== NodeKind.List) {
-    return ""
+export const parameterSpelling = (
+  ctx: CheckContext,
+  sig: FunctionSig,
+  name: string,
+): string => {
+  const at = sig.decl.kind === NodeKind.Constructor ? 0 : 1;
+  if (
+    sig.decl.children.length <= at ||
+    sig.decl.children[at].kind !== NodeKind.List
+  ) {
+    return "";
   }
   for (const param of sig.decl.children[at].children) {
     if (param.children[0].text === name) {
-      return annotationSpelling(ctx, sig.definedIn(ctx.source), param.children[1])
+      return annotationSpelling(
+        ctx,
+        sig.definedIn(ctx.source),
+        param.children[1],
+      );
     }
   }
-  return ""
-}
+  return "";
+};
 
 /** The node a "must return on every path" diagnostic points at: the name, or the declaration. */
 // A lifted arrow (WP29) has no name to point at, so the arrow itself is the span.
 const nameOf = (sig: FunctionSig): Node =>
-  sig.decl.kind === NodeKind.Constructor || sig.decl.kind === NodeKind.Arrow ? sig.decl : sig.decl.children[0]
+  sig.decl.kind === NodeKind.Constructor || sig.decl.kind === NodeKind.Arrow
+    ? sig.decl
+    : sig.decl.children[0];
 
 // ---- WP15 §8: the `performance` diagnostic class --------------------------------
 //
@@ -2176,30 +2483,30 @@ const nameOf = (sig: FunctionSig): Node =>
  * this one's.
  */
 class PerfWalk {
-  ctx: CheckContext
+  ctx: CheckContext;
   /** The function being walked: the arena rule reads its return type. */
-  sig: FunctionSig
+  sig: FunctionSig;
   /** Its body, which is the search root when an assignment is not inside a loop. */
-  body: Node
+  body: Node;
   /**
    * The accesses whose bounds check survived `src/bounds.ts` inside a loop.
    * The proof is not this section's — it is a flow-sensitive analysis of its
    * own — but the *report* is, because every WP15 §8 warning has to come out
    * of one source-order walk or the diagnostics stop being in source order.
    */
-  unprovenIndices: Node[]
+  unprovenIndices: Node[];
   /** The range entries whose check survived inside a loop (WP31 §8), found by the same walk. */
-  unprovenRanges: Node[]
-  loops: Node[]
-  declared: Local[]
-  declaredDepth: i32[]
+  unprovenRanges: Node[];
+  loops: Node[];
+  declared: Local[];
+  declaredDepth: i32[];
   /**
    * Whether each declared local's initializer was itself a visible allocation.
    * Parallel to `declared`, and the difference between "this assignment drops
    * an allocation nobody can reach again" and "this local is being given its
    * one value in a branch", which is ordinary code with nothing to fix.
    */
-  declaredAllocates: boolean[]
+  declaredAllocates: boolean[];
   /**
    * The assignments that run on every pass of the innermost loop around the
    * walk: each is a statement of its own at the top of a loop body that can
@@ -2207,59 +2514,59 @@ class PerfWalk {
    * the pass before gave it", because one in a branch may run once, as a
    * search loop's `found = ...` before its `break` does.
    */
-  passAssignments: Node[]
+  passAssignments: Node[];
 
   constructor(
     ctx: CheckContext,
     sig: FunctionSig,
     body: Node,
     unprovenIndices: Node[],
-    unprovenRanges: Node[]
+    unprovenRanges: Node[],
   ) {
-    this.ctx = ctx
-    this.sig = sig
-    this.body = body
-    this.unprovenIndices = unprovenIndices
-    this.unprovenRanges = unprovenRanges
-    this.loops = []
-    this.declared = []
-    this.declaredDepth = []
-    this.declaredAllocates = []
-    this.passAssignments = []
+    this.ctx = ctx;
+    this.sig = sig;
+    this.body = body;
+    this.unprovenIndices = unprovenIndices;
+    this.unprovenRanges = unprovenRanges;
+    this.loops = [];
+    this.declared = [];
+    this.declaredDepth = [];
+    this.declaredAllocates = [];
+    this.passAssignments = [];
   }
 
   /** Whether `expr` is one of the innermost loop's `passAssignments`. */
   isPassAssignment(expr: Node): boolean {
     for (const assignment of this.passAssignments) {
       if (assignment === expr) {
-        return true
+        return true;
       }
     }
-    return false
+    return false;
   }
 
   /** Whether `local` was declared holding an allocation. */
   declaredHoldingAllocation(local: Local): boolean {
-    let i = 0
+    let i = 0;
     while (i < this.declared.length) {
       if (this.declared[i] === local) {
-        return this.declaredAllocates[i]
+        return this.declaredAllocates[i];
       }
-      i = i + 1
+      i = i + 1;
     }
-    return false
+    return false;
   }
 
   /** The loop depth `local` was declared at, or -1 when it was not declared inside a loop. */
   depthOf(local: Local): i32 {
-    let i = 0
+    let i = 0;
     while (i < this.declared.length) {
       if (this.declared[i] === local) {
-        return this.declaredDepth[i]
+        return this.declaredDepth[i];
       }
-      i = i + 1
+      i = i + 1;
     }
-    return -1
+    return -1;
   }
 }
 
@@ -2280,80 +2587,90 @@ export const checkSignatureBody = (
   ctx: CheckContext,
   sig: FunctionSig,
   scope: Scope,
-  inferReturn: boolean
+  inferReturn: boolean,
 ): void => {
-  const body = sig.body()
+  const body = sig.body();
   if (body === null) {
-    return
+    return;
   }
   // The body shares the parameter scope rather than opening a child, so
   // `function f(a) { let a; }` is a duplicate declaration as in TypeScript.
-  const before = ctx.sink.count()
+  const before = ctx.sink.count();
   // A concise arrow body (`=> n * 2`) is a block with one `return`, so it
   // always terminates and its expression is checked as that return's.
-  let terminates = true
+  let terminates = true;
   if (body.kind === NodeKind.Block) {
-    terminates = checkStatements(ctx, body.children, scope)
+    terminates = checkStatements(ctx, body.children, scope);
   } else if (inferReturn) {
-    sig.returnType = checkExpression(ctx, body, scope, WANT_INFERRED)
+    sig.returnType = checkExpression(ctx, body, scope, WANT_INFERRED);
   } else if (sig.returnType === T_VOID) {
-    checkVoidConciseBody(ctx, body, scope, sig.decl.children[2].kind !== NodeKind.Empty)
+    checkVoidConciseBody(
+      ctx,
+      body,
+      scope,
+      sig.decl.children[2].kind !== NodeKind.Empty,
+    );
   } else {
-    checkReturnValue(ctx, body, scope)
+    checkReturnValue(ctx, body, scope);
   }
-  let failed = ctx.sink.count() > before
+  let failed = ctx.sink.count() > before;
   // Outside a statement list the flag is always clear, so a diagnostic from
   // constant folding or from another module is never dropped by this body.
-  ctx.errored = false
+  ctx.errored = false;
   if (failed) {
-    sig.poisoned = true
+    sig.poisoned = true;
   } else {
     // WP16: a `Result` local nobody reads is an unhandled failure. Reported
     // after the body so the diagnostic names a variable whose type is known.
-    checkResultLocalsHandled(ctx, body)
+    checkResultLocalsHandled(ctx, body);
     // `nish:secret`: a `Secret` the body makes leaves it returned or wiped on
     // every path, and is never copied or read once wiped (`src/secret.ts`).
-    checkSecretFlow(ctx, body)
+    checkSecretFlow(ctx, body);
     // The mistakes every type is happy with: an unread local, a `let` never
     // reassigned, `x = x`, `a === a`, a statement with no effect. Held, not
     // reported: the compilation adds them once nothing else failed (`src/hygiene.ts`).
-    checkHygiene(ctx, body)
+    checkHygiene(ctx, body);
     // WP15 §2.1/§2.2: prove what indices are in range before the warnings
     // are reported, because one of the warnings is about the proofs that did
     // not come off, and it has to be reported by the same source-order walk
     // as the rest of the class.
-    const bounds = analyzeBounds(ctx, body)
+    const bounds = analyzeBounds(ctx, body);
     // Issue #1582: a function whose recursive returns are `X + self(...)` is
     // recorded to be emitted as one loop (`src/accumulate.ts`).
-    recordAccumulation(ctx, sig, body)
+    recordAccumulation(ctx, sig, body);
     // WP15 §8: the performance warnings, over the same body and the same
     // side tables. Only for a body that checked cleanly — advice about code
     // that does not compile is noise, and a poisoned body has incomplete
     // side tables anyway.
-    checkPerformance(ctx, sig, body, bounds)
+    checkPerformance(ctx, sig, body, bounds);
     // WP15 §2a: an element reference into contiguous struct storage may not
     // be held across a `push`. Same placement and same reason as the line
     // above — the walk reads types and bindings pass 2 has just written.
-    const beforeElements = ctx.sink.count()
-    checkElementReferences(ctx, body)
+    const beforeElements = ctx.sink.count();
+    checkElementReferences(ctx, body);
     // WP50 S3: module storage is a place, never a value (`src/module-storage.ts`).
-    checkStorageUses(ctx, body)
+    checkStorageUses(ctx, body);
     if (ctx.sink.count() > beforeElements) {
-      sig.poisoned = true
-      failed = true
-      ctx.errored = false
+      sig.poisoned = true;
+      failed = true;
+      ctx.errored = false;
     }
   }
   // A body with a rejected statement may have lost its `return`; reporting
   // a missing one on top of that is a cascade, not a second bug.
-  if (sig.returnType !== T_VOID && sig.returnType !== T_ERROR && !terminates && !failed) {
-    const spelled = ctx.table.typeName(sig.returnType)
+  if (
+    sig.returnType !== T_VOID &&
+    sig.returnType !== T_ERROR &&
+    !terminates &&
+    !failed
+  ) {
+    const spelled = ctx.table.typeName(sig.returnType);
     ctx.error(
       nameOf(sig),
-      `Function \`${sig.sourceName}\` must return a value of type ${spelled} on every path`
-    )
+      `Function \`${sig.sourceName}\` must return a value of type ${spelled} on every path`,
+    );
   }
-}
+};
 
 /**
  * Report the performance warnings of one checked function body. Called after
@@ -2361,9 +2678,17 @@ export const checkSignatureBody = (
  * and only for a body that checked cleanly — advice about code that does not
  * compile is noise, and a poisoned body has incomplete side tables anyway.
  */
-const checkPerformance = (ctx: CheckContext, sig: FunctionSig, body: Node, bounds: BoundsWalk): void => {
-  walkPerformance(new PerfWalk(ctx, sig, body, bounds.unproven, bounds.unprovenRanges), body)
-}
+const checkPerformance = (
+  ctx: CheckContext,
+  sig: FunctionSig,
+  body: Node,
+  bounds: BoundsWalk,
+): void => {
+  walkPerformance(
+    new PerfWalk(ctx, sig, body, bounds.unproven, bounds.unprovenRanges),
+    body,
+  );
+};
 
 /**
  * A bounds check `src/bounds.ts` could not remove, on an access inside a loop
@@ -2374,45 +2699,54 @@ const checkPerformance = (ctx: CheckContext, sig: FunctionSig, body: Node, bound
  * `offsetGuardAdvice`'s.
  */
 const checkSurvivingBoundsCheck = (walk: PerfWalk, access: Node): void => {
-  let receiver = access
-  let index = access
+  let receiver = access;
+  let index = access;
   if (access.kind === NodeKind.Index) {
-    receiver = access.children[0]
-    index = access.children[1]
+    receiver = access.children[0];
+    index = access.children[1];
   } else {
-    const callee = unwrapPerfParens(access.children[0])
-    if (callee.kind !== NodeKind.Member || access.children[1].children.length !== 1) {
-      return
+    const callee = unwrapPerfParens(access.children[0]);
+    if (
+      callee.kind !== NodeKind.Member ||
+      access.children[1].children.length !== 1
+    ) {
+      return;
     }
-    receiver = callee.children[0]
-    index = access.children[1].children[0]
+    receiver = callee.children[0];
+    index = access.children[1].children[0];
   }
-  const holder = perfLocalName(walk.ctx, receiver)
-  const offset = offsetIndex(walk.ctx, index)
+  const holder = perfLocalName(walk.ctx, receiver);
+  const offset = offsetIndex(walk.ctx, index);
   if (holder.length > 0 && offset !== null) {
-    const sum = offsetSpelling(index, offset)
+    const sum = offsetSpelling(index, offset);
     walk.ctx.performance(
       index,
       `\`${sum}\` is not proven to be in range for \`${holder}\` here, so this access keeps its bounds check and ` +
-        `compares against the length on every iteration: ${offsetGuardAdvice(walk.ctx.program, offset, sum, holder)}`
-    )
-    return
+        `compares against the length on every iteration: ${offsetGuardAdvice(walk.ctx.program, offset, sum, holder)}`,
+    );
+    return;
   }
-  const name = perfLocalName(walk.ctx, index)
+  const name = perfLocalName(walk.ctx, index);
   if (holder.length === 0 || name.length === 0) {
-    return
+    return;
   }
-  const advice = indexGuardAdvice(walk.ctx.program, walk.ctx.table, index, name, holder)
+  const advice = indexGuardAdvice(
+    walk.ctx.program,
+    walk.ctx.table,
+    index,
+    name,
+    holder,
+  );
   const message =
     `\`${name}\` is not proven to be in range for \`${holder}\` here, so this access keeps its bounds check and ` +
-    `compares against the length on every iteration: ${advice}`
-  const edits = boundsGuardEdits(walk, access, index, name, holder)
+    `compares against the length on every iteration: ${advice}`;
+  const edits = boundsGuardEdits(walk, access, index, name, holder);
   if (edits.length > 0) {
-    walk.ctx.performanceFix(index, message, edits)
+    walk.ctx.performanceFix(index, message, edits);
   } else {
-    walk.ctx.performance(index, message)
+    walk.ctx.performance(index, message);
   }
-}
+};
 
 /**
  * How to remove the check on `index` into `holder`, for NL9007 and NL2457:
@@ -2436,38 +2770,39 @@ export const indexGuardAdvice = (
   table: TypeTable,
   index: Node,
   name: string,
-  holder: string
+  holder: string,
 ): string => {
-  const f64Mode = program.f64Mode
-  const type = program.nodeTypes[index.id]
-  const unsigned = type === T_U8 || type === T_U16 || type === T_U32
+  const f64Mode = program.f64Mode;
+  const type = program.nodeTypes[index.id];
+  const unsigned = type === T_U8 || type === T_U16 || type === T_U32;
   if (type !== T_I32 && !table.isRanged(type) && !unsigned) {
-    const what = type >= 0 ? `an index of type \`${table.typeName(type)}\`` : "this index"
+    const what =
+      type >= 0 ? `an index of type \`${table.typeName(type)}\`` : "this index";
     return (
       `no guard removes the check on ${what}, because the compiler credits no compare of it with the length: ` +
       "an `i32` index, or a `u8`, `u16` or `u32` one, has a guard that does"
-    )
+    );
   }
-  const convert = unsigned ? "toU32" : "toI32"
+  const convert = unsigned ? "toU32" : "toI32";
   if ((unsigned || f64Mode) && shadowsGuardName(program, convert)) {
     return (
       "no guard removes the check here, because the one the compiler credits for this index calls the builtin " +
       `\`${convert}\`, which this module's own \`${convert}\` hides: rename it to guard the access`
-    )
+    );
   }
-  const lead = "guard it with a test that reaches the access — "
+  const lead = "guard it with a test that reaches the access — ";
   if (unsigned) {
-    return `${lead}\`if (toU32(${name}) < toU32(${holder}.length))\` proves it, because an unsigned index needs only the upper end`
+    return `${lead}\`if (toU32(${name}) < toU32(${holder}.length))\` proves it, because an unsigned index needs only the upper end`;
   }
-  const length = f64Mode ? `toI32(${holder}.length)` : `${holder}.length`
-  return `${lead}\`if (${name} >= 0 && ${name} < ${length})\` proves both ends, and an unsigned index needs only the upper one`
-}
+  const length = f64Mode ? `toI32(${holder}.length)` : `${holder}.length`;
+  return `${lead}\`if (${name} >= 0 && ${name} < ${length})\` proves both ends, and an unsigned index needs only the upper one`;
+};
 
 /** `i + c` or `c + i`, in the order the source wrote the offset index. */
 const offsetSpelling = (index: Node, offset: Offset): string =>
   unwrapPerfParens(unwrapPerfParens(index).children[0]).kind === NodeKind.Ident
     ? `${offset.v.name} + ${offset.c}`
-    : `${offset.c} + ${offset.v.name}`
+    : `${offset.c} + ${offset.v.name}`;
 
 /**
  * What proves an offset index: a guard on the sum itself, which
@@ -2477,20 +2812,25 @@ const offsetSpelling = (index: Node, offset: Offset): string =>
  * length is an `f64`, so the spelling is the one that compiles in both modes,
  * and a module's own `toI32` hides the builtin that spelling calls.
  */
-const offsetGuardAdvice = (program: CheckedProgram, offset: Offset, sum: string, holder: string): string => {
-  const f64Mode = program.f64Mode
+const offsetGuardAdvice = (
+  program: CheckedProgram,
+  offset: Offset,
+  sum: string,
+  holder: string,
+): string => {
+  const f64Mode = program.f64Mode;
   if (f64Mode && shadowsGuardName(program, "toI32")) {
     return (
       "no guard removes the check here, because the one the compiler credits for this index calls the builtin " +
       "`toI32`, which this module's own `toI32` hides: rename it to guard the access"
-    )
+    );
   }
-  const length = f64Mode ? `toI32(${holder}.length)` : `${holder}.length`
+  const length = f64Mode ? `toI32(${holder}.length)` : `${holder}.length`;
   return (
     `guard the sum with a test that reaches the access — \`if (${offset.v.name} >= 0 && ${sum} < ${length})\` ` +
     `proves both ends, and so does a loop condition \`${sum} < ${length}\` on a counter that starts at 0`
-  )
-}
+  );
+};
 
 /**
  * The fix NL9007 carries: a guard inserted at the start of the statement that
@@ -2517,41 +2857,48 @@ const boundsGuardEdits = (
   access: Node,
   index: Node,
   name: string,
-  holder: string
+  holder: string,
 ): Edit[] => {
-  const ctx = walk.ctx
-  const none: Edit[] = []
-  const type = ctx.program.nodeTypes[index.id]
-  const unsigned = type === T_U8 || type === T_U16 || type === T_U32
+  const ctx = walk.ctx;
+  const none: Edit[] = [];
+  const type = ctx.program.nodeTypes[index.id];
+  const unsigned = type === T_U8 || type === T_U16 || type === T_U32;
   if (type !== T_I32 && !ctx.table.isRanged(type) && !unsigned) {
-    return none
+    return none;
   }
-  const convert = unsigned ? "toU32" : "toI32"
-  if (shadowsGuardName(ctx.program, "panic") || shadowsGuardName(ctx.program, convert)) {
-    return none
+  const convert = unsigned ? "toU32" : "toI32";
+  if (
+    shadowsGuardName(ctx.program, "panic") ||
+    shadowsGuardName(ctx.program, convert)
+  ) {
+    return none;
   }
   // A statement that declares the index or the receiver (`const j = i, v = xs[j]`)
   // would have the guard read it before its declaration.
-  const stmt = guardStatement(walk.body, access)
+  const stmt = guardStatement(walk.body, access);
   if (stmt === null || declaresName(stmt, name) || declaresName(stmt, holder)) {
-    return none
+    return none;
   }
   // The statement's own indentation when it starts a line, so the guard reads
   // as the line above it; a statement sharing its line keeps it.
-  const text = ctx.source.text
-  let lineStart = stmt.start
-  while (lineStart > 0 && (text.charCodeAt(lineStart - 1) === 32 || text.charCodeAt(lineStart - 1) === 9)) {
-    lineStart = lineStart - 1
+  const text = ctx.source.text;
+  let lineStart = stmt.start;
+  while (
+    lineStart > 0 &&
+    (text.charCodeAt(lineStart - 1) === 32 ||
+      text.charCodeAt(lineStart - 1) === 9)
+  ) {
+    lineStart = lineStart - 1;
   }
-  const ownLine = lineStart === 0 || text.charCodeAt(lineStart - 1) === 10
-  const after = ownLine ? `\n${text.substring(lineStart, stmt.start)}` : " "
+  const ownLine = lineStart === 0 || text.charCodeAt(lineStart - 1) === 10;
+  const after = ownLine ? `\n${text.substring(lineStart, stmt.start)}` : " ";
   const test = unsigned
     ? `toU32(${name}) < toU32(${holder}.length)`
-    : `${name} >= 0 && ${name} < toI32(${holder}.length)`
-  const guard = `if (!(${test})) { panic("index out of range") }`
-  const edits: Edit[] = [ctx.edit(stmt.start, stmt.start, guard + after)]
-  return edits
-}
+    : `${name} >= 0 && ${name} < toI32(${holder}.length)`;
+  const guard = `if (!(${test})) { panic("index out of range") }`;
+  const edits: Edit[] = [ctx.edit(stmt.start, stmt.start, guard + after)];
+  return edits;
+};
 
 /**
  * The statement a guard for `access` goes before, or `null` when there is
@@ -2567,80 +2914,89 @@ const boundsGuardEdits = (
  * the test is held to that.
  */
 const guardStatement = (body: Node, access: Node): Node | null => {
-  const path: Node[] = []
+  const path: Node[] = [];
   if (!pathTo(body, access, path)) {
-    return null
+    return null;
   }
-  let at = -1
-  let i = 0
+  let at = -1;
+  let i = 0;
   while (i < path.length) {
     if (path[i].kind === NodeKind.Block && i + 1 < path.length) {
-      at = i + 1
+      at = i + 1;
     }
-    i = i + 1
+    i = i + 1;
   }
   if (at < 0) {
-    return null
+    return null;
   }
   // Every step down from the statement to the access, which is the last node
   // and has nothing below it to cross.
-  i = at
+  i = at;
   while (i < path.length) {
-    const node = path[i]
-    const down = i + 1 < path.length ? path[i + 1] : node
-    const first = node.children.length > 0 && node.children[0] === down
+    const node = path[i];
+    const down = i + 1 < path.length ? path[i + 1] : node;
+    const first = node.children.length > 0 && node.children[0] === down;
     const logical =
-      node.kind === NodeKind.Binary && (node.text === "&&" || node.text === "||" || node.text === "??")
+      node.kind === NodeKind.Binary &&
+      (node.text === "&&" || node.text === "||" || node.text === "??");
     const branches =
       node.kind === NodeKind.If ||
       node.kind === NodeKind.Conditional ||
       node.kind === NodeKind.Switch ||
-      logical
+      logical;
     // A `?.` chain on the left of `??` may stop at any `?.` link, so not even
     // the first operand of that `??` is sure to run.
     const chained =
-      node.kind === NodeKind.Binary && node.text === "??" && isOptionalChain(unwrapParens(node.children[0]))
+      node.kind === NodeKind.Binary &&
+      node.text === "??" &&
+      isOptionalChain(unwrapParens(node.children[0]));
     // WP28 C1: a statement that is a `?.` chain stops at its links the same way.
-    const skipped = node.kind === NodeKind.ExprStmt && isOptionalChain(node.children[0])
+    const skipped =
+      node.kind === NodeKind.ExprStmt && isOptionalChain(node.children[0]);
     const repeats =
       node.kind === NodeKind.While ||
       node.kind === NodeKind.Do ||
       node.kind === NodeKind.For ||
-      node.kind === NodeKind.ForOf
+      node.kind === NodeKind.ForOf;
     const crosses =
       down !== node &&
       ((branches && (!first || chained)) ||
         repeats ||
         skipped ||
         node.kind === NodeKind.Arrow ||
-        node.kind === NodeKind.Labeled)
+        node.kind === NodeKind.Labeled);
     if (crosses) {
-      return null
+      return null;
     }
-    i = i + 1
+    i = i + 1;
   }
-  const stmt = path[at]
+  const stmt = path[at];
   // The test of an `if` or a `switch` runs before either branch, so only the
   // test can do anything the guard would run ahead of.
   const head =
-    (stmt.kind === NodeKind.If || stmt.kind === NodeKind.Switch) && path[at + 1] === stmt.children[0]
-  return hasEffectOffPath(head ? stmt.children[0] : stmt, path) ? null : stmt
-}
+    (stmt.kind === NodeKind.If || stmt.kind === NodeKind.Switch) &&
+    path[at + 1] === stmt.children[0];
+  return hasEffectOffPath(head ? stmt.children[0] : stmt, path) ? null : stmt;
+};
 
 /** Push the nodes from `node` down to `target` onto `path`, and answer whether `target` is under `node`. */
 const pathTo = (node: Node, target: Node, path: Node[]): boolean => {
-  path.push(node)
+  path.push(node);
   if (node === target) {
-    return true
+    return true;
   }
   for (const child of node.children) {
-    if (child.start <= target.start && target.end <= child.end && pathTo(child, target, path)) {
-      return true
+    if (
+      child.start <= target.start &&
+      target.end <= child.end &&
+      pathTo(child, target, path)
+    ) {
+      return true;
     }
   }
-  path.pop()
-  return false
-}
+  path.pop();
+  return false;
+};
 
 /**
  * Whether anything under `node` that is not on `path` calls, allocates or
@@ -2650,35 +3006,41 @@ const pathTo = (node: Node, target: Node, path: Node[]): boolean => {
  * be guarded.
  */
 const hasEffectOffPath = (node: Node, path: Node[]): boolean => {
-  let onPath = false
+  let onPath = false;
   for (const step of path) {
-    onPath = onPath || step === node
+    onPath = onPath || step === node;
   }
   if (!onPath) {
-    const callee = node.kind === NodeKind.Call ? unwrapPerfParens(node.children[0]) : node
+    const callee =
+      node.kind === NodeKind.Call ? unwrapPerfParens(node.children[0]) : node;
     const reads =
-      node.kind === NodeKind.Call && callee.kind === NodeKind.Member && callee.text === "charCodeAt"
+      node.kind === NodeKind.Call &&
+      callee.kind === NodeKind.Member &&
+      callee.text === "charCodeAt";
     if ((node.kind === NodeKind.Call && !reads) || node.kind === NodeKind.New) {
-      return true
+      return true;
     }
-    if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
-      return true
+    if (
+      node.kind === NodeKind.Unary &&
+      (node.text === "++" || node.text === "--")
+    ) {
+      return true;
     }
     if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
-      return true
+      return true;
     }
   }
   for (const child of node.children) {
     if (hasEffectOffPath(child, path)) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /** Whether `node` is a declaration whose name `declaresName` reads from its children. */
 const isNameDeclaration = (node: Node): boolean => {
-  const k = node.kind
+  const k = node.kind;
   return (
     k === NodeKind.VarDecl ||
     k === NodeKind.Param ||
@@ -2688,8 +3050,8 @@ const isNameDeclaration = (node: Node): boolean => {
     k === NodeKind.Enum ||
     k === NodeKind.TypeAlias ||
     k === NodeKind.ImportSpec
-  )
-}
+  );
+};
 
 /**
  * Whether `node` declares `name` anywhere inside it: a function, a class, a
@@ -2703,44 +3065,44 @@ export const declaresName = (node: Node, name: string): boolean => {
   if (isNameDeclaration(node)) {
     for (const child of node.children) {
       if (child.kind === NodeKind.Ident && child.text === name) {
-        return true
+        return true;
       }
     }
   }
   for (const child of node.children) {
     if (declaresName(child, name)) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /** The `CheckedProgram.guardShadows` bit for `name`, or 0 for a name a guard does not call. */
 const guardNameBit = (name: string): i32 => {
   if (name === "panic") {
-    return 1
+    return 1;
   }
   if (name === "toI32") {
-    return 2
+    return 2;
   }
-  return name === "toU32" ? 4 : 0
-}
+  return name === "toU32" ? 4 : 0;
+};
 
 /** The `guardShadows` bits of every name `node` declares anywhere inside it, as `declaresName` reads a declaration. */
 const guardNamesDeclared = (node: Node): i32 => {
-  let bits = 0
+  let bits = 0;
   if (isNameDeclaration(node)) {
     for (const child of node.children) {
       if (child.kind === NodeKind.Ident) {
-        bits = bits | guardNameBit(child.text)
+        bits = bits | guardNameBit(child.text);
       }
     }
   }
   for (const child of node.children) {
-    bits = bits | guardNamesDeclared(child)
+    bits = bits | guardNamesDeclared(child);
   }
-  return bits
-}
+  return bits;
+};
 
 /**
  * `declaresName(program.file, name)` for `panic`, `toI32` or `toU32`, the
@@ -2748,20 +3110,25 @@ const guardNamesDeclared = (node: Node): i32 => {
  * all three and keeps the answer in `guardShadows`; every NL9007 warning
  * after it reads the bits, where it used to walk the module twice.
  */
-export const shadowsGuardName = (program: CheckedProgram, name: string): boolean => {
+export const shadowsGuardName = (
+  program: CheckedProgram,
+  name: string,
+): boolean => {
   if (program.guardShadows < 0) {
-    program.guardShadows = guardNamesDeclared(program.file)
+    program.guardShadows = guardNamesDeclared(program.file);
   }
-  return (program.guardShadows & guardNameBit(name)) !== 0
-}
+  return (program.guardShadows & guardNameBit(name)) !== 0;
+};
 
 /** The test that proves `name` into `[lo, hi]`, for a range starting at 0 or at `-2147483648`. */
 const rangeGuard = (name: string, lo: i32, hi: i32): string => {
   if (lo !== 0) {
-    return `${name} <= ${hi}`
+    return `${name} <= ${hi}`;
   }
-  return hi === 2147483647 ? `${name} >= 0` : `${name} >= 0 && ${name} <= ${hi}`
-}
+  return hi === 2147483647
+    ? `${name} >= 0`
+    : `${name} >= 0 && ${name} <= ${hi}`;
+};
 
 /**
  * A range entry `src/bounds.ts` could not prove, inside a loop (WP31 §8): the
@@ -2774,32 +3141,33 @@ const rangeGuard = (name: string, lo: i32, hi: i32): string => {
  * to leave the range to leave the loop.
  */
 const checkSurvivingRangeCheck = (walk: PerfWalk, value: Node): void => {
-  const ctx = walk.ctx
+  const ctx = walk.ctx;
   // A store back (`i++`, `i += 1`) is reported at its target, whose range it is.
-  const stored = ctx.program.nodeCoercions[value.id] < 0
-  const at = stored ? value.children[0] : value
-  const range = ctx.program.nodeTypes[at.id]
-  const lo = ctx.table.rangeLo(range)
-  const hi = ctx.table.rangeHi(range)
-  const spelled = ctx.table.typeName(range)
-  const name = stored ? "" : perfLocalName(ctx, value)
+  const stored = ctx.program.nodeCoercions[value.id] < 0;
+  const at = stored ? value.children[0] : value;
+  const range = ctx.program.nodeTypes[at.id];
+  const lo = ctx.table.rangeLo(range);
+  const hi = ctx.table.rangeHi(range);
+  const spelled = ctx.table.typeName(range);
+  const name = stored ? "" : perfLocalName(ctx, value);
   if (name.length > 0) {
     ctx.performance(
       value,
       `\`${name}\` is not proven to lie in ${spelled} here, so entering the range keeps its check on every ` +
-        `iteration of this loop: guard it with a test that reaches it — \`if (${rangeGuard(name, lo, hi)})\` proves it`
-    )
-    return
+        `iteration of this loop: guard it with a test that reaches it — \`if (${rangeGuard(name, lo, hi)})\` proves it`,
+    );
+    return;
   }
-  const target = stored ? perfLocalName(ctx, at) : ""
-  const what = target.length > 0 ? `the value written to \`${target}\`` : "this value"
+  const target = stored ? perfLocalName(ctx, at) : "";
+  const what =
+    target.length > 0 ? `the value written to \`${target}\`` : "this value";
   ctx.performance(
     at,
     `${what} is not proven to lie in ${spelled} here, so entering the range keeps its check on every ` +
       "iteration of this loop: bind it to an `i32` local and guard that local, or, for a counter or a cursor, " +
-      "declare it `i32` and give the range to the value that is used, where the loop condition proves it"
-  )
-}
+      "declare it `i32` and give the range to the value that is used, where the loop condition proves it",
+  );
+};
 
 /**
  * A call, inside a loop, to a function this module does not export, while
@@ -2848,29 +3216,29 @@ const checkSurvivingRangeCheck = (walk: PerfWalk, value: Node): void => {
  * reports is what says this guard is not too wide.
  */
 const checkNotInlinable = (walk: PerfWalk, call: Node): void => {
-  const ctx = walk.ctx
+  const ctx = walk.ctx;
   if (ctx.strictExports || walk.loops.length === 0) {
-    return
+    return;
   }
-  const callee = ctx.program.nodeCallees[call.id]
+  const callee = ctx.program.nodeCallees[call.id];
   if (callee === null || callee.exported) {
-    return
+    return;
   }
   // A `declare function` is external because C defines it, not because this
   // module withheld an `export`: the rewrite named below cannot be taken (the
   // checker refuses `export declare function`) and dropping
   // `--no-strict-exports` would not make it `internal` either. WP27 S1.
   if (callee.foreign()) {
-    return
+    return;
   }
   ctx.performance(
     call.children[0],
     `\`${callee.sourceName}\` is called here inside a loop and \`--no-strict-exports\` keeps it an external ` +
       "symbol, so the whole-program passes must assume there are callers they cannot see: the function is not " +
       "specialised to these arguments and its out-of-line copy survives even where every call was inlined — " +
-      "drop `--no-strict-exports`, and a function this module does not export is `internal` instead"
-  )
-}
+      "drop `--no-strict-exports`, and a function this module does not export is `internal` instead",
+  );
+};
 
 /**
  * A `substring` bound the WP15 §2 analysis could not place in `[0, s.length]`,
@@ -2916,31 +3284,31 @@ const checkNotInlinable = (walk: PerfWalk, call: Node): void => {
  */
 const checkUnfoldedClamp = (walk: PerfWalk, call: Node): void => {
   if (walk.loops.length === 0) {
-    return
+    return;
   }
-  const ctx = walk.ctx
-  const callee = unwrapPerfParens(call.children[0])
+  const ctx = walk.ctx;
+  const callee = unwrapPerfParens(call.children[0]);
   if (callee.kind !== NodeKind.Member || callee.text !== "substring") {
-    return
+    return;
   }
-  const count = call.children[1].children.length
+  const count = call.children[1].children.length;
   if (count < 1 || count > 2) {
-    return
+    return;
   }
   if (ctx.program.nodeTypes[callee.children[0].id] !== T_STRING) {
-    return
+    return;
   }
-  const holder = perfLocalName(ctx, callee.children[0])
+  const holder = perfLocalName(ctx, callee.children[0]);
   if (holder.length === 0) {
-    return
+    return;
   }
   for (const bound of call.children[1].children) {
     if (ctx.program.nodeProvenClamp[bound.id]) {
-      continue
+      continue;
     }
-    const name = perfLocalName(ctx, bound)
+    const name = perfLocalName(ctx, bound);
     if (name.length === 0) {
-      continue
+      continue;
     }
     ctx.performance(
       bound,
@@ -2949,20 +3317,20 @@ const checkUnfoldedClamp = (walk: PerfWalk, call: Node): void => {
         `away only where it can hoist the receiver's length, and never where the receiver is a parameter, ` +
         "because the guard compares i32 and the clamp runs on its sext: prove it with a test that reaches the " +
         `call, as \`if (${name} >= 0 && ${name} <= ${holder}.length)\`, or use \`slice\`, which has no clamp ` +
-        "at all and panics where this would have clamped"
-    )
+        "at all and panics where this would have clamped",
+    );
   }
-}
+};
 
 /** The source name of the local a bare identifier binds, or `""` for anything else. */
 const perfLocalName = (ctx: CheckContext, expr: Node): string => {
-  const e = unwrapPerfParens(expr)
+  const e = unwrapPerfParens(expr);
   if (e.kind !== NodeKind.Ident) {
-    return ""
+    return "";
   }
-  const local = ctx.program.nodeLocals[e.id]
-  return local === null ? "" : local.name
-}
+  const local = ctx.program.nodeLocals[e.id];
+  return local === null ? "" : local.name;
+};
 
 /**
  * Walk one function body. The loop stack is pushed around the parts of a loop
@@ -2975,108 +3343,114 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
   // WP29: an arrow argument is a function of its own, whose body was walked
   // when it was lifted; walking it again here would report its warnings twice.
   if (node.kind === NodeKind.Arrow) {
-    return
+    return;
   }
-  checkSimdHints(walk.ctx, node)
+  checkSimdHints(walk.ctx, node);
   if (node.kind === NodeKind.For) {
-    walkPerformance(walk, node.children[0])
-    walk.loops.push(node)
-    walkPerformance(walk, node.children[1])
-    walkPerformance(walk, node.children[2])
-    walkLoopBody(walk, node.children[3], false)
-    walk.loops.pop()
-    return
+    walkPerformance(walk, node.children[0]);
+    walk.loops.push(node);
+    walkPerformance(walk, node.children[1]);
+    walkPerformance(walk, node.children[2]);
+    walkLoopBody(walk, node.children[3], false);
+    walk.loops.pop();
+    return;
   }
   if (node.kind === NodeKind.ForOf) {
-    walkPerformance(walk, node.children[1])
-    walk.loops.push(node)
-    walkPerformance(walk, node.children[0])
-    walkLoopBody(walk, node.children[2], false)
-    walk.loops.pop()
-    return
+    walkPerformance(walk, node.children[1]);
+    walk.loops.push(node);
+    walkPerformance(walk, node.children[0]);
+    walkLoopBody(walk, node.children[2], false);
+    walk.loops.pop();
+    return;
   }
   // `while` and `do` differ only in which of the two children comes first, and
   // both are walked in source order — which is the order the warnings come out
   // in, and stage0 walks the same tree in the same direction.
   if (node.kind === NodeKind.While) {
-    walk.loops.push(node)
-    walkPerformance(walk, node.children[0])
-    walkLoopBody(walk, node.children[1], false)
-    walk.loops.pop()
-    return
+    walk.loops.push(node);
+    walkPerformance(walk, node.children[0]);
+    walkLoopBody(walk, node.children[1], false);
+    walk.loops.pop();
+    return;
   }
   if (node.kind === NodeKind.Do) {
     // `do { ... } while (false)` runs its body once, so nothing in it is
     // replaced by a later pass.
-    walk.loops.push(node)
-    walkLoopBody(walk, node.children[0], unwrapPerfParens(node.children[1]).kind === NodeKind.False)
-    walkPerformance(walk, node.children[1])
-    walk.loops.pop()
-    return
+    walk.loops.push(node);
+    walkLoopBody(
+      walk,
+      node.children[0],
+      unwrapPerfParens(node.children[1]).kind === NodeKind.False,
+    );
+    walkPerformance(walk, node.children[1]);
+    walk.loops.pop();
+    return;
   }
   if (node.kind === NodeKind.VarDecl) {
-    const local = walk.ctx.program.nodeLocals[node.id]
+    const local = walk.ctx.program.nodeLocals[node.id];
     if (local !== null) {
-      walk.declared.push(local)
-      walk.declaredDepth.push(walk.loops.length)
-      walk.declaredAllocates.push(perfAllocatesVisibly(walk.ctx, node.children[2], walk.loops.length > 0))
+      walk.declared.push(local);
+      walk.declaredDepth.push(walk.loops.length);
+      walk.declaredAllocates.push(
+        perfAllocatesVisibly(walk.ctx, node.children[2], walk.loops.length > 0),
+      );
     }
-    checkLoopAllocation(walk, node)
-    checkLoopCollection(walk, node)
-    checkLoopCopy(walk, node)
+    checkLoopAllocation(walk, node);
+    checkLoopCollection(walk, node);
+    checkLoopCopy(walk, node);
   } else if (node.kind === NodeKind.Binary) {
     if (node.text === "=") {
-      checkStringAccumulation(walk, node)
+      checkStringAccumulation(walk, node);
       if (isArenaReassignment(walk, node)) {
-        reportArenaReassignment(walk, node)
+        reportArenaReassignment(walk, node);
       } else {
-        checkPassDrop(walk, node)
+        checkPassDrop(walk, node);
       }
     }
-    checkConstantOverflow(walk, node)
-    checkShiftCount(walk, node)
+    checkConstantOverflow(walk, node);
+    checkShiftCount(walk, node);
   } else if (node.kind === NodeKind.Call) {
-    checkWideningConversion(walk, node)
-    checkUnfoldedClamp(walk, node)
-    checkNotInlinable(walk, node)
-    checkArrayChain(walk, node)
-    checkLoopSort(walk, node)
-    checkBuiltKey(walk, node)
+    checkWideningConversion(walk, node);
+    checkUnfoldedClamp(walk, node);
+    checkNotInlinable(walk, node);
+    checkArrayChain(walk, node);
+    checkLoopSort(walk, node);
+    checkBuiltKey(walk, node);
   } else if (node.kind === NodeKind.Member) {
-    checkCountByFilter(walk, node)
+    checkCountByFilter(walk, node);
   } else if (node.kind === NodeKind.If) {
-    checkHasThenGet(walk, node)
+    checkHasThenGet(walk, node);
   }
   if (isUnprovenIndex(walk, node)) {
-    checkSurvivingBoundsCheck(walk, node)
+    checkSurvivingBoundsCheck(walk, node);
   }
   if (isUnprovenRange(walk, node)) {
-    checkSurvivingRangeCheck(walk, node)
+    checkSurvivingRangeCheck(walk, node);
   }
   for (const child of node.children) {
-    walkPerformance(walk, child)
+    walkPerformance(walk, child);
   }
-}
+};
 
 /** Whether `node` is one of the accesses the bounds analysis could not prove. */
 const isUnprovenIndex = (walk: PerfWalk, node: Node): boolean => {
   for (const access of walk.unprovenIndices) {
     if (access === node) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /** Whether `node` is one of the range entries the bounds analysis could not prove. */
 const isUnprovenRange = (walk: PerfWalk, node: Node): boolean => {
   for (const value of walk.unprovenRanges) {
     if (value === node) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /**
  * `s = <something built from s>` inside a loop that does not own `s`. Split
@@ -3085,65 +3459,65 @@ const isUnprovenRange = (walk: PerfWalk, node: Node): boolean => {
  */
 const isQuadraticAccumulation = (walk: PerfWalk, expr: Node): boolean => {
   if (walk.loops.length === 0) {
-    return false
+    return false;
   }
-  const left = expr.children[0]
+  const left = expr.children[0];
   if (left.kind !== NodeKind.Ident) {
-    return false
+    return false;
   }
-  const target = walk.ctx.program.nodeLocals[left.id]
+  const target = walk.ctx.program.nodeLocals[left.id];
   if (target === null || target.type !== T_STRING) {
-    return false
+    return false;
   }
   // Declared inside the loop it is assigned in: the string is rebuilt from
   // empty every pass, so it is bounded by one iteration, not by the loop.
   if (walk.depthOf(target) === walk.loops.length) {
-    return false
+    return false;
   }
-  return accumulates(walk.ctx, expr.children[1], target)
-}
+  return accumulates(walk.ctx, expr.children[1], target);
+};
 
 /** `s = <something built from s>` inside a loop that does not own `s`. */
 const checkStringAccumulation = (walk: PerfWalk, expr: Node): void => {
   if (!isQuadraticAccumulation(walk, expr)) {
-    return
+    return;
   }
-  const left = expr.children[0]
-  const target = walk.ctx.program.nodeLocals[left.id]
+  const left = expr.children[0];
+  const target = walk.ctx.program.nodeLocals[left.id];
   if (target === null) {
-    return
+    return;
   }
   walk.ctx.performance(
     left,
     `\`${target.name}\` is rebuilt from its own value on every iteration of this loop, so every pass copies all ` +
-      "of it (quadratic in time and in arena bytes): collect the pieces in a `string[]` and `join` them after the loop"
-  )
-}
+      "of it (quadratic in time and in arena bytes): collect the pieces in a `string[]` and `join` them after the loop",
+  );
+};
 
 /** A dynamically sized array allocated per iteration and dead by the end of it. */
 const checkLoopAllocation = (walk: PerfWalk, decl: Node): void => {
   if (walk.loops.length === 0) {
-    return
+    return;
   }
-  const local = walk.ctx.program.nodeLocals[decl.id]
-  const name = decl.children[0]
+  const local = walk.ctx.program.nodeLocals[decl.id];
+  const name = decl.children[0];
   if (local === null || name.kind !== NodeKind.Ident) {
-    return
+    return;
   }
   if (!isDynamicArrayAllocation(walk.ctx, decl.children[2])) {
-    return
+    return;
   }
-  const loop = walk.loops[walk.loops.length - 1]
+  const loop = walk.loops[walk.loops.length - 1];
   if (!usedOnlyWithinIteration(walk.ctx, loop, local, decl)) {
-    return
+    return;
   }
   walk.ctx.performance(
     name,
     `\`${walk.ctx.program.localText(local)}\` allocates a dynamically sized array on every iteration of this loop and nothing keeps it ` +
       "past the iteration, so the arena grows once per pass: hoist the allocation above the loop and reuse it, " +
-      "or open the loop body with `using a = arena()`"
-  )
-}
+      "or open the loop body with `using a = arena()`",
+  );
+};
 
 // ---- Library calls that repeat their work (diagnostics S2) ------------------------
 //
@@ -3165,79 +3539,100 @@ const checkLoopAllocation = (walk: PerfWalk, decl: Node): void => {
  * name says which method was written.
  */
 const perfMethodOf = (call: Node): string => {
-  const callee = unwrapPerfParens(call.children[0])
+  const callee = unwrapPerfParens(call.children[0]);
   if (isOptionalChain(call)) {
-    return ""
+    return "";
   }
   if (callee.kind === NodeKind.Ident) {
-    return call.children[1].children.length > 0 ? rewrittenArrayMethod(callee.text) : ""
+    return call.children[1].children.length > 0
+      ? rewrittenArrayMethod(callee.text)
+      : "";
   }
-  return callee.kind === NodeKind.Member ? callee.text : ""
-}
+  return callee.kind === NodeKind.Member ? callee.text : "";
+};
 
 /** The receiver of `x.name(...)`, through parentheses; only for a call `perfMethodOf` named. */
 const perfReceiverOf = (call: Node): Node => {
-  const callee = unwrapPerfParens(call.children[0])
-  return unwrapPerfParens(callee.kind === NodeKind.Ident ? call.children[1].children[0] : callee.children[0])
-}
+  const callee = unwrapPerfParens(call.children[0]);
+  return unwrapPerfParens(
+    callee.kind === NodeKind.Ident
+      ? call.children[1].children[0]
+      : callee.children[0],
+  );
+};
 
 /** The arguments of `x.name(...)` as written, without a rewritten call's receiver. */
 const perfArgumentsOf = (call: Node): Node[] => {
-  const args = call.children[1].children
+  const args = call.children[1].children;
   if (unwrapPerfParens(call.children[0]).kind !== NodeKind.Ident) {
-    return args
+    return args;
   }
-  const rest: Node[] = []
+  const rest: Node[] = [];
   for (let i = 1; i < args.length; i++) {
-    rest.push(args[i])
+    rest.push(args[i]);
   }
-  return rest
-}
+  return rest;
+};
 
 /** Whether `call` is `xs.name(...)` on an array. */
-const isArrayMethodCall = (ctx: CheckContext, call: Node, name: string): boolean => {
+const isArrayMethodCall = (
+  ctx: CheckContext,
+  call: Node,
+  name: string,
+): boolean => {
   if (call.kind !== NodeKind.Call || perfMethodOf(call) !== name) {
-    return false
+    return false;
   }
-  const type = ctx.program.nodeTypes[perfReceiverOf(call).id]
-  return type >= 0 && ctx.table.isArray(type)
-}
+  const type = ctx.program.nodeTypes[perfReceiverOf(call).id];
+  return type >= 0 && ctx.table.isArray(type);
+};
 
 /**
  * The local `call`'s array receiver names when `call` is `xs.name(...)` inside
  * a loop and that loop's own pass did not declare `xs`, so every pass works on
  * the same array; `null` for anything else.
  */
-const outerArrayLocal = (walk: PerfWalk, call: Node, name: string): Local | null => {
+const outerArrayLocal = (
+  walk: PerfWalk,
+  call: Node,
+  name: string,
+): Local | null => {
   if (walk.loops.length === 0 || !isArrayMethodCall(walk.ctx, call, name)) {
-    return null
+    return null;
   }
-  const receiver = perfReceiverOf(call)
+  const receiver = perfReceiverOf(call);
   if (receiver.kind !== NodeKind.Ident) {
-    return null
+    return null;
   }
-  const local = walk.ctx.program.nodeLocals[receiver.id]
+  const local = walk.ctx.program.nodeLocals[receiver.id];
   if (local === null || walk.depthOf(local) >= walk.loops.length) {
-    return null
+    return null;
   }
-  return local
-}
+  return local;
+};
 
 /** The global `Map` or `Set` a method call is made on, or `null`: the test `src/fusion.ts` makes. */
-const perfCollectionOwner = (ctx: CheckContext, call: Node): StructInfo | null => {
+const perfCollectionOwner = (
+  ctx: CheckContext,
+  call: Node,
+): StructInfo | null => {
   if (perfMethodOf(call) === "" || ctx.program.isCollections()) {
-    return null
+    return null;
   }
-  const sig: FunctionSig | null = ctx.program.nodeCallees[call.id]
+  const sig: FunctionSig | null = ctx.program.nodeCallees[call.id];
   if (sig === null) {
-    return null
+    return null;
   }
-  const owner = sig.owner
-  if (owner === null || !isCollectionStruct(owner) || call.children[1].children.length === 0) {
-    return null
+  const owner = sig.owner;
+  if (
+    owner === null ||
+    !isCollectionStruct(owner) ||
+    call.children[1].children.length === 0
+  ) {
+    return null;
   }
-  return owner
-}
+  return owner;
+};
 
 /**
  * `xs.sort(...)` in a loop: the same array sorted again every pass. A loop
@@ -3245,35 +3640,41 @@ const perfCollectionOwner = (ctx: CheckContext, call: Node): StructInfo | null =
  * pass, which is not this pattern.
  */
 const checkLoopSort = (walk: PerfWalk, call: Node): void => {
-  const local = outerArrayLocal(walk, call, "sort")
-  if (local === null || assignedIn(walk.ctx, walk.loops[walk.loops.length - 1], local)) {
-    return
+  const local = outerArrayLocal(walk, call, "sort");
+  if (
+    local === null ||
+    assignedIn(walk.ctx, walk.loops[walk.loops.length - 1], local)
+  ) {
+    return;
   }
-  const name = walk.ctx.program.localText(local)
+  const name = walk.ctx.program.localText(local);
   walk.ctx.performance(
     call,
     `\`${name}.sort\` sorts all of \`${name}\` again on every pass of this loop: sort it once after the loop, ` +
-      "or keep it in order as it grows by inserting each element where a binary search puts it"
-  )
-}
+      "or keep it in order as it grows by inserting each element where a binary search puts it",
+  );
+};
 
 /** `xs.map(f).filter(g)` and the other chains of the two: an array built only to be walked once. */
 const checkArrayChain = (walk: PerfWalk, call: Node): void => {
-  const ctx = walk.ctx
-  const outer = perfMethodOf(call)
+  const ctx = walk.ctx;
+  const outer = perfMethodOf(call);
   if (outer !== "map" && outer !== "filter") {
-    return
+    return;
   }
-  const inner = perfReceiverOf(call)
-  if (!isArrayMethodCall(ctx, inner, "map") && !isArrayMethodCall(ctx, inner, "filter")) {
-    return
+  const inner = perfReceiverOf(call);
+  if (
+    !isArrayMethodCall(ctx, inner, "map") &&
+    !isArrayMethodCall(ctx, inner, "filter")
+  ) {
+    return;
   }
   ctx.performance(
     call,
     `\`${perfMethodOf(inner)}(...).${outer}(...)\` builds a whole array only for \`${outer}\` to walk it once ` +
-      "and drop it: do both steps in one `for...of` loop that pushes each result"
-  )
-}
+      "and drop it: do both steps in one `for...of` loop that pushes each result",
+  );
+};
 
 /** `xs.filter(f).length`: an array of the matches built only to be counted. */
 const checkCountByFilter = (walk: PerfWalk, member: Node): void => {
@@ -3281,14 +3682,14 @@ const checkCountByFilter = (walk: PerfWalk, member: Node): void => {
     member.text !== "length" ||
     !isArrayMethodCall(walk.ctx, unwrapPerfParens(member.children[0]), "filter")
   ) {
-    return
+    return;
   }
   walk.ctx.performance(
     member,
     "`filter(...).length` builds an array of the matches only to count them: count them with an `i32` " +
-      "in a `for...of` loop, which allocates nothing"
-  )
-}
+      "in a `for...of` loop, which allocates nothing",
+  );
+};
 
 /**
  * `m.get(a + "," + b)` in a loop: a key string allocated, hashed and compared
@@ -3298,27 +3699,33 @@ const checkCountByFilter = (walk: PerfWalk, member: Node): void => {
  */
 const checkBuiltKey = (walk: PerfWalk, call: Node): void => {
   if (walk.loops.length === 0) {
-    return
+    return;
   }
-  const ctx = walk.ctx
-  const method = perfMethodOf(call)
-  if (method !== "get" && method !== "has" && method !== "set" && method !== "add" && method !== "delete") {
-    return
+  const ctx = walk.ctx;
+  const method = perfMethodOf(call);
+  if (
+    method !== "get" &&
+    method !== "has" &&
+    method !== "set" &&
+    method !== "add" &&
+    method !== "delete"
+  ) {
+    return;
   }
   if (perfCollectionOwner(ctx, call) === null) {
-    return
+    return;
   }
-  const key = unwrapPerfParens(call.children[1].children[0])
+  const key = unwrapPerfParens(call.children[1].children[0]);
   if (!isBuiltString(ctx, key) || loopInvariantKey(walk, key)) {
-    return
+    return;
   }
   ctx.performance(
     key,
     `this \`${method}\` key is a string built on every pass of the loop, so each lookup allocates it and then ` +
       "hashes and compares every character: key the table by one number packed from the parts, " +
-      "or nest a `Map` per part"
-  )
-}
+      "or nest a `Map` per part",
+  );
+};
 
 /**
  * Whether `expr` is the same value on every pass of the innermost loop: only
@@ -3326,65 +3733,75 @@ const checkBuiltKey = (walk: PerfWalk, call: Node): void => {
  * the loop never assigns. A call, a field or an element read may change.
  */
 const loopInvariantKey = (walk: PerfWalk, expr: Node): boolean => {
-  const e = unwrapPerfParens(expr)
-  if (e.kind === NodeKind.String || e.kind === NodeKind.Number || e.kind === NodeKind.TemplateText) {
-    return true
+  const e = unwrapPerfParens(expr);
+  if (
+    e.kind === NodeKind.String ||
+    e.kind === NodeKind.Number ||
+    e.kind === NodeKind.TemplateText
+  ) {
+    return true;
   }
   if (e.kind === NodeKind.Ident) {
-    const local = sourceLocal(walk.ctx.program.nodeLocals[e.id])
+    const local = sourceLocal(walk.ctx.program.nodeLocals[e.id]);
     return (
       local !== null &&
       walk.depthOf(local) < walk.loops.length &&
       !assignedIn(walk.ctx, walk.loops[walk.loops.length - 1], local)
-    )
+    );
   }
-  if ((e.kind === NodeKind.Binary && e.text === "+") || e.kind === NodeKind.Template) {
+  if (
+    (e.kind === NodeKind.Binary && e.text === "+") ||
+    e.kind === NodeKind.Template
+  ) {
     for (const child of e.children) {
       if (!loopInvariantKey(walk, child)) {
-        return false
+        return false;
       }
     }
-    return true
+    return true;
   }
-  return false
-}
+  return false;
+};
 
 /** Whether anything inside `root` assigns `local`, or steps it with `++` or `--`. */
 const assignedIn = (ctx: CheckContext, root: Node, local: Local): boolean => {
   const written =
     (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
-    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+    (root.kind === NodeKind.Unary &&
+      (root.text === "++" || root.text === "--"));
   if (written) {
-    const target = unwrapPerfParens(root.children[0])
+    const target = unwrapPerfParens(root.children[0]);
     const bound: Local | null =
-      target.kind === NodeKind.Ident ? sourceLocal(ctx.program.nodeLocals[target.id]) : null
+      target.kind === NodeKind.Ident
+        ? sourceLocal(ctx.program.nodeLocals[target.id])
+        : null;
     if (bound !== null && bound === local) {
-      return true
+      return true;
     }
   }
   for (const child of root.children) {
     if (assignedIn(ctx, child, local)) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /** A string `+` or a template literal with a hole: an expression that builds a new string. */
 const isBuiltString = (ctx: CheckContext, expr: Node): boolean => {
   if (expr.kind === NodeKind.Binary) {
-    return expr.text === "+" && ctx.program.nodeTypes[expr.id] === T_STRING
+    return expr.text === "+" && ctx.program.nodeTypes[expr.id] === T_STRING;
   }
   if (expr.kind !== NodeKind.Template) {
-    return false
+    return false;
   }
   for (const part of expr.children) {
     if (part.kind !== NodeKind.TemplateText) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /**
  * `if (m.has(k)) { ... m.get(k) ... }`: two probes of the table for one key.
@@ -3394,82 +3811,88 @@ const isBuiltString = (ctx: CheckContext, expr: Node): boolean => {
  * is present.
  */
 const checkHasThenGet = (walk: PerfWalk, stmt: Node): void => {
-  const ctx = walk.ctx
-  const condition = unwrapPerfParens(stmt.children[0])
-  const guards: Node[] = []
-  let branch = stmt.children[1]
+  const ctx = walk.ctx;
+  const condition = unwrapPerfParens(stmt.children[0]);
+  const guards: Node[] = [];
+  let branch = stmt.children[1];
   if (condition.kind === NodeKind.Unary && condition.text === "!") {
     if (stmt.children.length < 3) {
-      return
+      return;
     }
-    guards.push(unwrapPerfParens(condition.children[0]))
-    branch = stmt.children[2]
+    guards.push(unwrapPerfParens(condition.children[0]));
+    branch = stmt.children[2];
   } else {
-    collectConjuncts(condition, guards)
+    collectConjuncts(condition, guards);
   }
   // One list for every guard: a guard that finds nothing leaves it empty, and
   // the first that finds a `get` reports and returns.
-  const found: Node[] = []
+  const found: Node[] = [];
   for (let i = 0; i < guards.length; i++) {
     if (reportGuardGet(ctx, guards, i, branch, found)) {
-      return
+      return;
     }
   }
-}
+};
 
 /**
  * Whether `guards[i]` is a `has` on a `Map` whose key a later guard or
  * `branch` reads again with `get`, reporting it when it is. A function of its
  * own so that what one guard allocates is released before the next.
  */
-const reportGuardGet = (ctx: CheckContext, guards: Node[], i: i32, branch: Node, found: Node[]): boolean => {
-  const has = guards[i]
+const reportGuardGet = (
+  ctx: CheckContext,
+  guards: Node[],
+  i: i32,
+  branch: Node,
+  found: Node[],
+): boolean => {
+  const has = guards[i];
   if (has.kind !== NodeKind.Call || perfMethodOf(has) !== "has") {
-    return false
+    return false;
   }
-  const owner = perfCollectionOwner(ctx, has)
+  const owner = perfCollectionOwner(ctx, has);
   if (owner === null || !isMapOwner(owner)) {
-    return false
+    return false;
   }
-  const table = perfReceiverOf(has)
-  const key = unwrapPerfParens(has.children[1].children[0])
+  const table = perfReceiverOf(has);
+  const key = unwrapPerfParens(has.children[1].children[0]);
   if (!isPerfPlace(ctx, table) || !isPerfPlace(ctx, key)) {
-    return false
+    return false;
   }
   // Only what runs after the `has` can repeat its lookup: the operands to its
   // right, then the branch.
-  let open = true
+  let open = true;
   for (let j = i + 1; j < guards.length && open; j++) {
-    open = scanForGet(ctx, guards[j], table, key, found)
+    open = scanForGet(ctx, guards[j], table, key, found);
   }
   if (open) {
-    scanForGet(ctx, branch, table, key, found)
+    scanForGet(ctx, branch, table, key, found);
   }
   if (found.length === 0) {
-    return false
+    return false;
   }
-  const tableText = perfPlaceText(ctx, table)
-  const keyText = perfPlaceText(ctx, key)
-  const get = `${tableText}.get(${keyText})`
+  const tableText = perfPlaceText(ctx, table);
+  const keyText = perfPlaceText(ctx, key);
+  const get = `${tableText}.get(${keyText})`;
   ctx.performance(
     found[0],
     `\`${tableText}.has(${keyText})\` and then \`${get}\` hash the key and search the table twice: ` +
       `call \`${get}\` once, bind it to a \`const\` and test that with \`!== undefined\`, ` +
-      "which narrows it to the value"
-  )
-  return true
-}
+      "which narrows it to the value",
+  );
+  return true;
+};
 
 /** The operands of an `&&` chain, left to right, through parentheses. */
 const collectConjuncts = (expr: Node, out: Node[]): void => {
-  const e = unwrapPerfParens(expr)
+  const e = unwrapPerfParens(expr);
   if (e.kind === NodeKind.Binary && e.text === "&&") {
-    collectConjuncts(e.children[0], out)
-    collectConjuncts(e.children[1], out)
-    return
+    collectConjuncts(e.children[0], out);
+    collectConjuncts(e.children[1], out);
+    return;
   }
-  out.push(e)
-}
+  out.push(e);
+};
 
 /**
  * Walk `node` in evaluation order for a `get` of `key` on `table` and push the
@@ -3482,92 +3905,113 @@ const collectConjuncts = (expr: Node, out: Node[]): void => {
  * (`node = node.next` for the key `node.key`). An arrow is a function of its
  * own and is not looked into.
  */
-const scanForGet = (ctx: CheckContext, node: Node, table: Node, key: Node, found: Node[]): boolean => {
+const scanForGet = (
+  ctx: CheckContext,
+  node: Node,
+  table: Node,
+  key: Node,
+  found: Node[],
+): boolean => {
   if (node.kind === NodeKind.Arrow) {
-    return true
+    return true;
   }
   if (node.kind === NodeKind.New) {
-    return false
+    return false;
   }
   if (node.kind === NodeKind.Call) {
-    const args = node.children[1].children
+    const args = node.children[1].children;
     if (
       perfMethodOf(node) === "get" &&
       args.length > 0 &&
       samePerfPlace(ctx, perfReceiverOf(node), table) &&
       samePerfPlace(ctx, unwrapPerfParens(args[0]), key)
     ) {
-      found.push(node)
-      return false
+      found.push(node);
+      return false;
     }
     if (!changesNothing(ctx, node)) {
-      return false
+      return false;
     }
   }
   const written =
     (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
-    (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
+    (node.kind === NodeKind.Unary &&
+      (node.text === "++" || node.text === "--"));
   if (written) {
-    const target = unwrapPerfParens(node.children[0])
-    if (perfWritesThrough(ctx, target, table) || perfWritesThrough(ctx, target, key)) {
-      return false
+    const target = unwrapPerfParens(node.children[0]);
+    if (
+      perfWritesThrough(ctx, target, table) ||
+      perfWritesThrough(ctx, target, key)
+    ) {
+      return false;
     }
   }
   for (const child of node.children) {
     if (!scanForGet(ctx, child, table, key, found)) {
-      return false
+      return false;
     }
   }
-  return true
-}
+  return true;
+};
 
 /** A call that writes nothing: a `has` or `get` on a `Map` or `Set`, or a numeric conversion builtin. */
 const changesNothing = (ctx: CheckContext, call: Node): boolean => {
-  const method = perfMethodOf(call)
-  if ((method === "has" || method === "get") && perfCollectionOwner(ctx, call) !== null) {
-    return true
+  const method = perfMethodOf(call);
+  if (
+    (method === "has" || method === "get") &&
+    perfCollectionOwner(ctx, call) !== null
+  ) {
+    return true;
   }
-  const program = ctx.program
+  const program = ctx.program;
   return (
     isBuiltinConversion(program, call, "toI32") ||
     isBuiltinConversion(program, call, "toI64") ||
     isBuiltinConversion(program, call, "toU32") ||
     isBuiltinConversion(program, call, "toU64") ||
     isBuiltinConversion(program, call, "toF64")
-  )
-}
+  );
+};
 
 /**
  * Whether writing `target` changes `place`: it is `place` itself, or a
  * receiver `place` is read through (`node` and `node.next` for `node.next.key`).
  */
-const perfWritesThrough = (ctx: CheckContext, target: Node, place: Node): boolean => {
-  let p = place
+const perfWritesThrough = (
+  ctx: CheckContext,
+  target: Node,
+  place: Node,
+): boolean => {
+  let p = place;
   while (p.kind === NodeKind.Member) {
     if (samePerfPlace(ctx, target, p)) {
-      return true
+      return true;
     }
-    p = unwrapPerfParens(p.children[0])
+    p = unwrapPerfParens(p.children[0]);
   }
-  return samePerfPlace(ctx, target, p)
-}
+  return samePerfPlace(ctx, target, p);
+};
 
 /** Whether `perfPlaceText` spells `node`, asked without building the spelling. */
 const isPerfPlace = (ctx: CheckContext, node: Node): boolean => {
   if (node.kind === NodeKind.Ident) {
-    return ctx.program.nodeLocals[node.id] !== null
+    return ctx.program.nodeLocals[node.id] !== null;
   }
   if (node.kind === NodeKind.Member) {
-    const receiver = unwrapPerfParens(node.children[0])
+    const receiver = unwrapPerfParens(node.children[0]);
     return (
       receiver.kind !== NodeKind.String &&
       receiver.kind !== NodeKind.Number &&
       !isOptionalChain(node) &&
       isPerfPlace(ctx, receiver)
-    )
+    );
   }
-  return node.kind === NodeKind.This || node.kind === NodeKind.String || node.kind === NodeKind.Number
-}
+  return (
+    node.kind === NodeKind.This ||
+    node.kind === NodeKind.String ||
+    node.kind === NodeKind.Number
+  );
+};
 
 /**
  * How a table or key is spelled when it names the same value at both calls —
@@ -3576,47 +4020,58 @@ const isPerfPlace = (ctx: CheckContext, node: Node): boolean => {
  */
 const perfPlaceText = (ctx: CheckContext, node: Node): string => {
   if (node.kind === NodeKind.Ident) {
-    const local = ctx.program.nodeLocals[node.id]
-    return local === null ? "" : node.text
+    const local = ctx.program.nodeLocals[node.id];
+    return local === null ? "" : node.text;
   }
   if (node.kind === NodeKind.This) {
-    return "this"
+    return "this";
   }
   if (node.kind === NodeKind.Member) {
-    const receiver = unwrapPerfParens(node.children[0])
-    if (receiver.kind === NodeKind.String || receiver.kind === NodeKind.Number || isOptionalChain(node)) {
-      return ""
+    const receiver = unwrapPerfParens(node.children[0]);
+    if (
+      receiver.kind === NodeKind.String ||
+      receiver.kind === NodeKind.Number ||
+      isOptionalChain(node)
+    ) {
+      return "";
     }
-    const base = perfPlaceText(ctx, receiver)
-    return base.length === 0 ? "" : `${base}.${node.text}`
+    const base = perfPlaceText(ctx, receiver);
+    return base.length === 0 ? "" : `${base}.${node.text}`;
   }
   if (node.kind === NodeKind.String) {
-    return `"${node.text}"`
+    return `"${node.text}"`;
   }
-  return node.kind === NodeKind.Number ? node.text : ""
-}
+  return node.kind === NodeKind.Number ? node.text : "";
+};
 
 /** Whether `a` and `b` are spelled the same way and name the same place (`src/fusion.ts`'s `samePlace`). */
 const samePerfPlace = (ctx: CheckContext, a: Node, b: Node): boolean => {
   if (a.kind !== b.kind) {
-    return false
+    return false;
   }
   if (a.kind === NodeKind.Ident) {
-    const local = ctx.program.nodeLocals[a.id]
-    const other = ctx.program.nodeLocals[b.id]
-    return local !== null && other !== null && local === other
+    const local = ctx.program.nodeLocals[a.id];
+    const other = ctx.program.nodeLocals[b.id];
+    return local !== null && other !== null && local === other;
   }
   if (a.kind === NodeKind.This) {
-    return true
+    return true;
   }
   if (a.kind === NodeKind.Member) {
     return (
       a.text === b.text &&
-      samePerfPlace(ctx, unwrapPerfParens(a.children[0]), unwrapPerfParens(b.children[0]))
-    )
+      samePerfPlace(
+        ctx,
+        unwrapPerfParens(a.children[0]),
+        unwrapPerfParens(b.children[0]),
+      )
+    );
   }
-  return (a.kind === NodeKind.String || a.kind === NodeKind.Number) && a.text === b.text
-}
+  return (
+    (a.kind === NodeKind.String || a.kind === NodeKind.Number) &&
+    a.text === b.text
+  );
+};
 
 /**
  * A `Map` or `Set` built per pass and dropped at its end. The rewrite's
@@ -3624,37 +4079,43 @@ const samePerfPlace = (ctx: CheckContext, a: Node, b: Node): boolean => {
  * (`std/collections.ts`), so the next pass does not grow it again.
  */
 const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
-  const ctx = walk.ctx
+  const ctx = walk.ctx;
   if (walk.loops.length === 0 || ctx.program.isCollections()) {
-    return
+    return;
   }
-  const local = ctx.program.nodeLocals[decl.id]
-  const name = decl.children[0]
-  const init = unwrapPerfParens(decl.children[2])
-  if (local === null || name.kind !== NodeKind.Ident || init.kind !== NodeKind.New) {
-    return
+  const local = ctx.program.nodeLocals[decl.id];
+  const name = decl.children[0];
+  const init = unwrapPerfParens(decl.children[2]);
+  if (
+    local === null ||
+    name.kind !== NodeKind.Ident ||
+    init.kind !== NodeKind.New
+  ) {
+    return;
   }
   // `new Map(entries)` fills the table, which a `clear` would not.
   if (init.children[2].children.length > 0) {
-    return
+    return;
   }
-  const type = ctx.program.nodeTypes[init.id]
+  const type = ctx.program.nodeTypes[init.id];
   const info: StructInfo | null =
-    type >= 0 && ctx.table.isStruct(type) ? ctx.program.struct(ctx.table.nameOf(type)) : null
+    type >= 0 && ctx.table.isStruct(type)
+      ? ctx.program.struct(ctx.table.nameOf(type))
+      : null;
   if (info === null || !isCollectionStruct(info)) {
-    return
+    return;
   }
   if (!usedOnlyInPass(ctx, walk.loops[walk.loops.length - 1], local, decl)) {
-    return
+    return;
   }
-  const text = ctx.program.localText(local)
+  const text = ctx.program.localText(local);
   walk.ctx.performance(
     name,
     `\`${text}\` is a new \`${isMapOwner(info) ? "Map" : "Set"}\` on every pass of this loop and nothing keeps it ` +
       "past the pass, so each pass allocates a table and grows it again from empty: create it once above " +
-      `the loop and call \`${text}.clear()\` at the start of each pass, which keeps the slots it grew`
-  )
-}
+      `the loop and call \`${text}.clear()\` at the start of each pass, which keeps the slots it grew`,
+  );
+};
 
 /**
  * Every reference to the table `local` inside `root` is used where it stands:
@@ -3662,62 +4123,78 @@ const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
  * store, a `return`, a reassignment — may keep it past the pass, and then one
  * table shared by every pass would be wrong. `own` is its declaration.
  */
-const usedOnlyInPass = (ctx: CheckContext, root: Node, local: Local, own: Node): boolean => {
+const usedOnlyInPass = (
+  ctx: CheckContext,
+  root: Node,
+  local: Local,
+  own: Node,
+): boolean => {
   if (root === own) {
-    return usedOnlyInPass(ctx, own.children[2], local, own)
+    return usedOnlyInPass(ctx, own.children[2], local, own);
   }
   if (root.kind === NodeKind.Call) {
-    const callee = unwrapPerfParens(root.children[0])
-    if (callee.kind === NodeKind.Member && isLocalRef(ctx, callee.children[0], local)) {
-      return usedOnlyInPass(ctx, root.children[1], local, own)
+    const callee = unwrapPerfParens(root.children[0]);
+    if (
+      callee.kind === NodeKind.Member &&
+      isLocalRef(ctx, callee.children[0], local)
+    ) {
+      return usedOnlyInPass(ctx, root.children[1], local, own);
     }
   }
-  if (root.kind === NodeKind.Member && root.text === "size" && isLocalRef(ctx, root.children[0], local)) {
-    return true
+  if (
+    root.kind === NodeKind.Member &&
+    root.text === "size" &&
+    isLocalRef(ctx, root.children[0], local)
+  ) {
+    return true;
   }
   if (root.kind === NodeKind.Ident) {
-    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
-    return bound === null || bound !== local
+    const bound = sourceLocal(ctx.program.nodeLocals[root.id]);
+    return bound === null || bound !== local;
   }
   for (const child of root.children) {
     if (!usedOnlyInPass(ctx, child, local, own)) {
-      return false
+      return false;
     }
   }
-  return true
-}
+  return true;
+};
 
 /** `const c = xs.slice()` per pass, where the pass only reads `c` and `xs`. */
 const checkLoopCopy = (walk: PerfWalk, decl: Node): void => {
-  const ctx = walk.ctx
-  const local = ctx.program.nodeLocals[decl.id]
-  const name = decl.children[0]
-  const init = unwrapPerfParens(decl.children[2])
+  const ctx = walk.ctx;
+  const local = ctx.program.nodeLocals[decl.id];
+  const name = decl.children[0];
+  const init = unwrapPerfParens(decl.children[2]);
   if (local === null || name.kind !== NodeKind.Ident) {
-    return
+    return;
   }
-  const source = outerArrayLocal(walk, init, "slice")
+  const source = outerArrayLocal(walk, init, "slice");
   if (source === null) {
-    return
+    return;
   }
-  const args = perfArgumentsOf(init)
+  const args = perfArgumentsOf(init);
   const whole =
     args.length === 0 ||
     (args.length === 1 &&
       unwrapPerfParens(args[0]).kind === NodeKind.Number &&
-      unwrapPerfParens(args[0]).text === "0")
-  const loop = walk.loops[walk.loops.length - 1]
-  if (!whole || !readOnlyIn(ctx, loop, local, name) || !readOnlyIn(ctx, loop, source, init)) {
-    return
+      unwrapPerfParens(args[0]).text === "0");
+  const loop = walk.loops[walk.loops.length - 1];
+  if (
+    !whole ||
+    !readOnlyIn(ctx, loop, local, name) ||
+    !readOnlyIn(ctx, loop, source, init)
+  ) {
+    return;
   }
-  const copy = ctx.program.localText(local)
-  const original = ctx.program.localText(source)
+  const copy = ctx.program.localText(local);
+  const original = ctx.program.localText(source);
   ctx.performance(
     name,
     `\`${copy}\` copies all of \`${original}\` on every pass of this loop, and the pass changes neither of them: ` +
-      `read \`${original}\` where it stands, or copy it once above the loop`
-  )
-}
+      `read \`${original}\` where it stands, or copy it once above the loop`,
+  );
+};
 
 /**
  * Every reference to the array `local` inside `root` only reads it: an element
@@ -3728,48 +4205,70 @@ const checkLoopCopy = (walk: PerfWalk, decl: Node): void => {
  * same array, set above the loop (`ys = xs` there, `ys.push(1)` in it), is
  * not seen here.
  */
-const readOnlyIn = (ctx: CheckContext, root: Node, local: Local, skip: Node): boolean => {
+const readOnlyIn = (
+  ctx: CheckContext,
+  root: Node,
+  local: Local,
+  skip: Node,
+): boolean => {
   if (root === skip) {
-    return true
+    return true;
   }
   const written =
     (root.kind === NodeKind.Binary && isAssignmentOperator(root.text)) ||
-    (root.kind === NodeKind.Unary && (root.text === "++" || root.text === "--"))
+    (root.kind === NodeKind.Unary &&
+      (root.text === "++" || root.text === "--"));
   if (written) {
-    const target = unwrapPerfParens(root.children[0])
-    if (target.kind === NodeKind.Index && isLocalRef(ctx, target.children[0], local)) {
-      return false
+    const target = unwrapPerfParens(root.children[0]);
+    if (
+      target.kind === NodeKind.Index &&
+      isLocalRef(ctx, target.children[0], local)
+    ) {
+      return false;
     }
   }
-  if (root.kind === NodeKind.Index && isLocalRef(ctx, root.children[0], local)) {
-    return readOnlyIn(ctx, root.children[1], local, skip)
+  if (
+    root.kind === NodeKind.Index &&
+    isLocalRef(ctx, root.children[0], local)
+  ) {
+    return readOnlyIn(ctx, root.children[1], local, skip);
   }
-  if (root.kind === NodeKind.Member && root.text === "length" && isLocalRef(ctx, root.children[0], local)) {
-    return true
+  if (
+    root.kind === NodeKind.Member &&
+    root.text === "length" &&
+    isLocalRef(ctx, root.children[0], local)
+  ) {
+    return true;
   }
-  if (root.kind === NodeKind.ForOf && isLocalRef(ctx, root.children[1], local)) {
-    return readOnlyIn(ctx, root.children[0], local, skip) && readOnlyIn(ctx, root.children[2], local, skip)
+  if (
+    root.kind === NodeKind.ForOf &&
+    isLocalRef(ctx, root.children[1], local)
+  ) {
+    return (
+      readOnlyIn(ctx, root.children[0], local, skip) &&
+      readOnlyIn(ctx, root.children[2], local, skip)
+    );
   }
   if (root.kind === NodeKind.Ident) {
-    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
-    return bound === null || bound !== local
+    const bound = sourceLocal(ctx.program.nodeLocals[root.id]);
+    return bound === null || bound !== local;
   }
   for (const child of root.children) {
     if (!readOnlyIn(ctx, child, local, skip)) {
-      return false
+      return false;
     }
   }
-  return true
-}
+  return true;
+};
 
 /** Strip parentheses; every shape test here is about the expression inside them. */
 const unwrapPerfParens = (expr: Node): Node => {
-  let inner = expr
+  let inner = expr;
   while (inner.kind === NodeKind.Paren) {
-    inner = inner.children[0]
+    inner = inner.children[0];
   }
-  return inner
-}
+  return inner;
+};
 
 /**
  * The value of `expr` is `target`'s own contents plus something. Only `+`
@@ -3778,23 +4277,29 @@ const unwrapPerfParens = (expr: Node): Node => {
  * or nothing, and guessing would break the "name a concrete rewrite" bar.
  */
 const accumulates = (ctx: CheckContext, expr: Node, target: Local): boolean => {
-  const e = unwrapPerfParens(expr)
+  const e = unwrapPerfParens(expr);
   if (e.kind === NodeKind.Ident) {
-    const bound = ctx.program.nodeLocals[e.id]
-    return bound !== null && bound === target
+    const bound = ctx.program.nodeLocals[e.id];
+    return bound !== null && bound === target;
   }
   if (e.kind === NodeKind.Binary && e.text === "+") {
-    return accumulates(ctx, e.children[0], target) || accumulates(ctx, e.children[1], target)
+    return (
+      accumulates(ctx, e.children[0], target) ||
+      accumulates(ctx, e.children[1], target)
+    );
   }
   if (e.kind === NodeKind.Template) {
     for (const part of e.children) {
-      if (part.kind !== NodeKind.TemplateText && accumulates(ctx, part, target)) {
-        return true
+      if (
+        part.kind !== NodeKind.TemplateText &&
+        accumulates(ctx, part, target)
+      ) {
+        return true;
       }
     }
   }
-  return false
-}
+  return false;
+};
 
 /**
  * `expr` allocates an array whose size is not a compile-time constant, so WP6
@@ -3808,35 +4313,38 @@ const accumulates = (ctx: CheckContext, expr: Node, target: Local): boolean => {
  * both sides agree it is dynamic.
  */
 const isDynamicArrayAllocation = (ctx: CheckContext, expr: Node): boolean => {
-  const e = unwrapPerfParens(expr)
-  if (e.kind !== NodeKind.New || !ctx.table.isArray(ctx.program.nodeTypes[e.id])) {
-    return false
+  const e = unwrapPerfParens(expr);
+  if (
+    e.kind !== NodeKind.New ||
+    !ctx.table.isArray(ctx.program.nodeTypes[e.id])
+  ) {
+    return false;
   }
-  const args = e.children[2]
+  const args = e.children[2];
   // The checker already requires exactly one argument; anything else is a
   // rejected program the walk never reaches.
   if (args.children.length !== 1) {
-    return false
+    return false;
   }
-  const length = unwrapPerfParens(args.children[0])
-  return length.kind !== NodeKind.Number || !isNonNegativeInteger(length.text)
-}
+  const length = unwrapPerfParens(args.children[0]);
+  return length.kind !== NodeKind.Number || !isNonNegativeInteger(length.text);
+};
 
 /** The literal is a non-negative integer as written: no sign, no dot, no exponent. */
 const isNonNegativeInteger = (text: string): boolean => {
   if (text.length === 0) {
-    return false
+    return false;
   }
-  let i = 0
+  let i = 0;
   while (i < text.length) {
-    const c = text.charCodeAt(i)
+    const c = text.charCodeAt(i);
     if (c < 48 || c > 57) {
-      return false
+      return false;
     }
-    i = i + 1
+    i = i + 1;
   }
-  return true
-}
+  return true;
+};
 
 /**
  * Every reference to `local` inside `root` is consumed where it stands: an
@@ -3847,44 +4355,59 @@ const isNonNegativeInteger = (text: string): boolean => {
  *
  * `own` is the declaration that introduced `local`; its own name is not a use.
  */
-const usedOnlyWithinIteration = (ctx: CheckContext, root: Node, local: Local, own: Node): boolean => {
+const usedOnlyWithinIteration = (
+  ctx: CheckContext,
+  root: Node,
+  local: Local,
+  own: Node,
+): boolean => {
   if (root === own) {
-    return usedOnlyWithinIteration(ctx, own.children[2], local, own)
+    return usedOnlyWithinIteration(ctx, own.children[2], local, own);
   }
-  if (root.kind === NodeKind.Index && isLocalRef(ctx, root.children[0], local)) {
-    return usedOnlyWithinIteration(ctx, root.children[1], local, own)
+  if (
+    root.kind === NodeKind.Index &&
+    isLocalRef(ctx, root.children[0], local)
+  ) {
+    return usedOnlyWithinIteration(ctx, root.children[1], local, own);
   }
-  if (root.kind === NodeKind.Member && root.text === "length" && isLocalRef(ctx, root.children[0], local)) {
-    return true
+  if (
+    root.kind === NodeKind.Member &&
+    root.text === "length" &&
+    isLocalRef(ctx, root.children[0], local)
+  ) {
+    return true;
   }
-  if (root.kind === NodeKind.ForOf && isLocalRef(ctx, root.children[1], local)) {
+  if (
+    root.kind === NodeKind.ForOf &&
+    isLocalRef(ctx, root.children[1], local)
+  ) {
     return (
       usedOnlyWithinIteration(ctx, root.children[0], local, own) &&
       usedOnlyWithinIteration(ctx, root.children[2], local, own)
-    )
+    );
   }
   if (root.kind === NodeKind.Ident) {
     // A data-parallel arrow's capture is the local it was made from (WP29).
-    const bound = sourceLocal(ctx.program.nodeLocals[root.id])
-    return bound === null || bound !== local
+    const bound = sourceLocal(ctx.program.nodeLocals[root.id]);
+    return bound === null || bound !== local;
   }
   for (const child of root.children) {
     if (!usedOnlyWithinIteration(ctx, child, local, own)) {
-      return false
+      return false;
     }
   }
-  return true
-}
+  return true;
+};
 
 /** `expr` is a direct reference to `local` (through parentheses only). */
 const isLocalRef = (ctx: CheckContext, expr: Node, local: Local): boolean => {
-  const e = unwrapPerfParens(expr)
+  const e = unwrapPerfParens(expr);
   if (e.kind !== NodeKind.Ident) {
-    return false
+    return false;
   }
-  const bound = ctx.program.nodeLocals[e.id]
-  return bound !== null && bound === local
-}
+  const bound = ctx.program.nodeLocals[e.id];
+  return bound !== null && bound === local;
+};
 
 // ---- Memory that is allocated and then never released ----------------------------
 //
@@ -3904,7 +4427,10 @@ const isLocalRef = (ctx: CheckContext, expr: Node, local: Local): boolean => {
 // warning nobody can act on is worse than no warning.
 
 /** The builtins that hand back freshly allocated memory by plain identifier. */
-const perfIsReadBuiltin = (name: string): boolean => name === "readFileSync" || name === "readFileBytesSync"
+const perfIsReadBuiltin = (name: string): boolean =>
+  name === "readFileSync" ||
+  name === "readFileBytesSync" ||
+  name === "readBytesSync";
 
 /**
  * `expr` allocates from the arena in a way the checker can see for itself: a
@@ -3920,10 +4446,18 @@ const perfIsReadBuiltin = (name: string): boolean => name === "readFileSync" || 
  * un-actionable kind of warning. A string literal is not counted either — it
  * is constant data, not an allocation.
  */
-const perfAllocatesVisibly = (ctx: CheckContext, expr: Node, inLoop: boolean): boolean => {
-  const e = unwrapPerfParens(expr)
-  if (e.kind === NodeKind.New || e.kind === NodeKind.Object || e.kind === NodeKind.Array) {
-    return true
+const perfAllocatesVisibly = (
+  ctx: CheckContext,
+  expr: Node,
+  inLoop: boolean,
+): boolean => {
+  const e = unwrapPerfParens(expr);
+  if (
+    e.kind === NodeKind.New ||
+    e.kind === NodeKind.Object ||
+    e.kind === NodeKind.Array
+  ) {
+    return true;
   }
   // A template *with a hole* builds a new string; one without is a literal and
   // allocates nothing. The parser gives both `NodeKind.Template`, where stage0's
@@ -3932,20 +4466,28 @@ const perfAllocatesVisibly = (ctx: CheckContext, expr: Node, inLoop: boolean): b
   if (e.kind === NodeKind.Template) {
     for (const part of e.children) {
       if (part.kind !== NodeKind.TemplateText) {
-        return true
+        return true;
       }
     }
-    return false
+    return false;
   }
   if (e.kind === NodeKind.Call) {
     if (isResultConstructorCall(ctx.program, ctx.table, e)) {
-      return inLoop && !ctx.table.resultByValue(ctx.program.nodeTypes[e.id])
+      return inLoop && !ctx.table.resultByValue(ctx.program.nodeTypes[e.id]);
     }
-    const callee = unwrapPerfParens(e.children[0])
-    return callee.kind === NodeKind.Ident && perfIsReadBuiltin(callee.text) && !ctx.sigs.has(callee.text)
+    const callee = unwrapPerfParens(e.children[0]);
+    return (
+      callee.kind === NodeKind.Ident &&
+      perfIsReadBuiltin(callee.text) &&
+      !ctx.sigs.has(callee.text)
+    );
   }
-  return e.kind === NodeKind.Binary && e.text === "+" && ctx.program.nodeTypes[e.id] === T_STRING
-}
+  return (
+    e.kind === NodeKind.Binary &&
+    e.text === "+" &&
+    ctx.program.nodeTypes[e.id] === T_STRING
+  );
+};
 
 /**
  * A type that is a pointer at run time, and so names memory somebody has to
@@ -3954,7 +4496,9 @@ const perfAllocatesVisibly = (ctx: CheckContext, expr: Node, inLoop: boolean): b
  * borderline type as a pointer only ever means one warning fewer.
  */
 const perfIsPointerType = (ctx: CheckContext, type: i32): boolean =>
-  ctx.table.isPointer(type) || ctx.table.isNullable(type) || ctx.table.isResult(type)
+  ctx.table.isPointer(type) ||
+  ctx.table.isNullable(type) ||
+  ctx.table.isResult(type);
 
 /**
  * A use of `local` that can let the value it holds outlive the statement it
@@ -3964,54 +4508,69 @@ const perfIsPointerType = (ctx: CheckContext, type: i32): boolean =>
  * element read or write through it, `.length`, a `for...of` source — consumes
  * the value where it stands and cannot keep it.
  */
-const perfCapturesLocal = (ctx: CheckContext, node: Node, local: Local): boolean => {
+const perfCapturesLocal = (
+  ctx: CheckContext,
+  node: Node,
+  local: Local,
+): boolean => {
   if (node.kind === NodeKind.Call) {
     for (const arg of node.children[1].children) {
       if (perfMayYieldLocal(ctx, arg, local)) {
-        return true
+        return true;
       }
     }
-    return perfReceiverMayBeKept(ctx, node.children[0], local)
+    return perfReceiverMayBeKept(ctx, node.children[0], local);
   }
   // A constructor keeps what it is handed as readily as a call does: `head =
   // new Node(i, head)` stores the old list in the new node.
   if (node.kind === NodeKind.New) {
     for (const arg of node.children[2].children) {
       if (perfMayYieldLocal(ctx, arg, local)) {
-        return true
+        return true;
       }
     }
-    return false
+    return false;
   }
   if (node.kind === NodeKind.Array) {
     for (const element of node.children) {
       if (perfMayYieldLocal(ctx, element, local)) {
-        return true
+        return true;
       }
     }
-    return false
+    return false;
   }
   if (node.kind === NodeKind.Return || node.kind === NodeKind.Property) {
-    return perfMayYieldLocal(ctx, node.children[0], local)
+    return perfMayYieldLocal(ctx, node.children[0], local);
   }
   if (node.kind === NodeKind.VarDecl) {
-    return perfMayYieldLocal(ctx, node.children[2], local)
+    return perfMayYieldLocal(ctx, node.children[2], local);
   }
-  return node.kind === NodeKind.Binary && node.text === "=" && perfMayYieldLocal(ctx, node.children[1], local)
-}
+  return (
+    node.kind === NodeKind.Binary &&
+    node.text === "=" &&
+    perfMayYieldLocal(ctx, node.children[1], local)
+  );
+};
 
 /**
  * Whether `expr` may evaluate to the value `local` holds: the local itself, or
  * a conditional with it in either arm, so that `ks.push(i > 1 ? s : "z")`
  * counts as keeping `s`.
  */
-const perfMayYieldLocal = (ctx: CheckContext, expr: Node, local: Local): boolean => {
-  const e = unwrapPerfParens(expr)
+const perfMayYieldLocal = (
+  ctx: CheckContext,
+  expr: Node,
+  local: Local,
+): boolean => {
+  const e = unwrapPerfParens(expr);
   if (e.kind === NodeKind.Conditional) {
-    return perfMayYieldLocal(ctx, e.children[1], local) || perfMayYieldLocal(ctx, e.children[2], local)
+    return (
+      perfMayYieldLocal(ctx, e.children[1], local) ||
+      perfMayYieldLocal(ctx, e.children[2], local)
+    );
   }
-  return isLocalRef(ctx, e, local)
-}
+  return isLocalRef(ctx, e, local);
+};
 
 /**
  * A method called on `local` may keep its receiver, as `cur.attach(reg)` does
@@ -4021,13 +4580,21 @@ const perfMayYieldLocal = (ctx: CheckContext, expr: Node, local: Local): boolean
  * `unwrapOr`, `expect`, `orReturn`): each hands back a flag or the payload,
  * never the `Result` itself.
  */
-const perfReceiverMayBeKept = (ctx: CheckContext, callee: Node, local: Local): boolean => {
-  const c = unwrapPerfParens(callee)
+const perfReceiverMayBeKept = (
+  ctx: CheckContext,
+  callee: Node,
+  local: Local,
+): boolean => {
+  const c = unwrapPerfParens(callee);
   if (c.kind !== NodeKind.Member || !isLocalRef(ctx, c.children[0], local)) {
-    return false
+    return false;
   }
-  return local.type !== T_STRING && !ctx.table.isArray(local.type) && !ctx.table.isResult(local.type)
-}
+  return (
+    local.type !== T_STRING &&
+    !ctx.table.isArray(local.type) &&
+    !ctx.table.isResult(local.type)
+  );
+};
 
 /**
  * Whether the value `local` holds *when `expr` runs* may already be reachable
@@ -4045,35 +4612,39 @@ const perfReceiverMayBeKept = (ctx: CheckContext, callee: Node, local: Local): b
  * behind it. Outside one, only a capture that finishes before the assignment
  * starts can have taken a value the assignment is about to drop.
  */
-const perfHeldValueMayBeReachable = (walk: PerfWalk, expr: Node, local: Local): boolean => {
+const perfHeldValueMayBeReachable = (
+  walk: PerfWalk,
+  expr: Node,
+  local: Local,
+): boolean => {
   // The assignment's own right-hand side runs before the store, so a capture
   // there keeps the old value wherever the assignment stands: `head = new
   // Node(1, head)` hands it to the node that replaces it.
   if (perfScanForCapture(walk.ctx, expr.children[1], local, true, 0)) {
-    return true
+    return true;
   }
-  const inLoop = walk.loops.length > 0
-  const root = inLoop ? walk.loops[0] : walk.body
-  return perfScanForCapture(walk.ctx, root, local, inLoop, expr.start)
-}
+  const inLoop = walk.loops.length > 0;
+  const root = inLoop ? walk.loops[0] : walk.body;
+  return perfScanForCapture(walk.ctx, root, local, inLoop, expr.start);
+};
 
 const perfScanForCapture = (
   ctx: CheckContext,
   node: Node,
   local: Local,
   inLoop: boolean,
-  before: i32
+  before: i32,
 ): boolean => {
   if ((inLoop || node.end <= before) && perfCapturesLocal(ctx, node, local)) {
-    return true
+    return true;
   }
   for (const child of node.children) {
     if (perfScanForCapture(ctx, child, local, inLoop, before)) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /**
  * The local `expr` assigns, when it is one the two dropped-allocation rules
@@ -4081,17 +4652,23 @@ const perfScanForCapture = (
  * given a value the checker can see allocating. `null` for anything else.
  */
 const perfDroppingTarget = (walk: PerfWalk, expr: Node): Local | null => {
-  const left = expr.children[0]
+  const left = expr.children[0];
   if (left.kind !== NodeKind.Ident) {
-    return null
+    return null;
   }
-  const ctx = walk.ctx
-  const target = ctx.program.nodeLocals[left.id]
-  if (target === null || target.storage === STORAGE_PARAM || !perfIsPointerType(ctx, target.type)) {
-    return null
+  const ctx = walk.ctx;
+  const target = ctx.program.nodeLocals[left.id];
+  if (
+    target === null ||
+    target.storage === STORAGE_PARAM ||
+    !perfIsPointerType(ctx, target.type)
+  ) {
+    return null;
   }
-  return perfAllocatesVisibly(ctx, expr.children[1], walk.loops.length > 0) ? target : null
-}
+  return perfAllocatesVisibly(ctx, expr.children[1], walk.loops.length > 0)
+    ? target
+    : null;
+};
 
 /**
  * `s = <an allocation>` where `s` is a local that was declared holding one
@@ -4100,15 +4677,18 @@ const perfDroppingTarget = (walk: PerfWalk, expr: Node): Local | null => {
  * warning. The guards are stage0's, in the same order.
  */
 const isArenaReassignment = (walk: PerfWalk, expr: Node): boolean => {
-  const target = perfDroppingTarget(walk, expr)
+  const target = perfDroppingTarget(walk, expr);
   if (target === null || perfIsPointerType(walk.ctx, walk.sig.returnType)) {
-    return false
+    return false;
   }
-  if (isQuadraticAccumulation(walk, expr) || !walk.declaredHoldingAllocation(target)) {
-    return false
+  if (
+    isQuadraticAccumulation(walk, expr) ||
+    !walk.declaredHoldingAllocation(target)
+  ) {
+    return false;
   }
-  return !perfHeldValueMayBeReachable(walk, expr, target)
-}
+  return !perfHeldValueMayBeReachable(walk, expr, target);
+};
 
 /**
  * Walk a loop's body with `walk.passAssignments` set to the assignments that
@@ -4120,10 +4700,10 @@ const isArenaReassignment = (walk: PerfWalk, expr: Node): boolean => {
  * the body is done.
  */
 const walkLoopBody = (walk: PerfWalk, body: Node, once: boolean): void => {
-  const enclosing = walk.passAssignments
-  const assignments: Node[] = []
-  let loops = !once
-  const statements: Node[] = []
+  const enclosing = walk.passAssignments;
+  const assignments: Node[] = [];
+  let loops = !once;
+  const statements: Node[] = [];
   if (body.kind === NodeKind.Block) {
     for (const statement of body.children) {
       if (
@@ -4132,26 +4712,26 @@ const walkLoopBody = (walk: PerfWalk, body: Node, once: boolean): void => {
         statement.kind === NodeKind.Throw ||
         (statement.kind === NodeKind.Continue && statement.text !== "")
       ) {
-        loops = false
+        loops = false;
       }
-      statements.push(statement)
+      statements.push(statement);
     }
   } else {
-    statements.push(body)
+    statements.push(body);
   }
   for (const statement of statements) {
     if (!loops || statement.kind !== NodeKind.ExprStmt) {
-      continue
+      continue;
     }
-    const expr = unwrapPerfParens(statement.children[0])
+    const expr = unwrapPerfParens(statement.children[0]);
     if (expr.kind === NodeKind.Binary && expr.text === "=") {
-      assignments.push(expr)
+      assignments.push(expr);
     }
   }
-  walk.passAssignments = assignments
-  walkPerformance(walk, body)
-  walk.passAssignments = enclosing
-}
+  walk.passAssignments = assignments;
+  walkPerformance(walk, body);
+  walk.passAssignments = enclosing;
+};
 
 /**
  * `x = <an allocation>` on every pass of a loop, where `x` is a local declared
@@ -4170,44 +4750,47 @@ const walkLoopBody = (walk: PerfWalk, body: Node, once: boolean): void => {
  */
 const checkPassDrop = (walk: PerfWalk, expr: Node): void => {
   if (walk.loops.length === 0 || !walk.isPassAssignment(expr)) {
-    return
+    return;
   }
-  const target = perfDroppingTarget(walk, expr)
+  const target = perfDroppingTarget(walk, expr);
   if (target === null || walk.depthOf(target) >= walk.loops.length) {
-    return
+    return;
   }
-  if (isQuadraticAccumulation(walk, expr) || perfHeldValueMayBeReachable(walk, expr, target)) {
-    return
+  if (
+    isQuadraticAccumulation(walk, expr) ||
+    perfHeldValueMayBeReachable(walk, expr, target)
+  ) {
+    return;
   }
-  const ctx = walk.ctx
-  const left = expr.children[0]
+  const ctx = walk.ctx;
+  const left = expr.children[0];
   ctx.performance(
     left,
     `\`${target.name}\` is given a new allocation on every pass of this loop and drops the one the pass before ` +
       "gave it: nothing can reach that value again and nothing frees it while the loop runs, so memory grows with " +
       `every pass. Declare \`${target.name}\` with \`const\` inside the loop when only its pass reads it, or keep ` +
-      "what the last pass needs as numbers and build the value once after the loop"
-  )
-}
+      "what the last pass needs as numbers and build the value once after the loop",
+  );
+};
 
 /**
  * The NL9003 report for an assignment `isArenaReassignment` found. Reported on
  * the target, because the assignment is the thing to change.
  */
 const reportArenaReassignment = (walk: PerfWalk, expr: Node): void => {
-  const left = expr.children[0]
-  const target = walk.ctx.program.nodeLocals[left.id]
+  const left = expr.children[0];
+  const target = walk.ctx.program.nodeLocals[left.id];
   if (target === null) {
-    return
+    return;
   }
   walk.ctx.performance(
     left,
     `\`${target.name}\` already holds an allocation and this one drops it: nothing can reach the old value from ` +
       "here and nothing frees it, and assigning a local is also what stops this function from releasing its arena " +
       "memory at all, so both allocations live until the program exits. Give each value its own `const`, or " +
-      "bracket the body in a block that opens with `using a = arena()`"
-  )
-}
+      "bracket the body in a block that opens with `using a = arena()`",
+  );
+};
 
 // ---- Arithmetic that provably goes wrong (the overflow rules) --------------------
 //
@@ -4233,16 +4816,16 @@ const reportArenaReassignment = (walk: PerfWalk, expr: Node): void => {
  * 2^52, which is also the largest power of two either compiler can *write*: a
  * literal past 2^53 cannot be spelled exactly.
  */
-const FOLD_LIMIT: i64 = 2147483648
-const FOLD_SUM_LIMIT: i64 = 4503599627370496
+const FOLD_LIMIT: i64 = 2147483648;
+const FOLD_SUM_LIMIT: i64 = 4503599627370496;
 
 /**
  * The range the rule reports against. Only `i32` is ever reported: the fold
  * bounds above keep every value it carries well inside `i64`, so an `i64`
  * constant it can evaluate is an `i64` constant that fits.
  */
-const I32_MIN: i64 = -2147483648
-const I32_MAX: i64 = 2147483647
+const I32_MIN: i64 = -2147483648;
+const I32_MAX: i64 = 2147483647;
 
 /**
  * A folded constant, or the absence of one. Stage0 answers `bigint |
@@ -4250,18 +4833,18 @@ const I32_MAX: i64 = 2147483647
  * together.
  */
 class PerfConst {
-  ok: boolean
-  value: i64
+  ok: boolean;
+  value: i64;
 
   constructor(ok: boolean, value: i64) {
-    this.ok = ok
-    this.value = value
+    this.ok = ok;
+    this.value = value;
   }
 }
 
-const perfNoConst = (): PerfConst => new PerfConst(false, 0)
+const perfNoConst = (): PerfConst => new PerfConst(false, 0);
 
-const perfMagnitude = (value: i64): i64 => (value < 0 ? -value : value)
+const perfMagnitude = (value: i64): i64 => (value < 0 ? -value : value);
 
 /**
  * The exact value of a constant integer expression, or "not a constant". Only
@@ -4275,53 +4858,59 @@ const perfMagnitude = (value: i64): i64 => (value < 0 ? -value : value)
  * what is left for a warning is the arithmetic inside a function body.
  */
 const perfConstantInt = (expr: Node): PerfConst => {
-  const e = unwrapPerfParens(expr)
+  const e = unwrapPerfParens(expr);
   if (e.kind === NodeKind.Number) {
     if (!isNonNegativeInteger(e.text)) {
-      return perfNoConst()
+      return perfNoConst();
     }
-    const value = parseIntegerLiteral(e.text)
-    return value > FOLD_LIMIT ? perfNoConst() : new PerfConst(true, value)
+    const value = parseIntegerLiteral(e.text);
+    return value > FOLD_LIMIT ? perfNoConst() : new PerfConst(true, value);
   }
   if (e.kind === NodeKind.Unary && e.text === "-" && e.flags === FLAG_PREFIX) {
-    const operand = perfConstantInt(e.children[0])
-    return operand.ok ? new PerfConst(true, -operand.value) : perfNoConst()
+    const operand = perfConstantInt(e.children[0]);
+    return operand.ok ? new PerfConst(true, -operand.value) : perfNoConst();
   }
   if (e.kind !== NodeKind.Binary) {
-    return perfNoConst()
+    return perfNoConst();
   }
-  const left = perfConstantInt(e.children[0])
-  const right = perfConstantInt(e.children[1])
+  const left = perfConstantInt(e.children[0]);
+  const right = perfConstantInt(e.children[1]);
   if (!left.ok || !right.ok) {
-    return perfNoConst()
+    return perfNoConst();
   }
   if (e.text === "*") {
-    if (perfMagnitude(left.value) > FOLD_LIMIT || perfMagnitude(right.value) > FOLD_LIMIT) {
-      return perfNoConst()
+    if (
+      perfMagnitude(left.value) > FOLD_LIMIT ||
+      perfMagnitude(right.value) > FOLD_LIMIT
+    ) {
+      return perfNoConst();
     }
-    return new PerfConst(true, left.value * right.value)
+    return new PerfConst(true, left.value * right.value);
   }
-  if (perfMagnitude(left.value) > FOLD_SUM_LIMIT || perfMagnitude(right.value) > FOLD_SUM_LIMIT) {
-    return perfNoConst()
+  if (
+    perfMagnitude(left.value) > FOLD_SUM_LIMIT ||
+    perfMagnitude(right.value) > FOLD_SUM_LIMIT
+  ) {
+    return perfNoConst();
   }
   if (e.text === "+") {
-    return new PerfConst(true, left.value + right.value)
+    return new PerfConst(true, left.value + right.value);
   }
   if (e.text === "-") {
-    return new PerfConst(true, left.value - right.value)
+    return new PerfConst(true, left.value - right.value);
   }
-  return perfNoConst()
-}
+  return perfNoConst();
+};
 
 /** `expr` is a constant of a signed type whose value does not fit that type. */
 const perfOverflowsItsType = (ctx: CheckContext, expr: Node): boolean => {
-  const e = unwrapPerfParens(expr)
+  const e = unwrapPerfParens(expr);
   if (ctx.program.nodeTypes[e.id] !== T_I32) {
-    return false
+    return false;
   }
-  const folded = perfConstantInt(e)
-  return folded.ok && (folded.value < I32_MIN || folded.value > I32_MAX)
-}
+  const folded = perfConstantInt(e);
+  return folded.ok && (folded.value < I32_MIN || folded.value > I32_MAX);
+};
 
 /**
  * A constant `+`, `-` or `*` whose value does not fit the signed type it is
@@ -4332,26 +4921,29 @@ const perfOverflowsItsType = (ctx: CheckContext, expr: Node): boolean => {
  */
 const checkConstantOverflow = (walk: PerfWalk, expr: Node): void => {
   if (expr.text !== "+" && expr.text !== "-" && expr.text !== "*") {
-    return
+    return;
   }
-  const ctx = walk.ctx
+  const ctx = walk.ctx;
   if (ctx.program.nodeTypes[expr.id] !== T_I32) {
-    return
+    return;
   }
-  const folded = perfConstantInt(expr)
+  const folded = perfConstantInt(expr);
   if (!folded.ok || (folded.value >= I32_MIN && folded.value <= I32_MAX)) {
-    return
+    return;
   }
-  if (perfOverflowsItsType(ctx, expr.children[0]) || perfOverflowsItsType(ctx, expr.children[1])) {
-    return
+  if (
+    perfOverflowsItsType(ctx, expr.children[0]) ||
+    perfOverflowsItsType(ctx, expr.children[1])
+  ) {
+    return;
   }
   ctx.performance(
     expr,
     `this computes with overflow: the result ${folded.value} does not fit in i32 (the range is ${I32_MIN} to ` +
       `${I32_MAX}), and signed overflow panics when it runs rather than wrapping: widen the operands with ` +
-      `\`toI64\` first, or call \`wrappingAdd\`, \`wrappingSub\` or \`wrappingMul\` from \`nish:unsafe\` for two's-complement arithmetic`
-  )
-}
+      `\`toI64\` first, or call \`wrappingAdd\`, \`wrappingSub\` or \`wrappingMul\` from \`nish:unsafe\` for two's-complement arithmetic`,
+  );
+};
 
 /**
  * `toI64(a * b)` and `toF64(a * b)` on `i32` operands: the multiplication is
@@ -4369,32 +4961,35 @@ const checkConstantOverflow = (walk: PerfWalk, expr: Node): void => {
  * declares one is left alone: the call is not a conversion at all there.
  */
 const checkWideningConversion = (walk: PerfWalk, call: Node): void => {
-  const callee = unwrapPerfParens(call.children[0])
-  if (callee.kind !== NodeKind.Ident || (callee.text !== "toI64" && callee.text !== "toF64")) {
-    return
+  const callee = unwrapPerfParens(call.children[0]);
+  if (
+    callee.kind !== NodeKind.Ident ||
+    (callee.text !== "toI64" && callee.text !== "toF64")
+  ) {
+    return;
   }
-  const args = call.children[1]
+  const args = call.children[1];
   if (args.children.length !== 1) {
-    return
+    return;
   }
-  const ctx = walk.ctx
+  const ctx = walk.ctx;
   if (ctx.sigs.has(callee.text)) {
-    return
+    return;
   }
-  const arg = unwrapPerfParens(args.children[0])
+  const arg = unwrapPerfParens(args.children[0]);
   if (arg.kind !== NodeKind.Binary || arg.text !== "*") {
-    return
+    return;
   }
   if (ctx.program.nodeTypes[arg.id] !== T_I32) {
-    return
+    return;
   }
   ctx.performance(
     arg,
     `this \`${arg.text}\` is computed in i32 and can overflow it before \`${callee.text}\` widens the result, ` +
       "so the conversion never sees the product the line was written for: convert the operands first, as " +
-      `\`${callee.text}(a) ${arg.text} ${callee.text}(b)\``
-  )
-}
+      `\`${callee.text}(a) ${arg.text} ${callee.text}(b)\``,
+  );
+};
 
 /**
  * A shift by a literal count at or beyond the operand's width. The count is
@@ -4404,41 +4999,41 @@ const checkWideningConversion = (walk: PerfWalk, call: Node): void => {
  */
 const checkShiftCount = (walk: PerfWalk, expr: Node): void => {
   if (expr.text !== "<<" && expr.text !== ">>" && expr.text !== ">>>") {
-    return
+    return;
   }
-  const ctx = walk.ctx
-  const bits = intBits(ctx.program.nodeTypes[expr.id])
+  const ctx = walk.ctx;
+  const bits = intBits(ctx.program.nodeTypes[expr.id]);
   if (bits === 0) {
-    return
+    return;
   }
-  const count = perfConstantInt(expr.children[1])
-  const width = toI64(bits)
+  const count = perfConstantInt(expr.children[1]);
+  const width = toI64(bits);
   if (!count.ok || count.value < 0 || count.value < width) {
-    return
+    return;
   }
   ctx.performance(
     expr.children[1],
     `the shift count ${count.value} is at or beyond the ${bits} bits of the operand, so it is masked to ` +
       `${count.value % width} and this shifts by that instead: mask the count yourself if that is intended, or ` +
-      `shift a wider value — \`${expr.text}\` never shifts a value out of existence here`
-  )
-}
+      `shift a wider value — \`${expr.text}\` never shifts a value out of existence here`,
+  );
+};
 
 /** The first place a module names `Map` and `Set`, in a type or after `new` (WP32). */
 class CollectionNames {
-  map: Node | null
-  set: Node | null
+  map: Node | null;
+  set: Node | null;
 
   constructor() {
-    this.map = null
-    this.set = null
+    this.map = null;
+    this.set = null;
   }
 
   note(name: string, at: Node): void {
     if (name === "Map" && this.map === null) {
-      this.map = at
+      this.map = at;
     } else if (name === "Set" && this.set === null) {
-      this.set = at
+      this.set = at;
     }
   }
 }
@@ -4450,15 +5045,15 @@ const hasSortCall = (node: Node): boolean => {
     node.children[0].kind === NodeKind.Member &&
     node.children[0].text === "sort"
   ) {
-    return true
+    return true;
   }
   for (const child of node.children) {
     if (hasSortCall(child)) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /** Whether `text` holds the name of any `nish/array` method, the cheap test before `scanArrayMethodCalls`. */
 const mentionsArrayMethod = (text: string): boolean =>
@@ -4468,20 +5063,23 @@ const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("every") >= 0 ||
   text.indexOf("findIndex") >= 0 ||
   text.indexOf("forEach") >= 0 ||
-  text.indexOf("slice") >= 0
+  text.indexOf("slice") >= 0;
 
 /** The names of the `.map(...)`-like calls under `node` that `std/array.ts` answers (`importArrayMethods`). */
 const scanArrayMethodCalls = (node: Node, names: StringSet): void => {
-  if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
-    const name = node.children[0].text
+  if (
+    node.kind === NodeKind.Call &&
+    node.children[0].kind === NodeKind.Member
+  ) {
+    const name = node.children[0].text;
     if (arrayMethodTemplateCount(name) > 0) {
-      names.add(name)
+      names.add(name);
     }
   }
   for (const child of node.children) {
-    scanArrayMethodCalls(child, names)
+    scanArrayMethodCalls(child, names);
   }
-}
+};
 
 /**
  * The `Math` calls under `node` that `std/math.ts` answers, in source order
@@ -4497,30 +5095,39 @@ const scanMathCalls = (
   calls: Node[],
   rems: Node[] | null,
   bits: Node[] | null,
-  parses: Node[] | null
+  parses: Node[] | null,
 ): void => {
-  if (rems !== null && node.kind === NodeKind.Binary && (node.text === "%" || node.text === "%=")) {
-    rems.push(node)
+  if (
+    rems !== null &&
+    node.kind === NodeKind.Binary &&
+    (node.text === "%" || node.text === "%=")
+  ) {
+    rems.push(node);
   }
   if (
     bits !== null &&
     node.kind === NodeKind.Call &&
     node.children[0].kind === NodeKind.Ident &&
-    (node.children[0].text === "f64ToBits" || node.children[0].text === "f32ToBits")
+    (node.children[0].text === "f64ToBits" ||
+      node.children[0].text === "f32ToBits")
   ) {
-    bits.push(node)
+    bits.push(node);
   }
   if (
     parses !== null &&
     node.kind === NodeKind.Call &&
     node.children[0].kind === NodeKind.Ident &&
-    (node.children[0].text === "Number" || node.children[0].text === "parseFloat")
+    (node.children[0].text === "Number" ||
+      node.children[0].text === "parseFloat")
   ) {
-    parses.push(node)
+    parses.push(node);
   }
-  if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
-    const callee = node.children[0]
-    const name = callee.text
+  if (
+    node.kind === NodeKind.Call &&
+    node.children[0].kind === NodeKind.Member
+  ) {
+    const callee = node.children[0];
+    const name = callee.text;
     if (
       callee.children[0].kind === NodeKind.Ident &&
       callee.children[0].text === "Math" &&
@@ -4528,15 +5135,19 @@ const scanMathCalls = (
         name === "tan" ||
         name === "hypot" ||
         (rems !== null &&
-          (name === "sin" || name === "cos" || name === "exp" || name === "log" || name === "pow")))
+          (name === "sin" ||
+            name === "cos" ||
+            name === "exp" ||
+            name === "log" ||
+            name === "pow")))
     ) {
-      calls.push(node)
+      calls.push(node);
     }
   }
   for (const child of node.children) {
-    scanMathCalls(child, calls, rems, bits, parses)
+    scanMathCalls(child, calls, rems, bits, parses);
   }
-}
+};
 
 /**
  * Bare `Failure` is `Failure<FailureCode>` (WP67 P8): each `Failure` written
@@ -4544,22 +5155,24 @@ const scanMathCalls = (
  * position a type is resolved in reads the default with no case of its own.
  */
 const defaultFailureCode = (program: CheckedProgram, node: Node): void => {
-  const code = program.failureCodeLocal
+  const code = program.failureCodeLocal;
   if (
     node.kind === NodeKind.TypeRef &&
     node.text === "Failure" &&
     node.children.length > 0 &&
     node.children[0].children.length === 0
   ) {
-    const empty: Node[] = []
-    const args = program.newNode(NodeKind.List, node.end, node.end, "", empty)
-    node.children[0].children.push(program.newNode(NodeKind.TypeRef, node.start, node.end, code, [args]))
-    return
+    const empty: Node[] = [];
+    const args = program.newNode(NodeKind.List, node.end, node.end, "", empty);
+    node.children[0].children.push(
+      program.newNode(NodeKind.TypeRef, node.start, node.end, code, [args]),
+    );
+    return;
   }
   for (const child of node.children) {
-    defaultFailureCode(program, child)
+    defaultFailureCode(program, child);
   }
-}
+};
 
 /** Whether `name` is one of the types `importFailure` binds from `nish/failure`. */
 const isFailureTypeName = (name: string): boolean =>
@@ -4567,7 +5180,7 @@ const isFailureTypeName = (name: string): boolean =>
   name === "Failure" ||
   name === "FailureCode" ||
   name === "FailureField" ||
-  name === "PublicFailure"
+  name === "PublicFailure";
 
 /**
  * Whether `node` names a WP67 type or `FailureCode`'s value, writes
@@ -4582,28 +5195,42 @@ const isFailureTypeName = (name: string): boolean =>
  */
 const usesFailure = (node: Node): boolean => {
   if (node.kind === NodeKind.EnumMember) {
-    return usesFailure(node.children[1])
+    return usesFailure(node.children[1]);
   }
-  if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && isFailureTypeName(node.text)) {
-    return true
+  if (
+    (node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) &&
+    isFailureTypeName(node.text)
+  ) {
+    return true;
   }
-  if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
-    const name = node.children[0].text
-    const count = node.children[1].children.length
+  if (
+    node.kind === NodeKind.Call &&
+    node.children[0].kind === NodeKind.Member
+  ) {
+    const name = node.children[0].text;
+    const count = node.children[1].children.length;
     if ((name === "wrap" || name === "wrapPublic") && count === 2) {
-      return true
+      return true;
     }
     if (name === "context" && (count === 1 || count === 2)) {
-      return true
+      return true;
     }
-    if ((name === "withContext" && count === 2) || (name === "withTime" && count === 0)) {
-      return true
+    if (
+      (name === "withContext" && count === 2) ||
+      (name === "withTime" && count === 0)
+    ) {
+      return true;
     }
     if (name === "hasCode" && count === 1) {
-      return true
+      return true;
     }
-    if ((name === "toLogJson" || name === "toPublic" || name === "toPublicJson") && count === 0) {
-      return true
+    if (
+      (name === "toLogJson" ||
+        name === "toPublic" ||
+        name === "toPublicJson") &&
+      count === 0
+    ) {
+      return true;
     }
   }
   if (
@@ -4614,15 +5241,15 @@ const usesFailure = (node: Node): boolean => {
       node.children[0].text === "errorText") &&
     node.children[1].children.length === 1
   ) {
-    return true
+    return true;
   }
   for (const child of node.children) {
     if (usesFailure(child)) {
-      return true
+      return true;
     }
   }
-  return false
-}
+  return false;
+};
 
 /**
  * Walk `node` for the names of the global collections, and record every
@@ -4640,77 +5267,97 @@ const scanCollectionNames = (
   names: CollectionNames,
   program: CheckedProgram,
   hideMap: boolean,
-  hideSet: boolean
+  hideSet: boolean,
 ): void => {
-  const bound = boundTypeParameters(node)
-  let mapHidden = hideMap
-  let setHidden = hideSet
+  const bound = boundTypeParameters(node);
+  let mapHidden = hideMap;
+  let setHidden = hideSet;
   if (bound !== null) {
     for (const param of bound.children) {
       if (param.kind === NodeKind.Ident && param.text === "Map") {
-        mapHidden = true
+        mapHidden = true;
       } else if (param.kind === NodeKind.Ident && param.text === "Set") {
-        setHidden = true
+        setHidden = true;
       }
     }
   }
-  let name = ""
-  let at: Node | null = null
+  let name = "";
+  let at: Node | null = null;
   if (node.kind === NodeKind.TypeRef) {
-    name = node.text
-    at = node
-  } else if (node.kind === NodeKind.New && node.children[0].kind === NodeKind.Ident) {
-    name = node.children[0].text
-    at = node.children[0]
+    name = node.text;
+    at = node;
+  } else if (
+    node.kind === NodeKind.New &&
+    node.children[0].kind === NodeKind.Ident
+  ) {
+    name = node.children[0].text;
+    at = node.children[0];
   }
-  const hidden = (name === "Map" && mapHidden) || (name === "Set" && setHidden)
+  const hidden = (name === "Map" && mapHidden) || (name === "Set" && setHidden);
   if (at !== null && !hidden) {
-    names.note(name, at)
+    names.note(name, at);
   }
   if (node.kind === NodeKind.VarDecl) {
-    noteAnnotatedNew(node, program, mapHidden, setHidden)
+    noteAnnotatedNew(node, program, mapHidden, setHidden);
   }
   for (const child of node.children) {
-    scanCollectionNames(child, names, program, mapHidden, setHidden)
+    scanCollectionNames(child, names, program, mapHidden, setHidden);
   }
-}
+};
 
 /**
  * The type-parameter list a declaration binds for its own extent — a function
  * in either spelling, a method, a class or an interface — or `null`.
  */
 const boundTypeParameters = (node: Node): Node | null => {
-  let at = -1
-  if (node.kind === NodeKind.FunctionDecl || node.kind === NodeKind.Method || node.kind === NodeKind.Class) {
-    at = 4
+  let at = -1;
+  if (
+    node.kind === NodeKind.FunctionDecl ||
+    node.kind === NodeKind.Method ||
+    node.kind === NodeKind.Class
+  ) {
+    at = 4;
   } else if (node.kind === NodeKind.Interface) {
-    at = 2
+    at = 2;
   }
-  if (at < 0 || node.children.length <= at || node.children[at].kind !== NodeKind.List) {
-    return null
+  if (
+    at < 0 ||
+    node.children.length <= at ||
+    node.children[at].kind !== NodeKind.List
+  ) {
+    return null;
   }
-  return node.children[at]
-}
+  return node.children[at];
+};
 
 /** `const m: Map<K, V> = new Map()`: the `new` names the annotation's class and writes no type arguments. */
-const noteAnnotatedNew = (decl: Node, program: CheckedProgram, hideMap: boolean, hideSet: boolean): void => {
-  const annotation = decl.children[1]
-  const init = decl.children[2]
+const noteAnnotatedNew = (
+  decl: Node,
+  program: CheckedProgram,
+  hideMap: boolean,
+  hideSet: boolean,
+): void => {
+  const annotation = decl.children[1];
+  const init = decl.children[2];
   if (
     annotation.kind !== NodeKind.TypeRef ||
     init.kind !== NodeKind.New ||
     init.children[0].kind !== NodeKind.Ident
   ) {
-    return
+    return;
   }
-  const name = init.children[0].text
-  const global = (name === "Map" && !hideMap) || (name === "Set" && !hideSet)
-  if (!global || annotation.text !== name || init.children[1].children.length > 0) {
-    return
+  const name = init.children[0].text;
+  const global = (name === "Map" && !hideMap) || (name === "Set" && !hideSet);
+  if (
+    !global ||
+    annotation.text !== name ||
+    init.children[1].children.length > 0
+  ) {
+    return;
   }
-  program.newTypeArgumentIds.set(`${init.id}`, program.newTypeArguments.length)
-  program.newTypeArguments.push(annotation.children[0])
-}
+  program.newTypeArgumentIds.set(`${init.id}`, program.newTypeArguments.length);
+  program.newTypeArguments.push(annotation.children[0]);
+};
 
 /**
  * WP33 R1: what the parser read where a declaration was expected, refused
@@ -4725,26 +5372,26 @@ export const refuseTopLevelForm = (ctx: CheckContext, stmt: Node): void => {
     ctx.errorFix(
       stmt,
       "`export { ... }` / `export * from` are not supported; put `export` on the function declaration itself",
-      exportListFix(ctx, stmt)
-    )
+      exportListFix(ctx, stmt),
+    );
   } else if (stmt.kind === NodeKind.ExportAssignment) {
     ctx.errorFix(
       stmt,
       "`export default` / `export =` are not supported; use a named `export function`",
-      exportDefaultFix(ctx, stmt)
-    )
+      exportDefaultFix(ctx, stmt),
+    );
   } else if (isExported(stmt)) {
     ctx.error(
       stmt,
-      `Only functions can be exported for now, plus classes and interfaces (found \`export\` on ${syntaxKindName(stmt.kind)})`
-    )
+      `Only functions can be exported for now, plus classes and interfaces (found \`export\` on ${syntaxKindName(stmt.kind)})`,
+    );
   } else {
     ctx.error(
       stmt,
-      `Only top-level function declarations are supported in Phase 1 (found ${syntaxKindName(stmt.kind)})`
-    )
+      `Only top-level function declarations are supported in Phase 1 (found ${syntaxKindName(stmt.kind)})`,
+    );
   }
-}
+};
 
 /**
  * The fix for `export default f` (NL2129): delete the statement and write
@@ -4755,19 +5402,19 @@ export const refuseTopLevelForm = (ctx: CheckContext, stmt: Node): void => {
  * not find.
  */
 const exportDefaultFix = (ctx: CheckContext, stmt: Node): Edit[] => {
-  const edits: Edit[] = []
-  const value = stmt.children[0]
+  const edits: Edit[] = [];
+  const value = stmt.children[0];
   if (stmt.text !== "default" || value.kind !== NodeKind.Ident) {
-    return edits
+    return edits;
   }
-  const decl = exportableDeclaration(ctx, value.text)
+  const decl = exportableDeclaration(ctx, value.text);
   if (decl === null) {
-    return edits
+    return edits;
   }
-  edits.push(statementDeletion(ctx, stmt))
-  edits.push(ctx.edit(decl.start, decl.start, "export "))
-  return edits
-}
+  edits.push(statementDeletion(ctx, stmt));
+  edits.push(ctx.edit(decl.start, decl.start, "export "));
+  return edits;
+};
 
 /**
  * The fix for `export { f, g }` (NL2128): delete the list and write `export `
@@ -4779,31 +5426,35 @@ const exportDefaultFix = (ctx: CheckContext, stmt: Node): Edit[] => {
  * `nish --fix` refuses a fix whose own edits overlap (`src/fix.ts`).
  */
 const exportListFix = (ctx: CheckContext, stmt: Node): Edit[] => {
-  const none: Edit[] = []
-  const list = stmt.children[0]
+  const none: Edit[] = [];
+  const list = stmt.children[0];
   if (
     stmt.text.length > 0 ||
     (stmt.flags & (FLAG_TYPE_ONLY | FLAG_COMPUTED)) !== 0 ||
     list.kind !== NodeKind.List ||
     list.children.length === 0
   ) {
-    return none
+    return none;
   }
-  const edits: Edit[] = []
+  const edits: Edit[] = [];
   for (const spec of list.children) {
-    const local = spec.children[0]
-    if (local.kind !== NodeKind.Ident || spec.text !== local.text || (spec.flags & FLAG_TYPE_ONLY) !== 0) {
-      return none
+    const local = spec.children[0];
+    if (
+      local.kind !== NodeKind.Ident ||
+      spec.text !== local.text ||
+      (spec.flags & FLAG_TYPE_ONLY) !== 0
+    ) {
+      return none;
     }
-    const decl = exportableDeclaration(ctx, local.text)
+    const decl = exportableDeclaration(ctx, local.text);
     if (decl === null) {
-      return none
+      return none;
     }
-    edits.push(ctx.edit(decl.start, decl.start, "export "))
+    edits.push(ctx.edit(decl.start, decl.start, "export "));
   }
-  edits.push(statementDeletion(ctx, stmt))
-  return edits
-}
+  edits.push(statementDeletion(ctx, stmt));
+  return edits;
+};
 
 /**
  * The one top-level declaration of `name` in this module that `export ` can be
@@ -4813,20 +5464,23 @@ const exportListFix = (ctx: CheckContext, stmt: Node): Edit[] => {
  * declaring nothing else, because `export` on `const f = 1, g = 2` would
  * export `g` too.
  */
-const exportableDeclaration = (ctx: CheckContext, name: string): Node | null => {
-  let found: Node | null = null
-  let count = 0
+const exportableDeclaration = (
+  ctx: CheckContext,
+  name: string,
+): Node | null => {
+  let found: Node | null = null;
+  let count = 0;
   for (const stmt of ctx.program.file.children) {
     if (declaredName(stmt) === name) {
-      found = stmt
-      count = count + 1
+      found = stmt;
+      count = count + 1;
     }
   }
   if (found === null || count !== 1 || isExported(found)) {
-    return null
+    return null;
   }
-  return found
-}
+  return found;
+};
 
 /**
  * The name a top-level declaration binds, or "" for one `exportableDeclaration`
@@ -4835,7 +5489,7 @@ const exportableDeclaration = (ctx: CheckContext, name: string): Node | null => 
  */
 const declaredName = (stmt: Node): string => {
   if (stmt.kind === NodeKind.FunctionDecl && stmt.children.length > 5) {
-    return ""
+    return "";
   }
   if (
     stmt.kind === NodeKind.FunctionDecl ||
@@ -4844,17 +5498,19 @@ const declaredName = (stmt: Node): string => {
     stmt.kind === NodeKind.TypeAlias ||
     stmt.kind === NodeKind.Enum
   ) {
-    return stmt.children[0].kind === NodeKind.Ident ? stmt.children[0].text : ""
+    return stmt.children[0].kind === NodeKind.Ident
+      ? stmt.children[0].text
+      : "";
   }
   if (stmt.kind !== NodeKind.ModuleConst || (stmt.flags & FLAG_CONST) === 0) {
-    return ""
+    return "";
   }
-  const decls = stmt.children[0].children
+  const decls = stmt.children[0].children;
   if (decls.length !== 1 || decls[0].children[0].kind !== NodeKind.Ident) {
-    return ""
+    return "";
   }
-  return decls[0].children[0].text
-}
+  return decls[0].children[0].text;
+};
 
 /**
  * The edit that deletes a top-level statement, with the `;` after it. When the
@@ -4862,35 +5518,44 @@ const declaredName = (stmt: Node): string => {
  * without a blank line where it stood.
  */
 const statementDeletion = (ctx: CheckContext, stmt: Node): Edit => {
-  const text = ctx.source.text
-  const after = skipBlanks(text, stmt.end)
-  const end = after < text.length && text.charCodeAt(after) === 59 ? skipBlanks(text, after + 1) : stmt.end
-  let start = stmt.start
-  while (start > 0 && start <= text.length && isBlank(text.charCodeAt(start - 1))) {
-    start = start - 1
+  const text = ctx.source.text;
+  const after = skipBlanks(text, stmt.end);
+  const end =
+    after < text.length && text.charCodeAt(after) === 59
+      ? skipBlanks(text, after + 1)
+      : stmt.end;
+  let start = stmt.start;
+  while (
+    start > 0 &&
+    start <= text.length &&
+    isBlank(text.charCodeAt(start - 1))
+  ) {
+    start = start - 1;
   }
-  const lineStart = start === 0 || (start <= text.length && text.charCodeAt(start - 1) === 10)
-  const lineEnd = skipBlanks(text, end)
+  const lineStart =
+    start === 0 || (start <= text.length && text.charCodeAt(start - 1) === 10);
+  const lineEnd = skipBlanks(text, end);
   if (lineStart && lineEnd >= text.length) {
-    return ctx.edit(start, text.length, "")
+    return ctx.edit(start, text.length, "");
   }
   if (lineStart && text.charCodeAt(lineEnd) === 10) {
-    return ctx.edit(start, lineEnd + 1, "")
+    return ctx.edit(start, lineEnd + 1, "");
   }
-  return ctx.edit(stmt.start, end, "")
-}
+  return ctx.edit(stmt.start, end, "");
+};
 
 /** The offset of the first byte at or after `at` that is not a space, a tab or a carriage return. */
 export const skipBlanks = (text: string, at: i32): i32 => {
-  let end = at
+  let end = at;
   while (end >= 0 && end < text.length && isBlank(text.charCodeAt(end))) {
-    end = end + 1
+    end = end + 1;
   }
-  return end
-}
+  return end;
+};
 
 /** A space, a tab or a carriage return: what may stand beside a deleted statement on its line. */
-const isBlank = (byte: i32): boolean => byte === 32 || byte === 9 || byte === 13
+const isBlank = (byte: i32): boolean =>
+  byte === 32 || byte === 9 || byte === 13;
 
 /**
  * The `SyntaxKind` TypeScript gives a statement found at the top level, which
@@ -4903,44 +5568,44 @@ const isBlank = (byte: i32): boolean => byte === 32 || byte === 9 || byte === 13
 export const syntaxKindName = (kind: NodeKind): string => {
   switch (kind) {
     case NodeKind.ExprStmt:
-      return "ExpressionStatement"
+      return "ExpressionStatement";
     case NodeKind.If:
-      return "IfStatement"
+      return "IfStatement";
     case NodeKind.While:
-      return "WhileStatement"
+      return "WhileStatement";
     case NodeKind.Do:
-      return "DoStatement"
+      return "DoStatement";
     case NodeKind.For:
-      return "ForStatement"
+      return "ForStatement";
     case NodeKind.ForOf:
-      return "ForOfStatement"
+      return "ForOfStatement";
     case NodeKind.Switch:
-      return "SwitchStatement"
+      return "SwitchStatement";
     case NodeKind.Return:
-      return "ReturnStatement"
+      return "ReturnStatement";
     case NodeKind.Throw:
-      return "ThrowStatement"
+      return "ThrowStatement";
     case NodeKind.Break:
-      return "BreakStatement"
+      return "BreakStatement";
     case NodeKind.Continue:
-      return "ContinueStatement"
+      return "ContinueStatement";
     case NodeKind.Try:
-      return "TryStatement"
+      return "TryStatement";
     case NodeKind.With:
-      return "WithStatement"
+      return "WithStatement";
     case NodeKind.Labeled:
-      return "LabeledStatement"
+      return "LabeledStatement";
     case NodeKind.FunctionDecl:
-      return "FunctionDeclaration"
+      return "FunctionDeclaration";
     case NodeKind.Import:
-      return "ImportDeclaration"
+      return "ImportDeclaration";
     case NodeKind.ImportEquals:
-      return "ImportEqualsDeclaration"
+      return "ImportEqualsDeclaration";
     case NodeKind.NamespaceExport:
-      return "NamespaceExportDeclaration"
+      return "NamespaceExportDeclaration";
     case NodeKind.Empty:
-      return "EmptyStatement"
+      return "EmptyStatement";
     default:
-      return "Statement"
+      return "Statement";
   }
-}
+};
