@@ -3173,9 +3173,10 @@ with `udpRecvFrom`.
   as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
 - *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
   in one call, the stride cut, 19 refusals, the 12 send ones sending nothing
-  and the 7 receive ones taking nothing from a socket with a datagram waiting, the clamp on
-  both calls, a send of 1,100 answering `Ok(1024)`, and a message the kernel
-  refuses first, at a chunk's start and mid-chunk), `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
+  and the 7 receive ones taking nothing from a socket with a datagram
+  waiting, the clamp on both calls, a send of 1,100 answering `Ok(1024)`, and
+  a message the kernel refuses first, at a chunk's start and mid-chunk),
+  `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
   `Err(95)` with nothing sent); `net_udp_batch_dropped`,
   `net_udp_batch_element`, `net_udp_batch_readonly`.
 

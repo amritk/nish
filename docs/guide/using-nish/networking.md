@@ -707,8 +707,8 @@ when the first one failed: `Err(11)` when nothing is waiting, and for a send
 whatever the kernel refused its first message with, such as `Err(97)` for an
 IPv6 address on an IPv4 socket on Linux. A count below `n` is not an error:
 the kernel took what it had room for, or refused the message after the last
-one counted, and the rest are yours to send again. Since the answer is a `Result`, the
-compiler refuses a call whose answer you drop.
+one counted, and the rest are yours to send again. Since the answer is a
+`Result`, the compiler refuses a call whose answer you drop.
 
 Every array is checked before anything is sent: an index array shorter than
 `n`, a message that runs past `buf`, an address that runs past `addrs`, a
