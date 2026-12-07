@@ -5620,7 +5620,7 @@ export const durationCompare = (a: Duration, b: Duration): Result<i32, string> =
     a.microseconds === b.microseconds &&
     a.nanoseconds === b.nanoseconds
   ) {
-    return Ok(0)
+    return Ok(toI32(0))
   }
   if (a.years !== 0 || a.months !== 0 || a.weeks !== 0 || b.years !== 0 || b.months !== 0 || b.weeks !== 0) {
     return Err(temporalRangeText("Duration: comparing years, months or weeks needs a relativeTo date"))
