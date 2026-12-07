@@ -138,7 +138,7 @@
 import { typedArrayElement } from "./annotations"
 import { terminatesControlFlow } from "./builtins"
 import { builtinAnswerTop } from "./members"
-import { parseIntegerLiteral } from "./constants"
+import { isI64MinLiteral, parseIntegerLiteral } from "./constants"
 import {
   ATOM_ABOVE_CONST,
   ATOM_AT_END,
@@ -6581,11 +6581,9 @@ const valueRange = (walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
     if (negated >= toI64(0)) {
       return new Interval(-negated, -negated)
     }
-    // `-9223372036854775808`: its operand, 2^63, reads back wrapped to `i64`'s
-    // minimum, which is the value the minus spells. Any other operand read
-    // below zero is a `u64` past 2^63 or no literal, and proves nothing.
-    if (type === T_I64 && negated === typeMin(T_I64)) {
-      return new Interval(negated, negated)
+    // `-9223372036854775808`, whose operand 2^63 `anyLiteral` cannot read.
+    if (isI64MinLiteral(e, type)) {
+      return new Interval(typeMin(T_I64), typeMin(T_I64))
     }
   }
   const named = constantValue(walk, e)

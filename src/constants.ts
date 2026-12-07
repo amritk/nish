@@ -279,13 +279,24 @@ const literalBits = (text: string): LiteralBits => {
  * round to. `u64` takes every value up to 2^64 - 1 and `i64` every one up to
  * 2^63 - 1, and 2^63 itself only `negated`, where it spells `i64`'s minimum.
  */
-export const wideLiteralFits = (text: string, type: i32, negated: boolean): boolean => {
-  const bits = literalBits(withoutSeparators(text))
+export const wideLiteralFits = (text: string, type: i32, negated: boolean): boolean =>
+  bitsFit(literalBits(withoutSeparators(text)), type, negated)
+
+/**
+ * Whether exactly read digits fit `type` up to 64 bits: `u64` takes every
+ * value it holds, every other type only those below 2^63, and 2^63 itself
+ * only `negated` at `i64`, where it spells the minimum. A narrower type's
+ * own bound is its caller's to check.
+ */
+const bitsFit = (bits: LiteralBits, type: i32, negated: boolean): boolean => {
   if (bits.over) {
     return false
   }
-  return type === T_U64 || bits.value >= toI64(0) || (negated && bits.value === toI64(1) << toI64(63))
+  return type === T_U64 || bits.value >= toI64(0) || (negated && type === T_I64 && isTwoTo63(bits))
 }
+
+/** Whether the digits read 2^63, which wraps to `i64`'s minimum in 64 bits. */
+const isTwoTo63 = (bits: LiteralBits): boolean => !bits.over && bits.value === toI64(1) << toI64(63)
 
 /**
  * Whether a literal is not an integer. A point spells a float whatever
@@ -777,10 +788,7 @@ const literalOf = (
   type: i32,
   bits: LiteralBits
 ): ConstValue => {
-  let fits = !bits.over
-  if (type !== T_U64) {
-    fits = fits && bits.value >= toI64(0)
-  }
+  let fits = bitsFit(bits, type, false)
   if (type === T_U8 || type === T_U16 || type === T_U32) {
     fits = fits && bits.value < toI64(1) << toI64(intBits(type))
   }
@@ -793,7 +801,7 @@ const literalOf = (
 }
 
 /** `-9223372036854775808`: the literal 2^63 under a minus, which only `i64`'s minimum spells. */
-const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
+export const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
   const operand = expr.children[0]
   if (expected !== T_I64 || operand.kind !== NodeKind.Number) {
     return false
@@ -801,8 +809,7 @@ const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
   if (isFractional(operand.text) || hasExponent(operand.text)) {
     return false
   }
-  const bits = literalBits(withoutSeparators(operand.text))
-  return !bits.over && bits.value === toI64(1) << toI64(63)
+  return isTwoTo63(literalBits(withoutSeparators(operand.text)))
 }
 
 const foldIdentifier = (ctx: CheckContext, info: ConstInfo, expr: Node): ConstValue => {
