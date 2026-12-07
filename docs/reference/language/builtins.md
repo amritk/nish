@@ -3148,10 +3148,14 @@ positive errno of the first one: `Err(11)` when the send buffer is full.
 takes up to `n` waiting datagrams without blocking, datagram `i` into
 `buf[i * stride, (i + 1) * stride)`, cut to `stride`, its length into
 `lens[i]` and its sender into `from[i * 18, (i + 1) * 18)`. It answers `Ok`
-with the count taken, or `Err(11)` when none was waiting.
+with the count taken, or `Err(11)` when none was waiting. It passes no
+control buffer, so on a socket bound with `UDP_GRO` (flag 2) one slot can
+hold a coalesced run whose segment size is not reported: read such a socket
+with `udpRecvFrom`.
 
 - *Arguments:* both check every argument before the first system call, in the
-  runtime rather than the compiled code: a negative `n` or `stride`, an index
+  runtime rather than the compiled code: a negative `n` or `stride`, a `stride`
+  of `0` with `n` above `0`, an index
   array shorter than `n`, a message range outside `buf`, an address outside
   `addrs`, a `segs[i]` outside `0..65535`, a `buf` shorter than `n * stride`
   (in 64 bits, so no product wraps) or a `from` shorter than `n * 18` is
@@ -3166,7 +3170,7 @@ with the count taken, or `Err(11)` when none was waiting.
   sent. The answer is a `Result`, so a call standing as a statement is refused
   as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
 - *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
-  in one call, the stride cut, 18 refusals that send and take nothing, the
+  in one call, the stride cut, 19 refusals that send and take nothing, the
   clamp), `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
   `Err(95)` with nothing sent); `net_udp_batch_dropped`,
   `net_udp_batch_element`, `net_udp_batch_readonly`.

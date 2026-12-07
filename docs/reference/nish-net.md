@@ -1437,6 +1437,8 @@ at `from[i * 18]`. On Linux the datagrams come 64 at a time in one `recvmmsg` wi
 `MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
 clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
 receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+On a socket bound with flag 2 (`UDP_GRO`) one slot can hold a coalesced run of datagrams
+whose segment size this call does not report: read such a socket with `udpRecvFrom`.
 
 Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
 is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
@@ -1467,7 +1469,8 @@ the buffer filled, at least `n * stride` bytes.
 
 <scalar-field name="stride" type="i32" required>
 
-each datagram's slot in `buf`, from 0; a longer datagram is cut to it.
+each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
+  above 0 is Err(22).
 
 </scalar-field>
 

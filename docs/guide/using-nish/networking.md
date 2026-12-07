@@ -671,7 +671,9 @@ offset into it, so messages to one peer share its 18 bytes. `segs[i]` above
 does, and `0` sends it as one datagram. `udpRecvBatch` takes whatever is
 waiting, never blocking: datagram `i` lands in its own `stride`-byte slot of
 `buf`, cut to `stride` if it is longer, with its length in `lens[i]` and its
-sender at `from[i * 18]`.
+sender at `from[i * 18]`. On a socket bound with flag 2 (`UDP_GRO`) one slot
+can hold several datagrams the kernel joined, with no word of their size, so
+read such a socket with `udpRecvFrom`, which reports it.
 
 ```ts
 import { netAddress, udpBind, udpRecvBatch, udpSendBatch } from "nish:net"
@@ -708,7 +710,8 @@ compiler refuses a call whose answer you drop.
 
 Every array is checked before anything is sent: an index array shorter than
 `n`, a message that runs past `buf`, an address that runs past `addrs`, a
-segment size above 65,535, or a `buf` too small for `n` slots of `stride` is
+segment size above 65,535, a `stride` of `0`, or a `buf` too small for `n`
+slots of `stride` is
 `Err(22)`, and nothing goes. A larger `n` than 1,024 is cut to 1,024, which the
 count shows. On macOS each message is its own `sendmsg` or `recvmsg`, and any
 segment size above `0` is `Err(95)`, again before anything is sent.

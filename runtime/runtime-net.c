@@ -2254,10 +2254,12 @@ int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array 
    sender's 18 bytes at `from[i * 18]`. Linux takes a chunk in one
    `recvmmsg(MSG_DONTWAIT)`, Darwin each in a `recvmsg`; either stops at the
    first short chunk or empty queue. The count taken, -11 when none was
-   waiting, or the negative errno of the first receive. */
+   waiting, or the negative errno of the first receive. No control buffer is
+   passed, so on a `UDP_GRO` socket a slot can hold a coalesced run whose
+   segment size is dropped. */
 int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
                             nish_array *from) {
-  if (n < 0 || stride < 0) return -22;
+  if (n < 0 || stride < 0 || (n > 0 && stride == 0)) return -22;
   if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
   if ((uint64_t)n * (uint64_t)stride > buf->len || lens->len < (uint64_t)n ||
       from->len < (uint64_t)n * NISH_ADDR_BYTES)

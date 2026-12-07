@@ -152,6 +152,7 @@ export const main = (): number => {
   console.log(show(udpSendBatch(a, data, two, twoLens, addrs, twoTo, [0, 65536], 2)));
   console.log(show(udpRecvBatch(b, many, stride, -1, got, from)));
   console.log(show(udpRecvBatch(b, many, -1, 2, got, from)));
+  console.log(show(udpRecvBatch(b, many, 0, 2, got, from)));
   console.log(show(udpRecvBatch(b, many, stride, 201, got, from)));
   console.log(show(udpRecvBatch(b, many, 1073741824, 4, got, from)));
   console.log(show(udpRecvBatch(b, many, stride, 2, short, from)));

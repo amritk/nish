@@ -2210,6 +2210,8 @@ declare function udpSendBatch(
  * `MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
  * clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
  * receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+ * On a socket bound with flag 2 (`UDP_GRO`) one slot can hold a coalesced run of datagrams
+ * whose segment size this call does not report: read such a socket with `udpRecvFrom`.
  *
  * Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
  * is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
@@ -2217,7 +2219,8 @@ declare function udpSendBatch(
  *
  * @param fd the UDP socket.
  * @param buf the buffer filled, at least `n * stride` bytes.
- * @param stride each datagram's slot in `buf`, from 0; a longer datagram is cut to it.
+ * @param stride each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
+ *   above 0 is Err(22).
  * @param n the most datagrams taken, from 0; a negative one is Err(22).
  * @param lens at least `n` slots, receiving each datagram's length after the cut.
  * @param from at least `n * 18` bytes, receiving each sender in the 18-byte form.
@@ -3876,6 +3879,8 @@ declare module "nish:net" {
    * `MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
    * clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
    * receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+   * On a socket bound with flag 2 (`UDP_GRO`) one slot can hold a coalesced run of datagrams
+   * whose segment size this call does not report: read such a socket with `udpRecvFrom`.
    *
    * Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
    * is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
@@ -3883,7 +3888,8 @@ declare module "nish:net" {
    *
    * @param fd the UDP socket.
    * @param buf the buffer filled, at least `n * stride` bytes.
-   * @param stride each datagram's slot in `buf`, from 0; a longer datagram is cut to it.
+   * @param stride each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
+   *   above 0 is Err(22).
    * @param n the most datagrams taken, from 0; a negative one is Err(22).
    * @param lens at least `n` slots, receiving each datagram's length after the cut.
    * @param from at least `n * 18` bytes, receiving each sender in the 18-byte form.
