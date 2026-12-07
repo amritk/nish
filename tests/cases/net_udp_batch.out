@@ -1,0 +1,28 @@
+send ok 6
+b 3 1 2
+c 5 7 4
+200 back true in one call true
+empty err 11
+cut ok 1 4 9 6 0
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+nothing sent err 11 err 11
+zero ok 0 ok 0
+clamped err 11
+0
