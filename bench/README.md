@@ -1538,6 +1538,69 @@ trip here is the wakeup of the other CPU: the VM's 40 to 50 µs is far above
 bare metal's, so the absolute figures are this box's, and the savings are the
 loopback TCP stack's work the Unix socket skips.
 
+## udpSendBatch and udpRecvBatch
+
+What do 64 datagrams a call save over one a call on loopback UDP?
+[`udp-batch/udp.ts`](udp-batch/udp.ts) sends `count` datagrams of `size`
+bytes to a receiver of its own on 127.0.0.1 and reads every one back, and
+[`udp-batch/run.mjs`](udp-batch/run.mjs) builds it with `build/nish` and runs
+it. Linux only (`strace`, optional `taskset`).
+
+```bash
+npm run build
+node bench/udp-batch/run.mjs                       # 5 runs of 640,000 datagrams of 64 bytes
+node bench/udp-batch/run.mjs --runs 7 --size 512 --cpu 1
+```
+
+- **The sides.** Both call the shipped `nish:net` builtins. `batch` is one
+  `udpSendBatch` of 64 messages a round, then `udpRecvBatch` calls of up to
+  64 until the round's datagrams are in; `single` is 64 `udpSendTo` calls and
+  64 `udpRecvFrom` calls a round. The rounds, the resend after a short count,
+  the retries and the timing are loops the bench wrote. Both sides send the
+  same bytes from the same buffer to the same address.
+- **Bounded waits.** An Err(11) (-11), or an `Ok(0)`, is retried at most 1,000
+  times in a row; after that the round's missing datagrams count as lost and
+  `run.mjs` prints the run. A receive checks every datagram's length.
+- **The figures.** A send rate is the datagrams sent over the nanoseconds
+  (`monotonicNanos`) spent in the sends; a receive rate is the datagrams read
+  over the time in the receives. A loopback send queues the datagram on the
+  receiver before it returns, so the send time includes the kernel's delivery.
+  Calls per datagram are the builtin calls the program counted, retries
+  included. Each run starts both sides once, the order alternating from run to
+  run; a figure is the median over the runs, with the lowest and highest
+  beside it. The ratio is each run's batch rate over the same run's single
+  rate. Then one more run of each side, 64,000 datagrams, under
+  `strace -f -c` counts the system calls.
+
+Measured at the bench code of this section's own pull request, as its squash
+commit lands it on `main`: 2026-12-07, `node bench/udp-batch/run.mjs --runs 7`,
+640,000 datagrams of 64 bytes, Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs,
+Linux 6.18.44, unpinned. No run lost or cut a datagram.
+
+| side | send (datagrams/s) | receive (datagrams/s) | send calls / datagram | receive calls / datagram |
+| --- | ---: | ---: | ---: | ---: |
+| batch | 1,435,744 (1,084,453 to 1,610,743) | 3,887,504 (3,210,261 to 4,365,492) | 0.0156 | 0.0156 |
+| single | 1,350,258 (985,534 to 1,440,660) | 2,930,920 (2,281,078 to 3,031,196) | 1.0000 | 1.0000 |
+
+Batch over single, per run: send 1.09x (0.79x to 1.47x), receive 1.41x
+(1.10x to 1.71x).
+
+| side | datagrams | sendto | sendmsg | sendmmsg | recvfrom | recvmsg | recvmmsg | system calls / datagram |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| batch | 64000 | 0 | 0 | 1000 | 0 | 0 | 1000 | 0.0313 |
+| single | 64000 | 0 | 64000 | 0 | 0 | 64000 | 0 | 2.0000 |
+
+The batch side makes 1/64 of the system calls (one `sendmmsg` and one
+`recvmmsg` per 64 datagrams against a `sendmsg` and a `recvmsg` each). The
+receive gain is outside the noise on this machine: every run's batch receive
+rate is above the same run's single one (1.10x at the lowest). The send gain is
+not: its median is 1.09x, but the per-run ratio spans 0.79x to 1.47x, so this
+machine cannot tell the two send paths apart. On loopback the kernel's
+delivery to the receiving socket is in the send time, and that work is the
+same per datagram on both sides. The rates are medians of seven runs in a
+shared 4-CPU VM, whose spread (highest less lowest) is 26 to 37 percent of the median; read them as
+this box's.
+
 ## P-256
 
 `p256.ts` times ECDSA over P-256 on the three calls a key's life makes:
