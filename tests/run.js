@@ -52987,6 +52987,9 @@ export const main = (): number => {
   } else if (op === "setgid") {
     const c = createFileSync(at, "held\\n", 0o2600);
     r = c.ok ? 0 : -c.error;
+  } else if (op === "negmode") {
+    const c = createFileSync(at, "held\\n", -1);
+    r = c.ok ? 0 : -c.error;
   }
   if (op === "take") {
     return r >= 0 ? 0 : -r;
@@ -53121,6 +53124,11 @@ export const main = (): number => {
         "createFileSync at setgid 0o2600",
         `${run("setgid", at("rsetgid"))} made ${fs.existsSync(at("rsetgid"))}`,
         "exit 1 setgid -22 made false"
+      )
+      row(
+        "createFileSync at a negative mode",
+        `${run("negmode", at("rnegmode"))} made ${fs.existsSync(at("rnegmode"))}`,
+        "exit 1 negmode -22 made false"
       )
       fs.symlinkSync(path.basename(at("rnowhere")), at("rdangling"))
       row(
