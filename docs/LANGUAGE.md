@@ -519,6 +519,7 @@ takes that type (`src/expressions.ts`, `checkNumericLiteral`;
 | element of an array literal whose own context is a `T[]` | `const bytes: u8[] = [0, 255]` | `u8` |
 | a class field's literal initializer | `b: u8 = 255` | `u8` |
 | argument to a constructor | `new Pixel(255, 0, 0)` | the parameter's type |
+| argument to a method, a `Map`'s `get` or a walk | `p.set(0.25)` with `v: f64`, `m.get(5)` on a `Map<i64, V>` | the parameter's type (`tests/cases/method_arg_literal`) |
 | a field or element assignment target | `p.b = 255`, `bytes[i] = 255` | the field's / element's type |
 | a ternary arm, from the conditional's own context | `const x: f64 = c ? 1.5 : 2.5` | `f64` (`tests/cases/f64_ternary_literal`) |
 
@@ -537,10 +538,13 @@ of type u8, got i32 `` and has to be written `toU8(255)`
 same position in f64 mode); nor is a `Result` payload, so `Ok(3)` for a
 `Result<i32, string>` is refused in f64 mode
 (`tests/cases/reject_res_ok_f64`), as `unwrapOr`'s fallback is
-(`reject_res_unwrap_or_f64`); and nor is a **method's** argument, which is why
-the table says a user *function* and a constructor — `b.get(-1)` on a method
-whose parameter is an `i32` is an f64 in f64 mode
-(`tests/cases/reject_method_arg_literal`).
+(`reject_res_unwrap_or_f64`). A method's argument *is* on it, as a function's
+and a constructor's are: `b.get(-1)` on a method whose parameter is an `i32`
+is an `i32` in f64 mode (`tests/cases/method_arg_literal_f64_mode`), and a
+literal that does not fit the parameter is refused with the words a function's
+call gives, `` Non-integer literal `1.5` where i32 is expected ``
+(`reject_method_arg_fraction`) and `` Literal `300` does not fit in u8 ``
+(`reject_method_arg_u8_range`).
 `xs.push(3)` and `xs.indexOf(3)` are on the list only through a receiver that
 is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a

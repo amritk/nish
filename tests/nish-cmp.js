@@ -1329,6 +1329,9 @@ const loopGuard = byFinding(LOOP_GUARD)
 /** The release-note words of the JSON feed S3 stage, which adds the decimal writers to nish/bytes. */
 const PUT_DECIMAL = "putDecimalI32 and putDecimalI64"
 const putDecimal = byFinding(PUT_DECIMAL)
+/** The release-note words of the stage that adds the f32 accessors to nish/bytes. */
+const BYTES_F32 = "f32 accessors in nish/bytes"
+const bytesF32 = byFinding(BYTES_F32)
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -14297,6 +14300,8 @@ const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors
 
 /** The release-note words of the float-literal-operands stage: a literal beside a float, or in a float binding's arithmetic, is a float. */
 const FLOAT_LITERAL_OPERANDS = "a literal takes a float sibling's or a float binding's type"
+/** The release-note words of the method-argument stage: a method's argument takes its parameter's type as literal context. */
+const METHOD_ARG_LITERAL = "a numeric literal passed to a method takes its parameter's type"
 /** The release-note words of the change that removes `readFileSyncOrNull`. */
 const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
@@ -29311,6 +29316,40 @@ const DECLARED = [
     file: "exit",
     changelog: PATH_BRIDGES,
     why: "a case new in this change: it calls the path bridges (#2888), which the release does not declare, so the release refuses it as an unknown function",
+  },
+  {
+    program: "tests/cases/method_arg_literal.ts",
+    file: "exit",
+    changelog: METHOD_ARG_LITERAL,
+    why: "a case new in this change: a literal passed to a method's f64, f32, i64 or u8 parameter, or as a Map<i64, V> get key, takes the parameter's type, where the seed types it from the number mode and refuses `p.set(0.25)`",
+  },
+  {
+    program: "tests/cases/method_arg_literal_f64_mode.ts",
+    file: "exit",
+    changelog: METHOD_ARG_LITERAL,
+    why: "the old reject_method_arg_literal, now positive: in f64 mode `b.get(-1)` into an i32 parameter takes i32, where the seed types the literal f64 and refuses the argument",
+  },
+  ...bytesF32(
+    "nish/bytes gains getF32LE, getF32BE, setF32LE and setF32BE, each with its window-check message, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings",
+    {
+      "bench/json-feed.ts": ["bytes.ll"],
+      "bench/wp68-decimal.ts": ["bytes.ll"],
+      "tests/link/failure_render_json_quote/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_decimal/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_write_window_proved/main.ts": ["bytes.ll"],
+      "tests/link/std_compress_stream_sweep/main.ts": ["bytes.ll"],
+      "tests/link/std_fetch_cause/main.ts": ["bytes.ll"],
+      "tests/link/std_json_proven_stores/main.ts": ["bytes.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["bytes.ll"],
+      "tests/link/std_postgres_cause/main.ts": ["bytes.ll"],
+      "tests/link/std_release_no_panics/main.ts": ["bytes.ll"],
+    }
+  ),
+  {
+    program: "tests/link/std_bytes/main.ts",
+    file: "exit",
+    changelog: BYTES_F32,
+    why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
   },
 ]
 

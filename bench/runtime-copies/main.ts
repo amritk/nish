@@ -15,6 +15,14 @@
 //   chars         a base64url-shaped encoder: one `String.fromCharCode` per
 //                 output byte, the parts joined with `""`
 //   small-copies  `copyBytes` of 1 to 64 bytes between two arrays
+//   records       64 records of 13 bytes copied by `copyBytes` from a table
+//                 of 256 into a packet of 16 slots: a server writing each
+//                 visible player's record into its tick's packet
+//   records-walk  the same records copied by a loop this bench wrote:
+//                 `copyBytes`'s range check, then a byte at a time with each
+//                 index tested, the shape of `copyBytesWalk`'s forward branch,
+//                 which is what Node runs and what the native `memmove`
+//                 replaces
 //   grow          a `u8[]` grown from empty by `push` to 4096 bytes
 //   checked       an indexed read-modify-write loop, every access checked
 //   json-strings  a `JsonWriter` object of sixteen string members of 24 bytes
@@ -107,6 +115,61 @@ const smallCopies = (src: u8[], dst: u8[], seed: i32, sum: u32): u32 => {
     h = mix(mix(h, toI32(dst[at])), toI32(dst[at + len - 1]))
   }
   return foldAll(h, dst, toI32(dst.length))
+}
+
+/** The bytes in one record of the `records` cases. */
+const RECORD: i32 = 13
+
+/** 256 records of `RECORD` bytes, the table the `records` cases read. */
+const recordTable = (): u8[] => {
+  const out: u8[] = []
+  for (let i: i32 = 0; i < 256 * RECORD; i++) {
+    out.push(toU8((i * 53 + 29) & 255))
+  }
+  return out
+}
+
+/**
+ * `copyBytes` as this bench writes it by hand: the same range check, then
+ * `copyBytesWalk`'s forward branch (`std/bytes.ts`), one byte at a time with
+ * each index tested. `dst` and `src` are never one array here, so the backward
+ * branch is left out.
+ */
+const copyByWalk = (dst: u8[], at: i32, src: u8[], from: i32, count: i32): void => {
+  if (count < 0 || at < 0 || from < 0 || count > toI32(dst.length) - at || count > toI32(src.length) - from) {
+    panic("copyByWalk: the range lies outside an array")
+  }
+  const dstLength: i32 = toI32(dst.length)
+  const srcLength: i32 = toI32(src.length)
+  let d: i32 = at
+  let s: i32 = from
+  let k: i32 = 0
+  while (k < count && d >= 0 && d < dstLength && s >= 0 && s < srcLength) {
+    dst[d] = src[s]
+    d += 1
+    s += 1
+    k += 1
+  }
+}
+
+/**
+ * 64 records copied from `table` into `packet`'s 16 slots, by `copyBytes` or,
+ * with `walk`, by `copyByWalk`. The record read is picked from `seed` so no
+ * offset is a constant; the count always is.
+ */
+const records = (table: u8[], packet: u8[], seed: i32, walk: boolean, sum: u32): u32 => {
+  let h: u32 = sum
+  for (let j: i32 = 0; j < 64; j++) {
+    const from: i32 = ((seed * 31 + j * 17) & 255) * RECORD
+    const at: i32 = (j & 15) * RECORD
+    if (walk) {
+      copyByWalk(packet, at, table, from, RECORD)
+    } else {
+      copyBytes(packet, at, table, from, RECORD)
+    }
+    h = mix(mix(h, toI32(packet[at])), toI32(packet[at + RECORD - 1]))
+  }
+  return foldAll(h, packet, toI32(packet.length))
 }
 
 /** A fresh `u8[]` pushed to 4096 bytes. */
@@ -384,6 +447,8 @@ const echoSize = (name: string): i32 => {
 const isCase = (name: string): boolean =>
   name === "chars" ||
   name === "small-copies" ||
+  name === "records" ||
+  name === "records-walk" ||
   name === "grow" ||
   name === "checked" ||
   name === "json-strings" ||
@@ -402,6 +467,8 @@ export const main = (): i32 => {
   for (let i: i32 = 0; i < 1024; i++) {
     data.push(toU8(i & 255))
   }
+  const table: u8[] = recordTable()
+  const packet: u8[] = new Array<u8>(16 * RECORD)
   const buf: u8[] = []
   for (let i: i32 = 0; i < 1024; i++) {
     buf.push(toU8(0))
@@ -442,6 +509,8 @@ export const main = (): i32 => {
       sum = chars(src, i, sum)
     } else if (name === "small-copies") {
       sum = smallCopies(src, dst, i, sum)
+    } else if (name === "records" || name === "records-walk") {
+      sum = records(table, packet, i, name === "records-walk", sum)
     } else if (name === "grow") {
       sum = grow(i, sum)
     } else if (name === "checked") {
