@@ -1,1 +1,2 @@
 above -9223372036854775807
+RangeError: Duration: microseconds and nanoseconds must be above the least i64
