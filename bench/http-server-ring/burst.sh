@@ -95,8 +95,10 @@ if [ -n "$server_cpus" ]; then
   ' "$(nproc)" "$server_cpus")
   if [ -n "$load_cpus" ]; then load_pin=(taskset -c "$load_cpus"); fi
 fi
-# The server CPU loadgen reads busy and softirq time for: the first listed.
-server_cpu=$(echo "${server_cpus:-0}" | sed 's/[,-].*//')
+# The server CPU loadgen reads busy and softirq time for: the first listed,
+# and none for an unpinned server, whose CPU is not known.
+cpu_arg=()
+if [ -n "$server_cpus" ]; then cpu_arg=(-C "$(echo "$server_cpus" | sed 's/[,-].*//')"); fi
 perf_bin="${PERF:-$(command -v perf || true)}"
 # A distribution's perf wrapper with no build for the running kernel only
 # warns: count without it.
@@ -173,7 +175,7 @@ for round in $(seq "$rounds"); do
     start "$design"
     rm -f "$out/perf.burst" "$out/perf.steady"
     LOADGEN_PERF="$perf_bin" LOADGEN_PERF_OUT="$out/perf" ${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" \
-      -c "$conns" -k "$cps" -r "$rate" -p "$port" -w 1 -d "$seconds" -n "$pid" -C "$server_cpu" -b "$bytes" \
+      -c "$conns" -k "$cps" -r "$rate" -p "$port" -w 1 -d "$seconds" -n "$pid" ${cpu_arg[@]+"${cpu_arg[@]}"} -b "$bytes" \
       -l "$design" >"$out/loadgen.out"
     stop
     # perf's counts for a window, as key=value: the event's name, its count.

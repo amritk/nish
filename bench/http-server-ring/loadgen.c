@@ -607,33 +607,76 @@ static long listen_queue(int port, long *limit) {
 
 /* With LOADGEN_PERF set to a perf binary, `perf stat` on the server pids
  * over one window, written to LOADGEN_PERF_OUT.<phase> (csv): the window's
- * io_uring_enter calls, completions, accepts submitted, faults and switches. */
-static pid_t perf_start(const int *pids, int npids, const char *phase) {
+ * io_uring_enter calls, completions, accepts submitted, faults and switches.
+ * perf starts with its counters off (-D -1) and counts only between
+ * perf_on and perf_off, which the window's edges bracket, so its counts
+ * and the window's answers cover the same span, to within one round trip
+ * on perf's control pipe. */
+struct perf {
+  pid_t pid;
+  int ctl, ack;
+};
+
+static struct perf perf_start(const int *pids, int npids, const char *phase) {
+  struct perf none = {0, -1, -1};
   const char *perf = getenv("LOADGEN_PERF"), *out = getenv("LOADGEN_PERF_OUT");
-  if (!perf || !*perf || !out || npids == 0) return 0;
-  char path[512], plist[512] = "";
+  if (!perf || !*perf || !out || npids == 0) return none;
+  char path[512], plist[512] = "", control[64];
   snprintf(path, sizeof path, "%s.%s", out, phase);
   for (int i = 0; i < npids; i++) {
     size_t l = strlen(plist);
     snprintf(plist + l, sizeof plist - l, "%s%d", i ? "," : "", pids[i]);
   }
+  int ctl[2], ack[2];
+  if (pipe(ctl) != 0) return none;
+  if (pipe(ack) != 0) {
+    close(ctl[0]);
+    close(ctl[1]);
+    return none;
+  }
+  snprintf(control, sizeof control, "fd:%d,%d", ctl[0], ack[1]);
   pid_t p = fork();
   if (p == 0) {
-    execl(perf, perf, "stat", "-x", ",", "-o", path, "-p", plist, "-e",
+    close(ctl[1]);
+    close(ack[0]);
+    execl(perf, perf, "stat", "-x", ",", "-o", path, "-p", plist, "-D", "-1", "--control", control, "-e",
           "task-clock,minor-faults,context-switches,syscalls:sys_enter_io_uring_enter,io_uring:io_uring_complete,"
           "io_uring:io_uring_task_work_run,io_uring:io_uring_local_work_run",
           "-e", "io_uring:io_uring_submit_req", "--filter", "opcode == 13", (char *)NULL);
     _exit(127);
   }
-  /* perf counts from when it has attached: give it that long. */
+  close(ctl[0]);
+  close(ack[1]);
+  if (p < 0) {
+    close(ctl[1]);
+    close(ack[0]);
+    return none;
+  }
+  /* perf reads its control pipe once it has attached: give it that long. */
   usleep(200000);
-  return p;
+  struct perf r = {p, ctl[1], ack[0]};
+  return r;
 }
 
-static void perf_stop(pid_t p) {
-  if (p <= 0) return;
-  kill(p, SIGINT);
-  waitpid(p, NULL, 0);
+/* Sends `cmd` to perf and waits for its ack, so the counters have switched
+ * when this returns. */
+static void perf_command(struct perf *pf, const char *cmd) {
+  if (pf->pid <= 0) return;
+  char buf[16];
+  if (write(pf->ctl, cmd, strlen(cmd)) < 0 || read(pf->ack, buf, sizeof buf) <= 0)
+    fprintf(stderr, "loadgen: perf did not take \"%.*s\"\n", (int)strcspn(cmd, "\n"), cmd);
+}
+
+static void perf_on(struct perf *pf) { perf_command(pf, "enable\n"); }
+static void perf_off(struct perf *pf) { perf_command(pf, "disable\n"); }
+
+static void perf_stop(struct perf *pf) {
+  if (pf->pid <= 0) return;
+  kill(pf->pid, SIGINT);
+  waitpid(pf->pid, NULL, 0);
+  close(pf->ctl);
+  close(pf->ack);
+  pf->pid = 0;
 }
 
 static long status_kb(int pid, const char *file, const char *key) {
@@ -767,9 +810,10 @@ static void burst(const char *label, long conns, double crate, int port, const i
     if (armed == nchild) break;
     usleep(10000);
   }
-  pid_t perf = perf_start(pids, npids, "burst");
+  struct perf perf = perf_start(pids, npids, "burst");
   long ov0 = tcpext("ListenOverflows"), dr0 = tcpext("ListenDrops");
   struct sample a, b;
+  perf_on(&perf);
   sh->win_lo = now();
   take(&a, sh->win_lo, pids, npids, nchild);
   if (stats)
@@ -794,10 +838,11 @@ static void burst(const char *label, long conns, double crate, int port, const i
     usleep(10000);
   }
   sh->win_hi = now();
+  perf_off(&perf);
   take(&b, sh->win_hi, pids, npids, nchild);
   if (stats)
     for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
-  perf_stop(perf);
+  perf_stop(&perf);
   long ov1 = tcpext("ListenOverflows"), dr1 = tcpext("ListenDrops");
   long up = 0, failed = 0;
   double lag = 0;
@@ -941,10 +986,11 @@ int main(int argc, char **argv) {
   sh->go = 1;
   usleep((useconds_t)(warmup * 1e6));
   struct sample a, b;
-  pid_t perf = perf_start(pids, npids, "steady");
+  struct perf perf = perf_start(pids, npids, "steady");
   /* Each edge is set before its /proc reads, so the window is exactly
    * [win_lo, win_hi): a request sent while take() reads /proc is either in
    * the window and its count of answers, or in neither. */
+  perf_on(&perf);
   sh->win_lo = now();
   if (usr1 && npids > 0) kill(pids[0], SIGUSR1);
   take(&a, sh->win_lo, pids, npids, nchild);
@@ -952,11 +998,12 @@ int main(int argc, char **argv) {
     for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
   usleep((useconds_t)(seconds * 1e6));
   sh->win_hi = now();
+  perf_off(&perf);
   if (usr1 && npids > 0) kill(pids[0], SIGUSR1);
   take(&b, sh->win_hi, pids, npids, nchild);
   if (stats)
     for (int i = 0; i < npids; i++) kill(pids[i], SIGUSR1);
-  perf_stop(perf);
+  perf_stop(&perf);
 
   long rss = 0, pss = 0, fds = 0;
   for (int i = 0; i < npids; i++) {
