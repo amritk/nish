@@ -1561,15 +1561,6 @@ const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i3
 }
 
 /**
- * A `u8[]` a builtin writes (`written`) or only reads: `crypto.getRandomValues`'s,
- * `secureZero`'s and the `nish:net` buffers. Only a `u8[]`: bytes are what a key, a nonce and
- * a socket are written in, and a wider element would make the byte order a
- * fact about the machine. A `readonly u8[]` is refused where the call writes
- * it, with the words every write through a readonly array gets, and accepted
- * where it only reads. The one other `element` is `i32`, for `udpRecvFrom`'s
- * `meta` and `pollWait`'s `ready`, which are written numbers rather than bytes.
- */
-/**
  * `writeFileSync`'s three forms, each answering `Result<void, i32>`:
  * `(path, text)`, `(path, bytes)` with a `u8[]` written as it is, and
  * `(path, text, mode)` with the mode set before the first byte. The bytes and
@@ -1612,6 +1603,15 @@ const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: N
   return answer
 }
 
+/**
+ * A `u8[]` a builtin writes (`written`) or only reads: `crypto.getRandomValues`'s,
+ * `secureZero`'s and the `nish:net` buffers. Only a `u8[]`: bytes are what a key, a nonce and
+ * a socket are written in, and a wider element would make the byte order a
+ * fact about the machine. A `readonly u8[]` is refused where the call writes
+ * it, with the words every write through a readonly array gets, and accepted
+ * where it only reads. The one other `element` is `i32`, for `udpRecvFrom`'s
+ * `meta` and `pollWait`'s `ready`, which are written numbers rather than bytes.
+ */
 const checkBuffer = (
   ctx: CheckContext,
   arg: Node,
