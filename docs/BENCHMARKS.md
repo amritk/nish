@@ -4568,47 +4568,49 @@ What this does not say: these runs are one process on loopback with 1,024 connec
 Not measured by `bench/run.mjs`, which carries this section over unchanged. `bench/http-server-ring/burst.sh` (bench/README.md, "Connection bursts on a ring listener") runs the server and route of "io_uring under the http-server façade". It opens `--conns` keep-alive connections at a fixed `--cps` connects a second, each sending one request the moment it is up and then idling. It then offers `--rate` requests a second over the same connections for a 10 s steady window. An event is a connection's first answer in the burst and an answer in the steady window.
 
 **The columns:**
-- `tc_us` is `perf stat`'s task-clock on the server per event: user and system time, exact.
+- `tc_us` is `perf stat`'s task-clock on the server per event: user and system time. perf's counters are switched on at the window's first edge and off at its last, so they cover the same span as the answers.
 - `enters` is `io_uring_enter` calls per event, and `cs` is context switches per event.
 - `minflt` is minor faults per event.
 - `q_max` is the listener's deepest accept queue, sampled every 10 ms.
-- Every figure is the median of the rounds, with the lowest and highest `tc_us` beside it.
+- Every figure is the median of the rounds, taken column by column, with the lowest and highest round's `tc_us` beside it.
 
-On the ring designs, every burst took 3 completions and 1 accept SQE per connection. No run overflowed the accept queue except the epoll one at 50,000 noted below. The box is an Intel Xeon, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the server on CPU 0 and the load on CPUs 1 to 3, and `RLIMIT_NOFILE` 20,000. The bench code is that of this section's commit, the squash commit of the pull request that added it. The server was built by `build/nish` at `5869a18c` on `main`, which this pull request leaves unchanged in `src/`, `std/` and `runtime/`.
+On the ring designs, every burst took 3 completions and 1 accept SQE per connection, and no run overflowed the accept queue. The box is an Intel Xeon, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the server on CPU 0 and the load on CPUs 1 to 3, and `RLIMIT_NOFILE` 20,000. Under that limit a wide ring holds at most 20,000 connections and a narrow one at most 16,384. The bench code is that of this section's commit, the squash commit of the pull request that added it. The server was built by `build/nish` at `5869a18c` on `main`, which this pull request leaves unchanged in `src/`, `std/` and `runtime/`.
 
 **15,000 connections at 5,000/s, then 5,000 requests/s, 3 rounds (one ring):**
 
 | design | phase | `tc_us` (low–high) | `enters` | `cs` | `minflt` | `q_max` | p50 / p99 ms |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ring-wide | burst | 26.39 (22.96–33.35) | 3.454 | 0.558 | 0.105 | 3 | 0.073 / 0.268 |
-| ring-wide | steady | 20.83 (20.80–24.07) | 2.564 | 0.524 | 0.001 | | 0.054 / 0.206 |
-| ring | burst | 25.10 (22.74–26.32) | 3.562 | 0.585 | 0.104 | 2 | 0.071 / 0.214 |
-| ring | steady | 20.20 (19.44–20.22) | 2.528 | 0.513 | 0.000 | | 0.052 / 0.182 |
-| epoll | burst | 21.06 (20.51–21.14) | 0 | 0.650 | 0.026 | 6 | 0.062 / 0.190 |
-| epoll | steady | 18.42 (18.16–19.91) | 0 | 0.527 | 0.001 | | 0.049 / 0.182 |
+| ring-wide | burst | 25.72 (24.35–29.62) | 3.258 | 0.530 | 0.113 | 5 | 0.075 / 0.300 |
+| ring-wide | steady | 21.85 (20.58–22.13) | 2.565 | 0.531 | 0.001 | | 0.056 / 0.246 |
+| ring | burst | 25.19 (25.13–35.08) | 2.569 | 0.383 | 0.105 | 4 | 0.095 / 0.268 |
+| ring | steady | 22.55 (19.34–23.96) | 2.470 | 0.506 | 0.003 | | 0.059 / 0.242 |
+| epoll | burst | 31.44 (23.52–33.46) | 0 | 0.448 | 0.028 | 5 | 0.105 / 0.332 |
+| epoll | steady | 19.23 (18.23–20.11) | 0 | 0.545 | 0.000 | | 0.052 / 0.166 |
 
-**50,000 connections at 5,000/s, then 5,000 requests/s, 3 rounds (three rings):**
+**50,000 connections at 5,000/s, then 5,000 requests/s, 3 rounds (three rings for ring-wide, four for ring):**
 
 | design | phase | `tc_us` (low–high) | `enters` | `cs` | `minflt` | `q_max` | p50 / p99 ms |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ring-wide | burst | 21.62 (21.56–24.64) | 1.089 | 0.143 | 0.110 | 52 | 1.072 / 9.600 |
-| ring-wide | steady | 18.40 (17.66–20.41) | 0.219 | 0.037 | 0.000 | | 3.232 / 9.600 |
-| ring | burst | 21.71 (21.30–22.60) | 1.210 | 0.180 | 0.121 | 52 | 1.616 / 9.600 |
-| ring | steady | 19.01 (17.69–20.62) | 0.223 | 0.037 | 0.002 | | 3.232 / 9.600 |
+| ring-wide | burst | 23.41 (22.87–24.67) | 1.167 | 0.161 | 0.110 | 52 | 1.104 / 9.600 |
+| ring-wide | steady | 18.63 (18.34–19.69) | 0.214 | 0.036 | 0.000 | | 3.296 / 9.600 |
+| ring | burst | 20.93 (19.27–21.29) | 1.097 | 0.156 | 0.121 | 52 | 1.648 / 9.600 |
+| ring | steady | 17.55 (17.35–18.33) | 0.230 | 0.040 | 0.002 | | 3.104 / 9.600 |
 
-At 50,000 connections, epoll holds about 17,000 descriptors under the limit of 20,000. Its burst took 143 s against 10 s and overflowed the accept queue 259,080 times, so it is left out.
+At 50,000 connections, epoll holds 16,920 descriptors under the limit of 20,000. In one round its burst took 143 s against 10 s, 349 connections a second, and overflowed the accept queue 259,080 times, so it is left out of the table.
 
 **200,000 connections at 20,000/s, then 20,000 requests/s, 1 round, ring-wide (eleven rings):**
 
 | phase | `tc_us` | `enters` | `cs` | `minflt` | `q_max` | p50 / p99 ms |
 | --- | --- | --- | --- | --- | --- | --- |
-| burst | 17.80 | 0.277 | 0.014 | 0.089 | 246 | 4.160 / 11.136 |
-| steady | 17.78 | 0.094 | 0.008 | 0.000 | | 4.672 / 10.368 |
+| burst | 19.60 | 0.256 | 0.013 | 0.089 | 231 | 4.288 / 11.136 |
+| steady | 18.58 | 0.086 | 0.007 | 0.000 | | 5.056 / 10.624 |
+
+The generator kept to its schedule: 19,996 connections a second, at most 3.1 ms behind it, with no overflow of the 4,096-deep accept queue.
 
 **What the tables show:**
-- **A burst event costs 1.0 to 1.3 times a steady one on a ring.** That range runs from 17.80 against 17.78 µs at 20,000/s to 26.39 against 20.83 µs at 5,000/s on one ring, nowhere near twice. The ring's premium over steady is largest when the server is idle between connections. There it pays about one more `io_uring_enter` a connection (3.5 against 2.5 per event on one ring), where epoll's burst pays 2.6 µs over its steady. Once the server is busy the enters batch: at 20,000/s there are 0.28 per connection, and the premium is gone.
-- **Faults are not the cost.** A connection takes about 0.1 minor faults.
-- **A set of several rings answers in milliseconds when idle.** On three rings, p50 is 3.2 ms and p99 9.6 ms, against 0.05 ms and 0.2 ms on one. Between events the set sleeps in `epoll_wait`, bounded by 10 ms because an eventfd wake can be lost on this kernel (NURING-8 in `docs/security/net-uring.md`).
+- **A burst event costs 1.05 to 1.26 times a steady one on a ring.** That range runs from 19.60 against 18.58 µs at 20,000/s on eleven rings to 23.41 against 18.63 µs at 5,000/s on three, nowhere near twice. On one ring the burst pays 2.6 to 3.9 µs over steady, and 0.1 to 0.7 more `io_uring_enter` a connection in the median (3.26 against 2.57 per event on ring-wide). Epoll's burst pays more there: 31.44 against 19.23 µs, its rounds spread from 23.52 to 33.46. Once the server is busy the enters batch: at 20,000/s there are 0.26 per connection, and the premium is 1.0 µs.
+- **Faults are not the cost.** A connection takes 0.089 to 0.121 minor faults on a ring and 0.028 on epoll.
+- **A set of several rings answers in milliseconds when idle.** On three or four rings, steady p50 is 3.1 to 3.3 ms and p99 9.6 ms, against about 0.06 ms and 0.25 ms on one. Between events the set sleeps in `epoll_wait`, bounded by 10 ms because an eventfd wake can be lost on this kernel (NURING-8 in `docs/security/net-uring.md`).
 - **Loopback understates the handshake.** The server's half of each handshake runs in softirq on the sending CPU, the client's. A server with remote clients pays it on the CPUs that take the NIC's interrupts, its own on a single vCPU.
 
 What this does not say: these are loopback runs on 4 vCPUs. A 1 vCPU server with remote clients was not measured, and neither was a kernel other than 6.18.44.
