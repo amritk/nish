@@ -104,6 +104,7 @@ import TypeOrigin from "./symbols" -> struct TypeOrigin
 import isInteger from "./types" -> function @isInteger
 import T_ERROR from "./types" -> const T_ERROR
 import T_STRING from "./types" -> const T_STRING
+import T_U64 from "./types" -> const T_U64
 import T_VOID from "./types" -> const T_VOID
 import flowBegin from "./loop-flow" -> function @flowBegin
 import flowDoCondition from "./loop-flow" -> function @flowDoCondition
@@ -1164,7 +1165,7 @@ function narrowAfterSwitch(ctx: CheckContext, scope: Scope, tagged: Local | null
   callee +9:5 narrowSwitched -> @narrowSwitched
 function checkCaseLabel(ctx: CheckContext, clause: Node, scope: Scope, discriminant: i32, members: i32[], seen: i64[]): void -> @checkCaseLabel
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: +0:5
   escaping: discriminant
   calls: CaseValue.text CheckContext.error CheckContext.textOf TypeTable.typeName caseValue checkExpression memberSetName memberSetOf membersDisjoint nish_array_grow nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 memberSetOf#0 membersDisjoint#0 CheckContext.error#0 CheckContext.textOf#0 memberSetName#0 caseValue#0 CheckContext.error#0 CheckContext.error#0
@@ -1173,25 +1174,25 @@ function checkCaseLabel(ctx: CheckContext, clause: Node, scope: Scope, discrimin
   pointer members: size=0 writesThrough=false captured=false passedTo=membersDisjoint#1 memberSetName#1
   pointer seen: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -36:9 label: Node (const)
-  local -35:9 type: i32 (const)
-  callee -35:16 checkExpression -> @checkExpression
-  callee -33:5 CheckContext.error -> @CheckContext.error
-  callee -31:28 TypeTable.typeName -> @TypeTable.typeName
-  callee -31:80 TypeTable.typeName -> @TypeTable.typeName
-  local -27:9 labelMembers: i32[] (const)
-  callee -27:24 memberSetOf -> @memberSetOf
-  callee -26:7 membersDisjoint -> @membersDisjoint
+  local -28:9 label: Node (const)
+  local -27:9 type: i32 (const)
+  callee -27:16 checkExpression -> @checkExpression
   callee -25:5 CheckContext.error -> @CheckContext.error
-  callee -23:17 CheckContext.textOf -> @CheckContext.textOf
-  callee -23:79 memberSetName -> @memberSetName
-  local -19:9 value: CaseValue (const)
-  callee -19:17 caseValue -> @caseValue
+  callee -23:28 TypeTable.typeName -> @TypeTable.typeName
+  callee -23:80 TypeTable.typeName -> @TypeTable.typeName
+  local -19:9 labelMembers: i32[] (const)
+  callee -19:24 memberSetOf -> @memberSetOf
+  callee -18:7 membersDisjoint -> @membersDisjoint
   callee -17:5 CheckContext.error -> @CheckContext.error
-  local -11:7 duplicate: boolean (let)
-  local -10:14 previous: i64 (const)
-  callee -3:5 CheckContext.error -> @CheckContext.error
-  callee -3:52 CaseValue.text -> @CaseValue.text
+  callee -15:17 CheckContext.textOf -> @CheckContext.textOf
+  callee -15:79 memberSetName -> @memberSetName
+  local -11:9 value: CaseValue (const)
+  callee -11:17 caseValue -> @caseValue
+  callee -9:5 CheckContext.error -> @CheckContext.error
+  local +2:7 duplicate: boolean (let)
+  local +3:14 previous: i64 (const)
+  callee +10:5 CheckContext.error -> @CheckContext.error
+  callee +10:52 CaseValue.text -> @CaseValue.text
 function checkStringCaseLabel(ctx: CheckContext, clause: Node, scope: Scope, seen: string[]): void -> @checkStringCaseLabel
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

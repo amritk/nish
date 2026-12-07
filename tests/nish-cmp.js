@@ -14351,6 +14351,16 @@ const bodyLiterals = () =>
     why: "the program writes an i64 or u64 literal above 2^53 in a function body, which the reference refuses as exceeding 2^53 because it reads body literals as doubles",
   }))
 
+const WIDE_U64_DIAGNOSTICS = "read u64 literals at or above 2^63 as unsigned"
+const wideU64Diagnostics = () => [
+  {
+    program: "tests/cases/perf_shift_u64.ts",
+    file: "exit",
+    changelog: WIDE_U64_DIAGNOSTICS,
+    why: "a case new in this change: it shifts a u64 by a literal count above 2^53, which the reference refuses as exceeding 2^53 because it reads body literals as doubles",
+  },
+]
+
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 const DECLARED = [
@@ -17522,6 +17532,7 @@ const DECLARED = [
   ...arenaStrict(),
   ...constWidths(),
   ...bodyLiterals(),
+  ...wideU64Diagnostics(),
   {
     program: "tests/link/net_grpc/main.ts",
     file: "exit",

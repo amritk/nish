@@ -7350,6 +7350,22 @@ if (dealtHere("performance")) {
     over.stderr
   )
 
+  // #2931: a `u64` literal count at or above 2^63 reads below zero as an
+  // `i64`, so the count is read by its bits: it warns as any count past the
+  // width does, quoted as the source spells it and masked to its low six bits.
+  const wideShift = compile("perf_shift_u64", "perf_shift_u64.ll")
+  const wideShiftLines = summaries(wideShift.stderr)
+  check(
+    "performance: a u64 shift count at or above 2^63 warns as past the width, quoted unsigned",
+    wideShift.status === 0 &&
+      wideShiftLines.length === 1 &&
+      wideShiftLines[0].includes(
+        "the shift count 9223372036854775871 is at or beyond the 64 bits of the operand, so it is masked to 63 " +
+          "and this shifts by that instead"
+      ),
+    wideShift.stderr
+  )
+
   // Reported on the innermost expression that overflows: the third constant
   // here is `100000 * 100000 + 1`, and only the `*` is named, because the `+`
   // merely inherits a value that has already gone wrong.
