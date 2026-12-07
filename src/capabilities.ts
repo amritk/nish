@@ -20,34 +20,28 @@
 // error. `tests/capabilities.js` enumerates every name the checker accepts and
 // fails the suite when one has no row here, before any program calls it.
 
-import {
-  isNetExport,
-  isSimdExport,
-  isTermExport,
-  isUnsafeExport,
-  netOption,
-} from "./nish-modules";
+import { isNetExport, isSimdExport, isTermExport, isUnsafeExport, netOption } from "./nish-modules"
 
 /** A deliberate "none": the builtin has a row, and the row says it reaches nothing. */
-export const CAP_NONE: i32 = -1;
+export const CAP_NONE: i32 = -1
 /** No row at all. Never a label; what the walk refuses with exit 70. */
-export const CAP_UNLABELLED: i32 = -2;
+export const CAP_UNLABELLED: i32 = -2
 
 // A capability is named by its index, which is also its bit (`1 << index`) in
 // a mask and its place in every per-capability array. The indices are in the
 // order every report prints them, which is alphabetical so that a reader finds
 // a name where they expect it.
-const CAP_CLOCK: i32 = 0;
-const CAP_ENTROPY: i32 = 1;
-const CAP_ENV: i32 = 2;
-const CAP_EXIT: i32 = 3;
+const CAP_CLOCK: i32 = 0
+const CAP_ENTROPY: i32 = 1
+const CAP_ENV: i32 = 2
+const CAP_EXIT: i32 = 3
 /** A call to a `declare function`. Not a table row: it is the kind of callee, read off its signature. */
-export const CAP_FFI: i32 = 4;
-const CAP_FS_READ: i32 = 5;
-const CAP_FS_WRITE: i32 = 6;
-const CAP_NET: i32 = 7;
-const CAP_PROCESS_SPAWN: i32 = 8;
-const CAP_SIGNAL: i32 = 9;
+export const CAP_FFI: i32 = 4
+const CAP_FS_READ: i32 = 5
+const CAP_FS_WRITE: i32 = 6
+const CAP_NET: i32 = 7
+const CAP_PROCESS_SPAWN: i32 = 8
+const CAP_SIGNAL: i32 = 9
 /**
  * A `nish:term` call: the terminal the program runs in. Reading stdin is an
  * input a deterministic program may have, but these read it against the
@@ -55,17 +49,17 @@ const CAP_SIGNAL: i32 = 9;
  * terminal itself, so the label is a nondeterministic one of its own rather
  * than none.
  */
-const CAP_TTY: i32 = 10;
+const CAP_TTY: i32 = 10
 /**
  * A call to a `nish:unsafe` export: not a capability of the world, but the
  * one way a program gives up a check, so a policy can deny it
  * (docs/wp36-capability-policy.md). The import is its opt-in, which is why an
  * allowlist never refuses it.
  */
-const CAP_UNSAFE: i32 = 11;
+const CAP_UNSAFE: i32 = 11
 
 /** How many capabilities there are, and so how long a per-capability array is. */
-export const CAPABILITY_COUNT: i32 = 12;
+export const CAPABILITY_COUNT: i32 = 12
 
 /**
  * The capabilities a deterministic program reaches none of: the inputs that
@@ -82,7 +76,7 @@ const nondeterministic = (): i32 =>
   (1 << CAP_NET) |
   (1 << CAP_PROCESS_SPAWN) |
   (1 << CAP_TTY) |
-  (1 << CAP_FFI);
+  (1 << CAP_FFI)
 
 /**
  * The capabilities a freestanding wasm32 build has no runtime for (WP21 S3):
@@ -102,71 +96,70 @@ export const hostlessOnFreestandingWasm = (): i32 =>
   (1 << CAP_FS_WRITE) |
   (1 << CAP_PROCESS_SPAWN) |
   (1 << CAP_SIGNAL) |
-  (1 << CAP_TTY);
+  (1 << CAP_TTY)
 
 /** The name of the capability with index `index`, as every report spells it. */
 export const capabilityName = (index: i32): string => {
   if (index === 0) {
-    return "clock";
+    return "clock"
   }
   if (index === 1) {
-    return "entropy";
+    return "entropy"
   }
   if (index === 2) {
-    return "env";
+    return "env"
   }
   if (index === 3) {
-    return "exit";
+    return "exit"
   }
   if (index === 4) {
-    return "ffi";
+    return "ffi"
   }
   if (index === 5) {
-    return "fs.read";
+    return "fs.read"
   }
   if (index === 6) {
-    return "fs.write";
+    return "fs.write"
   }
   if (index === 7) {
-    return "net";
+    return "net"
   }
   if (index === 8) {
-    return "process.spawn";
+    return "process.spawn"
   }
   if (index === 9) {
-    return "signal";
+    return "signal"
   }
   if (index === 10) {
-    return "tty";
+    return "tty"
   }
-  return index === 11 ? "unsafe" : "";
-};
+  return index === 11 ? "unsafe" : ""
+}
 
 /** Every capability at once: what a missing allowlist allows. */
-export const allCapabilities = (): i32 => (1 << CAPABILITY_COUNT) - 1;
+export const allCapabilities = (): i32 => (1 << CAPABILITY_COUNT) - 1
 
 /**
  * The capabilities whose import is their opt-in, so that an allowlist never
  * refuses them and none may be allowed: `unsafe` alone
  * (docs/wp36-capability-policy.md §1).
  */
-export const optInCapabilities = (): i32 => 1 << CAP_UNSAFE;
+export const optInCapabilities = (): i32 => 1 << CAP_UNSAFE
 
 /** Every capability's name, comma-separated in the fixed order: what a refusal of an unknown name lists. */
-export const everyCapabilityName = (): string =>
-  capabilityNames(allCapabilities()).join(", ");
+export const everyCapabilityName = (): string => capabilityNames(allCapabilities()).join(", ")
 
 /** The index of the capability spelled `name`, as every report spells it, or -1 for no capability. */
 export const capabilityIndex = (name: string): i32 => {
-  let i = 0;
+  let i = 0
   while (i < CAPABILITY_COUNT) {
     if (capabilityName(i) === name) {
-      return i;
+      return i
     }
-    i = i + 1;
+    i = i + 1
   }
-  return -1;
-};
+  return -1
+}
 
 /**
  * The capabilities a grant may carry an argument for (WP40 §2a): a directory
@@ -177,14 +170,14 @@ export const argumentCapabilities = (): i32 =>
   (1 << capabilityIndex("fs.read")) |
   (1 << capabilityIndex("fs.write")) |
   (1 << capabilityIndex("net")) |
-  (1 << capabilityIndex("process.spawn"));
+  (1 << capabilityIndex("process.spawn"))
 
 /**
  * The capabilities `--deterministic` refuses: every nondeterministic one
  * (docs/wp50-wasm-host.md §9). A host import is labelled `ffi` (§13 Q2), so
  * it is among them.
  */
-export const deterministicRefusals = (): i32 => nondeterministic();
+export const deterministicRefusals = (): i32 => nondeterministic()
 
 /**
  * Why `--deterministic` refuses capability `c`, in words. The six reserved
@@ -194,36 +187,35 @@ export const deterministicRefusals = (): i32 => nondeterministic();
  */
 export const deterministicReason = (c: i32): string => {
   if (c === CAP_CLOCK || c === CAP_ENTROPY) {
-    return "the clock and the random source answer differently on every run";
+    return "the clock and the random source answer differently on every run"
   }
   if (c === CAP_ENV || c === CAP_TTY) {
-    return "the environment and the terminal answer differently on every host";
+    return "the environment and the terminal answer differently on every host"
   }
   if (c === CAP_FS_READ || c === CAP_FS_WRITE) {
-    return "the file system answers differently on every host";
+    return "the file system answers differently on every host"
   }
   if (c === CAP_NET || c === CAP_PROCESS_SPAWN) {
-    return "another machine or another program answers from outside this one";
+    return "another machine or another program answers from outside this one"
   }
-  return "C code or a host import runs where this compiler cannot pin its bits";
-};
+  return "C code or a host import runs where this compiler cannot pin its bits"
+}
 
 /** Whether a set reaches none of the nondeterministic capabilities. */
-export const isDeterministic = (mask: i32): boolean =>
-  (mask & nondeterministic()) === 0;
+export const isDeterministic = (mask: i32): boolean => (mask & nondeterministic()) === 0
 
 /** The names of a set, in the fixed order. */
 export const capabilityNames = (mask: i32): string[] => {
-  const out: string[] = [];
-  let i = 0;
+  const out: string[] = []
+  let i = 0
   while (i < CAPABILITY_COUNT) {
     if ((mask & (1 << i)) !== 0) {
-      out.push(capabilityName(i));
+      out.push(capabilityName(i))
     }
-    i = i + 1;
+    i = i + 1
   }
-  return out;
-};
+  return out
+}
 
 /**
  * The one label of a builtin, by the name the checker knows it by: a
@@ -297,30 +289,30 @@ export const builtinCapability = (name: string): i32 => {
     name === "process.platform" ||
     name === "process.arch"
   ) {
-    return CAP_NONE;
+    return CAP_NONE
   }
   // WP34 N12: how many cores and how many bytes of memory the machine has are
   // facts about the host, as its platform and architecture are, and a program
   // reads them to size itself rather than to reach anything. So they take
   // what `process.platform` and `process.arch` take.
   if (name === "availableParallelism" || name === "totalMemory") {
-    return CAP_NONE;
+    return CAP_NONE
   }
   // The `nish:net` option ids fold to the runtime's own numbers (`netOption`)
   // and reach nothing, as `process.platform` reaches nothing.
   if (netOption(name) > 0) {
-    return CAP_NONE;
+    return CAP_NONE
   }
   // `nish:simd` is arithmetic on sixteen bytes, and its loads and stores are
   // bounds-checked as an element access is, so it reaches nothing.
   if (isSimdExport(name)) {
-    return CAP_NONE;
+    return CAP_NONE
   }
   // `nish:unsafe` reaches none of the world's capabilities: an unchecked
   // element access and a wrapping operation are memory and arithmetic. They
   // carry `unsafe` of their own, so that a policy can deny giving up a check.
   if (isUnsafeExport(name)) {
-    return CAP_UNSAFE;
+    return CAP_UNSAFE
   }
   if (
     name === "readFileSync" ||
@@ -338,7 +330,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "fileSize" ||
     name === "fileClose"
   ) {
-    return CAP_FS_READ;
+    return CAP_FS_READ
   }
   // `unlinkSync` and `renameSync` change the file system as a write does, the
   // second at two paths; neither reads a file's bytes.
@@ -354,52 +346,44 @@ export const builtinCapability = (name: string): i32 => {
     name === "createFileSync" ||
     name === "mkdirSyncMode"
   ) {
-    return CAP_FS_WRITE;
+    return CAP_FS_WRITE
   }
   // The child can write anything, so `spawnSyncTo` writing its streams to
   // files needs no `fs.write` beside this.
   if (name === "spawnSync" || name === "spawnSyncTo") {
-    return CAP_PROCESS_SPAWN;
+    return CAP_PROCESS_SPAWN
   }
   // WP34 N12: `kill` signals any process this user owns, as kill(1) does,
   // and `waitPid` reaps a child; both reach other processes the way starting
   // one does, so they share `spawn`'s capability rather than taking their own.
   if (name === "spawn" || name === "kill" || name === "waitPid") {
-    return CAP_PROCESS_SPAWN;
+    return CAP_PROCESS_SPAWN
   }
   // The child of `spawnPiped` runs anything too; its streams come back into
   // the program's own arrays rather than reaching a file or the network.
   // `spawnPipedWithin` is the same run with a deadline, and takes no more.
   // `spawnWithFds` hands the child descriptors the program already holds, so
   // it reaches nothing the program could not already reach.
-  if (
-    name === "spawnPiped" ||
-    name === "spawnPipedWithin" ||
-    name === "spawnWithFds"
-  ) {
-    return CAP_PROCESS_SPAWN;
+  if (name === "spawnPiped" || name === "spawnPipedWithin" || name === "spawnWithFds") {
+    return CAP_PROCESS_SPAWN
   }
   // Lowering this process's own priority, or narrowing its CPU mask, reaches
   // no other process, but it is the scheduling `spawn`'s children inherit and
   // a change the program cannot always undo, so it is gated with the process
   // calls rather than free.
-  if (
-    name === "setNice" ||
-    name === "setIdlePriority" ||
-    name === "setCpuAffinity"
-  ) {
-    return CAP_PROCESS_SPAWN;
+  if (name === "setNice" || name === "setIdlePriority" || name === "setCpuAffinity") {
+    return CAP_PROCESS_SPAWN
   }
   if (isNetExport(name)) {
-    return CAP_NET;
+    return CAP_NET
   }
   if (name === "getenv") {
-    return CAP_ENV;
+    return CAP_ENV
   }
   // `geteuid` reads no file: the user the process runs as is part of the
   // environment it was started in, as its variables are.
   if (name === "geteuid") {
-    return CAP_ENV;
+    return CAP_ENV
   }
   // `statMtimeSync` reads the file system, but what it answers is a time.
   if (
@@ -408,23 +392,23 @@ export const builtinCapability = (name: string): i32 => {
     name === "wallClockNanos" ||
     name === "statMtimeSync"
   ) {
-    return CAP_CLOCK;
+    return CAP_CLOCK
   }
   // runtime.c's `nish_random` seeds itself from `time(0)` and `getpid()`.
   if (name === "crypto.getRandomValues" || name === "Math.random") {
-    return CAP_ENTROPY;
+    return CAP_ENTROPY
   }
   if (name === "signalFd" || name === "readSignal") {
-    return CAP_SIGNAL;
+    return CAP_SIGNAL
   }
   // `setRawMode` changes the terminal's state for every process sharing it,
   // `setTerminalRestore` writes to it on the way out, and the four reads ask
   // it; one label for the module, as `net` is.
   if (isTermExport(name)) {
-    return CAP_TTY;
+    return CAP_TTY
   }
   if (name === "process.exit") {
-    return CAP_EXIT;
+    return CAP_EXIT
   }
-  return CAP_UNLABELLED;
-};
+  return CAP_UNLABELLED
+}

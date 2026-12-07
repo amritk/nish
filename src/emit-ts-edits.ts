@@ -53,45 +53,22 @@
 // A hook that cannot hoist writes the node some other way; the control row
 // has one for every node it hoists.
 
-import { checksOverflow } from "./bounds";
-import { isBuiltinFunction } from "./builtins";
-import { Edit, SourceFile } from "./diagnostics";
-import { controlRow } from "./emit-ts-control";
-import { numbersRow } from "./emit-ts-numbers";
-import { recordsRow } from "./emit-ts-records";
-import { stringsRow } from "./emit-ts-strings";
-import { StringSet } from "./map";
-import {
-  isBuiltinSpecifier,
-  isExecutorCall,
-  isNetExport,
-  nishExport,
-  PANIC_SPECIFIER,
-} from "./nish-modules";
-import {
-  FLAG_FOREIGN,
-  FLAG_OPTIONAL,
-  FLAG_TYPE_ONLY,
-  Node,
-  NodeKind,
-  isPatternName,
-} from "./nodes";
-import {
-  CheckedProgram,
-  ImportBinding,
-  Instantiation,
-  STRUCT_INTERFACE,
-} from "./program";
-import { sourceOrder } from "./script";
-import { FAILURE_SPECIFIER } from "./std-modules";
-import { StringBuilder } from "./strings";
-import {
-  TEMPORAL_GLOBAL,
-  TEMPORAL_SPECIFIER,
-  isTemporalClassName,
-  temporalExport,
-} from "./temporal-global";
-import { isInteger, TypeTable } from "./types";
+import { checksOverflow } from "./bounds"
+import { isBuiltinFunction } from "./builtins"
+import { Edit, SourceFile } from "./diagnostics"
+import { controlRow } from "./emit-ts-control"
+import { numbersRow } from "./emit-ts-numbers"
+import { recordsRow } from "./emit-ts-records"
+import { stringsRow } from "./emit-ts-strings"
+import { StringSet } from "./map"
+import { isBuiltinSpecifier, isExecutorCall, isNetExport, nishExport, PANIC_SPECIFIER } from "./nish-modules"
+import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "./nodes"
+import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "./program"
+import { sourceOrder } from "./script"
+import { FAILURE_SPECIFIER } from "./std-modules"
+import { StringBuilder } from "./strings"
+import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER, isTemporalClassName, temporalExport } from "./temporal-global"
+import { isInteger, TypeTable } from "./types"
 
 /**
  * The names a module may use without importing them, because Nish declares
@@ -112,7 +89,7 @@ const AMBIENT_NAMES: string =
   " Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode" +
   " setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes" +
   " writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped" +
-  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync ";
+  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync "
 
 /**
  * The width types `nish/runtime` declares (`runtime/core.d.ts`), and the
@@ -121,7 +98,7 @@ const AMBIENT_NAMES: string =
  * is only there for a reader running `tsc` over the output.
  */
 const WIDTH_TYPES: string =
-  " i32 i64 u8 u16 u32 u64 f32 f64 integer Int32Array Float32Array Float64Array BigInt64Array ";
+  " i32 i64 u8 u16 u32 u64 f32 f64 integer Int32Array Float32Array Float64Array BigInt64Array "
 
 /**
  * What the output declares where the module spells the ambient `HostHandle`:
@@ -132,57 +109,54 @@ const WIDTH_TYPES: string =
  * and another kind, as nish does.
  */
 export const HOST_HANDLE_ALIAS: string =
-  "type HostHandle<K extends string> = (number & { readonly __nishHostKind: K }) | 0\n";
+  "type HostHandle<K extends string> = (number & { readonly __nishHostKind: K }) | 0\n"
 
 /** The message NL4011 carries; `src/codes.ts` keys the code on it. */
 export const SIGNAL_REFUSAL: string =
-  "--emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement";
+  "--emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement"
 
 /**
  * The message NL4017 carries. Node polls no descriptor JavaScript can name,
  * so a wait on one has no translation; `sleep` has, a timer.
  */
 const WAIT_REFUSAL: string =
-  "--emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native";
+  "--emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native"
 
 /**
  * The message the bounded waits and the cancellation calls of `nish:async`
  * carry: Node's timers and promises have no task a cancel could reach.
  */
 const CANCEL_REFUSAL: string =
-  "--emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native";
+  "--emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
 
 /** The module `lend` comes from, which `lendImports` takes it out of. */
-const ASYNC_LEND_SPECIFIER: string = "nish:async";
+const ASYNC_LEND_SPECIFIER: string = "nish:async"
 
 /**
  * The message NL4015 carries. A region is an allocator swap, and the runtime
  * the output imports (`nish/runtime`) has no regions to swap to yet.
  */
 export const REGION_REFUSAL: string =
-  "--emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native";
+  "--emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native"
 
 /** The message NL4013 carries; `src/codes.ts` keys the code on it. */
 const INSTANCES_REFUSAL: string =
-  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type";
+  "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type"
 
 /** The message NL4014 carries; `src/codes.ts` keys the code on it. */
 const UNTYPED_REFUSAL: string =
-  "--emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type";
+  "--emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type"
 
 /** The message NL4010 carries; `src/codes.ts` keys the code on it. */
 const FOREIGN_REFUSAL: string =
-  "--emit-ts cannot write a module that declares C functions; keep it native and import it through --emit-napi";
+  "--emit-ts cannot write a module that declares C functions; keep it native and import it through --emit-napi"
 
 /** Add `imp` to `types` when it is one of the types `importFailure` bound under its own name. */
 const addFailureType = (types: StringSet, imp: ImportBinding): void => {
-  if (
-    imp.specifier === FAILURE_SPECIFIER &&
-    imp.localName === imp.importedName
-  ) {
-    types.add(imp.localName);
+  if (imp.specifier === FAILURE_SPECIFIER && imp.localName === imp.importedName) {
+    types.add(imp.localName)
   }
-};
+}
 
 /**
  * One module's walk: the tables the hooks read, and what the walk learns on
@@ -191,18 +165,18 @@ const addFailureType = (types: StringSet, imp: ImportBinding): void => {
  * and may call `helperName`; everything else on it is the composer's.
  */
 export class Walk {
-  program: CheckedProgram;
-  source: SourceFile;
+  program: CheckedProgram
+  source: SourceFile
   /** The compilation's types, which `mayPanic` reads a node's base type in. */
-  table: TypeTable;
+  table: TypeTable
   /**
    * Per node id, the first entry of `instances` whose function was declared by
    * that node, or -1; `instanceNext` chains the rest. Two arrays rather than a
    * list per node because the tables are per id everywhere else too.
    */
-  instanceHead: i32[];
-  instanceNext: i32[];
-  instances: Instantiation[];
+  instanceHead: i32[]
+  instanceNext: i32[]
+  instances: Instantiation[]
   /**
    * Per node id, whether the node is a generic function or method, or the
    * constructor of a generic class, that no instance reaches: the native build
@@ -210,91 +184,91 @@ export class Walk {
    * `untyped`, and written with a throwing body where its text would need those
    * types (`needsTypes`, or a row that asked for one: `typeMiss`).
    */
-  stubbed: boolean[];
+  stubbed: boolean[]
   /**
    * The nodes inside the instance being walked whose text the records row
    * chose from the instance's types, each with that text, in walk order: where
    * two instances that disagree are refused.
    */
-  choiceNodes: Node[];
-  choiceTexts: string[];
+  choiceNodes: Node[]
+  choiceTexts: string[]
   /** Every name the emitted module must import from `nish/runtime`, in first-use order. */
-  helpers: StringSet;
+  helpers: StringSet
   /** Every name the emitted module must import from `nish/math`, in first-use order. */
-  mathNames: StringSet;
+  mathNames: StringSet
   /**
    * Every name the emitted module must import from `nish/failure`, in
    * first-use order: a type as `type Error`, a value as itself.
    */
-  failureNames: StringSet;
+  failureNames: StringSet
   /** The failure types the checker imported for this module because it declares none of them (`importFailure`). */
-  failureTypes: StringSet;
+  failureTypes: StringSet
   /** Every width type the module spells, in first-use order. */
-  widths: StringSet;
+  widths: StringSet
   /** Every identifier the module spells but an ambient call's callee: the names a helper must not be imported as. */
-  names: StringSet;
+  names: StringSet
   /**
    * The local names this module imports that name only a type: an interface
    * or a type alias. Node's type stripping erases an `import` element only
    * when it says `type`, so each is written with one.
    */
-  typeNames: StringSet;
+  typeNames: StringSet
   /** The import specifiers the driver rewrites, and what each becomes. */
-  specifierFrom: string[];
-  specifierTo: string[];
+  specifierFrom: string[]
+  specifierTo: string[]
   /** The nodes the module is refused at, with the message for each. */
-  refusedAt: Node[];
-  refusals: string[];
+  refusedAt: Node[]
+  refusals: string[]
   /** Each declaration `stub` marked, by node id, and the name it is warned about by. */
-  stubIds: i32[];
-  stubNames: string[];
+  stubIds: i32[]
+  stubNames: string[]
   /** The declarations written with a throwing body while `warnStubs` held, with the warning for each. */
-  stubbedAt: Node[];
-  stubWarnings: string[];
+  stubbedAt: Node[]
+  stubWarnings: string[]
   /** An internal error the walk ran into, or the empty string. */
-  failure: string;
+  failure: string
   /** The import line `usesStorage` adds, written by the driver for a module with a storage `new`, else empty. */
-  storageImport: string;
+  storageImport: string
   /** The statements hoisted out of the current statement so far, in order. */
-  preludes: string[];
+  preludes: string[]
   /**
    * WP50 §5.4: each module storage `new` of this module, by node id, and its
    * index in the program's layouts, which `STORAGE_FILE` exports as `s<slot>`
    * (`src/emit-ts-storage.ts`).
    */
-  storageIds: i32[];
-  storageSlots: i32[];
+  storageIds: i32[]
+  storageSlots: i32[]
   /** The list the node being walked is an element of, or `null`: where a pattern's head finds its names. */
-  list: Node | null;
+  list: Node | null
   /**
    * The operands of the node the rows were last asked about. A node's last
    * child is walked last, so while the rows are asked about a call, these are
    * its argument list's when that list was walked: each argument's text, which
    * the list's own spliced text no longer separates.
    */
-  lastOperands: Operands | null;
+  lastOperands: Operands | null
   /**
    * WP28 C1: the wrappers `src/defaults.ts` built in front of a function with
    * a default that is not a constant. They are not in the source, whose text
    * still carries the defaults, so the walk writes nothing for them.
    */
-  defaultWrappers: Node[];
+  defaultWrappers: Node[]
   /** The node's index in `list`, above; beside `temps` so neither is padded. */
-  listAt: i32;
+  listAt: i32
   /** The next number `temporary` tries. */
-  temps: i32;
+  temps: i32
   /**
    * `--deterministic`: a call the checker bound to `nish/math` (`Math.sin`,
    * `f64ToBits`, ...) is written as a call to that function, which runs the
    * same instructions as the native build, rather than as the platform's.
    */
-  deterministic: boolean;
+  deterministic: boolean
   /**
    * The build's dialect admits `optional-chaining` (WP28 C1): an element read
    * inside a `?.` chain is left to the chain, which skips it on a missing
    * link. A strict build keeps its `idx(a?.b, i)`, byte for byte.
    */
-  optionalChaining: boolean;
+  optionalChaining: boolean
   /**
    * A body no instance reaches is being walked. Its nodes have no types, so
    * the rows that need none rewrite it as they would any code and the rest
@@ -302,19 +276,19 @@ export class Walk {
    * is refused (NL4014) in the program's own modules, since no instance says
    * which, and written as a stub in the standard library's.
    */
-  untyped: boolean;
+  untyped: boolean
   /** An instance's tables are installed, so a template node is walked as itself. */
-  inInstance: boolean;
+  inInstance: boolean
   /** The module walked is `std/failure.ts`, whose error classes extend the platform's `Error` (`failureClassRow`). */
-  failureModule: boolean;
+  failureModule: boolean
   /** The second or a later instance of one template is being walked: its refusals were already recorded. */
-  repeat: boolean;
+  repeat: boolean
   /**
    * The records row chose a copy or a zero from the instance's types while
    * this instance was walked, so instances that disagree are refused (NL4013)
    * rather than reported as an internal error.
    */
-  instanceChoice: boolean;
+  instanceChoice: boolean
   /**
    * Whether a stub written with a throwing body is warned about, and a copy
    * or zero an untyped body would choose is refused: the driver's answer, true
@@ -322,141 +296,131 @@ export class Walk {
    * bodies (`insertAt`, `Channel.send` and the like) are not the reader's to
    * change and are written as stubs without a word.
    */
-  warnStubs: boolean;
+  warnStubs: boolean
   /**
    * A row asked for the type of a node in the untyped body being walked and
    * found none, where a type would decide its text: the body is written as a
    * stub, since the text JavaScript's meaning gives it may not be native's.
    */
-  typeMiss: boolean;
+  typeMiss: boolean
   /** Set once a module storage `new` is written (`storageIds`), so the driver imports `STORAGE_FILE`. */
-  usesStorage: boolean;
+  usesStorage: boolean
   /** Whether the module spells the ambient `HostHandle`, which the output declares for itself (`HOST_HANDLE_ALIAS`). */
-  hostHandle: boolean;
+  hostHandle: boolean
   /** The node being walked may hoist, by its position alone (`hoistChild`). */
-  hoistHere: boolean;
+  hoistHere: boolean
   /** What `canHoist` answers to the hook being asked about the current node. */
-  hoistable: boolean;
+  hoistable: boolean
   /** An effect, a possible panic or a read of a field or an element ran in the current statement, and was not hoisted. */
-  effects: boolean;
+  effects: boolean
   /** A local was read in the current statement, outside what was hoisted. */
-  localsRead: boolean;
+  localsRead: boolean
 
-  constructor(
-    program: CheckedProgram,
-    table: TypeTable,
-    source: SourceFile,
-    nodeCount: i32,
-  ) {
-    this.program = program;
-    this.defaultWrappers = [];
-    this.table = table;
-    this.source = source;
-    this.instanceHead = [];
-    this.stubbed = [];
-    let i = 0;
+  constructor(program: CheckedProgram, table: TypeTable, source: SourceFile, nodeCount: i32) {
+    this.program = program
+    this.defaultWrappers = []
+    this.table = table
+    this.source = source
+    this.instanceHead = []
+    this.stubbed = []
+    let i = 0
     while (i < nodeCount) {
-      this.instanceHead.push(-1);
-      this.stubbed.push(false);
-      i = i + 1;
+      this.instanceHead.push(-1)
+      this.stubbed.push(false)
+      i = i + 1
     }
-    this.instanceNext = [];
-    this.instances = [];
-    this.storageIds = [];
-    this.storageSlots = [];
-    this.storageImport = "";
-    this.usesStorage = false;
-    this.inInstance = false;
-    this.failureModule = false;
-    this.untyped = false;
-    this.repeat = false;
-    this.instanceChoice = false;
-    this.choiceNodes = [];
-    this.choiceTexts = [];
-    this.helpers = new StringSet();
-    this.deterministic = false;
-    this.optionalChaining = false;
-    this.mathNames = new StringSet();
-    this.failureNames = new StringSet();
-    this.failureTypes = new StringSet();
+    this.instanceNext = []
+    this.instances = []
+    this.storageIds = []
+    this.storageSlots = []
+    this.storageImport = ""
+    this.usesStorage = false
+    this.inInstance = false
+    this.failureModule = false
+    this.untyped = false
+    this.repeat = false
+    this.instanceChoice = false
+    this.choiceNodes = []
+    this.choiceTexts = []
+    this.helpers = new StringSet()
+    this.deterministic = false
+    this.optionalChaining = false
+    this.mathNames = new StringSet()
+    this.failureNames = new StringSet()
+    this.failureTypes = new StringSet()
     for (const imp of program.imports) {
-      addFailureType(this.failureTypes, imp);
+      addFailureType(this.failureTypes, imp)
     }
     // `FailureCode` is an enum, which binding moves to `typeImports`.
     for (const imp of program.typeImports) {
-      addFailureType(this.failureTypes, imp);
+      addFailureType(this.failureTypes, imp)
     }
-    this.widths = new StringSet();
-    this.hostHandle = false;
-    this.names = new StringSet();
-    this.typeNames = new StringSet();
+    this.widths = new StringSet()
+    this.hostHandle = false
+    this.names = new StringSet()
+    this.typeNames = new StringSet()
     for (const imp of program.imports) {
-      const struct = imp.struct;
-      const template = imp.structTemplate;
+      const struct = imp.struct
+      const template = imp.structTemplate
       if (
         (struct !== null && struct.kind === STRUCT_INTERFACE) ||
         (template !== null && template.kind === STRUCT_INTERFACE)
       ) {
-        this.typeNames.add(imp.localName);
+        this.typeNames.add(imp.localName)
       }
     }
     // An imported enum is a value, and is bound here too; an alias is not.
     for (const imp of program.typeImports) {
       if (program.aliases.get(imp.localName, -1) >= 0) {
-        this.typeNames.add(imp.localName);
+        this.typeNames.add(imp.localName)
       }
     }
-    this.specifierFrom = [];
-    this.specifierTo = [];
-    this.refusedAt = [];
-    this.refusals = [];
-    this.stubIds = [];
-    this.stubNames = [];
-    this.warnStubs = false;
-    this.typeMiss = false;
-    this.stubbedAt = [];
-    this.stubWarnings = [];
-    this.failure = "";
-    this.hoistHere = false;
-    this.list = null;
-    this.listAt = 0;
-    this.hoistable = false;
-    this.effects = false;
-    this.localsRead = false;
-    this.lastOperands = null;
-    this.preludes = [];
-    this.temps = 0;
+    this.specifierFrom = []
+    this.specifierTo = []
+    this.refusedAt = []
+    this.refusals = []
+    this.stubIds = []
+    this.stubNames = []
+    this.warnStubs = false
+    this.typeMiss = false
+    this.stubbedAt = []
+    this.stubWarnings = []
+    this.failure = ""
+    this.hoistHere = false
+    this.list = null
+    this.listAt = 0
+    this.hoistable = false
+    this.effects = false
+    this.localsRead = false
+    this.lastOperands = null
+    this.preludes = []
+    this.temps = 0
     // Only the instances whose body is in this module: an imported generic is
     // walked by the module that declares it.
     for (const sig of program.functions) {
-      const instance = sig.instance;
-      if (
-        instance !== null &&
-        sig.definedIn(source) &&
-        sig.decl.id >= 0 &&
-        sig.decl.id < nodeCount
-      ) {
-        this.instanceNext.push(this.instanceHead[sig.decl.id]);
-        this.instanceHead[sig.decl.id] = this.instances.length;
-        this.instances.push(instance);
+      const instance = sig.instance
+      if (instance !== null && sig.definedIn(source) && sig.decl.id >= 0 && sig.decl.id < nodeCount) {
+        this.instanceNext.push(this.instanceHead[sig.decl.id])
+        this.instanceHead[sig.decl.id] = this.instances.length
+        this.instances.push(instance)
       }
     }
     for (const template of program.templateList) {
       if (template.origin === source && template.count === 0) {
-        this.stub(template.decl, nodeCount, template.sourceName);
+        this.stub(template.decl, nodeCount, template.sourceName)
       }
     }
     // A generic method is minted per receiver; it is uninstantiated only when
     // no receiver's was ever called.
-    const called = new StringSet();
+    const called = new StringSet()
     for (const template of program.methodTemplateList) {
       if (template.count > 0) {
-        called.add(`${template.decl.id}`);
+        called.add(`${template.decl.id}`)
       }
     }
     for (const template of program.methodTemplateList) {
       if (template.origin === source && !called.has(`${template.decl.id}`)) {
-        this.stub(template.decl, nodeCount, template.sourceName);
+        this.stub(template.decl, nodeCount, template.sourceName)
       }
     }
     // A class template no type argument list reached: every method of it, its
@@ -466,29 +430,14 @@ export class Walk {
     // it never runs. A static member is not a template member: it is typed
     // once, outside any instance, and reaches the composer with its types.
     for (const template of program.structTemplateList) {
-      if (
-        template.origin === source &&
-        template.count === 0 &&
-        template.decl.kind === NodeKind.Class
-      ) {
+      if (template.origin === source && template.count === 0 && template.decl.kind === NodeKind.Class) {
         for (const member of template.decl.children[3].children) {
           if (member.kind === NodeKind.Method) {
-            this.stub(
-              member,
-              nodeCount,
-              `${template.sourceName}.${member.children[0].text}`,
-            );
+            this.stub(member, nodeCount, `${template.sourceName}.${member.children[0].text}`)
           } else if (member.kind === NodeKind.Constructor) {
-            this.stub(member, nodeCount, `${template.sourceName}.constructor`);
-          } else if (
-            member.kind === NodeKind.Field &&
-            member.children[2].kind !== NodeKind.Empty
-          ) {
-            this.stub(
-              member,
-              nodeCount,
-              `${template.sourceName}.${member.children[0].text}`,
-            );
+            this.stub(member, nodeCount, `${template.sourceName}.constructor`)
+          } else if (member.kind === NodeKind.Field && member.children[2].kind !== NodeKind.Empty) {
+            this.stub(member, nodeCount, `${template.sourceName}.${member.children[0].text}`)
           }
         }
       }
@@ -498,16 +447,16 @@ export class Walk {
   /** Mark `decl` as written with a throwing body (`stubbed`), under the name a warning gives it. */
   stub(decl: Node, nodeCount: i32, name: string): void {
     if (decl.id >= 0 && decl.id < nodeCount) {
-      this.stubbed[decl.id] = true;
-      this.stubIds.push(decl.id);
-      this.stubNames.push(name);
+      this.stubbed[decl.id] = true
+      this.stubIds.push(decl.id)
+      this.stubNames.push(name)
     }
   }
 
   /** Record that a row needed `node`'s type in an untyped body and found none (`typeMiss`). */
   missType(): void {
     if (this.untyped) {
-      this.typeMiss = true;
+      this.typeMiss = true
     }
   }
 
@@ -518,24 +467,24 @@ export class Walk {
    * becoming a stub.
    */
   typeAt(node: Node): i32 {
-    const types = this.program.nodeTypes;
-    const type = node.id >= 0 && node.id < types.length ? types[node.id] : -1;
+    const types = this.program.nodeTypes
+    const type = node.id >= 0 && node.id < types.length ? types[node.id] : -1
     if (type < 0) {
-      this.missType();
+      this.missType()
     }
-    return type;
+    return type
   }
 
   /** The name `stub` was given for the declaration with node id `id`. */
   stubName(id: i32): string {
-    let i = 0;
+    let i = 0
     while (i < this.stubIds.length) {
       if (this.stubIds[i] === id) {
-        return this.stubNames[i];
+        return this.stubNames[i]
       }
-      i = i + 1;
+      i = i + 1
     }
-    return "";
+    return ""
   }
 
   /**
@@ -547,17 +496,17 @@ export class Walk {
    * asked for on the module's import line, once.
    */
   helperName(name: string): string {
-    return this.importName(this.helpers, name);
+    return this.importName(this.helpers, name)
   }
 
   /** `helperName` for a `nish/math` export, which goes on its own import line. */
   mathName(name: string): string {
-    return this.importName(this.mathNames, name);
+    return this.importName(this.mathNames, name)
   }
 
   /** `helperName` for a `nish/failure` template function, which goes on its own import line. */
   failureName(name: string): string {
-    return this.importName(this.failureNames, name);
+    return this.importName(this.failureNames, name)
   }
 
   /**
@@ -567,12 +516,8 @@ export class Walk {
    * `PublicFailure` is a class a program constructs.
    */
   failureType(name: string): string {
-    this.failureNames.add(
-      name === "FailureCode" || name === "PublicFailure"
-        ? name
-        : `type ${name}`,
-    );
-    return name;
+    this.failureNames.add(name === "FailureCode" || name === "PublicFailure" ? name : `type ${name}`)
+    return name
   }
 
   /**
@@ -583,28 +528,28 @@ export class Walk {
   failureCode(): string {
     return this.failureTypes.has("FailureCode")
       ? this.failureType("FailureCode")
-      : this.importName(this.failureNames, "FailureCode");
+      : this.importName(this.failureNames, "FailureCode")
   }
 
   /** Add `name` to `list`, aliased past the names the module binds, and answer the name to call it by. */
   importName(list: StringSet, name: string): string {
     if (!this.names.has(name)) {
-      list.add(name);
-      return name;
+      list.add(name)
+      return name
     }
-    let alias = `__nish_${name}`;
-    let n = 2;
+    let alias = `__nish_${name}`
+    let n = 2
     while (this.names.has(alias)) {
-      alias = `__nish${n}_${name}`;
-      n = n + 1;
+      alias = `__nish${n}_${name}`
+      n = n + 1
     }
-    list.add(`${name} as ${alias}`);
-    return alias;
+    list.add(`${name} as ${alias}`)
+    return alias
   }
 
   /** Whether the node a hook is asked about may put statements before its statement. */
   canHoist(): boolean {
-    return this.hoistable;
+    return this.hoistable
   }
 
   /**
@@ -612,44 +557,44 @@ export class Walk {
    * the module, skipping any number the source already spells.
    */
   temporary(): string {
-    let name = `__t${this.temps}`;
+    let name = `__t${this.temps}`
     while (this.source.text.indexOf(name) >= 0) {
-      this.temps = this.temps + 1;
-      name = `__t${this.temps}`;
+      this.temps = this.temps + 1
+      name = `__t${this.temps}`
     }
-    this.temps = this.temps + 1;
-    return name;
+    this.temps = this.temps + 1
+    return name
   }
 
   /** Put `statement` before the current node's statement, after any hoisted already. */
   hoist(statement: string): void {
     if (!this.hoistable) {
       this.fail(
-        `--emit-ts: a statement was hoisted from ${this.source.path} where \`canHoist\` answered false`,
-      );
-      return;
+        `--emit-ts: a statement was hoisted from ${this.source.path} where \`canHoist\` answered false`
+      )
+      return
     }
-    this.preludes.push(statement);
+    this.preludes.push(statement)
   }
 
   /** Refuse the module at `node`, once even when a generic body is walked per instance. */
   refuse(node: Node, message: string): void {
     if (!this.repeat) {
-      this.refusedAt.push(node);
-      this.refusals.push(message);
+      this.refusedAt.push(node)
+      this.refusals.push(message)
     }
   }
 
   /** Record the first internal error; the driver turns it into the compiler's internal-error exit. */
   fail(message: string): void {
     if (this.failure.length === 0) {
-      this.failure = message;
+      this.failure = message
     }
   }
 
   /** The source bytes of `node`'s span. */
   spanOf(node: Node): string {
-    return this.source.text.substring(node.start, node.end);
+    return this.source.text.substring(node.start, node.end)
   }
 }
 
@@ -660,35 +605,34 @@ export class Walk {
  * copy per node would cost the depth of the tree in bytes.
  */
 export class Operands {
-  node: Node;
-  source: string;
+  node: Node
+  source: string
   /** Per child, its emitted text when `changed` says it differs from the source, else the empty string. */
-  texts: string[];
-  changed: boolean[];
+  texts: string[]
+  changed: boolean[]
   /** Whether any child changed. */
-  any: boolean;
+  any: boolean
 
   constructor(node: Node, source: string) {
-    this.node = node;
-    this.source = source;
-    this.texts = [];
-    this.changed = [];
-    this.any = false;
+    this.node = node
+    this.source = source
+    this.texts = []
+    this.changed = []
+    this.any = false
   }
 
   /** Child `i` as the emitted module will spell it. */
   at(i: i32): string {
     if (this.changed[i]) {
-      return this.texts[i];
+      return this.texts[i]
     }
-    const child = this.node.children[i];
-    return this.source.substring(child.start, child.end);
+    const child = this.node.children[i]
+    return this.source.substring(child.start, child.end)
   }
 }
 
 /** Whether `name` is one of the space-separated words of `names`. */
-const listedWord = (names: string, name: string): boolean =>
-  names.indexOf(` ${name} `) >= 0;
+const listedWord = (names: string, name: string): boolean => names.indexOf(` ${name} `) >= 0
 
 /**
  * The ambient builtin `node` calls, or the empty string: a plain identifier
@@ -696,32 +640,25 @@ const listedWord = (names: string, name: string): boolean =>
  * import, of a name `nish/runtime` exports.
  */
 const ambientCallee = (walk: Walk, node: Node): string => {
-  if (
-    node.kind !== NodeKind.Call ||
-    node.children.length === 0 ||
-    node.children[0].kind !== NodeKind.Ident
-  ) {
-    return "";
+  if (node.kind !== NodeKind.Call || node.children.length === 0 || node.children[0].kind !== NodeKind.Ident) {
+    return ""
   }
-  const program = walk.program;
-  const name = node.children[0].text;
-  if (
-    program.nodeCallees[node.id] !== null ||
-    program.nodeBuiltins[node.id].length > 0
-  ) {
-    return "";
+  const program = walk.program
+  const name = node.children[0].text
+  if (program.nodeCallees[node.id] !== null || program.nodeBuiltins[node.id].length > 0) {
+    return ""
   }
   if (!listedWord(AMBIENT_NAMES, name)) {
-    return "";
+    return ""
   }
   // An untyped body binds no call, so a function of the program's own of an
   // ambient name looks ambient.
   if (walk.untyped) {
-    walk.missType();
-    return "";
+    walk.missType()
+    return ""
   }
-  return name;
-};
+  return name
+}
 
 /**
  * What one node tells the driver whatever it is rewritten to: an ambient
@@ -731,54 +668,47 @@ const ambientCallee = (walk: Walk, node: Node): string => {
  */
 const observe = (walk: Walk, node: Node): string => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
-    walk.widths.add(node.text);
-    return "";
+    walk.widths.add(node.text)
+    return ""
   }
-  if (
-    (node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) &&
-    walk.failureTypes.has(node.text)
-  ) {
-    walk.failureType(node.text);
-    return "";
+  if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && walk.failureTypes.has(node.text)) {
+    walk.failureType(node.text)
+    return ""
   }
   if (node.kind === NodeKind.TypeRef && node.text === "HostHandle") {
-    walk.hostHandle = true;
-    return "";
+    walk.hostHandle = true
+    return ""
   }
-  if (
-    node.kind !== NodeKind.Call ||
-    node.children.length === 0 ||
-    node.children[0].kind !== NodeKind.Ident
-  ) {
-    return "";
+  if (node.kind !== NodeKind.Call || node.children.length === 0 || node.children[0].kind !== NodeKind.Ident) {
+    return ""
   }
-  const program = walk.program;
+  const program = walk.program
   if (program.nodeCallees[node.id] !== null) {
-    return "";
+    return ""
   }
-  const imported = program.nodeBuiltins[node.id];
-  const name = imported.length > 0 ? imported : node.children[0].text;
+  const imported = program.nodeBuiltins[node.id]
+  const name = imported.length > 0 ? imported : node.children[0].text
   // Every `nish:net` name is a global builtin too, so a call spelled without
   // the import is refused here, by the same table the checker binds it by.
   if (name === "signalFd" || name === "readSignal" || isNetExport(name)) {
-    walk.refuse(node, SIGNAL_REFUSAL);
-    return "";
+    walk.refuse(node, SIGNAL_REFUSAL)
+    return ""
   }
   if (name === "async.readable" || name === "async.writable") {
-    walk.refuse(node, WAIT_REFUSAL);
-    return "";
+    walk.refuse(node, WAIT_REFUSAL)
+    return ""
   }
   if (isExecutorCall(name) && name !== "async.sleep") {
-    walk.refuse(node, CANCEL_REFUSAL);
-    return "";
+    walk.refuse(node, CANCEL_REFUSAL)
+    return ""
   }
-  const ambient = ambientCallee(walk, node);
+  const ambient = ambientCallee(walk, node)
   if (ambient.length === 0) {
-    return "";
+    return ""
   }
-  const local = walk.helperName(ambient);
-  return local === ambient ? "" : local;
-};
+  const local = walk.helperName(ambient)
+  return local === ambient ? "" : local
+}
 
 /**
  * Whether the module was given the global `Temporal` (`Checker.importTemporal`):
@@ -789,15 +719,12 @@ const observe = (walk: Walk, node: Node): string => {
  */
 export const usesTemporalGlobal = (program: CheckedProgram): boolean => {
   for (const imp of program.imports) {
-    if (
-      imp.specifier === TEMPORAL_SPECIFIER &&
-      imp.localName.startsWith(`${TEMPORAL_GLOBAL}.`)
-    ) {
-      return true;
+    if (imp.specifier === TEMPORAL_SPECIFIER && imp.localName.startsWith(`${TEMPORAL_GLOBAL}.`)) {
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 /**
  * The name a static of the global `Temporal` the checker bound is written to
@@ -810,35 +737,31 @@ export const usesTemporalGlobal = (program: CheckedProgram): boolean => {
  */
 const temporalCallee = (walk: Walk, node: Node): string => {
   if (node.kind !== NodeKind.Call || node.children.length === 0) {
-    return "";
+    return ""
   }
-  const head = node.children[0];
+  const head = node.children[0]
   if (head.kind !== NodeKind.Member || head.children.length !== 1) {
-    return "";
+    return ""
   }
-  const middle = head.children[0];
+  const middle = head.children[0]
   if (middle.kind !== NodeKind.Member || middle.children.length !== 1) {
-    return "";
+    return ""
   }
-  const root = middle.children[0];
+  const root = middle.children[0]
   if (root.kind !== NodeKind.Ident || root.text !== TEMPORAL_GLOBAL) {
-    return "";
+    return ""
   }
-  const dotted = `${TEMPORAL_GLOBAL}.${middle.text}.${head.text}`;
-  const name = temporalExport(dotted);
-  if (
-    name === "" ||
-    isTemporalClassName(dotted) ||
-    !usesTemporalGlobal(walk.program)
-  ) {
-    return "";
+  const dotted = `${TEMPORAL_GLOBAL}.${middle.text}.${head.text}`
+  const name = temporalExport(dotted)
+  if (name === "" || isTemporalClassName(dotted) || !usesTemporalGlobal(walk.program)) {
+    return ""
   }
-  return walk.typeAt(root) >= 0 ? "" : `${TEMPORAL_GLOBAL}.${name}`;
-};
+  return walk.typeAt(root) >= 0 ? "" : `${TEMPORAL_GLOBAL}.${name}`
+}
 
 /** The `nish/math` functions `--deterministic` binds a builtin call to (`Checker.importMath`). */
 const MATH_ROUTED: string =
-  " sinF64 cosF64 tanF64 expF64 logF64 powF64 atan2F64 hypotF64 quietBitsF64 quietBitsF32 numberExact parseFloatExact ";
+  " sinF64 cosF64 tanF64 expF64 logF64 powF64 atan2F64 hypotF64 quietBitsF64 quietBitsF32 numberExact parseFloatExact "
 
 /**
  * Under `--deterministic`, the name a `Math.<name>(...)`, `f64ToBits(...)`,
@@ -850,14 +773,10 @@ const MATH_ROUTED: string =
  * (ECMA-262 `Number::remainder`), so a float `%` is left as it is written.
  */
 const mathCallee = (walk: Walk, node: Node): string => {
-  if (
-    !walk.deterministic ||
-    node.kind !== NodeKind.Call ||
-    node.children.length === 0
-  ) {
-    return "";
+  if (!walk.deterministic || node.kind !== NodeKind.Call || node.children.length === 0) {
+    return ""
   }
-  const head = node.children[0];
+  const head = node.children[0]
   const spelled =
     (head.kind === NodeKind.Member &&
       head.children.length === 1 &&
@@ -868,31 +787,26 @@ const mathCallee = (walk: Walk, node: Node): string => {
       (head.text === "f64ToBits" ||
         head.text === "f32ToBits" ||
         head.text === "Number" ||
-        head.text === "parseFloat"));
+        head.text === "parseFloat"))
   if (!spelled) {
-    return "";
+    return ""
   }
-  const sig = walk.program.nodeCallees[node.id];
+  const sig = walk.program.nodeCallees[node.id]
   if (sig === null) {
     // An untyped body binds no call, so a routed call looks like the platform's.
     if (walk.untyped) {
-      walk.missType();
+      walk.missType()
     }
-    return "";
+    return ""
   }
-  return listedWord(MATH_ROUTED, sig.sourceName)
-    ? walk.mathName(sig.sourceName)
-    : "";
-};
+  return listedWord(MATH_ROUTED, sig.sourceName) ? walk.mathName(sig.sourceName) : ""
+}
 
 /** Whether `call` is `r.expect(m)` or `r.unwrapOr(d)`, whose argument runs only when `r` is an `Err`. */
 const isLazyCall = (call: Node): boolean => {
-  const callee = call.children[0];
-  return (
-    callee.kind === NodeKind.Member &&
-    (callee.text === "expect" || callee.text === "unwrapOr")
-  );
-};
+  const callee = call.children[0]
+  return callee.kind === NodeKind.Member && (callee.text === "expect" || callee.text === "unwrapOr")
+}
 
 /**
  * Whether child `i` of `node` runs exactly once, in order, whenever `node`
@@ -901,34 +815,23 @@ const isLazyCall = (call: Node): boolean => {
  * a class member's initializer at construction, a loop's condition each time.
  */
 const hoistChild = (node: Node, i: i32): boolean => {
-  const kind = node.kind;
+  const kind = node.kind
   if (kind === NodeKind.Binary) {
-    return (
-      i === 0 ||
-      (node.text !== "&&" && node.text !== "||" && node.text !== "??")
-    );
+    return i === 0 || (node.text !== "&&" && node.text !== "||" && node.text !== "??")
   }
-  if (
-    kind === NodeKind.If ||
-    kind === NodeKind.Switch ||
-    kind === NodeKind.For
-  ) {
-    return i === 0;
+  if (kind === NodeKind.If || kind === NodeKind.Switch || kind === NodeKind.For) {
+    return i === 0
   }
   if (kind === NodeKind.ForOf) {
-    return i < 2;
+    return i < 2
   }
   // `expect` and `unwrapOr` run their argument on the `Err` path only (#182),
   // so nothing in it may hoist ahead of the call.
   if (kind === NodeKind.Call && i > 0 && isLazyCall(node)) {
-    return false;
+    return false
   }
-  if (
-    kind === NodeKind.Call ||
-    kind === NodeKind.Member ||
-    kind === NodeKind.Index
-  ) {
-    return i === 0 || !inOptionalChain(node);
+  if (kind === NodeKind.Call || kind === NodeKind.Member || kind === NodeKind.Index) {
+    return i === 0 || !inOptionalChain(node)
   }
   return (
     kind === NodeKind.Var ||
@@ -947,8 +850,8 @@ const hoistChild = (node: Node, i: i32): boolean => {
     kind === NodeKind.Template ||
     kind === NodeKind.As ||
     kind === NodeKind.Spread
-  );
-};
+  )
+}
 
 /**
  * Whether `node` is a link of an optional chain at or past its first `?.`:
@@ -956,19 +859,15 @@ const hoistChild = (node: Node, i: i32): boolean => {
  * link runs only when nothing before it in the chain was null.
  */
 const inOptionalChain = (node: Node): boolean => {
-  let link = node;
-  while (
-    link.kind === NodeKind.Call ||
-    link.kind === NodeKind.Member ||
-    link.kind === NodeKind.Index
-  ) {
+  let link = node
+  while (link.kind === NodeKind.Call || link.kind === NodeKind.Member || link.kind === NodeKind.Index) {
     if ((link.flags & FLAG_OPTIONAL) !== 0) {
-      return true;
+      return true
     }
-    link = link.children[0];
+    link = link.children[0]
   }
-  return false;
-};
+  return false
+}
 
 /**
  * How many of `node`'s children its text spells. A destructuring
@@ -978,32 +877,27 @@ const inOptionalChain = (node: Node): boolean => {
  * first three, the pattern standing where its name does.
  */
 const writtenChildren = (node: Node): i32 => {
-  if (
-    (node.kind === NodeKind.VarDecl || node.kind === NodeKind.Var) &&
-    isPatternName(node)
-  ) {
-    return 0;
+  if ((node.kind === NodeKind.VarDecl || node.kind === NodeKind.Var) && isPatternName(node)) {
+    return 0
   }
-  return node.kind === NodeKind.VarDecl && node.children.length > 3
-    ? 3
-    : node.children.length;
-};
+  return node.kind === NodeKind.VarDecl && node.children.length > 3 ? 3 : node.children.length
+}
 
 /** Whether evaluating `node` itself, apart from its children, may have an effect. */
 const hasEffect = (node: Node): boolean => {
   if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
-    return true;
+    return true
   }
   if (node.kind === NodeKind.VarDecl) {
-    return node.children[2].kind !== NodeKind.Empty;
+    return node.children[2].kind !== NodeKind.Empty
   }
   if (node.kind === NodeKind.Unary) {
-    return node.text === "++" || node.text === "--";
+    return node.text === "++" || node.text === "--"
   }
   if (node.kind !== NodeKind.Binary) {
-    return false;
+    return false
   }
-  const op = node.text;
+  const op = node.text
   return (
     op.endsWith("=") &&
     op !== "==" &&
@@ -1012,8 +906,8 @@ const hasEffect = (node: Node): boolean => {
     op !== "!==" &&
     op !== "<=" &&
     op !== ">="
-  );
-};
+  )
+}
 
 /**
  * Whether evaluating `node` itself may panic: an integer `/` or `%` whose
@@ -1022,38 +916,28 @@ const hasEffect = (node: Node): boolean => {
  * call before the panic that should have stopped the statement first.
  */
 const mayPanic = (walk: Walk, node: Node): boolean => {
-  const program = walk.program;
+  const program = walk.program
   if (node.kind === NodeKind.Binary) {
-    const op = node.text;
+    const op = node.text
     if (op === "/" || op === "%" || op === "/=" || op === "%=") {
-      const left = walk.typeAt(node.children[0]);
-      return (
-        left >= 0 &&
-        isInteger(walk.table.baseOf(left)) &&
-        !program.nodeProvenIndex[node.id]
-      );
+      const left = walk.typeAt(node.children[0])
+      return left >= 0 && isInteger(walk.table.baseOf(left)) && !program.nodeProvenIndex[node.id]
     }
   }
-  return (
-    checksOverflow(program, walk.table, node) &&
-    !program.nodeProvenNoOverflow[node.id]
-  );
-};
+  return checksOverflow(program, walk.table, node) && !program.nodeProvenNoOverflow[node.id]
+}
 
 /**
  * Whether child `i` of `node` reads a local. The target of a plain `=` is
  * written, not read.
  */
 const readsLocal = (walk: Walk, node: Node, i: i32): boolean => {
-  const child = node.children[i];
-  if (
-    child.kind !== NodeKind.Ident ||
-    walk.program.nodeLocals[child.id] === null
-  ) {
-    return false;
+  const child = node.children[i]
+  if (child.kind !== NodeKind.Ident || walk.program.nodeLocals[child.id] === null) {
+    return false
   }
-  return !(i === 0 && node.kind === NodeKind.Binary && node.text === "=");
-};
+  return !(i === 0 && node.kind === NodeKind.Binary && node.text === "=")
+}
 
 /**
  * Whether `node` assigns, increments or decrements anything, outside the
@@ -1063,7 +947,7 @@ const readsLocal = (walk: Walk, node: Node, i: i32): boolean => {
  */
 const writes = (node: Node): boolean => {
   if (node.kind === NodeKind.Arrow || node.kind === NodeKind.FunctionDecl) {
-    return false;
+    return false
   }
   if (
     hasEffect(node) &&
@@ -1071,15 +955,15 @@ const writes = (node: Node): boolean => {
     node.kind !== NodeKind.New &&
     node.kind !== NodeKind.VarDecl
   ) {
-    return true;
+    return true
   }
   for (const child of node.children) {
     if (writes(child)) {
-      return true;
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 /**
  * Whether child `i` of `node` reads a field or an element, which a call later
@@ -1087,72 +971,63 @@ const writes = (node: Node): boolean => {
  * read, and a member of an enum is a constant.
  */
 const readsState = (walk: Walk, node: Node, i: i32): boolean => {
-  const child = node.children[i];
+  const child = node.children[i]
   if (child.kind !== NodeKind.Member && child.kind !== NodeKind.Index) {
-    return false;
+    return false
   }
   if (i === 0 && node.kind === NodeKind.Binary && node.text === "=") {
-    return false;
+    return false
   }
-  const target = child.children[0];
+  const target = child.children[0]
   return !(
     child.kind === NodeKind.Member &&
     target.kind === NodeKind.Ident &&
     walk.program.nodeLocals[target.id] === null &&
     walk.program.enumNamed(target.text) !== null
-  );
-};
+  )
+}
 
 /**
  * `changedText` for a statement of a block: the statements hoisted out of it
  * are written before it, each followed by a line break and the statement's own
  * indentation, or by a space when it shares its line.
  */
-const statementText = (
-  walk: Walk,
-  stmt: Node,
-  out: Operands,
-  slot: i32,
-): void => {
-  const here = walk.hoistHere;
-  const effects = walk.effects;
-  const localsRead = walk.localsRead;
-  const mark = walk.preludes.length;
-  walk.hoistHere = true;
-  walk.effects = false;
-  walk.localsRead = false;
-  changedText(walk, stmt, out, slot);
-  walk.hoistHere = here;
-  walk.effects = effects;
-  walk.localsRead = localsRead;
+const statementText = (walk: Walk, stmt: Node, out: Operands, slot: i32): void => {
+  const here = walk.hoistHere
+  const effects = walk.effects
+  const localsRead = walk.localsRead
+  const mark = walk.preludes.length
+  walk.hoistHere = true
+  walk.effects = false
+  walk.localsRead = false
+  changedText(walk, stmt, out, slot)
+  walk.hoistHere = here
+  walk.effects = effects
+  walk.localsRead = localsRead
   if (walk.preludes.length === mark) {
-    return;
+    return
   }
-  const text = walk.source.text;
-  let lineStart = stmt.start;
-  while (
-    lineStart > 0 &&
-    (text.charCodeAt(lineStart - 1) === 32 ||
-      text.charCodeAt(lineStart - 1) === 9)
-  ) {
-    lineStart = lineStart - 1;
+  const text = walk.source.text
+  let lineStart = stmt.start
+  while (lineStart > 0 && (text.charCodeAt(lineStart - 1) === 32 || text.charCodeAt(lineStart - 1) === 9)) {
+    lineStart = lineStart - 1
   }
-  const ownLine = lineStart === 0 || text.charCodeAt(lineStart - 1) === 10;
-  const sep = ownLine ? `\n${text.substring(lineStart, stmt.start)}` : " ";
-  const sb = new StringBuilder();
-  let k = mark;
+  const ownLine = lineStart === 0 || text.charCodeAt(lineStart - 1) === 10
+  const sep = ownLine ? `\n${text.substring(lineStart, stmt.start)}` : " "
+  const sb = new StringBuilder()
+  let k = mark
   while (k < walk.preludes.length) {
-    sb.add(walk.preludes[k]);
-    sb.add(sep);
-    k = k + 1;
+    sb.add(walk.preludes[k])
+    sb.add(sep)
+    k = k + 1
   }
-  sb.add(out.changed[slot] ? out.texts[slot] : walk.spanOf(stmt));
-  out.texts[slot] = sb.toText();
-  out.changed[slot] = true;
+  sb.add(out.changed[slot] ? out.texts[slot] : walk.spanOf(stmt))
+  out.texts[slot] = sb.toText()
+  out.changed[slot] = true
   while (walk.preludes.length > mark) {
-    walk.preludes.pop();
+    walk.preludes.pop()
   }
-};
+}
 
 /**
  * Whether the text of `node`, a body no instance reaches, would need the types
@@ -1166,28 +1041,24 @@ const needsTypes = (node: Node): boolean => {
     (node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) &&
     (node.text === "i64" || node.text === "u64" || node.text === "f32")
   ) {
-    return true;
+    return true
   }
   if (node.kind === NodeKind.Call && node.children.length > 0) {
-    const callee = node.children[0];
+    const callee = node.children[0]
     // `misuse` is written as it is spelled whatever it resolves to: the
     // `nish:panic` one is renamed in its import (`misuseImports`), so its
     // spelling needs no types, and a module's own `misuse` is any call.
-    if (
-      callee.kind === NodeKind.Ident &&
-      callee.text !== "misuse" &&
-      isBuiltinFunction(callee.text)
-    ) {
-      return true;
+    if (callee.kind === NodeKind.Ident && callee.text !== "misuse" && isBuiltinFunction(callee.text)) {
+      return true
     }
   }
   for (const child of node.children) {
     if (needsTypes(child)) {
-      return true;
+      return true
     }
   }
-  return false;
-};
+  return false
+}
 
 /**
  * The index of the body of `node`, a function, method or constructor, or of a
@@ -1195,26 +1066,24 @@ const needsTypes = (node: Node): boolean => {
  */
 const bodyIndex = (node: Node): i32 => {
   if (node.kind === NodeKind.Field) {
-    return node.children[2].kind !== NodeKind.Empty ? 2 : -1;
+    return node.children[2].kind !== NodeKind.Empty ? 2 : -1
   }
-  const at = node.kind === NodeKind.Constructor ? 1 : 3;
-  return node.children.length > at && node.children[at].kind === NodeKind.Block
-    ? at
-    : -1;
-};
+  const at = node.kind === NodeKind.Constructor ? 1 : 3
+  return node.children.length > at && node.children[at].kind === NodeKind.Block ? at : -1
+}
 
 /** The width types the signature of a stub names, which its text keeps. */
 const observeWidths = (walk: Walk, node: Node): void => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
-    walk.widths.add(node.text);
+    walk.widths.add(node.text)
   }
   if (node.kind === NodeKind.TypeRef && node.text === "HostHandle") {
-    walk.hostHandle = true;
+    walk.hostHandle = true
   }
   for (const child of node.children) {
-    observeWidths(walk, child);
+    observeWidths(walk, child)
   }
-};
+}
 
 /**
  * A body no instance reaches whose text would need types (`needsTypes`,
@@ -1223,27 +1092,23 @@ const observeWidths = (walk: Walk, node: Node): void => {
  * empty string where there is no body, as a `declare`d one has none.
  */
 const stubText = (walk: Walk, node: Node): string => {
-  const text = walk.source.text;
+  const text = walk.source.text
   if (node.kind === NodeKind.Field) {
     // A field's initializer: a thrown error is a `never`, which any field type takes.
-    const init = node.children[2];
-    return `${text.substring(node.start, init.start)}(() => {\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  })()${text.substring(init.end, node.end)}`;
+    const init = node.children[2]
+    return `${text.substring(node.start, init.start)}(() => {\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  })()${text.substring(init.end, node.end)}`
   }
-  const at = bodyIndex(node);
+  const at = bodyIndex(node)
   if (at < 0) {
-    return "";
+    return ""
   }
-  const body = node.children[at];
-  return `${text.substring(node.start, body.start)}{\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  }${text.substring(body.end, node.end)}`;
-};
+  const body = node.children[at]
+  return `${text.substring(node.start, body.start)}{\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  }${text.substring(body.end, node.end)}`
+}
 
 /** Whether two answers of `changedText` agree: both unchanged, or the same text. */
-const sameAnswer = (
-  aChanged: boolean,
-  a: string,
-  bChanged: boolean,
-  b: string,
-): boolean => aChanged === bChanged && (!aChanged || a === b);
+const sameAnswer = (aChanged: boolean, a: string, bChanged: boolean, b: string): boolean =>
+  aChanged === bChanged && (!aChanged || a === b)
 
 /**
  * The text `node` is written as, and whether it differs from the source. The
@@ -1251,12 +1116,7 @@ const sameAnswer = (
  * copy. The answer goes into `out`, which keeps the recursion free of a
  * nullable string per node.
  */
-const changedText = (
-  walk: Walk,
-  node: Node,
-  out: Operands,
-  slot: i32,
-): void => {
+const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => {
   if (
     !walk.inInstance &&
     !walk.untyped &&
@@ -1264,50 +1124,50 @@ const changedText = (
     node.id < walk.stubbed.length &&
     walk.stubbed[node.id]
   ) {
-    const choices = walk.choiceNodes.length;
+    const choices = walk.choiceNodes.length
     // The program's own body is walked whatever its spelling, so a copy or a
     // zero in it is refused even beside a 64-bit integer or a builtin call.
-    const spelled = needsTypes(node);
-    let stub = spelled && !walk.warnStubs ? stubText(walk, node) : "";
+    const spelled = needsTypes(node)
+    let stub = spelled && !walk.warnStubs ? stubText(walk, node) : ""
     if (stub.length === 0) {
-      walk.untyped = true;
-      walk.typeMiss = false;
-      changedText(walk, node, out, slot);
-      walk.untyped = false;
-      const chose = walk.choiceNodes.length > choices;
+      walk.untyped = true
+      walk.typeMiss = false
+      changedText(walk, node, out, slot)
+      walk.untyped = false
+      const chose = walk.choiceNodes.length > choices
       // A copy or a zero in the program's own code is refused even where the
       // body also missed a type: almost every body misses one, and a stub
       // would hide the element type the reader has to name.
       if (chose && walk.warnStubs) {
-        walk.refuse(walk.choiceNodes[choices], UNTYPED_REFUSAL);
+        walk.refuse(walk.choiceNodes[choices], UNTYPED_REFUSAL)
       } else if (chose || walk.typeMiss || spelled) {
-        stub = stubText(walk, node);
+        stub = stubText(walk, node)
       }
-      walk.typeMiss = false;
+      walk.typeMiss = false
       while (walk.choiceNodes.length > choices) {
-        walk.choiceNodes.pop();
-        walk.choiceTexts.pop();
+        walk.choiceNodes.pop()
+        walk.choiceTexts.pop()
       }
     }
     if (stub.length > 0) {
       if (walk.warnStubs) {
-        walk.stubbedAt.push(node);
+        walk.stubbedAt.push(node)
         walk.stubWarnings.push(
-          `\`${walk.stubName(node.id)}\` is never instantiated, and its body needs the checker's types to translate: --emit-ts writes it as a stub that throws`,
-        );
+          `\`${walk.stubName(node.id)}\` is never instantiated, and its body needs the checker's types to translate: --emit-ts writes it as a stub that throws`
+        )
       }
-      const at = bodyIndex(node);
-      let k = 0;
+      const at = bodyIndex(node)
+      let k = 0
       while (k < node.children.length) {
         if (k !== at) {
-          observeWidths(walk, node.children[k]);
+          observeWidths(walk, node.children[k])
         }
-        k = k + 1;
+        k = k + 1
       }
-      out.texts[slot] = stub;
-      out.changed[slot] = true;
+      out.texts[slot] = stub
+      out.changed[slot] = true
     }
-    return;
+    return
   }
   if (
     !walk.inInstance &&
@@ -1315,102 +1175,95 @@ const changedText = (
     node.id < walk.instanceHead.length &&
     walk.instanceHead[node.id] >= 0
   ) {
-    changedAcrossInstances(walk, node, out, slot);
-    return;
+    changedAcrossInstances(walk, node, out, slot)
+    return
   }
-  const observed = observe(walk, node);
-  const math = observed.length > 0 ? observed : mathCallee(walk, node);
-  const callee = math.length > 0 ? math : temporalCallee(walk, node);
-  const here = walk.hoistHere;
-  const effectsBefore = walk.effects;
-  const localsBefore = walk.localsRead;
-  const operands = new Operands(node, walk.source.text);
-  const walked = writtenChildren(node);
-  const outerList = walk.list;
-  const outerAt = walk.listAt;
-  let i = 0;
+  const observed = observe(walk, node)
+  const math = observed.length > 0 ? observed : mathCallee(walk, node)
+  const callee = math.length > 0 ? math : temporalCallee(walk, node)
+  const here = walk.hoistHere
+  const effectsBefore = walk.effects
+  const localsBefore = walk.localsRead
+  const operands = new Operands(node, walk.source.text)
+  const walked = writtenChildren(node)
+  const outerList = walk.list
+  const outerAt = walk.listAt
+  let i = 0
   while (i < walked) {
-    operands.texts.push("");
-    operands.changed.push(false);
-    walk.list = node.kind === NodeKind.List ? node : null;
-    walk.listAt = i;
+    operands.texts.push("")
+    operands.changed.push(false)
+    walk.list = node.kind === NodeKind.List ? node : null
+    walk.listAt = i
     // A pattern `for...of` wraps its body in a Block the source never
     // braced; a statement hoisted into it would land outside the loop.
-    if (
-      node.kind === NodeKind.Block &&
-      walk.source.text.charCodeAt(node.start) === 123
-    ) {
-      statementText(walk, node.children[i], operands, i);
+    if (node.kind === NodeKind.Block && walk.source.text.charCodeAt(node.start) === 123) {
+      statementText(walk, node.children[i], operands, i)
     } else {
-      walk.hoistHere = here && hoistChild(node, i);
-      changedText(walk, node.children[i], operands, i);
+      walk.hoistHere = here && hoistChild(node, i)
+      changedText(walk, node.children[i], operands, i)
       if (readsState(walk, node, i)) {
-        walk.effects = true;
+        walk.effects = true
       }
       if (readsLocal(walk, node, i)) {
-        walk.localsRead = true;
+        walk.localsRead = true
       }
     }
     if (operands.changed[i]) {
-      operands.any = true;
+      operands.any = true
     }
-    i = i + 1;
+    i = i + 1
   }
-  walk.list = outerList;
-  walk.listAt = outerAt;
+  walk.list = outerList
+  walk.listAt = outerAt
   if (callee.length > 0) {
-    operands.texts[0] = callee;
-    operands.changed[0] = true;
-    operands.any = true;
+    operands.texts[0] = callee
+    operands.changed[0] = true
+    operands.any = true
   }
-  walk.hoistHere = here;
-  walk.hoistable =
-    here &&
-    !effectsBefore &&
-    !inOptionalChain(node) &&
-    !(localsBefore && writes(node));
-  const hoisted = walk.preludes.length;
-  const choiceBefore = walk.instanceChoice;
-  walk.instanceChoice = false;
+  walk.hoistHere = here
+  walk.hoistable = here && !effectsBefore && !inOptionalChain(node) && !(localsBefore && writes(node))
+  const hoisted = walk.preludes.length
+  const choiceBefore = walk.instanceChoice
+  walk.instanceChoice = false
   // The fixed order. A later row sees a node only when every earlier row left
   // it alone, so two rows never both rewrite one node.
-  let rewritten = numbersRow(walk, node, operands);
+  let rewritten = numbersRow(walk, node, operands)
   if (rewritten === null) {
-    rewritten = stringsRow(walk, node, operands);
+    rewritten = stringsRow(walk, node, operands)
   }
   if (rewritten === null) {
-    rewritten = recordsRow(walk, node, operands);
+    rewritten = recordsRow(walk, node, operands)
   }
   if (rewritten === null) {
-    rewritten = controlRow(walk, node, operands);
+    rewritten = controlRow(walk, node, operands)
   }
   if (walk.instanceChoice) {
-    walk.choiceNodes.push(node);
-    walk.choiceTexts.push(rewritten === null ? walk.spanOf(node) : rewritten);
+    walk.choiceNodes.push(node)
+    walk.choiceTexts.push(rewritten === null ? walk.spanOf(node) : rewritten)
   }
-  walk.instanceChoice = choiceBefore || walk.instanceChoice;
-  walk.hoistable = false;
-  walk.lastOperands = operands;
+  walk.instanceChoice = choiceBefore || walk.instanceChoice
+  walk.hoistable = false
+  walk.lastOperands = operands
   if (walk.preludes.length > hoisted) {
     // What ran before this node ran before the statement now, so it is as if
     // nothing in the node had run yet.
-    walk.effects = effectsBefore;
-    walk.localsRead = localsBefore;
+    walk.effects = effectsBefore
+    walk.localsRead = localsBefore
   } else if (hasEffect(node) || mayPanic(walk, node)) {
-    walk.effects = true;
+    walk.effects = true
   }
   if (rewritten !== null) {
     if (rewritten !== walk.spanOf(node)) {
-      out.texts[slot] = rewritten;
-      out.changed[slot] = true;
+      out.texts[slot] = rewritten
+      out.changed[slot] = true
     }
-    return;
+    return
   }
   if (operands.any) {
-    out.texts[slot] = splice(walk, node, operands);
-    out.changed[slot] = true;
+    out.texts[slot] = splice(walk, node, operands)
+    out.changed[slot] = true
   }
-};
+}
 
 /**
  * A template node, walked once per instance. The first instance's answer is
@@ -1418,86 +1271,79 @@ const changedText = (
  * records row caused by choosing a copy or a zero per instance is refused
  * (NL4013); any other is a bug in a row, and fails.
  */
-const changedAcrossInstances = (
-  walk: Walk,
-  node: Node,
-  out: Operands,
-  slot: i32,
-): void => {
-  const program = walk.program;
-  let k = walk.instanceHead[node.id];
-  let first = true;
-  let firstChanged = false;
-  let firstText = "";
+const changedAcrossInstances = (walk: Walk, node: Node, out: Operands, slot: i32): void => {
+  const program = walk.program
+  let k = walk.instanceHead[node.id]
+  let first = true
+  let firstChanged = false
+  let firstText = ""
   // Every instance numbers its temporaries from the same place, or no two
   // could agree; the walk goes on from the furthest any of them reached.
-  const temps = walk.temps;
-  let tempsAfter = temps;
-  const effects = walk.effects;
-  const localsRead = walk.localsRead;
-  const choiceBefore = walk.instanceChoice;
-  let choice = false;
+  const temps = walk.temps
+  let tempsAfter = temps
+  const effects = walk.effects
+  const localsRead = walk.localsRead
+  const choiceBefore = walk.instanceChoice
+  let choice = false
   // The first instance's choices, which every later one's are held to.
-  const choicesFrom = walk.choiceNodes.length;
-  let firstChoices = choicesFrom;
+  const choicesFrom = walk.choiceNodes.length
+  let firstChoices = choicesFrom
   while (k >= 0) {
-    walk.temps = temps;
-    walk.effects = effects;
-    walk.localsRead = localsRead;
-    program.enterInstance(walk.instances[k]);
-    walk.inInstance = true;
-    walk.repeat = !first;
-    walk.instanceChoice = false;
-    out.texts[slot] = "";
-    out.changed[slot] = false;
-    changedText(walk, node, out, slot);
-    choice = choice || walk.instanceChoice;
-    walk.inInstance = false;
-    walk.repeat = false;
-    program.leaveInstance();
+    walk.temps = temps
+    walk.effects = effects
+    walk.localsRead = localsRead
+    program.enterInstance(walk.instances[k])
+    walk.inInstance = true
+    walk.repeat = !first
+    walk.instanceChoice = false
+    out.texts[slot] = ""
+    out.changed[slot] = false
+    changedText(walk, node, out, slot)
+    choice = choice || walk.instanceChoice
+    walk.inInstance = false
+    walk.repeat = false
+    program.leaveInstance()
     if (walk.temps > tempsAfter) {
-      tempsAfter = walk.temps;
+      tempsAfter = walk.temps
     }
     if (first) {
-      firstChanged = out.changed[slot];
-      firstText = out.texts[slot];
-      firstChoices = walk.choiceNodes.length;
-      first = false;
-    } else if (
-      !sameAnswer(firstChanged, firstText, out.changed[slot], out.texts[slot])
-    ) {
-      const differs = differingChoice(walk, choicesFrom, firstChoices);
+      firstChanged = out.changed[slot]
+      firstText = out.texts[slot]
+      firstChoices = walk.choiceNodes.length
+      first = false
+    } else if (!sameAnswer(firstChanged, firstText, out.changed[slot], out.texts[slot])) {
+      const differs = differingChoice(walk, choicesFrom, firstChoices)
       if (choice && differs !== null) {
         // One body is written for every instance, so instances that need
         // a different copy or zero cannot all be served by it.
-        walk.refuse(differs, INSTANCES_REFUSAL);
+        walk.refuse(differs, INSTANCES_REFUSAL)
       } else {
-        const at = node.start;
+        const at = node.start
         walk.fail(
-          `--emit-ts: two instances of the generic at ${walk.source.path}:${walk.source.lineOf(at)}:${walk.source.columnOf(at)} would be written as different TypeScript`,
-        );
+          `--emit-ts: two instances of the generic at ${walk.source.path}:${walk.source.lineOf(at)}:${walk.source.columnOf(at)} would be written as different TypeScript`
+        )
       }
-      k = -1;
-      continue;
+      k = -1
+      continue
     }
     if (!first) {
       // A later instance's choices were compared; only the first's are kept.
       while (walk.choiceNodes.length > firstChoices) {
-        walk.choiceNodes.pop();
-        walk.choiceTexts.pop();
+        walk.choiceNodes.pop()
+        walk.choiceTexts.pop()
       }
     }
-    k = walk.instanceNext[k];
+    k = walk.instanceNext[k]
   }
   while (walk.choiceNodes.length > choicesFrom) {
-    walk.choiceNodes.pop();
-    walk.choiceTexts.pop();
+    walk.choiceNodes.pop()
+    walk.choiceTexts.pop()
   }
-  walk.instanceChoice = choiceBefore;
-  walk.temps = tempsAfter;
-  out.texts[slot] = firstText;
-  out.changed[slot] = firstChanged;
-};
+  walk.instanceChoice = choiceBefore
+  walk.temps = tempsAfter
+  out.texts[slot] = firstText
+  out.changed[slot] = firstChanged
+}
 
 /**
  * The first node at which the instance just walked chose other text than the
@@ -1505,16 +1351,16 @@ const changedAcrossInstances = (
  * the just-walked one's those after; or `null` where every choice agrees.
  */
 const differingChoice = (walk: Walk, from: i32, firstEnd: i32): Node | null => {
-  const count = firstEnd - from;
-  let i = 0;
+  const count = firstEnd - from
+  let i = 0
   while (i < count && firstEnd + i < walk.choiceNodes.length) {
     if (walk.choiceTexts[from + i] !== walk.choiceTexts[firstEnd + i]) {
-      return walk.choiceNodes[firstEnd + i];
+      return walk.choiceNodes[firstEnd + i]
     }
-    i = i + 1;
+    i = i + 1
   }
-  return null;
-};
+  return null
+}
 
 /**
  * `node`'s source span with each changed child replaced by its text. Children
@@ -1523,28 +1369,28 @@ const differingChoice = (walk: Walk, from: i32, firstEnd: i32): Node | null => {
  * than a guess at where it goes.
  */
 export const splice = (walk: Walk, node: Node, operands: Operands): string => {
-  const text = walk.source.text;
-  const sb = new StringBuilder();
-  let cursor = node.start;
-  let i = 0;
+  const text = walk.source.text
+  const sb = new StringBuilder()
+  let cursor = node.start
+  let i = 0
   while (i < operands.changed.length) {
     if (operands.changed[i]) {
-      const child = node.children[i];
+      const child = node.children[i]
       if (child.start < cursor || child.end > node.end) {
         walk.fail(
-          `--emit-ts: a rewritten node at ${walk.source.path}:${walk.source.lineOf(child.start)}:${walk.source.columnOf(child.start)} does not lie inside its parent`,
-        );
-        return walk.spanOf(node);
+          `--emit-ts: a rewritten node at ${walk.source.path}:${walk.source.lineOf(child.start)}:${walk.source.columnOf(child.start)} does not lie inside its parent`
+        )
+        return walk.spanOf(node)
       }
-      sb.add(text.slice(cursor, child.start));
-      sb.add(operands.texts[i]);
-      cursor = child.end;
+      sb.add(text.slice(cursor, child.start))
+      sb.add(operands.texts[i])
+      cursor = child.end
     }
-    i = i + 1;
+    i = i + 1
   }
-  sb.add(text.substring(cursor, node.end));
-  return sb.toText();
-};
+  sb.add(text.substring(cursor, node.end))
+  return sb.toText()
+}
 
 /**
  * The specifier literal of `node`, an import, as a byte span of the source:
@@ -1553,24 +1399,24 @@ export const splice = (walk: Walk, node: Node, operands: Operands): string => {
  * Answers the start, or -1.
  */
 const specifierStart = (walk: Walk, node: Node): i32 => {
-  const span = walk.spanOf(node);
-  let at = lastOf(span, `"${node.text}"`);
+  const span = walk.spanOf(node)
+  let at = lastOf(span, `"${node.text}"`)
   if (at < 0) {
-    at = lastOf(span, `'${node.text}'`);
+    at = lastOf(span, `'${node.text}'`)
   }
-  return at < 0 ? -1 : node.start + at + 1;
-};
+  return at < 0 ? -1 : node.start + at + 1
+}
 
 /** Where the last copy of `needle` starts in `text`, or -1. */
 const lastOf = (text: string, needle: string): i32 => {
-  let found = -1;
-  let at = text.indexOf(needle, 0);
+  let found = -1
+  let at = text.indexOf(needle, 0)
   while (at >= 0) {
-    found = at;
-    at = text.indexOf(needle, at + 1);
+    found = at
+    at = text.indexOf(needle, at + 1)
   }
-  return found;
-};
+  return found
+}
 
 /**
  * Add every identifier spelled under `node` to `walk.names`, but for the
@@ -1579,23 +1425,23 @@ const lastOf = (text: string, needle: string): i32 => {
  */
 const collectNames = (walk: Walk, node: Node): void => {
   if (node.kind === NodeKind.Ident || node.kind === NodeKind.ImportSpec) {
-    walk.names.add(node.text);
+    walk.names.add(node.text)
   }
-  const ambient = ambientCallee(walk, node).length > 0;
-  let i = 0;
+  const ambient = ambientCallee(walk, node).length > 0
+  let i = 0
   while (i < node.children.length) {
     if (!(ambient && i === 0)) {
-      collectNames(walk, node.children[i]);
+      collectNames(walk, node.children[i])
     }
-    i = i + 1;
+    i = i + 1
   }
-};
+}
 
 /** Whether `name` from `specifier` is a builtin read as a property, which a call must stand in for. */
 const isPropertyExport = (specifier: string, name: string): boolean => {
-  const builtin = nishExport(specifier, name);
-  return builtin !== null && builtin.isProperty;
-};
+  const builtin = nishExport(specifier, name)
+  return builtin !== null && builtin.isProperty
+}
 
 /**
  * The bindings after a builtin import whose names are values rather than
@@ -1613,33 +1459,29 @@ const propertyImports = (walk: Walk, stmt: Node, edits: Edit[]): string => {
     stmt.children[0].kind !== NodeKind.List ||
     (stmt.flags & FLAG_TYPE_ONLY) !== 0
   ) {
-    return "";
+    return ""
   }
-  const sb = new StringBuilder();
+  const sb = new StringBuilder()
   for (const spec of stmt.children[0].children) {
-    if (
-      spec.kind !== NodeKind.ImportSpec ||
-      (spec.flags & FLAG_TYPE_ONLY) !== 0
-    ) {
-      continue;
+    if (spec.kind !== NodeKind.ImportSpec || (spec.flags & FLAG_TYPE_ONLY) !== 0) {
+      continue
     }
-    const exported =
-      spec.children.length > 0 ? spec.children[0].text : spec.text;
+    const exported = spec.children.length > 0 ? spec.children[0].text : spec.text
     if (!isPropertyExport(stmt.text, exported)) {
-      continue;
+      continue
     }
-    let alias = `__nish_${spec.text}`;
-    let n = 2;
+    let alias = `__nish_${spec.text}`
+    let n = 2
     while (walk.names.has(alias)) {
-      alias = `__nish${n}_${spec.text}`;
-      n = n + 1;
+      alias = `__nish${n}_${spec.text}`
+      n = n + 1
     }
-    walk.names.add(alias);
-    edits.push(new Edit(spec.start, spec.end, `${exported} as ${alias}`));
-    sb.add(`\nconst ${spec.text} = ${alias}();`);
+    walk.names.add(alias)
+    edits.push(new Edit(spec.start, spec.end, `${exported} as ${alias}`))
+    sb.add(`\nconst ${spec.text} = ${alias}();`)
   }
-  return sb.toText();
-};
+  return sb.toText()
+}
 
 /**
  * Where the edit that drops a `lend` import specifier ending at `end` stops:
@@ -1647,26 +1489,26 @@ const propertyImports = (walk: Walk, stmt: Node, edits: Edit[]): string => {
  * no comma follows.
  */
 const lendSpecEnd = (text: string, end: i32): i32 => {
-  let i = end;
+  let i = end
   while (i >= 0 && i < text.length) {
-    const c = text.charCodeAt(i);
+    const c = text.charCodeAt(i)
     if (c !== 32 && c !== 10) {
-      break;
+      break
     }
-    i = i + 1;
+    i = i + 1
   }
   if (i < 0 || i >= text.length || text.charCodeAt(i) !== 44) {
-    return end;
+    return end
   }
-  i = i + 1;
+  i = i + 1
   while (i < text.length) {
     if (text.charCodeAt(i) !== 32) {
-      break;
+      break
     }
-    i = i + 1;
+    i = i + 1
   }
-  return i;
-};
+  return i
+}
 
 /**
  * The edits that take `lend` out of an import of `nish:async`, and the
@@ -1685,27 +1527,23 @@ const lendImports = (walk: Walk, stmt: Node, edits: Edit[]): string => {
     stmt.children[0].kind !== NodeKind.List ||
     (stmt.flags & FLAG_TYPE_ONLY) !== 0
   ) {
-    return "";
+    return ""
   }
-  const text = walk.source.text;
-  const sb = new StringBuilder();
+  const text = walk.source.text
+  const sb = new StringBuilder()
   for (const spec of stmt.children[0].children) {
-    if (
-      spec.kind !== NodeKind.ImportSpec ||
-      (spec.flags & FLAG_TYPE_ONLY) !== 0
-    ) {
-      continue;
+    if (spec.kind !== NodeKind.ImportSpec || (spec.flags & FLAG_TYPE_ONLY) !== 0) {
+      continue
     }
-    const exported =
-      spec.children.length > 0 ? spec.children[0].text : spec.text;
+    const exported = spec.children.length > 0 ? spec.children[0].text : spec.text
     if (exported !== "lend") {
-      continue;
+      continue
     }
-    edits.push(new Edit(spec.start, lendSpecEnd(text, spec.end), ""));
-    sb.add(`\nconst ${spec.text} = <T>(x: T): T => x;`);
+    edits.push(new Edit(spec.start, lendSpecEnd(text, spec.end), ""))
+    sb.add(`\nconst ${spec.text} = <T>(x: T): T => x;`)
   }
-  return sb.toText();
-};
+  return sb.toText()
+}
 
 /**
  * The edits that write `misuse` from `nish:panic` as the runtime's `panic`:
@@ -1720,31 +1558,22 @@ const misuseImports = (stmt: Node, edits: Edit[]): void => {
     stmt.children[0].kind !== NodeKind.List ||
     (stmt.flags & FLAG_TYPE_ONLY) !== 0
   ) {
-    return;
+    return
   }
   for (const spec of stmt.children[0].children) {
-    if (
-      spec.kind !== NodeKind.ImportSpec ||
-      (spec.flags & FLAG_TYPE_ONLY) !== 0
-    ) {
-      continue;
+    if (spec.kind !== NodeKind.ImportSpec || (spec.flags & FLAG_TYPE_ONLY) !== 0) {
+      continue
     }
     // The parser keeps the exported name as the first child, the same node
     // as the local one when there is no `as`.
-    const exported = spec.children.length > 0 ? spec.children[0] : spec;
+    const exported = spec.children.length > 0 ? spec.children[0] : spec
     if (exported.text !== "misuse") {
-      continue;
+      continue
     }
-    const renamed = exported.start !== spec.start || exported.end !== spec.end;
-    edits.push(
-      new Edit(
-        exported.start,
-        exported.end,
-        renamed ? "panic" : "panic as misuse",
-      ),
-    );
+    const renamed = exported.start !== spec.start || exported.end !== spec.end
+    edits.push(new Edit(exported.start, exported.end, renamed ? "panic" : "panic as misuse"))
   }
-};
+}
 
 /**
  * Walk the module's top-level statements and collect their edits, front to
@@ -1754,12 +1583,12 @@ const misuseImports = (stmt: Node, edits: Edit[]): void => {
  * a `declare function`, are recorded here too.
  */
 export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
-  collectNames(walk, file);
+  collectNames(walk, file)
   // An entry's top-level code is written back where it stands
   // (`src/script.ts`), so the `main` built around it is not written at all.
   for (const stmt of sourceOrder(file)) {
     if (walk.defaultWrappers.indexOf(stmt) >= 0) {
-      continue;
+      continue
     }
     if (stmt.kind === NodeKind.Import) {
       if (
@@ -1773,74 +1602,65 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
             (spec.flags & FLAG_TYPE_ONLY) === 0 &&
             walk.typeNames.has(spec.text)
           ) {
-            edits.push(new Edit(spec.start, spec.start, "type "));
+            edits.push(new Edit(spec.start, spec.start, "type "))
           }
         }
       }
-      const values =
-        propertyImports(walk, stmt, edits) + lendImports(walk, stmt, edits);
-      misuseImports(stmt, edits);
-      let k = 0;
+      const values = propertyImports(walk, stmt, edits) + lendImports(walk, stmt, edits)
+      misuseImports(stmt, edits)
+      let k = 0
       while (k < walk.specifierFrom.length) {
         if (walk.specifierFrom[k] === stmt.text) {
-          const start = specifierStart(walk, stmt);
+          const start = specifierStart(walk, stmt)
           if (start < 0) {
             walk.fail(
-              `--emit-ts: the specifier of the import at ${walk.source.path}:${walk.source.lineOf(stmt.start)}:${walk.source.columnOf(stmt.start)} is not spelled as one literal`,
-            );
-            return;
+              `--emit-ts: the specifier of the import at ${walk.source.path}:${walk.source.lineOf(stmt.start)}:${walk.source.columnOf(stmt.start)} is not spelled as one literal`
+            )
+            return
           }
-          edits.push(
-            new Edit(start, start + stmt.text.length, walk.specifierTo[k]),
-          );
+          edits.push(new Edit(start, start + stmt.text.length, walk.specifierTo[k]))
         }
-        k = k + 1;
+        k = k + 1
       }
       if (values.length > 0) {
-        edits.push(new Edit(stmt.end, stmt.end, values));
+        edits.push(new Edit(stmt.end, stmt.end, values))
       }
-      continue;
+      continue
     }
     if (
       (stmt.kind === NodeKind.FunctionDecl || stmt.kind === NodeKind.Class) &&
       (stmt.flags & FLAG_FOREIGN) !== 0
     ) {
-      walk.refuse(stmt, FOREIGN_REFUSAL);
-      continue;
+      walk.refuse(stmt, FOREIGN_REFUSAL)
+      continue
     }
-    const holder = new Operands(stmt, walk.source.text);
-    holder.texts.push("");
-    holder.changed.push(false);
-    changedText(walk, stmt, holder, 0);
+    const holder = new Operands(stmt, walk.source.text)
+    holder.texts.push("")
+    holder.changed.push(false)
+    changedText(walk, stmt, holder, 0)
     if (holder.changed[0]) {
-      edits.push(new Edit(stmt.start, stmt.end, holder.texts[0]));
+      edits.push(new Edit(stmt.start, stmt.end, holder.texts[0]))
     }
   }
-};
+}
 
 /**
  * `text` with `edits` applied. They arrive in source order and do not
  * overlap, which the composer guarantees by construction; one that breaks
  * that is an internal error, reported through `walk`.
  */
-export const applyModuleEdits = (
-  walk: Walk,
-  text: string,
-  edits: Edit[],
-): string => {
-  const sb = new StringBuilder();
-  let cursor = 0;
+export const applyModuleEdits = (walk: Walk, text: string, edits: Edit[]): string => {
+  const sb = new StringBuilder()
+  let cursor = 0
   for (const edit of edits) {
     if (edit.start < cursor) {
-      walk.fail(
-        `--emit-ts: two edits to ${walk.source.path} overlap at byte ${edit.start}`,
-      );
-      return text;
+      walk.fail(`--emit-ts: two edits to ${walk.source.path} overlap at byte ${edit.start}`)
+      return text
     }
-    sb.add(text.slice(cursor, edit.start));
-    sb.add(edit.text);
-    cursor = edit.end;
+    sb.add(text.slice(cursor, edit.start))
+    sb.add(edit.text)
+    cursor = edit.end
   }
-  sb.add(text.substring(cursor, text.length));
-  return sb.toText();
-};
+  sb.add(text.substring(cursor, text.length))
+  return sb.toText()
+}
