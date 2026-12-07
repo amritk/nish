@@ -9,6 +9,15 @@ const least = (): i64 => {
   return -9223372036854775808;
 };
 
+// The overflow prover reads the operand of this minus as a wrapped i64 (2^63
+// is past i64's maximum), and must treat it as no literal at all.
+const above = (k: i64): i64 => {
+  if (k >= 0 && k < 10) {
+    return -9223372036854775808 + k;
+  }
+  return 0;
+};
+
 export const main = (): number => {
   const lo: i64 = -9223372036854775808;
   const hi: i64 = 9_223_372_036_854_775_807;
@@ -20,5 +29,6 @@ export const main = (): number => {
   show(-9223372036854775808, 0x7FFF_FFFF_FFFF_FFFF);
   show(-0x7FFFFFFFFFFFFFFF, 0o777777777777777777777);
   console.log(least() === lo);
+  console.log(above(7));
   return 0;
 };

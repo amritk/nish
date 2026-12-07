@@ -113,9 +113,23 @@ export const main = (): i32 => {
 ```
 
 A constant that would panic at run time is refused instead: a signed
-overflow, a division by zero, or a literal that does not fit its type. A
-literal past 2^53 inside a function is refused too; name it as a constant, or
-build it from smaller parts. The full rules are under
+overflow, a division by zero, or a literal that does not fit its type.
+
+An `i64` or `u64` literal inside a function is read exactly too, in any radix,
+so the extremes are written as they are:
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  const all: u64 = 0xFFFF_FFFF_FFFF_FFFF;
+  const lo: i64 = -9223372036854775808;
+  console.log(`${all} ${lo}`);   // 18446744073709551615 -9223372036854775808
+  return 0;
+};
+```
+
+An exponent literal past 2^53, such as `2e16`, is refused at an integer type,
+because the parser has already rounded it to a double. The full rules are under
 [Module constants](../../reference/language/declarations.md#module-constants).
 
 ### `Math`
