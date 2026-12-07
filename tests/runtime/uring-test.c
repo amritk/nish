@@ -3145,6 +3145,153 @@ static int viewcap(void) {
 #endif
 }
 
+/* NURING-45 under `pollWaitBatch`: a ring listener whose ring has no
+ * EXT_ARG cannot take the direct wait (`nish_uring_wait_direct` answers
+ * -EOPNOTSUPP), so nr_batch waits out its window in poll(2) slices of an
+ * eighth of it, pumping the set after each. A wait for 4 whose first event
+ * is a byte on one connection, with bytes on three more 100 ms later,
+ * answers all 4 well inside its 1,000 ms window; one that only ever has 1
+ * answers it once its 300 ms window is out. */
+static int batchnoext(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  hook = HOOK_NO_EXT_ARG;
+  int32_t l = nish_tcp_listen_flags(host, 0, 64, 8);
+  hook = HOOK_NONE;
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  if (nish_uring_wait_direct(ut_last_set, -1, 1, 0, 0) != -EOPNOTSUPP)
+    return fail("the hooked ring took a direct wait, so it has EXT_ARG");
+  int fd[4];
+  int32_t h[4];
+  int32_t loop = nish_poll_create();
+  if (loop < 0) return fail("pollCreate");
+  for (int i = 0; i < 4; i++) {
+    if ((h[i] = nv_accept(l, &fd[i])) < 0) return 1;
+    if (nish_poll_add(loop, h[i], 1, i) != 0) return fail("pollAdd");
+  }
+  int32_t ready_data[16];
+  nish_array ready = {16, 16, (char *)ready_data};
+  char in_data[16];
+  nish_array in = {sizeof in_data, sizeof in_data, in_data};
+
+  /* A filled window: one byte now, three more 100 ms later. */
+  if (write(fd[0], "x", 1) != 1) return fail("client write");
+  pid_t kid = fork();
+  if (kid < 0) return fail("fork");
+  if (kid == 0) {
+    poll(NULL, 0, 100);
+    for (int i = 1; i < 4; i++)
+      if (write(fd[i], "x", 1) != 1) _exit(1);
+    _exit(0);
+  }
+  long long t0 = now_ms();
+  int32_t n = nish_poll_wait_batch(loop, &ready, 2000, 4, 1000);
+  long long took = now_ms() - t0;
+  int st = 0;
+  waitpid(kid, &st, 0);
+  if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) return fail("the writer child failed");
+  if (n != 4) {
+    fprintf(stderr, "uring-test: a wait for 4 answered %d after %lld ms\n", (int)n, took);
+    return 1;
+  }
+  if (took >= 700) {
+    fprintf(stderr, "uring-test: a wait for 4 took %lld ms of its 1,000 ms window\n", took);
+    return 1;
+  }
+  printf("batchnoext: a wait for 4 on a ring without EXT_ARG answered 4 in %lld ms of its 1,000 ms window\n", took);
+  for (int i = 0; i < 4; i++) {
+    long long deadline = now_ms() + 2000;
+    int32_t r;
+    while ((r = nish_net_read(h[i], &in, 0, 1)) == -11 && now_ms() < deadline) poll(NULL, 0, 1);
+    if (r != 1) return fail("netRead did not bring the byte written");
+  }
+
+  /* An unfilled window: one byte, and the window runs out. */
+  if (write(fd[0], "x", 1) != 1) return fail("client write");
+  t0 = now_ms();
+  n = nish_poll_wait_batch(loop, &ready, 2000, 4, 300);
+  took = now_ms() - t0;
+  if (n != 1 || ready_data[0] != 0) {
+    fprintf(stderr, "uring-test: an unfilled wait answered %d (token %d)\n", (int)n, (int)ready_data[0]);
+    return 1;
+  }
+  if (took < 250 || took >= 900) {
+    fprintf(stderr, "uring-test: an unfilled 300 ms window answered after %lld ms\n", took);
+    return 1;
+  }
+  printf("batchnoext: an unfilled wait for 4 answered 1 after %lld ms of its 300 ms window\n", took);
+  for (int i = 0; i < 4; i++) {
+    nish_net_close(h[i]);
+    close(fd[i]);
+  }
+  nish_net_close(l);
+  free(host);
+  return 0;
+}
+
+/* The 64-event cap: `nish_poll_wait_batch` fills one batch from at most
+ * `NISH_POLL_CHUNK` (64) events, whatever `minEvents` asks and however much
+ * room `ready` has. 100 connections with a byte each, asked for 128 with
+ * room for 150, answer 64 at once rather than all 100 at the window's end.
+ * (The bytes are left unread, so readiness, being level-triggered, would
+ * report the same 64 again to a second wait.) */
+static int batchcap(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 128, 8);
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  enum { CONNS = 100 };
+  int fd[CONNS];
+  int32_t h[CONNS];
+  int32_t loop = nish_poll_create();
+  if (loop < 0) return fail("pollCreate");
+  for (int i = 0; i < CONNS; i++) {
+    if ((h[i] = nv_accept(l, &fd[i])) < 0) return 1;
+    if (nish_poll_add(loop, h[i], 1, i) != 0) return fail("pollAdd");
+  }
+  for (int i = 0; i < CONNS; i++)
+    if (write(fd[i], "x", 1) != 1) return fail("client write");
+  poll(NULL, 0, 200);
+  int32_t ready_data[300];
+  nish_array ready = {300, 300, (char *)ready_data};
+  long long t0 = now_ms();
+  int32_t n = nish_poll_wait_batch(loop, &ready, 5000, 128, 2000);
+  long long took = now_ms() - t0;
+  if (n != 64 || took >= 1000) {
+    fprintf(stderr, "uring-test: a wait for 128 with 100 ready and room for 150 answered %d after %lld ms, not 64 at once\n",
+            (int)n, took);
+    return 1;
+  }
+  printf("batchcap: a wait for 128 with 100 events ready and room for 150 answered 64 in %lld ms\n", took);
+  for (int i = 0; i < CONNS; i++) {
+    nish_net_close(h[i]);
+    close(fd[i]);
+  }
+  nish_net_close(l);
+  free(host);
+  return 0;
+}
+
 int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IONBF, 0);
   signal(SIGPIPE, SIG_IGN);
@@ -3171,6 +3318,8 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "parked") == 0) return parked();
   if (strcmp(argv[1], "keep") == 0) return keep();
   if (strcmp(argv[1], "netviews") == 0) return netviews();
+  if (strcmp(argv[1], "batchnoext") == 0) return batchnoext();
+  if (strcmp(argv[1], "batchcap") == 0) return batchcap();
   if (strcmp(argv[1], "viewcap") == 0) return viewcap();
   static const struct mode modes[] = {
       {"beyond", {0, 8, 0, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
