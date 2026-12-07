@@ -309,8 +309,13 @@ function mkdirSync(path) {
  * `nish_mkdir_status` answers it.
  */
 function mkdirSyncResult(path) {
-  const made = errnoOr(0, () => fs.mkdirSync(path));
-  if (made === 0) return 0;
+  let made;
+  try {
+    fs.mkdirSync(path);
+    return 0;
+  } catch (e) {
+    made = fileErrno(path, e);
+  }
   try {
     return fs.statSync(path).isDirectory() ? 0 : made;
   } catch {
@@ -350,13 +355,13 @@ function readdirSync(path) {
   return typeof names === "number" ? null : names;
 }
 
-/** `readdirSyncResult(path)`: `readdirSync`'s listing, or the negative errno it threw. */
+/** `readdirSyncResult(path)`: `readdirSync`'s listing, or the negative errno it threw (`fileErrno`'s, so a NUL is -2 as natively). */
 function readdirSyncResult(path) {
   let names;
   try {
     names = fs.readdirSync(path);
   } catch (e) {
-    return negErrno(e);
+    return fileErrno(path, e);
   }
   return names.sort((a, b) =>
     Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8")),
@@ -378,12 +383,12 @@ function realpathSync(path) {
   return typeof resolved === "number" ? null : resolved;
 }
 
-/** `realpathSyncResult(path)`: `realpathSync`'s path, or the negative errno it threw. */
+/** `realpathSyncResult(path)`: `realpathSync`'s path, or the negative errno it threw (`fileErrno`'s). */
 function realpathSyncResult(path) {
   try {
     return fs.realpathSync(path);
   } catch (e) {
-    return negErrno(e);
+    return fileErrno(path, e);
   }
 }
 
