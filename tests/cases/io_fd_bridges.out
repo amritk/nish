@@ -10,9 +10,16 @@ close: ok
 close again: err 9
 size closed: err 9
 read closed: err 9
+twin open: same
+twin size: same
+twin read: same
+twin close: same
 lstat: true
 lstat missing: err 2
 lstat through a file: err 20
+lstat with a NUL: err 2
+twin lstat: same
 mtime: true
 mtime missing: err 2
 mtime with a NUL: err 2
+twin mtime: same

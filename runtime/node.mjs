@@ -560,16 +560,6 @@ function statMtimeSync(path) {
 }
 
 /**
- * The RT-9 owner checks (#386): `lstatOwnerModeSync(path)` is the owner's uid
- * in the high 32 bits and `st_mode` in the low 32 of one `lstat`, so a
- * symbolic link answers for itself, or -1 when the path does not resolve or
- * holds a NUL; `geteuid()` is the effective uid; `isExecutableSync(path)` is
- * `access(path, X_OK)`. Each answers what `runtime-host.c` answers, the two
- * `i64`s as BigInts because that is how an `i64` is held on this side. Node's
- * `fs` throws on a NUL in a path where the runtime names nothing, so the
- * `catch` is what makes the two agree there too.
- */
-/**
  * `statMtimeSyncResult(path)` (#2889): `mtimeMs`, or the negative errno the
  * `stat` threw (`fileErrno`'s, so a NUL is -2 as natively) as a bigint, so a
  * time before 1970, a negative number, is never read as one.
@@ -595,6 +585,16 @@ function lstatOwnerModeSyncResult(path) {
   }
 }
 
+/**
+ * The RT-9 owner checks (#386): `lstatOwnerModeSync(path)` is the owner's uid
+ * in the high 32 bits and `st_mode` in the low 32 of one `lstat`, so a
+ * symbolic link answers for itself, or -1 when the path does not resolve or
+ * holds a NUL; `geteuid()` is the effective uid; `isExecutableSync(path)` is
+ * `access(path, X_OK)`. Each answers what `runtime-host.c` answers, the two
+ * `i64`s as BigInts because that is how an `i64` is held on this side. Node's
+ * `fs` throws on a NUL in a path where the runtime names nothing, so the
+ * `catch` is what makes the two agree there too.
+ */
 function lstatOwnerModeSync(path) {
   try {
     const st = fs.lstatSync(path);

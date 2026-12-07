@@ -576,6 +576,14 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * once `crypto.getRandomValues` answers a `Result` and its twin is gone: one
  * `nish_random_fill` answers 0 or a positive errno, and the panic, its `.text.unlikely.`
  * and `nish_random_try_fill` go, -73; the ceiling stands at 1,024, leaving 252.
+ *
+ * **866 bytes** on 2026-12-07 with clang 18.1.3 on linux-x64, all `.text`, 772 before,
+ * for the stat bridges (#2889: `statMtimeSyncResult`, `lstatOwnerModeSyncResult`):
+ * under `-ffunction-sections`, `nish_stat_mtime_into` 97 and `nish_lstat_owner_mode_into`
+ * 67 carry the errno out, and `nish_stat_mtime` (87 → 30) and `nish_lstat_owner_mode`
+ * (50 → 37) become calls to them that keep their answers, +94 across the four. `src/`
+ * still calls the old names under the rolling freeze, so both entries stay; the ceiling
+ * stands at 1,024, leaving 158.
  */
 const RUNTIME_HOST_TEXT_BUDGET = 1024
 /**

@@ -2998,7 +2998,13 @@ link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
 `realpathSyncResult(path)` (`Result<string, i32>`) are those six calls with
 `Err` of the positive errno; they are deprecated bridges for the rolling
 freeze, so reach for them only where a `Result` is wanted before the twin
-answers one; `mkdirSyncResult` is `Ok` when the directory already exists.
+answers one; `mkdirSyncResult` is `Ok` when the directory already exists. The same holds for
+`fileOpenResult(path)` (`Result<i32, i32>`), `fileReadAtResult(fd, buf, off,
+len, pos)` (`Result<i32, i32>`), `fileSizeResult(fd)` (`Result<i64, i32>`),
+`fileCloseResult(fd)` (`Result<void, i32>`), `lstatOwnerModeSyncResult(path)`
+(`Result<i64, i32>`) and `statMtimeSyncResult(path)` (`Result<f64, i32>`):
+their twins with `Err` of the positive errno (`Err(9)` for a closed
+descriptor, `Err(2)` for a missing path).
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are
