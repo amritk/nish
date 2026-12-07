@@ -14279,8 +14279,8 @@ const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fal
 /** #2595's release-note words: the squash subject carries them. */
 const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors into results"
 
-// The WP87 S3 subject: the slice sites left in std/release.ts are proven.
-const RELEASE_SLICES = "Prove the slice sites left in release"
+/** The release-note words of the change that removes `readFileSyncOrNull`. */
+const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
@@ -29175,9 +29175,15 @@ const DECLARED = [
   },
   {
     program: "tests/link/std_release_no_panics/main.ts",
+    file: "release.ll",
+    changelog: READFILE_OR_NULL_GONE,
+    why: "releaseCacheRead reads the cache with readFileSync's Result where it called readFileSyncOrNull, so std/release.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/fs_readfile_or_null_gone/main.ts",
     file: "exit",
-    changelog: RELEASE_SLICES,
-    why: "release's six slice sites are proven by guards on the lengths, so a noPanic module can call releaseTagFromLocation and the cache helpers, where the seed refuses the call for its slice at std/release.ts",
+    changelog: READFILE_OR_NULL_GONE,
+    why: "a negative new in this change: it calls readFileSyncOrNull, which the seed still declares and compiles and the candidate refuses as an unknown function",
   },
 ]
 
