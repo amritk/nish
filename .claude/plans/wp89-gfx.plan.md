@@ -431,6 +431,27 @@ stages:
       - id: s20-guide
         content: Add docs/guide/using-nish/gfx-demos.md with its scalar.config.json route and the recorded figures — see WP89 S20
         status: pending
+  - id: s21-demo-host
+    title: WP89 S21 — the demos on Cloudflare Pages, linked from the docs sidebar
+    goal: The gallery is served from its own Cloudflare Pages project at demos.nishlang.com with COOP and COEP sent as headers, the old nishlang.com/demos/ address forwards to it, and the docs sidebar links to it
+    verification: The deploy workflow's run on main is green, demos.nishlang.com answers with COOP and COEP and the page reports crossOriginIsolated true, nishlang.com/demos/ forwards there, the sidebar shows the Demos link, and node tests/run.js gfx-demos and node docs/check-links.mjs pass
+    issue: 2938
+    todos:
+      - id: s21-move-output
+        content: Move build.mjs's output from docs/site/demos to demos/ and leave a redirect stub at docs/site/demos/index.html — see WP89 S21
+        status: pending
+      - id: s21-headers
+        content: Add demos/_headers with COOP, COEP and cache lifetimes, and a check that the gallery is isolated without coi-sw.js — see WP89 S21
+        status: pending
+      - id: s21-workflow
+        content: Add .github/workflows/demos.yml that deploys demos/ with wrangler pages deploy and fails clearly without its secrets — see WP89 S21
+        status: pending
+      - id: s21-sidebar
+        content: Add the Demos link to the Using Nish group in scalar.config.json and point every gallery link in docs at demos.nishlang.com — see WP89 S21
+        status: pending
+      - id: s21-owner-setup
+        content: Owner creates the Pages project, the demos.nishlang.com domain and the deploy token secrets — see WP89 S21
+        status: pending
 ---
 
 # WP89 — nish-gfx
@@ -846,6 +867,31 @@ CI's lavapipe proves the demos are correct and allocation-free, not that they ma
 - **The record.** A `## GPU demos` section in [docs/BENCHMARKS.md](../../docs/BENCHMARKS.md) names the commit `main` can reach, the CPU, GPU, driver, OS and display (resolution and refresh), and every figure as printed. A per-second maximum is quoted as a maximum. The commit carries a `Measured:` trailer with the same figures.
 - **`docs/guide/using-nish/gfx-demos.md`**, with its route in [scalar.config.json](../../scalar.config.json): what each demo shows, how to run each one (`nish run examples/gfx/demos/raymarch.ts`, the flags), the recorded table, and a link to the gallery.
 
+## WP89 S21 — the demos on Cloudflare Pages, linked from the docs sidebar
+
+Added after S19b shipped. S19 put the gallery on the docs site (its Decided section). That site is published by Scalar from `assetsDir: docs/site` ([scalar.config.json](../../scalar.config.json)), which sets no response headers. So S19b isolates the page with a service worker ([examples/gfx/demos/web/coi-sw.js](../../examples/gfx/demos/web/coi-sw.js)), and the first visit reloads once under it. The gallery also has no entry in the docs navigation: it is reachable only by its URL, and before #2937 `nishlang.com/demos` without the slash failed to load. This stage gives the gallery a host that sends its own headers, as [WP98 S4](wp98-playground.plan.md) does for the playground ([#2786](https://github.com/amritk/nish/issues/2786)), and links it from the sidebar. It does not depend on WP98 S4; whichever lands first sets up the Cloudflare secrets, and the other reuses them.
+
+| File | Change |
+| --- | --- |
+| [examples/gfx/demos/build.mjs](../../examples/gfx/demos/build.mjs) | Writes to `demos/` (default output) instead of `docs/site/demos/`; `--check` compares there |
+| `demos/` | The built gallery, committed and checked as now (`index.html`, `gallery.mjs`, `coi-sw.js`, each `<name>.mjs` and `.wasm`, `manifest.json`), plus `_headers` |
+| `demos/_headers` | `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on `/*`; a short cache lifetime on `index.html` and `manifest.json`, a long one on the `.wasm` and `.mjs` files |
+| `docs/site/demos/index.html` | A stub that forwards to `https://demos.nishlang.com/` with the path, query and hash kept, so old links and the `?workers=N` query still work |
+| `.github/workflows/demos.yml` | On push to `main` with paths `demos/**`, and on `workflow_dispatch`, run `wrangler pages deploy demos --project-name nish-demos`. Without `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` the step fails, naming the missing secret |
+| [scalar.config.json](../../scalar.config.json) | A `"type": "link"` entry titled Demos in the Using Nish group, beside the gfx games page, to `https://demos.nishlang.com/` with `newTab` |
+| [tests/gfx-demos/check.mjs](../../tests/gfx-demos/check.mjs) | Reads `demos/`; its local server already sends COOP and COEP, so add a check that `crossOriginIsolated` is true on the first load with the service worker unregistered, and one that `_headers` names both headers on `/*` |
+
+- **Keep `coi-sw.js`.** With `_headers` it never registers (`gallery.mjs` checks `crossOriginIsolated` first). It still covers a copy of the gallery served by a host that sends no headers, and its two existing checks keep it working.
+- **Every pointer moves** (CLAUDE.md, "Moving where a fact lives"). Today `docs/site/demos` or `nishlang.com/demos` appears in [docs/guide/index.md](../../docs/guide/index.md), [docs/guide/using-nish/gfx-games.md](../../docs/guide/using-nish/gfx-games.md), [docs/wp89-gfx.md](../../docs/wp89-gfx.md), [build.mjs](../../examples/gfx/demos/build.mjs), [web/gallery.mjs](../../examples/gfx/demos/web/gallery.mjs), [web/index.html](../../examples/gfx/demos/web/index.html), [knip.json](../../knip.json), [tests/gfx-demos/check.mjs](../../tests/gfx-demos/check.mjs) and `tests/run.js`; grep again at pickup. [#2912](https://github.com/amritk/nish/issues/2912)'s CLAUDE.md line names the new directory if it lands first.
+- **S20's guide page** (`docs/guide/using-nish/gfx-demos.md`) links to `https://demos.nishlang.com/`. If S20 lands first, this stage moves its link.
+- **Owner setup, once.** Create the Cloudflare Pages project `nish-demos` (direct upload, no Git integration), point `demos.nishlang.com` at it, and add the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets if WP98 S4 has not. An agent cannot do these, and the stage's PR says so.
+
+### Decision needed
+
+1. **The address.** Default: its own project at `demos.nishlang.com`. The alternative is a path under the playground's project (`playground.nishlang.com/demos/`), which waits for WP98 S4 and ties the two deploys together.
+2. **When it deploys.** Default: on every push to `main` that changes `demos/`, since the gallery is already rebuilt and checked byte for byte in the PR that changes it. The alternative is per release, as the playground does, which keeps the gallery on the version npm ships but leaves it stale between releases.
+3. **Committed or built at deploy.** Default: keep the built gallery committed and checked, so a PR shows each size change and the deploy needs no toolchain. The alternative is to build in `demos.yml` with CI's LLVM 18 and stop committing the `.wasm` files. That ends the rebuild-in-the-same-PR rule (#2912), but the cards' sizes are then never reviewed.
+
 ## Out of scope
 
 - iOS and Android targets and their packaging. Each becomes its own target work package.
@@ -877,6 +923,7 @@ NISH=build/nish bash docs/cookbook/regen.sh --check       # S2
 node tests/nish-cmp.js                                    # S2, S6, and any std/ change that moves corpus IR
 node bench/run.mjs --instructions --check                 # S16, S17
 node examples/gfx/demos/build.mjs --check                 # S19
+node tests/run.js gfx-demos                                # S21
 ```
 
 CI's `gfx` job and the nine `test` shards green on the head are the full gate. The `gfx` job's SKIP count is read like a local run.
