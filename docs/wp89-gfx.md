@@ -1574,6 +1574,7 @@ retargeted to the files the code moved to.
 | --- | --- |
 | raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at 960 by 540 with dynamic resolution down to a quarter, and at that floor steps the preset by frame time as well (below). Keys 1 to 4, a drag and a touch work as natively. |
 | diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. Space, the arrows, a drag and a tap work as natively. |
+| shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. WASD, Space, a click and the cursor work as natively. |
 | particles | the flags: the count is automatic, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
 | sprites | `--time`, which only tests fix the clock with. |
 
@@ -1918,6 +1919,81 @@ Recorded open, each with what would close it:
 - **Firefox and Safari.** The isolated path and the fallback are checked in
   headless Chromium only. Firefox's and Safari's service-worker isolation
   and their unisolated fallback are unverified.
+
+## 22. The shrine demo
+
+`examples/gfx/demos/shrine.ts` runs `examples/gfx/demos/shrine-scene.ts` on
+the demo harness, through the hooks in `shrine-run.ts` that the page entry
+`web/shrine.ts` shares: an overgrown shrine on a cliff at dusk, seen from a
+fixed orthographic camera at a 33° pitch and a 45° yaw, where a wanderer
+walks, clicks to move and dashes among stone golems and braziers. The scene,
+its art and its shaders are original procedural work. It is drawn crisp, at
+the window's size with no style chain and no post hook; the gallery page
+turns on dynamic resolution down to a quarter.
+
+- **The set.** One fragment shader marches the court, its terraces, six
+  pillars (one broken), the stepped dais with its altar, the back walls, the
+  braziers and the cliff falling away below the front lip, lit by a low key
+  light with soft shadows, a cool sky ambient and the warm pools of the
+  braziers and the wanderer's lantern. Alpha is the depth along the view
+  over the far plane, as in the diorama (§17).
+- **The cards.** Fifteen vertical billboards: the wanderer, three ghosts
+  that trail a dash, six golems and five flames. Their places are worked out
+  in WGSL from one uniform row (the clock, the wanderer's place, and its
+  heading and dash packed in one float), so there is no card table on the
+  CPU. Each card's art is a signed-distance shape in its fragment shader; a
+  card discards outside its shape and where its depth is more than 0.3 of a
+  world unit behind the set's alpha, then blends its coverage over what is
+  behind it. A rim light outlines each figure against the dusk.
+- **The order.** The same GPU ranking as the diorama's: one `gfxDispatch`
+  of a 64-wide workgroup writes each card's id at its back-to-front place in
+  a `gfxStorage` buffer, and the cards are one `gfxDrawInstanced` of six
+  vertices and fifteen instances that reads it. The cards draw into a
+  scaled target that starts as a copy of the set, and a grade (a vignette, a
+  soft S-curve and a lift of the shadows toward violet) draws that back into the scene.
+- **The camera.** It follows the wanderer and leads toward the cursor on a
+  critically damped spring, at most `LEAD` (3) world units ahead.
+- **The input.** WASD or the arrows walk along the screen's axes, a click walks to the
+  ground point under the cursor, and Space dashes along the heading.
+  `--drive` plays a round of 240 steps (W, D, a dash, then a click and the
+  walk to it), and `main` refuses it at `DRIVE_WAIT` (80) steps a second or
+  more, where the walk would not land inside the round.
+
+**The checks.** `tests/gfx/checks/shrine.js`, in `node tests/run.js gfx`:
+
+- a 16 by 9 grid golden per pose, `tests/gfx/grids/shrine-0.txt` to
+  `shrine-4.txt`, matched within 3 a channel, with views 1 and 4 (the
+  wanderer behind a pillar and in front of it) checked to differ. A pose
+  holds still: `shrineView` sets `POSED` and `shrineStep` returns while it
+  is set, so a golden takes no wall-clock step count, and "gfx:
+  examples/gfx/demos/shrine.ts --view 2 (mid-dash) over 30 frames walks and
+  dashes the wanderer 0 m (--held walkDistance and dashDistance): a pose
+  takes no steps" fails without the hold, which dashes 2.47 m;
+- a mutant that drops the cards' depth test, which must miss the pose
+  behind the pillar, and mutants that rank the nearest card first, zero the
+  rim light, freeze the flames' flicker or ignore the figures' capsule
+  shadows, which must each miss a pose's golden. The depth test's margin is
+  not mutated: at 0.3 of a unit it moves only the wanderer's feet, which a
+  16 by 9 grid does not see. The lead is not a grid mutant either, because
+  the posed views centre the cursor; it is a `--held` check below;
+- `--view 9`, `--view 1x`, `--scale 0.1`, `--scale 0.5abc`, and `--view`
+  and `--scale` with no value, each refused with exit 2, a reason on stderr
+  and nothing on stdout, and `--drive` at 120 steps a second refused;
+- over 240 frames of `--drive` at 64x36 with the HUD, one round of its
+  scripted keys, dash and click: no arena bytes left behind by
+  a frame and at most 48 held in a draw, the step and scene hooks holding 0
+  at their end, one storage and one compute shader made, the wanderer
+  walked under W and D with a dash step longer than a walk step, the click
+  walk landing within 1 unit of the point clicked, the camera's lead more
+  than 0.5 and at most 3 units, and, with the cursor then held in the
+  window's corner, more than 2.5 and at most 3 units, and the shaders at most 65536 bytes of
+  WGSL; with mutants for a second sprite batch, a string list in the step or
+  the scene hook, a storage made in the scene hook, the lead dropped and its cap raised to 4.5.
+
+**The figures.** A run on Linux under lavapipe printed `wgslBytes` 46127,
+`clickError` 0.0366, `leadMost` 1.417 and `leadFar` 2.970. The gallery build printed the
+page's module at 128,296 B, 53,670 B gzipped. Its bench is
+`bench/gfx-shrine`.
 
 ## Stages
 

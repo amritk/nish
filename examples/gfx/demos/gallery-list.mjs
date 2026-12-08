@@ -29,6 +29,12 @@ export const DEMOS = [
     line: "Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.",
   },
   {
+    name: "shrine",
+    title: "Shrine",
+    hue: "#3a4a2a",
+    line: "An overgrown cliff shrine at dusk, seen from a fixed isometric camera that leads toward the cursor. The set is a distance field lit by a cool moon, warm braziers and a staff-lantern; the wanderer, its dash trail, the golems and the flames are cards ranked on the GPU and depth tested against it. WASD or a click walks, Space dashes. The resolution drops on its own when frames run slow.",
+  },
+  {
     name: "sprites",
     title: "Sprites",
     hue: "#2a5c3a",

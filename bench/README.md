@@ -3534,6 +3534,18 @@ suite.
   frames of it: its `n` is the frames, so the frames are about 73% of the
   count (the map about 538 million instructions, a frame about 11 million)
   and a change to the renderer moves the row.
+- `gfx-shrine/`: the shrine demo's frame (`examples/gfx/demos/shrine-run.ts`,
+  `docs/wp89-gfx.md` section 22) offscreen at 960x540 and a scale of 1 for
+  300 frames, with the clock running and no input: the ranking compute, the
+  arena, the cards and the grade on the GPU and the HUD over them
+  (`node bench/gfx-shrine/run.mjs [--runs N] [--compiler path]`). It wires
+  the hooks the demo's native entry runs and prints the median and 90th
+  percentile of `frameCpuMs` over every frame but the first two, the GPU's
+  time left out, and the arena bytes a frame leaves behind. It needs SDL3 and
+  wgpu-native and exits 77 when no GPU adapter answers. Measured on a 4-core
+  container under lavapipe, one run: median 0.040 ms, p90 0.049 ms, 0 bytes a
+  frame (lavapipe's own time makes the run take about three minutes). It is
+  not pinned by a budget and is not part of the instruction suite.
 
 ## Other files
 
