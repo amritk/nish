@@ -211,23 +211,22 @@ function exportsOf(instance, state) {
     GFX_PASS_UNIFORMS: { at: raw["nish_storage_10_GFX_PASS_UNIFORMS.data"].value, length: 4096, stride: 4 },
     GFX_PASS_PENDING: { at: raw["nish_storage_10_GFX_PASS_PENDING.data"].value, length: 16, stride: 4 },
     GFX_PASS_BINDS: { at: raw["nish_storage_10_GFX_PASS_BINDS.data"].value, length: 4, stride: 4 },
-    OPT: { at: raw["nish_storage_11_OPT.data"].value, length: 11, stride: 8 },
+    OPT: { at: raw["nish_storage_11_OPT.data"].value, length: 9, stride: 8 },
     TIMES: { at: raw["nish_storage_11_TIMES.data"].value, length: 4096, stride: 8 },
     CPU: { at: raw["nish_storage_11_CPU.data"].value, length: 4096, stride: 8 },
     SORTED: { at: raw["nish_storage_11_SORTED.data"].value, length: 4096, stride: 8 },
     RUN: { at: raw["nish_storage_11_RUN.data"].value, length: 11, stride: 8 },
     STATS: { at: raw["nish_storage_11_STATS.data"].value, length: 3, stride: 8 },
-    STYLE: { at: raw["nish_storage_12_STYLE.data"].value, length: 5, stride: 8 },
-    HUD: { at: raw["nish_storage_13_HUD.data"].value, length: 2, stride: 8 },
-    COUNT: { at: raw["nish_storage_13_COUNT.data"].value, length: 3, stride: 8 },
-    VIEW: { at: raw["nish_storage_13_VIEW.data"].value, length: 3, stride: 8 },
-    GFX_TEXELS: { at: raw["nish_storage_14_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
-    GFX_TEXTURES: { at: raw["nish_storage_14_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
-    IDS: { at: raw["nish_storage_15_IDS.data"].value, length: 7, stride: 4 },
-    HERO: { at: raw["nish_storage_15_HERO.data"].value, length: 14, stride: 8 },
-    CAM: { at: raw["nish_storage_15_CAM.data"].value, length: 11, stride: 8 },
-    UNIFORMS: { at: raw["nish_storage_15_UNIFORMS.data"].value, length: 16, stride: 8 },
-    AXES: { at: raw["nish_storage_15_AXES.data"].value, length: 9, stride: 8 },
+    HUD: { at: raw["nish_storage_12_HUD.data"].value, length: 2, stride: 8 },
+    COUNT: { at: raw["nish_storage_12_COUNT.data"].value, length: 3, stride: 8 },
+    VIEW: { at: raw["nish_storage_12_VIEW.data"].value, length: 3, stride: 8 },
+    GFX_TEXELS: { at: raw["nish_storage_13_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
+    GFX_TEXTURES: { at: raw["nish_storage_13_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
+    IDS: { at: raw["nish_storage_14_IDS.data"].value, length: 7, stride: 4 },
+    HERO: { at: raw["nish_storage_14_HERO.data"].value, length: 14, stride: 8 },
+    CAM: { at: raw["nish_storage_14_CAM.data"].value, length: 11, stride: 8 },
+    UNIFORMS: { at: raw["nish_storage_14_UNIFORMS.data"].value, length: 16, stride: 8 },
+    AXES: { at: raw["nish_storage_14_AXES.data"].value, length: 9, stride: 8 },
   };
   let cached = null;
   /** Typed arrays over the current buffer; the same object until memory grows. */
@@ -271,13 +270,12 @@ function exportsOf(instance, state) {
         GFX_PASS_UNIFORMS: new Float32Array(buffer, layout.GFX_PASS_UNIFORMS.at, 4096),
         GFX_PASS_PENDING: new Float32Array(buffer, layout.GFX_PASS_PENDING.at, 16),
         GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 4),
-        OPT: new Float64Array(buffer, layout.OPT.at, 11),
+        OPT: new Float64Array(buffer, layout.OPT.at, 9),
         TIMES: new Float64Array(buffer, layout.TIMES.at, 4096),
         CPU: new Float64Array(buffer, layout.CPU.at, 4096),
         SORTED: new Float64Array(buffer, layout.SORTED.at, 4096),
         RUN: new Float64Array(buffer, layout.RUN.at, 11),
         STATS: new Float64Array(buffer, layout.STATS.at, 3),
-        STYLE: new Float64Array(buffer, layout.STYLE.at, 5),
         HUD: new Float64Array(buffer, layout.HUD.at, 2),
         COUNT: new Float64Array(buffer, layout.COUNT.at, 3),
         VIEW: new Float64Array(buffer, layout.VIEW.at, 3),
@@ -330,16 +328,6 @@ function exportsOf(instance, state) {
     }),
     /** examples/gfx/demos/harness.ts: demoReset(): void */
     demoReset: () => guarded(() => raw.demoReset()),
-    /** examples/gfx/demos/harness.ts: demoStyleName(at: number): string */
-    demoStyleName: (at) => guarded(() => {
-      return stringOut(raw.demoStyleName(typedIn(at, "number", "demoStyleName: argument 1 (at)")));
-    }),
-    /** examples/gfx/demos/harness.ts: demoStyle(): number */
-    demoStyle: () => guarded(() => raw.demoStyle()),
-    /** examples/gfx/demos/harness.ts: demoNextStyle(): void */
-    demoNextStyle: () => guarded(() => raw.demoNextStyle()),
-    /** examples/gfx/demos/harness.ts: demoCycle(): number */
-    demoCycle: () => guarded(() => raw.demoCycle()),
     /** examples/gfx/demos/harness.ts: demoStart(width: number, height: number): void */
     demoStart: (width, height) => guarded(() => raw.demoStart(typedIn(width, "number", "demoStart: argument 1 (width)"), typedIn(height, "number", "demoStart: argument 2 (height)"))),
     /** examples/gfx/demos/harness.ts: demoOffscreen(): boolean */
@@ -383,20 +371,6 @@ function exportsOf(instance, state) {
     demoAdapter: () => guarded(() => {
       return stringOut(raw.demoAdapter());
     }),
-    /** examples/gfx/demos/style-state.ts: styleStateAsk(style: number, time: number): void */
-    styleStateAsk: (style, time) => guarded(() => raw.styleStateAsk(typedIn(style, "number", "styleStateAsk: argument 1 (style)"), typedIn(time, "number", "styleStateAsk: argument 2 (time)"))),
-    /** examples/gfx/demos/style-state.ts: styleStateDefault(at: number): void */
-    styleStateDefault: (at) => guarded(() => raw.styleStateDefault(typedIn(at, "number", "styleStateDefault: argument 1 (at)"))),
-    /** examples/gfx/demos/style-state.ts: styleStateDeclared(): boolean */
-    styleStateDeclared: () => guarded(() => raw.styleStateDeclared()),
-    /** examples/gfx/demos/style-state.ts: styleStateDeclare(): void */
-    styleStateDeclare: () => guarded(() => raw.styleStateDeclare()),
-    /** examples/gfx/demos/style-state.ts: styleStateDrawn(): number */
-    styleStateDrawn: () => guarded(() => raw.styleStateDrawn()),
-    /** examples/gfx/demos/style-state.ts: styleStateNext(): void */
-    styleStateNext: () => guarded(() => raw.styleStateNext()),
-    /** examples/gfx/demos/style-state.ts: styleStateTime(): number */
-    styleStateTime: () => guarded(() => raw.styleStateTime()),
     /** examples/gfx/demos/hud.ts: hudSetup(shown: boolean): void */
     hudSetup: (shown) => guarded(() => raw.hudSetup(typedIn(shown, "boolean", "hudSetup: argument 1 (shown)"))),
     /** examples/gfx/demos/hud.ts: hudCount(drawn: number, of: number): void */

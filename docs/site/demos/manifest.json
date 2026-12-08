@@ -19,6 +19,12 @@
       "gzipSha256": "a3a65ff3ae3b50aeefb6388cdfc71aab0344721b01237ccd7c2fb38958760fa7"
     },
     {
+      "name": "shrine",
+      "raw": 122844,
+      "gzip": 51677,
+      "gzipSha256": "ea2741d8ad792b7b8e25ed800bb62d9a5f24df9f90c29cc9191df9675322a768"
+    },
+    {
       "name": "sprites",
       "raw": 72155,
       "gzip": 34064,
@@ -41,12 +47,14 @@
     "examples/gfx/demos/build.mjs": "496e96e757d9cf08defb3d6aea307d051f11236bdb3add1ac8043da6c1fe2a4a",
     "examples/gfx/demos/diorama-run.ts": "bf0f925f3a6603d8501e52f60ab04464c86855f146ae580c595b35cd00591094",
     "examples/gfx/demos/diorama-scene.ts": "a34c6170481d0fd262ce90ed4d90e207bb67ace3a28982bc7b9f4c0a370568cb",
-    "examples/gfx/demos/gallery-list.mjs": "0149b3de26e2d54a849d926cf8ee2a5aef3bd4c077df15124274173af9f813c6",
+    "examples/gfx/demos/gallery-list.mjs": "c4e7648cf91891a35b0f4fa5e22a70117833a925f66eb2f384e804d1006b43f3",
     "examples/gfx/demos/harness.ts": "e8d4c45e32422d0ea5964de9aedf1dd4032c4a39fabce474928e99cc22a1c3dc",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
     "examples/gfx/demos/particles-kernel.ts": "d90c6b002f18447b50a32bd6029398808f8b3a089c242f29e4cc311f9aacfbfc",
     "examples/gfx/demos/particles-run.ts": "478414ddc0cd6a94eb3b55971a0b76cdff5c37de28ee9f8fa8bc1d2f98e957df",
     "examples/gfx/demos/raymarch-scene.ts": "c7f94585fc07756e55396f7d9a5b18628cfa8fe800b82cef664fe22231c354b1",
+    "examples/gfx/demos/shrine-run.ts": "d669f811d6ed07e8bcb80bd01bc77b41e2fd1bd10d18aa7262dadaf53e9fd9c1",
+    "examples/gfx/demos/shrine-scene.ts": "92a90933d94204f841708aa7497c6f1d7a81509962d400720cbf6cd2e7c77c96",
     "examples/gfx/demos/swarm-run.ts": "616a5e564ec1e1fc9228387b399d044440ba04507388b45d04fef6d91c25b9b3",
     "examples/gfx/demos/swarm-sim.ts": "3608e45430580af523dcbd26639464d5f8c50b7ab06d72a2c6726fec27445221",
     "examples/gfx/demos/terrain-run.ts": "1beedc7b89c6ec2bc33dd5c3027ecbd876235a7c585e10cd47c2bb29cc3f777f",
@@ -57,6 +65,7 @@
     "examples/gfx/demos/web/index.html": "7687b17dc5bd161a73a96ee5827aa035aad3ad3a2ccde0cc10c921f5fa237fb4",
     "examples/gfx/demos/web/particles.ts": "9293358d228fefc49cd6018aa02effbf9a9bb8b7dce29caaf5058b68c4286bf4",
     "examples/gfx/demos/web/raymarch.ts": "7dae69f4641877b94647d044ecad9d157ef19da43921b5edbef7a976c9f8b67c",
+    "examples/gfx/demos/web/shrine.ts": "4252c840a01e43c197ad2620bd967a6a5e100b8220933c0f927975cb771b6946",
     "examples/gfx/demos/web/sprites.ts": "e35b43af286f713e6d2704fcc4c110674088020033f192bbea4218055f7d8239",
     "examples/gfx/demos/web/swarm.ts": "b8f88fd89224910195f19a0d3b51e82c3ca5a0f67e8807d818bbda22af562131",
     "examples/gfx/demos/web/terrain.ts": "5f2bbed1ec3d520907d0e8158bb3fa19fa98a3eedcdbd91f3211c0f098caff11",
@@ -91,7 +100,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "e73ac4bbf15c23d695d1896e5de1eba1052f2dca65e936eb050043a3810c78fb",
+    "index.html": "f309993a73f236c73316becd35ad3a6940221b480e15de9f95be8be487c03725",
     "gallery.mjs": "487105cb5968e6daa1b3bc7a69de10cb352aca236f052ef9ea0970fded2e04b4",
     "coi-sw.js": "5e5d0e62439b6c3f2eece78bad092a4677cbea73d229631fddc2cdc4e0c2416c",
     "nish/page-gfx.mjs": "1a503def22698f816c23e5a2963274dd266bca7605a93d593bd9413d8284d9e2",
@@ -102,6 +111,8 @@
     "diorama.mjs": "f3f865d2aa7485fd97c99c56623216cce96ca609281998fc0ca24c41b33584d4",
     "particles.wasm": "d6a4535e5e396d5856a7feecd0eabbdab80c53c9f8a1d60910a599f637c3f6a5",
     "particles.mjs": "82135a2d84880ec3c142f274a6c637734512a00dc984c8b15f579f9422a6183e",
+    "shrine.wasm": "1681aa45e24f11cf08dbe480966b56f14d00a0d29e8db30218caedc80d6f4252",
+    "shrine.mjs": "91b6ffe2fdef024043ed502cdebc22a0d26c25587d3926123a74ca82bc3d07aa",
     "sprites.wasm": "f959f439dad33bb356a9079afe4bb60097ec80ae96d99526fd4e526b17cb7845",
     "sprites.mjs": "9e729ea434394bfa7723b157b786b5b7ece92a33d44bd600d2c128b6e0211a80",
     "swarm.wasm": "303c7e966c2809a1cf621c18c148f079302bd8d1f8763863a772c20065ba5b4b",

@@ -220,12 +220,15 @@ for (const { name, threads } of DEMOS) {
   // page sizes itself (one worker fewer than the cores), and a frame may take
   // 800: on the macOS runner's Metal, swarm drew 110 and then 119 of its 120
   // frames inside the 400 ms deadline, still drawing. The deadline only ends
-  // the wait on a page that stopped drawing.
+  // the wait on a page that stopped drawing. Shrine's frame marches an SDF
+  // arena with soft shadows at every pixel: in SwiftShader here its 120 frames
+  // took 136 s, 30 of them at 960 by 540 before the scale controller's first
+  // drop took 95, so a frame may take 1200.
   const answer = await readCanvas({
     dir,
     page: "gfx",
     frames: FRAMES,
-    frameMs: threads ? 800 : 400,
+    frameMs: name === "shrine" ? 1200 : threads ? 800 : 400,
     chromium,
     ...(threads ? { isolated: true } : {}),
   })
