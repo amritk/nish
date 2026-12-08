@@ -85,16 +85,16 @@ stages:
     todos:
       - id: s5-recount
         content: Build main and list the 18 std/temporal.ts sites (module:line:col:kind; overflow 14, index 3, divide 1) and the public calls that reach each one — see WP87 S5
-        status: pending
+        status: completed
       - id: s5-prove
         content: Prove each site, teaching src/bounds.ts the fact it needs (temporalFloorDiv's quotient by a divisor of at least 2 cannot reach the least i64) with a check that fails without the rule, or turn a failure that is real into a Result — no nish:unsafe, no made-up-value guard, no cast wrap — see WP87 S5
-        status: pending
+        status: completed
       - id: s5-pin
         content: Add a tests/link case, built with --deny-panics and no --allow-panics, that calls PlainDate add, subtract, until and since and prints an Ok and an Err branch — see WP87 S5
-        status: pending
+        status: completed
       - id: s5-pins
         content: Drop the guide's temporal --allow-panics notes and every other opt-out the change leaves stale; lower tests/std-panics.json for temporal and every module the prover change clears; regenerate pins, goldens, docs/reference and the cookbook; add nish-cmp DECLARED entries; take instruction counts from CI and raise none — see WP87 S5
-        status: pending
+        status: completed
 ---
 
 # WP87 — std panic-free for temporal and the remaining modules
