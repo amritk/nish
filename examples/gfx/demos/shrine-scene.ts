@@ -181,10 +181,45 @@ fn cardSize(i: i32) -> vec4<f32> {
 fn rightAxis() -> vec3<f32> { return normalize(u[0].xyz); }
 `
 
-/** The set's WGSL: the court as a distance field, its materials and its light. */
-const SET = `
+/** The light the set and the cards share: the key, rim and fill, the flames, the lantern, the tone curve. */
+const LIGHT = `
 const RIM = 1.6;
 fn flickerTime() -> f32 { return u[3].x; }
+// The light the scene uses everywhere: a cool key from the upper left, a warm
+// rim from the sunset behind the shrine, a warm bounce from the front.
+const KEY = vec3<f32>(-0.62, 0.68, 0.39);
+const KEY_COLOR = vec3<f32>(0.42, 0.52, 0.82);
+const RIM_DIR = vec3<f32>(0.62, 0.42, 0.66);
+const RIM_COLOR = vec3<f32>(1.0, 0.5, 0.22);
+const FILL_DIR = vec3<f32>(-0.55, 0.3, -0.78);
+const FILL_COLOR = vec3<f32>(0.2, 0.12, 0.08);
+const SKY = vec3<f32>(0.1, 0.11, 0.2);
+fn flicker(k: f32) -> f32 { let t = flickerTime(); return 0.82 + 0.1 * sin(t * 11.0 + k * 2.1) + 0.08 * sin(t * 23.0 + k * 5.3); }
+fn lantern() -> vec3<f32> {
+  let h = hero();
+  let bob = select(0.0, 0.05 * sin(u[3].x * 12.0), walking());
+  return vec3<f32>(h.x, groundAt(h) + 1.92 + bob, h.y) + rightAxis() * 0.42;
+}
+// A warm point light at lp: wrapped diffuse, a windowed inverse square.
+fn pool(p: vec3<f32>, n: vec3<f32>, lp: vec3<f32>, col: vec3<f32>, reach: f32) -> vec3<f32> {
+  let l = lp - p; let d = length(l);
+  let wrap = clamp((dot(n, l / d) + 0.2) / 1.2, 0.0, 1.0);
+  let win = 1.0 - smoothstep(reach * 0.45, reach, d);
+  return col * wrap * win / (1.0 + d * d * 0.9);
+}
+// The dusk behind and below the court: warm at the top of the frame where the sun went
+// down, cool violet in the valley, with long soft bands of cloud.
+fn dusk(ndc: vec2<f32>) -> vec3<f32> {
+  let y = ndc.y * 0.5 + 0.5;
+  var c = mix(vec3<f32>(0.06, 0.06, 0.13), vec3<f32>(0.22, 0.13, 0.17), smoothstep(0.0, 0.75, y));
+  c = mix(c, vec3<f32>(0.62, 0.3, 0.16), smoothstep(0.55, 1.05, y));
+  return c * (0.9 + 0.1 * sin(ndc.x * 2.3 + y * 21.0 + 0.6 * sin(ndc.x * 5.0)));
+}
+fn tone(x: vec3<f32>) -> vec3<f32> { let y = x * 1.1; return clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0)); }
+`
+
+/** The set's WGSL: the court as a distance field, its materials and its light. */
+const SET = `
 fn vnoise(x: vec2<f32>) -> f32 {
   let i = floor(x); let f = fract(x); let s = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), s.x), mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), s.x), s.y);
@@ -289,28 +324,6 @@ fn capsule(p: vec3<f32>, l: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r: f32) -> f3
   let dist = length(p + l * t - q);
   return smoothstep(0.0, 1.0, (dist - 0.35 * r) / (r + 0.28 * t));
 }
-// The light the scene uses everywhere: a cool key from the upper left, a warm
-// rim from the sunset behind the shrine, a warm bounce from the front.
-const KEY = vec3<f32>(-0.62, 0.68, 0.39);
-const KEY_COLOR = vec3<f32>(0.42, 0.52, 0.82);
-const RIM_DIR = vec3<f32>(0.62, 0.42, 0.66);
-const RIM_COLOR = vec3<f32>(1.0, 0.5, 0.22);
-const FILL_DIR = vec3<f32>(-0.55, 0.3, -0.78);
-const FILL_COLOR = vec3<f32>(0.2, 0.12, 0.08);
-const SKY = vec3<f32>(0.1, 0.11, 0.2);
-fn flicker(k: f32) -> f32 { let t = flickerTime(); return 0.82 + 0.1 * sin(t * 11.0 + k * 2.1) + 0.08 * sin(t * 23.0 + k * 5.3); }
-fn lantern() -> vec3<f32> {
-  let h = hero();
-  let bob = select(0.0, 0.05 * sin(u[3].x * 12.0), walking());
-  return vec3<f32>(h.x, groundAt(h) + 1.92 + bob, h.y) + rightAxis() * 0.42;
-}
-// A warm point light at lp: wrapped diffuse, a windowed inverse square.
-fn pool(p: vec3<f32>, n: vec3<f32>, lp: vec3<f32>, col: vec3<f32>, reach: f32) -> vec3<f32> {
-  let l = lp - p; let d = length(l);
-  let wrap = clamp((dot(n, l / d) + 0.2) / 1.2, 0.0, 1.0);
-  let win = 1.0 - smoothstep(reach * 0.45, reach, d);
-  return col * wrap * win / (1.0 + d * d * 0.9);
-}
 // Strands of ivy hanging from the top of masonry, swaying slowly.
 fn vines(p: vec3<f32>, n: vec3<f32>, pw: f32) -> f32 {
   if (abs(n.y) > 0.5) { return 0.0; }
@@ -401,16 +414,6 @@ fn lightSet(p: vec3<f32>, n: vec3<f32>, m: f32, rd: vec3<f32>, pw: f32) -> vec3<
   }
   return col;
 }
-// The dusk behind and below the court: warm at the top of the frame where the sun went
-// down, cool violet in the valley, with long soft bands of cloud.
-fn dusk(ndc: vec2<f32>) -> vec3<f32> {
-  let y = ndc.y * 0.5 + 0.5;
-  var c = mix(vec3<f32>(0.06, 0.06, 0.13), vec3<f32>(0.22, 0.13, 0.17), smoothstep(0.0, 0.75, y));
-  c = mix(c, vec3<f32>(0.62, 0.3, 0.16), smoothstep(0.55, 1.05, y));
-  let band = vnoise(vec2<f32>(ndc.x * 1.6 + u[3].x * 0.02, y * 7.0));
-  return c * (0.85 + 0.3 * band);
-}
-fn tone(x: vec3<f32>) -> vec3<f32> { let y = x * 1.1; return clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0)); }
 fn render(ndc: vec2<f32>, pw: f32) -> vec4<f32> {
   let r1 = u[0] - vec4<f32>(0.0, 0.0, 0.0, ndc.x); let r2 = u[1] - vec4<f32>(0.0, 0.0, 0.0, ndc.y); let n3 = u[2].xyz;
   let a = cross(r2.xyz, n3); let b = cross(n3, r1.xyz); let c = cross(r1.xyz, r2.xyz);
@@ -443,5 +446,178 @@ const SET_MAIN = `
     c = vec4<f32>((c.rgb + s.rgb) * 0.25, c.a);
   }
   return c;
+}
+`
+
+/** Ranks the cards back to front by their feet's depth, so they blend in order. */
+const RANK = `
+@compute @workgroup_size(64) fn rank(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = i32(gid.x);
+  if (i >= COUNT) { return; }
+  let k = depthOf(cardFoot(i).xyz);
+  var place = 0u;
+  for (var j = 0; j < COUNT; j++) {
+    let o = depthOf(cardFoot(j).xyz);
+    if (o > k || (o == k && j < i)) { place++; }
+  }
+  order[place] = u32(i);
+}
+`
+
+/** The fullscreen copy of the set the cards test their depth against. */
+const COPY = `
+@fragment fn fs(v: Full) -> @location(0) vec4<f32> { return textureLoad(t1, vec2<i32>(v.p.xy), 0); }
+`
+
+/** The cards: each a vertical billboard on its foot, drawn as rounded shapes lit like the set. */
+const CARDS = `
+const MARGIN = 0.3 / RANGE;
+struct Card { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) id: u32 }
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) n: u32) -> Card {
+  let id = order[min(n, u32(COUNT - 1))];
+  let i = i32(id);
+  let c = vi % 6u;
+  let cx = select(-1.0, 1.0, c == 1u || c == 3u || c == 4u);
+  let cy = select(0.0, 1.0, c == 2u || c == 4u || c == 5u);
+  let s = cardSize(i);
+  let q = vec2<f32>(cx * s.x, cy * s.y);
+  let w = cardFoot(i).xyz + rightAxis() * q.x + vec3<f32>(0.0, q.y, 0.0);
+  var o: Card;
+  o.p = vec4<f32>(dot(u[0], vec4<f32>(w, 1.0)), dot(u[1], vec4<f32>(w, 1.0)), 0.5, 1.0);
+  o.q = q; o.id = id;
+  return o;
+}
+// A shape's distance and its rounded normal: inside, the normal tilts out toward the rim.
+struct Shape { d: f32, n: vec2<f32>, m: f32 }
+fn blob(s: Shape, d: f32, c: vec2<f32>, q: vec2<f32>, m: f32) -> Shape {
+  if (d >= s.d) { return s; }
+  return Shape(d, (q - c), m);
+}
+fn ell(q: vec2<f32>, c: vec2<f32>, r: vec2<f32>) -> f32 { let k = length((q - c) / r); return (k - 1.0) * min(r.x, r.y); }
+fn cap(q: vec2<f32>, a: vec2<f32>, b: vec2<f32>, r: f32) -> f32 { return seg(q, a, b) - r; }
+// The wanderer: a hooded cloak that sways, a staff with the lantern on its top.
+fn wanderer(q0: vec2<f32>, t: f32, walk: f32) -> Shape {
+  let bob = walk * 0.05 * abs(sin(t * 6.0));
+  var q = q0 - vec2<f32>(0.0, bob);
+  let sway = (0.05 + walk * 0.07) * sin(t * 3.0) * smoothstep(1.3, 0.0, q.y);
+  var s = Shape(1e3, vec2<f32>(0.0), 0.0);
+  let hw = mix(0.34, 0.2, smoothstep(0.0, 1.35, q.y));
+  let cloak = max(abs(q.x - sway) - hw - 0.04 * sin(q.y * 9.0 + t * 4.0), max(q.y - 1.42, -q.y + 0.02));
+  s = blob(s, cloak, vec2<f32>(sway * 0.5, 0.75), q, 1.0);
+  s = blob(s, ell(q, vec2<f32>(0.0, 1.56), vec2<f32>(0.2, 0.24)), vec2<f32>(0.0, 1.56), q, 1.0);
+  s = blob(s, ell(q, vec2<f32>(0.03, 1.52), vec2<f32>(0.11, 0.13)), vec2<f32>(0.03, 1.52), q, 2.0);
+  s = blob(s, cap(q, vec2<f32>(0.42, 0.0), vec2<f32>(0.42, 1.9), 0.025), vec2<f32>(0.42, 1.0), q, 3.0);
+  s = blob(s, cap(q, vec2<f32>(0.18, 0.95), vec2<f32>(0.42, 1.05), 0.055), vec2<f32>(0.3, 1.0), q, 1.0);
+  s = blob(s, ell(q, vec2<f32>(0.42, 1.92), vec2<f32>(0.08, 0.1)), vec2<f32>(0.42, 1.92), q, 4.0);
+  return s;
+}
+// An ash golem: a hunched, blocky body of slag with an ember core and glowing eyes.
+fn golem(q0: vec2<f32>, t: f32, seed: f32) -> Shape {
+  let sh = 0.04 * sin(t * 5.0 + seed * 2.3);
+  var q = q0; q.x += sh * q.y;
+  var s = Shape(1e3, vec2<f32>(0.0), 0.0);
+  s = blob(s, ell(q, vec2<f32>(0.0, 0.85), vec2<f32>(0.5, 0.52)), vec2<f32>(0.0, 0.8), q, 5.0);
+  s = blob(s, ell(q, vec2<f32>(0.05, 1.42), vec2<f32>(0.26, 0.22)), vec2<f32>(0.05, 1.42), q, 5.0);
+  s = blob(s, cap(q, vec2<f32>(-0.42, 1.05), vec2<f32>(-0.6 + sh, 0.25), 0.15), vec2<f32>(-0.5, 0.6), q, 5.0);
+  s = blob(s, cap(q, vec2<f32>(0.42, 1.05), vec2<f32>(0.6 - sh, 0.25), 0.15), vec2<f32>(0.5, 0.6), q, 5.0);
+  let step0 = 0.06 * sin(t * 5.0 + seed);
+  s = blob(s, cap(q, vec2<f32>(-0.2, 0.45), vec2<f32>(-0.22, 0.04 + max(step0, 0.0)), 0.13), vec2<f32>(-0.2, 0.25), q, 5.0);
+  s = blob(s, cap(q, vec2<f32>(0.2, 0.45), vec2<f32>(0.22, 0.04 + max(-step0, 0.0)), 0.13), vec2<f32>(0.2, 0.25), q, 5.0);
+  return s;
+}
+// A flame's shape: a teardrop that licks upward.
+fn flame(q: vec2<f32>, t: f32, seed: f32) -> f32 {
+  let y = q.y;
+  let x = q.x + 0.06 * sin(y * 7.0 - t * 9.0 + seed) * y;
+  let w = 0.2 * sqrt(max(y, 0.0)) * smoothstep(0.9, 0.2, y);
+  return abs(x) - w;
+}
+fn shade(base: vec3<f32>, wp: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
+  var col = base * KEY_COLOR * max(dot(n, KEY), 0.0) * 1.4;
+  col += base * SKY * (0.7 + 0.3 * n.y);
+  col += base * FILL_COLOR * clamp(dot(n, FILL_DIR) * 0.5 + 0.5, 0.0, 1.0);
+  let rim = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 2.0);
+  col += base * RIM_COLOR * RIM * rim * (0.4 + 0.6 * max(dot(n, RIM_DIR), 0.0));
+  for (var k = 0; k < 4; k++) {
+    let b = BRAZIER[k];
+    col += base * pool(wp, n, vec3<f32>(b.x, groundAt(b) + 1.25, b.y), vec3<f32>(1.0, 0.42, 0.13) * 4.5 * flicker(f32(k)), 5.5);
+  }
+  col += base * pool(wp, n, ALTAR + vec3<f32>(0.0, 0.95, 0.0), vec3<f32>(1.0, 0.55, 0.2) * 3.0 * flicker(7.0), 4.5);
+  col += base * pool(wp, n, lantern(), vec3<f32>(1.0, 0.7, 0.38) * 3.5, 6.0);
+  return col;
+}
+@fragment fn fs(v: Card) -> @location(0) vec4<f32> {
+  let i = i32(v.id);
+  let foot = cardFoot(i); let size = cardSize(i);
+  let t = u[3].x;
+  let px = fwidth(v.q.y) * 1.2;
+  let rd = normalize(u[2].xyz);
+  let right = rightAxis();
+  let wp = foot.xyz + right * v.q.x + vec3<f32>(0.0, v.q.y, 0.0);
+  let behind = textureLoad(t1, vec2<i32>(v.p.xy), 0);
+  if (depthOf(wp) > behind.a + MARGIN) { discard; }
+  var rgb = vec3<f32>(0.0); var a = 0.0;
+  if (foot.w == 3.0) {
+    // A flame and its halo, additive in spirit: bright where the core sits.
+    let d = flame(v.q, t, size.z);
+    let core = 1.0 - smoothstep(-px, px, d);
+    let hot = smoothstep(0.0, -0.12, d) * smoothstep(0.9, 0.1, v.q.y);
+    let halo = exp(-length((v.q - vec2<f32>(0.0, 0.3)) / vec2<f32>(0.75, 0.9)) * 3.0) * 0.55 * flicker(size.z);
+    let spark = smoothstep(0.035, 0.0, length(vec2<f32>(v.q.x - 0.25 * sin(t * 2.0 + size.z * 3.0), fract(v.q.y * 0.6 - t * 0.7 + size.z * 0.37) * 1.6 - 0.8))) * step(0.9, v.q.y);
+    rgb = mix(vec3<f32>(1.0, 0.45, 0.1), vec3<f32>(1.0, 0.93, 0.65), hot) * core + vec3<f32>(1.0, 0.5, 0.15) * (halo + spark);
+    a = clamp(core + halo + spark, 0.0, 1.0);
+    rgb = rgb / max(a, 1e-3);
+    return vec4<f32>(tone(rgb * 1.4), a * size.w);
+  }
+  var s: Shape;
+  if (foot.w == 2.0) { s = golem(v.q, t, size.z); } else { s = wanderer(v.q, t, select(0.0, 1.0, walking())); }
+  let cov = 1.0 - smoothstep(-px, px, s.d);
+  // The rounded normal: flat in the middle, turned out to the side near the edge.
+  let edge = clamp(1.0 + s.d / 0.14, 0.0, 1.0);
+  let side = normalize(s.n + vec2<f32>(1e-4)) * edge * 0.92;
+  let toward = -rd;
+  let n = normalize(right * side.x + vec3<f32>(0.0, side.y, 0.0) + toward * sqrt(max(1.0 - dot(side, side), 0.02)));
+  var base = vec3<f32>(0.2, 0.22, 0.28); var emit = vec3<f32>(0.0);
+  if (s.m == 2.0) { base = vec3<f32>(0.02); emit = vec3<f32>(0.9, 0.55, 0.25) * 0.3; }
+  if (s.m == 3.0) { base = vec3<f32>(0.35, 0.22, 0.12); }
+  if (s.m == 4.0) { base = vec3<f32>(0.0); emit = vec3<f32>(1.0, 0.8, 0.45) * 3.0; }
+  if (s.m == 1.0) { base = mix(vec3<f32>(0.16, 0.24, 0.3), vec3<f32>(0.42, 0.36, 0.3), smoothstep(0.35, 0.0, v.q.y)); }
+  if (s.m == 5.0) {
+    // Slag: dark crust broken by glowing cracks round a hot core in the chest.
+    let crack = abs(sin(v.q.x * 13.0 + sin(v.q.y * 9.0 + size.z) * 2.0) * sin(v.q.y * 11.0 - v.q.x * 3.0));
+    let heat = exp(-length((v.q - vec2<f32>(0.0, 0.9)) / vec2<f32>(0.28, 0.24)) * 2.0);
+    base = vec3<f32>(0.11, 0.1, 0.1);
+    emit = vec3<f32>(1.0, 0.32, 0.06) * (smoothstep(0.12, 0.0, crack) * 0.9 + heat * 2.2) * flicker(size.z + 2.0);
+    let eye = smoothstep(0.045, 0.02, min(length(v.q - vec2<f32>(-0.06, 1.44)), length(v.q - vec2<f32>(0.14, 1.44))));
+    emit += vec3<f32>(1.0, 0.75, 0.3) * eye * 4.0;
+  }
+  var col = shade(base, wp, n, rd) + emit;
+  // The figure sinks into the haze no differently from the ground under it.
+  if (foot.w == 1.0) { col = mix(vec3<f32>(0.3, 0.55, 1.0) * 0.6, col * vec3<f32>(0.6, 0.8, 1.2), 0.35) + vec3<f32>(0.1, 0.2, 0.5) * edge; }
+  var lantern = vec3<f32>(0.0);
+  if (foot.w == 0.0) {
+    let lq = v.q - vec2<f32>(0.42, 1.92);
+    lantern = vec3<f32>(1.0, 0.62, 0.25) * exp(-length(lq) * 6.0) * 0.8;
+  }
+  rgb = tone(col) + lantern * (1.0 - cov * 0.4);
+  a = max(cov, clamp(length(lantern) * 1.2, 0.0, 1.0)) * size.w;
+  if (foot.w == 2.0) {
+    let g = exp(-length((v.q - vec2<f32>(0.0, 0.9)) / vec2<f32>(0.9, 0.8)) * 2.5) * 0.35 * (1.0 - cov);
+    rgb = mix(rgb, vec3<f32>(1.0, 0.4, 0.1), g / max(a + g, 1e-3)); a = clamp(a + g, 0.0, 1.0);
+  }
+  return vec4<f32>(rgb, clamp(a, 0.0, 1.0));
+}
+`
+
+/** The grade: a gentle vignette and a lift of the shadows toward the dusk's violet. */
+const GRADE = `
+@fragment fn fs(v: Full) -> @location(0) vec4<f32> {
+  let c = textureLoad(t1, vec2<i32>(v.p.xy), 0);
+  let uv = v.p.xy / g[0].zw;
+  let r = length((uv - 0.5) * vec2<f32>(1.0, 0.75));
+  let vig = 1.0 - 0.38 * smoothstep(0.35, 0.85, r);
+  let lum = dot(c.rgb, vec3<f32>(0.3, 0.55, 0.15));
+  let lift = vec3<f32>(0.035, 0.03, 0.06) * (1.0 - smoothstep(0.0, 0.4, lum));
+  return vec4<f32>(c.rgb * vig + lift, c.a);
 }
 `
