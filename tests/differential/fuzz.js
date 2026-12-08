@@ -1006,10 +1006,12 @@ const onlyDropsStepChecks = (reference, candidate) => {
  * `sub` or `mul` reads, as one of its operands, a value fed by the `phi` that
  * opens a `cond.end` block, the join of a `c ? x : y`, whose range
  * `src/bounds.ts` takes as the hull of its two arms' ranges. A value is fed
- * by a join when it is one, when an instruction computes it from a fed value,
- * when it loads a local slot that some store fills with a fed value, or when
+ * by a join when it is one, when an instruction other than a `phi` computes
+ * it from a fed value, when it loads, after the store, a local slot that a
+ * store fills with a fed value and no store in a loop fills at all, or when
  * it calls a function that returns a fed value: the hops a local's or a
- * summary's range carries the hull across. Whether that hull is narrow
+ * summary's range carries the hull across. A value only loop-carried from a
+ * join, through a slot a loop stores again or a loop's `phi`, is not fed. Whether that hull is narrow
  * enough is the prover's to answer: a stage1 run that reports this states, in
  * its PR, the arm ranges it checked for each seed. A dropped check that no
  * join feeds, a dropped division or bounds check, or a changed `ovf.fail`
@@ -1038,22 +1040,49 @@ const onlyDropsHullChecks = (reference, candidate) => {
       names.set(e.fn, define[1])
     }
   }
+  // A slot carries the hull only when no store to it sits in a loop, and only
+  // to the loads after its fed store: a slot a loop stores again holds a
+  // value carried round the loop, not the join's. A function's answer is the
+  // hull of its `ret`s, so one fed `ret` feeds it.
+  const lines = ref.map((e) => e.line)
+  const starts = [...lines.keys()].filter((i) => lines[i].startsWith("define "))
+  const looped = new Set()
+  for (const [n, s] of starts.entries()) {
+    for (const loop of loopBlocks(lines, s + 1, n + 1 < starts.length ? starts[n + 1] : lines.length)) {
+      for (const b of loop) {
+        looped.add(`${ref[s].fn} %${b}`)
+      }
+    }
+  }
+  const loopStored = new Set()
+  for (const e of ref) {
+    const store = /^ {2}store i\d+ \S+, i\d+\* (%[\w.]+),/.exec(e.line)
+    if (store && looped.has(`${e.fn} ${e.from}`)) {
+      loopStored.add(`${e.fn} ${store[1]}`)
+    }
+  }
+  // Each fed slot's earliest fed store, by its index in `ref`.
+  const slotFrom = new Map()
   for (let size = -1; size !== fed.size; ) {
     size = fed.size
-    for (const e of ref) {
+    for (const [i, e] of ref.entries()) {
       const store = /^ {2}store i\d+ (%\d+), i\d+\* (%[\w.]+),/.exec(e.line)
       const ret = /^ {2}ret i\d+ (%\d+)$/.exec(e.line)
       const def = /^ {2}(%\d+) = (.*)$/.exec(e.line)
-      if (store && fed.has(`${e.fn} ${store[1]}`)) {
-        fed.add(`${e.fn} ${store[2]}`)
+      if (store) {
+        const slot = `${e.fn} ${store[2]}`
+        if (fed.has(`${e.fn} ${store[1]}`) && !loopStored.has(slot) && !(slotFrom.get(slot) <= i)) {
+          slotFrom.set(slot, i)
+          fed.add(`slot ${slot}`)
+        }
       } else if (ret && fed.has(`${e.fn} ${ret[1]}`)) {
         fed.add(`ret ${names.get(e.fn)}`)
-      } else if (def) {
+      } else if (def && !def[2].startsWith("phi ")) {
         const load = /^load i\d+, i\d+\* (%[\w.]+),/.exec(def[2])
         const call = /^call i\d+ (@[\w.$]+)\(/.exec(def[2])
         let feeds = reads(e)
         if (load) {
-          feeds = fed.has(`${e.fn} ${load[1]}`)
+          feeds = slotFrom.get(`${e.fn} ${load[1]}`) < i
         } else if (call) {
           feeds = fed.has(`ret ${call[1]}`) || feeds
         }
@@ -1664,10 +1693,11 @@ const stepChecksFailure = () => {
  * the first case that comes out wrong, or null.
  */
 const hullChecksFailure = () => {
-  const fn = (ops, { join = "cond.end", late = false, g = "join" } = {}) => {
+  const fn = (ops, { join = "cond.end", late = false, g = "join", loop = false } = {}) => {
     let n = 2
     let ok = 0
-    let block = join
+    let last = "%1"
+    let block = loop ? "while.body" : join
     const edges = []
     let body = ""
     for (const { checked, kind = "add", on = "join", swap = false, neg = false } of ops) {
@@ -1694,8 +1724,10 @@ const hullChecksFailure = () => {
         body += `  %${n} = call { i32, i1 } @llvm.s${kind}.with.overflow.i32(${args})\n`
         body += `  %${n + 1} = extractvalue { i32, i1 } %${n}, 0\n  %${n + 2} = extractvalue { i32, i1 } %${n}, 1\n`
         body += `  br i1 %${n + 2}, label %ovf.fail, label %${label}\n\n${label}:\n`
+        last = `%${n + 1}`
         n += 3
       } else {
+        last = `%${n}`
         body += `  %${n++} = ${kind} nsw i32 ${args.replace(/i32 /g, "")}\n`
       }
     }
@@ -1704,7 +1736,15 @@ const hullChecksFailure = () => {
     code += "  br i1 %0, label %cond.true, label %cond.false\n\ncond.true:\n"
     code += `  br label %${join}\n\ncond.false:\n  br label %${join}\n\n${join}:\n${pre}`
     code += "  %1 = phi i32 [ 5, %cond.true ], [ 7, %cond.false ]\n  store i32 %1, i32* %s.addr, align 4\n"
-    code += `${body}  ret i32 0\n`
+    // A loop around the ops that stores the last one back into `s`, so `s` is loop-carried from the join.
+    const head = loop
+      ? "  br label %while.cond\n\nwhile.cond:\n  %cc = load i1, i1* %c.addr, align 1\n" +
+        "  br i1 %cc, label %while.body, label %while.end\n\nwhile.body:\n"
+      : ""
+    const tail = loop
+      ? `  store i32 ${last}, i32* %s.addr, align 4\n  br label %while.cond\n\nwhile.end:\n`
+      : ""
+    code += `${head}${body}${tail}  ret i32 0\n`
     if (edges.length > 0) {
       const codes = edges.map((edge) => /-?\d+/.exec(edge)[0])
       code += codes.every((c) => c === codes[0])
@@ -1720,6 +1760,13 @@ const hullChecksFailure = () => {
         : "  ret i32 4\n"
     return `${code}}\n`
   }
+  // A function `@h` whose op is guarded by a check that panics through `panic`, or the same op unguarded.
+  const guarded = (fail, panic, op) =>
+    "\ndefine internal i32 @h(i32 %a) {\nentry:\n  %0 = icmp eq i32 %a, 0\n" +
+    `  br i1 %0, label %${fail}, label %ok\n\nok:\n  %1 = ${op} i32 7, %a\n  ret i32 %1\n\n` +
+    `${fail}:\n  call void @${panic}(i32 0)\n  unreachable\n}\n`
+  const unguarded = (op) =>
+    `\ndefine internal i32 @h(i32 %a) {\nentry:\n  %0 = ${op} i32 7, %a\n  ret i32 %0\n}\n`
   const keep = { checked: true, kind: "mul", on: "w" }
   const cases = [
     [fn([keep, { checked: true }]), fn([keep, { checked: false }]), true, "a dropped add on the join"],
@@ -1776,6 +1823,36 @@ const hullChecksFailure = () => {
       fn([keep, { checked: false, on: "call" }], { g: "constant" }),
       false,
       "a dropped add on a call that returns a constant",
+    ],
+    [
+      fn([keep, { checked: true, on: "s" }], { loop: true }),
+      fn([keep, { checked: false, on: "s" }], { loop: true }),
+      false,
+      "a dropped add on a slot only loop-carried from the join (`let i = c ? 0 : n; while (...) { i = i + k }`)",
+    ],
+    [
+      fn([keep, { checked: true }], { loop: true }),
+      fn([keep, { checked: false }], { loop: true }),
+      true,
+      "a dropped add on the join itself, inside a loop",
+    ],
+    [
+      fn([keep, { checked: true }]),
+      fn([keep, { checked: false }]).replace("[ 7, %cond.false ]", "[ 8, %cond.false ]"),
+      false,
+      "a dropped add on the join beside a changed value",
+    ],
+    [
+      fn([keep, { checked: true }]) + guarded("div.fail", "nish_panic_div", "sdiv"),
+      fn([keep, { checked: false }]) + unguarded("sdiv"),
+      false,
+      "a dropped add on the join beside a dropped division check",
+    ],
+    [
+      fn([keep, { checked: true }]) + guarded("idx.fail", "nish_panic_index", "add"),
+      fn([keep, { checked: false }]) + unguarded("add"),
+      false,
+      "a dropped add on the join beside a dropped bounds check",
     ],
     [fn([keep, { checked: true }]), fn([keep, { checked: true }]), false, "no check dropped"],
     [fn([keep, { checked: false }]), fn([keep, { checked: true }]), false, "a check added"],
