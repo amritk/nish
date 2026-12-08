@@ -7059,9 +7059,9 @@ const maskedRange = (walk: BoundsWalk, state: State, e: Node, type: i32): Interv
  * The range of `a / b` or `a % b` whose divisor's range is at least one:
  * the quotient is nearest zero at the divisor's top and furthest from it at
  * its floor, and the remainder is below the divisor's top with the dividend's
- * sign. A divisor of at least two is what keeps `a / b - 1` above the least
- * value of its type, which `temporalFloorDiv` in `std/temporal.ts` steps
- * down by. `null` for anything else, as for `maskedRange`.
+ * sign. A divisor of at least two is what keeps a floor division's
+ * `a / b - 1` step above the least value of its type. `null` for anything
+ * else, as for `maskedRange`.
  */
 const dividedRange = (walk: BoundsWalk, state: State, e: Node, type: i32): Interval | null => {
   const ctx = walk.ctx
