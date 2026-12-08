@@ -1992,7 +1992,7 @@ turns on dynamic resolution down to a quarter.
 
 **The figures.** A run on Linux under lavapipe printed `wgslBytes` 45851,
 `clickError` 0.0366, `leadMost` 1.417 and `leadFar` 2.970. The gallery build printed the
-page's module at 128,008 B, 53,531 B gzipped. Its bench is
+page's module at 128,296 B, 53,670 B gzipped. Its bench is
 `bench/gfx-shrine`.
 
 ## Stages
