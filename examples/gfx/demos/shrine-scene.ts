@@ -211,7 +211,7 @@ const KEY_COLOR = vec3<f32>(0.42, 0.52, 0.82);
 const RIM_DIR = vec3<f32>(0.62, 0.42, 0.66);
 const RIM_COLOR = vec3<f32>(1.0, 0.5, 0.22);
 const FILL_DIR = vec3<f32>(-0.55, 0.3, -0.78);
-const FILL_COLOR = vec3<f32>(0.13, 0.08, 0.06);
+const FILL_COLOR = vec3<f32>(0.07, 0.055, 0.05);
 const SKY = vec3<f32>(0.09, 0.11, 0.25);
 fn flicker(k: f32) -> f32 { let t = flickerTime(); return 0.82 + 0.1 * sin(t * 11.0 + k * 2.1) + 0.08 * sin(t * 23.0 + k * 5.3); }
 fn lantern() -> vec3<f32> {
@@ -224,7 +224,7 @@ fn pool(p: vec3<f32>, n: vec3<f32>, lp: vec3<f32>, col: vec3<f32>, reach: f32) -
   let l = lp - p; let d = length(l);
   let wrap = clamp((dot(n, l / d) + 0.2) / 1.2, 0.0, 1.0);
   let win = 1.0 - smoothstep(reach * 0.45, reach, d);
-  return col * wrap * win / (1.0 + d * d * 0.9);
+  return col * wrap * win / (1.0 + d * d * 1.8);
 }
 // The dusk behind and below the court: warm at the top of the frame where the sun went
 // down, cool violet in the valley, with long soft bands of cloud.
@@ -332,7 +332,7 @@ fn occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
     let h = 0.03 + 0.11 * f32(i);
     occ += (h - map(p + n * h).x) * w; w *= 0.8;
   }
-  return clamp(1.0 - 2.2 * occ, 0.0, 1.0);
+  return clamp(1.0 - 3.2 * occ, 0.0, 1.0);
 }
 // How much of a soft capsule from a to b, radius r, lets light along l reach p.
 fn capsule(p: vec3<f32>, l: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r: f32) -> f32 {
@@ -366,10 +366,15 @@ fn albedo(p: vec3<f32>, n: vec3<f32>, m: f32, pw: f32) -> vec4<f32> {
     let cell = floor(q); let f = fract(q) - 0.5;
     let e = 0.5 - max(abs(f.x), abs(f.y));
     let tint = hash(cell + 17.0);
-    c = mix(vec3<f32>(0.36, 0.28, 0.21), vec3<f32>(0.5, 0.39, 0.28), tint) * select(1.0, 1.15, m == 3.0);
-    c *= 0.88 + 0.16 * vnoise(p.xz * 1.3) + 0.08 * vnoise(p.xz * 7.0);
-    let g = 0.03 + 0.02 * hash(cell + 3.0);
+    c = mix(vec3<f32>(0.25, 0.24, 0.225), vec3<f32>(0.34, 0.32, 0.29), tint) * select(1.0, 1.12, m == 3.0);
+    c *= 0.84 + 0.2 * vnoise(p.xz * 1.3) + 0.1 * vnoise(p.xz * 7.0);
+    let g = 0.008 + 0.022 * hash(cell + 3.0) * hash(cell + 5.0);
     groove = smoothstep(g - pw, g + pw, e);
+    // One block in nine is cracked corner to corner, one in twelve sunk and worn darker.
+    let worn = hash(cell + 29.0);
+    let crack = abs(f.x * 0.8 + f.y * select(0.6, -0.6, worn > 0.93) + 0.08 * vnoise(q * 9.0) - 0.1);
+    groove *= mix(1.0, smoothstep(0.004, 0.012 + pw, crack), step(0.89, worn));
+    c *= select(1.0, 0.72 + 0.16 * vnoise(q * 5.0), worn < 0.08);
   }
   if (m == 2.0) {
     // Masonry: courses a 0.4 tall, blocks staggered a half each course.
@@ -378,14 +383,14 @@ fn albedo(p: vec3<f32>, n: vec3<f32>, m: f32, pw: f32) -> vec4<f32> {
     let cell = vec2<f32>(floor(along / 0.8), row);
     let fy = abs(fract(p.y / 0.4) - 0.5) * 0.4; let fx = abs(fract(along / 0.8) - 0.5) * 0.8;
     let e = min(0.2 - fy, 0.4 - fx);
-    c = mix(vec3<f32>(0.44, 0.32, 0.23), vec3<f32>(0.58, 0.43, 0.3), hash(cell + 41.0));
+    c = mix(vec3<f32>(0.28, 0.26, 0.25), vec3<f32>(0.42, 0.38, 0.34), hash(cell + 41.0));
     groove = smoothstep(0.018 - pw, 0.018 + pw, e);
   }
   if (m == 4.0) { c = vec3<f32>(0.3, 0.17, 0.07); }
   if (m == 5.0) { c = vec3<f32>(0.08, 0.03, 0.02); emit = 1.0; }
   if (m == 6.0) { let bed = strata(p); c = mix(vec3<f32>(0.17, 0.13, 0.14), vec3<f32>(0.3, 0.22, 0.19), hash(vec2<f32>(floor(bed), 9.0))) * (0.8 + 0.3 * vnoise(vec2<f32>(p.x - p.z, p.y) * vec2<f32>(1.5, 6.0))); }
   if (m == 7.0) { c = vec3<f32>(0.16, 0.14, 0.15); }
-  c *= mix(0.3, 1.0, groove);
+  c *= mix(0.55, 1.0, groove);
   // Moss on what faces up, thickest in low, sheltered ground; vines on the masonry.
   let tuft = vnoise(p.xz * 0.55 + 3.0) + 0.3 * vnoise(p.xz * 5.0) + 0.3 * (1.0 - groove) - 0.15;
   let moss = smoothstep(0.55, 0.95, n.y) * smoothstep(0.52, 0.72, tuft) * select(1.0, 0.0, m >= 4.0 && m <= 6.0);
@@ -406,16 +411,23 @@ fn lightSet(p: vec3<f32>, n: vec3<f32>, m: f32, rd: vec3<f32>, pw: f32) -> vec3<
     let dxz = p.xz - f.xz;
     contact *= 1.0 - select(0.6, 0.82, i == 0) * exp(-dot(dxz, dxz) * select(5.0, 8.0, i == 0)) * smoothstep(0.7, 0.0, p.y - f.y);
   }
-  let ao = occ * contact;
+  // Pillar feet and the corner under the back walls sit in their own dark.
+  var foot = 1.0;
+  for (var k = 0; k < 6; k++) {
+    let c = PILLAR[k];
+    foot *= mix(0.4, 1.0, clamp(smoothstep(0.45, 1.25, length(p.xz - c)) + smoothstep(0.15, 0.7, p.y - groundAt(c)), 0.0, 1.0));
+  }
+  foot *= 1.0 - 0.5 * smoothstep(6.5, 7.5, max(p.x, p.z)) * smoothstep(1.0, 0.3, p.y);
+  let ao = occ * contact * foot;
   var col = a.rgb * KEY_COLOR * max(dot(n, KEY), 0.0) * sk * 1.25;
   col += a.rgb * SKY * (0.6 + 0.4 * n.y) * ao;
   col += a.rgb * FILL_COLOR * clamp(dot(n, FILL_DIR) * 0.5 + 0.5, 0.0, 1.0) * ao;
   let rim = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0) * max(dot(n, RIM_DIR), 0.0);
-  col += a.rgb * RIM_COLOR * (0.2 * max(dot(n, RIM_DIR), 0.0) + 0.6 * RIM * rim) * ao;
+  col += a.rgb * RIM_COLOR * (0.06 * max(dot(n, RIM_DIR), 0.0) + 0.6 * RIM * rim) * ao;
   // Warm pools: the four braziers, the altar flame, the lantern with its own soft shadow.
   for (var k = 0; k < 4; k++) {
     let b = BRAZIER[k];
-    col += a.rgb * pool(p, n, vec3<f32>(b.x, groundAt(b) + 1.25, b.y), vec3<f32>(1.0, 0.42, 0.13) * 2.6 * flicker(f32(k)), 3.8) * mix(0.5, 1.0, ao);
+    col += a.rgb * pool(p, n, vec3<f32>(b.x, groundAt(b) + 1.25, b.y), vec3<f32>(1.0, 0.34, 0.08) * 9.0 * flicker(f32(k)), 3.2) * mix(0.5, 1.0, ao);
   }
   col += a.rgb * pool(p, n, ALTAR + vec3<f32>(0.0, 0.95, 0.0), vec3<f32>(1.0, 0.55, 0.2) * 3.0 * flicker(7.0), 4.5) * ao;
   let lp = lantern(); let ll = lp - p; let ld = length(ll);
@@ -668,7 +680,7 @@ const GRADE: string = `
   let r = length((uv - 0.5) * vec2<f32>(1.0, 0.75));
   let vig = 1.0 - 0.5 * smoothstep(0.3, 0.85, r);
   let lum = dot(c.rgb, vec3<f32>(0.3, 0.55, 0.15));
-  let lift = vec3<f32>(0.035, 0.03, 0.06) * (1.0 - smoothstep(0.0, 0.4, lum));
+  let lift = vec3<f32>(0.01, 0.012, 0.024) * (1.0 - smoothstep(0.0, 0.4, lum));
   let s = clamp(c.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
   return vec4<f32>(mix(s, s * s * (3.0 - 2.0 * s), 0.3) * vig + lift, c.a);
 }
