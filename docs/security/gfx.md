@@ -941,7 +941,7 @@ more than 0.5 and at most 3 units (--held leadMost)", which a mutant with
 the lead dropped must fail ("gfx: examples/gfx/demos/shrine.ts with the camera's lead
 dropped leads it by at most 0.5 units under scripted input (--held
 leadMost)"), and its shaders' size by "gfx: examples/gfx/demos/shrine.ts's shaders total
-at most 65536 bytes of WGSL (--held wgslBytes)" (39196 in the recorded run).
+at most 65536 bytes of WGSL (--held wgslBytes)" (40458 in the recorded run).
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:

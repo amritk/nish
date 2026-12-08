@@ -387,7 +387,7 @@ fn lightSet(p: vec3<f32>, n: vec3<f32>, m: f32, rd: vec3<f32>, pw: f32) -> vec3<
     let tall = select(1.5, 1.25, i >= 4);
     sk *= capsule(p, KEY, f.xyz + vec3<f32>(0.0, 0.25, 0.0), f.xyz + vec3<f32>(0.0, tall, 0.0), select(0.3, 0.4, i >= 4));
     let dxz = p.xz - f.xz;
-    contact *= 1.0 - 0.6 * exp(-dot(dxz, dxz) * 5.0) * smoothstep(0.7, 0.0, p.y - f.y);
+    contact *= 1.0 - select(0.6, 0.82, i == 0) * exp(-dot(dxz, dxz) * select(5.0, 8.0, i == 0)) * smoothstep(0.7, 0.0, p.y - f.y);
   }
   let ao = occ * contact;
   var col = a.rgb * KEY_COLOR * max(dot(n, KEY), 0.0) * sk * 1.25;
@@ -404,8 +404,11 @@ fn lightSet(p: vec3<f32>, n: vec3<f32>, m: f32, rd: vec3<f32>, pw: f32) -> vec3<
   let lp = lantern(); let ll = lp - p; let ld = length(ll);
   if (ld < 6.0) {
     let ls = shadow(p + n * 0.01, ll / ld, ld - 0.2);
-    col += a.rgb * pool(p, n, lp, vec3<f32>(1.0, 0.7, 0.38) * 3.4, 4.2) * mix(0.25, 1.0, ls) * mix(0.6, 1.0, contact);
+    col += a.rgb * pool(p, n, lp, vec3<f32>(1.0, 0.62, 0.3) * 4.6, 4.4) * mix(0.25, 1.0, ls) * mix(0.6, 1.0, contact);
   }
+  // The wanderer's feet press a soft dark spot into the stone, under every light.
+  let f0 = cardFoot(0); let d0 = p.xz - f0.xz;
+  col *= 1.0 - 0.7 * exp(-dot(d0, d0) * 3.5) * smoothstep(0.4, 0.0, abs(p.y - f0.y));
   if (a.a > 0.0) {
     let glow = 0.6 + 0.4 * vnoise(p.xz * 9.0 + flickerTime() * 2.0);
     col += vec3<f32>(1.6, 0.45, 0.08) * glow * flicker(p.x);
@@ -501,19 +504,26 @@ fn blob(s: Shape, d: f32, c: vec2<f32>, q: vec2<f32>, m: f32) -> Shape {
 }
 fn ell(q: vec2<f32>, c: vec2<f32>, r: vec2<f32>) -> f32 { let k = length((q - c) / r); return (k - 1.0) * min(r.x, r.y); }
 fn cap(q: vec2<f32>, a: vec2<f32>, b: vec2<f32>, r: f32) -> f32 { return seg(q, a, b) - r; }
-// The wanderer: a hooded cloak that sways, a staff with the lantern on its top.
+// The wanderer: a heavy hooded cloak with a ragged hem and a peak swept back,
+// a dark hollow for a face, and a staff with the lantern on its top.
 fn wanderer(q0: vec2<f32>, t: f32, walk: f32) -> Shape {
   let bob = walk * 0.05 * abs(sin(t * 6.0));
   var q = q0 - vec2<f32>(0.0, bob);
-  let sway = (0.05 + walk * 0.07) * sin(t * 3.0) * smoothstep(1.3, 0.0, q.y);
+  let y = q.y;
+  let sway = (0.05 + walk * 0.07) * sin(t * 3.0) * smoothstep(1.3, 0.0, y);
   var s = Shape(1e3, vec2<f32>(0.0), 0.0);
-  let hw = mix(0.34, 0.2, smoothstep(0.0, 1.35, q.y));
-  let cloak = max(abs(q.x - sway) - hw - 0.04 * sin(q.y * 9.0 + t * 4.0), max(q.y - 1.42, -q.y + 0.02));
-  s = blob(s, cloak, vec2<f32>(sway * 0.5, 0.75), q, 1.0);
-  s = blob(s, ell(q, vec2<f32>(0.0, 1.56), vec2<f32>(0.2, 0.24)), vec2<f32>(0.0, 1.56), q, 1.0);
-  s = blob(s, ell(q, vec2<f32>(0.03, 1.52), vec2<f32>(0.11, 0.13)), vec2<f32>(0.03, 1.52), q, 2.0);
+  let hw = 0.37 - 0.12 * smoothstep(0.0, 1.1, y) - 0.12 * smoothstep(1.05, 1.42, y);
+  let hem = 0.03 + 0.04 * abs(sin(q.x * 21.0 + t * (1.5 + walk * 4.0)));
+  let cloak = max(abs(q.x - sway) - hw - 0.03 * sin(y * 9.0 + t * 4.0), max(y - 1.42, hem - y));
+  s = blob(s, cloak, vec2<f32>(sway * 0.5, 0.7), q, 1.0);
+  let hc = vec2<f32>(-0.01, 1.56);
+  let round = ell(q, hc, vec2<f32>(0.21, 0.23));
+  let peak = cap(q, vec2<f32>(-0.05, 1.66), vec2<f32>(-0.2 - 0.02 * sin(t * 2.0), 1.8), 0.05);
+  let k = clamp(0.5 + 0.5 * (peak - round) / 0.09, 0.0, 1.0);
+  s = blob(s, mix(peak, round, k) - 0.09 * k * (1.0 - k), hc, q, 6.0);
+  if (ell(q, vec2<f32>(0.06, 1.5), vec2<f32>(0.085, 0.11)) < 0.0 && s.d < 0.0) { s.m = 2.0; }
   s = blob(s, cap(q, vec2<f32>(0.42, 0.0), vec2<f32>(0.42, 1.9), 0.025), vec2<f32>(0.42, 1.0), q, 3.0);
-  s = blob(s, cap(q, vec2<f32>(0.18, 0.95), vec2<f32>(0.42, 1.05), 0.055), vec2<f32>(0.3, 1.0), q, 1.0);
+  s = blob(s, cap(q, vec2<f32>(0.16, 1.0), vec2<f32>(0.42, 1.08), 0.06), vec2<f32>(0.3, 1.04), q, 1.0);
   s = blob(s, ell(q, vec2<f32>(0.42, 1.92), vec2<f32>(0.08, 0.1)), vec2<f32>(0.42, 1.92), q, 4.0);
   return s;
 }
@@ -584,10 +594,18 @@ fn shade(base: vec3<f32>, wp: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f3
   let toward = -rd;
   let n = normalize(right * side.x + vec3<f32>(0.0, side.y, 0.0) + toward * sqrt(max(1.0 - dot(side, side), 0.02)));
   var base = vec3<f32>(0.2, 0.22, 0.28); var emit = vec3<f32>(0.0);
-  if (s.m == 2.0) { base = vec3<f32>(0.02); emit = vec3<f32>(0.9, 0.55, 0.25) * 0.3; }
+  if (s.m == 2.0) {
+    base = vec3<f32>(0.008); emit = vec3<f32>(0.9, 0.45, 0.18) * 0.18 * smoothstep(1.56, 1.4, v.q.y);
+    emit += vec3<f32>(0.75, 0.9, 1.0) * 2.0 * smoothstep(0.016, 0.006, min(length(v.q - vec2<f32>(0.03, 1.51)), length(v.q - vec2<f32>(0.1, 1.51))));
+  }
   if (s.m == 3.0) { base = vec3<f32>(0.35, 0.22, 0.12); }
-  if (s.m == 4.0) { base = vec3<f32>(0.0); emit = vec3<f32>(1.0, 0.8, 0.45) * 3.0; }
-  if (s.m == 1.0) { base = mix(vec3<f32>(0.16, 0.24, 0.3), vec3<f32>(0.42, 0.36, 0.3), smoothstep(0.35, 0.0, v.q.y)); }
+  if (s.m == 4.0) { base = vec3<f32>(0.0); emit = vec3<f32>(1.0, 0.62, 0.26) * (1.1 + 1.4 * smoothstep(0.1, 0.0, length(v.q - vec2<f32>(0.42, 1.9)))); }
+  if (s.m == 1.0 || s.m == 6.0) {
+    // Heavy wool, near black teal, a shade lighter at the shoulders, with a rust band at the hem.
+    base = mix(vec3<f32>(0.045, 0.06, 0.07), vec3<f32>(0.08, 0.1, 0.11), smoothstep(0.2, 1.4, v.q.y));
+    base *= 0.75 + 0.25 * sin(v.q.x * 17.0 + v.q.y * 1.5) * smoothstep(1.3, 0.3, v.q.y) + 0.25;
+    base = mix(base, vec3<f32>(0.16, 0.065, 0.04), smoothstep(0.16, 0.13, v.q.y) * step(v.q.x * v.q.x, 0.2));
+  }
   if (s.m == 5.0) {
     // Slag: dark crust broken by glowing cracks round a hot core in the chest.
     let crack = abs(sin(v.q.x * 13.0 + sin(v.q.y * 9.0 + size.z) * 2.0) * sin(v.q.y * 11.0 - v.q.x * 3.0));
@@ -600,19 +618,16 @@ fn shade(base: vec3<f32>, wp: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f3
   var col = shade(base, wp, n, rd) + emit;
   // The figure sinks into the haze no differently from the ground under it.
   if (foot.w == 1.0) { col = mix(vec3<f32>(0.3, 0.55, 1.0) * 0.6, col * vec3<f32>(0.6, 0.8, 1.2), 0.35) + vec3<f32>(0.1, 0.2, 0.5) * edge; }
-  if (foot.w == 0.0 && s.m == 1.0) {
-    // The cloak: deep teal, warmed on the staff side by the lantern, edged in cool light.
-    let warm = smoothstep(-0.1, 0.5, v.q.x) * smoothstep(0.4, 1.6, v.q.y);
-    col += vec3<f32>(0.9, 0.5, 0.2) * warm * 0.25 + vec3<f32>(0.35, 0.6, 1.0) * pow(edge, 3.0) * 0.5;
+  if (foot.w == 0.0 && (s.m == 1.0 || s.m == 6.0)) {
+    // Moonlight edges the side away from the lantern and the hood's crown; the lantern warms the near side.
+    let moon = max(smoothstep(0.1, -0.45, side.x), smoothstep(0.35, 0.85, side.y) * 0.7);
+    col += vec3<f32>(0.55, 0.72, 1.0) * pow(edge, 5.0) * moon * 0.55 * RIM;
+    col += vec3<f32>(1.0, 0.52, 0.2) * pow(edge, 2.0) * smoothstep(0.0, 0.5, side.x) * smoothstep(0.5, 1.7, v.q.y) * 0.3;
   }
   var lantern = vec3<f32>(0.0);
   if (foot.w == 0.0) {
     let lq = v.q - vec2<f32>(0.42, 1.92);
-    lantern = vec3<f32>(1.0, 0.62, 0.25) * exp(-length(lq) * 6.0) * 0.8;
-  }
-  if (foot.w == 0.0) {
-    let ring = exp(-max(s.d, 0.0) * 18.0) * (1.0 - cov);
-    lantern += vec3<f32>(0.45, 0.65, 1.0) * ring * 0.45;
+    lantern = vec3<f32>(1.0, 0.55, 0.2) * (exp(-length(lq) * 4.5) * 0.9 + exp(-length(lq) * 14.0) * 0.6);
   }
   rgb = tone(col) + lantern * (1.0 - cov * 0.4);
   a = max(cov, clamp(length(lantern) * 1.2, 0.0, 1.0)) * size.w;
