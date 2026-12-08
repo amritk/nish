@@ -374,12 +374,12 @@ Actions cache, keyed by package list, runner image and architecture, so a job
 normally downloads nothing, and on a miss it cuts each download attempt at a
 minute and retries twice. The interop server image
 (`tests/interop/server.dockerfile`) installs LLVM inside `docker build`,
-where neither action reaches, and points both of its sources at that list
+where `.github/actions/apt-install` does not run, and points both of its sources at that list
 plus mirrors.ocf.berkeley.edu and mirrors.mit.edu. On runs 47782466528 and
 48004098618 its `apt-get update` timed out on mirrors.edge.kernel.org, got
 the InRelease files from archive.ubuntu.com, and then printed nothing until
-the build step's 10 minutes ran out: `$APT_OPTS` never tripped, since the
-connection was never idle for 30 s. So each of its `apt-get` calls runs under
+the build step's 10 minutes ran out: the 30 s idle timeout in `$APT_OPTS`
+did not end it. So each of its `apt-get` calls runs under
 `timeout -k 5 60`; the update and the download are tried three times, each
 retry with the list rotated to start past the host of apt's last `Get:` line,
 and the install that follows reads no network. Every attempt cut is about
