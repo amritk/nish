@@ -179,13 +179,15 @@ class StrMap {
       this.slots = new Array<i64>(size)
     }
     this.mask = size - 1
+    // The table in a local, as the compaction above keeps it.
+    const slots = this.slots
     for (let i = 0; i < to; i++) {
       let b = home(this.hashes[i], this.mask)
-      while (b >= 0 && b < size && this.slots[b] !== 0) {
+      while (b >= 0 && b < toI32(slots.length) && slots[b] !== 0) {
         b = (b + 1) & this.mask
       }
-      if (b >= 0 && b < size) {
-        this.slots[b] = slotOf(this.hashes[i], i)
+      if (b >= 0 && b < toI32(slots.length)) {
+        slots[b] = slotOf(this.hashes[i], i)
       }
     }
   }
@@ -341,13 +343,15 @@ class IntMap {
       this.slots = new Array<i64>(size)
     }
     this.mask = size - 1
+    // The table in a local, as the compaction above keeps it.
+    const slots = this.slots
     for (let i = 0; i < to; i++) {
       let b = home(this.hashes[i], this.mask)
-      while (b >= 0 && b < size && this.slots[b] !== 0) {
+      while (b >= 0 && b < toI32(slots.length) && slots[b] !== 0) {
         b = (b + 1) & this.mask
       }
-      if (b >= 0 && b < size) {
-        this.slots[b] = slotOf(this.hashes[i], i)
+      if (b >= 0 && b < toI32(slots.length)) {
+        slots[b] = slotOf(this.hashes[i], i)
       }
     }
   }

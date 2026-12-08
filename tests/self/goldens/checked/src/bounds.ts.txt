@@ -433,14 +433,21 @@ function knownWindow(state: State, off: Local, len: Local, w: Local): boolean ->
   pointer w: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 k: i32 (let)
-function recordedRange(state: State, v: Local): Interval | null -> @recordedRange
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Interval.constructor nish_alloc_struct nish_panic_index
+function recordedRangeAt(state: State, v: Local): i32 -> @recordedRangeAt
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer state: size=208 writesThrough=false captured=false
   pointer v: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 k: i32 (let)
-  callee +3:14 new Interval -> @Interval.constructor
+function recordedRange(state: State, v: Local): Interval | null -> @recordedRange
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Interval.constructor nish_alloc_struct recordedRangeAt
+  pointer state: size=208 writesThrough=false captured=false passedTo=recordedRangeAt#0
+  pointer v: size=64 writesThrough=false captured=false passedTo=recordedRangeAt#1
+  stackSites=0 stackLocals=0
+  local +0:9 k: i32 (const)
+  callee +0:13 recordedRangeAt -> @recordedRangeAt
+  callee +2:7 new Interval -> @Interval.constructor
 function forgetRange(state: State, v: Local): void -> @forgetRange
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -661,9 +668,9 @@ function forgetArrayLengths(ctx: CheckContext, state: State): void -> @forgetArr
 function intersect(a: State, b: State): State -> @intersect
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=208
   sharedWrite: +0:7
-  calls: State.constructor belowReach knownAtMost knownExcludes knownNonNegative knownOrdered knownProductCap knownWindow maxIndexOf minLengthOf minValueOf nish_alloc_struct nish_array_grow nish_panic_index recordedRange
+  calls: State.constructor belowReach knownAtMost knownExcludes knownNonNegative knownOrdered knownProductCap knownWindow maxIndexOf minLengthOf minValueOf nish_alloc_struct nish_array_grow nish_panic_index recordedRangeAt
   pointer a: size=208 writesThrough=false captured=false
-  pointer b: size=208 writesThrough=false captured=false passedTo=knownNonNegative#0 belowReach#0 knownAtMost#0 maxIndexOf#0 minLengthOf#0 minValueOf#0 knownExcludes#0 knownOrdered#0 knownProductCap#0 knownWindow#0 recordedRange#0
+  pointer b: size=208 writesThrough=false captured=false passedTo=knownNonNegative#0 belowReach#0 knownAtMost#0 maxIndexOf#0 minLengthOf#0 minValueOf#0 knownExcludes#0 knownOrdered#0 knownProductCap#0 knownWindow#0 recordedRangeAt#0
   stackSites=0 stackLocals=0
   local -3:9 out: State (const)
   callee -3:15 new State -> @State.constructor
@@ -684,8 +691,8 @@ function intersect(a: State, b: State): State -> @intersect
   local +71:11 other: i32 (const)
   callee +71:19 knownProductCap -> @knownProductCap
   callee +81:9 knownWindow -> @knownWindow
-  local +91:11 other: Interval | null (const)
-  callee +91:19 recordedRange -> @recordedRange
+  local +91:11 j: i32 (const)
+  callee +91:15 recordedRangeAt -> @recordedRangeAt
 function unwrapBoundsParens(expr: Node): Node -> @unwrapBoundsParens [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: expr
@@ -4927,15 +4934,19 @@ function arithmeticSiteFacts(walk: BoundsWalk, state: State, arg: Node, type: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: k type
-  calls: TypeTable.baseOf nish_panic_index nish_panic_overflow unwrapBoundsParens valueRange writesAnyLocal
+  calls: TypeTable.baseOf identityConversionOf nish_panic_index nish_panic_overflow unwrapBoundsParens valueRange writesAnyLocal
   pointer walk: size=216 writesThrough=false captured=false passedTo=valueRange#0
   pointer state: size=208 writesThrough=false captured=false passedTo=valueRange#1
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   pointer out: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -10:9 ctx: CheckContext (const)
+  local -13:9 ctx: CheckContext (const)
+  local -11:9 bare: Node (const)
+  callee -11:16 unwrapBoundsParens -> @unwrapBoundsParens
+  local -10:9 kept: Node | null (const)
+  callee -10:16 identityConversionOf -> @identityConversionOf
   local -9:9 e: Node (const)
-  callee -9:13 unwrapBoundsParens -> @unwrapBoundsParens
+  callee -9:29 unwrapBoundsParens -> @unwrapBoundsParens
   callee -8:37 TypeTable.baseOf -> @TypeTable.baseOf
   callee -5:47 writesAnyLocal -> @writesAnyLocal
   local -2:9 range: Interval (const)

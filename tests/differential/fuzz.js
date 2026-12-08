@@ -919,7 +919,9 @@ const droppedOverflowChecks = (reference, candidate) => {
   for (const i of dropped) {
     const fail = expected.find((x) => x.fn === ref[i].fn && x.label === ref[i].fail)
     // A negation is a checked `sub` from 0, and its panic reports op 3.
-    const codes = / = sub nsw i\d+ 0, /.test(ref[i].line) ? [OVERFLOW_OP.sub, "3"] : [OVERFLOW_OP[ref[i].kind]]
+    const codes = / = sub nsw i\d+ 0, /.test(ref[i].line)
+      ? [OVERFLOW_OP.sub, "3"]
+      : [OVERFLOW_OP[ref[i].kind]]
     const at = codes.map((code) => fail?.edges.indexOf(`${code}@#${i}`) ?? -1).find((x) => x >= 0) ?? -1
     if (at >= 0) {
       fail.edges.splice(at, 1)
@@ -1049,7 +1051,12 @@ const onlyDropsHullChecks = (reference, candidate) => {
       } else if (def) {
         const load = /^load i\d+, i\d+\* (%[\w.]+),/.exec(def[2])
         const call = /^call i\d+ (@[\w.$]+)\(/.exec(def[2])
-        const feeds = load ? fed.has(`${e.fn} ${load[1]}`) : call ? fed.has(`ret ${call[1]}`) || reads(e) : reads(e)
+        let feeds = reads(e)
+        if (load) {
+          feeds = fed.has(`${e.fn} ${load[1]}`)
+        } else if (call) {
+          feeds = fed.has(`ret ${call[1]}`) || feeds
+        }
         if (feeds) {
           fed.add(`${e.fn} ${def[1]}`)
         }
@@ -1675,7 +1682,10 @@ const hullChecksFailure = () => {
         operand = `%${n++}`
         body += `  ${operand} = load i32, i32* %${on}.addr, align 4\n`
       }
-      const args = neg ? `i32 0, i32 ${operand}` : swap ? `i32 9, i32 ${operand}` : `i32 ${operand}, i32 9`
+      let args = swap ? `i32 9, i32 ${operand}` : `i32 ${operand}, i32 9`
+      if (neg) {
+        args = `i32 0, i32 ${operand}`
+      }
       if (checked) {
         const label = ok === 0 ? "ovf.ok" : `ovf.ok.${ok}`
         ok++
@@ -1693,7 +1703,7 @@ const hullChecksFailure = () => {
     let code = "define internal i32 @f() {\nentry:\n  %0 = load i1, i1* %c.addr, align 1\n"
     code += "  br i1 %0, label %cond.true, label %cond.false\n\ncond.true:\n"
     code += `  br label %${join}\n\ncond.false:\n  br label %${join}\n\n${join}:\n${pre}`
-    code += `  %1 = phi i32 [ 5, %cond.true ], [ 7, %cond.false ]\n  store i32 %1, i32* %s.addr, align 4\n`
+    code += "  %1 = phi i32 [ 5, %cond.true ], [ 7, %cond.false ]\n  store i32 %1, i32* %s.addr, align 4\n"
     code += `${body}  ret i32 0\n`
     if (edges.length > 0) {
       const codes = edges.map((edge) => /-?\d+/.exec(edge)[0])
@@ -1769,7 +1779,12 @@ const hullChecksFailure = () => {
     ],
     [fn([keep, { checked: true }]), fn([keep, { checked: true }]), false, "no check dropped"],
     [fn([keep, { checked: false }]), fn([keep, { checked: true }]), false, "a check added"],
-    [fn([{ checked: true }]), fn([{ checked: false }]), false, "the last check and its ovf.fail block dropped"],
+    [
+      fn([{ checked: true }]),
+      fn([{ checked: false }]),
+      false,
+      "the last check and its ovf.fail block dropped",
+    ],
   ]
   for (const [reference, candidate, want, what] of cases) {
     if (onlyDropsHullChecks(reference, candidate) !== want) {
