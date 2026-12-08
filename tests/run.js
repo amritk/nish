@@ -50388,12 +50388,18 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       failed.add("retried tries a fixed number of times, then fails")
     }
     // The step's own commands, with the three helpers' definitions taken out.
-    const calls = ["bounded", "write_list", "retried"]
-      .reduce((text, name) => text.replace(definition(name), name), run)
+    // The sum below counts only a call that is a whole command of the chain,
+    // so a call anywhere else (in a loop, a group, another helper) leaves it
+    // unproved: bounded once inside retried, and no other.
+    const outside = ["bounded", "write_list", "retried"].reduce((text, name) => text.replace(definition(name), ""), run)
+    const calls = outside
       .replace(/^RUN /, "")
       .split(" && ")
       .map((c) => c.trim())
       .filter((c) => /^(bounded|retried) /.test(c))
+    const callTokens = /(?<![\w-])(bounded|retried)(?![\w(-])/g
+    const everyCallCounted =
+      [...run.matchAll(callTokens)].length === calls.length + 1 && [...retriedDef.matchAll(callTokens)].length === 1
     const updates = calls.filter((c) => / update$/.test(c))
     if (updates.length === 0 || !updates.every((c) => /^retried (.* )?-o APT::Update::Error-Mode=any update$/.test(c))) {
       failed.add("the update keeps APT::Update::Error-Mode=any")
@@ -50418,7 +50424,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     const buildStep = /^ {6}- name: Build tests\/interop\/server\.dockerfile\n((?: {8}.*\n?)*)/m.exec(buildJob)?.[1] ?? ""
     const minutes = /^ {8}timeout-minutes: (\d+)$/m.exec(buildStep)
     const limit = minutes === null ? 0 : Number(minutes[1]) * 60
-    if (!/^ {8}run: docker build -f tests\/interop\/server\.dockerfile /m.test(buildStep) || !(worst + aptBuildRestSeconds < limit)) {
+    if (
+      !everyCallCounted ||
+      !/^ {8}run: docker build -f tests\/interop\/server\.dockerfile /m.test(buildStep) ||
+      !(worst + aptBuildRestSeconds < limit)
+    ) {
       failed.add("the worst case fits the build step's limit")
     }
     const comment = dockerText
@@ -50444,11 +50454,17 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // only the step limit refuses it.
   const aptMutants = [
     ["every apt-get runs through bounded", 'bounded "$@" 2>&1', 'apt-get $APT_OPTS "$@" 2>&1'],
+    ["every apt-get runs through bounded", "&& bounded install -y", "&& apt-get $APT_OPTS install -y"],
     ["bounded runs apt-get under timeout -k K T", "{ timeout -k 5 60 apt-get", "{ apt-get"],
     ["retried tries a fixed number of times, then fails", "for attempt in 1 2 3; do", "while true; do"],
     ["the update keeps APT::Update::Error-Mode=any", "retried -o APT::Update::Error-Mode=any update", "retried update"],
     ["the install after the download runs with --no-download", " --no-download ", " "],
     ["the comment states the computed worst case", "+ 65 = 455 s;", "+ 65 = 400 s;"],
+    [
+      "the worst case fits the build step's limit",
+      "&& retried -o APT::Update::Error-Mode=any update",
+      "&& for pass in 1 2; do retried -o APT::Update::Error-Mode=any update; done",
+    ],
   ].map(([guard, from, to]) => ({ guard, docker: dockerfile.replace(from, to), yml: interopYml }))
   aptMutants.push({
     guard: "the worst case fits the build step's limit",
