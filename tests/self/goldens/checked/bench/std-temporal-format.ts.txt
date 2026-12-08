@@ -2877,7 +2877,7 @@ function Duration.toLocaleString(this: Duration): string -> @nish.Duration.toLoc
   callee +0:12 Duration.toString -> @nish.Duration.toString
 function Duration.negated(this: Duration): Duration -> @nish.Duration.negated [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
-  calls: nish.Duration.constructor nish.temporalNegField nish.temporalOrder nish_alloc_struct
+  calls: nish.Duration.constructor nish.temporalNegField nish_alloc_struct
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 new Duration -> @nish.Duration.constructor
@@ -2891,7 +2891,6 @@ function Duration.negated(this: Duration): Duration -> @nish.Duration.negated [e
   callee +9:7 temporalNegField -> @nish.temporalNegField
   callee +10:7 temporalNegField -> @nish.temporalNegField
   callee +11:7 temporalNegField -> @nish.temporalNegField
-  callee +12:7 temporalOrder -> @nish.temporalOrder
 function Duration.abs(this: Duration): Duration -> @nish.Duration.abs [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
   escaping: this

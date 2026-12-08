@@ -5136,7 +5136,7 @@ export class Duration {
       temporalNegField(this.milliseconds),
       temporalNegField(this.microseconds),
       temporalNegField(this.nanoseconds),
-      temporalOrder(0, toI64(this.sign))
+      0 - ((this.sign << 1) >> 1)
     )
   }
 
