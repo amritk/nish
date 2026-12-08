@@ -6,7 +6,10 @@
 // mid-dash, by a brazier, in front of the same pillar), and its readback,
 // averaged into a 16 by 9 grid that the program prints with --grid, is
 // matched against tests/gfx/grids/shrine-<view>.txt. The poses behind and in
-// front of the pillar must draw different grids, and a build without the
+// front of the pillar must draw different grids. The idle pose at --scale
+// 0.375 must read back close to its scale-1 golden, and a build that remaps
+// its projection into the drawn corner on top of the pass's viewport must
+// not. A build without the
 // cards' depth test must miss the golden of the pose behind it. A build
 // whose GPU ranking draws the nearest card first, one with the rim light
 // zeroed, one with the flicker frozen and one that ignores the figures'
@@ -31,7 +34,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { gfxPrefix } from "./game.js"
-import { matchGrid, readGrid, gridDifference } from "../grid.js"
+import { matchGrid, readGrid, gridDifference, parseGrid } from "../grid.js"
 
 const DEMOS = path.join("examples", "gfx", "demos")
 const RUN = [
@@ -67,6 +70,24 @@ const TILE = 1.0
 // LEAD), and the least the run's off-centre click must lead it by.
 const LEAD = 3.0
 const LEAD_LEAST = 0.5
+
+// The scale a low-scale run holds, a sixteenth step, and the most its grid
+// may sit from the scale-1 golden of the same pose: the mean over the cells
+// of each cell's widest channel difference. A drawn corner 120 by 67 pixels
+// upscaled moves a cell's centre pixel onto a neighbouring texel, so single
+// cells differ; lavapipe measured a mean of 2.4 here and 36 or more for a
+// frame shrunk into the corner twice.
+const LOW_SCALE = "0.375"
+const LOW_SCALE_MEAN = 12
+
+// The projection rows remapped into the drawn corner as well as the pass's
+// viewport, at LOW_SCALE: the court shrunk twice into the frame's top left.
+const SCALED_TWICE = [
+  [
+    "    UNIFORMS[i] = a * r\n    UNIFORMS[4 + i] = b * up\n",
+    "    const w: f64 = i === 3 ? 1.0 : 0.0\n    UNIFORMS[i] = 0.375 * a * r - 0.625 * w\n    UNIFORMS[4 + i] = 0.375 * b * up + 0.625 * w\n",
+  ],
+]
 
 // The camera's lead dropped: the view stays on the wanderer whatever the cursor.
 const LEAD_GONE = [["const LEAD: f64 = 3.0", "const LEAD: f64 = 0.0"]]
@@ -192,6 +213,23 @@ const benchOf = (ran) => lineOf(ran, '{"demo"')
 const heldOf = (ran) => lineOf(ran, '{"stepArenaBytes"')
 
 /** The grid the run printed after its --bench line. */
+/** The mean over two grids' cells of each cell's widest channel difference, or infinity when they differ in shape. */
+const gridMeanApart = (want, got) => {
+  const a = parseGrid(want ?? "").flat()
+  const b = parseGrid(got ?? "").flat()
+  if (a.length === 0 || a.length !== b.length) {
+    return Number.POSITIVE_INFINITY
+  }
+  let sum = 0
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === null || b[i] === null || a[i].length !== 3 || b[i].length !== 3) {
+      return Number.POSITIVE_INFINITY
+    }
+    sum += Math.max(...a[i].map((v, k) => Math.abs(v - b[i][k])))
+  }
+  return sum / a.length
+}
+
 const gridOfRun = (ran) => {
   const lines = (ran?.stdout ?? "").split("\n")
   const at = lines.findIndex((l) => l.startsWith('{"demo"'))
@@ -251,6 +289,20 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     `1:\n${grids.get(1)}\n4:\n${grids.get(4)}`
   )
 
+  // A low scale draws the same frame, only coarser, as the scale-1 golden.
+  const lowArgs = (v) =>
+    RUN.map((a, i) => (RUN[i - 1] === "--scale" ? LOW_SCALE : a)).concat(["--view", `${v}`])
+  const low = spawnSync(exe, lowArgs(0), { encoding: "utf8", timeout: 120000 })
+  const lowApart =
+    low.status === 0 && benchOf(low)?.scale === Number(LOW_SCALE)
+      ? gridMeanApart(readGrid("shrine-0"), gridOfRun(low))
+      : Number.POSITIVE_INFINITY
+  check(
+    `gfx: examples/gfx/demos/shrine.ts --view 0 at --scale ${LOW_SCALE} reads back within a mean of ${LOW_SCALE_MEAN} a cell of tests/gfx/grids/shrine-0.txt, its scale-1 golden`,
+    lowApart <= LOW_SCALE_MEAN,
+    `mean ${lowApart}\n${shown(low)}`
+  )
+
   /** Builds a mutant and runs it with each argument list of `runs`: the runs, or why none ran. */
   const mutantRuns = (name, edits, file, runs) => {
     const dir = path.join(buildDir, "shrine-mutant")
@@ -276,6 +328,17 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       `gfx: examples/gfx/demos/shrine.ts with ${name} misses tests/gfx/grids/shrine-1.txt, the wanderer behind a pillar`,
       ran[0]?.status === 0 && want !== null && gridDifference(want, gridOfRun(ran[0]), TOLERANCE) !== null,
       why
+    )
+  }
+
+  // The frame shrunk twice at a low scale.
+  {
+    const { ran, why } = mutantRuns("the scale applied twice", SCALED_TWICE, "shrine-scene.ts", [lowArgs(0)])
+    const apart = ran[0]?.status === 0 ? gridMeanApart(readGrid("shrine-0"), gridOfRun(ran[0])) : Number.NaN
+    check(
+      `gfx: examples/gfx/demos/shrine.ts with its projection remapped into the drawn corner as well as the viewport reads back at --scale ${LOW_SCALE} more than a mean of ${LOW_SCALE_MEAN} a cell from tests/gfx/grids/shrine-0.txt`,
+      apart > LOW_SCALE_MEAN,
+      `mean ${apart}\n${why}`
     )
   }
 

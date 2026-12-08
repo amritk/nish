@@ -946,8 +946,12 @@ export const shrineStep = (dt: f64): void => {
   CAM[1] += CAM[3] * dt
 }
 
-/** Fills the projection and depth rows for a target `aspect` wide and drawn at `scale`. */
-const rows = (aspect: f64, scale: f64): void => {
+/**
+ * Fills the projection and depth rows for a target `aspect` wide. They map
+ * the view onto the whole of -1 to 1: under dynamic resolution the pass's
+ * viewport already covers only the drawn corner, so the rows take no scale.
+ */
+const rows = (aspect: f64): void => {
   const tx: f64 = HERO[0] + CAM[0]
   const tz: f64 = HERO[1] + CAM[1]
   const ex: f64 = tx - DIST * AXES[0]
@@ -956,11 +960,10 @@ const rows = (aspect: f64, scale: f64): void => {
   const a: f64 = ORTHO_HALF_INV / aspect
   const b: f64 = ORTHO_HALF_INV
   for (let i: i32 = 0; i < 4; i++) {
-    const w: f64 = i === 3 ? 1.0 : 0.0
     const r: f64 = i < 3 ? AXES[3 + i] : -(ex * AXES[3] + ey * AXES[4] + ez * AXES[5])
     const up: f64 = i < 3 ? AXES[6 + i] : -(ex * AXES[6] + ey * AXES[7] + ez * AXES[8])
-    UNIFORMS[i] = scale * a * r + (scale - 1.0) * w
-    UNIFORMS[4 + i] = scale * b * up + (1.0 - scale) * w
+    UNIFORMS[i] = a * r
+    UNIFORMS[4 + i] = b * up
     UNIFORMS[8 + i] = i < 3 ? AXES[i] : -(ex * AXES[0] + ey * AXES[1] + ez * AXES[2])
   }
 }
@@ -987,7 +990,7 @@ export const shrineCamera = (seconds: f64): void => {
  * and the cards over it, and the grade back into the scene.
  */
 export const shrineDraw = (): void => {
-  rows(1.0, 1.0)
+  rows(1.0)
   for (let i: i32 = 8; i < 16; i++) {
     gfxUniform(i, UNIFORMS[i])
   }
@@ -996,7 +999,7 @@ export const shrineDraw = (): void => {
   const scale: f64 = gfxPassScale()
   const width: f64 = Math.max(toF64(gfxPassWidth()), 1.0)
   const height: f64 = Math.max(toF64(gfxPassHeight()), 1.0)
-  rows(width / height, scale)
+  rows(width / height)
   for (let i: i32 = 0; i < 16; i++) {
     gfxUniform(i, UNIFORMS[i])
   }
