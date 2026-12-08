@@ -50364,10 +50364,16 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     // An apt command on any line of the file but a comment, whatever holds it
     // (a heredoc, a lowercase or indented RUN, an exec form), with what `echo`
     // prints left out: a message naming apt-get runs nothing, unless it
-    // substitutes a command. Paths like /etc/apt/ are not commands.
-    const printed = /echo "(?:[^"\\$`]|\\.|\$(?!\())*"/g
+    // substitutes a command or is piped on. A word is a call when its last
+    // path component is an apt front end (apt, apt-get, /usr/bin/apt-get,
+    // aptitude, apt-add-repository, add-apt-repository); /etc/apt/ and
+    // apt.log are not.
+    const printed = /echo "(?:[^"\\$`]|\\.|\$(?!\())*"(?!\s*\|)/g
     const aptCount = (text) =>
-      [...text.replace(printed, 'echo ""').matchAll(/(?<![\w/.])apt(?:-get|-cache|itude)?(?![\w/.:-])/g)].length
+      text
+        .replace(printed, 'echo ""')
+        .split(/[\s;&|()"'`<>=,[\]{}$:#]+/)
+        .filter((word) => /^(apt[\w-]*|[\w-]*-apt(-[\w-]*)?)$/.test(word.slice(word.lastIndexOf("/") + 1))).length
     const aptCalls = dockerText
       .split("\n")
       .filter((l) => !l.trimStart().startsWith("#"))
@@ -50403,7 +50409,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     }
     if (
       attempts === null ||
-      /\b(while|until|select)\b/.test(flat) ||
+      /\b(while|until|select|FUNCNAME)\b/.test(flat) ||
       [...retriedDef.matchAll(/(?<![\w-])(bounded|retried)(?![\w(-])/g)].length !== 1 ||
       depth !== 0 ||
       !/^done; (echo "" >&2; )?return 1; \}$/.test(flat.slice(attemptEnd))
@@ -50446,15 +50452,18 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     const worst = calls.reduce((sum, c) => sum + (c.startsWith("retried ") ? tries * cut : cut), 0)
     const buildStep =
       stepsOf(ciJob(workflowText, "build")).find((s) => s.startsWith("name: Build tests/interop/server.dockerfile\n")) ?? ""
-    // The step's limit, or the job's where that is lower.
+    // The step's limit, which binds only while the job's is higher: a job
+    // limit at or under it would cut the step at whatever the earlier steps
+    // left, which nothing here measures.
     const minutes = /^ {8}timeout-minutes: (\d+)$/m.exec(buildStep)
     const jobMinutes = /^ {4}timeout-minutes: (\d+)$/m.exec(ciJob(workflowText, "build"))
-    const limit =
-      minutes === null ? 0 : Math.min(Number(minutes[1]), jobMinutes === null ? Infinity : Number(jobMinutes[1])) * 60
+    const limit = minutes === null ? 0 : Number(minutes[1]) * 60
+    const jobLimit = jobMinutes === null ? Infinity : Number(jobMinutes[1]) * 60
     if (
       !everyCallCounted ||
       !/^ {8}run: docker build -f tests\/interop\/server\.dockerfile /m.test(buildStep) ||
-      !(worst + aptBuildRestSeconds < limit)
+      !(worst + aptBuildRestSeconds < limit) ||
+      !(limit < jobLimit)
     ) {
       failed.push("the worst case fits the build step's limit")
     }
@@ -50486,8 +50495,18 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN <<EOF\napt-get update\nEOF\nWORKDIR /nish\n"],
     ["every apt-get runs through bounded", "WORKDIR /nish\n", "run apt-get update\nWORKDIR /nish\n"],
     ["every apt-get runs through bounded", "WORKDIR /nish\n", "  RUN apt-get update\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN /usr/bin/apt-get update\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", 'RUN ["/usr/bin/apt-get","update"]\nWORKDIR /nish\n'],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN apt-add-repository universe\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN add-apt-repository universe\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", 'echo "apt-get failed three times: $*" >&2', 'echo "apt-get update" | sh'],
     ["every apt-get runs through bounded", 'echo "apt-get failed three times: $*"', 'echo "apt-get failed: $(apt-get update)"'],
     ["retried tries a fixed number of times, then fails", "for attempt in 1 2 3; do", "while true; do"],
+    [
+      "retried tries a fixed number of times, then fails",
+      "tee /tmp/apt.log && return 0;",
+      'tee /tmp/apt.log && return 0; "${FUNCNAME[0]}" "$@" && return 0;',
+    ],
     [
       "retried tries a fixed number of times, then fails",
       'bounded "$@" 2>&1 | tee /tmp/apt.log && return 0;',
@@ -50527,8 +50546,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   }
   aptMutants.push({
     guard: "the worst case fits the build step's limit",
-    docker: dockerfile.replace("step's 600,", "step's 540,"),
-    yml: interopYml.replace(/(\n  build:\n(?: {4}.*\n)*? {4}timeout-minutes: )15\n/, "$1" + "9\n"),
+    docker: dockerfile,
+    yml: interopYml.replace(/(\n  build:\n(?: {4}.*\n)*? {4}timeout-minutes: )15\n/, "$1" + "10\n"),
   })
   aptMutants.push({
     guard: "the worst case fits the build step's limit",
