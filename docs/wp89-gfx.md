@@ -1974,7 +1974,8 @@ turns on dynamic resolution down to a quarter.
 - `--view 9`, `--view 1x`, `--scale 0.1`, `--scale 0.5abc`, and `--view`
   and `--scale` with no value, each refused with exit 2, a reason on stderr
   and nothing on stdout, and `--drive` at 120 steps a second refused;
-- over 600 frames of `--drive` with the HUD: no arena bytes left behind by
+- over 240 frames of `--drive` at 64x36 with the HUD, one round of its
+  scripted keys, dash and click: no arena bytes left behind by
   a frame and at most 48 held in a draw, the step and scene hooks holding 0
   at their end, one storage and one compute shader made, the wanderer
   walked under W and D with a dash step longer than a walk step, the click
@@ -1984,7 +1985,7 @@ turns on dynamic resolution down to a quarter.
   the scene hook, a storage made in the scene hook and the lead dropped.
 
 **The figures.** A run on Linux under lavapipe printed `wgslBytes` 39196,
-`clickError` 0.0155 and `leadMost` 1.547. The gallery build printed the
+`clickError` 0.0366 and `leadMost` 1.499. The gallery build printed the
 page's module at 124,494 B, 52,174 B gzipped. Its bench is
 `bench/gfx-shrine`.
 

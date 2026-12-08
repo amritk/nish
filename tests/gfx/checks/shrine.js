@@ -18,7 +18,7 @@
 // card's feet into the floor the card stands on, below what a 20 by 20 cell
 // shows, and the test itself is pinned by the build without it. A malformed
 // flag must exit 2 with its reason on stderr and nothing on stdout. A
-// 600-frame run with the HUD under scripted input (--drive) must leave no
+// 240-frame run, one round of --drive's script with the HUD, must leave no
 // arena bytes behind, its draw hold more than 0 and at most DRAW_ARENA_BYTES,
 // its step and scene hooks hold none at their end, make one storage and one
 // compute shader, and (--held) walk under W and D, dash farther in a step
@@ -120,21 +120,18 @@ const GRID_MUTANTS = [
   ],
 ]
 
-// The 600-frame run: the HUD, scripted input and each hook's held bytes.
-// --drive steps once a frame, so the run steps exactly 600 times on any GPU.
-const DRIVE_STEPS = 600
-const LONG = [
-  "--offscreen",
-  "--size",
-  "320x180",
-  "--frames",
-  "600",
-  "--bench",
-  "0",
-  "--hud",
-  "--held",
-  "--drive",
-]
+// The driven run: the HUD, scripted input and each hook's held bytes, over
+// one round of --drive's script (shrine-run.ts's DRIVE_ROUND: W, D, a dash,
+// a click and the walk to it). --drive steps once a frame, so the run steps
+// exactly DRIVE_STEPS times on any GPU. It reads back no pixels, so it draws
+// 64 by 36: the arena is marched at every pixel, and lavapipe took 41 s for
+// 600 frames at 320x180 against 7 s for these.
+const DRIVE_STEPS = 240
+const DRIVEN = ["--offscreen", "--size", "64x36", "--bench", "0", "--hud", "--held", "--drive"]
+const LONG = [...DRIVEN, "--frames", `${DRIVE_STEPS}`]
+
+// A mutant caught by what one frame holds or makes needs only a few.
+const SHORT = [...DRIVEN, "--frames", "30"]
 
 // A string list made in the scene hook (shrine-run.ts) and kept to its end.
 const SCENE_ALLOC = [
@@ -342,21 +339,26 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     )
   }
 
-  // Each other frame mutant misses at least one pose's golden.
+  // Each other frame mutant misses at least one pose's golden: the poses are
+  // drawn in order until one misses.
   for (const [name, file, edits] of GRID_MUTANTS) {
-    const { ran, why } = mutantRuns(
-      name,
-      edits,
-      file,
-      VIEWS.map((v) => [...RUN, "--view", `${v}`])
-    )
-    const missed = VIEWS.filter((v, i) => {
+    const dir = path.join(buildDir, "shrine-mutant")
+    const applied = mutate(root, dir, edits, file)
+    const mutantExe = path.join(buildDir, "shrine-mutant-exe")
+    const linked = applied ? link(nish, root, prefix, path.join(dir, "shrine.ts"), mutantExe) : null
+    let why = applied ? shown(linked) : `a mutation's text for ${name} is not in ${file} exactly once`
+    let missed = null
+    for (const v of linked?.status === 0 ? VIEWS : []) {
+      const ran = view(mutantExe, v)
       const want = readGrid(`shrine-${v}`)
-      return (
-        ran[i]?.status === 0 && want !== null && gridDifference(want, gridOfRun(ran[i]), TOLERANCE) !== null
-      )
-    })
-    check(`gfx: examples/gfx/demos/shrine.ts with ${name} misses a pose's golden`, missed.length > 0, why)
+      why = shown(ran)
+      if (ran.status === 0 && want !== null && gridDifference(want, gridOfRun(ran), TOLERANCE) !== null) {
+        missed = v
+        break
+      }
+    }
+    check(`gfx: examples/gfx/demos/shrine.ts with ${name} misses a pose's golden`, missed !== null, why)
+    console.log(`      shrine mutant ${name}: first missed --view ${missed ?? "none"}`)
   }
 
   // A flag out of its range, malformed or missing its value is refused
@@ -380,35 +382,35 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     )
   }
 
-  // 600 frames under scripted input: W, D, Space and a click each round.
+  // One round of scripted input: W, D, Space and a click.
   const flown = spawnSync(exe, LONG, { encoding: "utf8", timeout: 300000 })
   const flownBench = benchOf(flown)
   const held = heldOf(flown)
   check(
-    `gfx: 600 frames of examples/gfx/demos/shrine.ts with the HUD under scripted input leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
+    `gfx: 240 frames of examples/gfx/demos/shrine.ts with the HUD under scripted input leave no arena bytes behind (allocsPerFrame 0) and a draw holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes (drawArenaBytes)`,
     flown.status === 0 &&
-      flownBench?.frames === 600 &&
+      flownBench?.frames === DRIVE_STEPS &&
       flownBench?.allocsPerFrame === 0 &&
       flownBench?.drawArenaBytes > 0 &&
       flownBench?.drawArenaBytes <= DRAW_ARENA_BYTES,
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/shrine.ts under scripted input step 600 times, and its step and scene hooks each hold 0 arena bytes at their end (--held)",
+    "gfx: 240 frames of examples/gfx/demos/shrine.ts under scripted input step 240 times, and its step and scene hooks each hold 0 arena bytes at their end (--held)",
     flown.status === 0 &&
-      held?.scenes === 600 &&
+      held?.scenes === DRIVE_STEPS &&
       held?.driveSteps === DRIVE_STEPS &&
       held?.stepArenaBytes === 0 &&
       held?.sceneArenaBytes === 0,
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/shrine.ts under scripted input make one storage and one compute shader, in setup (--held storages, computes)",
+    "gfx: 240 frames of examples/gfx/demos/shrine.ts under scripted input make one storage and one compute shader, in setup (--held storages, computes)",
     flown.status === 0 && held?.storages === 1 && held?.computes === 1,
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/shrine.ts under scripted input walk the wanderer under W and D, and a dash step covers more than a walk step (--held walkDistance, walkStepMost, dashStepMost)",
+    "gfx: 240 frames of examples/gfx/demos/shrine.ts under scripted input walk the wanderer under W and D, and a dash step covers more than a walk step (--held walkDistance, walkStepMost, dashStepMost)",
     flown.status === 0 &&
       held?.walkDistance > 0 &&
       held?.walkStepMost > 0 &&
@@ -417,12 +419,12 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
-    `gfx: 600 frames of examples/gfx/demos/shrine.ts under scripted input land a click to move within ${TILE} tile of the point clicked (--held clickError)`,
+    `gfx: 240 frames of examples/gfx/demos/shrine.ts under scripted input land a click to move within ${TILE} tile of the point clicked (--held clickError)`,
     flown.status === 0 && held?.clickError >= 0 && held?.clickError < TILE,
     shown(flown)
   )
   check(
-    `gfx: 600 frames of examples/gfx/demos/shrine.ts under scripted input lead the camera toward the cursor by more than ${LEAD_LEAST} and at most ${LEAD} units (--held leadMost)`,
+    `gfx: 240 frames of examples/gfx/demos/shrine.ts under scripted input lead the camera toward the cursor by more than ${LEAD_LEAST} and at most ${LEAD} units (--held leadMost)`,
     flown.status === 0 && held?.leadMost > LEAD_LEAST && held?.leadMost <= LEAD + 1e-9,
     shown(flown)
   )
@@ -433,8 +435,8 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   )
 
   // Each mutant must be caught by the field that measures it.
-  const heldMutant = (name, edits, file) => {
-    const { ran, why } = mutantRuns(name, edits, file, [LONG])
+  const heldMutant = (name, edits, file, args = SHORT) => {
+    const { ran, why } = mutantRuns(name, edits, file, [args])
     return {
       held: ran[0]?.status === 0 ? heldOf(ran[0]) : null,
       bench: ran[0]?.status === 0 ? benchOf(ran[0]) : null,
@@ -465,13 +467,13 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     storage.held !== null && storage.held.storages > 1,
     storage.why
   )
-  const unled = heldMutant("the camera's lead", LEAD_GONE, "shrine-scene.ts")
+  const unled = heldMutant("the camera's lead", LEAD_GONE, "shrine-scene.ts", LONG)
   check(
     `gfx: examples/gfx/demos/shrine.ts with the camera's lead dropped leads it by at most ${LEAD_LEAST} units under scripted input (--held leadMost)`,
     unled.held !== null && unled.held.leadMost <= LEAD_LEAST,
     unled.why
   )
-  const fast = mutantRuns("the step rate", [FAST_STEPS], "shrine.ts", [LONG])
+  const fast = mutantRuns("the step rate", [FAST_STEPS], "shrine.ts", [SHORT])
   check(
     "gfx: examples/gfx/demos/shrine.ts --drive at 120 steps a second, past its DRIVE_WAIT, exits 2 and draws nothing",
     fast.ran[0]?.status === 2 && fast.ran[0]?.stdout === "",
