@@ -14,13 +14,13 @@ export const DEMOS = [
     name: "raymarch",
     title: "Raymarch",
     hue: "#3a2a5c",
-    line: "A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. Tab changes the style, and the resolution drops on its own when frames run slow.",
+    line: "A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. The resolution drops on its own when frames run slow.",
   },
   {
     name: "diorama",
     title: "Diorama",
     hue: "#5c3a2a",
-    line: "A paper theatre of layered cards, lit and blurred with depth of field, then inked by a post-processing chain. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. Tab changes the style. The resolution drops on its own when frames run slow.",
+    line: "A paper theatre of layered cards, lit and blurred with depth of field. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. The resolution drops on its own when frames run slow.",
   },
   {
     name: "particles",
@@ -33,12 +33,6 @@ export const DEMOS = [
     title: "Sprites",
     hue: "#2a5c3a",
     line: "A small sprite game: an atlas, a camera and a fixed-step clock, the building blocks of nish/gfx/sprite.",
-  },
-  {
-    name: "styles",
-    title: "Styles",
-    hue: "#5c2a4a",
-    line: "One scene through every post-processing style the demos share: CRT, ink, pixel, bloom and more. Tab steps through them.",
   },
   {
     name: "swarm",

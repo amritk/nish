@@ -1,5 +1,5 @@
 // Swarm (WP89 S16): a hundred thousand boids stepped at 120 Hz on every core,
-// drawn as paper cut-outs through the riso chain of chain.ts. The simulation
+// drawn as paper cut-outs. The simulation
 // is swarm-sim.ts; swarm-run.ts draws it, and this file reads the flags and
 // runs it on the demo harness. A step runs across
 // every core with `parallelMapInto`, four lanes at a time with nish:simd, and
@@ -17,7 +17,7 @@
 // sprites at most, so a frame draws min(count, BODY_MAX) boids spread
 // evenly over the ids, the same boids every frame, and the streaks take
 // the rest of the cap; the step moves all of them. The HUD (F1) is the
-// batch's overlay, drawn over the styled scene. Tab steps the style.
+// batch's overlay, drawn over the scene.
 //
 //   --count N     boids, 1 to 1048576 (default 100000)
 //   --threads 1   step on the calling thread only
@@ -37,10 +37,8 @@
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { argv } from "nish:process"
-import { chainPost } from "./chain.ts"
 import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoDefaultStyle,
   demoFrames,
   demoFullscreen,
   demoHeight,
@@ -59,7 +57,6 @@ import {
   swarmFrame,
   swarmHud,
   swarmReport,
-  swarmSetup,
   swarmTick,
 } from "./swarm-run.ts"
 import { SWARM_HZ, SWARM_MAX } from "./swarm-sim.ts"
@@ -149,13 +146,10 @@ export const main = (): i32 => {
     console.error("swarm: the cut-out texture was refused")
     return 1
   }
-  demoDefaultStyle("riso")
   hudSetup(demoHud())
   swarmHud()
   const app = new App(swarmFrame)
   app.step = swarmTick
-  app.setup = swarmSetup
-  app.post = chainPost
   app.title = "swarm"
   app.stepsPerSecond = SWARM_HZ
   demoStart(WIDTH, HEIGHT)

@@ -25,7 +25,7 @@
 // forty cards drawn over it in one instanced draw, six vertices an instance,
 // each instance reading its card's id from the ranked order, so they paint
 // back to front; then a depth-of-field gather back into the scene target,
-// which keeps the depth in alpha for chain.ts's ink outlines. Every number
+// which keeps the depth in alpha. Every number
 // the frame reads lives in this module's typed arrays, so a step and a
 // frame allocate nothing.
 //
@@ -651,7 +651,7 @@ struct Card {
 // The depth of field: sixteen taps on a golden spiral out to the circle of
 // confusion, each a tap reaches only as far as its own circle, and one
 // behind the pixel no farther than the pixel's, so a sharp near edge does
-// not take the blur behind it. Alpha, the depth, passes through for ink.
+// not take the blur behind it. Alpha, the depth, passes through.
 // u[0] is the focus's depth, the largest circle in pixels and the drawn size.
 const DOF_MAIN: string = `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;

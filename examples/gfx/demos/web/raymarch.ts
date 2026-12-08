@@ -1,6 +1,5 @@
 // examples/gfx/demos/raymarch.ts in a page (WP89 S19): raymarch-scene.ts's
-// courtyard on its spline, restyled by chain.ts (ink by default, Tab steps),
-// with the HUD on, for the gallery (examples/gfx/demos/build.mjs). The native
+// courtyard on its spline, presented as drawn, with the HUD on, for the gallery (examples/gfx/demos/build.mjs). The native
 // entry reads its flags through cli.ts, whose argv and printing do not link
 // for --profile wasm-host, so this entry wires the same shared modules to the
 // hooks nish/page/gfx calls by name. Keys 1 to 4, a mouse drag and a touch
@@ -17,9 +16,7 @@
 import { App, frameScale, frameTimeMs, runApp } from "nish/gfx"
 import { gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
-import { chainDepthInAlpha, chainPost, chainSetup } from "../chain.ts"
 import {
-  demoDefaultStyle,
   demoFrame,
   demoFrameEnd,
   demoHeight,
@@ -118,11 +115,9 @@ const autoPreset = (): void => {
   }
 }
 
-/** Makes the scene's shader, then the style chain's, before the first frame; ink outlines the depth the scene writes into alpha. */
+/** Makes the scene's shader before the first frame. */
 export const setup = (): void => {
   raymarchSetup()
-  chainSetup()
-  chainDepthInAlpha(true)
 }
 
 /**
@@ -133,15 +128,6 @@ export const setup = (): void => {
 export const scene = (alpha: f64): void => {
   raymarchCamera(CLOCK[0] / CLOCK[1])
   raymarchDraw()
-}
-
-/**
- * Restyles the scene target with the chain drawn this frame and presents it.
- *
- * @param alpha how far the clock is into the next step
- */
-export const post = (alpha: f64): void => {
-  chainPost(alpha)
 }
 
 /** A step: the input the harness, the HUD and the scene read, then the clock. */
@@ -174,7 +160,6 @@ export const draw = (alpha: f64): void => {
  */
 export const start = (): i32 => {
   demoReset()
-  demoDefaultStyle("ink")
   hudSetup(true)
   AUTO[AUTO_FILL] = 0.0
   AUTO[AUTO_CEILING] = 4.0
@@ -183,7 +168,6 @@ export const start = (): i32 => {
   app.step = step
   app.setup = setup
   app.scene = scene
-  app.post = post
   app.title = "raymarch"
   app.dynamicResolution = true
   app.minScale = PAGE_MIN_SCALE

@@ -13,7 +13,6 @@ import {
 import { gfxReadInput } from "nish/gfx/input"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import { ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, EVENT_MOUSE, KEY_CHAR, MOUSE_LEFT } from "nish/term"
-import { chainSetup } from "./chain.ts"
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoVsync, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 import { terrainRender } from "./terrain-sim.ts"
@@ -88,11 +87,6 @@ const FRAME_WORK: i32 = 19
 
 /** The window's frame times, the first `measured` of them this window. */
 const WINDOW = new Float64Array(AUTO_WINDOW_MAX)
-
-/** Declares the chain's shaders and targets before the first frame. */
-export const terrainSetup = (): void => {
-  chainSetup()
-}
 
 /** `scale` held to SCALE_MIN..1 in whole SCALE_STEPs. */
 export const terrainStepped = (scale: f64): f64 => {

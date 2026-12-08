@@ -193,56 +193,40 @@ function exportsOf(instance, state) {
     GFX_FRAME: { at: raw["nish_storage_4_GFX_FRAME.data"].value, length: 16, stride: 8 },
     GFX_STAGE: { at: raw["nish_storage_4_GFX_STAGE.data"].value, length: 262144, stride: 4 },
     GFX_STAGE_TEXTURES: { at: raw["nish_storage_4_GFX_STAGE_TEXTURES.data"].value, length: 16384, stride: 4 },
-    IDS: { at: raw["nish_storage_5_IDS.data"].value, length: 15, stride: 4 },
-    UP_HALF: { at: raw["nish_storage_5_UP_HALF.data"].value, length: 1, stride: 4 },
-    CLOCK: { at: raw["nish_storage_5_CLOCK.data"].value, length: 2, stride: 8 },
-    GFX_PASS_STATE: { at: raw["nish_storage_6_GFX_PASS_STATE.data"].value, length: 20, stride: 8 },
-    GFX_PASS_TARGETS: { at: raw["nish_storage_6_GFX_PASS_TARGETS.data"].value, length: 32, stride: 8 },
-    GFX_PASS_SHADERS: { at: raw["nish_storage_6_GFX_PASS_SHADERS.data"].value, length: 80, stride: 4 },
-    GFX_PASS_COMPUTES: { at: raw["nish_storage_6_GFX_PASS_COMPUTES.data"].value, length: 32, stride: 4 },
-    GFX_PASS_STORAGES: { at: raw["nish_storage_6_GFX_PASS_STORAGES.data"].value, length: 8, stride: 8 },
-    GFX_PASS_SHADER_BYTES: { at: raw["nish_storage_6_GFX_PASS_SHADER_BYTES.data"].value, length: 65536, stride: 4 },
-    GFX_PASS_SHADER_ERRORS: { at: raw["nish_storage_6_GFX_PASS_SHADER_ERRORS.data"].value, length: 4096, stride: 4 },
-    GFX_PASS_COMPUTE_ERRORS: { at: raw["nish_storage_6_GFX_PASS_COMPUTE_ERRORS.data"].value, length: 2048, stride: 4 },
-    GFX_PASS_COMMANDS: { at: raw["nish_storage_6_GFX_PASS_COMMANDS.data"].value, length: 2304, stride: 8 },
-    GFX_PASS_UNIFORMS: { at: raw["nish_storage_6_GFX_PASS_UNIFORMS.data"].value, length: 4096, stride: 4 },
-    GFX_PASS_PENDING: { at: raw["nish_storage_6_GFX_PASS_PENDING.data"].value, length: 16, stride: 4 },
-    GFX_PASS_BINDS: { at: raw["nish_storage_6_GFX_PASS_BINDS.data"].value, length: 4, stride: 4 },
-    STYLE: { at: raw["nish_storage_7_STYLE.data"].value, length: 5, stride: 8 },
-    OPT: { at: raw["nish_storage_8_OPT.data"].value, length: 11, stride: 8 },
-    TIMES: { at: raw["nish_storage_8_TIMES.data"].value, length: 4096, stride: 8 },
-    CPU: { at: raw["nish_storage_8_CPU.data"].value, length: 4096, stride: 8 },
-    SORTED: { at: raw["nish_storage_8_SORTED.data"].value, length: 4096, stride: 8 },
-    RUN: { at: raw["nish_storage_8_RUN.data"].value, length: 11, stride: 8 },
-    STATS: { at: raw["nish_storage_8_STATS.data"].value, length: 3, stride: 8 },
-    GFX_INPUT: { at: raw["nish_storage_9_GFX_INPUT.data"].value, length: 1794, stride: 4 },
-    GFX_INPUT_STATE: { at: raw["nish_storage_9_GFX_INPUT_STATE.data"].value, length: 110, stride: 4 },
-    GFX_PAD_RAW: { at: raw["nish_storage_9_GFX_PAD_RAW.data"].value, length: 32, stride: 4 },
-    GFX_UNRELEASED: { at: raw["nish_storage_9_GFX_UNRELEASED.data"].value, length: 449, stride: 4 },
-    HUD: { at: raw["nish_storage_13_HUD.data"].value, length: 2, stride: 8 },
-    COUNT: { at: raw["nish_storage_13_COUNT.data"].value, length: 3, stride: 8 },
-    VIEW: { at: raw["nish_storage_13_VIEW.data"].value, length: 3, stride: 8 },
-    GFX_TEXELS: { at: raw["nish_storage_14_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
-    GFX_TEXTURES: { at: raw["nish_storage_14_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
-    DENSITY: { at: raw["nish_storage_15_DENSITY.data"].value, length: 1024, stride: 8 },
-    CFG: { at: raw["nish_storage_15_CFG.data"].value, length: 4, stride: 8 },
-    PX: { at: raw["nish_storage_16_PX.data"].value, length: 1048576, stride: 4 },
-    PY: { at: raw["nish_storage_16_PY.data"].value, length: 1048576, stride: 4 },
-    VX: { at: raw["nish_storage_16_VX.data"].value, length: 1048576, stride: 4 },
-    VY: { at: raw["nish_storage_16_VY.data"].value, length: 1048576, stride: 4 },
-    OX: { at: raw["nish_storage_16_OX.data"].value, length: 1048576, stride: 4 },
-    OY: { at: raw["nish_storage_16_OY.data"].value, length: 1048576, stride: 4 },
-    SX: { at: raw["nish_storage_16_SX.data"].value, length: 1048580, stride: 4 },
-    SY: { at: raw["nish_storage_16_SY.data"].value, length: 1048580, stride: 4 },
-    SVX: { at: raw["nish_storage_16_SVX.data"].value, length: 1048580, stride: 4 },
-    SVY: { at: raw["nish_storage_16_SVY.data"].value, length: 1048580, stride: 4 },
-    ORDER: { at: raw["nish_storage_16_ORDER.data"].value, length: 1048576, stride: 4 },
-    CELL: { at: raw["nish_storage_16_CELL.data"].value, length: 1048576, stride: 4 },
-    START: { at: raw["nish_storage_16_START.data"].value, length: 524289, stride: 4 },
-    CURSOR: { at: raw["nish_storage_16_CURSOR.data"].value, length: 524288, stride: 4 },
-    NVX: { at: raw["nish_storage_16_NVX.data"].value, length: 1048576, stride: 4 },
-    NVY: { at: raw["nish_storage_16_NVY.data"].value, length: 1048576, stride: 4 },
-    STATE: { at: raw["nish_storage_16_STATE.data"].value, length: 4, stride: 8 },
+    OPT: { at: raw["nish_storage_5_OPT.data"].value, length: 9, stride: 8 },
+    TIMES: { at: raw["nish_storage_5_TIMES.data"].value, length: 4096, stride: 8 },
+    CPU: { at: raw["nish_storage_5_CPU.data"].value, length: 4096, stride: 8 },
+    SORTED: { at: raw["nish_storage_5_SORTED.data"].value, length: 4096, stride: 8 },
+    RUN: { at: raw["nish_storage_5_RUN.data"].value, length: 11, stride: 8 },
+    STATS: { at: raw["nish_storage_5_STATS.data"].value, length: 3, stride: 8 },
+    GFX_INPUT: { at: raw["nish_storage_6_GFX_INPUT.data"].value, length: 1794, stride: 4 },
+    GFX_INPUT_STATE: { at: raw["nish_storage_6_GFX_INPUT_STATE.data"].value, length: 110, stride: 4 },
+    GFX_PAD_RAW: { at: raw["nish_storage_6_GFX_PAD_RAW.data"].value, length: 32, stride: 4 },
+    GFX_UNRELEASED: { at: raw["nish_storage_6_GFX_UNRELEASED.data"].value, length: 449, stride: 4 },
+    HUD: { at: raw["nish_storage_10_HUD.data"].value, length: 2, stride: 8 },
+    COUNT: { at: raw["nish_storage_10_COUNT.data"].value, length: 3, stride: 8 },
+    VIEW: { at: raw["nish_storage_10_VIEW.data"].value, length: 3, stride: 8 },
+    GFX_TEXELS: { at: raw["nish_storage_11_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
+    GFX_TEXTURES: { at: raw["nish_storage_11_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
+    DENSITY: { at: raw["nish_storage_12_DENSITY.data"].value, length: 1024, stride: 8 },
+    CFG: { at: raw["nish_storage_12_CFG.data"].value, length: 4, stride: 8 },
+    PX: { at: raw["nish_storage_13_PX.data"].value, length: 1048576, stride: 4 },
+    PY: { at: raw["nish_storage_13_PY.data"].value, length: 1048576, stride: 4 },
+    VX: { at: raw["nish_storage_13_VX.data"].value, length: 1048576, stride: 4 },
+    VY: { at: raw["nish_storage_13_VY.data"].value, length: 1048576, stride: 4 },
+    OX: { at: raw["nish_storage_13_OX.data"].value, length: 1048576, stride: 4 },
+    OY: { at: raw["nish_storage_13_OY.data"].value, length: 1048576, stride: 4 },
+    SX: { at: raw["nish_storage_13_SX.data"].value, length: 1048580, stride: 4 },
+    SY: { at: raw["nish_storage_13_SY.data"].value, length: 1048580, stride: 4 },
+    SVX: { at: raw["nish_storage_13_SVX.data"].value, length: 1048580, stride: 4 },
+    SVY: { at: raw["nish_storage_13_SVY.data"].value, length: 1048580, stride: 4 },
+    ORDER: { at: raw["nish_storage_13_ORDER.data"].value, length: 1048576, stride: 4 },
+    CELL: { at: raw["nish_storage_13_CELL.data"].value, length: 1048576, stride: 4 },
+    START: { at: raw["nish_storage_13_START.data"].value, length: 524289, stride: 4 },
+    CURSOR: { at: raw["nish_storage_13_CURSOR.data"].value, length: 524288, stride: 4 },
+    NVX: { at: raw["nish_storage_13_NVX.data"].value, length: 1048576, stride: 4 },
+    NVY: { at: raw["nish_storage_13_NVY.data"].value, length: 1048576, stride: 4 },
+    STATE: { at: raw["nish_storage_13_STATE.data"].value, length: 4, stride: 8 },
   };
   let cached = null;
   /** Typed arrays over the current buffer; the same object until memory grows. */
@@ -268,23 +252,7 @@ function exportsOf(instance, state) {
         GFX_FRAME: new Float64Array(buffer, layout.GFX_FRAME.at, 16),
         GFX_STAGE: new Float32Array(buffer, layout.GFX_STAGE.at, 262144),
         GFX_STAGE_TEXTURES: new Int32Array(buffer, layout.GFX_STAGE_TEXTURES.at, 16384),
-        IDS: new Int32Array(buffer, layout.IDS.at, 15),
-        UP_HALF: new Int32Array(buffer, layout.UP_HALF.at, 1),
-        CLOCK: new Float64Array(buffer, layout.CLOCK.at, 2),
-        GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 20),
-        GFX_PASS_TARGETS: new Float64Array(buffer, layout.GFX_PASS_TARGETS.at, 32),
-        GFX_PASS_SHADERS: new Int32Array(buffer, layout.GFX_PASS_SHADERS.at, 80),
-        GFX_PASS_COMPUTES: new Int32Array(buffer, layout.GFX_PASS_COMPUTES.at, 32),
-        GFX_PASS_STORAGES: new Float64Array(buffer, layout.GFX_PASS_STORAGES.at, 8),
-        GFX_PASS_SHADER_BYTES: new Int32Array(buffer, layout.GFX_PASS_SHADER_BYTES.at, 65536),
-        GFX_PASS_SHADER_ERRORS: new Int32Array(buffer, layout.GFX_PASS_SHADER_ERRORS.at, 4096),
-        GFX_PASS_COMPUTE_ERRORS: new Int32Array(buffer, layout.GFX_PASS_COMPUTE_ERRORS.at, 2048),
-        GFX_PASS_COMMANDS: new Float64Array(buffer, layout.GFX_PASS_COMMANDS.at, 2304),
-        GFX_PASS_UNIFORMS: new Float32Array(buffer, layout.GFX_PASS_UNIFORMS.at, 4096),
-        GFX_PASS_PENDING: new Float32Array(buffer, layout.GFX_PASS_PENDING.at, 16),
-        GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 4),
-        STYLE: new Float64Array(buffer, layout.STYLE.at, 5),
-        OPT: new Float64Array(buffer, layout.OPT.at, 11),
+        OPT: new Float64Array(buffer, layout.OPT.at, 9),
         TIMES: new Float64Array(buffer, layout.TIMES.at, 4096),
         CPU: new Float64Array(buffer, layout.CPU.at, 4096),
         SORTED: new Float64Array(buffer, layout.SORTED.at, 4096),
@@ -329,48 +297,14 @@ function exportsOf(instance, state) {
     layout,
     views,
     threads: { block: raw.nish_thread_block, tlsSize: raw.__tls_size.value, tlsAlign: raw.__tls_align.value, pieces: raw.nish_worker_pieces },
-    /** examples/gfx/demos/web/swarm.ts: setup(): void */
-    setup: () => guarded(() => raw.setup()),
-    /** examples/gfx/demos/web/swarm.ts: post(alpha: number): void */
-    post: (alpha) => guarded(() => raw.post(typedIn(alpha, "number", "post: argument 1 (alpha)"))),
     /** examples/gfx/demos/web/swarm.ts: step(): void */
     step: () => guarded(() => raw.step()),
     /** examples/gfx/demos/web/swarm.ts: draw(alpha: number): void */
     draw: (alpha) => guarded(() => raw.draw(typedIn(alpha, "number", "draw: argument 1 (alpha)"))),
     /** examples/gfx/demos/web/swarm.ts: start(): number */
     start: () => guarded(() => raw.start()),
-    /** examples/gfx/demos/chain.ts: chainSetup(): void */
-    chainSetup: () => guarded(() => raw.chainSetup()),
-    /** examples/gfx/demos/chain.ts: chainDepthInAlpha(on: boolean): void */
-    chainDepthInAlpha: (on) => guarded(() => raw.chainDepthInAlpha(typedIn(on, "boolean", "chainDepthInAlpha: argument 1 (on)"))),
-    /** examples/gfx/demos/chain.ts: chainPost(alpha: number): void */
-    chainPost: (alpha) => guarded(() => raw.chainPost(typedIn(alpha, "number", "chainPost: argument 1 (alpha)"))),
-    /** examples/gfx/demos/style-state.ts: styleStateAsk(style: number, time: number): void */
-    styleStateAsk: (style, time) => guarded(() => raw.styleStateAsk(typedIn(style, "number", "styleStateAsk: argument 1 (style)"), typedIn(time, "number", "styleStateAsk: argument 2 (time)"))),
-    /** examples/gfx/demos/style-state.ts: styleStateDefault(at: number): void */
-    styleStateDefault: (at) => guarded(() => raw.styleStateDefault(typedIn(at, "number", "styleStateDefault: argument 1 (at)"))),
-    /** examples/gfx/demos/style-state.ts: styleStateDeclared(): boolean */
-    styleStateDeclared: () => guarded(() => raw.styleStateDeclared()),
-    /** examples/gfx/demos/style-state.ts: styleStateDeclare(): void */
-    styleStateDeclare: () => guarded(() => raw.styleStateDeclare()),
-    /** examples/gfx/demos/style-state.ts: styleStateDrawn(): number */
-    styleStateDrawn: () => guarded(() => raw.styleStateDrawn()),
-    /** examples/gfx/demos/style-state.ts: styleStateNext(): void */
-    styleStateNext: () => guarded(() => raw.styleStateNext()),
-    /** examples/gfx/demos/style-state.ts: styleStateTime(): number */
-    styleStateTime: () => guarded(() => raw.styleStateTime()),
     /** examples/gfx/demos/harness.ts: demoReset(): void */
     demoReset: () => guarded(() => raw.demoReset()),
-    /** examples/gfx/demos/harness.ts: demoStyleName(at: number): string */
-    demoStyleName: (at) => guarded(() => {
-      return stringOut(raw.demoStyleName(typedIn(at, "number", "demoStyleName: argument 1 (at)")));
-    }),
-    /** examples/gfx/demos/harness.ts: demoStyle(): number */
-    demoStyle: () => guarded(() => raw.demoStyle()),
-    /** examples/gfx/demos/harness.ts: demoNextStyle(): void */
-    demoNextStyle: () => guarded(() => raw.demoNextStyle()),
-    /** examples/gfx/demos/harness.ts: demoCycle(): number */
-    demoCycle: () => guarded(() => raw.demoCycle()),
     /** examples/gfx/demos/harness.ts: demoStart(width: number, height: number): void */
     demoStart: (width, height) => guarded(() => raw.demoStart(typedIn(width, "number", "demoStart: argument 1 (width)"), typedIn(height, "number", "demoStart: argument 2 (height)"))),
     /** examples/gfx/demos/harness.ts: demoOffscreen(): boolean */
@@ -420,8 +354,6 @@ function exportsOf(instance, state) {
     hudCount: (drawn, of) => guarded(() => raw.hudCount(typedIn(drawn, "number", "hudCount: argument 1 (drawn)"), typedIn(of, "number", "hudCount: argument 2 (of)"))),
     /** examples/gfx/demos/hud.ts: hudShown(): boolean */
     hudShown: () => guarded(() => raw.hudShown()),
-    /** examples/gfx/demos/swarm-run.ts: swarmSetup(): void */
-    swarmSetup: () => guarded(() => raw.swarmSetup()),
     /** examples/gfx/demos/swarm-run.ts: swarmTick(): void */
     swarmTick: () => guarded(() => raw.swarmTick()),
     /** examples/gfx/demos/swarm-run.ts: swarmFrame(alpha: number): void */

@@ -3,9 +3,7 @@
 // frame is drawn natively offscreen at 320x180 at --time 2 and scale 1 in
 // each pinned view (--view 3d, blend and 2d), and its readback, averaged into
 // a 16 by 9 grid that the program prints with --grid, is matched against
-// tests/gfx/grids/diorama-<view>.txt (the default ink style) and, drawn with
-// --style none, against tests/gfx/grids/diorama-<view>-none.txt, and drawn
-// with --style none --ranks, each card one flat colour by the place the GPU
+// tests/gfx/grids/diorama-<view>.txt, and drawn with --ranks, each card one flat colour by the place the GPU
 // ranking gave it, against tests/gfx/grids/diorama-<view>-ranks.txt. The three
 // views must draw three different grids. A build with the cards' cut-out
 // test gone, one with their depth test against the set gone, one whose
@@ -15,8 +13,8 @@
 // and refused no longer with its guard gone. A 600-frame run
 // with the HUD under scripted input (--drive) must reach every input path,
 // blend the camera in one second's steps and land it, leave no arena bytes
-// behind, its draw hold at most DRAW_ARENA_BYTES, and its step, scene and
-// post hooks hold none at their end, and the run make one storage and one
+// behind, its draw hold at most DRAW_ARENA_BYTES, and its step and scene
+// hooks hold none at their end, and the run make one storage and one
 // compute shader (--held); a blend of another length, a mutant that
 // allocates in each hook and one that makes a storage each frame must be
 // caught, and --drive at a step rate too fast for its waits refused. Each check reads the program's printed lines and
@@ -134,15 +132,10 @@ const SCENE_ALLOC = [
   "  dioramaDraw()\n  const tag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(tag.length) - 1.0\n  holding(HELD_SCENE, start)",
 ]
 
-// A string list made in the step hook, after gfxReadInput, and one in the
-// post hook, each kept to its hook's end.
+// A string list made in the step hook, after gfxReadInput, kept to its end.
 const STEP_ALLOC = [
   "  dioramaInput(input)\n",
   "  dioramaInput(input)\n  const stepTag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(stepTag.length) - 1.0\n",
-]
-const POST_ALLOC = [
-  "  chainPost(alpha)\n  holding(HELD_POST, start)",
-  "  chainPost(alpha)\n  const postTag: string[] = [`${alpha}`]\n  CLOCK[1] = CLOCK[1] + toF64(postTag.length) - 1.0\n  holding(HELD_POST, start)",
 ]
 
 // A second SpriteBatch and Camera2D in the frame, between demoFrame and demoFrameEnd.
@@ -295,8 +288,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     return
   }
 
-  // Each pinned view in the default ink style and in --style none, which
-  // presents the scene target unchanged.
+  // Each pinned view, and each with its cards drawn by rank.
   const grids = new Map()
   const worst = []
   for (const [view, name] of VIEWS) {
@@ -314,33 +306,20 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       differs === null,
       `${differs}\n${shown(ran)}`
     )
-    const plain = spawnSync(exe, [...RUN, "--view", view, "--style", "none"], {
-      encoding: "utf8",
-      timeout: 120000,
-    })
-    const plainGrid = gridOfRun(plain)
-    const plainDiffers = plain.status === 0 ? matchGrid(`${name}-none`, plainGrid, TOLERANCE) : "not run"
-    check(
-      `gfx: examples/gfx/demos/diorama.ts --view ${view} --style none reads back as tests/gfx/grids/${name}-none.txt`,
-      plainDiffers === null,
-      `${plainDiffers}\n${shown(plain)}`
-    )
-    const ranked = spawnSync(exe, [...RUN, "--view", view, "--style", "none", "--ranks"], {
+    const ranked = spawnSync(exe, [...RUN, "--view", view, "--ranks"], {
       encoding: "utf8",
       timeout: 120000,
     })
     const rankGrid = gridOfRun(ranked)
     const rankDiffers = ranked.status === 0 ? matchGrid(`${name}-ranks`, rankGrid, TOLERANCE) : "not run"
     check(
-      `gfx: examples/gfx/demos/diorama.ts --view ${view} --style none --ranks reads back as tests/gfx/grids/${name}-ranks.txt, which differs from tests/gfx/grids/${name}-none.txt`,
+      `gfx: examples/gfx/demos/diorama.ts --view ${view} --ranks reads back as tests/gfx/grids/${name}-ranks.txt, which differs from tests/gfx/grids/${name}.txt`,
       rankDiffers === null &&
-        readGrid(`${name}-none`) !== null &&
-        gridDifference(readGrid(`${name}-none`), rankGrid, TOLERANCE) !== null,
+        readGrid(name) !== null &&
+        gridDifference(readGrid(name), rankGrid, TOLERANCE) !== null,
       `${rankDiffers}\n${shown(ranked)}`
     )
-    worst.push(
-      `${view} ${worstCell(readGrid(name), grid)}/${worstCell(readGrid(`${name}-none`), plainGrid)}/${worstCell(readGrid(`${name}-ranks`), rankGrid)}`
-    )
+    worst.push(`${view} ${worstCell(readGrid(name), grid)}/${worstCell(readGrid(`${name}-ranks`), rankGrid)}`)
   }
 
   // The blend is one interpolated projection: halfway is neither end.
@@ -387,7 +366,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     const cells = []
     if (mutantBuilt?.status === 0) {
       for (const [view, golden] of VIEWS) {
-        const ran = spawnSync(mutantExe, [...RUN, "--view", view, "--style", "none", "--ranks"], {
+        const ran = spawnSync(mutantExe, [...RUN, "--view", view, "--ranks"], {
           encoding: "utf8",
           timeout: 120000,
         })
@@ -405,7 +384,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     rankWorst.push(`${name}: ${cells.join(", ")}`)
   }
   console.log(
-    `      diorama worst cell (ink/none/ranks, tolerance ${TOLERANCE}): ${worst.join("; ")}; ranking mutants against the ranks goldens (margin ${RANK_MARGIN}): ${rankWorst.join("; ")}`
+    `      diorama worst cell (plain/ranks, tolerance ${TOLERANCE}): ${worst.join("; ")}; ranking mutants against the ranks goldens (margin ${RANK_MARGIN}): ${rankWorst.join("; ")}`
   )
 
   // A flag out of its range, malformed, unknown or missing its value is
@@ -449,14 +428,13 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input step 600 times, run every input path (Space, an arrow, a mouse drag, a touch drag, a touch walk and a tap), and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
+    "gfx: 600 frames of examples/gfx/demos/diorama.ts under scripted input step 600 times, run every input path (Space, an arrow, a mouse drag, a touch drag, a touch walk and a tap), and its step and scene hooks each hold 0 arena bytes at their end (--held)",
     flown.status === 0 &&
       held?.scenes === 600 &&
       held?.driveSteps === DRIVE_STEPS &&
       PATHS.every((p) => held?.[p] > 0) &&
       held?.stepArenaBytes === 0 &&
-      held?.sceneArenaBytes === 0 &&
-      held?.postArenaBytes === 0,
+      held?.sceneArenaBytes === 0,
     shown(flown)
   )
   check(
@@ -501,16 +479,11 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     sceneHeld !== null && sceneHeld.sceneArenaBytes > 0,
     sceneAlloc.why
   )
-  const hookAlloc = mutantRun("the step and post allocations", [STEP_ALLOC, POST_ALLOC], "diorama-run.ts")
+  const hookAlloc = mutantRun("the step allocation", [STEP_ALLOC], "diorama-run.ts")
   const hookHeld = hookAlloc.ran?.status === 0 ? heldOf(hookAlloc.ran) : null
   check(
     "gfx: examples/gfx/demos/diorama.ts with a string list made in its step hook holds more than 0 arena bytes there (--held stepArenaBytes)",
     hookHeld !== null && hookHeld.stepArenaBytes > 0,
-    hookAlloc.why
-  )
-  check(
-    "gfx: examples/gfx/demos/diorama.ts with a string list made in its post hook holds more than 0 arena bytes there (--held postArenaBytes)",
-    hookHeld !== null && hookHeld.postArenaBytes > 0,
     hookAlloc.why
   )
   const storageRun = mutantRun("the scene's storage", SCENE_STORAGE, "diorama-run.ts")
@@ -555,7 +528,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     second.why
   )
   console.log(
-    `      diorama held: ${JSON.stringify(held)}; blend mutants blendSteps ${blendSeen.join(", ")}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, scene storage storages ${storageHeld?.storages ?? "not run"}`
+    `      diorama held: ${JSON.stringify(held)}; blend mutants blendSteps ${blendSeen.join(", ")}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, scene storage storages ${storageHeld?.storages ?? "not run"}`
   )
 }
 

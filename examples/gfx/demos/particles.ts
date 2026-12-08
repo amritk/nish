@@ -1,5 +1,5 @@
 // The particles demo (WP89 S15): a million particles simulated and drawn on
-// the GPU, restyled by chain.ts (it starts on neon). Two modes, M or Space
+// the GPU. Two modes, M or Space
 // to swap them:
 //
 //   attract  every particle mapped through a Clifford map each frame, the
@@ -31,7 +31,7 @@
 //            dots, and a cost that grows with the pixels they cover
 //
 // Setup makes the two storages (the particles and the splat's sums), the
-// five compute shaders, the two draws and the chain before the first frame.
+// five compute shaders and the two draws before the first frame.
 // A splat frame then dispatches the clear of the sums, one step over the
 // particles and the splat, and draws the full-screen resolve; a sprites
 // frame dispatches the step and draws the instanced quads. Either writes one
@@ -69,10 +69,8 @@
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { argv } from "nish:process"
-import { chainPost } from "./chain.ts"
 import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoDefaultStyle,
   demoFrames,
   demoFullscreen,
   demoHeight,
@@ -288,13 +286,11 @@ export const main = (): i32 => {
     particlesRise(at, times)
   }
   particlesCount(count, cap, auto)
-  demoDefaultStyle("neon")
   hudSetup(demoHud())
   const app = new App(particlesFrame)
   app.step = particlesTick
   app.setup = particlesSetup
   app.scene = particlesScene
-  app.post = chainPost
   app.title = "particles"
   demoStart(WIDTH, HEIGHT)
   app.width = toI32(demoWidth())

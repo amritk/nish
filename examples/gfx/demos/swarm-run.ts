@@ -4,7 +4,6 @@
 import { gfxReadInput } from "nish/gfx/input"
 import { Camera2D, GFX_MAX_SPRITES, Sprite, SpriteBatch } from "nish/gfx/sprite"
 import { gfxAddTexture } from "nish/gfx/texture"
-import { chainSetup } from "./chain.ts"
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudCount, hudDraw, hudInput } from "./hud.ts"
 import {
@@ -30,7 +29,7 @@ const CUT: i32 = 16
 /**
  * A boid's cut-out length and width in world units. The neighbour radius is
  * 1 and a unit is about 3 pixels at the default size, so a cut-out is drawn
- * at three of them: a flock then reads as a shape through the riso halftone.
+ * at three of them: a flock then reads as a shape.
  */
 const BOID_LENGTH: f64 = 3.2
 const BOID_WIDTH: f64 = 1.6
@@ -104,7 +103,7 @@ const inkOf = (at: i32): f64 => {
 
 /** How deep the notch in the cut-out's tail cuts, as a share of its length. */
 const NOTCH: f64 = 0.35
-/** The paper's red, green and blue: the clear colour the riso chain prints on. */
+/** The paper's red, green and blue: the clear colour the cut-outs lie on. */
 const PAPER_R: f64 = 0.96
 const PAPER_G: f64 = 0.94
 const PAPER_B: f64 = 0.88
@@ -138,11 +137,6 @@ const cutOut = (): u8[] => {
     }
   }
   return px
-}
-
-/** Declares the chain's shaders and targets before the first frame. */
-export const swarmSetup = (): void => {
-  chainSetup()
 }
 
 /** A step: the input the harness and the HUD read, then the swarm's step unless `--time` fixed the clock. */
@@ -218,8 +212,8 @@ const ink = (h: f64, channel: i32): f64 => {
 
 /**
  * A frame: the drawn boids at their places between the last two steps, one
- * sprite reused for each, then the HUD as the overlay. The paper the riso
- * chain prints on is the clear colour.
+ * sprite reused for each, then the HUD as the overlay. The paper the
+ * cut-outs lie on is the clear colour.
  */
 export const swarmFrame = (alpha: f64): void => {
   demoFrame()

@@ -6,6 +6,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nish gfx demos</title>
+<!-- The docs host serves this page at /demos as well as /demos/, and from
+     /demos every relative path below (gallery.mjs, the modules) resolves
+     against the site root and gets the host's HTML fallback. -->
+<script>if (!location.pathname.endsWith("/")) { location.replace(`${location.pathname}/${location.search}${location.hash}`) }</script>
 <meta name="description" content="Nish programs on nish/gfx, compiled to WebAssembly and drawn with WebGPU in the page.">
 <link rel="icon" href="../favicon-32.png">
 <style>
@@ -88,8 +92,7 @@ body[data-state="running"] { overflow: hidden; }
 <h1>gfx demos</h1>
 <p class="lede">Each demo is a Nish program on <code>nish/gfx</code>, compiled to WebAssembly and drawn with
 WebGPU in this page by <code>nish/page/gfx</code>. The size on each card is the whole module, raw and gzipped.
-Pick one to run it full-window; Escape or Close ends it. The heads-up display shows the frame time, and
-<kbd>Tab</kbd> steps through the styles.</p>
+Pick one to run it full-window; Escape or Close ends it. The heads-up display shows the frame time.</p>
 <p id="notice" role="status"></p>
 <div class="cards">
 <!-- CARDS -->

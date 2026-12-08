@@ -104,13 +104,13 @@ const gridRun = (draw, count, mode) => [
 // How far a cell's mean may differ in a channel from its golden. Each cell
 // averages 20 by 20 pixels of 2^20 additive dots after 40 steps of a chaotic
 // map, so a device's rounding moves a dot, not a cell's mean, by more than
-// styles.js's 3. At 65,536 dots Metal moved a sparse cell by 7; on lavapipe
+// the other demos' 3. At 65,536 dots Metal moved a sparse cell by 7; on lavapipe
 // the attractor's sine scaled by 1.0001 moved a cell by up to 9 at 65,536 and
 // by 2 at 2^20.
 const GRID_TOLERANCE = 6
 
 // The arena bytes a draw holds between demoFrame and demoFrameEnd: the HUD's
-// SpriteBatch and Camera2D, as in styles.js.
+// SpriteBatch and Camera2D.
 const DRAW_ARENA_BYTES = 48
 
 // The counts the flat-CPU check compares, and the most the larger's
@@ -694,11 +694,11 @@ const demoChecks = ({ check, skip, shown, nish, root, buildDir, prefix }) => {
       grids[`${golden}${mode}`] = gridOfRun(ran)
       const bench = benchOf(ran)
       const verdict =
-        ran.status === 0 && bench?.style === "neon"
+        ran.status === 0 && bench?.demo === "particles"
           ? matchGrid(`${golden}${mode}`, grids[`${golden}${mode}`], GRID_TOLERANCE)
           : shown(ran)
       check(
-        `gfx: examples/gfx/demos/particles.ts --draw ${draw} --mode ${mode} with ${count} particles at 320x180 and --time 2 reads back as tests/gfx/grids/${golden}${mode}.txt in the neon style`,
+        `gfx: examples/gfx/demos/particles.ts --draw ${draw} --mode ${mode} with ${count} particles at 320x180 and --time 2 reads back as tests/gfx/grids/${golden}${mode}.txt`,
         verdict === null,
         verdict ?? ""
       )

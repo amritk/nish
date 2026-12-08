@@ -15,7 +15,6 @@ import {
   KEY_SPACE,
   MOUSE_LEFT,
 } from "nish/term"
-import { chainDepthInAlpha, chainPost, chainSetup } from "./chain.ts"
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 import {
@@ -38,31 +37,30 @@ import {
 const CLOCK = new Float64Array(2)
 
 // The arena the hooks outside draw hold, for --held: [0] the scene hooks
-// run; the most [1] a step held after gfxReadInput, [2] the scene hook, [3]
-// the post hook and [4] gfxReadInput itself, whose input std/gfx allocates;
-// [5] the input events the steps read, [6] 1 under --drive, [7] its steps,
-// and of what the steps read, [8] the key events, [9] the mouse events and
-// [10] the steps a touch was down in.
+// run; the most [1] a step held after gfxReadInput, [2] the scene hook and
+// [3] gfxReadInput itself, whose input std/gfx allocates;
+// [4] the input events the steps read, [5] 1 under --drive, [6] its steps,
+// and of what the steps read, [7] the key events, [8] the mouse events and
+// [9] the steps a touch was down in.
 // Each is the arena mark at the hook's end less the one at its start: a
 // hook that reads Arena.mark gets no arena scope of its own, so what its
 // body allocates, and what a callee returns to it, is still held at its end.
-const HELD = new Float64Array(14)
+const HELD = new Float64Array(13)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
-const HELD_POST: i32 = 3
-const HELD_READ: i32 = 4
-const HELD_EVENTS: i32 = 5
-const DRIVE: i32 = 6
-const DRIVE_STEP: i32 = 7
-const HELD_KEYS: i32 = 8
-const HELD_MICE: i32 = 9
-const HELD_TOUCHES: i32 = 10
+const HELD_READ: i32 = 3
+const HELD_EVENTS: i32 = 4
+const DRIVE: i32 = 5
+const DRIVE_STEP: i32 = 6
+const HELD_KEYS: i32 = 7
+const HELD_MICE: i32 = 8
+const HELD_TOUCHES: i32 = 9
 // The steps the blend has moved on end, and the most it moved on end in one
 // run: from Space to landing that is BLEND_SECONDS of steps.
-const BLEND_RUN: i32 = 11
-const BLEND_MOST: i32 = 12
-const BLEND_LANDED: i32 = 13
+const BLEND_RUN: i32 = 10
+const BLEND_MOST: i32 = 11
+const BLEND_LANDED: i32 = 12
 
 /** The drag's pointer `t` moves into it, from the left of the frame to the right. */
 const dragX = (t: i32): i32 => 40 + t * 40
@@ -157,7 +155,7 @@ const counting = (input: GfxInput): void => {
 /** Records the bytes held since `start` as hook `at`'s, once two frames have drawn: the first two hold the pipelines' first use, as the harness's own measure skips them. */
 const holding = (at: i32, start: i64): void => {
   const bytes: f64 = toF64(Arena.mark()) - toF64(start)
-  if (HELD[HELD_SCENES] > 2.0 && at >= 1 && at <= 4 && bytes > HELD[at]) {
+  if (HELD[HELD_SCENES] > 2.0 && at >= 1 && at <= 3 && bytes > HELD[at]) {
     HELD[at] = bytes
   }
 }
@@ -176,11 +174,9 @@ const blending = (was: f64, now: f64): void => {
   }
 }
 
-/** Makes the scene's shaders and target, then the style chain's, before the first frame; ink outlines the depth the scene writes into alpha. */
+/** Makes the scene's shaders and target before the first frame. */
 export const dioramaRunSetup = (): void => {
   dioramaSetup()
-  chainSetup()
-  chainDepthInAlpha(true)
 }
 
 /**
@@ -194,17 +190,6 @@ export const dioramaRunScene = (alpha: f64): void => {
   dioramaCamera(CLOCK[0] / CLOCK[1])
   dioramaDraw()
   holding(HELD_SCENE, start)
-}
-
-/**
- * The style chain after the scene, measured as the scene is.
- *
- * @param alpha how far the clock is into the next step
- */
-export const dioramaRunPost = (alpha: f64): void => {
-  const start = Arena.mark()
-  chainPost(alpha)
-  holding(HELD_POST, start)
 }
 
 /** A step: the input the harness, the HUD and the scene read, the view a step on, and the clock unless `--time` fixed it. */
@@ -284,4 +269,4 @@ export const dioramaRunClock = (stepsPerSecond: f64, time: f64): void => {
  * @returns the arena bytes each hook held, the events and steps the run read, the blend's steps and the storages and computes made
  */
 export const dioramaRunHeldLine = (): string =>
-  `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"postArenaBytes":${HELD[HELD_POST]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyEvents":${HELD[HELD_KEYS]},"mouseEvents":${HELD[HELD_MICE]},"touchSteps":${HELD[HELD_TOUCHES]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"space":${dioramaHits(DIORAMA_HIT_SPACE)},"arrow":${dioramaHits(DIORAMA_HIT_ARROW)},"mouseDrag":${dioramaHits(DIORAMA_HIT_MOUSE)},"touchDrag":${dioramaHits(DIORAMA_HIT_ORBIT)},"touchWalk":${dioramaHits(DIORAMA_HIT_WALK)},"tap":${dioramaHits(DIORAMA_HIT_TAP)},"blendSteps":${HELD[BLEND_MOST]},"landings":${HELD[BLEND_LANDED]},"stepsPerSecond":${CLOCK[1]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`
+  `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"keyEvents":${HELD[HELD_KEYS]},"mouseEvents":${HELD[HELD_MICE]},"touchSteps":${HELD[HELD_TOUCHES]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"space":${dioramaHits(DIORAMA_HIT_SPACE)},"arrow":${dioramaHits(DIORAMA_HIT_ARROW)},"mouseDrag":${dioramaHits(DIORAMA_HIT_MOUSE)},"touchDrag":${dioramaHits(DIORAMA_HIT_ORBIT)},"touchWalk":${dioramaHits(DIORAMA_HIT_WALK)},"tap":${dioramaHits(DIORAMA_HIT_TAP)},"blendSteps":${HELD[BLEND_MOST]},"landings":${HELD[BLEND_LANDED]},"stepsPerSecond":${CLOCK[1]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`
