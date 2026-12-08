@@ -194,8 +194,8 @@ const KEY_COLOR = vec3<f32>(0.42, 0.52, 0.82);
 const RIM_DIR = vec3<f32>(0.62, 0.42, 0.66);
 const RIM_COLOR = vec3<f32>(1.0, 0.5, 0.22);
 const FILL_DIR = vec3<f32>(-0.55, 0.3, -0.78);
-const FILL_COLOR = vec3<f32>(0.2, 0.12, 0.08);
-const SKY = vec3<f32>(0.1, 0.11, 0.2);
+const FILL_COLOR = vec3<f32>(0.13, 0.08, 0.06);
+const SKY = vec3<f32>(0.09, 0.11, 0.25);
 fn flicker(k: f32) -> f32 { let t = flickerTime(); return 0.82 + 0.1 * sin(t * 11.0 + k * 2.1) + 0.08 * sin(t * 23.0 + k * 5.3); }
 fn lantern() -> vec3<f32> {
   let h = hero();
@@ -218,7 +218,7 @@ fn dusk(ndc: vec2<f32>) -> vec3<f32> {
   c = mix(c, vec3<f32>(0.9, 0.5, 0.24), smoothstep(0.82, 1.1, y) * (0.7 + 0.3 * sin(ndc.x * 1.7 + 0.8)));
   return c;
 }
-fn tone(x: vec3<f32>) -> vec3<f32> { let y = x * 1.1; return clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0)); }
+fn tone(x: vec3<f32>) -> vec3<f32> { let y = x * 0.95; return clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0)); }
 `
 
 /** The set's WGSL: the court as a distance field, its materials and its light. */
@@ -227,12 +227,13 @@ fn vnoise(x: vec2<f32>) -> f32 {
   let i = floor(x); let f = fract(x); let s = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), s.x), mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), s.x), s.y);
 }
+// The cliff's rock beds: near level, wandering with a slow noise along the face.
+fn strata(p: vec3<f32>) -> f32 { return p.y * 2.1 + 0.9 * vnoise(vec2<f32>(p.x - p.z, p.y * 0.5) * 0.45); }
 fn un(a: vec2<f32>, d: f32, m: f32) -> vec2<f32> { return select(a, vec2<f32>(d, m), d < a.x); }
 // Materials: 1 court flags, 2 block masonry, 3 dais stone, 4 bronze, 5 coals, 6 cliff rock, 7 altar.
 fn map(p: vec3<f32>) -> vec2<f32> {
-  let band = p.y * 1.7 + 0.3 * sin(p.x * 0.7 - p.z * 0.9) + 0.12 * sin((p.x + p.z) * 2.3);
-  let rough = (0.07 * smoothstep(0.0, 0.8, fract(band)) + 0.03 * sin(p.x * 3.1 + p.z * 2.7 + p.y)) * smoothstep(-0.2, -0.9, p.y);
-  var r = vec2<f32>(box3(p - vec3<f32>(0.0, -4.5, 0.0), vec3<f32>(8.0, 4.5, 8.0), 0.05) + rough, 6.0);
+  let ledge = 0.14 * (1.0 - smoothstep(0.0, 0.9, fract(strata(p)))) * smoothstep(-0.25, -0.8, p.y);
+  var r = vec2<f32>(box3(p - vec3<f32>(0.0, -4.5, 0.0), vec3<f32>(8.0, 4.5, 8.0), 0.05) - ledge, 6.0);
   r = un(r, box3(p - vec3<f32>(0.0, -4.0, 0.0), vec3<f32>(7.96, 4.0, 7.96), 0.02), 1.0);
   r = un(r, min(box3(p - vec3<f32>(5.5, -0.35, 0.0), vec3<f32>(2.5, 0.65, 8.0), 0.03), box3(p - vec3<f32>(0.0, -0.35, 5.5), vec3<f32>(8.0, 0.65, 2.5), 0.03)), 1.0);
   for (var k = 0; k < 3; k++) {
@@ -297,16 +298,16 @@ fn march(ro: vec3<f32>, rd: vec3<f32>, t0: f32, t1: f32) -> vec2<f32> {
   return vec2<f32>(-1.0, 0.0);
 }
 fn shadow(ro: vec3<f32>, rd: vec3<f32>, tmax: f32) -> f32 {
-  var lit = 1.0; var t = 0.03; var y = 1e10;
-  for (var i = 0; i < 48; i++) {
+  var lit = 1.0; var t = 0.04;
+  for (var i = 0; i < 56; i++) {
     let d = map(ro + rd * t).x;
-    if (d < 0.0005) { return 0.0; }
-    let s = d * d / (2.0 * y); let w = sqrt(max(d * d - s * s, 0.0));
-    lit = min(lit, 6.0 * w / max(t - s, 1e-4)); y = d;
-    t += clamp(d, 0.02, 0.3);
+    lit = min(lit, 7.0 * d / t);
+    if (lit < 0.002) { return 0.0; }
+    t += clamp(d, 0.03, 0.2);
     if (t > tmax) { break; }
   }
-  return clamp(lit, 0.0, 1.0);
+  let k = clamp(lit, 0.0, 1.0);
+  return k * k * (3.0 - 2.0 * k);
 }
 fn occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
   var occ = 0.0; var w = 1.0;
@@ -365,13 +366,13 @@ fn albedo(p: vec3<f32>, n: vec3<f32>, m: f32, pw: f32) -> vec4<f32> {
   }
   if (m == 4.0) { c = vec3<f32>(0.3, 0.17, 0.07); }
   if (m == 5.0) { c = vec3<f32>(0.08, 0.03, 0.02); emit = 1.0; }
-  if (m == 6.0) { c = mix(vec3<f32>(0.2, 0.15, 0.15), vec3<f32>(0.33, 0.24, 0.2), fract(p.y * 1.7 + 0.3 * sin(p.x * 0.7 - p.z * 0.9))) * (0.85 + 0.25 * vnoise(vec2<f32>(p.x + p.z, p.y) * 3.0)); }
+  if (m == 6.0) { let bed = strata(p); c = mix(vec3<f32>(0.17, 0.13, 0.14), vec3<f32>(0.3, 0.22, 0.19), hash(vec2<f32>(floor(bed), 9.0))) * (0.8 + 0.3 * vnoise(vec2<f32>(p.x - p.z, p.y) * vec2<f32>(1.5, 6.0))); }
   if (m == 7.0) { c = vec3<f32>(0.16, 0.14, 0.15); }
   c *= mix(0.3, 1.0, groove);
   // Moss on what faces up, thickest in low, sheltered ground; vines on the masonry.
   let tuft = vnoise(p.xz * 0.55 + 3.0) + 0.3 * vnoise(p.xz * 5.0) + 0.3 * (1.0 - groove) - 0.15;
-  let moss = smoothstep(0.55, 0.95, n.y) * smoothstep(0.5, 0.62, tuft) * select(1.0, 0.0, m >= 4.0 && m <= 6.0);
-  c = mix(c, mix(vec3<f32>(0.1, 0.14, 0.05), vec3<f32>(0.2, 0.24, 0.09), vnoise(p.xz * 11.0)), moss);
+  let moss = smoothstep(0.55, 0.95, n.y) * smoothstep(0.52, 0.72, tuft) * select(1.0, 0.0, m >= 4.0 && m <= 6.0);
+  c = mix(c, mix(vec3<f32>(0.1, 0.14, 0.05), vec3<f32>(0.2, 0.24, 0.09), vnoise(p.xz * 3.0)) * (0.8 + 0.3 * vnoise(p.xz * 13.0)), moss * 0.9);
   c = mix(c, vec3<f32>(0.07, 0.15, 0.05), select(0.0, vines(p, n, pw), m == 2.0));
   return vec4<f32>(c, emit);
 }
@@ -389,7 +390,7 @@ fn lightSet(p: vec3<f32>, n: vec3<f32>, m: f32, rd: vec3<f32>, pw: f32) -> vec3<
     contact *= 1.0 - 0.6 * exp(-dot(dxz, dxz) * 5.0) * smoothstep(0.7, 0.0, p.y - f.y);
   }
   let ao = occ * contact;
-  var col = a.rgb * KEY_COLOR * max(dot(n, KEY), 0.0) * sk * 1.0;
+  var col = a.rgb * KEY_COLOR * max(dot(n, KEY), 0.0) * sk * 1.25;
   col += a.rgb * SKY * (0.6 + 0.4 * n.y) * ao;
   col += a.rgb * FILL_COLOR * clamp(dot(n, FILL_DIR) * 0.5 + 0.5, 0.0, 1.0) * ao;
   let rim = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0) * max(dot(n, RIM_DIR), 0.0);
@@ -397,13 +398,13 @@ fn lightSet(p: vec3<f32>, n: vec3<f32>, m: f32, rd: vec3<f32>, pw: f32) -> vec3<
   // Warm pools: the four braziers, the altar flame, the lantern with its own soft shadow.
   for (var k = 0; k < 4; k++) {
     let b = BRAZIER[k];
-    col += a.rgb * pool(p, n, vec3<f32>(b.x, groundAt(b) + 1.25, b.y), vec3<f32>(1.0, 0.42, 0.13) * 3.2 * flicker(f32(k)), 5.0) * mix(0.5, 1.0, ao);
+    col += a.rgb * pool(p, n, vec3<f32>(b.x, groundAt(b) + 1.25, b.y), vec3<f32>(1.0, 0.42, 0.13) * 2.6 * flicker(f32(k)), 3.8) * mix(0.5, 1.0, ao);
   }
   col += a.rgb * pool(p, n, ALTAR + vec3<f32>(0.0, 0.95, 0.0), vec3<f32>(1.0, 0.55, 0.2) * 3.0 * flicker(7.0), 4.5) * ao;
   let lp = lantern(); let ll = lp - p; let ld = length(ll);
   if (ld < 6.0) {
     let ls = shadow(p + n * 0.01, ll / ld, ld - 0.2);
-    col += a.rgb * pool(p, n, lp, vec3<f32>(1.0, 0.7, 0.38) * 4.0, 5.0) * mix(0.25, 1.0, ls) * mix(0.6, 1.0, contact);
+    col += a.rgb * pool(p, n, lp, vec3<f32>(1.0, 0.7, 0.38) * 3.4, 4.2) * mix(0.25, 1.0, ls) * mix(0.6, 1.0, contact);
   }
   if (a.a > 0.0) {
     let glow = 0.6 + 0.4 * vnoise(p.xz * 9.0 + flickerTime() * 2.0);
@@ -433,7 +434,7 @@ fn render(ndc: vec2<f32>, pw: f32) -> vec4<f32> {
   let n = normal(p);
   var col = lightSet(p, n, h.y, rd, pw);
   // Haze: the cliff below the lip sinks into the dusk.
-  let haze = 1.0 - exp(-max(-p.y - 0.05, 0.0) * 0.7);
+  let haze = 1.0 - exp(-max(-p.y - 0.4, 0.0) * 0.4);
   col = mix(col, sky, haze);
   return vec4<f32>(pow(tone(col), vec3<f32>(1.0 / 2.2)), depthOf(p));
 }
