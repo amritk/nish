@@ -90,6 +90,8 @@ const WALK_SPEED: f64 = 3.2
 /** A dash's speed and length in seconds. */
 const DASH_SPEED: f64 = 13.0
 const DASH_TIME: f64 = 0.22
+/** How long the ghosts trail the wanderer, seconds: the last one shows where they were this long ago. */
+const DASH_TRAIL: f64 = 0.15
 /** The time a dash takes to recharge, seconds. */
 const DASH_COOLDOWN: f64 = 0.45
 /** The wanderer's body radius against pillars and walls. */
@@ -138,11 +140,22 @@ fn groundAt(q: vec2<f32>) -> f32 {
 }
 // The wanderer's place, x and z.
 fn hero() -> vec2<f32> { return u[3].yz; }
-// The dash packed in u[3].w: its sign whether the wanderer walks, its whole part
-// the heading in 64ths of a turn plus one, its fraction how far a dash has to go.
-fn heading() -> f32 { return (floor(abs(u[3].w)) - 1.0) * (2.0 * PI / 64.0); }
+// The dash packed in u[3].w: its sign whether the wanderer walks; its whole part
+// the heading in 64ths of a turn plus one, plus 64 times the last dash's length
+// in tenths of a metre; its fraction how far into the dash and its trail
+// (DASH_TIME + DASH_TRAIL, 0.37 s), zero once the trail is over.
+fn heading() -> f32 { return ((floor(abs(u[3].w)) - 1.0) % 64.0) * (2.0 * PI / 64.0); }
 fn walking() -> bool { return u[3].w < 0.0; }
-fn dashLeft() -> f32 { return fract(abs(u[3].w)); }
+fn trailing() -> bool { return fract(abs(u[3].w)) > 0.0; }
+// How far back along the dash ghost i (1 to 3) stands: where the wanderer was
+// 0.05 s times i ago, at DASH_SPEED (13) for DASH_TIME (0.22 s), but no
+// further back than the dash's start.
+fn ghostBack(i: i32) -> f32 {
+  let since = fract(abs(u[3].w)) * 0.37;
+  let gone = floor((floor(abs(u[3].w)) - 1.0) / 64.0) * 0.1;
+  let then = clamp(since - 0.05 * f32(i), 0.0, 0.22);
+  return max(gone - min(then * 13.0, gone), 0.0);
+}
 // Golem i's place at time t: an ellipse round its beat, leaning toward the wanderer.
 fn golemAt(i: i32, t: f32) -> vec2<f32> {
   let g = GOLEM[i];
@@ -165,7 +178,7 @@ fn cardFoot(i: i32) -> vec4<f32> {
   if (i == 0) { let h = hero(); return vec4<f32>(h.x, groundAt(h), h.y, 0.0); }
   if (i < 4) {
     let dir = vec2<f32>(cos(heading()), sin(heading()));
-    let back = hero() - dir * (0.55 * f32(i)) * (0.35 + dashLeft());
+    let back = hero() - dir * ghostBack(i);
     return vec4<f32>(back.x, groundAt(back), back.y, 1.0);
   }
   if (i < 10) { let g = golemAt(i - 4, t); return vec4<f32>(g.x, groundAt(g), g.y, 2.0); }
@@ -174,7 +187,11 @@ fn cardFoot(i: i32) -> vec4<f32> {
 }
 fn cardSize(i: i32) -> vec4<f32> {
   if (i == 0) { return vec4<f32>(0.95, 2.3, 0.0, 1.0); }
-  if (i < 4) { return vec4<f32>(0.95, 2.3, f32(i), select(0.0, dashLeft() * (1.0 - 0.22 * f32(i)) * 3.2, dashLeft() > 0.0)); }
+  if (i < 4) {
+    // Older ghosts are fainter; one still on the wanderer's heels fades into them.
+    let fade = (0.8 - 0.2 * f32(i)) * smoothstep(0.1, 0.45, ghostBack(i));
+    return vec4<f32>(0.95, 2.3, f32(i), select(0.0, fade, trailing()));
+  }
   if (i < 10) { return vec4<f32>(0.95, 1.9, f32(i), 1.0); }
   if (i < 14) { return vec4<f32>(0.9, 1.9, f32(i), 1.0); }
   return vec4<f32>(0.7, 1.4, 14.0, 1.0);
@@ -617,7 +634,11 @@ fn shade(base: vec3<f32>, wp: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f3
   }
   var col = shade(base, wp, n, rd) + emit;
   // The figure sinks into the haze no differently from the ground under it.
-  if (foot.w == 1.0) { col = mix(vec3<f32>(0.3, 0.55, 1.0) * 0.6, col * vec3<f32>(0.6, 0.8, 1.2), 0.35) + vec3<f32>(0.1, 0.2, 0.5) * edge; }
+  if (foot.w == 1.0) {
+    // A ghost is cool and darkens with its age: ghost 3 is the oldest.
+    col = mix(vec3<f32>(0.3, 0.55, 1.0) * 0.6, col * vec3<f32>(0.6, 0.8, 1.2), 0.35) + vec3<f32>(0.1, 0.2, 0.5) * edge;
+    col *= 1.15 - 0.25 * size.z;
+  }
   if (foot.w == 0.0 && (s.m == 1.0 || s.m == 6.0)) {
     // Moonlight edges the side away from the lantern and the hood's crown; the lantern warms the near side.
     let moon = max(smoothstep(0.1, -0.45, side.x), smoothstep(0.35, 0.85, side.y) * 0.7);
@@ -688,8 +709,9 @@ struct Full { @builtin(position) p: vec4<f32>, @location(0) ndc: vec2<f32> }
 const IDS = new Int32Array(7)
 // The wanderer: 0 x, 1 z, 2 heading, 3 dash time left, 4 cooldown, 5 6 the
 // click target, 7 whether one is set, 8 whether walking, 9 a dash asked for,
-// 10 11 the walk keys' axes, 12 metres walked, 13 metres dashed.
-const HERO = new Float64Array(14)
+// 10 11 the walk keys' axes, 12 metres walked, 13 metres dashed, 14 seconds
+// since the last dash began (-1 once its trail is over), 15 metres it has gone.
+const HERO = new Float64Array(16)
 // 1 while a --view pose holds the wanderer still: shrineView sets it,
 // shrineReset clears it, and shrineStep does nothing while it is set, so a
 // pose's frame does not hang on how many steps the run's wall clock took.
@@ -756,9 +778,10 @@ export const shrineSetup = (): i32 => {
 
 /** Puts the wanderer back at the court's front, facing the dais, with the camera centred. */
 export const shrineReset = (): void => {
-  for (let i: i32 = 0; i < 14; i++) {
+  for (let i: i32 = 0; i < 16; i++) {
     HERO[i] = 0.0
   }
+  HERO[14] = -1.0
   for (let i: i32 = 0; i < 11; i++) {
     CAM[i] = 0.0
   }
@@ -796,14 +819,17 @@ export const shrineView = (view: i32): void => {
     return
   }
   shrineReset()
-  const xs: f64[] = [-2.2, 3.2, 0.6, -4.9, 1.8]
-  const zs: f64[] = [-2.6, -3.8, -3.2, -3.6, -5.2]
+  const xs: f64[] = [-2.2, 3.2, 3.6, -4.9, 1.8]
+  const zs: f64[] = [-2.6, -3.8, -6.0, -3.6, -5.2]
   HERO[0] = xs[view]
   HERO[1] = zs[view]
   if (view === 2) {
+    // 0.17 s into the dash, so all three ghosts stand on the path behind.
     HERO[2] = -Math.PI * 0.25
-    HERO[3] = DASH_TIME * 0.9
-    HERO[4] = DASH_COOLDOWN + DASH_TIME
+    HERO[3] = DASH_TIME - 0.17
+    HERO[4] = DASH_COOLDOWN + 0.17
+    HERO[14] = 0.17
+    HERO[15] = DASH_SPEED * 0.17
   }
   if (view === 3) {
     HERO[2] = Math.PI * 1.1
@@ -923,6 +949,10 @@ export const shrineStep = (dt: f64): void => {
     HERO[3] = DASH_TIME
     HERO[4] = DASH_COOLDOWN + DASH_TIME
     HERO[7] = 0.0
+    HERO[14] = 0.0
+    HERO[15] = 0.0
+  } else if (HERO[14] >= 0.0) {
+    HERO[14] = HERO[14] + dt < DASH_TIME + DASH_TRAIL ? HERO[14] + dt : -1.0
   }
   HERO[9] = 0.0
   HERO[4] = Math.max(HERO[4] - dt, 0.0)
@@ -930,6 +960,7 @@ export const shrineStep = (dt: f64): void => {
   if (HERO[3] > 0.0) {
     const moved: f64 = move(HERO[2], DASH_SPEED * Math.min(dt, HERO[3]))
     HERO[13] += moved
+    HERO[15] += moved
     HERO[3] = Math.max(HERO[3] - dt, 0.0)
   } else {
     const flat: f64 = Math.sqrt(AXES[0] * AXES[0] + AXES[2] * AXES[2])
@@ -950,6 +981,8 @@ export const shrineStep = (dt: f64): void => {
       }
     }
     if (dx !== 0.0 || dz !== 0.0) {
+      // The ghosts lie behind the wanderer on the dash's heading, so a walk ends them.
+      HERO[14] = -1.0
       HERO[2] = Math.atan2(dz, dx)
       HERO[8] = 1.0
       const moved: f64 = move(HERO[2], far)
@@ -996,7 +1029,8 @@ const rows = (aspect: f64): void => {
 
 /**
  * Sets the frame's clock and packs the wanderer for the shaders: their place,
- * their heading in 64ths of a turn, how much dash is left, whether they walk.
+ * their heading in 64ths of a turn, the last dash's length in tenths of a
+ * metre and how far into its trail it is, and whether they walk.
  *
  * @param seconds the time the frame shows
  */
@@ -1004,7 +1038,9 @@ export const shrineCamera = (seconds: f64): void => {
   CAM[6] = seconds
   const turn: f64 = (Math.PI * 2.0) / 64.0
   const idx: f64 = ((Math.round(HERO[2] / turn) % 64.0) + 64.0) % 64.0
-  const packed: f64 = idx + 1.0 + Math.min(HERO[3] / DASH_TIME, 0.999)
+  const trail: f64 = HERO[14] >= 0.0 ? Math.min(HERO[14] / (DASH_TIME + DASH_TRAIL), 0.999) : 0.0
+  const tenths: f64 = Math.floor(Math.min(HERO[15], 30.0) * 10.0 + 0.5)
+  const packed: f64 = idx + 1.0 + tenths * 64.0 + trail
   UNIFORMS[12] = seconds % 600.0
   UNIFORMS[13] = HERO[0]
   UNIFORMS[14] = HERO[1]
