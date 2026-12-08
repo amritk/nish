@@ -1,12 +1,15 @@
 ---
 name: WP100 — std/fsm, a table-driven state machine for protocol code
+priority: 320
 overview: Add enum ordinals to the language, then std/fsm, which validates a declarative rule list over three enums (states, events, effects) once into a packed u32 matrix and steps it with one guarded lookup that allocates nothing and answers a Result. Diagnostics, a port of std/net/postgres.ts's connection lifecycle and a guide page follow.
+issue: 2947
 stages:
   - id: s1-enum-ordinals
     title: WP100 S1 — enum ordinals, an enum value's dense index and an enum's member count
     goal: A builtin maps any enum value to its 0-based declaration index as a ranged integer, and another gives the enum's member count as a constant, both usable on a type parameter inside a generic body.
     verification: node tests/run.js enum && node tests/run.js wasi && node tests/run.js performance && node tests/capabilities.js && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && NISH=build/nish bash docs/cookbook/regen.sh --check
     status: pending
+    issue: 2948
     todos:
       - id: s1-rule
         content: Write the enum-ordinal rule in docs/LANGUAGE.md under Enums (ordinal over distinct values, ranged result, count as a constant, generic use) — see WP100 S1
@@ -28,6 +31,7 @@ stages:
     goal: std/fsm.ts builds a Machine over three enums from a rule list, refusing an empty list, an oversized table, a duplicate edge and an unreachable state, and steps it with no allocation and no counted panic site.
     verification: node tests/run.js std_fsm && node tests/run.js std-panics && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
     status: pending
+    issue: 2949
     todos:
       - id: s2-prototype
         content: Prototype the step lookup under --emit-panics and settle whether the prover discharges the matrix index or needs teaching in src/bounds.ts — see WP100 S2
@@ -49,6 +53,7 @@ stages:
     goal: A fixed-capacity trace records the last N transitions with no allocation after construction, and a Machine prints itself as deterministic Mermaid and DOT text.
     verification: node tests/run.js std_fsm && node tests/run.js std-panics && npm run check && npm run lint && npm run lint:dead && node scripts/gen-reference.mjs --check
     status: pending
+    issue: 2950
     todos:
       - id: s3-trace
         content: Add FsmTrace and fsmTraceNew(machine, capacity) to std/fsm.ts with a power-of-two capacity, record and a dump in oldest-first order — see WP100 S3
@@ -64,6 +69,7 @@ stages:
     goal: The postgres connection's six states move through a std/fsm Machine with the same wire behaviour and no rise in bench/instructions.json, and a microbench measures step.
     verification: node tests/run.js postgres && node tests/run.js std-panics && node bench/run.mjs --instructions --check && npm run check && npm run lint && npm run lint:dead && node tests/nish-cmp.js
     status: pending
+    issue: 2951
     todos:
       - id: s4-home
         content: Settle where the postgres Machine is built and held, by the decision in WP100 S4, and measure its cost on the pg-carrier and pg-codec rows — see WP100 S4
@@ -85,6 +91,7 @@ stages:
     goal: A guide page teaches std/fsm with a copy-paste template (three enums, fsmBuild, an exhaustive effect switch), and docs/AI.md points to it.
     verification: npm run lint && node docs/check-links.mjs && node tests/run.js guide
     status: pending
+    issue: 2952
     todos:
       - id: s5-page
         content: Add docs/guide/using-nish/state-machines.md and its route in scalar.config.json — see WP100 S5
