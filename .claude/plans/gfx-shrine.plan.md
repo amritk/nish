@@ -16,7 +16,7 @@ stages:
         content: Write the native entry examples/gfx/demos/shrine.ts (its own --grid, --held, --drive, --view and --scale flags, as diorama.ts has), a shrine-run.ts if the hooks are shared, and the web entry examples/gfx/demos/web/shrine.ts — see the stage section
         status: pending
       - id: look
-        content: 'Tune the look at 1280x720 and 320x180 for a crisp, professional finish: analytic anti-aliasing on every SDF edge and card silhouette, no dithering, grain or pixelation, a restrained palette and a clean HUD. Check it with screenshots on lavapipe before recording any golden — see the stage section, "The look"'
+        content: 'Tune the look at 1280x720 and 320x180 for a crisp, professional finish: analytic anti-aliasing on every SDF edge and card silhouette, no dithering, grain or pixelation, a restrained palette and a clean HUD. Meet every point of "The bar: it has to actually look good" (lighting with AO, soft shadows and point-light pools, a filmic tone curve, materials, figures shaded from procedural normals, no jaggies on raymarched silhouettes), iterating at least three passes on real 1280x720 frames before recording any golden — see the stage section, "The look"'
         status: pending
       - id: checks
         content: 'Write tests/gfx/checks/shrine.js on the model of tests/gfx/checks/diorama.js. It needs: a 320x180 --grid golden at a fixed --time and mutants that must miss it; the --drive and --held arena checks (0 bytes a frame, more than 0 and at most 48 a draw with the HUD); a depth-order check that the wanderer is hidden behind a pillar and drawn in front of it; and the bad-flag exits. Record the goldens with UPDATE_GFX_GRIDS=1 on lavapipe — see the stage section'
@@ -146,6 +146,62 @@ In this stage it means all of the following:
   - Look at them for jaggies, shimmer between frames, banding in the sky
     glow, and figures that pop through pillars.
   - Attach the 1280x720 shot to the PR body.
+
+### The bar: it has to actually look good
+
+The owner's word after sign-off: diorama "didn't look that great", and this
+one has to actually look good. Diorama's rendering approach is a model to
+follow; its look is not. Passing checks does not finish the look. The demo is
+finished when a 1280x720 frame reads as a finished game screenshot. Each of
+these is required:
+
+- **Lighting with structure.**
+  - A cool key light from the dusk sky, a low warm fill and a strong
+    rim light.
+  - SDF ambient occlusion in corners, under steps and at pillar bases.
+  - Soft shadows with a real penumbra.
+  - Each brazier and the lantern is a warm point light with falloff. It
+    pools on the floor and walls near it, and the lantern's pool moves with
+    the wanderer.
+  - Contact shadows ground every figure on the floor.
+- **Tone and colour.**
+  - Linear-space lighting with a filmic tone curve: no clipped highlights
+    and no muddy shadows.
+  - A clear value hierarchy: the wanderer has the strongest local contrast,
+    and the ember cores and flames are the saturated accents.
+  - Distance and height fade into the dusk atmosphere, so the cliff edge
+    drops into haze rather than black.
+- **Materials, not flat colour.**
+  - Sandstone with a per-block tint and bevelled, worn edges that catch the
+    rim light.
+  - Tile grout lines, and moss on the up-facing surfaces (from the normal).
+  - Vines with some sway. None of this is high-frequency noise.
+- **Figures that are not flat cards.**
+  - Each figure is shaded from a procedural normal (capsule and sphere
+    shapes), so the key light, the rim and the lantern light wrap around it.
+  - Silhouettes are anti-aliased.
+  - A walk bob and a cloak sway; the golems shuffle; the dash leaves a short
+    fading trail.
+  - Emissives (the lantern, the ember cores and the flames) carry an
+    analytic glow halo and rising sparks. No blur pass is needed.
+- **No jaggies on raymarched silhouettes.**
+  - Pillar and wall edges against the floor and the sky must not stair-step
+    at 1280x720.
+  - Supersample the edge band (for example where depth or the material
+    changes between neighbours), or the whole frame if the budget allows.
+- **Iterate on real full-resolution frames, not the 16x9 grid.**
+  - The harness has no image flag. Take frames either by screenshotting the
+    web build at 1280x720 in Playwright's Chromium (WebGPU on SwiftShader,
+    as `tests/gfx-demos/check.mjs` launches it), or with a local, uncommitted
+    dump of `app.pixels` to PPM.
+  - Make at least three passes of critique and revision against this list,
+    each at several moments: idle, walking behind a pillar, dashing, and with
+    golems near a brazier.
+  - Describe the before and after of each pass in the PR body.
+- **The lead reviews the look before merging.** It builds the PR head's web
+  demo, screenshots it at 1280x720 and holds the merge until every point
+  above is visibly met. A frame that looks like a tech demo instead of a
+  game is a blocking finding.
 
 ### What the page build can and cannot do
 
