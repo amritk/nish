@@ -349,7 +349,7 @@ fn albedo(p: vec3<f32>, n: vec3<f32>, m: f32, pw: f32) -> vec4<f32> {
     let cell = floor(q); let f = fract(q) - 0.5;
     let e = 0.5 - max(abs(f.x), abs(f.y));
     let tint = hash(cell + 17.0);
-    c = mix(vec3<f32>(0.46, 0.33, 0.22), vec3<f32>(0.6, 0.45, 0.31), tint) * select(1.0, 1.15, m == 3.0);
+    c = mix(vec3<f32>(0.36, 0.28, 0.21), vec3<f32>(0.5, 0.39, 0.28), tint) * select(1.0, 1.15, m == 3.0);
     c *= 0.88 + 0.16 * vnoise(p.xz * 1.3) + 0.08 * vnoise(p.xz * 7.0);
     let g = 0.03 + 0.02 * hash(cell + 3.0);
     groove = smoothstep(g - pw, g + pw, e);
@@ -630,10 +630,11 @@ const GRADE: string = `
   let c = textureLoad(t1, vec2<i32>(v.p.xy), 0);
   let uv = v.p.xy / u[0].zw;
   let r = length((uv - 0.5) * vec2<f32>(1.0, 0.75));
-  let vig = 1.0 - 0.38 * smoothstep(0.35, 0.85, r);
+  let vig = 1.0 - 0.5 * smoothstep(0.3, 0.85, r);
   let lum = dot(c.rgb, vec3<f32>(0.3, 0.55, 0.15));
   let lift = vec3<f32>(0.035, 0.03, 0.06) * (1.0 - smoothstep(0.0, 0.4, lum));
-  return vec4<f32>(c.rgb * vig + lift, c.a);
+  let s = clamp(c.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+  return vec4<f32>(mix(s, s * s * (3.0 - 2.0 * s), 0.3) * vig + lift, c.a);
 }
 `
 
@@ -773,11 +774,12 @@ export const shrineView = (view: i32): void => {
     return
   }
   shrineReset()
-  const xs: f64[] = [-2.2, 3.2, -1.0, -4.9, 1.8]
-  const zs: f64[] = [-2.6, -3.8, -1.4, -3.6, -5.2]
+  const xs: f64[] = [-2.2, 3.2, 0.6, -4.9, 1.8]
+  const zs: f64[] = [-2.6, -3.8, -3.2, -3.6, -5.2]
   HERO[0] = xs[view]
   HERO[1] = zs[view]
   if (view === 2) {
+    HERO[2] = -Math.PI * 0.25
     HERO[3] = DASH_TIME * 0.9
     HERO[4] = DASH_COOLDOWN + DASH_TIME
   }
