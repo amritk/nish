@@ -2,19 +2,16 @@
 // courtyard drawn in one fragment shader. Its frame is drawn natively
 // offscreen at 320x180 at --time 2 and scale 1, and its readback, averaged
 // into a 16 by 9 grid that the program prints with --grid, is matched
-// against tests/gfx/grids/raymarch.txt (the default ink style) and, drawn
-// with --style none, against tests/gfx/grids/raymarch-none.txt; a build with the fog changed must
-// miss it, and preset 1 must draw a different grid than preset 3. The ink
+// against tests/gfx/grids/raymarch.txt; a build with the fog changed must
+// miss it, and preset 1 must draw a different grid than preset 3. The
 // frame at --scale 0.5 must match the scale-1 one within SCALE_TOLERANCE,
-// and a build that loses dynamic resolution in the scene or in chain.ts's
-// passes must miss it. A
+// and a build that loses dynamic resolution in the scene must miss it. A
 // 600-frame run with the HUD under scripted input (--drive) must leave no
-// arena bytes behind, its draw hold at most DRAW_ARENA_BYTES, and its step,
-// scene and post hooks hold none at their end (--held); a mutant that
-// allocates in each must be caught. The scene's module and the ink chain,
-// built for wasm32 by tests/gfx/raymarch-page.ts, are then drawn by
-// nish/page/gfx in headless Chromium and matched against the ink golden:
-// chain.ts reads its style from style-state.ts, which links for a page.
+// arena bytes behind, its draw hold at most DRAW_ARENA_BYTES, and its step
+// and scene hooks hold none at their end (--held); a mutant that allocates
+// in each must be caught. The scene's module, built for wasm32 by
+// tests/gfx/raymarch-page.ts, is then drawn by nish/page/gfx in headless
+// Chromium and matched against the same golden.
 // Each check reads the program's printed lines and exit status, never a
 // tool's message. docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
@@ -48,14 +45,14 @@ const ROWS = 9
 const TOLERANCE = 3
 
 // The arena bytes a draw of raymarch.ts holds between demoFrame and
-// demoFrameEnd: its SpriteBatch and Camera2D, as styles.ts's.
+// demoFrameEnd: its SpriteBatch and Camera2D.
 const DRAW_ARENA_BYTES = 48
 
 // The fog ten times as thick: the corridor's far end goes to sky.
 const MUTANT = ["let fog = 1.0 - exp(-0.0012 * t * t);", "let fog = 1.0 - exp(-0.012 * t * t);"]
 
-// How far a cell of the --scale 0.5 ink frame may differ from the scale-1
-// one. It is 60 rather than the styles' 3 because it compares a
+// How far a cell of the --scale 0.5 frame may differ from the scale-1
+// one. It is 60 rather than TOLERANCE's 3 because it compares a
 // half-resolution render against a full-resolution one in the same run, not
 // one GPU against another: half the rays and a quarter of the outline pixels
 // moved a cell's mean by at most 34 in the recorded runs on Linux (lavapipe)
@@ -113,15 +110,10 @@ const SCENE_ALLOC = [
   "  raymarchDraw()\n  const tag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(tag.length) - 1.0\n  holding(HELD_SCENE, start)",
 ]
 
-// A string list made in the step hook, after gfxReadInput, and one in the
-// post hook, each kept to its hook's end.
+// A string list made in the step hook, after gfxReadInput, kept to its end.
 const STEP_ALLOC = [
   "  raymarchInput(input)\n",
   "  raymarchInput(input)\n  const stepTag: string[] = [`${CLOCK[0]}`]\n  CLOCK[1] = CLOCK[1] + toF64(stepTag.length) - 1.0\n",
-]
-const POST_ALLOC = [
-  "  chainPost(alpha)\n  holding(HELD_POST, start)",
-  "  chainPost(alpha)\n  const postTag: string[] = [`${alpha}`]\n  CLOCK[1] = CLOCK[1] + toF64(postTag.length) - 1.0\n  holding(HELD_POST, start)",
 ]
 
 // A second SpriteBatch and Camera2D in the frame, between demoFrame and demoFrameEnd.
@@ -148,24 +140,13 @@ const TOUCH_UNTURNED = ["if (VIEW[3] < 2.0) {", "if (VIEW[3] < 9.0) {"]
 // The preset's range check gone: any number is taken.
 const PRESET_UNRANGED = ["!(n === 1.0 || n === 2.0 || n === 3.0 || n === 4.0)", "!(n === n)"]
 
-// Two ways to lose dynamic resolution: the scene drawn over its whole target
-// rather than its top left, and chain.ts's passes told their target is the
-// part the scale draws, so their uv runs over the whole scene and past the
-// corner it drew.
+// The way to lose dynamic resolution: the scene drawn over its whole target
+// rather than its top left.
 const SCALE_MUTANTS = [
   [
     "the scene's pass scale dropped",
     "raymarch-scene.ts",
     [["const scale: f64 = gfxPassScale()", "const scale: f64 = 1.0"]],
-  ],
-  [
-    "chain.ts's pass size scaled by gfxPassScale()",
-    "chain.ts",
-    [
-      ["  gfxPassHeight,\n", "  gfxPassHeight,\n  gfxPassScale,\n"],
-      ["gfxUniform(0, toF64(gfxPassWidth()))", "gfxUniform(0, toF64(gfxPassWidth()) * gfxPassScale())"],
-      ["gfxUniform(1, toF64(gfxPassHeight()))", "gfxUniform(1, toF64(gfxPassHeight()) * gfxPassScale())"],
-    ],
   ],
 ]
 
@@ -290,23 +271,6 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     `${differs}\n${shown(ran)}`
   )
 
-  // The default style is ink, chain.ts's outline drawn from the depth the scene
-  // writes into alpha; --style none presents the scene target unchanged, the
-  // frame the wasm32 page draws, and it has its own golden.
-  const plain = spawnSync(exe, [...RUN, "--style", "none"], { encoding: "utf8", timeout: 120000 })
-  const plainGrid = gridOfRun(plain)
-  const plainDiffers = plain.status === 0 ? matchGrid("raymarch-none", plainGrid, TOLERANCE) : "not run"
-  check(
-    "gfx: examples/gfx/demos/raymarch.ts --style none reads back as tests/gfx/grids/raymarch-none.txt",
-    plainDiffers === null,
-    `${plainDiffers}\n${shown(plain)}`
-  )
-  check(
-    "gfx: examples/gfx/demos/raymarch.ts's default ink frame reads back a grid other than --style none's",
-    ran.status === 0 && plain.status === 0 && gridDifference(plainGrid, grid, TOLERANCE) !== null,
-    `ink:\n${grid}\nnone:\n${plainGrid}`
-  )
-
   // Preset 1 marches fewer steps, with fewer shadow samples and no bounce.
   const low = spawnSync(exe, [...RUN, "--preset", "1"], { encoding: "utf8", timeout: 120000 })
   check(
@@ -358,11 +322,9 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   )
 
   // Dynamic resolution: at --scale 0.5 the scene fills the top left half of
-  // each side of its target, and every gfxTargetScaled pass of the ink chain
-  // draws the same part of its own, so the presented frame is the scale-1
-  // frame at half the detail. Each mutant breaks one side of that and must
-  // miss: the scene drawn over its whole target, and chain.ts's passes
-  // reading the scene as if it filled its target.
+  // each side of its target, and the present stretches that corner over the
+  // window, so the presented frame is the scale-1 frame at half the detail.
+  // A mutant that draws the scene over its whole target must miss.
   const half = ["--scale", "0.5"]
   const halfRan = spawnSync(exe, [...RUN, ...half], { encoding: "utf8", timeout: 120000 })
   const halfDiffers =
@@ -370,7 +332,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       ? gridDifference(grid, gridOfRun(halfRan), SCALE_TOLERANCE)
       : "not run"
   check(
-    `gfx: examples/gfx/demos/raymarch.ts's ink frame at --scale 0.5 matches its --scale 1 frame in this run within ${SCALE_TOLERANCE}`,
+    `gfx: examples/gfx/demos/raymarch.ts's frame at --scale 0.5 matches its --scale 1 frame in this run within ${SCALE_TOLERANCE}`,
     halfDiffers === null,
     `${halfDiffers}\n${shown(halfRan)}`
   )
@@ -386,7 +348,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
         : null
     mutantWorst.push(scaleRan?.status === 0 ? worstCell(grid, gridOfRun(scaleRan)) : "not run")
     check(
-      `gfx: examples/gfx/demos/raymarch.ts with ${name} misses its --scale 1 ink frame at --scale 0.5`,
+      `gfx: examples/gfx/demos/raymarch.ts with ${name} misses its --scale 1 frame at --scale 0.5`,
       ran.status === 0 &&
         scaleRan?.status === 0 &&
         gridDifference(grid, gridOfRun(scaleRan), SCALE_TOLERANCE) !== null,
@@ -395,15 +357,15 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   }
 
   console.log(
-    `      raymarch worst cell: ink ${worstCell(readGrid("raymarch"), grid)} and none ${worstCell(readGrid("raymarch-none"), plainGrid)} from their goldens (tolerance ${TOLERANCE}); ` +
-      `ink at --scale 0.5 ${halfRan.status === 0 ? worstCell(grid, gridOfRun(halfRan)) : "not run"} from --scale 1 (tolerance ${SCALE_TOLERANCE}), its mutants ${mutantWorst.join(" and ")}`
+    `      raymarch worst cell: ${worstCell(readGrid("raymarch"), grid)} from its golden (tolerance ${TOLERANCE}); ` +
+      `at --scale 0.5 ${halfRan.status === 0 ? worstCell(grid, gridOfRun(halfRan)) : "not run"} from --scale 1 (tolerance ${SCALE_TOLERANCE}), its mutants ${mutantWorst.join(" and ")}`
   )
 
   // The camera flies for 600 frames under scripted input (--drive pushes a
   // 12-step cycle into the input ring: a key press and release at step 0, a
   // mouse press at 1, moves at 2 to 4 and its release at 5, then a touch
   // press at 6, moves at 7 to 9 and its release at 10), and --held prints the most arena bytes each demo hook holds at its end:
-  // the step's input handling, the scene and the post chain. The draw is
+  // the step's input handling and the scene. The draw is
   // measured by the harness (drawArenaBytes), and allocsPerFrame is the
   // arena's growth from one frame to the next. gfxReadInput's own record
   // (readArenaBytes) is std's, freed by the loop's scope each frame.
@@ -420,7 +382,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
-    "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input pick a preset by key, start a mouse drag and turn the view by touch, each counted in raymarch-scene.ts's branch that does it, the --drive script reaching its end, and its step, scene and post hooks each hold 0 arena bytes at their end (--held)",
+    "gfx: 600 frames of examples/gfx/demos/raymarch.ts under scripted input pick a preset by key, start a mouse drag and turn the view by touch, each counted in raymarch-scene.ts's branch that does it, the --drive script reaching its end, and its step and scene hooks each hold 0 arena bytes at their end (--held)",
     flown.status === 0 &&
       held?.scenes === 600 &&
       held?.keyPicks > 0 &&
@@ -428,8 +390,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       held?.touchSteps > 0 &&
       held?.driveSteps >= 12 &&
       held?.stepArenaBytes === 0 &&
-      held?.sceneArenaBytes === 0 &&
-      held?.postArenaBytes === 0,
+      held?.sceneArenaBytes === 0,
     shown(flown)
   )
 
@@ -454,16 +415,11 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     sceneHeld !== null && sceneHeld.sceneArenaBytes > 0,
     sceneAlloc.why
   )
-  const hookAlloc = mutantRun("the step and post allocations", [STEP_ALLOC, POST_ALLOC], LONG)
+  const hookAlloc = mutantRun("the step allocation", [STEP_ALLOC], LONG)
   const hookHeld = hookAlloc.ran?.status === 0 ? heldOf(hookAlloc.ran) : null
   check(
     "gfx: examples/gfx/demos/raymarch.ts with a string list made in its step hook holds more than 0 arena bytes there (--held stepArenaBytes)",
     hookHeld !== null && hookHeld.stepArenaBytes > 0,
-    hookAlloc.why
-  )
-  check(
-    "gfx: examples/gfx/demos/raymarch.ts with a string list made in its post hook holds more than 0 arena bytes there (--held postArenaBytes)",
-    hookHeld !== null && hookHeld.postArenaBytes > 0,
     hookAlloc.why
   )
   const second = mutantRun("the second batch", [SECOND_BATCH], LONG)
@@ -511,7 +467,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     unranged.why
   )
   console.log(
-    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step and post mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"} postArenaBytes ${hookHeld?.postArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, unpicked keys keyPicks ${unpickedHeld?.keyPicks ?? "not run"} of ${unpickedHeld?.events ?? "not run"} events, unpressed mouse mouseDrags ${unpressedHeld?.mouseDrags ?? "not run"}, unturned touch touchSteps ${unturnedHeld?.touchSteps ?? "not run"}`
+    `      raymarch held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${sceneHeld?.sceneArenaBytes ?? "not run"}, step mutant stepArenaBytes ${hookHeld?.stepArenaBytes ?? "not run"}, second batch drawArenaBytes ${secondBench?.drawArenaBytes ?? "not run"}, unpicked keys keyPicks ${unpickedHeld?.keyPicks ?? "not run"} of ${unpickedHeld?.events ?? "not run"} events, unpressed mouse mouseDrags ${unpressedHeld?.mouseDrags ?? "not run"}, unturned touch touchSteps ${unturnedHeld?.touchSteps ?? "not run"}`
   )
   return ran.status === 0 ? grid : null
 }
@@ -611,7 +567,7 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, native
     `      raymarch browser worst cell: ${worstCell(want, grid)} from tests/gfx/grids/raymarch.txt, ${nativeGrid === null ? "not drawn" : worstCell(nativeGrid, grid)} from this run's native frame (tolerance ${TOLERANCE})`
   )
   check(
-    "gfx: in the browser, tests/gfx/raymarch-page.ts's wasm32 ink frame reads back as tests/gfx/grids/raymarch.txt, the native ink golden",
+    "gfx: in the browser, tests/gfx/raymarch-page.ts's wasm32 frame reads back as tests/gfx/grids/raymarch.txt, the native golden",
     differs === null,
     `${differs}\n${grid}`
   )
@@ -623,7 +579,7 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, native
   }
   const fromNative = gridDifference(nativeGrid, grid, TOLERANCE)
   check(
-    "gfx: tests/gfx/raymarch-page.ts's browser ink frame matches examples/gfx/demos/raymarch.ts's native ink frame in this run",
+    "gfx: tests/gfx/raymarch-page.ts's browser frame matches examples/gfx/demos/raymarch.ts's native frame in this run",
     fromNative === null,
     `${fromNative}\n${grid}`
   )

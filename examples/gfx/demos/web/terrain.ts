@@ -1,4 +1,4 @@
-// examples/gfx/demos/terrain.ts in a page (WP89 S19b): the terrain on pixel,
+// examples/gfx/demos/terrain.ts in a page (WP89 S19b): the terrain,
 // with the HUD on and the automatic scale, for the gallery
 // (examples/gfx/demos/build.mjs). The native entry reads its flags through
 // cli.ts, whose argv and printing do not link for --profile wasm-host, so
@@ -7,35 +7,13 @@
 // run on every thread the page started (docs/wp89-gfx.md §21); a page that
 // is not cross-origin isolated renders them on its one thread.
 import { App, runApp } from "nish/gfx"
-import { chainPost } from "../chain.ts"
-import { demoDefaultStyle, demoHeight, demoReset, demoStart, demoWidth } from "../harness.ts"
+import { demoHeight, demoReset, demoStart, demoWidth } from "../harness.ts"
 import { hudSetup } from "../hud.ts"
-import {
-  SCALE_START,
-  terrainBegin,
-  terrainFrame,
-  terrainScale,
-  terrainSetup,
-  terrainTick,
-} from "../terrain-run.ts"
+import { SCALE_START, terrainBegin, terrainFrame, terrainScale, terrainTick } from "../terrain-run.ts"
 import { TERRAIN_SIDE_MAX, terrainInit } from "../terrain-sim.ts"
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
-
-/** Declares the chain's shaders and targets before the first frame. */
-export const setup = (): void => {
-  terrainSetup()
-}
-
-/**
- * Restyles the frame with the chain and presents it.
- *
- * @param alpha how far the clock is into the next step
- */
-export const post = (alpha: f64): void => {
-  chainPost(alpha)
-}
 
 /** A step: the input the harness, the HUD and the camera read. */
 export const step = (): void => {
@@ -63,12 +41,9 @@ export const start = (): i32 => {
   if (!terrainInit(TERRAIN_SIDE_MAX)) {
     return 1
   }
-  demoDefaultStyle("pixel")
   hudSetup(true)
   const app = new App(draw)
   app.step = step
-  app.setup = setup
-  app.post = post
   app.title = "terrain"
   demoStart(WIDTH, HEIGHT)
   app.width = toI32(demoWidth())

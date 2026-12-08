@@ -485,8 +485,6 @@ it got. Its flags:
 | `--time T` | Fix the clock at `T` seconds, 0 to 86400, so every frame is the same. |
 | `--frames N` | Stop after `N` turns of the loop, a whole number from 0 (no limit) to 2147483647. |
 | `--hud` | Start with the HUD shown; F1 toggles it. |
-| `--style NAME` | Start on a style chain, one of `none`, `neon`, `ink`, `pixel`, `riso` and `crt`; Tab moves to the next. A demo that declares no chain draws `none`. |
-| `--cycle N` | Move to the next style every `N` draws, a whole number from 0 (never) to 2147483647. |
 
 A flag that takes a value refuses a missing one and one out of the range
 the table gives (a flag, an empty string or `NaN` in its place is no number,
@@ -499,7 +497,7 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/sprites.ts -
 ```
 
 ```json
-{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"style":"none","chainGpuMs":null,"scale":1,"allocsPerFrame":0,"drawArenaBytes":...}
+{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"scale":1,"allocsPerFrame":0,"drawArenaBytes":...}
 ```
 
 The statistics cover the last 4,096 frame times, read from `frameTimeMs()`,
@@ -509,49 +507,23 @@ textures' first use), so a run of `N` frames has `N - 2`: `fpsMedian` is 1000 ov
 the mean of the slowest 1% (at least one frame), `frameP99Ms` is the 99th
 percentile by nearest rank, and `cpuMsMedian` is the median of
 `frameCpuMs()`. `gpuMsMedian` is `null`: no GPU timestamp is read.
-`style` is the style chain the run ended on (`none` in a demo that declares
-no chain), and `chainGpuMs` is `null`: the chain's passes are not timed on
-the GPU either.
 `allocsPerFrame` is the arena bytes a frame leaves behind, the growth of
 `Arena.mark` at `demoFrame` across the timed draws over their count: 0 when
 every draw frees what it made. `drawArenaBytes` is the arena bytes a draw
 holds while it runs, the mean of `Arena.mark` at `demoFrameEnd` less
 `Arena.mark` at `demoFrame`; the draw's scope frees them when it returns. The HUD shows the frame rate, a graph of the last 240 frames,
-the CPU time, the scale, the present mode, the adapter and the style, in a
+the CPU time, the scale, the present mode and the adapter, in a
 bitmap font drawn with `SpriteBatch`.
 
 `--bench` ends a run through `stopApp`, so it ends a run only natively. In a
 browser the page keeps drawing, and a demo there stops with `--frames` or
 not at all.
 
-### Style chains
+### A frame as a grid
 
-`examples/gfx/demos/styles.ts` draws a fixed test scene
-(`examples/gfx/demos/test-scene.ts`) into the scene target, then restyles it
-with a chain of [render passes](#your-own-shaders) into the window:
-
-| Style | What it draws |
-| --- | --- |
-| `none` | The scene as drawn. |
-| `neon` | A bloom blurred down to an eighth and back up, a colour fringe and film grain. |
-| `ink` | Four bands of light on paper, outlined where the colour jumps. |
-| `pixel` | A quarter-size image in a 16-colour palette under a Bayer dither, scaled up with a nearest sampler. |
-| `riso` | Three spot inks as halftone screens, a little out of register. |
-| `crt` | Barrel curvature, scanlines, an aperture mask and a glow. |
-
-The chain lives in `examples/gfx/demos/chain.ts`, which any demo on the
-harness can use: call `chainSetup()` in `App.setup` and set
-`app.post = chainPost`. Every target and shader is made in `App.setup`,
-before the first frame, so switching style with Tab or `--cycle` allocates
-nothing. With `--grid`, an
-offscreen run prints its last frame after the `--bench` line as a 16 by 9
-grid of each cell's mean colour, a row a line.
-
-```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --link styles
-./styles --windowed --style neon
-./styles --offscreen --frames 600 --cycle 50 --bench 0
-```
+Most demos take `--grid`: an offscreen run then prints its last frame after
+the `--bench` line as a 16 by 9 grid of each cell's mean colour, a row a
+line. The gfx tests read a demo's picture through it.
 
 ### A raymarched scene
 
@@ -586,18 +558,12 @@ The scene draws under [dynamic resolution](#frame-rate-and-resolution)
 and is stretched over the window, so a slow frame trades pixels for time;
 the HUD shows the scale it drew at. Beside the harness's flags it takes
 `--scale S`, which holds the scale at `S` (0.25 to 1), `--preset N` (1 to
-4) and `--grid`, as `styles.ts` does; a value that is missing, is not a
+4) and [`--grid`](#a-frame-as-a-grid); a value that is missing, is not a
 number or is out of range exits 2. `--drive` plays a scripted run of keys,
 mouse drags and touch drags, and `--held` prints, at the end, the most arena
 bytes each hook holds when it returns and how often each input path did
 its work: the keys that picked a preset, the presses that started a mouse
 drag and the steps a touch turned the view.
-
-The frame goes through the [style chain](#style-chains) in ink by default, its
-outlines drawn from the ray distance the scene writes into alpha; Tab steps
-through the other styles and `--style NAME` starts on one, at any scale:
-each pass of a style draws, like the scene, only the part of its target the
-scale keeps. `--style none` presents the scene unstyled.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raymarch.ts --link raymarch
@@ -613,8 +579,7 @@ no `main`, so a page module can draw it too: its `setup` hook calls
 ### Particles
 
 `examples/gfx/demos/particles.ts` simulates and draws up to two million
-particles on the GPU with [compute shaders](#compute-on-the-gpu), and runs the neon
-style chain over them. It has two modes; M or Space switches between them:
+particles on the GPU with [compute shaders](#compute-on-the-gpu). It has two modes; M or Space switches between them:
 
 | Mode | What it draws |
 | --- | --- |
@@ -622,7 +587,7 @@ style chain over them. It has two modes; M or Space switches between them:
 | `flow` | The particles follow the curl of a drifting noise field and three orbiting attractors. Holding the left button adds a fourth attractor at the pointer. |
 
 Each particle is 32 bytes in one storage buffer. `App.setup` creates the
-storage, the compute shaders, the draws and the chain. After that, each
+storage, the compute shaders and the draws. After that, each
 frame does the same work, writing one small uniform block before each
 dispatch or draw:
 
@@ -661,7 +626,7 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts
 ### The swarm demo
 
 `examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz on
-every core and draws them as paper cut-outs through the `riso` chain. The
+every core and draws them as paper cut-outs. The
 simulation is `examples/gfx/demos/swarm-sim.ts`: the boids are a struct of
 arrays, and a step sorts them into cells, then runs the neighbour kernel
 four lanes at a time with `nish:simd`, split across the cores with
@@ -674,7 +639,7 @@ four lanes at a time with `nish:simd`, split across the cores with
 | `--threads 1` | Step on the calling thread only. |
 | `--scalar` | Step a lane at a time instead of four. |
 | `--no-draw` | Draw no boids, to time the step alone (`drawn 0`). |
-| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid. |
+| `--grid` | Print the last frame as a [16 by 9 grid](#a-frame-as-a-grid). |
 
 A bad `--count` or `--threads` value prints one line to stderr and exits 2.
 After a run the demo prints `swarm count N steps N hash H drawn D`: a hash
@@ -705,8 +670,7 @@ landscape is `examples/gfx/demos/terrain-sim.ts`: a 2048 by 2048 height and
 colour map made once from ridged noise, carved by a river valley and lit by
 a low sun whose shadow sweeps the ground. The camera flies a closed path
 through the valley, 64 seconds a lap; hold the left button to steer it, and
-on release it eases back to the path. Pixel art is the default style;
-`--style none` shows full colour.
+on release it eases back to the path.
 
 A frame renders at a share of the window, its scale, and is drawn
 stretched over it. With no `--scale` the scale is automatic: it starts at
@@ -721,11 +685,11 @@ that share.
 | Flag | What |
 | --- | --- |
 | `--scale S` | A fixed scale, 0.125 to 1. |
-| `--grid` | As in `styles.ts`, print the last frame as a 16 by 9 grid (offscreen only). |
+| `--grid` | Print the last frame as a [16 by 9 grid](#a-frame-as-a-grid) (offscreen only). |
 
 Without `--vsync` the automatic scale steers on the interval between
 frames, which holds the work other threads do for a frame (on a CPU-only
-host the style chain, upload and present run there); under `--vsync` the
+host the upload and present run there); under `--vsync` the
 interval is the refresh, so it steers on `frameCpuMs()`, the loop's own
 work. Four more flags time frames for a test instead of measuring them:
 `--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
@@ -748,8 +712,7 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/terrain.ts -
 
 `bench/gfx-terrain/run.mjs` times the frame at 1080p, 1440p and 2160p in its
 own buffer, against a C port of the same renderer, and needs no GPU
-(`bench/README.md`). Its figures exclude the upload, the present and the
-pixel-art chain.
+(`bench/README.md`). Its figures exclude the upload and the present.
 
 ### A paper diorama
 
@@ -775,10 +738,7 @@ Beside the harness's flags it takes `--view V`, which pins the camera
 1) and `--grid`, as `raymarch.ts` does; a value that is missing, unknown or
 out of range exits 2. `--drive` plays a scripted run of every input path,
 and `--held` prints the most arena bytes each hook holds when it returns,
-how many steps each input path ran and how many steps a blend took. Its
-frame goes through the [style chain](#style-chains) in ink by default,
-outlining the depth the scene writes into alpha; `--style pixel` turns the
-side view retro.
+how many steps each input path ran and how many steps a blend took.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link diorama
@@ -787,7 +747,7 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts -
 ```
 
 Every number a frame reads lives in `examples/gfx/demos/diorama-scene.ts`'s
-typed arrays, so the step, scene and post hooks each hold no arena bytes at
+typed arrays, so the step and scene hooks each hold no arena bytes at
 their end and a frame leaves none behind; what does allocate is std's own:
 `gfxReadInput`'s events for a step, and the HUD's batch, at most 48 bytes a
 draw. `--ranks` paints each card one flat colour by the place the GPU
@@ -802,16 +762,15 @@ up to two mirror bounces. Each tower is a box, so a ray walks the grid cells
 it crosses and meets each box in closed form instead of marching up to it:
 a view across the city costs little more than one into the open middle. It
 is drawn for sharpness: it renders at the window's full
-size, with no dynamic resolution, no depth of field and no style pass after
+size, with no dynamic resolution, no depth of field and no pass after
 it. Every edge line is as wide as one pixel's footprint at its distance, and
 preset 3, the default, supersamples each pixel 2 by 2. The camera circles the
 middle; a mouse drag or a touch turns the view, keys 1 to 4 pick a preset
-(trace steps, samples a pixel, reflection bounces), and Tab steps through
-the [style chain](#style-chains).
+(trace steps, samples a pixel, reflection bounces).
 
 It takes the same `--scale S`, `--preset N`, `--grid`, `--drive` and
 `--held` flags as `raymarch.ts`, but `--scale` turns dynamic resolution on,
-because it is off by default. `--style` is `none` by default.
+because it is off by default.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/prism.ts --link prism

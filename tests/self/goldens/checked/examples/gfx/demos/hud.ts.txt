@@ -14,8 +14,6 @@ import EVENT_KEY from "nish/term" -> const EVENT_KEY
 import KEY_F1 from "nish/term" -> const KEY_F1
 import demoFrameCount from "./harness.ts" -> function @demoFrameCount
 import demoFrameMs from "./harness.ts" -> function @demoFrameMs
-import demoStyle from "./harness.ts" -> function @demoStyle
-import demoStyleName from "./harness.ts" -> function @demoStyleName
 import demoWidth from "./harness.ts" -> function @demoWidth
 import presentModeName from "./harness.ts" -> function @presentModeName
 const GLYPHS: readonly f64[] = [0, 4433514500, 11072962560, 11105828170, 4819720132, 27684643443, 13510137421, 4429185024, 2290360450, 8726317192, 156718208, 139432064, 12424, 1015808, 396, 1109533200, 15623448110, 4701950094, 15603929375, 33357366830, 2359917634, 33854359086, 6728664622, 33321787656, 15621113390, 15621129292, 415248768, 415248520, 2290622594, 32537600, 8726284424, 15603929092, 15604307630, 15621670449, 32801506878, 15620129326, 30687151708, 33840644639, 33840644624, 15620359727, 18842895921, 15170932878, 7585466956, 18879369809, 17734058527, 19182306865, 18850958897, 15621211694, 32801505808, 15621215821, 32801509969, 16660235326, 33424543876, 18842437166, 18842436932, 18842572458, 18834663985, 18834657412, 33321787935, 15309480206, 17725261857, 15101659214, 4648337408, 31]
@@ -147,8 +145,8 @@ function recentMs(n: i32): f64 -> @recentMs
 function hudDraw(batch: SpriteBatch): void -> @hudDraw [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: box demoFrameMs demoStyle demoStyleName demoWidth glyph llvm.fptosi.sat.i32.f64 nish.Sprite.constructor nish.SpriteBatch.overlay nish.adapterName nish.frameCpuMs nish.framePresentMode nish.frameRefreshHz nish.frameScale number presentModeName recentMs text
-  pointer batch: size=24 writesThrough=true captured=false passedTo=nish.SpriteBatch.overlay#0 box#0 text#0 number#0 text#0 number#0 text#0 text#0 number#0 text#0 text#0 text#0 text#0 glyph#0 text#0 number#0 text#0 number#0 box#0 box#0
+  calls: box demoFrameMs demoWidth glyph llvm.fptosi.sat.i32.f64 nish.Sprite.constructor nish.SpriteBatch.overlay nish.adapterName nish.frameCpuMs nish.framePresentMode nish.frameRefreshHz nish.frameScale number presentModeName recentMs text
+  pointer batch: size=24 writesThrough=true captured=false passedTo=nish.SpriteBatch.overlay#0 box#0 text#0 number#0 text#0 number#0 text#0 text#0 number#0 text#0 text#0 glyph#0 text#0 number#0 text#0 number#0 box#0 box#0
   stackSites=2 stackLocals=2
   callee -4:3 SpriteBatch.overlay -> @nish.SpriteBatch.overlay
   local -3:9 cam: Camera2D (const)
@@ -180,29 +178,25 @@ function hudDraw(batch: SpriteBatch): void -> @hudDraw [exported]
   callee +24:3 text -> @text
   callee +24:18 presentModeName -> @presentModeName
   callee +24:34 framePresentMode -> @nish.framePresentMode
-  callee +26:7 text -> @text
-  callee +27:3 text -> @text
-  callee +27:18 demoStyleName -> @demoStyleName
-  callee +27:32 demoStyle -> @demoStyle
-  local +29:9 name: u8[] (const)
-  local +30:9 n: i32 (const)
-  callee +30:18 adapterName -> @nish.adapterName
-  local +32:12 i: i32 (let)
-  callee +33:9 glyph -> @glyph
-  callee +37:9 text -> @text
-  callee +38:9 number -> @number
-  callee +39:9 text -> @text
-  callee +40:5 number -> @number
-  local +45:9 hz: f64 (const)
-  callee +45:19 frameRefreshHz -> @nish.frameRefreshHz
-  callee +45:44 frameRefreshHz -> @nish.frameRefreshHz
-  local +46:9 bottom: f64 (const)
-  local +47:12 i: i32 (let)
-  local +48:11 frame: f64 (const)
-  callee +48:24 demoFrameMs -> @demoFrameMs
-  local +50:11 h: f64 (let)
-  local +54:13 over: boolean (const)
-  local +55:13 bx: f64 (const)
-  callee +56:7 box -> @box
-  local +59:9 budget: f64 (const)
-  callee +61:5 box -> @box
+  local +26:9 name: u8[] (const)
+  local +27:9 n: i32 (const)
+  callee +27:18 adapterName -> @nish.adapterName
+  local +29:12 i: i32 (let)
+  callee +30:9 glyph -> @glyph
+  callee +34:9 text -> @text
+  callee +35:9 number -> @number
+  callee +36:9 text -> @text
+  callee +37:5 number -> @number
+  local +42:9 hz: f64 (const)
+  callee +42:19 frameRefreshHz -> @nish.frameRefreshHz
+  callee +42:44 frameRefreshHz -> @nish.frameRefreshHz
+  local +43:9 bottom: f64 (const)
+  local +44:12 i: i32 (let)
+  local +45:11 frame: f64 (const)
+  callee +45:24 demoFrameMs -> @demoFrameMs
+  local +47:11 h: f64 (let)
+  local +51:13 over: boolean (const)
+  local +52:13 bx: f64 (const)
+  callee +53:7 box -> @box
+  local +56:9 budget: f64 (const)
+  callee +58:5 box -> @box

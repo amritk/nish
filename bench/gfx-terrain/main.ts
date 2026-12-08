@@ -14,7 +14,7 @@
 // tests/gfx/checks/terrain.js hold the two to one another. `--grid` adds the
 // frame as 16 by 9 cells of each one's mean `r,g,b`, the form the demo's
 // `--grid` prints, which tests/gfx/checks/terrain.js compares with the demo's
-// `--style none --scale 1` frame. Making the maps is not timed. The thread
+// `--scale 1` frame. Making the maps is not timed. The thread
 // count is NISH_NUM_THREADS's (every core by default). bench/run.mjs counts
 // one 320x180 frame of a 256-texel map under `--instructions`.
 import { argv } from "nish:process"

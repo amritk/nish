@@ -6,12 +6,8 @@
 // orthographic side view, one interpolated projection, where the arrows
 // walk the character and the layers slide in parallax; Space again blends
 // back. A mouse or touch drag turns the orbit; a tap toggles the view, and
-// in the side view a touch held at the left or right third walks. Then
-// chain.ts restyles the frame: ink, outlining the depth the scene writes
-// into alpha, unless `--style` names another (pixel turns the side view
-// retro); Tab steps through the styles.
-//
-//   --style NAME none, neon, ink, pixel, riso or crt (ink by default)
+// in the side view a touch held at the left or right third walks. The frame
+// is presented as drawn, with no post-processing pass after it.
 //
 //   --view V     pin the view: 3d the orbit, blend halfway, 2d the side view
 //   --scale S    hold the scale at S, a number from 0.25 to 1
@@ -20,8 +16,8 @@
 //   --grid       after the run, print the last frame as a 16 by 9 grid of
 //                each cell's mean `r,g,b`, a row a line (offscreen only)
 //   --held       after the --bench line, print a JSON line of the most arena
-//                bytes a step (past gfxReadInput's), the scene hook, the post
-//                hook and gfxReadInput each held, over the frames from the
+//                bytes a step (past gfxReadInput's), the scene hook and
+//                gfxReadInput each held, over the frames from the
 //                third on, the events the steps read, the --drive steps, how
 //                many steps each of the scene's input paths ran, and the
 //                storages and compute shaders the run made
@@ -41,7 +37,6 @@ import { App, runApp } from "nish/gfx"
 import { argv } from "nish:process"
 import { demoArgs, demoReport, numberOf } from "./cli.ts"
 import {
-  demoDefaultStyle,
   demoFrames,
   demoFullscreen,
   demoHeight,
@@ -60,7 +55,6 @@ import {
   dioramaRunDriving,
   dioramaRunFrame,
   dioramaRunHeldLine,
-  dioramaRunPost,
   dioramaRunScene,
   dioramaRunSetup,
   dioramaRunTick,
@@ -118,7 +112,6 @@ export const main = (): i32 => {
     console.error(bad)
     return 2
   }
-  demoDefaultStyle("ink")
   let grid: boolean = false
   let held: boolean = false
   let scale: f64 = -1.0
@@ -177,7 +170,6 @@ export const main = (): i32 => {
   }
   app.setup = dioramaRunSetup
   app.scene = dioramaRunScene
-  app.post = dioramaRunPost
   app.title = "diorama"
   app.dynamicResolution = true
   if (scale > 0.0) {

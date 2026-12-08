@@ -765,8 +765,7 @@ harness.
   present mode the surface gave is reported, never assumed: `framePresentMode`
   reads it back after configure.
 - **Flags.** `--bench SECONDS`, `--vsync`, `--windowed`, `--offscreen`,
-  `--size WxH`, `--time T`, `--frames N`, `--hud`, `--style NAME`,
-  `--cycle N`
+  `--size WxH`, `--time T`, `--frames N`, `--hud`
   ([the guide's table](guide/using-nish/gfx-games.md#measuring-a-demo)).
 - **The ring.** The last 4,096 frame times and each frame's `frameCpuMs`, in
   module storage allocated before the first frame: a hook reaches no object
@@ -796,8 +795,7 @@ harness.
   string or NaN in its place reads as not a number, and an infinity is past
   every range; `--bench`
   or `--time` outside 0 to 86400 seconds, `--frames` not a whole 0 to
-  2147483647, a `--size` side not a whole 1 to 16384, a `--style` not one of
-  the six names, a `--cycle` not a whole 0 to 2147483647) answer a line on stderr from
+  2147483647, a `--size` side not a whole 1 to 16384) answer a line on stderr from
   `demoArgs`, and the demo exits 2 before it opens the GPU.
 - **Ending a run.** `--bench` ends a run with `stopApp`, which `runApp`'s loop
   reads after the turn's present. The wasm32 twin's `stopApp` does nothing:
@@ -875,46 +873,18 @@ nothing.
 
 ## 13. The demo style chains (S13)
 
-`examples/gfx/demos/styles.ts` draws `examples/gfx/demos/test-scene.ts`, a
-fixed scene of flat shapes over a gradient, into the scene target, and
-restyles it through a chain of `std/gfx/pass.ts` passes into the surface.
-The chain is `examples/gfx/demos/chain.ts`, a module every demo on the
-harness uses. Its six styles, each original WGSL:
-
-| Style | Chain |
-| --- | --- |
-| `none` | The scene presented as drawn. |
-| `neon` | A threshold into a half-size target, a bloom blurred down to an eighth and back up, added to the scene with a chromatic fringe and film grain. |
-| `ink` | Four bands of light on paper noise, then dark outlines where the scene's colour jumps between neighbouring pixels (the scene writes no depth). |
-| `pixel` | A quarter-size image in a 16-colour palette under a 4 by 4 Bayer dither, drawn back up with a nearest sampler. |
-| `riso` | Three spot inks, pink, teal and yellow, each a halftone screen at its own angle, printed a little out of register on paper. |
-| `crt` | Barrel curvature, scanlines, an aperture mask and the half-size target as a phosphor glow. |
-
-- **Targets.** Two surface-size targets the chains ping-pong through and
-  five scaled ones (a half, a quarter, an eighth and the bloom's two
-  up-sampled levels), all made in `App.setup`,
-  before the first frame. A switch writes the style's index in module
-  storage and allocates nothing that outlives its draw.
-- **The module.** A demo calls `chainSetup()` in its `App.setup`, after
-  its own shaders and targets, sets `app.post = chainPost`, and may call
-  `chainDepthInAlpha(true)` when its scene writes depth into alpha, so
-  ink outlines depth jumps instead of colour (off by default).
-  `demoDefaultStyle(name)` (`harness.ts`) picks the style a demo starts on
-  when `--style` is not given. The chain declares 7 targets and 9 shaders
-  against the runner's caps of 8 and 16, which leaves a demo 1 target and
-  7 shaders of its own.
-- **Switching.** `--style NAME` starts on a style, Tab moves to the next,
-  and `--cycle N` moves to the next every `N` draws, for a run with no
-  input. The HUD names the style, and the `--bench` line reports the one
-  the run ended on.
-- **The checks.** `tests/gfx/checks/styles.js`: each style at 320x180 and
-  `--time 2`, read back as a 16 by 9 grid of cell means and matched within
-  3 a channel against `tests/gfx/grids/styles-<name>.txt`; a build with
-  one pass of each chain changed, which must miss every golden; and 600
-  frames of `--cycle 50` with the HUD shown, which must leave no arena
-  bytes behind and hold at most 48 arena bytes a draw (the figure on lavapipe
-  and Metal, with or without switching), against a build whose switch keeps a string
-  in the frame, which must hold more.
+S13 shipped six style chains (`none`, `neon`, `ink`, `pixel`, `riso` and
+`crt`) in `examples/gfx/demos/chain.ts`, a module every demo on the harness
+used as its `post` hook, with `styles.ts` drawing them over a test scene,
+`--style`, `--cycle` and Tab to switch, and the `style` and `chainGpuMs`
+fields of the `--bench` line. They were removed after S20's first runs on a
+real display: the chains that drew at a half, a quarter or an eighth of the
+window (neon's bloom, pixel, crt's glow) made every demo look grainy, and
+each demo's default style hid the scene it was built to show. The demos now
+present their scene as drawn, at the size their own scale gives it.
+`chain.ts`, `styles.ts`, `style-state.ts`, `test-scene.ts`, their checks and
+their goldens went with them; `git log -- examples/gfx/demos/chain.ts`
+holds the chains.
 
 ## 14. The raymarch demo (S14)
 
@@ -940,15 +910,14 @@ signed-distance function. The scene and the demo are original.
   step, so each march's miss distance gives an edge glow with no second march.
   `tone()` follows the filmic curve with
   a warm/teal split by luminance, a vignette and an interleaved-gradient
-  dither of half a level; it reads only the colour, so alpha, the ink's
-  depth, is as before.
+  dither of half a level; it reads only the colour, so alpha is as before.
 - **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
-  into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
+  into `GFX_TARGET_SCENE` in the `scene` hook, which std presents; one
   shader, no target of its own. Every number lives in the module's typed
   arrays, so under scripted keys, mouse drags and touch drags (`--drive`, a
   12-step cycle: a key press and release, a mouse press, three moves and a
-  release, a touch press, three moves and a release) the step, scene and
-  post hooks each hold 0 arena bytes at their end
+  release, a touch press, three moves and a release) the step and scene
+  hooks each hold 0 arena bytes at their end
   (`--held`), a draw more than 0 and at most 48 with the HUD, and a frame
   leaves none behind; std's `gfxReadInput` record is freed by the loop
   each frame (1440 bytes a step in the recorded run, a printed figure no
@@ -967,43 +936,15 @@ signed-distance function. The scene and the demo are original.
 - **Resolution.** The demo sets `dynamicResolution`, so S9's controller
   picks the scale and `gfxPassPresent` stretches the scene over the window;
   the HUD shows the scale. `--scale S` holds it, for a deterministic frame.
-- **The style chain.** `post` is `chain.ts`'s `chainPost`, after
-  `chainSetup` and `chainDepthInAlpha(true)`: the default style is ink
-  (`demoDefaultStyle("ink")`), whose outline reads the distance in alpha,
-  and `--style` or Tab picks another. The page module
-  `tests/gfx/raymarch-page.ts` draws it in ink too: the style state the
-  chain reads lives in `style-state.ts`, which imports nothing of the
-  harness, so the page asks for ink there and links `chain.ts` for
-  wasm32. Its functions are named `styleState*`: `harness.ts`'s
-  `demoStyle` and `demoTime` call them, and `chain.ts`'s `chainSetup`
-  calls `styleStateDeclare`, because an exported name is one function
-  in a whole program.
-- **A style under dynamic resolution.** `chain.ts` is unchanged and
-  needs no scale term: `std/gfx.ts` sets each pass's viewport on a
-  `gfxTargetScaled` target, as on the scene, to the top-left part the
-  frame's scale draws, while `gfxPassWidth()` reports the whole target. So
-  a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
-  the scene drew. Ink at `--scale 0.5` differed from the `--scale 1` frame
-  by at most 34 a channel in the recorded runs on Linux (lavapipe) and
-  macOS (Metal) CI, in column 8, rows 3-4: the far arch's thin pillars
-  against the sun-lit sky losing their detail, with every other cell
-  within 16. The check's tolerance went from 40 to 60 for that margin; its
-  two mutants moved a cell by 119 and 148. Scaling the chain's coordinates
-  by `gfxPassScale()` would apply the scale twice; a mutant that does so
-  misses the frame.
 - **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
   320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
   means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`
-  (the ink style) and, with `--style none`, against
-  `tests/gfx/grids/raymarch-none.txt`, the two grids differing;
   `--preset 1` must draw another grid; a build with the fog ten times as
   thick must miss the golden; an out-of-range, malformed or missing `--scale` or
   `--preset` exits 2, and a build with the preset's range check gone draws
-  at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1`
-  ink grid within 60 (half against full resolution, not GPU against GPU,
-  so not the styles' 3), while a build with the scene's scale dropped, and
-  one whose chain passes scale their size by `gfxPassScale()`, must each
-  miss it; 600 frames with the HUD under scripted input pick a preset by
+  at `--preset 5`; the frame at `--scale 0.5` must match the run's
+  `--scale 1` grid within 60 (half against full resolution, not GPU against
+  GPU, so not 3), while a build with the scene's scale dropped must miss it; 600 frames with the HUD under scripted input pick a preset by
   key, start a mouse drag and turn the view by touch, each counted by
   `raymarchCount` in the `raymarchInput` branch that does it (a touch only
   in the step that turns the view, not the one that sets it down; builds
@@ -1012,17 +953,17 @@ signed-distance function. The scene and the demo are original.
   bytes behind, hold more than 0
   and at most 48 a draw and 0 at the end of each hook, while a build with
   a second `SpriteBatch` and `Camera2D` must hold more than 48 a draw and
-  builds whose step, scene or post hook makes a string list more than 0
+  builds whose step or scene hook makes a string list more than 0
   there (96 and 16 in the recorded run, printed figures no check
   asserts); and
-  `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn in ink by
-  `nish/page/gfx` in headless Chromium, must match the ink golden and the
-  run's native ink grid.
+  `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn by
+  `nish/page/gfx` in headless Chromium, must match the golden and the
+  run's native grid.
 
 ## 15. The swarm demo (S16)
 
 `examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz and
-draws them as paper cut-outs through the `riso` chain of §13. The
+draws them as paper cut-outs. The
 simulation is `examples/gfx/demos/swarm-sim.ts`, which the demo and
 `bench/gfx-swarm/main.ts` share: the boids are a struct of arrays, and a
 step sorts them into cells by a counting sort, runs the neighbour kernel
@@ -1037,8 +978,8 @@ every boid.
   a time on one thread.
 - **The draw.** One texture, a cut-out `main` adds before the run, so one
   `SpriteBatch` and one instanced draw, each boid at its place between the
-  last two steps, turned to its heading and inked by it among the riso
-  chain's three spot inks. A batch holds `GFX_MAX_SPRITES` sprites, so a
+  last two steps, turned to its heading and tinted by it among three spot
+  inks. A batch holds `GFX_MAX_SPRITES` sprites, so a
   frame draws `min(count, BODY_MAX)` boids (12288) spread evenly over the
   ids, the same boids every frame; the step moves all of them.
 - **The readings.** Speed above the flock's floor (`SWARM_VMIN`), as the
@@ -1070,7 +1011,7 @@ every boid.
   `gfx-swarm` row of `bench/instructions.json`.
 - **The checks.** `tests/gfx/checks/swarm.js`: 100000 boids at 320x180 and
   `--time 4`, read back as a 16 by 9 grid and matched within 3 a channel
-  against `tests/gfx/grids/swarm-riso.txt`, against a build with one ink
+  against `tests/gfx/grids/swarm.txt`, against a build with one ink
   changed, which must miss it, and against four builds that each remove
   a reading (the speed tint, the stretch, the streaks, the density fade),
   which must each miss it; the hash of 2000 boids after 120 steps in
@@ -1214,10 +1155,9 @@ orthographic side view. The scene and the demo are original.
   the set into `GFX_TARGET_SCENE`; a second scaled target with a copy of the
   set and the cards' instanced draw over it; a
   depth-of-field gather back into the scene target, keeping the depth in
-  alpha; then `chain.ts`'s `chainPost` (ink by default, after
-  `chainDepthInAlpha(true)`). Every number lives in the scene module's
+  alpha, which std presents. Every number lives in the scene module's
   typed arrays, so under scripted keys, mouse drags, touch drags, a touch
-  walk and taps (`--drive`) the step, scene and post hooks each hold 0
+  walk and taps (`--drive`) the step and scene hooks each hold 0
   arena bytes at their end (`--held`), a draw more than 0 and at most 48
   with the HUD, and a frame leaves none behind.
 - **The blend.** Space or a tap blends the camera in one second
@@ -1228,8 +1168,7 @@ orthographic side view. The scene and the demo are original.
   `2d`, for a deterministic frame.
 - **The checks.** `tests/gfx/checks/diorama.js`: each view's
   frame at 320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid
-  and matched within 3 a channel against `tests/gfx/grids/diorama-<view>.txt`
-  (ink) and `diorama-<view>-none.txt` (`--style none`), the three views
+  and matched within 3 a channel against `tests/gfx/grids/diorama-<view>.txt`, the three views
   differing pairwise; builds with the cut-out test gone, the depth test
   against the set gone, the ranking drawing the nearest card first or the
   ranking without its tie-break by id must each miss a view's golden (worst
@@ -1239,7 +1178,7 @@ orthographic side view. The scene and the demo are original.
   asserts). Those last two pin the ranking only through the art, so
   `--ranks` paints each card one flat colour by the place the ranking gave
   it (u[3].z in the uniform block): there is no reading a storage back, as
-  `gfxStorage` lives on the GPU only. Each view's `--style none --ranks`
+  `gfxStorage` lives on the GPU only. Each view's `--ranks`
   frame is matched against `diorama-<view>-ranks.txt`, and both ranking
   mutants must miss a view's by more than ten tolerances (30): on lavapipe
   the nearest-first build misses by 161, 126 and 163 and the tie-break build
@@ -1268,8 +1207,7 @@ orthographic side view. The scene and the demo are original.
 ## 18. The particles demo (S15)
 
 `examples/gfx/demos/particles.ts` is the first demo built on §16. It
-simulates up to 2^21 particles on the GPU and draws them under
-chain.ts's neon style. The WGSL and the uniform packing are in
+simulates up to 2^21 particles on the GPU and draws them. The WGSL and the uniform packing are in
 `examples/gfx/demos/particles-kernel.ts`.
 
 - **The particle.** Each particle is 32 bytes, two `vec4<f32>`: a position
@@ -1483,14 +1421,13 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
 - **The render size.** A frame renders at `scale` of the window, from 1/8
   to 1 in 64ths, capped at `GFX_FRAMEBUFFER_MAX_WIDTH` by
   `GFX_FRAMEBUFFER_MAX_HEIGHT` (960 by 540) with the window's aspect kept,
-  and is presented stretched. Pixel art (`--style pixel`) is the default
-  chain and suits the cap; `--style none` gives full colour.
+  and is presented stretched.
 - **The automatic scale.** Unless `--scale` fixes it, the scale starts at
   1/2. Once a window's frames add up to 250 ms, it moves toward the
   scale whose frame takes 0.85 of the display's period (60 Hz when
   the display reports none, or when the frame is timed by a flag).
   Without `--vsync` it steers on the interval between frames: on a
-  CPU-only host (lavapipe, llvmpipe) the style chain, the upload and the
+  CPU-only host (lavapipe, llvmpipe) the upload and the
   present run on other threads, which `frameCpuMs()`, the loop thread's
   time, leaves out, so steering on it would climb past the refresh. Under
   `--vsync` it steers on `frameCpuMs()`, since there the interval sits at
@@ -1513,7 +1450,7 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
   order. The renderer answers one hash on any thread count, and the C twin
   `bench/gfx-terrain/frame.c`, built with `-O3 -ffp-contract=off`, answers
   the same hash and grid on one thread and on pthreads. The demo's frame at
-  `--style none --scale 1` is the bench's frame at the same `--time`.
+  `--scale 1` is the bench's frame at the same `--time`.
 - **Allocation.** A frame allocates nothing that outlives it
   (`allocsPerFrame` 0). The bands' answers, their list, the batch and the
   camera live in the frame's arena, which the draw frees when it returns.
@@ -1527,8 +1464,7 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
   core, in Nish and in the C twin on pthreads; a count past the host's
   cores is dropped, so each column names the threads it ran on. It prints megapixels and
   frames a second, the median of three runs of 30 frames. **The figures are
-  the render alone: they exclude the upload, the present and the
-  pixel-art chain.** It exits 1 when two ways' hashes differ at a size.
+  the render alone: they exclude the upload and the present.** It exits 1 when two ways' hashes differ at a size.
   The C twin is a port the bench wrote, not a like-for-like ceiling: its
   threads write the frame in place, with no answers to copy, and stay
   alive across frames. The
@@ -1559,29 +1495,8 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
       its siblings), and a build with the slope light's gain changed, which
       must print another hash.
   - **On the GPU:**
-    - the demo's frame against `terrain-pixel.txt` and, under `--style
-      none`, against the bench's golden `terrain-bench.txt` and the bench's
-      live grid. The pixel frame is held within 12 a channel, not 3: the
-      palette snap turns a scene colour within 3 into another ink on
-      another rasteriser, and the grid recorded on lavapipe (LLVM 20.1.2)
-      read 10 from llvmpipe (LLVM 21.1.8) and from Metal in CI, which read
-      9 apart. **That margin of 2 is a known risk:** a driver whose snap
-      lands 3 further out fails the grid with no change to the demo. The
-      demo's own pixel and `--style none` frames must differ by more than
-      12 in at least 100 of 144 cells (125 measured on lavapipe);
-    - the pixel frame's colours, from the `inks` line `--grid` prints:
-      every pixel one of `chain.ts`'s 16 inks within 1 a channel, with no
-      other; its colour changing along the rows within half to twice the
-      7,460 times of `tests/gfx/grids/terrain-inks.txt`; and every ink of
-      that golden on 100 pixels or more drawn, with no new ink on that
-      many. Four builds of `chain.ts` must each fail one: dither off
-      (1,208 changes; the grid misses by 47 in 82 cells), the inks shifted
-      by 0.04 (off the palette; the grid stays within 11, which is why the
-      inks are read), the snap bypassed (off the palette; the grid misses
-      by 36 in 123) and ink 9 drawn as ink 10 (`45a84c`, 144 pixels, gone;
-      the grid misses by 13 in 1 cell). Measured on lavapipe; at `--time`
-      39.5 and 40.2 inks of 144 to 272 pixels fell to 16 to 64, which is
-      why the set holds only inks of 100 or more;
+    - the demo's frame against the bench's golden `terrain-bench.txt` and
+      the bench's live grid;
     - malformed `--scale`, `--frame-ms`, `--frame-work`, `--frame-stall` and `--frame-cost`
       values, each bound on each side and each flag with no value, each of
       which must exit 2;
@@ -1662,7 +1577,6 @@ retargeted to the files the code moved to.
 | shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. WASD, Space, a click and the cursor work as natively. |
 | particles | the flags: the count is automatic, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
 | sprites | `--time`, which only tests fix the clock with. |
-| styles | `--style` and `--cycle`: it cycles the styles every 180 draws, and Tab steps by hand. |
 
 The gzip figures are node:zlib's at level 9. The manifest records a hash
 of each gzip stream, and where a module's bytes are the ones it records and
@@ -2091,12 +2005,12 @@ page's module at 124,494 B, 52,174 B gzipped. Its bench is
 | S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
-| S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
+| S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). Removed after S20's first runs (§13). |
 | S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
 | S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§16). |
 | S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§18). The demo shipped splatting the particles into atomic sums by default, with the instanced draw behind `--draw sprites`; the plan's stage text changes to match in a later plan PR. |
-| S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
-| S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§19). |
+| S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs, and `bench/gfx-swarm` against a C twin (§15). |
+| S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows, and `bench/gfx-terrain` against a C twin (§19). |
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
 | S19 | `examples/gfx/demos/build.mjs` and the gallery in `docs/site/demos/`: each demo that links for `--profile wasm-host` in the page, full-window through `nish/page/gfx`, with its size (§20). |
 | S19b | The swarm and the terrain in the gallery on wasm threads: a shared, imported memory, a Web Worker pool the page loader spawns, and one thread on a page that is not cross-origin isolated (§21). |

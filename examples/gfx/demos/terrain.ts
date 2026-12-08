@@ -5,8 +5,7 @@
 // sun with its shadow swept over the ground. This file draws it on the demo
 // harness: a frame renders into GFX_FRAMEBUFFER on every core with
 // `parallelMapInto`, `gfxPresent` hands it over as one upload, and the
-// runner draws it stretched over the window under the HUD and through the
-// style chain, pixel art by default (`--style none` for full colour).
+// runner draws it stretched over the window under the HUD.
 //
 // The camera flies a closed path through the valley, dipping toward the
 // water and climbing over the passes, TERRAIN_PERIOD seconds a lap. Holding
@@ -21,7 +20,7 @@
 // none), by the square root of the aimed time over the window's median time,
 // since a frame's cost goes with its area. Without `--vsync` the time is the
 // interval between frames, which holds everything the frame costs: on a
-// CPU-only host the style chain, the upload and the present run on other
+// CPU-only host the upload and the present run on other
 // threads, and `frameCpuMs`, the loop thread's own time, leaves them out and
 // would climb the scale past the refresh. Under `--vsync` it is
 // `frameCpuMs`: there the interval is the refresh however fast the frame is,
@@ -66,10 +65,8 @@
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { argv } from "nish:process"
-import { chainPost } from "./chain.ts"
 import { demoArgs, demoReport } from "./cli.ts"
 import {
-  demoDefaultStyle,
   demoFrames,
   demoFullscreen,
   demoHeight,
@@ -91,7 +88,6 @@ import {
   terrainFrameWork,
   terrainReport,
   terrainScale,
-  terrainSetup,
   terrainTick,
 } from "./terrain-run.ts"
 import { TERRAIN_SIDE_MAX, terrainInit } from "./terrain-sim.ts"
@@ -316,12 +312,9 @@ export const main = (): i32 => {
     console.error("terrain: the maps were not made")
     return 1
   }
-  demoDefaultStyle("pixel")
   hudSetup(demoHud())
   const app = new App(terrainFrame)
   app.step = terrainTick
-  app.setup = terrainSetup
-  app.post = chainPost
   app.title = "terrain"
   demoStart(WIDTH, HEIGHT)
   app.width = toI32(demoWidth())

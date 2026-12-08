@@ -1,8 +1,8 @@
 // WP89 S16's checks: examples/gfx/demos/swarm.ts, a hundred thousand boids
-// stepped by swarm-sim.ts and drawn as paper cut-outs through the riso chain.
+// stepped by swarm-sim.ts and drawn as paper cut-outs.
 // The demo is drawn natively offscreen at 320x180 at a fixed --time, and its
 // readback, averaged into a 16 by 9 grid that the program prints with --grid,
-// is matched against tests/gfx/grids/swarm-riso.txt; a build with one ink
+// is matched against tests/gfx/grids/swarm.txt; a build with one ink
 // changed must miss it, and so must one with the cover camera or any of
 // the frame's four readings of the flock taken out: the speed tint, the
 // speed stretch, the streaks and the density fade. The hash the demo prints after the run must equal
@@ -32,8 +32,7 @@ const RUN = ["--offscreen", "--size", "320x180", "--time", "4", "--frames", "3",
 const TOLERANCE = 3
 
 // The arena bytes a draw of swarm.ts holds between demoFrame and
-// demoFrameEnd: its SpriteBatch and Camera2D, 48 under lavapipe, the same
-// as styles.ts. The one Sprite every boid reuses is not an arena allocation.
+// demoFrameEnd: its SpriteBatch and Camera2D, 48 under lavapipe. The one Sprite every boid reuses is not an arena allocation.
 const DRAW_ARENA_BYTES = 48
 
 // The boids and steps the hash checks run: --time 1 pre-steps 120 steps at
@@ -355,11 +354,11 @@ export default (harness) => {
   // The default run against its golden.
   const firstBench = benchOf(first)
   const differs =
-    first.status === 0 && firstBench?.style === "riso"
-      ? matchGrid("swarm-riso", gridOfRun(first), TOLERANCE)
+    first.status === 0 && firstBench?.demo === "swarm"
+      ? matchGrid("swarm", gridOfRun(first), TOLERANCE)
       : "not run"
   check(
-    "gfx: examples/gfx/demos/swarm.ts, 100000 boids at 320x180 and --time 4, reads back as tests/gfx/grids/swarm-riso.txt, its --bench line naming style riso",
+    "gfx: examples/gfx/demos/swarm.ts, 100000 boids at 320x180 and --time 4, reads back as tests/gfx/grids/swarm.txt, its --bench line naming demo swarm",
     differs === null,
     `${differs}\n${shown(first)}`
   )
@@ -382,9 +381,9 @@ export default (harness) => {
   const mutantBuilt = applied ? link(nish, root, prefix, path.join(mutantDir, "swarm.ts"), mutantExe) : null
   const mutantRan =
     mutantBuilt?.status === 0 ? spawnSync(mutantExe, RUN, { encoding: "utf8", timeout: 300000 }) : null
-  const want = readGrid("swarm-riso")
+  const want = readGrid("swarm")
   check(
-    "gfx: examples/gfx/demos/swarm.ts with one ink changed misses tests/gfx/grids/swarm-riso.txt",
+    "gfx: examples/gfx/demos/swarm.ts with one ink changed misses tests/gfx/grids/swarm.txt",
     mutantRan?.status === 0 &&
       want !== null &&
       gridDifference(want, gridOfRun(mutantRan), TOLERANCE) !== null,
@@ -398,7 +397,7 @@ export default (harness) => {
     const readingRan =
       readingBuilt?.status === 0 ? spawnSync(readingExe, RUN, { encoding: "utf8", timeout: 300000 }) : null
     check(
-      `gfx: examples/gfx/demos/swarm.ts with ${name} misses tests/gfx/grids/swarm-riso.txt`,
+      `gfx: examples/gfx/demos/swarm.ts with ${name} misses tests/gfx/grids/swarm.txt`,
       readingRan?.status === 0 &&
         want !== null &&
         gridDifference(want, gridOfRun(readingRan), TOLERANCE) !== null,
