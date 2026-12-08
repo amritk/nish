@@ -7,8 +7,9 @@
 // cards the GPU ranks each frame and depth tests against it. WASD or the
 // arrows walk, a click walks to the ground under it, Space dashes.
 //
-//   --view V     pin the wanderer: 0 the start, 1 by the east pillars,
-//                2 mid-dash, 3 behind the west pillar, 4 by a brazier
+//   --view V     pin the wanderer: 0 idle in the court, 1 behind a pillar,
+//                2 mid-dash, 3 by a brazier with golems near, 4 in front
+//                of the pillar
 //   --scale S    hold the scale at S, a number from 0.25 to 1
 //   --grid       after the run, print the last frame as a 16 by 9 grid of
 //                each cell's mean `r,g,b`, a row a line (offscreen only)
@@ -18,10 +19,12 @@
 //                the events and --drive steps the run read, how far the
 //                wanderer walked and dashed, the most one step of each moved,
 //                where W left them, how far a click's walk ended from it,
-//                the WGSL bytes, and the storages and computes made
+//                the camera's longest lead before and while --drive holds
+//                the cursor in the window's corner, the WGSL bytes, and the storages and computes made
 //   --drive      each step, push the next of a 240-step round into the input
 //                ring: W held, D held, Space, then a click on the ground and
-//                the walk there; it runs one step a frame, not 60 a second
+//                the walk there, with the cursor moved to the window's
+//                corner on the way; it runs one step a frame, not 60 a second
 //                of wall time, so a run's steps are its frames on any GPU; it
 //                refuses a step rate of DRIVE_WAIT or more, exit 2
 //
