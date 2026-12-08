@@ -690,6 +690,10 @@ const IDS = new Int32Array(7)
 // click target, 7 whether one is set, 8 whether walking, 9 a dash asked for,
 // 10 11 the walk keys' axes, 12 metres walked, 13 metres dashed.
 const HERO = new Float64Array(14)
+// 1 while a --view pose holds the wanderer still: shrineView sets it,
+// shrineReset clears it, and shrineStep does nothing while it is set, so a
+// pose's frame does not hang on how many steps the run's wall clock took.
+const POSED = new Float64Array(1)
 // The camera: 0 1 the lead, 2 3 its velocity, 4 5 the cursor's ground offset,
 // 6 the clock, 7 8 the window's size, 9 the cursor's last x, 10 its y.
 const CAM = new Float64Array(11)
@@ -758,6 +762,7 @@ export const shrineReset = (): void => {
   for (let i: i32 = 0; i < 11; i++) {
     CAM[i] = 0.0
   }
+  POSED[0] = 0.0
   HERO[0] = -2.2
   CAM[9] = -1.0
   HERO[1] = -2.6
@@ -781,6 +786,8 @@ export const shrineSize = (width: i32, height: i32): void => {
  * Stands the wanderer for a picture: 0 idle in the court, 1 behind the
  * pillar at the front right, 2 mid-dash, 3 by the west brazier with golems
  * near, 4 in front of the same pillar as 1; any other number does nothing.
+ * The pose holds: shrineStep leaves the wanderer and the camera where it put
+ * them until shrineReset.
  *
  * @param view the pose
  */
@@ -801,6 +808,7 @@ export const shrineView = (view: i32): void => {
   if (view === 3) {
     HERO[2] = Math.PI * 1.1
   }
+  POSED[0] = 1.0
 }
 
 /** Pushes the wanderer out of the pillars, braziers and altar, and keeps them inside the walls. */
@@ -908,6 +916,9 @@ const move = (h: f64, step: f64): f64 => {
  * @param dt the step's length in seconds
  */
 export const shrineStep = (dt: f64): void => {
+  if (POSED[0] !== 0.0) {
+    return
+  }
   if (HERO[9] !== 0.0 && HERO[4] <= 0.0) {
     HERO[3] = DASH_TIME
     HERO[4] = DASH_COOLDOWN + DASH_TIME

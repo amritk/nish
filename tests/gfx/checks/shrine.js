@@ -27,7 +27,8 @@
 // allocates in each hook, one with a second SpriteBatch in its frame, one
 // that makes a storage each frame, one without the camera's lead and --drive
 // at a step rate too fast for its waits must be caught. (The posed views keep
-// the cursor at the window's centre, so a grid cannot see the lead.)
+// the cursor at the window's centre, so a grid cannot see the lead.) A pose
+// takes no steps: --view 2 over 30 frames moves the wanderer 0 m.
 // Each check reads the program's printed lines and exit status, never a
 // tool's message. docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
@@ -284,6 +285,21 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       grids.get(4) !== null &&
       gridDifference(grids.get(1), grids.get(4), TOLERANCE) !== null,
     `1:\n${grids.get(1)}\n4:\n${grids.get(4)}`
+  )
+
+  // A pose holds still however many steps the run's wall clock takes: a
+  // posed run steps on wall time, so without the hold the dash pose's dash
+  // runs out before the third frame and its grid hangs on the GPU's speed.
+  const posed = spawnSync(
+    exe,
+    RUN.map((a, i) => (RUN[i - 1] === "--frames" ? "30" : a)).concat(["--view", "2", "--held"]),
+    { encoding: "utf8", timeout: 120000 }
+  )
+  const posedHeld = posed.status === 0 ? heldOf(posed) : null
+  check(
+    "gfx: examples/gfx/demos/shrine.ts --view 2 (mid-dash) over 30 frames walks and dashes the wanderer 0 m (--held walkDistance and dashDistance): a pose takes no steps",
+    posedHeld?.walkDistance === 0 && posedHeld?.dashDistance === 0,
+    `${JSON.stringify(posedHeld)}\n${shown(posed)}`
   )
 
   // A low scale draws the same frame, only coarser, as the scale-1 golden.

@@ -923,7 +923,10 @@ per pose ("gfx: examples/gfx/demos/shrine.ts --view 0 at 320x180, --time 2 and -
 reads back as tests/gfx/grids/shrine-0.txt, its --bench line naming demo
 shrine at scale 1", and its views 1 to 4), with "gfx: examples/gfx/demos/shrine.ts --view 1
 (the wanderer behind a pillar) and --view 4 (in front of it) read back
-different grids". A mutant that drops the cards' depth test against the
+different grids". A pose takes no steps, so its golden does not hang on the
+GPU's speed ("gfx: examples/gfx/demos/shrine.ts --view 2 (mid-dash) over 30
+frames walks and dashes the wanderer 0 m (--held walkDistance and
+dashDistance): a pose takes no steps"). A mutant that drops the cards' depth test against the
 set's alpha must miss the pose behind the pillar ("gfx: examples/gfx/demos/shrine.ts with
 the cards' depth test against the set gone misses
 tests/gfx/grids/shrine-1.txt, the wanderer behind a pillar"), and mutants

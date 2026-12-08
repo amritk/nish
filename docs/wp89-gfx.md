@@ -1963,7 +1963,12 @@ turns on dynamic resolution down to a quarter.
 
 - a 16 by 9 grid golden per pose, `tests/gfx/grids/shrine-0.txt` to
   `shrine-4.txt`, matched within 3 a channel, with views 1 and 4 (the
-  wanderer behind a pillar and in front of it) checked to differ;
+  wanderer behind a pillar and in front of it) checked to differ. A pose
+  holds still: `shrineView` sets `POSED` and `shrineStep` returns while it
+  is set, so a golden takes no wall-clock step count, and "gfx:
+  examples/gfx/demos/shrine.ts --view 2 (mid-dash) over 30 frames walks and
+  dashes the wanderer 0 m (--held walkDistance and dashDistance): a pose
+  takes no steps" fails without the hold, which dashes 2.47 m;
 - a mutant that drops the cards' depth test, which must miss the pose
   behind the pillar, and mutants that rank the nearest card first, zero the
   rim light, freeze the flames' flicker or ignore the figures' capsule
