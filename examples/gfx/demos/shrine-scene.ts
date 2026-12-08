@@ -213,6 +213,7 @@ const RIM_COLOR = vec3<f32>(1.0, 0.5, 0.22);
 const FILL_DIR = vec3<f32>(-0.55, 0.3, -0.78);
 const FILL_COLOR = vec3<f32>(0.07, 0.055, 0.05);
 const SKY = vec3<f32>(0.09, 0.11, 0.25);
+const VALLEY = vec3<f32>(0.035, 0.045, 0.09);
 fn flicker(k: f32) -> f32 { let t = flickerTime(); return 0.82 + 0.1 * sin(t * 11.0 + k * 2.1) + 0.08 * sin(t * 23.0 + k * 5.3); }
 fn lantern() -> vec3<f32> {
   let h = hero();
@@ -233,7 +234,14 @@ fn dusk(ndc: vec2<f32>) -> vec3<f32> {
   var c = mix(vec3<f32>(0.05, 0.05, 0.12), vec3<f32>(0.2, 0.12, 0.2), smoothstep(0.0, 0.6, y));
   c = mix(c, vec3<f32>(0.55, 0.24, 0.18), smoothstep(0.5, 0.9, y));
   c = mix(c, vec3<f32>(0.9, 0.5, 0.24), smoothstep(0.82, 1.1, y) * (0.7 + 0.3 * sin(ndc.x * 1.7 + 0.8)));
-  return c;
+  // Two far ridges against the afterglow, the nearer darker, with mist pooled at their feet.
+  let far = 0.97 + 0.025 * sin(ndc.x * 4.1 + 1.3) + 0.02 * sin(ndc.x * 11.0);
+  let near = 0.93 + 0.03 * sin(ndc.x * 2.7 - 0.4) + 0.015 * sin(ndc.x * 17.0 + 2.0);
+  c = mix(c, vec3<f32>(0.24, 0.15, 0.2), smoothstep(far + 0.004, far - 0.004, y) * 0.8);
+  c = mix(c, vec3<f32>(0.1, 0.08, 0.14), smoothstep(near + 0.004, near - 0.004, y));
+  c = mix(c, vec3<f32>(0.26, 0.24, 0.32), exp(-pow((y - near + 0.06) * 18.0, 2.0)) * 0.5);
+  // Below the ridges the valley falls into cool dark.
+  return mix(c, VALLEY, smoothstep(0.7, 0.2, y));
 }
 fn tone(x: vec3<f32>) -> vec3<f32> { let y = x * 0.95; return clamp((y * (2.51 * y + 0.03)) / (y * (2.43 * y + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0)); }
 `
@@ -388,7 +396,22 @@ fn albedo(p: vec3<f32>, n: vec3<f32>, m: f32, pw: f32) -> vec4<f32> {
   }
   if (m == 4.0) { c = vec3<f32>(0.3, 0.17, 0.07); }
   if (m == 5.0) { c = vec3<f32>(0.08, 0.03, 0.02); emit = 1.0; }
-  if (m == 6.0) { let bed = strata(p); c = mix(vec3<f32>(0.17, 0.13, 0.14), vec3<f32>(0.3, 0.22, 0.19), hash(vec2<f32>(floor(bed), 9.0))) * (0.8 + 0.3 * vnoise(vec2<f32>(p.x - p.z, p.y) * vec2<f32>(1.5, 6.0))); }
+  if (m == 6.0) {
+    let bed = strata(p);
+    c = mix(vec3<f32>(0.12, 0.115, 0.12), vec3<f32>(0.3, 0.27, 0.23), hash(vec2<f32>(floor(bed), 9.0))) * (0.8 + 0.3 * vnoise(vec2<f32>(p.x - p.z, p.y) * vec2<f32>(1.5, 6.0)));
+    // The face darkens below the lip, and its top edge is a paler, weathered band.
+    c *= mix(0.4, 1.0, exp(p.y * 0.4));
+    c = mix(c, vec3<f32>(0.46, 0.42, 0.36), smoothstep(-0.4, -0.06, p.y) * 0.6);
+    // Moss along the lip, and strands of it hanging down the face.
+    let s = dot(p.xz, vec2<f32>(n.z, -n.x));
+    let cell = floor(s * 2.6);
+    let len = 0.3 + 2.4 * hash(vec2<f32>(cell, 13.0)) * hash(vec2<f32>(cell, 17.0));
+    let x = fract(s * 2.6 + 0.1 * sin(p.y * 3.0 + cell)) - 0.5;
+    let w = 0.24 * smoothstep(-len, -0.2 * len, p.y);
+    let strand = (1.0 - smoothstep(w - pw * 2.2, w + pw * 2.2, abs(x))) * step(0.3, hash(vec2<f32>(cell, 7.0)));
+    let fringe = smoothstep(-0.3 - 0.25 * vnoise(vec2<f32>(s * 4.0, 2.0)), -0.08, p.y);
+    c = mix(c, vec3<f32>(0.08, 0.13, 0.05) * (0.8 + 0.4 * vnoise(vec2<f32>(s, p.y) * 9.0)), max(strand, fringe) * 0.9);
+  }
   if (m == 7.0) { c = vec3<f32>(0.16, 0.14, 0.15); }
   c *= mix(0.55, 1.0, groove);
   // Moss on what faces up, thickest in low, sheltered ground; vines on the masonry.
@@ -465,9 +488,12 @@ fn render(ndc: vec2<f32>, pw: f32) -> vec4<f32> {
   let p = ro + rd * h.x;
   let n = normal(p);
   var col = lightSet(p, n, h.y, rd, pw);
-  // Haze: the cliff below the lip sinks into the dusk.
-  let haze = 1.0 - exp(-max(-p.y - 0.4, 0.0) * 0.4);
-  col = mix(col, sky, haze);
+  // Haze: the cliff below the lip sinks into the cool dark of the valley, through
+  // a slow bank of mist a couple of metres down.
+  let haze = 1.0 - exp(-max(-p.y - 0.4, 0.0) * 0.35);
+  col = mix(col, VALLEY, haze);
+  let bank = exp(-pow(p.y + 2.3 + 0.9 * vnoise(vec2<f32>((p.x - p.z) * 0.3 + flickerTime() * 0.05, 1.0)), 2.0) * 1.4);
+  col = mix(col, vec3<f32>(0.2, 0.22, 0.31), bank * 0.6);
   return vec4<f32>(pow(tone(col), vec3<f32>(1.0 / 2.2)), depthOf(p));
 }
 `
