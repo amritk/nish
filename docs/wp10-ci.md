@@ -376,6 +376,21 @@ minute and retries twice. Every Homebrew install goes through
 `.github/actions/brew-install`, which keeps the bottles in the cache the same
 way.
 
+The interop server image (`tests/interop/server.dockerfile`) installs LLVM
+inside `docker build`, where `.github/actions/apt-install` does not run, and
+points both of its sources at that list plus mirrors.ocf.berkeley.edu and
+mirrors.mit.edu. On runs 47782466528 and 48004098618 its `apt-get update`
+timed out on mirrors.edge.kernel.org, got the InRelease files from
+archive.ubuntu.com, and then printed nothing until the build step's 10
+minutes ran out: the 30 s idle timeout in `$APT_OPTS` did not end it. So each
+of its `apt-get` calls runs under `timeout -k 5 60`; the update and the
+download are tried three times, each retry with the list rotated to start
+past the host of apt's last `Get:` line, and the install that follows reads
+no network. The worst case, every call cut, is 3 × 65 + 3 × 65 + 65 = 455 s;
+the rest of the build took 118 s of passing run 47960117174's 143 s step, so
+that is about 573 s of the step's 600, little margin. A build that no mirror
+serves still fails.
+
 Three jobs took longer than 15 minutes unsplit, so each is split:
 
 - **`test`**, nine ways. `node tests/run.js --shard <i>/<n>` splits the suite.
