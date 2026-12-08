@@ -50325,7 +50325,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // build step, as the dockerfile's comment says.
   const aptBuildRestSeconds = 118
   const aptStepGuards = (dockerText, workflowText) => {
-    const failed = new Set()
+    const failed = []
     const runs = []
     let open = null
     for (const line of dockerText.split("\n")) {
@@ -50373,10 +50373,10 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       runs.filter((r) => r.includes(boundedDef)).length !== 1 ||
       !/ bounded "\$@" /.test(retriedDef)
     ) {
-      failed.add("every apt-get runs through bounded")
+      failed.push("every apt-get runs through bounded")
     }
     if (bounded === null) {
-      failed.add("bounded runs apt-get under timeout -k K T")
+      failed.push("bounded runs apt-get under timeout -k K T")
     }
     const attempts = /^retried\(\) \{ for attempt in ((?:\d+ )*\d+); do /.exec(retriedDef)
     if (
@@ -50385,13 +50385,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       !/ && return 0; /.test(retriedDef) ||
       !/ done; .* return 1; \}$/.test(retriedDef)
     ) {
-      failed.add("retried tries a fixed number of times, then fails")
+      failed.push("retried tries a fixed number of times, then fails")
     }
     // The step's own commands, with the three helpers' definitions taken out.
     // The sum below counts only a call that is a whole command of the chain,
     // so a call anywhere else (in a loop, a group, another helper) leaves it
     // unproved: bounded once inside retried, and no other.
-    const outside = ["bounded", "write_list", "retried"].reduce((text, name) => text.replace(definition(name), ""), run)
+    const outside = [boundedDef, definition("write_list"), retriedDef].reduce((text, def) => text.replace(def, ""), run)
     const calls = outside
       .replace(/^RUN /, "")
       .split(" && ")
@@ -50402,7 +50402,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       [...run.matchAll(callTokens)].length === calls.length + 1 && [...retriedDef.matchAll(callTokens)].length === 1
     const updates = calls.filter((c) => / update$/.test(c))
     if (updates.length === 0 || !updates.every((c) => /^retried (.* )?-o APT::Update::Error-Mode=any update$/.test(c))) {
-      failed.add("the update keeps APT::Update::Error-Mode=any")
+      failed.push("the update keeps APT::Update::Error-Mode=any")
     }
     const installs = calls.filter((c) => / install /.test(c))
     const download = installs.findIndex((c) => /^retried install .* --download-only /.test(c))
@@ -50412,7 +50412,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       !/^bounded install .* --no-download /.test(installs[1]) ||
       installs[0].replace(" --download-only ", " ") !== installs[1].replace(/^bounded/, "retried").replace(" --no-download ", " ")
     ) {
-      failed.add("the install after the download runs with --no-download")
+      failed.push("the install after the download runs with --no-download")
     }
     // Every call cut: retried costs its attempts, each T + K, and a bare
     // bounded call one cut.
@@ -50420,8 +50420,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     const tries = attempts === null ? Infinity : attempts[1].split(" ").length
     const terms = calls.map((c) => (c.startsWith("retried ") ? `${tries} x ${cut}` : `${cut}`))
     const worst = calls.reduce((sum, c) => sum + (c.startsWith("retried ") ? tries * cut : cut), 0)
-    const buildJob = ciJob(workflowText, "build")
-    const buildStep = /^ {6}- name: Build tests\/interop\/server\.dockerfile\n((?: {8}.*\n?)*)/m.exec(buildJob)?.[1] ?? ""
+    const buildStep =
+      stepsOf(ciJob(workflowText, "build")).find((s) => s.startsWith("name: Build tests/interop/server.dockerfile\n")) ?? ""
     const minutes = /^ {8}timeout-minutes: (\d+)$/m.exec(buildStep)
     const limit = minutes === null ? 0 : Number(minutes[1]) * 60
     if (
@@ -50429,7 +50429,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       !/^ {8}run: docker build -f tests\/interop\/server\.dockerfile /m.test(buildStep) ||
       !(worst + aptBuildRestSeconds < limit)
     ) {
-      failed.add("the worst case fits the build step's limit")
+      failed.push("the worst case fits the build step's limit")
     }
     const comment = dockerText
       .split("\n")
@@ -50444,9 +50444,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       Number(stated[3]) !== worst + aptBuildRestSeconds ||
       Number(stated[4]) !== limit
     ) {
-      failed.add("the comment states the computed worst case")
+      failed.push("the comment states the computed worst case")
     }
-    return { failed: [...failed], worst, limit, terms }
+    return { failed, worst, limit, terms }
   }
   const aptGuards = aptStepGuards(dockerfile, interopYml)
   // One mutant per guard, each an edit of the real text that removes only
