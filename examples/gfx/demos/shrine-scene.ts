@@ -742,3 +742,182 @@ export const shrineSize = (width: i32, height: i32): void => {
   CAM[7] = toF64(width)
   CAM[8] = toF64(height)
 }
+
+/**
+ * Stands the wanderer for a picture: 0 idle in the court, 1 behind the
+ * pillar at the front right, 2 mid-dash, 3 by the west brazier with golems
+ * near, 4 in front of the same pillar as 1; any other number does nothing.
+ *
+ * @param view the pose
+ */
+export const shrineView = (view: i32): void => {
+  if (view < 0 || view > 4) {
+    return
+  }
+  shrineReset()
+  const xs = [-2.2, 3.2, -1.0, -4.9, 1.8]
+  const zs = [-2.6, -3.8, -1.4, -3.6, -5.2]
+  HERO[0] = xs[view]
+  HERO[1] = zs[view]
+  if (view === 2) {
+    HERO[3] = DASH_TIME * 0.9
+    HERO[4] = DASH_COOLDOWN + DASH_TIME
+  }
+  if (view === 3) {
+    HERO[2] = Math.PI * 1.1
+  }
+}
+
+/** Pushes the wanderer out of the pillars, braziers and altar, and keeps them inside the walls. */
+const collide = (): void => {
+  for (let k: i32 = 0; k < 10; k++) {
+    const cx: f64 = k < 6 ? PILLARS[k * 2] : BRAZIERS[(k - 6) * 2]
+    const cz: f64 = k < 6 ? PILLARS[k * 2 + 1] : BRAZIERS[(k - 6) * 2 + 1]
+    const dx: f64 = HERO[0] - cx
+    const dz: f64 = HERO[1] - cz
+    const d: f64 = Math.sqrt(dx * dx + dz * dz)
+    const r: f64 = 0.42 + BODY
+    if (d < r && d > 1e-6) {
+      HERO[0] = cx + (dx / d) * r
+      HERO[1] = cz + (dz / d) * r
+    }
+  }
+  const ax: f64 = HERO[0] - DAIS_X
+  const az: f64 = HERO[1] - DAIS_Z
+  const reach: f64 = 0.55 + BODY
+  if (Math.abs(ax) < reach && Math.abs(az) < reach) {
+    if (Math.abs(ax) > Math.abs(az)) {
+      HERO[0] = DAIS_X + (ax < 0.0 ? -reach : reach)
+    } else {
+      HERO[1] = DAIS_Z + (az < 0.0 ? -reach : reach)
+    }
+  }
+  HERO[0] = clamp(HERO[0], -7.4, 7.75 - BODY)
+  HERO[1] = clamp(HERO[1], -7.4, 7.75 - BODY)
+}
+
+/** The cursor's ground point less the camera's target, into CAM[4] and CAM[5]; 0 with no cursor yet. */
+const cursorGround = (): void => {
+  if (CAM[9] < 0.0 || CAM[7] <= 0.0 || CAM[8] <= 0.0) {
+    CAM[4] = 0.0
+    CAM[5] = 0.0
+    return
+  }
+  const nx: f64 = (2.0 * CAM[9]) / CAM[7] - 1.0
+  const ny: f64 = 1.0 - (2.0 * CAM[10]) / CAM[8]
+  const a: f64 = nx * ORTHO_HALF * (CAM[7] / CAM[8])
+  const b: f64 = ny * ORTHO_HALF
+  const ox: f64 = AXES[3] * a + AXES[6] * b
+  const oy: f64 = AXES[7] * b + 0.65
+  const oz: f64 = AXES[5] * a + AXES[8] * b
+  CAM[4] = ox - (AXES[0] * oy) / AXES[1]
+  CAM[5] = oz - (AXES[2] * oy) / AXES[1]
+}
+
+/**
+ * Reads a step's input: WASD or the arrows walk, relative to the screen;
+ * Space dashes; a left click walks to the ground under the cursor; the
+ * cursor leads the camera.
+ *
+ * @param input the step's input
+ */
+export const shrineInput = (input: GfxInput): void => {
+  if (input.width > 0 && input.height > 0) {
+    CAM[7] = toF64(input.width)
+    CAM[8] = toF64(input.height)
+  }
+  const events = input.step.events
+  for (let i: i32 = 0; i < events.length; i++) {
+    const e = events[i]
+    if (
+      e.type === EVENT_KEY &&
+      e.action === ACTION_PRESS &&
+      (e.key === KEY_SPACE || (e.key === KEY_CHAR && e.code === 32))
+    ) {
+      HERO[9] = 1.0
+    }
+    if (e.type === EVENT_MOUSE) {
+      CAM[9] = toF64(input.mouseX)
+      CAM[10] = toF64(input.mouseY)
+      if (e.button === MOUSE_LEFT && e.action === ACTION_PRESS) {
+        cursorGround()
+        HERO[5] = clamp(HERO[0] + CAM[0] + CAM[4], -7.4, 7.4)
+        HERO[6] = clamp(HERO[1] + CAM[1] + CAM[5], -7.4, 7.4)
+        HERO[7] = 1.0
+      }
+    }
+  }
+  const key = (special: i32, code: i32, upper: i32): f64 =>
+    input.isDown(special, 0) || input.isDown(KEY_CHAR, code) || input.isDown(KEY_CHAR, upper) ? 1.0 : 0.0
+  HERO[10] = key(KEY_RIGHT, 100, 68) - key(KEY_LEFT, 97, 65)
+  HERO[11] = key(KEY_UP, 119, 87) - key(KEY_DOWN, 115, 83)
+}
+
+/** Moves the wanderer `step` metres along heading `h`, and returns how far they really went. */
+const move = (h: f64, step: f64): f64 => {
+  const x: f64 = HERO[0]
+  const z: f64 = HERO[1]
+  HERO[0] = x + Math.cos(h) * step
+  HERO[1] = z + Math.sin(h) * step
+  collide()
+  const dx: f64 = HERO[0] - x
+  const dz: f64 = HERO[1] - z
+  return Math.sqrt(dx * dx + dz * dz)
+}
+
+/**
+ * Advances the wanderer and the camera's lead by `dt` seconds.
+ *
+ * @param dt the step's length in seconds
+ */
+export const shrineStep = (dt: f64): void => {
+  if (HERO[9] !== 0.0 && HERO[4] <= 0.0) {
+    HERO[3] = DASH_TIME
+    HERO[4] = DASH_COOLDOWN + DASH_TIME
+    HERO[7] = 0.0
+  }
+  HERO[9] = 0.0
+  HERO[4] = Math.max(HERO[4] - dt, 0.0)
+  HERO[8] = 0.0
+  if (HERO[3] > 0.0) {
+    HERO[13] += move(HERO[2], DASH_SPEED * Math.min(dt, HERO[3]))
+    HERO[3] = Math.max(HERO[3] - dt, 0.0)
+  } else {
+    const flat: f64 = Math.sqrt(AXES[0] * AXES[0] + AXES[2] * AXES[2])
+    let dx: f64 = AXES[3] * HERO[10] + (AXES[0] / flat) * HERO[11]
+    let dz: f64 = AXES[5] * HERO[10] + (AXES[2] / flat) * HERO[11]
+    let far: f64 = WALK_SPEED * dt
+    if (dx !== 0.0 || dz !== 0.0) {
+      HERO[7] = 0.0
+    } else if (HERO[7] !== 0.0) {
+      dx = HERO[5] - HERO[0]
+      dz = HERO[6] - HERO[1]
+      const left: f64 = Math.sqrt(dx * dx + dz * dz)
+      far = Math.min(far, left)
+      if (left < ARRIVE) {
+        HERO[7] = 0.0
+        dx = 0.0
+        dz = 0.0
+      }
+    }
+    if (dx !== 0.0 || dz !== 0.0) {
+      HERO[2] = Math.atan2(dz, dx)
+      HERO[8] = 1.0
+      HERO[12] += move(HERO[2], far)
+    }
+  }
+  // The lead: a critically damped spring toward the cursor's offset, at most LEAD long.
+  cursorGround()
+  let tx: f64 = CAM[4] * 0.5
+  let tz: f64 = CAM[5] * 0.5
+  const tl: f64 = Math.sqrt(tx * tx + tz * tz)
+  if (tl > LEAD) {
+    tx = (tx / tl) * LEAD
+    tz = (tz / tl) * LEAD
+  }
+  const w: f64 = LEAD_OMEGA
+  CAM[2] += (w * w * (tx - CAM[0]) - 2.0 * w * CAM[2]) * dt
+  CAM[3] += (w * w * (tz - CAM[1]) - 2.0 * w * CAM[3]) * dt
+  CAM[0] += CAM[2] * dt
+  CAM[1] += CAM[3] * dt
+}
