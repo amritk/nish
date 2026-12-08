@@ -2455,6 +2455,10 @@ class TemporalReader {
   second: i32
   /** The nanoseconds past `second`. */
   fraction: i32
+  /** Where the time zone annotation's name starts, if one was read. */
+  zoneStart: i32
+  /** Where the time zone annotation's name ends, or 0 where none was read: a name follows its `[`. */
+  zoneEnd: i32
   /** Whether the text has parsed so far. */
   ok: boolean
   /** Whether a date was read. */
@@ -2465,10 +2469,6 @@ class TemporalReader {
   utc: boolean
   /** Whether a numeric offset was read. */
   hasOffset: boolean
-  /** Where the time zone annotation's name starts, if one was read. */
-  zoneStart: i32
-  /** Where the time zone annotation's name ends, or 0 where none was read: a name follows its `[`. */
-  zoneEnd: i32
   /** Whether the string's calendar, if it names one, is `iso8601`. */
   isoCalendar: boolean
 
