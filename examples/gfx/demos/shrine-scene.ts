@@ -109,6 +109,7 @@ const COMMON = `
 const PI = 3.14159265;
 const NEAR = 15.0;
 const RANGE = 30.0;
+const COUNT = 15;
 const PILLAR = array<vec2<f32>, 6>(vec2<f32>(-4.5,-1.5), vec2<f32>(-4.5,2.5), vec2<f32>(-1.5,4.8), vec2<f32>(2.5,-4.5), vec2<f32>(4.8,-1.0), vec2<f32>(-1.0,-4.8));
 const BRAZIER = array<vec2<f32>, 4>(vec2<f32>(-6.2,-2.5), vec2<f32>(-2.5,-6.2), vec2<f32>(2.6,6.9), vec2<f32>(6.9,2.6));
 const DAIS = vec2<f32>(5.2, 5.2);
@@ -613,7 +614,7 @@ fn shade(base: vec3<f32>, wp: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f3
 const GRADE = `
 @fragment fn fs(v: Full) -> @location(0) vec4<f32> {
   let c = textureLoad(t1, vec2<i32>(v.p.xy), 0);
-  let uv = v.p.xy / g[0].zw;
+  let uv = v.p.xy / u[0].zw;
   let r = length((uv - 0.5) * vec2<f32>(1.0, 0.75));
   let vig = 1.0 - 0.38 * smoothstep(0.35, 0.85, r);
   let lum = dot(c.rgb, vec3<f32>(0.3, 0.55, 0.15));
@@ -621,3 +622,123 @@ const GRADE = `
   return vec4<f32>(c.rgb * vig + lift, c.a);
 }
 `
+
+// The uniforms every pass but the ranking reads: rows 0 and 1 project, row 2
+// gives depth, row 3 carries the time, the wanderer and the dash.
+const UNIFORM_HEAD = `
+@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
+`
+// The texture the copy, the cards and the grade read.
+const TEXTURE_HEAD = `
+@group(0) @binding(1) var t1: texture_2d<f32>;
+`
+// The ranking's view of the uniforms and the order it writes, back to front.
+const RANK_HEAD = `
+@group(0) @binding(8) var<uniform> u: array<vec4<f32>, 4>;
+@group(0) @binding(0) var<storage, read_write> order: array<u32>;
+`
+// The cards' view of that order.
+const ORDER_HEAD = `
+@group(0) @binding(6) var<storage, read> order: array<u32>;
+`
+// The fullscreen triangle, with the pixel's place in device coordinates.
+const FULLSCREEN = `
+struct Full { @builtin(position) p: vec4<f32>, @location(0) ndc: vec2<f32> }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Full {
+  let x = f32((i << 1u) & 2u); let y = f32(i & 2u);
+  var o: Full;
+  o.p = vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
+  o.ndc = o.p.xy;
+  return o;
+}
+`
+
+// The shader, target, storage and compute ids: set, copy, cards, grade, the
+// copy's target, the order, the ranking.
+const IDS = new Int32Array(7)
+// The wanderer: 0 x, 1 z, 2 heading, 3 dash time left, 4 cooldown, 5 6 the
+// click target, 7 whether one is set, 8 whether walking, 9 a dash asked for,
+// 10 11 the walk keys' axes, 12 metres walked, 13 metres dashed.
+const HERO = new Float64Array(14)
+// The camera: 0 1 the lead, 2 3 its velocity, 4 5 the cursor's ground offset,
+// 6 the clock, 7 8 the window's size, 9 the cursor's last x, 10 its y.
+const CAM = new Float64Array(11)
+// The uniforms, as the shaders read them.
+const UNIFORMS = new Float64Array(16)
+// The camera's axes: 0..2 forward, 3..5 right, 6..8 up.
+const AXES = new Float64Array(9)
+
+const clamp = (x: f64, lo: f64, hi: f64): f64 => Math.min(Math.max(x, lo), hi)
+
+/** Fills AXES from the fixed pitch and yaw. */
+const axes = (): void => {
+  const cp: f64 = Math.cos(PITCH)
+  const fx: f64 = Math.sin(YAW) * cp
+  const fy: f64 = -Math.sin(PITCH)
+  const fz: f64 = Math.cos(YAW) * cp
+  const flat: f64 = Math.sqrt(fx * fx + fz * fz)
+  const rx: f64 = fz / flat
+  const rz: f64 = -fx / flat
+  AXES[0] = fx
+  AXES[1] = fy
+  AXES[2] = fz
+  AXES[3] = rx
+  AXES[4] = 0.0
+  AXES[5] = rz
+  AXES[6] = fy * rz
+  AXES[7] = fz * rx - fx * rz
+  AXES[8] = -fy * rx
+}
+
+/** Compiles `wgsl` as a shader drawing into the scene's format and returns its id. */
+const build = (wgsl: string): i32 => gfxShader(wgsl, GFX_FORMAT_SCENE)
+
+/**
+ * Makes the shrine's four shaders, the ranking's compute shader, the storage
+ * it ranks into and the target the cards test against, and stands the
+ * wanderer at the court's front; call it from the app's setup. The WGSL is
+ * joined here, so this allocates; nothing after it does.
+ *
+ * @returns how many bytes of WGSL the five shaders hold
+ */
+export const shrineSetup = (): i32 => {
+  axes()
+  const set: string = UNIFORM_HEAD + FULLSCREEN + COMMON + LIGHT + SET + SET_MAIN
+  const copy: string = TEXTURE_HEAD + FULLSCREEN + COPY
+  const cards: string = UNIFORM_HEAD + TEXTURE_HEAD + ORDER_HEAD + COMMON + LIGHT + CARDS
+  const ranks: string = RANK_HEAD + COMMON + RANK
+  const grade: string = UNIFORM_HEAD + TEXTURE_HEAD + FULLSCREEN + GRADE
+  IDS[0] = build(set)
+  IDS[1] = build(copy)
+  IDS[2] = gfxShaderBlend(cards, GFX_FORMAT_SCENE, GFX_BLEND_ALPHA)
+  IDS[3] = build(grade)
+  IDS[4] = gfxTargetScaled(1, GFX_FORMAT_SCENE)
+  IDS[5] = gfxStorage(SHRINE_CARDS * 4)
+  IDS[6] = gfxCompute(ranks, "rank")
+  shrineReset()
+  return toI32(
+    toF64(set.length) + toF64(copy.length) + toF64(cards.length) + toF64(ranks.length) + toF64(grade.length)
+  )
+}
+
+/** Puts the wanderer back at the court's front, facing the dais, with the camera centred. */
+export const shrineReset = (): void => {
+  HERO.fill(0.0)
+  CAM.fill(0.0)
+  HERO[0] = -2.2
+  HERO[1] = -2.6
+  HERO[2] = Math.PI * 0.25
+  CAM[7] = 960.0
+  CAM[8] = 540.0
+}
+
+/**
+ * The window's size, for a click before the input has reported one.
+ *
+ * @param width the window's width in pixels
+ * @param height its height
+ */
+export const shrineSize = (width: i32, height: i32): void => {
+  CAM[7] = toF64(width)
+  CAM[8] = toF64(height)
+}
