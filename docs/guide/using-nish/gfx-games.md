@@ -824,6 +824,43 @@ As in the other demos, every number a frame reads lives in
 hooks therefore hold no arena bytes at their end, and a frame leaves none
 behind.
 
+### A cliff shrine
+
+`examples/gfx/demos/shrine.ts` is a small action game seen from above at an
+angle: a wanderer in an overgrown shrine on a cliff at dusk, with stone
+golems, four braziers and an altar flame. One raymarched fragment shader
+draws the set (the court, its terraces and broken pillars, the stepped dais,
+the cliff falling away) and writes each pixel's depth into alpha. Fifteen
+billboard cards stand on it: the wanderer, three ghosts trailing a dash, six
+golems and five flames. Each card's art is a signed-distance shape in its
+fragment shader, so there is no image asset. A compute shader ranks the
+cards back to front on the GPU each frame, and all fifteen are one instanced
+draw that reads that order. Each card is depth tested against the set's
+alpha, so a pillar in front hides the wanderer behind it.
+
+WASD or the arrows walk, a click walks to the ground point under the cursor, and Space
+dashes along the heading. The camera follows the wanderer on a spring and
+leads toward the cursor, up to three units ahead.
+
+Beside the harness's flags it takes `--view N`, which poses the wanderer
+for a picture (0 to 4: idle in the court, behind a pillar, mid-dash, by a
+brazier with golems near, in front of the pillar), `--scale S` (0.25 to 1)
+and `--grid`; a value that is missing, not a number or out of range exits 2. `--drive`
+plays a scripted round of walking, a dash and a click, and `--held` prints
+the most arena bytes each hook holds, how far the wanderer walked and
+dashed, how far the click walk landed from the click, the camera's longest
+lead and the bytes of WGSL the shaders hold. It uses no style chain.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/shrine.ts --link shrine
+./shrine --windowed --hud
+./shrine --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid --view 1
+```
+
+Every number a frame reads lives in `examples/gfx/demos/shrine-scene.ts`'s
+typed arrays, and the cards' positions are worked out in the shaders from
+the uniforms, so the step and scene hooks hold no arena bytes at their end.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
