@@ -222,8 +222,10 @@ for (const { name, threads } of DEMOS) {
   // frames inside the 400 ms deadline, still drawing. The deadline only ends
   // the wait on a page that stopped drawing. Shrine's frame marches an SDF
   // arena with soft shadows at every pixel: in SwiftShader here its 120 frames
-  // took 136 s, 30 of them at 960 by 540 before the scale controller's first
-  // drop took 95, so a frame may take 1200.
+  // take 69.5 s, about 20 of them compiling the set, and the deadline of
+  // 20 + 120 x 1.2 = 164 s is 2.4 times that. With the set's edge samples
+  // written as four inlined marches, they took 205 s here and the
+  // ubuntu runner drew 12 of them in the 164 s, so a frame may take 1200.
   const answer = await readCanvas({
     dir,
     page: "gfx",

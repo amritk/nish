@@ -498,17 +498,39 @@ fn render(ndc: vec2<f32>, pw: f32) -> vec4<f32> {
 }
 `
 
-/** The set's fragment entry: a sample a pixel, three more on a rotated grid where an edge runs. */
+/**
+ * The set's fragment entry: a sample a pixel, three more on a rotated grid
+ * where an edge runs. The four samples share one call of render, in a loop:
+ * written as four calls, the set's whole march is inlined four times, and
+ * SwiftShader, the software adapter CI's Chromium draws on, took about four
+ * times as long a pixel for it. The edge test reads its derivatives in the
+ * loop's first pass, before any pixel can break out, so the uniformity
+ * diagnostic is turned off for this entry alone. A view drawn fewer than
+ * AA_ROWS rows tall is one the dynamic resolution shrank to keep up, and its
+ * edges take the one sample: four would cost what the shrinking saved.
+ */
 const SET_MAIN: string = `
+const SAMPLE = array<vec2<f32>, 4>(vec2<f32>(0.0, 0.0), vec2<f32>(0.375, 0.125), vec2<f32>(-0.125, 0.375), vec2<f32>(-0.375, -0.125));
+const AA_ROWS = 400.0;
+@diagnostic(off, derivative_uniformity)
 @fragment fn fs(v: Full) -> @location(0) vec4<f32> {
   let px = fwidth(v.ndc);
   let pw = px.y / length(u[1].xyz);
-  var c = render(v.ndc, pw);
-  let edge = fwidth(c.a) * RANGE + dot(fwidth(c.rgb), vec3<f32>(1.0));
-  if (edge > 0.3) {
-    let s = render(v.ndc + px * vec2<f32>(0.375, 0.125), pw) + render(v.ndc + px * vec2<f32>(-0.125, 0.375), pw) + render(v.ndc + px * vec2<f32>(-0.375, -0.125), pw);
-    c = vec4<f32>((c.rgb + s.rgb) * 0.25, c.a);
+  let rows = 2.0 / px.y;
+  var c = vec4<f32>(0.0);
+  var sum = vec3<f32>(0.0);
+  var n = 0;
+  for (var k = 0; k < 4; k++) {
+    let s = render(v.ndc + px * SAMPLE[k], pw);
+    if (k == 0) {
+      c = s;
+      let edge = fwidth(c.a) * RANGE + dot(fwidth(c.rgb), vec3<f32>(1.0));
+      if (edge <= 0.3 || rows < AA_ROWS) { break; }
+    }
+    sum += s.rgb;
+    n++;
   }
+  if (n == 4) { c = vec4<f32>(sum * 0.25, c.a); }
   return c;
 }
 `
