@@ -951,7 +951,7 @@ run), which a mutant raising the cap to 4.5 must fail ("gfx:
 examples/gfx/demos/shrine.ts with the lead's cap raised to 4.5 leads the
 camera by more than 3 units toward the cursor in the window's corner (--held
 leadFar)", 4.440 in the recorded run). Its shaders' size by "gfx: examples/gfx/demos/shrine.ts's shaders total
-at most 65536 bytes of WGSL (--held wgslBytes)" (45851 in the recorded run).
+at most 65536 bytes of WGSL (--held wgslBytes)" (46127 in the recorded run).
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:

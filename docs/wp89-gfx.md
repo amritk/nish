@@ -1990,7 +1990,7 @@ turns on dynamic resolution down to a quarter.
   WGSL; with mutants for a second sprite batch, a string list in the step or
   the scene hook, a storage made in the scene hook, the lead dropped and its cap raised to 4.5.
 
-**The figures.** A run on Linux under lavapipe printed `wgslBytes` 45851,
+**The figures.** A run on Linux under lavapipe printed `wgslBytes` 46127,
 `clickError` 0.0366, `leadMost` 1.417 and `leadFar` 2.970. The gallery build printed the
 page's module at 128,296 B, 53,670 B gzipped. Its bench is
 `bench/gfx-shrine`.
