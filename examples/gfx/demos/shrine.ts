@@ -58,7 +58,6 @@ import {
 } from "./shrine-run.ts"
 import { shrineReset, shrineSize, shrineView } from "./shrine-scene.ts"
 
-
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
 const COLUMNS: i32 = 16
