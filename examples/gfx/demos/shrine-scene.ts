@@ -34,7 +34,7 @@
 // Every number the frame reads lives in this module's typed arrays, so a
 // step and a frame allocate nothing.
 // smoke: skip the module has no main; shrine.ts links it, and tests/gfx.js runs that
-import type { GfxInput } from "nish/gfx/input"
+import { GfxInput } from "nish/gfx/input"
 import {
   GFX_BLEND_ALPHA,
   GFX_FORMAT_SCENE,
@@ -80,6 +80,7 @@ const YAW: f64 = 0.7853981633974483
 const DIST: f64 = 30.0
 /** Half the view's height in world units. */
 const ORTHO_HALF: f64 = 5.6
+const ORTHO_HALF_INV: f64 = 1.0 / ORTHO_HALF
 /** How far the camera leads toward the cursor at most. */
 const LEAD: f64 = 3.0
 /** The lead spring's angular frequency, per second. */
@@ -98,14 +99,14 @@ const ARRIVE: f64 = 0.06
 
 // The court's layout, shared by the TS step (collision) and the WGSL (the
 // set, the figures' feet). Pillars are x, z pairs; the last is the broken one.
-const PILLARS = new Float64Array([-4.5, -1.5, -4.5, 2.5, -1.5, 4.8, 2.5, -4.5, 4.8, -1.0, -1.0, -4.8])
-const BRAZIERS = new Float64Array([-6.2, -2.5, -2.5, -6.2, 2.6, 6.9, 6.9, 2.6])
+const PILLARS: readonly f64[] = [-4.5, -1.5, -4.5, 2.5, -1.5, 4.8, 2.5, -4.5, 4.8, -1.0, -1.0, -4.8]
+const BRAZIERS: readonly f64[] = [-6.2, -2.5, -2.5, -6.2, 2.6, 6.9, 6.9, 2.6]
 /** The dais's centre; its tiers step up toward the back corner. */
 const DAIS_X: f64 = 5.2
 const DAIS_Z: f64 = 5.2
 
 /** The world's shared WGSL: the layout, the hash, the distance helpers, the figures' paths. */
-const COMMON = `
+const COMMON: string = `
 const PI = 3.14159265;
 const NEAR = 15.0;
 const RANGE = 30.0;
@@ -183,7 +184,7 @@ fn rightAxis() -> vec3<f32> { return normalize(u[0].xyz); }
 `
 
 /** The light the set and the cards share: the key, rim and fill, the flames, the lantern, the tone curve. */
-const LIGHT = `
+const LIGHT: string = `
 const RIM = 1.6;
 fn flickerTime() -> f32 { return u[3].x; }
 // The light the scene uses everywhere: a cool key from the upper left, a warm
@@ -220,7 +221,7 @@ fn tone(x: vec3<f32>) -> vec3<f32> { let y = x * 1.1; return clamp((y * (2.51 * 
 `
 
 /** The set's WGSL: the court as a distance field, its materials and its light. */
-const SET = `
+const SET: string = `
 fn vnoise(x: vec2<f32>) -> f32 {
   let i = floor(x); let f = fract(x); let s = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), s.x), mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), s.x), s.y);
@@ -436,7 +437,7 @@ fn render(ndc: vec2<f32>, pw: f32) -> vec4<f32> {
 `
 
 /** The set's fragment entry: a sample a pixel, three more on a rotated grid where an edge runs. */
-const SET_MAIN = `
+const SET_MAIN: string = `
 @fragment fn fs(v: Full) -> @location(0) vec4<f32> {
   let px = fwidth(v.ndc);
   let pw = px.y / length(u[1].xyz);
@@ -451,7 +452,7 @@ const SET_MAIN = `
 `
 
 /** Ranks the cards back to front by their feet's depth, so they blend in order. */
-const RANK = `
+const RANK: string = `
 @compute @workgroup_size(64) fn rank(@builtin(global_invocation_id) gid: vec3<u32>) {
   let i = i32(gid.x);
   if (i >= COUNT) { return; }
@@ -466,12 +467,12 @@ const RANK = `
 `
 
 /** The fullscreen copy of the set the cards test their depth against. */
-const COPY = `
+const COPY: string = `
 @fragment fn fs(v: Full) -> @location(0) vec4<f32> { return textureLoad(t1, vec2<i32>(v.p.xy), 0); }
 `
 
 /** The cards: each a vertical billboard on its foot, drawn as rounded shapes lit like the set. */
-const CARDS = `
+const CARDS: string = `
 const MARGIN = 0.3 / RANGE;
 struct Card { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) id: u32 }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) n: u32) -> Card {
@@ -611,7 +612,7 @@ fn shade(base: vec3<f32>, wp: vec3<f32>, n: vec3<f32>, rd: vec3<f32>) -> vec3<f3
 `
 
 /** The grade: a gentle vignette and a lift of the shadows toward the dusk's violet. */
-const GRADE = `
+const GRADE: string = `
 @fragment fn fs(v: Full) -> @location(0) vec4<f32> {
   let c = textureLoad(t1, vec2<i32>(v.p.xy), 0);
   let uv = v.p.xy / u[0].zw;
@@ -625,24 +626,24 @@ const GRADE = `
 
 // The uniforms every pass but the ranking reads: rows 0 and 1 project, row 2
 // gives depth, row 3 carries the time, the wanderer and the dash.
-const UNIFORM_HEAD = `
+const UNIFORM_HEAD: string = `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
 `
 // The texture the copy, the cards and the grade read.
-const TEXTURE_HEAD = `
+const TEXTURE_HEAD: string = `
 @group(0) @binding(1) var t1: texture_2d<f32>;
 `
 // The ranking's view of the uniforms and the order it writes, back to front.
-const RANK_HEAD = `
+const RANK_HEAD: string = `
 @group(0) @binding(8) var<uniform> u: array<vec4<f32>, 4>;
 @group(0) @binding(0) var<storage, read_write> order: array<u32>;
 `
 // The cards' view of that order.
-const ORDER_HEAD = `
+const ORDER_HEAD: string = `
 @group(0) @binding(6) var<storage, read> order: array<u32>;
 `
 // The fullscreen triangle, with the pixel's place in device coordinates.
-const FULLSCREEN = `
+const FULLSCREEN: string = `
 struct Full { @builtin(position) p: vec4<f32>, @location(0) ndc: vec2<f32> }
 @vertex fn vs(@builtin(vertex_index) i: u32) -> Full {
   let x = f32((i << 1u) & 2u); let y = f32(i & 2u);
@@ -723,9 +724,14 @@ export const shrineSetup = (): i32 => {
 
 /** Puts the wanderer back at the court's front, facing the dais, with the camera centred. */
 export const shrineReset = (): void => {
-  HERO.fill(0.0)
-  CAM.fill(0.0)
+  for (let i: i32 = 0; i < 14; i++) {
+    HERO[i] = 0.0
+  }
+  for (let i: i32 = 0; i < 11; i++) {
+    CAM[i] = 0.0
+  }
   HERO[0] = -2.2
+  CAM[9] = -1.0
   HERO[1] = -2.6
   HERO[2] = Math.PI * 0.25
   CAM[7] = 960.0
@@ -755,8 +761,8 @@ export const shrineView = (view: i32): void => {
     return
   }
   shrineReset()
-  const xs = [-2.2, 3.2, -1.0, -4.9, 1.8]
-  const zs = [-2.6, -3.8, -1.4, -3.6, -5.2]
+  const xs: f64[] = [-2.2, 3.2, -1.0, -4.9, 1.8]
+  const zs: f64[] = [-2.6, -3.8, -1.4, -3.6, -5.2]
   HERO[0] = xs[view]
   HERO[1] = zs[view]
   if (view === 2) {
@@ -804,7 +810,7 @@ const cursorGround = (): void => {
     return
   }
   const nx: f64 = (2.0 * CAM[9]) / CAM[7] - 1.0
-  const ny: f64 = 1.0 - (2.0 * CAM[10]) / CAM[8]
+  const ny: f64 = -((2.0 * CAM[10]) / CAM[8]) + 1.0
   const a: f64 = nx * ORTHO_HALF * (CAM[7] / CAM[8])
   const b: f64 = ny * ORTHO_HALF
   const ox: f64 = AXES[3] * a + AXES[6] * b
@@ -813,6 +819,10 @@ const cursorGround = (): void => {
   CAM[4] = ox - (AXES[0] * oy) / AXES[1]
   CAM[5] = oz - (AXES[2] * oy) / AXES[1]
 }
+
+/** 1 while arrow `special` or letter `code` (either case) is held, else 0. */
+const held = (input: GfxInput, special: i32, code: i32): f64 =>
+  input.isDown(special, 0) || input.isDown(KEY_CHAR, code) || input.isDown(KEY_CHAR, code - 32) ? 1.0 : 0.0
 
 /**
  * Reads a step's input: WASD or the arrows walk, relative to the screen;
@@ -847,10 +857,8 @@ export const shrineInput = (input: GfxInput): void => {
       }
     }
   }
-  const key = (special: i32, code: i32, upper: i32): f64 =>
-    input.isDown(special, 0) || input.isDown(KEY_CHAR, code) || input.isDown(KEY_CHAR, upper) ? 1.0 : 0.0
-  HERO[10] = key(KEY_RIGHT, 100, 68) - key(KEY_LEFT, 97, 65)
-  HERO[11] = key(KEY_UP, 119, 87) - key(KEY_DOWN, 115, 83)
+  HERO[10] = held(input, KEY_RIGHT, 100) - held(input, KEY_LEFT, 97)
+  HERO[11] = held(input, KEY_UP, 119) - held(input, KEY_DOWN, 115)
 }
 
 /** Moves the wanderer `step` metres along heading `h`, and returns how far they really went. */
@@ -880,7 +888,8 @@ export const shrineStep = (dt: f64): void => {
   HERO[4] = Math.max(HERO[4] - dt, 0.0)
   HERO[8] = 0.0
   if (HERO[3] > 0.0) {
-    HERO[13] += move(HERO[2], DASH_SPEED * Math.min(dt, HERO[3]))
+    const moved: f64 = move(HERO[2], DASH_SPEED * Math.min(dt, HERO[3]))
+    HERO[13] += moved
     HERO[3] = Math.max(HERO[3] - dt, 0.0)
   } else {
     const flat: f64 = Math.sqrt(AXES[0] * AXES[0] + AXES[2] * AXES[2])
@@ -903,7 +912,8 @@ export const shrineStep = (dt: f64): void => {
     if (dx !== 0.0 || dz !== 0.0) {
       HERO[2] = Math.atan2(dz, dx)
       HERO[8] = 1.0
-      HERO[12] += move(HERO[2], far)
+      const moved: f64 = move(HERO[2], far)
+      HERO[12] += moved
     }
   }
   // The lead: a critically damped spring toward the cursor's offset, at most LEAD long.
@@ -920,4 +930,113 @@ export const shrineStep = (dt: f64): void => {
   CAM[3] += (w * w * (tz - CAM[1]) - 2.0 * w * CAM[3]) * dt
   CAM[0] += CAM[2] * dt
   CAM[1] += CAM[3] * dt
+}
+
+/** Fills the projection and depth rows for a target `aspect` wide and drawn at `scale`. */
+const rows = (aspect: f64, scale: f64): void => {
+  const tx: f64 = HERO[0] + CAM[0]
+  const tz: f64 = HERO[1] + CAM[1]
+  const ex: f64 = tx - DIST * AXES[0]
+  const ey: f64 = -(DIST * AXES[1]) + 0.65
+  const ez: f64 = tz - DIST * AXES[2]
+  const a: f64 = ORTHO_HALF_INV / aspect
+  const b: f64 = ORTHO_HALF_INV
+  for (let i: i32 = 0; i < 4; i++) {
+    const w: f64 = i === 3 ? 1.0 : 0.0
+    const r: f64 = i < 3 ? AXES[3 + i] : -(ex * AXES[3] + ey * AXES[4] + ez * AXES[5])
+    const up: f64 = i < 3 ? AXES[6 + i] : -(ex * AXES[6] + ey * AXES[7] + ez * AXES[8])
+    UNIFORMS[i] = scale * a * r + (scale - 1.0) * w
+    UNIFORMS[4 + i] = scale * b * up + (1.0 - scale) * w
+    UNIFORMS[8 + i] = i < 3 ? AXES[i] : -(ex * AXES[0] + ey * AXES[1] + ez * AXES[2])
+  }
+}
+
+/**
+ * Sets the frame's clock and packs the wanderer for the shaders: their place,
+ * their heading in 64ths of a turn, how much dash is left, whether they walk.
+ *
+ * @param seconds the time the frame shows
+ */
+export const shrineCamera = (seconds: f64): void => {
+  CAM[6] = seconds
+  const turn: f64 = (Math.PI * 2.0) / 64.0
+  const idx: f64 = ((Math.round(HERO[2] / turn) % 64.0) + 64.0) % 64.0
+  const packed: f64 = idx + 1.0 + Math.min(HERO[3] / DASH_TIME, 0.999)
+  UNIFORMS[12] = seconds % 600.0
+  UNIFORMS[13] = HERO[0]
+  UNIFORMS[14] = HERO[1]
+  UNIFORMS[15] = HERO[8] !== 0.0 ? -packed : packed
+}
+
+/**
+ * Records the shrine's frame: the ranking, the set into the scene, the copy
+ * and the cards over it, and the grade back into the scene.
+ */
+export const shrineDraw = (): void => {
+  rows(1.0, 1.0)
+  for (let i: i32 = 8; i < 16; i++) {
+    gfxUniform(i, UNIFORMS[i])
+  }
+  gfxDispatch(IDS[6], 1, 1, 1)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  const scale: f64 = gfxPassScale()
+  const width: f64 = Math.max(toF64(gfxPassWidth()), 1.0)
+  const height: f64 = Math.max(toF64(gfxPassHeight()), 1.0)
+  rows(width / height, scale)
+  for (let i: i32 = 0; i < 16; i++) {
+    gfxUniform(i, UNIFORMS[i])
+  }
+  gfxDraw(IDS[0], 3)
+  gfxPass(IDS[4], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  gfxBind(1, GFX_TARGET_SCENE)
+  gfxDraw(IDS[1], 3)
+  gfxStorageBind(IDS[5])
+  gfxDrawInstanced(IDS[2], 6, SHRINE_CARDS)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  gfxBind(1, IDS[4])
+  gfxUniform(2, Math.floor(width * scale))
+  gfxUniform(3, Math.floor(height * scale))
+  gfxDraw(IDS[3], 3)
+}
+
+/**
+ * The wanderer's x in the court.
+ *
+ * @returns their x
+ */
+export const shrineHeroX = (): f64 => HERO[0]
+
+/**
+ * The wanderer's z in the court.
+ *
+ * @returns their z
+ */
+export const shrineHeroZ = (): f64 => HERO[1]
+
+/**
+ * How far the wanderer has walked since setup, in metres.
+ *
+ * @returns the distance
+ */
+export const shrineWalked = (): f64 => HERO[12]
+
+/**
+ * How far the wanderer has dashed since setup, in metres.
+ *
+ * @returns the distance
+ */
+export const shrineDashed = (): f64 => HERO[13]
+
+/**
+ * How far the wanderer stands from the last ground point clicked.
+ *
+ * @returns the distance, or -1 before any click
+ */
+export const shrineClickError = (): f64 => {
+  if (HERO[5] === 0.0 && HERO[6] === 0.0) {
+    return -1.0
+  }
+  const dx: f64 = HERO[5] - HERO[0]
+  const dz: f64 = HERO[6] - HERO[1]
+  return Math.sqrt(dx * dx + dz * dz)
 }
