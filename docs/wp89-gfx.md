@@ -1985,12 +1985,13 @@ turns on dynamic resolution down to a quarter.
   at their end, one storage and one compute shader made, the wanderer
   walked under W and D with a dash step longer than a walk step, the click
   walk landing within 1 unit of the point clicked, the camera's lead more
-  than 0.5 and at most 3 units, and the shaders at most 65536 bytes of
+  than 0.5 and at most 3 units, and, with the cursor then held in the
+  window's corner, more than 2.5 and at most 3 units, and the shaders at most 65536 bytes of
   WGSL; with mutants for a second sprite batch, a string list in the step or
-  the scene hook, a storage made in the scene hook and the lead dropped.
+  the scene hook, a storage made in the scene hook, the lead dropped and its cap raised to 4.5.
 
 **The figures.** A run on Linux under lavapipe printed `wgslBytes` 45851,
-`clickError` 0.0366 and `leadMost` 1.499. The gallery build printed the
+`clickError` 0.0366, `leadMost` 1.417 and `leadFar` 2.970. The gallery build printed the
 page's module at 124,494 B, 52,174 B gzipped. Its bench is
 `bench/gfx-shrine`.
 

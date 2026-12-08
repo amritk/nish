@@ -808,7 +808,8 @@ and `--grid`; a value that is missing, not a number or out of range exits 2. `--
 plays a scripted round of walking, a dash and a click, and `--held` prints
 the most arena bytes each hook holds, how far the wanderer walked and
 dashed, how far the click walk landed from the click, the camera's longest
-lead and the bytes of WGSL the shaders hold. It uses no style chain.
+lead, and its longest once the round moves the cursor to the window's
+corner, and the bytes of WGSL the shaders hold. It uses no style chain.
 
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/shrine.ts --link shrine

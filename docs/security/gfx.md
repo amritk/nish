@@ -943,7 +943,14 @@ examples/gfx/demos/shrine.ts under scripted input lead the camera toward the cur
 more than 0.5 and at most 3 units (--held leadMost)", which a mutant with
 the lead dropped must fail ("gfx: examples/gfx/demos/shrine.ts with the camera's lead
 dropped leads it by at most 0.5 units under scripted input (--held
-leadMost)"), and its shaders' size by "gfx: examples/gfx/demos/shrine.ts's shaders total
+leadMost)"). The cap on the lead is checked with the cursor held in the
+window's corner, far past it: "gfx: 240 frames of examples/gfx/demos/shrine.ts
+under scripted input, the cursor held in the window's corner, lead the camera
+by more than 2.5 and at most 3 units (--held leadFar)" (2.970 in the recorded
+run), which a mutant raising the cap to 4.5 must fail ("gfx:
+examples/gfx/demos/shrine.ts with the lead's cap raised to 4.5 leads the
+camera by more than 3 units toward the cursor in the window's corner (--held
+leadFar)", 4.440 in the recorded run). Its shaders' size by "gfx: examples/gfx/demos/shrine.ts's shaders total
 at most 65536 bytes of WGSL (--held wgslBytes)" (45851 in the recorded run).
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks

@@ -40,11 +40,13 @@ const CLOCK = new Float64Array(2)
 // most one walking step moved, [8] the most one dashing step moved, [9] the
 // distance from the click when the last round ended (-1 before one), [10]
 // the WGSL bytes the shaders hold, [11]/[12] where the wanderer stood
-// when W was let go, and [13] the longest the camera's lead grew.
+// when W was let go, [13] the longest the camera's lead grew before
+// --drive's far cursor (over the whole run without --drive), and [14] the
+// longest it grew while that cursor sat in the window's corner.
 // Each arena figure is the mark at the hook's end less the one at its start:
 // a hook that reads Arena.mark gets no arena scope of its own, so what its
 // body allocates is still held at its end.
-const HELD = new Float64Array(14)
+const HELD = new Float64Array(15)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
@@ -59,12 +61,18 @@ const WGSL_BYTES: i32 = 10
 const W_X: i32 = 11
 const W_Z: i32 = 12
 const LEAD_MOST: i32 = 13
+const LEAD_FAR: i32 = 14
 
 // The steps --drive's round takes: W held, D held, a dash, then a click and
 // the walk to it. `main` refuses --drive faster than DRIVE_WAIT steps a
 // second, so the walk to the click has time to land.
 export const DRIVE_WAIT: i32 = 80
 const DRIVE_ROUND: i32 = 240
+
+// The step of --drive's round that moves the cursor to the window's top
+// right corner, past the most the camera may lead, once the walk to the click
+// is under way: the click's target is set, so the move leaves it.
+const DRIVE_FAR: i32 = 150
 
 /** A key's press (or release with `action`) as the platform pushes it. */
 const key = (special: i32, code: i32, action: i32): void => {
@@ -74,7 +82,8 @@ const key = (special: i32, code: i32, action: i32): void => {
 /**
  * --drive's input for this step, a round of DRIVE_ROUND steps: W held for
  * 30 steps, D for 20, Space, then the cursor moved to a ground point and
- * clicked, and the rest of the round to walk there. It pushes into std/gfx's
+ * clicked, and the rest of the round to walk there, with the cursor moved to
+ * the window's corner at DRIVE_FAR. It pushes into std/gfx's
  * input ring, as the platform does, and allocates nothing.
  */
 const drive = (): void => {
@@ -99,6 +108,8 @@ const drive = (): void => {
     gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, x, y)
   } else if (t === 82) {
     gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, x, y)
+  } else if (t === DRIVE_FAR) {
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_MOVE, toI32(demoWidth() - 1.0), 0)
   }
 }
 
@@ -158,7 +169,11 @@ export const shrineRunTick = (): void => {
   shrineStep(1.0 / CLOCK[1])
   HELD[WALK_MOST] = Math.max(HELD[WALK_MOST], shrineWalked() - walked)
   HELD[DASH_MOST] = Math.max(HELD[DASH_MOST], shrineDashed() - dashed)
-  HELD[LEAD_MOST] = Math.max(HELD[LEAD_MOST], shrineLead())
+  if (HELD[DRIVE] !== 0.0 && toI32((HELD[DRIVE_STEP] - 1.0) % toF64(DRIVE_ROUND)) >= DRIVE_FAR) {
+    HELD[LEAD_FAR] = Math.max(HELD[LEAD_FAR], shrineLead())
+  } else {
+    HELD[LEAD_MOST] = Math.max(HELD[LEAD_MOST], shrineLead())
+  }
   if (HELD[DRIVE] !== 0.0) {
     marking()
   }
@@ -221,4 +236,4 @@ export const shrineRunClock = (stepsPerSecond: f64, time: f64): void => {
  * @returns the arena bytes each hook held, the events and steps the run read, the wanderer's moves, the camera's longest lead and the storages and computes made
  */
 export const shrineRunHeldLine = (): string =>
-  `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"walkDistance":${shrineWalked()},"dashDistance":${shrineDashed()},"walkStepMost":${HELD[WALK_MOST]},"dashStepMost":${HELD[DASH_MOST]},"wReleaseX":${HELD[W_X]},"wReleaseZ":${HELD[W_Z]},"clickError":${HELD[CLICK_ERROR]},"leadMost":${HELD[LEAD_MOST]},"wgslBytes":${HELD[WGSL_BYTES]},"stepsPerSecond":${CLOCK[1]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`
+  `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"walkDistance":${shrineWalked()},"dashDistance":${shrineDashed()},"walkStepMost":${HELD[WALK_MOST]},"dashStepMost":${HELD[DASH_MOST]},"wReleaseX":${HELD[W_X]},"wReleaseZ":${HELD[W_Z]},"clickError":${HELD[CLICK_ERROR]},"leadMost":${HELD[LEAD_MOST]},"leadFar":${HELD[LEAD_FAR]},"wgslBytes":${HELD[WGSL_BYTES]},"stepsPerSecond":${CLOCK[1]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`

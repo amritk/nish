@@ -35,7 +35,7 @@ import shrineSetup from "./shrine-scene.ts" -> function @shrineSetup
 import shrineStep from "./shrine-scene.ts" -> function @shrineStep
 import shrineWalked from "./shrine-scene.ts" -> function @shrineWalked
 const CLOCK: f64[] = new Array<f64>(2)
-const HELD: f64[] = new Array<f64>(14)
+const HELD: f64[] = new Array<f64>(15)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
@@ -50,8 +50,10 @@ const WGSL_BYTES: i32 = 10
 const W_X: i32 = 11
 const W_Z: i32 = 12
 const LEAD_MOST: i32 = 13
+const LEAD_FAR: i32 = 14
 const DRIVE_WAIT: i32 = 80 [exported]
 const DRIVE_ROUND: i32 = 240
+const DRIVE_FAR: i32 = 150
 function key(special: i32, code: i32, action: i32): void -> @key
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxPushInput
@@ -78,6 +80,8 @@ function drive(): void -> @drive
   callee +15:5 gfxPushInput -> @nish.gfxPushInput
   callee +17:5 gfxPushInput -> @nish.gfxPushInput
   callee +19:5 gfxPushInput -> @nish.gfxPushInput
+  callee +21:5 gfxPushInput -> @nish.gfxPushInput
+  callee +21:68 demoWidth -> @demoWidth
 function marking(): void -> @marking
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -112,7 +116,7 @@ function shrineRunScene(alpha: f64): void -> @shrineRunScene [exported]
 function shrineRunTick(): void -> @shrineRunTick [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: demoInput demoTime drive holding hudInput llvm.maximum.f64 marking nish.gfxReadInput nish_arena_mark nish_arena_release shrineDashed shrineInput shrineLead shrineStep shrineWalked
+  calls: demoInput demoTime drive holding hudInput llvm.fptosi.sat.i32.f64 llvm.maximum.f64 marking nish.gfxReadInput nish_arena_mark nish_arena_release shrineDashed shrineInput shrineLead shrineStep shrineWalked
   stackSites=0 stackLocals=0
   callee -5:5 drive -> @drive
   local -3:9 read: i64 (const)
@@ -130,10 +134,11 @@ function shrineRunTick(): void -> @shrineRunTick [exported]
   callee +7:3 shrineStep -> @shrineStep
   callee +8:47 shrineWalked -> @shrineWalked
   callee +9:47 shrineDashed -> @shrineDashed
-  callee +10:47 shrineLead -> @shrineLead
-  callee +12:5 marking -> @marking
-  callee +14:7 demoTime -> @demoTime
-  callee +17:3 holding -> @holding
+  callee +11:47 shrineLead -> @shrineLead
+  callee +13:49 shrineLead -> @shrineLead
+  callee +16:5 marking -> @marking
+  callee +18:7 demoTime -> @demoTime
+  callee +21:3 holding -> @holding
 function shrineRunTickOnce(_seconds: f64): void -> @shrineRunTickOnce [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via shrineRunTick

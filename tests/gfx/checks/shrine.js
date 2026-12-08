@@ -72,6 +72,10 @@ const TILE = 1.0
 const LEAD = 3.0
 const LEAD_LEAST = 0.5
 
+// The least the lead must reach with --drive's cursor in the window's corner,
+// past LEAD: the spring settles to within 0.05 of it over the 90 steps there.
+const LEAD_NEAR = 2.5
+
 // The scale a low-scale run holds, a sixteenth step, and the most its grid
 // may sit from the scale-1 golden of the same pose: the mean over the cells
 // of each cell's widest channel difference. A drawn corner 120 by 67 pixels
@@ -92,6 +96,9 @@ const SCALED_TWICE = [
 
 // The camera's lead dropped: the view stays on the wanderer whatever the cursor.
 const LEAD_GONE = [["const LEAD: f64 = 3.0", "const LEAD: f64 = 0.0"]]
+
+// The lead's cap raised: the camera runs past 3 units toward a far cursor.
+const LEAD_RAISED = [["const LEAD: f64 = 3.0", "const LEAD: f64 = 4.5"]]
 
 // The cards' depth test against the set, gone: the wanderer drawn over the
 // pillar it stands behind in --view 1.
@@ -445,6 +452,11 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     shown(flown)
   )
   check(
+    `gfx: 240 frames of examples/gfx/demos/shrine.ts under scripted input, the cursor held in the window's corner, lead the camera by more than ${LEAD_NEAR} and at most ${LEAD} units (--held leadFar)`,
+    flown.status === 0 && held?.leadFar > LEAD_NEAR && held?.leadFar <= LEAD + 1e-9,
+    shown(flown)
+  )
+  check(
     "gfx: examples/gfx/demos/shrine.ts's shaders total at most 65536 bytes of WGSL (--held wgslBytes)",
     flown.status === 0 && held?.wgslBytes > 0 && held?.wgslBytes <= 65536,
     shown(flown)
@@ -489,6 +501,12 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     unled.held !== null && unled.held.leadMost <= LEAD_LEAST,
     unled.why
   )
+  const raised = heldMutant("the lead's cap", LEAD_RAISED, "shrine-scene.ts", LONG)
+  check(
+    `gfx: examples/gfx/demos/shrine.ts with the lead's cap raised to 4.5 leads the camera by more than ${LEAD} units toward the cursor in the window's corner (--held leadFar)`,
+    raised.held !== null && raised.held.leadFar > LEAD + 1e-9,
+    raised.why
+  )
   const fast = mutantRuns("the step rate", [FAST_STEPS], "shrine.ts", [SHORT])
   check(
     "gfx: examples/gfx/demos/shrine.ts --drive at 120 steps a second, past its DRIVE_WAIT, exits 2 and draws nothing",
@@ -496,7 +514,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     fast.why
   )
   console.log(
-    `      shrine held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${scene.held?.sceneArenaBytes ?? "not run"}, step mutant stepArenaBytes ${step.held?.stepArenaBytes ?? "not run"}, second batch drawArenaBytes ${second.bench?.drawArenaBytes ?? "not run"}, scene storage storages ${storage.held?.storages ?? "not run"}, no lead leadMost ${unled.held?.leadMost ?? "not run"}`
+    `      shrine held: ${JSON.stringify(held)}; scene mutant sceneArenaBytes ${scene.held?.sceneArenaBytes ?? "not run"}, step mutant stepArenaBytes ${step.held?.stepArenaBytes ?? "not run"}, second batch drawArenaBytes ${second.bench?.drawArenaBytes ?? "not run"}, scene storage storages ${storage.held?.storages ?? "not run"}, no lead leadMost ${unled.held?.leadMost ?? "not run"}, raised cap leadFar ${raised.held?.leadFar ?? "not run"}`
   )
 }
 
