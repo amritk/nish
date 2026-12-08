@@ -50315,6 +50315,259 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       `sources: ${grpcSources.length}`
   )
 
+  // #2942 bounded server.dockerfile's apt step after a stalled mirror hung
+  // the interop build until its 10-minute limit (runs 47782466528 and
+  // 48004098618). No job reads that RUN line, so an edit that drops one guard
+  // would pass everything until a mirror stalls again. This reads the guards
+  // from the text, since cloud sessions have no Docker, and names each one
+  // that does not hold. The rest of the build is measured, not written down
+  // anywhere the check can read: 118 s of passing run 47960117174's 143 s
+  // build step, as the dockerfile's comment says.
+  const aptBuildRestSeconds = 118
+  const aptStepGuards = (dockerText, workflowText) => {
+    const failed = []
+    const runs = []
+    let open = null
+    for (const line of dockerText.split("\n")) {
+      if (open === null && !/^\s*RUN\s/i.test(line)) {
+        continue
+      }
+      if (open !== null && line.trimStart().startsWith("#")) {
+        continue
+      }
+      const part = line.replace(/\\$/, "")
+      open = open === null ? part : `${open} ${part.trim()}`
+      if (!line.endsWith("\\")) {
+        runs.push(open)
+        open = null
+      }
+    }
+    const run = runs.find((r) => r.includes("apt-get")) ?? ""
+    // A shell function's whole definition, found by counting braces: its body
+    // holds `${...}` expansions, which are balanced.
+    const definition = (name) => {
+      const start = run.indexOf(`${name}() {`)
+      if (start < 0) {
+        return ""
+      }
+      let depth = 0
+      for (let i = start; i < run.length; i++) {
+        depth += run[i] === "{" ? 1 : run[i] === "}" ? -1 : 0
+        if (run[i] === "}" && depth === 0) {
+          return run.slice(start, i + 1)
+        }
+      }
+      return ""
+    }
+    const boundedDef = definition("bounded")
+    const retriedDef = definition("retried")
+    // An apt command on any line of the file but a comment, whatever holds it
+    // (a heredoc, a lowercase or indented RUN, an exec form), with what `echo`
+    // prints left out: a message naming apt-get runs nothing, unless it
+    // substitutes a command or is piped on. A word is a call when its last
+    // path component is an apt front end (apt, apt-get, /usr/bin/apt-get,
+    // aptitude, apt-add-repository, add-apt-repository); /etc/apt/ and
+    // apt.log are not.
+    const printed = /echo "(?:[^"\\$`]|\\.|\$(?!\())*"(?!\s*\|)/g
+    const aptCount = (text) =>
+      text
+        .replace(printed, 'echo ""')
+        .split(/[\s;&|()"'`<>=,[\]{}$:#]+/)
+        .filter((word) => /^(apt[\w-]*|[\w-]*-apt(-[\w-]*)?)$/.test(word.slice(word.lastIndexOf("/") + 1))).length
+    const aptCalls = dockerText
+      .split("\n")
+      .filter((l) => !l.trimStart().startsWith("#"))
+      .reduce((n, l) => n + aptCount(l), 0)
+    // T = 0 turns timeout's limit off, and K = 0 its kill.
+    const bounded = /^bounded\(\) \{ timeout -k ([1-9]\d*) ([1-9]\d*) apt-get [^;|&]*; \}$/.exec(boundedDef)
+    if (
+      aptCalls !== 1 ||
+      aptCount(boundedDef) !== 1 ||
+      runs.filter((r) => r.includes(boundedDef)).length !== 1 ||
+      !/ bounded "\$@" /.test(retriedDef)
+    ) {
+      failed.push("every apt-get runs through bounded")
+    }
+    if (bounded === null) {
+      failed.push("bounded runs apt-get under timeout -k K T")
+    }
+    // retried's loop, as written: bounded first in the attempt loop's body,
+    // nothing wrapped round it, and the attempt loop's `done` (where the
+    // do/done nesting first returns to zero) followed only by the failure.
+    const attempts =
+      /^retried\(\) \{ for attempt in ((?:\d+ )*\d+); do write_list; bounded "\$@" 2>&1 \| tee \/tmp\/apt\.log && return 0; /.exec(
+        retriedDef
+      )
+    const flat = retriedDef.replace(printed, 'echo ""')
+    let depth = 0
+    let attemptEnd = -1
+    for (const word of flat.matchAll(/(?<=[\s;])(do|done)(?=[\s;])/g)) {
+      depth += word[1] === "do" ? 1 : -1
+      if (depth === 0 && attemptEnd < 0) {
+        attemptEnd = word.index
+      }
+    }
+    if (
+      attempts === null ||
+      /\b(while|until|select|FUNCNAME)\b/.test(flat) ||
+      [...retriedDef.matchAll(/(?<![\w-])(bounded|retried)(?![\w(-])/g)].length !== 1 ||
+      depth !== 0 ||
+      !/^done; (echo "" >&2; )?return 1; \}$/.test(flat.slice(attemptEnd))
+    ) {
+      failed.push("retried tries a fixed number of times, then fails")
+    }
+    // The step's own commands, with the three helpers' definitions taken out.
+    // The sum below counts only a call that is a whole command of the chain,
+    // so a call anywhere else (in a loop, a group, another helper) leaves it
+    // unproved: bounded once inside retried, and no other.
+    const outside = [boundedDef, definition("write_list"), retriedDef].reduce((text, def) => text.replace(def, ""), run)
+    const calls = outside
+      .replace(/^\s*RUN\s+/i, "")
+      .split(" && ")
+      .map((c) => c.trim())
+      .filter((c) => /^(bounded|retried) /.test(c))
+    const callTokens = /(?<![\w-])(bounded|retried)(?![\w(-])/g
+    const everyCallCounted =
+      [...run.matchAll(callTokens)].length === calls.length + 1 && [...retriedDef.matchAll(callTokens)].length === 1
+    const updates = calls.filter((c) => / update$/.test(c))
+    if (updates.length === 0 || !updates.every((c) => /^retried (.* )?-o APT::Update::Error-Mode=any update$/.test(c))) {
+      failed.push("the update keeps APT::Update::Error-Mode=any")
+    }
+    const installs = calls.filter((c) => / install /.test(c))
+    const download = installs.findIndex((c) => /^retried install .* --download-only /.test(c))
+    if (
+      installs.length !== 2 ||
+      download !== 0 ||
+      !/^bounded install .* --no-download /.test(installs[1]) ||
+      installs[0].replace(" --download-only ", " ") !== installs[1].replace(/^bounded/, "retried").replace(" --no-download ", " ")
+    ) {
+      failed.push("the install after the download runs with --no-download")
+    }
+    // Every call cut: retried costs its attempts, each T + K, and a bare
+    // bounded call one cut. This bounds apt alone: a command of the step that
+    // is not apt (a `sleep`) is in the measured rest, not in this sum.
+    const cut = bounded === null ? Infinity : Number(bounded[1]) + Number(bounded[2])
+    const tries = attempts === null ? Infinity : attempts[1].split(" ").length
+    const terms = calls.map((c) => (c.startsWith("retried ") ? `${tries} x ${cut}` : `${cut}`))
+    const worst = calls.reduce((sum, c) => sum + (c.startsWith("retried ") ? tries * cut : cut), 0)
+    const buildStep =
+      stepsOf(ciJob(workflowText, "build")).find((s) => s.startsWith("name: Build tests/interop/server.dockerfile\n")) ?? ""
+    // The step's limit, which binds only while the job's is higher: a job
+    // limit at or under it would cut the step at whatever the earlier steps
+    // left, which nothing here measures.
+    const minutes = /^ {8}timeout-minutes: (\d+)$/m.exec(buildStep)
+    const jobMinutes = /^ {4}timeout-minutes: (\d+)$/m.exec(ciJob(workflowText, "build"))
+    const limit = minutes === null ? 0 : Number(minutes[1]) * 60
+    const jobLimit = jobMinutes === null ? Infinity : Number(jobMinutes[1]) * 60
+    if (
+      !everyCallCounted ||
+      !/^ {8}run: docker build -f tests\/interop\/server\.dockerfile /m.test(buildStep) ||
+      !(worst + aptBuildRestSeconds < limit) ||
+      !(limit < jobLimit)
+    ) {
+      failed.push("the worst case fits the build step's limit")
+    }
+    const comment = dockerText
+      .split("\n")
+      .filter((l) => l.startsWith("#"))
+      .map((l) => l.replace(/^# ?/, ""))
+      .join(" ")
+    const stated = /The worst case, every call cut, is (.+?) = (\d+) s;.* about (\d+) s of the step's (\d+),/.exec(comment)
+    if (
+      stated === null ||
+      stated[1] !== terms.join(" + ") ||
+      Number(stated[2]) !== worst ||
+      Number(stated[3]) !== worst + aptBuildRestSeconds ||
+      Number(stated[4]) !== limit
+    ) {
+      failed.push("the comment states the computed worst case")
+    }
+    return { failed, worst, limit, terms }
+  }
+  const aptGuards = aptStepGuards(dockerfile, interopYml)
+  // One mutant per guard, each an edit of the real text that removes only
+  // that guard. The timeout mutant rewrites the comment's sums to match, so
+  // only the step limit refuses it.
+  const aptMutants = [
+    ["every apt-get runs through bounded", 'bounded "$@" 2>&1', 'apt-get $APT_OPTS "$@" 2>&1'],
+    ["every apt-get runs through bounded", "&& bounded install -y", "&& apt-get $APT_OPTS install -y"],
+    ["bounded runs apt-get under timeout -k K T", "{ timeout -k 5 60 apt-get", "{ apt-get"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN <<EOF\napt-get update\nEOF\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "run apt-get update\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "  RUN apt-get update\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN /usr/bin/apt-get update\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", 'RUN ["/usr/bin/apt-get","update"]\nWORKDIR /nish\n'],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN apt-add-repository universe\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", "WORKDIR /nish\n", "RUN add-apt-repository universe\nWORKDIR /nish\n"],
+    ["every apt-get runs through bounded", 'echo "apt-get failed three times: $*" >&2', 'echo "apt-get update" | sh'],
+    ["every apt-get runs through bounded", 'echo "apt-get failed three times: $*"', 'echo "apt-get failed: $(apt-get update)"'],
+    ["retried tries a fixed number of times, then fails", "for attempt in 1 2 3; do", "while true; do"],
+    [
+      "retried tries a fixed number of times, then fails",
+      "tee /tmp/apt.log && return 0;",
+      'tee /tmp/apt.log && return 0; "${FUNCNAME[0]}" "$@" && return 0;',
+    ],
+    [
+      "retried tries a fixed number of times, then fails",
+      'bounded "$@" 2>&1 | tee /tmp/apt.log && return 0;',
+      'for x in 1 2 3 4 5 6 7 8 9; do write_list; bounded "$@" 2>&1 | tee /tmp/apt.log && return 0; done;',
+    ],
+    ["the update keeps APT::Update::Error-Mode=any", "retried -o APT::Update::Error-Mode=any update", "retried update"],
+    ["the install after the download runs with --no-download", " --no-download ", " "],
+    ["the comment states the computed worst case", "+ 65 = 455 s;", "+ 65 = 400 s;"],
+    [
+      "the worst case fits the build step's limit",
+      "&& retried -o APT::Update::Error-Mode=any update",
+      "&& for pass in 1 2; do retried -o APT::Update::Error-Mode=any update; done",
+    ],
+  ].map(([guard, from, to]) => ({ guard, docker: dockerfile.replace(from, to), yml: interopYml }))
+  aptMutants.push({
+    guard: "the worst case fits the build step's limit",
+    docker: dockerfile
+      .replace("timeout -k 5 60 apt-get", "timeout -k 5 90 apt-get")
+      .replace("3 x 65 + 3 x 65 + 65 = 455 s;", "3 x 95 + 3 x 95 + 95 = 665 s;")
+      .replace("about 573 s of", "about 783 s of"),
+    yml: interopYml,
+  })
+  // A zero T or K, with the comment's sums rewritten to match.
+  for (const [k, t] of [
+    [5, 0],
+    [0, 60],
+  ]) {
+    const cut = k + t
+    aptMutants.push({
+      guard: "bounded runs apt-get under timeout -k K T",
+      docker: dockerfile
+        .replace("timeout -k 5 60 apt-get", `timeout -k ${k} ${t} apt-get`)
+        .replace("3 x 65 + 3 x 65 + 65 = 455 s;", `3 x ${cut} + 3 x ${cut} + ${cut} = ${7 * cut} s;`)
+        .replace("about 573 s of", `about ${7 * cut + aptBuildRestSeconds} s of`),
+      yml: interopYml,
+    })
+  }
+  aptMutants.push({
+    guard: "the worst case fits the build step's limit",
+    docker: dockerfile,
+    yml: interopYml.replace(/(\n  build:\n(?: {4}.*\n)*? {4}timeout-minutes: )15\n/, "$1" + "10\n"),
+  })
+  aptMutants.push({
+    guard: "the worst case fits the build step's limit",
+    docker: dockerfile.replace("step's 600,", "step's 540,"),
+    yml: interopYml.replace(
+      /(- name: Build tests\/interop\/server\.dockerfile\n {8}timeout-minutes: )10\n/,
+      "$1" + "9\n"
+    ),
+  })
+  const aptAccepted = aptMutants.filter(
+    (m) => (m.docker === dockerfile && m.yml === interopYml) || !aptStepGuards(m.docker, m.yml).failed.includes(m.guard)
+  )
+  check(
+    "server.dockerfile: every apt-get runs bounded, the update keeps Error-Mode=any, the install reads no network, and the retried worst case fits interop.yml's build step",
+    aptGuards.failed.length === 0 && aptAccepted.length === 0,
+    `guards that do not hold: ${aptGuards.failed.join("; ") || "none"}\n` +
+      `worst case: ${aptGuards.terms.join(" + ")} = ${aptGuards.worst} s + ${aptBuildRestSeconds} s of ${aptGuards.limit} s\n` +
+      `mutants accepted: ${aptAccepted.map((m) => m.guard).join("; ") || "none"}`
+  )
+
   // The `runner` job, the whole corpus through the golden runner written in
   // Nish, runs per release rather than per push: on the Release PR, and in
   // the run release.yml makes of this workflow at the tag, which its
