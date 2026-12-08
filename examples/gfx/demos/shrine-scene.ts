@@ -180,3 +180,112 @@ fn cardSize(i: i32) -> vec4<f32> {
 // The world's right and up axes, from the projection rows.
 fn rightAxis() -> vec3<f32> { return normalize(u[0].xyz); }
 `
+
+/** The set's WGSL: the court as a distance field, its materials and its light. */
+const SET = `
+const RIM = 1.6;
+fn flickerTime() -> f32 { return u[3].x; }
+fn vnoise(x: vec2<f32>) -> f32 {
+  let i = floor(x); let f = fract(x); let s = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), s.x), mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), s.x), s.y);
+}
+fn un(a: vec2<f32>, d: f32, m: f32) -> vec2<f32> { return select(a, vec2<f32>(d, m), d < a.x); }
+// Materials: 1 court flags, 2 block masonry, 3 dais stone, 4 bronze, 5 coals, 6 cliff rock, 7 altar.
+fn map(p: vec3<f32>) -> vec2<f32> {
+  let rough = 0.09 * (sin(p.y * 2.3 + p.x * 1.1 + p.z * 0.4) * sin(p.z * 1.9 - p.y * 1.4 + p.x * 0.6)) * smoothstep(-0.2, -0.9, p.y);
+  var r = vec2<f32>(box3(p - vec3<f32>(0.0, -4.5, 0.0), vec3<f32>(8.0, 4.5, 8.0), 0.05) + rough, 6.0);
+  r = un(r, box3(p - vec3<f32>(0.0, -4.0, 0.0), vec3<f32>(7.96, 4.0, 7.96), 0.02), 1.0);
+  r = un(r, min(box3(p - vec3<f32>(5.5, -0.35, 0.0), vec3<f32>(2.5, 0.65, 8.0), 0.03), box3(p - vec3<f32>(0.0, -0.35, 5.5), vec3<f32>(8.0, 0.65, 2.5), 0.03)), 1.0);
+  for (var k = 0; k < 3; k++) {
+    let half = 2.0 - 0.3 * f32(k); let top = 0.3 + 0.2333 * f32(k + 1);
+    r = un(r, box3(p - vec3<f32>(DAIS.x, top - 0.5, DAIS.y), vec3<f32>(half, 0.5, half), 0.035), 3.0);
+  }
+  let al = p - vec3<f32>(ALTAR.x, ALTAR.y, ALTAR.z);
+  r = un(r, min(box3(al - vec3<f32>(0.0, 0.2, 0.0), vec3<f32>(0.38, 0.2, 0.38), 0.04), box3(al - vec3<f32>(0.0, 0.42, 0.0), vec3<f32>(0.5, 0.05, 0.5), 0.03)), 7.0);
+  // The back walls, their tops broken block by block.
+  let wa = vec2<f32>(p.z, 7.75 - p.x); let wb = vec2<f32>(p.x, 7.75 - p.z);
+  let ha = 0.6 - 0.22 * step(0.62, hash(vec2<f32>(floor(wa.x / 1.1), 3.0)));
+  let hb = 0.6 - 0.22 * step(0.62, hash(vec2<f32>(floor(wb.x / 1.1), 7.0)));
+  r = un(r, box3(vec3<f32>(wa.y, p.y - 0.3 - ha, wa.x), vec3<f32>(0.25, ha, 8.0), 0.04), 2.0);
+  r = un(r, box3(vec3<f32>(wb.y, p.y - 0.3 - hb, wb.x), vec3<f32>(0.25, hb, 7.5), 0.04), 2.0);
+  if (p.y < 3.8) {
+    for (var k = 0; k < 6; k++) {
+      let c = PILLAR[k]; let g = groundAt(c); let q = p.xz - c; let y = p.y - g;
+      let h = select(3.2, 1.1, k == 5);
+      let groove = 0.025 * smoothstep(0.42, 0.5, abs(fract(y / 0.8) - 0.5));
+      var cyl = max(length(q) - 0.36 + groove, abs(y - h * 0.5) - h * 0.5);
+      if (k == 5) { cyl = max(cyl, dot(vec3<f32>(q.x, y - 0.95, q.y), normalize(vec3<f32>(0.5, 1.0, 0.25)))); }
+      var d = min(cyl, box3(vec3<f32>(q.x, y - 0.14, q.y), vec3<f32>(0.52, 0.14, 0.52), 0.03));
+      if (k != 5) { d = min(d, box3(vec3<f32>(q.x, y - h + 0.1, q.y), vec3<f32>(0.5, 0.1, 0.5), 0.03)); }
+      r = un(r, d, 2.0);
+    }
+    let rb = p.xz - vec2<f32>(-1.9, -5.4);
+    r = un(r, box3(vec3<f32>(rb.x * 0.8 + rb.y * 0.6, p.y - 0.17, rb.y * 0.8 - rb.x * 0.6), vec3<f32>(0.34, 0.17, 0.26), 0.06), 2.0);
+    let rc = p.xz - vec2<f32>(-0.1, -6.0);
+    r = un(r, box3(vec3<f32>(rc.x * 0.5 - rc.y * 0.87, p.y - 0.12, rc.y * 0.5 + rc.x * 0.87), vec3<f32>(0.4, 0.12, 0.2), 0.05), 2.0);
+    let rd = p - vec3<f32>(-0.3, 0.36, -3.9);
+    r = un(r, max(length(rd.xz) - 0.36, abs(rd.y) - 0.36 + 0.0 * rd.x), 2.0);
+    for (var k = 0; k < 4; k++) {
+      let c = BRAZIER[k]; let g = groundAt(c); let q = vec3<f32>(p.x - c.x, p.y - g, p.z - c.y);
+      let ped = box3(q - vec3<f32>(0.0, 0.32, 0.0), vec3<f32>(0.16, 0.32, 0.16), 0.03);
+      let foot = box3(q - vec3<f32>(0.0, 0.06, 0.0), vec3<f32>(0.3, 0.06, 0.3), 0.02);
+      let bq = q - vec3<f32>(0.0, 0.92, 0.0);
+      let bowl = max(abs(length(bq) - 0.4) - 0.035, bq.y);
+      r = un(r, min(min(ped, foot), bowl), 4.0);
+      r = un(r, max(length(bq) - 0.37, bq.y + 0.08), 5.0);
+    }
+  }
+  return r;
+}
+fn normal(p: vec3<f32>) -> vec3<f32> {
+  let e = vec2<f32>(0.0015, -0.0015);
+  return normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x + e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
+}
+fn bounds(ro: vec3<f32>, rd: vec3<f32>) -> vec2<f32> {
+  let lo = vec3<f32>(-8.4, -9.0, -8.4); let hi = vec3<f32>(8.4, 3.6, 8.4);
+  let a = (lo - ro) / rd; let b = (hi - ro) / rd;
+  let n = min(a, b); let f = max(a, b);
+  return vec2<f32>(max(max(n.x, n.y), n.z), min(min(f.x, f.y), f.z));
+}
+fn march(ro: vec3<f32>, rd: vec3<f32>, t0: f32, t1: f32) -> vec2<f32> {
+  var t = t0;
+  for (var i = 0; i < 128; i++) {
+    let h = map(ro + rd * t);
+    if (h.x < 0.0006 * t) { return vec2<f32>(t, h.y); }
+    t += 0.9 * h.x;
+    if (t > t1) { break; }
+  }
+  return vec2<f32>(-1.0, 0.0);
+}
+fn shadow(ro: vec3<f32>, rd: vec3<f32>) -> f32 {
+  var lit = 1.0; var t = 0.03; var y = 1e10;
+  for (var i = 0; i < 32; i++) {
+    let d = map(ro + rd * t).x;
+    if (d < 0.0005) { return 0.0; }
+    let s = d * d / (2.0 * y); let w = sqrt(max(d * d - s * s, 0.0));
+    lit = min(lit, 6.0 * w / max(t - s, 1e-4)); y = d;
+    t += clamp(d, 0.03, 0.5);
+    if (t > 9.0) { break; }
+  }
+  return clamp(lit, 0.0, 1.0);
+}
+fn occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
+  var occ = 0.0; var w = 1.0;
+  for (var i = 0; i < 5; i++) {
+    let h = 0.03 + 0.11 * f32(i);
+    occ += (h - map(p + n * h).x) * w; w *= 0.8;
+  }
+  return clamp(1.0 - 2.2 * occ, 0.0, 1.0);
+}
+// How much of a soft capsule from a to b, radius r, lets light along l reach p.
+fn capsule(p: vec3<f32>, l: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r: f32) -> f32 {
+  let ba = b - a; let w0 = p - a;
+  let bb = dot(l, ba); let c = dot(ba, ba); let d = dot(l, w0); let e = dot(ba, w0);
+  let den = max(c - bb * bb, 1e-4);
+  let s = clamp((e - bb * d) / den, 0.0, 1.0);
+  let q = a + ba * s;
+  let t = dot(q - p, l);
+  if (t <= 0.0) { return 1.0; }
+  let dist = length(p + l * t - q);
+  return smoothstep(0.0, 1.0, (dist - 0.35 * r) / (r + 0.28 * t));
+}
