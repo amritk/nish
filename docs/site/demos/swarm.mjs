@@ -91,7 +91,7 @@ const panicText = (state, kind, msg, len, a, b) => {
     const at = msg >>> 0;
     const n = len >>> 0;
     if (at > size || n > size - at) return "panic (its message is outside memory)";
-    return new TextDecoder().decode(new Uint8Array(state.memory.buffer, at, n).slice()).replace(/\n$/, "");
+    return new TextDecoder().decode(new Uint8Array(state.memory.buffer, at, n)).replace(/\n$/, "");
   }
   if (kind === 1) return "index out of range: " + a + " >= " + b;
   if (kind === 2) return "slice out of range: [" + a + ", " + b + ") of length " + (len >>> 0);
@@ -179,7 +179,7 @@ function exportsOf(instance, state) {
   /** Decode a string result out of the arena as a JS string. */
   const stringOut = (p) => {
     const n = Number(new DataView(memory.buffer).getBigUint64(p >>> 0, true));
-    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n).slice());
+    return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n));
   };
   /** After a call that writes through an array parameter: bring the arena bytes back. */
   const copyBack = (hdr, value) => {
@@ -328,7 +328,6 @@ function exportsOf(instance, state) {
     nish_free_arena: raw.nish_free_arena,
     layout,
     views,
-    threads: { block: raw.nish_thread_block, tlsSize: raw.__tls_size.value, tlsAlign: raw.__tls_align.value, pieces: raw.nish_worker_pieces },
     /** examples/gfx/demos/web/swarm.ts: setup(): void */
     setup: () => guarded(() => raw.setup()),
     /** examples/gfx/demos/web/swarm.ts: post(alpha: number): void */

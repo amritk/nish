@@ -25,6 +25,7 @@ import {
   shrineHeroX,
   shrineHeroZ,
   shrineInput,
+  shrineLead,
   shrineSetup,
   shrineStep,
   shrineWalked,
@@ -38,12 +39,12 @@ const CLOCK = new Float64Array(2)
 // input events the steps read, [5] 1 under --drive, [6] its steps; [7] the
 // most one walking step moved, [8] the most one dashing step moved, [9] the
 // distance from the click when the last round ended (-1 before one), [10]
-// the WGSL bytes the shaders hold, and [11]/[12] where the wanderer stood
-// when W was let go.
+// the WGSL bytes the shaders hold, [11]/[12] where the wanderer stood
+// when W was let go, and [13] the longest the camera's lead grew.
 // Each arena figure is the mark at the hook's end less the one at its start:
 // a hook that reads Arena.mark gets no arena scope of its own, so what its
 // body allocates is still held at its end.
-const HELD = new Float64Array(13)
+const HELD = new Float64Array(14)
 const HELD_SCENES: i32 = 0
 const HELD_STEP: i32 = 1
 const HELD_SCENE: i32 = 2
@@ -57,6 +58,7 @@ const CLICK_ERROR: i32 = 9
 const WGSL_BYTES: i32 = 10
 const W_X: i32 = 11
 const W_Z: i32 = 12
+const LEAD_MOST: i32 = 13
 
 // The steps --drive's round takes: W held, D held, a dash, then a click and
 // the walk to it. `main` refuses --drive faster than DRIVE_WAIT steps a
@@ -156,6 +158,7 @@ export const shrineRunTick = (): void => {
   shrineStep(1.0 / CLOCK[1])
   HELD[WALK_MOST] = Math.max(HELD[WALK_MOST], shrineWalked() - walked)
   HELD[DASH_MOST] = Math.max(HELD[DASH_MOST], shrineDashed() - dashed)
+  HELD[LEAD_MOST] = Math.max(HELD[LEAD_MOST], shrineLead())
   if (HELD[DRIVE] !== 0.0) {
     marking()
   }
@@ -215,7 +218,7 @@ export const shrineRunClock = (stepsPerSecond: f64, time: f64): void => {
 /**
  * `--held`'s JSON line.
  *
- * @returns the arena bytes each hook held, the events and steps the run read, the wanderer's moves and the storages and computes made
+ * @returns the arena bytes each hook held, the events and steps the run read, the wanderer's moves, the camera's longest lead and the storages and computes made
  */
 export const shrineRunHeldLine = (): string =>
-  `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"walkDistance":${shrineWalked()},"dashDistance":${shrineDashed()},"walkStepMost":${HELD[WALK_MOST]},"dashStepMost":${HELD[DASH_MOST]},"wReleaseX":${HELD[W_X]},"wReleaseZ":${HELD[W_Z]},"clickError":${HELD[CLICK_ERROR]},"wgslBytes":${HELD[WGSL_BYTES]},"stepsPerSecond":${CLOCK[1]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`
+  `{"stepArenaBytes":${HELD[HELD_STEP]},"sceneArenaBytes":${HELD[HELD_SCENE]},"readArenaBytes":${HELD[HELD_READ]},"events":${HELD[HELD_EVENTS]},"driveSteps":${HELD[DRIVE_STEP]},"scenes":${HELD[HELD_SCENES]},"walkDistance":${shrineWalked()},"dashDistance":${shrineDashed()},"walkStepMost":${HELD[WALK_MOST]},"dashStepMost":${HELD[DASH_MOST]},"wReleaseX":${HELD[W_X]},"wReleaseZ":${HELD[W_Z]},"clickError":${HELD[CLICK_ERROR]},"leadMost":${HELD[LEAD_MOST]},"wgslBytes":${HELD[WGSL_BYTES]},"stepsPerSecond":${CLOCK[1]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`

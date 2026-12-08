@@ -1042,6 +1042,13 @@ export const shrineWalked = (): f64 => HERO[12]
 export const shrineDashed = (): f64 => HERO[13]
 
 /**
+ * How far the camera leads the wanderer, toward the cursor.
+ *
+ * @returns the lead's length, in world units
+ */
+export const shrineLead = (): f64 => Math.sqrt(CAM[0] * CAM[0] + CAM[1] * CAM[1])
+
+/**
  * How far the wanderer stands from the last ground point clicked.
  *
  * @returns the distance, or -1 before any click
