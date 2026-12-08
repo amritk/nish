@@ -21,10 +21,10 @@ ARG APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::htt
 # warned, and `install` failed on "Unable to locate package". So both sources
 # go through a mirror list, which apt works through in order: the three hosts
 # .github/apt-mirror.sh gives amd64 runners, with mirrors.ocf.berkeley.edu
-# and mirrors.mit.edu, the two it gives arm64 ones, ahead of the security
-# host (a probe on 2026-12-08 got 200 from both for InRelease and every
+# and mirrors.mit.edu ahead of the security host. Their /ubuntu/ trees serve
+# amd64: a probe on 2026-12-08 got 200 from both for InRelease and every
 # component's amd64 Packages.xz in noble, noble-updates, noble-backports and
-# noble-security). An index that could not be fetched from any of them fails
+# noble-security. An index that could not be fetched from any of them fails
 # `update` (Error-Mode=any), naming the cause. Over http://: ca-certificates
 # is not installed yet, and apt checks every index against the archive's
 # signature whichever way it came. The grep fails an amd64 build whose
@@ -44,9 +44,10 @@ ARG APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::htt
 # `Get:` line, the one it was reading when it stopped (one place on if it
 # printed none), so the host that stalled goes last. Retries::Delay=false, as
 # there: a dead mirror costs its 30 s timeout, not apt's backoff as well.
-# Every attempt cut is about seven and a half minutes, inside the step's ten
-# with the two minutes the seed and the builds below take; a build that no
-# mirror serves still fails. Bash, for the arrays, with pipefail so `tee`
+# The worst case, every call cut, is 3 x 65 + 3 x 65 + 65 = 455 s; the rest
+# of the build took 118 s of passing run 47960117174's 143 s step, so that is
+# about 573 s of the step's 600, little margin. A build that no mirror serves
+# still fails. Bash, for the arrays, with pipefail so `tee`
 # keeps apt-get's status.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN mirrors=(http://mirrors.edge.kernel.org/ubuntu/ http://archive.ubuntu.com/ubuntu/ \
