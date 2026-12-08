@@ -259,7 +259,7 @@ function poly1305Finish(h: u64[], key: u8[], tag: u8[]): void -> @poly1305Finish
 function poly1305Absorb(h: u64[], r: u64[], buf: u8[], at: i32, len: i32, zeroPad: boolean): void -> @poly1305Absorb
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via poly1305Block
-  calls: nish_panic_index nish_panic_overflow poly1305Block
+  calls: nish_panic_index poly1305Block
   pointer h: size=0 writesThrough=true captured=false passedTo=poly1305Block#0 poly1305Block#0 poly1305Block#0
   pointer r: size=0 writesThrough=false captured=false passedTo=poly1305Block#1 poly1305Block#1 poly1305Block#1
   pointer buf: size=0 writesThrough=false captured=false passedTo=poly1305Block#2

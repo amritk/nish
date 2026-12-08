@@ -24334,7 +24334,7 @@ function Shim.constructor(this: Shim, seed: i64): void -> @Shim.constructor [con
 function Shim.lost(this: Shim): boolean -> @Shim.lost [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish_panic_div nish_panic_overflow
+  calls: nish_panic_overflow
   pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Shim.toward(this: Shim, d: u8[]): void -> @Shim.toward [method]

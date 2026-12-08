@@ -3855,7 +3855,7 @@ function walk(stream: YamlStream, root: i32): i64 -> @walk
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.YamlStream.type
   escaping: root
-  calls: nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.intValue nish.YamlStream.key nish.YamlStream.kind nish.YamlStream.start nish.YamlStream.type nish.YamlStream.value nish_array_grow nish_panic_index nish_panic_overflow
+  calls: nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.intValue nish.YamlStream.key nish.YamlStream.kind nish.YamlStream.start nish.YamlStream.type nish.YamlStream.value nish_array_grow nish_panic_overflow
   pointer stream: size=280 writesThrough=false captured=false passedTo=nish.YamlStream.kind#0 nish.YamlStream.end#0 nish.YamlStream.start#0 nish.YamlStream.type#0 nish.YamlStream.intValue#0 nish.YamlStream.key#0 nish.YamlStream.value#0 nish.YamlStream.count#0 nish.YamlStream.child#0
   stackSites=1 stackLocals=1
   local +0:7 sum: i64 (let)

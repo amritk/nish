@@ -1351,7 +1351,7 @@ function FactCollector.noteContractBreak(this: FactCollector, node: Node, callee
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: faultHeld windowHeld
-  calls: ContractBreak.constructor contractViolation isCallerContract nish_alloc_struct nish_array_grow nish_panic_index
+  calls: ContractBreak.constructor contractViolation isCallerContract nish_alloc_struct nish_array_grow
   pointer this: size=72 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=contractViolation#2 ContractBreak.constructor#1
   pointer callee: size=336 writesThrough=true captured=true passedTo=isCallerContract#0 contractViolation#3

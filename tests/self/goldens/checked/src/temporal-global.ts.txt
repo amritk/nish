@@ -31,8 +31,8 @@ function isTemporalClassName(dotted: string): boolean -> @isTemporalClassName [e
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 function temporalDotted(expr: Node): string -> @temporalDotted [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_str_concat nish_str_eq temporalDotted
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_eq temporalDotted
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 head: string (const)

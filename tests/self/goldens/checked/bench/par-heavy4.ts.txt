@@ -384,7 +384,7 @@ function oncePar(xs: i32[], k: i32): i32 -> @oncePar
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow nish_print nish_str_eq nish_str_from_i32 oncePar onceSeq
+  calls: nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_eq nish_str_from_i32 oncePar onceSeq
   stackSites=0 stackLocals=0
   local -5:9 par: boolean (const)
   local -4:9 calls: i32 (const)
