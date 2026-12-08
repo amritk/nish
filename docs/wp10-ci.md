@@ -372,7 +372,19 @@ archive.ubuntu.com, then security.ubuntu.com) in place of the Azure mirror,
 and apt moves down the list when a mirror fails. It keeps the `.deb`s in the
 Actions cache, keyed by package list, runner image and architecture, so a job
 normally downloads nothing, and on a miss it cuts each download attempt at a
-minute and retries twice. Every Homebrew install goes through
+minute and retries twice. The interop server image
+(`tests/interop/server.dockerfile`) installs LLVM inside `docker build`,
+where neither action reaches, and points both of its sources at that list
+plus mirrors.ocf.berkeley.edu and mirrors.mit.edu. On runs 47782466528 and
+48004098618 its `apt-get update` timed out on mirrors.edge.kernel.org, got
+the InRelease files from archive.ubuntu.com, and then printed nothing until
+the build step's 10 minutes ran out: `$APT_OPTS` never tripped, since the
+connection was never idle for 30 s. So each of its `apt-get` calls runs under
+`timeout -k 5 60`; the update and the download are tried three times, each
+retry with the list rotated to start past the host of apt's last `Get:` line,
+and the install that follows reads no network. Every attempt cut is about
+seven and a half minutes, inside the step's ten, and a build that no mirror
+serves still fails. Every Homebrew install goes through
 `.github/actions/brew-install`, which keeps the bottles in the cache the same
 way.
 
