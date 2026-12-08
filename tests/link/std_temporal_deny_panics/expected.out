@@ -5,3 +5,5 @@
 2024-01-31 until 2025-03-01 => ok P395D
 2024-01-31 since 2025-03-01 => ok -P395D
 first until last => ok P200000001D
+2024-01-31 until 2025-03-01 by the hour => err RangeError: PlainDate.until: smallestUnit hour is not allowed here
+2024-01-31 since 2025-03-01 by 0 days => err RangeError: PlainDate.since: roundingIncrement 0 is outside 1 to 1000000000

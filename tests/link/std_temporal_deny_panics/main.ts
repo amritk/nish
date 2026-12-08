@@ -1,9 +1,15 @@
 // `nish/temporal`'s date arithmetic builds under `--deny-panics`: `add`,
 // `subtract`, `until` and `since` on `PlainDate` reach no unproven site, and a
-// result past the calendar's range is an `Err` carrying Temporal's
-// `RangeError` text rather than a panic. A site the prover stops discharging
+// result past the calendar's range, or an option `until` and `since` refuse,
+// is an `Err` carrying Temporal's `RangeError` text rather than a panic. A site the prover stops discharging
 // refuses the build, which fails this case before its output is compared.
-import { Duration, durationFrom, PlainDate, plainDateFrom } from "nish/temporal"
+import {
+  DifferenceOptions,
+  Duration,
+  durationFrom,
+  PlainDate,
+  plainDateFrom,
+} from "nish/temporal"
 
 const date = (label: string, r: Result<PlainDate, string>): void => {
   console.log(r.ok ? `${label} => ok ${r.value.toString()}` : `${label} => err ${r.error}`)
@@ -27,13 +33,17 @@ const run = (): Result<void, string> => {
   span("2024-01-31 until 2025-03-01", due.until(later))
   span("2024-01-31 since 2025-03-01", due.since(later))
   span("first until last", first.until(last))
+  const hours: DifferenceOptions = { smallestUnit: "hour" }
+  span("2024-01-31 until 2025-03-01 by the hour", due.until(later, hours))
+  const none: DifferenceOptions = { roundingIncrement: 0 }
+  span("2024-01-31 since 2025-03-01 by 0 days", due.since(later, none))
   return Ok()
 }
 
-export function main(): i32 {
+export const main = (): i32 => {
   const r = run()
   if (!r.ok) {
     console.log(`unexpected ${r.error}`)
   }
   return 0
-}
+};

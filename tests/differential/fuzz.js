@@ -623,7 +623,16 @@ const DECLARED = []
  * overflow check. `onlyDropsStepChecks` stays, held to fabricated pairs, for
  * the next release that proves a step the same way.
  */
-const DECLARED_CHECKS = []
+const DECLARED_CHECKS = [
+  {
+    changelog: "prove temporal's last 18 sites",
+    why:
+      "WP87 S5 gives src/bounds.ts the range of `c ? x : y` as the hull of its arms' ranges, so an add, " +
+      "sub or mul reading a conditional loses its overflow check where both arms keep it in range: " +
+      "stage1 seeds 20261001-20261200 drop 27 such checks, each checked against its arms' ranges",
+    explains: (reference, candidate) => onlyDropsHullChecks(reference, candidate),
+  },
+]
 
 /** How many times each runtime panic is called, and each check block opened, in an IR text. */
 const panicCounts = (ir) => {
@@ -878,54 +887,71 @@ const loopBlocks = (lines, from, to) => {
 }
 
 /**
- * The candidate is the reference with overflow checks dropped inside loops
- * from loop-carried counters and nothing else. Written with every checked
- * `add`, `sub` and `mul` as its `nsw` form, the two texts are the same up to
- * value numbering; each kept check branches to the reference's `ovf.fail`
- * block, and each `ovf.fail` block keeps its label and body and the edges of
- * its kept checks, each with its check's op code, and loses those of the
- * checks dropped (an edge is keyed by its check, not by the source block the
- * collapse merges). Each dropped check lies in a natural loop reached from
- * the entry and is either a step, an `add` or `sub` of 1 or -1 to a value
- * loaded from a local and stored straight back to it, or an op whose two
- * operands are loaded from locals stepped that way (a dropped step, or a
- * counter's step already `nsw`) in a loop that also holds the op. That last
- * form needs no bound of its own: seed 20261125's `i3*v0` reads a counter and
- * a local both stepped in its loop, and the candidate proves it from their
- * steps. At least one is dropped. A dropped check outside a loop, on another
- * constant, on a local no loop around it steps, a dropped division or bounds
- * check, or a changed `ovf.fail` block stays a disagreement.
+ * The overflow checks the candidate drops from the reference, or null when it
+ * differs any other way. Written with every checked `add`, `sub` and `mul` as
+ * its `nsw` form, the two texts are the same up to value numbering; each kept
+ * check branches to the reference's `ovf.fail` block, and each `ovf.fail`
+ * block keeps its label and body and the edges of its kept checks, each with
+ * its check's op code, and loses those of the checks dropped (an edge is
+ * keyed by its check, not by the source block the collapse merges). At least
+ * one is dropped. Answers the reference's collapsed lines and the indexes of
+ * the dropped checks among them.
  */
-const onlyDropsStepChecks = (reference, candidate) => {
+const droppedOverflowChecks = (reference, candidate) => {
   const { lines: ref, fails: refFails } = collapsedChecks(reference)
   const { lines: cand, fails: candFails } = collapsedChecks(candidate)
   const refLines = renumberValues(ref.map((e) => e.line).join("\n")).split("\n")
   const candLines = renumberValues(cand.map((e) => e.line).join("\n")).split("\n")
   if (refLines.length !== candLines.length || refLines.some((line, i) => line !== candLines[i])) {
-    return false
+    return null
   }
   // A kept check branches to the reference's ovf.fail block, and none appears.
   if (cand.some((e, i) => e.fail !== null && e.fail !== ref[i].fail)) {
-    return false
+    return null
   }
   const dropped = new Set(ref.flatMap((e, i) => (e.fail !== null && cand[i].fail === null ? [i] : [])))
   if (dropped.size === 0) {
-    return false
+    return null
   }
   // Every ovf.fail block as the reference's, less the edges of the checks dropped.
   const key = (fail) => `${fail.fn} ${fail.label} ${fail.body.join("\n")} ${fail.edges.join(" ")}`
   const expected = refFails.map((fail) => ({ ...fail, edges: [...fail.edges] }))
   for (const i of dropped) {
     const fail = expected.find((x) => x.fn === ref[i].fn && x.label === ref[i].fail)
-    const at = fail?.edges.indexOf(`${OVERFLOW_OP[ref[i].kind]}@#${i}`) ?? -1
+    // A negation is a checked `sub` from 0, and its panic reports op 3.
+    const codes = / = sub nsw i\d+ 0, /.test(ref[i].line) ? [OVERFLOW_OP.sub, "3"] : [OVERFLOW_OP[ref[i].kind]]
+    const at = codes.map((code) => fail?.edges.indexOf(`${code}@#${i}`) ?? -1).find((x) => x >= 0) ?? -1
     if (at >= 0) {
       fail.edges.splice(at, 1)
     }
   }
   // A block whose last check goes would go with it: that stays a disagreement.
   if (expected.length !== candFails.length || expected.some((fail, i) => key(fail) !== key(candFails[i]))) {
+    return null
+  }
+  return { ref, dropped }
+}
+
+/**
+ * The candidate is the reference with overflow checks dropped inside loops
+ * from loop-carried counters and nothing else (`droppedOverflowChecks`). Each
+ * dropped check lies in a natural loop reached from
+ * the entry and is either a step, an `add` or `sub` of 1 or -1 to a value
+ * loaded from a local and stored straight back to it, or an op whose two
+ * operands are loaded from locals stepped that way (a dropped step, or a
+ * counter's step already `nsw`) in a loop that also holds the op. That last
+ * form needs no bound of its own: seed 20261125's `i3*v0` reads a counter and
+ * a local both stepped in its loop, and the candidate proves it from their
+ * steps. A dropped check outside a loop, on another
+ * constant, on a local no loop around it steps, a dropped division or bounds
+ * check, or a changed `ovf.fail` block stays a disagreement.
+ */
+const onlyDropsStepChecks = (reference, candidate) => {
+  const found = droppedOverflowChecks(reference, candidate)
+  if (found === null) {
     return false
   }
+  const { ref, dropped } = found
   // Per function: the blocks in loops, where each value is loaded from, and the locals stepped in a loop.
   const lines = ref.map((e) => e.line)
   const starts = [...lines.keys()].filter((i) => lines[i].startsWith("define "))
@@ -970,6 +996,70 @@ const onlyDropsStepChecks = (reference, candidate) => {
     }
   }
   return true
+}
+
+/**
+ * The candidate is the reference with overflow checks dropped on conditional
+ * operands and nothing else (`droppedOverflowChecks`): each dropped `add`,
+ * `sub` or `mul` reads, as one of its operands, a value fed by the `phi` that
+ * opens a `cond.end` block, the join of a `c ? x : y`, whose range
+ * `src/bounds.ts` takes as the hull of its two arms' ranges. A value is fed
+ * by a join when it is one, when an instruction computes it from a fed value,
+ * when it loads a local slot that some store fills with a fed value, or when
+ * it calls a function that returns a fed value: the hops a local's or a
+ * summary's range carries the hull across. Whether that hull is narrow
+ * enough is the prover's to answer: a stage1 run that reports this states, in
+ * its PR, the arm ranges it checked for each seed. A dropped check that no
+ * join feeds, a dropped division or bounds check, or a changed `ovf.fail`
+ * block stays a disagreement.
+ */
+const onlyDropsHullChecks = (reference, candidate) => {
+  const found = droppedOverflowChecks(reference, candidate)
+  if (found === null) {
+    return false
+  }
+  const { ref, dropped } = found
+  // Each function's values (`fn %v`), slots (`fn slot`) and returns (`fn`)
+  // fed by a join, grown until nothing more is fed.
+  const fed = new Set()
+  for (const [i, e] of ref.entries()) {
+    const phi = /^ {2}(%\d+) = phi i\d+ \[ [^\]]+ \], \[ [^\]]+ \]$/.exec(e.line)
+    if (phi && /^%cond\.end(\.\d+)?$/.test(e.from) && ref[i - 1]?.line === `${e.from.slice(1)}:`) {
+      fed.add(`${e.fn} ${phi[1]}`)
+    }
+  }
+  const reads = (e) => (e.line.match(/%[\w.$]+/g) ?? []).some((v) => fed.has(`${e.fn} ${v}`))
+  const names = new Map()
+  for (const e of ref) {
+    const define = /^define .*? (@[\w.$]+)\(/.exec(e.line)
+    if (define) {
+      names.set(e.fn, define[1])
+    }
+  }
+  for (let size = -1; size !== fed.size; ) {
+    size = fed.size
+    for (const e of ref) {
+      const store = /^ {2}store i\d+ (%\d+), i\d+\* (%[\w.]+),/.exec(e.line)
+      const ret = /^ {2}ret i\d+ (%\d+)$/.exec(e.line)
+      const def = /^ {2}(%\d+) = (.*)$/.exec(e.line)
+      if (store && fed.has(`${e.fn} ${store[1]}`)) {
+        fed.add(`${e.fn} ${store[2]}`)
+      } else if (ret && fed.has(`${e.fn} ${ret[1]}`)) {
+        fed.add(`ret ${names.get(e.fn)}`)
+      } else if (def) {
+        const load = /^load i\d+, i\d+\* (%[\w.]+),/.exec(def[2])
+        const call = /^call i\d+ (@[\w.$]+)\(/.exec(def[2])
+        const feeds = load ? fed.has(`${e.fn} ${load[1]}`) : call ? fed.has(`ret ${call[1]}`) || reads(e) : reads(e)
+        if (feeds) {
+          fed.add(`${e.fn} ${def[1]}`)
+        }
+      }
+    }
+  }
+  return [...dropped].every((i) => {
+    const op = /^ {2}%\d+ = (?:add|sub|mul) nsw i\d+ (\S+), (\S+)$/.exec(ref[i].line)
+    return op !== null && (fed.has(`${ref[i].fn} ${op[1]}`) || fed.has(`${ref[i].fn} ${op[2]}`))
+  })
 }
 
 const GUARD_BRANCH = /^\s*br i1 %\d+, label %add\.checked(\.\d+)?, label %add\.nsw(\.\d+)?$/
@@ -1268,6 +1358,7 @@ const selfCheckDeclarations = () => {
     ["a dropped division or `pop` check is explained, and only that", checksFailure()],
     ["an added loop guard is explained, and only that", guardsFailure()],
     ["a dropped loop-carried step check is explained, and only that", stepChecksFailure()],
+    ["a dropped overflow check on a conditional is explained, and only that", hullChecksFailure()],
     [
       "a declaration whose words the release notes do not carry fails",
       unnamed.length === 1 && unnamed[0].changelog === "Close CG-9"
@@ -1547,6 +1638,142 @@ const stepChecksFailure = () => {
   for (const [reference, candidate, want, what] of cases) {
     if (onlyDropsStepChecks(irOf(reference), irOf(candidate)) !== want) {
       return `onlyDropsStepChecks is ${!want} for ${what}`
+    }
+  }
+  return null
+}
+
+/**
+ * `onlyDropsHullChecks` over a fabricated function: a `c ? 5 : 7` joined by
+ * the `phi` opening `cond.end`, then ops that each add, subtract or multiply
+ * by a constant, or negate, the join, an op on it, a local loaded from a slot,
+ * or the answer of a call to `@g`, checked or `nsw`, the checked ones
+ * branching to one `ovf.fail` block; `@g` returns a join of its own or a
+ * constant. A dropped op fed by the join, either side, through an op, a slot
+ * it was stored into or a `@g` that returns one, is explained; a dropped op on
+ * a slot no join fills, on a `@g` that returns a constant, on a `phi` in a
+ * block not named `cond.end` or not opening its block, no drop, an added
+ * check, and the last check going with its `ovf.fail` block are not. Answers
+ * the first case that comes out wrong, or null.
+ */
+const hullChecksFailure = () => {
+  const fn = (ops, { join = "cond.end", late = false, g = "join" } = {}) => {
+    let n = 2
+    let ok = 0
+    let block = join
+    const edges = []
+    let body = ""
+    for (const { checked, kind = "add", on = "join", swap = false, neg = false } of ops) {
+      let operand = "%1"
+      if (on === "op") {
+        operand = `%${n++}`
+        body += `  ${operand} = mul nsw i32 %1, 3\n`
+      } else if (on === "call") {
+        operand = `%${n++}`
+        body += `  ${operand} = call i32 @g()\n`
+      } else if (on !== "join") {
+        operand = `%${n++}`
+        body += `  ${operand} = load i32, i32* %${on}.addr, align 4\n`
+      }
+      const args = neg ? `i32 0, i32 ${operand}` : swap ? `i32 9, i32 ${operand}` : `i32 ${operand}, i32 9`
+      if (checked) {
+        const label = ok === 0 ? "ovf.ok" : `ovf.ok.${ok}`
+        ok++
+        edges.push(`[ ${neg ? "3" : OVERFLOW_OP[kind]}, %${block} ]`)
+        block = label
+        body += `  %${n} = call { i32, i1 } @llvm.s${kind}.with.overflow.i32(${args})\n`
+        body += `  %${n + 1} = extractvalue { i32, i1 } %${n}, 0\n  %${n + 2} = extractvalue { i32, i1 } %${n}, 1\n`
+        body += `  br i1 %${n + 2}, label %ovf.fail, label %${label}\n\n${label}:\n`
+        n += 3
+      } else {
+        body += `  %${n++} = ${kind} nsw i32 ${args.replace(/i32 /g, "")}\n`
+      }
+    }
+    const pre = late ? "  %0 = load i1, i1* %c.addr, align 1\n" : ""
+    let code = "define internal i32 @f() {\nentry:\n  %0 = load i1, i1* %c.addr, align 1\n"
+    code += "  br i1 %0, label %cond.true, label %cond.false\n\ncond.true:\n"
+    code += `  br label %${join}\n\ncond.false:\n  br label %${join}\n\n${join}:\n${pre}`
+    code += `  %1 = phi i32 [ 5, %cond.true ], [ 7, %cond.false ]\n  store i32 %1, i32* %s.addr, align 4\n`
+    code += `${body}  ret i32 0\n`
+    if (edges.length > 0) {
+      const codes = edges.map((edge) => /-?\d+/.exec(edge)[0])
+      code += codes.every((c) => c === codes[0])
+        ? `\novf.fail:\n  call void @nish_panic_overflow(i32 ${codes[0]})\n  unreachable\n`
+        : `\novf.fail:\n  %ovf.op = phi i32 ${edges.join(", ")}\n  call void @nish_panic_overflow(i32 %ovf.op)\n  unreachable\n`
+    }
+    code += "}\n\ndefine internal i32 @g() {\nentry:\n"
+    code +=
+      g === "join"
+        ? "  br i1 true, label %cond.true, label %cond.false\n\ncond.true:\n  br label %cond.end\n\n" +
+          "cond.false:\n  br label %cond.end\n\ncond.end:\n  %0 = phi i32 [ 1, %cond.true ], [ 2, %cond.false ]\n" +
+          "  ret i32 %0\n"
+        : "  ret i32 4\n"
+    return `${code}}\n`
+  }
+  const keep = { checked: true, kind: "mul", on: "w" }
+  const cases = [
+    [fn([keep, { checked: true }]), fn([keep, { checked: false }]), true, "a dropped add on the join"],
+    [
+      fn([keep, { checked: true, kind: "sub", swap: true }]),
+      fn([keep, { checked: false, kind: "sub", swap: true }]),
+      true,
+      "a dropped sub with the join on its right",
+    ],
+    [
+      fn([keep, { checked: true, on: "v" }]),
+      fn([keep, { checked: false, on: "v" }]),
+      false,
+      "a dropped add on a slot no join fills",
+    ],
+    [
+      fn([keep, { checked: true }], { join: "merge" }),
+      fn([keep, { checked: false }], { join: "merge" }),
+      false,
+      "a dropped add on a phi in a block not named cond.end",
+    ],
+    [
+      fn([keep, { checked: true }], { late: true }),
+      fn([keep, { checked: false }], { late: true }),
+      false,
+      "a dropped add on a phi that does not open its block",
+    ],
+    [
+      fn([keep, { checked: true, on: "op" }]),
+      fn([keep, { checked: false, on: "op" }]),
+      true,
+      "a dropped add on an op on the join",
+    ],
+    [
+      fn([keep, { checked: true, kind: "sub", neg: true }]),
+      fn([keep, { checked: false, kind: "sub", neg: true }]),
+      true,
+      "a dropped negation of the join",
+    ],
+    [
+      fn([keep, { checked: true, on: "s" }]),
+      fn([keep, { checked: false, on: "s" }]),
+      true,
+      "a dropped add on a slot the join was stored into",
+    ],
+    [
+      fn([keep, { checked: true, on: "call" }]),
+      fn([keep, { checked: false, on: "call" }]),
+      true,
+      "a dropped add on a call that returns a join",
+    ],
+    [
+      fn([keep, { checked: true, on: "call" }], { g: "constant" }),
+      fn([keep, { checked: false, on: "call" }], { g: "constant" }),
+      false,
+      "a dropped add on a call that returns a constant",
+    ],
+    [fn([keep, { checked: true }]), fn([keep, { checked: true }]), false, "no check dropped"],
+    [fn([keep, { checked: false }]), fn([keep, { checked: true }]), false, "a check added"],
+    [fn([{ checked: true }]), fn([{ checked: false }]), false, "the last check and its ovf.fail block dropped"],
+  ]
+  for (const [reference, candidate, want, what] of cases) {
+    if (onlyDropsHullChecks(reference, candidate) !== want) {
+      return `onlyDropsHullChecks is ${!want} for ${what}`
     }
   }
   return null

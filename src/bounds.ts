@@ -673,16 +673,24 @@ const knownWindow = (state: State, off: Local, len: Local, w: Local): boolean =>
   return false
 }
 
-/** The range recorded for the `const` `v` (`State.rangeVar`), or `null`. */
-const recordedRange = (state: State, v: Local): Interval | null => {
+/** Where `State.rangeVar` records the `const` `v`'s range, or -1. */
+const recordedRangeAt = (state: State, v: Local): i32 => {
   let k = 0
   while (k < state.rangeVar.length) {
     if (state.rangeVar[k] === v) {
-      return new Interval(state.rangeLo[k], state.rangeHi[k])
+      return k
     }
     k = k + 1
   }
-  return null
+  return -1
+}
+
+/** The range recorded for the `const` `v` (`State.rangeVar`), or `null`. */
+const recordedRange = (state: State, v: Local): Interval | null => {
+  const k = recordedRangeAt(state, v)
+  return k >= 0 && k < state.rangeLo.length && k < state.rangeHi.length
+    ? new Interval(state.rangeLo[k], state.rangeHi[k])
+    : null
 }
 
 /** Drop the range recorded for `v`: a fresh declaration of it holds a fresh value. */
@@ -1295,11 +1303,11 @@ const intersect = (a: State, b: State): State => {
   // A range holds after the join where both sides hold one, as the hull of the two.
   k = 0
   while (k < a.rangeVar.length) {
-    const other = recordedRange(b, a.rangeVar[k])
-    if (other !== null) {
+    const j = recordedRangeAt(b, a.rangeVar[k])
+    if (j >= 0 && j < b.rangeLo.length && j < b.rangeHi.length) {
       out.rangeVar.push(a.rangeVar[k])
-      out.rangeLo.push(a.rangeLo[k] < other.lo ? a.rangeLo[k] : other.lo)
-      out.rangeHi.push(a.rangeHi[k] > other.hi ? a.rangeHi[k] : other.hi)
+      out.rangeLo.push(a.rangeLo[k] < b.rangeLo[j] ? a.rangeLo[k] : b.rangeLo[j])
+      out.rangeHi.push(a.rangeHi[k] > b.rangeHi[j] ? a.rangeHi[k] : b.rangeHi[j])
     }
     k = k + 1
   }
@@ -8427,7 +8435,10 @@ const arithmeticSiteFacts = (
   k: i32
 ): void => {
   const ctx = walk.ctx
-  const e = unwrapBoundsParens(arg)
+  // `toI32(a / b)` passes the quotient itself, as `valueRange` reads it.
+  const bare = unwrapBoundsParens(arg)
+  const kept = identityConversionOf(ctx.program, ctx.table, bare, T_I32)
+  const e = kept !== null ? unwrapBoundsParens(kept) : bare
   if (e.kind !== NodeKind.Binary || ctx.table.baseOf(type) !== T_I32) {
     return
   }

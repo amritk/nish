@@ -279,7 +279,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal.ts:5127:12", "allowed": true }
+                { "kind": "oom", "at": "std/temporal.ts:5127:12", "allowed": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5139:7", "proven": true }
               ]
             },
             {

@@ -186,32 +186,27 @@ cond.false.1:
 
 cond.end.1:
   %41 = phi i32 [ 1, %cond.true.1 ], [ 0, %cond.false.1 ]
-  %42 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %38, i32 %41)
-  %43 = extractvalue { i32, i1 } %42, 0
-  %44 = extractvalue { i32, i1 } %42, 1
-  br i1 %44, label %ovf.fail, label %ovf.ok
+  %42 = add nsw i32 %38, %41
+  %43 = load %struct.Map$str$em.p1.en$Kind*, %struct.Map$str$em.p1.en$Kind** %m.addr, align 8
+  %44 = getelementptr inbounds %struct.Map$str$em.p1.en$Kind, %struct.Map$str$em.p1.en$Kind* %43, i32 0, i32 0
+  %45 = load i32, i32* %44, align 4, !tbaa !18
+  %46 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %45, i32 100)
+  %47 = extractvalue { i32, i1 } %46, 0
+  %48 = extractvalue { i32, i1 } %46, 1
+  br i1 %48, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %45 = load %struct.Map$str$em.p1.en$Kind*, %struct.Map$str$em.p1.en$Kind** %m.addr, align 8
-  %46 = getelementptr inbounds %struct.Map$str$em.p1.en$Kind, %struct.Map$str$em.p1.en$Kind* %45, i32 0, i32 0
-  %47 = load i32, i32* %46, align 4, !tbaa !18
-  %48 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %47, i32 100)
-  %49 = extractvalue { i32, i1 } %48, 0
-  %50 = extractvalue { i32, i1 } %48, 1
-  br i1 %50, label %ovf.fail, label %ovf.ok.1
+  %49 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %42, i32 %47)
+  %50 = extractvalue { i32, i1 } %49, 0
+  %51 = extractvalue { i32, i1 } %49, 1
+  br i1 %51, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %51 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %43, i32 %49)
-  %52 = extractvalue { i32, i1 } %51, 0
-  %53 = extractvalue { i32, i1 } %51, 1
-  br i1 %53, label %ovf.fail, label %ovf.ok.2
-
-ovf.ok.2:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %52
+  ret i32 %50
 
 ovf.fail:
-  %ovf.op = phi i32 [ 0, %cond.end.1 ], [ 2, %ovf.ok ], [ 0, %ovf.ok.1 ]
+  %ovf.op = phi i32 [ 2, %cond.end.1 ], [ 0, %ovf.ok ]
   call void @nish_panic_overflow(i32 %ovf.op)
   unreachable
 }

@@ -49,19 +49,19 @@ stages:
     todos:
       - id: s3-recount
         content: Recount temporal in tests/std-panics.json on main and list every public entry that reaches temporalThrow (constructors, from, the arithmetic and rounding methods) — see WP87 S3
-        status: pending
+        status: completed
       - id: s3-api
         content: Turn every listed entry into its Result form (X.from, X.of, add/subtract/with/round/until/since where they can fail), make the throwing constructors internal, remove temporalThrow and the try* twins, and move every std caller — see WP87 S3
-        status: pending
+        status: completed
       - id: s3-global
         content: Bind the global Temporal (src/temporal-global.ts) to the Result forms, refuse new Temporal.X(...) with a message naming X.of (a tests/link negative with expected.err), and narrow the Node differential twin and docs/LANGUAGE.md's parity claim — see WP87 S3
-        status: pending
+        status: completed
       - id: s3-slice
         content: Prove temporalText's String.fromBytes slice if the prover now reaches it (#2208 closed); otherwise leave it counted and say so in the PR — see WP87 S3
-        status: pending
+        status: completed
       - id: s3-pins
         content: Move the link tests, benches, fuzz target, guide pages and docs to the Result forms; regenerate pins, goldens, docs/reference and the cookbook; add nish-cmp DECLARED and file exit entries; lower tests/std-panics.json; take instruction counts from CI and raise none — see WP87 S3
-        status: pending
+        status: completed
   - id: s4-sqlite-crossings
     title: WP87 S4 — the ffi-nul and overflow sites at std/sqlite.ts's adapter crossings
     goal: The 7 ffi-nul and 7 overflow sites in std/sqlite.ts are proven, removed or answered as a code, its count in tests/std-panics.json falls, and a --deny-panics caller of nish/sqlite needs no --allow-panics for this module.

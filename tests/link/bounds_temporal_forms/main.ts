@@ -8,7 +8,7 @@ import { firstOr, floorDiv, lastOr, minutes, pickMore, quotientLess, remainderMo
 const LEAST: i64 = -9223372036854775807 - 1
 const MOST: i64 = 9223372036854775807
 
-export function main(): i32 {
+export const main = (): i32 => {
   const none: i64[] = []
   const some: i64[] = [4, 5, 6]
   console.log(`${quotientLess(LEAST, 2)} ${quotientLess(7, 2)}`)
@@ -18,4 +18,4 @@ export function main(): i32 {
   console.log(`${minutes(-120000000000)} ${minutes(59999999999)}`)
   console.log(`${firstOr(none)} ${firstOr(some)} ${lastOr(none)} ${lastOr(some)}`)
   return 0
-}
+};

@@ -5136,7 +5136,7 @@ export class Duration {
       temporalNegField(this.milliseconds),
       temporalNegField(this.microseconds),
       temporalNegField(this.nanoseconds),
-      0 - ((this.sign << 1) >> 1) // the shift pair shows the prover sign fits 31 bits
+      -((this.sign << 1) >> 1) // the shift pair shows the prover sign fits 31 bits
     )
   }
 
