@@ -64,7 +64,7 @@
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "examples/gfx/demos/web/diorama.ts": "7a594f485f198338ec449e15e157cfacee151a32ca3674064c343d66edd3d0cb",
     "examples/gfx/demos/web/gallery.mjs": "438bf4a0c766fc0bfbfb982cc826ae39218d1d56acbd6020b01e6a8d8989adb8",
-    "examples/gfx/demos/web/index.html": "2538c744ce4bcc820fefad93d9928acc62a765e0340c2221bbe7951dabc5d9c7",
+    "examples/gfx/demos/web/index.html": "60753aad0770b086fb251ce9a3b1e5efd11058ca4996a3873677408f58616c2b",
     "examples/gfx/demos/web/particles.ts": "9293358d228fefc49cd6018aa02effbf9a9bb8b7dce29caaf5058b68c4286bf4",
     "examples/gfx/demos/web/raymarch.ts": "7dae69f4641877b94647d044ecad9d157ef19da43921b5edbef7a976c9f8b67c",
     "examples/gfx/demos/web/shots/diorama.jpg": "1fdee64ea97a814f506d572151b484cbc5aa2b3f39f33dd89e2ef5f99937a029",
@@ -109,7 +109,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "452848397d8af9dff8ca0143e742372cf094fe800cc6ab337f8a8aeba027e536",
+    "index.html": "42d7b7cf7600d0834b864c7943e0972c1fe588607c3060549a40d968901cfff1",
     "gallery.mjs": "32c595154439cab739a173b817f1d00426528f5a53630c1105248741e91188c6",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
