@@ -1377,6 +1377,10 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
   for (;;) {
     nr_pump_all();
     int n = nr_collect(loop, out, max);
+    if (n > 0) {
+      int w;
+      if (nr_direct(loop, &w) && w < 0) return n;
+    }
     int32_t t = 0;
     if (n == 0) {
       t = timeout_ms < 0 ? -1 : timeout_ms == 0 ? 0 : (int32_t)(deadline - nr_now_ms());

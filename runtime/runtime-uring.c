@@ -398,10 +398,10 @@ struct ur_send {
  * ring whose every connection has one response in flight takes each record
  * from the list and gives it back there: with a fixed 32, 64 connections
  * freed and reallocated about half their records each request. */
-#define UR_CHUNK 16384
+#define UR_CHUNK 8192
 #define UR_CHUNK_DATA ((uint32_t)(UR_CHUNK - sizeof(struct ur_send)))
 #define UR_SENDPOOL_MIN 32
-#define UR_SENDPOOL_MAX 1024
+#define UR_SENDPOOL_MAX 512
 
 struct ur_slot {
   uint32_t st;           /* its state bits and generation */
@@ -1799,7 +1799,7 @@ again:
     if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
   ur_submit_queued(s);
   s->events_seen += (uint64_t)n;
-  if (n > 0) return n;
+  if (n > 0 || timeout_ms == 0) return n;
   /* No eventfd is trusted to end the sleep (NURING-8): the bound does, and the
    * flagged rings are serviced below whether an eventfd was read or not. */
   struct epoll_event ready[64];
