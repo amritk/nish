@@ -1821,14 +1821,11 @@ again:
   s->events_seen += (uint64_t)n;
   if (n > 0) return n;
   /* After a direct wait nothing sleeps on `nish_uring_fd` until the caller
-   * arms it, so a wait of 0 need not read the eventfds: every completion is
-   * already in a CQ or behind IORING_SQ_TASKRUN. A TASKRUN that `ur_due`
-   * masks as stale still gets the enter below, as before. */
-  if (timeout_ms == 0 && s->fd_stale) {
-    int taskrun = 0;
-    for (int ri = 0; ri < s->nused; ri++) taskrun |= (UR_SQ_FLAGS(s->rings[ri]) & UR_SQ_TASKRUN) != 0;
-    if (!taskrun) return 0;
-  }
+   * arms it, so a wait of 0 need not read the eventfds: every ring with work
+   * `ur_due` considers due was already serviced above, and a TASKRUN that
+   * `ur_due` intentionally masked as stale must not fall through to epoll_wait
+   * and clear `fd_stale`. */
+  if (timeout_ms == 0 && s->fd_stale) return 0;
   s->fd_stale = 0;
   /* No eventfd is trusted to end the sleep (NURING-8): the bound does, and the
    * flagged rings are serviced below whether an eventfd was read or not. */
