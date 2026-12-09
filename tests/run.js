@@ -23129,6 +23129,7 @@ if (dealtHere("runtimeChecks")) {
         ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
         ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
+        ["idlefd", "an idle set leaves nish_uring_fd unreadable after waits of 0, and after a direct wait once nish_uring_fd_arm's wait of 0 has read its eventfds, which idle waits of 0 after a direct wait otherwise skip, entering nothing, and a pollWait that slept in the ring and then sleeps in epoll sleeps 300 ms idle without spinning, its set's descriptor unreadable after"],
         ["batchcap", "pollWaitBatch fills one batch from at most 64 events (NISH_POLL_CHUNK): a wait for 128 with 100 ready and room for 150 answers 64 at once, not 100 at its maxWaitMs (NURING-67)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
@@ -23312,7 +23313,7 @@ int main(void) {
       // The send-record free list follows the ring's live connections
       // (runtime-uring.c, `ur_pool_cap`; NURING-41): one cached record a live
       // connection, never fewer than UR_SENDPOOL_MIN (32) nor more than
-      // UR_SENDPOOL_MAX (1,024), and a close frees what the list holds past
+      // UR_SENDPOOL_MAX (512), and a close frees what the list holds past
       // the new cap. The harness reuses tests/runtime/uring-test.c's helpers:
       // 100 clients each take a record in one burst, all 100 come back to the
       // list, then closing 60 slots leaves 40 cached and closing 30 more
@@ -23341,7 +23342,7 @@ static int closes(struct nish_uring_set *s, const int *ring, const int *slot, in
 int main(void) {
   struct ur_ring fake;
   memset(&fake, 0, sizeof fake);
-  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {1024, 1024}, {5000, 1024}};
+  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {512, 512}, {1024, 512}, {5000, 512}};
   for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) {
     fake.live = want[i][0];
     if (ur_pool_cap(&fake) != want[i][1]) {
@@ -23396,7 +23397,7 @@ int main(void) {
         if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
         else
           check(
-            "uring: a ring's send-record free list keeps one record a live connection within 32 to 1,024: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
+            "uring: a ring's send-record free list keeps one record a live connection within 32 to 512: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
             run !== null && run.status === 0 && run.stdout === "ok\n",
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )

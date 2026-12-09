@@ -116,6 +116,15 @@
  *    counted), a response takes at least one SEND per pool buffer it fills,
  *    and a shutdown takes a pool buffer too (NURING-51). The mode prints
  *    the SENDs per response.
+ *  - `idlefd`: an idle set's `nish_uring_fd` is not left readable, which
+ *    would wake a caller sleeping on it at once with nothing to do. Waited on
+ *    by waits of 0 alone, the set reads its eventfds on a wait that finds
+ *    nothing, as before; after a direct wait it reads none and enters
+ *    nothing, until `nish_uring_fd_arm` asks for one more wait of 0, which
+ *    reads them. Through runtime-net.c, a pollWait that has slept in the ring
+ *    and then must sleep in epoll, a pipe now beside its slots, sleeps out
+ *    300 ms idle on little CPU and leaves the descriptor unreadable, rather
+ *    than spinning on it.
  *  `coalesce`, `inflight`, `pool` and `bigsend` drive their set and clients
  *  in one process, as `move` does.
  */
@@ -3292,6 +3301,176 @@ static int batchcap(void) {
   return 0;
 }
 
+/* Polls the set's descriptor `rounds` times, a wait of 0 after each, and
+ * answers how many polls found it readable. */
+static int idle_readable(struct nish_uring_set *s, int rounds) {
+  struct nish_uring_event ev[EVENTS_MAX];
+  struct pollfd q = {nish_uring_fd(s), POLLIN, 0};
+  int readable = 0;
+  for (int i = 0; i < rounds; i++) {
+    readable += poll(&q, 1, 0) == 1;
+    (void)nish_uring_wait(s, 0, ev, EVENTS_MAX);
+  }
+  return readable;
+}
+
+static uint64_t idle_enters(struct nish_uring_set *s) {
+  uint64_t n = 0;
+  for (int ri = 0; ri < s->nused; ri++) n += s->rings[ri]->enters;
+  return n;
+}
+
+static int idlefd(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 8) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {64, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  int c = socket(AF_INET, SOCK_STREAM, 0);
+  if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) != 0) return fail("client connect");
+  if (write(c, "hi", 2) != 2) return fail("client write");
+  /* The accept and the data, taken by waits of 0 alone. */
+  struct nish_uring_event ev[EVENTS_MAX];
+  int got = 0;
+  long long deadline = now_ms() + 5000;
+  while (got < 2) {
+    if (now_ms() > deadline) return fail("waits of 0 took no accept and data");
+    int n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
+    if (n < 0) return fail("a wait of 0 failed");
+    got += n;
+    poll(NULL, 0, 1);
+  }
+  if (nish_uring_fd_arm(s) != 0) return fail("a set that never waited directly asked to be armed");
+  int spins = idle_readable(s, 200);
+  if (spins > 2) {
+    fprintf(stderr, "uring-test: with waits of 0 alone, an idle set's descriptor read readable on %d of 200 polls\n",
+            spins);
+    return 1;
+  }
+  /* A direct wait, then the data it slept for taken by waits of 0. */
+  if (write(c, "yo", 2) != 2) return fail("client write");
+  rc = nish_uring_wait_direct(s, -1, 1, 1000000, 0);
+  if (rc < 0) {
+    if (rc == -EOPNOTSUPP) {
+      printf("skip: the ring has no IORING_FEAT_EXT_ARG, so it has no direct wait\n");
+      return SKIP;
+    }
+    fprintf(stderr, "uring-test: the direct wait answered %d\n", rc);
+    return 1;
+  }
+  got = 0;
+  deadline = now_ms() + 5000;
+  while (got < 1) {
+    if (now_ms() > deadline) return fail("the direct wait's data was not taken");
+    int n = nish_uring_wait(s, 0, ev, EVENTS_MAX);
+    if (n < 0) return fail("a wait of 0 failed");
+    got += n;
+  }
+  while (nish_uring_wait(s, 0, ev, EVENTS_MAX) > 0) {
+  }
+  /* The saving: idle waits of 0 after a direct wait enter nothing, unless a
+   * ring holds IORING_SQ_TASKRUN up, which they must still enter for. */
+  int taskrun = (UR_SQ_FLAGS(s->rings[0]) & UR_SQ_TASKRUN) != 0;
+  uint64_t enters = idle_enters(s);
+  for (int i = 0; i < 100; i++) (void)nish_uring_wait(s, 0, ev, EVENTS_MAX);
+  if (!taskrun && idle_enters(s) != enters) {
+    fprintf(stderr, "uring-test: 100 idle waits of 0 after a direct wait entered %llu times\n",
+            (unsigned long long)(idle_enters(s) - enters));
+    return 1;
+  }
+  if (nish_uring_fd_arm(s) != 1) return fail("a set that waited directly did not ask to be armed");
+  if (nish_uring_fd_arm(s) != 0) return fail("a set asked to be armed twice with no direct wait between");
+  spins = idle_readable(s, 200);
+  if (spins > 2) {
+    fprintf(stderr, "uring-test: armed after a direct wait, an idle set's descriptor read readable on %d of 200 polls\n",
+            spins);
+    return 1;
+  }
+  nish_uring_destroy(s);
+  close(c);
+  close(l);
+
+  /* Through runtime-net.c: slots alone sleep in the ring; a pipe added to
+   * the loop sends the next sleep to epoll, on the set's descriptor. */
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t nl = nish_tcp_listen_flags(host, 0, 128, 8);
+  if (nl < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  int fd;
+  int32_t h = nv_accept(nl, &fd);
+  if (h < 0) return 1;
+  int32_t loop = nish_poll_create();
+  if (loop < 0) return fail("pollCreate");
+  if (nish_poll_add(loop, h, 1, 7) != 0) return fail("pollAdd");
+  int32_t ready_data[8];
+  nish_array ready = {8, 8, (char *)ready_data};
+  /* Each round sleeps in the ring idle, then takes a byte that arrived
+   * meanwhile with waits of 0, which leave its eventfd count unread. */
+  for (int round = 0; round < 3; round++) {
+    if (nish_poll_wait(loop, &ready, 30) != 0) return fail("an idle pollWait answered events");
+    if (write(fd, "x", 1) != 1) return fail("client write");
+    poll(NULL, 0, 20);
+    if (nish_poll_wait(loop, &ready, 2000) != 1 || ready_data[0] != 7) return fail("pollWait missed the byte");
+    uint8_t in[4];
+    nish_array rd = {sizeof in, sizeof in, (char *)in};
+    if (nish_net_read(h, &rd, 0, sizeof in) != 1) return fail("netRead did not take the byte");
+  }
+  if (!ut_last_set || !ut_last_set->fd_stale) return fail("pollWait on ring slots alone never slept in the ring");
+  int pp[2];
+  if (pipe(pp) != 0) return fail("pipe");
+  if (nish_poll_add(loop, pp[0], 1, 8) != 0) return fail("pollAdd of the pipe");
+  struct timespec c0, c1;
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c0);
+  long long t0 = now_ms();
+  int32_t n = nish_poll_wait(loop, &ready, 300);
+  long long took = now_ms() - t0;
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c1);
+  long long cpu = (c1.tv_sec - c0.tv_sec) * 1000LL + (c1.tv_nsec - c0.tv_nsec) / 1000000;
+  if (n != 0 || took < 250) {
+    fprintf(stderr, "uring-test: an idle pollWait of 300 ms answered %d after %lld ms\n", (int)n, took);
+    return 1;
+  }
+  /* The deterministic half: a sleep that did not read the eventfds first leaves
+     the set's descriptor readable, and its epoll_wait answered at once each round. */
+  struct pollfd pf = {.fd = nish_uring_fd(ut_last_set), .events = POLLIN};
+  if (ut_last_set->fd_stale || poll(&pf, 1, 0) != 0) {
+    fprintf(stderr, "uring-test: after an idle pollWait in epoll the set's descriptor is still readable: it spun\n");
+    return 1;
+  }
+  if (cpu > took / 3) {
+    fprintf(stderr, "uring-test: an idle pollWait of %lld ms in epoll spent %lld ms of CPU: it spun\n", took, cpu);
+    return 1;
+  }
+  printf("idlefd: idle descriptor unreadable after waits of 0 and after an armed direct wait; "
+         "an idle 300 ms pollWait in epoll took %lld ms of CPU\n",
+         cpu);
+  close(pp[0]);
+  close(pp[1]);
+  nish_net_close(h);
+  close(fd);
+  nish_net_close(nl);
+  free(host);
+  return 0;
+}
+
 int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IONBF, 0);
   signal(SIGPIPE, SIG_IGN);
@@ -3321,6 +3500,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "batchnoext") == 0) return batchnoext();
   if (strcmp(argv[1], "batchcap") == 0) return batchcap();
   if (strcmp(argv[1], "viewcap") == 0) return viewcap();
+  if (strcmp(argv[1], "idlefd") == 0) return idlefd();
   static const struct mode modes[] = {
       {"beyond", {0, 8, 0, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
       {"bound", {8, 1, 0, 0, 0, 0, 0}, 50, 0, 1, 64, 0, 0, 0},

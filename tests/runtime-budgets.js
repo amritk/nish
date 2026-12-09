@@ -720,8 +720,14 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * before its first system call and building the kernel's records for up to 64 messages
  * on the stack; nothing else moved. Raised to 17,152, the next 256-byte boundary,
  * leaving 73.
+ *
+ * **17,221 bytes** on 2026-12-09 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
+ * once a pollWait that finds events after a direct wait returns them without another pump,
+ * and one about to sleep in epoll first asks each set whether its eventfds were left unread
+ * (`nish_uring_fd_arm`) and pumps once more if so (#2957): `nr_poll_wait` 939 → 1,081;
+ * nothing else moved. Raised to 17,408, the next 256-byte boundary, leaving 187.
  */
-const NET_TEXT_BUDGET = 17152
+const NET_TEXT_BUDGET = 17408
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1110,8 +1116,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * the stale mark; `ur_service` +106, the mark set, cleared and counted; `ur_due` 63 and
  * `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out of line;
  * `nish_uring_wait` -10. Raised to 12,288, the next 256-byte boundary, leaving 111.
+ *
+ * **12,317 bytes** on 2026-12-09 with clang 18.1.3 on linux-x64, 12,177 on `main` before,
+ * once a wait of 0 after a direct wait skips the eventfds when no ring is flagged and
+ * `nish_uring_fd_arm` asks the caller for the one wait of 0 that reads them before it sleeps
+ * on `nish_uring_fd` (#2957): `nish_uring_wait` 1,143 → 1,233, the skip and the stale mark
+ * cleared; `nish_uring_wait_direct` 609 → 636, the mark set; `nish_uring_fd_arm` 23, new.
+ * Raised to 12,544, the next 256-byte boundary, leaving 227.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12288
+const RUNTIME_URING_TEXT_BUDGET = 12544
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
