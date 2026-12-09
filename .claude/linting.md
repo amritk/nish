@@ -44,7 +44,7 @@ goldens cite.
   reference cache keeps the names it looks up (`.refcache/reference.RFC.4648.xml`),
   and a directory keeps the name a tool looks for: `node_modules` for package resolution, `.github/ISSUE_TEMPLATE`
   for GitHub's issue forms, and a file keeps the name a host looks for:
-  `_headers` for Cloudflare Pages' response headers.
+  `_headers` for Cloudflare's static-asset response headers.
 - **Values are camelCase and types are PascalCase.** Biome's `useNamingConvention`
   enforces it with these allowances. Each one is there because a strict rule
   flagged real code that nobody would want renamed:

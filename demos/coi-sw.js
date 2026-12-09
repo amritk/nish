@@ -1,8 +1,8 @@
 // The gallery's service worker (docs/wp89-gfx.md §21). Wasm threads need a
 // shared memory, and a browser gives one only to a cross-origin isolated
 // page: one whose response carries Cross-Origin-Opener-Policy: same-origin
-// and Cross-Origin-Embedder-Policy: require-corp. Cloudflare Pages sends both
-// from the gallery's _headers (§23), so there the page is isolated on its
+// and Cross-Origin-Embedder-Policy: require-corp. Cloudflare sends both from
+// the gallery's _headers (§23), so there the page is isolated on its
 // first load and gallery.mjs never registers this worker. It stays for a host
 // that sends neither, such as a plain static server: scoped to the gallery's
 // directory, it answers each same-origin request with the host's response and

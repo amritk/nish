@@ -29,7 +29,7 @@ open ([Findings](#findings)).
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `examples/gfx/demos/web/coi-sw.js` | The gallery's service worker (WP89 S19b), which adds the cross-origin isolation headers to the page's same-origin responses so a static host can run the threaded demos |
-| `examples/gfx/demos/web/_headers` | The headers Cloudflare Pages sends with every path of the gallery at demos.nishlang.com (WP89 S21): COOP, COEP, CORP, `nosniff`, a referrer policy and cache lifetimes |
+| `examples/gfx/demos/web/_headers` | The headers Cloudflare sends with every path of the gallery at demos.nishlang.com (WP89 S21): COOP, COEP, CORP, `nosniff`, a referrer policy and cache lifetimes |
 | `runtime/page-gpu.mjs` | `nish/page/gpu` (WP89 S7): the host functions `std/gpu/web.ts` declares for a `--target wasm32` build, over the browser's WebGPU objects in `HostTable`s, the device's error queue, and `runGpu`, which opens the adapter and device before the program runs |
 
 Out of scope: SDL3 and wgpu-native themselves, the browser's WebGPU, the
@@ -669,16 +669,17 @@ still leaves the page unisolated runs it on one thread rather than reloading
 it again. The gallery loads no cross-origin subresource for `require-corp` to
 block; its one cross-origin reference is a link.
 
-Since S21 the gallery is served by Cloudflare Pages at demos.nishlang.com,
+Since S21 the gallery is served by the Cloudflare Worker `nish` (static
+assets only, `wrangler.jsonc`) at demos.nishlang.com,
 and `examples/gfx/demos/web/_headers` (copied into `demos/`) sends COOP
 `same-origin`, COEP `require-corp`, CORP `same-origin` and
 `X-Content-Type-Options: nosniff` with every path, so the page is isolated
-on its first load and `isolate()` never registers `coi-sw.js` there. A Pages
+on its first load and `isolate()` never registers `coi-sw.js` there. A
 splat matches slashes and a path takes every rule it matches, so the check
-reads the file the way Pages applies it (`examples/gfx/demos/headers.mjs`).
-The deploy workflow, `.github/workflows/demos.yml`, uploads the committed
-`demos/` with a pinned wrangler and the repository's Cloudflare secrets; it
-runs only on `main` and builds nothing.
+reads the file the way Cloudflare applies it (`examples/gfx/demos/headers.mjs`).
+Workers Builds deploys the committed `demos/` on a push to `main` with
+`npx wrangler deploy`, with the build token Workers Builds keeps, and
+builds nothing.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |

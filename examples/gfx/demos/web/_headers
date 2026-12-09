@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers for the gfx demos gallery at
+# Cloudflare static-asset response headers for the gfx demos gallery at
 # demos.nishlang.com (docs/wp89-gfx.md, WP89 S21). examples/gfx/demos/build.mjs
 # copies this file into demos/ beside the page.
 #

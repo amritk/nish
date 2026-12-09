@@ -16896,7 +16896,7 @@ if (dealtHere("breakWeb")) {
 
 // ---- gfx-demos: the gfx demos gallery (docs/wp89-gfx.md §20, §23) ----------------
 // examples/gfx/demos/build.mjs builds demos/, which is committed and which
-// .github/workflows/demos.yml deploys to demos.nishlang.com.
+// the Cloudflare Worker in wrangler.jsonc serves at demos.nishlang.com.
 // tests/gfx-demos/check.mjs runs its --check and a tampered twin, checks that
 // the manifest and each card state the size the build printed, runs each
 // demo's module 120 frames in headless Chromium through nish/page/gfx and

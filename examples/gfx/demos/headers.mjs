@@ -1,5 +1,5 @@
 // Reads the gallery's _headers file (examples/gfx/demos/web/_headers) the way
-// Cloudflare Pages applies it, so a local server, the screenshot script and
+// Cloudflare's static assets apply it, so a local server, the screenshot script and
 // tests/gfx-demos/check.mjs send the headers the deployed gallery sends
 // (docs/wp89-gfx.md §23). A rule is a path pattern on an unindented line and
 // its `Name: value` lines indented under it; a `*` in the pattern matches any

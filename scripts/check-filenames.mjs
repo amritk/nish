@@ -30,8 +30,8 @@
 //     resolution reads `node_modules`, so the cookbook's package example has
 //     to live under one, and GitHub reads issue forms only from
 //     `.github/ISSUE_TEMPLATE`.
-//   - A file whose name a host looks for, in TOOL_FILES: Cloudflare Pages
-//     reads response headers only from `_headers` beside the page, which the
+//   - A file whose name a host looks for, in TOOL_FILES: Cloudflare's
+//     static assets read response headers only from `_headers` beside the page, which the
 //     gfx demos gallery ships (`examples/gfx/demos/web/_headers`, `demos/`).
 //
 //   node scripts/check-filenames.mjs             exit 1 on any violation

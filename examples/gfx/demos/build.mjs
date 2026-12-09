@@ -1,5 +1,5 @@
-// Builds the gfx demos gallery into demos/, which .github/workflows/demos.yml
-// deploys to demos.nishlang.com (docs/wp89-gfx.md §20, §23):
+// Builds the gfx demos gallery into demos/, which the Cloudflare Worker in
+// wrangler.jsonc serves at demos.nishlang.com (docs/wp89-gfx.md §20, §23):
 //
 //   node examples/gfx/demos/build.mjs [--out demos] [--nish <compiler>]
 //   node examples/gfx/demos/build.mjs --check
@@ -15,7 +15,7 @@
 //                      screenshot and stating its module's size raw and gzipped
 // <out>/shots/         web/shots/<demo>.jpg, each demo as it draws, taken by
 //                      shoot.mjs from a built gallery
-// <out>/_headers       web/_headers: the response headers Cloudflare Pages
+// <out>/_headers       web/_headers: the response headers Cloudflare
 //                      sends, COOP and COEP among them
 // <out>/coi-sw.js      web/coi-sw.js, for a host that sends no headers
 // <out>/mark.svg       the Nish mark, docs/site/mark.svg, the page's icon
@@ -49,7 +49,7 @@
 // nish:parallel: they are compiled and linked --threads (docs/wp89-gfx.md
 // §21), which links runtime-parallel.c and runtime-cross.c on a shared
 // memory. The page runs their pieces on a worker pool only when it is cross-
-// origin isolated: _headers makes it so on Cloudflare Pages, and where a
+// origin isolated: _headers makes it so on Cloudflare, and where a
 // host sends no headers web/coi-sw.js, a service worker scoped to the
 // gallery, gives its responses the two that do.
 import { createHash } from "node:crypto"

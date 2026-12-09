@@ -1540,7 +1540,7 @@ Open items:
 ## 20. The gallery (S19)
 
 `examples/gfx/demos/build.mjs` builds the demos for the page into
-`demos/`, which Cloudflare Pages serves at
+`demos/`, which a Cloudflare Worker serves at
 [demos.nishlang.com](https://demos.nishlang.com/) (§23; S19 built it into
 `docs/site/demos/`, served at nishlang.com/demos/). Each demo is compiled
 `--target wasm32 --deterministic` and linked `--profile wasm-host`, beside
@@ -1849,7 +1849,7 @@ isolated, behind a `sessionStorage` flag, so a browser that takes the
 worker and still does not isolate the page runs on one thread rather than
 reloading forever. A host that sends COOP and COEP itself replaces the
 shim: the page is isolated on its first load and `isolate()` does nothing,
-which is how the gallery runs on Cloudflare Pages since S21 (§23).
+which is how the gallery runs on Cloudflare since S21 (§23).
 A browser without service workers, or one that blocks them, or an insecure
 origin, gets the one-thread fallback.
 
@@ -1997,14 +1997,14 @@ turns on dynamic resolution down to a quarter.
 page's module at 128,296 B, 53,670 B gzipped. Its bench is
 `bench/gfx-shrine`.
 
-## 23. The gallery on Cloudflare Pages (S21)
+## 23. The gallery on Cloudflare (S21)
 
 The gallery moves out of the docs site to `demos/` at the repository root,
-which Cloudflare Pages serves as the project `nish-demos` at
-[demos.nishlang.com](https://demos.nishlang.com/). Pages reads a
-`_headers` file beside the page, so the host sends the isolation headers
-and the threaded demos run on workers on the first load, with no service
-worker and no reload.
+which the Cloudflare Worker `nish` serves as static assets at
+[demos.nishlang.com](https://demos.nishlang.com/). Workers static assets
+read a `_headers` file beside the page, as Pages does, so the host sends
+the isolation headers and the threaded demos run on workers on the first
+load, with no service worker and no reload.
 
 **The headers.** `examples/gfx/demos/web/_headers`, copied into `demos/` by
 `build.mjs`, has one rule on `/*` sending `Cross-Origin-Opener-Policy:
@@ -2012,19 +2012,24 @@ same-origin`, `Cross-Origin-Embedder-Policy: require-corp`,
 `Cross-Origin-Resource-Policy: same-origin`, `X-Content-Type-Options:
 nosniff` and a `Referrer-Policy`, and `Cache-Control` rules: `no-cache` on
 the page and `manifest.json`, an hour with a day's `stale-while-revalidate`
-on the `.wasm` and `.mjs` files and the shots. A Pages splat matches
+on the `.wasm` and `.mjs` files and the shots. A splat matches
 slashes too and a path takes the headers of every rule it matches, joining
 a repeated name, so no path may match two `Cache-Control` rules.
-`examples/gfx/demos/headers.mjs` parses the file the way Pages applies it
+`examples/gfx/demos/headers.mjs` parses the file the way Cloudflare applies it
 (one splat per path, exact paths otherwise) and is shared by the check and
 by `shoot.mjs`, so the test page is served with the headers the host sends.
 
-**The deploy.** `.github/workflows/demos.yml` runs on a push to `main` that
-changes `demos/**` or the workflow, and by hand. It checks out with no
-persisted credentials, fails naming each missing secret, and runs
-`wrangler pages deploy demos --project-name nish-demos --branch main` with
-wrangler pinned. The built gallery stays committed: the deploy uploads
-what `--check` already proved current, and builds nothing.
+**The deploy.** The Worker `nish` is connected to the repository with
+Workers Builds, which on a push to `main` runs its default deploy command,
+`npx wrangler deploy`, at the repository root. That reads
+`wrangler.jsonc`: the Worker's name, which must match the dashboard's, and
+`assets.directory` `./demos`, with no script, so the Worker is assets only.
+The built gallery stays committed: the deploy uploads what `--check`
+already proved current, and builds nothing. No repository secret is
+involved; Workers Builds holds its own token. A run of
+`wrangler 4.172.1 dev` on this configuration answered `/`, `manifest.json`,
+`nish/page-gfx.mjs`, `swarm.wasm` and `shots/swarm.jpg` each with the
+`_headers` rules above and `_headers` itself with 404.
 
 **The old address.** `docs/site/demos/index.html` is a stub that sends
 `/demos/` and any path under it, with its query and fragment, to the same
@@ -2039,16 +2044,16 @@ build, hashed in the manifest, and are made again by hand when a demo's look
 changes. The page links back to the docs site's guide, the gfx page and the
 repository.
 
-**The owner's setup.** The Pages project `nish-demos` as a direct upload
-project, the custom domain `demos.nishlang.com`, and the repository secrets
-`CLOUDFLARE_API_TOKEN` (Pages edit on the account) and
-`CLOUDFLARE_ACCOUNT_ID`. Until they exist the workflow fails at its secrets
-step and nothing is deployed.
+**The owner's setup.** The Worker `nish` connected to this repository in
+Workers Builds, with the production branch `main`, the root directory `/`
+and the default deploy command, and the custom domain `demos.nishlang.com`
+on the Worker. Build watch paths of `demos/*` and `wrangler.jsonc` keep a
+push that does not touch the gallery from redeploying it.
 
 **The defaults taken.** The issue's questions had no answer when S21 was
 built, so it took the plan's defaults: its own project on a subdomain
-rather than a path on the docs site, a deploy on a push that changes the
-built gallery rather than on every push, and the built gallery committed
+rather than a path on the docs site, a deploy on a push to `main`
+(narrowed to the gallery by the build watch paths) rather than per release, and the built gallery committed
 rather than built in the workflow.
 
 `tests/gfx-demos/check.mjs` serves `demos/` at `/` with the headers
@@ -2089,4 +2094,4 @@ rather than built in the workflow.
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
 | S19 | `examples/gfx/demos/build.mjs` and the gallery in `docs/site/demos/`: each demo that links for `--profile wasm-host` in the page, full-window through `nish/page/gfx`, with its size (§20). |
 | S19b | The swarm and the terrain in the gallery on wasm threads: a shared, imported memory, a Web Worker pool the page loader spawns, and one thread on a page that is not cross-origin isolated (§21). |
-| S21 | The gallery in `demos/` on Cloudflare Pages at demos.nishlang.com: `_headers` for the isolation headers, `.github/workflows/demos.yml`, the redirect stub at `docs/site/demos/`, screenshot cards (§23). |
+| S21 | The gallery in `demos/` on the Cloudflare Worker `nish` at demos.nishlang.com: `_headers` for the isolation headers, `wrangler.jsonc` deployed by Workers Builds, the redirect stub at `docs/site/demos/`, screenshot cards (§23). |

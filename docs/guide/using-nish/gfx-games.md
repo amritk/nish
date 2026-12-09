@@ -874,7 +874,7 @@ const game = await startGfx(canvas, "game.wasm");
 console.log(game.threads.count, game.threads.reason); // 8 "" or 1 "not cross-origin isolated"
 ```
 
-On Cloudflare Pages, Netlify and other hosts that read a `_headers` file
+On Cloudflare (Workers static assets or Pages), Netlify and other hosts that read a `_headers` file
 beside the page, one rule on `/*` sends them with every path, as the gallery's
 [`_headers`](https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/_headers)
 does:

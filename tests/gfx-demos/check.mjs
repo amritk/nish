@@ -7,7 +7,7 @@
 // pool when the page is cross-origin isolated and on one thread when it is
 // not, that the page itself starts a demo from its card (a threaded one on
 // ?workers=N, saying so), starts nothing without WebGPU, that the headers
-// its _headers gives Cloudflare Pages isolate it on its first load with no
+// its _headers gives Cloudflare isolate it on its first load with no
 // service worker, and that its service worker adds those headers on a host
 // that sends none.
 // Each check that can pass for the wrong reason has a twin that feeds it the
@@ -446,7 +446,7 @@ export const total = (n: i32): i32 => {
 
 const served = servedHeaders(path.join(out, "_headers"))
 /**
- * The gallery as Cloudflare Pages serves it: demos/ at /, each answer with the
+ * The gallery as Cloudflare serves it: demos/ at /, each answer with the
  * headers demos/_headers gives its path, or with none (`bare`, a host that
  * sends no headers), and coi-sw.js missing when `noWorker`.
  */
