@@ -22,10 +22,13 @@ import { demoHeight, demoPageSize, demoReset, demoStart, demoWidth } from "../ha
 import { hudSetup } from "../hud.ts"
 
 // The size the page draws at a scale of 1, the native entry's, and the
-// least scale it drops to, as web/diorama.ts's.
+// least scale it drops to. Shrine marches every pixel, so it keeps the 0.25
+// the other scenes raised to 0.5: the gallery's backing is already the
+// canvas's density, up to 2, so a quarter of it is still half a phone's CSS
+// pixel, and CI's software adapter draws its 120 frames in time only there.
 const PAGE_WIDTH: i32 = 960
 const PAGE_HEIGHT: i32 = 540
-const PAGE_MIN_SCALE: f64 = 0.5
+const PAGE_MIN_SCALE: f64 = 0.25
 
 /** Makes the scene's shaders, targets, storage and compute before the first frame. */
 export const setup = (): void => {

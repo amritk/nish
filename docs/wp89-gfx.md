@@ -1575,8 +1575,8 @@ retargeted to the files the code moved to.
 | --- | --- |
 | raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at the gallery's size (below) with dynamic resolution down to a half, and at that floor steps the preset by frame time as well (below). Keys 1 to 4, a drag and a touch work as natively. |
 | diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at the gallery's size with dynamic resolution down to a half. Space, the arrows, a drag and a tap work as natively. |
-| shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at the gallery's size with dynamic resolution down to a half. WASD, Space, a click and the cursor work as natively. |
-| particles | the flags: the count is automatic, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
+| shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at the gallery's size with dynamic resolution down to a quarter. WASD, Space, a click and the cursor work as natively. |
+| particles | the flags: the count is automatic, down to 65,536 particles, not 1,024, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
 | sprites | `--time`, which only tests fix the clock with. Its 64 by 64 world fits the frame's shorter side, centred. |
 
 **The frame on a phone.** S19 drew every page at 960 by 540 (sprites at 512
@@ -1596,7 +1596,16 @@ resize that changes the shape by more than a tenth, restarts the demo at the
 new shape. On Playwright's iPhone 13 (390 by 664 CSS pixels at 3x) every
 page now draws at 736 by 1253, and at 1280 by 720 in a 1280 by 720 desktop
 window. The HUD starts hidden on every page, and the page floor of dynamic
-resolution is half the size, not a quarter. The terrain still presents
+resolution is half the size, not a quarter, but for shrine. Shrine marches
+every pixel and keeps the quarter: at a half, the lavapipe job drew 104 of
+its 120 frames inside the 380 s deadline. Its backing is already at the
+screen's density, so a quarter of it is still half a CSS pixel on a 2x
+phone. With the HUD gone, the particles' frame shows only the particles. On
+a slow adapter the automatic count fell to 1,024 dots, and the lavapipe
+job's frame 120 lit 1,941 of its 518,400 pixels; the HUD's panel had made up
+the hundredth the blank-frame check asks for. The page now floors the count
+at 65,536. On one contended core of this container, frame 120 lit 997 pixels
+at the old floor and 30,109 at the new one. The terrain still presents
 through the 960 by 540 framebuffer cap (§19's open item), so an upright
 phone renders it at most 317 by 540 and stretches that.
 

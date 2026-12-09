@@ -13,6 +13,7 @@ import {
   AUTO_START,
   particlesCount,
   particlesDraw,
+  particlesFloor,
   particlesFrame,
   particlesMode,
   particlesScene,
@@ -22,6 +23,8 @@ import {
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
+// The least count the automatic count lowers to on a slow adapter.
+const FLOOR: i32 = 65536
 
 /** Makes the particles' storages, shaders and draws before the first frame. */
 export const setup = (): void => {
@@ -71,6 +74,7 @@ export const start = (): i32 => {
   demoReset()
   hudSetup(false)
   particlesCount(toF64(AUTO_START), toF64(AUTO_CAP), true)
+  particlesFloor(toF64(FLOOR))
   particlesMode(true)
   particlesDraw(false)
   const app = new App(draw)

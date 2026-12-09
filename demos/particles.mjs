@@ -210,7 +210,7 @@ function exportsOf(instance, state) {
     GFX_TEXELS: { at: raw["nish_storage_11_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
     GFX_TEXTURES: { at: raw["nish_storage_11_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
     IDS: { at: raw["nish_storage_12_IDS.data"].value, length: 9, stride: 4 },
-    STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 26, stride: 8 },
+    STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 27, stride: 8 },
     WINDOW: { at: raw["nish_storage_12_WINDOW.data"].value, length: 1024, stride: 8 },
     U: { at: raw["nish_storage_12_U.data"].value, length: 16, stride: 4 },
     GFX_PASS_STATE: { at: raw["nish_storage_13_GFX_PASS_STATE.data"].value, length: 20, stride: 8 },
@@ -267,7 +267,7 @@ function exportsOf(instance, state) {
         GFX_TEXELS: new Int32Array(buffer, layout.GFX_TEXELS.at, 1048576),
         GFX_TEXTURES: new Int32Array(buffer, layout.GFX_TEXTURES.at, 1025),
         IDS: new Int32Array(buffer, layout.IDS.at, 9),
-        STATE: new Float64Array(buffer, layout.STATE.at, 26),
+        STATE: new Float64Array(buffer, layout.STATE.at, 27),
         WINDOW: new Float64Array(buffer, layout.WINDOW.at, 1024),
         U: new Float32Array(buffer, layout.U.at, 16),
         GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 20),
@@ -367,6 +367,8 @@ function exportsOf(instance, state) {
     particlesFrame: (alpha) => guarded(() => raw.particlesFrame(typedIn(alpha, "number", "particlesFrame: argument 1 (alpha)"))),
     /** examples/gfx/demos/particles-run.ts: particlesCount(count: number, cap: number, auto: boolean): void */
     particlesCount: (count, cap, auto) => guarded(() => raw.particlesCount(typedIn(count, "number", "particlesCount: argument 1 (count)"), typedIn(cap, "number", "particlesCount: argument 2 (cap)"), typedIn(auto, "boolean", "particlesCount: argument 3 (auto)"))),
+    /** examples/gfx/demos/particles-run.ts: particlesFloor(floor: number): void */
+    particlesFloor: (floor) => guarded(() => raw.particlesFloor(typedIn(floor, "number", "particlesFloor: argument 1 (floor)"))),
     /** examples/gfx/demos/particles-run.ts: particlesMode(attract: boolean): void */
     particlesMode: (attract) => guarded(() => raw.particlesMode(typedIn(attract, "boolean", "particlesMode: argument 1 (attract)"))),
     /** examples/gfx/demos/particles-run.ts: particlesDraw(sprites: boolean): void */
