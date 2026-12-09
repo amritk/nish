@@ -225,15 +225,17 @@ for (const { name, threads } of DEMOS) {
   // frames inside the 400 ms deadline, still drawing. The deadline only ends
   // the wait on a page that stopped drawing. Shrine's frame marches an SDF
   // arena with soft shadows at every pixel: in SwiftShader here its 120 frames
-  // take 69.5 s, about 20 of them compiling the set, and the deadline of
-  // 20 + 120 x 1.2 = 164 s is 2.4 times that. With the set's edge samples
-  // written as four inlined marches, they took 205 s here and the
-  // ubuntu runner drew 12 of them in the 164 s, so a frame may take 1200.
+  // take 69.5 s, about 20 of them compiling the set. The ubuntu runners are
+  // slower: in the 20 + 120 x 1.2 = 164 s a deadline of 1200 a frame gave,
+  // shard 7/9 drew 79 frames and the lavapipe job 81 and 82, on this branch
+  // and on one that never touched gfx, so 120 take about 245 s there. A
+  // frame may take 3000: the deadline of 20 + 120 x 3 = 380 s is 1.5 times
+  // that, and a run that draws its 120 ends there, not at the deadline.
   const answer = await readCanvas({
     dir,
     page: "gfx",
     frames: FRAMES,
-    frameMs: name === "shrine" ? 1200 : threads ? 800 : 400,
+    frameMs: name === "shrine" ? 3000 : threads ? 800 : 400,
     chromium,
     ...(threads ? { isolated: true } : {}),
   })
