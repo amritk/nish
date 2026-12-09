@@ -11,7 +11,7 @@
 // A leading dot (`.github`, `.gitignore`) and a leading `@` (an npm scope) are
 // dropped before the check.
 //
-// Five kinds of name are exempt, because the spelling carries meaning:
+// Six kinds of name are exempt, because the spelling carries meaning:
 //   - An ALL-CAPS file is a document convention every reader knows to look for:
 //     `README.md`, `LICENSE`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`,
 //     `docs/LANGUAGE.md`.
@@ -30,6 +30,9 @@
 //     resolution reads `node_modules`, so the cookbook's package example has
 //     to live under one, and GitHub reads issue forms only from
 //     `.github/ISSUE_TEMPLATE`.
+//   - A file whose name a host looks for, in TOOL_FILES: Cloudflare Pages
+//     reads response headers only from `_headers` beside the page, which the
+//     gfx demos gallery ships (`examples/gfx/demos/web/_headers`, `demos/`).
 //
 //   node scripts/check-filenames.mjs             exit 1 on any violation
 //   node scripts/check-filenames.mjs --advisory  print them, exit 0
@@ -49,6 +52,8 @@ const FIXTURE_ROOTS = [
 
 const TOOL_DIRECTORIES = ["node_modules", "ISSUE_TEMPLATE"]
 
+const TOOL_FILES = ["_headers"]
+
 const KEBAB_PART = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const SHOUTED_DOCUMENT = /^[A-Z][A-Z0-9]*([_-][A-Za-z0-9]+)*(\.[a-z]+)?$/
 
@@ -67,7 +72,7 @@ const offendingSegments = (file) => {
   const base = segments[segments.length - 1]
   const dirs = segments.slice(0, -1)
   const bad = dirs.filter((dir) => !TOOL_DIRECTORIES.includes(dir) && !isKebabSegment(dir))
-  if (!SHOUTED_DOCUMENT.test(base) && !isKebabSegment(base)) {
+  if (!TOOL_FILES.includes(base) && !SHOUTED_DOCUMENT.test(base) && !isKebabSegment(base)) {
     bad.push(base)
   }
   return bad
