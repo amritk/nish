@@ -25,7 +25,7 @@ is a whole game that uses the sprites, and
 runs a [`nish/page/game`](browser-games.md) game in a window with a frame of
 pixels.
 
-The [gfx demos gallery](https://nishlang.com/demos/) runs the `examples/gfx`
+The [gfx demos gallery](https://demos.nishlang.com/) runs the `examples/gfx`
 demos in the browser, each with its WebAssembly size on its card.
 
 ## The loop
@@ -874,9 +874,20 @@ const game = await startGfx(canvas, "game.wasm");
 console.log(game.threads.count, game.threads.reason); // 8 "" or 1 "not cross-origin isolated"
 ```
 
-A host that cannot set those headers can use a service worker that adds
-them, as the gallery's
+On Cloudflare (Workers static assets or Pages), Netlify and other hosts that read a `_headers` file
+beside the page, one rule on `/*` sends them with every path, as the gallery's
+[`_headers`](https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/_headers)
+does:
+
+```text
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+```
+
+A host that cannot set headers can use a service worker that adds them, as
+the gallery's
 [`coi-sw.js`](https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/coi-sw.js)
-does. A piece runs on a worker, which has no page: it may not call a GPU
+does when it is served without them. A piece runs on a worker, which has no page: it may not call a GPU
 or other page function, and one that does throws. A panic on a worker is
 raised on the page's thread, at the end of the range that ran it.

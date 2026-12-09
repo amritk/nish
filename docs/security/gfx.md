@@ -29,6 +29,7 @@ open ([Findings](#findings)).
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `examples/gfx/demos/web/coi-sw.js` | The gallery's service worker (WP89 S19b), which adds the cross-origin isolation headers to the page's same-origin responses so a static host can run the threaded demos |
+| `examples/gfx/demos/web/_headers` | The headers Cloudflare sends with every path of the gallery at demos.nishlang.com (WP89 S21): COOP, COEP, CORP, `nosniff`, a referrer policy and cache lifetimes |
 | `runtime/page-gpu.mjs` | `nish/page/gpu` (WP89 S7): the host functions `std/gpu/web.ts` declares for a `--target wasm32` build, over the browser's WebGPU objects in `HostTable`s, the device's error queue, and `runGpu`, which opens the adapter and device before the program runs |
 
 Out of scope: SDL3 and wgpu-native themselves, the browser's WebGPU, the
@@ -668,11 +669,25 @@ still leaves the page unisolated runs it on one thread rather than reloading
 it again. The gallery loads no cross-origin subresource for `require-corp` to
 block; its one cross-origin reference is a link.
 
+Since S21 the gallery is served by the Cloudflare Worker `nish` (static
+assets only, `wrangler.jsonc`) at demos.nishlang.com,
+and `examples/gfx/demos/web/_headers` (copied into `demos/`) sends COOP
+`same-origin`, COEP `require-corp`, CORP `same-origin` and
+`X-Content-Type-Options: nosniff` with every path, so the page is isolated
+on its first load and `isolate()` never registers `coi-sw.js` there. A
+splat matches slashes and a path takes every rule it matches, so the check
+reads the file the way Cloudflare applies it (`examples/gfx/demos/headers.mjs`).
+Workers Builds deploys the committed `demos/` on a push to `main` with
+`npx wrangler deploy`, with the build token Workers Builds keeps, and
+builds nothing.
+
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
 | A page that is not cross-origin isolated gets an unshared memory and no worker, runs correctly on one thread, and says why | `threadsOf` | "gfx-demos: swarm.wasm on a page that is not cross-origin isolated runs on one thread, says why, and draws" and its `terrain` twin |
 | An isolated page runs a frame's pieces on more than one worker, and the pool's size is the one asked for | `threadsOf`, `startWorkers`, `nish_jobs_run` | "gfx-demos: swarm.wasm on a cross-origin isolated page runs its pieces on more than one worker of a 3-worker pool" and its `terrain` twin; the test's own twin, "gfx-demos: swarm.wasm with its pool forced to no worker fails the more-than-one-worker test (its twin)"; and "gfx-demos: the page's swarm card runs it on the ?workers=2 pool and says it ran on 3 threads" |
 | The service worker answers only same-origin requests, each with COOP `same-origin`, COEP `require-corp` and CORP `same-origin`, and leaves a cross-origin request to the browser | `coi-sw.js` (`fetch`, `ISOLATING`) | "gfx-demos: coi-sw.js answers a same-origin request with the headers that isolate the page, and leaves a cross-origin one alone" |
+| Every path the gallery serves is sent COOP `same-origin` and COEP `require-corp` once, and at most one `Cache-Control` | `_headers` | "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and the page no-cache" and its twin, "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both" |
+| Served with those headers, the page is isolated on its first load and registers no service worker | `_headers`, `isolate()` | "gfx-demos: served with demos/_headers' headers, the page is cross-origin isolated on its first load, with no service worker and coi-sw.js never fetched" and its twin, "gfx-demos: served with no headers, the page is not cross-origin isolated and asks for coi-sw.js" |
 | The gallery reloads an unisolated page once a session, not on every load | `isolate()` (`gallery.mjs`) | "gfx-demos: gallery.mjs registers coi-sw.js on every load of a page that stays unisolated and reloads it only once" |
 | A piece that overwrites its worker's stack canary stops the game with a panic on the main thread | `nish_worker_run` (`runtime-parallel.c`), `nish_wasm_replay` | "gfx-demos: swarm.wasm stops with \"a worker's piece overflowed its stack\" once a worker's stack canary is overwritten" and its `terrain` twin |
 | A worker's stack is the size the link gives the main thread's | `WORKER_STACK` (`page-gfx.mjs`) | "gfx-demos: page-gfx.mjs's WORKER_STACK is the wasm link's -z stack-size" |
