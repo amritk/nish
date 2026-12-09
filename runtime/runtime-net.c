@@ -322,6 +322,7 @@ int32_t nish_uring_pooled(void);
 int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
+int32_t nish_uring_fd_arm(struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
@@ -1410,6 +1411,14 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
         woke = 1;
         k = watch >= 0 && nish_uring_poll_events(D->u, 1) ? epoll_wait(loop, e, room, 0) : 0;
       }
+    }
+    /* A set that waited directly left its eventfds unread, which would wake
+       this sleep at once: pump it once more, which reads them, first. */
+    if (k == -2 && room > 0 && t != 0) {
+      int armed = 0;
+      for (int32_t i = 0; i < nr_nsets; i++)
+        if (!nr_sets[i]->dead) armed |= nish_uring_fd_arm(nr_sets[i]->u);
+      if (armed) continue;
     }
     if (k == -2) k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
     /* io_uring's task work interrupts the wait with no signal behind it, so
