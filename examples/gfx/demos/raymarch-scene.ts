@@ -624,6 +624,10 @@ export const raymarchDraw = (): void => {
   const h: f64 = Math.floor(toF64(gfxPassHeight()) * scale)
   UNIFORMS[0] = w > 1.0 ? w : 1.0
   UNIFORMS[1] = h > 1.0 ? h : 1.0
+  // A tall target widens the lens, so it sees across what a wide one sees
+  // from top to bottom.
+  const aspect: f64 = UNIFORMS[0] / UNIFORMS[1]
+  UNIFORMS[3] = aspect < 1.0 ? LENS / aspect : LENS
   for (let i: i32 = 0; i < 16; i++) {
     gfxUniform(i, UNIFORMS[i])
   }

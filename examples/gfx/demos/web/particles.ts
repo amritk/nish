@@ -1,12 +1,12 @@
 // examples/gfx/demos/particles.ts in a page (WP89 S19): the particles,
-// with the HUD on and the automatic count, for the gallery
+// with the HUD hidden until F1 and the automatic count, for the gallery
 // (examples/gfx/demos/build.mjs). The native entry reads its flags through
 // cli.ts, whose argv and printing do not link for --profile wasm-host, so
 // this entry wires particles-run.ts to the hooks nish/page/gfx calls by name.
 // It drops the flags: the count is automatic, the mode attract and the draw
 // the splat; M, D, `+` and `-` still change them.
 import { App, runApp } from "nish/gfx"
-import { demoHeight, demoReset, demoStart, demoWidth } from "../harness.ts"
+import { demoHeight, demoPageSize, demoReset, demoStart, demoWidth } from "../harness.ts"
 import { hudSetup } from "../hud.ts"
 import {
   AUTO_CAP,
@@ -52,13 +52,24 @@ export const draw = (alpha: f64): void => {
 }
 
 /**
+ * Takes the backing size the gallery picked for the canvas, its shape and
+ * pixel density, before it calls `start`.
+ *
+ * @param width the backing's width in pixels
+ * @param height the backing's height in pixels
+ */
+export const pageSize = (width: i32, height: i32): void => {
+  demoPageSize(width, height)
+}
+
+/**
  * Starts the demo in the page, which draws the frames itself.
  *
  * @returns what `runApp` answers
  */
 export const start = (): i32 => {
   demoReset()
-  hudSetup(true)
+  hudSetup(false)
   particlesCount(toF64(AUTO_START), toF64(AUTO_CAP), true)
   particlesMode(true)
   particlesDraw(false)

@@ -1546,7 +1546,7 @@ Open items:
 `--target wasm32 --deterministic` and linked `--profile wasm-host`, beside
 its generated loader; the page is `web/index.html` with a card per demo, and
 `web/gallery.mjs`, which starts the chosen demo full-window through
-`nish/page/gfx`'s `startGfx` with the HUD on. `manifest.json` records each
+`nish/page/gfx`'s `startGfx` with the HUD hidden until F1 (below). `manifest.json` records each
 module's size raw and gzipped and a hash of every
 input and served file, but not the compiler's version: the release bump
 moves the version without rebuilding the gallery, so a version in the
@@ -1573,11 +1573,32 @@ retargeted to the files the code moved to.
 
 | Page | What it drops, against the native entry |
 | --- | --- |
-| raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at 960 by 540 with dynamic resolution down to a quarter, and at that floor steps the preset by frame time as well (below). Keys 1 to 4, a drag and a touch work as natively. |
-| diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. Space, the arrows, a drag and a tap work as natively. |
-| shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. WASD, Space, a click and the cursor work as natively. |
+| raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at the gallery's size (below) with dynamic resolution down to a half, and at that floor steps the preset by frame time as well (below). Keys 1 to 4, a drag and a touch work as natively. |
+| diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at the gallery's size with dynamic resolution down to a half. Space, the arrows, a drag and a tap work as natively. |
+| shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at the gallery's size with dynamic resolution down to a half. WASD, Space, a click and the cursor work as natively. |
 | particles | the flags: the count is automatic, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
-| sprites | `--time`, which only tests fix the clock with. |
+| sprites | `--time`, which only tests fix the clock with. Its 64 by 64 world fits the frame's shorter side, centred. |
+
+**The frame on a phone.** S19 drew every page at 960 by 540 (sprites at 512
+by 512), which CSS stretched over the window: on a phone held upright the
+frame's shapes were squeezed to a third of their width, its 540 rows
+were stretched over about 2,000 device pixels, and the HUD sat over it. Now `web/gallery.mjs` picks
+the backing from the canvas's CSS box at the screen's `devicePixelRatio`
+(at most 2), its shape kept within 1280 by 720 pixels of area, and hands it
+to the module's exported `pageSize` before `startGfx` calls `start`, by
+wrapping the generated loader's `load`; `harness.ts`'s `demoStart` takes
+that size over the entry's own and under `--size`, which no page reads. A
+3D scene whose target is taller than wide (shrine's and the diorama's
+projection rows, raymarch's lens) widens its view by the aspect, so the
+frame's width sees what a wide frame's height sees, and more above and
+below; swarm covers and particles fits as before. Turning the screen, a
+resize that changes the shape by more than a tenth, restarts the demo at the
+new shape. On Playwright's iPhone 13 (390 by 664 CSS pixels at 3x) every
+page now draws at 736 by 1253, and at 1280 by 720 in a 1280 by 720 desktop
+window. The HUD starts hidden on every page, and the page floor of dynamic
+resolution is half the size, not a quarter. The terrain still presents
+through the 960 by 540 framebuffer cap (§19's open item), so an upright
+phone renders it at most 317 by 540 and stretches that.
 
 The gzip figures are node:zlib's at level 9. The manifest records a hash
 of each gzip stream, and where a module's bytes are the ones it records and
@@ -1638,8 +1659,9 @@ SwiftShader loses the device on a real canvas context in a container
 (`tests/gfx/chromium.js`), so the page check gives the page's canvases a
 context that presents into a texture it reads back; the rest is the served
 page's own code. Under SwiftShader the diorama's first frames at 960 by 540
-take about 2 s each; the controller drops to the 0.25 floor after its eight
-slow frames, and 120 frames end about 24 s after the start.
+(the check calls no `pageSize`) take about 2 s each; the controller drops to
+the page's floor after its eight slow frames, and with S19's 0.25 floor 120
+frames ended about 24 s after the start.
 
 **Left off: swarm and terrain.** Both run their simulation through
 `nish:parallel`, which `--profile wasm-host` does not link. The swarm's page

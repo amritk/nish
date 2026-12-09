@@ -199,6 +199,7 @@ function exportsOf(instance, state) {
     SORTED: { at: raw["nish_storage_5_SORTED.data"].value, length: 4096, stride: 8 },
     RUN: { at: raw["nish_storage_5_RUN.data"].value, length: 11, stride: 8 },
     STATS: { at: raw["nish_storage_5_STATS.data"].value, length: 3, stride: 8 },
+    PAGE: { at: raw["nish_storage_5_PAGE.data"].value, length: 2, stride: 8 },
     GFX_INPUT: { at: raw["nish_storage_6_GFX_INPUT.data"].value, length: 1794, stride: 4 },
     GFX_INPUT_STATE: { at: raw["nish_storage_6_GFX_INPUT_STATE.data"].value, length: 110, stride: 4 },
     GFX_PAD_RAW: { at: raw["nish_storage_6_GFX_PAD_RAW.data"].value, length: 32, stride: 4 },
@@ -255,6 +256,7 @@ function exportsOf(instance, state) {
         SORTED: new Float64Array(buffer, layout.SORTED.at, 4096),
         RUN: new Float64Array(buffer, layout.RUN.at, 11),
         STATS: new Float64Array(buffer, layout.STATS.at, 3),
+        PAGE: new Float64Array(buffer, layout.PAGE.at, 2),
         GFX_INPUT: new Int32Array(buffer, layout.GFX_INPUT.at, 1794),
         GFX_INPUT_STATE: new Int32Array(buffer, layout.GFX_INPUT_STATE.at, 110),
         GFX_PAD_RAW: new Int32Array(buffer, layout.GFX_PAD_RAW.at, 32),
@@ -298,8 +300,12 @@ function exportsOf(instance, state) {
     step: () => guarded(() => raw.step()),
     /** examples/gfx/demos/web/particles.ts: draw(alpha: number): void */
     draw: (alpha) => guarded(() => raw.draw(typedIn(alpha, "number", "draw: argument 1 (alpha)"))),
+    /** examples/gfx/demos/web/particles.ts: pageSize(width: number, height: number): void */
+    pageSize: (width, height) => guarded(() => raw.pageSize(typedIn(width, "number", "pageSize: argument 1 (width)"), typedIn(height, "number", "pageSize: argument 2 (height)"))),
     /** examples/gfx/demos/web/particles.ts: start(): number */
     start: () => guarded(() => raw.start()),
+    /** examples/gfx/demos/harness.ts: demoPageSize(width: number, height: number): void */
+    demoPageSize: (width, height) => guarded(() => raw.demoPageSize(typedIn(width, "number", "demoPageSize: argument 1 (width)"), typedIn(height, "number", "demoPageSize: argument 2 (height)"))),
     /** examples/gfx/demos/harness.ts: demoReset(): void */
     demoReset: () => guarded(() => raw.demoReset()),
     /** examples/gfx/demos/harness.ts: demoStart(width: number, height: number): void */
