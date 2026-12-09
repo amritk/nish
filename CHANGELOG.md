@@ -16,6 +16,39 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-09
+
+### Added
+
+- runtime: Result-shaped bridges for the descriptor and stat file builtins ([#2929](https://github.com/amritk/nish/pull/2929))
+- gfx: The shrine demo, an isometric action-RPG in a dusk cliff shrine ([#2940](https://github.com/amritk/nish/pull/2940))
+- interop: Serve the gfx demos gallery from Cloudflare Pages with screenshot cards ([#2956](https://github.com/amritk/nish/pull/2956))
+
+### Fixed
+
+- checker: Read u64 literals at or above 2^63 as unsigned in the shift-count and duplicate case-label diagnostics ([#2933](https://github.com/amritk/nish/pull/2933))
+- interop: Bound the server image's apt step and retry past a stalled mirror ([#2942](https://github.com/amritk/nish/pull/2942))
+- interop: Fit the gfx demos gallery to the phone's shape and density, HUD hidden ([#2958](https://github.com/amritk/nish/pull/2958))
+
+### Performance
+
+- net: Skip redundant syscalls on zero-timeout and direct ring polls, halve send chunk size ([#2957](https://github.com/amritk/nish/pull/2957))
+
+### Changed
+
+- interop: Drop the gfx demos' art styles so every demo draws crisp ([#2937](https://github.com/amritk/nish/pull/2937))
+
+### Documentation
+
+- plan: Add WP89 S21, the demos on Cloudflare Pages and in the docs sidebar ([#2939](https://github.com/amritk/nish/pull/2939))
+- plan: Add WP100, std/fsm, a table-driven state machine for protocol code ([#2953](https://github.com/amritk/nish/pull/2953))
+
+### Tests
+
+- runtime: Add a connection-burst case to bench/http-server-ring ([#2932](https://github.com/amritk/nish/pull/2932))
+- ci: Pin the interop image's bounded apt-get ([#2946](https://github.com/amritk/nish/pull/2946))
+
+
 ## [0.61.0] - 2026-12-07
 
 ### Breaking changes
@@ -2922,3 +2955,4 @@ file per release, and each release's notes and downloads are on the
 [0.59.0]: https://github.com/amritk/nish/releases/tag/v0.59.0
 [0.60.0]: https://github.com/amritk/nish/releases/tag/v0.60.0
 [0.61.0]: https://github.com/amritk/nish/releases/tag/v0.61.0
+[0.62.0]: https://github.com/amritk/nish/releases/tag/v0.62.0
