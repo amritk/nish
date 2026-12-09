@@ -109,6 +109,25 @@ export const NOT_GIVEN: f64 = -1.0
 /** The largest `--size` side, the largest target `nishgfx_offscreen_create` takes. */
 export const SIDE_MAX: f64 = 16384.0
 
+// The size a page asked for with demoPageSize, 0 until it asks. demoReset
+// leaves it: the page asks before it calls `start`, which resets the flags.
+const PAGE = new Float64Array(2)
+
+/**
+ * Notes the size a page wants its backing to be, the canvas's own shape and
+ * pixel density, so a phone held upright gets a tall frame rather than a
+ * wide one stretched. A page calls it before `start`; `demoStart` takes it
+ * over the demo's own size and under `--size`.
+ *
+ * @param width the backing's width in pixels
+ * @param height the backing's height in pixels
+ */
+export const demoPageSize = (width: i32, height: i32): void => {
+  const sized: boolean = width >= 1 && height >= 1 && toF64(width) <= SIDE_MAX && toF64(height) <= SIDE_MAX
+  PAGE[0] = sized ? toF64(width) : 0.0
+  PAGE[1] = sized ? toF64(height) : 0.0
+}
+
 /**
  * Sets every option to its value with no flags: no `--bench`, no `--size`,
  * fullscreen, no vsync, the clock running and the HUD hidden. cli.ts's
@@ -133,8 +152,8 @@ export const demoReset = (): void => {
  * and `demoFrames`. (The harness takes no App: an exported function's App
  * would hand its hooks to a host.)
  *
- * @param width the window's width without `--size`, in pixels
- * @param height the window's height without `--size`, in pixels
+ * @param width the window's width without `--size` or a page's size, in pixels
+ * @param height the window's height without `--size` or a page's size, in pixels
  */
 export const demoStart = (width: i32, height: i32): void => {
   for (let i: i32 = 0; i < RUN.length; i++) {
@@ -146,8 +165,13 @@ export const demoStart = (width: i32, height: i32): void => {
     OPT[OPT_HEIGHT] >= 1.0 &&
     OPT[OPT_WIDTH] <= SIDE_MAX &&
     OPT[OPT_HEIGHT] <= SIDE_MAX
-  RUN[RUN_WIDTH] = sized ? Math.floor(OPT[OPT_WIDTH]) : toF64(width)
-  RUN[RUN_HEIGHT] = sized ? Math.floor(OPT[OPT_HEIGHT]) : toF64(height)
+  const paged: boolean = PAGE[0] >= 1.0 && PAGE[1] >= 1.0
+  RUN[RUN_WIDTH] = paged ? PAGE[0] : toF64(width)
+  RUN[RUN_HEIGHT] = paged ? PAGE[1] : toF64(height)
+  if (sized) {
+    RUN[RUN_WIDTH] = Math.floor(OPT[OPT_WIDTH])
+    RUN[RUN_HEIGHT] = Math.floor(OPT[OPT_HEIGHT])
+  }
 }
 
 /**

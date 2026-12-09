@@ -206,6 +206,7 @@ function exportsOf(instance, state) {
     SORTED: { at: raw["nish_storage_11_SORTED.data"].value, length: 4096, stride: 8 },
     RUN: { at: raw["nish_storage_11_RUN.data"].value, length: 11, stride: 8 },
     STATS: { at: raw["nish_storage_11_STATS.data"].value, length: 3, stride: 8 },
+    PAGE: { at: raw["nish_storage_11_PAGE.data"].value, length: 2, stride: 8 },
     HUD: { at: raw["nish_storage_12_HUD.data"].value, length: 2, stride: 8 },
     COUNT: { at: raw["nish_storage_12_COUNT.data"].value, length: 3, stride: 8 },
     VIEW: { at: raw["nish_storage_12_VIEW.data"].value, length: 3, stride: 8 },
@@ -247,6 +248,7 @@ function exportsOf(instance, state) {
         SORTED: new Float64Array(buffer, layout.SORTED.at, 4096),
         RUN: new Float64Array(buffer, layout.RUN.at, 11),
         STATS: new Float64Array(buffer, layout.STATS.at, 3),
+        PAGE: new Float64Array(buffer, layout.PAGE.at, 2),
         HUD: new Float64Array(buffer, layout.HUD.at, 2),
         COUNT: new Float64Array(buffer, layout.COUNT.at, 3),
         VIEW: new Float64Array(buffer, layout.VIEW.at, 3),
@@ -262,6 +264,8 @@ function exportsOf(instance, state) {
     views,
     /** examples/gfx/demos/web/sprites.ts: draw(alpha: number): void */
     draw: (alpha) => guarded(() => raw.draw(typedIn(alpha, "number", "draw: argument 1 (alpha)"))),
+    /** examples/gfx/demos/web/sprites.ts: pageSize(width: number, height: number): void */
+    pageSize: (width, height) => guarded(() => raw.pageSize(typedIn(width, "number", "pageSize: argument 1 (width)"), typedIn(height, "number", "pageSize: argument 2 (height)"))),
     /** examples/gfx/demos/web/sprites.ts: start(): number */
     start: () => guarded(() => raw.start()),
     /** examples/gfx/sprites-game.ts: step(): void */
@@ -270,6 +274,8 @@ function exportsOf(instance, state) {
     drawFrame: (alpha) => guarded(() => raw.drawFrame(typedIn(alpha, "number", "drawFrame: argument 1 (alpha)"))),
     /** examples/gfx/sprites-game.ts: addAtlas(): void */
     addAtlas: () => guarded(() => raw.addAtlas()),
+    /** examples/gfx/demos/harness.ts: demoPageSize(width: number, height: number): void */
+    demoPageSize: (width, height) => guarded(() => raw.demoPageSize(typedIn(width, "number", "demoPageSize: argument 1 (width)"), typedIn(height, "number", "demoPageSize: argument 2 (height)"))),
     /** examples/gfx/demos/harness.ts: demoReset(): void */
     demoReset: () => guarded(() => raw.demoReset()),
     /** examples/gfx/demos/harness.ts: demoStart(width: number, height: number): void */

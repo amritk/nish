@@ -1148,8 +1148,10 @@ const rows = (aspect: f64, scale: f64): void => {
   axes()
   const t: f64 = POSE[0]
   const half: f64 = POSE[4] / LENS
-  const a: f64 = ((1.0 - t) * LENS) / aspect + t / (half * aspect)
-  const b: f64 = (1.0 - t) * LENS + t / half
+  // A tall target sees across what a wide one sees from top to bottom.
+  const fit: f64 = aspect > 0.0 && aspect < 1.0 ? aspect : 1.0
+  const a: f64 = (((1.0 - t) * LENS) / aspect + t / (half * aspect)) * fit
+  const b: f64 = ((1.0 - t) * LENS + t / half) * fit
   // The side view's parallax: a shear by depth past the focus, with the view's x.
   const shear: f64 = 0.06 * POSE[1] * t
   const fe: f64 = atEye(0)

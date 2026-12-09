@@ -126,7 +126,7 @@ const DRAW_SPRITES: f64 = 1.0
 const IDS = new Int32Array(9)
 
 // The run's state, by the indices below.
-const STATE = new Float64Array(26)
+const STATE = new Float64Array(27)
 const COUNT: i32 = 0
 const CAP: i32 = 1
 const MODE: i32 = 2
@@ -167,6 +167,8 @@ const RISE_FRAME: i32 = 23
 const RISE_TIMES: i32 = 24
 // The automatic count's moves, for `--bench`'s count line.
 const MOVES: i32 = 25
+// The least count the automatic count lowers to, or 0 for COUNT_MIN.
+const FLOOR: i32 = 26
 
 // The frame times of the automatic count's window, its settled frames in
 // order from 0.
@@ -391,9 +393,10 @@ const windowMedian = (n: i32): f64 => {
  * The automatic count after a window whose median frame took `frameMs`, against
  * a refresh period of `periodMs`: unchanged inside the band, else scaled by
  * the aimed time over that frame (its cost is mostly the particles'),
- * by at most AUTO_DOWN and AUTO_UP, in whole 1,024s from COUNT_MIN to `cap`.
+ * by at most AUTO_DOWN and AUTO_UP, in whole 1,024s from COUNT_MIN, or
+ * `floor` where it is higher, to `cap`.
  */
-const autoCount = (count: f64, frameMs: f64, periodMs: f64, cap: f64): f64 => {
+const autoCount = (count: f64, frameMs: f64, periodMs: f64, cap: f64, floor: f64): f64 => {
   if (!(frameMs > 0.0) || !(periodMs > 0.0)) {
     return count
   }
@@ -402,7 +405,7 @@ const autoCount = (count: f64, frameMs: f64, periodMs: f64, cap: f64): f64 => {
   }
   const scale: f64 = Math.min(Math.max((periodMs * AUTO_AIM) / frameMs, AUTO_DOWN), AUTO_UP)
   const next: f64 = Math.floor((count * scale) / 1024.0) * 1024.0
-  return Math.min(Math.max(next, toF64(COUNT_MIN)), cap)
+  return Math.min(Math.max(next, Math.max(toF64(COUNT_MIN), floor)), cap)
 }
 
 /**
@@ -429,7 +432,11 @@ const autoStep = (ms: f64): void => {
   const synthetic: boolean = STATE[FRAME_MS] > 0.0 || STATE[FRAME_COST] > 0.0
   const hz: f64 = !synthetic && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
   const typical: f64 = windowMedian(toI32(measured))
-  const next: f64 = held(STATE[COUNT], autoCount(STATE[COUNT], typical, 1000.0 / hz, STATE[CAP]), typical)
+  const next: f64 = held(
+    STATE[COUNT],
+    autoCount(STATE[COUNT], typical, 1000.0 / hz, STATE[CAP], STATE[FLOOR]),
+    typical
+  )
   STATE[AUTO_SUM] = 0.0
   STATE[AUTO_FRAMES] = next === STATE[COUNT] ? AUTO_SETTLE : 0.0
   if (next !== STATE[COUNT]) {
@@ -527,6 +534,16 @@ export const particlesCount = (count: f64, cap: f64, auto: boolean): void => {
   STATE[MOST] = count
   STATE[CAP] = cap
   STATE[AUTO] = auto ? 1.0 : 0.0
+}
+
+/**
+ * Keeps the automatic count at `floor` particles or more: a slow adapter's
+ * frame otherwise thins to COUNT_MIN dots, which leave a frame of the
+ * gallery's size almost black. `-` still lowers it below.
+ * @param floor the least count the automatic count lowers to
+ */
+export const particlesFloor = (floor: f64): void => {
+  STATE[FLOOR] = floor
 }
 
 /**

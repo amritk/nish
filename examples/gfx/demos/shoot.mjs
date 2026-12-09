@@ -115,12 +115,6 @@ const expression = (name) => `(async () => {
   const card = document.querySelector('.card[data-demo="${name}"]');
   await wait(() => !card.disabled && document.body.dataset.state === "idle", 5000);
   card.click();
-  // F1 hides the HUD (examples/gfx/demos/hud.ts) once the demo reads input.
-  await wait(() => frame.presents >= 3 || document.body.dataset.state === "error", 120000);
-  const canvas = document.querySelector("#stage canvas");
-  for (const type of ["keydown", "keyup"]) {
-    canvas?.dispatchEvent(new KeyboardEvent(type, { key: "F1", code: "F1", bubbles: true }));
-  }
   const begun = performance.now();
   await wait(() => (frame.presents >= ${MIN_FRAMES} && performance.now() - begun >= ${wait}) || document.body.dataset.state === "error", ${wait} + 120000);
   const state = document.body.dataset.state;
