@@ -46,6 +46,12 @@ const STAT_LOW1_FPS: i32 = 1 [exported]
 const STAT_P99_MS: i32 = 2 [exported]
 const NOT_GIVEN: f64 = -1 [exported]
 const SIDE_MAX: f64 = 16384 [exported]
+const PAGE: f64[] = new Array<f64>(2)
+function demoPageSize(width: i32, height: i32): void -> @demoPageSize [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  stackSites=0 stackLocals=0
+  local -1:9 sized: boolean (const)
 function demoReset(): void -> @demoReset [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -57,6 +63,7 @@ function demoStart(width: i32, height: i32): void -> @demoStart [exported]
   stackSites=0 stackLocals=0
   local -1:12 i: i32 (let)
   local +3:9 sized: boolean (const)
+  local +8:9 paged: boolean (const)
 function demoOffscreen(): boolean -> @demoOffscreen [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

@@ -69,6 +69,10 @@ const POSED: f64[] = new Array<f64>(1)
 const CAM: f64[] = new Array<f64>(11)
 const UNIFORMS: f64[] = new Array<f64>(16)
 const AXES: f64[] = new Array<f64>(9)
+function portraitFit(aspect: f64): f64 -> @portraitFit
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aspect
+  stackSites=0 stackLocals=0
 function clamp(x: f64, lo: f64, hi: f64): f64 -> @clamp
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.maximum.f64 llvm.minimum.f64
@@ -149,14 +153,17 @@ function collide(): void -> @collide
 function cursorGround(): void -> @cursorGround
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
+  calls: portraitFit
   stackSites=0 stackLocals=0
   local +4:9 nx: f64 (const)
   local +5:9 ny: f64 (const)
-  local +6:9 a: f64 (const)
-  local +7:9 b: f64 (const)
-  local +8:9 ox: f64 (const)
-  local +9:9 oy: f64 (const)
-  local +10:9 oz: f64 (const)
+  local +6:9 fit: f64 (const)
+  callee +6:20 portraitFit -> @portraitFit
+  local +7:9 a: f64 (const)
+  local +8:9 b: f64 (const)
+  local +9:9 ox: f64 (const)
+  local +10:9 oy: f64 (const)
+  local +11:9 oz: f64 (const)
 function held(input: GfxInput, special: i32, code: i32): f64 -> @held
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code special
@@ -215,12 +222,16 @@ function shrineStep(dt: f64): void -> @shrineStep [exported]
 function rows(aspect: f64): void -> @rows
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
+  escaping: aspect
+  calls: portraitFit
   stackSites=0 stackLocals=0
-  local -10:9 tx: f64 (const)
-  local -9:9 tz: f64 (const)
-  local -8:9 ex: f64 (const)
-  local -7:9 ey: f64 (const)
-  local -6:9 ez: f64 (const)
+  local -11:9 tx: f64 (const)
+  local -10:9 tz: f64 (const)
+  local -9:9 ex: f64 (const)
+  local -8:9 ey: f64 (const)
+  local -7:9 ez: f64 (const)
+  local -6:9 fit: f64 (const)
+  callee -6:20 portraitFit -> @portraitFit
   local -5:9 a: f64 (const)
   local -4:9 b: f64 (const)
   local -3:12 i: i32 (let)
