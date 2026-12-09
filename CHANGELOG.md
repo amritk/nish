@@ -16,6 +16,13 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-12-09
+
+### Fixed
+
+- net: Keep fd_stale early return when ur_due masks stale TASKRUN ([#2959](https://github.com/amritk/nish/pull/2959))
+
+
 ## [0.62.0] - 2026-12-09
 
 ### Added
@@ -2956,3 +2963,4 @@ file per release, and each release's notes and downloads are on the
 [0.60.0]: https://github.com/amritk/nish/releases/tag/v0.60.0
 [0.61.0]: https://github.com/amritk/nish/releases/tag/v0.61.0
 [0.62.0]: https://github.com/amritk/nish/releases/tag/v0.62.0
+[0.62.1]: https://github.com/amritk/nish/releases/tag/v0.62.1

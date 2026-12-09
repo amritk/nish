@@ -1,0 +1,32 @@
+{
+  "version": "0.62.1",
+  "date": "2026-12-09",
+  "tag": "v0.62.1",
+  "range": {
+    "from": "v0.62.0",
+    "to": "cf86eacfc"
+  },
+  "entries": [
+    {
+      "id": "keep-fd-stale-early-return-when-ur-due",
+      "type": "fix",
+      "scope": "net",
+      "breaking": false,
+      "title": "keep fd_stale early return when ur_due masks stale TASKRUN",
+      "body": "After a direct wait, `nish_uring_wait` with a timeout of 0 that finds no events now returns 0 at once, without reading the rings' eventfds. Since #2957 it still fell through to `epoll_wait`, the eventfd reads and a GETEVENTS enter whenever any ring's raw IORING_SQ_TASKRUN flag was up, including a flag `ur_due` had masked as stale (NURING-65). That fall-through also cleared `fd_stale`, so a busy multi-ring loop paid those syscalls on every later wait of 0. A ring whose TASKRUN is due is still serviced by the wait's first pass, and a stale one is entered again once its mark is UR_SLEEP_MAX_MS old.",
+      "metrics": [
+        "1 vCPU / 2 GB Linux 6.8, 240K keep-alive connections on 4 rings, 60 s ramp + 120 s hold: cgroup CPU 54.2% -> 46.6%, machine busy 70.1% -> 61.7%, p95 728 -> 187 ms, p99 1667 -> 793 ms (one run each)"
+      ],
+      "refs": [
+        "docs/security/net-uring.md (NURING-65)"
+      ],
+      "tests": [],
+      "commits": [
+        "cf86eac"
+      ],
+      "pr": 2959,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-09"
+    }
+  ]
+}
