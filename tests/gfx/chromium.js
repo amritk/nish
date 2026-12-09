@@ -66,6 +66,8 @@ const TYPES = {
   ".js": "text/javascript",
   ".wasm": "application/wasm",
   ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
 }
 
 // The stand-in canvas and the frame read-back both pages share, as source.
@@ -206,10 +208,10 @@ window.__done = (async () => {
 
 /**
  * Serves `route` on 127.0.0.1: `route(pathname)` answers `{ html }`, `{ file }`
- * or null (a 404). Answers the server, its origin and `requested`, every
- * pathname asked for, in order. With `isolated`, every answer carries the
- * headers that make a page cross-origin isolated, as a host serving wasm
- * threads sends them (docs/wp89-gfx.md §21).
+ * or null (a 404), either with `headers` to send with it. Answers the server,
+ * its origin and `requested`, every pathname asked for, in order. With
+ * `isolated`, every answer carries the headers that make a page cross-origin
+ * isolated, as a host serving wasm threads sends them (docs/wp89-gfx.md §21).
  */
 const serve = async (route, isolated = false) => {
   const requested = []
@@ -221,7 +223,7 @@ const serve = async (route, isolated = false) => {
     requested.push(url.pathname)
     const found = route(url.pathname)
     if (found?.html !== undefined) {
-      res.writeHead(200, { "content-type": "text/html", ...extra })
+      res.writeHead(200, { "content-type": "text/html", ...extra, ...found.headers })
       res.end(found.html)
       return
     }
@@ -233,6 +235,7 @@ const serve = async (route, isolated = false) => {
     res.writeHead(200, {
       "content-type": TYPES[path.extname(found.file)] ?? "application/octet-stream",
       ...extra,
+      ...found.headers,
     })
     res.end(fs.readFileSync(found.file))
   })

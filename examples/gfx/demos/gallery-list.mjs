@@ -56,6 +56,9 @@ export const DEMOS = [
   },
 ]
 
+/** The size of a demo's screenshot (shoot.mjs), which its card's image keeps the shape of. */
+export const SHOT = { width: 640, height: 360 }
+
 /** `n` with a comma between each group of three digits, the same in every locale. */
 export const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
 

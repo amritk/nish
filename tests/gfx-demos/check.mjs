@@ -1,13 +1,15 @@
-// Checks the gfx demos gallery (docs/site/demos, built by
-// examples/gfx/demos/build.mjs; docs/wp89-gfx.md §20): that the committed
+// Checks the gfx demos gallery (demos/, built by examples/gfx/demos/build.mjs
+// and deployed to demos.nishlang.com; docs/wp89-gfx.md §20, §23): that the committed
 // build is the one build.mjs writes now, that the page states each module's
 // size as the build printed it, that each demo's module runs 120 frames in
 // headless Chromium and draws a frame that is not blank, that a threaded demo
 // (swarm, terrain; §21) runs its pieces on more than one worker of the page's
 // pool when the page is cross-origin isolated and on one thread when it is
 // not, that the page itself starts a demo from its card (a threaded one on
-// ?workers=N, saying so), starts nothing without WebGPU, and that its service
-// worker adds the headers that isolate it.
+// ?workers=N, saying so), starts nothing without WebGPU, that the headers
+// its _headers gives Cloudflare Pages isolate it on its first load with no
+// service worker, and that its service worker adds those headers on a host
+// that sends none.
 // Each check that can pass for the wrong reason has a twin that feeds it the
 // wrong input and must see it fail.
 //
@@ -27,12 +29,13 @@ import { fileURLToPath } from "node:url"
 import vm from "node:vm"
 import zlib from "node:zlib"
 import { DEMOS, sizeText } from "../../examples/gfx/demos/gallery-list.mjs"
+import { headersFor, parseHeaders, servedHeaders } from "../../examples/gfx/demos/headers.mjs"
 import { findChromium, inChromium, readCanvas } from "../gfx/chromium.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 const nish = path.resolve(process.argv[2] ?? path.join(root, "build", "nish"))
 const build = path.join(root, "examples", "gfx", "demos", "build.mjs")
-const out = path.join(root, "docs", "site", "demos")
+const out = path.join(root, "demos")
 const lines = []
 const check = (name, ok, detail) => {
   lines.push(ok ? `ok ${name}` : `not ok ${name}\t${detail === undefined ? "" : String(detail).replace(/\n/g, " ")}`)
@@ -44,7 +47,7 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "gfx-demos-check-"))
 // ---- the build --------------------------------------------------------------
 
 const checked = spawnSync(process.execPath, [build, "--check", "--nish", nish], { cwd: root, encoding: "utf8" })
-check("gfx-demos: build.mjs --check finds docs/site/demos up to date", checked.status === 0, shown(checked))
+check("gfx-demos: build.mjs --check finds demos/ up to date", checked.status === 0, shown(checked))
 
 /** The sizes a build printed, by demo: `gfx-demos: <name>: <size text>`. */
 const printedSizes = (stdout) =>
@@ -72,7 +75,7 @@ const holdsVersion = fs
   .map((name) => path.join(out, name))
   .filter((file) => fs.statSync(file).isFile() && fs.readFileSync(file, "latin1").includes(version))
 check(
-  "gfx-demos: no file in docs/site/demos holds the compiler's version, and a compiler answering --version with another one still finds it up to date",
+  "gfx-demos: no file in demos/ holds the compiler's version, and a compiler answering --version with another one still finds it up to date",
   checked.status === 0 && fakedCheck.status === 0 && version.length > 0 && holdsVersion.length === 0,
   `${shown(fakedCheck)}\nversion: ${version}\nholding it: ${holdsVersion.join(", ")}`
 )
@@ -441,15 +444,23 @@ export const total = (n: i32): i32 => {
 
 // ---- the page ---------------------------------------------------------------
 
-/** The gallery as the docs site serves it: docs/site/demos at /demos/. */
-const route = (pathname) => {
-  if (!pathname.startsWith("/demos/")) {
-    return null
+const served = servedHeaders(path.join(out, "_headers"))
+/**
+ * The gallery as Cloudflare Pages serves it: demos/ at /, each answer with the
+ * headers demos/_headers gives its path, or with none (`bare`, a host that
+ * sends no headers), and coi-sw.js missing when `noWorker`.
+ */
+const serving =
+  ({ bare = false, noWorker = false } = {}) =>
+  (pathname) => {
+    if (noWorker && pathname === "/coi-sw.js") {
+      return null
+    }
+    const rel = pathname === "/" ? "index.html" : pathname.slice(1)
+    const file = path.resolve(out, rel)
+    return file.startsWith(`${out}${path.sep}`) ? { file, headers: bare ? {} : served(pathname) } : null
   }
-  const rel = pathname.slice("/demos/".length) || "index.html"
-  const file = path.resolve(out, rel)
-  return file.startsWith(`${out}${path.sep}`) ? { file } : null
-}
+const route = serving()
 
 // The card starts its demo. In a container SwiftShader loses the device as
 // soon as a real canvas context is configured (tests/gfx/chromium.js), so the
@@ -516,14 +527,12 @@ const starts = (name) => `(async () => {
 })()`
 
 if (adapter) {
-  // Served cross-origin isolated, as a host that sends the headers would: a
-  // page that is not registers coi-sw.js and reloads, which would end the
-  // expression's page under it.
+  // Served with _headers' headers, which isolate the page: one that is not
+  // registers coi-sw.js and reloads, which would end the expression's page
+  // under it.
   const started = await inChromium({
     route,
-    at: "/demos/",
     expression: starts("sprites"),
-    isolated: true,
     timeoutMs: 120000,
     chromium,
   })
@@ -536,9 +545,9 @@ if (adapter) {
       value.state === "running" &&
       value.demo === "sprites" &&
       value.presents >= 30 &&
-      started.requested.includes("/demos/sprites.wasm") &&
-      started.requested.includes("/demos/sprites.mjs") &&
-      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/demos/sprites.wasm"),
+      started.requested.includes("/sprites.wasm") &&
+      started.requested.includes("/sprites.mjs") &&
+      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/sprites.wasm"),
     detail
   )
   check(
@@ -551,9 +560,8 @@ if (adapter) {
   // and says how many threads ran.
   const swarm = await inChromium({
     route,
-    at: "/demos/?workers=2",
+    at: "/?workers=2",
     expression: starts("swarm"),
-    isolated: true,
     timeoutMs: 120000,
     chromium,
   })
@@ -595,7 +603,7 @@ const NONE = `(async () => {
   };
 })()`
 if (chromium !== null) {
-  const none = await inChromium({ route, at: "/demos/", expression: NONE, webgpu: false, isolated: true, chromium })
+  const none = await inChromium({ route, expression: NONE, webgpu: false, chromium })
   const value = none.value ?? {}
   check(
     "gfx-demos: with no WebGPU the page says so, disables every card, and a click on a card enabled again fetches no module",
@@ -606,8 +614,107 @@ if (chromium !== null) {
       value.disabled === true &&
       value.cards === DEMOS.length &&
       value.canvas === false &&
-      !none.requested.some((p) => p.endsWith(".wasm") || /\/demos\/(?!gallery)\w+\.mjs$/.test(p)),
+      !none.requested.some((p) => p.endsWith(".wasm") || /^\/(?!gallery)\w+\.mjs$/.test(p)),
     JSON.stringify(none)
+  )
+}
+
+// ---- the headers ------------------------------------------------------------
+
+/**
+ * What is wrong with the headers `text`, a _headers file, gives the served
+ * gallery: each path Pages serves (every file in demos/ but _headers, and /)
+ * needs COOP same-origin and COEP require-corp to be isolated, takes at most
+ * one Cache-Control (Pages joins two rules' values), and the page and its
+ * manifest are revalidated on every load.
+ */
+const headerFaults = (text) => {
+  let rules
+  try {
+    rules = parseHeaders(text)
+  } catch (error) {
+    return [String(error.message)]
+  }
+  const paths = [
+    "/",
+    ...fs
+      .readdirSync(out, { recursive: true })
+      .filter((name) => fs.statSync(path.join(out, name)).isFile() && name !== "_headers")
+      .map((name) => `/${name.split(path.sep).join("/")}`),
+  ]
+  const faults = []
+  for (const pathname of paths) {
+    const got = headersFor(rules, pathname)
+    const one = (name) => (got.get(name)?.length === 1 ? got.get(name)[0] : got.get(name))
+    if (one("cross-origin-opener-policy") !== "same-origin") {
+      faults.push(`${pathname}: COOP ${JSON.stringify(got.get("cross-origin-opener-policy"))}`)
+    }
+    if (one("cross-origin-embedder-policy") !== "require-corp") {
+      faults.push(`${pathname}: COEP ${JSON.stringify(got.get("cross-origin-embedder-policy"))}`)
+    }
+    if ((got.get("cache-control")?.length ?? 0) > 1) {
+      faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}`)
+    }
+    if (["/", "/index.html", "/manifest.json"].includes(pathname) && one("cache-control") !== "no-cache") {
+      faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, not no-cache`)
+    }
+  }
+  return faults
+}
+const headersText = fs.readFileSync(path.join(out, "_headers"), "utf8")
+const faults = headerFaults(headersText)
+check(
+  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and the page no-cache",
+  faults.length === 0,
+  faults.join("; ")
+)
+// Its twin: the same file with COEP taken off and a second Cache-Control rule
+// over the loaders is refused, naming both.
+const brokenHeaders = headersText
+  .replace(/^\s+Cross-Origin-Embedder-Policy:.*\n/m, "")
+  .concat("\n/nish/*\n  Cache-Control: no-store\n")
+const brokenFaults = headerFaults(brokenHeaders)
+check(
+  "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both",
+  brokenFaults.some((f) => f.startsWith("/: COEP")) &&
+    brokenFaults.some((f) => f.startsWith("/nish/page-gfx.mjs: Cache-Control")),
+  brokenFaults.join("; ")
+)
+
+// The page as Pages serves it is isolated on its first load: the threaded
+// demos get a shared memory with no service worker and no reload.
+const FIRST_LOAD = `(async () => {
+  await new Promise((r) => setTimeout(r, 1500));
+  return {
+    isolated: globalThis.crossOriginIsolated === true,
+    shared: typeof SharedArrayBuffer,
+    workers: navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : -1,
+  };
+})()`
+if (chromium !== null) {
+  const first = await inChromium({ route, expression: FIRST_LOAD, webgpu: false, chromium })
+  check(
+    "gfx-demos: served with demos/_headers' headers, the page is cross-origin isolated on its first load, with no service worker and coi-sw.js never fetched",
+    first.error === undefined &&
+      first.value?.isolated === true &&
+      first.value?.shared === "function" &&
+      first.value?.workers === 0 &&
+      !(first.requested ?? ["/coi-sw.js"]).includes("/coi-sw.js"),
+    JSON.stringify(first)
+  )
+  // Its twin: served with no headers (and no coi-sw.js, so the page cannot
+  // reload under the expression), the page is not isolated and asks for the
+  // worker.
+  const bare = await inChromium({
+    route: serving({ bare: true, noWorker: true }),
+    expression: FIRST_LOAD,
+    webgpu: false,
+    chromium,
+  })
+  check(
+    "gfx-demos: served with no headers, the page is not cross-origin isolated and asks for coi-sw.js",
+    bare.error === undefined && bare.value?.isolated === false && (bare.requested ?? []).includes("/coi-sw.js"),
+    JSON.stringify(bare)
   )
 }
 

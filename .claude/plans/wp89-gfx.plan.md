@@ -439,16 +439,16 @@ stages:
     todos:
       - id: s21-move-output
         content: Move build.mjs's output from docs/site/demos to demos/ and leave a redirect stub at docs/site/demos/index.html — see WP89 S21
-        status: pending
+        status: done
       - id: s21-headers
         content: Add demos/_headers with COOP, COEP and cache lifetimes, and a check that the gallery is isolated without coi-sw.js — see WP89 S21
-        status: pending
+        status: done
       - id: s21-workflow
         content: Add .github/workflows/demos.yml that deploys demos/ with wrangler pages deploy and fails clearly without its secrets — see WP89 S21
-        status: pending
+        status: done
       - id: s21-sidebar
         content: Add the Demos link to the Using Nish group in scalar.config.json and point every gallery link in docs at demos.nishlang.com — see WP89 S21
-        status: pending
+        status: done
       - id: s21-owner-setup
         content: Owner creates the Pages project, the demos.nishlang.com domain and the deploy token secrets — see WP89 S21
         status: pending

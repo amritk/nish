@@ -401,6 +401,13 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
                 }
               },
+              "/gfx-demos": {
+                "type": "link",
+                "title": "Demos",
+                "icon": "phosphor/regular/play-circle",
+                "to": "https://demos.nishlang.com/",
+                "newTab": true
+              },
               "/networking": {
                 "type": "page",
                 "title": "Networking",

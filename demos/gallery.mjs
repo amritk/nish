@@ -1,5 +1,5 @@
 // The gallery's page side (examples/gfx/demos/build.mjs serves it as
-// docs/site/demos/gallery.mjs, with this import pointed at the copy of
+// demos/gallery.mjs, with this import pointed at the copy of
 // nish/page/gfx beside it). A card's button starts its demo full-window on a
 // fresh canvas, which CSS stretches over the backing size the demo asks for;
 // Close, Escape or the demo's own quit ends it. With no WebGPU adapter the
