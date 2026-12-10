@@ -230,6 +230,25 @@ function arenaSlots(asked: i32, workers: i32): i32 -> @arenaSlots [exported]
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:9 share: i64 (const)
+function arenaTlsSlots(asked: i32, workers: i32): i32 -> @arenaTlsSlots [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: asked workers
+  calls: arenaSlots
+  stackSites=0 stackLocals=0
+  local +0:9 fleet: i32 (const)
+  callee +0:22 arenaSlots -> @arenaSlots
+function arenaH1Slots(asked: i32, workers: i32, tlsSlots: i32): i32 -> @arenaH1Slots [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: asked workers
+  calls: arenaSlots nish_panic_overflow
+  stackSites=0 stackLocals=0
+  local +0:9 fleet: i32 (const)
+  callee +0:22 arenaSlots -> @arenaSlots
+function arenaH2TlsSlots(asked: i32): i32 -> @arenaH2TlsSlots [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: asked
+  stackSites=0 stackLocals=0
+  local +0:9 h2c: i32 (const)
 function arenaChain(pem: string): u8[][] | null -> @arenaChain
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pemToDer
@@ -590,7 +609,7 @@ function arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
   escaping: at
-  calls: ArenaDb.constructor ArenaServer.constructor ArenaServer.listenH2Tls ArenaServer.listenH3 ArenaServer.turn arenaArg arenaChain arenaDataset arenaQuicConfig arenaRandom arenaSlots arenaTlsConfig llvm.fptosi.sat.i32.f64 nish.HttpServer.watch nish.preforkArgs nish.preforkIndex nish.preforkListener nish.preforkWith nish.preforkWorkerCount nish.wipe$$Secret$arr.u8 nish.x509ParseRsaPrivateKey nish_alloc_struct nish_getenv nish_main$arrow0 nish_main$arrow1 nish_net_local_port nish_panic_overflow nish_parse_number nish_print nish_read_file nish_signal_fd nish_str_concat nish_str_from_i32 nish_tcp_listen_flags nish_udp_bind portOf
+  calls: ArenaDb.constructor ArenaServer.constructor ArenaServer.listenH2Tls ArenaServer.listenH3 ArenaServer.turn arenaArg arenaChain arenaDataset arenaH1Slots arenaH2TlsSlots arenaQuicConfig arenaRandom arenaTlsConfig arenaTlsSlots llvm.fptosi.sat.i32.f64 nish.HttpServer.watch nish.preforkArgs nish.preforkIndex nish.preforkListener nish.preforkWith nish.preforkWorkerCount nish.wipe$$Secret$arr.u8 nish.x509ParseRsaPrivateKey nish_alloc_struct nish_getenv nish_main$arrow0 nish_main$arrow1 nish_net_local_port nish_panic_overflow nish_parse_number nish_print nish_read_file nish_signal_fd nish_str_concat nish_str_from_i32 nish_tcp_listen_flags nish_udp_bind portOf
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkArgs#0 nish.preforkIndex#0 nish.preforkWith#0 nish.preforkListener#0
   stackSites=1 stackLocals=1
   local +0:9 given: string[] (const)
@@ -649,25 +668,25 @@ function arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker,
   local +96:9 db: ArenaDb (const)
   callee +96:14 new ArenaDb -> @ArenaDb.constructor
   local +97:9 h2cSlots: i32 (const)
-  local +102:9 fleet: i32 (const)
-  callee +102:22 arenaSlots -> @arenaSlots
-  local +103:9 tlsShare: i32 (const)
-  local +104:9 tlsSlots: i32 (const)
-  local +107:9 h2TlsSlots: i32 (const)
-  local +109:9 h1Slots: i32 (const)
-  local +110:9 server: ArenaServer (const)
-  callee +110:18 new ArenaServer -> @ArenaServer.constructor
-  callee +116:36 arenaTlsConfig -> @arenaTlsConfig
-  callee +118:5 arenaDataset -> @arenaDataset
-  callee +123:5 ArenaServer.listenH2Tls -> @ArenaServer.listenH2Tls
-  callee +123:30 arenaTlsConfig -> @arenaTlsConfig
-  callee +126:5 ArenaServer.listenH3 -> @ArenaServer.listenH3
-  callee +128:3 HttpServer.watch -> @nish.HttpServer.watch
-  callee +129:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
-  callee +129:21 portOf -> @portOf
-  callee +129:33 portOf -> @portOf
-  callee +129:46 portOf -> @portOf
-  callee +129:61 portOf -> @portOf
-  callee +130:10 ArenaServer.turn -> @ArenaServer.turn
-  callee +133:3 (worker, server) => ... -> @nish_main$arrow1
-  callee +135:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +99:9 tlsSlots: i32 (const)
+  callee +99:41 arenaTlsSlots -> @arenaTlsSlots
+  local +100:9 h2TlsSlots: i32 (const)
+  callee +100:27 arenaH2TlsSlots -> @arenaH2TlsSlots
+  local +101:9 h1Slots: i32 (const)
+  callee +101:24 arenaH1Slots -> @arenaH1Slots
+  local +102:9 server: ArenaServer (const)
+  callee +102:18 new ArenaServer -> @ArenaServer.constructor
+  callee +108:36 arenaTlsConfig -> @arenaTlsConfig
+  callee +110:5 arenaDataset -> @arenaDataset
+  callee +115:5 ArenaServer.listenH2Tls -> @ArenaServer.listenH2Tls
+  callee +115:30 arenaTlsConfig -> @arenaTlsConfig
+  callee +118:5 ArenaServer.listenH3 -> @ArenaServer.listenH3
+  callee +120:3 HttpServer.watch -> @nish.HttpServer.watch
+  callee +121:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
+  callee +121:21 portOf -> @portOf
+  callee +121:33 portOf -> @portOf
+  callee +121:46 portOf -> @portOf
+  callee +121:61 portOf -> @portOf
+  callee +122:10 ArenaServer.turn -> @ArenaServer.turn
+  callee +125:3 (worker, server) => ... -> @nish_main$arrow1
+  callee +127:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
