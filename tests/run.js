@@ -17566,6 +17566,44 @@ if (dealtHere("cryptoChecks")) {
     }
   }
 
+  // `std/crypto/sha3.ts` (SHA3-3 in docs/security/crypto-sha3.md): every sponge is
+  // wiped when it is done with, since ML-KEM hashes its seed and shared secret
+  // through it. The one-shot's sponge and a stream's `reset` must each still hold a
+  // volatile memset of the lanes and of the block after `opt -O2`; an ordinary
+  // zeroing of a sponge nothing reads again is the store the optimiser deletes.
+  if (!only || "crypto_sha3 sponge wipe survives -O2".includes(only)) {
+    if (!has("opt")) {
+      skip("crypto_sha3: no opt to show the sponge wipe survives -O2")
+    } else {
+      const spongeDir = path.join(buildDir, "sha3-wipe-o2")
+      fs.rmSync(spongeDir, { recursive: true, force: true })
+      fs.mkdirSync(spongeDir, { recursive: true })
+      const c = spawnNish(
+        ["--allow-panics", path.join(root, "tests/link/crypto_sha3/main.ts"), "-o", `${spongeDir}${path.sep}`],
+        { cwd: root, encoding: "utf8" }
+      )
+      const o =
+        c.status === 0
+          ? spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", path.join(spongeDir, "sha3.ll")], {
+              encoding: "utf8",
+            })
+          : { status: 1, stdout: "", stderr: c.stderr }
+      const bodyOf = (name) => {
+        const m = o.status === 0 ? o.stdout.match(new RegExp(`define[^\\n]*@nish\\.${name}\\([\\s\\S]*?\\n\\}`)) : null
+        return m === null ? "" : m[0]
+      }
+      const volatileSets = (text) => (text.match(/call void @llvm\.memset[^\n]*, i1 true\)/g) || []).length
+      const bodies = ["sha3OneShot", "Shake128\\.reset", "Shake256\\.reset"].map((name) => [name, bodyOf(name)])
+      check(
+        "crypto_sha3: the sponge wipe survives opt -O2 (a volatile memset of the lanes and of the block in sha3OneShot and in each stream's reset)",
+        bodies.every(([, text]) => volatileSets(text) === 2),
+        o.status === 0
+          ? bodies.map(([name, text]) => `${name}: ${volatileSets(text)} volatile memsets\n${text}`).join("\n")
+          : o.stderr || o.stdout
+      )
+    }
+  }
+
   // `nish/crypto/bcrypt` against libxcrypt's `crypt_r` on random passwords (NULs,
   // 8-bit bytes and keys past 72 bytes among them) and salts at cost 4 to 6, both
   // ways: Nish makes crypt_r's `$2b$` hash, crypt_r accepts Nish's, and Nish
