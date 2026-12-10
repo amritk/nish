@@ -127,7 +127,15 @@ import { kill, platform, spawn, waitPid } from "nish:process";
 import { GzipFixedCompressor, gzipDecompress, gzipFixedBound } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
-import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
+import {
+  ARENA_FLEET,
+  ArenaServer,
+  arenaH1Slots,
+  arenaH2TlsSlots,
+  arenaMain,
+  arenaSlots,
+  arenaTlsSlots,
+} from "../../../bench/httparena/server";
 import { http1Chunk, http1LastChunk } from "nish/net/http1-codec";
 import { HPACK_OK, HpackDecoder, HpackHuffman, hpackHuffmanEncode } from "nish/net/hpack";
 import { WS_OP_BINARY, WS_OP_CLOSE, WS_OP_CONTINUATION, WS_OP_TEXT } from "nish/net/websocket";
@@ -1336,6 +1344,22 @@ export const main = (): i32 => {
   t.eqI32("244 workers' share is above the fewest", arenaSlots(ZERO, toI32(244)), toI32(16394));
   t.eqI32("245 workers' is raised to it", arenaSlots(ZERO, toI32(245)), toI32(16384));
   t.eqI32("and slots above 0 are as given", arenaSlots(toI32(256), toI32(64)), toI32(256));
+  t.eqI32("one worker's TLS slots are half the most", arenaTlsSlots(ZERO, toI32(1)), toI32(524288));
+  t.eqI32("and its cleartext ones the other half", arenaH1Slots(ZERO, toI32(1), toI32(524288)), toI32(524288));
+  t.eqI32("4 workers' TLS slots are half the most too", arenaTlsSlots(ZERO, toI32(4)), toI32(524288));
+  t.eqI32("and their cleartext ones the rest", arenaH1Slots(ZERO, toI32(4), toI32(524288)), toI32(524288));
+  t.eqI32("64 workers' TLS slots are their arenaSlots count", arenaTlsSlots(ZERO, toI32(64)), toI32(62500));
+  t.eqI32("and so are their cleartext ones", arenaH1Slots(ZERO, toI32(64), toI32(62500)), toI32(62500));
+  t.eqI32("256 workers' TLS slots are the fewest", arenaTlsSlots(ZERO, toI32(256)), toI32(16384));
+  t.eqI32("and so are their cleartext ones", arenaH1Slots(ZERO, toI32(256), toI32(16384)), toI32(16384));
+  t.eqI32("with no TLS, cleartext keeps the most", arenaH1Slots(ZERO, toI32(1), ZERO), toI32(1048576));
+  t.eqI32("slots 1000 gives TLS 1000", arenaTlsSlots(toI32(1000), toI32(64)), toI32(1000));
+  t.eqI32("and cleartext 1000", arenaH1Slots(toI32(1000), toI32(64), toI32(1000)), toI32(1000));
+  t.eqI32("slots 700000 gives TLS half the most", arenaTlsSlots(toI32(700000), toI32(1)), toI32(524288));
+  t.eqI32("and cleartext the rest", arenaH1Slots(toI32(700000), toI32(1), toI32(524288)), toI32(524288));
+  t.eqI32("HTTP/2 over TLS keeps 16384 with slots 0", arenaH2TlsSlots(ZERO), toI32(16384));
+  t.eqI32("the slots asked below half the most", arenaH2TlsSlots(toI32(1000)), toI32(1000));
+  t.eqI32("and half the most above it", arenaH2TlsSlots(toI32(700000)), toI32(524288));
 
   // --- 11. json-tls and 8gbit --------------------------------------------------------------------
   const s = new Conn(tlsPort);

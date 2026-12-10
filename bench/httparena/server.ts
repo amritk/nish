@@ -235,6 +235,35 @@ export const arenaSlots = (asked: i32, workers: i32): i32 => {
   return share > toI64(MAX_SLOTS) ? MAX_SLOTS : toI32(share)
 }
 
+/**
+ * A worker's HTTP/1.1-over-TLS slots: connections-1m-tls's fleet as
+ * `arenaSlots` sizes connections-1m's, half of `MAX_SLOTS` at most, so
+ * cleartext HTTP/1.1 keeps the rest.
+ */
+export const arenaTlsSlots = (asked: i32, workers: i32): i32 => {
+  const fleet: i32 = arenaSlots(asked, workers)
+  return fleet > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : fleet
+}
+
+/**
+ * A worker's cleartext HTTP/1.1 slots beside `tlsSlots` TLS ones: its
+ * `arenaSlots` count where the two fit in `MAX_SLOTS`, the rest where not.
+ */
+export const arenaH1Slots = (asked: i32, workers: i32, tlsSlots: i32): i32 => {
+  const fleet: i32 = arenaSlots(asked, workers)
+  return fleet > MAX_SLOTS - tlsSlots ? MAX_SLOTS - tlsSlots : fleet
+}
+
+/**
+ * A worker's HTTP/2 over TLS slots: h2c's count (`asked` when above 0, else
+ * `MIN_SLOTS`), half of `MAX_SLOTS` at most, as each slot's stream tables are
+ * allocated up front.
+ */
+export const arenaH2TlsSlots = (asked: i32): i32 => {
+  const h2c: i32 = asked > 0 ? asked : MIN_SLOTS
+  return h2c > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : h2c
+}
+
 /** The DER certificates of the PEM chain `pem`, leaf first; null when it holds none. */
 const arenaChain = (pem: string): u8[][] | null => {
   const chain: u8[][] | null = pemToDer(pem, "CERTIFICATE")
@@ -926,18 +955,10 @@ export const arenaMain = (
   const text: string = read.value
   const db = new ArenaDb(h1 >= 0 ? getenv("DATABASE_URL") : null, getenv("DATABASE_MAX_CONN"), workers)
   const h2cSlots: i32 = slots > 0 ? slots : MIN_SLOTS
-  // HTTP/1.1 over TLS holds connections-1m-tls's fleet as cleartext holds
-  // connections-1m's: `arenaSlots`, half of `MAX_SLOTS` at most, so cleartext
-  // HTTP/1.1 keeps the rest. Its slots are built on first use, so the unused
-  // ones cost a slot record each.
-  const fleet: i32 = arenaSlots(slots, workers)
-  const tlsShare: i32 = fleet > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : fleet
-  const tlsSlots: i32 = tlsFd < 0 ? 0 : tlsShare
-  // HTTP/2 over TLS allocates each slot's stream tables up front, so it keeps
-  // h2c's count, half of `MAX_SLOTS` at most.
-  const h2TlsSlots: i32 = h2cSlots > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : h2cSlots
-  // Cleartext and TLS HTTP/1.1 slots share one server's `MAX_SLOTS`.
-  const h1Slots: i32 = fleet > MAX_SLOTS - tlsSlots ? MAX_SLOTS - tlsSlots : fleet
+  // TLS slots are built on first use, so the unused ones cost a slot record each.
+  const tlsSlots: i32 = tlsFd < 0 ? 0 : arenaTlsSlots(slots, workers)
+  const h2TlsSlots: i32 = arenaH2TlsSlots(slots)
+  const h1Slots: i32 = arenaH1Slots(slots, workers, tlsSlots)
   const server = new ArenaServer(
     h1,
     h2c,

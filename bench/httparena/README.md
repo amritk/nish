@@ -123,7 +123,7 @@ port of its own. HttpArena's gRPC check and load call 8080 with prior
 knowledge, so the entry takes that cost. Stream tables grown as connections
 arrive, in `nish/net/http-server`, would remove it.
 
-`connections-1m-tls` holds its million as TLS 1.3 sessions against 8081,
+`connections-1m-tls` asks for its million as TLS 1.3 sessions against 8081,
 spread over the same 32 addresses (HttpArena commit
 `58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
 `scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for
@@ -135,7 +135,11 @@ count where the two fit, the rest where they do not: 62,500 each a worker on
 64 CPUs, 524,288 each for one to four workers. A TLS slot builds its
 connection and handshake state on first use, so an unused one costs about
 88 bytes (below). HTTP/2 over TLS on 8443 keeps 16,384 slots,
-because its stream tables are allocated up front, as h2c's are.
+because its stream tables are allocated up front, as h2c's are. At about
+168 KB a held session (below), the entry's memory, not its slots, sets how
+many sessions it holds under HttpArena's 96 GiB cap: near 578,000, so its
+step ramp would stop by the 601,024 step ([Under HttpArena's
+cap](#under-httparenas-cap)).
 
 The descriptors are HttpArena's: its `--ulimit nofile` is 2,097,152.
 
@@ -189,13 +193,50 @@ A held TLS 1.3 session costs about 168 KB of RSS, and that does not fall as
 the fleet grows: from 4,000 to 12,000 held, RSS grew by about 168,300 bytes
 for each session added. A million held sessions would need about 168 GB, so a
 million was not held here, and these figures are not a measurement of one.
-That is RSS only: the kernel's socket memory is not in it.
+That is RSS only: the kernel's socket memory is not in it. Under HttpArena's
+96 GiB cap that is a ceiling near 578,000 sessions ([below](#under-httparenas-cap)).
 
 An unused TLS slot costs about 88 bytes. With one worker and `slots` 0, the
 entry's summed RSS at rest was 175,584–175,632 kB with 524,288 TLS slots and
 131,912–131,964 kB with 16,384 (3 runs each, a build with only the TLS count
 changed): 43,620–43,720 kB less for 507,904 fewer slots, 87.9–88.1 bytes
 each.
+
+#### Under HttpArena's cap
+
+At HttpArena commit `58f61745bfe5c323cc6841f27b8518f017951686`, the server
+container of a held-connection profile runs under a memory cap of 96 GiB
+(`scripts/lib/common.sh:100`, `CONN1M_MEM_LIMIT`), with swap off
+(`scripts/lib/framework.sh:128`, `--memory-swap` equal to `--memory`).
+`connections-1m-tls` runs `connections-1m`'s step ramp
+(`scripts/lib/profiles.sh:106-122`; `scripts/lib/tools/gcannon.sh:52-53`):
+1,024 connections, then 100,000 more a step, stopping at the first step that
+fails and scored on how many were held. The steps are 1,024, 101,024, and so
+on to 1,000,000.
+
+The entry's idle memory at 64 workers is bounded here, not measured: this
+machine has 4 CPUs and `nish/net/prefork` refuses more workers than CPUs.
+A build with h2c fixed at 16,384 slots, run as one worker with `slots`
+62,500, has a 64-worker worker's slots (62,500 HTTP/1.1, 62,500 TLS, 16,384
+h2c, 16,384 HTTP/2 over TLS), and idled at 88,940–88,988 kB of RSS (3 runs).
+The 4-worker entry idled at 705,012–705,152 kB, within 3 MB of four times the
+one-worker entry's 175,600 kB, so a worker's idle cost scales with its slots,
+not with the worker count. Sixty-four such workers are about 5.43 GiB
+(64 × 88,988 kB). Summed RSS counts pages the workers share once in each
+worker, so the bound is high, not low.
+
+That leaves about 90.6 GiB for held sessions, 577,821 of them at 168,300
+bytes each, or 612,473 if the idle cost were nothing. The 601,024 step needs
+more than the cap holds, so the ramp would stop by it, with 501,024 the last
+step memory leaves room for. The cgroup v2 cap charges the server's socket
+memory to the container too, and that is not in these figures, so the
+ceiling is lower still by however much a held socket costs the kernel. None
+of this was run under the cap or at 64 workers: it is these figures'
+arithmetic.
+
+Keeping the record buffers and handshake state only while they are used (the
+open finding below) is what would raise the ceiling. The profile stays
+entered because the ramp scores what is held.
 
 Open finding, not changed here: most of a held session's cost is state
 `std/net/tls-tcp.ts` keeps for the whole connection. A connection borrows
