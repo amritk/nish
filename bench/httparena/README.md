@@ -31,7 +31,10 @@ operands, pipelined requests answered in order, 32 overlapping `/delay`
 requests, `json-comp` with no `Accept-Encoding`, and `/async-db` against a
 stand-in PostgreSQL (`pg.ts` there) that answers the entry's query with known
 rows, and refuses it. It serves on `0.0.0.0`, as HttpArena runs it, and asks
-for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, and holds 200
+for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, over TLS 1.3
+on 8081 on `127.0.0.2` and `127.0.0.32` as `connections-1m-tls`'s validate.sh
+check does (skipped, with the reason, where the host's loopback does not hold
+the address), and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
 so the prefork path that starts a worker a core is not tested there, nor
@@ -103,7 +106,7 @@ closes no idle connection before `nish/net/http-server`'s 60 s idle timeout
 (30 s for a head that has not arrived). Its CMD passes `slots` 0, and
 `arenaSlots` in `server.ts` gives each worker's HTTP/1.1 listener 4 times its
 even share of the million, at least 16,384 and at most the 1,048,576 one
-server holds: 62,500 a worker on HttpArena's 64-CPU server cpuset. The
+server holds, less what TLS on 8081 takes past half of it: 62,500 a worker on HttpArena's 64-CPU server cpuset. The
 headroom is for uneven steering: prefork's CPU-steered listener picks a
 worker by the CPU a connection arrives on, and under HttpArena's cpusets
 those are the load generator's CPUs, not the server's, so workers are not
@@ -125,12 +128,13 @@ spread over the same 32 addresses (HttpArena commit
 `58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
 `scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for
 `/baseline11` over TLS 1.3 on `127.0.0.2` and `127.0.0.32`). The TLS listener
-is on `0.0.0.0` too, and the same idle timeouts hold. With `slots` 0 it gets
-the same `arenaSlots` count as 8080, at most half of the 1,048,576 one server
-holds across cleartext and TLS HTTP/1.1, and 8080 gets the rest past that
-half: 62,500 each a worker on 64 CPUs, 524,288 each for one to four workers.
-A TLS slot builds its connection and handshake state on first use, so an
-unused one costs its slot record. HTTP/2 over TLS on 8443 keeps 16,384 slots,
+is on `0.0.0.0` too, and the same idle timeouts hold. One server holds
+1,048,576 HTTP/1.1 slots across cleartext and TLS. With `slots` 0, 8081 gets
+the same `arenaSlots` count as 8080, at most half of that, and 8080 keeps its
+count where the two fit, the rest where they do not: 62,500 each a worker on
+64 CPUs, 524,288 each for one to four workers. A TLS slot builds its
+connection and handshake state on first use, so an unused one costs about
+88 bytes (below). HTTP/2 over TLS on 8443 keeps 16,384 slots,
 because its stream tables are allocated up front, as h2c's are.
 
 The descriptors are HttpArena's: its `--ulimit nofile` is 2,097,152.
@@ -158,6 +162,50 @@ grows because part of the growth is not per connection: from 36,000 to 78,000
 held, RSS grew by 3,249 kB, 79 bytes for each connection added. That is RSS
 only: the kernel's socket memory is not in it. A million was not held here,
 and these figures are not a measurement of one.
+
+### Memory per held TLS session
+
+Measured on the same machine, on the `server.ts` of the pull request that
+added this section (its branch commit `87a83b41`), built with Nish 0.62.2 at
+`--profile speed`, 4 workers, `slots` 0, with a self-signed RSA-2048
+certificate: 524,288 TLS slots and 524,288 cleartext HTTP/1.1 slots a worker.
+Four Python clients, one pinned to each CPU, each opened their sessions from
+`127.0.1.x` to `127.0.0.1`–`127.0.0.32`:8081, completed a TLS 1.3 handshake,
+sent one `/baseline11` on each, read its answer and held it. The entry closes
+a connection idle for 60 seconds and a client completes about 75 handshakes a
+second, so in the 12,000 runs and the last 4,000 run each client sent another
+`/baseline11` on every session it held every 20 seconds, and once more before it reported them held.
+The figure is the summed RSS of the entry's processes holding them, less the
+same sum before the first connect, over the sessions held; each worker's
+descriptor count showed it held its share.
+
+| Held | Idle RSS (kB) | Holding RSS (kB) | Bytes a session |
+| --- | --- | --- | --- |
+| 400 (1 run) | 705,168 | 771,508 | 169,830 |
+| 4,000 (3 runs) | 705,060–705,088 | 1,361,704–1,362,884 | 168,093–168,400 |
+| 12,000 (3 runs) | 705,012–705,152 | 2,677,060–2,677,540 | 168,281–168,311 |
+
+A held TLS 1.3 session costs about 168 KB of RSS, and that does not fall as
+the fleet grows: from 4,000 to 12,000 held, RSS grew by about 168,300 bytes
+for each session added. A million held sessions would need about 168 GB, so a
+million was not held here, and these figures are not a measurement of one.
+That is RSS only: the kernel's socket memory is not in it.
+
+An unused TLS slot costs about 88 bytes. With one worker and `slots` 0, the
+entry's summed RSS at rest was 175,584–175,632 kB with 524,288 TLS slots and
+131,912–131,964 kB with 16,384 (3 runs each, a build with only the TLS count
+changed): 43,620–43,720 kB less for 507,904 fewer slots, 87.9–88.1 bytes
+each.
+
+Open finding, not changed here: most of a held session's cost is state
+`std/net/tls-tcp.ts` keeps for the whole connection. A connection borrows
+three record buffers of `TLS_MAX_RECORD` (16,645 bytes, 49,935 in all) and
+gives them back only when it ends, and the slot's `TlsServer` keeps its
+handshake state (input and output buffers, transcript hashers, secret pools)
+after the handshake. How the rest of the 168 KB splits between them was not
+measured. Giving the record buffers back while a session is idle, and
+dropping handshake state once the handshake ends, are `std/` changes that
+would cut it; this stage does not make them.
 
 ## Validation
 

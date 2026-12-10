@@ -128,7 +128,7 @@ and its §4 stage.
 | | `async` | `GET /delay/{ms}` answered after a real timer, 32,000 connections held | answers that outlive a turn ([http-one-handler.md](http-one-handler.md) §3.3); the program keeps the deadlines | — |
 | | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener; io_uring is measured under `HttpHandler` only, and S3 measures it under the façade | — |
 | | `connections-1m` | `/baseline11` across a million held connections at 250,000 req/s, scored on CPU, memory, p50 and p99 | the same listener, on `0.0.0.0`, its slots sized for the fleet | — |
-| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | the façade's `listenHttp1Tls`, as S2a's rows use it | S2h's capacity measurement (§4) |
+| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | entered in S2h: the façade's `listenHttp1Tls`, as S2a's rows use it, on `0.0.0.0`, its slots sized for the fleet within the 1,048,576 a server holds across cleartext and TLS; a held TLS 1.3 session measured at about 168 KB of RSS ([README](../bench/httparena/README.md#memory-per-held-tls-session)) | — |
 | | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` at `DEFLATE_FAST`, the level [WP73](wp73-brotli.md#1-measured-first-s1) S1 measured best | br (#2006): WP73 S1 measured no gain over gzip (no-go) |
 | | `json-tls` | the same JSON over HTTP/1.1 on TLS, port 8081 | entered in S2a: the façade's `listenHttp1Tls`, TLS 1.3 only, RSA-PSS with the mounted RSA-2048 pair, offering only `http/1.1` | — |
 | | `8gbit` | `POST /echo`, 10 KB over HTTP/1.1 on TLS at 50,000 req/s, scored on cost | entered in S2a: the same listener; the body, `Content-Length` or chunked, held whole up to 256 KiB and sent back | — |
@@ -149,8 +149,8 @@ WebSocket trio once the façade's `acceptWebSocket` had. The other 7 waited
 on their §4 stages: the six rows once marked RSA (`connections-1m-tls`, the
 HTTP/2 and HTTP/3 pairs, `unary-grpc-tls`), and `unary-grpc` on WP39 G7's h2c
 by preface. S2f has since entered `baseline-h2` and `baseline-h3`, and S2c the
-gRPC pair, and S2d the static pair, through the façade, so
-`connections-1m-tls` is the 1 still waiting. WP73's Brotli would
+gRPC pair, and S2d the static pair, through the façade, and S2h
+`connections-1m-tls`, so none of the 7 is still waiting. WP73's Brotli would
 shrink `json-comp`'s body.
 
 The other boards:
@@ -197,7 +197,7 @@ measures the entry (S4).
   br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
   S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after
-  S2a.
+  S2a (entered).
 - **S3, io_uring under the façade.** WP63 S4 measured 29.5% less CPU a
   request under `HttpHandler` at 96,000 connections, with the rings taken
   through the listener (`tcpListenFlags`'s flag 8, `HandlerLimits.listen`).
