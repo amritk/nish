@@ -101,7 +101,7 @@ const H3_STREAM_DATA: i64 = 16384
 const H3_FIELD_SECTION: i32 = 4096
 /** An HTTP/3 connection's window, which must hold a head for each of `H3_STREAMS`. */
 const H3_DATA: i64 = 1048576
-/** The fewest HTTP/1.1 slots a worker has, and its h2c and TLS slots when `slots` is 0. */
+/** The fewest HTTP/1.1 slots a worker has, cleartext and TLS, and its h2c and HTTP/2 over TLS slots when `slots` is 0. */
 const MIN_SLOTS: i32 = 16384
 /** The most HTTP/1.1 slots one `HttpServer` holds, cleartext and TLS together. */
 const MAX_SLOTS: i32 = 1048576
@@ -805,9 +805,10 @@ const arenaArg = (args: string[], k: i32, fallback: string): string =>
  * the static root's files at `/static/*`. An h2c port of -1 serves h2c on the main port instead,
  * beside HTTP/1.1, told apart by its preface; a main port of -1 serves no
  * HTTP/1.1 and no database, and steers workers by the h2c port. `slots` above 0 is each listener's connections a worker
- * (HTTP/3's at most `H3_SLOTS`); 0 sizes the HTTP/1.1 slots for the fleet
- * (`arenaSlots`, less the TLS slots), gives h2c, HTTP/1.1 over TLS and
- * HTTP/2 over TLS `MIN_SLOTS` each and HTTP/3 `H3_SLOTS`. With more than one
+ * (HTTP/3's at most `H3_SLOTS`); 0 sizes the HTTP/1.1 over TLS slots for the
+ * fleet (`arenaSlots`, half of `MAX_SLOTS` at most) and cleartext HTTP/1.1's
+ * the same, less what TLS took past half, gives h2c and HTTP/2 over TLS
+ * `MIN_SLOTS` each and HTTP/3 `H3_SLOTS`. With more than one
  * worker, `nish/net/prefork` binds one steered `SO_REUSEPORT` listener a
  * worker on the main port (the h2c port when the main port is -1) and pins worker `k` to CPU `k`; the other ports are
  * plain `SO_REUSEPORT` sockets each worker binds itself. A certificate or key
@@ -925,17 +926,17 @@ export const arenaMain = (
   const text: string = read.value
   const db = new ArenaDb(h1 >= 0 ? getenv("DATABASE_URL") : null, getenv("DATABASE_MAX_CONN"), workers)
   const h2cSlots: i32 = slots > 0 ? slots : MIN_SLOTS
-  // Half of `MAX_SLOTS` at most, so a large `slots` leaves cleartext HTTP/1.1
-  // the rest. HTTP/2 over TLS gets as many, in the HTTP/2 tables h2c shares.
-  let tlsSlots: i32 = tlsFd >= 0 ? h2cSlots : 0
-  if (tlsSlots > MAX_SLOTS / 2) {
-    tlsSlots = MAX_SLOTS / 2
-  }
+  // HTTP/1.1 over TLS holds connections-1m-tls's fleet as cleartext holds
+  // connections-1m's: `arenaSlots`, half of `MAX_SLOTS` at most, so cleartext
+  // HTTP/1.1 keeps the rest. Its slots are built on first use, so the unused
+  // ones cost a slot record each.
+  const fleet: i32 = arenaSlots(slots, workers)
+  const tlsSlots: i32 = tlsFd < 0 ? 0 : fleet > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : fleet
+  // HTTP/2 over TLS allocates each slot's stream tables up front, so it keeps
+  // h2c's count, half of `MAX_SLOTS` at most.
+  const h2TlsSlots: i32 = h2cSlots > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : h2cSlots
   // Cleartext and TLS HTTP/1.1 slots share one server's `MAX_SLOTS`.
-  let h1Slots: i32 = arenaSlots(slots, workers)
-  if (h1Slots > MAX_SLOTS - tlsSlots) {
-    h1Slots = MAX_SLOTS - tlsSlots
-  }
+  const h1Slots: i32 = fleet > MAX_SLOTS - tlsSlots ? MAX_SLOTS - tlsSlots : fleet
   const server = new ArenaServer(
     h1,
     h2c,
@@ -949,7 +950,7 @@ export const arenaMain = (
     staticRoot
   )
   if (chain !== null && h2Fd >= 0) {
-    server.listenH2Tls(h2Fd, arenaTlsConfig(chain, H2_ALPN), tlsSlots)
+    server.listenH2Tls(h2Fd, arenaTlsConfig(chain, H2_ALPN), h2TlsSlots)
   }
   if (quic !== null && entropy !== null && h3Fd >= 0) {
     server.listenH3(h3Fd, quic, slots > 0 && slots < H3_SLOTS ? slots : H3_SLOTS, entropy)

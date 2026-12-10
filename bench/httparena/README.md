@@ -120,6 +120,19 @@ port of its own. HttpArena's gRPC check and load call 8080 with prior
 knowledge, so the entry takes that cost. Stream tables grown as connections
 arrive, in `nish/net/http-server`, would remove it.
 
+`connections-1m-tls` holds its million as TLS 1.3 sessions against 8081,
+spread over the same 32 addresses (HttpArena commit
+`58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
+`scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for
+`/baseline11` over TLS 1.3 on `127.0.0.2` and `127.0.0.32`). The TLS listener
+is on `0.0.0.0` too, and the same idle timeouts hold. With `slots` 0 it gets
+the same `arenaSlots` count as 8080, at most half of the 1,048,576 one server
+holds across cleartext and TLS HTTP/1.1, and 8080 gets the rest past that
+half: 62,500 each a worker on 64 CPUs, 524,288 each for one to four workers.
+A TLS slot builds its connection and handshake state on first use, so an
+unused one costs its slot record. HTTP/2 over TLS on 8443 keeps 16,384 slots,
+because its stream tables are allocated up front, as h2c's are.
+
 The descriptors are HttpArena's: its `--ulimit nofile` is 2,097,152.
 
 ### Memory per held connection

@@ -53,6 +53,10 @@ PASS  a negative operand, a 10-byte varint, sums to a 10-byte -2
 PASS  GET /baseline11 on 127.0.0.2 answers 55
 PASS  GET /baseline11 on 127.0.0.32 answers 55
 PASS  GET /baseline11 on 127.0.0.160 answers 55
+PASS  the TLS 1.3 handshake on 127.0.0.2 completes
+PASS  GET /baseline11 over TLS 1.3 on 127.0.0.2 answers 55
+PASS  the TLS 1.3 handshake on 127.0.0.32 completes
+PASS  GET /baseline11 over TLS 1.3 on 127.0.0.32 answers 55
 PASS  200 keep-alive connections are each answered
 PASS  and each again after 6 s idle, past the 5 s no idle close may fall under
 PASS  one worker's HTTP/1.1 slots are the most one server holds
@@ -143,9 +147,9 @@ PASS  naming version 13
 PASS  GET /ws with no upgrade answers 400
 PASS  and the connection answers the next request
 PASS  SIGTERM stops the server
-PASS  slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1
+PASS  slots 0 gave its one worker half the most slots for HTTP/1.1
 PASS  and h2c 16384
-PASS  and TLS 16384
+PASS  and TLS the other half, 524288
 PASS  and HTTP/2 over TLS 16384
 PASS  and HTTP/3 256
 PASS  and it exits 0
