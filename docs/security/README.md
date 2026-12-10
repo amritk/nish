@@ -86,8 +86,9 @@ the record that found it. The notes below the table name each such finding.
 | Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 19 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 1 ³⁷ |
-| SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ³⁹ |
-| **Total** ⁸ | | | **3 / 20 / 117 / 256** | **0 / 1 / 2 / 82** |
+| SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 ³⁹ |
+| ML-KEM-768 | [crypto-mlkem.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mlkem.md) | `std/crypto/mlkem.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴⁰ |
+| **Total** ⁸ | | | **3 / 20 / 117 / 258** | **0 / 1 / 2 / 82** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -603,12 +604,18 @@ the record that found it. The notes below the table name each such finding.
     NURING-67 (Low), the 64-event cap on one batch, is decided and moves no
     count. NURING-68 (Low), `pollWaitBatch`'s Darwin branch, never run in CI,
     is decided, untested, and moves no count.
-39. SHA3-3 (Low), the sponge left unwiped, a gate on passing it a secret;
-    SHA3-6 (Low), a one-shot's output allocated at the caller's length; and
-    SHA3-4 and SHA3-5 (Low), the f64 absorb path for an array over 2^31 − 1
-    bytes and `reset`'s block wipe, which no test reaches, are open. SHA3-1
-    and SHA3-2 are properties and are not counted. The Total moves by this
-    row: open +4 Low.
+39. SHA3-6 (Low), a one-shot's output allocated at the caller's length, and
+    SHA3-4 (Low), the f64 absorb path for an array over 2^31 − 1 bytes, which
+    no test reaches, are open. SHA3-3 (Low), the sponge left unwiped, and
+    SHA3-5 (Low), `reset`'s untested block wipe, were fixed by PQ S3, whose
+    volatile wipe an `-O2` check pins. SHA3-1 and SHA3-2 are properties and
+    are not counted. The Total moves by this row: open +4 Low when the record
+    landed, then fixed +2 Low and open −2 Low with PQ S3.
+40. MLKEM-4 (Low), the NTT, its inverse, the multiply-accumulate, the CBD
+    sampler and the module's loops held constant time by reading rather than
+    by a ct_asm copy, and MLKEM-5 (Low), the memory each call keeps because
+    no arena scope may release around it (NL2424), are open. MLKEM-1, -2, -3
+    and -6 are properties and are not counted. The Total moves open +2 Low.
 
 ## Fuzzed
 
