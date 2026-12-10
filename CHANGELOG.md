@@ -16,6 +16,17 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-10
+
+### Added
+
+- bench: WP90 S2 — bench/web-frameworks/, the scenario v2 entry on nish/net/http-server, checked by tests/link ([#2964](https://github.com/amritk/nish/pull/2964))
+
+### Performance
+
+- net: Avoid 8x slicing sub-ms batch waits and reap CQEs after ur_flush ([#2966](https://github.com/amritk/nish/pull/2966))
+
+
 ## [0.62.2] - 2026-12-10
 
 ### Fixed
@@ -2972,3 +2983,4 @@ file per release, and each release's notes and downloads are on the
 [0.62.0]: https://github.com/amritk/nish/releases/tag/v0.62.0
 [0.62.1]: https://github.com/amritk/nish/releases/tag/v0.62.1
 [0.62.2]: https://github.com/amritk/nish/releases/tag/v0.62.2
+[0.63.0]: https://github.com/amritk/nish/releases/tag/v0.63.0
