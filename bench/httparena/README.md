@@ -209,13 +209,15 @@ would cut it; this stage does not make them.
 
 ## Validation
 
-`scripts/validate.sh nish` passed, 105 passed, 0 failed and none skipped, at
-HttpArena commit `42feb9fe376932753cb5a24c90ac9831bad7af14`, with the entry
-installing Nish 0.54.0. Its subscribed profiles were the 22 `meta.json`
+`scripts/validate.sh nish` passed, 107 passed, 0 failed and none skipped, at
+HttpArena commit `58f61745bfe5c323cc6841f27b8518f017951686`, with the entry
+built from the pull request that added `connections-1m-tls` (its branch
+commit `2f5ec73a`) and installing Nish 0.62.2 (`--build-arg
+NISH_VERSION=0.62.2`). Its subscribed profiles were the 23 `meta.json`
 lists: `baseline`, `pipelined`, `limited-conn`, `async`, `latency-1m`,
 `latency-10k`, `json-comp`, `baseline-h2`, `baseline-h2c`, `json-h2c`,
 `baseline-h3`, `static-h2`, `static-h3`, `async-db`, `connections-1m`,
-`json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
+`connections-1m-tls`, `json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
 HTTP/3 was validated over QUIC, with an `h2load-h3` image built from
 HttpArena's `docker/h2load-h3.Dockerfile`: `baseline-h3` and `static-h3`
 (`/static/reset.css`) each answered 4 of 4 requests 2xx, on one connection,
@@ -223,8 +225,10 @@ with ALPN `h3`. `static-h2` passed the TLS posture probe on 8443 and served
 `reset.css`, `app.js` and `manifest.json` with their content types and
 answered 404 for `nonexistent.txt`.
 Its checks included the exhaustive fragmentation check (9 request shapes,
-1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`, and
-the TLS posture probe on 8081 and again on 8443 for `unary-grpc-tls`: the
+1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`,
+`connections-1m-tls`'s `/baseline11` over TLS 1.3 on 8081 on `127.0.0.2` and
+`127.0.0.32`, and the TLS posture probe on 8081 for `json-tls` and on 8443 for
+`baseline-h2` and `unary-grpc-tls`: the
 mounted certificate served, TLS 1.3 with `TLS_AES_256_GCM_SHA384`, ALPN
 `http/1.1` on 8081 and `h2` on 8443, and every obsolete protocol and weak
 cipher it probed refused (its openssl could not offer SSLv3, so that was not
@@ -239,7 +243,7 @@ binary, 5 pipelined messages echoed in order, a `GET /ws` with no upgrade
 answered 400, and the server still answering afterwards. The opt-in
 certificate-rotation check (`tls_check`) was not subscribed.
 
-The run was in a sandbox that needed three local changes, none to this
+The run was in a sandbox that needed five local changes, none to this
 directory's code:
 
 - Both images, the entry's and `h2load-h3`, trusted the sandbox's TLS proxy
@@ -249,3 +253,8 @@ directory's code:
 - Both images were built beforehand with `docker build --network host` and
   the run reused the entry's (`VALIDATE_SKIP_BUILD=1`), because the build
   needs the sandbox's proxy, which only the host network reaches.
+- Docker Hub refused the sandbox's pulls (429), so both images' `FROM` named
+  `mirror.gcr.io/library/ubuntu:24.04`, and `postgres:18` and
+  `redis:7-alpine` were pulled from `mirror.gcr.io` and tagged.
+- Both images' apt sources were switched from `http://` to `https://`, because
+  the sandbox's proxy refuses plain HTTP.
