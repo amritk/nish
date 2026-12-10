@@ -223,15 +223,32 @@ const mlkemMulAcc = (
   ) {
     return
   }
-  for (let i: i32 = 0; i < 128 && i < toI32(gammas.length); i++) {
-    const a0: u32 = a[ao + 2 * i]
-    const a1: u32 = a[ao + 2 * i + 1]
-    const b0: u32 = b[bo + 2 * i]
-    const b1: u32 = b[bo + 2 * i + 1]
+  let pc: i32 = co
+  let pa: i32 = ao
+  let pb: i32 = bo
+  for (
+    let i: i32 = 0;
+    i < 128 &&
+    i < toI32(gammas.length) &&
+    pc >= 0 &&
+    pc < toI32(acc.length) - 1 &&
+    pa >= 0 &&
+    pa < toI32(a.length) - 1 &&
+    pb >= 0 &&
+    pb < toI32(b.length) - 1;
+    i++
+  ) {
+    const a0: u32 = a[pa]
+    const a1: u32 = a[pa + 1]
+    const b0: u32 = b[pb]
+    const b1: u32 = b[pb + 1]
     const c0: u32 = mlkemAdd(mlkemMul(a0, b0), mlkemMul(mlkemMul(a1, b1), gammas[i]))
     const c1: u32 = mlkemAdd(mlkemMul(a0, b1), mlkemMul(a1, b0))
-    acc[co + 2 * i] = mlkemAdd(acc[co + 2 * i], c0)
-    acc[co + 2 * i + 1] = mlkemAdd(acc[co + 2 * i + 1], c1)
+    acc[pc] = mlkemAdd(acc[pc], c0)
+    acc[pc + 1] = mlkemAdd(acc[pc + 1], c1)
+    pc += 2
+    pa += 2
+    pb += 2
   }
 }
 
@@ -282,13 +299,15 @@ const mlkemCbd = (sigma: u8[], nonce: i32, f: u32[], o: i32): void => {
   input[32] = toU8(nonce)
   const bytes: u8[] = shake256(input, 128)
   if (o >= 0 && o <= toI32(f.length) - 256) {
+    let q: i32 = o
     for (let b: i32 = 0; b < 128 && b < toI32(bytes.length); b++) {
       const byte: u32 = toU32(bytes[b])
-      for (let h: i32 = 0; h < 2; h++) {
-        const nib: u32 = (byte >> toU32(4 * h)) & 15
+      for (let h: u32 = 0; h < 2 && q >= 0 && q < toI32(f.length); h++) {
+        const nib: u32 = (byte >> (4 * h)) & 15
         const x: u32 = (nib & 1) + ((nib >> 1) & 1)
         const y: u32 = ((nib >> 2) & 1) + ((nib >> 3) & 1)
-        f[o + 2 * b + h] = mlkemCsub(x - y + 3329)
+        f[q] = mlkemCsub(x - y + 3329)
+        q++
       }
     }
   }
@@ -322,8 +341,10 @@ const mlkemEncode = (f: u32[], fo: i32, d: u32, out: u8[], oo: i32): void => {
   let acc: u32 = 0
   let bits: u32 = 0
   let p: i32 = oo
-  for (let i: i32 = 0; i < 256; i++) {
-    acc = acc | (f[fo + i] << bits)
+  let q: i32 = fo
+  for (let i: i32 = 0; i < 256 && q >= 0 && q < toI32(f.length); i++) {
+    acc = acc | (f[q] << bits)
+    q++
     bits += d
     while (bits >= 8 && p >= 0 && p < toI32(out.length)) {
       out[p] = toU8(acc & 255)
@@ -348,13 +369,15 @@ const mlkemDecode = (input: u8[], io: i32, d: u32, f: u32[], fo: i32): void => {
   let bits: u32 = 0
   let p: i32 = io
   const mask: u32 = (toU32(1) << d) - 1
-  for (let i: i32 = 0; i < 256; i++) {
+  let q: i32 = fo
+  for (let i: i32 = 0; i < 256 && q >= 0 && q < toI32(f.length); i++) {
     while (bits < d && p >= 0 && p < toI32(input.length)) {
       acc = acc | (toU32(input[p]) << bits)
       p++
       bits += 8
     }
-    f[fo + i] = acc & mask
+    f[q] = acc & mask
+    q++
     acc = acc >> d
     bits -= d
   }
@@ -362,12 +385,16 @@ const mlkemDecode = (input: u8[], io: i32, d: u32, f: u32[], fo: i32): void => {
 
 /** Copies `src[so .. so + len)` to `dst[dOff ..]`, as far as both reach. */
 const mlkemCopy = (dst: u8[], dOff: i32, src: u8[], so: i32, len: i32): void => {
+  let d: i32 = dOff
+  let s: i32 = so
   for (
     let i: i32 = 0;
-    i < len && dOff >= 0 && dOff < toI32(dst.length) - i && so >= 0 && so < toI32(src.length) - i;
+    i < len && d >= 0 && d < toI32(dst.length) && s >= 0 && s < toI32(src.length);
     i++
   ) {
-    dst[dOff + i] = src[so + i]
+    dst[d] = src[s]
+    d++
+    s++
   }
 }
 
@@ -407,8 +434,8 @@ const mlkemEncrypt = (tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]
       mlkemMulAcc(tables, u, i * 256, a, 0, y, j * 256)
     }
     mlkemInvNtt(tables, u, toU32(i) * 256)
-    for (let c: i32 = 0; c < 256; c++) {
-      u[i * 256 + c] = mlkemAdd(u[i * 256 + c], e1[i * 256 + c])
+    for (let c: i32 = i * 256; c < i * 256 + 256 && c < toI32(u.length) && c < toI32(e1.length); c++) {
+      u[c] = mlkemAdd(u[c], e1[c])
     }
   }
   const v: u32[] = new Array<u32>(256)
@@ -416,11 +443,13 @@ const mlkemEncrypt = (tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]
     mlkemMulAcc(tables, v, 0, t, j * 256, y, j * 256)
   }
   mlkemInvNtt(tables, v, 0)
+  let q: i32 = 0
   for (let b: i32 = 0; b < 32 && b < toI32(m.length); b++) {
     const byte: u32 = toU32(m[b])
-    for (let c: i32 = 0; c < 8; c++) {
-      const bit: u32 = (byte >> toU32(c)) & 1
-      v[8 * b + c] = mlkemAdd(mlkemAdd(v[8 * b + c], e2[8 * b + c]), bit * 1665)
+    for (let c: u32 = 0; c < 8 && q < toI32(v.length) && q < toI32(e2.length); c++) {
+      const bit: u32 = (byte >> c) & 1
+      v[q] = mlkemAdd(mlkemAdd(v[q], e2[q]), bit * 1665)
+      q++
     }
   }
   for (let i: i32 = 0; i < 768; i++) {
@@ -512,8 +541,10 @@ const mlkemKeyGen = (seed: u8[]): u8[] | null => {
   const a: u32[] = new Array<u32>(256)
   const t: u32[] = new Array<u32>(256)
   for (let i: i32 = 0; i < 3; i++) {
-    for (let c: i32 = 0; c < 256; c++) {
-      t[c] = e[i * 256 + c]
+    let q: i32 = i * 256
+    for (let c: i32 = 0; c < 256 && q < toI32(e.length); c++) {
+      t[c] = e[q]
+      q++
     }
     for (let j: i32 = 0; j < 3; j++) {
       mlkemSampleNtt(rs, i, j, a)
@@ -697,7 +728,7 @@ const mlkemDecapsExposed = (dk: u8[], ct: u8[]): u8[] | null => {
   const again: u8[] = new Array<u8>(MLKEM768_CT_SIZE)
   mlkemEncrypt(tables, ek, g, kr, again)
   let acc: u32 = 0
-  for (let i: i32 = 0; i < 1088 && i < toI32(ct.length); i++) {
+  for (let i: i32 = 0; i < 1088 && i < toI32(ct.length) && i < toI32(again.length); i++) {
     acc = acc | toU32(ct[i] ^ again[i])
   }
   const same: u32 = ctEq(acc, 0)
