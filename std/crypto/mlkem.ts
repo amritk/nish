@@ -684,10 +684,27 @@ export const mlkem768EncapsSharedSecret = (ek: u8[], m: Secret<u8[]>): Secret<u8
 }
 
 /**
+ * K' or K-bar into `out[0 .. 32)` (FIPS 203 Algorithm 18, lines 9 to 11): the
+ * first 32 bytes of `kr` when `again` equals `ct` in all 1088 bytes, else
+ * `kbar`. Every byte difference is ORed into one `u32` and each byte is chosen
+ * by `ctSelect` on `ctEq` of it, so neither the compare nor the choice
+ * branches on the outcome.
+ */
+const mlkemSelectKey = (out: u8[], kr: u8[], kbar: u8[], ct: u8[], again: u8[]): void => {
+  let acc: u32 = 0
+  for (let i: i32 = 0; i < 1088 && i < toI32(ct.length) && i < toI32(again.length); i++) {
+    acc = acc | toU32(ct[i] ^ again[i])
+  }
+  const same: u32 = ctEq(acc, 0)
+  for (let i: i32 = 0; i < 32 && i < toI32(out.length) && i < toI32(kr.length) && i < toI32(kbar.length); i++) {
+    out[i] = toU8(ctSelect(same, toU32(kr[i]), toU32(kbar[i])))
+  }
+}
+
+/**
  * ML-KEM.Decaps_internal(dk, c) on the plain key, for `exposeWith` (FIPS 203
- * Algorithm 18, after the §7.3 checks). The re-encryption is compared to `ct`
- * by ORing every byte difference into one `u32`, and K' or K-bar is chosen
- * byte by byte with `ctSelect` on `ctEq` of it, so neither branches on the
+ * Algorithm 18, after the §7.3 checks). `mlkemSelectKey` compares the
+ * re-encryption with `ct` and picks K' or K-bar without a branch on the
  * outcome. m', (K', r'), K-bar and the re-encryption are wiped.
  */
 const mlkemDecapsExposed = (dk: u8[], ct: u8[]): u8[] | null => {
@@ -717,15 +734,8 @@ const mlkemDecapsExposed = (dk: u8[], ct: u8[]): u8[] | null => {
   const kbar: u8[] = shake256(zc, 32)
   const again: u8[] = new Array<u8>(MLKEM768_CT_SIZE)
   mlkemEncrypt(tables, ek, g, kr, again)
-  let acc: u32 = 0
-  for (let i: i32 = 0; i < 1088 && i < toI32(ct.length) && i < toI32(again.length); i++) {
-    acc = acc | toU32(ct[i] ^ again[i])
-  }
-  const same: u32 = ctEq(acc, 0)
   const out: u8[] = new Array<u8>(32)
-  for (let i: i32 = 0; i < 32 && i < toI32(kr.length) && i < toI32(kbar.length); i++) {
-    out[i] = toU8(ctSelect(same, toU32(kr[i]), toU32(kbar[i])))
-  }
+  mlkemSelectKey(out, kr, kbar, ct, again)
   wipe(g)
   wipe(kr)
   wipe(zc)

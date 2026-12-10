@@ -18647,6 +18647,38 @@ if (dealtHere("cryptoChecks")) {
         x25519Drifted.length === 0,
         `differs from the module: ${x25519Drifted.join(", ")}`
       )
+
+      // ct_asm_mlkem's copies keep std/crypto/mlkem.ts's names, text and
+      // comments, so only `export` differs. A one-line arrow function is its
+      // own line; a block runs to the first `}` at the start of a line, as for
+      // ct_asm_x25519. `mlkemSelectKeyBranching` is the fixture's seeded
+      // branching compare and has no twin in the module.
+      const mlkemSource = fs
+        .readFileSync(path.join(root, "std", "crypto", "mlkem.ts"), "utf8")
+        .replace(/\nexport const /g, "\nconst ")
+      const mlkemFixture = fs
+        .readFileSync(path.join(casesDir, "ct_asm_mlkem.ts"), "utf8")
+        .replace(/\nexport const /g, "\nconst ")
+      const mlkemDrifted = [
+        "mlkemCsub",
+        "mlkemReduce",
+        "mlkemMul",
+        "mlkemAdd",
+        "mlkemSub",
+        "mlkemCompress",
+        "mlkemDecompress",
+        "mlkemEncode",
+        "mlkemDecode",
+        "mlkemSelectKey",
+      ].filter((name) => {
+        const copy = x25519Body(mlkemFixture, name)
+        return copy === undefined || copy !== x25519Body(mlkemSource, name)
+      })
+      check(
+        "ct_asm: ct_asm_mlkem's copies match std/crypto/mlkem.ts",
+        mlkemDrifted.length === 0,
+        `differs from the module: ${mlkemDrifted.join(", ")}`
+      )
     }
   }
 
