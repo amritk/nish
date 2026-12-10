@@ -1,0 +1,28 @@
+{
+  "version": "0.62.2",
+  "date": "2026-12-10",
+  "tag": "v0.62.2",
+  "range": {
+    "from": "v0.62.1",
+    "to": "de1378964"
+  },
+  "entries": [
+    {
+      "id": "revert-fd-stale-and-nr-poll-wait-early",
+      "type": "fix",
+      "scope": "net",
+      "breaking": false,
+      "title": "revert fd_stale and nr_poll_wait early returns (keep 8 KiB send chunk)",
+      "body": "* fix(net): revert fd_stale and nr_poll_wait early returns (keep 8 KiB send chunk)\n\n* test(runtime): record the uring and net .text after the revert, lower their ceilings back\n\nThe two runtime units measure their sizes from before #2957 again, uring at 12,177 and net\nat 17,079, so the budget comments and the wp7-runtime row now record what the reverted\ncode measures, not `nish_uring_fd_arm`, which is gone. The ceilings drop back to 12,288\nand 17,152, the values they had before #2957 raised them.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "de13789"
+      ],
+      "pr": 2961,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-09"
+    }
+  ]
+}

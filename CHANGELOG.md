@@ -16,6 +16,13 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.62.2] - 2026-12-10
+
+### Fixed
+
+- net: Revert fd_stale and nr_poll_wait early returns (keep 8 KiB send chunk) ([#2961](https://github.com/amritk/nish/pull/2961))
+
+
 ## [0.62.1] - 2026-12-09
 
 ### Fixed
@@ -2964,3 +2971,4 @@ file per release, and each release's notes and downloads are on the
 [0.61.0]: https://github.com/amritk/nish/releases/tag/v0.61.0
 [0.62.0]: https://github.com/amritk/nish/releases/tag/v0.62.0
 [0.62.1]: https://github.com/amritk/nish/releases/tag/v0.62.1
+[0.62.2]: https://github.com/amritk/nish/releases/tag/v0.62.2
