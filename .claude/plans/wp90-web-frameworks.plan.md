@@ -13,23 +13,23 @@ stages:
     todos:
       - id: s1-media-type
         content: Add mediaTypeParse to std/net/http-fields.ts, reading type, subtype and parameters (quoted strings included) of a Content-Type value and refusing a malformed one — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-reader
         content: Add MultipartReader and MultipartLimits to std/net/multipart.ts (creating the module and its stdModuleNames entry if WP74 S2 has not), answering each part's name, filename, content type and body span — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-rules
         content: Implement the framing rules (boundary 1 to 70 bytes, CRLF delimiters, preamble and epilogue ignored, close delimiter required, Content-Disposition form-data with name required) with a MULTIPART_ERR code each — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-tests
         content: Add tests/link/net_multipart_read (every rule, every cap, input from Node's FormData serialiser, a body holding every byte value) and tests/link/net_media_type — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-record
         content: Write or extend docs/security/multipart.md with the reader's scope, findings and bounds, its docs/security/README.md row, std/README.md and standard-library.md rows, a guide section, and regenerate docs/reference — see WP90 S1
-        status: pending
+        status: completed
   - id: s2-entry
     title: WP90 S2 — bench/web-frameworks/, the scenario v2 entry on nish/net/http-server, checked by tests/link
     goal: bench/web-frameworks/ holds the language and framework configs and a server on port 3000 answering all six v2 routes exactly as SCENARIO.md states, one prefork worker a core, and tests/link/web_frameworks_entry drives every rule through it.
-    verification: node tests/run.js web_frameworks_entry passes with a nonzero case count; make -f nish/http-server/.Makefile test passes in a web-frameworks checkout at the commit bench/web-frameworks/README.md names; npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js web_frameworks_entry (a nonzero case count, no SKIP) && node tests/self/goldens.js && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs; and the upstream v2 suite against the entry started on port 3000, in a web-frameworks checkout at the commit bench/web-frameworks/README.md pins with bench/web-frameworks/nish/ copied in, BENCHMARK_URL=http://127.0.0.1:3000 ENGINE=default LANGUAGE=nish FRAMEWORK=http-server bundle exec ruby .spec/run.rb, passes (no Docker daemon is needed for it)
     issue: 2345
     todos:
       - id: s2-reread
@@ -47,15 +47,15 @@ stages:
       - id: s2-readme
         content: Write bench/web-frameworks/README.md (the copy-in steps, the pinned upstream commit, how to run the upstream spec suite) and add a web-frameworks row to docs/BENCHMARKS.md naming no figures — see WP90 S2
         status: pending
+      - id: s3-body
+        content: Write the "Submitting upstream" section of bench/web-frameworks/README.md, the upstream PR title and body and the fork steps, for the owner to use (moved here from S3, so the kit lands with the entry it describes) — see WP90 S3
+        status: pending
   - id: s3-submit
     title: WP90 S3 — the upstream pull request to the-benchmarker/web-frameworks
     goal: The entry is a merged directory in the-benchmarker/web-frameworks, passing its CI, with amritk as its reviewer, and bench/web-frameworks/README.md links the upstream PR.
     verification: the upstream PR is merged with its CI green; bench/web-frameworks/README.md names the upstream PR and the commit it merged at; node docs/check-links.mjs
     issue: 2346
     todos:
-      - id: s3-body
-        content: Write the upstream PR body and the fork steps into bench/web-frameworks/README.md for the owner to use — see WP90 S3
-        status: pending
       - id: s3-pr
         content: The owner copies bench/web-frameworks/nish/ into their fork, runs bundle exec rake config and the spec suite, and opens the PR when they choose — see WP90 S3
         status: pending
@@ -131,6 +131,10 @@ Record (shared with WP74 S2, see Approach): the scope names `std/net/multipart.t
 
 ## WP90 S2 — bench/web-frameworks/, the scenario v2 entry on nish/net/http-server, checked by tests/link
 
+**Owns:** `bench/web-frameworks/**`, `tests/link/web_frameworks_entry/**`, `docs/BENCHMARKS.md`, `tests/nish-cmp.js` (only for `DECLARED` entries nish-cmp asks for the two new programs), `tests/runner-costs.json` and `tests/shard-costs.json` (only if a check needs a row for the new case). Generated, regenerated with the repo's tooling: `tests/self/goldens/checked/**`.
+
+**Refined at pickup (2026-12-10, `/feature --next`).** S1 is on `main` (`std/net/multipart.ts`, `mediaTypeParse` and `mediaTypeParam` in `std/net/http-fields.ts:862-1107`), so S2 builds on it directly. Upstream `develop` was at `84788f2e` on 2026-12-10. Since the plan was written, `39b6cbf` ("Measure v1 and v2 implementations on the same work", 2026-12-07) measures every implementation on `GET /` and `POST /user` only, until all of them use v2; the v2 correctness suite still checks all six routes, so the entry still answers all six. The v2 suite is Cucumber (`.spec/v2/*.feature`, run by `.spec/run.rb`), and with `BENCHMARK_URL` set it drives a server already listening there, with no Docker daemon (a cloud container has the `docker` client and no daemon); that is the stage's second check. S3's PR kit (its first todo) moved here: it is a section of the same README and describes the entry this stage builds.
+
 First re-read the upstream files at `develop` and pin the commit. The facts in Context were read on 2026-11-26 and move. That includes how the generator picks a language's base image, which was not confirmed.
 
 | File | Role |
@@ -149,7 +153,9 @@ The server follows SCENARIO.md exactly: 200 on success and nothing else, `Conten
 
 ## WP90 S3 — the upstream pull request to the-benchmarker/web-frameworks
 
-**Decided (owner, 2026-11-26):** the owner opens the upstream PR from their own fork, and picks the time to submit it. Agent sessions here can write only to `amritk/nish`, and the board may still publish v1 results only (PR #10449), so no agent opens it or decides when. An agent's part of this stage is the first todo and the last one.
+**Decided (owner, 2026-11-26):** the owner opens the upstream PR from their own fork, and picks the time to submit it. Agent sessions here can write only to `amritk/nish`, and the board may still publish v1 results only (PR #10449), so no agent opens it or decides when. An agent's part of this stage is the PR kit and the record.
+
+**Refined at pickup (2026-12-10):** the PR kit is written by S2, in the README it adds (S2's `s3-body` todo), so S2's PR carries `Refs #2346`, not `Fixes`. What stays in S3 is the owner's upstream PR and, after it merges, the record; no agent session builds S3 before the upstream PR exists.
 
 - **The PR kit (agent).** `bench/web-frameworks/README.md` gains a "Submitting upstream" section: the fork and copy steps, `bundle exec rake config`, the spec-suite command, and the PR title and body. The body says the framework's maintainer submits it, as CONTRIBUTING.md asks, and lists what the entry uses (`nish/net/http-server`, `nish/net/prefork`, `nish/net/multipart`).
 - **The PR (owner).** The owner copies `bench/web-frameworks/nish/` into a fork, runs the steps, and opens the PR on `develop` when they choose.
