@@ -80,7 +80,11 @@ const offendingSegments = (file) => {
 
 const main = (argv) => {
   const advisory = argv.includes("--advisory")
-  const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0")
+  // The tracked-file list outgrew Node's 1 MiB default maxBuffer in December 2026; 64 MiB leaves room.
+  const files = execFileSync("git", ["ls-files", "-z"], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  }).split("\0")
   const violations = files.filter((file) => file.length > 0 && offendingSegments(file).length > 0)
   if (violations.length === 0) {
     return 0

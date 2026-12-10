@@ -5251,3 +5251,13 @@ The verdict is **no-go**:
   back.
 - gzip 1-auto scores 1,482 under gzip 1, inside the 2,341 band.
 <!-- brotli-measure:end -->
+
+<!-- web-frameworks:begin -->
+## the-benchmarker/web-frameworks entry (WP90 S2)
+
+[bench/web-frameworks/](https://github.com/amritk/nish/blob/main/bench/web-frameworks/README.md) is the `nish/http-server` entry for the scenario v2 workload of [the-benchmarker/web-frameworks](https://github.com/the-benchmarker/web-frameworks). It is pinned to upstream commit `84788f2e0abcf8be53f0472f298f1691200e64f7`. This section records that the entry exists and how it is checked. It holds no figures: none have been measured here, and upstream publishes its own.
+
+| Entry | Routes | Checked by | Figures |
+| --- | --- | --- | --- |
+| `nish/http-server` | v2: `/`, `/user/:id`, `POST /user`, `/serialization`, `/deserialization`, `/upload` | `tests/link/web_frameworks_entry`, and upstream's `.spec/run.rb` against a local server (bench/web-frameworks/README.md) | none recorded |
+<!-- web-frameworks:end -->

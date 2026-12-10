@@ -1,0 +1,24 @@
+# The Nish language entry of the-benchmarker/web-frameworks, copied to
+# nish/config.yaml in a fork (bench/web-frameworks/README.md). Its image is
+# nish.dockerfile, copied to nish/Dockerfile.
+language:
+  version: '0.61'
+
+  files:
+    - "**/*.ts"
+
+  engines:
+    default:
+      command: /opt/web/entry
+
+framework:
+  engines:
+    - default
+
+# The cloud provider's first boot steps, run as root before the service starts:
+# LLVM 18 for the link and a released compiler from install.sh, fetched from
+# the release's own tag (it checks the download's SHA-256 before unpacking).
+bootstrap:
+  - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl clang-18 lld-18 llvm-18
+  - bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/amritk/nish/v0.61.0/install.sh | NISH_INSTALL=/opt/nish sh -s -- 0.61.0'
+  - cd /opt/web && CC=clang-18 PATH=/opt/nish/bin:/usr/lib/llvm-18/bin:$PATH nish --allow-panics main.ts --link entry --profile speed

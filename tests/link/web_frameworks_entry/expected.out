@@ -1,0 +1,469 @@
+PASS  the entry starts and listens
+PASS  GET / answers 200
+PASS  GET / has no body
+PASS  another path answers 404
+PASS  another method answers 405
+PASS  GET /user/00000042 answers 200
+PASS  with the id as a string
+PASS  the user is typed application/json
+PASS  the user has no Content-Encoding
+PASS  GET /user/00000000 answers its id
+PASS  GET /user/12345678 answers its id
+PASS  GET /user/99999999 answers its id
+PASS  GET /user/%30%30%30%30%30%30%34%32 answers its id
+PASS  GET /user/000000%34%32 answers its id
+PASS  GET /user request 1 for 00000042 answers it
+PASS  GET /user request 2 for 99999999 answers it
+PASS  GET /user request 3 for 00000000 answers it
+PASS  GET /user request 4 for 00000042 answers it
+PASS  a query beside the id is ignored
+PASS  a query id cannot replace the path's
+PASS  nor a query id[]
+PASS  GET /user/0 answers 400
+PASS  GET /user/0000042 answers 400
+PASS  GET /user/000000042 answers 400
+PASS  GET /user/abcdefgh answers 400
+PASS  GET /user/1234abcd answers 400
+PASS  GET /user/0000004a answers 400
+PASS  GET /user/0000004%61 answers 400
+PASS  GET /user/0000004%g2 answers 400
+PASS  GET /user/12345.67 answers 400
+PASS  GET /user/-1234567 answers 400
+PASS  GET /user/+1234567 answers 400
+PASS  GET /user/1234567%20 answers 400
+PASS  GET /user/1234567%0A answers 400
+PASS  GET /user/12345678%0A answers 400
+PASS  GET /user/%0A12345678 answers 400
+PASS  GET /user/1234567%C3%A9 answers 400
+PASS  GET /user/%D9%A0%D9%A1%D9%A2%D9%A3%D9%A4%D9%A5%D9%A6%D9%A7 answers 400
+PASS  GET /user/invalid?id=00000042 answers 400
+PASS  POST /user answers 200
+PASS  POST /user has no body
+PASS  a chunked POST /user answers 200
+PASS  GET /serialization?seed=abcdefgh answers 200
+PASS  with 100 objects holding the seed
+PASS  the serialization is typed application/json
+PASS  the serialization has no Content-Encoding
+PASS  ?seed=aaaaaaaa answers its seed
+PASS  ?seed=zzzzzzzz answers its seed
+PASS  ?seed=azbycxdw answers its seed
+PASS  ?%73eed=abcdefgh answers its seed
+PASS  ?seed=%61%62%63%64%65%66%67%68 answers its seed
+PASS  ?%73eed=abc%64efgh answers its seed
+PASS  GET /serialization request 1 for abcdefgh answers it
+PASS  GET /serialization request 2 for zzzzzzzz answers it
+PASS  GET /serialization request 3 for abcdefgh answers it
+PASS  GET /serialization answers 400
+PASS  GET /serialization? answers 400
+PASS  GET /serialization?seed answers 400
+PASS  GET /serialization?seed= answers 400
+PASS  GET /serialization?seed=abcdefg answers 400
+PASS  GET /serialization?seed=abcdefghi answers 400
+PASS  GET /serialization?seed=12345678 answers 400
+PASS  GET /serialization?seed=abcdefg1 answers 400
+PASS  GET /serialization?seed=ABCDEFGH answers 400
+PASS  GET /serialization?seed=abcd-fgh answers 400
+PASS  GET /serialization?seed=abcd+fgh answers 400
+PASS  GET /serialization?seed=abcd%C3%A9fgh answers 400
+PASS  GET /serialization?seed=abcdefgh%0A answers 400
+PASS  GET /serialization?seed=%0Aabcdefgh answers 400
+PASS  GET /serialization?seed=abcdefg%zz answers 400
+PASS  GET /serialization?seed%5B%5D=abcdefgh answers 400
+PASS  GET /serialization?Seed=abcdefgh answers 400
+PASS  GET /serialization?seeds=abcdefgh answers 400
+PASS  GET /serialization?seed=abcdefgh&seed=zzzzzzzz answers 400
+PASS  GET /serialization?seed=abcdefgh&seed=abcdefgh answers 400
+PASS  GET /serialization?seed=abcdefgh&%73eed=zzzzzzzz answers 400
+PASS  GET /serialization?%73eed=abcdefgh&seed=zzzzzzzz answers 400
+PASS  GET /serialization?seed=abcdefgh&%73eed=abcdefgh answers 400
+PASS  GET /serialization?seed=abcdefgh&count=100 answers 400
+PASS  GET /serialization?seed=abcdefgh&other= answers 400
+PASS  GET /serialization?seed=abcdefgh&x=1 answers 400
+PASS  GET /serialization?seed=abcdefgh& answers 400
+PASS  GET /serialization?&seed=abcdefgh answers 400
+PASS  GET /serialization?seed[]=abcdefgh answers 400
+PASS  GET /serialization?seed[value]=abcdefgh answers 400
+PASS  GET /serialization?seed=abcdefgh&seed[]=zzzzzzzz answers 400
+PASS  POST /deserialization answers 200
+PASS  with the count and the ids' sum
+PASS  the deserialization is typed application/json
+PASS  the deserialization has no Content-Encoding
+PASS  an id written 693.0 is integral
+PASS  and one written 6.93e2
+PASS  an id of 1000000 is in range
+PASS  a body with Content-Length is read whole
+PASS  application/json with Content-Length is accepted
+PASS  /deserialization: { under application/json with Content-Length answers 400
+PASS  application/json; charset=utf-8 with Content-Length is accepted
+PASS  /deserialization: { under application/json; charset=utf-8 with Content-Length answers 400
+PASS  application/problem+json with Content-Length is accepted
+PASS  /deserialization: { under application/problem+json with Content-Length answers 400
+PASS  application/vnd.api+json with Content-Length is accepted
+PASS  /deserialization: { under application/vnd.api+json with Content-Length answers 400
+PASS  application/vnd.benchmark+json; charset=utf-8 with Content-Length is accepted
+PASS  /deserialization: { under application/vnd.benchmark+json; charset=utf-8 with Content-Length answers 400
+PASS  text/x-json with Content-Length is accepted
+PASS  /deserialization: { under text/x-json with Content-Length answers 400
+PASS  application/jsonrequest with Content-Length is accepted
+PASS  /deserialization: { under application/jsonrequest with Content-Length answers 400
+PASS  /deserialization: no media type with a whole body with Content-Length answers 415
+PASS  /deserialization: no media type with a truncated body with Content-Length answers 415
+PASS  /deserialization: no media type with an empty body with Content-Length answers 415
+PASS  /deserialization: text/plain with a whole body with Content-Length answers 415
+PASS  /deserialization: text/plain with a truncated body with Content-Length answers 415
+PASS  /deserialization: text/plain with an empty body with Content-Length answers 415
+PASS  /deserialization: application/xml with a whole body with Content-Length answers 415
+PASS  /deserialization: application/xml with a truncated body with Content-Length answers 415
+PASS  /deserialization: application/xml with an empty body with Content-Length answers 415
+PASS  /deserialization: application/x-www-form-urlencoded with a whole body with Content-Length answers 415
+PASS  /deserialization: application/x-www-form-urlencoded with a truncated body with Content-Length answers 415
+PASS  /deserialization: application/x-www-form-urlencoded with an empty body with Content-Length answers 415
+PASS  /deserialization: application/jsonp with a whole body with Content-Length answers 415
+PASS  /deserialization: application/jsonp with a truncated body with Content-Length answers 415
+PASS  /deserialization: application/jsonp with an empty body with Content-Length answers 415
+PASS  /deserialization: application/+json with a whole body with Content-Length answers 415
+PASS  /deserialization: application/+json with a truncated body with Content-Length answers 415
+PASS  /deserialization: application/+json with an empty body with Content-Length answers 415
+PASS  /deserialization: multipart/form-data; boundary=x with a whole body with Content-Length answers 415
+PASS  /deserialization: multipart/form-data; boundary=x with a truncated body with Content-Length answers 415
+PASS  /deserialization: multipart/form-data; boundary=x with an empty body with Content-Length answers 415
+PASS  application/json; with Content-Length, no parameters, is accepted
+PASS  application/json; charset with Content-Length, a malformed parameter, answers 400
+PASS  text/plain; charset with Content-Length, a malformed parameter on another type, answers 415
+PASS  /deserialization: an empty body with Content-Length answers 400
+PASS  /deserialization: whitespace with Content-Length answers 400
+PASS  /deserialization: a truncated object with Content-Length answers 400
+PASS  /deserialization: a truncated array with Content-Length answers 400
+PASS  /deserialization: a cut body with Content-Length answers 400
+PASS  /deserialization: no items with Content-Length answers 400
+PASS  /deserialization: null with Content-Length answers 400
+PASS  /deserialization: an array with Content-Length answers 400
+PASS  /deserialization: true with Content-Length answers 400
+PASS  /deserialization: a number with Content-Length answers 400
+PASS  /deserialization: a string with Content-Length answers 400
+PASS  /deserialization: trailing garbage with Content-Length answers 400
+PASS  /deserialization: a second object with Content-Length answers 400
+PASS  /deserialization: two empty objects with Content-Length answers 400
+PASS  /deserialization: unquoted keys with Content-Length answers 400
+PASS  /deserialization: a trailing comma in the object with Content-Length answers 400
+PASS  /deserialization: a trailing comma in the array with Content-Length answers 400
+PASS  /deserialization: a top-level items array with Content-Length answers 400
+PASS  /deserialization: 0 items with Content-Length answers 400
+PASS  /deserialization: 1 item with Content-Length answers 400
+PASS  /deserialization: 99 items with Content-Length answers 400
+PASS  /deserialization: 101 items with Content-Length answers 400
+PASS  /deserialization: 200 items with Content-Length answers 400
+PASS  /deserialization: items that are numbers with Content-Length answers 400
+PASS  /deserialization: items null with Content-Length answers 400
+PASS  /deserialization: items false with Content-Length answers 400
+PASS  /deserialization: items true with Content-Length answers 400
+PASS  /deserialization: items 100 with Content-Length answers 400
+PASS  /deserialization: items {} with Content-Length answers 400
+PASS  /deserialization: items "items" with Content-Length answers 400
+PASS  /deserialization: item 50 null with Content-Length answers 400
+PASS  /deserialization: item 50 false with Content-Length answers 400
+PASS  /deserialization: item 50 true with Content-Length answers 400
+PASS  /deserialization: item 50 [] with Content-Length answers 400
+PASS  /deserialization: item 50 "item" with Content-Length answers 400
+PASS  /deserialization: item 50 7 with Content-Length answers 400
+PASS  /deserialization: item 50 {} with Content-Length answers 400
+PASS  /deserialization: item 50 {"name":"no id"} with Content-Length answers 400
+PASS  /deserialization: id null at 0 with Content-Length answers 400
+PASS  /deserialization: id null at 50 with Content-Length answers 400
+PASS  /deserialization: id null at 99 with Content-Length answers 400
+PASS  /deserialization: id false at 0 with Content-Length answers 400
+PASS  /deserialization: id false at 50 with Content-Length answers 400
+PASS  /deserialization: id false at 99 with Content-Length answers 400
+PASS  /deserialization: id true at 0 with Content-Length answers 400
+PASS  /deserialization: id true at 50 with Content-Length answers 400
+PASS  /deserialization: id true at 99 with Content-Length answers 400
+PASS  /deserialization: id "2" at 0 with Content-Length answers 400
+PASS  /deserialization: id "2" at 50 with Content-Length answers 400
+PASS  /deserialization: id "2" at 99 with Content-Length answers 400
+PASS  /deserialization: id 1.5 at 0 with Content-Length answers 400
+PASS  /deserialization: id 1.5 at 50 with Content-Length answers 400
+PASS  /deserialization: id 1.5 at 99 with Content-Length answers 400
+PASS  /deserialization: id -1 at 0 with Content-Length answers 400
+PASS  /deserialization: id -1 at 50 with Content-Length answers 400
+PASS  /deserialization: id -1 at 99 with Content-Length answers 400
+PASS  /deserialization: id 1000001 at 0 with Content-Length answers 400
+PASS  /deserialization: id 1000001 at 50 with Content-Length answers 400
+PASS  /deserialization: id 1000001 at 99 with Content-Length answers 400
+PASS  /deserialization: id 1e300 at 0 with Content-Length answers 400
+PASS  /deserialization: id 1e300 at 50 with Content-Length answers 400
+PASS  /deserialization: id 1e300 at 99 with Content-Length answers 400
+PASS  /deserialization: id [] at 0 with Content-Length answers 400
+PASS  /deserialization: id [] at 50 with Content-Length answers 400
+PASS  /deserialization: id [] at 99 with Content-Length answers 400
+PASS  /deserialization: id {} at 0 with Content-Length answers 400
+PASS  /deserialization: id {} at 50 with Content-Length answers 400
+PASS  /deserialization: id {} at 99 with Content-Length answers 400
+PASS  /deserialization: no id at 0 with Content-Length answers 400
+PASS  /deserialization: no id at 50 with Content-Length answers 400
+PASS  /deserialization: no id at 99 with Content-Length answers 400
+PASS  a query seed=abcdefgh with Content-Length answers 400
+PASS  a query items=100 with Content-Length answers 400
+PASS  a query other=value with Content-Length answers 400
+PASS  a query format=json with Content-Length answers 400
+PASS  a query %73eed=abcdefgh with Content-Length answers 400
+PASS  a query other= with Content-Length answers 400
+PASS  a query other with Content-Length answers 400
+PASS  a query x=1 with Content-Length answers 400
+PASS  a body chunked is read whole
+PASS  application/json chunked is accepted
+PASS  /deserialization: { under application/json chunked answers 400
+PASS  application/json; charset=utf-8 chunked is accepted
+PASS  /deserialization: { under application/json; charset=utf-8 chunked answers 400
+PASS  application/problem+json chunked is accepted
+PASS  /deserialization: { under application/problem+json chunked answers 400
+PASS  application/vnd.api+json chunked is accepted
+PASS  /deserialization: { under application/vnd.api+json chunked answers 400
+PASS  application/vnd.benchmark+json; charset=utf-8 chunked is accepted
+PASS  /deserialization: { under application/vnd.benchmark+json; charset=utf-8 chunked answers 400
+PASS  text/x-json chunked is accepted
+PASS  /deserialization: { under text/x-json chunked answers 400
+PASS  application/jsonrequest chunked is accepted
+PASS  /deserialization: { under application/jsonrequest chunked answers 400
+PASS  /deserialization: no media type with a whole body chunked answers 415
+PASS  /deserialization: no media type with a truncated body chunked answers 415
+PASS  /deserialization: no media type with an empty body chunked answers 415
+PASS  /deserialization: text/plain with a whole body chunked answers 415
+PASS  /deserialization: text/plain with a truncated body chunked answers 415
+PASS  /deserialization: text/plain with an empty body chunked answers 415
+PASS  /deserialization: application/xml with a whole body chunked answers 415
+PASS  /deserialization: application/xml with a truncated body chunked answers 415
+PASS  /deserialization: application/xml with an empty body chunked answers 415
+PASS  /deserialization: application/x-www-form-urlencoded with a whole body chunked answers 415
+PASS  /deserialization: application/x-www-form-urlencoded with a truncated body chunked answers 415
+PASS  /deserialization: application/x-www-form-urlencoded with an empty body chunked answers 415
+PASS  /deserialization: application/jsonp with a whole body chunked answers 415
+PASS  /deserialization: application/jsonp with a truncated body chunked answers 415
+PASS  /deserialization: application/jsonp with an empty body chunked answers 415
+PASS  /deserialization: application/+json with a whole body chunked answers 415
+PASS  /deserialization: application/+json with a truncated body chunked answers 415
+PASS  /deserialization: application/+json with an empty body chunked answers 415
+PASS  /deserialization: multipart/form-data; boundary=x with a whole body chunked answers 415
+PASS  /deserialization: multipart/form-data; boundary=x with a truncated body chunked answers 415
+PASS  /deserialization: multipart/form-data; boundary=x with an empty body chunked answers 415
+PASS  application/json; chunked, no parameters, is accepted
+PASS  application/json; charset chunked, a malformed parameter, answers 400
+PASS  text/plain; charset chunked, a malformed parameter on another type, answers 415
+PASS  /deserialization: an empty body chunked answers 400
+PASS  /deserialization: whitespace chunked answers 400
+PASS  /deserialization: a truncated object chunked answers 400
+PASS  /deserialization: a truncated array chunked answers 400
+PASS  /deserialization: a cut body chunked answers 400
+PASS  /deserialization: no items chunked answers 400
+PASS  /deserialization: null chunked answers 400
+PASS  /deserialization: an array chunked answers 400
+PASS  /deserialization: true chunked answers 400
+PASS  /deserialization: a number chunked answers 400
+PASS  /deserialization: a string chunked answers 400
+PASS  /deserialization: trailing garbage chunked answers 400
+PASS  /deserialization: a second object chunked answers 400
+PASS  /deserialization: two empty objects chunked answers 400
+PASS  /deserialization: unquoted keys chunked answers 400
+PASS  /deserialization: a trailing comma in the object chunked answers 400
+PASS  /deserialization: a trailing comma in the array chunked answers 400
+PASS  /deserialization: a top-level items array chunked answers 400
+PASS  /deserialization: 0 items chunked answers 400
+PASS  /deserialization: 1 item chunked answers 400
+PASS  /deserialization: 99 items chunked answers 400
+PASS  /deserialization: 101 items chunked answers 400
+PASS  /deserialization: 200 items chunked answers 400
+PASS  /deserialization: items that are numbers chunked answers 400
+PASS  /deserialization: items null chunked answers 400
+PASS  /deserialization: items false chunked answers 400
+PASS  /deserialization: items true chunked answers 400
+PASS  /deserialization: items 100 chunked answers 400
+PASS  /deserialization: items {} chunked answers 400
+PASS  /deserialization: items "items" chunked answers 400
+PASS  /deserialization: item 50 null chunked answers 400
+PASS  /deserialization: item 50 false chunked answers 400
+PASS  /deserialization: item 50 true chunked answers 400
+PASS  /deserialization: item 50 [] chunked answers 400
+PASS  /deserialization: item 50 "item" chunked answers 400
+PASS  /deserialization: item 50 7 chunked answers 400
+PASS  /deserialization: item 50 {} chunked answers 400
+PASS  /deserialization: item 50 {"name":"no id"} chunked answers 400
+PASS  /deserialization: id null at 0 chunked answers 400
+PASS  /deserialization: id null at 50 chunked answers 400
+PASS  /deserialization: id null at 99 chunked answers 400
+PASS  /deserialization: id false at 0 chunked answers 400
+PASS  /deserialization: id false at 50 chunked answers 400
+PASS  /deserialization: id false at 99 chunked answers 400
+PASS  /deserialization: id true at 0 chunked answers 400
+PASS  /deserialization: id true at 50 chunked answers 400
+PASS  /deserialization: id true at 99 chunked answers 400
+PASS  /deserialization: id "2" at 0 chunked answers 400
+PASS  /deserialization: id "2" at 50 chunked answers 400
+PASS  /deserialization: id "2" at 99 chunked answers 400
+PASS  /deserialization: id 1.5 at 0 chunked answers 400
+PASS  /deserialization: id 1.5 at 50 chunked answers 400
+PASS  /deserialization: id 1.5 at 99 chunked answers 400
+PASS  /deserialization: id -1 at 0 chunked answers 400
+PASS  /deserialization: id -1 at 50 chunked answers 400
+PASS  /deserialization: id -1 at 99 chunked answers 400
+PASS  /deserialization: id 1000001 at 0 chunked answers 400
+PASS  /deserialization: id 1000001 at 50 chunked answers 400
+PASS  /deserialization: id 1000001 at 99 chunked answers 400
+PASS  /deserialization: id 1e300 at 0 chunked answers 400
+PASS  /deserialization: id 1e300 at 50 chunked answers 400
+PASS  /deserialization: id 1e300 at 99 chunked answers 400
+PASS  /deserialization: id [] at 0 chunked answers 400
+PASS  /deserialization: id [] at 50 chunked answers 400
+PASS  /deserialization: id [] at 99 chunked answers 400
+PASS  /deserialization: id {} at 0 chunked answers 400
+PASS  /deserialization: id {} at 50 chunked answers 400
+PASS  /deserialization: id {} at 99 chunked answers 400
+PASS  /deserialization: no id at 0 chunked answers 400
+PASS  /deserialization: no id at 50 chunked answers 400
+PASS  /deserialization: no id at 99 chunked answers 400
+PASS  a query seed=abcdefgh chunked answers 400
+PASS  a query items=100 chunked answers 400
+PASS  a query other=value chunked answers 400
+PASS  a query format=json chunked answers 400
+PASS  a query %73eed=abcdefgh chunked answers 400
+PASS  a query other= chunked answers 400
+PASS  a query other chunked answers 400
+PASS  a query x=1 chunked answers 400
+PASS  a query items[0][id]=1 with Content-Length answers 400
+PASS  a query items[0][id]=1 chunked answers 400
+PASS  after a refusal
+PASS  a last id of 999999 answers its sum
+PASS  then a last id of 0
+PASS  then a last id of 42
+PASS  POST /upload of one file answers 200
+PASS  with its first and last bytes and SHA-256
+PASS  the upload is typed application/json
+PASS  the upload has no Content-Encoding
+PASS  text fields around the file are ignored
+PASS  unselected inputs, before and after, are ignored
+PASS  an empty file answers nulls
+PASS  a quoted boundary is unquoted
+PASS  a file of the unsigned edge bytes 128 0 255 with Content-Length is described
+PASS  a file of every byte value with Content-Length is described
+PASS  a file of first byte 255 and last byte 0 with Content-Length is described
+PASS  a file of embedded CR LF with Content-Length is described
+PASS  a file of the boundary inside the data with Content-Length is described
+PASS  a file of CR LF -- and the boundary, then more, inside the data with Content-Length is described
+PASS  a file of CR LF - and the boundary inside the data with Content-Length is described
+PASS  a file of one byte, 0xff with Content-Length is described
+PASS  boundary x with Content-Length is read
+PASS  boundary another-boundary with Content-Length is read
+PASS  boundary "quoted:boundary" with Content-Length is read
+PASS  a file payload.bin with no Content-Type with Content-Length is described
+PASS  a file sample.txt typed text/plain with Content-Length is described
+PASS  a file another-file.dat typed text/plain with Content-Length is described
+PASS  a 256 KiB file with Content-Length hashes to the bytes sent
+PASS  /upload: no media type with a form with Content-Length answers 415
+PASS  /upload: no media type with a malformed body with Content-Length answers 415
+PASS  /upload: no media type with an empty body with Content-Length answers 415
+PASS  /upload: application/json with a form with Content-Length answers 415
+PASS  /upload: application/json with a malformed body with Content-Length answers 415
+PASS  /upload: application/json with an empty body with Content-Length answers 415
+PASS  /upload: text/plain with a form with Content-Length answers 415
+PASS  /upload: text/plain with a malformed body with Content-Length answers 415
+PASS  /upload: text/plain with an empty body with Content-Length answers 415
+PASS  /upload: application/x-www-form-urlencoded with a form with Content-Length answers 415
+PASS  /upload: application/x-www-form-urlencoded with a malformed body with Content-Length answers 415
+PASS  /upload: application/x-www-form-urlencoded with an empty body with Content-Length answers 415
+PASS  /upload: multipart/mixed; boundary=XyZ with a form with Content-Length answers 415
+PASS  /upload: multipart/mixed; boundary=XyZ with a malformed body with Content-Length answers 415
+PASS  /upload: multipart/mixed; boundary=XyZ with an empty body with Content-Length answers 415
+PASS  /upload: multipart/form-data-x with a form with Content-Length answers 415
+PASS  /upload: multipart/form-data-x with a malformed body with Content-Length answers 415
+PASS  /upload: multipart/form-data-x with an empty body with Content-Length answers 415
+PASS  text/plain; boundary=XyZ; charset with Content-Length, a malformed parameter on another type, answers 415
+PASS  /upload: an empty body with Content-Length answers 400
+PASS  /upload: a malformed body with Content-Length answers 400
+PASS  /upload: an incomplete last delimiter with Content-Length answers 400
+PASS  /upload: truncated part headers with Content-Length answers 400
+PASS  /upload: an incomplete trailing part with Content-Length answers 400
+PASS  /upload: no parts with Content-Length answers 400
+PASS  /upload: text fields alone with Content-Length answers 400
+PASS  /upload: a file under another name with Content-Length answers 400
+PASS  /upload: a file field holding text with Content-Length answers 400
+PASS  /upload: a file then a file text field with Content-Length answers 400
+PASS  /upload: a file text field then a file with Content-Length answers 400
+PASS  /upload: two files with Content-Length answers 400
+PASS  /upload: two empty files with Content-Length answers 400
+PASS  /upload: one unselected input with Content-Length answers 400
+PASS  /upload: two unselected inputs with Content-Length answers 400
+PASS  /upload: two files around an unselected input with Content-Length answers 400
+PASS  multipart/form-data with Content-Length answers 400
+PASS  multipart/form-data; boundary= with Content-Length answers 400
+PASS  multipart/form-data; boundary="" with Content-Length answers 400
+PASS  multipart/form-data; boundary=Other with Content-Length answers 400
+PASS  multipart/form-data; with Content-Length answers 400
+PASS  multipart/form-data; boundary=XyZ; charset with Content-Length answers 400
+PASS  a query file=payload.bin with Content-Length answers 400
+PASS  a file of the unsigned edge bytes 128 0 255 chunked is described
+PASS  a file of every byte value chunked is described
+PASS  a file of first byte 255 and last byte 0 chunked is described
+PASS  a file of embedded CR LF chunked is described
+PASS  a file of the boundary inside the data chunked is described
+PASS  a file of CR LF -- and the boundary, then more, inside the data chunked is described
+PASS  a file of CR LF - and the boundary inside the data chunked is described
+PASS  a file of one byte, 0xff chunked is described
+PASS  boundary x chunked is read
+PASS  boundary another-boundary chunked is read
+PASS  boundary "quoted:boundary" chunked is read
+PASS  a file payload.bin with no Content-Type chunked is described
+PASS  a file sample.txt typed text/plain chunked is described
+PASS  a file another-file.dat typed text/plain chunked is described
+PASS  a 256 KiB file chunked hashes to the bytes sent
+PASS  /upload: no media type with a form chunked answers 415
+PASS  /upload: no media type with a malformed body chunked answers 415
+PASS  /upload: no media type with an empty body chunked answers 415
+PASS  /upload: application/json with a form chunked answers 415
+PASS  /upload: application/json with a malformed body chunked answers 415
+PASS  /upload: application/json with an empty body chunked answers 415
+PASS  /upload: text/plain with a form chunked answers 415
+PASS  /upload: text/plain with a malformed body chunked answers 415
+PASS  /upload: text/plain with an empty body chunked answers 415
+PASS  /upload: application/x-www-form-urlencoded with a form chunked answers 415
+PASS  /upload: application/x-www-form-urlencoded with a malformed body chunked answers 415
+PASS  /upload: application/x-www-form-urlencoded with an empty body chunked answers 415
+PASS  /upload: multipart/mixed; boundary=XyZ with a form chunked answers 415
+PASS  /upload: multipart/mixed; boundary=XyZ with a malformed body chunked answers 415
+PASS  /upload: multipart/mixed; boundary=XyZ with an empty body chunked answers 415
+PASS  /upload: multipart/form-data-x with a form chunked answers 415
+PASS  /upload: multipart/form-data-x with a malformed body chunked answers 415
+PASS  /upload: multipart/form-data-x with an empty body chunked answers 415
+PASS  text/plain; boundary=XyZ; charset chunked, a malformed parameter on another type, answers 415
+PASS  /upload: an empty body chunked answers 400
+PASS  /upload: a malformed body chunked answers 400
+PASS  /upload: an incomplete last delimiter chunked answers 400
+PASS  /upload: truncated part headers chunked answers 400
+PASS  /upload: an incomplete trailing part chunked answers 400
+PASS  /upload: no parts chunked answers 400
+PASS  /upload: text fields alone chunked answers 400
+PASS  /upload: a file under another name chunked answers 400
+PASS  /upload: a file field holding text chunked answers 400
+PASS  /upload: a file then a file text field chunked answers 400
+PASS  /upload: a file text field then a file chunked answers 400
+PASS  /upload: two files chunked answers 400
+PASS  /upload: two empty files chunked answers 400
+PASS  /upload: one unselected input chunked answers 400
+PASS  /upload: two unselected inputs chunked answers 400
+PASS  /upload: two files around an unselected input chunked answers 400
+PASS  multipart/form-data chunked answers 400
+PASS  multipart/form-data; boundary= chunked answers 400
+PASS  multipart/form-data; boundary="" chunked answers 400
+PASS  multipart/form-data; boundary=Other chunked answers 400
+PASS  multipart/form-data; chunked answers 400
+PASS  multipart/form-data; boundary=XyZ; charset chunked answers 400
+PASS  a query file=payload.bin chunked answers 400
+PASS  after a malformed upload
+PASS  and two files
+PASS  a file is described
+PASS  then one with its middle byte changed
+PASS  then the first again
+PASS  a request split inside its request line is answered as one
+PASS  a body sent after its head is answered as one
+PASS  a chunked body split inside its chunks is answered as one
+PASS  SIGTERM stops the server
+PASS  which answered every request
+PASS  and it exits 0
+web-frameworks entry: 468 passed, 0 failed, 0 skipped
