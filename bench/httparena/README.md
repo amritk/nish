@@ -31,7 +31,10 @@ operands, pipelined requests answered in order, 32 overlapping `/delay`
 requests, `json-comp` with no `Accept-Encoding`, and `/async-db` against a
 stand-in PostgreSQL (`pg.ts` there) that answers the entry's query with known
 rows, and refuses it. It serves on `0.0.0.0`, as HttpArena runs it, and asks
-for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, and holds 200
+for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, over TLS 1.3
+on 8081 on `127.0.0.2` and `127.0.0.32` as `connections-1m-tls`'s validate.sh
+check does (skipped, with the reason, where the host's loopback does not hold
+the address), and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
 so the prefork path that starts a worker a core is not tested there, nor
@@ -103,7 +106,7 @@ closes no idle connection before `nish/net/http-server`'s 60 s idle timeout
 (30 s for a head that has not arrived). Its CMD passes `slots` 0, and
 `arenaSlots` in `server.ts` gives each worker's HTTP/1.1 listener 4 times its
 even share of the million, at least 16,384 and at most the 1,048,576 one
-server holds: 62,500 a worker on HttpArena's 64-CPU server cpuset. The
+server holds, less what TLS on 8081 takes past half of it: 62,500 a worker on HttpArena's 64-CPU server cpuset. The
 headroom is for uneven steering: prefork's CPU-steered listener picks a
 worker by the CPU a connection arrives on, and under HttpArena's cpusets
 those are the load generator's CPUs, not the server's, so workers are not
@@ -119,6 +122,24 @@ idled at about 1 GB of RSS with h2c by preface, against 148 MB with an h2c
 port of its own. HttpArena's gRPC check and load call 8080 with prior
 knowledge, so the entry takes that cost. Stream tables grown as connections
 arrive, in `nish/net/http-server`, would remove it.
+
+`connections-1m-tls` asks for its million as TLS 1.3 sessions against 8081,
+spread over the same 32 addresses (HttpArena commit
+`58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
+`scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for
+`/baseline11` over TLS 1.3 on `127.0.0.2` and `127.0.0.32`). The TLS listener
+is on `0.0.0.0` too, and the same idle timeouts hold. One server holds
+1,048,576 HTTP/1.1 slots across cleartext and TLS. With `slots` 0, 8081 gets
+the same `arenaSlots` count as 8080, at most half of that, and 8080 keeps its
+count where the two fit, the rest where they do not: 62,500 each a worker on
+64 CPUs, 524,288 each for one to four workers. A TLS slot builds its
+connection and handshake state on first use, so an unused one costs about
+88 bytes (below). HTTP/2 over TLS on 8443 keeps 16,384 slots,
+because its stream tables are allocated up front, as h2c's are. At about
+168 KB a held session (below), the entry's memory, not its slots, sets how
+many sessions it holds under HttpArena's 96 GiB cap: near 578,000, so its
+step ramp would stop by the 601,024 step ([Under HttpArena's
+cap](#under-httparenas-cap)).
 
 The descriptors are HttpArena's: its `--ulimit nofile` is 2,097,152.
 
@@ -146,15 +167,102 @@ held, RSS grew by 3,249 kB, 79 bytes for each connection added. That is RSS
 only: the kernel's socket memory is not in it. A million was not held here,
 and these figures are not a measurement of one.
 
+### Memory per held TLS session
+
+Measured on the same machine, on the `server.ts` of the pull request that
+added this section (its branch commit `87a83b41`), built with Nish 0.62.2 at
+`--profile speed`, 4 workers, `slots` 0, with a self-signed RSA-2048
+certificate: 524,288 TLS slots and 524,288 cleartext HTTP/1.1 slots a worker.
+Four Python clients, one pinned to each CPU, each opened their sessions from
+`127.0.1.x` to `127.0.0.1`–`127.0.0.32`:8081, completed a TLS 1.3 handshake,
+sent one `/baseline11` on each, read its answer and held it. The entry closes
+a connection idle for 60 seconds and a client completes about 75 handshakes a
+second, so in the 12,000 runs and the last 4,000 run each client sent another
+`/baseline11` on every session it held every 20 seconds, and once more before it reported them held.
+The figure is the summed RSS of the entry's processes holding them, less the
+same sum before the first connect, over the sessions held; each worker's
+descriptor count showed it held its share.
+
+| Held | Idle RSS (kB) | Holding RSS (kB) | Bytes a session |
+| --- | --- | --- | --- |
+| 400 (1 run) | 705,168 | 771,508 | 169,830 |
+| 4,000 (3 runs) | 705,060–705,088 | 1,361,704–1,362,884 | 168,093–168,400 |
+| 12,000 (3 runs) | 705,012–705,152 | 2,677,060–2,677,540 | 168,281–168,311 |
+
+A held TLS 1.3 session costs about 168 KB of RSS, and that does not fall as
+the fleet grows: from 4,000 to 12,000 held, RSS grew by about 168,300 bytes
+for each session added. A million held sessions would need about 168 GB, so a
+million was not held here, and these figures are not a measurement of one.
+That is RSS only: the kernel's socket memory is not in it. Under HttpArena's
+96 GiB cap that is a ceiling near 578,000 sessions ([below](#under-httparenas-cap)).
+
+An unused TLS slot costs about 88 bytes. With one worker and `slots` 0, the
+entry's summed RSS at rest was 175,584–175,632 kB with 524,288 TLS slots and
+131,912–131,964 kB with 16,384 (3 runs each, a build with only the TLS count
+changed): 43,620–43,720 kB less for 507,904 fewer slots, 87.9–88.1 bytes
+each.
+
+#### Under HttpArena's cap
+
+At HttpArena commit `58f61745bfe5c323cc6841f27b8518f017951686`, the server
+container of a held-connection profile runs under a memory cap of 96 GiB
+(`scripts/lib/common.sh:100`, `CONN1M_MEM_LIMIT`), with swap off
+(`scripts/lib/framework.sh:128`, `--memory-swap` equal to `--memory`).
+`connections-1m-tls` runs `connections-1m`'s step ramp
+(`scripts/lib/profiles.sh:106-122`; `scripts/lib/tools/gcannon.sh:52-53`):
+1,024 connections, then 100,000 more a step, stopping at the first step whose
+connections fail or whose p99 goes over 1 s (`CONN_RAMP_P99`,
+`scripts/lib/profiles.sh:111-116`), and scored on how many were held. The steps are 1,024, 101,024, and so
+on to 1,000,000.
+
+The entry's idle memory at 64 workers is bounded here, not measured: this
+machine has 4 CPUs and `nish/net/prefork` refuses more workers than CPUs.
+The shipped entry sizes h2c, and HTTP/2 over TLS with it
+(`arenaH2TlsSlots`), from `slots` when it is above 0, so `slots` 62,500 alone
+would give both 62,500. A scratch build that changed only h2c's count to a
+fixed 16,384, which HTTP/2 over TLS then followed, run as one worker with
+`slots` 62,500, has a 64-worker worker's slots under `slots` 0 (62,500
+HTTP/1.1, 62,500 TLS, 16,384 h2c, 16,384 HTTP/2 over TLS), and idled at 88,940–88,988 kB of RSS (3 runs).
+The 4-worker entry idled at 705,012–705,152 kB, within 3 MB of four times the
+one-worker entry's 175,600 kB, so a worker's idle cost scales with its slots,
+not with the worker count. Sixty-four such workers are about 5.43 GiB
+(64 × 88,988 kB). Summed RSS counts pages the workers share once in each
+worker, so the bound is high, not low.
+
+That leaves about 90.6 GiB for held sessions, 577,821 of them at 168,300
+bytes each, or 612,473 if the idle cost were nothing. The 601,024 step needs
+more than the cap holds, so the ramp would stop by it, with 501,024 the last
+step memory leaves room for. The cgroup v2 cap charges the server's socket
+memory to the container too, and that is not in these figures, so the
+ceiling is lower still by however much a held socket costs the kernel. None
+of this was run under the cap or at 64 workers: it is these figures'
+arithmetic.
+
+Keeping the record buffers and handshake state only while they are used (the
+open finding below) is what would raise the ceiling. The profile stays
+entered because the ramp scores what is held.
+
+Open finding, not changed here: most of a held session's cost is state
+`std/net/tls-tcp.ts` keeps for the whole connection. A connection borrows
+three record buffers of `TLS_MAX_RECORD` (16,645 bytes, 49,935 in all) and
+gives them back only when it ends, and the slot's `TlsServer` keeps its
+handshake state (input and output buffers, transcript hashers, secret pools)
+after the handshake. How the rest of the 168 KB splits between them was not
+measured. Giving the record buffers back while a session is idle, and
+dropping handshake state once the handshake ends, are `std/` changes that
+would cut it; this stage does not make them.
+
 ## Validation
 
-`scripts/validate.sh nish` passed, 105 passed, 0 failed and none skipped, at
-HttpArena commit `42feb9fe376932753cb5a24c90ac9831bad7af14`, with the entry
-installing Nish 0.54.0. Its subscribed profiles were the 22 `meta.json`
+`scripts/validate.sh nish` passed, 107 passed, 0 failed and none skipped, at
+HttpArena commit `58f61745bfe5c323cc6841f27b8518f017951686`, with the entry
+built from the pull request that added `connections-1m-tls` (its branch
+commit `2f5ec73a`) and installing Nish 0.62.2 (`--build-arg
+NISH_VERSION=0.62.2`). Its subscribed profiles were the 23 `meta.json`
 lists: `baseline`, `pipelined`, `limited-conn`, `async`, `latency-1m`,
 `latency-10k`, `json-comp`, `baseline-h2`, `baseline-h2c`, `json-h2c`,
 `baseline-h3`, `static-h2`, `static-h3`, `async-db`, `connections-1m`,
-`json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
+`connections-1m-tls`, `json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
 HTTP/3 was validated over QUIC, with an `h2load-h3` image built from
 HttpArena's `docker/h2load-h3.Dockerfile`: `baseline-h3` and `static-h3`
 (`/static/reset.css`) each answered 4 of 4 requests 2xx, on one connection,
@@ -162,8 +270,10 @@ with ALPN `h3`. `static-h2` passed the TLS posture probe on 8443 and served
 `reset.css`, `app.js` and `manifest.json` with their content types and
 answered 404 for `nonexistent.txt`.
 Its checks included the exhaustive fragmentation check (9 request shapes,
-1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`, and
-the TLS posture probe on 8081 and again on 8443 for `unary-grpc-tls`: the
+1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`,
+`connections-1m-tls`'s `/baseline11` over TLS 1.3 on 8081 on `127.0.0.2` and
+`127.0.0.32`, and the TLS posture probe on 8081 for `json-tls` and on 8443 for
+`baseline-h2` and `unary-grpc-tls`: the
 mounted certificate served, TLS 1.3 with `TLS_AES_256_GCM_SHA384`, ALPN
 `http/1.1` on 8081 and `h2` on 8443, and every obsolete protocol and weak
 cipher it probed refused (its openssl could not offer SSLv3, so that was not
@@ -178,7 +288,7 @@ binary, 5 pipelined messages echoed in order, a `GET /ws` with no upgrade
 answered 400, and the server still answering afterwards. The opt-in
 certificate-rotation check (`tls_check`) was not subscribed.
 
-The run was in a sandbox that needed three local changes, none to this
+The run was in a sandbox that needed five local changes, none to this
 directory's code:
 
 - Both images, the entry's and `h2load-h3`, trusted the sandbox's TLS proxy
@@ -188,3 +298,8 @@ directory's code:
 - Both images were built beforehand with `docker build --network host` and
   the run reused the entry's (`VALIDATE_SKIP_BUILD=1`), because the build
   needs the sandbox's proxy, which only the host network reaches.
+- Docker Hub refused the sandbox's pulls (429), so both images' `FROM` named
+  `mirror.gcr.io/library/ubuntu:24.04`, and `postgres:18` and
+  `redis:7-alpine` were pulled from `mirror.gcr.io` and tagged.
+- Both images' apt sources were switched from `http://` to `https://`, because
+  the sandbox's proxy refuses plain HTTP.
