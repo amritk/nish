@@ -931,7 +931,8 @@ export const arenaMain = (
   // HTTP/1.1 keeps the rest. Its slots are built on first use, so the unused
   // ones cost a slot record each.
   const fleet: i32 = arenaSlots(slots, workers)
-  const tlsSlots: i32 = tlsFd < 0 ? 0 : fleet > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : fleet
+  const tlsShare: i32 = fleet > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : fleet
+  const tlsSlots: i32 = tlsFd < 0 ? 0 : tlsShare
   // HTTP/2 over TLS allocates each slot's stream tables up front, so it keeps
   // h2c's count, half of `MAX_SLOTS` at most.
   const h2TlsSlots: i32 = h2cSlots > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : h2cSlots
