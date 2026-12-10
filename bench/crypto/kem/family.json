@@ -1,0 +1,14 @@
+{
+  "title": "ML-KEM-768",
+  "kernels": [
+    { "name": "mlkem768-keygen", "sizes": [64], "unit": "op/s" },
+    { "name": "mlkem768-encaps", "sizes": [32], "unit": "op/s" },
+    { "name": "mlkem768-decaps", "sizes": [1088], "unit": "op/s" }
+  ],
+  "twins": {
+    "openssl": "OpenSSL has ML-KEM from 3.5, and the runners' OpenSSL is 3.0",
+    "go": { "portable": { "tags": ["purego"] } },
+    "rust": "no Rust twin is written yet",
+    "node": "no Node twin is written yet: node:crypto has ML-KEM only on OpenSSL 3.5, and none was at hand to check one against Nish"
+  }
+}
