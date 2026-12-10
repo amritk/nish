@@ -29,6 +29,7 @@ WORKDIR /usr/src/app
 
 # A bench program: the std server's constructors keep their limit panics, so
 # the package is held to the noPanic list only.
+# strict: the image has a release from install.sh and no scripts/nish-compiler.sh, so it passes the flag itself
 RUN nish --allow-panics main.ts --link entry --profile speed
 
 FROM ubuntu:24.04
