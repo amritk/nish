@@ -23129,7 +23129,6 @@ if (dealtHere("runtimeChecks")) {
         ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
         ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
-        ["idlefd", "an idle set leaves nish_uring_fd unreadable after waits of 0, and after a direct wait once nish_uring_fd_arm's wait of 0 has read its eventfds, which idle waits of 0 after a direct wait otherwise skip, entering nothing, and a pollWait that slept in the ring and then sleeps in epoll sleeps 300 ms idle without spinning, its set's descriptor unreadable after"],
         ["batchcap", "pollWaitBatch fills one batch from at most 64 events (NISH_POLL_CHUNK): a wait for 128 with 100 ready and room for 150 answers 64 at once, not 100 at its maxWaitMs (NURING-67)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {

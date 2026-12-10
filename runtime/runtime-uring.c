@@ -170,7 +170,6 @@ int32_t nish_uring_pooled(void);
 int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
-int32_t nish_uring_fd_arm(struct nish_uring_set *s);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
 int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
@@ -499,11 +498,6 @@ struct nish_uring_set {
   /* Events the set's waits have handed out, and that count when a set of
    * several rings last slept in its first ring (`nish_uring_wait_direct`). */
   uint64_t events_seen, events_at_direct;
-  /* Set by a direct wait, cleared by a wait that reads the eventfds: while it
-   * is up, a wait of 0 that finds nothing leaves them unread, so their counts
-   * for completions already reaped can keep `nish_uring_fd` readable, and a
-   * caller arms the set (`nish_uring_fd_arm`) before it sleeps on it. */
-  int fd_stale;
   int32_t poll_revents;
   struct nish_uring_stats stats;
   /* Every listener the set accepts from, the first `listener`, and the
@@ -1638,20 +1632,6 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
  * descriptor became readable. */
 int32_t nish_uring_fd(const struct nish_uring_set *s) { return s->ep; }
 
-/* Make `nish_uring_fd` safe to sleep on after direct waits. A set that has
- * waited directly (`nish_uring_wait_direct`) answers a wait of 0 that finds
- * nothing without reading its eventfds, a syscall or three saved on every
- * poll of a busy loop. Their counts for completions already reaped then keep
- * the descriptor readable, and a caller that sleeps on it would wake at once,
- * find nothing and spin. Answers 1 when the caller must call wait with a
- * timeout of 0 once more before it sleeps, which reads them, and 0 when it
- * may sleep now; a set that has never waited directly always answers 0. */
-int32_t nish_uring_fd_arm(struct nish_uring_set *s) {
-  if (!s->fd_stale) return 0;
-  s->fd_stale = 0;
-  return 1;
-}
-
 /* Accept from `fd` too: another listening socket of the set's port, bound
  * with SO_REUSEPORT, whose queue the kernel fills beside the first's. The
  * set does not close it. Answers 0, or -ENOSPC past UR_LISTENERS_MAX. */
@@ -1820,13 +1800,6 @@ again:
   ur_submit_queued(s);
   s->events_seen += (uint64_t)n;
   if (n > 0) return n;
-  /* After a direct wait nothing sleeps on `nish_uring_fd` until the caller
-   * arms it, so a wait of 0 need not read the eventfds: every ring with work
-   * `ur_due` considers due was already serviced above, and a TASKRUN that
-   * `ur_due` intentionally masked as stale must not fall through to epoll_wait
-   * and clear `fd_stale`. */
-  if (timeout_ms == 0 && s->fd_stale) return 0;
-  s->fd_stale = 0;
   /* No eventfd is trusted to end the sleep (NURING-8): the bound does, and the
    * flagged rings are serviced below whether an eventfd was read or not. */
   struct epoll_event ready[64];
@@ -1904,7 +1877,6 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
   if (!r->ext_arg) return -EOPNOTSUPP;
   if (watch_fd >= 0 && (r->restricted || s->poll_broken || (s->poll_armed && s->poll_fd != watch_fd)))
     return -EOPNOTSUPP;
-  s->fd_stale = 1;
   /* Armed even for a wait that does not sleep, so a loop whose slots are
    * always ready still hears the descriptor: the caller's pump submits it. */
   if (watch_fd >= 0 && !s->poll_armed && s->poll_revents == 0) {
@@ -2339,10 +2311,6 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
 int32_t nish_uring_fd(const struct nish_uring_set *s) {
   (void)s;
   return -38;
-}
-int32_t nish_uring_fd_arm(struct nish_uring_set *s) {
-  (void)s;
-  return 0;
 }
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms) {
   (void)s;
