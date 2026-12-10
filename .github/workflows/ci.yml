@@ -2126,7 +2126,10 @@ jobs:
         if: needs.scope.outputs.gfx != 'false'
         run: |
           set -o pipefail
-          node tests/run.js gfx | tee "$RUNNER_TEMP/gfx.log"
+          # "gfx checks", not "gfx": the bare word also selects the gfx-demos
+          # section by substring, which a `test` shard already runs and
+          # which needs neither the shim nor an adapter (about 6 minutes here).
+          node tests/run.js "gfx checks" | tee "$RUNNER_TEMP/gfx.log"
           grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/gfx.log"
           grep -E '^PASS  gfx: tests/gfx/triangle\.c draws a red triangle on a blue clear offscreen and reads it back$' "$RUNNER_TEMP/gfx.log"
           grep -E '^PASS  gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance$' "$RUNNER_TEMP/gfx.log"
@@ -2201,7 +2204,10 @@ jobs:
         if: needs.scope.outputs.gfx_macos != 'false'
         run: |
           set -o pipefail
-          node tests/run.js gfx | tee "$RUNNER_TEMP/gfx.log"
+          # "gfx checks", not "gfx": the bare word also selects the gfx-demos
+          # section by substring, which a `test` shard already runs and
+          # which needs neither the shim nor an adapter (about 6 minutes here).
+          node tests/run.js "gfx checks" | tee "$RUNNER_TEMP/gfx.log"
           grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?\.$' "$RUNNER_TEMP/gfx.log"
           grep -E '^PASS  gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance$' "$RUNNER_TEMP/gfx.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/gfx.log" | grep -vE '^SKIP  gfx: no GPU adapter answered '; then exit 1; fi
