@@ -187,4 +187,4 @@ PASS  and h2c the 64 asked
 PASS  and it exits 0
 no listener: the port and the h2c port are both -1
 PASS  with both ports -1 the entry exits 1
-httparena entry: 181 passed, 0 failed, 0 skipped
+httparena entry: 185 passed, 0 failed, 0 skipped
