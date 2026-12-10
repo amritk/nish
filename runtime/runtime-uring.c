@@ -1518,6 +1518,9 @@ static int ur_service(struct nish_uring_set *s, int ri, struct nish_uring_event 
     n += ur_reap(s, ri, ev + n, cap - n);
     int rc = ur_flush(r);
     if (n >= cap) break;
+    /* ur_flush enters with GETEVENTS; reap any completions it just produced
+       before checking ur_due and issuing another io_uring_enter. */
+    if (*r->cq_head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) continue;
     uint32_t up = UR_SQ_FLAGS(r);
     if (!(up & UR_SQ_TASKRUN)) r->stale_ms = 0;
     if (entered && *r->cq_head - mark < s->taskrun_worth) {
