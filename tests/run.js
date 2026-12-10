@@ -50068,7 +50068,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     gfx: {
       "compiler-cache": compilerCache,
       "sh scripts/fetch-gfx.sh": ["scripts/fetch-gfx.sh"],
-      "node tests/run.js gfx": [
+      'node tests/run.js "gfx checks"': [
         ...importsOf("tests/run.js"),
         "scripts/build.sh",
         "src/run-cache.ts",
@@ -50105,7 +50105,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     gfx_macos: {
       "compiler-cache": compilerCache,
       "sh scripts/fetch-gfx.sh": ["scripts/fetch-gfx.sh"],
-      "node tests/run.js gfx": [
+      'node tests/run.js "gfx checks"': [
         ...importsOf("tests/run.js"),
         "scripts/build.sh",
         "src/run-cache.ts",
