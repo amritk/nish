@@ -1,0 +1,186 @@
+PASS  MLKEM768_SEED_SIZE is 64 bytes
+PASS  MLKEM768_EK_SIZE is 1184 bytes
+PASS  MLKEM768_DK_SIZE is 2400 bytes
+PASS  MLKEM768_CT_SIZE is 1088 bytes
+PASS  MLKEM768_SS_SIZE is 32 bytes
+PASS  ACVP keyGen tcId 26: ek
+PASS  ACVP keyGen tcId 26: dk
+PASS  ACVP keyGen tcId 27: ek
+PASS  ACVP keyGen tcId 27: dk
+PASS  ACVP keyGen tcId 28: ek
+PASS  ACVP keyGen tcId 28: dk
+PASS  ACVP keyGen tcId 29: ek
+PASS  ACVP keyGen tcId 29: dk
+PASS  ACVP keyGen tcId 30: ek
+PASS  ACVP keyGen tcId 30: dk
+PASS  ACVP keyGen tcId 31: ek
+PASS  ACVP keyGen tcId 31: dk
+PASS  ACVP keyGen tcId 32: ek
+PASS  ACVP keyGen tcId 32: dk
+PASS  ACVP keyGen tcId 33: ek
+PASS  ACVP keyGen tcId 33: dk
+PASS  ACVP keyGen tcId 34: ek
+PASS  ACVP keyGen tcId 34: dk
+PASS  ACVP keyGen tcId 35: ek
+PASS  ACVP keyGen tcId 35: dk
+PASS  ACVP keyGen tcId 36: ek
+PASS  ACVP keyGen tcId 36: dk
+PASS  ACVP keyGen tcId 37: ek
+PASS  ACVP keyGen tcId 37: dk
+PASS  ACVP keyGen tcId 38: ek
+PASS  ACVP keyGen tcId 38: dk
+PASS  ACVP keyGen tcId 39: ek
+PASS  ACVP keyGen tcId 39: dk
+PASS  ACVP keyGen tcId 40: ek
+PASS  ACVP keyGen tcId 40: dk
+PASS  ACVP keyGen tcId 41: ek
+PASS  ACVP keyGen tcId 41: dk
+PASS  ACVP keyGen tcId 42: ek
+PASS  ACVP keyGen tcId 42: dk
+PASS  ACVP keyGen tcId 43: ek
+PASS  ACVP keyGen tcId 43: dk
+PASS  ACVP keyGen tcId 44: ek
+PASS  ACVP keyGen tcId 44: dk
+PASS  ACVP keyGen tcId 45: ek
+PASS  ACVP keyGen tcId 45: dk
+PASS  ACVP keyGen tcId 46: ek
+PASS  ACVP keyGen tcId 46: dk
+PASS  ACVP keyGen tcId 47: ek
+PASS  ACVP keyGen tcId 47: dk
+PASS  ACVP keyGen tcId 48: ek
+PASS  ACVP keyGen tcId 48: dk
+PASS  ACVP keyGen tcId 49: ek
+PASS  ACVP keyGen tcId 49: dk
+PASS  ACVP keyGen tcId 50: ek
+PASS  ACVP keyGen tcId 50: dk
+PASS  ACVP encapsulation tcId 26: c
+PASS  ACVP encapsulation tcId 26: K
+PASS  ACVP encapsulation tcId 26: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 27: c
+PASS  ACVP encapsulation tcId 27: K
+PASS  ACVP encapsulation tcId 27: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 28: c
+PASS  ACVP encapsulation tcId 28: K
+PASS  ACVP encapsulation tcId 28: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 29: c
+PASS  ACVP encapsulation tcId 29: K
+PASS  ACVP encapsulation tcId 29: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 30: c
+PASS  ACVP encapsulation tcId 30: K
+PASS  ACVP encapsulation tcId 30: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 31: c
+PASS  ACVP encapsulation tcId 31: K
+PASS  ACVP encapsulation tcId 31: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 32: c
+PASS  ACVP encapsulation tcId 32: K
+PASS  ACVP encapsulation tcId 32: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 33: c
+PASS  ACVP encapsulation tcId 33: K
+PASS  ACVP encapsulation tcId 33: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 34: c
+PASS  ACVP encapsulation tcId 34: K
+PASS  ACVP encapsulation tcId 34: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 35: c
+PASS  ACVP encapsulation tcId 35: K
+PASS  ACVP encapsulation tcId 35: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 36: c
+PASS  ACVP encapsulation tcId 36: K
+PASS  ACVP encapsulation tcId 36: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 37: c
+PASS  ACVP encapsulation tcId 37: K
+PASS  ACVP encapsulation tcId 37: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 38: c
+PASS  ACVP encapsulation tcId 38: K
+PASS  ACVP encapsulation tcId 38: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 39: c
+PASS  ACVP encapsulation tcId 39: K
+PASS  ACVP encapsulation tcId 39: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 40: c
+PASS  ACVP encapsulation tcId 40: K
+PASS  ACVP encapsulation tcId 40: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 41: c
+PASS  ACVP encapsulation tcId 41: K
+PASS  ACVP encapsulation tcId 41: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 42: c
+PASS  ACVP encapsulation tcId 42: K
+PASS  ACVP encapsulation tcId 42: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 43: c
+PASS  ACVP encapsulation tcId 43: K
+PASS  ACVP encapsulation tcId 43: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 44: c
+PASS  ACVP encapsulation tcId 44: K
+PASS  ACVP encapsulation tcId 44: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 45: c
+PASS  ACVP encapsulation tcId 45: K
+PASS  ACVP encapsulation tcId 45: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 46: c
+PASS  ACVP encapsulation tcId 46: K
+PASS  ACVP encapsulation tcId 46: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 47: c
+PASS  ACVP encapsulation tcId 47: K
+PASS  ACVP encapsulation tcId 47: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 48: c
+PASS  ACVP encapsulation tcId 48: K
+PASS  ACVP encapsulation tcId 48: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 49: c
+PASS  ACVP encapsulation tcId 49: K
+PASS  ACVP encapsulation tcId 49: Decaps(dk, c) is K
+PASS  ACVP encapsulation tcId 50: c
+PASS  ACVP encapsulation tcId 50: K
+PASS  ACVP encapsulation tcId 50: Decaps(dk, c) is K
+PASS  ACVP decapsulation tcId 86 (valid decapsulation)
+PASS  ACVP decapsulation tcId 87 (modified ciphertext)
+PASS  ACVP decapsulation tcId 88 (valid decapsulation)
+PASS  ACVP decapsulation tcId 89 (valid decapsulation)
+PASS  ACVP decapsulation tcId 90 (modified ciphertext)
+PASS  ACVP decapsulation tcId 91 (modified ciphertext)
+PASS  ACVP decapsulation tcId 92 (valid decapsulation)
+PASS  ACVP decapsulation tcId 93 (modified ciphertext)
+PASS  ACVP decapsulation tcId 94 (valid decapsulation)
+PASS  ACVP decapsulation tcId 95 (modified ciphertext)
+PASS  ACVP encapsulationKeyCheck tcId 136 (noisy linear system values too large): c
+PASS  ACVP encapsulationKeyCheck tcId 136 (noisy linear system values too large): K
+PASS  ACVP encapsulationKeyCheck tcId 137 (noisy linear system values too large): c
+PASS  ACVP encapsulationKeyCheck tcId 137 (noisy linear system values too large): K
+PASS  ACVP encapsulationKeyCheck tcId 138 (noisy linear system values too large): c
+PASS  ACVP encapsulationKeyCheck tcId 138 (noisy linear system values too large): K
+PASS  ACVP encapsulationKeyCheck tcId 139 (valid encapsulation key): c
+PASS  ACVP encapsulationKeyCheck tcId 139 (valid encapsulation key): K
+PASS  ACVP encapsulationKeyCheck tcId 140 (noisy linear system values too large): c
+PASS  ACVP encapsulationKeyCheck tcId 140 (noisy linear system values too large): K
+PASS  ACVP encapsulationKeyCheck tcId 141 (noisy linear system values too large): c
+PASS  ACVP encapsulationKeyCheck tcId 141 (noisy linear system values too large): K
+PASS  ACVP encapsulationKeyCheck tcId 142 (valid encapsulation key): c
+PASS  ACVP encapsulationKeyCheck tcId 142 (valid encapsulation key): K
+PASS  ACVP encapsulationKeyCheck tcId 143 (valid encapsulation key): c
+PASS  ACVP encapsulationKeyCheck tcId 143 (valid encapsulation key): K
+PASS  ACVP encapsulationKeyCheck tcId 144 (valid encapsulation key): c
+PASS  ACVP encapsulationKeyCheck tcId 144 (valid encapsulation key): K
+PASS  ACVP encapsulationKeyCheck tcId 145 (valid encapsulation key): c
+PASS  ACVP encapsulationKeyCheck tcId 145 (valid encapsulation key): K
+PASS  ACVP decapsulationKeyCheck tcId 126 (modified h)
+PASS  ACVP decapsulationKeyCheck tcId 127 (valid decapsulation key)
+PASS  ACVP decapsulationKeyCheck tcId 128 (modified h)
+PASS  ACVP decapsulationKeyCheck tcId 129 (modified h)
+PASS  ACVP decapsulationKeyCheck tcId 130 (modified h)
+PASS  ACVP decapsulationKeyCheck tcId 131 (valid decapsulation key)
+PASS  ACVP decapsulationKeyCheck tcId 132 (valid decapsulation key)
+PASS  ACVP decapsulationKeyCheck tcId 133 (valid decapsulation key)
+PASS  ACVP decapsulationKeyCheck tcId 134 (modified h)
+PASS  ACVP decapsulationKeyCheck tcId 135 (valid decapsulation key)
+PASS  a zero seed gives an ek of MLKEM768_EK_SIZE bytes
+PASS  a zero seed gives a dk of MLKEM768_DK_SIZE bytes
+PASS  Encaps gives a ciphertext of MLKEM768_CT_SIZE bytes
+PASS  Decaps of Encaps' ciphertext is Encaps' shared secret
+PASS  a 63-byte seed has no ek
+PASS  a 65-byte seed has no dk
+PASS  a 1183-byte ek has no ciphertext
+PASS  a 1185-byte ek has no shared secret
+PASS  a 31-byte m has no ciphertext
+PASS  a 33-byte m has no shared secret
+PASS  a 2399-byte dk is refused
+PASS  a 2401-byte dk is refused
+PASS  a 1087-byte ciphertext is refused
+PASS  a 1089-byte ciphertext is refused
+PASS  the accumulated vector over 10,000 keys (Go crypto/mlkem, C2SP CCTV)
+mlkem: 185 passed, 0 failed, 0 skipped
