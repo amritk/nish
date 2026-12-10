@@ -18717,6 +18717,22 @@ if (dealtHere("cryptoChecks")) {
         mlkemDrifted.length === 0,
         `differs from the module: ${mlkemDrifted.join(", ")}`
       )
+
+      // ct_asm_mlkem_sha3's copies of std/crypto/sha3.ts, read the same way;
+      // `sha3XorBlockBranching` is its seeded branching absorb.
+      const sha3Source = fs.readFileSync(path.join(root, "std", "crypto", "sha3.ts"), "utf8")
+      const sha3Fixture = fs
+        .readFileSync(path.join(casesDir, "ct_asm_mlkem_sha3.ts"), "utf8")
+        .replace(/\nexport const /g, "\nconst ")
+      const sha3Drifted = ["sha3RoundConstant", "sha3Permute", "sha3XorBlock"].filter((name) => {
+        const copy = x25519Body(sha3Fixture, name)
+        return copy === undefined || copy !== x25519Body(sha3Source, name)
+      })
+      check(
+        "ct_asm: ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts",
+        sha3Drifted.length === 0,
+        `differs from the module: ${sha3Drifted.join(", ")}`
+      )
     }
   }
 
