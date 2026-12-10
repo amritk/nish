@@ -131,6 +131,7 @@ import {
   ARENA_FLEET,
   ArenaServer,
   arenaH1Slots,
+  arenaSlotSplit,
   arenaH2TlsSlots,
   arenaMain,
   arenaSlots,
@@ -979,6 +980,9 @@ const tell = (port: i32, text: string): void => {
   netClose(fd);
 };
 
+/** The four counts of an `arenaSlotSplit`, space-separated. */
+const splitText = (s: i32[]): string => `${s[0]} ${s[1]} ${s[2]} ${s[3]}`;
+
 /** The next UDP message on `fd` within `ms` milliseconds, split on spaces; empty when none comes. */
 const message = (fd: i32, loop: i32, ms: i32): string[] => {
   const buf: u8[] = new Array<u8>(64);
@@ -1360,6 +1364,13 @@ export const main = (): i32 => {
   t.eqI32("HTTP/2 over TLS keeps 16384 with slots 0", arenaH2TlsSlots(ZERO), toI32(16384));
   t.eqI32("the slots asked below half the most", arenaH2TlsSlots(toI32(1000)), toI32(1000));
   t.eqI32("and half the most above it", arenaH2TlsSlots(toI32(700000)), toI32(524288));
+  t.eqStr("arenaMain's split for one worker is cleartext, h2c, TLS, HTTP/2 over TLS", splitText(arenaSlotSplit(ZERO, toI32(1), true)), "524288 16384 524288 16384");
+  t.eqStr("for 4 workers", splitText(arenaSlotSplit(ZERO, toI32(4), true)), "524288 16384 524288 16384");
+  t.eqStr("for 64 workers", splitText(arenaSlotSplit(ZERO, toI32(64), true)), "62500 16384 62500 16384");
+  t.eqStr("for 256 workers", splitText(arenaSlotSplit(ZERO, toI32(256), true)), "16384 16384 16384 16384");
+  t.eqStr("with no TLS port, cleartext keeps the most", splitText(arenaSlotSplit(ZERO, toI32(1), false)), "1048576 16384 0 16384");
+  t.eqStr("with slots 1000", splitText(arenaSlotSplit(toI32(1000), toI32(64), true)), "1000 1000 1000 1000");
+  t.eqStr("with slots 700000", splitText(arenaSlotSplit(toI32(700000), toI32(1), true)), "524288 700000 524288 524288");
 
   // --- 11. json-tls and 8gbit --------------------------------------------------------------------
   const s = new Conn(tlsPort);

@@ -264,6 +264,22 @@ export const arenaH2TlsSlots = (asked: i32): i32 => {
   return h2c > MAX_SLOTS / 2 ? MAX_SLOTS / 2 : h2c
 }
 
+/**
+ * A worker's slot counts as `arenaMain` passes them to its listeners, for
+ * `asked` slots (0 sizes them) and `workers` workers: `[HTTP/1.1, h2c,
+ * HTTP/1.1 over TLS, HTTP/2 over TLS]`, the TLS count 0 when `tls` is false.
+ */
+export const arenaSlotSplit = (asked: i32, workers: i32, tls: boolean): i32[] => {
+  // TLS slots are built on first use, so the unused ones cost a slot record each.
+  const tlsSlots: i32 = tls ? arenaTlsSlots(asked, workers) : 0
+  return [
+    arenaH1Slots(asked, workers, tlsSlots),
+    asked > 0 ? asked : MIN_SLOTS,
+    tlsSlots,
+    arenaH2TlsSlots(asked),
+  ]
+}
+
 /** The DER certificates of the PEM chain `pem`, leaf first; null when it holds none. */
 const arenaChain = (pem: string): u8[][] | null => {
   const chain: u8[][] | null = pemToDer(pem, "CERTIFICATE")
@@ -954,11 +970,11 @@ export const arenaMain = (
   }
   const text: string = read.value
   const db = new ArenaDb(h1 >= 0 ? getenv("DATABASE_URL") : null, getenv("DATABASE_MAX_CONN"), workers)
-  const h2cSlots: i32 = slots > 0 ? slots : MIN_SLOTS
-  // TLS slots are built on first use, so the unused ones cost a slot record each.
-  const tlsSlots: i32 = tlsFd < 0 ? 0 : arenaTlsSlots(slots, workers)
-  const h2TlsSlots: i32 = arenaH2TlsSlots(slots)
-  const h1Slots: i32 = arenaH1Slots(slots, workers, tlsSlots)
+  const split: i32[] = arenaSlotSplit(slots, workers, tlsFd >= 0)
+  const h1Slots: i32 = split[0]
+  const h2cSlots: i32 = split[1]
+  const tlsSlots: i32 = split[2]
+  const h2TlsSlots: i32 = split[3]
   const server = new ArenaServer(
     h1,
     h2c,
