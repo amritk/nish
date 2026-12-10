@@ -1502,11 +1502,7 @@ static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int
      so neither the end nor a slice overflows, and a slice in milliseconds,
      at most ceil(INT32_MAX / 8) + 1, fits poll(2)'s int timeout. */
   int64_t end = nr_now_us() + max_wait_us;
-  /* Sub-millisecond batch windows (e.g. 250 us) wait in one slice on ring 0
-     instead of chopping into 8 tiny slices (32 us each) that pump every ring
-     repeatedly. Multi-millisecond windows keep the 1/8 slice so other rings
-     and poll(2) fallbacks stay responsive. */
-  int64_t slice = max_wait_us <= 1000 ? max_wait_us : (max_wait_us + 7) / 8;
+  int64_t slice = (max_wait_us + 7) / 8;
   S->windows++;
   while (n < min && n < max) {
     int64_t left = end - nr_now_us();
