@@ -17604,6 +17604,50 @@ if (dealtHere("cryptoChecks")) {
     }
   }
 
+  // `std/crypto/mlkem.ts` (docs/security/crypto-mlkem.md): every secret
+  // intermediate is wiped before its function returns. After `opt -O2` each
+  // function must still hold one volatile memset per array it wipes. `opt` may
+  // inline `mlkemDecrypt` into its one caller, so the two are counted together.
+  if (!only || "crypto_mlkem wipe survives -O2".includes(only)) {
+    if (!has("opt")) {
+      skip("crypto_mlkem: no opt to show the wipe survives -O2")
+    } else {
+      const mlkemDir = path.join(buildDir, "mlkem-wipe-o2")
+      fs.rmSync(mlkemDir, { recursive: true, force: true })
+      fs.mkdirSync(mlkemDir, { recursive: true })
+      const c = spawnNish(
+        ["--allow-panics", path.join(root, "tests/link/crypto_mlkem/main.ts"), "-o", `${mlkemDir}${path.sep}`],
+        { cwd: root, encoding: "utf8" }
+      )
+      const o =
+        c.status === 0
+          ? spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", path.join(mlkemDir, "mlkem.ll")], {
+              encoding: "utf8",
+            })
+          : { status: 1, stdout: "", stderr: c.stderr }
+      const setsIn = (name) => {
+        const m = o.status === 0 ? o.stdout.match(new RegExp(`define[^\\n]*@nish\\.${name}\\([\\s\\S]*?\\n\\}`)) : null
+        return m === null ? 0 : (m[0].match(/call void @llvm\.memset[^\n]*, i1 true\)/g) || []).length
+      }
+      const wipes = [
+        ["mlkemCbd", setsIn("mlkemCbd"), 2],
+        ["mlkemEncrypt", setsIn("mlkemEncrypt"), 6],
+        ["mlkemKeyGen", setsIn("mlkemKeyGen"), 6],
+        ["mlkemEncapsulationKeyExposed", setsIn("mlkemEncapsulationKeyExposed"), 1],
+        ["mlkemEncaps", setsIn("mlkemEncaps"), 2],
+        ["mlkemEncapsCiphertextExposed", setsIn("mlkemEncapsCiphertextExposed"), 1],
+        ["mlkemDecapsExposed and mlkemDecrypt", setsIn("mlkemDecapsExposed") + setsIn("mlkemDecrypt"), 8],
+      ]
+      check(
+        "crypto_mlkem: every wipe survives opt -O2 (a volatile memset per wiped array in mlkemCbd, mlkemEncrypt, mlkemKeyGen, mlkemEncaps, Decaps and the Exposed helpers)",
+        wipes.every(([, got, want]) => got === want),
+        o.status === 0
+          ? wipes.map(([name, got, want]) => `${name}: ${got} volatile memsets, want ${want}`).join("\n")
+          : o.stderr || o.stdout
+      )
+    }
+  }
+
   // `nish/crypto/bcrypt` against libxcrypt's `crypt_r` on random passwords (NULs,
   // 8-bit bytes and keys past 72 bytes among them) and salts at cost 4 to 6, both
   // ways: Nish makes crypt_r's `$2b$` hash, crypt_r accepts Nish's, and Nish
@@ -30852,6 +30896,7 @@ export const main = (): i32 => {
       "std/crypto/hkdf.ts",
       "std/crypto/x25519.ts",
       "std/crypto/x509.ts",
+      "std/crypto/mlkem.ts",
     ]
     const callerFailures = []
     for (const caller of callers) {
