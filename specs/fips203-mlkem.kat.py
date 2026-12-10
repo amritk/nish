@@ -3,12 +3,15 @@ of specs/fips203-mlkem.md and independent of nish/crypto/mlkem.
 
 Usage: python3 -I fips203-mlkem.kat.py ek SEED
        python3 -I fips203-mlkem.kat.py dk SEED
-       python3 -I fips203-mlkem.kat.py ct EK M
-       python3 -I fips203-mlkem.kat.py ss EK M
-       python3 -I fips203-mlkem.kat.py decaps DK CT
+       python3 -I fips203-mlkem.kat.py ct EK , M
+       python3 -I fips203-mlkem.kat.py ss EK , M
+       python3 -I fips203-mlkem.kat.py decaps DK , CT
 
 SEED is d || z (64 octets), M the encapsulation randomness (32 octets), EK,
 DK and CT an encapsulation key, decapsulation key and ciphertext, all hex.
+A hex input may be split over several arguments, and two inputs are
+separated by an argument of one comma: the known answers pass 64-digit
+pieces, which keeps every word of the spec's table short enough to render.
 ek and dk print ML-KEM.KeyGen_internal(d, z)'s keys (Algorithm 16); ct and
 ss print the ciphertext and shared secret of ML-KEM.Encaps_internal(ek, m)
 (Algorithm 17), or null when EK fails the modulus check of Section 7.2;
@@ -290,11 +293,11 @@ def show(value: bytes | None) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3 and not (len(argv) == 2 and argv[0] in ("ek", "dk")):
+    op = argv[0] if argv else ""
+    args = [bytes.fromhex("".join(a.split())) for a in " ".join(argv[1:]).split(",")]
+    if len(args) != (1 if op in ("ek", "dk") else 2):
         print(__doc__, file=sys.stderr)
         return 2
-    op = argv[0]
-    args = [bytes.fromhex(a) for a in argv[1:]]
     if op in ("ek", "dk"):
         pair = keygen(args[0])
         show(None if pair is None else pair[0 if op == "ek" else 1])
