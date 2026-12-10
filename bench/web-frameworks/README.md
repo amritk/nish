@@ -22,9 +22,11 @@ before you submit against it.
 | `nish/http-server/server.ts` | The routes, served by `nish/net/http-server` on port 3000 in one `nish/net/prefork` worker per core. It uses `nish/net/multipart` for `/upload`, and `nish/net/http-fields`'s `mediaTypeParse` and `mediaTypeParam` for the media types. |
 
 The program's arguments are `main [port] [host] [workers] [slots]`. They
-default to port 3000, host `0.0.0.0`, one worker per core, and the server's
-default slots. One worker serves without prefork. SIGINT or SIGTERM stops
-every worker, and the program then exits 0.
+default to port 3000, host `0.0.0.0`, one worker per core (or
+`NISH_WORKERS`'s count when it is set), and 1024 slots, the entry's own
+`SLOTS`. One worker serves without prefork. SIGINT or SIGTERM stops every
+worker, and the program then exits 0; `tests/link/web_frameworks_entry` checks
+that with one worker only.
 
 ## Copying it into a checkout
 
@@ -53,6 +55,7 @@ build/wfe 3000 127.0.0.1 &
 cd "$WF" && bundle install
 BENCHMARK_URL=http://127.0.0.1:3000 ENGINE=default LANGUAGE=nish FRAMEWORK=http-server \
   bundle exec ruby .spec/run.rb
+kill %1
 ```
 
 At the pinned commit, against a two-worker server built by the 0.61.0 seed
@@ -66,7 +69,10 @@ repository, in CI. It builds `server.ts`, starts one worker, and sends every
 accepted and refused case of the four v2 features over one keep-alive
 connection. That includes Content-Length and chunked bodies, a 256 KiB upload
 both ways, and three requests split across writes. It runs one worker, so the
-prefork path that starts a worker per core is not tested there.
+prefork path that starts a worker per core is not tested there. Its
+fixtures are its own: the shared ones, the checksum 4950 the suite expects
+of `deserialization.json` and the SHA-256 of `upload.bin`, are checked only by the
+upstream suite run above.
 
 ## Submitting upstream
 
@@ -95,11 +101,17 @@ their own fork.
    ```sh
    make -f nish/http-server/.Makefile build
    make -f nish/http-server/.Makefile test
+   make -f nish/http-server/.Makefile unbuild
    ```
 
    The generated `test` target runs `bundle exec ruby .spec/run.rb`. To run
    it against a local server instead, use the command in
    [Running upstream's spec suite](#running-upstreams-spec-suite).
+   `unbuild` stops and removes the container. `CONTRIBUTING.md` also asks for
+   a target in `Makefile` and `neph.yaml` and an entry in `benchmarker.cr`;
+   at the pinned commit there is no `neph.yaml` or `benchmarker.cr`, and the
+   root `Makefile` has only a `clean` target, so step 3's generated files are
+   all there is to add.
 5. Open the pull request against `develop`, with the title and body below.
 
 The title:

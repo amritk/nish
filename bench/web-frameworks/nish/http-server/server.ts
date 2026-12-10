@@ -45,7 +45,11 @@ const BACKLOG: i32 = 4096
 const SIGNAL_ID: i32 = 0
 /** The connections one worker serves at once, unless the command line asks for another number. */
 const SLOTS: i32 = 1024
-/** The largest request body: the 256 KiB load upload and its framing, four times over. */
+/**
+ * The largest request body, 1 MiB: `HttpServerLimits`' own default, set here
+ * so the entry does not move with it. The 256 KiB load upload and its framing
+ * fit four times over.
+ */
 const MAX_BODY: i32 = 1048576
 /** The items a deserialization body's `items` array holds. */
 const ITEMS: i32 = 100
@@ -148,14 +152,17 @@ const contentType = (r: HttpServerRequest): MediaType | null => {
 }
 
 /**
- * Whether `r`'s `Content-Type` names `multipart/form-data` before its first
- * `;`, so a value whose parameters do not parse (`boundary=`) is a malformed
- * upload, 400, rather than another media type, 415.
+ * The media type `r`'s `Content-Type` names before its first `;`, or null
+ * when it has none or that much does not parse. A route reads it only when
+ * the whole value does not parse: a value that names the route's type but
+ * whose parameters are malformed (`boundary=`, `application/json;`) is a
+ * malformed request, 400, rather than another media type, 415, on both body
+ * routes alike.
  */
-const formDataNamed = (r: HttpServerRequest): boolean => {
+const namedType = (r: HttpServerRequest): MediaType | null => {
   const i: i32 = r.header("content-type")
   if (i === HANDLER_ABSENT) {
-    return false
+    return null
   }
   const from: i32 = r.valueStart(i)
   let to: i32 = from
@@ -163,9 +170,12 @@ const formDataNamed = (r: HttpServerRequest): boolean => {
   while (to < end && to < toI32(r.head.length) && toI32(r.head[to]) !== 59) {
     to += 1
   }
-  const m: MediaType | null = mediaTypeParse(r.head, from, to)
-  return m !== null && m.type === "multipart" && m.subtype === "form-data"
+  return mediaTypeParse(r.head, from, to)
 }
+
+/** Whether `m` is `multipart/form-data`. */
+const formData = (m: MediaType | null): boolean =>
+  m !== null && m.type === "multipart" && m.subtype === "form-data"
 
 /** One worker's server and the buffers its routes reuse. */
 export class EntryServer {
@@ -305,14 +315,20 @@ export class EntryServer {
   }
 
   /**
-   * `POST /deserialization`: 415 for a missing or non-JSON media type, then
+   * `POST /deserialization`: 415 for a missing or non-JSON media type (400
+   * for a JSON one whose parameters do not parse), then
    * 400 for any query or a body that is not an object whose `items` holds 100
    * objects, each with an integral `id` from 0 to 1000000; else
    * `{"count":100,"checksum":...}`, the ids' sum.
    */
   deserialization(r: HttpServerRequest): void {
     const m: MediaType | null = contentType(r)
-    if (m === null || !entryJsonType(m)) {
+    if (m === null) {
+      const named: MediaType | null = namedType(r)
+      this.h.empty(r, named !== null && entryJsonType(named) ? 400 : 415)
+      return
+    }
+    if (!entryJsonType(m)) {
       this.h.empty(r, 415)
       return
     }
@@ -375,8 +391,8 @@ export class EntryServer {
    */
   upload(r: HttpServerRequest): void {
     const m: MediaType | null = contentType(r)
-    if (m === null || m.type !== "multipart" || m.subtype !== "form-data") {
-      this.h.empty(r, m === null && formDataNamed(r) ? 400 : 415)
+    if (m === null || !formData(m)) {
+      this.h.empty(r, m === null && formData(namedType(r)) ? 400 : 415)
       return
     }
     const boundary: string | null = mediaTypeParam(m, "boundary")

@@ -2,34 +2,33 @@
 // scenario's v2 rules, over loopback. The test runs itself as `serve`,
 // `entryMain` with one worker on a port the kernel picks, and the driver is a
 // plain client of the server. Every request but the split ones goes over one
-// keep-alive connection, so a refusal that dropped the connection or left a
+// keep-alive connection (a target a parser may refuse goes alone on its
+// own), so a refusal that dropped the connection or left a
 // body unread fails every check after it:
 //
 //   1. GET / answers 200 with no body; another path 404 and another method
 //      405.
-//   2. GET /user/{id} answers `{"id":...}` for eight ASCII digits, also
-//      percent-encoded and with a query beside them; seven digits, nine
-//      digits, a letter and a bad escape answer 400.
+//   2. GET /user/{id} answers `{"id":...}` for routing.feature's accepted
+//      paths, eight ASCII digits also percent-encoded, with a query beside
+//      them that cannot replace the id, and for successive ids; each of its
+//      refused paths answers 400.
 //   3. POST /user answers 200 with no body, with a `Content-Length` body and
 //      a chunked one.
 //   4. GET /serialization?seed=... answers 100 `{"seed":...}` objects for
-//      eight lowercase letters, also with the name and value
-//      percent-encoded; no query, an empty or a capital or a `+` value, seven
-//      letters, a second pair, a trailing `&`, another name and a bad escape
-//      answer 400.
+//      serialization.feature's accepted queries and for successive seeds;
+//      each of its refused queries, and their siblings, answers 400.
 //   5. POST /deserialization answers `{"count":100,"checksum":...}`, the ids'
-//      sum, for a JSON body sent with `Content-Length`, chunked, with a
-//      charset, under `+json`, with an id written 2.0; a missing or non-JSON
-//      media type answers 415, and a query, 99 items, a fractional,
-//      negative, too large or string id, an item that is not an object, a
-//      root that is not an object and a malformed body 400.
+//      sum, for each of deserialization.feature's accepted media types; each
+//      refused one answers 415 under a whole, a truncated and an empty body;
+//      each refused body and query answers 400, and the connection recovers
+//      to answer each body its own. Every body goes both with
+//      `Content-Length` and chunked.
 //   6. POST /upload answers the file's first and last bytes and SHA-256 for
-//      one `file` part with a filename, beside text fields and unselected
-//      inputs, and nulls for an empty file; a 256 KiB file, chunked and
-//      written in pieces, hashes to the bytes sent; a media type that is not
-//      `multipart/form-data` answers 415, and a missing, empty or quoted
-//      empty boundary, no file, a file under another name, a `file` text
-//      field, two files, an empty body and each malformed framing 400.
+//      upload.feature's contents and boundaries, beside text fields and
+//      unselected inputs, and nulls for an empty file; a 256 KiB file hashes
+//      to the bytes sent; each refused media type answers 415, each refused
+//      form 400, and the connection recovers to describe each file as its
+//      own. Every body goes both with `Content-Length` and chunked.
 //   7. A request split inside its request line, after its head and inside a
 //      chunked body is answered as one.
 //   8. SIGTERM stops the server, which has answered every request and exits
@@ -158,10 +157,13 @@ class Conn {
   ended: boolean = false;
   buf: u8[];
   ready: i32[];
-  /** The requests `ask` sent. */
+  /** The server's port. */
+  port: i32;
+  /** The requests the driver sent: on this connection by `ask`, and on one of its own by `split`. */
   asked: i32 = 0;
 
   constructor(port: i32) {
+    this.port = port;
     this.got = [];
     this.buf = new Array<u8>(65536);
     this.ready = new Array<i32>(2);
@@ -308,11 +310,10 @@ const post = (target: string, type: string, body: u8[]): u8[] => {
   return join(ascii(`POST ${target} HTTP/1.1\r\nHost: entry\r\n${typed}Content-Length: ${body.length}\r\n\r\n`), body);
 };
 
-/** A POST of `body` to `target` under `type`, chunked in pieces of `size` bytes, the last one shorter. */
+/** A POST of `body` to `target` under `type` unless it is empty, chunked in pieces of `size` bytes, the last one shorter. */
 const chunked = (target: string, type: string, body: u8[], size: i32): u8[] => {
-  const out: u8[] = ascii(
-    `POST ${target} HTTP/1.1\r\nHost: entry\r\nContent-Type: ${type}\r\nTransfer-Encoding: chunked\r\n\r\n`
-  );
+  const typed: string = type.length > 0 ? `Content-Type: ${type}\r\n` : "";
+  const out: u8[] = ascii(`POST ${target} HTTP/1.1\r\nHost: entry\r\n${typed}Transfer-Encoding: chunked\r\n\r\n`);
   for (let at: i32 = 0; at < toI32(body.length); at = at + size) {
     const len: i32 = at + size < toI32(body.length) ? size : toI32(body.length) - at;
     for (const x of http1Chunk(body, at, len)) {
@@ -325,9 +326,18 @@ const chunked = (target: string, type: string, body: u8[], size: i32): u8[] => {
   return out;
 };
 
-/** `request`, written in pieces cut at each of `cuts`, with a pause after each, on a connection of its own. */
-const split = (port: i32, request: u8[], cuts: i32[]): Response => {
-  const c = new Conn(port);
+/**
+ * `request`, written in pieces cut at each of `cuts`, with a pause after each,
+ * on a connection of its own; `main` counts it. With no cuts it is one request
+ * alone, for a target that may cost the server its connection.
+ *
+ * The 30 ms pause is all that keeps the pieces apart: on a loaded machine the
+ * kernel can still hand the server two pieces in one read, and the case then
+ * proves less without failing.
+ */
+const split = (main: Conn, request: u8[], cuts: i32[]): Response => {
+  main.asked = main.asked + 1;
+  const c = new Conn(main.port);
   let from: i32 = 0;
   for (const cut of cuts) {
     c.send(request.slice(from, cut));
@@ -339,6 +349,13 @@ const split = (port: i32, request: u8[], cuts: i32[]): Response => {
   c.close();
   return r;
 };
+
+/** A POST of `body` to `target` under `type`, chunked in 333-byte pieces when `chunk` holds, else with `Content-Length`. */
+const send = (chunk: boolean, target: string, type: string, body: u8[]): u8[] =>
+  chunk ? chunked(target, type, body, 333) : post(target, type, body);
+
+/** How `send` frames a body, for a check's name. */
+const framing = (chunk: boolean): string => (chunk ? "chunked" : "with Content-Length");
 
 /** `size` bytes that repeat only every 251, so a dropped or doubled run shows. */
 const pattern = (size: i32): u8[] => {
@@ -372,12 +389,50 @@ const items = (count: i32, last: string = ""): u8[] => {
 /** The answer to `items(100)`: the ids 0, 7, .. 693 sum to 34650. */
 const ITEMS_ANSWER: string = '{"count":100,"checksum":34650}';
 
+/** A deserialization body of 100 items as `items` writes them, except item `at`, written `item` whole. */
+const itemsWith = (at: i32, item: string): u8[] => {
+  let out: string = '{"items":[';
+  for (let k: i32 = 0; k < 100; k++) {
+    out = out + (k > 0 ? "," : "") + (k === at ? item : `{"id":${7 * k},"name":"item ${k}"}`);
+  }
+  return ascii(out + "]}");
+};
+
+/** The serialization answer for `seed`: 100 objects holding it. */
+const seeded = (seed: string): string => {
+  let out: string = "[";
+  for (let k: i32 = 0; k < 100; k++) {
+    out = out + (k > 0 ? "," : "") + `{"seed":"${seed}"}`;
+  }
+  return out + "]";
+};
+
+/** Checks that `r` is typed `application/json`, with or without a charset, and carries no `Content-Encoding`. */
+const jsonTyped = (t: Suite, what: string, r: Response): void => {
+  const type: string = r.field("Content-Type");
+  t.ok(`${what} is typed application/json`, type === "application/json" || type.startsWith("application/json;"));
+  t.eqStr(`${what} has no Content-Encoding`, r.field("Content-Encoding"), "");
+};
+
 /** A form part named `name`, with `filename` when it is not "-", holding `body`, opened by boundary `b`. */
 const part = (b: string, name: string, filename: string, body: string): string => {
   const file: string = filename !== "-" ? `; filename="${filename}"` : "";
   const typed: string = filename !== "-" ? "Content-Type: application/octet-stream\r\n" : "";
   return `--${b}\r\nContent-Disposition: form-data; name="${name}"${file}\r\n${typed}\r\n${body}\r\n`;
 };
+
+/** A form of one `file` part holding `data`, under boundary `b`, closed by its last delimiter. */
+const fileForm = (b: string, data: u8[]): u8[] =>
+  join(
+    join(ascii(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="f.bin"\r\nContent-Type: application/octet-stream\r\n\r\n`), data),
+    ascii(`\r\n--${b}--\r\n`)
+  );
+
+/** The upload route's answer for `data`. */
+const uploadedOf = (data: u8[]): string =>
+  data.length === 0
+    ? uploaded("null", "null", EMPTY_SHA256)
+    : uploaded(`${data[0]}`, `${data[toI32(data.length) - 1]}`, hex(sha256(data)));
 
 /** A POST /upload of the form `parts` under boundary B, closed by its last delimiter. */
 const form = (parts: string): u8[] =>
@@ -500,14 +555,43 @@ export const main = (): i32 => {
   const user: Response = c.ask(get("/user/00000042"));
   t.eqI32("GET /user/00000042 answers 200", user.status, toI32(200));
   t.eqStr("with the id as a string", user.text(), '{"id":"00000042"}');
-  t.eqStr("as application/json", user.field("Content-Type"), "application/json");
-  t.eqStr("percent-encoded digits are decoded", c.ask(get("/user/%30%30%30%30%30%30%34%32")).text(), '{"id":"00000042"}');
+  jsonTyped(t, "the user", user);
+  // routing.feature's accepted paths, then its successive ids on one connection.
+  const ids: string[] = ["00000000", "12345678", "99999999", "%30%30%30%30%30%30%34%32", "000000%34%32"];
+  const idAnswers: string[] = ["00000000", "12345678", "99999999", "00000042", "00000042"];
+  for (let k: i32 = 0; k < toI32(ids.length); k++) {
+    t.eqStr(`GET /user/${ids[k]} answers its id`, c.ask(get(`/user/${ids[k]}`)).text(), `{"id":"${idAnswers[k]}"}`);
+  }
+  for (const id of ["00000042", "99999999", "00000000", "00000042"]) {
+    t.eqStr(`the next request for ${id} answers it`, c.ask(get(`/user/${id}`)).text(), `{"id":"${id}"}`);
+  }
   t.eqStr("a query beside the id is ignored", c.ask(get("/user/12345678?x=1")).text(), '{"id":"12345678"}');
-  t.eqI32("seven digits answer 400", c.ask(get("/user/0000042")).status, toI32(400));
-  t.eqI32("nine digits answer 400", c.ask(get("/user/000000042")).status, toI32(400));
-  t.eqI32("a letter answers 400", c.ask(get("/user/0000004a")).status, toI32(400));
-  t.eqI32("an encoded letter answers 400", c.ask(get("/user/0000004%61")).status, toI32(400));
-  t.eqI32("a bad escape answers 400", c.ask(get("/user/0000004%g2")).status, toI32(400));
+  t.eqStr("a query id cannot replace the path's", c.ask(get("/user/00000042?id=99999999")).text(), '{"id":"00000042"}');
+  t.eqStr("nor a query id[]", split(c, get("/user/00000042?id[]=99999999"), []).text(), '{"id":"00000042"}');
+  // routing.feature's refused ids (400 or 404 there), and their siblings.
+  const badIds: string[] = [
+    "0",
+    "0000042",
+    "000000042",
+    "abcdefgh",
+    "1234abcd",
+    "0000004a",
+    "0000004%61",
+    "0000004%g2",
+    "12345.67",
+    "-1234567",
+    "+1234567",
+    "1234567%20",
+    "1234567%0A",
+    "12345678%0A",
+    "%0A12345678",
+    "1234567%C3%A9",
+    "%D9%A0%D9%A1%D9%A2%D9%A3%D9%A4%D9%A5%D9%A6%D9%A7",
+    "invalid?id=00000042",
+  ];
+  for (const id of badIds) {
+    t.eqI32(`GET /user/${id} answers 400`, c.ask(get(`/user/${id}`)).status, toI32(400));
+  }
 
   // --- 3. POST /user ---------------------------------------------------------------------------
   const created: Response = c.ask(post("/user", "application/json", ascii('{"name":"n"}')));
@@ -516,81 +600,217 @@ export const main = (): i32 => {
   t.eqI32("a chunked POST /user answers 200", c.ask(chunked("/user", "application/json", ascii('{"name":"n"}'), 5)).status, toI32(200));
 
   // --- 4. GET /serialization -------------------------------------------------------------------
-  let seeds: string = "[";
-  for (let k: i32 = 0; k < 100; k++) {
-    seeds = seeds + (k > 0 ? "," : "") + '{"seed":"abcdefgh"}';
-  }
-  seeds = seeds + "]";
   const serial: Response = c.ask(get("/serialization?seed=abcdefgh"));
   t.eqI32("GET /serialization?seed=abcdefgh answers 200", serial.status, toI32(200));
-  t.eqStr("with 100 objects holding the seed", serial.text(), seeds);
-  t.eqStr("as application/json", serial.field("Content-Type"), "application/json");
-  t.eqStr("a percent-encoded name and value are decoded", c.ask(get("/serialization?%73eed=abc%64efgh")).text(), seeds);
-  t.eqI32("no query answers 400", c.ask(get("/serialization")).status, toI32(400));
-  t.eqI32("an empty query answers 400", c.ask(get("/serialization?")).status, toI32(400));
-  t.eqI32("an empty seed answers 400", c.ask(get("/serialization?seed=")).status, toI32(400));
-  t.eqI32("a seed with no = answers 400", c.ask(get("/serialization?seed")).status, toI32(400));
-  t.eqI32("capitals answer 400", c.ask(get("/serialization?seed=ABCDEFGH")).status, toI32(400));
-  t.eqI32("a + (a space) answers 400", c.ask(get("/serialization?seed=abcd+fgh")).status, toI32(400));
-  t.eqI32("seven letters answer 400", c.ask(get("/serialization?seed=abcdefg")).status, toI32(400));
-  t.eqI32("nine letters answer 400", c.ask(get("/serialization?seed=abcdefghi")).status, toI32(400));
-  t.eqI32("a second pair answers 400", c.ask(get("/serialization?seed=abcdefgh&x=1")).status, toI32(400));
-  t.eqI32("a repeated seed answers 400", c.ask(get("/serialization?seed=abcdefgh&seed=abcdefgh")).status, toI32(400));
-  t.eqI32("a trailing & answers 400", c.ask(get("/serialization?seed=abcdefgh&")).status, toI32(400));
-  t.eqI32("another name answers 400", c.ask(get("/serialization?seeds=abcdefgh")).status, toI32(400));
-  t.eqI32("a bad escape answers 400", c.ask(get("/serialization?seed=abcdefg%zz")).status, toI32(400));
+  t.eqStr("with 100 objects holding the seed", serial.text(), seeded("abcdefgh"));
+  jsonTyped(t, "the serialization", serial);
+  // serialization.feature's accepted queries, then its successive seeds on one connection.
+  const queries: string[] = ["seed=aaaaaaaa", "seed=zzzzzzzz", "seed=azbycxdw", "%73eed=abcdefgh", "seed=%61%62%63%64%65%66%67%68", "%73eed=abc%64efgh"];
+  const queried: string[] = ["aaaaaaaa", "zzzzzzzz", "azbycxdw", "abcdefgh", "abcdefgh", "abcdefgh"];
+  for (let k: i32 = 0; k < toI32(queries.length); k++) {
+    t.eqStr(`?${queries[k]} answers its seed`, c.ask(get(`/serialization?${queries[k]}`)).text(), seeded(queried[k]));
+  }
+  for (const seed of ["abcdefgh", "zzzzzzzz", "abcdefgh"]) {
+    t.eqStr(`the next request for ${seed} answers it`, c.ask(get(`/serialization?seed=${seed}`)).text(), seeded(seed));
+  }
+  // serialization.feature's refused queries, and their siblings; the ones
+  // with a raw `[` go alone, since a parser may refuse the target and close.
+  const badQueries: string[] = [
+    "",
+    "?",
+    "?seed",
+    "?seed=",
+    "?seed=abcdefg",
+    "?seed=abcdefghi",
+    "?seed=12345678",
+    "?seed=abcdefg1",
+    "?seed=ABCDEFGH",
+    "?seed=abcd-fgh",
+    "?seed=abcd+fgh",
+    "?seed=abcd%C3%A9fgh",
+    "?seed=abcdefgh%0A",
+    "?seed=%0Aabcdefgh",
+    "?seed=abcdefg%zz",
+    "?seed%5B%5D=abcdefgh",
+    "?Seed=abcdefgh",
+    "?seeds=abcdefgh",
+    "?seed=abcdefgh&seed=zzzzzzzz",
+    "?seed=abcdefgh&seed=abcdefgh",
+    "?seed=abcdefgh&%73eed=zzzzzzzz",
+    "?%73eed=abcdefgh&seed=zzzzzzzz",
+    "?seed=abcdefgh&%73eed=abcdefgh",
+    "?seed=abcdefgh&count=100",
+    "?seed=abcdefgh&other=",
+    "?seed=abcdefgh&x=1",
+    "?seed=abcdefgh&",
+    "?&seed=abcdefgh",
+  ];
+  for (const q of badQueries) {
+    t.eqI32(`GET /serialization${q} answers 400`, c.ask(get(`/serialization${q}`)).status, toI32(400));
+  }
+  for (const q of ["?seed[]=abcdefgh", "?seed[value]=abcdefgh", "?seed=abcdefgh&seed[]=zzzzzzzz"]) {
+    t.eqI32(`GET /serialization${q} answers 400`, split(c, get(`/serialization${q}`), []).status, toI32(400));
+  }
 
   // --- 5. POST /deserialization ----------------------------------------------------------------
   const body: u8[] = items(100);
   const des: Response = c.ask(post("/deserialization", "application/json", body));
   t.eqI32("POST /deserialization answers 200", des.status, toI32(200));
   t.eqStr("with the count and the ids' sum", des.text(), ITEMS_ANSWER);
-  t.eqStr("as application/json", des.field("Content-Type"), "application/json");
-  t.eqStr("a chunked body is read whole", c.ask(chunked("/deserialization", "application/json", body, 333)).text(), ITEMS_ANSWER);
-  t.eqStr(
-    "a charset parameter is accepted",
-    c.ask(post("/deserialization", "application/json; charset=utf-8", body)).text(),
-    ITEMS_ANSWER
-  );
-  t.eqStr("a +json type is accepted", c.ask(post("/deserialization", "application/vnd.bench+json", body)).text(), ITEMS_ANSWER);
+  jsonTyped(t, "the deserialization", des);
   t.eqStr(
     "an id written 693.0 is integral",
     c.ask(post("/deserialization", "application/json", items(100, "693.0"))).text(),
     ITEMS_ANSWER
   );
-  t.eqI32("text/plain answers 415", c.ask(post("/deserialization", "text/plain", body)).status, toI32(415));
-  t.eqI32("no media type answers 415", c.ask(post("/deserialization", "", body)).status, toI32(415));
-  t.eqI32("a bare +json answers 415", c.ask(post("/deserialization", "application/+json", body)).status, toI32(415));
-  t.eqI32("a query answers 400", c.ask(post("/deserialization?x=1", "application/json", body)).status, toI32(400));
-  t.eqI32("99 items answer 400", c.ask(post("/deserialization", "application/json", items(99))).status, toI32(400));
-  t.eqI32("101 items answer 400", c.ask(post("/deserialization", "application/json", items(101))).status, toI32(400));
-  t.eqI32("a fractional id answers 400", c.ask(post("/deserialization", "application/json", items(100, "1.5"))).status, toI32(400));
-  t.eqI32("a negative id answers 400", c.ask(post("/deserialization", "application/json", items(100, "-1"))).status, toI32(400));
+  t.eqStr("and one written 6.93e2", c.ask(post("/deserialization", "application/json", items(100, "6.93e2"))).text(), ITEMS_ANSWER);
   t.eqStr(
     "an id of 1000000 is in range",
     c.ask(post("/deserialization", "application/json", items(100, "1000000"))).text(),
     '{"count":100,"checksum":1033957}'
   );
-  t.eqI32("an id past 1000000 answers 400", c.ask(post("/deserialization", "application/json", items(100, "1000001"))).status, toI32(400));
-  t.eqI32("a string id answers 400", c.ask(post("/deserialization", "application/json", items(100, '"7"'))).status, toI32(400));
-  let notObject: string = '{"items":[';
+  // deserialization.feature's accepted media types, each with both framings.
+  const jsonTypes: string[] = [
+    "application/json",
+    "application/json; charset=utf-8",
+    "application/problem+json",
+    "application/vnd.api+json",
+    "application/vnd.benchmark+json; charset=utf-8",
+    "text/x-json",
+    "application/jsonrequest",
+  ];
+  // Its refused ones, each 415 before the body is parsed: under a whole, a
+  // truncated and an empty body alike.
+  const otherTypes: string[] = [
+    "",
+    "text/plain",
+    "application/xml",
+    "application/x-www-form-urlencoded",
+    "application/jsonp",
+    "application/+json",
+    "multipart/form-data; boundary=x",
+  ];
+  const before: u8[][] = [body, ascii("{"), []];
+  const beforeNames: string[] = ["a whole body", "a truncated body", "an empty body"];
+  // Its refused bodies, and their siblings, each 400.
+  let nonObjects: string = '{"items":[';
   for (let k: i32 = 0; k < 100; k++) {
-    notObject = notObject + (k > 0 ? "," : "") + `${k}`;
+    nonObjects = nonObjects + (k > 0 ? "," : "") + `${k}`;
   }
-  t.eqI32(
-    "an item that is not an object answers 400",
-    c.ask(post("/deserialization", "application/json", ascii(notObject + "]}"))).status,
-    toI32(400)
-  );
-  t.eqI32("a root that is not an object answers 400", c.ask(post("/deserialization", "application/json", ascii("[]"))).status, toI32(400));
-  t.eqI32("a malformed body answers 400", c.ask(post("/deserialization", "application/json", body.slice(0, 500))).status, toI32(400));
-  t.eqI32("an empty body answers 400", c.ask(post("/deserialization", "application/json", [])).status, toI32(400));
+  const whole: string = text(body, ZERO, toI32(body.length));
+  const listed: string = whole.substring(9, toI32(whole.length) - 1);
+  const badBodies: u8[][] = [
+    [],
+    ascii(" \r\n\t "),
+    ascii("{"),
+    ascii('{"items":['),
+    body.slice(0, 500),
+    ascii("{}"),
+    ascii("null"),
+    ascii("[]"),
+    ascii("true"),
+    ascii("42"),
+    ascii('"text"'),
+    ascii(`${whole}x`),
+    ascii(`${whole}{}`),
+    ascii("{}{}"),
+    ascii("{items:[]}"),
+    ascii(`${whole.substring(0, toI32(whole.length) - 1)},}`),
+    ascii(`${whole.substring(0, toI32(whole.length) - 2)},]}`),
+    ascii(listed),
+    items(0),
+    items(1),
+    items(99),
+    items(101),
+    items(200),
+    ascii(nonObjects + "]}"),
+  ];
+  const badNames: string[] = [
+    "an empty body",
+    "whitespace",
+    "a truncated object",
+    "a truncated array",
+    "a cut body",
+    "no items",
+    "null",
+    "an array",
+    "true",
+    "a number",
+    "a string",
+    "trailing garbage",
+    "a second object",
+    "two empty objects",
+    "unquoted keys",
+    "a trailing comma in the object",
+    "a trailing comma in the array",
+    "a top-level items array",
+    "0 items",
+    "1 item",
+    "99 items",
+    "101 items",
+    "200 items",
+    "items that are numbers",
+  ];
+  for (const v of ["null", "false", "true", "100", "{}", '"items"']) {
+    badBodies.push(ascii(`{"items":${v}}`));
+    badNames.push(`items ${v}`);
+  }
+  for (const v of ["null", "false", "true", "[]", '"item"', "7", "{}", '{"name":"no id"}']) {
+    badBodies.push(itemsWith(50, v));
+    badNames.push(`item 50 ${v}`);
+  }
+  for (const v of ["null", "false", "true", '"2"', "1.5", "-1", "1000001", "1e300", "[]", "{}"]) {
+    for (const at of [0, 50, 99]) {
+      badBodies.push(itemsWith(at, `{"id":${v},"name":"x"}`));
+      badNames.push(`id ${v} at ${at}`);
+    }
+  }
+  for (const at of [0, 50, 99]) {
+    badBodies.push(itemsWith(at, '{"name":"x"}'));
+    badNames.push(`no id at ${at}`);
+  }
+  for (const chunk of [false, true]) {
+    const how: string = framing(chunk);
+    t.eqStr(`a body ${how} is read whole`, c.ask(send(chunk, "/deserialization", "application/json", body)).text(), ITEMS_ANSWER);
+    for (const type of jsonTypes) {
+      t.eqStr(`${type} ${how} is accepted`, c.ask(send(chunk, "/deserialization", type, body)).text(), ITEMS_ANSWER);
+    }
+    for (const type of otherTypes) {
+      for (let k: i32 = 0; k < toI32(before.length); k++) {
+        const r: Response = c.ask(send(chunk, "/deserialization", type, before[k]));
+        t.eqI32(`${type.length > 0 ? type : "no media type"} with ${beforeNames[k]} ${how} answers 415`, r.status, toI32(415));
+      }
+    }
+    t.eqStr(`application/json; ${how}, no parameters, is accepted`, c.ask(send(chunk, "/deserialization", "application/json;", body)).text(), ITEMS_ANSWER);
+    t.eqI32(
+      `application/json; charset ${how}, a malformed parameter, answers 400`,
+      c.ask(send(chunk, "/deserialization", "application/json; charset", body)).status,
+      toI32(400)
+    );
+    t.eqI32(
+      `text/plain; charset ${how}, a malformed parameter on another type, answers 415`,
+      c.ask(send(chunk, "/deserialization", "text/plain; charset", body)).status,
+      toI32(415)
+    );
+    for (let k: i32 = 0; k < toI32(badBodies.length); k++) {
+      t.eqI32(`${badNames[k]} ${how} answers 400`, c.ask(send(chunk, "/deserialization", "application/json", badBodies[k])).status, toI32(400));
+    }
+    for (const q of ["seed=abcdefgh", "items=100", "other=value", "format=json", "%73eed=abcdefgh", "other=", "other", "x=1"]) {
+      t.eqI32(`a query ${q} ${how} answers 400`, c.ask(send(chunk, `/deserialization?${q}`, "application/json", body)).status, toI32(400));
+    }
+  }
+  t.eqI32("a query items[0][id]=1 answers 400", split(c, post("/deserialization?items[0][id]=1", "application/json", ascii("{}")), []).status, toI32(400));
+  // deserialization.feature's recovery: a refusal, then three answers each its own.
+  t.eqI32("after a refusal", c.ask(post("/deserialization", "application/json", ascii("{}"))).status, toI32(400));
+  t.eqStr("a last id of 999999 answers its sum", c.ask(post("/deserialization", "application/json", items(100, "999999"))).text(), '{"count":100,"checksum":1033956}');
+  t.eqStr("then a last id of 0", c.ask(post("/deserialization", "application/json", items(100, "0"))).text(), '{"count":100,"checksum":33957}');
+  t.eqStr("then a last id of 42", c.ask(post("/deserialization", "application/json", items(100, "42"))).text(), '{"count":100,"checksum":33999}');
 
   // --- 6. POST /upload -------------------------------------------------------------------------
   const one: Response = c.ask(form(part(B, "file", "a.bin", "abc")));
   t.eqI32("POST /upload of one file answers 200", one.status, toI32(200));
   t.eqStr("with its first and last bytes and SHA-256", one.text(), uploaded("97", "99", ABC_SHA256));
-  t.eqStr("as application/json", one.field("Content-Type"), "application/json");
+  jsonTyped(t, "the upload", one);
   t.eqStr(
     "text fields around the file are ignored",
     c.ask(form(part(B, "description", "-", "d") + part(B, "file", "a.bin", "abc") + part(B, "note", "-", "n"))).text(),
@@ -607,68 +827,130 @@ export const main = (): i32 => {
     c.ask(post("/upload", `multipart/form-data; boundary="${B}"`, ascii(`${part(B, "file", "a.bin", "abc")}--${B}--\r\n`))).text(),
     uploaded("97", "99", ABC_SHA256)
   );
+  // upload.feature's file contents and boundaries, each with both framings.
+  const every: u8[] = new Array<u8>(256);
+  for (let k: i32 = 0; k < 256; k++) {
+    every[k] = toU8(k);
+  }
+  const datas: u8[][] = [
+    [toU8(128), toU8(0), toU8(255)],
+    every,
+    [toU8(255), toU8(0)],
+    ascii("\r\nhello\r\n"),
+    ascii(`prefix--${B}-suffix`),
+    ascii(`a\r\n--${B}x b`),
+    ascii(`a\r\n-${B}\r\n`),
+    [toU8(42)],
+  ];
+  const dataNames: string[] = [
+    "the unsigned edge bytes 128 0 255",
+    "every byte value",
+    "first byte 255 and last byte 0",
+    "embedded CR LF",
+    "the boundary inside the data",
+    "CR LF -- and the boundary, then more, inside the data",
+    "CR LF - and the boundary inside the data",
+    "one byte",
+  ];
+  const boundaries: string[] = ["x", "another-boundary", '"quoted:boundary"'];
   const big: u8[] = pattern(262144);
-  const bigForm: u8[] = join(
-    join(ascii(`--${B}\r\nContent-Disposition: form-data; name="file"; filename="big.bin"\r\n\r\n`), big),
-    ascii(`\r\n--${B}--\r\n`)
-  );
-  const bigAnswer: string = uploaded("0", `${(262144 - 1) % 251}`, hex(sha256(big)));
-  t.eqStr("a 256 KiB file hashes to the bytes sent", c.ask(post("/upload", `multipart/form-data; boundary=${B}`, bigForm)).text(), bigAnswer);
-  t.eqStr(
-    "and sent chunked",
-    c.ask(chunked("/upload", `multipart/form-data; boundary=${B}`, bigForm, 16000)).text(),
-    bigAnswer
-  );
-  t.eqI32("multipart/mixed answers 415", c.ask(post("/upload", `multipart/mixed; boundary=${B}`, ascii(`${part(B, "file", "a", "x")}--${B}--\r\n`))).status, toI32(415));
-  t.eqI32("no media type answers 415", c.ask(post("/upload", "", ascii(`${part(B, "file", "a", "x")}--${B}--\r\n`))).status, toI32(415));
-  t.eqI32("no boundary answers 400", c.ask(post("/upload", "multipart/form-data", ascii(`${part(B, "file", "a", "x")}--${B}--\r\n`))).status, toI32(400));
-  t.eqI32("an empty boundary answers 400", c.ask(post("/upload", "multipart/form-data; boundary=", ascii("----\r\n"))).status, toI32(400));
-  t.eqI32('a boundary of "" answers 400', c.ask(post("/upload", 'multipart/form-data; boundary=""', ascii("----\r\n"))).status, toI32(400));
-  t.eqI32("text fields alone answer 400", c.ask(form(part(B, "description", "-", "d"))).status, toI32(400));
-  t.eqI32("a file under another name answers 400", c.ask(form(part(B, "upload", "a.bin", "abc"))).status, toI32(400));
-  t.eqI32("a file field holding text answers 400", c.ask(form(part(B, "file", "-", "text"))).status, toI32(400));
-  t.eqI32("a file then a file text field answers 400", c.ask(form(part(B, "file", "a.bin", "abc") + part(B, "file", "-", "t"))).status, toI32(400));
-  t.eqI32("a file text field then a file answers 400", c.ask(form(part(B, "file", "-", "t") + part(B, "file", "a.bin", "abc"))).status, toI32(400));
-  t.eqI32("two files answer 400", c.ask(form(part(B, "file", "a.bin", "abc") + part(B, "file", "b.bin", "def"))).status, toI32(400));
-  t.eqI32("unselected inputs alone answer 400", c.ask(form(part(B, "file", "", "") + part(B, "file", "", ""))).status, toI32(400));
-  t.eqI32("an empty body answers 400", c.ask(post("/upload", `multipart/form-data; boundary=${B}`, [])).status, toI32(400));
-  t.eqI32("no parts answer 400", c.ask(form("")).status, toI32(400));
-  t.eqI32("a malformed body answers 400", c.ask(post("/upload", `multipart/form-data; boundary=${B}`, ascii("{"))).status, toI32(400));
-  t.eqI32(
-    "an incomplete last delimiter answers 400",
-    c.ask(post("/upload", `multipart/form-data; boundary=${B}`, ascii(`${part(B, "file", "a.bin", "abc")}--${B}`))).status,
-    toI32(400)
-  );
-  t.eqI32(
-    "a mismatched boundary answers 400",
-    c.ask(post("/upload", "multipart/form-data; boundary=Other", ascii(`${part(B, "file", "a.bin", "abc")}--${B}--\r\n`))).status,
-    toI32(400)
-  );
-  t.eqI32(
-    "truncated part headers answer 400",
-    c.ask(post("/upload", `multipart/form-data; boundary=${B}`, ascii(`--${B}\r\nContent-Disposition: form-data; name="file"; filename="a"`))).status,
-    toI32(400)
-  );
-  t.eqI32(
-    "an incomplete trailing part answers 400",
-    c.ask(post("/upload", `multipart/form-data; boundary=${B}`, ascii(`${part(B, "file", "a.bin", "abc")}--${B}\r\nContent-Disposition: form-data; name="x"\r\n\r\nab`))).status,
-    toI32(400)
-  );
+  const bigForm: u8[] = fileForm(B, big);
+  for (const chunk of [false, true]) {
+    const how: string = framing(chunk);
+    for (let k: i32 = 0; k < toI32(datas.length); k++) {
+      const r: Response = c.ask(send(chunk, "/upload", `multipart/form-data; boundary=${B}`, fileForm(B, datas[k])));
+      t.eqStr(`a file of ${dataNames[k]} ${how} is described`, r.text(), uploadedOf(datas[k]));
+    }
+    for (const b of boundaries) {
+      const bare: string = b.startsWith('"') ? b.substring(1, toI32(b.length) - 1) : b;
+      const r: Response = c.ask(send(chunk, "/upload", `multipart/form-data; boundary=${b}`, fileForm(bare, ascii("abc"))));
+      t.eqStr(`boundary ${b} ${how} is read`, r.text(), uploaded("97", "99", ABC_SHA256));
+    }
+    t.eqStr(`a 256 KiB file ${how} hashes to the bytes sent`, c.ask(send(chunk, "/upload", `multipart/form-data; boundary=${B}`, bigForm)).text(), uploadedOf(big));
+    // Its refused media types, each 415 before the body is read.
+    const sents: u8[][] = [fileForm(B, ascii("abc")), ascii("{"), []];
+    for (const type of ["", "application/json", "text/plain", "application/x-www-form-urlencoded", `multipart/mixed; boundary=${B}`, "multipart/form-data-x"]) {
+      for (const sent of sents) {
+        const what: string = sent.length === 0 ? "an empty body" : sent.length === 1 ? "a malformed body" : "a form";
+        t.eqI32(`${type.length > 0 ? type : "no media type"} with ${what} ${how} answers 415`, c.ask(send(chunk, "/upload", type, sent)).status, toI32(415));
+      }
+    }
+    t.eqI32(
+      `text/plain; boundary=${B}; charset ${how}, a malformed parameter on another type, answers 415`,
+      c.ask(send(chunk, "/upload", `text/plain; boundary=${B}; charset`, fileForm(B, ascii("abc")))).status,
+      toI32(415)
+    );
+    // Its refused forms, each 400.
+    const malformed: string[] = [
+      "",
+      "{",
+      `${part(B, "file", "a.bin", "abc")}--${B}`,
+      `--${B}\r\nContent-Disposition: form-data; name="file"; filename="a"`,
+      `${part(B, "file", "a.bin", "abc")}--${B}\r\nContent-Disposition: form-data; name="x"\r\n\r\nab`,
+      `--${B}--\r\n`,
+      `${part(B, "description", "-", "d")}--${B}--\r\n`,
+      `${part(B, "upload", "a.bin", "abc")}--${B}--\r\n`,
+      `${part(B, "file", "-", "text")}--${B}--\r\n`,
+      `${part(B, "file", "a.bin", "abc")}${part(B, "file", "-", "t")}--${B}--\r\n`,
+      `${part(B, "file", "-", "t")}${part(B, "file", "a.bin", "abc")}--${B}--\r\n`,
+      `${part(B, "file", "a.bin", "abc")}${part(B, "file", "b.bin", "def")}--${B}--\r\n`,
+      `${part(B, "file", "e.bin", "")}${part(B, "file", "f.bin", "")}--${B}--\r\n`,
+      `${part(B, "file", "", "")}--${B}--\r\n`,
+      `${part(B, "file", "", "")}${part(B, "file", "", "")}--${B}--\r\n`,
+      `${part(B, "file", "a.bin", "abc")}${part(B, "file", "", "")}${part(B, "file", "b.bin", "def")}--${B}--\r\n`,
+    ];
+    const malformedNames: string[] = [
+      "an empty body",
+      "a malformed body",
+      "an incomplete last delimiter",
+      "truncated part headers",
+      "an incomplete trailing part",
+      "no parts",
+      "text fields alone",
+      "a file under another name",
+      "a file field holding text",
+      "a file then a file text field",
+      "a file text field then a file",
+      "two files",
+      "two empty files",
+      "one unselected input",
+      "two unselected inputs",
+      "two files around an unselected input",
+    ];
+    for (let k: i32 = 0; k < toI32(malformed.length); k++) {
+      const r: Response = c.ask(send(chunk, "/upload", `multipart/form-data; boundary=${B}`, ascii(malformed[k])));
+      t.eqI32(`${malformedNames[k]} ${how} answers 400`, r.status, toI32(400));
+    }
+    const formBody: u8[] = fileForm(B, ascii("abc"));
+    for (const type of ["multipart/form-data", "multipart/form-data; boundary=", 'multipart/form-data; boundary=""', "multipart/form-data; boundary=Other", "multipart/form-data;", `multipart/form-data; boundary=${B}; charset`]) {
+      t.eqI32(`${type} ${how} answers 400`, c.ask(send(chunk, "/upload", type, formBody)).status, toI32(400));
+    }
+    t.eqI32(`a query file=payload.bin ${how} answers 400`, c.ask(send(chunk, "/upload?file=payload.bin", `multipart/form-data; boundary=${B}`, ascii(`${part(B, "description", "-", "d")}--${B}--\r\n`))).status, toI32(400));
+  }
+  // upload.feature's recovery: two refusals, then files each described as its own.
+  const fixture: u8[] = pattern(1000);
+  const changed: u8[] = pattern(1000);
+  changed[500] = toU8(0);
+  t.eqI32("after a malformed upload", c.ask(post("/upload", `multipart/form-data; boundary=${B}`, ascii("{"))).status, toI32(400));
+  t.eqI32("and two files", c.ask(form(part(B, "file", "a.bin", "abc") + part(B, "file", "b.bin", "def"))).status, toI32(400));
+  t.eqStr("a file is described", c.ask(post("/upload", `multipart/form-data; boundary=${B}`, fileForm(B, fixture))).text(), uploadedOf(fixture));
+  t.eqStr("then one with its middle byte changed", c.ask(post("/upload", `multipart/form-data; boundary=${B}`, fileForm(B, changed))).text(), uploadedOf(changed));
+  t.eqStr("then the first again", c.ask(post("/upload", `multipart/form-data; boundary=${B}`, fileForm(B, fixture))).text(), uploadedOf(fixture));
 
   // --- 7. split writes -------------------------------------------------------------------------
-  t.eqStr("a request split inside its request line is answered as one", split(port, get("/user/00000042"), [6, 12]).text(), '{"id":"00000042"}');
+  t.eqStr("a request split inside its request line is answered as one", split(c, get("/user/00000042"), [6, 12]).text(), '{"id":"00000042"}');
   const posted: u8[] = post("/deserialization", "application/json", body);
   const headLen: i32 = toI32(posted.length) - toI32(body.length);
-  t.eqStr("a body sent after its head is answered as one", split(port, posted, [headLen, headLen + 1000]).text(), ITEMS_ANSWER);
+  t.eqStr("a body sent after its head is answered as one", split(c, posted, [headLen, headLen + 1000]).text(), ITEMS_ANSWER);
   const chunks: u8[] = chunked("/deserialization", "application/json", body, 700);
-  t.eqStr("a chunked body split inside its chunks is answered as one", split(port, chunks, [150, 160, 1000, 2500]).text(), ITEMS_ANSWER);
+  t.eqStr("a chunked body split inside its chunks is answered as one", split(c, chunks, [150, 160, 1000, 2500]).text(), ITEMS_ANSWER);
 
   // --- 8. SIGTERM ------------------------------------------------------------------------------
   c.close();
   kill(server, 15);
   const done: string[] = message(fd, udp, 5000);
   t.ok("SIGTERM stops the server", done.length === 2 && done[0] === "done");
-  t.eqI32("which answered every request", done.length === 2 ? parseInt(done[1]) : toI32(-1), c.asked + 3);
+  t.eqI32("which answered every request", done.length === 2 ? parseInt(done[1]) : toI32(-1), c.asked);
   t.eqI32("and it exits 0", exitStatus(server, 5000), ZERO);
   netClose(fd);
   netClose(udp);

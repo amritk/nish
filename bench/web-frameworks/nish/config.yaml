@@ -20,5 +20,5 @@ framework:
 # the release's own tag (it checks the download's SHA-256 before unpacking).
 bootstrap:
   - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl clang-18 lld-18 llvm-18
-  - curl -fsSL https://raw.githubusercontent.com/amritk/nish/v0.61.0/install.sh | NISH_INSTALL=/opt/nish sh -s -- 0.61.0
+  - bash -o pipefail -c 'curl -fsSL https://raw.githubusercontent.com/amritk/nish/v0.61.0/install.sh | NISH_INSTALL=/opt/nish sh -s -- 0.61.0'
   - cd /opt/web && CC=clang-18 PATH=/opt/nish/bin:/usr/lib/llvm-18/bin:$PATH nish --allow-panics main.ts --link entry --profile speed
