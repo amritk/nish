@@ -147,6 +147,26 @@ const contentType = (r: HttpServerRequest): MediaType | null => {
   return mediaTypeParse(r.head, r.valueStart(i), r.valueEnd(i))
 }
 
+/**
+ * Whether `r`'s `Content-Type` names `multipart/form-data` before its first
+ * `;`, so a value whose parameters do not parse (`boundary=`) is a malformed
+ * upload, 400, rather than another media type, 415.
+ */
+const formDataNamed = (r: HttpServerRequest): boolean => {
+  const i: i32 = r.header("content-type")
+  if (i === HANDLER_ABSENT) {
+    return false
+  }
+  const from: i32 = r.valueStart(i)
+  let to: i32 = from
+  const end: i32 = r.valueEnd(i)
+  while (to < end && to < toI32(r.head.length) && toI32(r.head[to]) !== 59) {
+    to += 1
+  }
+  const m: MediaType | null = mediaTypeParse(r.head, from, to)
+  return m !== null && m.type === "multipart" && m.subtype === "form-data"
+}
+
 /** One worker's server and the buffers its routes reuse. */
 export class EntryServer {
   /** The server. */
@@ -348,7 +368,7 @@ export class EntryServer {
 
   /**
    * `POST /upload`: 415 unless the media type is `multipart/form-data`, 400
-   * for a missing or empty boundary, a malformed body, or anything but
+   * for parameters that do not parse, a missing or empty boundary, a malformed body, or anything but
    * exactly one part named `file` with a filename (an empty filename is an
    * unselected input and ignored, and a `file` part with none is a text field
    * and refused); else the file's first and last bytes and its SHA-256.
@@ -356,7 +376,7 @@ export class EntryServer {
   upload(r: HttpServerRequest): void {
     const m: MediaType | null = contentType(r)
     if (m === null || m.type !== "multipart" || m.subtype !== "form-data") {
-      this.h.empty(r, 415)
+      this.h.empty(r, m === null && formDataNamed(r) ? 400 : 415)
       return
     }
     const boundary: string | null = mediaTypeParam(m, "boundary")

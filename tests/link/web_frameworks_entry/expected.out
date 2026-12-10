@@ -1,0 +1,92 @@
+PASS  the entry starts and listens
+PASS  GET / answers 200
+PASS  with no body
+PASS  another path answers 404
+PASS  another method answers 405
+PASS  GET /user/00000042 answers 200
+PASS  with the id as a string
+PASS  as application/json
+PASS  percent-encoded digits are decoded
+PASS  a query beside the id is ignored
+PASS  seven digits answer 400
+PASS  nine digits answer 400
+PASS  a letter answers 400
+PASS  an encoded letter answers 400
+PASS  a bad escape answers 400
+PASS  POST /user answers 200
+PASS  with no body
+PASS  a chunked POST /user answers 200
+PASS  GET /serialization?seed=abcdefgh answers 200
+PASS  with 100 objects holding the seed
+PASS  as application/json
+PASS  a percent-encoded name and value are decoded
+PASS  no query answers 400
+PASS  an empty query answers 400
+PASS  an empty seed answers 400
+PASS  a seed with no = answers 400
+PASS  capitals answer 400
+PASS  a + (a space) answers 400
+PASS  seven letters answer 400
+PASS  nine letters answer 400
+PASS  a second pair answers 400
+PASS  a repeated seed answers 400
+PASS  a trailing & answers 400
+PASS  another name answers 400
+PASS  a bad escape answers 400
+PASS  POST /deserialization answers 200
+PASS  with the count and the ids' sum
+PASS  as application/json
+PASS  a chunked body is read whole
+PASS  a charset parameter is accepted
+PASS  a +json type is accepted
+PASS  an id written 693.0 is integral
+PASS  text/plain answers 415
+PASS  no media type answers 415
+PASS  a bare +json answers 415
+PASS  a query answers 400
+PASS  99 items answer 400
+PASS  101 items answer 400
+PASS  a fractional id answers 400
+PASS  a negative id answers 400
+PASS  an id of 1000000 is in range
+PASS  an id past 1000000 answers 400
+PASS  a string id answers 400
+PASS  an item that is not an object answers 400
+PASS  a root that is not an object answers 400
+PASS  a malformed body answers 400
+PASS  an empty body answers 400
+PASS  POST /upload of one file answers 200
+PASS  with its first and last bytes and SHA-256
+PASS  as application/json
+PASS  text fields around the file are ignored
+PASS  unselected inputs, before and after, are ignored
+PASS  an empty file answers nulls
+PASS  a quoted boundary is unquoted
+PASS  a 256 KiB file hashes to the bytes sent
+PASS  and sent chunked
+PASS  multipart/mixed answers 415
+PASS  no media type answers 415
+PASS  no boundary answers 400
+PASS  an empty boundary answers 400
+PASS  a boundary of "" answers 400
+PASS  text fields alone answer 400
+PASS  a file under another name answers 400
+PASS  a file field holding text answers 400
+PASS  a file then a file text field answers 400
+PASS  a file text field then a file answers 400
+PASS  two files answer 400
+PASS  unselected inputs alone answer 400
+PASS  an empty body answers 400
+PASS  no parts answer 400
+PASS  a malformed body answers 400
+PASS  an incomplete last delimiter answers 400
+PASS  a mismatched boundary answers 400
+PASS  truncated part headers answer 400
+PASS  an incomplete trailing part answers 400
+PASS  a request split inside its request line is answered as one
+PASS  a body sent after its head is answered as one
+PASS  a chunked body split inside its chunks is answered as one
+PASS  SIGTERM stops the server
+PASS  which answered every request
+PASS  and it exits 0
+web-frameworks entry: 91 passed, 0 failed, 0 skipped
