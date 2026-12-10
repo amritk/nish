@@ -210,15 +210,19 @@ container of a held-connection profile runs under a memory cap of 96 GiB
 (`scripts/lib/framework.sh:128`, `--memory-swap` equal to `--memory`).
 `connections-1m-tls` runs `connections-1m`'s step ramp
 (`scripts/lib/profiles.sh:106-122`; `scripts/lib/tools/gcannon.sh:52-53`):
-1,024 connections, then 100,000 more a step, stopping at the first step that
-fails and scored on how many were held. The steps are 1,024, 101,024, and so
+1,024 connections, then 100,000 more a step, stopping at the first step whose
+connections fail or whose p99 goes over 1 s (`CONN_RAMP_P99`,
+`scripts/lib/profiles.sh:111-116`), and scored on how many were held. The steps are 1,024, 101,024, and so
 on to 1,000,000.
 
 The entry's idle memory at 64 workers is bounded here, not measured: this
 machine has 4 CPUs and `nish/net/prefork` refuses more workers than CPUs.
-A build with h2c fixed at 16,384 slots, run as one worker with `slots`
-62,500, has a 64-worker worker's slots (62,500 HTTP/1.1, 62,500 TLS, 16,384
-h2c, 16,384 HTTP/2 over TLS), and idled at 88,940–88,988 kB of RSS (3 runs).
+The shipped entry sizes h2c, and HTTP/2 over TLS with it
+(`arenaH2TlsSlots`), from `slots` when it is above 0, so `slots` 62,500 alone
+would give both 62,500. A scratch build that changed only h2c's count to a
+fixed 16,384, which HTTP/2 over TLS then followed, run as one worker with
+`slots` 62,500, has a 64-worker worker's slots under `slots` 0 (62,500
+HTTP/1.1, 62,500 TLS, 16,384 h2c, 16,384 HTTP/2 over TLS), and idled at 88,940–88,988 kB of RSS (3 runs).
 The 4-worker entry idled at 705,012–705,152 kB, within 3 MB of four times the
 one-worker entry's 175,600 kB, so a worker's idle cost scales with its slots,
 not with the worker count. Sixty-four such workers are about 5.43 GiB
