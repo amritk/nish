@@ -12,8 +12,8 @@
 //      paths, eight ASCII digits also percent-encoded, with a query beside
 //      them that cannot replace the id, and for successive ids; each of its
 //      refused paths answers 400.
-//   3. POST /user answers 200 with no body, with a `Content-Length` body and
-//      a chunked one.
+//   3. POST /user answers 200 with no body, with a `Content-Length` body, a
+//      chunked one and an empty one in each framing.
 //   4. GET /serialization?seed=... answers 100 `{"seed":...}` objects for
 //      serialization.feature's accepted queries and for successive seeds;
 //      each of its refused queries, and their siblings, answers 400.
@@ -605,6 +605,13 @@ export const main = (): i32 => {
   t.eqI32("POST /user answers 200", created.status, toI32(200));
   t.eqI32("POST /user has no body", toI32(created.body.length), ZERO);
   t.eqI32("a chunked POST /user answers 200", c.ask(chunked("/user", "application/json", ascii('{"name":"n"}'), 5)).status, toI32(200));
+  // routing.feature's "Method dispatch": POST /user with an empty body, in both framings.
+  const empty: Response = c.ask(post("/user", "", []));
+  t.eqI32("POST /user with an empty body answers 200", empty.status, toI32(200));
+  t.eqI32("with no body", toI32(empty.body.length), ZERO);
+  const emptyChunked: Response = c.ask(chunked("/user", "", [], 5));
+  t.eqI32("a chunked POST /user with an empty body answers 200", emptyChunked.status, toI32(200));
+  t.eqI32("with no body either", toI32(emptyChunked.body.length), ZERO);
 
   // --- 4. GET /serialization -------------------------------------------------------------------
   const serial: Response = c.ask(get("/serialization?seed=abcdefgh"));

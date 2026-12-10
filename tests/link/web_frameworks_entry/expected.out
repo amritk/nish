@@ -40,6 +40,10 @@ PASS  GET /user/invalid?id=00000042 answers 400
 PASS  POST /user answers 200
 PASS  POST /user has no body
 PASS  a chunked POST /user answers 200
+PASS  POST /user with an empty body answers 200
+PASS  with no body
+PASS  a chunked POST /user with an empty body answers 200
+PASS  with no body either
 PASS  GET /serialization?seed=abcdefgh answers 200
 PASS  with 100 objects holding the seed
 PASS  the serialization is typed application/json
@@ -466,4 +470,4 @@ PASS  a chunked body split inside its chunks is answered as one
 PASS  SIGTERM stops the server
 PASS  which answered every request
 PASS  and it exits 0
-web-frameworks entry: 468 passed, 0 failed, 0 skipped
+web-frameworks entry: 472 passed, 0 failed, 0 skipped
