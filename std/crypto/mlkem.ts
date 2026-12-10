@@ -213,16 +213,6 @@ const mlkemMulAcc = (
   bo: i32
 ): void => {
   const gammas: u32[] = tables.gammas
-  if (
-    co < 0 ||
-    co > toI32(acc.length) - 256 ||
-    ao < 0 ||
-    ao > toI32(a.length) - 256 ||
-    bo < 0 ||
-    bo > toI32(b.length) - 256
-  ) {
-    return
-  }
   let pc: i32 = co
   let pa: i32 = ao
   let pb: i32 = bo
@@ -267,7 +257,7 @@ const mlkemSampleNtt = (rho: u8[], i: i32, j: i32, out: u32[]): void => {
   xof.absorb(seed)
   const block: u8[] = new Array<u8>(168)
   let n: i32 = 0
-  while (n < 256 && n < toI32(out.length)) {
+  while (n < toI32(out.length)) {
     xof.squeezeInto(block, 0, 168)
     for (let p: i32 = 0; p < 166 && n < toI32(out.length); p += 3) {
       const b0: u32 = toU32(block[p])
@@ -707,11 +697,11 @@ const mlkemDecapsExposed = (dk: u8[], ct: u8[]): u8[] | null => {
   const ek: u8[] = new Array<u8>(MLKEM768_EK_SIZE)
   mlkemCopy(ek, 0, dk, MLKEM_VEC_BYTES, MLKEM768_EK_SIZE)
   const h: u8[] = sha3_256(ek)
-  const stored: u8[] = new Array<u8>(32)
-  mlkemCopy(stored, 0, dk, MLKEM_VEC_BYTES + MLKEM768_EK_SIZE, 32)
   let diff: u32 = 0
-  for (let i: i32 = 0; i < 32 && i < toI32(h.length); i++) {
-    diff = diff | toU32(h[i] ^ stored[i])
+  let at: i32 = MLKEM_VEC_BYTES + MLKEM768_EK_SIZE // the stored H(ek)
+  for (let i: i32 = 0; i < 32 && i < toI32(h.length) && at < toI32(dk.length); i++) {
+    diff = diff | toU32(h[i] ^ dk[at])
+    at++
   }
   if (diff !== 0) {
     return null
