@@ -244,6 +244,7 @@ import {
 } from "nish/gfx/framebuffer"
 import {
   GFX_PAD_RUMBLE,
+  GFX_PADS,
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
@@ -4193,9 +4194,9 @@ declare function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i3
 
 /** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
 const gfxPlayRumble = (): void => {
-  for (let slot: i32 = 0; slot < toI32(GFX_PAD_RUMBLE.length) / 4; slot++) {
-    const base = slot * 4
-    if (base + 3 < toI32(GFX_PAD_RUMBLE.length) && GFX_PAD_RUMBLE[base] !== 0) {
+  for (let slot: i32 = 0; slot < GFX_PADS; slot++) {
+    const base: i32 = 4 * slot
+    if (base >= 0 && base + 3 < toI32(GFX_PAD_RUMBLE.length) && GFX_PAD_RUMBLE[base] !== 0) {
       GFX_PAD_RUMBLE[base] = 0
       nishgfx_pad_rumble(slot, GFX_PAD_RUMBLE[base + 1], GFX_PAD_RUMBLE[base + 2], GFX_PAD_RUMBLE[base + 3])
     }

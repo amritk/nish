@@ -34,7 +34,7 @@ import { GfxDrag, GfxPinch, GfxStick } from "nish/gfx/touch"
 import { ACTION_RELEASE, EVENT_MOUSE, KEY_CHAR, KEY_SPACE } from "nish/term"
 
 /** Sets pad \`p\`'s axis \`i\` to \`v\`, as a page or a native pad read would. */
-function setAxis(p: GfxPad, i: i32, v: f64): void {
+const setAxis = (p: GfxPad, i: i32, v: f64): void => {
   if (i >= 0 && i < p.axes.length) {
     p.axes[i] = v
   }
@@ -234,7 +234,7 @@ if (pad !== null && pad.axes.length > 1) {
 // A second map over pads set by hand: one pad or any pad, a round dead
 // zone, a trigger, the dead zone's clamp, a pad button, a touch stick, and
 // two keys held at once.
-function near(v: f64, want: f64): boolean {
+const near = (v: f64, want: f64): boolean => {
   return v > want - 0.001 && v < want + 0.001
 }
 const map2 = new GfxActionMap()
