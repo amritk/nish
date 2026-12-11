@@ -66,16 +66,27 @@ const PINNED_LIBC = [
 const FIXED_KEY = "fixed-key.so"
 const CC = process.env.CC || "cc"
 const VALGRIND = "valgrind"
-execFileSync(CC, ["-O2", "-shared", "-fPIC", "-o", path.join(outDir, FIXED_KEY), path.join(root, "bench", "fixed-key.c")])
+execFileSync(CC, [
+  "-O2",
+  "-shared",
+  "-fPIC",
+  "-o",
+  path.join(outDir, FIXED_KEY),
+  path.join(root, "bench", "fixed-key.c"),
+])
 
 /** `program` built by `compiler` into `<outDir>/<name>/`, as `label` and a byte-identical copy beside it. */
 const build = (compiler, program, name, label) => {
   const dir = path.join(outDir, name)
   const app = path.join(dir, "app")
-  execFileSync(compiler.cmd, compileArgv(compiler, [program, "-o", `${dir}/`, "--link", app, "--profile", "speed"]), {
-    cwd: root,
-    stdio: ["ignore", "ignore", "inherit"],
-  })
+  execFileSync(
+    compiler.cmd,
+    compileArgv(compiler, [program, "-o", `${dir}/`, "--link", app, "--profile", "speed"]),
+    {
+      cwd: root,
+      stdio: ["ignore", "ignore", "inherit"],
+    }
+  )
   fs.copyFileSync(path.join(outDir, FIXED_KEY), path.join(dir, FIXED_KEY))
   const copy = path.join(dir, "app-copy")
   fs.copyFileSync(app, copy)
@@ -187,7 +198,9 @@ const countOnce = async (side, route, requests) => {
       if (pending.length < end + 4 + length) {
         return
       }
-      answers.add(`${fields.split("\r\n")[0]}, ${pending.subarray(end + 4, end + 4 + length).toString("latin1")}`)
+      answers.add(
+        `${fields.split("\r\n")[0]}, ${pending.subarray(end + 4, end + 4 + length).toString("latin1")}`
+      )
       pending = pending.subarray(end + 4 + length)
       if (sent < requests) {
         send()
@@ -243,7 +256,8 @@ for (const p of programs) {
     }
   }
   console.log("")
-  const least = (route, requests, label) => Math.min(...table.get(`${p.name}|${route}|${requests}`).get(label))
+  const least = (route, requests, label) =>
+    Math.min(...table.get(`${p.name}|${route}|${requests}`).get(label))
   const pairs = labels.filter((l) => l.includes("steps")).map((l) => [l, l.replace("steps", "none")])
   for (const route of routes) {
     console.log(`answer to \`${route}\`: ${table.get(`${p.name}|${route}|${counts[0]}`).get("answer")}`)
