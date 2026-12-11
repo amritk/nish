@@ -1107,18 +1107,33 @@ const urlHostEnd = (bytes: u8[], h: i32, b: i32): i32 => {
     }
     return close + 1
   }
-  const portAt: i32 = urlFind(bytes, h, b, URL_COLON)
+  // One pass finds the port's `:`, holds each byte before it to the
+  // unreserved set, and notes whether the current label holds a byte no
+  // number has (one outside digits, hex letters and `x`). Only a last label
+  // without one can read as a number, so only then does the label scan run.
   let i: i32 = h
-  while (i >= 0 && i < portAt && i < toI32(bytes.length) && urlIsUnreserved(toI32(bytes[i]))) {
+  let plain: boolean = false
+  while (i >= 0 && i < b && i < toI32(bytes.length)) {
+    const c: i32 = toI32(bytes[i])
+    if (c >= 97 && c <= 122) {
+      if (c > 102 && c !== 120) {
+        plain = true
+      }
+    } else if (c === URL_COLON) {
+      break
+    } else if (c === URL_DOT) {
+      plain = false
+    } else if (!urlIsUnreserved(c)) {
+      return -1
+    } else if (!urlIsDigit(c) && !(c >= 65 && c <= 70) && c !== 88) {
+      plain = true
+    }
     i += 1
   }
-  if (i < portAt) {
+  if (!plain && urlLooksNumeric(bytes, h, i) && !urlIsIpv4(bytes, h, i)) {
     return -1
   }
-  if (urlLooksNumeric(bytes, h, portAt) && !urlIsIpv4(bytes, h, portAt)) {
-    return -1
-  }
-  return portAt
+  return i
 }
 
 /** The port `bytes[a, b)` names, digits up to 65535, or -1 when it is not one. */
