@@ -8,7 +8,7 @@ stages:
     title: WP101 S1 — native-size rendering, a canvas that tracks its device pixels and a sharp upscale
     goal: A gfx program renders at the canvas's device-pixel size on the web and on a HiDPI native window, follows a resize without restarting, can pin its scale to 1, and where it renders below native size upscales by an integer factor with nearest sampling.
     verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node examples/gfx/demos/build.mjs --check
-    status: pending
+    status: done
     related: [2912]
     issue: 2985
     todos:
@@ -35,6 +35,27 @@ stages:
         status: pending
       - id: s1-docs
         content: Update docs/guide/using-nish/gfx-games.md (render size, resize, the divisor option), docs/security/gfx.md for the resize path, docs/reference via scripts/gen-reference.mjs, and the runtime budget row if nish-gfx.c grows — see WP101 S1
+        status: pending
+  - id: s1b-present-lend
+    title: WP101 S1b — present a caller-owned buffer without a copy, through a std-owned host import and a native lend
+    goal: gfxPresentPixels presents a caller-owned buffer up to the window's device-pixel size without copying it into the 960x540 static, natively and on the web, and refuses one a pixel larger; std/ can declare a host import that lends an array window to the page.
+    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/gen-diagnostic-codes.mjs --check && NISH=build/nish bash docs/cookbook/regen.sh --check
+    status: pending
+    todos:
+      - id: s1b-host-import
+        content: Let a std/ module import a std-owned page host module (a nish/page/gfx import with a buffer window, (xs, at, n)) on a wasm32 page build, with its LANGUAGE.md rule, a tests/link negative for each refusal and the guide's host-modules page — see WP101 S1b
+        status: pending
+      - id: s1b-twin
+        content: Add std/gfx/framebuffer.wasm32.ts and the std/gfx.wasm32.ts change so gfxPresentPixels on a page lends the caller's array window to page-gfx.mjs, which writeTextures straight from memory.buffer at that window — see WP101 S1b
+        status: pending
+      - id: s1b-native
+        content: Natively, lend the caller's array to nish-gfx.c for the frame's wgpuQueueWriteTexture upload instead of copying it into GFX_FRAMEBUFFER, and make side() refuse a side past the window instead of clamping to 960x540 — see WP101 S1b
+        status: pending
+      - id: s1b-checks
+        content: Add the checks R4-B2 named — a caller-owned buffer at the window's device-pixel size past 960x540 presents and reads back natively and in Chromium, and one a pixel larger is refused on both — each failing with its guard removed — see WP101 S1b
+        status: pending
+      - id: s1b-docs
+        content: Document the caller-owned contract in docs/guide/using-nish/gfx-games.md, the window-size bound row in docs/security/gfx.md citing the refusal check, the runtime budget row if nish-gfx.c grows, and regenerate docs/reference — see WP101 S1b
         status: pending
   - id: s2-input
     title: WP101 S2 — game input in std, exact wheel scroll, touch sticks and gestures, an action map and rumble
@@ -328,6 +349,20 @@ Plus a `web.js` browser check that a page at `deviceScaleFactor` 2 renders at tw
 
 The window-size bound is page-controlled (a resize sets it), so it gets a row in `docs/security/gfx.md` citing the `native-size.js` check that a buffer one pixel past the window is refused.
 
+## WP101 S1b — present a caller-owned buffer without a copy, through a std-owned host import and a native lend
+
+**Added by the owner's decision on #2985 (2026-12-11):** S1 merged without its `s1-framebuffer` todo, and this stage builds it. S1's worker found that nothing in S1's files can reach the caller's array after `gfxPresentPixels` returns: a lent array may not be stored (NL2677), module storage has a compile-time length (NL2676), a page build refuses a `declare function` (NL2666), and only a `--host` user file may be a host module. The way through is compiler support for a std-owned host import, a wasm32 twin of the framebuffer, and a native lend.
+
+**Owns:** `src/**` (std-owned host-import support only), `std/gfx.wasm32.ts`, `std/gfx/framebuffer.ts`, `std/gfx/framebuffer.wasm32.ts` (new), `std/gfx/scale.ts`, `tests/gfx/checks/native-size.js`, `tests/gfx/present-*.ts` (new), `tests/gfx/checks/present.js` (new), `tests/link/<new host-import cases>/**` (new), `tests/cases/<new host-import cases>*` (new), `tests/run.js` (the gfx section and the host-import checks), `docs/LANGUAGE.md` (the "Host modules" section), `docs/guide/` (the host-modules page), `tests/nish-cmp.js`. Shared with S2 and S3, **append-only: this stage's own functions and call sites only**: `runtime/page-gfx.mjs`, `runtime/gfx/nish-gfx.c`, `std/gfx.ts`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `src/c-symbols.ts` (only for a new libc call), `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`. Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`, `demos/**`.
+
+**Run:** beside wave 2 (S2 ∥ S5), as the owner decided. It merges after S2, which started first on the shared runtime pair, and before S4 and acceptance. Whichever of S1b and S3 merges second takes in `main` first.
+
+**Host import.** On a wasm32 page build, a `std/` module may import a std-owned page module (`nish/page/gfx`) whose functions take a buffer window, `(xs: Int32Array, at: u32, n: u32)`, as a `--host` user module can today (`docs/LANGUAGE.md` → "Host modules"). Every refusal it adds gets a `tests/link` negative and a registered diagnostic code; the rolling freeze still holds, so `src/` does not use the new import itself.
+
+**Present.** `gfxPresentPixels(pixels, w, h)` lends `pixels` for the frame: natively to `nish-gfx.c`, which uploads it with `wgpuQueueWriteTexture`; on the web through the host import, after which `page-gfx.mjs` writes the texture straight from `memory.buffer` at that window. `GFX_FRAMEBUFFER` stays 960×540 for `gfxPresent`. A buffer past the window's device-pixel size is refused on both targets, and `side()` refuses instead of clamping.
+
+**Checks.** The two S1's round 4 asked for: a caller-owned buffer at the window's device-pixel size past 960×540 presents and reads back, natively and in Chromium; one a pixel larger is refused on both. Each fails with its guard removed. Acceptance criterion 4 waits on this stage.
+
 ## WP101 S2 — game input in std, exact wheel scroll, touch sticks and gestures, an action map and rumble
 
 **Owns:** `runtime/page-gfx.mjs`, `runtime/gfx/nish-gfx.c`, `std/gfx.ts`, `std/gfx/input.ts`, `std/gfx/touch.ts` (new), `std/gfx/actions.ts` (new), `tests/gfx/checks/input.js` (new), `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `src/c-symbols.ts` (only for a new libc call), plus `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`, `tests/nish-cmp.js` (append-only: this stage's own section or rows only). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
@@ -590,7 +625,7 @@ Refined when the plan was approved at pickup, against `main` at eab20ebb. The pl
 | wave | stages | starts after |
 |---|---|---|
 | 1 | S1 | — |
-| 2 | S2 ∥ S5 | S1 merged |
+| 2 | S2 ∥ S5 ∥ S1b | S1 merged (S1b added by the owner on #2985; merges after S2, before S4 and acceptance) |
 | 3 | S3 ∥ S4 ∥ S6 | S2 merged |
 | 4 | S7 | S2, S3 merged (merges after S4, S5, S6) |
 | 5 | S8 | S4–S7 merged |
@@ -612,7 +647,7 @@ No stage's `Owns` matches a sensitive path. No stage carries `Model: sonnet`: ea
 1. In Chromium at `deviceScaleFactor` 2, the gallery canvas's backing store is its CSS box × 2, with no 1280×720 cap. A resize re-renders at the new device-pixel size.
 2. Natively, a gfx program's first frame reports its window's device-pixel size in `GfxInput.width/height`, never 0.
 3. An `App` with render divisor 2 reads back as exact 2×2 blocks. A scale pinned at 1 never drops over a slow 120-frame run.
-4. `gfxPresentPixels` takes a caller-owned buffer up to the window's device-pixel size, and refuses one a pixel larger.
+4. `gfxPresentPixels` takes a caller-owned buffer up to the window's device-pixel size, and refuses one a pixel larger. (Built by S1b.)
 5. A Nish program can read the wheel's exact distance (`wheelX/wheelY`), use touch sticks and pinch/drag gestures, bind actions, rumble a pad and see focus loss. Each piece is documented in the guide and checked by `tests/gfx/checks/input.js`.
 6. A Nish program can play `nish/synth` sounds through `std/gfx/audio.ts`, natively and on the web, checked by `tests/gfx/checks/audio.js`.
 7. The built gallery (`docs/site/demos`) lists exactly four demos: the ray tracer, the fluid, the nave and the arena. Each runs in Chromium and natively, and its browser frame matches its native frame at 320×180.
