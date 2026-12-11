@@ -1846,3 +1846,76 @@ int32_t nishgfx_adapter_name(NishGfxAdapter *a, void *out, size_t cap) {
   wgpuAdapterInfoFreeMembers(info);
   return (int32_t)len;
 }
+
+/* ---- the lent frame ---------------------------------------------------- */
+
+/* std/gfx's loop binds its lent frame texture here at each window size, and
+ * gfxPresentPixels hands a caller's buffer to nishPageGfxPresent, which
+ * uploads it into that texture a band of rows at a time while the call runs:
+ * no copy of the buffer outlives the call. std/gfx declares the bind pair
+ * itself (std/gfx.ts) and imports nishPageGfxPresent from `nish/page/gfx`,
+ * whose weak default answers 0 in a build that links no shim. */
+void *nishgfx_frame_bind(NishGfxDevice *dev, NishGfxTexture *t);
+void nishgfx_frame_unbind(void *lend);
+int32_t nishPageGfxPresent(const int32_t *pixels, uint32_t at, uint32_t n, int32_t width, int32_t height);
+
+static NishGfxDevice *frame_device = NULL;
+static NishGfxTexture *frame_texture = NULL;
+
+/* The frame texture's width in texels: the lent frame is the caller's pixels
+ * row-major, FRAME_WIDTH to a texture row, whatever the frame's own width. */
+#define FRAME_WIDTH 960u
+/* The texture rows one upload carries, staged as RGBA in frame_band. */
+#define FRAME_BAND_ROWS 16u
+static uint32_t frame_band[FRAME_WIDTH * FRAME_BAND_ROWS];
+
+/* The loop unbinds before the texture is released (a `using` declared after
+ * it), so a present after the loop finds nothing bound and answers 0. The
+ * lend is the token its handle class closes: frame_texture's address, NULL
+ * when nothing was bound. */
+void *nishgfx_frame_bind(NishGfxDevice *dev, NishGfxTexture *t) {
+  if (dev == NULL || t == NULL) return NULL;
+  frame_device = dev;
+  frame_texture = t;
+  return (void *)&frame_texture;
+}
+
+void nishgfx_frame_unbind(void *lend) {
+  if (lend != (void *)&frame_texture) return;
+  frame_device = NULL;
+  frame_texture = NULL;
+}
+
+/* Uploads pixels[at .. at + width * height), 0xRRGGBB each, into the bound
+ * frame texture as opaque RGBA, FRAME_WIDTH to a row. 1 when it did; 0,
+ * uploading nothing, with no texture bound, one not FRAME_WIDTH wide, a side
+ * below 1, fewer than width * height pixels in n, or a frame past the
+ * texture's rows. The module holds at and n to the caller's array. */
+int32_t nishPageGfxPresent(const int32_t *pixels, uint32_t at, uint32_t n, int32_t width, int32_t height) {
+  NishGfxTexture *t = frame_texture;
+  if (frame_device == NULL || t == NULL || pixels == NULL || t->width != FRAME_WIDTH) return 0;
+  if (width < 1 || height < 1) return 0;
+  uint64_t count = (uint64_t)width * (uint64_t)height;
+  if (count > n) return 0;
+  uint64_t rows = (count + FRAME_WIDTH - 1) / FRAME_WIDTH;
+  if (rows > t->height) return 0;
+  const int32_t *from = pixels + at;
+  for (uint64_t row = 0; row < rows; row += FRAME_BAND_ROWS) {
+    uint32_t band = rows - row < FRAME_BAND_ROWS ? (uint32_t)(rows - row) : FRAME_BAND_ROWS;
+    uint64_t first = row * FRAME_WIDTH;
+    for (uint32_t i = 0; i < band * FRAME_WIDTH; i++) {
+      uint64_t k = first + i;
+      uint32_t p = k < count ? (uint32_t)from[k] : 0;
+      frame_band[i] = ((p >> 16) & 255u) | (p & 0xff00u) | ((p & 255u) << 16) | 0xff000000u;
+    }
+    WGPUTexelCopyTextureInfo dst = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+    dst.texture = t->texture;
+    dst.origin.y = (uint32_t)row;
+    WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
+    layout.bytesPerRow = FRAME_WIDTH * 4;
+    layout.rowsPerImage = band;
+    WGPUExtent3D size = {FRAME_WIDTH, band, 1};
+    wgpuQueueWriteTexture(frame_device->queue, &dst, frame_band, (size_t)band * FRAME_WIDTH * 4, &layout, &size);
+  }
+  return 1;
+}

@@ -1198,6 +1198,7 @@ export class Compilation {
       if (
         !buildsPageModule(this.opts) &&
         this.opts.emitTs.length === 0 &&
+        !pageImport &&
         this.hostIdentities.has(this.identityOf(target))
       ) {
         checker.ctx.errorAtSpecifier(
