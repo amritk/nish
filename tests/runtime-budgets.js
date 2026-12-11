@@ -732,15 +732,15 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * return after a direct wait and its arm before an epoll sleep gone; nothing else moved.
  * Lowered back to 17,152, leaving 73.
  *
- * **17,487 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
+ * **17,417 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
  * once a slot's first queue is 256 bytes with a second cache of 512-byte queues, the pump
  * polls the rings without reading their eventfds and a pollWait reads them before it sleeps
  * in epoll (#3015): `nr_rbuf_take_sz` 100 in place of `nr_rbuf_take` 40; `nr_rbuf_give`
  * 114 → 192, the second cache; `nish_net_close` 897 → 952, `nr_close_listener` inlined and
- * freeing it; `nr_pump` 1,738 → 1,806, `nish_uring_poll` and the stop on a short batch;
+ * freeing it; `nr_pump` 1,738 → 1,736, `nish_uring_poll` in place of the eventfd reads;
  * `nr_poll_wait` 939 → 1,088, the return with slots ready and nothing to watch, the read of
  * the eventfds and the bound asked again after it; `nr_views_spill` -6, `nish_poll_wait` +2,
- * `nr_poll_wait_batch` +2. Raised to 17,664, the next 256-byte boundary, leaving 177.
+ * `nr_poll_wait_batch` +2. Raised to 17,664, the next 256-byte boundary, leaving 247.
  */
 const NET_TEXT_BUDGET = 17664
 /**
