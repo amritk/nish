@@ -2059,8 +2059,10 @@ const DEALT_SECTIONS = {
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
-  sqliteLink: { name: "the SQLite link section", selected: selects("sqlite-link") },
-  crossLink: { name: "the cross_link section", selected: selects("cross_link") },
+  sqliteLink: {
+    name: "the SQLite link section and, after it, the cross_link section",
+    selected: selects("sqlite-link", "cross_link"),
+  },
   fileServer: { name: "the file-server example's flat-memory check and the server examples' malformed-request check", selected: selects("file-server", "prefork-server") },
   unboundedPass: {
     name: "NL9018 on a request loop (--json, the flag, the http1 servers and their RSS)",
@@ -14770,7 +14772,7 @@ if (dealtHere("runtimeCache")) {
 // those objects in an entry of their own beside the runtime's (src/compile.ts
 // `cachedRuntime`). The `CC` wrapper logs every `.c` the compiler is handed, so
 // "compiled" and "reused" are read off what reached it.
-if (dealtHere("sqliteLink")) {
+if (dealtHere("sqliteLink") && selects("sqlite-link")) {
   if (!HAS_CLANG) {
     skip("sqlite-link: clang not on PATH, so nothing can be linked")
   } else {
@@ -16313,6 +16315,7 @@ export const rowid = (cur: Cursor): Result<i64, i32> => {
     }
   }
 }
+
 // WP78 S1: `nish --link --target` for the other Linux architecture. On a Linux
 // host with that triple's glibc (Debian's and Ubuntu's `libc6-dev-<arch>-cross`,
 // under `/usr/<triple>`, read through `NISH_SYSROOT=/`), lld and qemu-user, it
@@ -16322,8 +16325,9 @@ export const rowid = (cur: Cursor): Result<i64, i32> => {
 // the C library and runtime/sqlite/ must all be built for the target. The
 // refusals (src/compile.ts `crossLinkFor`) are checked here too: NL3066 and
 // NL3064 also have tests/wordings cases, and NL3067 and NL3065 are provoked
-// only here (tests/wordings/unreachable.txt).
-if (dealtHere("crossLink")) {
+// only here (tests/wordings/unreachable.txt). It is dealt with the SQLite link
+// section and runs after it, so that section's first check still starts it.
+if (dealtHere("sqliteLink") && selects("cross_link")) {
   const crossDir = path.join(buildDir, "cross-link")
   fs.rmSync(crossDir, { recursive: true, force: true })
   fs.mkdirSync(crossDir, { recursive: true })
