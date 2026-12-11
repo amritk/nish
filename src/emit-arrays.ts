@@ -28,7 +28,7 @@
 
 import { isSortInstance } from "./arrays"
 import { HoistedHeader, isResizeCall } from "./attributes"
-import { NO_RECORD, recordReaches, recordStoreType } from "./bounds"
+import { NO_RECORD, isAwait, recordReaches, recordStoreType } from "./bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./emit-builtins"
@@ -659,11 +659,11 @@ const baseData = (emitter: Emitter, base: ArrayBase): string => {
  * what a hoisted `len` and `data` depend on, and what a compound element store
  * re-checks its slot against once its right side has run (CG-10).
  *
- * Three things can: a `push`, a `pop` or a `spawnPiped` (or
+ * Four things can: a `push`, a `pop` or a `spawnPiped` (or
  * `spawnPipedWithin`) written in it
  * (`isResizeCall`), a call to a user function the fixpoint says grows an array
- * (`FunctionFacts.resizesArray`), and a `new` of a class whose constructor it
- * says the same of (CG-11). No other builtin can -- those three are the only
+ * (`FunctionFacts.resizesArray`), a `new` of a class whose constructor it
+ * says the same of (CG-11), and an `await`, where another task runs. No other builtin can -- those three are the only
  * builtins that reach a user array's header and all are caught in the first
  * place -- and an element store cannot
  * either, which is the reason the fact is not `writesThrough`: a loop that
@@ -691,7 +691,9 @@ const mayResize = (emitter: Emitter, node: Node): boolean => {
  * the fixpoint says may grow an array.
  */
 const callMayResize = (emitter: Emitter, node: Node): boolean => {
-  if (isResizeCall(emitter.program, emitter.table, node)) {
+  // An `await` lets any other task run, and one holding the same array may
+  // push to it or pop it before this one resumes.
+  if (isResizeCall(emitter.program, emitter.table, node) || isAwait(node)) {
     return true
   }
   // A `new` holds its class's constructor, and a class with none stores

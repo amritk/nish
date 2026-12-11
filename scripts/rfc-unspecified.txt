@@ -15,7 +15,6 @@
 #
 # --update-baseline rewrites this file: comments other than this header go.
 
-std/base64.ts RFC4648
 std/bytes.ts RFC3629
 std/bytes.ts RFC8259
 std/compress/checksum.ts RFC1950
@@ -53,7 +52,6 @@ std/crypto/pki.ts RFC5758
 std/crypto/pki.ts RFC6125
 std/crypto/pki.ts RFC8017
 std/crypto/pki.ts RFC8032
-std/crypto/rsa.ts RFC8017
 std/crypto/sha1.ts RFC6455
 std/crypto/x509.ts RFC1421
 std/crypto/x509.ts RFC3279

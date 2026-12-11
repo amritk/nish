@@ -1460,6 +1460,14 @@ const forgetPathsRecord = (walk: BoundsWalk, state: State, stored: i32): void =>
 }
 
 /**
+ * Whether `node` is an `await`, where the function suspends and any other task
+ * may run before it resumes. What another task does is no call this walk can
+ * see or summarise, so a suspension leaves what an unknown call leaves
+ * (`forgetCallEffects`): a length checked before it says nothing after it.
+ */
+export const isAwait = (node: Node): boolean => node.kind === NodeKind.Unary && node.text === "await"
+
+/**
  * What a call leaves: every array length, a callee holding the same array may
  * move `len`; and every path, string or array, because a callee can store to
  * any field it can reach. Array-typed paths go in the first half as well,
@@ -5087,6 +5095,10 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
   if (e.kind === NodeKind.Unary) {
     const operand = e.children[0]
     walkExpression(walk, state, operand)
+    if (isAwait(e)) {
+      forgetCallEffects(walk, state)
+      return
+    }
     // `-x`, `x++` and `x--` are judged on the value read, before the step.
     judgeOverflow(walk, state, e, operand, null)
     if (e.text !== "++" && e.text !== "--") {
@@ -5771,6 +5783,9 @@ const collectEffects = (walk: BoundsWalk, node: Node, effects: Effects): void =>
   const clobbered = effects.clobbered
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
     noteCallEffects(walk, node, effects)
+  }
+  if (isAwait(node)) {
+    effects.calls = true
   }
   if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
     noteStoredField(ctx, node.children[0], effects)
@@ -8282,9 +8297,9 @@ const arithmeticSiteFacts = (
 }
 
 /**
- * Whether evaluating `node` could put anything in an `Effects`: a call or a
- * `new`, an assignment, or a step. `collectEffects` finds nothing in a node
- * this answers `false` for.
+ * Whether evaluating `node` could put anything in an `Effects`: a call, a
+ * `new` or an `await`, an assignment, or a step. `collectEffects` finds
+ * nothing in a node this answers `false` for.
  */
 const mayWrite = (ctx: CheckContext, node: Node): boolean => {
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
@@ -8294,6 +8309,9 @@ const mayWrite = (ctx: CheckContext, node: Node): boolean => {
     return true
   }
   if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
+    return true
+  }
+  if (isAwait(node)) {
     return true
   }
   for (const child of node.children) {

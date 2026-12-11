@@ -35,8 +35,22 @@ PASS  two codings in one field are taken
 PASS  as they arrived
 PASS  two codings in two fields are taken
 PASS  as they arrived
-PASS  a warm connection answers forty bodies and forty bombs
+PASS  two gzip members back to back are taken
+PASS  decoded to both, in order
+PASS  two members each under the cap but past it together are answered 413
+PASS  untaken as well
+PASS  an empty body named gzip is taken
+PASS  empty, with decodedFrom identity
+PASS  a gzip body on a path no route takes is refused 404 by the program
+PASS  after its decode
+PASS  and a bomb on that path is answered 413, its decode ahead of the 404
+PASS  which the program never takes to refuse
+PASS  a warm connection answers forty bodies and eighty bombs, half on a path no route takes
 PASS  and the arena stays flat
+PASS  a gzip body behind an unread answer is not taken while it is unread
+PASS  the answer before it is read whole
+PASS  then the parked body is answered
+PASS  decoded, as gzip
 PASS  under maxDecoded 0 a deflate body is taken
 PASS  undecoded, with decodedFrom identity
-handler bomb limit: 41 passed, 0 failed, 0 skipped
+handler bomb limit: 55 passed, 0 failed, 0 skipped

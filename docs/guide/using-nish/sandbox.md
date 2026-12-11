@@ -95,7 +95,10 @@ made at start for ring listeners, matched by descriptor number, unless it
 reaches `process.spawn` too; see [Ring listeners](#ring-listeners)). On a kernel whose Landlock
 is ABI 6 or later, so is signalling a process outside the sandbox and
 connecting to an abstract Unix socket created outside it, even when `main`
-reaches `signal`; the program can still signal itself. The other
+reaches `signal`; the program can still signal itself. The kernel keyring
+(`add_key`, `request_key`, `keyctl`) is refused too, with `EPERM` rather than
+by ending the program, so a library that looks for a key there finds none;
+a program a dependency is granted to spawn inherits that refusal. The other
 capabilities — `clock`, `entropy`, `env`, `exit`, `tty`, `ffi`, `unsafe` —
 withhold nothing. A program reaches `clock` through `Date.now` and through
 anything that calls it, a `Failure`'s
