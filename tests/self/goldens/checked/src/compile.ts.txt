@@ -3882,11 +3882,11 @@ function makeScratchFile(parent: string, suffix: string): string -> @makeScratch
   sharedWrite: via scratchName
   escaping: parent suffix
   calls: nish_create_file_exclusive scratchName
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   local +0:12 attempt: i32 (let)
   local +1:11 file: string (const)
   callee +1:18 scratchName -> @scratchName
-  local +2:11 made: i32 (const)
+  local +2:11 made: Result<void, i32> (const)
 function makeDirectoryFor(file: string): boolean -> @makeDirectoryFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via makeDirectory
@@ -4055,15 +4055,16 @@ function pgoProblem(flag: string, generate: boolean, use: string, real: string |
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_spawn_to
   escaping: real
-  calls: nish_read_file_bytes nish_spawn_to nish_str_concat nish_str_eq resolveTarget startsWithMagic
+  calls: nish_read_bytes nish_spawn_to nish_str_concat nish_str_eq resolveTarget startsWithMagic
   stackSites=0 stackLocals=0
   local +0:11 host: Target | null (const)
   callee +0:18 resolveTarget -> @resolveTarget
   local +8:9 merge: string (const)
   local +18:9 kind: i32 (const)
-  local +28:9 bytes: u8[] | null (const)
-  callee +32:7 startsWithMagic -> @startsWithMagic
-  callee +35:8 startsWithMagic -> @startsWithMagic
+  local +28:9 read: Result<u8[], i32> (const)
+  local +32:9 bytes: u8[] (const)
+  callee +33:7 startsWithMagic -> @startsWithMagic
+  callee +36:8 startsWithMagic -> @startsWithMagic
 function capabilityListMask(flag: string, list: string, scopes: string[]): i32 -> @capabilityListMask
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4631,7 +4632,7 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   escaping: json
   calls: Compilation.check Compilation.constructor Compilation.emit LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor loadRoots makeDirectory makePrivateRoot nish_alloc_struct nish_read_file nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
   pointer pkg: size=32 writesThrough=false captured=false passedTo=cachedBinary#1
-  stackSites=3 stackLocals=2
+  stackSites=4 stackLocals=2
   local +0:9 tool: CachedTool (const)
   local +1:9 cacheRoot: string (const)
   callee +1:21 runCacheRoot -> @runCacheRoot

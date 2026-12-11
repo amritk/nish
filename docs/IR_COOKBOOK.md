@@ -34749,46 +34749,92 @@ call is not `readnone`: it allocates, and the file is not memory LLVM tracks.
 <!-- cookbook:begin builtin-read-bytes -->
 ```ts
 export const keyLength = (path: string): number => {
-  const der = readFileBytesSync(path)
-  if (der === null) {
+  const der = readBytesSync(path)
+  if (der.isErr()) {
     return -1
   }
-  return der.length
+  return der.value.length
 }
 ```
 
 ```llvm
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.arr.u8.i32 = type { i1, %struct.nish_array*, i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
 
-declare noundef i64 @nish_arena_mark() #1
-declare void @nish_arena_release(i64 noundef) #1
-declare noalias align 8 %struct.nish_array* @nish_read_file_bytes(i8* noundef nonnull readonly align 8 nocapture) #0
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare noundef i32 @nish_read_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array** noundef nonnull nocapture writeonly) #0
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
 
 define noundef i32 @keyLength(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
-  %der.addr = alloca %struct.nish_array*, align 8
+  %der.addr = alloca %struct.nish_result.arr.u8.i32*, align 8
+  %read.out = alloca %struct.nish_array*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call %struct.nish_array* @nish_read_file_bytes(i8* %path)
-  store %struct.nish_array* %0, %struct.nish_array** %der.addr, align 8
-  %1 = load %struct.nish_array*, %struct.nish_array** %der.addr, align 8
-  %2 = icmp eq %struct.nish_array* %1, null
-  br i1 %2, label %if.then, label %if.end
+  %0 = call i32 @nish_read_bytes(i8* %path, %struct.nish_array** %read.out)
+  %1 = load %struct.nish_array*, %struct.nish_array** %read.out, align 8
+  %2 = call i8* @nish_alloc_struct(i64 24)
+  %3 = bitcast i8* %2 to %struct.nish_result.arr.u8.i32*
+  %4 = icmp eq i32 %0, 0
+  %5 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %3, i32 0, i32 0
+  store i1 %4, i1* %5, align 1
+  %6 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %3, i32 0, i32 1
+  store %struct.nish_array* %1, %struct.nish_array** %6, align 8
+  %7 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %3, i32 0, i32 2
+  store i32 %0, i32* %7, align 4
+  store %struct.nish_result.arr.u8.i32* %3, %struct.nish_result.arr.u8.i32** %der.addr, align 8
+  %8 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %der.addr, align 8
+  %9 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %8, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  %11 = xor i1 %10, true
+  br i1 %11, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 -1
 
 if.end:
-  %3 = load %struct.nish_array*, %struct.nish_array** %der.addr, align 8
-  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
-  %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %6 = trunc i64 %5 to i32
+  %12 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %der.addr, align 8
+  %13 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %12, i32 0, i32 1
+  %14 = load %struct.nish_array*, %struct.nish_array** %13, align 8
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %14, i64 0, i32 0
+  %16 = load i64, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %17 = trunc i64 %16 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %6
+  ret i32 %17
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!11, !12, !13, !14, !15}
 !0 = !{!"nish array"}
@@ -34823,10 +34869,10 @@ the array header and the two widened `i64`s.
 ```ts
 export const replace = (path: string, bytes: readonly u8[]): number => {
   const tmp = `${path}.tmp`
-  const written = writeFileBytesSync(tmp, bytes)
-  if (written < 0) {
+  const written = writeFileSync(tmp, bytes)
+  if (written.isErr()) {
     unlinkSync(tmp)
-    return written
+    return -written.error
   }
   return renameSync(tmp, path)
 }
@@ -34836,6 +34882,7 @@ export const echo = (bytes: readonly u8[]): number => writeBytes(bytes, 0, bytes
 
 ```llvm
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.void.i32 = type { i1, i32 }
 
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c".tmp\00" }, align 8
 
@@ -34846,33 +34893,58 @@ declare noundef i32 @nish_rename(i8* noundef nonnull readonly align 8 nocapture,
 declare noundef i32 @nish_unlink(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_write_file_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture readonly) #0
 declare noundef i32 @nish_write_bytes(%struct.nish_array* noundef nonnull align 8 nocapture readonly, i64 noundef, i64 noundef) #0
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.ssub.with.overflow.i32(i32, i32) #3
 
 define noundef i32 @replace(i8* noundef nonnull noalias readonly align 8 nocapture %path, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %bytes) #0 {
 entry:
   %tmp.addr = alloca i8*, align 8
-  %written.addr = alloca i32, align 4
+  %written.addr = alloca %struct.nish_result.void.i32*, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_str_concat(i8* %path, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
   store i8* %0, i8** %tmp.addr, align 8
   %1 = load i8*, i8** %tmp.addr, align 8
   %2 = call i32 @nish_write_file_bytes(i8* %1, %struct.nish_array* %bytes)
-  store i32 %2, i32* %written.addr, align 4
-  %3 = load i32, i32* %written.addr, align 4
-  %4 = icmp slt i32 %3, 0
-  br i1 %4, label %if.then, label %if.end
+  %3 = icmp slt i32 %2, 0
+  %4 = sub i32 0, %2
+  %5 = select i1 %3, i32 %4, i32 0
+  %6 = icmp eq i32 %5, 0
+  %7 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %6, i1* %7, align 1
+  %8 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %5, i32* %8, align 4
+  store %struct.nish_result.void.i32* %nish_result.void.i32.obj, %struct.nish_result.void.i32** %written.addr, align 8
+  %9 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %written.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %9, i32 0, i32 0
+  %11 = load i1, i1* %10, align 1
+  %12 = xor i1 %11, true
+  br i1 %12, label %if.then, label %if.end
 
 if.then:
-  %5 = load i8*, i8** %tmp.addr, align 8
-  %6 = call i32 @nish_unlink(i8* %5)
-  %7 = load i32, i32* %written.addr, align 4
+  %13 = load i8*, i8** %tmp.addr, align 8
+  %14 = call i32 @nish_unlink(i8* %13)
+  %15 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %written.addr, align 8
+  %16 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %15, i32 0, i32 1
+  %17 = load i32, i32* %16, align 4
+  %18 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %17)
+  %19 = extractvalue { i32, i1 } %18, 0
+  %20 = extractvalue { i32, i1 } %18, 1
+  br i1 %20, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %7
+  ret i32 %19
 
 if.end:
-  %8 = load i8*, i8** %tmp.addr, align 8
-  %9 = call i32 @nish_rename(i8* %8, i8* %path)
+  %21 = load i8*, i8** %tmp.addr, align 8
+  %22 = call i32 @nish_rename(i8* %21, i8* %path)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %9
+  ret i32 %22
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 3)
+  unreachable
 }
 
 define noundef i32 @echo(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %bytes) #0 {
@@ -34887,6 +34959,8 @@ entry:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!11, !12, !13, !14, !15}
 !0 = !{!"nish array"}
@@ -34921,20 +34995,22 @@ literal is `384`, and the lock's `>= 0` is one `icmp sge`.
 ```ts
 export const storeSecret = (path: string, secret: string): number => {
   const tmp = `${path}.tmp`
-  const written = writeFileSyncMode(tmp, secret, 0o600)
-  if (written < 0) {
+  const written = writeFileSync(tmp, secret, 0o600)
+  if (written.isErr()) {
     unlinkSync(tmp)
-    return written
+    return -written.error
   }
   return renameSync(tmp, path)
 }
 
-export const lock = (path: string): boolean => createFileExclusiveSync(path, "", 0o600) >= 0
+export const lock = (path: string): boolean => createFileSync(path, "", 0o600).isOk()
 
 export const privateDir = (path: string): number => mkdirSyncMode(path, 0o700)
 ```
 
 ```llvm
+%struct.nish_result.void.i32 = type { i1, i32 }
+
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c".tmp\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
 
@@ -34946,40 +35022,75 @@ declare noundef i32 @nish_unlink(i8* noundef nonnull readonly align 8 nocapture)
 declare noundef i32 @nish_write_file_mode(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture, i32 noundef) #0
 declare noundef i32 @nish_create_file_exclusive(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture, i32 noundef) #0
 declare noundef i32 @nish_mkdir_mode(i8* noundef nonnull readonly align 8 nocapture, i32 noundef) #0
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.ssub.with.overflow.i32(i32, i32) #3
 
 define noundef i32 @storeSecret(i8* noundef nonnull noalias readonly align 8 nocapture %path, i8* noundef nonnull noalias readonly align 8 nocapture %secret) #0 {
 entry:
   %tmp.addr = alloca i8*, align 8
-  %written.addr = alloca i32, align 4
+  %written.addr = alloca %struct.nish_result.void.i32*, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_str_concat(i8* %path, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
   store i8* %0, i8** %tmp.addr, align 8
   %1 = load i8*, i8** %tmp.addr, align 8
   %2 = call i32 @nish_write_file_mode(i8* %1, i8* %secret, i32 384)
-  store i32 %2, i32* %written.addr, align 4
-  %3 = load i32, i32* %written.addr, align 4
-  %4 = icmp slt i32 %3, 0
-  br i1 %4, label %if.then, label %if.end
+  %3 = icmp slt i32 %2, 0
+  %4 = sub i32 0, %2
+  %5 = select i1 %3, i32 %4, i32 0
+  %6 = icmp eq i32 %5, 0
+  %7 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %6, i1* %7, align 1
+  %8 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %5, i32* %8, align 4
+  store %struct.nish_result.void.i32* %nish_result.void.i32.obj, %struct.nish_result.void.i32** %written.addr, align 8
+  %9 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %written.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %9, i32 0, i32 0
+  %11 = load i1, i1* %10, align 1
+  %12 = xor i1 %11, true
+  br i1 %12, label %if.then, label %if.end
 
 if.then:
-  %5 = load i8*, i8** %tmp.addr, align 8
-  %6 = call i32 @nish_unlink(i8* %5)
-  %7 = load i32, i32* %written.addr, align 4
+  %13 = load i8*, i8** %tmp.addr, align 8
+  %14 = call i32 @nish_unlink(i8* %13)
+  %15 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %written.addr, align 8
+  %16 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %15, i32 0, i32 1
+  %17 = load i32, i32* %16, align 4
+  %18 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %17)
+  %19 = extractvalue { i32, i1 } %18, 0
+  %20 = extractvalue { i32, i1 } %18, 1
+  br i1 %20, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %7
+  ret i32 %19
 
 if.end:
-  %8 = load i8*, i8** %tmp.addr, align 8
-  %9 = call i32 @nish_rename(i8* %8, i8* %path)
+  %21 = load i8*, i8** %tmp.addr, align 8
+  %22 = call i32 @nish_rename(i8* %21, i8* %path)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %9
+  ret i32 %22
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 3)
+  unreachable
 }
 
 define noundef zeroext i1 @lock(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %0 = call i32 @nish_create_file_exclusive(i8* %path, i8* bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), i32 384)
-  %1 = icmp sge i32 %0, 0
-  ret i1 %1
+  %1 = icmp slt i32 %0, 0
+  %2 = sub i32 0, %0
+  %3 = select i1 %1, i32 %2, i32 0
+  %4 = icmp eq i32 %3, 0
+  %5 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %4, i1* %5, align 1
+  %6 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %3, i32* %6, align 4
+  %7 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %8 = load i1, i1* %7, align 1
+  ret i1 %8
 }
 
 define noundef i32 @privateDir(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
@@ -34990,6 +35101,8 @@ entry:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -36917,7 +37030,6 @@ declare i64 @nish_wall_clock_nanos() #2
 declare noalias noundef align 8 i8* @nish_getenv(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef align 8 i8* @nish_realpath(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noundef i32 @nish_realpath_into(i8* noundef nonnull readonly align 8 nocapture, i8** noundef nonnull nocapture writeonly) #2
-declare noalias align 8 %struct.nish_array* @nish_read_file_bytes(i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_read_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array** noundef nonnull nocapture writeonly) #3
 declare noundef i32 @nish_file_open(i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_file_read_at(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef, i64 noundef, i64 noundef) #3

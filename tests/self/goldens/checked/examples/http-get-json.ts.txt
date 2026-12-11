@@ -6352,7 +6352,7 @@ import tcpConnect from "nish:net" -> builtin tcpConnect
 import udpBind from "nish:net" -> builtin udpBind
 import udpRecvFrom from "nish:net" -> builtin udpRecvFrom
 import udpSendTo from "nish:net" -> builtin udpSendTo
-import readFileBytesSync from "nish:fs" -> builtin readFileBytesSync
+import readBytesSync from "nish:fs" -> builtin readBytesSync
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 const DNS_UDP_MAX_REPLY: i32 = 4096 [exported]
 const DNS_CLIENT_MAX_DATAGRAMS: i32 = 32 [exported]
@@ -6663,15 +6663,15 @@ function resolveHost(name: string, timeoutMs: i32, port: i32, out: u8[], ttls: i
   callee +3:10 dnsLookupWith -> @nish.dnsLookupWith
 function dnsLoadSystem(config: DnsConfig | null, hosts: DnsHosts): void -> @nish.dnsLoadSystem [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_bytes
-  calls: nish.dnsParseHosts nish.dnsParseResolvConf nish_read_file_bytes
+  sharedWrite: via nish_read_bytes
+  calls: nish.dnsParseHosts nish.dnsParseResolvConf nish_read_bytes
   pointer config: size=72 writesThrough=true captured=false passedTo=nish.dnsParseResolvConf#3 nish.dnsParseResolvConf#3
   pointer hosts: size=72 writesThrough=true captured=false passedTo=nish.dnsParseHosts#3
   stackSites=1 stackLocals=0
-  local +0:11 conf: u8[] | null (const)
+  local +0:11 conf: Result<u8[], i32> (const)
   callee +2:7 dnsParseResolvConf -> @nish.dnsParseResolvConf
   callee +4:7 dnsParseResolvConf -> @nish.dnsParseResolvConf
-  local +7:9 hostsFile: u8[] | null (const)
+  local +7:9 hostsFile: Result<u8[], i32> (const)
   callee +9:5 dnsParseHosts -> @nish.dnsParseHosts
 function dnsLookupWith(config: DnsConfig, hosts: DnsHosts | null, name: string, timeoutMs: i32, port: i32, out: u8[], ttls: i32[]): i32 -> @nish.dnsLookupWith [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

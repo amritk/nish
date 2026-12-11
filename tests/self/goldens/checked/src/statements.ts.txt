@@ -56,7 +56,6 @@ import SWITCH_COVERED from "./program" -> const SWITCH_COVERED
 import SWITCH_OPEN from "./program" -> const SWITCH_OPEN
 import StructInfo from "./program" -> struct StructInfo
 import recordGuardFusion from "./fusion" -> function @recordGuardFusion
-import builtinNameOf from "./emit-util" -> function @builtinNameOf
 import isOptionalChain from "./emit-util" -> function @isOptionalChain
 import unwrapParens from "./emit-util" -> function @unwrapParens
 import terminatesControlFlow from "./builtins" -> function @terminatesControlFlow
@@ -301,8 +300,8 @@ function checkDeclarator(ctx: CheckContext, decl: Node, scope: Scope, mutable: b
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: mutable name
-  calls: CheckContext.error CheckContext.textOf TypeTable.assignable TypeTable.isArray TypeTable.isMaybe TypeTable.stripNull TypeTable.typeName allocatesArray annotationSpelling bindsHiddenReceiver checkExpression declareLocal declaredOrigin holdMembers isMaybeAnnotation literalIndexName nish_panic_index nish_str_concat nish_str_eq refuseNarrowingStore resolveMaybeAnnotation resolveType stringEnumMismatch typedArraySpelling unproven
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveMaybeAnnotation#0 resolveType#1 CheckContext.error#0 declaredOrigin#0 declareLocal#0 checkExpression#0 CheckContext.textOf#0 unproven#0 stringEnumMismatch#0 CheckContext.error#0 CheckContext.error#0 refuseNarrowingStore#0 CheckContext.error#0 annotationSpelling#0 typedArraySpelling#0 declareLocal#0 declaredOrigin#0 holdMembers#0 allocatesArray#0
+  calls: CheckContext.error CheckContext.textOf TypeTable.assignable TypeTable.isArray TypeTable.isMaybe TypeTable.stripNull TypeTable.typeName annotationSpelling bindsHiddenReceiver checkExpression declareLocal declaredOrigin holdMembers isFreshArrayExpression isMaybeAnnotation literalIndexName nish_panic_index nish_str_concat nish_str_eq refuseNarrowingStore resolveMaybeAnnotation resolveType stringEnumMismatch typedArraySpelling unproven
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveMaybeAnnotation#0 resolveType#1 CheckContext.error#0 declaredOrigin#0 declareLocal#0 checkExpression#0 CheckContext.textOf#0 unproven#0 stringEnumMismatch#0 CheckContext.error#0 CheckContext.error#0 refuseNarrowingStore#0 CheckContext.error#0 annotationSpelling#0 typedArraySpelling#0 declareLocal#0 declaredOrigin#0 holdMembers#0
   pointer decl: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 declareLocal#2 bindsHiddenReceiver#0 CheckContext.error#1 declareLocal#2
   pointer scope: size=56 writesThrough=true captured=true passedTo=declaredOrigin#3 declareLocal#1 checkExpression#2 typedArraySpelling#2 declareLocal#1 declaredOrigin#3 literalIndexName#1 holdMembers#1
   stackSites=0 stackLocals=0
@@ -345,7 +344,7 @@ function checkDeclarator(ctx: CheckContext, decl: Node, scope: Scope, mutable: b
   callee +9:5 holdMembers -> @holdMembers
   callee +11:37 TypeTable.isArray -> @TypeTable.isArray
   callee +11:55 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +12:19 allocatesArray -> @allocatesArray
+  callee +12:19 isFreshArrayExpression -> @isFreshArrayExpression
 function checkPatternHead(ctx: CheckContext, decl: Node, pattern: Node, scope: Scope, mutable: boolean): boolean -> @checkPatternHead
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via patternReceiverFits
@@ -447,16 +446,6 @@ function declareAwaitAll(ctx: CheckContext, decl: Node, scope: Scope): void -> @
   local +7:9 type: i32 (let)
   callee +9:7 CheckContext.error -> @CheckContext.error
   callee +12:5 declareLocal -> @declareLocal
-function allocatesArray(ctx: CheckContext, init: Node): boolean -> @allocatesArray
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: builtinNameOf isFreshArrayExpression nish_panic_index nish_str_eq unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false
-  pointer init: size=40 writesThrough=true captured=true passedTo=isFreshArrayExpression#0 unwrapParens#0
-  stackSites=0 stackLocals=0
-  callee +0:7 isFreshArrayExpression -> @isFreshArrayExpression
-  local +3:9 e: Node (const)
-  callee +3:13 unwrapParens -> @unwrapParens
-  callee +11:10 builtinNameOf -> @builtinNameOf
 function declareLocal(ctx: CheckContext, scope: Scope, decl: Node, site: Node, name: string, type: i32, mutable: boolean, origin: TypeOrigin | null): void -> @declareLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

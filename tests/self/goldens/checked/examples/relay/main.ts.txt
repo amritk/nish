@@ -51368,7 +51368,7 @@ function openWebTransport(config: WebTransportConfig, h3: Http3Connection): Resu
   local +0:9 fault: string (const)
   callee +0:25 webtransportConfigFault -> @nish.webtransportConfigFault
   callee +4:13 new WebTransport -> @nish.WebTransport.constructor
-import writeFileSyncMode from "nish:fs" -> builtin writeFileSyncMode
+import writeFileSync from "nish:fs" -> builtin writeFileSync
 import udpBind from "nish:net" -> builtin udpBind
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 import signalFd from "nish:process" -> builtin signalFd
@@ -51425,9 +51425,9 @@ function writeCertOut(o: RelayOptions, id: RelayIdentity): boolean -> @writeCert
   calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i32 nish_write nish_write_file_mode relayCertOutBody
   pointer o: size=72 writesThrough=false captured=false
   pointer id: size=40 writesThrough=false captured=false passedTo=relayCertOutBody#0
-  stackSites=0 stackLocals=0
-  local +0:9 wrote: i32 (const)
-  callee +0:51 relayCertOutBody -> @relayCertOutBody
+  stackSites=1 stackLocals=1
+  local +0:9 wrote: Result<void, i32> (const)
+  callee +0:61 relayCertOutBody -> @relayCertOutBody
 function bindClient(o: RelayOptions): i32 -> @bindClient
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_udp_bind

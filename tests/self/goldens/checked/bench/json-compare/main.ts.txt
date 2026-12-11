@@ -4504,10 +4504,10 @@ function runSerialize(doc: u8[], iterations: i32): i64 -> @runSerialize
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_panic_index nish_parse_number nish_print nish_read_file_bytes nish_str_concat nish_str_eq nish_str_from_i64 nish_write runSerialize runTokenize runTyped
+  calls: llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_panic_index nish_parse_number nish_print nish_read_bytes nish_str_concat nish_str_eq nish_str_from_i64 nish_write runSerialize runTokenize runTyped
   stackSites=0 stackLocals=0
   local +0:9 workload: string (const)
-  local +1:9 read: u8[] | null (const)
+  local +1:9 read: Result<u8[], i32> (const)
   local +6:9 doc: u8[] (const)
   local +7:9 iterations: i32 (const)
   local +8:9 at: i32 (const)
