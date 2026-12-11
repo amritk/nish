@@ -360,7 +360,7 @@ enum { UR_ACCEPT = 1, UR_RECV = 2, UR_SEND = 3, UR_CLOSE = 4, UR_CANCEL = 5, UR_
 #define GEN_MASK 0xffffffu
 
 #define BGID 1
-#define ACCEPT_DEPTH 32
+#define ACCEPT_DEPTH 256
 /* The back-off after an accept that found memory short: 10 ms, doubling to
  * 640 ms while accepts keep failing. Connections wait in the listener's
  * backlog meanwhile, as they do at a full set. */
@@ -392,8 +392,8 @@ struct ur_send {
  * 256 KiB is 32 of them. Bytes that outgrow it go on in further buffers
  * chained behind it on the slot's queue, each its own SEND: a 64 KiB body
  * behind a head is nine (NURING-51). A ring keeps free at most one buffer
- * for each of its live connections, never fewer than UR_SENDPOOL_MIN (512 KiB)
- * nor more than UR_SENDPOOL_MAX (4 MiB), and frees what comes back past that
+ * for each of its live connections, never fewer than UR_SENDPOOL_MIN (256 KiB)
+ * nor more than UR_SENDPOOL_MAX (1 MiB), and frees what comes back past that
  * and what a close leaves past it (NURING-41). Keyed to the live count, a
  * ring whose every connection has one response in flight takes each record
  * from the list and gives it back there: with a fixed 32, 64 connections
@@ -401,7 +401,7 @@ struct ur_send {
 #define UR_CHUNK 8192
 #define UR_CHUNK_DATA ((uint32_t)(UR_CHUNK - sizeof(struct ur_send)))
 #define UR_SENDPOOL_MIN 32
-#define UR_SENDPOOL_MAX 512
+#define UR_SENDPOOL_MAX 128
 
 struct ur_slot {
   uint32_t st;           /* its state bits and generation */
@@ -1146,10 +1146,11 @@ static void ur_top_up(struct nish_uring_set *s) {
     if (s->acceptor >= s->nused) s->nused = s->acceptor + 1;
     r = s->rings[s->acceptor];
   }
-  /* ACCEPT_DEPTH on each listener, each new accept on the one with the
-   * fewest in flight, tagged with its index so its completion is counted
-   * back to it. */
-  long depth = (long)ACCEPT_DEPTH * (long)s->nlisteners;
+  /* Up to ACCEPT_DEPTH accepts in flight across the set's listeners (at least
+   * 32 per listener when spread), each new accept on the one with the fewest
+   * in flight, tagged with its index so its completion is counted back to it. */
+  long depth = (long)ACCEPT_DEPTH;
+  if (depth < (long)32 * (long)s->nlisteners) depth = (long)32 * (long)s->nlisteners;
   while (r->accepting < depth && r->live + r->accepting < (long)s->slots) {
     uint32_t li = 0;
     for (uint32_t i = 1; i < s->nlisteners; i++)
