@@ -22,6 +22,8 @@
 //   5. HTTP/2 over TLS, h2c, HTTP/3 and the handler: a type, a range, a 304,
 //      a traversal answered not found with `refused` set, and a file past
 //      the cache streamed whole on each; on HTTP/3, every type of item 1.
+//   6. Symbolic links, committed in `links/`: one to a file beside it is
+//      followed, one out of the root is not found with `refused` set.
 import { Secret, secret, wipe } from "nish:secret"
 import { mkdirSync, unlinkSync, writeFileBytesSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
@@ -550,6 +552,19 @@ const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string
 }
 
 /** Limits out of range leave the root empty, so nothing is served, rather than panicking. */
+/** The directory of committed symbolic links: one to a file beside it, one out to `expected.code`. */
+const LINKS: string = "tests/link/net_static/links"
+
+/** A symbolic link within the root is followed; one that leads out is refused. */
+const linkChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, limits: StaticLimits): void => {
+  rig.files = new StaticFiles(LINKS, limits)
+  const port: i32 = rig.h2.h1Port
+  const inside: string = h1(rig, key, port, "GET", "/static/inside.txt", "")
+  t.ok("a symbolic link to a file beside it is followed, 200", statusOf(inside) === "200" && inside.endsWith("plain\n") && !rig.files.refused)
+  const out: string = h1(rig, key, port, "GET", "/static/escape.txt", "")
+  t.ok("a symbolic link out of the root is 404 and refused", statusOf(out) === "404" && rig.files.refused)
+}
+
 const limitChecks = (t: Suite): void => {
   const none = new StaticLimits()
   none.maxEntries = 0
@@ -593,6 +608,7 @@ export const main = (): i32 => {
   h2cChecks(t, rig, key, etag)
   h3Checks(t, rig, key, etag)
   handlerChecks(t, rig, key, etag)
+  linkChecks(t, rig, key, limits)
   limitChecks(t)
   wipe(key)
   return t.done()

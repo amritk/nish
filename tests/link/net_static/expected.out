@@ -117,9 +117,11 @@ PASS  tryServeHandler: a second answer to it is an Err
 PASS  tryServeHandler: a range, Ok and 206
 PASS  tryServeHandler: a second answer to the range is an Err
 PASS  tryServeHandler: a file that is not there, Ok(STATIC_NOT_FOUND) and refused
+PASS  a symbolic link to a file beside it is followed, 200
+PASS  a symbolic link out of the root is 404 and refused
 PASS  limits out of range: no entries, nothing served
 PASS  limits out of range: a path past 4096, nothing served
 PASS  limits out of range: a negative cache, nothing served
 PASS  limits out of range: a cache past 2^30, nothing served
 PASS  limits in range: the root resolves
-static files: 124 passed, 0 failed, 0 skipped
+static files: 126 passed, 0 failed, 0 skipped
