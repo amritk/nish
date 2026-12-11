@@ -6,10 +6,10 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 76691b76d3f59d14d49f72d32d89bf24316fa0c3696e6b8716d78431439b8c37
+// vector-contract-sha256: 6493917662b018b17d9c0c29064cba944acae0b345fd0ea832d99517005c8008
 
 import { Suite } from "nish/testing";
-import { tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
+import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
@@ -63,6 +63,22 @@ const clause_B1_VALID = (t: Suite): boolean => t.eqBool("[B1-VALID] Appendix B.1
  *   is specified by time type 0.
  */
 const clause_B1_OFFSET = (t: Suite): boolean => t.eqI64("[B1-OFFSET] Appendix B.1 is UTC: offset 0 (R-EVAL-NONE)", tzifOffsetAt(unhex("545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000"), toI64(1700000000)), toI64(0));
+
+/**
+ * Appendix B.1 is UTC: offset 0, through the zone tzifParse answers
+ *
+ * R-EVAL-NONE — RFC 9636 §3.2, DEFINITION:
+ *   If there are no transitions, local time for all timestamps is specified
+ *   by the TZ string in the footer if present and non-empty; otherwise, it
+ *   is specified by time type 0.
+ */
+const clause_B1_OFFSET_ZONE = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000"));
+  if (proj_r === null) {
+    return t.fail("[B1-OFFSET-ZONE] Appendix B.1 is UTC: offset 0, through the zone tzifParse answers (R-EVAL-NONE)", "tzifParse returned null");
+  }
+  return t.eqI64("[B1-OFFSET-ZONE] Appendix B.1 is UTC: offset 0, through the zone tzifParse answers (R-EVAL-NONE)", proj_r.offsetAt(toI64(1700000000)), toI64(0));
+};
 
 /**
  * Appendix B.2, version 2 Pacific/Honolulu, is read
@@ -131,6 +147,22 @@ const clause_B2_1947_BEFORE = (t: Suite): boolean => t.eqI64("[B2-1947-BEFORE] H
  *   but not including, the next transition time.
  */
 const clause_B2_1947 = (t: Suite): boolean => t.eqI64("[B2-1947] Honolulu at its last transition is -10:00 (R-EVAL-RANGE)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"), toI64(-712150200)), toI64(-36000));
+
+/**
+ * Honolulu at its last transition is -10:00, through the zone tzifParse answers
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_B2_1947_ZONE = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"));
+  if (proj_r === null) {
+    return t.fail("[B2-1947-ZONE] Honolulu at its last transition is -10:00, through the zone tzifParse answers (R-EVAL-RANGE)", "tzifParse returned null");
+  }
+  return t.eqI64("[B2-1947-ZONE] Honolulu at its last transition is -10:00, through the zone tzifParse answers (R-EVAL-RANGE)", proj_r.offsetAt(toI64(-712150200)), toI64(-36000));
+};
 
 /**
  * Honolulu after its last transition follows the footer HST10
@@ -232,6 +264,22 @@ const clause_B4_NEXT = (t: Suite): boolean => t.eqI64("[B4-NEXT] B.4's footer IS
  *   values from 0 through 24.
  */
 const clause_B4_DST = (t: Suite): boolean => t.eqI64("[B4-DST] B.4 in daylight time under its footer (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"), (toI64(0) + 2190000000)), toI64(10800));
+
+/**
+ * B.4 in daylight time under its footer, through the zone tzifParse answers
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_B4_DST_ZONE = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"));
+  if (proj_r === null) {
+    return t.fail("[B4-DST-ZONE] B.4 in daylight time under its footer, through the zone tzifParse answers (R-EXT-HOURS)", "tzifParse returned null");
+  }
+  return t.eqI64("[B4-DST-ZONE] B.4 in daylight time under its footer, through the zone tzifParse answers (R-EXT-HOURS)", proj_r.offsetAt((toI64(0) + 2190000000)), toI64(10800));
+};
 
 /**
  * Appendix B.5, version 4 with a leap-second expiry, is read
@@ -1587,11 +1635,13 @@ export const main = (): i32 => {
   let ran: string = "";
   ran = `${ran}${clause_B1_VALID(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B1_OFFSET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_B1_OFFSET_ZONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_VALID(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_LMT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_1900(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_1947_BEFORE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_1947(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_B2_1947_ZONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_FOOTER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_PREV(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_NEXT_NONE(t) ? "1" : "0"}`;
@@ -1602,6 +1652,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_B4_2038(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B4_NEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B4_DST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_B4_DST_ZONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B5_VALID(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B5_NEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B5_PREV(t) ? "1" : "0"}`;
