@@ -201,8 +201,9 @@ macOS. Every lane runs on:
 The `test` shards, `examples` and `lint` are not lanes and do not wait for
 `scope`. The shards and `examples` skip every step after their first only
 for a pull request every changed path of which is one the whole suite never
-reads (`SUITE_UNREAD` in `scripts/ci-scope.mjs`, today `.claude/plans/**`),
-and still report green under their names. Each decides that in the step
+reads (`SUITE_UNREAD` in `scripts/ci-scope.mjs`: `.claude/plans/**` and the
+top-level `docs/*.md` notes, less the ones `SUITE_READ` lists), and still
+report green under their names. Each decides that in the step
 after its checkout (`node scripts/ci-scope.mjs --suite`, which reads the
 pull request's number from the event payload and its labels and files from
 the API), and every later step is gated on it. A job-level `needs: scope`
@@ -211,12 +212,20 @@ only once that one ends, so on a full queue every pull request's shards
 waited for `scope`'s own runner first: in run 46097423926 `scope` waited 12
 minutes and the shards were created after it. Such a pull request runs
 `lint` (docs/check-links.mjs reads every Markdown file); any other change,
-event or label runs both. `node tests/run.js ci-scope` fails if any file of
-tests/, scripts/, bench/, src/, std/ or .github/ names a path under it
-outside a comment, or if a step of either job after the decision is
-ungated. A path joins that list only with the same proof: the suite reads
-docs/, CLAUDE.md and most of `.claude/` (its checks compile the guide's
-examples and pin rules' text), so a docs change runs it.
+event or label runs both. A removed file, and a rename whose old path the
+suite reads, run it. A note is read by name, so an added, copied or renamed
+`docs/*.md` note runs the suite too (`SUITE_UNREAD_BY_NAME`): a new name has
+not yet been checked against the code. `node tests/run.js ci-scope` fails if
+any tracked or untracked code file (scripts, sources, YAML, JSON,
+Dockerfiles and Makefiles; not the changelog or the backtest fixture) names a path under `.claude/plans/` outside a comment;
+if it names a top-level note `SUITE_READ` does not list (by its bare name,
+or by `docs/<name>` where another file shares the name), or `SUITE_READ`
+lists a note nothing names; if it lists `docs/` or walks the whole tree
+outside the check's short list of recorded non-readers (each with the line
+it matches and why it reads no note); or if a step of either job after the
+decision is ungated. The rest of docs/, CLAUDE.md and most of `.claude/`
+stay read (the suite compiles the guide's examples and pins rules' text),
+so a change there runs it.
 
 **`ci-gate`** needs every other job, runs `if: always()`, and fails unless each
 one succeeded or was skipped by its own `if:` on this run (`runtime-net`, and

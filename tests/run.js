@@ -49298,52 +49298,152 @@ if (selects("ci-scope", "ci.yml")) {
   )
   // `suite`: the test shards and examples skip for a pull request whose
   // every changed path is one the suite never reads, and for nothing else.
-  const plansOnly = on([".claude/plans/a.plan.md", ".claude/plans/b.plan.md"])
+  const unreadNote = "docs/wp2-classes.md"
+  const suiteSkips = {
+    "plans only": on([".claude/plans/a.plan.md", ".claude/plans/b.plan.md"]),
+    "an unread note": on([unreadNote]),
+    "a plan and an unread note": on([".claude/plans/a.plan.md", unreadNote]),
+    "a new plan": on([{ path: ".claude/plans/c.plan.md", status: "added" }]),
+  }
   const suiteRuns = {
     "a plan and a test": on([".claude/plans/a.plan.md", "tests/run.js"]),
     "another .claude file": on([".claude/testing.md"]),
-    "a docs page": on(["docs/x.md"]),
+    "a note SUITE_READ lists": on(["docs/LANGUAGE.md"]),
+    "a guide page": on(["docs/guide/index.md"]),
+    "a nested docs page": on(["docs/security/README.md"]),
+    "a new note": on([{ path: "docs/x.md", status: "added" }]),
+    "a copied note": on([{ path: "docs/x.md", status: "copied", previous: unreadNote }]),
+    "a note renamed within docs": on([{ path: "docs/x.md", status: "renamed", previous: unreadNote }]),
+    "a note renamed from a read one": on([{ path: unreadNote, status: "modified", previous: "docs/LANGUAGE.md" }]),
     "a deleted plan": on([{ path: ".claude/plans/a.plan.md", status: "removed" }]),
-    "a plan renamed from elsewhere": on([{ path: ".claude/plans/a.plan.md", status: "renamed", previous: "docs/a.md" }]),
+    "a deleted note": on([{ path: unreadNote, status: "removed" }]),
+    "a plan renamed from elsewhere": on([{ path: ".claude/plans/a.plan.md", status: "renamed", previous: "src/a.ts" }]),
     "a plan with ci:full": on([".claude/plans/a.plan.md"], { labels: ["ci:full"] }),
     "a push to main": ciScope.decide({ event: "push", files: [{ path: ".claude/plans/a.plan.md", status: "modified" }] }),
   }
   const skippedWrongly = Object.entries(suiteRuns).filter(([, r]) => r.suite !== true).map(([n]) => n)
+  const ranWrongly = Object.entries(suiteSkips).filter(([, r]) => r.suite !== false).map(([n]) => n)
   check(
-    "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/, and run for every other change and event",
-    plansOnly.suite === false && skippedWrongly.length === 0 && fullCases.every(([, r]) => r.suite === true),
-    `skipped: ${skippedWrongly.join(", ") || "none"}; plans only: ${JSON.stringify(plansOnly)}`
+    "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/ and docs/*.md notes SUITE_READ does not list, and run for every other change and event",
+    ranWrongly.length === 0 && skippedWrongly.length === 0 && fullCases.every(([, r]) => r.suite === true),
+    `skipped: ${skippedWrongly.join(", ") || "none"}; ran: ${ranWrongly.join(", ") || "none"}`
   )
-  // What makes that skip honest: no file of the code CI runs names a path
-  // under SUITE_UNREAD, or walks .claude/ from the checkout's root.
-  const codeFiles = ["tests", "scripts", "bench", "src", "std", ".github"].flatMap((dir) =>
-    fs
-      .readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
-      .filter((e) => e.isFile() && /\.(m?js|ts|sh|ya?ml|json|py)$/.test(e.name))
-      .map((e) => path.join(e.parentPath, e.name))
-  )
+  // What makes that skip honest: no code file names a path under
+  // .claude/plans/ or a docs/*.md note SUITE_READ leaves out, or lists docs/
+  // or the checkout's root except as the walks below do. Code is every
+  // tracked file of a code type, less the changelog's release notes and the
+  // recorded pull requests' file lists, which name notes as data.
+  const CODE_FILE = /\.(m?js|cjs|ts|sh|ya?ml|json|py|c|h|go|rs|toml)$|(^|\/)(Dockerfile[^/]*|Makefile|[^/]*\.dockerfile)$/
+  const codeFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+    cwd: root,
+    maxBuffer: 1 << 28,
+  })
+    .toString()
+    .split("\0")
+    .filter(
+      (f) =>
+        CODE_FILE.test(f) &&
+        !f.startsWith("changelog/") &&
+        !f.startsWith(".claude/plans/") &&
+        f !== "tests/ci-scope/backtest-prs.json" &&
+        f !== "scripts/ci-scope.mjs" &&
+        fs.existsSync(path.join(root, f))
+    )
   // Comments are prose, not reads; tests/run.js's own ci-scope block names
   // the paths as changes to decide about, and ci-scope.mjs defines the list.
-  const codeOf = (f) => {
-    let text = fs.readFileSync(f, "latin1")
-    if (f === path.join(root, "tests", "run.js")) {
+  const codeLines = (f) => {
+    let text = fs.readFileSync(path.join(root, f), "latin1")
+    if (f === "tests/run.js") {
       const start = text.indexOf('if (selects("ci-scope", "ci.yml")) {')
       text = text.slice(0, start) + text.slice(text.indexOf("\n}\n", start))
     }
-    return text
-      .split("\n")
-      .filter((line) => !/^\s*(\/\/|#|\*|\/\*)/.test(line))
-      .join("\n")
+    return text.split("\n").filter((line) => !/^\s*(\/\/|#|\*|\/\*)/.test(line))
   }
-  const namesPlans = codeFiles.filter(
-    (f) =>
-      !f.endsWith(path.join("scripts", "ci-scope.mjs")) &&
-      /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/.test(codeOf(f))
+  const notes = fs
+    .readdirSync(path.join(root, "docs"))
+    .filter((n) => n.endsWith(".md"))
+    .sort()
+  // A note's bare name is its read only when no other file shares it
+  // (README.md); otherwise it counts when written after `docs/` or as the
+  // next argument after "docs".
+  const elsewhere = new Set(
+    execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 1 << 28 })
+      .toString()
+      .split("\0")
+      .filter((f) => f && !/^docs\/[^/]+$/.test(f))
+      .map((f) => path.basename(f))
   )
+  const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const noteRe = (n) =>
+    elsewhere.has(n) ? new RegExp(`docs(/|["'\`],\\s*["'\`])${escaped(n)}`) : new RegExp(`(^|[^\\w.+-])${escaped(n)}`)
+  const noteRes = notes.map((n) => [`docs/${n}`, noteRe(n)])
+  // docs/ itself as a path, or a glob over it; root walks by the forms
+  // tests/, scripts/ and bench/ use.
+  const DOCS_DIR = /["'`]docs\/?["'`](?!\s*,\s*["'`])|(^|[^\w.-])docs\/\*(?!\.mjs)/
+  const ROOT_WALK =
+    /readdirSync\(\s*root\s*[,)]|["'`]ls-files["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|["'`]ls-files["'`],\s*["'`]--cached[^\]]*--exclude-standard["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|walk\w*\(\s*["'`]{2}\s*\)|\bfind \. /
+  // Each listing that reads no note, by file and the text of its line.
+  const notReads = [
+    ["bench/worker.mjs", 'flag("docs", 1000)', "a flag's name"],
+    ["docs/check-links.mjs", 'listMarkdown(path.join(root, "docs"))', "lint's link check, which runs on every pull request"],
+    ["tests/nish/cli.ts", 'arg.startsWith("docs/")', "a test of a program path's prefix"],
+    ["tests/run.js", '"docs".includes(only)', "a section filter's word"],
+    ["tests/run.js", 'path.join(stage, "docs")', "the staged package's directory"],
+    ["bench/http1-e2e/report.mjs", ".readdirSync(root)", "its own results directory"],
+    ["bench/wp28-s2/run.mjs", "readdirSync(root, { recursive: true }).filter(isSource)", "an unpacked package"],
+    ["scripts/rebuild-compare.sh", 'cd "$got" && find . -type f', "a release archive's contents"],
+    ["tests/differential/lib.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
+    ["tests/differential/emit-ts.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
+    ["tests/differential/soundness.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
+    ["scripts/arrow-verify.mjs", '["ls-files", "-z"]', "copies the tree and compiles src/ in the copy"],
+    ["scripts/check-filenames.mjs", '["ls-files", "-z"]', "reads names, and a new note's name runs the suite"],
+    ["tests/run.js", 'walkSources("")', "keeps only source files, never .md"],
+  ]
+  const named = new Map()
+  const listings = []
+  const usedNotReads = new Set()
+  for (const f of codeFiles) {
+    const lines = codeLines(f)
+    const text = lines.join("\n")
+    for (const [note, re] of noteRes) {
+      if (re.test(text)) {
+        named.set(note, [...(named.get(note) ?? []), f])
+      }
+    }
+    for (const line of lines) {
+      if (f.startsWith("tests/link/") || !(DOCS_DIR.test(line) || ROOT_WALK.test(line))) {
+        continue
+      }
+      const known = notReads.findIndex(([file, text]) => file === f && line.includes(text))
+      if (known === -1) {
+        listings.push(`${f}: ${line.trim()}`)
+      } else {
+        usedNotReads.add(known)
+      }
+    }
+  }
+  const namedNotes = [...named.keys()].sort()
+  const missing = namedNotes.filter((n) => !ciScope.SUITE_READ.includes(n))
+  const stale = ciScope.SUITE_READ.filter((n) => !named.has(n))
+  const staleNotReads = notReads.filter((_, i) => !usedNotReads.has(i)).map(([f, t]) => `${f}: ${t}`)
   check(
-    "ci-scope: no file of tests/, scripts/, bench/, src/, std/ or .github/ names .claude/plans or walks .claude/ from the root, so the suite never reads SUITE_UNREAD",
-    ciScope.SUITE_UNREAD.join() === ".claude/plans/**" && codeFiles.length > 1000 && namesPlans.length === 0,
-    `files that name it: ${namesPlans.map((f) => path.relative(root, f)).join(", ") || "none"} (of ${codeFiles.length})`
+    `ci-scope: no code file names .claude/plans, names a docs/*.md note SUITE_READ does not list (${ciScope.SUITE_READ.length} listed), or lists docs/ or the root but as the ${notReads.length} recorded listings do, so the suite never reads SUITE_UNREAD`,
+    ciScope.SUITE_UNREAD.join() === ".claude/plans/**,docs/*.md" &&
+      ciScope.SUITE_UNREAD_BY_NAME.join() === "docs/*.md" &&
+      codeFiles.length > 5000 &&
+      notes.length > 50 &&
+      !codeFiles.some((f) => /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/.test(codeLines(f).join("\n"))) &&
+      missing.length === 0 &&
+      stale.length === 0 &&
+      listings.length === 0 &&
+      staleNotReads.length === 0,
+    [
+      `named, not in SUITE_READ: ${missing.map((n) => `${n} (${named.get(n).slice(0, 3).join(", ")})`).join("; ") || "none"}`,
+      `in SUITE_READ, named by no code: ${stale.join(", ") || "none"}`,
+      `listings of docs/ or the root: ${listings.join("; ") || "none"}`,
+      `recorded listings no longer there: ${staleNotReads.join("; ") || "none"}`,
+      `of ${codeFiles.length} code files and ${notes.length} notes`,
+    ].join("\n")
   )
   // ci.yml: `test` and `examples` wait on no job: each decides `suite` in
   // the step after its checkout, and every later step is gated on it, so a
@@ -49556,8 +49656,9 @@ if (selects("ci-scope", "ci.yml")) {
     JSON.stringify(someOff.lines)
   )
   check(
-    "ci-scope: the why= output of a docs-only change names every lane as off, then the rows it defers",
-    whyOf(goodLabels) === `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}`,
+    "ci-scope: the why= output of a change to an unread note names every lane as off, the rows it defers, then the suite's skip",
+    whyOf(goodLabels) ===
+      `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards and examples skip: every changed path is one the suite never reads (.claude/plans/**, docs/*.md, less the ${ciScope.SUITE_READ.length} notes SUITE_READ lists)`,
     JSON.stringify(goodLabels.lines)
   )
   check(
