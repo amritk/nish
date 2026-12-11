@@ -71,23 +71,38 @@ PASS  again from the cache
 PASS  changed file: rewritten, the new bytes are served
 PASS  changed file: with a new ETag
 PASS  changed file: the old ETag no longer matches
+PASS  changed file: rewritten at the same size, the new bytes are served
+PASS  changed file: at the same size, with a new ETag
 PASS  changed file: removed, it is not found
+PASS  data.json is written again
 PASS  HTTP/2 over TLS: the handshake, h2
 PASS  HTTP/2 over TLS: a GET of site.css, 200 as text/css with its body
 PASS  HTTP/2 over TLS: a range, 206 with its Content-Range
 PASS  HTTP/2 over TLS: If-None-Match, 304 with no body
 PASS  HTTP/2 over TLS: a traversal, 404
+PASS  HTTP/2 over TLS: the traversal is refused, not only missing
+PASS  HTTP/2 over TLS: a file past the cache streams whole
 PASS  h2c: a connection
 PASS  h2c: a GET of site.css, 200 as text/css with its body
 PASS  h2c: a range, 206 with its Content-Range
 PASS  h2c: If-None-Match, 304 with no body
 PASS  h2c: a traversal, 404
+PASS  h2c: the traversal is refused, not only missing
+PASS  h2c: a file past the cache streams whole
 PASS  HTTP/3: the handshake, h3
 PASS  HTTP/3: a GET of site.css, 200 as text/css with its body
 PASS  HTTP/3: a range, 206 with its Content-Range
 PASS  HTTP/3: If-None-Match, 304 with no body
 PASS  HTTP/3: a traversal, 404
+PASS  HTTP/3: the traversal is refused, not only missing
 PASS  HTTP/3: app.js.br as br
+PASS  HTTP/3: a GET of app.js, 200 as text/javascript; charset=utf-8 with its body
+PASS  HTTP/3: a GET of page.html, 200 as text/html; charset=utf-8 with its body
+PASS  HTTP/3: a GET of font.woff2, 200 as font/woff2 with its body
+PASS  HTTP/3: a GET of logo.svg, 200 as image/svg+xml with its body
+PASS  HTTP/3: a GET of img.webp, 200 as image/webp with its body
+PASS  HTTP/3: a GET of data.json, 200 as application/json with its body
+PASS  HTTP/3: a file past the cache streams whole
 PASS  handler: a GET of site.css, 200 as text/css
 PASS  serveHandler: a second answer to it is HANDLER_REFUSED, not a panic
 PASS  handler: a range, 206
@@ -107,4 +122,4 @@ PASS  limits out of range: a path past 4096, nothing served
 PASS  limits out of range: a negative cache, nothing served
 PASS  limits out of range: a cache past 2^30, nothing served
 PASS  limits in range: the root resolves
-static files: 109 passed, 0 failed, 0 skipped
+static files: 124 passed, 0 failed, 0 skipped
