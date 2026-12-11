@@ -172,6 +172,8 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
 int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap);
+void nish_uring_drain_efd(struct nish_uring_set *s);
 int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
                                int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
@@ -1790,6 +1792,32 @@ static void ur_submit_queued(struct nish_uring_set *s) {
  * answers (NURING-8), so it can answer 0 early, while work is pending or
  * after UR_SLEEP_MAX_MS, and a caller that wants the whole timeout waits again
  * for what is left of it. */
+/* Non-blocking poll of every ring with pending work, without touching epoll or
+ * eventfds. Callers that later sleep on `nish_uring_fd` must drain eventfds
+ * with `nish_uring_drain_efd` before blocking in epoll_wait. */
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap) {
+  if (cap <= 0) return -EINVAL;
+  if (cap > EVENTS_MAX) cap = EVENTS_MAX;
+  ur_catch_up(s);
+  int n = 0;
+  for (int ri = 0; ri < s->nused && n < cap; ri++)
+    if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
+  ur_submit_queued(s);
+  s->events_seen += (uint64_t)n;
+  return n;
+}
+
+void nish_uring_drain_efd(struct nish_uring_set *s) {
+  struct epoll_event ready[64];
+  int k = epoll_wait(s->ep, ready, 64, 0);
+  for (int i = 0; i < k; i++) {
+    uint32_t ri = ready[i].data.u32;
+    if (ri >= (uint32_t)s->nrings) continue;
+    uint64_t v;
+    (void)!read(s->rings[ri]->efd, &v, sizeof v);
+  }
+}
+
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap) {
   if (cap <= 0) return -EINVAL;
   if (cap > EVENTS_MAX) cap = EVENTS_MAX;
@@ -1812,8 +1840,10 @@ again:
     struct ur_ring *r = s->rings[ri];
     uint64_t v;
     (void)!read(r->efd, &v, sizeof v);
-    (void)ur_enter(r, 0, 0, UR_ENTER_GETEVENTS);
-    n += ur_service(s, (int)ri, ev + n, cap - n);
+    if (ur_has_work(r)) {
+      (void)ur_enter(r, 0, 0, UR_ENTER_GETEVENTS);
+      n += ur_service(s, (int)ri, ev + n, cap - n);
+    }
   }
   for (int ri = 0; ri < s->nused && n < cap; ri++)
     if (ur_flagged(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
@@ -2389,6 +2419,10 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token) {
   (void)s;
   (void)token;
 }
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap) {
+  (void)s; (void)ev; (void)cap; return -38;
+}
+void nish_uring_drain_efd(struct nish_uring_set *s) { (void)s; }
 void nish_uring_destroy(struct nish_uring_set *s) { (void)s; }
 #endif
 #endif
