@@ -8,7 +8,6 @@ declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i64(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #2
-declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #3
 declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #3
 
 define internal noundef i64 @square(i64 noundef %x) #0 {
@@ -57,33 +56,27 @@ ovf.ok:
   %15 = select i1 %14, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
   call void @nish_print(i8* %15)
   %16 = load i64, i64* %big.addr, align 8
-  %17 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %16)
-  %18 = extractvalue { i64, i1 } %17, 0
-  %19 = extractvalue { i64, i1 } %17, 1
-  br i1 %19, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  %20 = call i8* @nish_str_from_i64(i64 %18)
-  call void @nish_print(i8* %20)
-  %21 = load i64, i64* %sq.addr, align 8
-  %22 = mul i64 %21, 2
-  %23 = call i8* @nish_str_from_i64(i64 %22)
-  call void @nish_print(i8* %23)
+  %17 = sub nsw i64 0, %16
+  %18 = call i8* @nish_str_from_i64(i64 %17)
+  call void @nish_print(i8* %18)
+  %19 = load i64, i64* %sq.addr, align 8
+  %20 = mul i64 %19, 2
+  %21 = call i8* @nish_str_from_i64(i64 %20)
+  call void @nish_print(i8* %21)
   store i32 7, i32* %n.addr, align 4
-  %24 = load i32, i32* %n.addr, align 4
-  %25 = sext i32 %24 to i64
-  %26 = add nsw i64 %25, 1
-  %27 = call i8* @nish_str_from_i64(i64 %26)
-  call void @nish_print(i8* %27)
-  %28 = load i64, i64* %sq.addr, align 8
-  %29 = srem i64 %28, 1000
-  %30 = trunc i64 %29 to i32
+  %22 = load i32, i32* %n.addr, align 4
+  %23 = sext i32 %22 to i64
+  %24 = add nsw i64 %23, 1
+  %25 = call i8* @nish_str_from_i64(i64 %24)
+  call void @nish_print(i8* %25)
+  %26 = load i64, i64* %sq.addr, align 8
+  %27 = srem i64 %26, 1000
+  %28 = trunc i64 %27 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %30
+  ret i32 %28
 
 ovf.fail:
-  %ovf.op = phi i32 [ 2, %entry ], [ 3, %ovf.ok ]
-  call void @nish_panic_overflow(i32 %ovf.op)
+  call void @nish_panic_overflow(i32 2)
   unreachable
 }
 

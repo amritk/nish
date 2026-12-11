@@ -357,7 +357,7 @@ function usesTemporalGlobal(program: CheckedProgram): boolean -> @usesTemporalGl
 function temporalCallee(walk: Walk, node: Node): string -> @temporalCallee
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.typeAt
-  calls: Walk.typeAt isTemporalTypeName nish_panic_index nish_str_concat nish_str_eq temporalExport usesTemporalGlobal
+  calls: Walk.typeAt isTemporalTypeName nish_str_concat nish_str_eq temporalExport usesTemporalGlobal
   pointer walk: size=280 writesThrough=true captured=false passedTo=Walk.typeAt#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -684,7 +684,7 @@ function isPropertyExport(specifier: string, name: string): boolean -> @isProper
 function propertyImports(walk: Walk, stmt: Node, edits: Edit[]): string -> @propertyImports
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Edit.constructor StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.has isBuiltinSpecifier isPropertyExport nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32
+  calls: Edit.constructor StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.has isBuiltinSpecifier isPropertyExport nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32
   pointer walk: size=280 writesThrough=false captured=false
   pointer stmt: size=40 writesThrough=false captured=false
   pointer edits: size=0 writesThrough=true captured=false
@@ -709,9 +709,9 @@ function lendSpecEnd(text: string, end: i32): i32 -> @lendSpecEnd
   local +0:7 i: i32 (let)
   local +2:11 c: i32 (const)
 function lendImports(walk: Walk, stmt: Node, edits: Edit[]): string -> @lendImports
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Edit.constructor StringBuilder.add StringBuilder.constructor StringBuilder.toText lendSpecEnd nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
+  calls: Edit.constructor StringBuilder.add StringBuilder.constructor StringBuilder.toText lendSpecEnd nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq
   pointer walk: size=280 writesThrough=false captured=false
   pointer stmt: size=40 writesThrough=false captured=false
   pointer edits: size=0 writesThrough=true captured=false
@@ -726,9 +726,9 @@ function lendImports(walk: Walk, stmt: Node, edits: Edit[]): string -> @lendImpo
   callee +1:5 StringBuilder.add -> @StringBuilder.add
   callee +3:10 StringBuilder.toText -> @StringBuilder.toText
 function misuseImports(stmt: Node, edits: Edit[]): void -> @misuseImports
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Edit.constructor nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq
+  calls: Edit.constructor nish_alloc_struct nish_array_grow nish_str_eq
   pointer stmt: size=40 writesThrough=false captured=false
   pointer edits: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0

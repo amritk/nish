@@ -164,7 +164,7 @@ function keepReturn(tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bou
   local +7:14 caller: i32 (const)
 function isPrivateMethod(sig: FunctionSig): boolean -> @isPrivateMethod
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isBlankCode nish_panic_index nish_panic_overflow nish_str_index_of nish_str_index_of_from
+  calls: isBlankCode nish_panic_overflow nish_str_index_of nish_str_index_of_from
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 origin: SourceFile | null (const)

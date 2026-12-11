@@ -356,8 +356,8 @@ function isPrintable(c: i32): boolean -> @isPrintable
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function emittable(s: string, as: i32): boolean -> @emittable
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isIdentByte isPrintable nish_panic_index
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isIdentByte isPrintable
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   callee +1:12 isIdentByte -> @isIdentByte
@@ -372,7 +372,7 @@ function emittable(s: string, as: i32): boolean -> @emittable
   callee +35:12 isPrintable -> @isPrintable
   local +38:13 next: i32 (const)
 function isIdent(s: string): boolean -> @isIdent
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
   calls: emittable
   stackSites=0 stackLocals=0
@@ -423,7 +423,7 @@ function globMatches(glob: string, name: string): boolean -> @globMatches
   local +5:11 gc: i32 (const)
   local +6:11 nc: i32 (const)
 function unsafePath(path: string): boolean -> @unsafePath
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: path
   calls: emittable isPrintable
   stackSites=0 stackLocals=0
@@ -542,7 +542,7 @@ function CFunc.constructor(this: CFunc): void -> @CFunc.constructor [constructor
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function reportLine(name: string, why: string): string -> @reportLine
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: emittable nish_str_concat
   stackSites=0 stackLocals=0
@@ -636,7 +636,7 @@ function Importer.text(this: Importer, v: i32, key: string): string -> @Importer
   callee +1:22 CJson.kind -> @CJson.kind
   callee +1:55 CJson.string -> @CJson.string
 function Importer.word(this: Importer, s: string, as: i32): string -> @Importer.word [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: as s
   calls: emittable
@@ -869,7 +869,7 @@ function Importer.recordDoc(this: Importer, r: CRecord): string -> @Importer.rec
   local +0:11 t: i32 (const)
   callee +0:15 StringMap.get -> @StringMap.get
 function Importer.docComment(this: Importer, doc: string): string -> @Importer.docComment [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.word
   escaping: doc
   calls: Importer.word StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_str_concat splitByte

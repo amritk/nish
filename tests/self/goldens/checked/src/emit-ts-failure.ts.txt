@@ -243,7 +243,7 @@ function unrewritten(callee: Node): boolean -> @unrewritten
 function failureTypeRow(walk: Walk, node: Node): string | null -> @failureTypeRow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.missType
-  calls: StringSet.has Walk.failureCode Walk.failureType Walk.missType nish_panic_index nish_str_concat nish_str_eq
+  calls: StringSet.has Walk.failureCode Walk.failureType Walk.missType nish_str_concat nish_str_eq
   pointer walk: size=280 writesThrough=true captured=false passedTo=Walk.missType#0 Walk.failureType#0 Walk.failureCode#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0

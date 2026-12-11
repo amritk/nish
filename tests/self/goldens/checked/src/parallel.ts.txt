@@ -1383,8 +1383,8 @@ function isWordChar(code: i32): boolean -> @isWordChar
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function isIdentifier(text: string): boolean -> @isIdentifier
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isWordChar nish_panic_index
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isWordChar
   stackSites=0 stackLocals=0
   local +0:12 i: i32 (let)
   callee +1:10 isWordChar -> @isWordChar

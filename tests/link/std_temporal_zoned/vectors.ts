@@ -25,6 +25,8 @@ export const zonedVectors = (): string[] => [
   "zdt|2024-01-15[America/New_York]",
   "zdt|2024-01-15T12:30[Asia/Kolkata]",
   "zdt|2024-01-15T12:30:00+05:30[Asia/Kolkata][u-ca=iso8601]",
+  "zdt|2024-01-15T12:30:00+05:30[!Asia/Kolkata]",
+  "zdt|2024-01-15T12:30:00+05:30[!Asia/Kolkata][u-ca=iso8601]",
   // The US gap and fold: a time the spring change skips moves forward by the
   // gap, a time the autumn change repeats takes the earlier offset unless the
   // string's offset names the later.

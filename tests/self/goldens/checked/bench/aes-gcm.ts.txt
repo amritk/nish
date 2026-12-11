@@ -1275,7 +1275,7 @@ function openLoop(name: string, aes: boolean, key: AesKey, chachaKey: u8[], size
 function maskLoop(key: AesKey, count: i32, f: Fold): i32 -> @maskLoop
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: fail foldWord nish.aesHeaderMask nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic_overflow pattern report stamp
+  calls: fail foldWord nish.aesHeaderMask nish_arena_mark nish_arena_release nish_monotonic_nanos pattern report stamp
   pointer key: size=24 writesThrough=false captured=false passedTo=nish.aesHeaderMask#0
   pointer f: size=4 writesThrough=true captured=false
   stackSites=0 stackLocals=0
