@@ -80,7 +80,9 @@ const dramRequests = flag("--dram-requests", "20000")
 // as the soft limit leaves room for, 100 descriptors spare.
 const fdLimit = Number(spawnSync("sh", ["-c", "ulimit -n"], { encoding: "utf8" }).stdout.trim())
 const serverConnections = String(
-  Number.isFinite(fdLimit) ? Math.min(Number(connections), Math.floor((fdLimit - 100) / 2)) : Number(connections)
+  Number.isFinite(fdLimit)
+    ? Math.min(Number(connections), Math.floor((fdLimit - 100) / 2))
+    : Number(connections)
 )
 const serverRequests = flag("--server-requests", "50000")
 const built = path.join(root, "build", "nish")
@@ -168,10 +170,7 @@ const shimmed = (std, text) =>
   withNetWrite2(std)
     ? text
     : text
-        .replace(
-          "import { netRead, netWrite2, unixSocketPair }",
-          "import { netRead, unixSocketPair }"
-        )
+        .replace("import { netRead, netWrite2, unixSocketPair }", "import { netRead, unixSocketPair }")
         .replace("netWrite2(pair[0], head, 0, headLen, body, 0, n)", "netWrite(pair[0], head, 0, headLen)")
 const trees = { old: oldPackage, new: root }
 for (const [label, nish] of Object.entries(compilers)) {
@@ -317,7 +316,13 @@ for (let r = 0; r < rounds; r++) {
       }
       // The lending pools are LIFO: one connection at a time borrows, so
       // each makes one buffer however many connections there are.
-      if (mode !== "hot" && mode !== "cold" && mode !== "parts" && mode !== "server" && made.join(" ") !== "1 1 1") {
+      if (
+        mode !== "hot" &&
+        mode !== "cold" &&
+        mode !== "parts" &&
+        mode !== "server" &&
+        made.join(" ") !== "1 1 1"
+      ) {
         process.stderr.write(
           `bench/http1-conn: ${label} ${shape} made ${made.join(" ")} input, head and output buffers, expected 1 1 1\n`
         )
