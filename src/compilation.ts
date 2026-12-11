@@ -1159,8 +1159,11 @@ export class Compilation {
       }
       // WP101 S1b: the gfx page's own module is the library's to import, and
       // it has no file: `discover` reads its text from `src/page-modules.ts`.
+      // A library file is the library's wherever the compile starts, so one
+      // compiled as the entry (the performance gate's) keeps the import.
       const pageImport = imp.specifier === PAGE_GFX_SPECIFIER
-      if (pageImport && unit.packageName !== CLI) {
+      const fromLibrary = unit.packageName === CLI || isStdModule(this.libraryRoot(), unit.name, unit.path)
+      if (pageImport && !fromLibrary) {
         checker.ctx.errorAtSpecifier(imp.decl, PAGE_MODULE_REFUSAL)
         checker.ctx.errored = false
         failedDecl = imp.decl
