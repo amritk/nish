@@ -1172,7 +1172,7 @@ export class HttpServer {
   /** `host`, the field an HTTP/2 or HTTP/3 `:authority` becomes. */
   private hostName: u8[]
 
-  // HTTP/2: the two carriers, and per slot of either a stream table of
+  // HTTP/2: the two carriers, and per open connection a stream table of
   // `perConnection2` entries. TLS slot `s` is `h2TlsBase + s`, h2c slot `s`
   // is `h2cBase + s`; `h2Clear` says which carrier a slot is on.
   private h2: Http2TlsServer | null = null
@@ -1184,10 +1184,18 @@ export class HttpServer {
   private h2Open: boolean[]
   /** When a connection last had no stream open, 0 while it has one. */
   private h2IdleSince: i64[]
-  /** Per entry: its stream, and its request, -1 for a free entry. */
+  /**
+   * Per entry: its stream, and its request, -1 for a free entry. Table `t`
+   * is entries `[t * perConnection2, (t + 1) * perConnection2)`; there are
+   * as many tables as connections were ever open at once.
+   */
   private h2Streams: i32[]
   private h2Reqs: i32[]
   private h2Count: i32[]
+  /** Per slot: the stream table its connection holds, -1 while it holds none. */
+  private h2Table: i32[]
+  /** The tables no connection holds, taken last in first out. */
+  private h2Free: i32[]
   private rnd: u8[]
   private keyBuf: u8[]
 
@@ -1327,6 +1335,8 @@ export class HttpServer {
     this.h2Streams = []
     this.h2Reqs = []
     this.h2Count = []
+    this.h2Table = []
+    this.h2Free = []
     this.rnd = new Array<u8>(32)
     this.keyBuf = new Array<u8>(32)
     this.h3Gen = []
@@ -1539,24 +1549,41 @@ export class HttpServer {
   }
 
   /**
-   * Adds `slots` HTTP/2 slots after those there are, each table at least
-   * `per` entries, and answers the first new slot. The tables share one
-   * width, the widest asked for, so a wider listener moves every entry,
-   * and every request's `entry`, to the new width.
+   * Adds `slots` HTTP/2 slots after those there are, holding no stream table
+   * until a connection opens on one, and answers the first new slot. The
+   * tables share one width, at least `per`, the widest asked for, so a wider
+   * listener moves every table made, and every request's `entry`, to the
+   * new width.
    */
   private h2Grow(slots: i32, per: i32): i32 {
     const base: i32 = toI32(this.h2Open.length)
     const was: i32 = this.perConnection2
-    const width: i32 = per > was ? per : was
-    const size: i64 = toI64(base) * toI64(width) + toI64(slots) * toI64(width)
-    const streams: i32[] = httpServerZeros(size, toI32(0))
-    const reqs: i32[] = httpServerZeros(size, toI32(-1))
+    if (per > was) {
+      this.h2Widen(was, per)
+    }
+    for (let v: i32 = 0; v < slots; v++) {
+      this.h2Gen.push(HTTP_SERVER_ZERO)
+      this.h2Open.push(false)
+      this.h2IdleSince.push(toI64(HTTP_SERVER_ZERO))
+      this.h2Count.push(HTTP_SERVER_ZERO)
+      this.h2Clear.push(false)
+      this.h2Table.push(toI32(-1))
+    }
+    return base
+  }
+
+  /** Lays every stream table made out again at `width` entries from `was`, moving each request's `entry` with it. */
+  private h2Widen(was: i32, width: i32): void {
     const oldStreams: i32[] = this.h2Streams
     const oldReqs: i32[] = this.h2Reqs
-    for (let v: i32 = 0; v < base; v++) {
+    const tables: i32 = was > 0 ? toI32(oldReqs.length) / was : 0
+    const size: i64 = toI64(tables) * toI64(width)
+    const streams: i32[] = httpServerZeros(size, toI32(0))
+    const reqs: i32[] = httpServerZeros(size, toI32(-1))
+    for (let t: i32 = 0; t < tables; t++) {
       for (let i: i32 = 0; i < was; i++) {
-        const to: i32 = httpServerCell(v, width, i, toI32(streams.length))
-        const from: i32 = httpServerCell(v, was, i, toI32(oldStreams.length))
+        const to: i32 = httpServerCell(t, width, i, toI32(streams.length))
+        const from: i32 = httpServerCell(t, was, i, toI32(oldStreams.length))
         if (
           to >= 0 &&
           to < toI32(streams.length) &&
@@ -1570,7 +1597,7 @@ export class HttpServer {
         }
       }
     }
-    if (width !== was && was > 0) {
+    if (was > 0) {
       for (let k: i32 = 0; k < toI32(this.requests.length); k++) {
         const r: HttpServerRequest = this.requests[k]
         if (r.kind === HTTP_SERVER_H2 && r.entry >= 0) {
@@ -1581,14 +1608,6 @@ export class HttpServer {
     this.h2Streams = streams
     this.h2Reqs = reqs
     this.perConnection2 = width
-    for (let v: i32 = 0; v < slots; v++) {
-      this.h2Gen.push(HTTP_SERVER_ZERO)
-      this.h2Open.push(false)
-      this.h2IdleSince.push(toI64(HTTP_SERVER_ZERO))
-      this.h2Count.push(HTTP_SERVER_ZERO)
-      this.h2Clear.push(false)
-    }
-    return base
   }
 
   /**
@@ -4470,16 +4489,47 @@ export class HttpServer {
     }
   }
 
-  /** The first entry of HTTP/2 slot `v`'s stream table, or -1 outside the table. */
+  /** The first entry of HTTP/2 slot `v`'s stream table, or -1 while it holds none. */
   private h2Base(v: i32): i32 {
-    const base: i64 = toI64(v) * toI64(this.perConnection2)
-    return v >= 0 && base >= 0 && base < toI64(toI32(this.h2Reqs.length)) ? toI32(base) : -1
+    const t: i32 = httpServerAt(this.h2Table, v)
+    const base: i64 = toI64(t) * toI64(this.perConnection2)
+    return t >= 0 && base >= 0 && base < toI64(toI32(this.h2Reqs.length)) ? toI32(base) : -1
   }
 
-  /** One past the last entry of HTTP/2 slot `v`'s stream table, or -1 outside the table. */
+  /** One past the last entry of HTTP/2 slot `v`'s stream table, or -1 while it holds none. */
   private h2End(v: i32): i32 {
-    const end: i64 = (toI64(v) + toI64(1)) * toI64(this.perConnection2)
-    return v >= 0 && end >= 0 && end <= toI64(toI32(this.h2Reqs.length)) ? toI32(end) : -1
+    const t: i32 = httpServerAt(this.h2Table, v)
+    const end: i64 = (toI64(t) + toI64(1)) * toI64(this.perConnection2)
+    return t >= 0 && end >= 0 && end <= toI64(toI32(this.h2Reqs.length)) ? toI32(end) : -1
+  }
+
+  /**
+   * A stream table for a connection opening: the last one given back, or a
+   * new one of `perConnection2` free entries at the end. -1, with nothing
+   * made, when the entries would pass two billion.
+   */
+  private h2TakeTable(): i32 {
+    const free: i32[] = this.h2Free
+    const count: i32 = toI32(free.length)
+    // The same test twice: the prover reads the first as covering the index
+    // and the second as covering the `pop`.
+    if (count > 0 && free.length > 0) {
+      const t: i32 = free[count - 1]
+      free.pop()
+      return t
+    }
+    const width: i32 = this.perConnection2
+    const reqs: i32[] = this.h2Reqs
+    const streams: i32[] = this.h2Streams
+    const at: i64 = toI64(toI32(reqs.length))
+    if (width < 1 || at + toI64(width) > 2147483647) {
+      return -1
+    }
+    for (let i: i32 = 0; i < width; i++) {
+      streams.push(HTTP_SERVER_ZERO)
+      reqs.push(toI32(-1))
+    }
+    return toI32(at) / width
   }
 
   /** Marks HTTP/2 slot `v` idle since `since`, or busy for 0; nothing outside the table. */
@@ -4491,24 +4541,34 @@ export class HttpServer {
   }
 
   /**
-   * HTTP/2 slot `v`, just accepted on socket `fd`: an empty stream table,
-   * idle, and in the loop. False, with nothing registered, for a slot past
-   * the tables `h2Grow` sized; the caller then closes the connection.
+   * HTTP/2 slot `v`, just accepted on socket `fd` or just prefaced on an
+   * HTTP/1.1 slot: a stream table of its own, empty, idle, and in the loop.
+   * False, with nothing registered, for a slot past those `h2Grow` added or
+   * with no table to be had; the caller then closes the connection.
    */
   private h2Opened(v: i32, fd: i32): boolean {
     const open: boolean[] = this.h2Open
     const count: i32[] = this.h2Count
     const idleSince: i64[] = this.h2IdleSince
-    // `h2Grow` sizes the three together, and no listener asks for two billion slots.
+    const table: i32[] = this.h2Table
+    // `h2Grow` sizes the four together, and no listener asks for two billion slots.
     const wide: i64 = toI64(HTTP_SERVER_H2_BASE) + toI64(v)
     if (
       v < 0 ||
       v >= toI32(open.length) ||
       v >= toI32(count.length) ||
       v >= toI32(idleSince.length) ||
+      v >= toI32(table.length) ||
       wide > 2147483647
     ) {
       return false
+    }
+    if (table[v] < 0) {
+      const t: i32 = this.h2TakeTable()
+      if (t < 0) {
+        return false
+      }
+      table[v] = t
     }
     const token: i32 = toI32(wide)
     open[v] = true
@@ -4983,6 +5043,12 @@ export class HttpServer {
           this.requeue(r)
         }
       }
+    }
+    // Every request the table named was let go above, so it goes back whole.
+    const table: i32[] = this.h2Table
+    if (slot < toI32(table.length) && table[slot] >= 0) {
+      this.h2Free.push(table[slot])
+      table[slot] = -1
     }
   }
 
