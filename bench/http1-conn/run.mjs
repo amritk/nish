@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Http1Connection's per-request cost, an old std/net/ against the working tree's.
 //
-//   node bench/http1-conn/run.mjs [--shape hot|cold|idle|direct|idle-dram|direct-dram|stages|parts|rss|all]
+//   node bench/http1-conn/run.mjs [--shape hot|cold|idle|direct|idle-dram|direct-dram|stages|parts|server|rss|all]
 //                                 [--rounds N] [--requests N] [--connections N]
-//                                 [--evict MiB] [--dram-requests N]
+//                                 [--evict MiB] [--dram-requests N] [--server-requests N]
 //                                 [--base <rev>] [--compiler path] [--rss N]
 //
 // Builds bench/http1-conn/main.ts twice at `--profile speed` with `--compiler`
@@ -22,7 +22,11 @@
 // `Http1Server` does not have; and `idle-dram` and `direct-dram`, those two
 // with an eviction ring of `--evict` MiB (default 1024) swept between
 // requests so each finds its connection in DRAM, `--dram-requests` requests a
-// batch (default 20000), timed per request. The idle shapes must report one
+// batch (default 20000), timed per request; and `server`, the shipped
+// `Http1Server` itself serving `--server-requests` GETs a batch (default
+// 50000) round-robin over `--connections` loopback TCP connections it
+// accepted, or as many as `ulimit -n` leaves room for at two descriptors
+// each. The idle shapes must report one
 // input, one head and one output buffer made by the pools, or the run fails.
 // It reports the median and
 // the min–max of ns per request over `--rounds` rounds (default 15) and the
@@ -71,6 +75,16 @@ if (!(Number(evict) >= 0 && Number(evict) <= 2047)) {
   process.exit(1)
 }
 const dramRequests = flag("--dram-requests", "20000")
+// The server shape holds two descriptors a connection, its client's and its
+// accepted one, so `ulimit -n` caps it: it takes `--connections` or as many
+// as the soft limit leaves room for, 100 descriptors spare.
+const fdLimit = Number(spawnSync("sh", ["-c", "ulimit -n"], { encoding: "utf8" }).stdout.trim())
+const serverConnections = String(
+  Number.isFinite(fdLimit)
+    ? Math.min(Number(connections), Math.floor((fdLimit - 100) / 2))
+    : Number(connections)
+)
+const serverRequests = flag("--server-requests", "50000")
 const built = path.join(root, "build", "nish")
 const compiler = path.resolve(
   flag("--compiler", fs.existsSync(built) ? built : path.join(root, "build", "seed", "bin", "nish"))
@@ -156,10 +170,7 @@ const shimmed = (std, text) =>
   withNetWrite2(std)
     ? text
     : text
-        .replace(
-          "import { netRead, netWrite2, unixSocketPair }",
-          "import { netRead, netWrite, unixSocketPair }"
-        )
+        .replace("\n  netWrite2,\n", "\n")
         .replace("netWrite2(pair[0], head, 0, headLen, body, 0, n)", "netWrite(pair[0], head, 0, headLen)")
 const trees = { old: oldPackage, new: root }
 for (const [label, nish] of Object.entries(compilers)) {
@@ -213,6 +224,7 @@ const shapes = [
   ["direct-dram", "direct", [dramRequests, connections, batches, evict]],
   ["stages", "stages", [requests, connections, batches]],
   ["parts", "parts", [requests, "1", batches]],
+  ["server", "server", [serverRequests, serverConnections, batches]],
 ].filter(([s]) => (shapeFlag === "all" && s !== "parts") || shapeFlag.split(",").includes(s))
 if (shapes.length === 0 && shapeFlag !== "rss") {
   process.stderr.write(`bench/http1-conn: no shape called ${shapeFlag}\n`)
@@ -304,7 +316,13 @@ for (let r = 0; r < rounds; r++) {
       }
       // The lending pools are LIFO: one connection at a time borrows, so
       // each makes one buffer however many connections there are.
-      if (mode !== "hot" && mode !== "cold" && mode !== "parts" && made.join(" ") !== "1 1 1") {
+      if (
+        mode !== "hot" &&
+        mode !== "cold" &&
+        mode !== "parts" &&
+        mode !== "server" &&
+        made.join(" ") !== "1 1 1"
+      ) {
         process.stderr.write(
           `bench/http1-conn: ${label} ${shape} made ${made.join(" ")} input, head and output buffers, expected 1 1 1\n`
         )
@@ -368,7 +386,8 @@ console.log(`old: std/ at ${base.slice(0, 12)}; new: the working tree`)
 console.log(
   `${rounds} rounds, each the fastest of ${batches} batches of ${requests} requests` +
     `${pin ? " pinned to core 1" : " unpinned (no taskset)"}; cold and idle spread them over ${connections} connections` +
-    `; the dram shapes run ${dramRequests} a batch with a ${evict} MiB eviction ring`
+    `; the dram shapes run ${dramRequests} a batch with a ${evict} MiB eviction ring` +
+    `; the server shape runs ${serverRequests} a batch over ${serverConnections} loopback connections`
 )
 const timed = shapes.filter(([, m]) => m !== "stages" && m !== "parts")
 if (timed.length > 0) {
