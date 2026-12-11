@@ -3105,9 +3105,10 @@ Self Ir per request by frame, explicit entry. The parser frame was renamed betwe
   - a `urlIsUnreserved` call per byte;
   - `urlLooksNumeric` over the last label.
 
-  Now one loop does the first two, and it tests a lowercase letter before calling `urlIsUnreserved`. A label that reads as a number ends in a digit, a hex letter or the `x` of a bare `0x`, so a host ending in any other byte skips the third pass. `tests/link/net_url_parse` refuses `0xab`, `0XAB`, `a.0x` and `0xab.` as hosts and accepts `cafe` and `a.box`. Each of those cases fails when one part of the last-byte test is removed.
+  Now one loop does the first two, and it tests a lowercase letter before calling `urlIsUnreserved`. A label that reads as a number ends in a digit, a hex letter or the `x` of a bare `0x`, so a host ending in any other byte skips the third pass. `tests/link/net_url_parse` refuses `0xab`, `0XAB`, `0xaf`, `a.0x` and `0xab.` as hosts and accepts `cafe` and `a.box`. Each of those cases fails when one part of the last-byte test is removed.
+- **req/s and CPU.** These rows move against the Ir rows. The VM is shared, so this section draws no conclusion from them.
 - **The issue's figure.** It was 4,125, from the follow-up at `9533b5d5` on another VM. This run measures `main` at 4,108.
-- **Instruction rows.** `node bench/run.mjs --instructions --check` was run against `f94cd24a`'s `std/net/url.ts` and against the fix, both on this VM. Only `std-http1` moves, and it falls, from 113,602,826 to 113,410,826 (−0.169%). No row rises.
+- **Instruction rows.** `node bench/run.mjs --instructions --check` was run against `f94cd24a`'s `std/net/url.ts` and against the fix, both on this VM under valgrind 3.22.0. Only `std-http1` moves between the two, and it falls, from 113,602,826 to 113,410,826 (−0.169%); no row rises between them. Both figures sit above the file's baseline of 113,292,236, which was recorded under valgrind 3.26.0, so this run compares the two library versions with each other, not with the file, and `bench/instructions.json` is left as it is.
 
 ### Commands
 

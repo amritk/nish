@@ -185,6 +185,7 @@ const refusedUrls = (): string[] => [
   "a host whose last label is hex in capitals", "http://0XAB/",
   "a host whose last label is a bare 0x", "http://a.0x/",
   "a hex host with a trailing dot", "http://0xab./",
+  "a host whose last label is hex ending in f", "http://0xaf/",
 ];
 
 /**

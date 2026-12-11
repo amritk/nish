@@ -171,6 +171,7 @@ PASS  refused: a host whose last label is hex ending in a letter
 PASS  refused: a host whose last label is hex in capitals
 PASS  refused: a host whose last label is a bare 0x
 PASS  refused: a hex host with a trailing dot
+PASS  refused: a host whose last label is hex ending in f
 PASS  4,000 seeded strings parse and resolve without a panic, and each answer writes back to itself
 PASS  a reference /\ that a WHATWG parser reads as another host is refused
 PASS  a reference \\ is refused
@@ -190,4 +191,4 @@ PASS  an IPv6 origin is bracketed
 PASS  a host's trailing dot is kept in its origin
 PASS  so it is a different origin from the host without one
 PASS  a scheme other than http, https, ws or wss has no origin
-net_url_parse: 192 passed, 0 failed, 0 skipped
+net_url_parse: 193 passed, 0 failed, 0 skipped
