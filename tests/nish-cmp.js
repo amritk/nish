@@ -12557,6 +12557,8 @@ const openDatabaseVfs = (why, filesByProgram) =>
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
 const HTTP1_TICK = "Http1Server.tick"
+/** The changelog words of WP39 G7 (#2703): nish/net/http-server gives a slot its HTTP/2 stream table only once its first bytes are the preface. The change's commit subject carries these words verbatim. */
+const LAZY_H2_TABLES = "HTTP/2 stream state given to a slot only once its first bytes are the preface"
 /** The changelog words of WP80 S6: std/threads.ts gains checked atomic array twins, std/json-typed.ts and std/net/websocket.ts prove their windows, and the histogram-atomic example drops `--allow-panics`. The change's commit subject carries these words verbatim, which is how the changelog check finds them. */
 const WP80_EXAMPLES_FREED = "histogram-atomic example without --allow-panics"
 /** The changelog words of #2457: `Http3Connection.readHeader` answers H3_INVALID for a header block outside its window, so the method writes its connection. The change's commit subject carries these words verbatim. */
@@ -27932,6 +27934,16 @@ const DECLARED = [
       "tests/link/net_http_server_trailers_unstarted/main.ts": ["main.ll", "taken-h2c.ll", "taken.ll"],
       "tests/link/net_static/main.ts": ["net_http_server_carriers_rig.ll"],
       "tests/link/std_http1_config_checked/main.ts": ["main.h"],
+    }
+  ),
+  // `HttpServer` gains the lazy stream table's index and free list and each
+  // slot's preface buffer, so the struct grows and every module that lays it
+  // out or names its `dereferenceable` size moves.
+  ...byFinding(LAZY_H2_TABLES)(
+    "HttpServer gains the lazy HTTP/2 stream table's index and free list and the slots' preface buffers, so the struct grows, and each module or header that lays it out or names its dereferenceable size moves",
+    {
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["main.h", "main.ll", "taken.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["main.h", "main.ll", "server.ll"],
     }
   ),
   // WP39: HttpHandler.drive holds a pipelined request behind a stream that
