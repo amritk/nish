@@ -193,39 +193,41 @@ const checkedCalls = (clause) => {
     out.add(clause.call)
   }
   const used = new Set()
-  const walk = (e, checked) => {
+  const visit = (e, checked) => {
     if (e === null || typeof e !== "object") {
       return
     }
     if (Array.isArray(e)) {
       for (const x of e) {
-        walk(x, checked)
+        visit(x, checked)
       }
       return
     }
-    const args = Array.isArray(e.args) ? e.args : []
+    const operands = Array.isArray(e.args) ? e.args : []
     if (typeof e.call === "string") {
       if (checked) {
         out.add(e.call)
       }
-      walk(args, false)
+      visit(operands, false)
     } else if (typeof e.var === "string") {
       if (checked) {
         used.add(e.var)
       }
     } else if (Array.isArray(e.let)) {
-      walk(e.in, checked)
+      visit(e.in, checked)
       for (const b of [...e.let].reverse()) {
-        walk(b?.value, used.has(b?.name))
+        visit(b?.value, used.has(b?.name))
       }
     } else if (COMPARISONS.has(e.op) || e.op === "implies") {
       const at = e.op === "implies" ? 1 : 0
-      args.forEach((x, i) => walk(x, checked && i === at))
+      for (const [i, x] of operands.entries()) {
+        visit(x, checked && i === at)
+      }
     } else {
-      walk(args, checked)
+      visit(operands, checked)
     }
   }
-  walk(clause?.assert, true)
+  visit(clause?.assert, true)
   return out
 }
 
@@ -295,7 +297,9 @@ for (const name of contracts) {
     }
   }
   const rfcOf = new Map(sources.filter((x) => typeof x?.id === "string").map((x) => [x.id, x.rfc]))
-  const mainRfc = Number.isInteger(contract.source?.rfc) ? contract.source.rfc : rfcOf.get(contract.source?.main)
+  const mainRfc = Number.isInteger(contract.source?.rfc)
+    ? contract.source.rfc
+    : rfcOf.get(contract.source?.main)
   const reqRfc = new Map()
   for (const r of Array.isArray(contract.requirements) ? contract.requirements : []) {
     reqRfc.set(r?.id, r?.source === undefined ? mainRfc : rfcOf.get(r.source))
