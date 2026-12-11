@@ -38211,20 +38211,20 @@ function pkiLoadSystemRoots(): PkiRoots -> @nish.pkiLoadSystemRoots [exported]
   callee +0:3 pkiLoadRootsFor -> @nish.pkiLoadRootsFor
   callee +0:86 pkiSystemBundles -> @nish.pkiSystemBundles
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
-import netRead from "nish:net" -> builtin netRead
-import netWrite2 from "nish:net" -> builtin netWrite2
-import unixSocketPair from "nish:net" -> builtin unixSocketPair
 import netAddress from "nish:net" -> builtin netAddress
 import netLocalPort from "nish:net" -> builtin netLocalPort
+import netRead from "nish:net" -> builtin netRead
 import netWrite from "nish:net" -> builtin netWrite
+import netWrite2 from "nish:net" -> builtin netWrite2
 import tcpConnect from "nish:net" -> builtin tcpConnect
 import tcpListen from "nish:net" -> builtin tcpListen
+import unixSocketPair from "nish:net" -> builtin unixSocketPair
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 import H1_AGAIN from "nish/net/http1-server" -> const H1_AGAIN
 import H1_BODY from "nish/net/http1-server" -> const H1_BODY
+import H1_DONE from "nish/net/http1-server" -> const H1_DONE
 import H1_END from "nish/net/http1-server" -> const H1_END
 import H1_NEED_MORE from "nish/net/http1-server" -> const H1_NEED_MORE
-import H1_DONE from "nish/net/http1-server" -> const H1_DONE
 import H1_REQUEST from "nish/net/http1-server" -> const H1_REQUEST
 import Http1Config from "nish/net/http1-server" -> struct Http1Config
 import Http1Connection from "nish/net/http1-server" -> struct Http1Connection

@@ -75,15 +75,23 @@
 // differently disagree on it.
 
 import { copyBytes } from "nish/bytes"
-import { netRead, netWrite2, unixSocketPair } from "nish:net"
-import { netAddress, netLocalPort, netWrite, tcpConnect, tcpListen } from "nish:net"
+import {
+  netAddress,
+  netLocalPort,
+  netRead,
+  netWrite,
+  netWrite2,
+  tcpConnect,
+  tcpListen,
+  unixSocketPair,
+} from "nish:net"
 import { monotonicNanos } from "nish:process"
 import {
   H1_AGAIN,
   H1_BODY,
+  H1_DONE,
   H1_END,
   H1_NEED_MORE,
-  H1_DONE,
   H1_REQUEST,
   Http1Config,
   Http1Connection,

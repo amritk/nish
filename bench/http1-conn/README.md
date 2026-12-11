@@ -559,15 +559,17 @@ Figures: 63 numbers in the tables (27 timing and 36 memory medians and
 ranges) and 6 timing ratios, each checked against the recorded runs' printed
 tables; the percentages above are recomputed from the medians.
 
-## Measured: a parked flag in the hot block; a slot-indexed block not built (2026-11-27)
+## Measured: a parked flag in the hot block; a slot-indexed block not yet built (2026-11-27)
 
 Issue #1225 left two ideas from #1211 unmeasured: the lent read buffer's
 start and capacity inline in `Http1Connection`'s hot block, where on `main`
 2.56 of an idle request's D1 read misses fall in `IdlePool.readable`, into
 which `inputRoom` inlines; and a struct-of-arrays hot block on `Http1Server`
 indexed by slot. Neither is adopted. The first was measured: it moves a
-miss and saves none. The second was not built and not measured, because
-`Http1Server` already keeps a resting slot that way (below).
+miss and saves none. The second was not built and not measured then,
+because `Http1Server` already keeps a resting slot that way (below); it was
+built and measured on 2026-12-11, in "Measured: a slot-indexed hot block on
+`Http1Server`, no gain" below.
 
 **The parked flag.** `parked-flag.patch` (apply it to `3a5bbbaf` with
 `git apply bench/http1-conn/parked-flag.patch`) is the first idea as far as
@@ -622,8 +624,9 @@ miss. `direct` gives the same totals. In `idle-dram` LL read misses fall by
 33,856,519 on both builds. The stages profile agrees: `recv` goes from 4.50
 read misses and 0 write misses to 3.13 and 1.38, every other stage the same.
 
-**A slot-indexed hot block: not built, not measured** (superseded by
-"Measured: a slot-indexed hot block on `Http1Server`, no gain" below). `Http1Server` on `main` already keeps a
+**A slot-indexed hot block, as of 2026-11-27** (superseded by "Measured: a
+slot-indexed hot block on `Http1Server`, no gain" below, which built and
+measured it). `Http1Server` on `main` already keeps a
 resting slot as five slot-indexed arrays, `fds`, `at`, `rested`,
 `restedMss` and `owner`, and hands its `Http1Connection` back to a LIFO stack
 of spare connections at `flush`; `attach` lends the next readable slot the
@@ -644,18 +647,32 @@ The bench code is `main`'s at `3a5bbbaf`; this section adds
 
 ## Measured: a slot-indexed hot block on `Http1Server`, no gain (2026-12-11)
 
-This supersedes "A slot-indexed hot block: not built, not measured" above.
+This supersedes "A slot-indexed hot block, as of 2026-11-27" above.
 Issue #2650 asked for the block to be built and timed against `main`. It was
 built and gives no gain outside the noise band, so it is not adopted.
 `soa-hot-block.patch` holds it (apply it to `f94cd24a` with
-`git apply bench/http1-conn/soa-hot-block.patch`). It is not merged.
+`git apply bench/http1-conn/soa-hot-block.patch`). It is not merged. The
+patch's base blob is `31a842f6`, `std/net/http1-server.ts` at `f94cd24a`;
+check that `git apply --check` passes before a run, because `run.mjs` builds
+`new` from the working tree, and without the patch applied it times two
+identical builds.
+
+The patch was tested with the block in the tree: `node tests/run.js
+net_http1_server` (1,581 passed, 0 failed) and `node tests/run.js budget`
+(215 passed, 0 failed). The NL9007 ratchet (`node tests/run.js wasi` and
+`performance`) was not run with it, because the patch changes no `src/`
+file.
 
 **The block.** The patch replaces `Http1Server`'s private slot-indexed arrays
 `at`, `rested`, `restedMss`, `owner` and `armed` with one `i64[]`, four words
 a slot: when the slot rested, its accept serial, its lent connection's index
 packed with its descriptor, and its rested segment size packed with its armed
 state. The public `fds` stays as it was, and so does the
-public API. An idle connection still costs 1,105 B (below).
+public API, and `fd(slot)` and `busy()` still read `fds`. Per slot, the
+arrays the block replaces hold 28 bytes (4 + 8 + 4 + 8 + 4) and the block
+32, so with `fds` a slot's table grows from 32 to 36 bytes. The RSS row
+below does not show that: it is `IdlePool`'s, which builds no
+`Http1Server`, so it is the same 1,105 B on every build by construction.
 
 **A new shape reaches it.** No earlier shape called `Http1Server`. The pools
 in `main.ts` copy its shape without its sockets, so they cannot time a change
@@ -687,8 +704,12 @@ shared cloud VM (L1d 48 KiB and L2 2 MiB a core, L3 504 MiB), Linux
 
 `old′` is the same binary as `old` timed again, so each shape's band is its
 own `old′` ratio. `server` is the only shape that runs the changed code. Its
-band is ±1.3%, and `new` is +1.3% against `old` and +0.1% against `old′`:
-no gain. The other shapes build the same code on both sides, and cachegrind
+band of medians is ±1.3%, and `new` is +1.3% against `old` and +0.1% against
+`old′`. Its rounds spread far wider than that: from 6.4% under to 17.3%
+over the median on `old`, 5.2% under to 24.9% over on `old′` and 10.5% under
+to 18.5% over on `new`, so the timing alone could not show a gain of a few
+percent either way. The verdict rests on cachegrind (below), where
+the block saves no D1 read miss: 0.56 a request on both builds. No gain. The other shapes build the same code on both sides, and cachegrind
 gives them identical totals on both builds (below). Their ratios are noise:
 `idle` reads 0.949 against `old′`'s 0.979, and `idle-dram` 0.957 against
 0.988, on code that did not change.
@@ -701,13 +722,25 @@ all. The misses move and are not saved. On `main`, 7,514 fall in `Http1Server.at
 in `lent`'s read of `at[slot]` and 1,253 in `Http1Server` code inlined into
 the bench's `serve`: 10,020. With the block, 10,003 fall in `attach`'s read of
 the slot's third word. A slot is 32 bytes, two to a line, so one request in
-two takes that line cold on 9,950 slots served in turn. The rest of the
-request is the kernel's: it takes about 4.7 µs, and the `stages` shape's
-profile has under 13 D1 misses for the whole request. `idle`,
+two takes that line cold on 9,950 slots served in turn. A request takes
+about 4.7 µs and four system calls (strace: 20,200 `sendto` and 20,200
+`recvfrom` over 10,100 requests). Most of its time is the kernel's: four
+runs of `server 200000 9950 1`, connection setup included, took 0.99 to 1.09
+s of system time and 0.10 to 0.17 s of user time each, on both builds. `idle`,
 `direct` and `idle-dram` give identical totals on both builds (in `idle`,
-156,096,409 data reads and 1,204,558 D1 read misses), and so does the
-`stages` profile, because none of them calls `Http1Server`.
+156,096,409 data reads and 1,204,558 D1 read misses; in `idle-dram`,
+33,768,885 LL misses, against the 33,856,519 of the parked-flag section's
+run at `3a5bbbaf`), and so does the `stages` profile, because none of them
+calls `Http1Server`.
 
-The bench code is the commit that lands this section on `main`: it adds the
+`run.mjs --shape all` now includes `server`, capped by `ulimit -n` as
+above; `misses.sh` caps it the same way, and printed "20000 requests over
+9950 connections" for both builds. The patch's constructor caps a pool's
+size at `H1_SLOT_CAP`, 536,870,910, without a message, so that a slot's four
+words index within an `i32`; `main`'s has no cap. No descriptor limit here
+comes near it.
+
+The bench code is the commit that lands this section on `main` (the pull
+request's squash commit, to be named here once it is merged): it adds the
 `server` shape to `main.ts`, `run.mjs` and `misses.sh`, and
 `soa-hot-block.patch`.
