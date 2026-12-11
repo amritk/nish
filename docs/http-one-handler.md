@@ -677,9 +677,10 @@ connection, and the façade decides each one before HTTP/1.1 reads a byte.
    out in the same turn. Only here does the h2c slot take its HTTP/2 stream
    table (§3.3, "Finding a stream's request"): until all 24 bytes match it
    holds its HTTP/1.1 state and the 24 bytes, no stream table, and the table
-   goes back to a free list when the connection closes (HTTPSRV-33), so a
-   port of held HTTP/1.1 connections idles at about what it costs with no
-   h2c carrier.
+   goes back to a free list when the connection closes (HTTPSRV-33). The 24
+   bytes are made by the slot's first accept and kept, so a slot never
+   accepted into holds neither, and a port of held HTTP/1.1 connections
+   idles at about what it costs with no h2c carrier.
 4. A peer that sends part of the preface and then nothing holds its slot and
    24 bytes until `prefaceTimeout` after accept, when `expireAll` closes it;
    one that sends nothing at all holds it until `idleTimeout`, as on a
