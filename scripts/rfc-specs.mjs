@@ -43,8 +43,8 @@ import fs from "node:fs"
 import path from "node:path"
 
 /** How many lines of scripts/rfc-unspecified.txt predate the rule, and their preRuleDigest. */
-const PRE_RULE_LINES = 231
-const PRE_RULE_SHA256 = "857011476514ea5848dbdaabd7d39270685994e28fe3a970f04ead67682c4d76"
+const PRE_RULE_LINES = 230
+const PRE_RULE_SHA256 = "fd0f7ed197c9f71c8cae9e000d7195026f9587dcfc40289de0de27ca79f17e41"
 
 const usage = "the flags are --update-baseline, --grow-baseline, and --root D [--pin H]"
 const fail = (message) => {
