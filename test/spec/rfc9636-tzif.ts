@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7e25f7861059ea294f6aba6f2a8a91b973534dd59128f07ee018c90649a0db25
+// vector-contract-sha256: 050d8a757cc9c3c35eef07b43b1814d9811d2ea11691d56cabca1bfcf10e3ce5
 
 import { Suite } from "nish/testing";
 import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
@@ -3980,6 +3980,286 @@ const clause_CAND_NEG_1 = (t: Suite): boolean => t.eqI64("[CAND-NEG-1] candidate
  */
 const clause_CAND_0 = (t: Suite): boolean => t.eqI64("[CAND-0] candidate 0 of a plain local time (R-V2-TZ)", tzifCandidateAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1672531200), 0), toI64(3600));
 
+/**
+ * a slash after a footer's hour is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_SLASH_AFTER_HOUR = (t: Suite): boolean => t.eqBool("[FOOTER-SLASH-AFTER-HOUR] a slash after a footer's hour is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141312f0a")), false);
+
+/**
+ * a colon with no minutes after a footer's hour is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_COLON_NO_MINUTES = (t: Suite): boolean => t.eqBool("[FOOTER-COLON-NO-MINUTES] a colon with no minutes after a footer's hour is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141313a0a")), false);
+
+/**
+ * an offset of -1:00:00 is +3600 seconds
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_OFFSET_ZERO_SECONDS = (t: Suite): boolean => t.eqI64("[FOOTER-OFFSET-ZERO-SECONDS] an offset of -1:00:00 is +3600 seconds (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a30303a30300a"), toI64(1672531200)), toI64(3600));
+
+/**
+ * a version 3 rule time of 167:59:59 is read
+ *
+ * R-V3-EXT — RFC 9636 §3.1, MAY:
+ *   MAY use the TZ string extension described below (Section 3.3.2).
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_RULE_TIME_167_59_59 = (t: Suite): boolean => t.eqBool("[RULE-TIME-167-59-59] a version 3 rule time of 167:59:59 is read (R-V3-EXT, R-EXT-HOURS)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302f3136373a35393a35392c4d31302e352e300a")), true);
+
+/**
+ * a daylight offset of 24:59:59 west is read
+ *
+ * R-UTOFF-RANGE — RFC 9636 §3.2, SHOULD:
+ *   and SHOULD be in the range [-89999, 93599] (i.e., its value SHOULD be
+ *   more than -25 hours and less than 26 hours).
+ */
+const clause_FOOTER_DST_OFFSET_MIN = (t: Suite): boolean => t.eqBool("[FOOTER-DST-OFFSET-MIN] a daylight offset of 24:59:59 west is read (R-UTOFF-RANGE)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141413042424232343a35393a35392c4d332e352e302c4d31302e352e300a")), true);
+
+/**
+ * J59 in 2024 is 28 February
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_J59_LEAP = (t: Suite): boolean => t.eqI64("[RULE-J59-LEAP] J59 in 2024 is 28 February (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a35392f302c4a3330300a"), toI64(1704067200)), toI64(1709074800));
+
+/**
+ * the next transition from a rule's start is its end
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NEXT_AT_START = (t: Suite): boolean => t.eqI64("[RULE-NEXT-AT-START] the next transition from a rule's start is its end (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1679792400)), toI64(1698537600));
+
+/**
+ * the next transition from a rule's end is the next year's start
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NEXT_AT_END = (t: Suite): boolean => t.eqI64("[RULE-NEXT-AT-END] the next transition from a rule's end is the next year's start (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1698537600)), toI64(1711846800));
+
+/**
+ * the previous transition at a rule's start is that start
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_AT_START = (t: Suite): boolean => t.eqI64("[RULE-PREV-AT-START] the previous transition at a rule's start is that start (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1679792400)), toI64(1679792400));
+
+/**
+ * the previous transition at a rule's end is that end
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_AT_END = (t: Suite): boolean => t.eqI64("[RULE-PREV-AT-END] the previous transition at a rule's end is that end (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1698537600)), toI64(1698537600));
+
+/**
+ * the previous transition a second before a rule's start is the last year's end
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_BEFORE_START = (t: Suite): boolean => t.eqI64("[RULE-PREV-BEFORE-START] the previous transition a second before a rule's start is the last year's end (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1679792399)), toI64(1667088000));
+
+/**
+ * the previous transition a second before a rule's end is its start
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_BEFORE_END = (t: Suite): boolean => t.eqI64("[RULE-PREV-BEFORE-END] the previous transition a second before a rule's end is its start (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1698537599)), toI64(1679792400));
+
+/**
+ * a daylight time one second long ends a second after it starts
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_ONE_SECOND_DST = (t: Suite): boolean => t.eqI64("[RULE-ONE-SECOND-DST] a daylight time one second long ends a second after it starts (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a3130302f322c4a3130302f333a30303a30310a"), toI64(1681088400)), toI64(1681088401));
+
+/**
+ * two transitions a second apart are both found
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_NEXT_ONE_SECOND = (t: Suite): boolean => t.eqI64("[TABLE-NEXT-ONE-SECOND] two transitions a second apart are both found (R-EVAL-RANGE)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000002000000020000000400000000000000640000000000000065010000000e10000000001c200100414141000a0a"), toI64(100)), toI64(101));
+
+/**
+ * a transition to the same offset is passed over and the next one found
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_NEXT_SKIPS_SAME = (t: Suite): boolean => t.eqI64("[TABLE-NEXT-SKIPS-SAME] a transition to the same offset is passed over and the next one found (R-EVAL-RANGE)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000030000000200000004000000000000006400000000000000c8000000000000012c00010000000e10000000001c200100414141000a0a"), toI64(0)), toI64(200));
+
+/**
+ * a transition at the latest instant is found
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_NEXT_AT_LIMIT = (t: Suite): boolean => t.eqI64("[TABLE-NEXT-AT-LIMIT] a transition at the latest instant is found (R-EVAL-RANGE)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004000007dba82180000100000e10000000001c200100414141000a0a"), toI64(0)), (toI64(0) + 8640000000000));
+
+/**
+ * the previous transition between two is the first
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_PREV_FIRST = (t: Suite): boolean => t.eqI64("[TABLE-PREV-FIRST] the previous transition between two is the first (R-EVAL-RANGE)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000000000006400000000000000c8010000000e10000000001c200100414141000a0a"), toI64(150)), toI64(100));
+
+/**
+ * transitions to the same offset are passed over going back
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_PREV_SKIPS_SAME = (t: Suite): boolean => t.eqI64("[TABLE-PREV-SKIPS-SAME] transitions to the same offset are passed over going back (R-EVAL-RANGE)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000030000000200000004000000000000006400000000000000c8000000000000012c00010100000e10000000001c200100414141000a0a"), toI64(350)), toI64(200));
+
+/**
+ * a time after a transition that changes nothing has no previous transition
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_PREV_NO_CHANGE = (t: Suite): boolean => t.eqI64("[TABLE-PREV-NO-CHANGE] a time after a transition that changes nothing has no previous transition (R-EVAL-RANGE)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000001000000010000000400000000000000640000000e100000414141000a0a"), toI64(150)), toI64(150));
+
+/**
+ * the next transition before a table's one transition is that transition
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_AFTER_ONE_TRANSITION = (t: Suite): boolean => t.eqI64("[RULE-AFTER-ONE-TRANSITION] the next transition before a table's one transition is that transition (R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000064b879000000000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1672531200)), toI64(1689811200));
+
+/**
+ * the next transition before a table's two transitions to the same type is the last
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_AFTER_TWO_TRANSITIONS = (t: Suite): boolean => t.eqI64("[RULE-AFTER-TWO-TRANSITIONS] the next transition before a table's two transitions to the same type is the last (R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000200000001000000040000000063f2b8000000000064b87900000000000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1672531200)), toI64(1689811200));
+
+/**
+ * the previous transition after a table's last one, before the rule's next change, is that last one
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_PREV_BEFORE_LAST = (t: Suite): boolean => t.eqI64("[RULE-PREV-BEFORE-LAST] the previous transition after a table's last one, before the rule's next change, is that last one (R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000064b879000000000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1694131200)), toI64(1689811200));
+
+/**
+ * a rule change at the latest instant is found
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NEXT_AT_LIMIT = (t: Suite): boolean => t.eqI64("[RULE-NEXT-AT-LIMIT] a rule change at the latest instant is found (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141304242422d312c4a3235362f302c4a3336352f300a"), (toI64(0) + 8639999999000)), (toI64(0) + 8640000000000));
+
+/**
+ * a wall time whose instant is a transition has one candidate
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_CAND_AT_STRETCH_START = (t: Suite): boolean => t.eqI32("[CAND-AT-STRETCH-START] a wall time whose instant is a transition has one candidate (R-EVAL-RANGE)", tzifCandidateCount(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000002000000040000000063b0cd000100000e10000000001c200100414141000a0a"), toI64(1672538400)), 1);
+
+/**
+ * a wall time at the latest instant, after a change to UTC, has two candidates
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_CAND_AT_LIMIT = (t: Suite): boolean => t.eqI32("[CAND-AT-LIMIT] a wall time at the latest instant, after a change to UTC, has two candidates (R-EVAL-RANGE)", tzifCandidateCount(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004000007dba82180000100000e100000000000000000414141000a0a"), (toI64(0) + 8640000000000)), 2);
+
+/**
+ * a version 1 time of -2147483648 sorts first
+ *
+ * R-TWOS — RFC 9636 §3, MUST:
+ *   Signed integer values MUST be represented using two's complement.
+ */
+const clause_V1_TIME_MIN_I32 = (t: Suite): boolean => t.eqBool("[V1-TIME-MIN-I32] a version 1 time of -2147483648 sorts first (R-TWOS)", tzifValid(unhex("545a6966000000000000000000000000000000000000000000000000000000000000000200000001000000048000000000000000000000000e10000041414100")), true);
+
+/**
+ * a version 1 time of -1 sorts before 0
+ *
+ * R-TWOS — RFC 9636 §3, MUST:
+ *   Signed integer values MUST be represented using two's complement.
+ */
+const clause_V1_TIME_MINUS_ONE = (t: Suite): boolean => t.eqBool("[V1-TIME-MINUS-ONE] a version 1 time of -1 sorts before 0 (R-TWOS)", tzifValid(unhex("545a696600000000000000000000000000000000000000000000000000000000000000020000000100000004ffffffff00000000000000000e10000041414100")), true);
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc9636-tzif");
   let ran: string = "";
@@ -4310,6 +4590,33 @@ export const main = (): i32 => {
   ran = `${ran}${clause_LEAP_EQUAL_OCC(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CAND_NEG_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CAND_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_SLASH_AFTER_HOUR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_COLON_NO_MINUTES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_OFFSET_ZERO_SECONDS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_TIME_167_59_59(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_OFFSET_MIN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J59_LEAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEXT_AT_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEXT_AT_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_AT_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_AT_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_BEFORE_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_BEFORE_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_ONE_SECOND_DST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_NEXT_ONE_SECOND(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_NEXT_SKIPS_SAME(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_NEXT_AT_LIMIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_PREV_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_PREV_SKIPS_SAME(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_PREV_NO_CHANGE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_AFTER_ONE_TRANSITION(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_AFTER_TWO_TRANSITIONS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_BEFORE_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEXT_AT_LIMIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CAND_AT_STRETCH_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CAND_AT_LIMIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V1_TIME_MIN_I32(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V1_TIME_MINUS_ONE(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";
