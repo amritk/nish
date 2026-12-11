@@ -1,0 +1,293 @@
+// WP101 S5's step check: examples/gfx/demos/fluid-kernel.ts's solver run on
+// the GPU over a NX by NY grid for FRAMES frames, each frame's dispatches in
+// the demo's order (its stirs, advectVel, divergence, FLUID_JACOBI jacobi
+// steps, project and advectDens), and the grid read back with
+// `Buffer.readInto` and compared with examples/gfx/demos/fluid-reference.ts
+// doing the same on the CPU. A float within REL of the reference, relative
+// to its size plus 1, matches; the largest difference is printed with the
+// verdict.
+//
+// Then the projection: the last frame's velocity before it (velocity 1) and
+// after it (velocity 0), read back from the GPU, and the root mean square
+// divergence of each. The pressure solve must remove most of it: the ratio
+// after over before is printed, and must be under DIV_RATIO.
+// tests/gfx/checks/fluid.js links and runs it, and answers 77 as a skip when
+// no adapter answers, as tests/gfx/particles-step.ts does.
+// smoke: skip links wgpu-native, which the examples job does not install; tests/gfx.js runs it
+import { GpuError, openOffscreenGpu } from "nish/gpu/context"
+import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer } from "nish/gpu/buffer"
+import { createComputePipeline, createShaderModule } from "nish/gpu/pipeline"
+import { createComputeBindGroup } from "nish/gpu/texture"
+import { beginCompute } from "nish/gpu/frame"
+import { FLUID_GROUP, FLUID_JACOBI, fluidSolverWgsl, fluidUniforms } from "./fluid-kernel"
+import {
+  FluidGrid,
+  fluidAdvectDens,
+  fluidAdvectVel,
+  fluidDivergence,
+  fluidDivergenceRms,
+  fluidJacobi,
+  fluidProject,
+  fluidSplat,
+} from "./fluid-reference"
+
+// The grid: small, so the reference is quick, and not a multiple of the
+// workgroup, so the kernels' edge guard runs.
+const NX: i32 = 30
+const NY: i32 = 17
+const CELLS: i32 = 510
+// The velocity floats, two a cell.
+const VELS: i32 = 1020
+// The frames, each 1/60 s.
+const FRAMES: i32 = 12
+const DT: f64 = 0.016666666666666666
+// The tolerance relative to a float's size plus 1.
+const REL: f64 = 0.001
+// The most the projection may leave of the divergence it was given.
+const DIV_RATIO: f64 = 0.5
+// How much dye the reference must hold for the check to mean anything.
+const DYED: f64 = 1.0
+
+/**
+ * Frame k's stir s (0 or 1) into `stir`; the answer is false when the frame
+ * has no such stir. The first stir moves across the grid pushing right and
+ * up, and on odd frames a second pushes left from the other side.
+ */
+const stirAt = (stir: Float64Array, k: i32, s: i32): boolean => {
+  if ((s === 1 && k % 2 === 0) || stir.length < 7) {
+    return false
+  }
+  const first = s === 0
+  stir[0] = first ? 6.0 + toF64(k) : 22.0
+  stir[1] = first ? 11.0 : 6.0 + 0.5 * toF64(k)
+  stir[2] = first ? 90.0 : -70.0
+  stir[3] = first ? -40.0 : 25.0
+  stir[4] = 2.5
+  stir[5] = first ? 0.8 : 0.5
+  // The frame's first splat carries density 1 into density 0.
+  stir[6] = first ? 1.0 : 0.0
+  return true
+}
+
+/** The 16 floats in `u` as the list a buffer write takes. */
+const block = (u: Float32Array): f32[] => {
+  const out = new Array<f32>(16)
+  for (let k = 0; k < 16 && k < u.length; k++) {
+    out[k] = u[k]
+  }
+  return out
+}
+
+/**
+ * The largest difference between `got` and `want` relative to the
+ * reference's size plus 1, or 1e9 when their lengths differ or one is NaN.
+ */
+const worst = (got: f32[], want: Float32Array): f64 => {
+  const far: f64 = 1e9
+  if (got.length !== want.length) {
+    return far
+  }
+  let w: f64 = 0.0
+  for (let i = 0; i < want.length && i < got.length; i++) {
+    const a = toF64(got[i])
+    const b = toF64(want[i])
+    const d = Math.abs(a - b) / (Math.abs(b) + 1.0)
+    if (!(d < far)) {
+      return far
+    }
+    if (d > w) {
+      w = d
+    }
+  }
+  return w
+}
+
+/** `got` as a Float32Array, for the reference's helpers. */
+const typed = (got: f32[]): Float32Array => {
+  const out = new Float32Array(got.length)
+  for (let i = 0; i < got.length && i < out.length; i++) {
+    out[i] = got[i]
+  }
+  return out
+}
+
+/**
+ * Runs FRAMES frames on the GPU, reading back velocity 0 into `vel`,
+ * velocity 1 into `before`, pressure 0 into `pressure` and density 1 into
+ * `dens`; the Ok is 0 when every read filled, 77 when no adapter answered.
+ */
+const runGpu = (vel: f32[], before: f32[], pressure: f32[], dens: f32[]): Result<i32, GpuError> => {
+  using gpu = openOffscreenGpu(1, 1).orReturn()
+  if (gpu.lost()) {
+    const e = gpu.nextError()
+    console.log(`no adapter: ${e !== null ? e.message : "none answered"}`)
+    return Ok(77)
+  }
+  using vel0 = createBuffer(gpu, CELLS * 8, GPU_BUFFER_STORAGE).orReturn()
+  using vel1 = createBuffer(gpu, CELLS * 8, GPU_BUFFER_STORAGE).orReturn()
+  using p0 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using p1 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using div = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using dens0 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using dens1 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using params = createBuffer(gpu, 64, GPU_BUFFER_UNIFORM).orReturn()
+  using shader = createShaderModule(gpu, fluidSolverWgsl()).orReturn()
+  using splat = createComputePipeline(gpu, shader, "splat").orReturn()
+  using advectVel = createComputePipeline(gpu, shader, "advectVel").orReturn()
+  using divergence = createComputePipeline(gpu, shader, "divergence").orReturn()
+  using jacobi = createComputePipeline(gpu, shader, "jacobi").orReturn()
+  using project = createComputePipeline(gpu, shader, "project").orReturn()
+  using advectDens = createComputePipeline(gpu, shader, "advectDens").orReturn()
+  // Each entry's layout holds only the bindings it reads.
+  using splatGroup = createComputeBindGroup(gpu, splat, 0).orReturn()
+  splatGroup.bindBuffer(0, vel0).orReturn()
+  splatGroup.bindBuffer(5, dens0).orReturn()
+  splatGroup.bindBuffer(6, dens1).orReturn()
+  splatGroup.bindBuffer(8, params).orReturn()
+  using advectVelGroup = createComputeBindGroup(gpu, advectVel, 0).orReturn()
+  advectVelGroup.bindBuffer(0, vel0).orReturn()
+  advectVelGroup.bindBuffer(1, vel1).orReturn()
+  advectVelGroup.bindBuffer(5, dens0).orReturn()
+  advectVelGroup.bindBuffer(8, params).orReturn()
+  using divergenceGroup = createComputeBindGroup(gpu, divergence, 0).orReturn()
+  divergenceGroup.bindBuffer(1, vel1).orReturn()
+  divergenceGroup.bindBuffer(4, div).orReturn()
+  divergenceGroup.bindBuffer(8, params).orReturn()
+  using jacobiGroup = createComputeBindGroup(gpu, jacobi, 0).orReturn()
+  jacobiGroup.bindBuffer(2, p0).orReturn()
+  jacobiGroup.bindBuffer(3, p1).orReturn()
+  jacobiGroup.bindBuffer(4, div).orReturn()
+  jacobiGroup.bindBuffer(8, params).orReturn()
+  using projectGroup = createComputeBindGroup(gpu, project, 0).orReturn()
+  projectGroup.bindBuffer(0, vel0).orReturn()
+  projectGroup.bindBuffer(1, vel1).orReturn()
+  projectGroup.bindBuffer(2, p0).orReturn()
+  projectGroup.bindBuffer(8, params).orReturn()
+  using advectDensGroup = createComputeBindGroup(gpu, advectDens, 0).orReturn()
+  advectDensGroup.bindBuffer(0, vel0).orReturn()
+  advectDensGroup.bindBuffer(5, dens0).orReturn()
+  advectDensGroup.bindBuffer(6, dens1).orReturn()
+  advectDensGroup.bindBuffer(8, params).orReturn()
+  const gx = (NX + FLUID_GROUP - 1) / FLUID_GROUP
+  const gy = (NY + FLUID_GROUP - 1) / FLUID_GROUP
+  const u = new Float32Array(16)
+  const stir = new Float64Array(7)
+  const still = new Float64Array(7)
+  // One pass per dispatch: each pass is its own submit, so each reads the
+  // uniforms written just before it.
+  for (let k = 0; k < FRAMES; k++) {
+    for (let s = 0; s < 2; s++) {
+      if (stirAt(stir, k, s)) {
+        fluidUniforms(u, 0, NX, NY, DT, 0.0, stir)
+        params.writeF32(gpu, 0, block(u)).orReturn()
+        using pass = beginCompute(gpu).orReturn()
+        pass.setPipeline(splat)
+        pass.setBindGroup(0, splatGroup).orReturn()
+        pass.dispatch(gx, gy, 1).orReturn()
+      }
+    }
+    fluidUniforms(u, 0, NX, NY, DT, 0.0, still)
+    params.writeF32(gpu, 0, block(u)).orReturn()
+    {
+      using pass = beginCompute(gpu).orReturn()
+      pass.setPipeline(advectVel)
+      pass.setBindGroup(0, advectVelGroup).orReturn()
+      pass.dispatch(gx, gy, 1).orReturn()
+    }
+    {
+      using pass = beginCompute(gpu).orReturn()
+      pass.setPipeline(divergence)
+      pass.setBindGroup(0, divergenceGroup).orReturn()
+      pass.dispatch(gx, gy, 1).orReturn()
+    }
+    for (let j = 0; j < FLUID_JACOBI; j++) {
+      fluidUniforms(u, 0, NX, NY, DT, toF64(j % 2), still)
+      params.writeF32(gpu, 0, block(u)).orReturn()
+      using pass = beginCompute(gpu).orReturn()
+      pass.setPipeline(jacobi)
+      pass.setBindGroup(0, jacobiGroup).orReturn()
+      pass.dispatch(gx, gy, 1).orReturn()
+    }
+    fluidUniforms(u, 0, NX, NY, DT, 0.0, still)
+    params.writeF32(gpu, 0, block(u)).orReturn()
+    {
+      using pass = beginCompute(gpu).orReturn()
+      pass.setPipeline(project)
+      pass.setBindGroup(0, projectGroup).orReturn()
+      pass.dispatch(gx, gy, 1).orReturn()
+    }
+    {
+      using pass = beginCompute(gpu).orReturn()
+      pass.setPipeline(advectDens)
+      pass.setBindGroup(0, advectDensGroup).orReturn()
+      pass.dispatch(gx, gy, 1).orReturn()
+    }
+  }
+  let filled = vel0.readInto(gpu, vel, 0).orReturn()
+  filled = vel1.readInto(gpu, before, 0).orReturn() && filled
+  filled = p0.readInto(gpu, pressure, 0).orReturn() && filled
+  filled = dens1.readInto(gpu, dens, 0).orReturn() && filled
+  const e = gpu.nextError()
+  if (e !== null) {
+    return Err(e)
+  }
+  return Ok(filled ? 0 : 1)
+}
+
+export const main = (): i32 => {
+  const vel = new Array<f32>(VELS)
+  const before = new Array<f32>(VELS)
+  const pressure = new Array<f32>(CELLS)
+  const dens = new Array<f32>(CELLS)
+  const r = runGpu(vel, before, pressure, dens)
+  if (r.isErr()) {
+    const e = r.error
+    console.error(`fluid-step: gpu error ${e.kind}: ${e.message}`)
+    return 1
+  }
+  const ran = r.unwrapOr(1)
+  if (ran === 77) {
+    return 77
+  }
+  if (ran !== 0) {
+    console.log("the read did not fill")
+    return 1
+  }
+  const g = new FluidGrid(NX, NY)
+  const stir = new Float64Array(7)
+  for (let k = 0; k < FRAMES; k++) {
+    for (let s = 0; s < 2; s++) {
+      if (stirAt(stir, k, s)) {
+        fluidSplat(g, stir)
+      }
+    }
+    fluidAdvectVel(g, DT)
+    fluidDivergence(g)
+    for (let j = 0; j < FLUID_JACOBI; j++) {
+      fluidJacobi(g, toF64(j % 2))
+    }
+    fluidProject(g)
+    fluidAdvectDens(g, DT)
+  }
+  let dye: f64 = 0.0
+  for (let i = 0; i < g.dens1.length; i++) {
+    dye += toF64(g.dens1[i])
+  }
+  console.log(`dyed ${dye > DYED ? "yes" : "no"}`)
+  const wv = worst(vel, g.vel0)
+  const wp = worst(pressure, g.p0)
+  const wd = worst(dens, g.dens1)
+  const w = Math.max(wv, Math.max(wp, wd))
+  const matched = w <= REL && dye > DYED
+  console.log(
+    `fluid ${matched ? "matches" : "differs from"} the reference over ${FRAMES} frames of ${NX}x${NY}: worst ${w} (velocity ${wv}, pressure ${wp}, density ${wd})`
+  )
+  const was = fluidDivergenceRms(g, typed(before))
+  const left = fluidDivergenceRms(g, typed(vel))
+  const ratio: f64 = was > 0.0 ? left / was : 1.0
+  const projected = ratio < DIV_RATIO
+  console.log(
+    `projection ${projected ? "removes" : "keeps"} the divergence: ${left} of ${was}, ratio ${ratio} against ${DIV_RATIO}`
+  )
+  return matched && projected ? 0 : 1
+}
