@@ -7,7 +7,6 @@ A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the ga
 ```ts
 import {
   GFX_FRAMEBUFFER,
-  GFX_FRAMEBUFFER_CAPACITY,
   GFX_FRAMEBUFFER_MAX_HEIGHT,
   GFX_FRAMEBUFFER_MAX_WIDTH,
   GFX_FRAMEBUFFER_RESIZE,
@@ -41,7 +40,7 @@ Presents the first `width * height` pixels of `GFX_FRAMEBUFFER` this frame, `wid
 
 <scalar-card title="gfx​Present​Pixels" icon="phosphor/regular/function" href="#gfxpresentpixels">
 
-Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents them this frame: for a game that paints into a buffer of its own, up to the window's device-pixel size.
+Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents them this frame: for a game that paints into a buffer of its own.
 
 </scalar-card>
 
@@ -63,10 +62,10 @@ The module is pure: no capability, no I/O.
 ### gfxPresent
 
 Presents the first `width * height` pixels of `GFX_FRAMEBUFFER` this
-frame, `width` to a row. The bound is the window: a side of 0 or below,
-a side past the window's device pixels (`GFX_FRAMEBUFFER_WINDOW`, once a
-runner has written it), or more pixels than `GFX_FRAMEBUFFER_CAPACITY`
-holds presents nothing.
+frame, `width` to a row. A side of 0 or below, a size past
+`GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`, or a side past
+the window's device pixels (`GFX_FRAMEBUFFER_WINDOW`, once a runner has
+written it) presents nothing.
 
 ```ts
 const gfxPresent: (width: i32, height: i32) => boolean
@@ -93,9 +92,10 @@ false when the size was out of range and nothing is presented
 ### gfxPresentPixels
 
 Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents
-them this frame: for a game that paints into a buffer of its own, up to
-the window's device-pixel size. A buffer one pixel wider or taller than
-the window is refused, as `gfxPresent` refuses it.
+them this frame: for a game that paints into a buffer of its own. A
+size `gfxPresent` refuses, past `GFX_FRAMEBUFFER_MAX_WIDTH` by
+`GFX_FRAMEBUFFER_MAX_HEIGHT` or one pixel wider or taller than the
+window, is refused here too.
 
 ```ts
 const gfxPresentPixels: (
@@ -138,18 +138,7 @@ false when the size was out of range, past the window, or
 
 `GFX_FRAMEBUFFER: Int32Array<ArrayBuffer>`
 
-The framebuffer's pixels, `0xRRGGBB`, row by row; the frame uses the first
-`width * height`. Its 32 MiB are zero storage a program that never writes
-them does not touch.
-
-</scalar-card>
-
-<scalar-card title="8,294,400" icon="phosphor/regular/hash">
-
-`GFX_FRAMEBUFFER_CAPACITY: i32`
-
-The pixels `GFX_FRAMEBUFFER` holds, 3840 by 2160: a frame the size of a
-4K UHD window's device pixels. A frame of more pixels presents nothing.
+The framebuffer's pixels, `0xRRGGBB`, row by row; the frame uses the first `width * height`.
 
 </scalar-card>
 
@@ -157,7 +146,7 @@ The pixels `GFX_FRAMEBUFFER` holds, 3840 by 2160: a frame the size of a
 
 `GFX_FRAMEBUFFER_MAX_HEIGHT: i32`
 
-The height that goes with `GFX_FRAMEBUFFER_MAX_WIDTH`, 540 pixels.
+The tallest framebuffer, in pixels: `GFX_FRAMEBUFFER`'s height.
 
 </scalar-card>
 
@@ -165,9 +154,7 @@ The height that goes with `GFX_FRAMEBUFFER_MAX_WIDTH`, 540 pixels.
 
 `GFX_FRAMEBUFFER_MAX_WIDTH: i32`
 
-A frame size within the 960 by 540 pixels `GFX_FRAMEBUFFER` held before a
-frame was bounded by the window: a width a game that does not follow the
-window may keep to. Nothing refuses a frame past it.
+The widest framebuffer, in pixels: `GFX_FRAMEBUFFER`'s width.
 
 </scalar-card>
 
