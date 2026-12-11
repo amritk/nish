@@ -173,10 +173,11 @@ An input event the game does not read before the queue fills
 `GFX_FRAMEBUFFER` (`0xRRGGBB` each, a row at a time from the top), stretched
 over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
 height)` copies a frame of your own there first. Both answer `false`, and
-draw nothing, for a side of 0 or wider or taller than the window's device
-pixels, a frame of more than 3840 by 2160 pixels in all, or a buffer shorter
-than the size. The framebuffer follows the window: a 1920 by 1080 window
-takes a 1920 by 1080 frame.
+draw nothing, for a side of 0, wider than 960 or taller than 540, wider or
+taller than the window's device pixels, or a buffer shorter than the size.
+`GFX_FRAMEBUFFER` holds 960 by 540 pixels whatever the window: a smaller
+window takes a frame its own size, and a larger one stretches a 960 by 540
+frame over it.
 
 ## Your own shaders
 

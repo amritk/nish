@@ -46,7 +46,7 @@ const NATIVE_LINES = [
     "pinned low 1 changes 0",
   ],
   [
-    "gfxPresentPixels takes a buffer the window's size and refuses one a pixel wider or taller; with no window written it bounds nothing",
+    "gfxPresentPixels takes a buffer the window's size and refuses one a pixel wider or taller; with no window written only GFX_FRAMEBUFFER's 960x540 bounds it",
     "window fits true wide false tall false unset true",
   ],
 ]
@@ -89,8 +89,12 @@ const RESIZE_LINES = [
   ],
   ["the resized frame's far corner reads back as written", "resize corner true"],
   [
-    "a 1000x600 buffer, past the old 960x540 cap, is presented in a window its size and reads back pixel for pixel",
-    "large presented true far true past true named true",
+    "a 960x540 buffer of the game's own is presented in a window its size and reads back pixel for pixel",
+    "large presented true far true named true",
+  ],
+  [
+    "a buffer one column past 960x540 is refused, and GFX_FRAMEBUFFER stays 960x540 (518400 pixels)",
+    "large wider refused true framebuffer 518400",
   ],
 ]
 
@@ -139,7 +143,7 @@ const drawnChecks = (helpers, kit, file, lines, what) => {
 const offscreenChecks = (helpers, kit) =>
   drawnChecks(helpers, kit, "native-size-offscreen.ts", OFFSCREEN_LINES, "the render divisor's upscale")
 
-/** tests/gfx/native-size-resize.ts natively: a resize and a buffer past 960x540, read back. */
+/** tests/gfx/native-size-resize.ts natively: a resize and a game's own 960x540 buffer, read back. */
 const resizeChecks = (helpers, kit) =>
   drawnChecks(helpers, kit, "native-size-resize.ts", RESIZE_LINES, "a resized frame")
 
@@ -291,8 +295,16 @@ const windowChecks = (check) => {
     shown
   )
   check(
-    `${p}: startGfx's stop() puts back the canvas's CSS size it pinned`,
-    got !== null && same(got.start.style, ["64px", "40px"]) && same(got.stopped.style, ["", ""]),
+    `${p}: startGfx's stop() puts back the canvas's CSS size it pinned, removes every canvas listener, disconnects the observer and destroys the device`,
+    got !== null &&
+      same(got.start.style, ["64px", "40px"]) &&
+      same(got.stopped.style, ["", ""]) &&
+      got.start.listening > 0 &&
+      got.empty.disconnected === 0 &&
+      got.stopped.listening === 0 &&
+      got.stopped.disconnected === 1 &&
+      got.empty.destroyed === false &&
+      got.stopped.destroyed === true,
     shown
   )
 }
@@ -300,6 +312,7 @@ const windowChecks = (check) => {
 /** followResize over a fake canvas, context, passes and input. */
 const resizeFollowChecks = (check) => {
   const p = "gfx: nish/page/gfx's followResize"
+  const box = (w, h) => ({ devicePixelContentBoxSize: [{ inlineSize: w, blockSize: h }] })
   const rig = () => {
     const calls = []
     const page = {
@@ -312,7 +325,6 @@ const resizeFollowChecks = (check) => {
     }
     return { calls, page }
   }
-  const box = (w, h) => ({ devicePixelContentBoxSize: [{ inlineSize: w, blockSize: h }] })
   {
     const { calls, page } = rig()
     const remade = followResize(box(200, 120), page)
@@ -465,21 +477,21 @@ const kitChecks = (helpers) => {
 }
 
 /**
- * The page's GFX_FRAMEBUFFER upload: the presented sides it takes, past the
- * old 960 by 540, and the frame texture it grows to hold them.
+ * The page's GFX_FRAMEBUFFER upload: the presented sides it takes, held to
+ * GFX_FRAMEBUFFER's 960 by 540, and the frame texture that stays that size.
  */
 const frameTextureChecks = (check) => {
   const p = "gfx: nish/page/gfx's GFX_FRAMEBUFFER upload"
   const sides = [
     [4000, 600],
-    [1000, 600],
-    [3840, 2160],
-    [3841, 2160],
+    [961, 540],
+    [960, 540],
+    [640, 360],
     [0, 5],
   ].map(([w, h]) => framebufferSides(w, h))
   check(
-    `${p}: framebufferSides takes any area up to 3840 by 2160 pixels and refuses a larger one or a side of 0`,
-    JSON.stringify(sides) === "[[4000,600],[1000,600],[3840,2160],[0,0],[0,0]]",
+    `${p}: framebufferSides holds each side to GFX_FRAMEBUFFER's 960 by 540 and refuses a side of 0`,
+    JSON.stringify(sides) === "[[960,540],[960,540],[960,540],[640,360],[0,0]]",
     JSON.stringify(sides)
   )
   const device = fakeDevice()
@@ -495,8 +507,8 @@ const frameTextureChecks = (check) => {
     }
     return write(buffer, offset, data, ...rest)
   }
-  const memory = new WebAssembly.Memory({ initial: 160 })
-  const layout = { GFX_FRAMEBUFFER: { at: 65536, length: 3840 * 2160 } }
+  const memory = new WebAssembly.Memory({ initial: 40 })
+  const layout = { GFX_FRAMEBUFFER: { at: 65536, length: 960 * 540 } }
   const out = { width: 1000, height: 600, createView: () => ({}) }
   const renderer = createGfxRenderer({
     device,
@@ -522,12 +534,13 @@ const frameTextureChecks = (check) => {
   // The table's FRAMEBUFFER_ENTRY (256) holds the presented sides at words 1 and 2.
   const words = tables.at(-1)?.slice(4 * 256 + 1, 4 * 256 + 3) ?? []
   check(
-    `${p}: a 1000 by 600 frame grows the frame texture to 147 rows of 4096, uploads all of them and draws at 1000 by 600`,
+    `${p}: a 1000 by 600 frame in a 1000 by 600 canvas is drawn at 960 by 540 from a frame texture that stays 960 by 540`,
     failed === null &&
-      made.at(-1) === "4096x147" &&
+      made.includes("960x540") &&
+      !made.some((m) => m !== "960x540" && m.startsWith("960x")) &&
       written.length === 1 &&
-      written[0] === "4096x147@65536" &&
-      words.join("x") === "1000x600",
+      written[0] === "960x540@65536" &&
+      words.join("x") === "960x540",
     JSON.stringify({ failed, made, written, words })
   )
 }

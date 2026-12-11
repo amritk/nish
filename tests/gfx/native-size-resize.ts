@@ -1,12 +1,13 @@
-// WP101 S1's native-size rendering through a resize and past 960x540,
+// WP101 S1's native-size rendering through a resize and up to 960x540,
 // offscreen, read back and printed for tests/gfx/checks/native-size.js to
 // compare. Each frame paints GFX_FRAMEBUFFER at the window's device pixels,
 // each pixel's colour naming its own place: red the column's low byte, green
 // the row's, blue their high bits. The first game starts at 64x64 and asks,
 // on its third frame, for 96x40 through GFX_FRAMEBUFFER_RESIZE; a frame drawn
-// after it is read back at 96x40. The second opens a 1000x600 window and
-// presents a 1000x600 buffer of its own, past the 960x540 cap the framebuffer
-// once had, read back one pixel to one.
+// after it is read back at 96x40. The second opens a 960x540 window: a buffer
+// of its own one column past GFX_FRAMEBUFFER's 960x540 is refused, and a
+// 960x540 one is presented and read back one pixel to one. It also prints
+// GFX_FRAMEBUFFER's length, which stays 960x540 whatever the window.
 // It answers 77 when no GPU adapter answers, which the check reads as a skip.
 import { App, runApp } from "nish/gfx"
 import {
@@ -21,10 +22,10 @@ const SMALL: i32 = 64
 const WIDE: i32 = 96
 const LOW: i32 = 40
 const ASK_AT: i32 = 2
-const LARGE_WIDTH: i32 = 1000
-const LARGE_HEIGHT: i32 = 600
-const BUFFER_WIDTH: i32 = 1000
-const BUFFER_HEIGHT: i32 = 600
+const LARGE_WIDTH: i32 = 960
+const LARGE_HEIGHT: i32 = 540
+const BUFFER_WIDTH: i32 = 960
+const BUFFER_HEIGHT: i32 = 540
 
 /** The `0xRRGGBB` colour that names column `x` and row `y`. */
 const colourAt = (x: i32, y: i32): i32 => ((x & 255) << 16) | ((y & 255) << 8) | (((x >> 8) & 15) << 4) | ((y >> 8) & 15)
@@ -58,8 +59,9 @@ const allNamed = (pixels: u8[], width: i32, height: i32): boolean => {
 }
 
 // The frames painted, whether paintLarge's buffer was presented, then each
-// frame's window width and height.
-const STATE = new Int32Array(2 + 2 * 16)
+// frame's window width and height, then whether its wider buffer was.
+const STATE = new Int32Array(3 + 2 * 16)
+const WIDER_AT: i32 = 2 + 2 * 16
 
 /** Paints GFX_FRAMEBUFFER at the window's size, and asks for a resize once. */
 const paint = (alpha: f64): void => {
@@ -89,9 +91,11 @@ const paint = (alpha: f64): void => {
   }
 }
 
-/** Presents a 1000x600 buffer (600000 pixels) of its own. */
+/** Offers a 961x540 buffer (518940 pixels), then presents a 960x540 one. */
 const paintLarge = (alpha: f64): void => {
-  const buffer = new Int32Array(600000)
+  const wider = new Int32Array(518940)
+  STATE[WIDER_AT] = gfxPresentPixels(wider, BUFFER_WIDTH + 1, BUFFER_HEIGHT) ? 1 : 0
+  const buffer = new Int32Array(518400)
   for (let y: i32 = 0; y < BUFFER_HEIGHT; y++) {
     for (let x: i32 = 0; x < BUFFER_WIDTH; x++) {
       const at: i32 = y * BUFFER_WIDTH + x
@@ -133,7 +137,7 @@ export const main = (): i32 => {
   }
   const q = large.pixels
   const far = pixelAt(q, ((BUFFER_HEIGHT - 1) * LARGE_WIDTH + BUFFER_WIDTH - 1) * 4) === named(BUFFER_WIDTH - 1, BUFFER_HEIGHT - 1)
-  const past = pixelAt(q, (560 * LARGE_WIDTH + 980) * 4) === named(980, 560)
-  console.log(`large presented ${STATE[1] === 1} far ${far} past ${past} named ${allNamed(q, LARGE_WIDTH, LARGE_HEIGHT)}`)
+  console.log(`large presented ${STATE[1] === 1} far ${far} named ${allNamed(q, LARGE_WIDTH, LARGE_HEIGHT)}`)
+  console.log(`large wider refused ${STATE[WIDER_AT] === 0} framebuffer ${GFX_FRAMEBUFFER.length}`)
   return 0
 }

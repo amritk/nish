@@ -44,10 +44,10 @@ const draw = (alpha: f64): void => {
 }
 
 /** Prints the size gfxReadInput reports in setup, before the first frame. */
-function first(): void {
+const first = (): void => {
   const input = gfxReadInput()
   console.log(`first ${input.width} ${input.height}`)
-}
+};
 
 /** An offscreen game of `SIDE` pixels that runs `frames` frames. */
 const game = (frames: i32): App => {

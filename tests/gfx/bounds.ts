@@ -176,18 +176,17 @@ export const main = (): number => {
     `update ${bit(gfxUpdateTexture(first, bytes(4)))}${bit(gfxUpdateTexture(0, bytes(4)))}${bit(gfxUpdateTexture(GFX_MAX_TEXTURES, bytes(4)))}${bit(gfxUpdateTexture(first, bytes(8)))}`
   )
 
-  // The framebuffer: a side of 1 up to the window's device pixels, at most
-  // 3840 * 2160 pixels in all, from a buffer at least that long. Before a
-  // runner writes the window only the capacity bounds it: 1280x720 is past
-  // the old 960x540 cap and presents, and 4000x2160 or 8294401x1 does not.
+  // The framebuffer: 1 to 960 by 1 to 540, and no side past the window's
+  // device pixels once a runner writes them, from a buffer at least that
+  // long. Before a runner writes the window only 960x540 bounds it.
   const pixels = new Int32Array(4)
-  const wide = new Int32Array(921600)
-  const before = `${bit(gfxPresent(1280, 720))}${bit(gfxPresent(4000, 2160))}${bit(gfxPresent(8294401, 1))}${bit(gfxPresent(3840, 2160))}`
-  // A 1920x1080 window takes a 1280x720 buffer, and refuses a side past it.
-  GFX_FRAMEBUFFER_WINDOW[0] = 1920
-  GFX_FRAMEBUFFER_WINDOW[1] = 1080
+  const wide = new Int32Array(320000)
+  const before = `${bit(gfxPresent(960, 540))}${bit(gfxPresent(961, 1))}${bit(gfxPresent(1, 541))}`
+  // An 800x400 window takes an 800x400 buffer, and refuses a side past it.
+  GFX_FRAMEBUFFER_WINDOW[0] = 800
+  GFX_FRAMEBUFFER_WINDOW[1] = 400
   console.log(
-    `present ${before} window ${bit(gfxPresentPixels(wide, 1280, 720))}${bit(gfxPresent(1920, 1080))}${bit(gfxPresent(1921, 1))}${bit(gfxPresent(1, 1081))}${bit(gfxPresent(0, 1))}${bit(gfxPresentPixels(pixels, 2, 2))}${bit(gfxPresentPixels(pixels, 5, 1))}`
+    `present ${before} window ${bit(gfxPresentPixels(wide, 800, 400))}${bit(gfxPresent(800, 400))}${bit(gfxPresent(801, 1))}${bit(gfxPresent(1, 401))}${bit(gfxPresent(0, 1))}${bit(gfxPresentPixels(pixels, 2, 2))}${bit(gfxPresentPixels(pixels, 5, 1))}`
   )
   GFX_FRAMEBUFFER_WINDOW[0] = 0
   GFX_FRAMEBUFFER_WINDOW[1] = 0

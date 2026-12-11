@@ -21,28 +21,14 @@
 
 import { GFX_FRAME } from "nish/gfx/sprite"
 
-/**
- * A frame size within the 960 by 540 pixels `GFX_FRAMEBUFFER` held before a
- * frame was bounded by the window: a width a game that does not follow the
- * window may keep to. Nothing refuses a frame past it.
- */
+/** The widest framebuffer, in pixels: `GFX_FRAMEBUFFER`'s width. */
 export const GFX_FRAMEBUFFER_MAX_WIDTH: i32 = 960
 
-/** The height that goes with `GFX_FRAMEBUFFER_MAX_WIDTH`, 540 pixels. */
+/** The tallest framebuffer, in pixels: `GFX_FRAMEBUFFER`'s height. */
 export const GFX_FRAMEBUFFER_MAX_HEIGHT: i32 = 540
 
-/**
- * The pixels `GFX_FRAMEBUFFER` holds, 3840 by 2160: a frame the size of a
- * 4K UHD window's device pixels. A frame of more pixels presents nothing.
- */
-export const GFX_FRAMEBUFFER_CAPACITY: i32 = 8294400
-
-/**
- * The framebuffer's pixels, `0xRRGGBB`, row by row; the frame uses the first
- * `width * height`. Its 32 MiB are zero storage a program that never writes
- * them does not touch.
- */
-export const GFX_FRAMEBUFFER = new Int32Array(3840 * 2160)
+/** The framebuffer's pixels, `0xRRGGBB`, row by row; the frame uses the first `width * height`. */
+export const GFX_FRAMEBUFFER = new Int32Array(960 * 540)
 
 /**
  * The window's size in device pixels, width then height, which the runner
@@ -61,10 +47,10 @@ export const GFX_FRAMEBUFFER_RESIZE = new Int32Array(2)
 
 /**
  * Presents the first `width * height` pixels of `GFX_FRAMEBUFFER` this
- * frame, `width` to a row. The bound is the window: a side of 0 or below,
- * a side past the window's device pixels (`GFX_FRAMEBUFFER_WINDOW`, once a
- * runner has written it), or more pixels than `GFX_FRAMEBUFFER_CAPACITY`
- * holds presents nothing.
+ * frame, `width` to a row. A side of 0 or below, a size past
+ * `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`, or a side past
+ * the window's device pixels (`GFX_FRAMEBUFFER_WINDOW`, once a runner has
+ * written it) presents nothing.
  *
  * @param width the frame's width in pixels
  * @param height the frame's height in pixels
@@ -83,9 +69,10 @@ export const gfxPresent = (width: i32, height: i32): boolean => {
 
 /**
  * Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents
- * them this frame: for a game that paints into a buffer of its own, up to
- * the window's device-pixel size. A buffer one pixel wider or taller than
- * the window is refused, as `gfxPresent` refuses it.
+ * them this frame: for a game that paints into a buffer of its own. A
+ * size `gfxPresent` refuses, past `GFX_FRAMEBUFFER_MAX_WIDTH` by
+ * `GFX_FRAMEBUFFER_MAX_HEIGHT` or one pixel wider or taller than the
+ * window, is refused here too.
  *
  * @param pixels the pixels, `0xRRGGBB`, at least `width * height` of them
  * @param width the frame's width in pixels
@@ -97,8 +84,8 @@ export const gfxPresentPixels = (pixels: Int32Array, width: i32, height: i32): b
   if (!gfxFrameFits(width, height)) {
     return gfxPresent(0, 0)
   }
-  const n: i64 = toI64(width) * toI64(height)
-  if (toI64(pixels.length) < n) {
+  const n: i32 = width * height
+  if (toI32(pixels.length) < n) {
     return gfxPresent(0, 0)
   }
   gfxCopyPixels(pixels, GFX_FRAMEBUFFER, n)
@@ -106,29 +93,21 @@ export const gfxPresentPixels = (pixels: Int32Array, width: i32, height: i32): b
 }
 
 /**
- * Whether a `width` by `height` frame fits the window's device pixels, once
- * a runner has written them, and `GFX_FRAMEBUFFER`.
+ * Whether a `width` by `height` frame fits `GFX_FRAMEBUFFER` and the
+ * window's device pixels, once a runner has written them.
  */
 const gfxFrameFits = (width: i32, height: i32): boolean => {
-  if (width < 1 || height < 1) {
+  if (width < 1 || height < 1 || width > GFX_FRAMEBUFFER_MAX_WIDTH || height > GFX_FRAMEBUFFER_MAX_HEIGHT) {
     return false
   }
   const windowWidth: i32 = GFX_FRAMEBUFFER_WINDOW[0]
   const windowHeight: i32 = GFX_FRAMEBUFFER_WINDOW[1]
-  if ((windowWidth > 0 && width > windowWidth) || (windowHeight > 0 && height > windowHeight)) {
-    return false
-  }
-  // Each side is at least 1, so a side past the capacity is too many pixels
-  // without the product, which could overflow.
-  if (width > GFX_FRAMEBUFFER_CAPACITY || height > GFX_FRAMEBUFFER_CAPACITY) {
-    return false
-  }
-  return toI64(width) * toI64(height) <= toI64(GFX_FRAMEBUFFER_CAPACITY)
+  return !((windowWidth > 0 && width > windowWidth) || (windowHeight > 0 && height > windowHeight))
 }
 
 /** Copies the first `n` of `from` into `to`, as far as both reach. */
-const gfxCopyPixels = (from: Int32Array, to: Int32Array, n: i64): void => {
-  for (let i: i32 = 0; toI64(i) < n && i < toI32(from.length) && i < toI32(to.length); i++) {
+const gfxCopyPixels = (from: Int32Array, to: Int32Array, n: i32): void => {
+  for (let i: i32 = 0; i < n && i < toI32(from.length) && i < toI32(to.length); i++) {
     to[i] = from[i]
   }
 }

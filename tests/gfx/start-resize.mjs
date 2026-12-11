@@ -3,7 +3,8 @@
 // Run by tests/gfx/checks/native-size.js in a process of its own, as startGfx
 // is async and the checks are not; it prints one JSON line: the game's
 // GFX_FRAMEBUFFER_WINDOW and the canvas after start, after a resize, after a
-// second report of the same size and after stop().
+// second report of the same size and after stop(), with what stop() tore
+// down: the listeners still on the canvas, the observer and the device.
 import { startGfx } from "../../runtime/page-gfx.mjs"
 import { fakeDevice } from "./checks/web.js"
 
@@ -13,12 +14,15 @@ globalThis.devicePixelRatio = 2
 globalThis.requestAnimationFrame = () => 1
 globalThis.cancelAnimationFrame = () => {}
 let observed = null
+let disconnected = 0
 globalThis.ResizeObserver = class {
   constructor(f) {
     observed = f
   }
   observe() {}
-  disconnect() {}
+  disconnect() {
+    disconnected++
+  }
 }
 const memory = new WebAssembly.Memory({ initial: 1 })
 const app = [60, 8, 2, 0, 0, 1, 0, 64, 40]
@@ -51,8 +55,13 @@ const canvas = {
     return { width: w > 0 ? w : this.width, height: h > 0 ? h : this.height }
   },
   getContext: () => context,
-  addEventListener: () => {},
-  removeEventListener: () => {},
+  listening: 0,
+  addEventListener() {
+    this.listening++
+  },
+  removeEventListener() {
+    this.listening--
+  },
 }
 const windowNow = () => Array.from(new Int32Array(memory.buffer, layout.GFX_FRAMEBUFFER_WINDOW.at, 2))
 const state = () => ({
@@ -60,6 +69,9 @@ const state = () => ({
   canvas: [canvas.width, canvas.height],
   style: [canvas.style.width, canvas.style.height],
   configured,
+  listening: canvas.listening,
+  disconnected,
+  destroyed: device.destroyed,
 })
 const out = {}
 let failed = null
