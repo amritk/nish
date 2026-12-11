@@ -740,7 +740,7 @@ size at `H1_SLOT_CAP`, 536,870,910, without a message, so that a slot's four
 words index within an `i32`; `main`'s has no cap. No descriptor limit here
 comes near it.
 
-The bench code is the commit that lands this section on `main` (the pull
-request's squash commit, to be named here once it is merged): it adds the
+The bench code is the squash commit of
+[#2997](https://github.com/amritk/nish/pull/2997), which adds the
 `server` shape to `main.ts`, `run.mjs` and `misses.sh`, and
 `soa-hot-block.patch`.
