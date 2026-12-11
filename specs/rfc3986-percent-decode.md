@@ -63,7 +63,7 @@ export const urlDecode = (s: string, flags: i32): string | null
 {: #R-CASE gi="blockquote"}
 
 ~~~ ts-property
-// P-CASE covers R-CASE — an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does
+// P-CASE covers R-CASE — an escape of an ASCII octet from 0x20 to 0x7F written with a lowercase letter decodes, and as the same escape in uppercase does
 forall (d: string /* 1..1 "234567" */, x: string /* 1..1 "abcdef" */) => urlDecode("%" + d + x, 0) !== null && urlDecode("%" + d + x, 0) === urlDecode("%" + d + x.toUpperCase(), 0)
 ~~~
 
@@ -77,6 +77,7 @@ flags 0; a `+` stays a `+`.
 // P-PLAIN covers R-PLAIN — printable ASCII without a percent sign decodes to itself
 forall (t: string /* 0..24 " !\"#$&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" */) => urlDecode(t, 0) === t
 ~~~
+
 
 # Decoding Once
 
@@ -153,6 +154,9 @@ U+10FFFF.
 | V-PLUS | `urlDecode("a+b%21", 0)` | `"a+b!"` | R-PLAIN, R-TRIPLET | `python3 -c 'from urllib.parse import unquote; print(unquote("a+b" + "%21"))'` | a "+" stays a "+" in strict mode |
 | V-QUOTE-ASCII | `urlDecode("a%20b%26c%3Dd%2Fe%25f%3F", 0)` | `"a b&c=d/e%f?"` | R-TRIPLET, R-PCT25 | `python3 -c 'from urllib.parse import quote; s = "a b&c=d/e%f?"; assert quote(s, safe="") == "a%20b%26c%3Dd%2Fe%25f%3F"; print(s)'` | decoding Python's quote of reserved characters gives them back |
 | V-UNRESERVED | `urlDecode("AZaz09-._~%21", 0)` | `"AZaz09-._~!"` | R-PLAIN, R-TRIPLET | `python3 -c 'from urllib.parse import unquote; print(unquote("AZaz09" + "-._~%21"))'` | the unreserved characters pass through as they are |
+| V-RAW-UTF8-2 | `urlDecode("\u00e9", 0)` | `"é"` | R-PLAIN | `python3 -c 'from urllib.parse import unquote; print(unquote("\u00e9", errors="strict"))'` | raw two-octet UTF-8 that ends the input passes through |
+| V-RAW-UTF8-3 | `urlDecode("a\u65e5", 0)` | `"a日"` | R-PLAIN | `python3 -c 'from urllib.parse import unquote; print(unquote("a" + "\u65e5", errors="strict"))'` | raw three-octet UTF-8 that ends the input passes through |
+| V-RAW-UTF8-4 | `urlDecode("\ud83d\ude00", 0)` | `"😀"` | R-PLAIN | `python3 -c 'from urllib.parse import unquote; print(unquote("\U0001F600", errors="strict"))'` | raw four-octet UTF-8 that ends the input passes through |
 | V-QUOTE-JA | `urlDecode("%E6%97%A5%E6%9C%AC%E8%AA%9E", 0)` | `"日本語"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import quote; s = "日本語"; assert quote(s, safe="") == "%E6%97%A5%E6%9C%AC%E8%AA%9E"; print(s)'` | decoding Python's quote of three-octet UTF-8 gives it back |
 | V-QUOTE-DE | `urlDecode("%C3%BCber%20Stra%C3%9Fe", 0)` | `"über Straße"` | R-TRIPLET, R-UTF8, R-PLAIN | `python3 -c 'from urllib.parse import quote; s = "über Straße"; assert quote(s, safe="") == "%C3%BCber%20Stra%C3%9Fe"; print(s)'` | two-octet UTF-8 between plain letters |
 | V-QUOTE-EMOJI | `urlDecode("%F0%9F%98%80%21", 0)` | `"😀!"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import quote; s = "😀!"; assert quote(s, safe="") == "%F0%9F%98%80%21"; print(s)'` | four-octet UTF-8, a character outside the Basic Multilingual Plane |

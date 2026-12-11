@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/url — percent-decoding a string",
     "main": "rfc3986-percent-decode",
-    "sha256": "d3ffc66591c43d0069d9f86e4ee8f3447b5d0fd145eb939cf1a72bc438a641a6"
+    "sha256": "04be1a6943683dffc2e9a033101886c35698e8efcda158415a540e93bdd91c6c"
   },
   "sources": [
     {
@@ -366,6 +366,72 @@
       ],
       "expect": {
         "str": "AZaz09-._~!"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-RAW-UTF8-2",
+      "title": "raw two-octet UTF-8 that ends the input passes through",
+      "covers": ["R-PLAIN"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"\\u00e9\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "é"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "é"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-RAW-UTF8-3",
+      "title": "raw three-octet UTF-8 that ends the input passes through",
+      "covers": ["R-PLAIN"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"a\" + \"\\u65e5\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "a日"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "a日"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-RAW-UTF8-4",
+      "title": "raw four-octet UTF-8 that ends the input passes through",
+      "covers": ["R-PLAIN"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"\\U0001F600\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "😀"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "😀"
       }
     },
     {
@@ -1251,7 +1317,7 @@
     {
       "kind": "property",
       "id": "P-CASE",
-      "title": "an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does",
+      "title": "an escape of an ASCII octet from 0x20 to 0x7F written with a lowercase letter decodes, and as the same escape in uppercase does",
       "covers": ["R-CASE"],
       "forall": [
         {

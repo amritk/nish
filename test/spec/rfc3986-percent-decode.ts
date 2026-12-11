@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: d088c0314b950551dce829d7e0853ee58695a4b262cdad31c9616754463d8842
+// vector-contract-sha256: 46b5bdb5bfd1c1f38d175b2e5583686276b36ed4821d398313b1a1f13ce2f572
 
 import { Suite } from "nish/testing";
 import { urlDecode } from "nish/net/url";
@@ -218,6 +218,33 @@ const clause_V_QUOTE_ASCII = (t: Suite): boolean => t.eqStr("[V-QUOTE-ASCII] dec
  *   representing that octet's numeric value.
  */
 const clause_V_UNRESERVED = (t: Suite): boolean => t.eqStr("[V-UNRESERVED] the unreserved characters pass through as they are (R-PLAIN, R-TRIPLET)", strOrNull(urlDecode("AZaz09-._~%21", 0)), "\"AZaz09-._~!\"");
+
+/**
+ * raw two-octet UTF-8 that ends the input passes through
+ *
+ * R-PLAIN — rfc3986-percent-decode §4, MUST:
+ *   urlDecode MUST return its input unchanged when the input has no %, at
+ *   flags 0; a + stays a +.
+ */
+const clause_V_RAW_UTF8_2 = (t: Suite): boolean => t.eqStr("[V-RAW-UTF8-2] raw two-octet UTF-8 that ends the input passes through (R-PLAIN)", strOrNull(urlDecode("é", 0)), "\"é\"");
+
+/**
+ * raw three-octet UTF-8 that ends the input passes through
+ *
+ * R-PLAIN — rfc3986-percent-decode §4, MUST:
+ *   urlDecode MUST return its input unchanged when the input has no %, at
+ *   flags 0; a + stays a +.
+ */
+const clause_V_RAW_UTF8_3 = (t: Suite): boolean => t.eqStr("[V-RAW-UTF8-3] raw three-octet UTF-8 that ends the input passes through (R-PLAIN)", strOrNull(urlDecode("a日", 0)), "\"a日\"");
+
+/**
+ * raw four-octet UTF-8 that ends the input passes through
+ *
+ * R-PLAIN — rfc3986-percent-decode §4, MUST:
+ *   urlDecode MUST return its input unchanged when the input has no %, at
+ *   flags 0; a + stays a +.
+ */
+const clause_V_RAW_UTF8_4 = (t: Suite): boolean => t.eqStr("[V-RAW-UTF8-4] raw four-octet UTF-8 that ends the input passes through (R-PLAIN)", strOrNull(urlDecode("😀", 0)), "\"😀\"");
 
 /**
  * decoding Python's quote of three-octet UTF-8 gives it back
@@ -745,7 +772,7 @@ const clause_V_NOT_UTF8_PAST = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-PAST]
 const clause_V_NOT_UTF8_F5 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-F5] the lead octet 0xF5, which UTF-8 never uses (R-NOT-UTF8)", strOrNull(urlDecode("%F5%80%80%80", 0)), "null");
 
 /**
- * an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does
+ * an escape of an ASCII octet from 0x20 to 0x7F written with a lowercase letter decodes, and as the same escape in uppercase does
  *
  * R-CASE — RFC 3986 §2.1, DEFINITION:
  *   The uppercase hexadecimal digits 'A' through 'F' are equivalent to the
@@ -817,10 +844,10 @@ const clause_P_CASE = (t: Suite): boolean => {
     const v_x: string = r_x;
     const holds: boolean = (!isNullStr(urlDecode(`${`${"%"}${v_d}`}${v_x}`, 0)) && strEq(urlDecode(`${`${"%"}${v_d}`}${v_x}`, 0), urlDecode(`${`${"%"}${v_d}`}${shiftCase(v_x, true)}`, 0)));
     if (!holds) {
-      return t.fail("[P-CASE] an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does (R-CASE)", `sample ${i + 1} of 27 (len(d) = ${toI32(v_d.length)}, len(x) = ${toI32(v_x.length)}): the assertion is false`);
+      return t.fail("[P-CASE] an escape of an ASCII octet from 0x20 to 0x7F written with a lowercase letter decodes, and as the same escape in uppercase does (R-CASE)", `sample ${i + 1} of 27 (len(d) = ${toI32(v_d.length)}, len(x) = ${toI32(v_x.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-CASE] an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does (R-CASE) — 27 samples");
+  return t.pass("[P-CASE] an escape of an ASCII octet from 0x20 to 0x7F written with a lowercase letter decodes, and as the same escape in uppercase does (R-CASE) — 27 samples");
 };
 
 /**
@@ -1194,6 +1221,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_PLUS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_QUOTE_ASCII(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_UNRESERVED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_RAW_UTF8_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_RAW_UTF8_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_RAW_UTF8_4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_QUOTE_JA(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_QUOTE_DE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_QUOTE_EMOJI(t) ? "1" : "0"}`;

@@ -158,12 +158,12 @@
     {
       "file": "std/net/url.ts",
       "line": 630,
-      "reason": "the UTF-8 check's initial value is overwritten before it is read"
+      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
     },
     {
       "file": "std/net/url.ts",
       "line": 636,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+      "reason": "the UTF-8 check's initial value is overwritten before it is read"
     },
     {
       "file": "std/net/url.ts",
@@ -179,21 +179,6 @@
       "file": "std/net/url.ts",
       "line": 656,
       "reason": "deleting a four-octet lead's length leaves the third and fourth octets checked all the same; a sequence cut short then meets the zero padding after the decoded bytes, which is refused as no continuation octet"
-    },
-    {
-      "file": "std/net/url.ts",
-      "line": 660,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
-    },
-    {
-      "file": "std/net/url.ts",
-      "line": 674,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
-    },
-    {
-      "file": "std/net/url.ts",
-      "line": 685,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
     },
     {
       "file": "std/net/url.ts",
