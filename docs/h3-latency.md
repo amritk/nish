@@ -14,6 +14,15 @@ and h2load to CPUs 1-3, as `bench/h3-latency.mjs` does. Each side is built
 from its own checkout by that checkout's compiler, and every round runs every
 target in a rotated order.
 
+This is not a quiet machine, and the run did not meet the quiet-machine
+condition that the owner's
+[2026-11-25 decision on #700](https://github.com/amritk/nish/issues/700#issuecomment-7177008995)
+kept. The
+[2026-11-30 decision](https://github.com/amritk/nish/issues/700#issuecomment-7285029160)
+undeferred the stage for an agent run, so the decision below is made in a
+container without that condition. Its noise bands are those of this
+container, and they are wide: see each table's noise row.
+
 A checkout as old as 5f983c9 does not build with this checkout's seed (0.63.0
 refuses its `src/`), so its worktree was given the release seed of its day
 (`bash scripts/fetch-seed.sh 0.18.0` inside the worktree), and its
@@ -67,12 +76,30 @@ The 4096 B c96m10 rows each had about 200 requests with no status in a run
 (median 194 for `nish`, 201 for `nish-copy`, 193 for the base), in every
 target alike, so they are not this change's.
 
-Main is ahead of 5f983c9 in every scenario and both sizes, by far more than
-any band. That comparison does not isolate the pacer: 5f983c9 is #676, and
-between it and main thirteen QUIC and HTTP/3 files moved by about 11,000
-lines. And at 100 B the c96m10 band in this container is ±15.9% on req/s,
-twenty times the ±0.8% the acceptance run had, so a 4% difference there is
-inside it either way.
+Each difference below is main's median against the base's, set beside
+that cell's noise band.
+
+At 4096 B, main leads in every cell, and every lead clears its band at
+least six times over; the closest is the c96m10 p99, −61% against ±9.8%.
+
+At 100 B, not every cell clears its band:
+
+| scenario | p50 | p99 | req/s | CPU/req |
+| --- | --- | --- | --- | --- |
+| single | −3.9%, past ±2.0% | −10.8%, inside ±12.6% | +11.9%, past ±5.5% | −7.2%, past ±2.1% |
+| c96 | −41.4%, past ±7.8% | +4.1% (main worse), inside ±13.8% | +36.7%, past ±9.1% | −23.9%, past ±8.7% |
+| c96m10 | −25.0%, past ±15.4% | +1.6% (main worse), inside ±3.5% | +25.1%, past ±15.9% | −20.2%, just past ±18.9% |
+
+Main leads at p50, req/s and CPU/req in every scenario. At p99 it does not:
+the single p99 is inside its band, and the c96 and c96m10 p99s are worse on
+main, inside their bands. The c96m10 CPU/req lead clears its band by 1.3
+points only.
+
+None of this isolates the pacer: 5f983c9 is #676, and between it and main
+thirteen QUIC and HTTP/3 files moved by about 11,000 lines. Nor can this
+container settle the acceptance run's figure: at 100 B the c96m10 band here
+is ±15.9% on req/s, twenty times the ±0.8% the acceptance run had, so the
+original −3.8% cannot be resolved at that band either way.
 
 ## The pacer merge against its parent
 
@@ -106,20 +133,22 @@ NISH_BOOTSTRAP=<0.18.0 seed> node bench/h3-latency.mjs --runs 9 --baseline 157e0
 
 No request went without a status in any cell.
 
-At 96 connections every difference lies inside its band. Throughput and
-CPU per request lean the pacer's way: +4.2% req/s and −3.6% CPU/req at c96,
-+3.8% req/s and −3.4% CPU/req at c96m10. Latency leans slightly the other
-way at c96 (p50 +2.0%, p99 +3.1%). The acceptance run's −3.8% at c96m10
-does not reproduce here.
+At 96 connections every difference lies inside its band: +4.2% req/s,
+−3.6% CPU/req, p50 +2.0% and p99 +3.1% at c96; +3.8% req/s, −3.4% CPU/req,
+p50 −2.9% and p99 −1.4% at c96m10. Inside a band, a difference in either
+direction is not a measurement, so these rows show no cost and no gain
+here. The acceptance run's −3.8% at c96m10 is not seen, and at bands this
+wide it could not have been resolved.
 
-The single-connection row is the one outside its band: −8.0% req/s against
-±6.0%, and +4.0% CPU/req against ±3.0%. Its latency moves by
-microseconds: the p50 is 52 µs against 51 µs, and the p99 is 95 µs against
-81 µs, just past its ±15.9% band. A request held for a pacer tick would wait
-a whole millisecond, so none was. The profile below puts the pacer's
-instructions at 0.9% of the server's, too little to account for 4% of CPU.
-One round of the pacer side ran at 3.7k req/s, which shows the row is
-noisy.
+The single-connection row is the only row outside its band: −8.0% req/s
+against ±6.0%, +4.0% CPU/req against ±3.0%, and the p99 at 95 µs against
+81 µs (+17%) against ±15.9%. Its p50 is 52 µs against 51 µs. One round of
+the pacer side ran at 3.7k req/s, against a 14.0k minimum for the copy.
+This row is unexplained on this machine. The profile below does not rule
+the pacer out as its cause: callgrind counts user-space instructions only,
+while CPU/req includes system time, and the pacer changes how the server
+sets timers and wakes, which costs system time that no instruction count
+sees.
 
 ## The profile
 
@@ -154,16 +183,28 @@ Under valgrind the server runs about fifty times slower, so each
 millisecond holds fewer packets than in the timed runs. The pacer's work
 is per flight, not per request, so this overstates its share where flights
 are small. Even read that way, the pacer is under 0.9% of the server's
-instructions in each scenario. Every CPU/req band in the isolated run is
-±3.0% or wider.
+instructions in each scenario. That bounds its user-space work only; its
+effect on timers, wake-ups and system time is not in these counts.
 
 ## Decision
 
 Accept the pacer's cost. No `std/` change.
 
-The profile names no cost that is outside the band. The isolated run puts
-both 96-connection scenarios inside their bands, and their throughput and
-CPU lean the pacer's way. Pacing could be skipped when the budget is above
-the quantum, or the quantum could be reworked, but either change would save
-at most the 0.26% to 0.89% the profile counts. That is below what this machine can measure.
-Criterion 2 at 100 B was dropped on #700.
+The accept rests on one ground: at 96 connections, the scenarios #700 is
+about, the pacer's cost is not distinguishable from noise on this machine.
+Every 96-connection cell of the isolated run is inside its band, and the
+original −3.8% cannot be resolved at bands of ±4.9% to ±15.9%. The profile
+names no user-space cost outside a band: the pacer's own lines and
+`pacerDelay` come to 0.26% to 0.89% of the server's instructions, which is
+all that skipping pacing above the quantum or reworking the quantum could
+save in user space.
+
+The single-connection row is outside its band (−8.0% req/s, +4.0% CPU/req,
+p99 +17%) and is unexplained on this machine. The profile cannot clear the
+pacer of it, since the system time of its timers and wake-ups is not in
+callgrind's counts. A rerun on a quiet machine, with system time measured
+apart from user time, is what would settle it.
+
+This decision is made in a container that does not meet the quiet-machine
+condition the 2026-11-25 decision kept; see [The machine](#the-machine).
+[Criterion 2 at 100 B was dropped on #700](https://github.com/amritk/nish/issues/700#issuecomment-6275745475).
