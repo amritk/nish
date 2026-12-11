@@ -739,6 +739,18 @@ notice, and each is marked public domain where its constants appear:
   `src/dudect.h` in oreparaz/dudect, which is public domain under the
   Unlicense.
 
+## RFC 3339
+
+`rfcs/rfc3339.txt` is RFC 3339, Date and Time on the Internet: Timestamps
+(IETF stream), © The Internet Society (2002), copied in full and unmodified
+like the RFCs in the table above and under the same terms. It was published
+before the IETF Trust's Legal Provisions, so the excerpts of it that
+`contracts/rfc3339-temporal.json` and `test/spec/rfc3339-temporal.ts` quote
+rely on §3.c.iii alone. These portions are derived from IETF RFC 3339;
+please reproduce this note if possible. `.refcache/reference.RFC.3339.xml`
+is its `<reference>` element from the IETF BibXML Service, kept unedited as
+the others are.
+
 ## RFC 1950 and RFC 1952
 
 `rfcs/rfc1950.txt` and `rfcs/rfc1952.txt` are complete, unmodified copies of
