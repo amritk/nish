@@ -38,6 +38,7 @@
     "crypto-ed25519-sign": { "size": 64, "iterations": 25, "instructions": 94711168, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "crypto-tls13": { "size": 32, "iterations": 6, "instructions": 75503901, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "crypto-x509-parse": { "size": 338, "iterations": 15, "instructions": 68471424, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
+    "crypto-mlkem768-decaps": { "size": 1088, "iterations": 200, "instructions": 214272792, "commit": "18a56cf1", "valgrind": "valgrind-3.22.0" },
     "crypto-jwt-verify": { "size": 0, "iterations": 12000, "instructions": 268365622, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "std-threads": { "n": 20000, "instructions": 112248348, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "std-json-typed": { "n": 2000, "instructions": 158506537, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
