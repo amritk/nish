@@ -4,11 +4,14 @@
 // A table per slot made up front, `perOf` (100 entries) of a stream and a
 // request each, is 800 bytes a slot, 50 MiB at `SLOTS`; a 24-byte preface
 // buffer per slot made up front is about 5 MiB. The resident set is Linux's
-// VmRSS: elsewhere both sides read 0 and the comparison holds trivially.
+// VmRSS: elsewhere both sides read 0, the comparison holds trivially, and
+// the case says on stderr that it skipped (its stdout stays the same on
+// every platform, as `net_serve_rss_flat`'s does).
 import { HttpServer, HttpServerLimits } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import { tcpListen } from "nish:net"
+import { platform } from "nish:process"
 import { bare } from "../net_http_server/taken"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 
@@ -36,7 +39,9 @@ export const main = (): i32 => {
   const after: i64 = rssKib()
   const plainCost: i64 = mid - before
   const clearCost: i64 = after - mid
-  if (rssKib() > 0) {
+  if (platform !== "linux") {
+    console.error(`resident set: skipped, not measured on ${platform} (no VmRSS)`)
+  } else {
     console.error(`plain ${plainCost} KiB, h2c by preface ${clearCost} KiB`)
   }
   console.log(`read: ${before >= 0 && mid >= 0 && after >= 0}`)

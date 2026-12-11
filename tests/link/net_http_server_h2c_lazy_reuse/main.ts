@@ -7,9 +7,12 @@
 // is 70 kB), so what a round allocates on its side is the peer and its
 // socket's address, about a quarter of `BAND` over `ROUNDS`. Not
 // `Arena.used()`: the flat arrays outgrow a chunk and take their own, so it
-// reads whichever chunk is newest.
+// reads whichever chunk is newest. The resident set is Linux's VmRSS:
+// elsewhere it reads 0, the comparison holds trivially, and the case says on
+// stderr that it skipped (its stdout stays the same on every platform).
 import { HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { netClose } from "nish:net"
+import { platform } from "nish:process"
 import { Preface } from "../net_http_server_h2c_preface/rig"
 import { answer, h2cGet, Peer, rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 
@@ -47,6 +50,9 @@ export const main = (): i32 => {
     }
   }
   const grew: i64 = rssKib() - rss
+  if (platform !== "linux") {
+    console.error(`resident set: skipped, not measured on ${platform} (no VmRSS)`)
+  }
   console.log(`every peer answered: ${answered === WARM + ROUNDS}`)
   console.log(`resident set within ${BAND} KiB over ${ROUNDS} peers: ${grew <= BAND}`)
   if (grew > BAND) {

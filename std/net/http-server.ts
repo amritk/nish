@@ -4787,7 +4787,7 @@ export class HttpServer {
       r.entry = e
       const streams: i32[] = this.h2Streams
       const reqs: i32[] = this.h2Reqs
-      // `h2Entry` found `e` in the table, which `h2Grow` sizes with `h2Streams`.
+      // `h2Entry` found `e` in the table, which `h2TakeTable` grows with `h2Streams`.
       if (e >= 0 && e < toI32(streams.length) && e < toI32(reqs.length)) {
         streams[e] = id
         reqs[e] = r.index

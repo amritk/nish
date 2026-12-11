@@ -115,10 +115,10 @@ handed equal shares. A slot not yet used costs about 40 bytes (a worker given
 1,048,576 slots idles at 87,344 kB of RSS, one given 16,384 at 47,264 kB). The
 h2c-only process on 8082 keeps 16,384 slots.
 
-h2c by preface on 8080 costs memory. It shares the HTTP/1.1 slotsh2c by preface on 8080 shares the HTTP/1.1 slots. A slot gets its 24-byte
+h2c by preface on 8080 shares the HTTP/1.1 slots. A slot gets its 24-byte
 preface buffer on its first sniff and its HTTP/2 stream table only once those
 bytes are the preface, and gives the table back on close, so a held HTTP/1.1
-connection holds no HTTP/2 state. What every slot still carries is six small
+connection holds no HTTP/2 stream table. What every slot still carries is six small
 per-slot arrays the HTTP/2 side indexes by slot, 22 bytes a slot.
 HttpArena's gRPC check and load call 8080 with prior knowledge, so the entry
 keeps h2c there.
@@ -128,7 +128,8 @@ RSS idle and while `wrk` holds 16,000 keep-alive connections on
 `/baseline11`. The sides were this entry (**h2c**), a byte-identical copy of it
 (**h2c-copy**, whose gap from h2c is the noise band), the entry with no h2c
 carrier on 8080 (**none**: `server.ts` with `listenHttp1`'s last argument
-`null`, a scratch build), and the entry as it was before stream tables were
+`null`, a scratch build: `fd2 >= 0 ? null : new Http2Config()` in that call
+becomes `null`), and the entry as it was before stream tables were
 made lazy (**before**, main `f94cd24a`). Five rounds, sides rotated by one
 each round; medians, with the range in brackets:
 
@@ -146,7 +147,7 @@ These are a 4-CPU cloud container's figures (Linux 6.18, node v22.23.5,
 16 GB), not HttpArena's server's; `wrk`'s request rates on this box are
 noise and are not a claim. `docs/BENCHMARKS.md` names the commit.
 
-inst 8081,
+`connections-1m-tls` asks for its million as TLS 1.3 sessions against 8081,
 spread over the same 32 addresses (HttpArena commit
 `58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
 `scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for
