@@ -3059,6 +3059,57 @@ For the head stage, reusing the response head within a Date tick in `std/net/htt
 
 The miss case is `bench/http1-request`'s `varied`, at 4,201 instructions a request.
 
+### `/plaintext` at the parent of #1532 against `main` (#2649)
+
+[#2649](https://github.com/amritk/nish/issues/2649) asked whether `urlIsHostPort`, the check [#1532](https://github.com/amritk/nish/pull/1532) added that the one `Host` is a host and an optional port, is what raised `/plaintext` from 3,873 to 4,125 Ir per request. It is. On one VM, the commit #1532 squashed to costs 412 Ir per request more than its parent, and 391 of those are `urlIsHostPort`'s self time. `urlHostEnd` now finds the port and checks the host in one pass, and it skips the numeric-label scan for a host whose last byte cannot end a number. That takes `urlIsHostPort` from 412.3 to 152.2 Ir per request, and `/plaintext` from 4,108 to 3,841, which is below the parent of #1532.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| Sources | parent of #1532: `867f8356`; #1532: `723a82f4`; `main`: `f94cd24a`. Each was built by `npm run build` from its own `src/` and seed, and profiled by its own `bench/techempower/profile.sh` and entry. Fix: this PR's squash commit, whose bench code is `f94cd24a`'s |
+| Command | `bash bench/techempower/profile.sh --only plaintext --top 40`: wrk, 256 connections, 16 pipelined; phases of 5 s (perf, strace) and 10 s (callgrind) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 logical cores, a shared cloud VM |
+| Tools | perf 6.8.12, valgrind-3.22.0, wrk debian/4.1.0-4build2 |
+
+| | parent of #1532 | #1532 | `main` | fix |
+| --- | ---: | ---: | ---: | ---: |
+| explicit Ir per request (callgrind) | 3,871 | 4,283 | 4,108 | 3,841 |
+| async Ir per request | 6,081 | 6,482 | 5,952 | 5,692 |
+| responses in the callgrind window | 568,048 | 510,928 | 597,200 | 625,168 |
+| system calls per request (strace -c) | 0.128 | 0.128 | 0.128 | 0.129 |
+| req/s under perf | 1,640,625 | 1,825,687 | 1,786,356 | 1,634,847 |
+| server CPU µs per request | 0.61 | 0.55 | 0.56 | 0.61 |
+
+Self Ir per request by frame, explicit entry. The parser frame was renamed between #1532 and `main`, from `http1Next` to `Http1Connection.nextRequest`. A dash is a frame that is not among the frames the run listed:
+
+| frame | parent of #1532 | #1532 | `main` | fix |
+| --- | ---: | ---: | ---: | ---: |
+| `http1Next` / `Http1Connection.nextRequest` | 2,324.1 | 2,344.0 | 2,172.9 | 2,168.7 |
+| `TfbServer.resume` | 446.5 | 446.6 | 469.6 | 468.7 |
+| `urlIsHostPort` | — | 390.8 | 412.3 | 152.2 |
+| the handler arrow | 364.8 | 365.0 | 296.2 | 295.6 |
+| `http1ServerKept` | 304.9 | 304.8 | 138.7 | 138.4 |
+| `http1ServerSame8` | — | — | 126.4 | 126.2 |
+| `http1TakeLine` | 120.8 | 120.8 | 110.7 | 110.5 |
+| `http1ServerSame4` | 127.5 | 127.5 | 105.3 | 105.1 |
+| `http1WriteResponseHead` | 4.7 | 5.2 | 103.5 | 103.3 |
+| `memcpy` | 53.0 | 53.1 | 62.0 | 61.9 |
+| `Http1Connection.bodyRoom` | 52.2 | 52.2 | — | — |
+| `nish_arena_release` | 36.2 | 36.2 | — | — |
+
+- **Parent of #1532 to #1532**, the one commit: +412 Ir per request. `urlIsHostPort` is new, at 390.8, and `http1Next` rises by 19.9. Every other listed frame moves by 0.5 or less.
+- **Parent of #1532 to `main`**: +237. `main`'s other changes cut 175 elsewhere: the handler arrow, `http1ServerKept` and `http1Next` fell, and `http1WriteResponseHead` and `http1ServerSame8` rose. Without `urlIsHostPort`'s 412.3, `main` would sit below the parent.
+- **`main` to the fix**: −267. `urlIsHostPort` falls by 260.1, and no other listed frame moves by more than 4.2.
+- **What was cut.** Each request's `Host` is `tfb-server`. Before the fix, `urlHostEnd` made three passes over it:
+  - `urlFind` for the port's `:`;
+  - a `urlIsUnreserved` call per byte;
+  - `urlLooksNumeric` over the last label.
+
+  Now one loop does the first two, and it tests a lowercase letter before calling `urlIsUnreserved`. A label that reads as a number ends in a digit, a hex letter or the `x` of a bare `0x`, so a host ending in any other byte skips the third pass. `tests/link/net_url_parse` refuses `0xab`, `0XAB`, `0xaf`, `a.0x` and `0xab.` as hosts and accepts `cafe` and `a.box`. Each of those cases fails when one part of the last-byte test is removed.
+- **req/s and CPU.** These rows move against the Ir rows. The VM is shared, so this section draws no conclusion from them.
+- **The issue's figure.** It was 4,125, from the follow-up at `9533b5d5` on another VM. This run measures `main` at 4,108.
+- **Instruction rows.** `node bench/run.mjs --instructions --check` was run against `f94cd24a`'s `std/net/url.ts` and against the fix, both on this VM under valgrind 3.22.0. Only `std-http1` moves between the two, and it falls, from 113,602,826 to 113,410,826 (−0.169%); no row rises between them. Both figures sit above the file's baseline of 113,292,236, which was recorded under valgrind 3.26.0, so this run compares the two library versions with each other, not with the file, and `bench/instructions.json` is left as it is.
+
 ### Commands
 
 ```sh
@@ -3733,6 +3784,35 @@ ns per request, median (min–max) and ratio of medians to `old`; the RSS row is
 
 Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
 <!-- http-conn-hot-block:end -->
+
+<!-- http-conn-soa:begin -->
+## Http1Server with a slot-indexed struct-of-arrays hot block
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Issue #2650 built the second idea from issue #1225: `Http1Server`'s private slot arrays (`at`, `rested`, `restedMss`, `owner`, `armed`) become one `i64[]` of four words a slot. It was measured with `bench/http1-conn` against `main` and gives no gain, so it is not adopted. [bench/http1-conn/README.md](https://github.com/amritk/nish/blob/main/bench/http1-conn/README.md), "Measured: a slot-indexed hot block on `Http1Server`, no gain", has the misses per function. No earlier shape called `Http1Server`, so this record adds a `server` shape, which serves the shipped `Http1Server` over loopback TCP. The machine's `ulimit -n` is 20,000 and cannot be raised, so that shape runs 9,950 connections, not 10,000.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| nish | `main` at f94cd24a (`old`) against f94cd24a with `bench/http1-conn/soa-hot-block.patch` applied (`new`; the patch lands with this record), both built by `build/nish` at `--profile speed`; the bench code is `bench/http1-conn`, added by the squash commit of [#2997](https://github.com/amritk/nish/pull/2997) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM (L1d 48 KiB and L2 2 MiB a core, L3 504 MiB), Linux 6.18.44-fc-v1523, Node v22.23.5, pinned to core 1 |
+| Runs | 15 interleaved rounds, each the fastest of 5 batches; 200,000 requests a batch, 20,000 in the `-dram` shapes, which sweep a 1 GiB eviction ring between requests, and 50,000 in `server`; cold, idle and direct over 10,000 connections, `server` over 9,950 |
+| Command | `git apply bench/http1-conn/soa-hot-block.patch`, `node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base f94cd24a`, then `bash bench/http1-conn/misses.sh` |
+
+| shape | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| hot | 230.2 (221.6–240.2) | 231.5 (221.7–237.0) 1.006 | 233.0 (223.8–237.2) 1.012 |
+| cold | 242.3 (234.6–308.6) | 247.7 (232.3–311.1) 1.022 | 243.6 (233.5–318.0) 1.005 |
+| idle | 338.4 (321.1–345.5) | 331.1 (321.2–369.1) 0.979 | 321.0 (311.7–337.9) 0.949 |
+| direct | 321.8 (312.7–343.4) | 321.5 (312.8–379.5) 0.999 | 316.2 (303.0–327.8) 0.983 |
+| idle-dram | 549.9 (532.3–620.5) | 543.0 (529.7–652.2) 0.988 | 526.4 (504.9–607.1) 0.957 |
+| direct-dram | 530.1 (509.9–591.5) | 525.2 (514.5–604.8) 0.991 | 529.5 (506.6–590.5) 0.999 |
+| server | 4705.9 (4403.9–5518.2) | 4764.8 (4516.8–5952.1) 1.013 | 4769.0 (4266.9–5652.0) 1.013 |
+| peak RSS per idle connection, bytes | 1105 (1104–1105) | 1105 (1105–1106) | 1105 (1105–1106) |
+
+The table gives ns per request as median (min–max), with the ratio of medians to `old`. The RSS row is the median (min–max) of 5 runs of 10,000 connections less 0, each after 1 request with `idleInput` on. It is `IdlePool`'s, which builds no `Http1Server`, so it reads the same on every build by construction. The block itself grows a slot's table from 32 bytes (`fds` and the five arrays it replaces) to 36 (`fds` and four `i64` words); that was computed from the types, not measured. `old′` is the same binary as `old`, so each shape's `old′` ratio is its band. Only `server` runs the changed code. Its band of medians is ±1.3%, and `new` is +1.3% against `old`. Its rounds spread from their median by 6.4% under to 17.3% over on `old`, 5.2% under to 24.9% over on `old′` and 10.5% under to 18.5% over on `new`, so the timing cannot show a gain of a few percent either way: the verdict rests on cachegrind, below, where the block saves no D1 read miss. No gain. The other shapes call no `Http1Server` code, and cachegrind gives them identical totals on both builds. Their moves are noise: `idle` reads 0.949 and `idle-dram` 0.957 on unchanged code.
+
+Under cachegrind, `server` runs 20,000 requests less 0 over 9,950 connections. A request reads data 1,610 times on `main` and 1,534 with the block, and writes 619 and 615 times. It misses D1 on reads 0.56 times on both builds (11,276 and 11,263 in all). The misses move and are not saved. On `main`, 10,020 fall in `Http1Server` code: `attach`, `lent`'s read of `at[slot]` and the code inlined into the bench's `serve`. With the block, 10,003 fall in `attach`'s read of the slot's third word, one request in two, since two 32-byte slots share a line. A request takes about 4.7 µs and four system calls (strace: two `sendto` and two `recvfrom`). Four runs of 200,000 requests over 9,950 connections, setup included, took 0.99 to 1.09 s of system time and 0.10 to 0.17 s of user time each. `idle`, `direct` and `idle-dram` give identical totals on both builds: `idle` has 1,204,558 D1 read misses, and `idle-dram` 33,768,885 LL misses (the parked-flag section's 33,856,519 is another run, at `3a5bbbaf`). The patch was tested with the block in the tree (`node tests/run.js net_http1_server`: 1,581 passed; `budget`: 215 passed). The NL9007 ratchet was not run with it, because it changes no `src/` file. `run.mjs` builds `new` from the working tree, so a run without the patch applied times two identical builds; its base blob is `31a842f6`, `std/net/http1-server.ts` at f94cd24a.
+<!-- http-conn-soa:end -->
 
 <!-- http-idle-bytes:begin -->
 ## What an idle keep-alive connection costs Http1Server
