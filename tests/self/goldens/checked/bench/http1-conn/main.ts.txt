@@ -7458,18 +7458,21 @@ function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish
 function urlHostEnd(bytes: u8[], h: i32, b: i32): i32 -> @nish.urlHostEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b h
-  calls: nish.urlFind nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlFind#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
+  calls: nish.urlFind nish.urlIsDigit nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
   stackSites=0 stackLocals=0
   local +0:11 close: i32 (const)
   callee +0:24 urlFind -> @nish.urlFind
   callee +3:37 urlIsIpv6 -> @nish.urlIsIpv6
-  local +11:9 portAt: i32 (const)
-  callee +11:23 urlFind -> @nish.urlFind
-  local +12:7 i: i32 (let)
-  callee +13:61 urlIsUnreserved -> @nish.urlIsUnreserved
-  callee +19:7 urlLooksNumeric -> @nish.urlLooksNumeric
-  callee +19:45 urlIsIpv4 -> @nish.urlIsIpv4
+  local +13:9 n: i32 (const)
+  local +14:7 i: i32 (let)
+  local +16:11 c: i32 (const)
+  callee +21:12 urlIsUnreserved -> @nish.urlIsUnreserved
+  local +30:7 last: i32 (let)
+  local +37:9 tail: i32 (const)
+  callee +39:6 urlIsDigit -> @nish.urlIsDigit
+  callee +40:5 urlLooksNumeric -> @nish.urlLooksNumeric
+  callee +41:6 urlIsIpv4 -> @nish.urlIsIpv4
 function urlPortOf(bytes: u8[], a: i32, b: i32): i32 -> @nish.urlPortOf
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a
