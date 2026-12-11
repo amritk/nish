@@ -52362,16 +52362,18 @@ if (!only || "sandbox".includes(only)) {
     const meta = run(built.get("none-strict"), ["meta", target])
     const after = fs.statSync(target)
     check(
-      "sandbox: chmod, utimensat and setxattr without fs.write fail EPERM",
+      "sandbox: chmod, utimensat, setxattr and file_setattr without fs.write fail EPERM",
       meta !== null &&
         meta.status === 0 &&
-        meta.stdout === "chmod: EPERM\nutimensat: EPERM\nsetxattr: EPERM\n" &&
+        meta.stdout === "chmod: EPERM\nutimensat: EPERM\nsetxattr: EPERM\nfile_setattr: EPERM\n" &&
         after.mode === before.mode &&
         after.mtimeMs === before.mtimeMs,
       said(meta)
     )
     // The control: unconfined, the same probe changes the mode and the times.
-    // The extended attribute is left to the filesystem, which may not keep one.
+    // The extended attribute is left to the filesystem, which may not keep one,
+    // and file_setattr to the kernel, which answers ENOSYS before 6.17: no
+    // line answers EPERM, so the sandboxed run's EPERM is the filter's.
     const metaPlain = run(plain, ["meta", target])
     check(
       "sandbox: without --sandbox the same probe chmods and touches the file (the control)",
@@ -52382,6 +52384,35 @@ if (!only || "sandbox".includes(only)) {
         fs.statSync(target).mtimeMs !== before.mtimeMs,
       said(metaPlain)
     )
+
+    // The kernel keyring is the user's, shared with their other processes,
+    // and no capability in the mask names it, so add_key, request_key and
+    // keyctl answer EPERM whatever main reaches. A host that refuses the
+    // keyring itself (a container runtime's own profile) answers EPERM
+    // unconfined too, and there the run cannot tell its answer from the
+    // filter's. What request_key and keyctl answer unconfined is the host's
+    // (no such key, a revoked keyring); only EPERM would be the filter's.
+    const keysPlain = run(plain, ["keyring"])
+    if (keysPlain !== null && keysPlain.status === 0 && keysPlain.stdout.includes("EPERM")) {
+      skip(`sandbox: this host refuses the kernel keyring unconfined; the keyring checks did not run (${said(keysPlain).trim()})`)
+    } else {
+      check(
+        "sandbox: without --sandbox add_key, request_key and keyctl reach the keyring (the control)",
+        keysPlain !== null &&
+          keysPlain.status === 0 &&
+          /^add_key: ok\nrequest_key: \w+\nkeyctl: \w+\n$/.test(keysPlain.stdout) &&
+          !keysPlain.stdout.includes("EPERM"),
+        said(keysPlain)
+      )
+      for (const key of ["none-strict", "none-best-effort", "every-strict", "every-best-effort"]) {
+        const keys = run(built.get(key), ["keyring"])
+        check(
+          `sandbox: add_key, request_key and keyctl fail EPERM (${key})`,
+          keys !== null && keys.status === 0 && keys.stdout === "add_key: EPERM\nrequest_key: EPERM\nkeyctl: EPERM\n",
+          said(keys)
+        )
+      }
+    }
 
     if (a.status !== 0) {
       skip("sandbox: the Landlock ABI probe did not build; the fs checks did not run")
@@ -52621,10 +52652,10 @@ if (!only || "sandbox".includes(only)) {
         )
         const metaIn = run(writeScoped, ["meta", path.join(out, "meta.txt")])
         check(
-          "sandbox: chmod, utimensat and setxattr inside an fs.write=<dir> scope still fail EPERM",
+          "sandbox: chmod, utimensat, setxattr and file_setattr inside an fs.write=<dir> scope still fail EPERM",
           metaIn !== null &&
             metaIn.status === 0 &&
-            metaIn.stdout === "chmod: EPERM\nutimensat: EPERM\nsetxattr: EPERM\n",
+            metaIn.stdout === "chmod: EPERM\nutimensat: EPERM\nsetxattr: EPERM\nfile_setattr: EPERM\n",
           said(metaIn)
         )
       }

@@ -68,6 +68,7 @@ static const char *name(int e) {
   case ESRCH: return "ESRCH";
   case EOPNOTSUPP: return "EOPNOTSUPP";
   case EBADF: return "EBADF";
+  case ENOKEY: return "ENOKEY";
   }
   return strerror(e);
 }
@@ -367,6 +368,21 @@ int sb_probe(const char *op, const char *path) {
     say("chmod", chmod(path, 0644));
     say("utimensat", utimensat(AT_FDCWD, path, 0, 0));
     say("setxattr", setxattr(path, "user.nish", "1", 1, 0));
+    /* file_setattr (469, Linux 6.17), the path form of FS_IOC_FSSETXATTR:
+     * the flags file_getattr (468) reads are written back unchanged, so an
+     * unconfined run changes nothing. A kernel without the call answers
+     * ENOSYS, and the filter answers EPERM whether the kernel has it or not. */
+    uint64_t attr[3] = {0, 0, 0};
+    syscall(468, AT_FDCWD, path, attr, sizeof attr, 0);
+    say("file_setattr", syscall(469, AT_FDCWD, path, attr, sizeof attr, 0));
+  } else if (strcmp(op, "keyring") == 0) {
+    /* The kernel keyring, on the process keyring (-2) and the user's (-4):
+     * add_key puts a key in this process's own keyring, so an unconfined run
+     * reaches no other process; request_key asks for one no keyring holds;
+     * keyctl reads the user keyring's id. */
+    say("add_key", syscall(SYS_add_key, "user", "nish-probe", "x", 1, -2));
+    say("request_key", syscall(SYS_request_key, "user", "nish-probe-absent", NULL, -2));
+    say("keyctl", syscall(SYS_keyctl, 0 /* KEYCTL_GET_KEYRING_ID */, -4, 0));
   } else if (strcmp(op, "open") == 0) {
     say(op, open(path, O_RDONLY | O_CLOEXEC));
   } else if (strcmp(op, "create") == 0) {
