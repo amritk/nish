@@ -104,3 +104,4 @@ Out of scope: adler32Range, an internal form of adler32 that takes an end offset
 | FF-5553 | `adler32(5553 × ff)` | `2385091723` | R-BLOCK | `python3 -c 'import zlib; print(zlib.adler32(b"\xff" * 5553))'` | one byte past a block of 0xff |
 | FF-11104 | `adler32(11104 × ff)` | `4285478694` | R-BLOCK | `python3 -c 'import zlib; print(zlib.adler32(b"\xff" * 11104))'` | two whole blocks of 0xff |
 | A-5552 | `adler32(5552 × 61)` | `1194539049` | R-BLOCK | `python3 -c 'import zlib; print(zlib.adler32(b"a" * 5552))'` | one block of "a" |
+| Z4169-FF-16659 | `adler32(concat(4169 × 00, 16659 × ff))` | `3088373166` | R-BLOCK | `python3 -c 'import zlib; print(zlib.adler32(b"\x00" * 4169 + b"\xff" * 16659))'` | 4169 zero bytes then three blocks of 0xff, where blocks of 5553 bytes would carry an s1 that overflows a later block's s2 |

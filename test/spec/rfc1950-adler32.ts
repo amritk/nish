@@ -6,11 +6,23 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 8cc355d4c83145f337f692128372710b74faddc2c587abaa967d1d21a75a3bc3
+// vector-contract-sha256: ba3de99eebc1153a065ed1a765c779acb8097cd02608ef048a2dbcff8b270f5b
 
 import { Suite } from "nish/testing";
 import { adler32 } from "nish/compress/checksum";
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe";
+
+/** `bytes` as lowercase hex, the way the RFC prints them. */
+const hexOf = (bytes: u8[]): string => {
+  const digits: string = "0123456789abcdef";
+  const parts: string[] = [];
+  for (const b of bytes) {
+    const v: i32 = toI32(b);
+    parts.push(digits.substring(v >> 4, (v >> 4) + 1));
+    parts.push(digits.substring(v & 15, (v & 15) + 1));
+  }
+  return parts.join("");
+};
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
@@ -178,6 +190,15 @@ const clause_FF_11104 = (t: Suite): boolean => t.eqI64("[FF-11104] two whole blo
 const clause_A_5552 = (t: Suite): boolean => t.eqI64("[A-5552] one block of \"a\" (R-BLOCK)", plain_adler32(repeatHex("61", 5552)), toI64(1194539049));
 
 /**
+ * 4169 zero bytes then three blocks of 0xff, where blocks of 5553 bytes would carry an s1 that overflows a later block's s2
+ *
+ * R-BLOCK — RFC 1950 §8, DEFINITION:
+ *   The modulo on unsigned long accumulators can be delayed for 5552 bytes,
+ *   so the modulo operation time is negligible.
+ */
+const clause_Z4169_FF_16659 = (t: Suite): boolean => t.eqI64("[Z4169-FF-16659] 4169 zero bytes then three blocks of 0xff, where blocks of 5553 bytes would carry an s1 that overflows a later block's s2 (R-BLOCK)", plain_adler32(unhex(hexOf(repeatHex("00", 4169)) + hexOf(repeatHex("ff", 16659)))), (toI64(0) + 3088373166));
+
+/**
  * both sums are below 65521, so the value is too
  *
  * R-ADLER — RFC 1950 §2, DEFINITION:
@@ -330,6 +351,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_FF_5553(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FF_11104(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A_5552(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_Z4169_FF_16659(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RANGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ZEROES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_APPEND_ZERO(t) ? "1" : "0"}`;

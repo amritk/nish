@@ -592,5 +592,227 @@
       "name": "adler32Range",
       "reason": "an internal form of adler32 that takes an end offset in place of a length"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 42,
+      "reason": "Equivalent: a table one entry longer leaves the extra entry unread, since every read indexes at most 2047."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 59,
+      "reason": "A range annotation on checksumLoad64's position, read only by the prover: every caller passes a position the loop guards hold at 0 or above, so widening it to -1 or narrowing it to 1 changes no load at offset 3."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 90,
+      "reason": "Out of the contract's scope: Crc32.update's window check, which panics on a bad window. The contract declares the Crc32 class out of scope, and crc32 never calls this check."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 91,
+      "reason": "Out of the contract's scope: Crc32.update's window check, which panics on a bad window. The contract declares the Crc32 class out of scope, and crc32 never calls this check."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 112,
+      "reason": "Equivalent: starting at 1 leaves entry 0 at the zero the new array holds, which is the CRC of byte 0. Running to 256 writes entry 256, which the next loop overwrites."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 119,
+      "reason": "Equivalent: starting at 257 leaves entry 256 at zero, the CRC of a zero byte followed by a zero byte, which it already is. Running to 2048 writes one entry past the table, which no read reaches."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 127,
+      "reason": "Equivalent: a ninth slot in bits is never written or read; low is always 0 to 7."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 136,
+      "reason": "Equivalent: the new array is already zero, so deleting, moving or rewriting this store to 0 changes nothing. Storing 1 or 0xffffffff instead xors that value into every entry of the table, since every entry chains down to it, and a braid step xors eight entries, an even count, so the value cancels."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 137,
+      "reason": "Equivalent: b = 0 gives low = -1 and b = 256 gives low = 8, both refused by the guard on line 139, so neither writes an entry."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 139,
+      "reason": "Equivalent: for b from 1 to 255, low is always 0 to 7, so every mutant of the guard takes the same branch."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 161,
+      "reason": "Out of the contract's scope: Crc32.update's window check, which panics on a bad window. The contract declares the Crc32 class out of scope, and crc32 never calls this check."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 180,
+      "reason": "Out of the contract's scope: Crc32.ofRange's range guard. The contract declares the Crc32 class out of scope, and crc32 never calls ofRange."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 181,
+      "reason": "Out of the contract's scope: Crc32.ofRange's range guard. The contract declares the Crc32 class out of scope, and crc32 never calls ofRange."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 206,
+      "reason": "Equivalent: the braided and the plain walks are both exact, so moving the threshold between them only changes which one answers. DIGITS-79, -80 and -81 pin each side."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 215,
+      "reason": "Equivalent: fewer blocks only hands more of the input to the exact plain walk."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 216,
+      "reason": "Equivalent: each mutant puts the last block at or before its true place, so the braid loop runs fewer blocks and the exact plain walk takes the rest."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 223,
+      "reason": "Unreachable at the window's offset 3: the mutant's position goes negative, so the braid loop's p1..p4 >= 0 guards fail and the input takes the plain 8-byte loop, which answers right. Only an offset of 8 or more reaches the wrong load, and the /* window */ form always passes 3."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 224,
+      "reason": "Unreachable at the window's offset 3: the mutant's position goes negative, so the braid loop's p1..p4 >= 0 guards fail and the input takes the plain 8-byte loop, which answers right. Only an offset of 8 or more reaches the wrong load, and the /* window */ form always passes 3."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 225,
+      "reason": "Unreachable at the window's offset 3: the mutant's position goes negative, so the braid loop's p1..p4 >= 0 guards fail and the input takes the plain 8-byte loop, which answers right. Only an offset of 8 or more reaches the wrong load, and the /* window */ form always passes 3."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 226,
+      "reason": "Unreachable at the window's offset 3: the mutant's position goes negative, so the braid loop's p1..p4 >= 0 guards fail and the input takes the plain 8-byte loop, which answers right. Only an offset of 8 or more reaches the wrong load, and the /* window */ form always passes 3."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 229,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 230,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 231,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 232,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 233,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 234,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 235,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 236,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 237,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 238,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 252,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 253,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 254,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 255,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 256,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 257,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 258,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 259,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 260,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 261,
+      "reason": "Equivalent at every position the contract reaches: this proof guard holds for every position the window form gives (offset 3, arrays far below 2 GiB). Relaxing, tightening or deleting it leaves the walk on the same path, and where p > 0 would differ, at offset 0, the walk only skips the braid and still answers right."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 271,
+      "reason": "Equivalent: len | 7 leaves fewer whole words, and the one-byte loop that follows adds the rest with the same table."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 272,
+      "reason": "Equivalent at every position the contract reaches: the loop guard's p >= 0 and p <= 2147483639 hold for every position the window form gives, and where p > 0 would differ, at offset 0, the one-byte loop takes that word and answers the same."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 298,
+      "reason": "Unreachable through the contract: crc32's buffer is a /* window */ parameter, so the emitted test always passes offset 3 and the bytes' own length, a valid window. The -1 answer for a bad window has no row, because no row can pass one."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 299,
+      "reason": "Unreachable through the contract: this is the -1 answer for a window outside buf, and the /* window */ form always passes a valid window (see line 298)."
+    }
   ]
 }
