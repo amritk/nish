@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 59 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 24 modules.
+Hashes, ciphers, signatures, certificates and passwords: 25 modules.
 
 </scalar-card>
 
@@ -297,6 +297,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/hkdf`](crypto/hkdf.md) | HKDF as RFC 5869 defines it, over HMAC-SHA-256 and HMAC-SHA-384. |
 | [`nish/crypto/hmac`](crypto/hmac.md) | HMAC as RFC 2104 defines it, over SHA-256, SHA-384 and SHA-512. |
 | [`nish/crypto/jwt`](crypto/jwt.md) | JSON Web Tokens in the JWS compact serialization: verify one and check its claims, or sign one. |
+| [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |

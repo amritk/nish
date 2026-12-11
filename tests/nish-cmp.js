@@ -14418,6 +14418,31 @@ const DECLARED = [
       why: "the program imports nish/crypto/sha3, which is new in this release, so the seed's standard library has no such module and refuses it",
     })
   ),
+  // PQ S3: nish/crypto/mlkem is new, so the seed refuses the programs that use it.
+  ...[
+    "tests/link/crypto_mlkem/main.ts",
+    "tests/link/crypto_mlkem_f64/main.ts",
+    "tests/link/crypto_mlkem_proven/main.ts",
+    "bench/crypto/kem/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
+    why: "the program imports nish/crypto/mlkem, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // PQ S3: the SHA-3 sponge is wiped with volatile stores (nish:secret's wipe),
+  // so every program that links std/crypto/sha3 has a new sha3.ll.
+  ...[
+    "tests/link/crypto_sha3/main.ts",
+    "tests/link/crypto_sha3_f64/main.ts",
+    "tests/link/crypto_sha3_proven/main.ts",
+    "bench/crypto/hash/main.ts",
+  ].map((program) => ({
+    program,
+    file: "sha3.ll",
+    changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
+    why: "std/crypto/sha3 now wipes the sponge's lanes and block with nish:secret's wipe, which the seed's sha3 zeroed with a plain loop",
+  })),
   // #2776: an all-scalar Result too wide for the packed word crosses a Nish
   // call as { i1, i64, i64 }, so a module that declares a std/ method
   // returning Result<i64, i32> declares it by value.

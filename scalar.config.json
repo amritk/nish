@@ -3119,6 +3119,21 @@
                           ]
                         }
                       },
+                      "/mlkem": {
+                        "type": "page",
+                        "title": "mlkem",
+                        "filepath": "docs/reference/crypto/mlkem.md",
+                        "head": {
+                          "title": "mlkem · Nish",
+                          "meta": [{ "property": "og:title", "content": "mlkem" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/mlkem"
+                            }
+                          ]
+                        }
+                      },
                       "/p256": {
                         "type": "page",
                         "title": "p256",
