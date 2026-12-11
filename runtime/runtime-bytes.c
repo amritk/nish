@@ -846,7 +846,7 @@ static __attribute__((noinline, cold)) int32_t nish_json_long_first(uint8_t *buf
 #endif
 
 /* `jsonPutString`'s walk (std/json.ts; the emitter makes the call,
-   src/kernels.ts): `src[from, to)` as a JSON string, its quotes and escapes
+   src/analysis/kernels.ts): `src[from, to)` as a JSON string, its quotes and escapes
    included, written into `buf` from `at`. Answers the new end, or -1 when
    `at` is negative or the text does not fit before `len`, the array's length
    as the Nish code's `toI32` reads it; the bytes from `at` up to `len` may

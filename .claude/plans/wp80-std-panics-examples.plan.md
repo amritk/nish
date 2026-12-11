@@ -118,12 +118,12 @@ stages:
         status: completed
   - id: s10-window-forward
     title: WP80 S10 — window contracts that forward from free functions, arrow consts and fixed-width lengths
-    goal: src/window-contract.ts forwards a window contract beyond a method whose arguments are named parameters - a free function or arrow const whose first statement calls a window guard forwards it, a literal fixed-width length such as (b, off, 4) forwards as that constant, and the guard's window is in scope for the forwarding body's own indexes - so std/bytes's fixed-width getters and setters can carry the check to their callers, with no instruction count raised.
+    goal: src/analysis/window-contract.ts forwards a window contract beyond a method whose arguments are named parameters - a free function or arrow const whose first statement calls a window guard forwards it, a literal fixed-width length such as (b, off, 4) forwards as that constant, and the guard's window is in scope for the forwarding body's own indexes - so std/bytes's fixed-width getters and setters can carry the check to their callers, with no instruction count raised.
     verification: node tests/run.js window_contract && node tests/run.js link && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js wasi && node tests/self/goldens.js && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js --no-sidecars
     issue: 2398
     todos:
       - id: s10-forward
-        content: Extend noteWindowForward in src/window-contract.ts (today ROLE_METHOD only, :262, with Ident-only arguments, :304) so a free function or arrow-const whose first statement calls a window guard forwards the contract, a literal integer length argument forwards as that constant, and an index the forwarding body takes inside the guarded window (b[off], b[off + 3] after a guard of length 4) is proved from the guard - see WP80 S10
+        content: Extend noteWindowForward in src/analysis/window-contract.ts (today ROLE_METHOD only, :262, with Ident-only arguments, :304) so a free function or arrow-const whose first statement calls a window guard forwards the contract, a literal integer length argument forwards as that constant, and an index the forwarding body takes inside the guarded window (b[off], b[off + 3] after a guard of length 4) is proved from the guard - see WP80 S10
         status: pending
       - id: s10-tests
         content: Add tests/link/window_contract_* cases - a free-function forward, an arrow-const forward, a literal-length forward proved by its caller's test, one left unproven, and a negative per new refusal or diagnostic - each with its golden .ll, llvm-as pass and native round trip; show the IR in the PR body - see WP80 S10
@@ -358,7 +358,7 @@ What still opts out on 09a6f22a8, and why:
 
 The diagnostic names only the first site per call, so more std/bytes sites may appear after each fix. Rule 6 holds: no count in `bench/instructions.json` may rise, std-json-typed included.
 
-**Narrowed on the owner's decision on #2128.** The first attempt (#2369) found two gaps. First, the getters are arrow consts that index inline, and `noteWindowForward` forwards only from a method whose guard arguments are named parameters (`src/window-contract.ts:262`, `:304`), so S10 does that prover work first. Second, proving `bytesUtf8End` cost +0.436% on std-json-typed, over its tolerance. S7 is now the fixed-width getters, the setters and the byte-order snippet. It is built after S10 merges, from a fresh `main`. merge-patch keeps its opt-out, and its header names that cost. #2369 is closed unmerged; S7 starts from `main`, not from its branch.
+**Narrowed on the owner's decision on #2128.** The first attempt (#2369) found two gaps. First, the getters are arrow consts that index inline, and `noteWindowForward` forwards only from a method whose guard arguments are named parameters (`src/analysis/window-contract.ts:262`, `:304`), so S10 does that prover work first. Second, proving `bytesUtf8End` cost +0.436% on std-json-typed, over its tolerance. S7 is now the fixed-width getters, the setters and the byte-order snippet. It is built after S10 merges, from a fresh `main`. merge-patch keeps its opt-out, and its header names that cost. #2369 is closed unmerged; S7 starts from `main`, not from its branch.
 
 Owns: `std/bytes.ts`, the callers of its getters and setters that a pin or a proof moves (the DNS and postgres call sites among them), `docs/guide/using-nish/standard-library.md`, `examples/merge-patch.ts`, and its own entries in the shared files.
 
@@ -383,7 +383,7 @@ Owns: `std/net/handler.ts`, `std/net/static.ts`, `std/net/router.ts`, `std/net/h
 
 ## WP80 S10 — window contracts that forward from free functions, arrow consts and fixed-width lengths
 
-Added on the owner's decision on #2128. Today `noteWindowForward` (`src/window-contract.ts`) records a forward only for `ROLE_METHOD` (`:262`), and only when the guard's arguments are the method's named parameters (`:304`). std/bytes's fixed-width getters are arrow consts that index inline (`export const getU16LE = (b: u8[], off: i32): u16 => toU16(b[off]) | (toU16(b[off + 1]) << 8)`, `std/bytes.ts:92`). For S7 to move their checks to the caller, this stage makes three things hold:
+Added on the owner's decision on #2128. Today `noteWindowForward` (`src/analysis/window-contract.ts`) records a forward only for `ROLE_METHOD` (`:262`), and only when the guard's arguments are the method's named parameters (`:304`). std/bytes's fixed-width getters are arrow consts that index inline (`export const getU16LE = (b: u8[], off: i32): u16 => toU16(b[off]) | (toU16(b[off + 1]) << 8)`, `std/bytes.ts:92`). For S7 to move their checks to the caller, this stage makes three things hold:
 
 1. A free function or arrow const whose first statement calls a window guard forwards the contract, as a method does today.
 2. A literal integer length argument (`bytesWindow(b, off, 4)`) forwards as that constant, so a caller's `off + 4 <= b.length` test discharges it.
@@ -391,7 +391,7 @@ Added on the owner's decision on #2128. Today `noteWindowForward` (`src/window-c
 
 Each new shape gets its `tests/link/window_contract_*` case (proved and unproven), and each new refusal or diagnostic gets a negative. The `docs/LANGUAGE.md` window rule and its guide page are updated. The checked goldens, `docs/reference` and `docs/IR_COOKBOOK.md` are regenerated. Before pushing, the stage runs `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and `node tests/run.js performance`. The rolling freeze holds: `src/` uses no construct the seed lacks. Rule 6 holds: no count in `bench/instructions.json` may rise.
 
-Owns: `src/window-contract.ts` and the `src/` files its change needs (`src/bounds.ts` if the in-window index proof lives there), `docs/LANGUAGE.md`'s window rule, its guide page, new `tests/link/window_contract_*` cases, and its own entries in the shared files. It touches no `std/` file.
+Owns: `src/analysis/window-contract.ts` and the `src/` files its change needs (`src/analysis/bounds.ts` if the in-window index proof lives there), `docs/LANGUAGE.md`'s window rule, its guide page, new `tests/link/window_contract_*` cases, and its own entries in the shared files. It touches no `std/` file.
 
 ## WP80 S8 — a checked HTTP/1 server config and constructor twins, freeing file-server, prefork-server and http-app
 

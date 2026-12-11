@@ -81,7 +81,7 @@ language.** Five rules, and every later section is one of them worked out:
 3. **Every compatibility construct prints its bill.** Each costs a proof the
    whole-program fixpoint was making, and the compiler says which, where, and
    what the rewrite is. The diagnostic class **already exists** — the WP15 §8
-   `performance` class in `src/diagnostics.ts`, the `NL9xxx` band, `--json`,
+   `performance` class in `src/base/diagnostics.ts`, the `NL9xxx` band, `--json`,
    `--no-warn-performance` — and since #421 a diagnostic can carry a
    machine-applicable `fix`, which is how a compat construct with a mechanical
    strict spelling hands it over.

@@ -30,7 +30,7 @@ stages:
     issue: 2072
     todos:
       - id: s2-module
-        content: Add std/net/multipart.ts with MultipartWriter (field, file, finish, contentType) and multipartBoundary, registered in src/std-modules.ts stdModuleNames — see WP74 S2
+        content: Add std/net/multipart.ts with MultipartWriter (field, file, finish, contentType) and multipartBoundary, registered in src/modules/std-modules.ts stdModuleNames — see WP74 S2
         status: pending
       - id: s2-escaping
         content: Escape a double quote, CR and LF in part names and filenames as WHATWG's form encoding does and refuse a content type holding CR or LF — see WP74 S2
@@ -141,7 +141,7 @@ export const multipartBoundary = (): string // 32 characters from crypto.getRand
 - **Escaping (RFC 7578 §4.2, WHATWG "multipart/form-data encoding algorithm").** In a `name` or `filename`, `"` is written `%22`, CR `%0D` and LF `%0A`. A `contentType` holding CR or LF panics: it is the program's string, not a peer's.
 - **Boundary collision.** `finish` searches every part's bytes for the delimiter; on a hit it draws a new boundary and writes again. A caller-supplied boundary that collides panics.
 - **In memory.** The body is one `u8[]`, because both fetch clients send one. Streaming an upload larger than memory is out of scope.
-- Register the module in `stdModuleNames` ([`src/std-modules.ts`](../../src/std-modules.ts)); `tests/run.js` checks the list against `std/`.
+- Register the module in `stdModuleNames` ([`src/modules/std-modules.ts`](../../src/modules/std-modules.ts)); `tests/run.js` checks the list against `std/`.
 - Tests: `tests/link/net_multipart` with a pinned boundary and `expected.out` holding the body byte for byte (fields, an empty file, a binary file holding every byte value, names needing escapes, a collision forcing a redraw), and a check in `tests/run.js` that Node's `new Response(body, { headers }).formData()` reads every field and file back.
 - Record: `docs/security/multipart.md` (scope `std/net/multipart.ts`; header injection through names and boundary collision, each with its before/after test) and its index row in [`docs/security/README.md`](../../docs/security/README.md). Rows in [`std/README.md`](../../std/README.md) and [`docs/guide/using-nish/standard-library.md`](../../docs/guide/using-nish/standard-library.md); a "Uploading a file" section in the http-client guide page.
 

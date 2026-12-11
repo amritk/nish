@@ -40,7 +40,7 @@ the measurement needs one), `examples/break-web/help.ts`, `docs/site/break/**`,
 **The audit.** `std/sqlite.ts` declares only `nishsqlite_*` adapters plus
 `sqlite3_errstr` and `sqlite3_libversion_number`; `runtime/sqlite/nish-sqlite.c`
 names no `sqlite3_*16` function and no `SQLITE_UTF16*` constant;
-`runtime/nish.d.ts` has no SQLite entry. But `src/run-cache.ts` (`callsSqlite`)
+`runtime/nish.d.ts` has no SQLite entry. But `src/cli/run-cache.ts` (`callsSqlite`)
 and `scripts/build.sh` link SQLite for any module that declares an `sqlite3_`
 function, and `docs/guide/using-nish/cli.md` ("SQLite is linked when your
 program calls it") documents "any other `sqlite3_*`" as a user route, with

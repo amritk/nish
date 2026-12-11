@@ -66,7 +66,7 @@ stages:
     issue: 2656
     todos:
       - id: s4-callers
-        content: Move src/break-director.ts, src/break.ts, std/term-io.ts and std/term-pixels.ts's own callers from new Framebuffer and resize onto tryFramebuffer and tryResize — see WP85 S4
+        content: Move src/break/break-director.ts, src/break/break.ts, std/term-io.ts and std/term-pixels.ts's own callers from new Framebuffer and resize onto tryFramebuffer and tryResize — see WP85 S4
         status: pending
       - id: s4-private
         content: Make Framebuffer's width, height and pixels private behind pixelWidth, pixelHeight and pixelData, and drop the panicking resize and sized constructor — see WP85 S4
@@ -138,8 +138,8 @@ From #2497 and #2400 (examples-strict S4b, step 1 of 2). Step 1 added `tryFrameb
 As of main on 2026-12-02, [`std/term-pixels.ts`](../../std/term-pixels.ts) counts `panic 8, slice 1`. The kept list holds `Framebuffer.get`, `Framebuffer.set`, `drawHalfBlocks`, `kittyFrame`, `sixelFrame` and `scaleFramebuffer`: their reason is that the fields are public, so a caller can desync `pixels` from `width × height`.
 
 - **Callers.** Move these from `new Framebuffer(w, h)` and `resize` to `tryFramebuffer` and `tryResize`:
-  - `src/break-director.ts:674` (`fb.resize(w, h)`), which gets `tryResize`;
-  - `src/break.ts:189`;
+  - `src/break/break-director.ts:674` (`fb.resize(w, h)`), which gets `tryResize`;
+  - `src/break/break.ts:189`;
   - `std/term-io.ts:372-373` and `:584`;
   - `std/term-pixels.ts` itself;
   - `std/raster.ts` and `examples/break-web/game.ts`, if they construct one.

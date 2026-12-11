@@ -42,13 +42,13 @@ stages:
         content: Add the Error base, the error-type rule and the Failure core surface to docs/LANGUAGE.md under Result and error handling, and drop Error from its refused names — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: completed
       - id: rule-codes
-        content: Add the new code to src/codes.ts for an error builtin or Failure conversion on a non-error type, with a tests/link negative and expected.err (the findCause code moved to S2, where Q2 put the declared-type form) — see WP67 S1 — the Error base, the error-type rule and the Failure core
+        content: Add the new code to src/base/codes.ts for an error builtin or Failure conversion on a non-error type, with a tests/link negative and expected.err (the findCause code moved to S2, where Q2 put the declared-type form) — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: completed
       - id: name-readonly
         content: Make Error's name readonly and refuse an object literal or spread typed as Error or an implementer, each with a tests/link negative (design note §10, added by the tag) — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: completed
       - id: failure-type
-        content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/runtime.ts and its runtime/nish.h twin — see WP67 S1 — the Error base, the error-type rule and the Failure core
+        content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/emit/runtime.ts and its runtime/nish.h twin — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: completed
       - id: failure-readonly
         content: Declare every Failure field readonly and refuse new Failure(...) in favour of the factories — see WP67 S1 — the Error base, the error-type rule and the Failure core
@@ -63,7 +63,7 @@ stages:
         content: Add e.wrap(code, message) and e.wrapPublic(code, message), each a new Failure whose cause is e widened to Error — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: completed
       - id: context-method
-        content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/result.ts and src/emit-result.ts, allocating only on the error arm — see WP67 S1 — the Error base, the error-type rule and the Failure core
+        content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/checker/result.ts and src/emit/emit-result.ts, allocating only on the error arm — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: completed
       - id: s1-emit-ts
         content: Give Error, Failure and r.context an --emit-ts lowering through walk.typeAt, new Error as the native Error and runtime/nish.mjs defining Failure as a subclass of Error with the native cause — see WP67 S1 — the Error base, the error-type rule and the Failure core
@@ -81,13 +81,13 @@ stages:
     issue: 2579
     todos:
       - id: error-tag
-        content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-classes.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
+        content: Give every object of a class that implements Error the class tag P3 chose, in src/emit/emit-classes.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: completed
       - id: with-context
         content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: completed
       - id: failure-time
-        content: Add e.withTime(), returning a new Failure stamped with Date.now() as timed true plus time f64 (P10, not f64 | null), refused on wasm32 with a negative, so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
+        content: Add e.withTime(), returning a new Failure stamped with Date.now() as timed true plus time f64 (P10, not f64 | null), refused on wasm32 with a negative, so only a program that calls it holds CAP_CLOCK, recorded in src/analysis/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: completed
       - id: has-find-code
         content: Add e.hasCode(code) over every Failure link and findCause(e) taking its class from the declared type at the use (const db: DbError | null = findCause(err), per Q2), returning the first link of that class or null, a bare findCause(e) with no declared type refused, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
@@ -111,7 +111,7 @@ stages:
     issue: 2580
     todos:
       - id: builtin-check
-        content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/builtins.ts, list them in src/capabilities.ts and lower them per E in src/emit-builtins.ts — see WP67 S3 — rendering a failure for people, logs and clients
+        content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/checker/builtins.ts, list them in src/analysis/capabilities.ts and lower them per E in src/emit/emit-builtins.ts — see WP67 S3 — rendering a failure for people, logs and clients
         status: completed
       - id: log-json
         content: Add e.toLogJson() writing name, code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see WP67 S3 — rendering a failure for people, logs and clients
@@ -138,10 +138,10 @@ stages:
     issue: 2581
     todos:
       - id: expect-runtime
-        content: Add a panic that writes its message in pieces (claim, one write per link, exit) to runtime/runtime.c and runtime/runtime-wasm.c, reserved in src/c-symbols.ts — see WP67 S4 — expect prints the error and every cause
+        content: Add a panic that writes its message in pieces (claim, one write per link, exit) to runtime/runtime.c and runtime/runtime-wasm.c, reserved in src/modules/c-symbols.ts — see WP67 S4 — expect prints the error and every cause
         status: completed
       - id: expect-lowering
-        content: Lower expect's error arm in src/emit-result.ts through that panic, one piece per link — see WP67 S4 — expect prints the error and every cause
+        content: Lower expect's error arm in src/emit/emit-result.ts through that panic, one piece per link — see WP67 S4 — expect prints the error and every cause
         status: completed
       - id: expect-case
         content: Add tests/cases/res_expect_chain with a stderr and exit-status check, and keep panics_expect and panics_oom passing — see WP67 S4 — expect prints the error and every cause
@@ -177,7 +177,7 @@ stages:
     issue: 2583
     todos:
       - id: guard-check
-        content: Add the dropped-cause check beside narrowResultTest in src/result.ts with the next free code in src/codes.ts and a fix that rewrites to .context — see WP67 S6 — the guard against a dropped cause
+        content: Add the dropped-cause check beside narrowResultTest in src/checker/result.ts with the next free code in src/base/codes.ts and a fix that rewrites to .context — see WP67 S6 — the guard against a dropped cause
         status: completed
       - id: guard-negative
         content: Add tests/link negatives with expected.err for each narrowing spelling and for an interpolated r.error, plus positives for each kept form — see WP67 S6 — the guard against a dropped cause
@@ -239,7 +239,7 @@ Nish has no `throw` and no `try` ([`docs/LANGUAGE.md`](../../docs/LANGUAGE.md), 
 - no `static` members (LANGUAGE.md, Classes);
 - no dynamic dispatch yet (WP60, issue 1872, open).
 
-Reading the clock is a capability (`CAP_CLOCK`, [`src/capabilities.ts`](../../src/capabilities.ts)). So there is no shared error type for every program to use, ES2022's `Error.cause` has nothing to attach to, and causes are lost in three places:
+Reading the clock is a capability (`CAP_CLOCK`, [`src/analysis/capabilities.ts`](../../src/analysis/capabilities.ts)). So there is no shared error type for every program to use, ES2022's `Error.cause` has nothing to attach to, and causes are lost in three places:
 
 | Where | What happens today | Evidence |
 | --- | --- | --- |
@@ -409,7 +409,7 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 | P3 | **The class tag.** How does a walk learn a link's class once it is widened to `Error`? (a) A hidden header word before field 0 on every object of a class that implements `Error`, holding a per-class id. (b) No header: the compiler owns each implementer's `name` initialiser (`readonly name = "<Class>"`) and compares the constant's address. Choose one, and show it keeps the prefix for a class that also implements other interfaces, costs nothing for a class that does not implement `Error`, and survives `--emit-ts` (there, `instanceof`) | `findCause`, `hasCode`, rendering |
 | P4 | How do `src/emit-ts-*.ts` lower a builtin, a built-in constructor and a Result method, and must an untyped walk refuse them (`walk.missType()`)? | `--emit-ts` |
 | P5 | Can expect's panic print a chain without allocating? `panics_oom` panics with no memory left. | S4's runtime design |
-| P6 | Where do `Failure`'s bodies live: emitted by the compiler (`src/runtime.ts` and `runtime/nish.h`), or written in Nish as a prelude module linked only when a program names `Failure`? What does `Error` or `Failure` cost a program that never uses it? | Pay only for what you use. The serializers are easier to write in Nish |
+| P6 | Where do `Failure`'s bodies live: emitted by the compiler (`src/emit/runtime.ts` and `runtime/nish.h`), or written in Nish as a prelude module linked only when a program names `Failure`? What does `Error` or `Failure` cost a program that never uses it? | Pay only for what you use. The serializers are easier to write in Nish |
 | P7 | Can the checker give a built-in class members called as `Failure.internal(...)` while user classes still refuse `static`, and how does `--emit-ts` spell them? | The factories |
 | P8 | Can the checker treat a bare `Failure` as `Failure<FailureCode>` with no general default type arguments, and accept `C` as a string enum or `string` only (constraint refusal otherwise)? Does `String(code)` lower for a generic `C`? Is the layout of `Failure<C>` the same for every string enum `C`, so a link's code reads as text? | The typed code |
 | P9 | Does the checker know each call's module-relative path, line and column at the point it lowers a built-in call, and is that path the same in every build (no absolute path, so builds stay reproducible)? | `location` |
@@ -474,7 +474,7 @@ These bind S1 to S7 and override the sketch above where they differ.
 
 **`Failure`.**
 - Its shape is the Approach's sketch: `class Failure<C> implements Error`, every field `readonly`. It is declared in [`runtime/nish.d.ts`](../../runtime/nish.d.ts) with a doc comment per member and `@param` / `@returns` (`node scripts/gen-reference.mjs --check`).
-- It is placed where P6 decides. If the compiler lays it out, `src/runtime.ts` and `runtime/nish.h` change together.
+- It is placed where P6 decides. If the compiler lays it out, `src/emit/runtime.ts` and `runtime/nish.h` change together.
 - `new Failure(...)` is refused in favour of the factories. Assignment to a field is refused by `readonly`.
 
 **Building one.**
@@ -485,7 +485,7 @@ These bind S1 to S7 and override the sketch above where they differ.
   - on Ok, the same value, with no allocation (`res_context_ok` shows it);
   - on Err, `Failure.from(r.error, …)`.
 
-  They are checked and lowered beside `expect` in [`src/result.ts`](../../src/result.ts) and [`src/emit-result.ts`](../../src/emit-result.ts), and they join the surface table in LANGUAGE.md.
+  They are checked and lowered beside `expect` in [`src/checker/result.ts`](../../src/checker/result.ts) and [`src/emit/emit-result.ts`](../../src/emit/emit-result.ts), and they join the surface table in LANGUAGE.md.
 
 **`location`.**
 - It is the call site of the factory, `wrap`, `wrapPublic`, `withContext` or `context` call that built this head (P9).
@@ -508,7 +508,7 @@ These bind S1 to S7 and override the sketch above where they differ.
 
 - **The class tag.** Every object of a class that implements `Error`, `new Error` and `Failure` included, carries the tag P3 chose. A class that does not implement `Error` is unchanged, byte for byte. A class that implements `Error` and other interfaces keeps every prefix, shown by a case that widens it both ways. Under `--emit-ts` the tag is the JS class itself.
 - **`withContext`.** `e.withContext(key, value)` returns a new `Failure` with the same head and cause, and the context array copied with the pair appended. `location` stays the original creation site.
-- **`withTime`.** `e.withTime()` returns a new `Failure` with `timed` set and `time` from `Date.now()` (D9, P10). It is refused on wasm32, with a negative. It is the only `Failure` member that reads the clock, so `CAP_CLOCK` is recorded for the programs that call it in `src/capabilities.ts`, the `tests/link/*/expected.caps.json` goldens that move, and the guide's capability page.
+- **`withTime`.** `e.withTime()` returns a new `Failure` with `timed` set and `time` from `Date.now()` (D9, P10). It is refused on wasm32, with a negative. It is the only `Failure` member that reads the clock, so `CAP_CLOCK` is recorded for the programs that call it in `src/analysis/capabilities.ts`, the `tests/link/*/expected.caps.json` goldens that move, and the guide's capability page.
 - **`hasCode`.** `e.hasCode(code)` compares `String(e.code)`, then the code of each link whose tag is `Failure`, with `code`. Other links have no code and are skipped.
 - **`findCause`.** `const c: C | null = findCause(e)` takes `C` from the declared type (Q2), walks the head, then each `cause`, and returns the first link whose tag is `C`, narrowed to `C`, or `null` (P11). A bare `findCause(e)` with no declared type, or a `C` that does not implement `Error`, is refused with a new code and a `tests/link` negative. It accepts any error type for `e`; a string or enum head has no links and answers `null`.
 - Both walks use D4's cycle check and 64-link cap.
@@ -522,9 +522,9 @@ These bind S1 to S7 and override the sketch above where they differ.
 **`errorChain` and `errorText`.**
 - `errorChain<E>(e: E): string[]` and `errorText<E>(e: E): string` are free-function builtins:
   - declared in `runtime/nish.d.ts`;
-  - checked in [`src/builtins.ts`](../../src/builtins.ts) beside `parseInt`;
-  - listed in [`src/capabilities.ts`](../../src/capabilities.ts);
-  - lowered per `E` in [`src/emit-builtins.ts`](../../src/emit-builtins.ts).
+  - checked in [`src/checker/builtins.ts`](../../src/checker/builtins.ts) beside `parseInt`;
+  - listed in [`src/analysis/capabilities.ts`](../../src/analysis/capabilities.ts);
+  - lowered per `E` in [`src/emit/emit-builtins.ts`](../../src/emit/emit-builtins.ts).
 - Each link renders as follows:
   - a string is itself;
   - an enum member is its name;
@@ -562,7 +562,7 @@ A joined string would need a heap allocation, and `panics_oom` must still be abl
 2. Write each piece straight to fd 2.
 3. Exit.
 
-It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `src/c-symbols.ts` (`node tests/run.js c-symbols`). If `.text` grows, the budget in `tests/runtime-budgets.js` and its `docs/wp7-runtime.md` row move too. [`runtime/runtime-wasm.c`](../../runtime/runtime-wasm.c) gets the same entry: under wasm-host it emits each piece through `NISH_PANIC_MESSAGE` (runtime-wasm.c:590), and without wasm-host it stays a trap.
+It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `src/modules/c-symbols.ts` (`node tests/run.js c-symbols`). If `.text` grows, the budget in `tests/runtime-budgets.js` and its `docs/wp7-runtime.md` row move too. [`runtime/runtime-wasm.c`](../../runtime/runtime-wasm.c) gets the same entry: under wasm-host it emits each piece through `NISH_PANIC_MESSAGE` (runtime-wasm.c:590), and without wasm-host it stays a trap.
 
 `panic(message)` does not change. `tests/cases/res_expect_chain` asserts the stderr text and exit status, and `panics_expect` and `panics_oom` keep passing. Every `expect` site's IR moves, so the goldens, the `--emit-panics` goldens and the `DECLARED` entries in `tests/nish-cmp.js` move with it.
 
@@ -619,9 +619,9 @@ Writing `return r.context(...)` in place of the branch is the shortest kept form
 - The message is `` the failure in `r` is dropped: keep `r.error` as the new error's `cause`, or write `r.context(…)` ``.
 - When the function returns `Result<T, Failure<…>>`, the `--json` fix rewrites the branch to `.context(...)`.
 
-**Placement.** The check sits beside `narrowResultTest` in [`src/result.ts`](../../src/result.ts), with the next free code in `src/codes.ts`.
+**Placement.** The check sits beside `narrowResultTest` in [`src/checker/result.ts`](../../src/checker/result.ts), with the next free code in `src/base/codes.ts`.
 
-**NL2023 (design note §10).** Its suggestion (`src/result.ts:266`, `src/codes.ts:1114`) teaches the drop; reword it to offer `.context(...)`, and grep its old wording across `tests/` and `docs/`. S0 counted nine guard hits, five of them guide snippets; `src/` has none.
+**NL2023 (design note §10).** Its suggestion (`src/checker/result.ts:266`, `src/base/codes.ts:1114`) teaches the drop; reword it to offer `.context(...)`, and grep its old wording across `tests/` and `docs/`. S0 counted nine guard hits, five of them guide snippets; `src/` has none.
 
 **Out of its reach.** A null-fault site (fetch's `res === null` with an out-parameter fault) is not a narrowed Result, so S5 fixes those by hand.
 
@@ -661,8 +661,8 @@ The page also covers the rest:
 **Depends on:** S1 to S6 merged and shipped in a release that is the seed in `build/seed/` (the rolling freeze). Not buildable before that release.
 
 **As built (owner's decision on #2576): closed as met, nothing to change.** 0.59.0 shipped S1 to S6 and is the seed. Its NL2851 refuses a dropped cause in every module but `std/failure.ts`, and the seed builds `src/`, so `src/` already compiles under the guard with zero hits. The inventory is empty. `src/` builds no `Err(...)`, and its three `Result` locals convert none:
-- `src/break-director.ts` and `src/break.ts` (`fb.tryResize`) return on `Err`.
-- `src/break.ts` (`runTerminal`) prints a fixed sentence.
+- `src/break/break-director.ts` and `src/break/break.ts` (`fb.tryResize`) return on `Err`.
+- `src/break/break.ts` (`runTerminal`) prints a fixed sentence.
 
 Section 10 of the design note records this.
 

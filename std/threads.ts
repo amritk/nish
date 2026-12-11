@@ -81,7 +81,7 @@ import { wrappingAdd, wrappingSub } from "nish:unsafe"
  * (docs/wp20-threads.md §8e). It decides the blocking, and so the answer's
  * bits: an array this short is one block, folded as the loop it would have
  * been. It is independent of the map's grain (`mapGrain` in
- * `src/parallel.ts`), which decides only how a map is divided and may
+ * `src/features/parallel.ts`), which decides only how a map is divided and may
  * change without changing any result; this one may not.
  */
 const BLOCK: i32 = 1048576
@@ -293,7 +293,7 @@ const storeResult = <R>(dst: R[], at: i32, r: R): void => {
 
 /**
  * One task: `entry(arg)`, stored into `dst[at]`. Natively the compiler splits
- * this call in two (`src/emit-parallel.ts`): `entry(arg)` runs on a thread of its
+ * this call in two (`src/emit/emit-parallel.ts`): `entry(arg)` runs on a thread of its
  * own when the scope closes, and the store runs on the thread that opened the
  * scope, once every task of it has finished. Here, under Node, it is the one
  * call it reads as, made at the spawn.
@@ -483,7 +483,7 @@ export class MutexGuard<T> {
    * The lock word: 0 when the lock is free, 1 while a guard's block holds it.
    * Nothing written here reads or writes it. Natively the compiler takes it
    * with an acquire compare-and-swap in `lock()` and gives it back with a
-   * release store at every exit of the guard's block (`src/emit-parallel.ts`);
+   * release store at every exit of the guard's block (`src/emit/emit-parallel.ts`);
    * under Node one task runs at a time and there is nothing to exclude.
    */
   word: i32 = 0
@@ -1189,7 +1189,7 @@ export const atomicI64ArrayChecked = (length: i32): Result<AtomicI64Array, strin
  * values off its front until it is empty. That is correct because every
  * sender is spawned before the receiver, so every sender has run by the time
  * the receiver's loop starts. Natively the compiler writes `send` and the loop
- * itself (`src/emit-parallel.ts`), onto a buffer the runtime keeps outside
+ * itself (`src/emit/emit-parallel.ts`), onto a buffer the runtime keeps outside
  * every arena behind `state`, and the loop waits while the channel is empty
  * and still open.
  */

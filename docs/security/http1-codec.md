@@ -878,7 +878,7 @@ and `WsDecoder.feed` takes none of it and fails the decoder, so `next` answers
 (`link/net_websocket_feed_window: exits with 0 and stdout matches expected.out`);
 each read past its buffer, and so panicked, without its guard (WP88 S3).
 `http1WriteChunk` and `http1Chunk` check the window as a caller contract
-(`src/caller-contract.ts`, #2399): a call whose window the caller proves
+(`src/analysis/caller-contract.ts`, #2399): a call whose window the caller proves
 reaches no panic, and `link/net_http_direct_strict: exits with 0 and stdout
 matches expected.out` calls both with the no-panic default. A constant that
 breaks the contract is a build error, NL2828:
@@ -889,7 +889,7 @@ offset past the end, has no negative of its own and is untested.
 **The guard is spelled inline, so the window is proven inside the
 connection.** Each of the four tests `off < 0 || len < 0 || off > L ||
 len > L - off`, with `L` the buffer's length, as its first statement and
-returns `H1_INVALID` on it, the shape `src/bounds.ts` reads as `off + len <=
+returns `H1_INVALID` on it, the shape `src/analysis/bounds.ts` reads as `off + len <=
 buf.length` (WP88 S1). `sendBody` makes no call between that test and its
 `netWrite2` of the body, so the write's window is proven where it stood as a
 `slice` site, and with no guard function left a call to any of the four is no

@@ -13,7 +13,7 @@
 # 0x40000068`, and `print *$ref32(cell->next)` follows the link.
 #
 # The decode depends on the target the program was built for, as the compiler
-# chooses it (`zeroBasedLinks` in src/target.ts): on `*-linux-gnu` a link is
+# chooses it (`zeroBasedLinks` in src/emit/target.ts): on `*-linux-gnu` a link is
 # zero-based, the address being `offset << 2`; everywhere else (macOS) it is
 # based, `nish_ref_base + (offset << 2)`. The printer asks gdb for the
 # inferior's OS ABI; `set nish-ref32-shape zero|based` overrides that.

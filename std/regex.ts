@@ -2365,7 +2365,7 @@ const REGEX_SCAN_WIDTH: i32 = 3
  * depend on which they are.
  *
  * This loop is what runs under Node. Natively the compiler replaces the calls
- * to it with that kernel (`src/kernels.ts`), as it does `nish/text`'s
+ * to it with that kernel (`src/analysis/kernels.ts`), as it does `nish/text`'s
  * `indexOfAnyFrom`. Every caller hands it a `from` in `[0, length]`, a depth
  * of 1 to `REGEX_SCAN_DEPTH`, a window of 1 to `REGEX_SCAN_WIDTH` positions
  * inside it and a `masks` 288 bytes a position long.

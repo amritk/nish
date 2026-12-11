@@ -204,7 +204,7 @@ PR adding a construct is not finished without all of them:
    `tests/wordings/unreachable.txt` with a reason. A wording no case reaches is
    proved by nothing at all (`docs/wp19-stage0-retirement.md` §2B).
 8. A diagnostic code, if the construct can be refused: add the message's
-   fragment to `src/codes.ts` by hand with the next free number in its band.
+   fragment to `src/base/codes.ts` by hand with the next free number in its band.
    A number is never moved or reused, and `node scripts/gen-diagnostic-codes.mjs
    --check`, which `npm test` runs, fails on a duplicate or a malformed entry.
    A message built entirely out of interpolations gets `NL0000`; giving it a
@@ -220,7 +220,7 @@ Structural guards (the runtime's `.text*` budgets — every `.text*` section of
 neither the file's source size nor `size`'s text column; they are separate so
 that a new syscall wrapper cannot move the core's ceiling — the runtime symbol
 table agreeing across
-`src/runtime.ts`, `runtime.c` and `nish.h`, and `opt -O2` vectorising
+`src/emit/runtime.ts`, `runtime.c` and `nish.h`, and `opt -O2` vectorising
 `cf_sum_loop`) pin properties that have been broken before. When one fails, the
 change is what is wrong, not the test. Never delete a guard, and never move a
 number to turn a red line green; a budget is raised only deliberately, by a
@@ -454,8 +454,8 @@ and the version it expects from `--version` out of `package.json` with the same
 `jsonField`, so the expectation cannot drift from the release. Unlike the golden
 runner it runs in full on every `npm test`, because it spawns eighteen compilers
 rather than four hundred. The exit-70 checks drive the `NISH_SIMULATE_ICE` hook
-in `src/ice.ts`, which makes the compiler take the path a broken invariant
-takes and print [`src/ice.ts`](../src/ice.ts)'s report; they are counted
+in `src/base/ice.ts`, which makes the compiler take the path a broken invariant
+takes and print [`src/base/ice.ts`](../src/base/ice.ts)'s report; they are counted
 skips against a compiler that has no hook.
 
 ## Style & Best Practices
@@ -543,7 +543,7 @@ the run you intend to quote.
 
 **Count from the machine-readable form, or count the thing itself; never a line
 that mentions it.** The human-readable diagnostic report is capped:
-`DiagnosticSink.format` / `formatList` in `src/diagnostics.ts` print at
+`DiagnosticSink.format` / `formatList` in `src/base/diagnostics.ts` print at
 most 20, the cap `src/compile.ts` passes in, then `...and N more performance
 warnings`, then the total. The cap is the class's rule rather than an accident
 of the printer — `docs/LANGUAGE.md` states it for the warnings and
@@ -552,7 +552,7 @@ over the report answers 20 and keeps answering 20. Over the 60 modules of
 `src/` that do not declare `main`:
 
 ```bash
-mods=$(for f in src/*.ts; do grep -qE '^export (function main\b|const main\s*=)' "$f" || echo "$f"; done)
+mods=$(for f in src/*.ts src/*/*.ts; do grep -qE '^export (function main\b|const main\s*=)' "$f" || echo "$f"; done)
 build/nish $mods -o build/probe/ 2>&1 | grep -c "performance:"    # 20, the cap
 build/nish $mods -o build/probe/ --json |
   grep -c '"severity":"performance"'                                      # 67, the answer

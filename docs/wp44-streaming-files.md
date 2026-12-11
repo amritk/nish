@@ -88,7 +88,7 @@ export const main = (): void => {
    `lock()` and `arena()` ([LANGUAGE.md](LANGUAGE.md#scoped-tasks-using-s--scope), the `using`
    rule, `reject_thread_using_not_scope`). Only `nish/threads` may declare
    `[Symbol.dispose]` (`reject_thread_dispose_elsewhere`). A `using`-closed
-   file would be a fourth disposal kind in `walkScopes` (`src/parallel.ts`)
+   file would be a fourth disposal kind in `walkScopes` (`src/features/parallel.ts`)
    and in the emitter's scope stack. WP53 H1 is building that kind now, for
    `CPtr`. Building a second, narrower one first means two sets of escape rules
    for one idea.
@@ -215,9 +215,9 @@ else's.
   it. Kernel state is not memory LLVM tracks, so two `fileReadAt` calls must
   never fold into one.
 - **Attributes.** None of the four is `willreturn`, for the reason
-  `nish_read_file_bytes` is not (`src/runtime.ts`): a file on a network or FUSE
+  `nish_read_file_bytes` is not (`src/emit/runtime.ts`): a file on a network or FUSE
   file system can block for as long as it likes. `buf` is `nocapture` and is
-  recorded as written through `builtinArgumentLetters` (`src/emit-util.ts`),
+  recorded as written through `builtinArgumentLetters` (`src/emit/emit-util.ts`),
   as `netRead`'s `w` is. So the region and attribute rules see the write.
 - **Parallel code.** All four reach a capability (§4), so each is refused in a
   `scope()` task and in a parallel body by the rule that already refuses every
@@ -229,7 +229,7 @@ else's.
 ## 4. Capabilities (WP35, WP36, WP37)
 
 All four are **`fs.read`**. Each takes exactly one row in `builtinCapability`
-(`src/capabilities.ts`), beside `readFileBytesSync`'s, and `tests/capabilities.js`
+(`src/analysis/capabilities.ts`), beside `readFileBytesSync`'s, and `tests/capabilities.js`
 fails the change until it has them. `fileSize` and `fileClose` are `fs.read`
 too, not `CAP_NONE`. A program denied `fs.read` can hold no descriptor
 `fileOpen` gave it, and an ambient `fileClose` would be the one file builtin
@@ -343,7 +343,7 @@ stage-2 check, and it sits in `tests/run.js`'s `wasi` section, which skips
 without a sysroot.
 
 **Freestanding wasm** has no libc and no file system (`runtime-wasm.c`). The
-checker's existing `refuseOnWasm` (`src/builtins.ts`) is the wrong tool here,
+checker's existing `refuseOnWasm` (`src/checker/builtins.ts`) is the wrong tool here,
 because it fires for `--profile wasi` as well, and these four work there. The
 refusal needs the target rather than the profile. Per `.claude/selfhost.md`, a guard in the
 compiler never sees the `--profile wasm` link of IR compiled for the host, so
@@ -401,10 +401,10 @@ the files. `src/` does not call the builtins before the seed ships them (the
 rolling freeze), and nothing in this package needs it to.
 
 1. **F1: the four builtins, native and Node.** Checker rules in
-   `src/builtins.ts` and `src/nish-modules.ts` (`nish:fs`), runtime
-   declarations in `src/runtime.ts`, lowering in `src/emit-builtins.ts`, the
-   written-buffer letter in `src/emit-util.ts`, four `fs.read` rows in
-   `src/capabilities.ts`, and the C in `runtime/runtime-os.c` with `nish_fs_err`
+   `src/checker/builtins.ts` and `src/modules/nish-modules.ts` (`nish:fs`), runtime
+   declarations in `src/emit/runtime.ts`, lowering in `src/emit/emit-builtins.ts`, the
+   written-buffer letter in `src/emit/emit-util.ts`, four `fs.read` rows in
+   `src/analysis/capabilities.ts`, and the C in `runtime/runtime-os.c` with `nish_fs_err`
    and its `.text*` ceiling in `tests/runtime-budgets.js`. The Node half is in
    `runtime/shim.mjs`, `runtime/nish.mjs` and `runtime/nish.d.ts`. Planned
    tests:

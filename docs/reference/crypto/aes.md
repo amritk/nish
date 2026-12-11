@@ -189,8 +189,8 @@ caller passes, writes into them and allocates nothing the caller needs back,
 and its one caller checks every precondition it names first.
 
 That is what lets the compiler, natively, put each of those four calls behind
-a branch on the runtime's `nish_aes_hw` (`src/kernels.ts`, lowered in
-`src/emit.ts`): on a CPU with AES-NI and PCLMULQDQ, or the ARMv8 AES and
+a branch on the runtime's `nish_aes_hw` (`src/analysis/kernels.ts`, lowered in
+`src/emit/emit.ts`): on a CPU with AES-NI and PCLMULQDQ, or the ARMv8 AES and
 PMULL instructions, the call goes to a kernel in `runtime/runtime-aes.c` that
 does no bounds checks of its own; on any other CPU, under `NISH_AES=soft`, on
 wasm32 and under Node, the body here runs (WP38 S5, `docs/wp38-simd.md`). The

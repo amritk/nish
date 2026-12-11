@@ -1,6 +1,6 @@
 ---
 name: WP79 — Windows as a target for Nish programs, cross-linked from Linux
-overview: Nish has no Windows support at all. There is no Windows triple in src/target.ts and no _WIN32 code in runtime/, and the guide sends Windows users to WSL. So a Nish CLI cannot ship a Windows binary. Settle the ABI and scope in a design note (S1), then port the runtime in layers a program can use as each lands, cross-linked from Linux and run under Wine and on a real Windows runner. The layers are the core with console, clock and entropy (S2), files, environment and processes (S3), then sockets, the async executor and fetch with Windows' root store (S4). Running the compiler itself on Windows stays out of scope.
+overview: Nish has no Windows support at all. There is no Windows triple in src/emit/target.ts and no _WIN32 code in runtime/, and the guide sends Windows users to WSL. So a Nish CLI cannot ship a Windows binary. Settle the ABI and scope in a design note (S1), then port the runtime in layers a program can use as each lands, cross-linked from Linux and run under Wine and on a real Windows runner. The layers are the core with console, clock and entropy (S2), files, environment and processes (S3), then sockets, the async executor and fetch with Windows' root store (S4). Running the compiler itself on Windows stays out of scope.
 priority: 160
 labels: [ready]
 issue: 2093
@@ -30,7 +30,7 @@ stages:
     issue: 2095
     todos:
       - id: s2-triple
-        content: Add x86_64-w64-windows-gnu and its data layout to src/target.ts and its link recipe against the mingw-w64 sysroot to scripts/build.sh, reusing WP78 S1's --target and --sysroot path — see WP79 S2
+        content: Add x86_64-w64-windows-gnu and its data layout to src/emit/target.ts and its link recipe against the mingw-w64 sysroot to scripts/build.sh, reusing WP78 S1's --target and --sysroot path — see WP79 S2
         status: pending
       - id: s2-arena
         content: Port runtime.c's fixed arena reservation from mmap to VirtualAlloc reserve and commit, behind _WIN32 — see WP79 S2
@@ -97,7 +97,7 @@ stages:
 
 Windows is absent end to end:
 
-- [`src/target.ts`](../../src/target.ts):45–52 lists four native triples and two wasm ones. None is Windows.
+- [`src/emit/target.ts`](../../src/emit/target.ts):45–52 lists four native triples and two wasm ones. None is Windows.
 - `runtime/` is about 14,000 lines of C. There is no `_WIN32` code in it. Only the vendored SQLite has any.
 - The runtime leans on POSIX throughout: `mmap` for the arena (runtime.c:251–272), `fork`/`posix_spawn` and pthreads (runtime-os.c), epoll, kqueue and io_uring (runtime-net.c, runtime-async.c, runtime-uring.c), Landlock and seccomp (runtime-sandbox.c), and `mmap`-backed shared memory (runtime-shm.c).
 - [`docs/INSTALL.md`](../../docs/INSTALL.md):104–109, [`installation.md`](../../docs/guide/getting-started/installation.md):12–18 and [`docs/FAQ.md`](../../docs/FAQ.md):261 send Windows users to WSL. [`docs/wp12-release.md`](../../docs/wp12-release.md):329 left native support out, and `install.sh` dies on any OS but Linux and Darwin.
@@ -110,8 +110,8 @@ S1 decides. S2 needs WP78 S1's `--target`/`--sysroot` path through `scripts/buil
 
 - **Layered, each layer usable.** S2 is enough for a program that computes and prints. S3 adds files and processes. S4 adds the network. Each refuses what is not yet ported at compile time, as a `wasm32` build refuses `readFileSync`, never at run time.
 - **Tested under Wine on every shard, and natively in one scoped job.** Wine runs on the ubuntu shards CI already has. A `windows-latest` job proves what Wine might hide (console code pages, CreateProcess quoting, Winsock edge cases).
-- **Refused on Windows:** `--sandbox` (Landlock and seccomp), io_uring, `nish:sync` shared memory, the HTTP/3 and prefork servers, and anything else S1's inventory lists. Each is a diagnostic from `src/codes.ts` with its `tests/link` negative.
-- **Every ported runtime file keeps its record current.** `node scripts/security-scope.mjs` covers `runtime/*.c`, and `node tests/run.js c-symbols` fails on each new C call until [`src/c-symbols.ts`](../../src/c-symbols.ts) reserves it.
+- **Refused on Windows:** `--sandbox` (Landlock and seccomp), io_uring, `nish:sync` shared memory, the HTTP/3 and prefork servers, and anything else S1's inventory lists. Each is a diagnostic from `src/base/codes.ts` with its `tests/link` negative.
+- **Every ported runtime file keeps its record current.** `node scripts/security-scope.mjs` covers `runtime/*.c`, and `node tests/run.js c-symbols` fails on each new C call until [`src/modules/c-symbols.ts`](../../src/modules/c-symbols.ts) reserves it.
 
 ## WP79 S1 — the design note, the mingw-w64 target and what Windows refuses
 
@@ -137,7 +137,7 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 
 ## WP79 S2 — the triple, a cross link through WP78's sysroot path, and the core runtime
 
-- `src/target.ts` gains `x86_64-w64-windows-gnu` and its data layout. `scripts/build.sh` links it with lld against the mingw sysroot through WP78 S1's `--target`/`--sysroot` path, and emits `.exe`.
+- `src/emit/target.ts` gains `x86_64-w64-windows-gnu` and its data layout. `scripts/build.sh` links it with lld against the mingw sysroot through WP78 S1's `--target`/`--sysroot` path, and emits `.exe`.
 - `runtime.c` reserves its fixed arena range with `VirtualAlloc(MEM_RESERVE)` and commits as it grows, where Linux uses `mmap` with `MAP_NORESERVE`.
 - `runtime-host.c`: the wall clock from `GetSystemTimePreciseAsFileTime`, the monotonic clock from `QueryPerformanceCounter`, entropy from `BCryptGenRandom`, and the console output code page set to UTF-8.
 - The text, bytes, SIMD and CPU-feature runtime files need no OS calls and compile as they are. Each is checked under Wine.

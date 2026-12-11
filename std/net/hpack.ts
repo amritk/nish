@@ -484,7 +484,7 @@ export class HpackHuffman {
   /** Rebuilds the code from Appendix B's 257 code lengths. Build one and reuse it: each build allocates. */
   constructor() {
     // Every access below goes through the field, never a local holding its array, which is what lets
-    // the layout pass store each array inside the object (`src/inline-arrays.ts`).
+    // the layout pass store each array inside the object (`src/features/inline-arrays.ts`).
     this.codes = new Array<i32>(257)
     this.lengths = new Array<i32>(257)
     this.symbols = new Array<i32>(257)

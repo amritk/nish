@@ -2,7 +2,7 @@
  * the CPU's own SHA-256 instructions. std/crypto/sha256.ts is the hash; this is
  * a faster body for its private `sha256Compress`, which the compiler calls in
  * that function's place when `nish_sha256_hw` says this machine can run it
- * (src/kernels.ts).
+ * (src/analysis/kernels.ts).
  *
  * A translation unit of its own for the reason runtime-aes.c is one: its own
  * measured `.text*` ceiling in tests/runtime-budgets.js, and a program that

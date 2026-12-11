@@ -30,9 +30,9 @@
  *
  * **This file is the source behind the builtin module**, and it is imported
  * only by that name: `nish/region` is refused, so there is one spelling for the
- * checker's rules to be read under (`src/region-check.ts`). What is written
+ * checker's rules to be read under (`src/features/region-check.ts`). What is written
  * here is the meaning, over six intrinsics the compiler gives bodies of their
- * own (`src/emit-region.ts`), which swap the thread's arena for the region's
+ * own (`src/emit/emit-region.ts`), which swap the thread's arena for the region's
  * around the function they run:
  *
  *   - `region(f)` makes a region, runs `f` with every allocation landing in
@@ -65,7 +65,7 @@ export class Region<T> {
 
 // The six intrinsics below are the runtime's region calls. Each is written
 // here as a call of itself, so it has a type and nothing more; the compiler
-// gives every instance a body of its own (`src/emit-region.ts`), one call into
+// gives every instance a body of its own (`src/emit/emit-region.ts`), one call into
 // `runtime/runtime-region.c`.
 
 /** `nish_region_new`: a fresh handle, never 0. */

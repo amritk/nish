@@ -1,7 +1,7 @@
 /**
  * `nish/gfx` in the browser: what a wasm32 build compiles in place of
  * `std/gfx.ts` (the two export the same names and signatures,
- * `src/module-twins.ts`). The page runs the loop, not the module: `runApp`
+ * `src/modules/module-twins.ts`). The page runs the loop, not the module: `runApp`
  * stores the settings in `GFX_APP` and returns, and `nish/page/gfx`
  * (`runtime/page-gfx.mjs`) reads them once the game's `start` export returns, then calls the
  * `step`, `update` and `draw` exports by name each frame on the clock of

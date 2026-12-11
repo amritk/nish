@@ -153,7 +153,7 @@ that signature, named without calling it: `const h: (x: i32) => i32 = double;`.
 | `apply(double, 3)` | admitted, a direct-call instantiation | unchanged |
 | `h === double`, `h !== k` | refused | admitted: tag equality (§5.1) |
 | `h: ((x: i32) => i32) \| null`, `h === null` | refused: `T \| null` takes a class, interface, array or string, never a scalar (`reject_nullable_scalar`) | (see §9 stage 2, "As shipped") admitted by a **new rule**, an exception to `reject_nullable_scalar` for function types only: tag `0` is `null` (§2.3), so zero-filled storage reads as `null` as it does for every other `U \| null` |
-| `new Array<(x: i32) => i32>(n)`, module storage of a function type | — | refused, as for an enum with no zero member (NL2520; NL2687 in `src/module-storage.ts:306`): zero is no member's tag. Module storage refuses `\| null` already (NL2686), so it holds no reference at all. `new Array<((x: i32) => i32) \| null>(n)` is admitted. A field is covered by definite assignment (`LANGUAGE.md:2764`) |
+| `new Array<(x: i32) => i32>(n)`, module storage of a function type | — | refused, as for an enum with no zero member (NL2520; NL2687 in `src/features/module-storage.ts:306`): zero is no member's tag. Module storage refuses `\| null` already (NL2686), so it holds no reference at all. `new Array<((x: i32) => i32) \| null>(n)` is admitted. A field is covered by definite assignment (`LANGUAGE.md:2764`) |
 
 ### 2.2 What stays refused
 
@@ -163,12 +163,12 @@ that signature, named without calling it: `const h: (x: i32) => i32 = double;`.
 | an arrow that captures nothing, written in value position | admitted only by lifting it to a top-level function with a generated name; deferred to stage 3 | `` an arrow in value position is not yet a function reference: declare it as a top-level function and name it `` |
 | a method, `o.m` without a call, or a static method | a method has a receiver | `` `o.m` is a method: a function reference names a top-level function, and a method needs its receiver `` |
 | a generic function, `id` or `id<i32>`, by reference | an instantiation is a different function natively and the same object under Node, so `===` would disagree (§5.1) | `` `id` is generic: a function reference names one non-generic top-level function `` |
-| a function with a function-typed parameter, by reference | it is a template over its callees; the reference would be a function value by another name (`src/generics.ts:1740`) | `` `apply` takes a function parameter, so it has no single body to refer to `` |
+| a function with a function-typed parameter, by reference | it is a template over its callees; the reference would be a function value by another name (`src/checker/generics.ts:1740`) | `` `apply` takes a function parameter, so it has no single body to refer to `` |
 | a function with a rest, default or optional parameter, by reference | a call through the reference cannot fill what the signature leaves out, and Node would gather or default differently; today a function with a rest parameter is never passed as a function value (`LANGUAGE.md:1708`–`1712`, `reject_param_rest_function_value`), and the rule extends to default and optional parameters | `` `f` has a rest parameter: a function reference names a function whose every parameter the caller passes `` |
 | an `async` function, by reference | its call makes a promise, and a promise is not a value (wp24); a reference would be one by another route | `` `f` is async: a function reference cannot hold it, because its call is a promise `` |
 | a `declare function`, by reference | a C function is in no set: the tag indexes this program's own functions | `` `f` is declared in C: a function reference names a function this program defines `` |
 | a reference as `s.spawn`'s `entry` | `entry` is a function parameter (`LANGUAGE.md:4246`–`4250`): its task thunk is built per callee named at the call or per arrow lifted there (`tests/link/thread_task_arrow`; the old "task must be named" NL2391 is retired, `tests/wordings/unreachable.txt:67`). A reference would need a thunk over the dispatcher; stage 1 refuses it, a later stage may spawn the dispatcher. Async `spawn(f(x))` takes a direct call of an async function (NL2644), and an async function has no reference (above) | `` `h` is a function reference: `spawn` takes a top-level function or an arrow named at the call `` |
-| a call through a reference whose set holds a member that keeps an argument and a member that does not (the **escape-join refusal**) | the dispatcher's facts are its arms' join, so one member that keeps `p` takes `p`'s stack place from every call through the set, the members that do not keep it included: case B's 6.4x to 9.1x and 1.5 GB, growing with the loop (§4.3, §4.4). A hand `switch` pays the same, but the member that causes it can be stored far from the call. The check reads each member's `escaping` set (`src/attributes.ts:755`) by parameter position once the attribute fixpoint is done, as the region rules read facts (`src/region-rules.ts:206`); a set whose members all keep the argument, or none does, is admitted, since a direct call of any member costs the same | `` this call through `h` can reach `u3`, which keeps `p`, and `u0`, which does not, so every call here would allocate `p` in the arena; `u3` reaches `h` through `k.f = u3` (main.ts:12): call `u3` directly, or store it where `h` does not read `` |
+| a call through a reference whose set holds a member that keeps an argument and a member that does not (the **escape-join refusal**) | the dispatcher's facts are its arms' join, so one member that keeps `p` takes `p`'s stack place from every call through the set, the members that do not keep it included: case B's 6.4x to 9.1x and 1.5 GB, growing with the loop (§4.3, §4.4). A hand `switch` pays the same, but the member that causes it can be stored far from the call. The check reads each member's `escaping` set (`src/analysis/attributes.ts:755`) by parameter position once the attribute fixpoint is done, as the region rules read facts (`src/features/region-rules.ts:206`); a set whose members all keep the argument, or none does, is admitted, since a direct call of any member costs the same | `` this call through `h` can reach `u3`, which keeps `p`, and `u0`, which does not, so every call here would allocate `p` in the arena; `u3` reaches `h` through `k.f = u3` (main.ts:12): call `u3` directly, or store it where `h` does not read `` |
 | a reference crossing an **external symbol**: an exported function of the program's own package called through the C ABI, a `wasm-host` import or export, a `declare function` parameter or return, or a signature `--emit-dts` writes | the tag means nothing outside the program, and a foreign caller could hand back a function the set does not hold. A Nish-module export, like `sortWith` (`std/sort.ts:162`) or `expose` (`std/secret.ts:77`), is not external: its callers are in the program | §5.2 |
 | `` `${h}` ``, `console.log(h)`, `typeof h`, `h.name`, `h.length`, `h.call`, `JSON.stringify(h)` | Node prints the function's source or a `[Function: name]`; native has a tag | `` `h` is a function reference: it can be called, compared, stored and passed, nothing else `` |
 | a reference read through a container: `ops.sort()`, `console.log(ops)`, `jsonEncode` of a class with a function-typed field | each would compare or print the element. `sort` without a comparator is refused already (NL2620), so is `console.log` of an array or an object (`LANGUAGE.md:7558`), and typed JSON's field whitelist (NL2485, `tests/wordings/nl2485_json_field_type`) names no function type; stage 1 keeps it so, with a negative test. `ops.indexOf(h)` and `ops.includes(h)` compare by `===` and agree (§5.1) | the existing diagnostics |
@@ -295,7 +295,7 @@ above, its tests, and the debug build's check.
 **How a dispatcher's arguments line up.** The tag is the dispatcher's
 parameter `0`, and the call's argument `i` is its parameter `i + 1`, which
 every arm passes on unchanged as the member's parameter `i`. The call-site
-ranges (`src/ranges.ts:355`, `takesEntryFacts`) therefore see two hops: each
+ranges (`src/analysis/ranges.ts:355`, `takesEntryFacts`) therefore see two hops: each
 call through `p` is one site of the dispatcher, whose parameter `i + 1`
 enters with the join of argument `i` over those sites; each arm is one site
 of its member, whose parameter `i` enters with that join. The tag joins only
@@ -305,19 +305,19 @@ function with several callers does.
 
 **Which module owns a dispatcher.** `src/` emits one `.ll` per module
 (`ARCHITECTURE.md:32`, `:42`), and a function that is not exported is `define
-internal` (`src/emit.ts:623-636`), so a dispatcher in one module cannot call
+internal` (`src/emit/emit.ts:623-636`), so a dispatcher in one module cannot call
 a member that is `internal` in another. The design: a dispatcher is emitted
 in each module that holds a call through `p`, as an `internal` copy (the
-`src/emit-map.ts` pattern for library copies, `src/emit.ts:390`), and a
+`src/emit/emit-map.ts` pattern for library copies, `src/emit/emit.ts:390`), and a
 member stored into a place read from another module is marked `hidden`, as
 WP29 marks a function another module's instantiation calls
-(`src/emit.ts:625-633`). **It keeps its call-site entry facts.**
+(`src/emit/emit.ts:625-633`). **It keeps its call-site entry facts.**
 `takesEntryFacts` refuses a `hidden` signature (`!sig.hidden`) because a
 `hidden` function is called from another module's *instantiation*, whose
-body the ranges walk does not reach with a state (`src/ranges.ts:33`;
-`forceCalls`, `src/ranges.ts:424`). A dispatcher is not an instantiation:
+body the ranges walk does not reach with a state (`src/analysis/ranges.ts:33`;
+`forceCalls`, `src/analysis/ranges.ts:424`). A dispatcher is not an instantiation:
 it is an ordinary checked function, walked in `proveCallSiteRanges`' one
-loop over every module's contexts (`src/ranges.ts:387`), so its arm calls
+loop over every module's contexts (`src/analysis/ranges.ts:387`), so its arm calls
 are sites like any other. Stage 1 therefore marks a member that crosses a
 module for `hidden` linkage only, with a separate flag that `takesEntryFacts`
 does not read; a member that an instantiation also calls is still forced to
@@ -351,7 +351,7 @@ each.
 ### 2.4 How the set is known in time
 
 Pass 2 of the checker runs "now that every callee in the program is known"
-(`src/checker.ts:959`, `src/declarations.ts:445`). The set must be known as
+(`src/checker/checker.ts:959`, `src/checker/declarations.ts:445`). The set must be known as
 early, because a body checked before a later module names a member would
 otherwise see too small a dispatcher. A function is in a set exactly when its
 name appears in a value position — not the callee of a call and not an
@@ -362,14 +362,14 @@ therefore closed before pass 2, and nothing downstream sees a partial set.
 The per-place sets need the checked bodies (which field `this.f = g` stores
 into is a type question), so they are computed once pass 2 has checked every
 body, and before anything reads a call's callees: the call-site ranges
-(`src/ranges.ts`, which reads `program.nodeCallees`, :1019), the attribute
+(`src/analysis/ranges.ts`, which reads `program.nodeCallees`, :1019), the attribute
 fixpoint, the region rules, the portability records and the emitter. Each
 reference call is recorded in `nodeCallees` as a call of its dispatcher, and
 the dispatcher itself is a checked function whose arm calls are recorded the
 same way, so every one of those passes sees an ordinary direct call (§6, the
 wp49 row). If stage 1 instead emitted the dispatcher only in the emitter, the
-members would have callers `src/ranges.ts` never saw, and
-`takesEntryFacts` (`src/ranges.ts:355`–`360`) would have to refuse every set
+members would have callers `src/analysis/ranges.ts` never saw, and
+`takesEntryFacts` (`src/analysis/ranges.ts:355`–`360`) would have to refuse every set
 member; either is sound, the first keeps the members' entry facts, and §6's
 `ARCHITECTURE.md:393` row holds stage 1 to one of them.
 
@@ -696,7 +696,7 @@ number, `u3`'s result on the one `P` after the loop.
 - **B loses it, and the loss is not the stream's.** With every tag `0` the
   escaping arm never runs, yet B is 7.0x to 9.1x **direct** and holds 1.5 GB.
   `dispatch` may capture `p`, so `P` is an escaping allocation in the loop
-  body; it goes to the arena, and `decidePass` (`src/escape.ts:2396`–`2420`)
+  body; it goes to the arena, and `decidePass` (`src/analysis/escape.ts:2396`–`2420`)
   refuses the loop its per-iteration mark and release for that reason. B's
   `run` has no `nish_arena_mark` (§12.5), so every `P` of the 200M
   iterations lives until `nish_main` releases the arena. `--no-stack-alloc`
@@ -875,20 +875,20 @@ reference never crosses the boundary in either direction:
   passed there is refused with NL2336 (`` An arrow may only be written as the
   argument for a function-typed parameter of a top-level function ``, pinned
   by `tests/cases/reject_ffi_callback`). A reference gets a new code in
-  `src/codes.ts`: `` `h` is a function reference: C cannot call it, because a
+  `src/base/codes.ts`: `` `h` is a function reference: C cannot call it, because a
   reference is a tag this program's dispatcher reads, not an address ``,
   pinned by a new `tests/cases/reject_fnref_ffi`;
 - a field of function type in a class a `declare function` is handed or
   returns (the same diagnostic, against the field);
 - a function type in a return, a field, or a reference-typed parameter or
   local of any declaration `hostVisible`
-  (`src/visibility.ts:141`–`142`) answers yes for, which is the one place the
+  (`src/modules/visibility.ts:141`–`142`) answers yes for, which is the one place the
   compiler decides who besides this program can call a function or see a
   layout. A foreign caller could hand in a function no set holds, which
   breaks the closed-set premise everything else rests on. Read from that
   rule, the refusal covers:
   - **every exported function of an open-world build.** `buildModeOf`
-    (`src/visibility.ts:121`–`131`) makes a build closed only under `--link`,
+    (`src/modules/visibility.ts:121`–`131`) makes a build closed only under `--link`,
     native, with no sidecar (`--emit-header`, `--emit-dts`, `--emit-napi`,
     `--emit-napi-async`) and no `declare function`; any other build, `-o`
     alone included, leaves `export` host-visible;
@@ -905,9 +905,9 @@ reference never crosses the boundary in either direction:
 
   **As shipped**, the export rule reads only the root package: a function
   of a dependency package is skipped even when it is exported
-  (`src/fnrefs.ts`, `rootPackage`). That narrows the refusal on purpose: the
+  (`src/features/fnrefs.ts`, `rootPackage`). That narrows the refusal on purpose: the
   C ABI's foreign surface is the root package's alone
-  (`src/interop-abi.ts`, "Every function of the *root package* that is an
+  (`src/interop/interop-abi.ts`, "Every function of the *root package* that is an
   external symbol"), so a dependency's exported function is no external
   symbol and no host can hand it a tag. A `declare function` is checked in
   every package.
@@ -925,7 +925,7 @@ reference never crosses the boundary in either direction:
   refused is a reference a host could hold: a return, a field, or a
   parameter of a function that is itself a host-visible symbol. Because the refusal reads `hostVisible`, the
   call-site ranges and the C ABI answer the same question, and an output
-  mode added later is refused until `src/visibility.ts` says it is closed.
+  mode added later is refused until `src/modules/visibility.ts` says it is closed.
 
 A real C callback — a code pointer C can call — is
 [wp27-ffi.md](wp27-ffi.md)'s and [wp53-ffi-buffers-handles.md](wp53-ffi-buffers-handles.md)'s
@@ -936,7 +936,7 @@ trampoline per function, which is a different construct.
 
 - **The tag in a debugger.** A reference's debug type is a
   `DW_TAG_enumeration_type` named for the signature, one `DIEnumerator` per
-  member (`name: "t2", value: 3`). `src/debug.ts` already emits exactly this
+  member (`name: "t2", value: 3`). `src/emit/debug.ts` already emits exactly this
   for an `enum` (the `DIEnumerator` at `:454`, the
   `DW_TAG_enumeration_type` at `:461`), so gdb and lldb print `h = t2` rather than `h = 2`, and
   `p h == t2` works. Nothing new in the emitter but the source of the names.
@@ -966,7 +966,7 @@ trampoline per function, which is a different construct.
   enumerator and the function share the name), and its `step` from the call
   line steps out of the line-0 dispatcher and over the tail call to the next
   line: in lldb, set a breakpoint in the member instead. The debug type
-  needed `src/debug.ts` to describe a reference at all (before, `-g` on any
+  needed `src/emit/debug.ts` to describe a reference at all (before, `-g` on any
   reference local stopped with "no DWARF basic type"); the enumeration's
   names come from `TypeTable.fnRefMembers`, filled where the tags are dealt.
 - **The optimised build** inlines the dispatcher into its callers (it is a few
@@ -987,7 +987,7 @@ central `switch`es, which is the lowering this proposal generates. The release
 after could rewrite a table as an array of references; whether it should is a
 readability question, not a performance one, since §3 shows the code is the
 same. The freeze reaches the `std/` modules `src/` imports as well:
-`src/cli-style.ts` imports `std/cli.ts` by relative path, "so that module is
+`src/cli/cli-style.ts` imports `std/cli.ts` by relative path, "so that module is
 under the rolling freeze too" (`.claude/selfhost.md:198`), and no such module
 may hold a reference until the release after.
 
@@ -1004,10 +1004,10 @@ closures", and the shape it explains may stay or change.
 
 Every row was read at `350bad84`. Hits for "never a value" that are about
 promises, module storage, classes or a parameter's own storage, not functions
-(`src/annotations.ts:292`, 298; `src/async-check.ts`; `src/codes.ts:304`,
-310, 428, 460, 816; `src/checker.ts:1869`; `src/constants.ts:287`;
-`src/inline-arrays.ts:25`; `src/module-storage.ts:20`, 821;
-`src/parser.ts:4371`; `src/statements.ts:875`; `docs/AI.md:184`, 904;
+(`src/checker/annotations.ts:292`, 298; `src/features/async-check.ts`; `src/base/codes.ts:304`,
+310, 428, 460, 816; `src/checker/checker.ts:1869`; `src/checker/constants.ts:287`;
+`src/features/inline-arrays.ts:25`; `src/features/module-storage.ts:20`, 821;
+`src/syntax/parser.ts:4371`; `src/checker/statements.ts:875`; `docs/AI.md:184`, 904;
 `docs/guide/language/async.md:82`; `docs/guide/getting-started/from-typescript.md:345`;
 `docs/guide/using-nish/threads.md:614`; `docs/security/postgres.md:533`;
 `docs/wp49-async-server.md:43`), are unrelated and have no row.
@@ -1016,28 +1016,28 @@ promises, module storage, classes or a parameter's own storage, not functions
 
 | Where | What it leans on | Verdict | What the compiler or the text would need |
 | --- | --- | --- | --- |
-| `src/codes.ts:274` (NL2336, `tests/wordings/nl2336_fnarg_arrow_returned`), `docs/LANGUAGE.md:3392`, `src/generics.ts:2398` | an arrow outside a function-typed argument is refused: "a function is never a value" | **rewritten in stage 1** | NL2336 now reads `an arrow in value position is not yet a function reference: declare it as a top-level function and name it` (`reject_fnarg_arrow_value`), and a capturing arrow is NL2731, `` this arrow captures `k`: a function reference names a top-level function and carries no environment `` (`reject_arrow_as_value`, `reject_fnref_capture`); `docs/LANGUAGE.md` → "Function parameters" and "Function references". Stage 3 still lifts a capture-free arrow |
-| `src/codes.ts:480` (NL2334, `tests/wordings/nl2334_fnarg_parameter_as_value`), `src/expressions.ts:984`–`993`, `docs/LANGUAGE.md:3337` | a function parameter can only be called or passed on | **rewritten in stage 1** | a parameter typed through an alias is an ordinary reference parameter, of a function, a method or a constructor, and may be stored and returned (`fnref_stores`); a parameter whose function type is written inline stays a compile-time function parameter, and NL2334 names it: `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``. `docs/LANGUAGE.md` → "Function parameters"; `docs/guide/language/functions.md`. No `$fn.ref.<set>` instantiation was needed for this |
-| `src/codes.ts:150`–`151` (NL2587, `tests/wordings/nl2587_fnarg_capture_function_param`), `docs/LANGUAGE.md:3358`–`3360` (`reject_fnarg_capture_function_param`) | an arrow argument may not name a function parameter of the function it is written in, which "is bound at instantiation and is no value" | intact | a function-typed parameter is still bound at instantiation, to a named callee or (stage 2) to the arrow a reference argument becomes, `($a0) => h($a0)` capturing the local `h`, one instantiation per call site; the template is checked once from its source, so an arrow that names it is refused in every instantiation: one body is accepted or refused the same way whatever its argument. An arrow may capture a reference-typed *local* or parameter: that is an `i32` tag, captured by copy like any `const` (`fnref_arg_capture_param`); a field or element passed directly is refused (NL2759) because the arrow would read it again at each call |
-| `src/generics.ts:2008`–`2010` (now 2048) | an argument for a function-typed parameter must be a name or an arrow: "a function is never a value computed at run time" | **rewritten in stage 2** | stage 1 refused a reference handed to an inline function parameter with NL2734; stage 2 admits a reference-typed local by passing an arrow that captures it and calls it, one instantiation per call site (`tests/cases/fnref_arg`); a field or element is refused (NL2759: read it into a `const`), and a nullable local until it is narrowed (NL2760). NL2734 now covers only the runners that check their body, `parallelMap`, `parallelMapInto`, `parallelReduce`, `spawn`, `expose`, `exposeWith`, `region` and `enterWith` (`tests/wordings/nl2734_fnref_to_function_parameter`, `tests/cases/reject_fnarg_ref_*`) |
-| `src/codes.ts:494` (NL2337, `tests/wordings/nl2337_fnarg_function_type_element`), `docs/LANGUAGE.md:3409`, `src/annotations.ts:224` | a function type annotates only a parameter | **rewritten in stage 1** | NL2337 is retired (`tests/wordings/unreachable.txt`): a function type in a field, local, element or return is a reference type, an `i32` tag (`fnref_array`, `fnref_field`). An inline function type on a method or constructor parameter, or on a function type's own parameter, is refused: `` `f` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of a method or a constructor `` (`reject_fnarg_method`, `reject_fnarg_nested`) |
-| `src/nodes.ts:129` | a `NodeKind.Arrow` is never a value | intact until stage 3 | stage 3's lifted arrow is a reference, not a `NodeKind.Arrow` value |
-| `docs/LANGUAGE.md:12476`, `src/validator.ts:146` | `Function` as a type name is forbidden | intact | `Function` stays refused (§2.2) |
+| `src/base/codes.ts:274` (NL2336, `tests/wordings/nl2336_fnarg_arrow_returned`), `docs/LANGUAGE.md:3392`, `src/checker/generics.ts:2398` | an arrow outside a function-typed argument is refused: "a function is never a value" | **rewritten in stage 1** | NL2336 now reads `an arrow in value position is not yet a function reference: declare it as a top-level function and name it` (`reject_fnarg_arrow_value`), and a capturing arrow is NL2731, `` this arrow captures `k`: a function reference names a top-level function and carries no environment `` (`reject_arrow_as_value`, `reject_fnref_capture`); `docs/LANGUAGE.md` → "Function parameters" and "Function references". Stage 3 still lifts a capture-free arrow |
+| `src/base/codes.ts:480` (NL2334, `tests/wordings/nl2334_fnarg_parameter_as_value`), `src/checker/expressions.ts:984`–`993`, `docs/LANGUAGE.md:3337` | a function parameter can only be called or passed on | **rewritten in stage 1** | a parameter typed through an alias is an ordinary reference parameter, of a function, a method or a constructor, and may be stored and returned (`fnref_stores`); a parameter whose function type is written inline stays a compile-time function parameter, and NL2334 names it: `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``. `docs/LANGUAGE.md` → "Function parameters"; `docs/guide/language/functions.md`. No `$fn.ref.<set>` instantiation was needed for this |
+| `src/base/codes.ts:150`–`151` (NL2587, `tests/wordings/nl2587_fnarg_capture_function_param`), `docs/LANGUAGE.md:3358`–`3360` (`reject_fnarg_capture_function_param`) | an arrow argument may not name a function parameter of the function it is written in, which "is bound at instantiation and is no value" | intact | a function-typed parameter is still bound at instantiation, to a named callee or (stage 2) to the arrow a reference argument becomes, `($a0) => h($a0)` capturing the local `h`, one instantiation per call site; the template is checked once from its source, so an arrow that names it is refused in every instantiation: one body is accepted or refused the same way whatever its argument. An arrow may capture a reference-typed *local* or parameter: that is an `i32` tag, captured by copy like any `const` (`fnref_arg_capture_param`); a field or element passed directly is refused (NL2759) because the arrow would read it again at each call |
+| `src/checker/generics.ts:2008`–`2010` (now 2048) | an argument for a function-typed parameter must be a name or an arrow: "a function is never a value computed at run time" | **rewritten in stage 2** | stage 1 refused a reference handed to an inline function parameter with NL2734; stage 2 admits a reference-typed local by passing an arrow that captures it and calls it, one instantiation per call site (`tests/cases/fnref_arg`); a field or element is refused (NL2759: read it into a `const`), and a nullable local until it is narrowed (NL2760). NL2734 now covers only the runners that check their body, `parallelMap`, `parallelMapInto`, `parallelReduce`, `spawn`, `expose`, `exposeWith`, `region` and `enterWith` (`tests/wordings/nl2734_fnref_to_function_parameter`, `tests/cases/reject_fnarg_ref_*`) |
+| `src/base/codes.ts:494` (NL2337, `tests/wordings/nl2337_fnarg_function_type_element`), `docs/LANGUAGE.md:3409`, `src/checker/annotations.ts:224` | a function type annotates only a parameter | **rewritten in stage 1** | NL2337 is retired (`tests/wordings/unreachable.txt`): a function type in a field, local, element or return is a reference type, an `i32` tag (`fnref_array`, `fnref_field`). An inline function type on a method or constructor parameter, or on a function type's own parameter, is refused: `` `f` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of a method or a constructor `` (`reject_fnarg_method`, `reject_fnarg_nested`) |
+| `src/syntax/nodes.ts:129` | a `NodeKind.Arrow` is never a value | intact until stage 3 | stage 3's lifted arrow is a reference, not a `NodeKind.Arrow` value |
+| `docs/LANGUAGE.md:12476`, `src/checker/validator.ts:146` | `Function` as a type name is forbidden | intact | `Function` stays refused (§2.2) |
 | `docs/LANGUAGE.md:1708`–`1712` (`reject_param_rest_function_value`) | a function with a rest parameter is never passed as a function value | intact, extended | the rule covers a reference too, and widens to default and optional parameters (§2.2) |
-| `docs/ARCHITECTURE.md:393` (the call-site ranges row, now 410), `src/ranges.ts:355`–`360` (`takesEntryFacts`), 1019 | **the entry-facts soundness premise**: a function that is not `hostVisible` is entered with the join of its call sites' facts, which is sound because "a Nish function is never a value, so no other caller can exist" | **rewritten in stage 1** | the dispatcher is a checked function pushed into the module (`src/fnref-places.ts`), so its arm calls are call sites like any other and a set member is entered with their join. The row now says every other call is one the compiler recorded, a call through a reference included, and the builtin summary says "a call handed no function reference reaches only what it is handed" |
-| `src/attributes.ts:13`–`17`, 830, 4967, 5677 | the fact collector records direct callees; an unknown callee is `EFFECT_ANY` | weakened | none if §2.4's record holds: the dispatcher is an ordinary checked function, and its arm calls are direct calls recorded like any other; §4.2 is the evidence |
-| `src/attributes.ts:27`, `src/expressions.ts:4`–`10`, `src/emit.ts:24`, `src/emit-classes.ts:19` | "a table needs function values; D2 took a central `switch`" | weakened | a table becomes possible after the freeze (§5.4); the `switch` stays valid |
-| `src/emit-async.ts:27` | async state machines dispatch by `switch` | intact | — |
-| `src/generics.ts:1693`, 1740 | a function-typed parameter instantiates per callee | intact | a reference argument adds one instantiation per call site, of the arrow it is rewritten into (stage 2; the plan's one per set, `$fn.ref.<set>`, was not built) |
-| `src/members.ts:883` | `Map.forEach` waits for function values | weakened | `forEach` with a capture-free callback could ship; with a closure it still waits |
-| `src/portability-records.ts:904`, 1093 | a call through a function value is `EFFECT_ANY` | weakened | a reference call's effect is the join of its set's effects, not `EFFECT_ANY` |
-| `src/region-rules.ts:206` (`noFactsMessage`, used at 810 and 987) | a callee without facts is refused inside a region | intact, if | the reference call is recorded in `nodeCallees` as its dispatcher, which has facts (§2.4); otherwise every reference call in a region would be refused |
-| `src/checker.ts:959`, `src/declarations.ts:445` | pass 2 runs once every callee is known | intact, if | pass 1 collects the signature sets; the per-place sets follow pass 2 (§2.4) |
-| `src/parallel.ts:1238`, `docs/wp20-threads.md:57` | a parallel body's callee is named, so its captures and sendability are known | intact in kind | the walk of a reference call visits every member of its set: the join again |
-| `docs/LANGUAGE.md:7259`, `src/bounds.ts:5637` | a builtin's callee argument is named | intact | if no builtin takes a reference; otherwise the builtin needs the dispatcher's summary |
+| `docs/ARCHITECTURE.md:393` (the call-site ranges row, now 410), `src/analysis/ranges.ts:355`–`360` (`takesEntryFacts`), 1019 | **the entry-facts soundness premise**: a function that is not `hostVisible` is entered with the join of its call sites' facts, which is sound because "a Nish function is never a value, so no other caller can exist" | **rewritten in stage 1** | the dispatcher is a checked function pushed into the module (`src/features/fnref-places.ts`), so its arm calls are call sites like any other and a set member is entered with their join. The row now says every other call is one the compiler recorded, a call through a reference included, and the builtin summary says "a call handed no function reference reaches only what it is handed" |
+| `src/analysis/attributes.ts:13`–`17`, 830, 4967, 5677 | the fact collector records direct callees; an unknown callee is `EFFECT_ANY` | weakened | none if §2.4's record holds: the dispatcher is an ordinary checked function, and its arm calls are direct calls recorded like any other; §4.2 is the evidence |
+| `src/analysis/attributes.ts:27`, `src/checker/expressions.ts:4`–`10`, `src/emit/emit.ts:24`, `src/emit/emit-classes.ts:19` | "a table needs function values; D2 took a central `switch`" | weakened | a table becomes possible after the freeze (§5.4); the `switch` stays valid |
+| `src/emit/emit-async.ts:27` | async state machines dispatch by `switch` | intact | — |
+| `src/checker/generics.ts:1693`, 1740 | a function-typed parameter instantiates per callee | intact | a reference argument adds one instantiation per call site, of the arrow it is rewritten into (stage 2; the plan's one per set, `$fn.ref.<set>`, was not built) |
+| `src/checker/members.ts:883` | `Map.forEach` waits for function values | weakened | `forEach` with a capture-free callback could ship; with a closure it still waits |
+| `src/emit-ts/portability-records.ts:904`, 1093 | a call through a function value is `EFFECT_ANY` | weakened | a reference call's effect is the join of its set's effects, not `EFFECT_ANY` |
+| `src/features/region-rules.ts:206` (`noFactsMessage`, used at 810 and 987) | a callee without facts is refused inside a region | intact, if | the reference call is recorded in `nodeCallees` as its dispatcher, which has facts (§2.4); otherwise every reference call in a region would be refused |
+| `src/checker/checker.ts:959`, `src/checker/declarations.ts:445` | pass 2 runs once every callee is known | intact, if | pass 1 collects the signature sets; the per-place sets follow pass 2 (§2.4) |
+| `src/features/parallel.ts:1238`, `docs/wp20-threads.md:57` | a parallel body's callee is named, so its captures and sendability are known | intact in kind | the walk of a reference call visits every member of its set: the join again |
+| `docs/LANGUAGE.md:7259`, `src/analysis/bounds.ts:5637` | a builtin's callee argument is named | intact | if no builtin takes a reference; otherwise the builtin needs the dispatcher's summary |
 | `docs/LANGUAGE.md:9922` (NL2425, unreachable: `tests/wordings/unreachable.txt:133`) | the `using … arena()` row "a call the analysis has no facts for": always refused, and unreachable because every callee has facts today | intact, if | the dispatcher has facts, so it stays unreachable; a reference call recorded without its dispatcher (§2.4) would make it reachable |
-| `docs/LANGUAGE.md:8766`, `src/builtins.ts:1060` | a builtin or array method takes no function value | intact | no builtin takes a reference in stage 1 |
-| `src/arrays.ts:1068` | a compiler helper is "a class because Nish-0 has no closures (as `PerfWalk` is)": the compiler's own language, not the user's | intact | closures stay refused; the freeze keeps `src/` off references for a release (§5.4) |
+| `docs/LANGUAGE.md:8766`, `src/checker/builtins.ts:1060` | a builtin or array method takes no function value | intact | no builtin takes a reference in stage 1 |
+| `src/checker/arrays.ts:1068` | a compiler helper is "a class because Nish-0 has no closures (as `PerfWalk` is)": the compiler's own language, not the user's | intact | closures stay refused; the freeze keeps `src/` off references for a release (§5.4) |
 | `docs/LANGUAGE.md:9537`, `docs/IR_COOKBOOK.md:942`, 1236 | `sort`'s comparator is called directly, no pointer | weakened | a reference comparator gives one `switch` instantiation, inlined like §3's |
 | `docs/LANGUAGE.md:6267`, `docs/wp27-ffi.md:510`, `docs/wp53-ffi-buffers-handles.md:1270` (and 620, 679, 835, 869, 1389) | no C callbacks (`reject_ffi_callback`) | intact, extended | `reject_fnref_ffi` (§5.2) |
 | `docs/security/async.md:130` | a dispatch is a `switch` over known handlers | intact | a tag can only be made by naming a member; the `default` arm cannot reach outside the set |
@@ -1237,9 +1237,9 @@ program, do.
    (§2.2) reads each member's `escaping` set; the emitter writes the tag
    check only under `--profile debug` (§2.3); a member that crosses a module
    gets `hidden` linkage without losing its entry facts (§2.3);
-   `src/annotations.ts` admits a function type outside a
+   `src/checker/annotations.ts` admits a function type outside a
    parameter as an `i32` tag; the checker refuses everything in §2.2 and the
-   zero-filled storage of §2.1 with new codes in `src/codes.ts`; `src/emit.ts`
+   zero-filled storage of §2.1 with new codes in `src/base/codes.ts`; `src/emit/emit.ts`
    writes each generated dispatcher as `$ref.S.p` and lowers a reference
    call to a call of it; `===` lowers to `icmp eq`; `-g` gets the enumeration type and the
    artificial dispatcher (§5.3). NL2336's and NL2334's wordings change
@@ -1277,9 +1277,9 @@ program, do.
    element is refused, NL2759), and the case is rewritten to an expression of another type, which stays
    refused. **What `functionArgs` holds.** Every reader of
    `Instantiation.functionArgs` assumes one named callee and treats any other
-   length as "no callee": `src/region-rules.ts:981` and `src/secret.ts:2716`
-   return no finding, `src/parallel.ts:323` no body, `src/secret.ts:2094` and
-   `2477` no flow; `src/parallel.ts:1192` and `src/inline-arrays.ts:757` walk
+   length as "no callee": `src/features/region-rules.ts:981` and `src/features/secret.ts:2716`
+   return no finding, `src/features/parallel.ts:323` no body, `src/features/secret.ts:2094` and
+   `2477` no flow; `src/features/parallel.ts:1192` and `src/features/inline-arrays.ts:757` walk
    whatever it holds. An empty list in a `$fn.ref.<set>` instantiation would
    therefore let a region, a parallel body or an `expose` through unchecked.
    *(Superseded by "As shipped" below: the slot holds a per-call-site
@@ -1287,7 +1287,7 @@ program, do.
    holds the set's dispatcher, a checked
    function with facts (§2.3): every reader then runs on it, and its facts,
    captures and calls are its arms' join. One reader looks past the callee's
-   facts to its parameter list, `src/secret.ts:2094`'s `paramNames[1]`, and
+   facts to its parameter list, `src/features/secret.ts:2094`'s `paramNames[1]`, and
    on a dispatcher parameter `i + 1` is the member's `i` (§2.3); until that
    reader is taught the offset, and the parallel roles' grain and capture
    walks are read against a dispatcher body, stage 2 refuses a
@@ -1325,9 +1325,9 @@ construct" and `CLAUDE.md`'s definition of done:
 | --- | --- |
 | 1. Rule, lowering and TypeScript reading | §2 and §2.3; the expected `.ll` is §12.2's `@call`, renumbered from tag `1`, checked with `llvm-as` and `opt -passes=verify`; TypeScript reading **A**, identical (§5.1), so no `--emit-ts` translation or `tests/emit-ts/` fixture is required by the item; one is added all the same for `===` (§5.1) |
 | 2. Parser and validator | no new syntax: a function type and a bare name already parse; the validator keeps `Function` refused |
-| 3. Types | a function type outside a parameter: `llvmType` `i32`, `alignOf` 4, `assignable` by signature, the annotation resolver (`src/annotations.ts:224`); `src/interop-abi.ts`'s `cType` and `tsKeyword`, `src/interop-wasm.ts`'s `wasmType` and bridging decision, and `src/interop-napi.ts`'s readers and boxers each **refuse** it with `reject_fnref_ffi`'s code rather than leave it unmapped, since a type with no N-API row silently drops the function from the addon (§5.2); `src/debug.ts` the enumeration type (§5.3) |
+| 3. Types | a function type outside a parameter: `llvmType` `i32`, `alignOf` 4, `assignable` by signature, the annotation resolver (`src/checker/annotations.ts:224`); `src/interop/interop-abi.ts`'s `cType` and `tsKeyword`, `src/interop/interop-wasm.ts`'s `wasmType` and bridging decision, and `src/interop/interop-napi.ts`'s readers and boxers each **refuse** it with `reject_fnref_ffi`'s code rather than leave it unmapped, since a type with no N-API row silently drops the function from the addon (§5.2); `src/emit/debug.ts` the enumeration type (§5.3) |
 | 4. Checker | pass-1 signature sets; the post-pass-2 per-place sets; the generated dispatchers and their `nodeCallees` record (§2.4); value-position names; reference calls; the §2.2 refusals and §2.1's zero-fill refusals (`new Array<S>(n)`, module storage); the `hostVisible` refusal (§5.2) |
-| 5. Diagnostics | new NL codes in `src/codes.ts` for each §2.2 wording, the zero-fill refusals, `reject_fnref_ffi` and the escape-join refusal, each with a `tests/wordings/` program; the `performance`-class warning for a set past eight members; NL2336 and NL2334 reworded with their wordings programs, NL2337 retired |
+| 5. Diagnostics | new NL codes in `src/base/codes.ts` for each §2.2 wording, the zero-fill refusals, `reject_fnref_ffi` and the escape-join refusal, each with a `tests/wordings/` program; the `performance`-class warning for a set past eight members; NL2336 and NL2334 reworded with their wordings programs, NL2337 retired |
 | 6. Emitter | the generated dispatcher written as `$ref.S.p`, and the call lowering; named blocks (`sw.case.N`, `sw.default`) |
 | 7. Runtime | none: no C symbol, so no `RuntimeTable` row and no budget move |
 | 8. Attributes | none expected: the dispatcher is a checker-generated function, ordinary to the fact collector, and its facts are the join of its place's set. `fnref_escape_join` pins §4.2's A and B facts; `fnref_place_set` pins C's |
@@ -1383,8 +1383,8 @@ construct" and `CLAUDE.md`'s definition of done:
 - **Generic zero-fill where `T` is a function type.** `std/threads.ts:218`
   (`new Array<T>(blocks)`) zero-fills a generic array; instantiated at a
   function type, it is §2.1's refused zero-fill inside `std/`
-  (`std/sort.ts`'s scratch array is already exempt, `src/arrays.ts:794`
-  `isSortScratch`), where the user cannot fix it. `src/parallel.ts:925`
+  (`std/sort.ts`'s scratch array is already exempt, `src/checker/arrays.ts:794`
+  `isSortScratch`), where the user cannot fix it. `src/features/parallel.ts:925`
   already moves such a refusal (NL2520) from `std/threads.ts` to the user's
   call; stage 1 does the same for a reference `T`, or admits the `| null`
   instantiation instead.

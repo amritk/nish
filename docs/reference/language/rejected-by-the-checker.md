@@ -4,7 +4,7 @@
 
 Everything the validator lets through but the checker cannot compile. The
 messages are exact for the cases cited; other entries quote the checker
-(`src/checker.ts` and the modules beside it) and `src/types.ts`.
+(`src/checker/checker.ts` and the modules beside it) and `src/checker/types.ts`.
 
 - **top-level statement other than
   function/class/interface/const/type/enum/import, outside an entry without

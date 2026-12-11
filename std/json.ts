@@ -228,7 +228,7 @@ const jsonClosingQuote = (text: string, start: i32): i32 => {
 /**
  * Where the `count` bytes from `at` end, `at + count`, when they end by
  * `length`; `-1` when any of the three is negative or they run past it. Written
- * as differences, each of which `src/bounds.ts` proves, so the end needs no
+ * as differences, each of which `src/analysis/bounds.ts` proves, so the end needs no
  * overflow check and no cast through `u32`. A `-1` means only a span that
  * runs past `length` (a full writer); no sum of in-range values wraps to it.
  */
@@ -434,7 +434,7 @@ const jsonHex4 = (text: string, at: i32, end: i32): i32 => {
  * A surrogate pair is **not** recombined: each half becomes its own three-byte
  * sequence, which is what `😀` reads as here. Nothing this module
  * exists to read produces one — `JSON.stringify`, and `jsonQuote` in
- * `src/strings.ts` which matches it byte for byte, escape only the seven short
+ * `src/base/strings.ts` which matches it byte for byte, escape only the seven short
  * forms and `\u00xx` below `0x20`, and pass every other byte through as itself —
  * so the alternative would be code with no caller to keep it honest.
  */
@@ -1276,7 +1276,7 @@ export class JsonWriter {
    * in as one copy; any other way, `key(name)` runs, so the bytes and
    * `failed` are always the ones `key(name)` leaves.
    *
-   * @internal Called by the code `jsonEncode` writes for a class (src/emit-json.ts).
+   * @internal Called by the code `jsonEncode` writes for a class (src/emit/emit-json.ts).
    * @param name - the key, unquoted.
    * @param quoted - `name` quoted and escaped as `key` escapes it, then a colon.
    */
@@ -1793,7 +1793,7 @@ const jsonWriterPutText = (w: JsonWriter, text: string): boolean => {
 /**
  * `s` as a JSON string at the cursor: the quotes, the seven short escapes,
  * `\u00xx` for the other bytes below `0x20`, and every other byte as itself.
- * That is `jsonQuote`'s rule in `src/strings.ts`, and `JSON.stringify`'s on a
+ * That is `jsonQuote`'s rule in `src/base/strings.ts`, and `JSON.stringify`'s on a
  * string that is ASCII. A byte at or above `0x80` is copied, so UTF-8 comes
  * out as the UTF-8 `JSON.stringify` makes once it is encoded, and a byte that
  * is not UTF-8 at all comes out raw (the module header says why).
@@ -2030,7 +2030,7 @@ const jsonWriterDigitsEnd = (w: JsonWriter, end: i32): boolean => {
  * The digits `${v}` spells for a finite `v`, in `buf` from `at`: the new end,
  * or -1, with nothing written, when `at` is negative or they do not fit —
  * `jsonWriterPutText`'s rule. Natively the compiler replaces the one call to
- * it with the runtime's `nish_json_put_f64` (`src/kernels.ts`), which formats
+ * it with the runtime's `nish_json_put_f64` (`src/analysis/kernels.ts`), which formats
  * into the stack and copies, so no string is built at all; that is why the
  * walk takes the array and the cursor rather than the writer.
  *
@@ -2065,7 +2065,7 @@ const jsonPutF64Walk = (buf: u8[], at: i32, v: f64): i32 => {
  * `dst.length`, when the bytes from `at` may have been written. The caller
  * has checked `0 <= from <= to <= src.length`. Natively the compiler
  * replaces the one call to it with the runtime's `nish_json_put_string`
- * (`src/kernels.ts`), which copies sixteen bytes a block; as written, which
+ * (`src/analysis/kernels.ts`), which copies sixteen bytes a block; as written, which
  * is what Node and `--emit-ts` run, it is `jsonWriterPutBytes`'s loop.
  */
 const jsonPutStringWalk = (dst: u8[], at: i32, src: readonly u8[], from: i32, to: i32): i32 => {

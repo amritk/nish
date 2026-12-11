@@ -9,7 +9,7 @@ normative in [LANGUAGE.md](LANGUAGE.md)
 [Array literals](LANGUAGE.md#array-literals),
 [Arrays and strings as receivers](LANGUAGE.md#arrays-and-strings-as-receivers)),
 and the IR is in [IR_COOKBOOK.md](IR_COOKBOOK.md). The code is
-`src/arrays.ts` (checking) and `src/emit-arrays.ts` (lowering); the goldens
+`src/checker/arrays.ts` (checking) and `src/emit/emit-arrays.ts` (lowering); the goldens
 are `tests/cases/arr_*.ts`.
 
 ## Layout (ABI)
@@ -99,7 +99,7 @@ the check folds and the same vector body appears. Both facts are asserted.
 The follow-up this pointed at was a range check hoisted before a counted loop
 (Rust's `assert!(n <= a.len())`), so that checked code vectorises without
 inlining. What was built instead is the checker's flow-sensitive proof that
-removes a check outright (WP15 §2, `src/bounds.ts`,
+removes a check outright (WP15 §2, `src/analysis/bounds.ts`,
 `tests/cases/arr_bounds_proven`); [wp9-optimisation.md](wp9-optimisation.md)
 records the case that motivated it.
 

@@ -124,7 +124,7 @@ The issue asks for routing "decided at compile time where possible". Today
 nothing can be. Module constants fold only scalars and strings, and an array
 constant is refused (`tests/cases/reject_const_array`). There is no comptime
 evaluation. The only precedent for a checker reading a literal table is
-`static readonly json` in `src/json-typed.ts`. So the table is built at
+`static readonly json` in `src/features/json-typed.ts`. So the table is built at
 start-up, and every refusal is a code a program checks before it serves.
 
 A later stage could add a `static readonly routes = [...]` literal that the

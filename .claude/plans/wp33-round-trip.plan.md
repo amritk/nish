@@ -50,7 +50,7 @@ stages:
     issue: 930
     todos:
       - id: nl4014-narrow
-        content: Narrow changedText in src/emit-ts-edits.ts and the record check in src/emit-ts-records.ts to the element types that can reach the body — see WP33 — NL4014 stops refusing uncalled generics
+        content: Narrow changedText in src/emit-ts/emit-ts-edits.ts and the record check in src/emit-ts/emit-ts-records.ts to the element types that can reach the body — see WP33 — NL4014 stops refusing uncalled generics
         status: pending
       - id: nl4014-fixtures
         content: Revisit tests/emit-ts/refused/uncalled-zero.ts, uncalled-copy.ts, uncalled-ctor-zero.ts, uncalled-field-zero.ts and uncalled-wide-zero.ts — see WP33 — NL4014 stops refusing uncalled generics
@@ -76,4 +76,4 @@ Likely files: `src/emit-ts-*.ts`, `tests/differential/emit-ts-known.txt`.
 
 ## WP33 — NL4014 stops refusing uncalled generics whose zero or copy every instance writes alike
 #930: NL4014 refuses an uncalled generic whose body zero-fills `new Array<T>(n)` or copies an element into a slot in a program keeping records inline, because the untyped walk knows nothing about `T`. It over-refuses where every type `T` could take gives the same TypeScript. Fixes the issue names: type uncalled generic bodies in the checker (which also removes the NL8012 stubs), or narrow the choice to the element types that can reach the body. Remember the rule that an untyped emit-ts walk knows nothing: use `walk.typeAt` and `walk.missType()`.
-Likely files: `src/emit-ts-edits.ts` (`changedText`), `src/emit-ts-records.ts`, `tests/emit-ts/refused/`.
+Likely files: `src/emit-ts/emit-ts-edits.ts` (`changedText`), `src/emit-ts/emit-ts-records.ts`, `tests/emit-ts/refused/`.

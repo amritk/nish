@@ -76,7 +76,7 @@ Only the design landed, as a docs-only proposal ([design note](../../docs/wp59-w
 
 ## WP59 S1 — a second memory added after wasm-ld and exported as memory, behind a build flag
 Spec: [§3](../../docs/wp59-wasm-arena-memory.md#3-the-decision-this-note-proposes). Adds `scripts/wasm-memories.mjs`, the link step behind `NISH_WASM_MEMORIES=2` (off by default, objects built with `-O` and linked with none), `nish_memory_bytes()` for tests that read `memory.buffer.byteLength`, and the copy, fill and grow functions over memory 1. Before building, check whether a forged trace descriptor reaches outside the arena ([§10](../../docs/wp59-wasm-arena-memory.md#10-open-questions), question 1).
-Likely files: `scripts/wasm-memories.mjs`, `runtime/runtime-wasm.c`, `src/c-symbols.ts`, `tests/run.js`.
+Likely files: `scripts/wasm-memories.mjs`, `runtime/runtime-wasm.c`, `src/modules/c-symbols.ts`, `tests/run.js`.
 
 ## WP59 S2 — every crossing goes through the exchange area
 Spec: [§5](../../docs/wp59-wasm-arena-memory.md#5-how-values-cross-and-what-each-copy-costs). Array and string arguments and results, host-import strings and windows, panic text and the storage mirror. The storage design is an owner decision in [§8](../../docs/wp59-wasm-arena-memory.md#8-decisions-for-the-owner); implement the option it picks.

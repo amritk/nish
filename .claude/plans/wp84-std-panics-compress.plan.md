@@ -40,7 +40,7 @@ stages:
         status: pending
   - id: s3-checked-sums
     title: WP84 S3 — deflate, checked sums instead of wrapping ones
-    goal: Every u32-cast wrapping sum, assumed-maximum mask and silent loop cap in deflate.ts is gone; each is a sum src/bounds.ts proves or a negative error code, and no instruction count rises.
+    goal: Every u32-cast wrapping sum, assumed-maximum mask and silent loop cap in deflate.ts is gone; each is a sum src/analysis/bounds.ts proves or a negative error code, and no instruction count rises.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js compress && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js
     issue: 2285
     todos:
@@ -51,7 +51,7 @@ stages:
         content: Add a tests/run.js std-panics check that fails on any u32-cast wrapping sum in std/compress/*.ts, multi-line and any spacing included, with a listed reason for each kept genuine unsigned operation and a self-test that feeds it a missed site — see WP84 S3
         status: pending
       - id: s3-fix
-        content: Replace every wrapping sum, mask and loop cap in std/compress/deflate.ts with an i32 sum src/bounds.ts proves (only where it cannot overflow) or a negative DEFLATE_ERR code where input can reach it, adding no panic site and raising no bench/instructions.json count — see WP84 S3
+        content: Replace every wrapping sum, mask and loop cap in std/compress/deflate.ts with an i32 sum src/analysis/bounds.ts proves (only where it cannot overflow) or a negative DEFLATE_ERR code where input can reach it, adding no panic site and raising no bench/instructions.json count — see WP84 S3
         status: pending
       - id: s3-tests
         content: Add a tests/run.js compress check per new error path, a corrupt, truncated or oversized input that reached a former wrap answering its code, and repeat the 16,304-stream corrupt and truncated sweep of gzip, zlib and raw inflate with its result in the PR body — see WP84 S3
@@ -117,7 +117,7 @@ Examples unblocked: none named.
 
 ## Rules every stage of this package follows
 
-1. **The panic order is WP80's rule 1** ([wp80-std-panics-examples.plan.md](wp80-std-panics-examples.plan.md)): a compile error where the compiler can know (types, a caller contract, a total call), then a `Result`, and no `misuse` and no `kept` panic. A slice, index, overflow or array-length site is a proof first, and a prover gap stays counted. A wrap is spelled, never cast (`CLAUDE.md`). The compiler work is WP96 (#2499): comparisons against a constant are S1 (#2500), a fault check on a literal config is S2 (#2501). A `u32`-cast wrapping sum (`toI32(toU32(a) + toU32(b))`), or a mask or loop cap no wider than a maximum an invariant assumes (`per[l] & 511`, `depth < 288`), is a made-up-value guard, not a proof: when the invariant breaks it answers a wrong value instead of failing, and the site leaves the panic count without the compiler proving anything. Use a bound `src/bounds.ts` proves only where the sum really cannot overflow; where it can, return a Result (owner's decision on #2219). A wrap that is the intended answer is spelled `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`, never cast through `u32`.
+1. **The panic order is WP80's rule 1** ([wp80-std-panics-examples.plan.md](wp80-std-panics-examples.plan.md)): a compile error where the compiler can know (types, a caller contract, a total call), then a `Result`, and no `misuse` and no `kept` panic. A slice, index, overflow or array-length site is a proof first, and a prover gap stays counted. A wrap is spelled, never cast (`CLAUDE.md`). The compiler work is WP96 (#2499): comparisons against a constant are S1 (#2500), a fault check on a literal config is S2 (#2501). A `u32`-cast wrapping sum (`toI32(toU32(a) + toU32(b))`), or a mask or loop cap no wider than a maximum an invariant assumes (`per[l] & 511`, `depth < 288`), is a made-up-value guard, not a proof: when the invariant breaks it answers a wrong value instead of failing, and the site leaves the panic count without the compiler proving anything. Use a bound `src/analysis/bounds.ts` proves only where the sum really cannot overflow; where it can, return a Result (owner's decision on #2219). A wrap that is the intended answer is spelled `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`, never cast through `u32`.
 2. Each PR lowers `tests/std-panics.json` to the new exact counts (`node tests/run.js std-panics` fails on a fall that is not written back).
 3. Drop every opt-out the PR makes unneeded: the example's header comment, its `// smoke: args --allow-panics`, the guide markers and their sentences. The stale opt-out check (`node tests/run.js performance`) fails otherwise.
 4. Regenerate every pinned `std/<file>.ts:LINE:COL` (`tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/reference/diagnostics/`; grep `std/<file>.ts:[0-9]`), the checked goldens (`node tests/self/goldens.js --update`) and the reference (`node scripts/gen-reference.mjs`).
@@ -157,7 +157,7 @@ Explicit panics to fix, not kept (their reasons were internal invariants or unre
 
 ## WP84 S3 — deflate, checked sums instead of wrapping ones
 
-Every u32-cast wrapping sum, assumed-maximum mask and silent loop cap in deflate.ts is gone; each is a sum `src/bounds.ts` proves or a negative error code, and no instruction count rises.
+Every u32-cast wrapping sum, assumed-maximum mask and silent loop cap in deflate.ts is gone; each is a sum `src/analysis/bounds.ts` proves or a negative error code, and no instruction count rises.
 
 **Why.** The owner's decision on #2219 ([comment](https://github.com/amritk/nish/issues/2219#issuecomment-7149155077)) is "Require checked bounds", with "result is much better": where a sum cannot be proven in range, return a Result rather than force a prover-bounded rewrite. S2 (#2217, 659dca57) cleared deflate.ts's overflow sites largely by casting through `u32`, which wraps, so those sites left the panic count without a proof. Rule 1 now names that idiom a made-up-value guard.
 
@@ -178,7 +178,7 @@ The 31 uses from before S2 are genuine unsigned operations (little-endian loads 
 1. **Inventory** every `toU32` use, mask and loop cap at the stage's base: its function, its kind, and whether corrupt, truncated or oversized input reaches it (an `Inflater` path does, and so does a `Deflater` length or window sum that grows with the input; a Huffman-tree sum over the encoder's own counts is bounded by the 288-leaf alphabet). The table goes in the PR body.
 2. **The check first.** A `tests/run.js` std-panics check, "std/compress has no u32-cast wrapping sum", scans `std/compress/*.ts` for a `toU32(...)` operand of `+`, `-` or `*` whose result goes back through `toI32`, tolerant of line breaks and spacing. It keeps a list of the genuine unsigned operations, each with its reason (a hash multiply that is meant to wrap, say), and fails on anything else. A self-test feeds it a multi-line missed site and asserts that it fails. Masks and loop caps cannot be matched mechanically. Each one is a row in the inventory table, and the PR body says which line replaced it.
 3. **Replace** each site with one of:
-   - **A proven `i32` sum,** only where the sum really cannot overflow, and with the bound `src/bounds.ts` reads from a guard or a range the code already has (a window length checked at entry, a code length at most 15, a bit count at most 63). `Deflater.bitCount` goes back to `i32` with its range proven.
+   - **A proven `i32` sum,** only where the sum really cannot overflow, and with the bound `src/analysis/bounds.ts` reads from a guard or a range the code already has (a window length checked at entry, a code length at most 15, a bit count at most 63). `Deflater.bitCount` goes back to `i32` with its range proven.
    - **An error result** wherever input can reach it. deflate.ts's Result is its negative `DEFLATE_ERR_*` code, which every decoder and `Deflater.compress` already answer; zlib and gzip pass it on. An existing code is used where one fits (`DEFLATE_ERR_HUFFMAN` for an impossible tree, `DEFLATE_ERR_OUTPUT_LIMIT` or `DEFLATE_NO_ROOM` for an oversized length). A new code gets a doc comment, its guide row and the reference regeneration.
    - **An `Inflater` or `Deflater` loop cap or mask** (`depth < 288`, `& 511`) becomes a proof that the bound holds, or a check that answers the error code when it would not. It never becomes a silent stop or truncation.
 

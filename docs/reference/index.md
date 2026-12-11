@@ -175,7 +175,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/gfx`](gfx.md) | The game loop: a game is three hooks and its settings, and `runApp` runs them in a window until it closes. |
-| [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/module-twins.ts`). |
+| [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/modules/module-twins.ts`). |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |

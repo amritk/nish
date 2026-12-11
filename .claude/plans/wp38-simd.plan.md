@@ -34,7 +34,7 @@ stages:
         content: Compare the asm of the sign-float kernel with the C twin's to find the extra branch, NaN or -0 fix-up or lost select — see WP38 S12 — Math.sign on floats
         status: pending
       - id: s12-lowering
-        content: Change the Math.sign float lowering in src/emit-builtins.ts, keeping -0, NaN and +0 exact against Node — see WP38 S12 — Math.sign on floats
+        content: Change the Math.sign float lowering in src/emit/emit-builtins.ts, keeping -0, NaN and +0 exact against Node — see WP38 S12 — Math.sign on floats
         status: pending
       - id: s12-measure
         content: Measure the kernel interleaved with an A/A noise band and put the figures in the commit's Measured trailer — see WP38 S12 — Math.sign on floats
@@ -116,13 +116,13 @@ stages:
         content: Only on the bar — add --strict-float to src/compile.ts, implied by --deterministic, with its cache key, capability report entry, docs and help — see WP38 S16 — fast-math by default
         status: pending
       - id: s16-emit
-        content: Only on the bar — emit the chosen flags in src/emit-ops.ts, src/simd.ts (float ops and sum) and the float builtins, and drop them under --strict-float — see WP38 S16 — fast-math by default
+        content: Only on the bar — emit the chosen flags in src/emit/emit-ops.ts, src/features/simd.ts (float ops and sum) and the float builtins, and drop them under --strict-float — see WP38 S16 — fast-math by default
         status: pending
       - id: s16-fallout
         content: Only on the bar — regenerate the goldens, the cookbook and the reference, add the nish-cmp DECLARED entries, move the differential harness to --strict-float, and confirm the bootstrap compiler's output is unchanged — see WP38 S16 — fast-math by default
         status: pending
       - id: s16-docs
-        content: Only on the bar — rewrite the no-fast-math rules in docs/LANGUAGE.md, docs/guide, bench/README.md, docs/wp9-optimisation.md and src/simd.ts — see WP38 S16 — fast-math by default
+        content: Only on the bar — rewrite the no-fast-math rules in docs/LANGUAGE.md, docs/guide, bench/README.md, docs/wp9-optimisation.md and src/features/simd.ts — see WP38 S16 — fast-math by default
         status: pending
   - id: s17-reduction-recipe
     title: WP38 S17 — the measured chunked-loop and several-accumulator recipe
@@ -159,8 +159,8 @@ Likely files: `std/compress/checksum.ts`, `tests/nish-cmp.js`.
 Is the shared std module moving acceptable, given wp33 section 1 rule 6 and the CRC-32 precedent? Options: (a) accept, as for CRC-32 (the cost is one declared nish-cmp entry); (b) keep `checksum.ll` byte for byte by putting the seam outside the shared module (needs a new split). Second question: should a CI shard log with a sysroot confirm the wasi row on main, or is the worker's local pass enough? No recommendation is in the issue; (a) follows the precedent.
 
 ## WP38 S12 — Math.sign on floats at or below the C twin on bench/math sign-float
-#1043: at the default x86-64 target Nish's sign-float min is 347 to 352 ms against C's 334, about 4 to 5 percent behind and outside the roughly 1 ms band on the min; main's two byte-identical builds measure 348, so #960 did not introduce it. The suspect is the `Math.sign` float lowering in `src/emit-builtins.ts`. The bar from #943 is at or below the fastest same-baseline twin on every `bench/math` kernel.
-Likely files: `src/emit-builtins.ts`, `bench/math.ts`.
+#1043: at the default x86-64 target Nish's sign-float min is 347 to 352 ms against C's 334, about 4 to 5 percent behind and outside the roughly 1 ms band on the min; main's two byte-identical builds measure 348, so #960 did not introduce it. The suspect is the `Math.sign` float lowering in `src/emit/emit-builtins.ts`. The bar from #943 is at or below the fastest same-baseline twin on every `bench/math` kernel.
+Likely files: `src/emit/emit-builtins.ts`, `bench/math.ts`.
 
 ## WP38 S13 — the SSE4.1 rounding acceptance gaps, benches and edge tests
 #1044, from #960's acceptance pass (#949): criteria 5 and 7 are partial and the code has no known defect. atan2, tan, hypot, min and max were never benchmarked on #960's head; sign-float's median is 377 against main A's 355, outside main's own A/A spread of 16 ms (the mins agree, 347 against 348); round's C and Rust twin figures come from the earlier race and no Go figure is given. No whole-suite run was posted. Test gaps: nothing checks that the libm path ran under `NISH_SIMD=scalar` or that the default run took `roundsd`; floor, ceil and trunc lack the edges listed in the issue; `math_rounding` exports `test()`, not `main`, so no Node differential runs. The "Done when" boxes in the issue: kernels measured and table posted, whole-suite bench posted, and optionally the edges and path check.
@@ -212,10 +212,10 @@ Q12 in section 8 records these with the stage's figures. If the bar misses, they
 
 **Ship, only on the bar and Q12.**
 - Add `--strict-float` to [src/compile.ts](../../src/compile.ts), implied by `--deterministic`, keyed in the caches and `nish run`, recorded in the capability report, with its `docs/LANGUAGE.md` rule, CLI guide page and regenerated break-web help.
-- Emit the chosen flags from `floatOpcode` and its callers in [src/emit-ops.ts](../../src/emit-ops.ts), the float ops and `sum` in [src/simd.ts](../../src/simd.ts), and the float builtins. Omit them under `--strict-float`.
+- Emit the chosen flags from `floatOpcode` and its callers in [src/emit/emit-ops.ts](../../src/emit/emit-ops.ts), the float ops and `sum` in [src/features/simd.ts](../../src/features/simd.ts), and the float builtins. Omit them under `--strict-float`.
 - Keep `-ffp-contract=off` on the C runtime: its float code is exact or integer-only, and nothing has measured a gain there.
 - Pinned outputs move with it. Regenerate the goldens and the cookbook; add `nish-cmp` `DECLARED` entries for every corpus program whose IR moves; check that `tests/self/goldens` and CI's `bootstrap` job show the self-built compiler's output unchanged.
-- Rewrite every rule that says "no fast-math flags": the simd operation table and `--deterministic` in `docs/LANGUAGE.md`, the guide's float and CLI pages, the twin rule in [bench/README.md](../../bench/README.md) (C gets a column with the same flags, so the race stays fair), [docs/wp9-optimisation.md](../../docs/wp9-optimisation.md) and the comment at `src/simd.ts:282`.
+- Rewrite every rule that says "no fast-math flags": the simd operation table and `--deterministic` in `docs/LANGUAGE.md`, the guide's float and CLI pages, the twin rule in [bench/README.md](../../bench/README.md) (C gets a column with the same flags, so the race stays fair), [docs/wp9-optimisation.md](../../docs/wp9-optimisation.md) and the comment at `src/features/simd.ts:282`.
 
 ## WP38 S17 — the measured chunked-loop and several-accumulator recipe
 The survey's practical answer to fragile autovectorisation is to loop over fixed-size chunks and read the assembly. In Nish, two things block vectorisation: the extra exits that the overflow and bounds checks add (wp38 section 2.2), and IEEE order on a float accumulator. wp38 already measured the accumulator effect in C, 1.9x from a second accumulator and 2.3x from four (section 3), but no Nish user is told. After S16, the float half of the recipe matters only under `--strict-float`; the chunked-loop half matters everywhere.

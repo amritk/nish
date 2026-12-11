@@ -15,10 +15,10 @@ stages:
         content: Write the enum-ordinal rule in docs/LANGUAGE.md under Enums (ordinal over distinct values, ranged result, count as a constant, generic use) — see WP100 S1
         status: pending
       - id: s1-checker
-        content: Register the two builtins in src/builtins.ts and type them in the checker, refusing a non-enum argument with a new NL code from src/codes.ts, and add their src/capabilities.ts rows — see WP100 S1
+        content: Register the two builtins in src/checker/builtins.ts and type them in the checker, refusing a non-enum argument with a new NL code from src/base/codes.ts, and add their src/analysis/capabilities.ts rows — see WP100 S1
         status: pending
       - id: s1-emit
-        content: Lower the ordinal in src/emit-builtins.ts to the value itself for a dense 0..n-1 enum and to a switch otherwise and the count to a constant, add the runtime/nish.mjs and --emit-ts lowerings, and check that the ranged result discharges a table index with no src/bounds.ts change — see WP100 S1
+        content: Lower the ordinal in src/emit/emit-builtins.ts to the value itself for a dense 0..n-1 enum and to a switch otherwise and the count to a constant, add the runtime/nish.mjs and --emit-ts lowerings, and check that the ranged result discharges a table index with no src/analysis/bounds.ts change — see WP100 S1
         status: pending
       - id: s1-tests
         content: Add tests/cases/enum_ordinal goldens (dense, sparse, string, generic, indexed), their negatives, a tests/link negative for the new code, the unfrozen.txt and emit-ts-known.txt lines and the nish-cmp DECLARED entries — see WP100 S1
@@ -34,7 +34,7 @@ stages:
     issue: 2949
     todos:
       - id: s2-prototype
-        content: Prototype the step lookup under --emit-panics and settle whether the prover discharges the matrix index or needs teaching in src/bounds.ts — see WP100 S2
+        content: Prototype the step lookup under --emit-panics and settle whether the prover discharges the matrix index or needs teaching in src/analysis/bounds.ts — see WP100 S2
         status: pending
       - id: s2-build
         content: Add std/fsm.ts with FsmRule, FsmBuildError, Machine and fsmBuild (matrix fill, dense effect numbering, duplicate check, BFS reachability, opt-out) — see WP100 S2
@@ -43,7 +43,7 @@ stages:
         content: Add Machine.step, next, effect, can and validEventsMask — see WP100 S2
         status: pending
       - id: s2-register
-        content: Register fsm in src/std-modules.ts, add its std/README.md row and its docs/guide/using-nish/standard-library.md section, regenerate docs/reference and tests/self/goldens/checked, and confirm std-panics passes with no std/fsm entry — see WP100 S2
+        content: Register fsm in src/modules/std-modules.ts, add its std/README.md row and its docs/guide/using-nish/standard-library.md section, regenerate docs/reference and tests/self/goldens/checked, and confirm std-panics passes with no std/fsm entry — see WP100 S2
         status: pending
       - id: s2-tests
         content: Add tests/link/std_fsm plus one case per FsmBuildError and FsmStepError variant, each with its _f64 twin, and a tests/run.js check named "std_fsm ..." that step's IR calls no allocator — see WP100 S2
@@ -164,12 +164,12 @@ std/fsm needs one thing the language refuses today: turning an enum value into a
 - `enumOrdinal(k)` takes a value of any enum `K`. It answers its 0-based index among `K`'s distinct values in declaration order, typed `integer<0, N-1>`, where `N` is that count. Two members of one value are one type ([Enums](../../docs/LANGUAGE.md#enums)), so they share an ordinal. A string enum's ordinal is the one it is already represented by.
 - `enumCount(k)` takes a value of any enum `K` and answers `N` as an `i32` constant. It takes a value because there are no explicit type arguments at call sites; the argument is not evaluated for anything but its type.
 - Inside a generic body, both work on a type parameter. An instantiation's body is checked with `T` bound to its concrete type ([Generic functions](../../docs/LANGUAGE.md#generic-functions)), so an instantiation whose `T` is not an enum is refused there, under the new code.
-- An argument that is not an enum is refused under a new NL code: the next free number in the checker's band in [`src/codes.ts`](../../src/codes.ts).
+- An argument that is not an enum is refused under a new NL code: the next free number in the checker's band in [`src/base/codes.ts`](../../src/base/codes.ts).
 
 **Builtin wiring** ([`.claude/selfhost.md` → "Adding a builtin"](../selfhost.md)):
-- `isBuiltinFunction` and the checker rule in [`src/builtins.ts`](../../src/builtins.ts);
-- the lowering in [`src/emit-builtins.ts`](../../src/emit-builtins.ts);
-- a [`src/capabilities.ts`](../../src/capabilities.ts) row each, which `node tests/capabilities.js` audits;
+- `isBuiltinFunction` and the checker rule in [`src/checker/builtins.ts`](../../src/checker/builtins.ts);
+- the lowering in [`src/emit/emit-builtins.ts`](../../src/emit/emit-builtins.ts);
+- a [`src/analysis/capabilities.ts`](../../src/analysis/capabilities.ts) row each, which `node tests/capabilities.js` audits;
 - the `runtime/nish.mjs` side;
 - an `--emit-ts` lowering, which must cover sparse and string enums, and the `tests/differential/emit-ts-known.txt` lines, regenerated only under the Node that `.github/workflows/ci.yml` pins;
 - a `tests/differential/goldens/unfrozen.txt` line per new case;
@@ -177,7 +177,7 @@ std/fsm needs one thing the language refuses today: turning an enum value into a
 
 **Lowering.** For an enum whose values are exactly `0..N-1` in order, the ordinal is the value itself: no instructions. Otherwise it is a `switch` from value to index, and a member constant folds to its index. `enumCount` is always a constant.
 
-**The ranged result must discharge an index.** `table[enumOrdinal(s)]` into an array the prover knows is `N` long should need no check. The `s1-emit` todo checks this under `--emit-panics`. If the prover misses it, teaching [`src/bounds.ts`](../../src/bounds.ts) the fact joins this stage. The `enum_ordinal_indexed` case pins the answer.
+**The ranged result must discharge an index.** `table[enumOrdinal(s)]` into an array the prover knows is `N` long should need no check. The `s1-emit` todo checks this under `--emit-panics`. If the prover misses it, teaching [`src/analysis/bounds.ts`](../../src/analysis/bounds.ts) the fact joins this stage. The `enum_ordinal_indexed` case pins the answer.
 
 **Rolling freeze.** `src/` may not *use* these builtins until the next release. `std/` may, from this stage on, except `std/cli.ts` ([`.claude/selfhost.md`](../selfhost.md)).
 
@@ -243,7 +243,7 @@ Build allocates. Step never does.
 
 **step.** Compute the index from the two ordinals and load the cell. The sentinel is `Err(NoTransition)`; otherwise `Ok(cell)`. `next` and `effect` are a shift, a mask and one load from `stateAt` or `effectAt`.
 
-**The index proof.** Today's prover carries no `matrix.length == rows * cols` fact across method calls (no rule in [`src/bounds.ts`](../../src/bounds.ts) does). The first todo prototypes `step` under `--emit-panics` and settles one of two outcomes:
+**The index proof.** Today's prover carries no `matrix.length == rows * cols` fact across method calls (no rule in [`src/analysis/bounds.ts`](../../src/analysis/bounds.ts) does). The first todo prototypes `step` under `--emit-panics` and settles one of two outcomes:
 - **(a)** The ranged ordinals plus a constant-length allocation already discharge the index.
 - **(b)** The prover is taught the product fact for a `readonly` field whose length is fixed in the constructor, as #2303 did for `new Array` lengths. `FACT_PRODUCT` already exists for caller contracts.
 
@@ -252,7 +252,7 @@ An explicit guard with an unreachable error branch is not an option: no test cou
 **validEventsMask with more than 64 events** answers `0` and is documented as defined only for `eventCount <= 64`. It is total, not a panic.
 
 **Registration.**
-- Add `fsm` to `stdModuleNames` in [`src/std-modules.ts`](../../src/std-modules.ts).
+- Add `fsm` to `stdModuleNames` in [`src/modules/std-modules.ts`](../../src/modules/std-modules.ts).
 - Add a row in [`std/README.md`](../../std/README.md)'s module table.
 - Add no `tests/std-panics.json` entry. A module with no counted site is absent from that file, as std/base64 is, and `node tests/run.js std-panics` fails on its first site. The done-signal is that run passing with std/fsm absent.
 - Add a `nish/fsm` section in [`docs/guide/using-nish/standard-library.md`](../../docs/guide/using-nish/standard-library.md).

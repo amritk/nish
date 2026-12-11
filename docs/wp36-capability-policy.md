@@ -28,7 +28,7 @@ narrow the manifest**: denials union and allowlists intersect, so a build
 script cannot widen what the package says about itself.
 
 **What is judged is every function code outside the program can call**,
-exactly what `hostVisible` (`src/visibility.ts`) calls host-visible, so no
+exactly what `hostVisible` (`src/modules/visibility.ts`) calls host-visible, so no
 build mode lets a denied capability through: `main` alone in a closed build
 (`--link` or `nish run`, with no sidecar, `declare function` or wasm target);
 `main` and every exported function of every module in an open one; every
@@ -68,7 +68,7 @@ accepted one writes the IR it would without the policy.
 It is read from the root package only, the `package.json` nearest above the
 entry, where `noPanic` is read. An `allow` that is present but empty allows
 nothing; an absent one allows everything. Since #458 the `"nish"` field is
-read strictly (`manifestNish`, `manifestCapabilities` in `src/manifest.ts`):
+read strictly (`manifestNish`, `manifestCapabilities` in `src/modules/manifest.ts`):
 keys and entries decode as `JSON.parse` decodes them, so a policy behind an
 escape is honoured, and anything the reader cannot vouch for is refused where
 `package.json` writes it, because a typo that quietly widened a policy is the
@@ -99,7 +99,7 @@ no-panic scope, so NL2459 goes through the diagnostic sink and `--json` like
 every other: one error per refused capability, in source order, spanned at the
 first call of the witness chain of the first judged function that reaches it,
 and naming every hop as `--emit-capabilities` writes them (`witnessChain` in
-`src/capability-report.ts`, which both read). The chain is in the message
+`src/analysis/capability-report.ts`, which both read). The chain is in the message
 because a `--json` object is flat and its keys are a contract. A parenthesis
 names which part of the policy refuses it. The masks are computed on every
 compile anyway, so a policy costs only the walk over the refused bits.

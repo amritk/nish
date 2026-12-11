@@ -7,21 +7,21 @@ issue: 2499
 stages:
   - id: s1-constant-bounds
     title: WP96 S1 — caller contracts compare against a constant
-    goal: A contract run may test a parameter against a literal or an integer module const (p < C, p > C, p >= C, p <= C, p == C, p != C), and a caller proves each from constants, its own guards and the ranges src/bounds.ts already knows.
+    goal: A contract run may test a parameter against a literal or an integer module const (p < C, p > C, p >= C, p <= C, p == C, p != C), and a caller proves each from constants, its own guards and the ranges src/analysis/bounds.ts already knows.
     verification: node tests/run.js caller_contract passes with the new proven and unproven link cases; a module const passed to a p < 0 contract proves it; npm run check, npm run lint, npm run lint:dead and node docs/check-links.mjs pass; WASI_SYSROOT=/usr node tests/run.js wasi and node tests/run.js performance pass.
     issue: 2500
     todos:
       - id: s1-atoms
-        content: Add constant-bound atoms to atomOf in src/caller-contract.ts (a decimal literal, toI32 of one, or a folded integer module const), with their width in preconditionAtoms — see WP96 S1
+        content: Add constant-bound atoms to atomOf in src/analysis/caller-contract.ts (a decimal literal, toI32 of one, or a folded integer module const), with their width in preconditionAtoms — see WP96 S1
         status: pending
       - id: s1-prove
-        content: Prove each new atom in provesPrecondition (src/bounds.ts) from constantValue, convertedRange and the caller's leaving guards, and make impliesNonNegative read constantValue — see WP96 S1
+        content: Prove each new atom in provesPrecondition (src/analysis/bounds.ts) from constantValue, convertedRange and the caller's leaving guards, and make impliesNonNegative read constantValue — see WP96 S1
         status: pending
       - id: s1-tests
         content: Add tests/link caller_contract_const_proven, caller_contract_const_unproven, caller_contract_const_eq and caller_contract_const_module, and their .err goldens — see WP96 S1
         status: pending
       - id: s1-docs
-        content: List the new comparisons in docs/LANGUAGE.md's contract rule and the src/caller-contract.ts header, and regenerate docs/reference — see WP96 S1
+        content: List the new comparisons in docs/LANGUAGE.md's contract rule and the src/analysis/caller-contract.ts header, and regenerate docs/reference — see WP96 S1
         status: pending
   - id: s2-fault-eval
     title: WP96 S2 — a fault guard's check runs at compile time on a literal
@@ -30,13 +30,13 @@ stages:
     issue: 2501
     todos:
       - id: s2-evaluator
-        content: Write src/fault-eval.ts, an interpreter for the fault-pure subset over integer, boolean, string and object values, answering unknown on overflow, division by zero, a non-integer value or past its step and depth budget — see WP96 S2
+        content: Write src/analysis/fault-eval.ts, an interpreter for the fault-pure subset over integer, boolean, string and object values, answering unknown on overflow, division by zero, a non-integer value or past its step and depth budget — see WP96 S2
         status: pending
       - id: s2-string-reads
-        content: Admit length and charCodeAt on a string in isFaultPure and faultReadsOnly (src/fault-contract.ts), and let a free function forward a fault guard as a method does — see WP96 S2
+        content: Admit length and charCodeAt on a string in isFaultPure and faultReadsOnly (src/analysis/fault-contract.ts), and let a free function forward a fault guard as a method does — see WP96 S2
         status: pending
       - id: s2-literal-proof
-        content: Prove a PANIC_FAULT call in src/attributes.ts when its argument is a literal and the evaluator answers the empty string — see WP96 S2
+        content: Prove a PANIC_FAULT call in src/analysis/attributes.ts when its argument is a literal and the evaluator answers the empty string — see WP96 S2
         status: pending
       - id: s2-tests
         content: Add tests/link fault_contract_literal_proven, fault_contract_literal_fault, fault_contract_literal_object, fault_contract_literal_mutable, fault_contract_literal_budget and fault_contract_route_arity, and a tests/run.js check that runs each F natively and compares — see WP96 S2
@@ -51,7 +51,7 @@ stages:
     issue: 2502
     todos:
       - id: s3-emit
-        content: Mark a guard's own panic site obligation in siteJson (src/panics.ts) when its function holds a window, fault or caller contract — see WP96 S3
+        content: Mark a guard's own panic site obligation in siteJson (src/analysis/panics.ts) when its function holds a window, fault or caller contract — see WP96 S3
         status: pending
       - id: s3-ratchet
         content: Count obligation sites in a new obligations map in tests/std-panics.json, outside kept, toFix and modules, checked exactly like residual, and rewrite the file with --update-std-panics — see WP96 S3
@@ -66,13 +66,13 @@ stages:
     issue: 2503
     todos:
       - id: s4-contract-window
-        content: Refuse a contract or window call whose atom evaluates true on constant operands, in a new src/contract-violation.ts called where src/attributes.ts records PANIC_CONTRACT and PANIC_WINDOW — see WP96 S4
+        content: Refuse a contract or window call whose atom evaluates true on constant operands, in a new src/analysis/contract-violation.ts called where src/analysis/attributes.ts records PANIC_CONTRACT and PANIC_WINDOW — see WP96 S4
         status: pending
       - id: s4-fault
         content: Refuse a fault guard call whose evaluator answer is a non-empty string, quoting it — see WP96 S4
         status: pending
       - id: s4-codes
-        content: Register the two codes in src/codes.ts and add tests/link contract_violation_const, contract_violation_window, contract_violation_fault and contract_violation_allow_panics with expected.err — see WP96 S4
+        content: Register the two codes in src/base/codes.ts and add tests/link contract_violation_const, contract_violation_window, contract_violation_fault and contract_violation_allow_panics with expected.err — see WP96 S4
         status: pending
       - id: s4-corpus
         content: Run nish-cmp and the examples, add DECLARED entries for any program the error flips, and fix any std, src or examples call it refuses — see WP96 S4
@@ -90,12 +90,12 @@ The owner settled the std panic policy on 2026-11-29 (recorded on [#2128](https:
 
 | Today | Where | Missing for std |
 | --- | --- | --- |
-| A contract atom compares a parameter with `0`, a length, another parameter, or a product with a literal cap | `atomOf`, [`src/caller-contract.ts`](../../src/caller-contract.ts) | `level > 9`, `bits < 8`, `kind == 0`: a parameter against a constant |
-| A fault guard is proven only when the caller ran the same `F` just before the call | `faultProven`, [`src/fault-contract.ts`](../../src/fault-contract.ts) | `new Server({ maxHeaders: 0 })` or `route1("GET", "/users/:id/:x")`, checked where it is written |
+| A contract atom compares a parameter with `0`, a length, another parameter, or a product with a literal cap | `atomOf`, [`src/analysis/caller-contract.ts`](../../src/analysis/caller-contract.ts) | `level > 9`, `bits < 8`, `kind == 0`: a parameter against a constant |
+| A fault guard is proven only when the caller ran the same `F` just before the call | `faultProven`, [`src/analysis/fault-contract.ts`](../../src/analysis/fault-contract.ts) | `new Server({ maxHeaders: 0 })` or `route1("GET", "/users/:id/:x")`, checked where it is written |
 | `F` names only params, locals and literal module consts, and calls only conversions | `isFaultPure`, `faultReadsOnly` | a route pattern's `:` count needs `length` and `charCodeAt` |
-| No code runs a Nish function at compile time | [`src/constants.ts`](../../src/constants.ts) folds module constants only | an evaluator |
+| No code runs a Nish function at compile time | [`src/checker/constants.ts`](../../src/checker/constants.ts) folds module constants only | an evaluator |
 | A std contract's own `panic` is counted in `kept` | [`tests/std-panics.json`](../../tests/std-panics.json), `tests/run.js` std-panics section; LANGUAGE.md: "std's own counts … do not move" | a contract that moves a panic to its callers lowers std's count |
-| An always-on error for a known-bad constant exists only for a C array field index | `refuseCArrayConstant`, NL2818, [`src/expressions.ts`](../../src/expressions.ts) | `deflate(data, 12)` refused under `--allow-panics` too |
+| An always-on error for a known-bad constant exists only for a C array field index | `refuseCArrayConstant`, NL2818, [`src/checker/expressions.ts`](../../src/checker/expressions.ts) | `deflate(data, 12)` refused under `--allow-panics` too |
 
 ## Approach
 
@@ -117,9 +117,9 @@ What WP80 builds on each stage:
 
 ## WP96 S1 — caller contracts compare against a constant
 
-**Owns:** `src/caller-contract.ts`, the caller-contract branch of `src/bounds.ts` (`provesPrecondition`, `contractArg`, `impliesNonNegative`), `tests/link/caller_contract_const_*`, the `contract` rule in `docs/LANGUAGE.md`.
+**Owns:** `src/analysis/caller-contract.ts`, the caller-contract branch of `src/analysis/bounds.ts` (`provesPrecondition`, `contractArg`, `impliesNonNegative`), `tests/link/caller_contract_const_*`, the `contract` rule in `docs/LANGUAGE.md`.
 
-`atomOf` (src/caller-contract.ts:244) accepts a literal only as `0` on `<` and as the product cap through `productCap` (:172). Add atoms for a parameter `p` against a constant `C`, where `C` is a decimal literal up to `2147483647`, `toI32` of one, or a module `const` that `program.nodeConstants` folds to an integer:
+`atomOf` (src/analysis/caller-contract.ts:244) accepts a literal only as `0` on `<` and as the product cap through `productCap` (:172). Add atoms for a parameter `p` against a constant `C`, where `C` is a decimal literal up to `2147483647`, `toI32` of one, or a module `const` that `program.nodeConstants` folds to an integer:
 
 | Test in the callee | Caller must show |
 | --- | --- |
@@ -132,7 +132,7 @@ What WP80 builds on each stage:
 
 `ATOM_NEGATIVE` stays as the `C = 0` case of `p < C`, so existing contracts keep their atoms. Each new atom stores `C` in `preconditionAtoms`; raise `ATOM_WIDTH` if four entries cannot hold it.
 
-In `provesPrecondition` (src/bounds.ts:3613), prove a new atom when the argument's value is known (`constantValue`, :1725), when `convertedRange` bounds it, or when a guard before the call leaves on the opposite test (`if (level > 9) { return … }`). `impliesNonNegative` (:2467) does not read `constantValue` today, so a module const passed to a `p < 0` contract may go unproven. Fix that and pin it with `caller_contract_const_module`.
+In `provesPrecondition` (src/analysis/bounds.ts:3613), prove a new atom when the argument's value is known (`constantValue`, :1725), when `convertedRange` bounds it, or when a guard before the call leaves on the opposite test (`if (level > 9) { return … }`). `impliesNonNegative` (:2467) does not read `constantValue` today, so a module const passed to a `p < 0` contract may go unproven. Fix that and pin it with `caller_contract_const_module`.
 
 Tests, each with `main.ts` and `expected.err` where refused:
 
@@ -143,7 +143,7 @@ Tests, each with `main.ts` and `expected.err` where refused:
 
 ## WP96 S2 — a fault guard's check runs at compile time on a literal
 
-**Owns:** `src/fault-eval.ts` (new), `src/fault-contract.ts`, the `PANIC_FAULT` branch of `noteCall` in `src/attributes.ts` (~2281), `tests/link/fault_contract_literal_*`, `tests/link/fault_contract_route_arity`, the new differential check in `tests/run.js`, the `fault` rule in `docs/LANGUAGE.md`.
+**Owns:** `src/analysis/fault-eval.ts` (new), `src/analysis/fault-contract.ts`, the `PANIC_FAULT` branch of `noteCall` in `src/analysis/attributes.ts` (~2281), `tests/link/fault_contract_literal_*`, `tests/link/fault_contract_route_arity`, the new differential check in `tests/run.js`, the `fault` rule in `docs/LANGUAGE.md`.
 
 **The evaluator.** `evaluateFault(program, F, arg): string | null` returns `null` for unknown.
 
@@ -178,9 +178,9 @@ The `tests/run.js` differential check compiles each case's `F` with a `main` tha
 
 ## WP96 S3 — the std ratchet counts a contract's panic as the caller's
 
-**Owns:** `siteJson`/`panicsJson` in `src/panics.ts` (:1164), the std-panics section of `tests/run.js` (~7098–7430), `tests/std-panics.json`, `docs/LANGUAGE.md` → "Panics the standard library keeps" and the `contract` rule's sentence "std's own counts in `tests/std-panics.json` do not move".
+**Owns:** `siteJson`/`panicsJson` in `src/analysis/panics.ts` (:1164), the std-panics section of `tests/run.js` (~7098–7430), `tests/std-panics.json`, `docs/LANGUAGE.md` → "Panics the standard library keeps" and the `contract` rule's sentence "std's own counts in `tests/std-panics.json` do not move".
 
-`tests/run.js` compiles each std module as a root, so a std contract's own `panic` is never held (`holdCallerContracts`, src/panics.ts:507, needs every call proven) and counts in `kept`. Yet every unproven call to it already counts at the call, as a `contract`, `window` or `fault` site, and a no-panic caller must prove it (NL2457/NL2458). So counting the guard too counts the same panic twice.
+`tests/run.js` compiles each std module as a root, so a std contract's own `panic` is never held (`holdCallerContracts`, src/analysis/panics.ts:507, needs every call proven) and counts in `kept`. Yet every unproven call to it already counts at the call, as a `contract`, `window` or `fault` site, and a no-panic caller must prove it (NL2457/NL2458). So counting the guard too counts the same panic twice.
 
 - `--emit-panics` adds `"obligation": true` to a `panic` site in the leading check of a function that holds a window guard, a fault guard or a caller contract, when the site is not already proven.
 - The std-panics check counts obligation sites in a new `obligations` map (`module` → `function` → count), not in `modules`, `kept` or `toFix`. It is checked exactly as `residual` is (`residualMismatches`): an added or removed obligation fails until `--update-std-panics`, so a reviewer sees every new contract in the diff. Each needs no reason, because its shape is the reason.
@@ -193,7 +193,7 @@ The `tests/run.js` differential check compiles each case's `F` with a `main` tha
 
 ## WP96 S4 — a call that breaks a contract is an error
 
-**Owns:** `src/contract-violation.ts` (new), its calls from `noteCall` in `src/attributes.ts`, two codes in `src/codes.ts`, `tests/link/contract_violation_*`, `tests/nish-cmp.js` `DECLARED` entries, `docs/guide/language/errors.md`, the new rule in `docs/LANGUAGE.md`.
+**Owns:** `src/analysis/contract-violation.ts` (new), its calls from `noteCall` in `src/analysis/attributes.ts`, two codes in `src/base/codes.ts`, `tests/link/contract_violation_*`, `tests/nish-cmp.js` `DECLARED` entries, `docs/guide/language/errors.md`, the new rule in `docs/LANGUAGE.md`.
 
 **Depends on:** S1 (constant atoms) and S2 (the evaluator).
 

@@ -1,5 +1,5 @@
 // The driver for the Wave C support library (docs/wp14-selfhost.md §3): it
-// prints what `src/strings.ts`, `src/map.ts` and `src/paths.ts` compute for
+// prints what `src/base/strings.ts`, `src/base/map.ts` and `src/base/paths.ts` compute for
 // every case in `tests/self/cases.txt` plus the ranges generated below, and
 // `tests/self/support-oracle.js` prints the same thing from Node — from
 // its golden for the answers recorded from stage0, from `node:path` for
@@ -20,10 +20,10 @@ import {
   repeatString,
   splitByte,
   StringBuilder,
-} from "../../src/strings"
-import { entryOf, fingerprint, hashString, home, slotOf, StringMap, StringSet } from "../../src/map"
-import { nishExportTarget } from "../../src/manifest"
-import { parseBareSpecifier } from "../../src/packages"
+} from "../../src/base/strings"
+import { entryOf, fingerprint, hashString, home, slotOf, StringMap, StringSet } from "../../src/base/map"
+import { nishExportTarget } from "../../src/modules/manifest"
+import { parseBareSpecifier } from "../../src/modules/packages"
 import {
   basename,
   basenameWithout,
@@ -33,7 +33,7 @@ import {
   relativePath,
   resolveModule,
   resolvePath,
-} from "../../src/paths"
+} from "../../src/base/paths"
 
 const TAB: i32 = 9
 const NEWLINE: i32 = 10
@@ -75,7 +75,7 @@ const reportRelative = (out: string[], from: string, to: string): void => {
 }
 
 /**
- * `src/manifest.ts` and `src/packages.ts`, over one `pkg` or `spec` case
+ * `src/modules/manifest.ts` and `src/modules/packages.ts`, over one `pkg` or `spec` case
  * (WP21 S2). These are the two halves of resolving a bare specifier, and they
  * are here because both are hand-written scanners with a stage0 twin that has
  * to select the *same file for the same manifest*: a package that resolved
@@ -107,7 +107,7 @@ const reportSpecifier = (out: string[], specifier: string): void => {
  * The map, against the same cases: insert in order, look every key up, then
  * overwrite. The oracle drives a JavaScript `Map` through the same script, so
  * what is compared is the iteration order too — the reason for the dense
- * entry list in `src/map.ts`.
+ * entry list in `src/base/map.ts`.
  */
 const reportMap = (out: string[], keys: string[]): void => {
   const map = new StringMap()

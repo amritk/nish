@@ -7,12 +7,12 @@ issue: 2589
 stages:
   - id: exit-sites-visible
     title: Make every runtime exit on an environment failure a counted panic site
-    goal: The sized-thread-scope stack failure, the nish:async poller create and wait failures and the Map startup seed failure each have a src/panics.ts kind, appear in --emit-panics at the call sites that reach them, and are counted by tests/std-panics.json and the std-panics ratchet
+    goal: The sized-thread-scope stack failure, the nish:async poller create and wait failures and the Map startup seed failure each have a src/analysis/panics.ts kind, appear in --emit-panics at the call sites that reach them, and are counted by tests/std-panics.json and the std-panics ratchet
     verification: node tests/run.js panics && node tests/run.js std-panics && node tests/run.js deny_panics && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js
     issue: 2590
     todos:
       - id: ev-kinds
-        content: Add a panic kind per runtime exit (thread stack, async poller, async wait, Map seed) in src/panics.ts with its advice text — see Make every runtime exit on an environment failure a counted panic site
+        content: Add a panic kind per runtime exit (thread stack, async poller, async wait, Map seed) in src/analysis/panics.ts with its advice text — see Make every runtime exit on an environment failure a counted panic site
         status: pending
       - id: ev-sites
         content: Record a site at every call that reaches each exit, so --emit-panics and --deny-panics see it — see Make every runtime exit on an environment failure a counted panic site
@@ -31,7 +31,7 @@ stages:
         content: Move every src/ call of the three builtins to an answering twin that compiles under both the seed and the new compiler, and check it with a seed build of src/ before any other change — see Make readFileSync, writeFileSync and appendFileSync return a Result
         status: pending
       - id: fb-flip
-        content: Type the three builtins as Result in src/builtins.ts, emit the Result from the runtime status, emit it under --emit-ts, and drop their io-exit sites — see Make readFileSync, writeFileSync and appendFileSync return a Result
+        content: Type the three builtins as Result in src/checker/builtins.ts, emit the Result from the runtime status, emit it under --emit-ts, and drop their io-exit sites — see Make readFileSync, writeFileSync and appendFileSync return a Result
         status: pending
       - id: fb-callers
         content: Rewrite every caller in std, examples, bench, tests and docs to the Result shape — see Make readFileSync, writeFileSync and appendFileSync return a Result
@@ -102,7 +102,7 @@ stages:
         status: pending
   - id: drop-readfile-ornull
     title: Remove readFileSyncOrNull
-    goal: readFileSyncOrNull is gone from src/builtins.ts, the runtime, runtime/nish.d.ts (global and nish:fs) and every caller in src, std, tests, bench, examples, web and docs; every caller uses the Result-shaped readFileSync, and the seed still builds src/
+    goal: readFileSyncOrNull is gone from src/checker/builtins.ts, the runtime, runtime/nish.d.ts (global and nish:fs) and every caller in src, std, tests, bench, examples, web and docs; every caller uses the Result-shaped readFileSync, and the seed still builds src/
     after: [std-kept-sweep]
     verification: bash scripts/bootstrap.sh && node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
     issue: 2886
@@ -111,7 +111,7 @@ stages:
         content: Move the 18 src/ files that call readFileSyncOrNull to readFileSync and its Result (the 0.58.0 seed accepts it), and build src/ with the seed — see Remove readFileSyncOrNull
         status: pending
       - id: ro-remove
-        content: Remove readFileSyncOrNull from src/builtins.ts, the emit, runtime/node.mjs, runtime/core/host.*, web/ and runtime/nish.d.ts, and rewrite every caller in std, tests, bench, examples and docs — see Remove readFileSyncOrNull
+        content: Remove readFileSyncOrNull from src/checker/builtins.ts, the emit, runtime/node.mjs, runtime/core/host.*, web/ and runtime/nish.d.ts, and rewrite every caller in std, tests, bench, examples and docs — see Remove readFileSyncOrNull
         status: pending
       - id: ro-tests-docs
         content: Add the negative that calls the removed name, the file "exit" DECLARED entries for flipped corpus programs, and update docs/LANGUAGE.md, the guide, docs/AI.md, the cookbook and docs/reference — see Remove readFileSyncOrNull
@@ -124,7 +124,7 @@ stages:
     issue: 2887
     todos:
       - id: rf-check
-        content: "Type the overloads and the two new names in src/builtins.ts: writeFileSync dispatches on arity and on a string or readonly u8[] second argument; readBytesSync answers Result<u8[], i32>; createFileSync answers Result<void, i32> with Err(17) for an existing path — see Add Result-shaped byte, mode and exclusive-create file builtins"
+        content: "Type the overloads and the two new names in src/checker/builtins.ts: writeFileSync dispatches on arity and on a string or readonly u8[] second argument; readBytesSync answers Result<u8[], i32>; createFileSync answers Result<void, i32> with Err(17) for an existing path — see Add Result-shaped byte, mode and exclusive-create file builtins"
         status: pending
       - id: rf-emit
         content: Lower each native, wasm32 and --emit-ts from the twins' runtime entry points into allocateResult; the mode is set before the first byte as writeFileSyncMode does, and readBytesSync never decodes UTF-8 under Node — see Add Result-shaped byte, mode and exclusive-create file builtins
@@ -143,7 +143,7 @@ stages:
     issue: 2888
     todos:
       - id: pb-check-emit
-        content: "Add the six bridges to src/builtins.ts and lower them native, wasm32 and --emit-ts from the existing runtime entry points: Result<void, i32> for rename, unlink, mkdir and mkdirMode (mkdir is Ok when the directory exists after the call, as mkdirSync answers true today), Result<string[], i32> for readdir and Result<string, i32> for realpath — see Add Result-shaped bridges for the path file builtins"
+        content: "Add the six bridges to src/checker/builtins.ts and lower them native, wasm32 and --emit-ts from the existing runtime entry points: Result<void, i32> for rename, unlink, mkdir and mkdirMode (mkdir is Ok when the directory exists after the call, as mkdirSync answers true today), Result<string[], i32> for readdir and Result<string, i32> for realpath — see Add Result-shaped bridges for the path file builtins"
         status: pending
       - id: pb-errno
         content: Carry the errno for readdirSync and realpathSync, which answer null today and lose it, through the runtime on every target — see Add Result-shaped bridges for the path file builtins
@@ -159,7 +159,7 @@ stages:
     issue: 2889
     todos:
       - id: fd-check-emit
-        content: "Add the six bridges to src/builtins.ts and lower them native, wasm32 and --emit-ts: Result<i32, i32> for fileOpen and fileReadAt, Result<i64, i32> for fileSize and lstatOwnerModeSync, Result<void, i32> for fileClose, Result<f64, i32> for statMtimeSync — see Add Result-shaped bridges for the descriptor and stat file builtins"
+        content: "Add the six bridges to src/checker/builtins.ts and lower them native, wasm32 and --emit-ts: Result<i32, i32> for fileOpen and fileReadAt, Result<i64, i32> for fileSize and lstatOwnerModeSync, Result<void, i32> for fileClose, Result<f64, i32> for statMtimeSync — see Add Result-shaped bridges for the descriptor and stat file builtins"
         status: pending
       - id: fd-errno
         content: Carry the errno for lstatOwnerModeSync (-1 today) and statMtimeSync (NaN today) through the runtime on every target — see Add Result-shaped bridges for the descriptor and stat file builtins
@@ -169,7 +169,7 @@ stages:
         status: pending
   - id: remove-file-twins
     title: Move src to the Result file forms and remove the four twins
-    goal: src/ calls readBytesSync, createFileSync and the two writeFileSync overloads instead of the four twins; readFileBytesSync, writeFileBytesSync, writeFileSyncMode and createFileExclusiveSync are removed from src/builtins.ts, the runtime and runtime/nish.d.ts; every caller outside src/ is moved; and a program that calls a twin is refused by name
+    goal: src/ calls readBytesSync, createFileSync and the two writeFileSync overloads instead of the four twins; readFileBytesSync, writeFileBytesSync, writeFileSyncMode and createFileExclusiveSync are removed from src/checker/builtins.ts, the runtime and runtime/nish.d.ts; every caller outside src/ is moved; and a program that calls a twin is refused by name
     after: [fd-bridges]
     verification: bash scripts/bootstrap.sh && node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
     issue: 2604
@@ -181,7 +181,7 @@ stages:
         content: Move every src/ call of the four twins to its Result form and build src/ with the seed — see Move src to the Result file forms and remove the four twins
         status: pending
       - id: rt-remove
-        content: Remove the four twins from src/builtins.ts, the runtime and runtime/nish.d.ts, and move every caller in std, examples, bench, tests, web and docs — see Move src to the Result file forms and remove the four twins
+        content: Remove the four twins from src/checker/builtins.ts, the runtime and runtime/nish.d.ts, and move every caller in std, examples, bench, tests, web and docs — see Move src to the Result file forms and remove the four twins
         status: pending
       - id: rt-docs
         content: Add a negative per removed twin, the file "exit" and IR DECLARED entries, and update runtime/nish.d.ts, docs/LANGUAGE.md, the guide, docs/AI.md, the cookbook and docs/reference — see Move src to the Result file forms and remove the four twins
@@ -197,14 +197,14 @@ stages:
         content: Move every src/ call of the twelve real names to its bridge and build src/ with the seed — see Move src to the file bridges and flip the twelve real names to Result
         status: pending
       - id: fr-flip
-        content: Retype the twelve real names to their bridge's Result shape in src/builtins.ts, the runtime, runtime/nish.mjs and runtime/nish.d.ts, and move every caller in std, examples, bench, tests, web and docs — see Move src to the file bridges and flip the twelve real names to Result
+        content: Retype the twelve real names to their bridge's Result shape in src/checker/builtins.ts, the runtime, runtime/nish.mjs and runtime/nish.d.ts, and move every caller in std, examples, bench, tests, web and docs — see Move src to the file bridges and flip the twelve real names to Result
         status: pending
       - id: fr-docs
         content: Move the round trips to the flipped names, add a dropped-answer negative per flipped name, the file "exit" and IR DECLARED entries, and update runtime/nish.d.ts, docs/LANGUAGE.md, the guide, docs/AI.md, the cookbook and docs/reference — see Move src to the file bridges and flip the twelve real names to Result
         status: pending
   - id: drop-fs-bridges
     title: Move src back to the real file builtin names and remove the bridges
-    goal: Once a release that ships stage flip-real-names is the seed, src/ calls the twelve real names, the twelve <name>Result bridges are removed from src/builtins.ts, the runtime and runtime/nish.d.ts, and no file calls one
+    goal: Once a release that ships stage flip-real-names is the seed, src/ calls the twelve real names, the twelve <name>Result bridges are removed from src/checker/builtins.ts, the runtime and runtime/nish.d.ts, and no file calls one
     after: [flip-real-names]
     labels: [deferred]
     verification: bash scripts/bootstrap.sh && node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
@@ -225,11 +225,11 @@ stages:
 
 The owner decided on #2549 (comment 7287568086): _"lets get rid of tryGetRandomValues and ensure getRandomValues and anything else that can error returns a result"_. `crypto.getRandomValues` and `crypto.tryGetRandomValues` are covered by the entropy-result plan, built by the `/feature` run tracked in #2559, under #2528. This plan covers **everything else** that can fail by exiting or panicking. It takes over the list entropy-result's "Out of scope" said to "file as one follow-up issue at close-out".
 
-**Prerequisite for every stage: #2559's `builtin-result` stage has merged.** That stage brings the first builtin that returns a `Result` (`src/builtins.ts` typing, the emit through `allocateResult`, the `--emit-ts` path through `runtime/core/result.mjs`, and must-use on a builtin call), and it removes `PANIC_IO_EXIT`'s entropy sites from `src/panics.ts`. Every stage here builds on that machinery and edits the same files, so none starts before it.
+**Prerequisite for every stage: #2559's `builtin-result` stage has merged.** That stage brings the first builtin that returns a `Result` (`src/checker/builtins.ts` typing, the emit through `allocateResult`, the `--emit-ts` path through `runtime/core/result.mjs`, and must-use on a builtin call), and it removes `PANIC_IO_EXIT`'s entropy sites from `src/analysis/panics.ts`. Every stage here builds on that machinery and edits the same files, so none starts before it.
 
 ### Inventory
 
-A sweep of `runtime/nish.d.ts`, `src/panics.ts`, `runtime/*.c` and `tests/std-panics.json` found these routes:
+A sweep of `runtime/nish.d.ts`, `src/analysis/panics.ts`, `runtime/*.c` and `tests/std-panics.json` found these routes:
 
 | API                                                            | Failure today                                                                                                                                                          | Where it lands                             |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -237,23 +237,23 @@ A sweep of `runtime/nish.d.ts`, `src/panics.ts`, `runtime/*.c` and `tests/std-pa
 | `readFileSync`, `writeFileSync`, `appendFileSync`              | `nish_io_fail` (`runtime/runtime-os.c`), `io-exit`; `docs/reference/language/semantics-decisions.md` calls it by design                                                | stage `file-builtins-result`               |
 | `scopeWithStack` scopes                                        | `nish_stack_fail` (`runtime/runtime-parallel.c`, `nish_jobs_run_sized`) on `pthread_attr_init`, `pthread_attr_setstacksize` or `pthread_create` failure; no panic kind | stage `thread-start-result`                |
 | `nish:async` I/O waits                                         | `nish_async_die(NISH_ASYNC_POLLER)` and `(NISH_ASYNC_WAIT)` (`runtime/runtime-async.c`); no panic kind                                                                 | stage `async-poller-result`                |
-| `Map` / `Set` hash seed                                        | `getentropy` failure before `main` calls `nish_panic` (`seedHashKey`, `src/emit-map.ts`); no caller exists to answer                                                   | stage `map-seed-startup` (decided: fail closed) |
+| `Map` / `Set` hash seed                                        | `getentropy` failure before `main` calls `nish_panic` (`seedHashKey`, `src/emit/emit-map.ts`); no caller exists to answer                                                   | stage `map-seed-startup` (decided: fail closed) |
 | std explicit panics in `explicit.toFix` (7) and the 205 `kept` | `tests/std-panics.json`                                                                                                                                                | stage `std-kept-sweep`                     |
 
-The thread, async and Map-seed exits have no `src/panics.ts` kind today, so `--emit-panics` cannot see them and no ratchet counts them. Stage `exit-sites-visible` fixes that first, so each later stage removes counted sites and a missed site fails `node tests/run.js std-panics` (CLAUDE.md: "A sweep of every site lands with a check that fails on a missed one").
+The thread, async and Map-seed exits have no `src/analysis/panics.ts` kind today, so `--emit-panics` cannot see them and no ratchet counts them. Stage `exit-sites-visible` fixes that first, so each later stage removes counted sites and a missed site fails `node tests/run.js std-panics` (CLAUDE.md: "A sweep of every site lands with a check that fails on a missed one").
 
 ## Approach
 
 - **The shape is `Result<T, i32>` with a positive errno**, as entropy-result decided. A repo-wide error type is the owner's separate plan; when it lands it may replace the `i32`.
 - **Visible first, then one route per stage.** Stage 1 adds the kinds and the sites. Each later stage takes its kind's count to zero and removes the kind or leaves it with an empty count.
-- **The stages run in sequence.** They all edit `src/panics.ts`, `tests/run.js` and `tests/std-panics.json`, and they all regenerate the goldens. A worker may start a stage early, but the merge order is fixed.
+- **The stages run in sequence.** They all edit `src/analysis/panics.ts`, `tests/run.js` and `tests/std-panics.json`, and they all regenerate the goldens. A worker may start a stage early, but the merge order is fixed.
 - **The rolling freeze.** `src/` may not use a builtin shape the seed does not have. `src/` calls `writeFileSync` and `appendFileSync` directly, so stage `file-builtins-result` first moves those calls to answering twins that both compilers accept. `src/` never calls `scopeWithStack`, `nish:async` or the entropy builtins.
 - **No weaker fallback.** A failure never becomes a silent default: no smaller stack, no busy-wait poller, no time-seeded hash key.
 - **Each stage ships what its change touches**: the panic kind, the guide page, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, the security record with the check that provokes the new error path, the cookbook, `docs/reference/` and the `tests/nish-cmp.js` `DECLARED` entries, as CLAUDE.md's definition of done asks.
 
 ## Make every runtime exit on an environment failure a counted panic site
 
-Owns: `src/panics.ts`, `src/attributes.ts`, `src/emit-map.ts`, `src/emit-builtins.ts`, `src/parallel.ts`, `src/emit-parallel*.ts`, `src/emit-async*.ts`, `src/codes.ts`, `tests/link/**`, `tests/run.js`, `tests/std-panics.json`, `tests/self/goldens/checked/**`, `tests/nish-cmp.js`, `docs/LANGUAGE.md`, `docs/reference/**`, `docs/reference/diagnostics/**`
+Owns: `src/analysis/panics.ts`, `src/analysis/attributes.ts`, `src/emit/emit-map.ts`, `src/emit/emit-builtins.ts`, `src/features/parallel.ts`, `src/emit-parallel*.ts`, `src/emit-async*.ts`, `src/base/codes.ts`, `tests/link/**`, `tests/run.js`, `tests/std-panics.json`, `tests/self/goldens/checked/**`, `tests/nish-cmp.js`, `docs/LANGUAGE.md`, `docs/reference/**`, `docs/reference/diagnostics/**`
 
 - Add one kind each for the thread stack failure, the async poller create, the async wait, and the Map seed. Each gets an advice line in the `--deny-panics` report that names the route the later stage builds.
 - Record a site where a program reaches each exit: a `scopeWithStack` scope's join, an `await` that registers an fd with the poller, the scheduler's wait loop, and the first `Map` or `Set` whose hash key is seeded. The site sits at the call in the user's or std's code, as the `io-exit` sites do for the file builtins.
@@ -265,7 +265,7 @@ Owns: `src/panics.ts`, `src/attributes.ts`, `src/emit-map.ts`, `src/emit-builtin
 
 Owns: `runtime/**`, `src/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `docs/**`, `scalar.config.json`, `web/wasi.mjs`
 
-- **Pre-flight, first:** `bash scripts/fetch-seed.sh --force`. Move every `src/` call of `writeFileSync` and `appendFileSync` (about 20 in `src/compile.ts`, `src/c-import.ts` and `src/capability-report.ts`) to an answering twin that the seed and the new compiler both accept (`writeFileSyncMode` or `writeFileBytesSync`), and handle the answer. Then build `src/` with the seed against the flipped std, as the `bootstrap` job does.
+- **Pre-flight, first:** `bash scripts/fetch-seed.sh --force`. Move every `src/` call of `writeFileSync` and `appendFileSync` (about 20 in `src/compile.ts`, `src/tools/c-import.ts` and `src/analysis/capability-report.ts`) to an answering twin that the seed and the new compiler both accept (`writeFileSyncMode` or `writeFileBytesSync`), and handle the answer. Then build `src/` with the seed against the flipped std, as the `bootstrap` job does.
 - **Checker and emit:** `readFileSync(path)` returns `Result<string, i32>`, and `writeFileSync` and `appendFileSync` return `Result<void, i32>`. The runtime answers 0 or a positive errno, and the emit branches on it into `allocateResult`. A bare call statement is refused by must-use. `--emit-ts` wraps Node's call in `runtime/core/result.mjs`, which departs from Node's own shape; say so in `docs/LANGUAGE.md` and `docs/AI.md`.
 - **Callers:** about 115 files in `tests/`, `bench/`, `examples/` and `docs/` call the three builtins. Rewrite them mechanically, using `.orReturn()` or an explicit `isErr()` where the test reads the failure.
 - **Tests:** a round trip per builtin with expected stdout, a check that reads a missing path and an unwritable path and gets `Err(2)` and `Err(13)` with exit 0, a discarded-result negative, the `file: "exit"` and IR `DECLARED` entries in `tests/nish-cmp.js`, and the runtime budget and `docs/wp7-runtime.md` row if `.text` moves.
@@ -303,7 +303,7 @@ Owns: `src/**`, `runtime/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `
 - **Pre-flight, first:** run `bash scripts/fetch-seed.sh --force`, then confirm `build/seed/bin/nish run` accepts a `readFileSync(p).isErr()` program. The 0.58.0 seed does.
 - **`src/` first:** move every `src/` call to `readFileSync` (18 files, 36 calls). A caller that tested `!== null` now tests `isOk()`, or unwraps with `unwrapOr` where a missing file has a default. Build `src/` with the seed (`bash scripts/bootstrap.sh`) before anything else.
 - **Remove:** take the name out of these places:
-  - `src/builtins.ts`, with its arm in the emit;
+  - `src/checker/builtins.ts`, with its arm in the emit;
   - `runtime/node.mjs`, `runtime/core/host.mjs` and `runtime/core/host.d.ts`;
   - `web/`;
   - `runtime/nish.d.ts`, both the global and the `nish:fs` export.
@@ -378,7 +378,7 @@ The owner split the plan's single N+1 stage in two on 2026-12-11, as its text al
 
 - **Gate:** a release that ships stages `file-result-forms`, `path-bridges` and `fd-bridges` is the seed (0.62.0 ships all three; 0.63.0 is the latest). The first step is `bash scripts/fetch-seed.sh --force`, then a check that the seed accepts the four forms. If it does not, the stage stops.
 - **`src/` first:** move each twin call to its Result form (`readFileBytesSync` → `readBytesSync`, `writeFileBytesSync` → `writeFileSync(path, bytes)`, `writeFileSyncMode` → `writeFileSync(path, data, mode)`, `createFileExclusiveSync` → `createFileSync`), and build `src/` with the seed.
-- **Remove:** drop the four twins from `src/builtins.ts`, `runtime/nish.mjs`, the runtime entry points nothing else calls, and `runtime/nish.d.ts`. Move every caller in `std/`, `examples/`, `bench/`, `tests/`, `web/` and the docs. A corpus program that calls a twin is now refused, so add `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each one it flips.
+- **Remove:** drop the four twins from `src/checker/builtins.ts`, `runtime/nish.mjs`, the runtime entry points nothing else calls, and `runtime/nish.d.ts`. Move every caller in `std/`, `examples/`, `bench/`, `tests/`, `web/` and the docs. A corpus program that calls a twin is now refused, so add `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each one it flips.
 - **Tests:** a negative per removed twin that reads the diagnostic naming its replacement, and the twins' existing round trips moved to the forms.
 
 ## Move src to the file bridges and flip the twelve real names to Result
@@ -386,7 +386,7 @@ The owner split the plan's single N+1 stage in two on 2026-12-11, as its text al
 Owns: `src/**`, `runtime/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `web/**`, `docs/**`, `scalar.config.json`, `changelog/**`
 
 - **`src/` first:** move each call of the twelve real names to its `<name>Result` bridge, and build `src/` with the seed. `src/` keeps calling the bridges until `drop-fs-bridges`.
-- **Flip:** retype `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync`, `realpathSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and `statMtimeSync` to their bridge's Result shape, in `src/builtins.ts`, the runtime, `runtime/nish.mjs` and `runtime/nish.d.ts`. The real name and its bridge answer the same way: `readdirSync`, `realpathSync`, `lstatOwnerModeSync` and `statMtimeSync` stop dropping the errno. Rewrite every caller outside `src/`. This is the largest sweep in the plan: `mkdirSync` has about 40 Nish files and `realpathSync` about 37. A dropped answer is now refused, so add `file: "exit"` `DECLARED` entries for each corpus program it flips.
+- **Flip:** retype `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync`, `realpathSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and `statMtimeSync` to their bridge's Result shape, in `src/checker/builtins.ts`, the runtime, `runtime/nish.mjs` and `runtime/nish.d.ts`. The real name and its bridge answer the same way: `readdirSync`, `realpathSync`, `lstatOwnerModeSync` and `statMtimeSync` stop dropping the errno. Rewrite every caller outside `src/`. This is the largest sweep in the plan: `mkdirSync` has about 40 Nish files and `realpathSync` about 37. A dropped answer is now refused, so add `file: "exit"` `DECLARED` entries for each corpus program it flips.
 - **Tests:** the bridges' round trips run on the real names too, and a negative per flipped name whose answer is dropped.
 
 ## Move src back to the real file builtin names and remove the bridges
@@ -399,7 +399,7 @@ Owns: `src/**`, `runtime/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `
 
 ## Report a sized thread scope that cannot start its threads as a Result
 
-Owns: `runtime/runtime-parallel.c`, `runtime/nish.h`, `runtime/nish.mjs`, `runtime/core/**`, `std/threads.ts`, `src/parallel.ts`, `src/emit-parallel*.ts`, `src/panics.ts`, `src/builtins.ts`, `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/threads.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
+Owns: `runtime/runtime-parallel.c`, `runtime/nish.h`, `runtime/nish.mjs`, `runtime/core/**`, `std/threads.ts`, `src/features/parallel.ts`, `src/emit-parallel*.ts`, `src/analysis/panics.ts`, `src/checker/builtins.ts`, `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/threads.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
 
 - `nish_jobs_run_sized` returns 0 or the errno instead of calling `nish_stack_fail`. On a failure it joins the threads that did start and runs none of the jobs that did not.
 - A `scopeWithStack` scope gets an explicit `join(): Result<void, i32>`, and the checker requires it before the scope ends, so no implicit join is left that could only exit. The stage shows the IR. If the explicit join cannot be required soundly, the PR says why and proposes the alternative before building it.
@@ -408,7 +408,7 @@ Owns: `runtime/runtime-parallel.c`, `runtime/nish.h`, `runtime/nish.mjs`, `runti
 
 ## Fail the waiting I/O with an error when the nish:async poller fails
 
-Owns: `runtime/runtime-async.c`, `runtime/nish.h`, `std/async*.ts`, `std/net/**` (only where an await's error route needs a change), `src/panics.ts`, `tests/**`, `docs/security/async.md`, `docs/security/README.md`, `docs/guide/**/async*.md`, `docs/LANGUAGE.md`, `docs/wp7-runtime.md`, `docs/reference/**`
+Owns: `runtime/runtime-async.c`, `runtime/nish.h`, `std/async*.ts`, `std/net/**` (only where an await's error route needs a change), `src/analysis/panics.ts`, `tests/**`, `docs/security/async.md`, `docs/security/README.md`, `docs/guide/**/async*.md`, `docs/LANGUAGE.md`, `docs/wp7-runtime.md`, `docs/reference/**`
 
 - If the poller cannot be created, the waiting slot fires at once with the errno, as the `fd < 0` path fires it with 0 today, and the next wait tries to create the poller again.
 - If `epoll_wait` or `kevent` fails with anything but `EINTR`, every pending slot fires with the errno, and the scheduler goes on.
@@ -418,7 +418,7 @@ Owns: `runtime/runtime-async.c`, `runtime/nish.h`, `std/async*.ts`, `std/net/**`
 
 ## Fail closed and record a Map startup seed failure
 
-Owns: `src/emit-map.ts`, `src/panics.ts`, `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/maps-and-sets.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
+Owns: `src/emit/emit-map.ts`, `src/analysis/panics.ts`, `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/maps-and-sets.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
 
 The hash key for `Map` and `Set` is filled by a constructor that runs before `main` (`seedHashKey`). When `getentropy` fails there, no program code is running yet, so there is no caller to hand a `Result` to. There is no time-seeded fallback, by entropy-result's rule.
 

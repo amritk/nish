@@ -17,7 +17,7 @@ stages:
         content: Add indexOf(x, fromIndex) on arrays, lowered to memchr on u8[] in src/emit-arrays or its equivalent — see WP65 S1
         status: pending
       - id: s1-std-bytes
-        content: Add indexOfByte, equalBytes and compareBytes to std/bytes through memchr and memcmp, reserving each libc call in src/c-symbols.ts — see WP65 S1
+        content: Add indexOfByte, equalBytes and compareBytes to std/bytes through memchr and memcmp, reserving each libc call in src/modules/c-symbols.ts — see WP65 S1
         status: pending
       - id: s1-docs-measure
         content: Add the golden .ll, negative, LANGUAGE.md rule, cookbook entry, guide page, constant-table docs and a Measured trailer — see WP65 S1
@@ -67,8 +67,8 @@ stages:
 Landed: array module constants for a byte-class table, as [constant tables](../../docs/LANGUAGE.md#constant-tables). See [the design note](../../docs/wp65-lexer-surface.md). Spec: [design note](../../docs/wp65-lexer-surface.md). S1 to S3 do not depend on one another. Not planned: an array whose `length` covers uninitialised slots, `memchr` for elements wider than a byte, `toString` on arrays or classes. Issues #1629 and #1630, items of the formatter tracker #1633, are S1's and S2's issues.
 
 ## WP65 S1 — byte search on u8[]
-Spec: [§2](../../docs/wp65-lexer-surface.md#2-byte-search-on-u8-s1). Reported as #1629: programs write byte loops or build a string with `String.fromBytes` to compare a token. Check that `u8[].indexOf(byte, from)` is a scalar loop and lower it to `memchr` (the string path already does for a one-byte needle, `src/emit-strings.ts`); add a non-allocating sub-range compare on `memcmp`; possibly a multi-byte `memmem`. Every new libc call is reserved in `src/c-symbols.ts`.
-Likely files: `src/emit-strings.ts`, `std/bytes.ts`, `src/c-symbols.ts`.
+Spec: [§2](../../docs/wp65-lexer-surface.md#2-byte-search-on-u8-s1). Reported as #1629: programs write byte loops or build a string with `String.fromBytes` to compare a token. Check that `u8[].indexOf(byte, from)` is a scalar loop and lower it to `memchr` (the string path already does for a one-byte needle, `src/emit/emit-strings.ts`); add a non-allocating sub-range compare on `memcmp`; possibly a multi-byte `memmem`. Every new libc call is reserved in `src/modules/c-symbols.ts`.
+Likely files: `src/emit/emit-strings.ts`, `std/bytes.ts`, `src/modules/c-symbols.ts`.
 
 ## WP65 S2 — allocation without the zero fill, withCapacity and grow
 Spec: [§3](../../docs/wp65-lexer-surface.md#3-allocation-without-the-zero-fill-and-grow-s2). Reported as #1630: parallel `i32[]` token tables are grown by allocating, zero-filling and copying. Soundness first: an element readable before written must never expose stale memory.

@@ -55,29 +55,29 @@ tests/parser/names-catch-object.ts  # a `catch` name; arrowify cannot parse it
 tests/parser/names-operator-calls.ts  # functions named `typeof`, `delete`, `void`, `instanceof`, `in`, `yield`, `await`, `satisfies`, `as` and `of`; arrowify cannot parse it
 tests/parser/names-declarations.ts  # `function made(): keyof {`: arrowify reads `keyof {` as a type literal and skips the body
 
-# Host modules: src/host-module.ts reads `export function` declarations.
-tests/host-import/bodies/host.ts  # host module; src/host-module.ts reads export function
-tests/host-import/golden.ts  # host module golden; src/host-module.ts reads export function
-tests/host-import/host.ts  # host module; src/host-module.ts reads export function
-tests/host-import/route/src/host.ts  # host module; src/host-module.ts reads export function
-tests/host-import/text/host.ts  # host module; src/host-module.ts reads export function
-tests/host-import/unimported/counter.ts  # host module; src/host-module.ts reads export function
-tests/host-window/host.ts  # host module; src/host-module.ts reads export function
-tests/panic/host.ts  # host module; src/host-module.ts reads export function
-tests/wordings/host/any_parameter.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/buffer.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/class_parameter.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/function_parameter.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/generic.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/name.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/object.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/object_array_parameter.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/object_result.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/plain.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/regex.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/unknown_parameter.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/window_element.ts  # host-module wording; src/host-module.ts reads export function
-tests/wordings/host/window_width.ts  # host-module wording; src/host-module.ts reads export function
+# Host modules: src/modules/host-module.ts reads `export function` declarations.
+tests/host-import/bodies/host.ts  # host module; src/modules/host-module.ts reads export function
+tests/host-import/golden.ts  # host module golden; src/modules/host-module.ts reads export function
+tests/host-import/host.ts  # host module; src/modules/host-module.ts reads export function
+tests/host-import/route/src/host.ts  # host module; src/modules/host-module.ts reads export function
+tests/host-import/text/host.ts  # host module; src/modules/host-module.ts reads export function
+tests/host-import/unimported/counter.ts  # host module; src/modules/host-module.ts reads export function
+tests/host-window/host.ts  # host module; src/modules/host-module.ts reads export function
+tests/panic/host.ts  # host module; src/modules/host-module.ts reads export function
+tests/wordings/host/any_parameter.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/buffer.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/class_parameter.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/function_parameter.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/generic.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/name.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/object.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/object_array_parameter.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/object_result.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/plain.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/regex.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/unknown_parameter.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/window_element.ts  # host-module wording; src/modules/host-module.ts reads export function
+tests/wordings/host/window_width.ts  # host-module wording; src/modules/host-module.ts reads export function
 tests/link/compat_optional_params_overloaded/main.ts  # overload signatures are written on a function declaration, which an arrow cannot carry (WP28 C1)
 tests/link/compat_overloads_emit_dts/main.ts  # overload signatures are written on a function declaration, which an arrow cannot carry (WP28 C1)
 tests/link/compat_overloads_emit_header/main.ts  # overload signatures are written on a function declaration, which an arrow cannot carry (WP28 C1)

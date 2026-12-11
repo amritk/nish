@@ -3,7 +3,7 @@
  *   cc -O2 -shared -fPIC fixed-key.c -o fixed-key.so
  *
  * A program with a string-keyed `Map` or `Set` seeds its hash key from
- * `getentropy` before `main` (`seedHashKey`, src/emit-map.ts), so every run
+ * `getentropy` before `main` (`seedHashKey`, src/emit/emit-map.ts), so every run
  * places its keys differently, and the probe chains, and with them the
  * instruction count, move from one run to the next: map-presize spread by
  * 0.35% under cachegrind, past the 0.1% tolerance. Under `LD_PRELOAD` this

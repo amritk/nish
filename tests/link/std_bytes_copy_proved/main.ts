@@ -1,5 +1,5 @@
 // `copyBytes` with every call proven (std/bytes.ts): its range test is a caller
-// contract (`src/caller-contract.ts`), so each call proves its own range and
+// contract (`src/analysis/caller-contract.ts`), so each call proves its own range and
 // the callee's `panic` is listed as proven. `copy3` tests `at` and `from`
 // against both lengths first, so the build needs no `--allow-panics` (`args`).
 // `std_bytes_copy_unproven` is the same copy with no test. `done.ts` is only

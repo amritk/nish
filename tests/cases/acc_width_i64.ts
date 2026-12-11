@@ -1,4 +1,4 @@
-// A self-recursive sum over `i64` is emitted as a loop (src/emit-accumulate.ts,
+// A self-recursive sum over `i64` is emitted as a loop (src/emit/emit-accumulate.ts,
 // "Widths"), and its overflow check panics exactly when the recursion would,
 // at `i64`'s MAX. `chain(c, i)` answers
 // term(c, i) + term(c, i - 1) + ... + term(c, 1) + last(c), added deepest

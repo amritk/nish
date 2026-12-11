@@ -49,17 +49,17 @@ cannot read a socket's address (CAPS-19).
 
 | File | Functions |
 | --- | --- |
-| `src/compilation.ts` | `readCapabilityPolicy` (the `dependencies` grants, NL3041 and NL3042), `grantMask`, `refuseDependencyCapabilities`, `reportDependencyRefusal` |
-| `src/capability-report.ts` | `DependencyReach`, `dependencyPackages`, `dependencyMasks`, `dependencyWitness` |
-| `src/manifest.ts` | `manifestReadGrants` |
-| `src/capability-lock.ts` | `readCapabilityLock` (NL3043), `capabilityLockText` |
-| `src/compilation.ts` | `checkCapabilityLock`, `reportLockGrowth` (NL2577) |
-| `src/compilation.ts` | `grantArgument` (NL3045 to NL3048), `grantArguments`, `refuseNarrowGrants`, `reportNarrowGrant` (NL2594), `reportArgumentGrowth` (NL2593), `narrowSandbox` |
-| `src/capability-report.ts` | `literalReaches`, `reachArguments`, `numericHost` |
-| `src/capability-lock.ts` | `recorded` |
+| `src/modules/compilation.ts` | `readCapabilityPolicy` (the `dependencies` grants, NL3041 and NL3042), `grantMask`, `refuseDependencyCapabilities`, `reportDependencyRefusal` |
+| `src/analysis/capability-report.ts` | `DependencyReach`, `dependencyPackages`, `dependencyMasks`, `dependencyWitness` |
+| `src/modules/manifest.ts` | `manifestReadGrants` |
+| `src/analysis/capability-lock.ts` | `readCapabilityLock` (NL3043), `capabilityLockText` |
+| `src/modules/compilation.ts` | `checkCapabilityLock`, `reportLockGrowth` (NL2577) |
+| `src/modules/compilation.ts` | `grantArgument` (NL3045 to NL3048), `grantArguments`, `refuseNarrowGrants`, `reportNarrowGrant` (NL2594), `reportArgumentGrowth` (NL2593), `narrowSandbox` |
+| `src/analysis/capability-report.ts` | `literalReaches`, `reachArguments`, `numericHost` |
+| `src/analysis/capability-lock.ts` | `recorded` |
 
 Out of scope: the capability analysis itself, the sets and witness chains
-`src/capabilities.ts` computes (WP35), and the root's own policy (WP36), which
+`src/analysis/capabilities.ts` computes (WP35), and the root's own policy (WP36), which
 this check reads but does not change.
 
 ## Threat model
@@ -94,7 +94,7 @@ index counts.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| CAPS-1 | High if it failed | `dependencyMasks` | A capability reached indirectly must count: through a private helper, an unexported function, another dependency, or the standard library. | **Holds.** A dependency's set is the union of every function its modules define, exported or not, and each set already holds what its callees reach, so a dependency that calls another is refused for what the other reaches. A capability is only ever set together with the call that sets it (`offerCapability` in `src/attributes.ts`), so every refused capability has a witness to span its error at, and none is dropped for want of one. |
+| CAPS-1 | High if it failed | `dependencyMasks` | A capability reached indirectly must count: through a private helper, an unexported function, another dependency, or the standard library. | **Holds.** A dependency's set is the union of every function its modules define, exported or not, and each set already holds what its callees reach, so a dependency that calls another is refused for what the other reaches. A capability is only ever set together with the call that sets it (`offerCapability` in `src/analysis/attributes.ts`), so every refused capability has a witness to span its error at, and none is dropped for want of one. |
 | CAPS-2 | High if it failed | `dependencyPackages` | A dependency must not pass as the standard library, by naming itself `nish` or otherwise. | **Holds.** A module is the library's when it was resolved from the library (`isLibrary`), never by its `packageName`, so a package named `nish` is refused like any other. |
 | CAPS-3 | High if it failed | `readCapabilityPolicy`, `grantMask` | A grant must come from the root alone: not a command-line flag, not a dependency's own manifest. | **Holds.** Only the root's `nish.capabilities.dependencies` is read. `--allow net` widens nothing here, and the root's `deny` still refuses its own reach of a capability it granted a dependency (NL2459). |
 | CAPS-4 | Medium if it failed | `readCapabilityPolicy`, `manifestReadGrants` | A malformed grant must not be read as a wider one. | **Holds.** A `dependencies` that is not an object, a grant that is not an array, an entry that is not a string or a dependency named twice is NL3041; an unknown capability is NL3033; a capability that is not gated is NL3042. Each stops the build. |

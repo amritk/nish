@@ -55,7 +55,7 @@ stages:
     issue: 2719
     todos:
       - id: s3-copy
-        content: Copy u8[] and string arguments and results across the name-Async shim in src/interop-napi.ts by a malloc-ed copy, freed on every path — see WP97 S3
+        content: Copy u8[] and string arguments and results across the name-Async shim in src/interop/interop-napi.ts by a malloc-ed copy, freed on every path — see WP97 S3
         status: pending
       - id: s3-tests
         content: Extend tests/link/range_export_napi_async with byte, string and empty arguments and results, and a check that a failed copy rejects the promise — see WP97 S3
@@ -151,7 +151,7 @@ Vite is where most front-end frameworks meet. Vue, React, Solid and Svelte apps 
 | --- | --- | --- |
 | Browser | `--target wasm32 --emit-dts` writes a `.d.ts` and an `.mjs` loader. `nish/vite` compiles named entries to inlined wasm in `vite build` and serves the TypeScript in `vite serve`. It drives only `configResolved`, `resolveId` and `load`, so `tests/run.js` calls the hooks directly. | [`runtime/vite.mjs`](../../runtime/vite.mjs), [`docs/wp50-wasm-host.md`](../../docs/wp50-wasm-host.md) |
 | Native server | `serve(port, router, limits, handle)`, where `handle` is `(req: Request) => Promise<Response>` | [`std/net/serve.ts`](../../std/net/serve.ts), [`std/net/router.ts`](../../std/net/router.ts) |
-| Node addon | `--emit-napi` writes a C shim, and `build.sh --profile napi` builds the `.node`. `--emit-napi-async` adds a promise-returning `nameAsync`, for scalars only (WP24 S4, #1959, deferred). It writes no `.d.ts`. | [`src/interop-napi.ts`](../../src/interop-napi.ts), [`interop.md`](../../docs/guide/using-nish/interop.md) |
+| Node addon | `--emit-napi` writes a C shim, and `build.sh --profile napi` builds the `.node`. `--emit-napi-async` adds a promise-returning `nameAsync`, for scalars only (WP24 S4, #1959, deferred). It writes no `.d.ts`. | [`src/interop/interop-napi.ts`](../../src/interop/interop-napi.ts), [`interop.md`](../../docs/guide/using-nish/interop.md) |
 | Distribution | npm `nish`, with compiler binaries in per-platform packages. Linking needs clang and lld on PATH. | [`docs/INSTALL.md`](../../docs/INSTALL.md) |
 
 What is missing:
@@ -245,7 +245,7 @@ export function nishRoute(addon: { dispatchAsync(req: Uint8Array): Promise<Uint8
 ```
 
 - **The `.d.ts`.** `--emit-napi` gains a sibling `.d.ts`, written from the same table as the shim. S1 fixes its name and flag.
-- **`buildAddon`.** It runs `nish <entry> --emit-napi-async <shim.c> --threads`, then `scripts/build.sh … --profile napi --threads`. The cache key is the one [`src/run-cache.ts`](../../src/run-cache.ts) uses. A missing clang or lld throws an error naming them and [`docs/INSTALL.md`](../../docs/INSTALL.md).
+- **`buildAddon`.** It runs `nish <entry> --emit-napi-async <shim.c> --threads`, then `scripts/build.sh … --profile napi --threads`. The cache key is the one [`src/cli/run-cache.ts`](../../src/cli/run-cache.ts) uses. A missing clang or lld throws an error naming them and [`docs/INSTALL.md`](../../docs/INSTALL.md).
 - **`nishRoute`.** It writes the head and the whole body (`await req.arrayBuffer()`), calls `dispatchAsync`, and builds a `new Response(...)` from the answer. Streaming is out of scope.
 - **The test.** `tests/link/node_route` builds the S2 program as an addon and drives `nishRoute` with Node's `Request`. Its answers must equal `serve`'s for the S2 case list.
 

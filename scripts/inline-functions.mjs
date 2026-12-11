@@ -18,7 +18,7 @@
 // `scripts/arrowify.mjs`.
 //
 // A literal that must keep the spelling (a host module, which
-// `src/host-module.ts` reads as `export function`; one of arrowify's own unit
+// `src/modules/host-module.ts` reads as `export function`; one of arrowify's own unit
 // cases; a syntax-error source) is exempt only when a comment that starts with
 // `nish-function:` and a reason leads the literal, or one of its enclosing
 // nodes up to and including its innermost statement. Everything else fails:

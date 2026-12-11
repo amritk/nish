@@ -38,7 +38,7 @@ stages:
         content: Stop giveBack and reuse lends walking the whole window list in std/sync/shm.ts and runtime/runtime-shm.c, or record SHM-6 as accepted — see WP63 S6 ring-in-place follow-ups
         status: pending
       - id: copybytes-memmove-pin
-        content: Pin that copyBytes lowers to one memmove through src/kernels.ts with a golden or IR check — see WP63 S6 ring-in-place follow-ups
+        content: Pin that copyBytes lowers to one memmove through src/analysis/kernels.ts with a golden or IR check — see WP63 S6 ring-in-place follow-ups
         status: pending
       - id: readonly-body-partial-send
         content: Exercise a readonly body through sendBody's partial-send remainder copy in tests/link for std/net/http1-server.ts — see WP63 S6 ring-in-place follow-ups
@@ -98,8 +98,8 @@ Stale lines, status on this checkout: the `netShutdown`/`netMss` `-9` line in `d
 Likely files: `bench/handler-ring/`, `bench/fd-limit/loadgen.c`, `docs/BENCHMARKS.md`, `docs/security/README.md`.
 
 ## WP63 S6 — ring-in-place follow-ups, peekWait, shared-region lend cost and unpinned copyBytes lowering
-Issue #1238 belongs to the WP47 ring-in-place run (`std/sync/ring.ts`, `std/sync/shm.ts`, wp47 section 7), not WP63; it was assigned here and is included as a separate stage. Its bench items (deadlines, `mode` and `n` validation, the claim about being paced) look addressed by #1831 (in 0.44.0, "ring-in-place bench validation, its deadline claims, and single-process ring pins"), so check each box before taking it. Open: no `peekWait` (a peek consumer on a doorbell ring polls); `giveBack` and `reuse` lends walk the whole window list (SHM-6); no test pins `copyBytes` lowering to one `memmove` (`src/kernels.ts:273`); a `readonly` body is not exercised through `sendBody`'s partial-send remainder copy. The measured 10 KB in-place slowdown (18.3%, band 8.0%) was being measured in #1230, check its result first.
-Likely files: `std/sync/ring.ts`, `std/sync/shm.ts`, `runtime/runtime-shm.c`, `src/kernels.ts`, `bench/ring-inplace/`.
+Issue #1238 belongs to the WP47 ring-in-place run (`std/sync/ring.ts`, `std/sync/shm.ts`, wp47 section 7), not WP63; it was assigned here and is included as a separate stage. Its bench items (deadlines, `mode` and `n` validation, the claim about being paced) look addressed by #1831 (in 0.44.0, "ring-in-place bench validation, its deadline claims, and single-process ring pins"), so check each box before taking it. Open: no `peekWait` (a peek consumer on a doorbell ring polls); `giveBack` and `reuse` lends walk the whole window list (SHM-6); no test pins `copyBytes` lowering to one `memmove` (`src/analysis/kernels.ts:273`); a `readonly` body is not exercised through `sendBody`'s partial-send remainder copy. The measured 10 KB in-place slowdown (18.3%, band 8.0%) was being measured in #1230, check its result first.
+Likely files: `std/sync/ring.ts`, `std/sync/shm.ts`, `runtime/runtime-shm.c`, `src/analysis/kernels.ts`, `bench/ring-inplace/`.
 
 ## WP63 S7 — ring-batch-wait, the untested batch bounds and the 64-event cap
 

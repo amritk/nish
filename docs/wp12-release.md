@@ -38,7 +38,7 @@ every row of `.github/seed-targets.json`. There is no `nish upgrade`: the
 compiler has no networking and the CLI no subcommand for it, so upgrading
 belongs to whatever installed it (`npm update -g`, or the script again).
 
-`--version` prints `VERSION` from `src/branding.ts`, baked into the binary;
+`--version` prints `VERSION` from `src/base/branding.ts`, baked into the binary;
 `tests/run.js` fails when it disagrees with `package.json`, and
 `release-pr.yml` bumps both. `prepublishOnly` runs `npm run check && npm test`.
 
@@ -83,7 +83,7 @@ worse than the startup cost, and it does nothing in a checkout (the landmark is
 | 1 | a diagnostic from the parser, validator or checker; a driver refusal (`--link` without `main`, several modules with a single `-o file.ll`); an unreadable input or unwritable output | `file:line:col: error: ...` with caret excerpt, or one line |
 | 2 | usage *error*: unknown flag, missing argument, no inputs | `usage: ...` on stderr for no inputs; ``compile: unknown flag `--x`; run `nish --help` for the flags`` for a flag; one line naming what is missing (`compile: --profile needs one of ...`) for a missing argument |
 | 3 | a program that had to run would not: no `scripts/build.sh` beside the compiler; `build.sh` (or the `clang` / `$CC` it runs) failed or could not be spawned; or `bin/nish` found no prebuilt compiler for this platform, or one that would not start | `--link: cannot find scripts/build.sh (looked in ...)`; build.sh's stderr then `--link: <build.sh> failed (exit N); the IR is in ...`; or the launcher's refusal naming the supported platforms |
-| 70 | internal compiler error (`EX_SOFTWARE`, `src/ice.ts`) | `nish <version>: internal compiler error`, what broke, and a request to report it with the input and command line |
+| 70 | internal compiler error (`EX_SOFTWARE`, `src/base/ice.ts`) | `nish <version>: internal compiler error`, what broke, and a request to report it with the input and command line |
 
 `--help` answers a question, so it prints on stdout and exits 0; no inputs
 print the same text on stderr with exit 2, and an unknown flag one line. All three causes of exit 3 are one
@@ -127,7 +127,7 @@ joined it on 2026-09-20; every release from
 three presence gates — the tarball, the platform package and the main
 package — and each takes the standard-library modules from
 `scripts/std-module-paths.mjs`, which reads `stdModuleNames` in
-`src/std-modules.ts` of the commit being released; `tests/run.js` checks that
+`src/modules/std-modules.ts` of the commit being released; `tests/run.js` checks that
 the script's answer is every module `std/` has and that each gate calls it, so
 adding a module never edits the workflow.
 
@@ -141,7 +141,7 @@ matrix row into `optionalDependencies`, each at the release's version. The
 step then reads the pins back out of the packed tarball and fails if they are
 not exactly those packages at that version. `release-pr.yml` bumps only the
 version: in `package.json`, in both places in `package-lock.json`, and in
-`src/branding.ts`. CI's `lint` job holds every commit to
+`src/base/branding.ts`. CI's `lint` job holds every commit to
 `npm ls --package-lock-only`, the Release PR and tags included.
 
 What this replaced, so it is not rebuilt. The pins used to be checked in, in

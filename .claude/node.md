@@ -30,7 +30,7 @@ commands a user would.
 - Node built-ins are imported as `node:fs`, `node:path`, `node:child_process`.
   There is no `.env` loading. The compiler reads `PATH` (to find the tools
   `--link` runs) and `NISH_SIMULATE_ICE` (the test hook for the exit-70 path,
-  in `src/ice.ts`); `scripts/build.sh` reads `CC`, the C compiler a link
+  in `src/base/ice.ts`); `scripts/build.sh` reads `CC`, the C compiler a link
   invokes; the harness reads `UPDATE_GOLDENS` and `NISH_BOOTSTRAP` (the seed).
   Without `NISH_BOOTSTRAP`, `npm test` skips nish-cmp and the stage1 fuzz, a
   third skip beside the two wasi ones. A cloud session's start hook exports it
@@ -62,7 +62,7 @@ docs/cookbook/regen.sh   # refresh docs/IR_COOKBOOK.md; node docs/check-links.mj
 node scripts/arrowify.mjs --check <file.ts>   # WP22: what is still spelled `function`, and why
 node scripts/arrow-verify.mjs [--debug]       # rewrite the corpus and diff every .ll byte for byte
 node scripts/arrow-verify.mjs --applied src/  # the same, for a rewrite the tree already carries
-node scripts/gen-diagnostic-codes.mjs --check  # src/codes.ts well formed, every code unique (CI + npm test)
+node scripts/gen-diagnostic-codes.mjs --check  # src/base/codes.ts well formed, every code unique (CI + npm test)
 node scripts/security-scope.mjs                # every std/net, std/crypto, runtime C file in a docs/security/ scope (CI + npm test)
 node scripts/rfc-specs.mjs                     # every RFC std/ cites has a vector spec of its module, or a scripts/rfc-unspecified.txt line (npm run lint)
 node scripts/ci-profile.mjs                  # which check a CI job's wall clock went to
@@ -86,18 +86,18 @@ their start-up: a missing or stale key costs time and never changes an answer.
 Two artefacts have a `--check` mode and both are gates: `docs/IR_COOKBOOK.md`,
 and the diagnostic-code registry.
 
-**The registry, `src/codes.ts`, is kept by hand.** Until WP19 R6
+**The registry, `src/base/codes.ts`, is kept by hand.** Until WP19 R6
 `scripts/gen-diagnostic-codes.mjs` wrote it — and a copy in stage0's `src/` — from a scan
 of the TypeScript compiler's sources; that scan had nothing left to read once
 stage0's `src/` was deleted, so the generator is frozen and only checks. Adding a
-diagnostic means adding its fragment to `src/codes.ts` with the next free
+diagnostic means adding its fragment to `src/base/codes.ts` with the next free
 number in its band. **A number is never moved, reused or handed out twice**: a
 retired message keeps its entry, and `--check` fails on a duplicate code or an
 entry that does not have the table's shape. It does not know whether a code is
 *reached* — `tests/diagnostic-coverage.js` asks that, one `tests/wordings/`
 program per code, and fails a code no program provokes and no line of
 `tests/wordings/unreachable.txt` explains. In a merge conflict in
-`src/codes.ts`, keep both sides' entries and renumber only the ones this branch
+`src/base/codes.ts`, keep both sides' entries and renumber only the ones this branch
 added, past `main`'s highest in the band.
 
 ## The toolchain that is not npm

@@ -1,5 +1,5 @@
 /**
- * The Wave C oracle: `src/strings.ts`, `src/map.ts` and `src/paths.ts`
+ * The Wave C oracle: `src/base/strings.ts`, `src/base/map.ts` and `src/base/paths.ts`
  * against implementations that already exist (docs/wp14-selfhost.md §3, §6
  * rule 3).
  *
@@ -57,7 +57,7 @@ const STAGE0_LINE = /^(?:ir |f64 |f32 |byte \d+ |pkg |spec )/
 
 // ---- The pieces the driver prints -----------------------------------------------------
 
-/** FNV-1a as an i32, the hash `src/map.ts` uses; `Math.imul` is its wrapping multiply. */
+/** FNV-1a as an i32, the hash `src/base/map.ts` uses; `Math.imul` is its wrapping multiply. */
 const hashString = (s) => {
   let hash = -2128831035
   for (const byte of Buffer.from(s, "utf8")) {
@@ -67,7 +67,7 @@ const hashString = (s) => {
 }
 
 /**
- * `path.posix.normalize` with the trailing slash `src/paths.ts` drops: a
+ * `path.posix.normalize` with the trailing slash `src/base/paths.ts` drops: a
  * module path names a file, so `a/b/` and `a/b` must be one identity and not
  * two.
  */
@@ -94,14 +94,14 @@ const resolveModule = (base, spec) => {
   return resolved.endsWith(".ts") ? resolved : `${resolved}.ts`
 }
 
-/** `src/paths.ts`'s `dirname` and `basename` are Node's, so Node is the oracle. */
+/** `src/base/paths.ts`'s `dirname` and `basename` are Node's, so Node is the oracle. */
 const dirname = (p) => path.posix.dirname(p)
 
 /**
  * `basenameWithout` is the one function here that is *not* Node's: this is a
  * spec check rather than an oracle, because `path.posix.basename(p, ext)`
  * answers `"///"` for `basename("///", ".ts")` and disagrees with itself
- * about `".ts"`. The rule `src/paths.ts` documents is the one below.
+ * about `".ts"`. The rule `src/base/paths.ts` documents is the one below.
  */
 const basenameWithout = (p, suffix) => {
   const name = path.posix.basename(p)
@@ -112,7 +112,7 @@ const basenameWithout = (p, suffix) => {
 /** The sign of a byte-wise comparison, which is what a sort reads. */
 const compareStrings = (a, b) => Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"))
 
-/** The growth policy documented in `src/map.ts`, to check the table actually re-filed. */
+/** The growth policy documented in `src/base/map.ts`, to check the table actually re-filed. */
 const slotsAfter = (entries) => {
   let slots = 16
   for (let i = 1; i <= entries; i++) {

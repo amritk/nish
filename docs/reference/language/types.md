@@ -152,10 +152,10 @@ Anywhere else it is a function reference, LLVM `i32`, 4 / 4: a tag naming
 one of the program's functions of that signature, never an address
 ([Function references](declarations.md#function-references)). Not in C.
 
-Sources: `src/types.ts` (`TypeTable.llvmType`, `alignOf`; a type is
+Sources: `src/checker/types.ts` (`TypeTable.llvmType`, `alignOf`; a type is
 interned, and two types are the same type exactly when they are the same
 `i32`),
-`src/interop-abi.ts` (`cType`); `tests/cases/i64_basic`, `f64_mode`,
+`src/interop/interop-abi.ts` (`cType`); `tests/cases/i64_basic`, `f64_mode`,
 `str_literal`, `arr_literal`, `cls_point`; the ten-struct layout test
 `tests/layout/structs.ts` (offsets and `sizeof` cross-checked against clang,
 [wp2-classes.md](https://github.com/amritk/nish/blob/main/docs/wp2-classes.md#layout)).
@@ -177,7 +177,7 @@ interned, and two types are the same type exactly when they are the same
   members as a type, `Kind.If` ([Enums](declarations.md#enums)), and the
   name of a class or interface declared or imported in the module. Anything else is
   `` Unsupported type `...` `` / `` Unsupported type reference `...` ``
-  (`src/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
+  (`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
   `keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
   number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
   (NL2038), and it is refused in a generic declaration nothing instantiates too, because the
@@ -356,7 +356,7 @@ literal is, and one spelled with digits past the `i64` range is
 
 A numeric literal has the mode's default type (`i32`, or `f64` in f64 mode)
 unless its *immediate* context demands another numeric type, in which case it
-takes that type (`src/expressions.ts`, `checkNumericLiteral`;
+takes that type (`src/checker/expressions.ts`, `checkNumericLiteral`;
 `tests/cases/i64_basic`, `math_i32`, `conversions`):
 
 | Context | Example | Literal type |
@@ -588,7 +588,7 @@ value, so nothing is boxed; `null` takes its type from context. A
   each other (`` Cannot compare two `string | null` values; compare each with `null` ``,
   `tests/cases/reject_null_compare_two`), and neither can a nullable and a
   plain `T` *(CLI only)*: narrow first.
-- **Narrowing** (`src/expressions.ts`): inside the region a condition
+- **Narrowing** (`src/checker/expressions.ts`): inside the region a condition
   guards, a nullable *variable* (a local or parameter, never a property
   path) reads as `T`:
 

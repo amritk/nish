@@ -26,7 +26,7 @@ import {
 import { StepInput } from "../../../std/input"
 import { Framebuffer, tryFramebuffer, GRAPHICS_HALFBLOCK, GRAPHICS_KITTY } from "nish/term-pixels"
 import { TermStats } from "nish/term-rate"
-import { BreakSettings } from "../../../src/break-menu"
+import { BreakSettings } from "../../../src/break/break-menu"
 import {
   BreakDirector,
   SCENE_GAME,
@@ -39,7 +39,7 @@ import {
   sayBreakSound,
   sizeBreakFramebuffer,
   stepBreakDirector
-} from "../../../src/break-director"
+} from "../../../src/break/break-director"
 
 /** The clock every key event is applied at: held keys never time out. */
 const NOW: f64 = 0.0

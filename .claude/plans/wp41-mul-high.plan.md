@@ -58,7 +58,7 @@ stages:
         status: pending
   - id: wasm-mul-high-lowering
     title: WP41 S4 — a cheaper wasm32 lowering for mulHigh, with one middle-column product left unmasked
-    goal: The wasm32 lowering of mulHigh in src/emit-builtins.ts adds one cross product to the middle column unmasked, as jsonTokMulHigh did, which is proven exact for every u64 pair and recovers the wasm32 instructions jsonTokEiselLemire gained in PR 1808
+    goal: The wasm32 lowering of mulHigh in src/emit/emit-builtins.ts adds one cross product to the middle column unmasked, as jsonTokMulHigh did, which is proven exact for every u64 pair and recovers the wasm32 instructions jsonTokEiselLemire gained in PR 1808
     verification: node tests/run.js mul_high && node tests/run.js json && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2061
     todos:
@@ -199,7 +199,7 @@ RFC 8439 §2.5.2 and §2.8.2 vectors and the existing AEAD tests on both block f
 
 Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "Decisions" (the wasm32 lowering row). A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. Starts after PR 1808 merges: it changes the IR that PR's `emitMulHigh` emits. It touches `src/`, not `std/`, so it can run alongside S2 and S3; it shares `tests/nish-cmp.js` and the goldens with them, so whichever merges second takes in `main` and regenerates.
 
-**Owns:** `src/emit-builtins.ts`, `tests/run.js`, `tests/cases/mul_high_*`, `tests/self/goldens/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/cookbook/builtin-mul-high-wasm32.*`, `docs/IR_COOKBOOK.md`, `docs/wp41-mul-high.md`
+**Owns:** `src/emit/emit-builtins.ts`, `tests/run.js`, `tests/cases/mul_high_*`, `tests/self/goldens/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/cookbook/builtin-mul-high-wasm32.*`, `docs/IR_COOKBOOK.md`, `docs/wp41-mul-high.md`
 
 ### The lowering
 

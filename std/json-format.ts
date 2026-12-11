@@ -133,7 +133,7 @@ const jfUnitAt = (s: string, i: i32): i32 => (i >= 0 && i < toI32(s.length) ? to
  * Where the `w` units of `s` from `i` end, `i + w`, or -1 when either is
  * negative or they run past `s`. The widths the grammar counts are units of
  * `s`, so a caller never sees -1; it is spelled as differences, each of which
- * `src/bounds.ts` proves, so the step needs no overflow check.
+ * `src/analysis/bounds.ts` proves, so the step needs no overflow check.
  */
 const jfStep = (s: string, i: i32, w: i32): i32 => {
   const length: i32 = toI32(s.length)

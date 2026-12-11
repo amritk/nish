@@ -83,9 +83,9 @@ to convert.
   `static make()` is refused with "Method `make` of class `F`: `static`
   members are not supported (use a top-level function)".
 - **No string literal types** outside `HostHandle<"kind">`: NL2674
-  (`src/annotations.ts:380-384`). The plan cited NL1053, which is
+  (`src/checker/annotations.ts:380-384`). The plan cited NL1053, which is
   "cannot be optional"; the right code is NL2674.
-- **No default type arguments**: NL2292 (`src/annotations.ts:418`).
+- **No default type arguments**: NL2292 (`src/checker/annotations.ts:418`).
 - **No type arguments at a call site**: "Type arguments are not written at a
   call site in Nish" (LANGUAGE.md lines 3478-3486, pinned by
   `tests/cases/reject_generic_call_type_args`). The plan's P11 row assumed the
@@ -94,13 +94,13 @@ to convert.
 - **No nullable numbers**: "`f64 | null` is not supported: only class,
   interface, array, and string types can be nullable".
 - **A discriminated union's tag is its first field, an enum member** (NL2523,
-  `src/annotations.ts:960`, `src/codes.ts:364-365`, LANGUAGE.md lines
+  `src/checker/annotations.ts:960`, `src/base/codes.ts:364-365`, LANGUAGE.md lines
   803-810).
 - **The clock is a capability.** `Date.now` is the only route to `CAP_CLOCK`
-  (`src/capabilities.ts:34`, `388-394`); it lowers to
-  `call double nish_date_now()` (`src/emit-builtins.ts:744-745`, declared at
-  `src/runtime.ts:863`, defined in `runtime/runtime-host.c:53`). Every other
-  `Date` member is refused (`src/builtins.ts:93`), and wasm32 refuses
+  (`src/analysis/capabilities.ts:34`, `388-394`); it lowers to
+  `call double nish_date_now()` (`src/emit/emit-builtins.ts:744-745`, declared at
+  `src/emit/runtime.ts:863`, defined in `runtime/runtime-host.c:53`). Every other
+  `Date` member is refused (`src/checker/builtins.ts:93`), and wasm32 refuses
   `Date.now` itself: "`Date.now` reaches the operating system, and a wasm32
   build has none to reach", on both `wasm32-unknown-unknown` and
   `wasm32-wasi`.
@@ -109,17 +109,17 @@ to convert.
   through `nish_oom` → `nish_die` (line 189). On wasm32, `NISH_DIE` hands the
   host a pointer and a length (`runtime/runtime-wasm.c:61-67`, `590`).
 - **An implicit std import has a precedent.** WP32's
-  `importCollections` (`src/checker.ts:367-379`) synthesises
+  `importCollections` (`src/checker/checker.ts:367-379`) synthesises
   `import { Map, Set } from "nish/collections"` only in a module that names
   them, "so every program that compiled before this compiles to the same
   bytes".
-- **Positions are reproducible.** `modulePath` (`src/capability-report.ts:54-61`)
+- **Positions are reproducible.** `modulePath` (`src/analysis/capability-report.ts:54-61`)
   names a std module package-relative (`std/threads.ts`) and any other module
-  relative to the entry's root; `src/panics.ts:1156`, `1265` report
+  relative to the entry's root; `src/analysis/panics.ts:1156`, `1265` report
   `path:line:col` with it, and `tests/link/*/expected.panics` pins them.
 - **No `Error` or `ErrorOptions` is declared** in `std/`, `src/`,
-  `runtime/` or `examples/`. The `new Error` hits in `src/emit-ts-edits.ts:991`,
-  `998` and `src/interop-wasm.ts` sit inside strings of generated JavaScript.
+  `runtime/` or `examples/`. The `new Error` hits in `src/emit-ts/emit-ts-edits.ts:991`,
+  `998` and `src/interop/interop-wasm.ts` sit inside strings of generated JavaScript.
   The live `throw new Error(...)` calls are all in JavaScript or TypeScript
   hosts, which construct the host's own `Error` and declare none:
   `examples/wasm-arena/page.ts:251`, `258`, `263`, `283`,
@@ -228,7 +228,7 @@ S6's guard can apply to every module, `src/` included, without breaking the
 self-host build; S8 is adoption (keeping causes in the compiler's own errors),
 not a switch-on. One `src/` string teaches the drop: NL2023's suggestion,
 "convert the error first: `if (r.isErr()) { return Err(...); }`"
-(`src/result.ts:266`, `src/codes.ts:1114`), which S6 rewords to offer
+(`src/checker/result.ts:266`, `src/base/codes.ts:1114`), which S6 rewords to offer
 `.context(...)`.
 
 ## 5. Preconditions
@@ -238,12 +238,12 @@ not a switch-on. One `src/` string teaches the drop: NL2023's suggestion,
 | P1 | **Holds**, with one open question for S1 | below | S1 |
 | P2 | `new Error` must be a checker builtin | `new E0()` on an interface: "Cannot `new` interface `E0`; use an object literal" | S1 |
 | P3 | **Option (b)**, the compiler-owned `name` constant | §6 | S2 |
-| P4 | Lower through a named helper, read types with `walk.typeAt`, `walk.missType()` when untyped | `src/emit-ts-control.ts:110-142`, `src/emit-ts-edits.ts:429-447` | S1 to S3 |
+| P4 | Lower through a named helper, read types with `walk.typeAt`, `walk.missType()` when untyped | `src/emit-ts/emit-ts-control.ts:110-142`, `src/emit-ts/emit-ts-edits.ts:429-447` | S1 to S3 |
 | P5 | **Yes** | `runtime/runtime.c:835`; §8 | S4 |
-| P6 | Bodies in Nish, a std module imported implicitly only when named | `src/checker.ts:367-379` | S1 |
+| P6 | Bodies in Nish, a std module imported implicitly only when named | `src/checker/checker.ts:367-379` | S1 |
 | P7 | **Yes, as a built-in name special case** | static refusal message above | S1 |
 | P8 | **Yes**, with a bare-name special case | probe below; NL2292 | S1 |
-| P9 | **Yes** | `src/capability-report.ts:54-61`; `expected.panics` | S1, S4 |
+| P9 | **Yes** | `src/analysis/capability-report.ts:54-61`; `expected.panics` | S1, S4 |
 | P10 | **Fails as planned**: `f64 \| null` is refused; wasm32 has no clock | probes below | **S2 changes** |
 | P11 | **Fails as planned**: no call-site type arguments | LANGUAGE.md 3478-3486 | **S2/S3 change** |
 | P12 | **Fails**: a union of `Error` implementers is NL2523 | probe below | **S1 rule says so** |
@@ -290,9 +290,9 @@ constant `"Error"`.
 `walk.helperName` (`lazyArgument` answers null for an identifier or a
 literal, which needs no thunk), and
 the lowering calls `walk.missType()` because "An untyped body binds no call"
-(`src/emit-ts-control.ts:110-142`; other `missType()` calls at lines 82, 134,
-255 and `src/emit-ts-edits.ts:602`). `walk.typeAt(node)` answers -1 and misses
-when untyped (`src/emit-ts-edits.ts:440-447`). Every new member and builtin
+(`src/emit-ts/emit-ts-control.ts:110-142`; other `missType()` calls at lines 82, 134,
+255 and `src/emit-ts/emit-ts-edits.ts:602`). `walk.typeAt(node)` answers -1 and misses
+when untyped (`src/emit-ts/emit-ts-edits.ts:440-447`). Every new member and builtin
 follows the same pattern; under `--emit-ts`, `Failure` is a class in the
 emitted `nish/failure` module that extends the native `Error` with the native
 `cause` (§S1, "As built").
@@ -308,7 +308,7 @@ goes to the host as a pointer and length (`runtime/runtime-wasm.c:590`).
 `std/failure.ts`, reached as `nish/failure`) that the checker imports
 implicitly in a module that names `Error`, `Failure`, `FailureCode` or one of
 the free builtins — the mechanism WP32 already uses for `Map` and `Set`
-(`src/checker.ts:367-379`). A program that names none loads nothing and
+(`src/checker/checker.ts:367-379`). A program that names none loads nothing and
 compiles to the same bytes. The layout, the class tag and the location
 argument stay compiler-owned; the serializers (`toLogJson`, `toPublicJson`)
 are ordinary Nish. S1 places it.
@@ -324,7 +324,7 @@ and `PlainError` extend the platform's `Error` (S1's as-built note, §10);
 with two string enums, printed `String(f.code)` as `TIMEOUT` and `BAD`: a
 string enum is a string pointer, so `Failure<C>` has one layout for every
 string-enum `C`, and a link's code reads as text without knowing `C`. Default
-type arguments are refused (NL2292, `src/annotations.ts:418`), so the bare
+type arguments are refused (NL2292, `src/checker/annotations.ts:418`), so the bare
 `Failure` meaning `Failure<FailureCode>` is a special case of the built-in
 name in S1, as is the constraint "a string enum or `string`".
 
@@ -376,7 +376,7 @@ could let `name` be the tag; this one does not.
 `readonly name: string = "DbError"`. It emits one private string constant per
 class (`@.errname.DbError`), and a tag check compares the constant's
 *address*, never its text. Today's string constants are
-`private unnamed_addr constant` (`src/emit-strings.ts:63`, `119`), which lets
+`private unnamed_addr constant` (`src/emit/emit-strings.ts:63`, `119`), which lets
 LLVM merge two with equal contents; the tag constants are emitted **without**
 `unnamed_addr`, so their addresses are significant. Two classes cannot share
 a name (a class name is program-wide, LANGUAGE.md line 3736, NL3028), so the
@@ -547,7 +547,7 @@ allowed panic changes (D3).
 
 ## 9. The guard
 
-S6 adds a check beside `narrowResultTest` (`src/result.ts:367`): inside a
+S6 adds a check beside `narrowResultTest` (`src/checker/result.ts:367`): inside a
 branch narrowed to `r`'s error arm, `return Err(x)` is a compile error unless
 `x` keeps `r.error` — it is `r.error` itself, or a value whose `cause` is
 `r.error` (`.context`, `.wrap`, `Failure.from`, `new Error(m, { cause })`, a
@@ -571,7 +571,7 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   into each module that names `Error` or `Failure` (as `std/math.ts` is), so it
   writes no `.ll` of its own. `r.context` lowers through templates there, one
   per error kind (an error type, a string, an enum) and one set for a
-  `Result<void, E>`, not through `src/emit-result.ts`. Under `--emit-ts`,
+  `Result<void, E>`, not through `src/emit/emit-result.ts`. Under `--emit-ts`,
   `new Error` is the platform's, an `r.context` inside a generic is written
   inline over `failureWrap` (`contextCall`, one copy right for every
   instance), and every other call is the template it became, imported from the
@@ -608,7 +608,7 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `withContext`, `withTime` and `hasCode`. Each query is a method or call the
   checker rewrites to a body in `std/failure.ts`, which rests on four private
   seams (`failureCodeText`, `failureCodeType`, `failureLink`, `failureCast`)
-  that the emitter lowers in place (`src/failure-seams.ts`): a tag load and a
+  that the emitter lowers in place (`src/emit/failure-seams.ts`): a tag load and a
   pointer compare, and for a `Failure<X>` target a compare of `codeType`, an
   `@.errcode.<X>` constant, so a `Failure<A>` never answers for a
   `Failure<B>`. `withTime` needs the `clock` capability. Under `--emit-ts`
@@ -618,7 +618,7 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
 - **S3 — the free builtins and serializers.** `findCause`'s form per Q2; under
   `--emit-ts` the lowering is `instanceof`.
   **As built:** `errorChain`, `errorText`, `toLogJson`, `toPublic` and
-  `toPublicJson` are not builtins in `src/builtins.ts`, as the plan had them,
+  `toPublicJson` are not builtins in `src/checker/builtins.ts`, as the plan had them,
   but calls the checker rewrites to bodies in `std/failure.ts`
   (`failureErrorChain` and the rest), as S2's queries are, with a `Text` and
   an `Enum` twin for a `string` or string-enum error; a generic instance
@@ -649,7 +649,7 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   (64 pointers on the C stack) or a 65th link ends the walk with
   `\n(cause chain truncated)`, as `errorText` ends it. Exit status 1, the
   first-panic claim and `NISH_FUZZ_ABORT` are `nish_panic`'s; `panic` itself
-  is unchanged. `src/attributes.ts` counts the new callee as an `expect`
+  is unchanged. `src/analysis/attributes.ts` counts the new callee as an `expect`
   tail's (`expectTailCallees`), so `--deny-panics`, the effect sets and the
   site report read it as before, and the wasm host's link step tags its
   call with the site as it tags `nish_panic`. The two functions add 493
@@ -699,11 +699,11 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `null` with no detail, so those stay strings too, as §4.1 allowed.
 - **S6 — the guard.** Nine hits (§4.2), five of them guide snippets. `src/`
   has none, so the guard covers `src/` from the start. **Added:** reword
-  NL2023's suggestion (`src/result.ts:266`, `src/codes.ts:1114`), which
+  NL2023's suggestion (`src/checker/result.ts:266`, `src/base/codes.ts:1114`), which
   teaches the drop, to offer `.context(...)`.
-  **As built:** NL2851, in `checkKeptCause` (`src/result.ts`), called on every
+  **As built:** NL2851, in `checkKeptCause` (`src/checker/result.ts`), called on every
   `return` value and concise arrow body. It fires only where the narrowed
-  error arm carries a chain (`carriesChain`, `src/failure.ts`): an error type
+  error arm carries a chain (`carriesChain`, `src/features/failure.ts`): an error type
   by `errorKind`, or a class whose `implements` reaches `std/failure.ts`'s
   `Error`, even in a module whose text never names `Error` and so is given no
   import of it, as a `sqlite.md` snippet reading a `SqliteError` off
@@ -731,8 +731,8 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   answers a `SqliteError`, handing on `prepare`'s or `openCursor`'s own and
   turning a bare code into one with `error(code)`; S5 removed the three
   `std/` hits, so no `std/` code is exempt but `std/failure.ts`. Two issues rode along: `r.context` on an
-  Ok now hands `r` through retyped (`handsOkThrough` in `src/failure.ts`,
-  `retypeOkResult` in `src/emit-result.ts`) instead of allocating a fresh Ok
+  Ok now hands `r` through retyped (`handsOkThrough` in `src/features/failure.ts`,
+  `retypeOkResult` in `src/emit/emit-result.ts`) instead of allocating a fresh Ok
   when `r` is a boxed `Result`; a packed one (an enum error) still builds the
   boxed Ok its new error type needs, though `r` itself now stays a frame
   object (#2702; `std-failure` falls 5.67%, 286,132,213 instructions in
@@ -752,12 +752,12 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
 - **S8 — the compiler.** Closed as met once 0.59.0, which ships S1 to S6,
   became the seed (owner's decision on #2576). The 0.59.0 seed refuses a
   dropped cause with NL2851, and the guard exempts only `std/failure.ts`
-  (`checkKeptCause`, `src/result.ts`). The seed builds `src/`, so `src/`
+  (`checkKeptCause`, `src/checker/result.ts`). The seed builds `src/`, so `src/`
   compiles under the guard with zero hits, and S8 has nothing to turn on.
   Its inventory is empty: `src/` builds no `Err(...)`, and none of its
   three `Result` locals converts one error into another. Two
-  (`src/break-director.ts` and `src/break.ts`, both `fb.tryResize`) return on
-  `Err`. The third (`runTerminal` in `src/break.ts`) prints a fixed sentence.
+  (`src/break/break-director.ts` and `src/break/break.ts`, both `fb.tryResize`) return on
+  `Err`. The third (`runTerminal` in `src/break/break.ts`) prints a fixed sentence.
   The compiler's other failures are null faults or diagnostics, not `Result`
   errors, so no site has a cause to keep.
 

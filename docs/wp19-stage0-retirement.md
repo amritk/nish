@@ -31,7 +31,7 @@ hold the rules for the one compiler that is left.
 | `fuzz.js --stage1` (stage0 against stage1) | `fuzz.js --stage1` (the seed release against HEAD, G2.2) |
 | The WP13 rewriter's reference JavaScript | Frozen in `tests/differential/goldens/rewrites.txt`, with `unfrozen.txt` naming the programs that have no frozen rewrite (§6 item 6) |
 | The compiler behind `tests/run.js` | A stage1 that the seed builds at the start of `npm test` |
-| The generated diagnostic-code registry | `src/codes.ts`, kept by hand. `scripts/gen-diagnostic-codes.mjs --check` validates its format and uniqueness |
+| The generated diagnostic-code registry | `src/base/codes.ts`, kept by hand. `scripts/gen-diagnostic-codes.mjs --check` validates its format and uniqueness |
 | Diagnostic wordings proved by agreement | `tests/wordings/` and `tests/diagnostic-coverage.js --require-coverage`. `stage0_only.txt` was folded into `unreachable.txt` |
 | `--parity` and its workflows, and the stage1-only register (§1a) | Nothing: both need two compilers |
 | The `dist/` fallback in the npm package | The launcher refuses on a platform with no binary and exits 3 (§6 item 5) |
@@ -81,13 +81,13 @@ Seven gaps, all of them closed before R6:
 
 | Gap | How it closed |
 | --- | --- |
-| `--emit-ast` | stage1 dumps its own tree through `src/ast-text.ts`, pinned by `tests/self/dump-ast.golden`. It does not mirror `ts.SyntaxKind` (R1) |
+| `--emit-ast` | stage1 dumps its own tree through `src/syntax/ast-text.ts`, pinned by `tests/self/dump-ast.golden`. It does not mirror `ts.SyntaxKind` (R1) |
 | `--target host` | The `process.platform` and `process.arch` builtins (`tests/cases/io_host`) |
-| exit 70 on an internal error | `process.exit(internalError(...))` at each site, with the report in `src/ice.ts`. No second `panic` builtin was added |
+| exit 70 on an internal error | `process.exit(internalError(...))` at each site, with the report in `src/base/ice.ts`. No second `panic` builtin was added |
 | `-o <dir>` without a trailing slash | The `isDirectorySync` builtin |
 | `--no-warn-performance` and the WP15 §8 warnings | Found by diffing the two compilers' flag sets. stage1 had the analysis but its driver never printed the warnings |
 | `--out-dir` | Removed. It was stage1's own spelling, and the oracles pass `-o <dir>/` to both compilers |
-| `--emit-checked`'s later-phase lines | Ported into `src/dump.ts`, and the oracle's filter was deleted |
+| `--emit-checked`'s later-phase lines | Ported into `src/dump/dump.ts`, and the oracle's filter was deleted |
 
 ### A2. What `--parity` found on its first run
 
@@ -108,7 +108,7 @@ and the unary `+` wording. No `cwd` builtin was added for the other direction:
 `runtime.c` had eight bytes of its 4 KB budget left then, and importer-relative
 names also keep the working directory out of the emitted IR, which is what
 makes a build reproducible. stage1 moved twice: error recovery (`errored` in
-`src/context.ts` stands in for a throw) and `--emit-ast` on a refused program.
+`src/checker/context.ts` stands in for a throw) and `--emit-ast` on a refused program.
 The parser refusing a forbidden construct before Phase 0 named the rule was
 declared, and WP33 R1 closed it in 0.14.0 and 0.15.0
 ([wp33 §5.0](wp33-round-trip.md#50-every-refusal-names-its-rule)). "stage0 is
@@ -165,7 +165,7 @@ them one defect: stage1 wrote an empty stdout for a syntax error.
 Formerly §A5's sixth entry. `tests/differential/corpus` (71 programs) had
 never been compiled by stage1.
 Two of them found a checker bug in `-1 / z` with `z: f64`, now fixed in
-`src/expressions.ts`.
+`src/checker/expressions.ts`.
 
 The final figure, measured on merged `main` at `1e95aac` on 2026-09-22, was
 `parity: 15776 runs over 986 programs (2938.5 s); 0 undeclared difference(s),
@@ -199,7 +199,7 @@ versions share. With one implementation it is the only property available.
 Diagnostic wordings were proved by comparison and nothing else, and the
 goldens did not change that. `tests/wordings/` did: one program per code with
 its whole message in an `.err` file. `tests/diagnostic-coverage.js` reads the
-registry from `src/codes.ts` and fails while any code is neither provoked nor
+registry from `src/base/codes.ts` and fails while any code is neither provoked nor
 listed with a reason in `unreachable.txt`. Asked of stage1 on 2026-09-21, it
 reported 264 of 410 codes provoked, 66 unreachable, and 80 reached only under
 stage0 because stage1's parser refused those programs first (WP33 R1 later
@@ -311,7 +311,7 @@ and `INSTALL.md` rewritten. **Closed:**
   and the compiler arrives as one `@amritk/nish-<asset>` optional dependency
   per platform, so nothing is compiled on a user's machine.
   `node tests/run.js wp12` packs, installs and links through it.
-- `--version` reads `VERSION` in `src/branding.ts`.
+- `--version` reads `VERSION` in `src/base/branding.ts`.
 
 ### G6 — The provenance is recorded before it is lost
 

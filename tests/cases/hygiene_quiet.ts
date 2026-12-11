@@ -1,4 +1,4 @@
-// src/hygiene.ts refuses only what cannot be meant. Each line here is the
+// src/checker/hygiene.ts refuses only what cannot be meant. Each line here is the
 // spelling that says "on purpose", and the program compiles and runs.
 export const main = (): i32 => {
   // A name that starts with `_` is never reported unread.

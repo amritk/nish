@@ -18,7 +18,7 @@
 //
 // It also writes examples/break-web/help.ts, the compiler's `--help` in its
 // colours as a string, which game.ts hands the director: the help the intro
-// breaks apart is the terminal game's, word for word (src/break.ts passes
+// breaks apart is the terminal game's, word for word (src/break/break.ts passes
 // `helpText(new Style(true, true), "")`, and std/cli cannot be imported
 // under --deterministic).
 //

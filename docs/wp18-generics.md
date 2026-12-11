@@ -47,7 +47,7 @@ analyses for the same reason function values are forbidden.
 
 The decision this is *not* is wp15 §5's hope that `Result<T, E>` would "fall
 out as ordinary library code" and that typed containers would retire
-`src/map.ts`'s `StringMap`. §6.1 and §10 say why neither happened.
+`src/base/map.ts`'s `StringMap`. §6.1 and §10 say why neither happened.
 
 ---
 
@@ -78,7 +78,7 @@ The following are not accepted, each for a reason:
 
 **A generic function's type arguments are inferred from its arguments, and
 writing them at a call site is a compile error.** The reason is the parser.
-`src/parser.ts` has one token of lookahead and no backtracking, and to it
+`src/syntax/parser.ts` has one token of lookahead and no backtracking, and to it
 `f<i32>(x)` is `(f < i32) > (x)`, a comparison. Telling the two apart would need
 a speculative parse with a restartable lexer and a saved parser cursor. That is
 a large change to the most carefully tested part of the port, for a spelling
@@ -306,7 +306,7 @@ wrong attribute. That is the right failure mode.
 The display name is the source spelling (`identity<i32>`, `Box<i32>`), and the
 linkage name is the mangled symbol, as clang does for a C++ template. `line:`
 points at the template, so a breakpoint inside a generic body has N addresses.
-This is `src/debug.ts` and `tests/cases/dbg_generic`. The debug type cache is
+This is `src/emit/debug.ts` and `tests/cases/dbg_generic`. The debug type cache is
 keyed on the mangled name.
 
 ### 6.8 Interop: `--emit-header`, `--emit-dts`, `--emit-napi`
@@ -379,8 +379,8 @@ measurement.
 
 ## 10. Nish-0 does not adopt them
 
-`src/` implements generics and is not written with them. `src/nodes.ts` keeps
-its one `Node` class, `src/types.ts` its interned ids, and `src/map.ts` its
+`src/` implements generics and is not written with them. `src/syntax/nodes.ts` keeps
+its one `Node` class, `src/checker/types.ts` its interned ids, and `src/base/map.ts` its
 hand-written `StringMap`. There were four reasons when generics landed:
 
 1. Rewriting `src/` in the package that introduced generics would have put the
@@ -393,7 +393,7 @@ hand-written `StringMap`. There were four reasons when generics landed:
    generics cost nothing when unused.
 
 The rolling freeze now permits `src/` to use generics, since they have shipped
-in a release, but nothing has adopted them. Moving `src/map.ts` to `Map<K, V>`
+in a release, but nothing has adopted them. Moving `src/base/map.ts` to `Map<K, V>`
 would change the IR of every module, so it would be a package with its own
 note, not a cleanup (§14 question 8).
 
@@ -466,7 +466,7 @@ The questions the design asked, with their answers:
 6. **The node-id span for the overlay.** Moot, because tables are swapped
    (§15.1).
 7. **Generic methods.** Added (§15.8).
-8. **Should `src/map.ts` become `Map<K, V>`?** Still open. It would be a package
+8. **Should `src/base/map.ts` become `Map<K, V>`?** Still open. It would be a package
    of its own, gated on the fixed point (§10).
 9. **One template graph or one per module?** Moot: there is no graph, because
    the rule is checked on the request chain (§15.1).
@@ -485,7 +485,7 @@ IR when generic functions landed).
 ### 15.1 Four decisions the code made differently
 
 - **Tables are swapped, not accessed through accessors.**
-  `CheckedProgram.enterInstance` and `leaveInstance` in `src/program.ts` point
+  `CheckedProgram.enterInstance` and `leaveInstance` in `src/checker/program.ts` point
   the node-keyed table fields at the instantiation's copies for one body walk.
   Five walkers bracket a body this way: the checker, escape analysis, the
   attribute fixpoint, the emitter, and the `--emit-checked` dump. No read site
@@ -664,7 +664,7 @@ would bring it back.
    a parser ground: one token of lookahead cannot tell `f<i32>(x)` from
    `(f < i32) > (x)`. *Trigger:* evidence that inference is too weak in
    practice, which would pay for a restartable lexer and a save/restore cursor
-   in `src/parser.ts`.
+   in `src/syntax/parser.ts`.
 3. **Discriminated unions** (§7). Their own note, with the coupling to
    generics dissolved. *Trigger:* that note.
 4. **The Node-side differential rewrite** (§12). A generic body needs one
@@ -682,4 +682,4 @@ would bring it back.
    imported constraint, and its conversion to that interface. *Trigger:* a
    program that needs it. The same change then has to record the resolved
    `StructInfo` beside each `implements` name, so that `implementsDeclaration`
-   in `src/generics.ts` compares declarations.
+   in `src/checker/generics.ts` compares declarations.

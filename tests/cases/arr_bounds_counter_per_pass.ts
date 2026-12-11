@@ -5,7 +5,7 @@
 // cannot overflow, and at most 2^31 - 2 after the loop, where it cannot
 // either. In `decoded` the step is an `if` whose arms both step `i`, by three
 // or by one, and `i < raw.length - 2` keeps the larger step in range. Every
-// `+ 1` on a counter is a plain `add nsw` (src/bounds.ts, "Bounded
+// `+ 1` on a counter is a plain `add nsw` (src/analysis/bounds.ts, "Bounded
 // accumulation").
 export const slashes = (path: u8[], limit: i32): i32 => {
   let segments: i32 = 0;

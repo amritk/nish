@@ -1,4 +1,4 @@
-// Shapes the proof beside src/emit-accumulate.ts covers, each pinned by its
+// Shapes the proof beside src/emit/emit-accumulate.ts covers, each pinned by its
 // output: arguments that trade places through the header's phis, a split
 // inside a split, two steps of which only one ever enters the header cold,
 // and a nullable class parameter passed on the cold call. Every function is

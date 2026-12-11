@@ -796,7 +796,7 @@ const httpServerZeros = <T>(n: i64, zero: T): T[] => {
  *
  * `spans` takes its array from here rather than from `httpServerZeros`: an
  * array a plain function returns from `new` is one `HttpServerRequest` can keep
- * boxed inside the object (`src/inline-arrays.ts`), which saves a header and a
+ * boxed inside the object (`src/features/inline-arrays.ts`), which saves a header and a
  * load per field lookup.
  *
  * @param n - how many cells
@@ -4158,7 +4158,7 @@ export class HttpServer {
       return H1_INVALID
     }
     // Summed in i64, where two i32s cannot overflow; a window outside `buf` leaves `end` at -1. The guard
-    // around the call restates it so that `src/bounds.ts` proves the window there.
+    // around the call restates it so that `src/analysis/bounds.ts` proves the window there.
     const sum: i64 = toI64(off) + toI64(len)
     let end: i32 = -1
     if (off >= 0 && len >= 0 && sum <= toI64(buf.length)) {

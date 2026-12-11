@@ -25,7 +25,7 @@ with `--warn-portability` — and a refused shape has `nofix` in its name.
 Every fix and every shape that is refused one has a case here: there is no
 line coverage for Nish, so this directory is the coverage gate.
 
-The directory cases pin the driver in `src/fix.ts`: `eq-two-roots` (every
+The directory cases pin the driver in `src/cli/fix.ts`: `eq-two-roots` (every
 named root is loaded each round, even after one is refused), `eq-named-twice`
 (a file named twice is rewritten once), `eq-import-not-named` (a fixable
 module that is imported but not named is left alone) and `eq-package-named`
@@ -63,7 +63,7 @@ a `u64`'s low bits), an access in a loop's condition or behind `? :`, `&&` or
 `??`, a call before it in the statement, a statement that declares the index,
 a `panic`, `toI32` or `toU32` the module declares, as a function, a parameter
 or a local — has a case, and each fails when its refusal in `boundsGuardEdits`
-(`src/checker.ts`) is taken out. `guard-nofix-deny-panics` pins the last
+(`src/checker/checker.ts`) is taken out. `guard-nofix-deny-panics` pins the last
 refused shape: under `--deny-panics` the index is an error (NL2457), so the
 program does not check and no warning's fix is applied.
 

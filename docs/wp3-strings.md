@@ -7,8 +7,8 @@ literals and `console.log`. The rules are normative in
 [`console`](LANGUAGE.md#console),
 [Arrays and strings as receivers](LANGUAGE.md#arrays-and-strings-as-receivers)),
 and the IR is in [IR_COOKBOOK.md](IR_COOKBOOK.md). The checks live in
-`src/expressions.ts` and `src/builtins.ts`, the lowering in
-`src/emit-strings.ts`; the goldens are `tests/cases/str_*.ts`.
+`src/checker/expressions.ts` and `src/checker/builtins.ts`, the lowering in
+`src/emit/emit-strings.ts`; the goldens are `tests/cases/str_*.ts`.
 
 ## Layout (ABI)
 
@@ -24,7 +24,7 @@ data; the trailing NUL keeps `data` passable to C. A literal is a
 `bitcast`, so it costs no instruction and no allocation, and identical
 literals in a module share one constant. Strings built at run time come from
 the arena. Because strings are immutable, a pointer is shared freely and
-nothing is ever copied. `runtime/nish.h` and `src/runtime.ts` must agree on
+nothing is ever copied. `runtime/nish.h` and `src/emit/runtime.ts` must agree on
 the layout.
 
 String parameters are `nonnull noalias readonly align 8` (immutability makes

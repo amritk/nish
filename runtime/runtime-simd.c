@@ -438,7 +438,7 @@ int64_t nish_regex_scan(const nish_str *s, const nish_array *masks, int64_t dept
    (#943), the contract in nish.h. SSE4.1's `roundsd` answers each in one
    instruction, but the x86-64 baseline is SSE2, where LLVM lowers
    `llvm.floor.f64` to a call of libm's `floor` through the GOT. So a module
-   for x86-64 calls these instead (`roundingCallee`, src/emit-builtins.ts) and
+   for x86-64 calls these instead (`roundingCallee`, src/emit/emit-builtins.ts) and
    registers a constructor that hands `nish_round_init` libm's three routines;
    it asks the CPU once, before `main`, and keeps them only when the answer is
    no. The runtime names no libm symbol itself, so a link without `-lm` (a C

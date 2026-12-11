@@ -5,124 +5,124 @@
     "std/ and examples/ are not here: they are held to zero. See .claude/testing.md, \"The performance gate\"."
   ],
   "counts": {
-    "src/arrays.ts": {
+    "src/checker/arrays.ts": {
       "NL9011": 3
     },
-    "src/assignment.ts": {
+    "src/checker/assignment.ts": {
       "NL9011": 1
     },
-    "src/ast-text.ts": {
+    "src/syntax/ast-text.ts": {
       "NL9002": 1,
       "NL9003": 2
     },
-    "src/attributes.ts": {
+    "src/analysis/attributes.ts": {
       "NL9010": 2
     },
-    "src/bounds.ts": {
+    "src/analysis/bounds.ts": {
       "NL9010": 1
     },
-    "src/checker.ts": {
+    "src/checker/checker.ts": {
       "NL9007": 1,
       "NL9011": 1
     },
-    "src/compilation.ts": {
+    "src/modules/compilation.ts": {
       "NL9007": 5,
       "NL9011": 7
     },
     "src/compile.ts": {
       "NL9007": 1
     },
-    "src/context.ts": {
+    "src/checker/context.ts": {
       "NL9010": 1
     },
-    "src/debug.ts": {
+    "src/emit/debug.ts": {
       "NL9007": 7,
       "NL9011": 3
     },
-    "src/declarations.ts": {
+    "src/checker/declarations.ts": {
       "NL9011": 1
     },
-    "src/diagnostics.ts": {
+    "src/base/diagnostics.ts": {
       "NL9007": 7
     },
-    "src/dump.ts": {
+    "src/dump/dump.ts": {
       "NL9011": 4
     },
-    "src/emit.ts": {
+    "src/emit/emit.ts": {
       "NL9011": 2
     },
-    "src/emit-arrays.ts": {
+    "src/emit/emit-arrays.ts": {
       "NL9007": 1
     },
-    "src/emit-control.ts": {
+    "src/emit/emit-control.ts": {
       "NL9007": 2
     },
-    "src/escape.ts": {
+    "src/analysis/escape.ts": {
       "NL9011": 1
     },
-    "src/expressions.ts": {
+    "src/checker/expressions.ts": {
       "NL9011": 3
     },
-    "src/generics.ts": {
+    "src/checker/generics.ts": {
       "NL9002": 1,
       "NL9007": 4,
       "NL9011": 8
     },
-    "src/ice.ts": {
+    "src/base/ice.ts": {
       "NL9009": 1
     },
-    "src/interop-abi.ts": {
+    "src/interop/interop-abi.ts": {
       "NL9007": 1,
       "NL9011": 4
     },
-    "src/interop-dts.ts": {
+    "src/interop/interop-dts.ts": {
       "NL9011": 2
     },
-    "src/interop-header.ts": {
+    "src/interop/interop-header.ts": {
       "NL9007": 1,
       "NL9011": 4
     },
-    "src/interop-napi.ts": {
+    "src/interop/interop-napi.ts": {
       "NL9010": 1,
       "NL9011": 5
     },
-    "src/interop-wasm.ts": {
+    "src/interop/interop-wasm.ts": {
       "NL9007": 4
     },
-    "src/loop-flow.ts": {
+    "src/checker/loop-flow.ts": {
       "NL9011": 1
     },
-    "src/manifest.ts": {
+    "src/modules/manifest.ts": {
       "NL9007": 6,
       "NL9009": 1
     },
-    "src/members.ts": {
+    "src/checker/members.ts": {
       "NL9011": 7
     },
-    "src/options.ts": {
+    "src/base/options.ts": {
       "NL9010": 1
     },
-    "src/packages.ts": {
+    "src/modules/packages.ts": {
       "NL9007": 1
     },
-    "src/paths.ts": {
+    "src/base/paths.ts": {
       "NL9007": 2
     },
-    "src/program.ts": {
+    "src/checker/program.ts": {
       "NL9010": 4
     },
-    "src/result.ts": {
+    "src/checker/result.ts": {
       "NL9007": 1,
       "NL9011": 1
     },
-    "src/strings.ts": {
+    "src/base/strings.ts": {
       "NL9007": 1,
       "NL9009": 1
     },
-    "src/structs.ts": {
+    "src/checker/structs.ts": {
       "NL9011": 10
     },
-    "src/tbaa.ts": {
+    "src/analysis/tbaa.ts": {
       "NL9002": 1
     }
   }

@@ -148,7 +148,7 @@ or runtime change.
   fell by 54 to 55% on records, strlist and words.
 - **Fixed: a byte append was one call per byte.** A `for` loop whose body is
   one `dst.push(src[P + j])` is now one capacity check and one `memcpy`
-  behind its range guards (`emitAppendRange`, `src/emit-arrays.ts`). It gains
+  behind its range guards (`emitAppendRange`, `src/emit/emit-arrays.ts`). It gains
   about 11% on words: 2290 to 2370 ms against 2557 to 2640 ms at 16M words,
   with the loop written so the rewrite does not apply. That is far less than
   the 1,100 ms the old reading put on the append. Where the rest of that
@@ -181,7 +181,7 @@ or runtime change.
   and `B` loop-invariant, once before the loop: when `x + J` and
   `x + (B - 1)` both fit, the additions are `add nsw`, and otherwise they are
   checked as before and panic where they run (`emitAddGuards`,
-  `src/emit-arrays.ts`; `tests/cases/ovf_loop_guard`). LLVM unswitches the
+  `src/emit/emit-arrays.ts`; `tests/cases/ovf_loop_guard`). LLVM unswitches the
   loop on that test. The same profile after the fix: 1,368.3M instructions
   (-14.7%), `same()` 239.4M (17.5%), `hash()` 216.5M (15.8%). The total
   fell 235.2M while `same()` fell 272.6M and `hash()` rose 4.0M. Per line,

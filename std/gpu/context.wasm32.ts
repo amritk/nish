@@ -1,5 +1,5 @@
 // WP89 S7: context.ts for a page. The wasm32 build compiles this file in its
-// place (src/module-twins.ts holds the two to one set of exports), and it
+// place (src/modules/module-twins.ts holds the two to one set of exports), and it
 // calls the page's WebGPU through nish/gpu/web, whose functions
 // runtime/page-gpu.mjs gives the module. The page requested the adapter and
 // the device before the module ran, so opening a context here is as

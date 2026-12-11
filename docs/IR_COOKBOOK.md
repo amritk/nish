@@ -3536,7 +3536,7 @@ attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 `indexOfAny` is ordinary Nish in `std/text.ts`: its checks on the set, its
 clamp of `from`, and one call to the private walker `indexOfAnyFrom`, a loop
 over `charCodeAt` that is what runs under Node. In the module that is
-`nish/text` — the package is part of the test (`src/kernels.ts`) — that one
+`nish/text` — the package is part of the test (`src/analysis/kernels.ts`) — that one
 call becomes the runtime kernel. The `i32` `from` widens to the kernel's `i64`
 and the answer narrows back, which loses nothing: a match is below the text's
 length and a miss is -1. The tail of `@nish.indexOfAny`, after the clamp:
@@ -3573,7 +3573,7 @@ no kernel (`tests/run.js`, "kernels:").
 `skipBlank`, `skipDigits`, `skipJsonText` and `skipJsonPlain` are lowered as `indexOfAny` is:
 each clamps its range in Nish and makes one call to a private walker, and in
 the module that is `nish/bytes` that call becomes a kernel of
-`runtime/runtime-bytes.c` (`src/kernels.ts`, `bytesWalkOf`). The kernel is
+`runtime/runtime-bytes.c` (`src/analysis/kernels.ts`, `bytesWalkOf`). The kernel is
 handed the array's data pointer rather than the array, and both ends of the
 range widened to `i64`:
 
@@ -3619,7 +3619,7 @@ The whole of `bytes.ll` is `tests/link/std_bytes`'s golden;
 `JsonWriter.f64` calls the private walker `jsonPutF64Walk`, which spells the
 number as `${v}` does and copies it into the writer's `u8[]` at `end`, or
 answers `-1` when it does not fit. In the module that is `nish/json` that call
-becomes `nish_json_put_f64` (`src/kernels.ts`, `isJsonPutF64Walk`), which
+becomes `nish_json_put_f64` (`src/analysis/kernels.ts`, `isJsonPutF64Walk`), which
 formats into a stack buffer and builds no string. The kernel is handed the
 data pointer and the length, narrowed to the `i32` the walker compares
 against, and a refusal is the walker's `JSON_WRITE_FULL`:
@@ -3712,7 +3712,7 @@ random integer key, apart from the string hash's `@nish_hash_key`, then 0 moved
 to 1 — and the loop reads `entryHashes`
 and `entryKeys` only after the bucket word's top eight bits match the hash's,
 comparing the stored hash before the key (§2). `hashKey` and `sameKey` are
-never called: they are intrinsics `src/emit-map.ts` lowers per key type. So is
+never called: they are intrinsics `src/emit/emit-map.ts` lowers per key type. So is
 `storedKey`, where `insertAt` pushes the key: a float key is pushed as
 `fadd <key>, 0.0`, which stores a -0 as +0 as JavaScript does, and every other
 key is pushed as it is, with no instruction added
@@ -15025,7 +15025,7 @@ attributes #0 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
 
 A read is an ordinary array read through the header, and because the header
 is `constant` too, `opt` folds the header load away and leaves one load of the
-element. The bounds check is gone before that: `src/bounds.ts` knows the
+element. The bounds check is gone before that: `src/analysis/bounds.ts` knows the
 table's length from the checker, so an index whose range fits — `n & 15`
 here, or any `u8` into a 256-entry table — needs no compare. Goldens:
 `tests/cases/const_array_u8.ll`, `tests/cases/const_array_numeric.ll`.
@@ -21224,7 +21224,7 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 ### A proven step: `add nsw`
 
-Where `src/bounds.ts` proves the result fits, the instruction is the plain
+Where `src/analysis/bounds.ts` proves the result fits, the instruction is the plain
 one with `nsw`, and the flag is a fact rather than an assumption. `i < xs.length`
 puts `i` below `INT_MAX`, so `i++` cannot overflow and is `add nsw` — which is
 also what lets LLVM widen the loop's induction variable. The running sum `s`
@@ -22364,7 +22364,7 @@ attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 
 The same lowering with no compare, no branch and no panic block, and with the
 safety unchanged — the checker proved the index in range rather than being told
-to trust it (WP15 §2.1/§2.2, `src/bounds.ts`). The loop condition
+to trust it (WP15 §2.1/§2.2, `src/analysis/bounds.ts`). The loop condition
 proves `i`; the length guard proves the constant `0`. Neither function names
 `nish_panic_index`, so both keep `willreturn`.
 
@@ -23294,7 +23294,7 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 Under `--number-mode f64` a `.length` is an `f64`, so the hoist a loop can
 compare an `i32` cursor against is `const n: i32 = toI32(s.length)`. The
 checker reads the builtin `toI32` of a length as that length (WP15 §2,
-`src/bounds.ts` `lengthOfLocal`): the `sitofp` of the header and the
+`src/analysis/bounds.ts` `lengthOfLocal`): the `sitofp` of the header and the
 saturating `llvm.fptosi.sat.i32.f64` answer the length, or less for a string
 past `2^31 - 1` bytes, and never a negative. So `i < n` proves
 `s.charCodeAt(i)` as it does in i32 mode, and the read is a plain load with
@@ -23392,7 +23392,7 @@ load, and the §2b alias domains do not reach it: the second read sits in a
 bounds-checked block, where LLVM may not speculate it out. So the emitter does
 the hoist itself, wherever the whole-program fact
 `FunctionFacts.resizesArray` proves that nothing the loop reaches can `push`
-or `pop` (WP15 §2c candidate 2, `src/attributes.ts`). The field load,
+or `pop` (WP15 §2c candidate 2, `src/analysis/attributes.ts`). The field load,
 `len` and `data` are read once in the loop's preheader:
 
 ```llvm
@@ -23436,7 +23436,7 @@ Four things refuse the hoist, and each is the whole of a proof:
   or through a nullable link that a guard *inside* the loop narrows.
 - a store of a whole element into an array of inline records, which rewrites
   a record in place with no field name written (`recordStoreType` in
-  `src/bounds.ts`, `arr_header_hoist_record_store`) — for a path with a link
+  `src/analysis/bounds.ts`, `arr_header_hoist_record_store`) — for a path with a link
   read off a holder declared as that record type, because nothing else can
   point into the slot (`recordReaches`, the rule the bounds proof shares). An
   array of classes holds pointers: `this.nodes[i] = this.spare` is a
@@ -23450,7 +23450,7 @@ The lowering is pinned by `tests/cases/arr_header_hoist.ts` and the checks
 
 **What this does not buy, and where that lives.** The loop above still carries
 *two* bounds checks where the same loop written `const xs = h.xs` carries one,
-because `src/bounds.ts` keys its length facts by variable and never by
+because `src/analysis/bounds.ts` keys its length facts by variable and never by
 a property path — a local cannot be written through an alias, a field can. So
 `h.xs.length` proves nothing about `h.xs[i]`. That second check is a second
 loop exit and it is what keeps the vectoriser away; closing it is that file's
@@ -29949,7 +29949,7 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 
 `std/sync/shm.ts` declares two functions whose source body is a call of
 itself, `shmLend` and `shmGiveBack`, as `nish:region` does; the compiler knows
-them by package and path (`src/shm-window.ts`) and writes each body as one
+them by package and path (`src/features/shm-window.ts`) and writes each body as one
 call into `runtime/runtime-shm.c`. `nishshm_lend` answers a `u8[]` header the
 runtime owns, whose `data` points into the mapping, and `nishshm_give_back`
 empties it, so the program's array reads as length 0 afterwards. The method
@@ -29980,7 +29980,7 @@ has no single-module listing here
 
 `std/sqlite.ts` declares `sqliteLend` and `sqliteGiveBack` the same way, a
 body that calls itself, and the compiler writes each as one call into
-`runtime/sqlite/nish-sqlite.c` (`src/shm-window.ts`). `withRecord<R>(fn)` is
+`runtime/sqlite/nish-sqlite.c` (`src/features/shm-window.ts`). `withRecord<R>(fn)` is
 a template instantiated for each reader, with the reader's captures passed
 after `this`, so the reader is a direct call, not a closure through a
 pointer. `nishsqlite_cursor_lend` answers null on a refusal, so its declare
@@ -33924,7 +33924,7 @@ from them alone stays pure and two reads of one property fold into one.
 `isDirectorySync` is the `stat` beside them: the question `-o <dir>` asks, as a
 `boolean`, which is why the snippet below can ask it before it asks for the
 directory to be made. `--target host` maps the same pair of strings to a triple
-(`hostTriple` in `src/target.ts`).
+(`hostTriple` in `src/emit/target.ts`).
 
 <!-- cookbook:begin builtin-host -->
 ```ts
@@ -36237,8 +36237,8 @@ instruction it replaces: `const OVER: i32 = 2147483647 + 1` is
 
 A checked `+` stops LLVM's tail-recursion elimination: it folds
 `return x + f(...)` into a loop and an accumulator only when the `+` is a plain
-`add`. So the compiler writes that loop itself (`src/accumulate.ts` chooses
-the functions, `src/emit-accumulate.ts` writes them, with the proof). A
+`add`. So the compiler writes that loop itself (`src/features/accumulate.ts` chooses
+the functions, `src/emit/emit-accumulate.ts` writes them, with the proof). A
 function qualifies when it is a plain function of its module, or a method of
 a class of its module that is neither generic nor `nish/threads`'s
 atomic `AtomicI32` or `AtomicI64` (whose methods the compiler writes
@@ -36374,7 +36374,7 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 An `i64` sum is the same loop at `i64`: the `phi`s, the wrapping add and the
 sign test are at the return type's width, and every checked add is
 `llvm.sadd.with.overflow.i64`, the instruction the recursion's own `+` is.
-The proof only needs MAX and MIN of the width (`src/emit-accumulate.ts`,
+The proof only needs MAX and MIN of the width (`src/emit/emit-accumulate.ts`,
 "Widths").
 
 <!-- cookbook:begin opt-recursion-i64 -->
@@ -36471,7 +36471,7 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 A frame that allocates on the arena marks it once, in `entry`, and releases
 to that mark at the end of every step, before the edge back to `rec.head`,
 and before each `ret`: what a step built is garbage before the next begins,
-as it was when each frame returned. The proof is `src/emit-accumulate.ts`,
+as it was when each frame returned. The proof is `src/emit/emit-accumulate.ts`,
 "Arena scope".
 
 <!-- cookbook:begin opt-recursion-arena -->

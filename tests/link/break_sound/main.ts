@@ -1,12 +1,12 @@
-// The sounds of `nish break` (`src/break-sound.ts`): every sound synthesized
+// The sounds of `nish break` (`src/break/break-sound.ts`): every sound synthesized
 // short, audible and inside -1..1, the WAV file around it, and the rationing
 // that keeps a busy step from starting a player per brick. The player here is
 // `true`, which ignores its file, so the test plays nothing aloud. The
 // negatives are ids out of range, which must play nothing and never panic,
 // and a sound player that was never found.
 import { Suite } from "../../../std/testing"
-import { SOUND_BREAK, SOUND_CLEAR, SOUND_COUNT, SOUND_EXPLODE, SOUND_PADDLE, SOUND_WALL } from "../../../src/break-game"
-import { BreakSound, closeSound, playSound, soundPlayer, soundReady, soundSamples, wavBytes } from "../../../src/break-sound"
+import { SOUND_BREAK, SOUND_CLEAR, SOUND_COUNT, SOUND_EXPLODE, SOUND_PADDLE, SOUND_WALL } from "../../../src/break/break-game"
+import { BreakSound, closeSound, playSound, soundPlayer, soundReady, soundSamples, wavBytes } from "../../../src/break/break-sound"
 
 /** The little-endian value of `bytes` bytes of `b` from `at`. */
 const little = (b: u8[], at: i32, bytes: i32): i32 => {

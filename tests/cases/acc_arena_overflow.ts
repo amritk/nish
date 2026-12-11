@@ -1,5 +1,5 @@
 // The overflow check of a self-recursive sum whose frames allocate, emitted
-// as a loop that releases the arena per step (src/emit-accumulate.ts): it
+// as a loop that releases the arena per step (src/emit/emit-accumulate.ts): it
 // panics exactly when the recursion would. `chain(c, i)` adds the length of
 // `${i}` plus a bump on one step, deepest first as the recursion unwinds.
 //

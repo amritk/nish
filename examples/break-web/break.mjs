@@ -55,7 +55,7 @@ const TAP_MS = 250
 const TAP_CSS_PX = 12
 
 /**
- * The frame's shape, wide over high: src/break-director.ts's
+ * The frame's shape, wide over high: src/break/break-director.ts's
  * sizeBreakFramebuffer keeps it 16:9, and game.ts turns it to 9:16 when a
  * touched canvas is portrait.
  */
@@ -64,7 +64,7 @@ const FRAME_ASPECT = 16 / 9
 /** The CSS pixels the menu bar takes above or beside the frame: a finger's target. */
 const BAR_CSS_PX = 44
 
-/** The game's fixed step: src/break-director.ts's STEPS_PER_SECOND. */
+/** The game's fixed step: src/break/break-director.ts's STEPS_PER_SECOND. */
 const STEPS_PER_SECOND = 120
 
 /** Every key the game reads: the arrows, the letters its menus and Q accept, and F3 to F9. */
@@ -96,7 +96,7 @@ const KEYS = [
 
 /**
  * Each setting's least and greatest value, in BreakSettings' field order, as
- * src/break-menu.ts's applySettingLine accepts them: fps and resolution index
+ * src/break/break-menu.ts's applySettingLine accepts them: fps and resolution index
  * its FPS_CHOICE_COUNT (5) and RESOLUTION_CHOICE_COUNT (6) choices, graphics
  * is -1 (automatic) to 3, and effects, smoothing, stats and sound are 0 or 1.
  */

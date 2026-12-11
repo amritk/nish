@@ -13,7 +13,7 @@
 // each side counts every match in it, and every index is folded into that
 // side's checksum, which the program prints; the two must agree.
 //
-// `indexOfAny` is the runtime kernel natively (`src/kernels.ts`). `walkFrom`
+// `indexOfAny` is the runtime kernel natively (`src/analysis/kernels.ts`). `walkFrom`
 // below is `std/text.ts`'s `indexOfAnyFrom` copied into this root module,
 // where nothing recognises it, so it is compiled as the byte loop it is.
 import { monotonicNanos } from "nish:process"

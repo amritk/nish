@@ -1,7 +1,7 @@
 # WP96: compile-time fault answers, against the compiled guard
 
 WP96 has the compiler run a fault guard's check, `F`, on a literal argument
-itself (`src/fault-eval.ts`), and prove or refuse the call by the answer. This
+itself (`src/analysis/fault-eval.ts`), and prove or refuse the call by the answer. This
 note records the acceptance criteria the follow-up issue #2514 reopened.
 
 ## Acceptance criteria
@@ -42,4 +42,4 @@ note records the acceptance criteria the follow-up issue #2514 reopened.
   of it is refused), and `faultLiteralValue` does not evaluate a `new`, so no
   call of `handlerCheckLimits` reaches `evaluateFault`. Teaching the evaluator
   `new C()` with a constructor's field defaults is a change to
-  `src/fault-eval.ts`'s literal reading, outside this stage.
+  `src/analysis/fault-eval.ts`'s literal reading, outside this stage.

@@ -15,7 +15,7 @@ stages:
     issue: 1981
     todos:
       - id: g9-infer
-        content: Infer a return-only type parameter from the contextual type in src/generics.ts — see WP18 G9
+        content: Infer a return-only type parameter from the contextual type in src/checker/generics.ts — see WP18 G9
         status: pending
   - id: g-explicit-type-args
     title: WP18 G10 — explicit type arguments at a call, f<i32>(x)
@@ -26,7 +26,7 @@ stages:
     issue: 1983
     todos:
       - id: g10-parser
-        content: Add a save/restore cursor in src/parser.ts that tells f<i32>(x) from (f < i32) > (x) — see WP18 G10
+        content: Add a save/restore cursor in src/syntax/parser.ts that tells f<i32>(x) from (f < i32) > (x) — see WP18 G10
         status: pending
   - id: g-differential
     title: WP18 G11 — a differential rewrite of generic bodies against Node
@@ -48,7 +48,7 @@ stages:
     issue: 1987
     todos:
       - id: g12-implements
-        content: Lift the NL2079 refusal and record StructInfo in implementsDeclaration in src/generics.ts — see WP18 G12
+        content: Lift the NL2079 refusal and record StructInfo in implementsDeclaration in src/checker/generics.ts — see WP18 G12
         status: pending
 ---
 

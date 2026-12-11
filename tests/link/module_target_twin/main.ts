@@ -8,9 +8,9 @@
 // `package_target_mismatch` cover the package half end to end.
 import { Suite } from "../../../std/testing"
 import { replaceAll } from "../../../std/text"
-import { WASM_PACKAGE_CONDITION, packageConditionFor } from "../../../src/branding"
-import { twinMismatch } from "../../../src/module-twins"
-import { wasmTwinOf } from "../../../src/std-modules"
+import { WASM_PACKAGE_CONDITION, packageConditionFor } from "../../../src/base/branding"
+import { twinMismatch } from "../../../src/modules/module-twins"
+import { wasmTwinOf } from "../../../src/modules/std-modules"
 
 const NATIVE: string = `// native
 export const draw = (x: i32, y: i32): i32 => x + y

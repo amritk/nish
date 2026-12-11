@@ -18,11 +18,11 @@ same lines for every message, and a field number typed twice is a silent bug.
 `protoc` plugins for TypeScript write classes Nish cannot compile (getters,
 `Uint8Array`, `bigint`, `Long`, generics, runtime reflection), so the classes
 come from the compiler itself, the way `nish c-import` writes a module from a
-C header (`src/c-import.ts`).
+C header (`src/tools/c-import.ts`).
 
-The generator is in `src/` because the CLI is: `src/proto-lex.ts` (tokens),
-`src/proto-parse.ts` (the model, and every refusal), `src/proto-emit.ts` (the
-module's text) and `src/proto-cli.ts` (arguments, `-o`, `--check`, exit codes),
+The generator is in `src/` because the CLI is: `src/tools/proto-lex.ts` (tokens),
+`src/tools/proto-parse.ts` (the model, and every refusal), `src/tools/proto-emit.ts` (the
+module's text) and `src/tools/proto-cli.ts` (arguments, `-o`, `--check`, exit codes),
 all in Nish-0, dispatched from `src/compile.ts` beside `c-import`.
 
 ## 2. The subset and its Nish types

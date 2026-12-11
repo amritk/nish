@@ -645,7 +645,7 @@ one at a time at their spawns: `send` pushes onto `queue`, and a loop takes
 values off its front until it is empty. That is correct because every
 sender is spawned before the receiver, so every sender has run by the time
 the receiver's loop starts. Natively the compiler writes `send` and the loop
-itself (`src/emit-parallel.ts`), onto a buffer the runtime keeps outside
+itself (`src/emit/emit-parallel.ts`), onto a buffer the runtime keeps outside
 every arena behind `state`, and the loop waits while the channel is empty
 and still open.
 

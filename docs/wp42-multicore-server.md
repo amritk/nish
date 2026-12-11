@@ -56,11 +56,11 @@ per core. On the four axes that matter here, Nish answers for processes.
 
 **What the checker allows.** No `nish:net` call may run in a `scope()` task or
 a `parallel` body. Every one counts as a write to the kernel's state of a
-socket (`src/runtime.ts:585`), every net export (`isNetExport`,
-`src/nish-modules.ts:246`) is checked as one (`src/builtins.ts:1024-1025`),
+socket (`src/emit/runtime.ts:585`), every net export (`isNetExport`,
+`src/modules/nish-modules.ts:246`) is checked as one (`src/checker/builtins.ts:1024-1025`),
 and the parallel
 checker refuses a task that writes memory its caller can see "in the runtime's
-`…`" (`src/parallel.ts:451`). `docs/LANGUAGE.md:6922` states the rule, and six
+`…`" (`src/features/parallel.ts:451`). `docs/LANGUAGE.md:6922` states the rule, and six
 cases pin it: `reject_net_task`, `reject_net_udp_task`, `reject_net_poll_task`,
 `reject_net_parallel`, `reject_net_udp_parallel` and
 `reject_net_poll_parallel`. A thread per core would have to lift that rule. A
@@ -118,7 +118,7 @@ Each worker opens its own listening socket with
 `tcpListenFlags(host, port, backlog, flags)`. Flag 1 sets `SO_REUSEPORT`;
 any other bit answers -22, as `udpBind`'s flags do (`runtime/runtime-net.c:347`,
 `(uint32_t)flags > 3`). `tcpListen(host, port, backlog)` keeps its signature
-(`src/nish-modules.ts:152`; `runtime/runtime-net.c:235`), so no program that
+(`src/modules/nish-modules.ts:152`; `runtime/runtime-net.c:235`), so no program that
 calls it changes. UDP already has the flag: `udpBind`'s bit 1 sets
 `SO_REUSEPORT` (`runtime/runtime-net.c:216`) in the datagram branch of the
 bind. The stream branch above it sets `SO_REUSEADDR` instead (`:213-214`), so a
@@ -135,7 +135,7 @@ passing, and a worker the supervisor restarts binds again on its own.
 ### 2.2 The process builtins: WP34 N12
 
 Four builtins join `nish:process` (whose exports today are listed at
-`src/nish-modules.ts:121`), in `runtime/runtime-os.c`:
+`src/modules/nish-modules.ts:121`), in `runtime/runtime-os.c`:
 
 | Builtin | Answers |
 | --- | --- |
@@ -251,7 +251,7 @@ spread runs on Linux only.
 
 **wasm32 and WASI** have no sockets and no processes. Every `nish:net` call
 is refused at compile time under a wasm target with NL2404
-(`docs/LANGUAGE.md:6928-6932`, through `refuseOnWasm` at `src/builtins.ts:89`), and
+(`docs/LANGUAGE.md:6928-6932`, through `refuseOnWasm` at `src/checker/builtins.ts:89`), and
 the N12 builtins join the same refusal.
 
 ## 4. Security

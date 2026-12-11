@@ -84,7 +84,7 @@ const lowerValue = (c: i32): i32 => {
   return lower >= 97 && lower <= 102 ? lower - 87 : -1
 }
 
-/** `manifestHexDigit`, src/manifest.ts: the value from the low bits. */
+/** `manifestHexDigit`, src/modules/manifest.ts: the value from the low bits. */
 const maskValue = (c: i32): i32 => {
   if (c >= 48 && c <= 57) {
     return c & 15

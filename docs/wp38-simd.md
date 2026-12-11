@@ -37,7 +37,7 @@ gate, and S6d's per-value cuts could not lift it to 1.5x on both documents, so
 neither is built. S3a measured S3's two bar kernels in C with portable vectors
 without a surface (#658): both cleared 1.5x on x86-64. On 2026-10-30 it was
 decided to build S3, `nish:simd`, on those figures (§8, Q10), with the surface
-in §3.2. It is built (`src/simd.ts`; #1064) and its bar met, and its rules
+in §3.2. It is built (`src/features/simd.ts`; #1064) and its bar met, and its rules
 are in [LANGUAGE.md](LANGUAGE.md#nishsimd-sixteen-byte-vectors). [MASTER_PLAN.md](MASTER_PLAN.md)
 lists the work as additive. LANGUAGE.md stays normative and this note adds no
 rule to it; where they disagree, LANGUAGE.md wins.
@@ -137,7 +137,7 @@ These scanners all have that shape:
   `jsonSkipBlank`, the key compare and `jsonUnescape` each walk the text with
   `charCodeAt`. #507's stage 3 moves the string bodies onto the `memchr`
   search. The structure scan (depth, commas, colons) stays byte-wise.
-- **The compiler's lexer.** `src/lexer.ts` walks comments, identifiers,
+- **The compiler's lexer.** `src/syntax/lexer.ts` walks comments, identifiers,
   numbers and string literals byte by byte. Each step is a `charCodeAt` in a
   `while` with an early exit. Self-compilation time is the compiler's own
   speed, and nothing gates it today ([wp33](wp33-round-trip.md) §9). §7
@@ -519,7 +519,7 @@ bitsliced code a machine without the instructions runs (and
 
 **Bar met.** The kernel is `runtime/runtime-aes.c` (#594), on the four seams
 #592 cut in `std/crypto/aes.ts`; the compiler calls it behind a branch on
-`nish_aes_hw` (`src/kernels.ts`), keeping the bitsliced walker called on the
+`nish_aes_hw` (`src/analysis/kernels.ts`), keeping the bitsliced walker called on the
 other arm. Measured at `0db1292` with `build/nish` built from it by the 0.18.0
 seed, on an `Intel(R) Xeon(R) Processor @ 2.10GHz` (lscpu: family 6, model
 207; 4 vCPUs under KVM; AES-NI, PCLMULQDQ, VAES and AVX-512 present; the
@@ -960,7 +960,7 @@ kernel, and emits the rest of the body as written. So the argument checks and
 the answer at the edges are the `std` file's, whichever way the program is
 compiled. This is `std/threads.ts`'s mechanism. There the compiler replaces
 the one call that walks the range (`mapRange` in a map, `reduceBlocks` in a
-reduce) with the parallel region (`src/emit-parallel.ts`), and the length
+reduce) with the parallel region (`src/emit/emit-parallel.ts`), and the length
 check and combine order stay as written
 ([wp29](wp29-thread-surface.md) §4.1).
 
@@ -1001,7 +1001,7 @@ the next byte from this set".
 **CRC-32 on the same seam.** `nish/compress/checksum`'s `Crc32.update` hands
 its checked window to one private walker, `crc32Walk`, and the compiler
 branches in front of that call on `nish_crc32_hw` (`isCrc32Seam` in
-`src/kernels.ts`, `emitSumKernelArm` in `src/emit.ts`), so the
+`src/analysis/kernels.ts`, `emitSumKernelArm` in `src/emit/emit.ts`), so the
 slicing-by-8 tables stay the fallback and the answer at the edges stays the
 `std` file's. The kernels are `runtime/runtime-checksum.c`, a unit of its own
 with its own ceiling: PCLMULQDQ folding then a Barrett reduction on x86-64
@@ -1193,7 +1193,7 @@ four in 128-bit lanes, or four in NEON on AArch64, with any tail and anything sh
 left on the Nish block. `nish_chacha20_hw` checks CPUID leaf 7's AVX2 bit and
 the OS's YMM state once per process; `NISH_CHACHA20=soft` pins the Nish loop;
 wasm32 and big-endian targets get a stub that answers 0. The compiler's
-`isChacha20Seam` (`src/kernels.ts`) matches only std's function and branches
+`isChacha20Seam` (`src/analysis/kernels.ts`) matches only std's function and branches
 on the resolver at each call (`emitKernelArm`), so the Nish loop stays the
 fallback and the Node reading. The kernel refuses a window past
 `INT32_MAX - 64` (CHACHAHW-1) so the Nish code panics where it would have,
@@ -1303,7 +1303,7 @@ right side to pay on ([wp33](wp33-round-trip.md) §9).
 **wasm and N-API.** With `-msimd128` these lower to simd128 instructions.
 Without it, LLVM splits each vector into scalars, which is correct and slow.
 Vectors do not cross the host boundary. An exported signature that names one
-is refused, the way `wasmSkipReason` (`src/interop-wasm.ts`) already leaves
+is refused, the way `wasmSkipReason` (`src/interop/interop-wasm.ts`) already leaves
 out the types the loader cannot carry ([wp8](wp8-interop.md)), and the refusal is a negative test.
 
 **Checker rules a type family needs, each with a negative test:**
@@ -1413,14 +1413,14 @@ A guard that the loop's `i + 3 < n` and `b.length >= n` hold does not help:
 the range analysis credits a test of the index itself, `i < n`, and learns
 nothing from `i + 3 < n`, so all eight accesses keep their checks. NL9007
 warns on only two of them, `a[i]` and `b[i]`, because it speaks only for an
-index that is a plain local (`checkSurvivingBoundsCheck`, `src/checker.ts`).
+index that is a plain local (`checkSurvivingBoundsCheck`, `src/checker/checker.ts`).
 The six offset accesses keep their checks without a word. Writing every
 access as `uncheckedGet` inside the same guard gives the unchecked speed
 without the flag. Crediting an offset index `i + k` from a test
 `i + c < n`, with `0 <= k <= c`, would give it with no `nish:unsafe` at all.
 
 **Since #561, it does.** #561 (on `main` after 0.18.0) credits `xs[i + c]`
-from a guard on the sum (`offsetIndex` and `belowReach`, `src/bounds.ts`).
+from a guard on the sum (`offsetIndex` and `belowReach`, `src/analysis/bounds.ts`).
 The 0.18.0 rows above predate it. At `5403a55`, the same kernel, with
 `const n = a.length`, `if (b.length < n) { return 0 }` and the loop's
 `i + 3 < n`, keeps no bounds check in `dotGuarded`. Its `--profile speed`
@@ -1534,7 +1534,7 @@ declare <4 x float> @llvm.fma.v4f32(<4 x float>, <4 x float>, <4 x float>)
 a C-header-style set like `_mm_cmpeq_epi8`, to programs.
 
 **Why not.** Each intrinsic only exists on one instruction set, so a program
-that uses one no longer compiles for every `--target` that `src/target.ts`
+that uses one no longer compiles for every `--target` that `src/emit/target.ts`
 knows, and its IR is no longer target-neutral. Its only TypeScript reading is
 an emulator of that instruction. That is class D in
 [wp33](wp33-round-trip.md) §2's terms, which rule 2 there refuses. The
@@ -1616,7 +1616,7 @@ source, so `src/` gets its loop shapes on the next bootstrap.
 ## 6. `Secret` and constant-time code
 
 Byte search is variable-time on purpose: it stops at the first match.
-`src/secret.ts`'s `isPureRuntime` lists the runtime symbols that `expose` may
+`src/features/secret.ts`'s `isPureRuntime` lists the runtime symbols that `expose` may
 reach. It already lists `nish_str_index_of`, because the list is about
 effects, not about timing. A new kernel goes on that list only with a reason
 written beside it, and it is documented as variable-time. `std/crypto` must
@@ -1930,7 +1930,7 @@ of 25 passes: the least minimum, and the median of the runs' medians). A
 spike, given below, put `skipTrivia`'s two comment loops on `indexOf`. In
 alternating rounds it took 9.46 ms and 10.50 ms, 4% faster at the minimum and
 10% at the median, with the same checksum and token count, and
-`src/dump-tokens.ts` built both ways printed `cmp`-equal output. The comment
+`src/dump/dump-tokens.ts` built both ways printed `cmp`-equal output. The comment
 loops are the only part of the lexer that was measured on a search.
 String-literal bodies have `indexOfAny`'s shape too, since `scanString` runs
 until a quote, a line feed or a backslash, but they were not measured;
@@ -1951,7 +1951,7 @@ profile that shows a scan-bound loop in `src/`, or on a bar restated in
 front-end time.
 
 To reproduce the spike, replace the bodies of the two comment branches of
-`Lexer.skipTrivia` in `src/lexer.ts`, the `this.pos = this.pos + 2` and the
+`Lexer.skipTrivia` in `src/syntax/lexer.ts`, the `this.pos = this.pos + 2` and the
 `while` loop after it in each, with these lines:
 
 ```ts
@@ -1963,11 +1963,11 @@ const close = this.source.indexOf("*/", this.pos + 2)
 this.pos = close < 0 ? this.source.length : close + 2
 ```
 
-Then build `bench/lexer.ts` once against each version of `src/lexer.ts`, and
+Then build `bench/lexer.ts` once against each version of `src/syntax/lexer.ts`, and
 run the two binaries over the same `src/*.ts` in alternating rounds, as its
 header shows for one; for the front-end figures, build stage2 with `npm run
 build` against each version and time `src/compile.ts` with the two in the same
-alternation. Revert the spike with `git checkout src/lexer.ts`.
+alternation. Revert the spike with `git checkout src/syntax/lexer.ts`.
 
 **S6: putting the JSON tokenizer on vectors.** §2.4 has the gap and the
 baseline. S6 is three stages, in order. Each one is its own pull request and

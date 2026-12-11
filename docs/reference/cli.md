@@ -144,7 +144,7 @@ by hand reaches neither.
 <scalar-detail title="The compiler's own help is built with it">
 
 **The compiler's own help is built with it**, through a relative import from
-`src/cli-style.ts`, so this file is compiled by the last release as part of
+`src/cli/cli-style.ts`, so this file is compiled by the last release as part of
 the compiler: it may use only what that release compiles (the rolling
 freeze, `.claude/selfhost.md`), which is why it asks the shell whether a
 descriptor is a terminal rather than calling `nish:term`'s `isTerminal`.

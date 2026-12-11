@@ -106,7 +106,7 @@ stages:
     issue: 1969
     todos:
       - id: s7-atom
-        content: Add the digit atom and move jsonTokIsDigit and src/lexer.ts isDigit onto it, respecting the seed freeze for src — see WP68 S7 — the digit predicate
+        content: Add the digit atom and move jsonTokIsDigit and src/syntax/lexer.ts isDigit onto it, respecting the seed freeze for src — see WP68 S7 — the digit predicate
         status: pending
   - id: s8-grow
     title: WP68 S8 — the byte-buffer grow
@@ -127,13 +127,13 @@ stages:
         status: pending
   - id: s9-fnv
     title: WP68 S9 — the FNV-1a step
-    goal: One FNV-1a step replaces the copies with no gain claimed and none lost on bench/router.ts, and a bench for src/map.ts fnv1a exists before it is gated.
+    goal: One FNV-1a step replaces the copies with no gain claimed and none lost on bench/router.ts, and a bench for src/base/map.ts fnv1a exists before it is gated.
     verification: node tests/run.js std && node tests/run.js performance && npm run lint
     status: pending
     issue: 1974
     todos:
       - id: s9-atom
-        content: Add the FNV-1a atom and move routerHashWith and src/map.ts fnv1a onto it, adding a bench for fnv1a first — see WP68 S9 — the FNV-1a step
+        content: Add the FNV-1a atom and move routerHashWith and src/base/map.ts fnv1a onto it, adding a bench for fnv1a first — see WP68 S9 — the FNV-1a step
         status: pending
 ---
 
@@ -176,7 +176,7 @@ The copies differ in policy; which one the shared copy keeps is a D4 question. D
 D4 as above, applied to growth policy: keep each copy's policy as a named variant, or unify where callers are shown to answer the same.
 
 ## WP68 S9 — the FNV-1a step
-One loop in every copy. `bench/map-vs-stringmap.ts` times a private copy, so a bench for `src/map.ts` `fnv1a` is added first. Depends on S2.
+One loop in every copy. `bench/map-vs-stringmap.ts` times a private copy, so a bench for `src/base/map.ts` `fnv1a` is added first. Depends on S2.
 
 ## WP68 S1 acceptance — check the proposal run's criteria and its last review round against main
 

@@ -1,5 +1,5 @@
 // WP27 §7e: a `class CPtr` is legal and simply unreachable by that name, the
-// way a `class Int32Array` already was (`CPTR_NAME` in `src/types.ts`) — so one
+// way a `class Int32Array` already was (`CPTR_NAME` in `src/checker/types.ts`) — so one
 // program can hold both the declared class and the foreign pointer, and under
 // `-g` each has to get its own DWARF.
 //

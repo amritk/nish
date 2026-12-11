@@ -42,13 +42,13 @@ export function main(): i32 {
 The spelling is already valid TypeScript and already means "this exists,
 somewhere I cannot show you"; the symbol is the identifier, with no mangling,
 which is the promise `--emit-header` makes in the other direction; and the type
-mapping is `src/interop-abi.ts`'s table for `--emit-header` read right to left,
+mapping is `src/interop/interop-abi.ts`'s table for `--emit-header` read right to left,
 so there is one ABI in the compiler rather than two.
 
 ## 2. Why this is not merely plumbing
 
 The compiler's performance thesis is that it sees all of the code. The
-whole-program fixpoint in `src/attributes.ts` emits only attributes it can
+whole-program fixpoint in `src/analysis/attributes.ts` emits only attributes it can
 justify, and escape analysis is what grants a function its automatic arena
 scope. A foreign function is a hole in that fixpoint, so a foreign call is
 assumed to do the worst of each:
@@ -197,7 +197,7 @@ answer is no by construction in two places:
    behaviour.
 2. **The placement rule keeps it out of everything else that walks memory.** A
    field or element would put a foreign address inside a value the arena owns
-   and `src/escape.ts` walks; a parameter or return of a program function would
+   and `src/analysis/escape.ts` walks; a parameter or return of a program function would
    put one across a boundary `--emit-header`, `--emit-dts` and `--emit-napi`
    render. Refusing the type where it would reach them is one rule instead of
    five silent special cases.
@@ -285,9 +285,9 @@ proved, so S3 **decides**, the way S1 decided `nounwind`:
 > A `string` argument is borrowed for the length of the call. A foreign
 > function may read it until it returns and may not keep the address.
 
-Under that rule `src/escape.ts` treats a string passed to a `declare function`
+Under that rule `src/analysis/escape.ts` treats a string passed to a `declare function`
 as a read, the way it treats the string `console.log` prints, and the
-`escaping` facts of a foreign callee in `src/attributes.ts` stay empty. The
+`escaping` facts of a foreign callee in `src/analysis/attributes.ts` stay empty. The
 arena scope releases after the call has returned, which is safe for every C
 function that honours the rule: `strlen`, `puts`, `open`, `setenv` (which
 copies), `strtol`, `dlopen`, `sqlite3_prepare_v2`.
@@ -361,7 +361,7 @@ runtime function that already exists — `nish_str_index_of(s, "\0")`, a
 `memchr` over the same bytes — and branches to a cold `ffi.nul` block that
 calls `nish_panic` with a message built at compile time for that call site,
 then takes `s->data` with a `getelementptr` on the other arm
-(`emitForeignString`, `src/emit-strings.ts`). The cost is the same one pass;
+(`emitForeignString`, `src/emit/emit-strings.ts`). The cost is the same one pass;
 what moved is that each checked call carries a short block and its own message
 constant, instead of one shared runtime function. Measured on a loop of 4M
 `strlen` calls over runtime strings of 1,024, 1,024 and 16 bytes in turn,
@@ -418,14 +418,14 @@ IR error. Each call site tests the answer against `null` first: a `string`
 result branches to a cold `ffi.null` block that calls `nish_panic` with a
 message built at compile time (without the `panic: ` prefix, as in §8c), a
 `string | null` result to an `ffi.none` arm joined with the copy in a `phi`
-(`emitForeignStringResult`, `src/emit-strings.ts`). Two things outside the
+(`emitForeignStringResult`, `src/emit/emit-strings.ts`). Two things outside the
 emitter moved with it. The escape analysis treats a foreign call as a local
 allocation site rather than a callee whose result is placed by the callee: the
 copy is made in the caller's arena scope, and the call is the `oom` site
 `--emit-panics` lists. And a call whose result is copied is never marked `tail`, since
 the copy runs after it returns. For `strchr`, which answers into its own
 argument, S3.1's rule already refuses the mark, because the call takes a
-string; the S3.2 refusal (`planTailCall`, `src/emit.ts`) covers a result
+string; the S3.2 refusal (`planTailCall`, `src/emit/emit.ts`) covers a result
 copied from a call with no string argument, where sinking the release ahead of
 the copy is harmless today, so no test can tell it apart. It stays so that the
 copy is never inside a released scope by construction. Measured at `--profile speed` on 10^7 calls of
@@ -465,11 +465,11 @@ answer `NULL`. So the call tests its pointer before the copy and panics with
 the `ffi-null` kind (``` `readCString` read a NULL pointer ```,
 `panics_ffi_read_cstring_null`), the test `readStruct` makes (§9h) and a
 `string` result makes (§8d), emitted by one helper (`emitFfiNullTest` in
-`src/emit-builtins.ts`); `@nish.ffi.str` itself tests nothing, so no path
+`src/emit/emit-builtins.ts`); `@nish.ffi.str` itself tests nothing, so no path
 tests twice. `--emit-panics` lists the call as an `ffi-null` site with the
 copy's `oom` beside it, and no proof removes the test, so `--deny-panics`
 refuses a call in its scope (RT-16). The copy is a fresh allocation of the
-calling function (`isAllocatingBuiltin` in `src/escape.ts`)
+calling function (`isAllocatingBuiltin` in `src/analysis/escape.ts`)
 (`tests/cases/ffi_owned_string`, `reject_ffi_owned_string_arena`). On wasm32
 the helper and the test are the same IR, and need only `nish_str_new` and
 `nish_panic`.
@@ -477,7 +477,7 @@ the helper and the test are the same IR, and need only `nish_str_new` and
 **As built (S3.3), the literal-`null` rule is a call-site rule.** The nullable
 branch of `checkForeignSignature` is gone, so the declaration accepts
 `CPtr | null` in a parameter, and `refuseForeignNullable`
-(`src/expressions.ts`) refuses, at each call of a foreign function, an argument
+(`src/checker/expressions.ts`) refuses, at each call of a foreign function, an argument
 of a nullable type that is not the literal `null`, after parentheses are
 unwrapped (NL2539). The rule reads the argument's checked type, so it covers a
 local, a ternary or `??` that may answer `null`, a call in a constructor
@@ -500,7 +500,7 @@ Widened:
   to C is a handle the program forgot to narrow — is still right for a
   *variable*, so the widening is the literal `null` only: a `CPtr | null`
   local is still narrowed before it is passed. The checker change is the
-  nullable branch in `checkForeignSignature` (`src/declarations.ts`) plus a
+  nullable branch in `checkForeignSignature` (`src/checker/declarations.ts`) plus a
   rule at the call.
 
 Still refused, each by name, each with a `reject_*` case:
@@ -529,7 +529,7 @@ Still refused, each by name, each with a `reject_*` case:
 
 | Step | Delivers | Tests |
 | --- | --- | --- |
-| **S3.1** (built) | `string` and `string \| null` parameters; the borrow rule in `src/escape.ts`; the NUL check (lowered in the IR rather than `nish_ffi_cstr`, §8c) and the `ffi-nul` panic kind; the literal proof | `ffi_string_param` (golden `.ll` + native round trip against libc: `strlen`, `puts`, `atoi`, `setenv` then the runtime's `getenv`); `ffi_string_param_arena` (a concatenated string passed from a function whose arena scope releases after the call, linked against a C sidecar that copies what it read, so the output shows the bytes were live during the call); `panics_ffi_nul`; `reject_ffi_string_array_param` |
+| **S3.1** (built) | `string` and `string \| null` parameters; the borrow rule in `src/analysis/escape.ts`; the NUL check (lowered in the IR rather than `nish_ffi_cstr`, §8c) and the `ffi-nul` panic kind; the literal proof | `ffi_string_param` (golden `.ll` + native round trip against libc: `strlen`, `puts`, `atoi`, `setenv` then the runtime's `getenv`); `ffi_string_param_arena` (a concatenated string passed from a function whose arena scope releases after the call, linked against a C sidecar that copies what it read, so the output shows the bytes were live during the call); `panics_ffi_nul`; `reject_ffi_string_array_param` |
 | **S3.2** (built) | `string` and `string \| null` returns; the copy (lowered in the IR rather than `nish_ffi_str`, §8d) and the `ffi-null` panic kind | `ffi_string_return` (`getenv`, `strerror`, `setlocale` query, and `strchr` answering into its own argument, each copy kept across a churned arena); `panics_ffi_null`; `reject_ffi_string_array_return`; a timing of `strerror` in a loop whose argument changes on every iteration, folded into a printed checksum, to state the copy's cost in the commit's `Measured:` trailer |
 | **S3.3** (built) | `readCString` in `nish:unsafe` (lowered to S3.2's IR helper rather than a runtime function, §8e); the literal-`null` `CPtr \| null` parameter | `ffi_owned_string` (`strdup`/`free` and `realpath(p, null)`/`free` round trips, each copy kept across a churned arena); `reject_ffi_pointer_nullable_variable` and `reject_ffi_pointer_nullable_specialised` (the narrowed-local rule kept); `reject_unsafe_read_cstring`; `reject_ffi_owned_string_arena`; `reject_unsafe_no_import` extended; later, `panics_ffi_read_cstring_null` (the NULL test, RT-16) |
 
@@ -541,7 +541,7 @@ the negative tests, the LANGUAGE.md rule (in "Calling C", replacing the
 `docs/cookbook/` program, and the regenerated `checked.txt` goldens. The new
 runtime functions are additions to `runtime/nish.h` and `runtime/runtime.c`
 inside that unit's `.text*` ceiling, the two panic kinds are rows in the
-LANGUAGE.md panic table and `src/panics.ts`, and S3.1 adds a finding to the
+LANGUAGE.md panic table and `src/analysis/panics.ts`, and S3.1 adds a finding to the
 runtime's security record for the borrow and the NUL rule.
 
 What does not change: the `ffi` capability still names every call
@@ -611,7 +611,7 @@ rule the System V x86-64 and AArch64 ABIs and Apple's arm64 ABI agree on for
 these member types; `tests/cases/ffi_struct_layout` holds the compiler to a C
 compiler's own `offsetof` and `sizeof` for a struct that mixes every width,
 nests a struct and ends in padding. The widest-first reorder
-`src/structs.ts` applies to an ordinary class, and the padding warning that
+`src/checker/structs.ts` applies to an ordinary class, and the padding warning that
 suggests it, never apply: the order is C's, not the compiler's to improve.
 
 Refused, each by its own diagnostic: a `string` (C has no length-prefixed
@@ -661,7 +661,7 @@ struct: C may read and write through it while the call runs and must not keep
 it. The compiler cannot check that, so it is a stated contract, and the
 LANGUAGE.md rule says so first. In the compiler it reads as follows:
 
-- `src/escape.ts` treats the argument as a use for the call's length, so an
+- `src/analysis/escape.ts` treats the argument as a use for the call's length, so an
   instance in a function's arena scope or on its stack stays live across the
   call and the foreign callee's escaping facts stay empty;
 - C may write any field, so the call ends every fact about the instance's
@@ -807,14 +807,14 @@ covers, so the layout must be the struct or a prefix of it. That, and the
 liveness of the pointer, are why the function is in `nish:unsafe`, and
 `--emit-checked` records the import and every call.
 
-**As built.** The checker is `checkReadStruct` in `src/builtins.ts`; the
-emitter is `emitStructCopy` in `src/emit-classes.ts`: the `NULL` test and
+**As built.** The checker is `checkReadStruct` in `src/checker/builtins.ts`; the
+emitter is `emitStructCopy` in `src/emit/emit-classes.ts`: the `NULL` test and
 its panic, then the arena allocation
 `new` makes (`nish_alloc_struct`, rounded to 8), then
 `llvm.memcpy` of the layout's size, the destination aligned to 8 and the source
 to 1, since C's struct is aligned to what C chose and the compiler knows only
 the address. The copy is a fresh allocation of the calling function
-(`isAllocatingBuiltin` in `src/escape.ts`), so a copy made in a callee and
+(`isAllocatingBuiltin` in `src/analysis/escape.ts`), so a copy made in a callee and
 returned is held by the caller's scope. The size is the target's (§9g): 16 bytes for
 `{ CPtr; CPtr }` natively and 8 on wasm32. `tests/cases/ffi_struct_read` reads
 `localeconv()` and a C sidecar's static struct, and prints each copy after C

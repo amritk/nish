@@ -1,5 +1,5 @@
 // A loop that pushes `src[at + j]` for each `j` below `n` is one `memcpy`
-// (`emitAppendRange` in src/emit-arrays.ts): the guards check the loop runs,
+// (`emitAppendRange` in src/emit/emit-arrays.ts): the guards check the loop runs,
 // `at + j` and `at + n - 1` fit and index `src`, and the result fits, then
 // the capacity grows to the final length up front and the length is stored
 // once. A guard that fails runs the loop as written (`append.slow`).

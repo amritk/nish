@@ -79,7 +79,7 @@ const programs = () => {
         continue
       }
       // Either spelling declares the entry (WP22); a `script_*` case's top-level
-      // code is its entry (src/script.ts).
+      // code is its entry (src/syntax/script.ts).
       const text = fs.readFileSync(source, "utf8")
       if (!name.startsWith("script_") && !/\bexport\s+(?:function\s+main\b|const\s+main\s*=)/.test(text)) {
         continue

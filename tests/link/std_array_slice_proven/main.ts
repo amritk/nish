@@ -4,7 +4,7 @@
 // whose length is known, by a loop test `i < xs.length` (for `slice(0, i)`
 // and for the `sliceFrom` path, `slice(i)`), and by a tested `[start, end)`
 // pair. The `panic` in `slice` and the `slice` call in `sliceFrom` are their
-// callers' (`sliceCheck` in src/panics.ts), so `expected.panics` lists both
+// callers' (`sliceCheck` in src/analysis/panics.ts), so `expected.panics` lists both
 // proven and the program compiles under --deny-panics. `std_array_slice_unproven` and `std_array_slice_from_unproven`
 // are calls nothing proves. `done.ts` is only the cross-module call every
 // linked case makes.

@@ -21,8 +21,8 @@ unchanged:
 4. explicit control (§3);
 5. `T | null` for pointer types, narrowed by the checker (§4).
 
-Code: `src/escape.ts` (the analysis, loop scopes, the NL9011 findings),
-`src/attributes.ts` (the `FunctionFacts` fixpoint), the emitters, and
+Code: `src/analysis/escape.ts` (the analysis, loop scopes, the NL9011 findings),
+`src/analysis/attributes.ts` (the `FunctionFacts` fixpoint), the emitters, and
 `runtime/runtime.c` / `runtime/nish.h`. Tests: `tests/cases/mem_*`,
 `reject_null*`, `reject_nullable_scalar`, `reject_arena_release_type`,
 `reject_using_arena_*`, `tests/link/tail_call_depth{,_debug}`, the scope checks

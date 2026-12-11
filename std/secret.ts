@@ -9,14 +9,14 @@
  *
  * It is imported only by its builtin name: `nish/secret` is refused, so there
  * is one spelling for the checker's rules to be read under. Those rules are
- * `src/secret.ts`, which knows this module by its path and package, and the
- * volatile store `wipe` lowers to is `src/emit-secret.ts`. Under Node the
+ * `src/features/secret.ts`, which knows this module by its path and package, and the
+ * volatile store `wipe` lowers to is `src/emit/emit-secret.ts`. Under Node the
  * module is answered by `runtime/nish.mjs`.
  */
 
 /** Key material, held opaque (`runtime/nish.d.ts`). Here, a box around one field. */
 export class Secret<T> {
-  /** @internal Used by `expose` and `exposeWith`. The wrapped value. Only this module reads or writes it (`src/secret.ts`). */
+  /** @internal Used by `expose` and `exposeWith`. The wrapped value. Only this module reads or writes it (`src/features/secret.ts`). */
   value: T
 
   /**
@@ -61,7 +61,7 @@ export const exposeWith = <T, A, R>(s: Secret<T>, arg: A, f: (value: T, arg: A) 
 /**
  * Zero every byte of `target`'s storage (`runtime/nish.d.ts`). Natively the
  * compiler gives each instance a body of its own, one volatile `llvm.memset`
- * (`src/emit-secret.ts`); this one is never emitted.
+ * (`src/emit/emit-secret.ts`); this one is never emitted.
  *
  * @param _target what to zero.
  */

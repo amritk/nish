@@ -108,10 +108,10 @@ fails at `this.tok.tokStart`. That stays the default.
   Its limits, `JsonLimits`, are nesting depth, bytes in one string, bytes in
   one number and bytes in the whole window (`std/json-tokenizer.ts:182`).
 
-**The checker half**, `src/json-typed.ts`:
+**The checker half**, `src/features/json-typed.ts`:
 
 - `checkJsonOptions` (`:507`) reads the `static readonly json` literal. Its
-  whitelist is one line, `src/json-typed.ts:542`: `option !== "rename" &&
+  whitelist is one line, `src/features/json-typed.ts:542`: `option !== "rename" &&
   option !== "optional" && option !== "presence" && option !== "tag"`.
   Anything else is NL2494.
 - Each option has its own reader: `jsonReadRename` (`:267`),
@@ -120,7 +120,7 @@ fails at `this.tok.tokStart`. That stays the default.
 - `jsonReadOptional` refuses an optional field that has no initializer
   (NL2498, `:338`).
 
-**The emitter half**, `src/emit-json.ts`:
+**The emitter half**, `src/emit/emit-json.ts`:
 
 - Its header (`:1` to `:59`) shows the decode a class gets:
   - `beginObject`;
@@ -133,7 +133,7 @@ fails at `this.tok.tokStart`. That stays the default.
   The generated code "has no error path of its own".
 - `emitJsonDecodeBody` (`:911`) writes that body. After the loop, a missing
   optional field is stored its initializer (`:1005`), through
-  `initializerConstant` (`src/emit-classes.ts:128`). The checker admits only
+  `initializerConstant` (`src/emit/emit-classes.ts:128`). The checker admits only
   literals and enum members as initializers (LANGUAGE.md, "Classes": "An
   initializer must be a literal"), so an initializer is always a constant. An
   array, map or nested-class field is set in the constructor
@@ -220,7 +220,7 @@ Why the class literal:
 
 `constraints` maps a field name to an object of keywords.
 
-- **Checker.** `checkJsonOptions` (`src/json-typed.ts:507`) admits it in the
+- **Checker.** `checkJsonOptions` (`src/features/json-typed.ts:507`) admits it in the
   whitelist at `:542` and reads it in a new `jsonReadConstraints`, beside
   `jsonReadRename` (`:267`).
 - **Values.** Every value is a literal:
@@ -241,7 +241,7 @@ Why the class literal:
 | `minLength`, `maxLength` | `string` | the length in code points, as JSON Schema counts it: the bytes that are not UTF-8 continuation bytes |
 | `pattern` | `string` | the module's compiled `Regex`, `test` |
 | `format` | `string` | `jsonFormatCheck(id, s)`, with `id` folded to a constant at build time |
-| `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/emit-json.ts:858`); on value for integers |
+| `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/emit/emit-json.ts:858`); on value for integers |
 | `minItems`, `maxItems` | arrays | the decoded array's length |
 | `uniqueItems` | arrays of integers, strings, booleans | a `Set` over the elements as they are read |
 | `minProperties`, `maxProperties` | `Map<string, V>` | the map's size |
@@ -255,7 +255,7 @@ Why the class literal:
 - a format that `jsonFormatId` does not know;
 - an `enum` value not of the field's type.
 
-The codes take the next free numbers in `src/codes.ts` when S1 lands (NL2786
+The codes take the next free numbers in `src/base/codes.ts` when S1 lands (NL2786
 onward at `798636cb`). NL2494's message adds `constraints` and, in S2,
 `coerce` to its list of options.
 
@@ -264,7 +264,7 @@ check, written after the decode as today.
 
 ### 4.2 Where the check goes, and the strict error
 
-For a field with constraints, `emitJsonDecodeValue` (`src/emit-json.ts:1054`)
+For a field with constraints, `emitJsonDecodeValue` (`src/emit/emit-json.ts:1054`)
 writes the read as today and then the checks, in the order of the table. Each
 check branches to one block. In strict mode that block calls a new
 `@internal` method:
@@ -398,7 +398,7 @@ object it concerns:
 
 - a conversion inside the read;
 - a field's default in the existing after-the-loop block, where a missing
-  `optional` field takes its initializer today (`src/emit-json.ts:1005`);
+  `optional` field takes its initializer today (`src/emit/emit-json.ts:1005`);
 - a constraint's default straight after the check.
 
 Nothing reads the document twice or walks the decoded object.
@@ -620,7 +620,7 @@ bounded by one sticky field:
 - `take` returns at once once `failed` is not `OK` (`:683`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
-  (`src/emit-json.ts:390`), for example in `emitJsonEnumCheck` (`:1040`).
+  (`src/emit/emit-json.ts:390`), for example in `emitJsonEnumCheck` (`:1040`).
 
 Coercion mode keeps that machinery exactly and changes only what reaches it:
 
@@ -843,8 +843,8 @@ simdjson, yyjson, RapidJSON, serde and Go over twitter, citm and canada:
 ## 8. Security
 
 The decoder reads attacker input. The typed-layer record,
-`docs/security/json.md`, covers `std/json-typed.ts`, `src/json-typed.ts` and
-`src/emit-json.ts` (its index row, `docs/security/README.md:50`). The S1 and S2
+`docs/security/json.md`, covers `std/json-typed.ts`, `src/features/json-typed.ts` and
+`src/emit/emit-json.ts` (its index row, `docs/security/README.md:50`). The S1 and S2
 PRs each update it in the same PR, with a finding row per new surface and the
 test that pins it.
 

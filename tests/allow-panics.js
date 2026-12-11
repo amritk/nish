@@ -6,7 +6,7 @@
  *   spawnSync(NISH, withAllowPanics(NISH, ["case.ts", "-o", out]))
  *
  * The compiler holds every module of the root package to no panic by
- * default, and the flag (`ALLOW_PANICS_FLAG` in `src/options.ts`) relaxes that
+ * default, and the flag (`ALLOW_PANICS_FLAG` in `src/base/options.ts`) relaxes that
  * to the `noPanic` list, so the suite's cases, fixtures and fuzz targets, which
  * panic on purpose, keep building. An example or a docs program a user would
  * copy is the exception: the helper leaves it strict, so it proves the
@@ -23,7 +23,7 @@
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 
-/** The flag, as `ALLOW_PANICS_FLAG` in `src/options.ts` spells it. */
+/** The flag, as `ALLOW_PANICS_FLAG` in `src/base/options.ts` spells it. */
 const ALLOW_PANICS = "--allow-panics"
 
 /** `.js` / `.mjs` / `.cjs` runs under Node, as `tests/self/seed.js` reads a seed. */

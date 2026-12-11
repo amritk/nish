@@ -9,11 +9,11 @@ lines, because it moves every line below them.
 
 | File | What |
 | --- | --- |
-| `src/secret.ts` | `SecretFlow` (the ownership walk: `move`, `name`, `collectFlow`), `checkSecretFlow`, and the sole-reference rule this record adds: `ReferenceScan`, `FreshJudge`, `checkSoleReferences`, `FreshResults` |
-| `src/compilation.ts` | `Compilation.checkSecrets`, which asks the whole-program questions |
-| `src/program.ts` | `SecretNeed` and `CheckedProgram.secretNeeds`, the questions a body leaves for it |
+| `src/features/secret.ts` | `SecretFlow` (the ownership walk: `move`, `name`, `collectFlow`), `checkSecretFlow`, and the sole-reference rule this record adds: `ReferenceScan`, `FreshJudge`, `checkSoleReferences`, `FreshResults` |
+| `src/modules/compilation.ts` | `Compilation.checkSecrets`, which asks the whole-program questions |
+| `src/checker/program.ts` | `SecretNeed` and `CheckedProgram.secretNeeds`, the questions a body leaves for it |
 
-Read here, audited for this rule by the field section below: `src/attributes.ts`
+Read here, audited for this rule by the field section below: `src/analysis/attributes.ts`
 (`PointerParamFacts.captured`, the fact the sole-reference rule reads for "keeps
 its parameter"; its `markWipe` is in the field section's Scope).
 
@@ -46,7 +46,7 @@ language says it is not.
 
 | Id | Severity | Where (base) | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| SECRET-1 | Medium | `src/secret.ts:1078` (`SecretFlow.move`), `src/secret.ts:1221` (`checkSecretFlow`) | `secret(x)` marked the one local `x` moved, and NL2445 refused a later read of `x`, but nothing asked whether the value had another name. `const alias = raw; const key = secret(raw); wipe(key); alias[0]` compiled and read 0, and before the `wipe` the same name read the key with none of the `Secret`'s rules. Every road listed under Method compiled: `let`, a field (`h.buf = raw`, `{ buf: raw }`), an element (`[raw]`, `xs[0] = raw`, `xs.push(raw)`), a callee that stores or returns its parameter, `secret(id(raw))` with `raw` read after, a ternary (`c ? raw : other` as a value, and as the argument of `secret`, which moved neither arm), `maybe ?? raw`, `Ok(raw)` and `Err(raw)` (the `Result` holds `raw` as its payload or its error), a constructor that keeps its argument or hands `this` out, a method that keeps `this` or answers a field, `rows.pop()`, a `let` given another local's array, a `for...of` binding, a later declarator (`const n = 1, alias = raw`), an assignment to the local used as a value (`alias = raw = [1, 2, 3]`, `const alias = (raw = [...])`, `xs.push(raw = [...])`, `h.k = (raw = [...])`, `keep(h, raw = [...])`, found in review round 3), and, once #609 let an arrow given to `parallelMap`, `parallelFrom`, `parallelMapInto` or `parallelReduce` read the function's `const` locals, a capture of `raw` by such an arrow, and, once #644 let a task spawned as an arrow capture them too, a capture by a task, and a task's argument, which the scope keeps until the task has run (`s.spawn(first, raw, out, 0)`, `s.spawn(sum, raw)`). The ternary also let a parameter past NL2447: `secret(c ? p : [1])`. Medium: no input reaches the rule, so not High, but a program it accepts reads its key outside `expose` without a word, which is more than hardening | **Fixed.** `secret(v)` takes only a value nothing else holds (docs/LANGUAGE.md, "Secrets"; NL2512). `checkSoleReferences` judges each argument over the body it is in (`FreshJudge`): a literal, `null` and a `new` are fresh, a ternary when both arms are, a call when its callee's answer is, and a local when it is no parameter, every value it is given is fresh and not another local, it is no `for...of` binding, and `ReferenceScan` finds no other occurrence that leaves a second name (one inside an arrow, resolved through `sourceLocal` to the local it captures, always does). What only the whole program knows is left as a `SecretNeed`, which `Compilation.checkSecrets` answers with `FreshResults`: a callee's answer, judged over its own body by the same rule as a greatest fixpoint over the calls between them, and whether a callee keeps a parameter, which `PointerParamFacts.captured` says. An assignment to the local is harmless only where its own value is dropped, by a statement or a `for` header (`ReferenceScan.harmlessAt`); anywhere else its value is judged as the local is. `ReferenceScan.handsOn` follows a value through every wrapper that answers it: parentheses, a ternary arm, `??`, `Ok` and `Err`, and `orReturn`, `expect` and `unwrapOr`, so `const r = Ok(raw)` leaves a second name while a callee's `return Ok(out)` is its result. A `Result` method that answers the payload is judged by what the `Result` carries, so `make().orReturn()` is fresh when `make` returns `Ok` of a fresh array. At a `secret(...)` a local carried there (`r.unwrapOr(d)`) is refused, because the move does not reach it. `SecretFlow.move` moves the local in either arm of a ternary, so neither is read again, and refuses a parameter there. The `secret` golden positives and every `std/` caller compile unchanged (see Tests) |
+| SECRET-1 | Medium | `src/features/secret.ts:1078` (`SecretFlow.move`), `src/features/secret.ts:1221` (`checkSecretFlow`) | `secret(x)` marked the one local `x` moved, and NL2445 refused a later read of `x`, but nothing asked whether the value had another name. `const alias = raw; const key = secret(raw); wipe(key); alias[0]` compiled and read 0, and before the `wipe` the same name read the key with none of the `Secret`'s rules. Every road listed under Method compiled: `let`, a field (`h.buf = raw`, `{ buf: raw }`), an element (`[raw]`, `xs[0] = raw`, `xs.push(raw)`), a callee that stores or returns its parameter, `secret(id(raw))` with `raw` read after, a ternary (`c ? raw : other` as a value, and as the argument of `secret`, which moved neither arm), `maybe ?? raw`, `Ok(raw)` and `Err(raw)` (the `Result` holds `raw` as its payload or its error), a constructor that keeps its argument or hands `this` out, a method that keeps `this` or answers a field, `rows.pop()`, a `let` given another local's array, a `for...of` binding, a later declarator (`const n = 1, alias = raw`), an assignment to the local used as a value (`alias = raw = [1, 2, 3]`, `const alias = (raw = [...])`, `xs.push(raw = [...])`, `h.k = (raw = [...])`, `keep(h, raw = [...])`, found in review round 3), and, once #609 let an arrow given to `parallelMap`, `parallelFrom`, `parallelMapInto` or `parallelReduce` read the function's `const` locals, a capture of `raw` by such an arrow, and, once #644 let a task spawned as an arrow capture them too, a capture by a task, and a task's argument, which the scope keeps until the task has run (`s.spawn(first, raw, out, 0)`, `s.spawn(sum, raw)`). The ternary also let a parameter past NL2447: `secret(c ? p : [1])`. Medium: no input reaches the rule, so not High, but a program it accepts reads its key outside `expose` without a word, which is more than hardening | **Fixed.** `secret(v)` takes only a value nothing else holds (docs/LANGUAGE.md, "Secrets"; NL2512). `checkSoleReferences` judges each argument over the body it is in (`FreshJudge`): a literal, `null` and a `new` are fresh, a ternary when both arms are, a call when its callee's answer is, and a local when it is no parameter, every value it is given is fresh and not another local, it is no `for...of` binding, and `ReferenceScan` finds no other occurrence that leaves a second name (one inside an arrow, resolved through `sourceLocal` to the local it captures, always does). What only the whole program knows is left as a `SecretNeed`, which `Compilation.checkSecrets` answers with `FreshResults`: a callee's answer, judged over its own body by the same rule as a greatest fixpoint over the calls between them, and whether a callee keeps a parameter, which `PointerParamFacts.captured` says. An assignment to the local is harmless only where its own value is dropped, by a statement or a `for` header (`ReferenceScan.harmlessAt`); anywhere else its value is judged as the local is. `ReferenceScan.handsOn` follows a value through every wrapper that answers it: parentheses, a ternary arm, `??`, `Ok` and `Err`, and `orReturn`, `expect` and `unwrapOr`, so `const r = Ok(raw)` leaves a second name while a callee's `return Ok(out)` is its result. A `Result` method that answers the payload is judged by what the `Result` carries, so `make().orReturn()` is fresh when `make` returns `Ok` of a fresh array. At a `secret(...)` a local carried there (`r.unwrapOr(d)`) is refused, because the move does not reach it. `SecretFlow.move` moves the local in either arm of a ternary, so neither is read again, and refuses a parameter there. The `secret` golden positives and every `std/` caller compile unchanged (see Tests) |
 | SECRET-6 | Low | `runtime/core/result.mjs` (`wipe`, `secureZero`), the `--emit-ts` output | A program written out with `--emit-ts` and run under Node keeps the `nish:secret` API, but its `wipe` is a loop of plain stores into a JavaScript array. Nothing stops the engine from having copied the bytes first (a collector that moved the array, a string or a typed array the value passed through, a JIT spill), and JavaScript has no way to reach those copies, so erasure is not guaranteed: the bytes the program still holds read 0, and nothing more is promised. The native build's volatile `llvm.memset` that `opt -O2` keeps is the guarantee, and it has no TypeScript equivalent | **Open, recorded.** No fix exists inside a JavaScript engine. A key that must be erased is held by the native build; the emitted TypeScript is for reading, diffing and running a program, not for holding a secret (`docs/guide/using-nish/to-typescript.md`) |
 
 ## Properties verified
@@ -128,13 +128,13 @@ no base line describes it.
 
 | File | What |
 | --- | --- |
-| `src/secret.ts` | `admitsSecretField` and `secretFieldOf` (the declaration), `checkHolderReleaser` (the releaser's signature), `SecretFlow.collectSlots`, `fieldRead`, `fieldStore` and `storedType` (the walk over a holder's constructor, its `wipe()` and every other body) |
-| `src/structs.ts` | where a field's type is admitted, and where `checkHolderReleaser` runs once a class's members are known |
-| `src/members.ts` | the object literal of a holder (NL2545) |
-| `src/interop-header.ts` | `structDefinitions` and `structFieldTypes`: a `Secret` (`isSecretStruct`) and a holder (`secretFieldOf`) are opaque in an `--emit-header` sidecar |
-| `src/attributes.ts` | `markWipe`: a `wipe` marks what its argument reaches as written, for the region rule of a scope |
-| `src/codes.ts` | the field rule's diagnostics, NL2540 to NL2548, with their fragments and advice |
-| `src/types.ts` | `TypeTable.holdsSecret`, which does not look inside a struct: a holder travels as a value, since its own `wipe()` ends its field |
+| `src/features/secret.ts` | `admitsSecretField` and `secretFieldOf` (the declaration), `checkHolderReleaser` (the releaser's signature), `SecretFlow.collectSlots`, `fieldRead`, `fieldStore` and `storedType` (the walk over a holder's constructor, its `wipe()` and every other body) |
+| `src/checker/structs.ts` | where a field's type is admitted, and where `checkHolderReleaser` runs once a class's members are known |
+| `src/checker/members.ts` | the object literal of a holder (NL2545) |
+| `src/interop/interop-header.ts` | `structDefinitions` and `structFieldTypes`: a `Secret` (`isSecretStruct`) and a holder (`secretFieldOf`) are opaque in an `--emit-header` sidecar |
+| `src/analysis/attributes.ts` | `markWipe`: a `wipe` marks what its argument reaches as written, for the region rule of a scope |
+| `src/base/codes.ts` | the field rule's diagnostics, NL2540 to NL2548, with their fragments and advice |
+| `src/checker/types.ts` | `TypeTable.holdsSecret`, which does not look inside a struct: a holder travels as a value, since its own `wipe()` ends its field |
 
 ### Threat model
 
@@ -183,10 +183,10 @@ each row names functions rather than base lines.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| SECRET-2 | Medium | `SecretFlow.name` (`src/secret.ts`) | Identity laundering: a function, an arrow, a generic `id<T>` or a method that returned the `Secret` it was passed handed its caller a second name for a holder's key, which outlived the holder's `wipe()` and read zeros, or read the key before it with no tie to the holder. A ternary between two borrowed keys was the same road. Medium on SECRET-1's reasoning: no input reaches it, but an accepted program holds the key under a name the rule does not see | **Fixed.** A `Secret` parameter is borrowed: returning it is NL2546, for every `Secret` parameter (a break from 0.18.0, docs/LANGUAGE.md, "Secrets"). A ternary of two is refused by the copy rule |
-| SECRET-3 | Low | `SecretFlow.fieldRead` (`src/secret.ts`) | Wipe then read: `wipe(h.k)` in a function, another method, a constructor, through `this` handed out of one, or in a holder's `wipe()` aimed at a nested or another holder's field, zeroed a key its holder went on using. A wrong answer, not a leak | **Fixed.** A field is wiped only by `wipe(this.f)` in its own holder's `wipe()` (NL2547) |
-| SECRET-4 | Low | `SecretFlow.name` (`src/secret.ts`) | A helper that wiped its `Secret` parameter, called directly, by `new` or by a method, zeroed a holder's key behind its back | **Fixed.** Wiping a borrowed `Secret` is NL2548; the owner wipes it |
-| SECRET-5 | Low | `structDefinitions`, `structFieldTypes` (`src/interop-header.ts`) | The `--emit-header` sidecar gave a `Secret`'s struct and an exported holder's layout, so a host could read the key's bytes by offset, or allocate a holder and skip the constructor that sets its key | **Fixed.** A `Secret` (`isSecretStruct`) and a holder (`secretFieldOf`) are opaque: a `typedef` with no fields, reached only as a pointer, and a function that takes or returns one is not bridged to JS |
+| SECRET-2 | Medium | `SecretFlow.name` (`src/features/secret.ts`) | Identity laundering: a function, an arrow, a generic `id<T>` or a method that returned the `Secret` it was passed handed its caller a second name for a holder's key, which outlived the holder's `wipe()` and read zeros, or read the key before it with no tie to the holder. A ternary between two borrowed keys was the same road. Medium on SECRET-1's reasoning: no input reaches it, but an accepted program holds the key under a name the rule does not see | **Fixed.** A `Secret` parameter is borrowed: returning it is NL2546, for every `Secret` parameter (a break from 0.18.0, docs/LANGUAGE.md, "Secrets"). A ternary of two is refused by the copy rule |
+| SECRET-3 | Low | `SecretFlow.fieldRead` (`src/features/secret.ts`) | Wipe then read: `wipe(h.k)` in a function, another method, a constructor, through `this` handed out of one, or in a holder's `wipe()` aimed at a nested or another holder's field, zeroed a key its holder went on using. A wrong answer, not a leak | **Fixed.** A field is wiped only by `wipe(this.f)` in its own holder's `wipe()` (NL2547) |
+| SECRET-4 | Low | `SecretFlow.name` (`src/features/secret.ts`) | A helper that wiped its `Secret` parameter, called directly, by `new` or by a method, zeroed a holder's key behind its back | **Fixed.** Wiping a borrowed `Secret` is NL2548; the owner wipes it |
+| SECRET-5 | Low | `structDefinitions`, `structFieldTypes` (`src/interop/interop-header.ts`) | The `--emit-header` sidecar gave a `Secret`'s struct and an exported holder's layout, so a host could read the key's bytes by offset, or allocate a holder and skip the constructor that sets its key | **Fixed.** A `Secret` (`isSecretStruct`) and a holder (`secretFieldOf`) are opaque: a `typedef` with no fields, reached only as a pointer, and a function that takes or returns one is not bridged to JS |
 
 ### Properties verified
 
@@ -197,12 +197,12 @@ each row names functions rather than base lines.
   and that method calls `wipe(this.f)` for every field on every path out of it
   (NL2541): a branch, a loop body, an early `return` and a helper that wipes it
   are each refused. A field is wiped only there: `wipe(h.f)` anywhere else,
-  a constructor included, is NL2547 (`SecretFlow.fieldRead`, `src/secret.ts`).
+  a constructor included, is NL2547 (`SecretFlow.fieldRead`, `src/features/secret.ts`).
 - A `Secret` parameter is borrowed: returning it is NL2546 and wiping it
   NL2548 (`SecretFlow.name`), so no function, arrow or generic instantiation
   hands a caller a second name for a holder's key.
 - The C header keeps a `Secret` opaque, as it does a `Map`
-  (`isSecretStruct`, `src/interop-header.ts`): an exported function's
+  (`isSecretStruct`, `src/interop/interop-header.ts`): an exported function's
   `Secret` parameter or return is a pointer to an incomplete struct with no
   layout. A holder is opaque too (`secretFieldOf`): a `typedef` with no
   fields, so a host cannot allocate one and skip the constructor that sets
@@ -213,7 +213,7 @@ each row names functions rather than base lines.
   own: its value bound to a local is NL2544.
 - A scope's parent may not wipe a holder while a task of the scope may read
   its key: `wipe` marks what its argument reaches as written
-  (`markWipe`, `src/attributes.ts`), so `h.wipe()`, a helper that wipes
+  (`markWipe`, `src/analysis/attributes.ts`), so `h.wipe()`, a helper that wipes
   `h.k`, and a constructor reached by `new` that does are each the region
   rule's write before the join, as `wipe(h.k)` written in the block is.
 - A read of the field is a loan: an argument of a call or of `new`, or an
@@ -289,7 +289,7 @@ each row names functions rather than base lines.
 A task, or a parallel body, may make no write another thread can see
 (NL2471). Until #873's threads stage every `wipe` counted as one, whatever it
 zeroed, because its body is a call to `llvm.memset` and `writesShared`
-(`src/attributes.ts`) counts a call to any function it has no body for. So a
+(`src/analysis/attributes.ts`) counts a call to any function it has no body for. So a
 task could not zero the scratch it allocated itself, and bcrypt could not run
 on a worker. Anchors are at `main` `5d80b08`.
 
@@ -297,8 +297,8 @@ on a worker. Anchors are at `main` `5d80b08`.
 
 | File | What |
 | --- | --- |
-| `src/attributes.ts` | `writesShared`, which no longer counts `WIPE_MEMSET`, and `markWipe`, which still records the wipe as a write through its argument; `ownKeyOf`, `isWipedFreshSecret` and `isSecretMake`, which admit a `Secret` made from a fresh value as the call's own object |
-| `src/parallel.ts` | `sharedWriteMessage`, which reports the refusal at the `spawn` |
+| `src/analysis/attributes.ts` | `writesShared`, which no longer counts `WIPE_MEMSET`, and `markWipe`, which still records the wipe as a write through its argument; `ownKeyOf`, `isWipedFreshSecret` and `isSecretMake`, which admit a `Secret` made from a fresh value as the call's own object |
+| `src/features/parallel.ts` | `sharedWriteMessage`, which reports the refusal at the `spawn` |
 
 ### Threat model
 

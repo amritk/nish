@@ -4,7 +4,7 @@
 # What is left here is what is meant to be. WP33 R1 made the parser read every
 # construct the language forbids and the phase that owns its rule refuse it —
 # Phase 0 or the checker, once, by the rule's own sentence (the shapes are in
-# `src/nodes.ts`) — and its six stages took every forbidden statement,
+# `src/syntax/nodes.ts`) — and its six stages took every forbidden statement,
 # expression, declaration, function and binding form, class, interface and
 # enum form, and import and export form off this list. Two kinds of entry
 # stay:

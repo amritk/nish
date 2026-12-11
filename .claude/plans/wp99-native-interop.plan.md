@@ -28,13 +28,13 @@ stages:
     issue: 2792
     todos:
       - id: s1-flags
-        content: Pass -I, -D and --std through to every clang run in src/c-import.ts and list them in the module's header comment — see WP99 S1
+        content: Pass -I, -D and --std through to every clang run in src/tools/c-import.ts and list them in the module's header comment — see WP99 S1
         status: pending
       - id: s1-include
         content: Add --include <prefix> so declarations from included headers under the prefix are bound — see WP99 S1
         status: pending
       - id: s1-cap
-        content: Filter clang's AST dump to the bound files and make the 16 MiB cap at src/c-import.ts:1068 a flag — see WP99 S1
+        content: Filter clang's AST dump to the bound files and make the 16 MiB cap at src/tools/c-import.ts:1068 a flag — see WP99 S1
         status: pending
       - id: s1-tests-docs
         content: Add tests/c-import cases for each flag, update docs/guide/using-nish/c-import.md and docs/security/c-import.md — see WP99 S1
@@ -46,13 +46,13 @@ stages:
     issue: 2793
     todos:
       - id: s2-types
-        content: Add T_I8 and T_I16 beside T_U8 and T_U16 in src/types.ts with toI8, toI16 and checked arithmetic — see WP99 S2
+        content: Add T_I8 and T_I16 beside T_U8 and T_U16 in src/checker/types.ts with toI8, toI16 and checked arithmetic — see WP99 S2
         status: pending
       - id: s2-abi
-        content: Emit signext for i8 and i16 foreign parameters and results in src/emit.ts and src/attributes.ts — see WP99 S2
+        content: Emit signext for i8 and i16 foreign parameters and results in src/emit/emit.ts and src/analysis/attributes.ts — see WP99 S2
         status: pending
       - id: s2-c-import
-        content: Map signed char, short, _Bool and plain char (by target signedness) in builtinType at src/c-import.ts — see WP99 S2
+        content: Map signed char, short, _Bool and plain char (by target signedness) in builtinType at src/tools/c-import.ts — see WP99 S2
         status: pending
       - id: s2-construct
         content: Ship the construct checklist for i8 and i16 — golden .ll, llvm-as, round trip, negatives, LANGUAGE.md, cookbook, guide — see WP99 S2
@@ -64,7 +64,7 @@ stages:
     issue: 2794
     todos:
       - id: s3-builtins
-        content: Add readBytes and writeBytes to the nish:unsafe checker and emitter beside readCString in src/builtins.ts and src/emit-builtins.ts — see WP99 S3
+        content: Add readBytes and writeBytes to the nish:unsafe checker and emitter beside readCString in src/checker/builtins.ts and src/emit/emit-builtins.ts — see WP99 S3
         status: pending
       - id: s3-decl-docs
         content: Declare both in runtime/nish.d.ts with doc comments and update docs/guide/using-nish/interop.md — see WP99 S3
@@ -79,7 +79,7 @@ stages:
     issue: 2795
     todos:
       - id: s4-numeric
-        content: Accept the new element types in checkForeignSignature at src/declarations.ts:713 and their CountedBy pairs — see WP99 S4
+        content: Accept the new element types in checkForeignSignature at src/checker/declarations.ts:713 and their CountedBy pairs — see WP99 S4
         status: pending
       - id: s4-nullable
         content: Accept T[] | null as a buffer that passes NULL with count 0 — see WP99 S4
@@ -97,7 +97,7 @@ stages:
     issue: 2796
     todos:
       - id: s5-spelling
-        content: Add the global ByValue type to runtime/nish.d.ts and accept it as a parameter and result in src/declarations.ts, lifting NL2742 for by-value returns — see WP99 S5
+        content: Add the global ByValue type to runtime/nish.d.ts and accept it as a parameter and result in src/checker/declarations.ts, lifting NL2742 for by-value returns — see WP99 S5
         status: pending
       - id: s5-classify
         content: Add src/c-abi.ts classifying an aggregate for SysV x86-64, AAPCS64, Apple arm64 and wasm32, and lower calls and declarations through it — see WP99 S5
@@ -121,7 +121,7 @@ stages:
         content: Bind a C union whose header annotates its tag (nish-tag, D11) as a discriminated union copied across by that tag, and other unions' pointer-free members as copying accessors — see WP99 S6
         status: pending
       - id: s6-markers
-        content: Add CPacked and CAligned and read them in computeLayout at src/structs.ts:219 — see WP99 S6
+        content: Add CPacked and CAligned and read them in computeLayout at src/checker/structs.ts:219 — see WP99 S6
         status: pending
       - id: s6-bitfields
         content: Lower bitfields to masked accessor properties and replace the ffi_array_field_bitfield refusal — see WP99 S6
@@ -142,7 +142,7 @@ stages:
         content: Accept the D4 rest-parameter spelling on a declare function and emit a variadic call with C default promotions — see WP99 S7
         status: pending
       - id: s7-refuse
-        content: Refuse a fixed-arity declaration of a name c-import or src/c-symbols.ts knows is variadic with a new diagnostic and its tests/link negative — see WP99 S7
+        content: Refuse a fixed-arity declaration of a name c-import or src/modules/c-symbols.ts knows is variadic with a new diagnostic and its tests/link negative — see WP99 S7
         status: pending
       - id: s7-nish-cmp
         content: Add file exit DECLARED entries to tests/nish-cmp.js for each corpus program the refusal flips — see WP99 S7
@@ -172,7 +172,7 @@ stages:
     issue: 2800
     todos:
       - id: s9-owned
-        content: Generate a handle class for a result the header marks ownership_returns, whose dispose calls the function marked ownership_takes, replacing the comment at src/c-import.ts:3156 — see WP99 S9
+        content: Generate a handle class for a result the header marks ownership_returns, whose dispose calls the function marked ownership_takes, replacing the comment at src/tools/c-import.ts:3156 — see WP99 S9
         status: pending
       - id: s9-wrappers
         content: Write a companion C file with one function per macro the overrides type and per static inline function — see WP99 S9
@@ -206,7 +206,7 @@ stages:
     issue: 2802
     todos:
       - id: s11-manifest
-        content: Parse the new keys in manifestLink at src/manifest.ts:589, treating unknown keys and out-of-package paths as grants — see WP99 S11
+        content: Parse the new keys in manifestLink at src/modules/manifest.ts:589, treating unknown keys and out-of-package paths as grants — see WP99 S11
         status: pending
       - id: s11-build
         content: Pass them through src/compile.ts and scripts/build.sh for the native profiles — see WP99 S11
@@ -224,7 +224,7 @@ stages:
     issue: 2803
     todos:
       - id: s12-manifest
-        content: Parse nish.cImports in src/manifest.ts, each entry a grant that fails closed — see WP99 S12
+        content: Parse nish.cImports in src/modules/manifest.ts, each entry a grant that fails closed — see WP99 S12
         status: pending
       - id: s12-resolve
         content: Resolve c-prefixed import specifiers in the module loader to the generated module — see WP99 S12
@@ -291,10 +291,10 @@ stages:
     issue: 2806
     todos:
       - id: s15-enums
-        content: Write numeric enums as C enums with an int32_t typedef in src/interop-abi.ts — see WP99 S15
+        content: Write numeric enums as C enums with an int32_t typedef in src/interop/interop-abi.ts — see WP99 S15
         status: pending
       - id: s15-handles
-        content: Write handle classes as opaque pointers with a generated free that runs dispose, lifting the exclusion at src/interop-header.ts:119 — see WP99 S15
+        content: Write handle classes as opaque pointers with a generated free that runs dispose, lifting the exclusion at src/interop/interop-header.ts:119 — see WP99 S15
         status: pending
       - id: s15-structs-callbacks
         content: Write declare class structs and callback parameters into the header — see WP99 S15
@@ -453,7 +453,7 @@ Nish calls C and is called from C, but measured against real headers it falls sh
 
 ## WP99 S1 — c-import takes -I, -D and --std, follows an umbrella header, and fits large ASTs
 
-`dumpAst` (`src/c-import.ts:1207`) and the `-E -dD` run (`:2302`) pass clang only the target and `-x c`. Add these:
+`dumpAst` (`src/tools/c-import.ts:1207`) and the `-E -dD` run (`:2302`) pass clang only the target and `-x c`. Add these:
 
 - `-I <dir>`, `-D <name[=value]>` and `--std <c11|c17|…>`, passed to every clang run and recorded in the module's header comment, so a regeneration is reproducible;
 - `--include <prefix>`, which binds declarations whose file lies under the prefix, not only the named file's (the `lzma.h` case);
@@ -463,20 +463,20 @@ When the package's `nish.link` names `includeDirs` and `defines` (S11), c-import
 
 ## WP99 S2 — i8 and i16, and c-import maps signed char, short, _Bool and plain char
 
-WP66 D4 left `signed char` and `short` refused, because adding the types is a language change. This stage is that change: `i8` and `i16` in `src/types.ts`, with these:
+WP66 D4 left `signed char` and `short` refused, because adding the types is a language change. This stage is that change: `i8` and `i16` in `src/checker/types.ts`, with these:
 
 - checked arithmetic, and `toI8` and `toI16`;
-- `signext` on a foreign parameter or result, as `zeroext` is for `u8` and `u16` (`src/emit.ts:2498`).
+- `signext` on a foreign parameter or result, as `zeroext` is for `u8` and `u16` (`src/emit/emit.ts:2498`).
 
 c-import maps `signed char` and `short` to them, `_Bool` and `bool` to `boolean`, and plain `char` by target: signed on x86-64 Linux and Apple arm64, unsigned on aarch64 Linux. A module records the signedness it assumed, and a build for a target with the other refuses it. It is a construct, so it ships the full checklist in `docs/ARCHITECTURE.md` → "How to add a construct". The nish-cmp corpus is checked for IR moves.
 
 ## WP99 S3 — readBytes and writeBytes in nish:unsafe
 
-`readBytes(p: CPtr, n: u64): u8[]` copies `n` bytes from `p` into a new array. `writeBytes(p: CPtr, src: readonly u8[]): void` copies the array's bytes to `p`. Both charge `ffi` like `readCString` (`src/builtins.ts:932`, emitted at `src/emit-builtins.ts:930`). `n` above the array length limit panics with an existing site. Declare both in `runtime/nish.d.ts` with `@param` and `@returns`, and regenerate `docs/reference/`. Tests: round trips against a C helper, and a `--deny ffi` negative.
+`readBytes(p: CPtr, n: u64): u8[]` copies `n` bytes from `p` into a new array. `writeBytes(p: CPtr, src: readonly u8[]): void` copies the array's bytes to `p`. Both charge `ffi` like `readCString` (`src/checker/builtins.ts:932`, emitted at `src/emit/emit-builtins.ts:930`). `n` above the array length limit panics with an existing site. Declare both in `runtime/nish.d.ts` with `@param` and `@returns`, and regenerate `docs/reference/`. Tests: round trips against a C helper, and a `--deny ffi` negative.
 
 ## WP99 S4 — i8, i16, i64, u64 and f64 buffers, nullable buffers and string arrays at the C boundary
 
-Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`src/declarations.ts:130`). This stage adds `i8[]` `i16[]` `i64[]` `u64[]` `f64[]`, each with its `CountedBy` pair. It also adds these:
+Today's buffers are `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (`src/checker/declarations.ts:130`). This stage adds `i8[]` `i16[]` `i64[]` `u64[]` `f64[]`, each with its `CountedBy` pair. It also adds these:
 
 - `T[] | null`, which passes `NULL` with a count of 0;
 - `readonly string[]`, which becomes an arena-allocated `char **`. Each element is NUL-checked (`ffi-nul`) and the array ends with `NULL`, the `argv` and `execv` shape.
@@ -492,7 +492,7 @@ A `declare class` parameter is a pointer today. By value is spelled `ByValue<T>`
 - Apple arm64: AAPCS64 with its differences;
 - wasm32: a single scalar is passed directly, everything else indirectly.
 
-The emitter coerces arguments and results through the class (`src/emit.ts` call and declare paths). The harness is a new `tests/run.js` section, `abi-conformance`. For each shape it generates a C file that defines `echo_<shape>` and `sum_<shape>` and a Nish file that calls them, builds both with clang and nish, and compares the output. These shapes:
+The emitter coerces arguments and results through the class (`src/emit/emit.ts` call and declare paths). The harness is a new `tests/run.js` section, `abi-conformance`. For each shape it generates a C file that defines `echo_<shape>` and `sum_<shape>` and a Nish file that calls them, builds both with clang and nish, and compares the output. These shapes:
 
 - `{i8,i8}`, `{f32,f32}`, `{f64×4}` (HFA), `{i64,f64}`, `{u8×3}`;
 - 24-byte and 40-byte structs;
@@ -511,9 +511,9 @@ union {
 } data;
 ```
 
-c-import writes one variant class per member, led by the tag as an enum member type, and the field as their union, so `switch (e.kind)` narrows it. The C layout (tag beside overlapping inline storage) is not Nish's (a pointer to a variant with an `i32` tag first), so the crossing copies, choosing the variant by the tag, in both directions. A tag value with no mapping is a panic site in `src/panics.ts`, never a guess. A union whose header names no tag (libyaml's does not today) binds only its pointer-free members, each as a copying accessor, with an enum member's value range-checked on read; a member holding a pointer is not bound, with a diagnostic and a `tests/link` negative. In the layout the union's storage has the largest member's size and the strictest alignment.
+c-import writes one variant class per member, led by the tag as an enum member type, and the field as their union, so `switch (e.kind)` narrows it. The C layout (tag beside overlapping inline storage) is not Nish's (a pointer to a variant with an `i32` tag first), so the crossing copies, choosing the variant by the tag, in both directions. A tag value with no mapping is a panic site in `src/analysis/panics.ts`, never a guess. A union whose header names no tag (libyaml's does not today) binds only its pointer-free members, each as a copying accessor, with an enum member's value range-checked on read; a member holding a pointer is not bound, with a diagnostic and a `tests/link` negative. In the layout the union's storage has the largest member's size and the strictest alignment.
 
-`computeLayout` (`src/structs.ts:219`) reads `CPacked` (alignment 1) and `CAligned<N>` (alignment raised to `N`), which only c-import writes under D9.
+`computeLayout` (`src/checker/structs.ts:219`) reads `CPacked` (alignment 1) and `CAligned<N>` (alignment raised to `N`), which only c-import writes under D9.
 
 A bitfield becomes an accessor property that masks and shifts on read and write. Its offsets are clang's (c-import reads `FieldDecl` bit offsets), and a hand-written one follows the Itanium rule. That replaces the refusal `tests/link/ffi_array_field_bitfield` pins. Anonymous nested structs and unions are flattened into the parent at their offsets. The harness gains a tagged union, an untagged plain-data union, a packed struct, a bitfield struct and an over-aligned struct. Passing any of these by value goes through S5's classifier.
 
@@ -521,7 +521,7 @@ A bitfield becomes an accessor property that masks and shifts on read and write.
 
 The call is spelled as D4 decided: `declare function printf(fmt: string, ...args: CVarArg[]): i32`, written by c-import from the header's `...`. `CVarArg` is a global type in `runtime/nish.d.ts` standing for `i32 | i64 | u32 | u64 | f64 | string | CPtr`, which the checker accepts only as a variadic rest element; it is not a general scalar union, which Nish refuses (`reject_union_untagged_scalar`). Each argument's static type picks its promotion: `boolean`, `u8` and `u16` widen to `i32`, and `f32` is refused so the user writes the conversion. The call is emitted against a `(ptr, ...)` LLVM function type, so the backend places the variadic part correctly on Apple arm64.
 
-A fixed-arity declaration of a name c-import saw as variadic, or that `src/c-symbols.ts` lists as a variadic libc function, gets a new diagnostic code with a `tests/link` negative. It is a breaking change: per D4, the commit is `feat!`, and `tests/nish-cmp.js` gains `file: "exit"` entries for each flipped program. Grep `docs/wp*.md` and `tests/**` for the old rule's wording. `va_list` stays refused. Record the property in `docs/security/c-import.md`.
+A fixed-arity declaration of a name c-import saw as variadic, or that `src/modules/c-symbols.ts` lists as a variadic libc function, gets a new diagnostic code with a `tests/link` negative. It is a breaking change: per D4, the commit is `feat!`, and `tests/nish-cmp.js` gains `file: "exit"` entries for each flipped program. Grep `docs/wp*.md` and `tests/**` for the old rule's wording. `va_list` stays refused. Record the property in `docs/security/c-import.md`.
 
 ## WP99 S8 — C global variables through declare const and declare let
 
@@ -535,7 +535,7 @@ c-import binds the variables it lists today as "a variable, which the generator 
 
 ## WP99 S9 — c-import writes handle classes for owned results, and C wrappers for macros and static inline functions
 
-A result the header marks `__attribute__((ownership_returns(T)))` generates a [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) for it, instead of the `owned` override's comment at `src/c-import.ts:3156`. Who frees a pointer is a fact about memory, so it comes from the header (D11, S12); clang 18 keeps both attributes in the AST.
+A result the header marks `__attribute__((ownership_returns(T)))` generates a [handle class](../../docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) for it, instead of the `owned` override's comment at `src/tools/c-import.ts:3156`. Who frees a pointer is a fact about memory, so it comes from the header (D11, S12); clang 18 keeps both attributes in the AST.
 
 - its `[Symbol.dispose]` calls the function marked `ownership_takes(T, n)`, and is not otherwise callable;
 - a parameter of that type borrows the handle;
@@ -561,7 +561,7 @@ Tests:
 
 ## WP99 S11 — nish.link gains pkgConfig, includeDirs, defines, libraryDirs, staticLibraries, objects, frameworks and rpath
 
-`manifestLink` (`src/manifest.ts:589`) learns these keys, and `src/compile.ts` passes them to `scripts/build.sh` as `--link-lib` is passed today (`src/compile.ts:3112`):
+`manifestLink` (`src/modules/manifest.ts:589`) learns these keys, and `src/compile.ts` passes them to `scripts/build.sh` as `--link-lib` is passed today (`src/compile.ts:3112`):
 
 - `pkgConfig`, run as D6 decided: the root package's runs, a dependency's needs the root's grant, and the printed flags are checked as `includeDirs` and `libraries` are;
 - `includeDirs`, `defines` and `libraryDirs`;
@@ -643,7 +643,7 @@ The header defines `NISH_LIB_THREADS` and `NISH_LIB_ABI`, and `nish_init` takes 
 
 ## WP99 S15 — the C header writes enums, handle classes, declare class structs and callback parameters
 
-Today the header skips enum types (`src/interop-abi.ts:782`), handle classes and declare classes (`src/interop-header.ts:119`). This stage writes:
+Today the header skips enum types (`src/interop/interop-abi.ts:782`), handle classes and declare classes (`src/interop/interop-header.ts:119`). This stage writes:
 
 - numeric enums as `typedef int32_t name;` plus an `enum` of members;
 - handle classes as opaque pointers with a generated `<name>_free` that runs `[Symbol.dispose]`;
@@ -795,7 +795,7 @@ Tests: per rule, a `tests/c-import/` case pinning the generated wrapper and a `t
 
 ## Out of scope
 
-- Windows, LLP64 and the MSVC ABI. The host triple refuses Windows (`src/target.ts:98`).
+- Windows, LLP64 and the MSVC ABI. The host triple refuses Windows (`src/emit/target.ts:98`).
 - `va_list`, and `setjmp`/`longjmp` across the boundary.
 - C++ templates, exceptions crossing into Nish frames, and RTTI.
 - Publishing a crate or a C++ package to a registry (D7).

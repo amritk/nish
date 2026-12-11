@@ -40,7 +40,7 @@ answer.
   is an OS thread. M:N scheduling would be a different design with a different
   memory model, not a later optimisation of this one.
 - **A race is a miscompile here, not a bug for a detector to find.**
-  `src/attributes.ts` emits `readnone`, `readonly` and the pointer-parameter
+  `src/analysis/attributes.ts` emits `readnone`, `readonly` and the pointer-parameter
   facts from a whole-program fixpoint. Every one of those proofs assumes a
   single mutator. Unsynchronised shared mutation makes them false, and a false
   LLVM attribute is undefined behaviour. **Either the checker rejects data
@@ -309,7 +309,7 @@ cores, not for having many tasks.** A region needs about a millisecond of work
 before the old per-region spawns were under a tenth of its cost, and that is
 why the grain matters. P1 first used 2^20 elements per chunk. It now sizes the
 grain per call as `2^21` over a static estimate of one element's cost
-(`mapGrain` in `src/parallel.ts`; calibrated in wp29 §8a, first against the
+(`mapGrain` in `src/features/parallel.ts`; calibrated in wp29 §8a, first against the
 spawns at `2^22` and then against the pool). A map within its grain calls its loop
 directly. A reduce's block width is a separate constant (`BLOCK` in
 `std/threads.ts`, 2^20), because it decides the reduce's answer, while the

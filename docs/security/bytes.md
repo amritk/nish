@@ -35,9 +35,9 @@ nothing. Two Low findings are recorded, both fixed:
 | `runtime/runtime-bytes.c` | `nish_json_put_string`'s walks: the entry's split by length, `nish_json_put_tiny` (under 4 bytes), `nish_json_put_short` (4 to 32, no loop), `nish_json_put_base` (16-byte SSE2 blocks), `nish_json_put_avx2` (32-byte blocks), `nish_json_put_rest` (the two-pass walk where there is no SSE2), the shared escape and the overlapping copy; the cached long walk `nish_json_long`, its first call `nish_json_long_first` and `nish_run_level`, which it shares with the run kernels' chooser |
 | `std/bytes.ts` | `bytesRunEnd`, `bytesRunStart`, `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes`, `tryCopyBytes`, and the walkers they lower from |
 | `std/bytes.ts` | `getU64BE` and `getU64BEByByte`: the single range check of an eight-byte big-endian read, which `getI64BE` and `getF64BE` call |
-| `src/kernels.ts`, `src/emit-arrays.ts`, `src/std-modules.ts` | `bytesWalkOf`, `bytesKernelOf`, `emitBytesKernel`, `bytePointer`, `isBytesModule` |
-| `src/runtime.ts`, `runtime/nish.h` | the kernel declarations and their contract |
-| `src/secret.ts` | `isPureRuntime`'s admission of the four kernels |
+| `src/analysis/kernels.ts`, `src/emit/emit-arrays.ts`, `src/modules/std-modules.ts` | `bytesWalkOf`, `bytesKernelOf`, `emitBytesKernel`, `bytePointer`, `isBytesModule` |
+| `src/emit/runtime.ts`, `runtime/nish.h` | the kernel declarations and their contract |
+| `src/features/secret.ts` | `isPureRuntime`'s admission of the four kernels |
 
 Out of scope:
 - `std/json-tokenizer.ts`, which calls the runs; its record is
@@ -68,8 +68,8 @@ enforced.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| BYTES-1 | Low | `src/interop-napi.ts` (`nish_napi_array_arg`), `runtime/nish.h`; seen through `std/bytes.ts` (`bytesRunEnd`, `bytesRunStart`, `copyBytes`) | The runtime caps arrays at 2^31-1, but a host can hand in a longer one: a C-ABI `nish_array` with `len` past `INT32_MAX`, or under `--emit-napi` a borrowed `Uint8Array(2**31+5)`, which the shim takes without a cap. In i32 mode `toI32(b.length)` is then negative. `skipBlank(b, 0, 10)` answers `-2147483643`. The `copyBytes` guard's `sub nsw` overflows: poison in the IR, a wrap in practice. A valid small copy then panics and exits the host process. No out-of-bounds access was shown. | **Fixed.** `nish_napi_array_arg` answers -1 for `len > INT32_MAX`, and the shim throws `TypeError: <fn>: argument N (<name>) has more than 2147483647 elements`; `nish.h` states the bound for C hosts, which the runtime cannot check ("N-API: a typed array longer than 2^31-1 is a TypeError, not an array whose length reads negative"). |
-| BYTES-2 | Low | `src/secret.ts` (`isPureRuntime`) | `isPureRuntime` admits the run kernels (three at the audit, four since #892), which are variable-time, so code inside `expose` may call them. No test pins the rule that `std/crypto` does not, though no `std/crypto` module imports `nish/bytes` today. `nish_str_index_of_any` has the same pattern. | **Fixed.** `tests/run.js` compiles every `std/crypto/*.ts` and refuses IR that names `nish_bytes_skip_*` or `nish_str_index_of_any`; `tests/link/std_bytes_runs` is its control, which must name them ("std/crypto: no module's IR calls a variable-time scan kernel (14 modules; std_bytes_runs, the control, names 8)"). |
+| BYTES-1 | Low | `src/interop/interop-napi.ts` (`nish_napi_array_arg`), `runtime/nish.h`; seen through `std/bytes.ts` (`bytesRunEnd`, `bytesRunStart`, `copyBytes`) | The runtime caps arrays at 2^31-1, but a host can hand in a longer one: a C-ABI `nish_array` with `len` past `INT32_MAX`, or under `--emit-napi` a borrowed `Uint8Array(2**31+5)`, which the shim takes without a cap. In i32 mode `toI32(b.length)` is then negative. `skipBlank(b, 0, 10)` answers `-2147483643`. The `copyBytes` guard's `sub nsw` overflows: poison in the IR, a wrap in practice. A valid small copy then panics and exits the host process. No out-of-bounds access was shown. | **Fixed.** `nish_napi_array_arg` answers -1 for `len > INT32_MAX`, and the shim throws `TypeError: <fn>: argument N (<name>) has more than 2147483647 elements`; `nish.h` states the bound for C hosts, which the runtime cannot check ("N-API: a typed array longer than 2^31-1 is a TypeError, not an array whose length reads negative"). |
+| BYTES-2 | Low | `src/features/secret.ts` (`isPureRuntime`) | `isPureRuntime` admits the run kernels (three at the audit, four since #892), which are variable-time, so code inside `expose` may call them. No test pins the rule that `std/crypto` does not, though no `std/crypto` module imports `nish/bytes` today. `nish_str_index_of_any` has the same pattern. | **Fixed.** `tests/run.js` compiles every `std/crypto/*.ts` and refuses IR that names `nish_bytes_skip_*` or `nish_str_index_of_any`; `tests/link/std_bytes_runs` is its control, which must name them ("std/crypto: no module's IR calls a variable-time scan kernel (14 modules; std_bytes_runs, the control, names 8)"). |
 
 ## Properties verified
 
@@ -126,7 +126,7 @@ checked in the audit and is not yet pinned.
 (`link/std_bytes_copy_proved`, `link/std_bytes_copy_unproven`,
 `link/std_bytes_copy_unproven_clause`, `link/std_bytes_copy_unproven_dst`).
 `copyBytes` opens with its range test and then calls the walker
-(`src/caller-contract.ts`), so each call is checked against its own arguments.
+(`src/analysis/caller-contract.ts`), so each call is checked against its own arguments.
 Under `--deny-panics`, a call with a constant `count` whose caller first tests
 `at` and `from` against both lengths is listed as proven and compiles
 (`std_bytes_copy_proved`). A call that leaves any clause untested is refused at
@@ -141,7 +141,7 @@ panic site (`link/std_bytes_runs`).
 
 **An unproven call leaves every proven call proven**
 (`link/std_bytes_copy_held_mixed`, `link/std_bytes_copy_held_gzip`).
-`holdCallerContracts` in `src/panics.ts` decides the held set per call: where
+`holdCallerContracts` in `src/analysis/panics.ts` decides the held set per call: where
 one call in the program, `std/` included, leaves the contract unproven, each
 call its caller proves still holds the check at that call, and only the
 unproven one reaches the callee's `panic`. Under `--deny-panics`,

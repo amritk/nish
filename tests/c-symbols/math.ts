@@ -1,5 +1,5 @@
 // The program `tests/run.js` links to read the C library calls a program's
-// own code reaches (`src/c-symbols.ts`): every `Math` builtin LLVM can lower
+// own code reaches (`src/modules/c-symbols.ts`): every `Math` builtin LLVM can lower
 // to a libm call, and `%`, on `f64` and on `f32`, over values that depend on `process.argv` so that
 // nothing folds. `Math.sin` and `Math.cos` take different arguments, so LLVM
 // keeps each call rather than merging the two into `sincos`; `sincos` comes

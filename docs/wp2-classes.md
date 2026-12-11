@@ -7,8 +7,8 @@
 [Inheritance](#inheritance-wp2b) section below is the record of WP2b, not a
 description of the language. [LANGUAGE.md: Classes](LANGUAGE.md#classes) and
 [Interfaces and object literals](LANGUAGE.md#interfaces-and-object-literals)
-are normative; the code is `src/structs.ts`, `src/members.ts` and
-`src/emit-classes.ts`, and the goldens are `tests/cases/cls_*.ts` with
+are normative; the code is `src/checker/structs.ts`, `src/checker/members.ts` and
+`src/emit/emit-classes.ts`, and the goldens are `tests/cases/cls_*.ts` with
 `reject_cls_*.ts` for the refusals.
 
 ## Layout
@@ -88,7 +88,7 @@ too. The ten original structs (`b` boolean, `s` string, `A*` pointer to A):
 
 ## Attribute rules for struct pointers
 
-Every attribute is a proof, made in `src/attributes.ts`:
+Every attribute is a proof, made in `src/analysis/attributes.ts`:
 
 | Attribute | On | When |
 | --- | --- | --- |

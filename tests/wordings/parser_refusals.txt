@@ -19,7 +19,7 @@
 # language forbids, in six stages — statements, expressions, declarations,
 # function and binding forms, class, interface and enum forms, and import and
 # export forms — each parsed into the node it resembles and refused by the
-# phase that owns its rule, the shape `src/nodes.ts` writes down; the last
+# phase that owns its rule, the shape `src/syntax/nodes.ts` writes down; the last
 # stage took the six import and export wordings off. What is left is one
 # wording no stage was given, behind a parser sentence about a class:
 # `nl2118_override_method`, whose `override` method the parser reads as a

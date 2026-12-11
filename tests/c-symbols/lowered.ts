@@ -1,5 +1,5 @@
 // The second program `tests/run.js` links to read the C library calls a
-// program's own code reaches (`src/c-symbols.ts`), past `Math`: `i64`
+// program's own code reaches (`src/modules/c-symbols.ts`), past `Math`: `i64`
 // multiplication and division, checked for overflow; array copies and fills,
 // which LLVM lowers to `memcpy`, `memmove` and `memset`; and string building
 // and printing, which LTO may rewrite into `puts`, `putchar` or `fwrite`.

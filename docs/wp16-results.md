@@ -10,10 +10,10 @@ are in [LANGUAGE.md](LANGUAGE.md#result-and-error-handling); the IR is in
 It was the first construct after the WP14 freeze and landed in stage0 and
 `src/` together, the IR oracle holding the two byte-identical; stage0 has
 since been deleted ([wp19-stage0-retirement.md](wp19-stage0-retirement.md)).
-In `src/` the type and its mangling live in `src/types.ts`, the rules in
-`src/result.ts`, narrowing in `src/expressions.ts` (`narrow`), the lowering in
-`src/emit-result.ts`, and allocation sites and pointer facts in
-`src/escape.ts` and `src/attributes.ts`. `runtime/nish.d.ts` holds the ambient
+In `src/` the type and its mangling live in `src/checker/types.ts`, the rules in
+`src/checker/result.ts`, narrowing in `src/checker/expressions.ts` (`narrow`), the lowering in
+`src/emit/emit-result.ts`, and allocation sites and pointer facts in
+`src/analysis/escape.ts` and `src/analysis/attributes.ts`. `runtime/nish.d.ts` holds the ambient
 declarations. Tests: `tests/cases/res_*`, `reject_result_*`, `reject_throw`
 and `tests/link/result_import`.
 

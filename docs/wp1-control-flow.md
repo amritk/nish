@@ -6,8 +6,8 @@ ternary, short-circuit `&&`/`||`, compound assignment and `++`/`--`. `throw`
 shipped too and was later removed (below). The rules are normative in
 [LANGUAGE.md: Statements](LANGUAGE.md#statements), the IR for each construct
 is in [IR_COOKBOOK.md: Statements](IR_COOKBOOK.md#statements) and
-[Expressions](IR_COOKBOOK.md#expressions), and the code is `src/statements.ts`
-(checking) and `src/emit-control.ts` (lowering). The goldens are
+[Expressions](IR_COOKBOOK.md#expressions), and the code is `src/checker/statements.ts`
+(checking) and `src/emit/emit-control.ts` (lowering). The goldens are
 `tests/cases/cf_*.ts`, with `reject_cf_*.ts` for the refusals.
 
 ## Rules, and why
@@ -58,7 +58,7 @@ caller should handle is a `Result<T, E>`, and an invariant that cannot hold is
 
 `willreturn` is emitted only when the compiler can prove the function returns.
 WP1 set the loop half of that proof, and it still holds (`isCountedLoop` in
-`src/attributes.ts`; the full current rule, including what panics and
+`src/analysis/attributes.ts`; the full current rule, including what panics and
 recursion take away, is in
 [ARCHITECTURE.md](ARCHITECTURE.md#attribute-soundness-rules)):
 

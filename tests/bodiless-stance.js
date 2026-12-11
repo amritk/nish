@@ -2,14 +2,14 @@
 /**
  * Every bodiless instance states its write facts (#1328).
  *
- *   node tests/bodiless-stance.js               check the live src/attributes.ts
+ *   node tests/bodiless-stance.js               check the live src/analysis/attributes.ts
  *   node tests/bodiless-stance.js --src <dir>   check a copy
  *   node tests/bodiless-stance.js --self-test   check that each rule below fails its mutant
  *
  * An instance whose code is not its walked source body (a typed-JSON route, a
  * channel's `send`, an atomic, a lock, a wipe, a region or shm intrinsic, a
  * parallel or spawn entry, a routed `nish/map` method) gets its facts from a
- * `mark*` helper in `src/attributes.ts`. Facts start pure, so a helper that
+ * `mark*` helper in `src/analysis/attributes.ts`. Facts start pure, so a helper that
  * forgets a write leaves the instance writing nothing, and a task handed
  * shared memory through it is let through: #1307's fourth round found
  * `reserve` and `jsonDecode` doing exactly that. The guard is a type: every
@@ -35,7 +35,7 @@
  *      `resizesArray`).
  *   3. Every call of one of those helpers in the file is the argument of
  *      `applyStance(facts, ...)`.
- *   4. Every predicate `src/emit.ts`'s function-body dispatch asks (the
+ *   4. Every predicate `src/emit/emit.ts`'s function-body dispatch asks (the
  *      `if (pred(` chain before the walked block) is asked by `needsStance`,
  *      so an emitter-written body cannot miss the fallback.
  */
@@ -68,7 +68,7 @@ const declarations = (section) => {
   return out
 }
 
-/** The problems with one copy of `src/attributes.ts`'s text and `src/emit.ts`'s. */
+/** The problems with one copy of `src/analysis/attributes.ts`'s text and `src/emit/emit.ts`'s. */
 const check = (text, emit) => {
   const problems = []
   const start = text.indexOf(SECTION_START)
@@ -84,15 +84,17 @@ const check = (text, emit) => {
   if (needs === undefined) {
     problems.push("the section declares no needsStance (rule 4)")
   } else if (dStart < 0 || dEnd < 0) {
-    problems.push(`cannot find src/emit.ts's body dispatch between "${DISPATCH_START}" and "${DISPATCH_END}"`)
+    problems.push(
+      `cannot find src/emit/emit.ts's body dispatch between "${DISPATCH_START}" and "${DISPATCH_END}"`
+    )
   } else {
     const preds = [...emit.slice(dStart, dEnd).matchAll(/if \((\w+)\(/g)].map((m) => m[1])
     if (preds.length === 0) {
-      problems.push("src/emit.ts's body dispatch asks no predicate this can read (rule 4)")
+      problems.push("src/emit/emit.ts's body dispatch asks no predicate this can read (rule 4)")
     }
     for (const pred of preds) {
       if (!new RegExp(`\\b${pred}\\(`).test(needs.text)) {
-        problems.push(`needsStance: does not ask ${pred}, which src/emit.ts writes a body for (rule 4)`)
+        problems.push(`needsStance: does not ask ${pred}, which src/emit/emit.ts writes a body for (rule 4)`)
       }
     }
   }
@@ -134,8 +136,8 @@ const check = (text, emit) => {
   return problems
 }
 
-const live = fs.readFileSync(path.join(srcDir, "attributes.ts"), "utf8")
-const liveEmit = fs.readFileSync(path.join(srcDir, "emit.ts"), "utf8")
+const live = fs.readFileSync(path.join(srcDir, "analysis", "attributes.ts"), "utf8")
+const liveEmit = fs.readFileSync(path.join(srcDir, "emit", "emit.ts"), "utf8")
 
 if (process.argv.includes("--self-test")) {
   // Each mutant is one way a helper could forget its stance; each must fail.

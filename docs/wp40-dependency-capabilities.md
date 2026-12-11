@@ -143,7 +143,7 @@ when someone last looked. `--update-capability-lock` writes
 `nish-capabilities.lock.json` beside the root `package.json` (beside the entry
 when there is none): one row per loaded dependency, every capability it
 reaches, gated or not, packages sorted and capabilities in the report's order,
-so the bytes depend on the program alone (`src/capability-lock.ts`).
+so the bytes depend on the program alone (`src/analysis/capability-lock.ts`).
 
 While the file exists, `Compilation.check` compares each dependency's reach
 with its row after both policies have passed, and a capability the row does not

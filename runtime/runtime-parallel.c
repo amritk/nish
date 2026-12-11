@@ -951,7 +951,7 @@ void nish_mutex_wait(int32_t *word) {
  * The buffer is outside every arena, because the senders' arenas are freed
  * when their scope joins and a value sent has to outlive its sender. Each slot
  * is 8 bytes: the compiler widens a scalar into one and narrows it back
- * (src/emit-parallel.ts). The channel is unbounded, so `send` never waits.
+ * (src/emit/emit-parallel.ts). The channel is unbounded, so `send` never waits.
  *
  * `pending` is what keeps the channel open: 1 for the scope that has not yet
  * started to join, plus 1 for each task filed that may send on it. The

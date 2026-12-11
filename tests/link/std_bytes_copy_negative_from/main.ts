@@ -3,7 +3,7 @@
 // `from < 0` clause is dropped (std/bytes.ts): the two window clauses alone let
 // this call through. No `--deny-panics` case can pin this clause, since a
 // caller that proves a window has proved its count and offset non-negative too
-// (`src/caller-contract.ts`). `std_bytes_copy_outside` is a source window past
+// (`src/analysis/caller-contract.ts`). `std_bytes_copy_outside` is a source window past
 // its end.
 import { copyBytes } from "nish/bytes"
 

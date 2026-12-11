@@ -337,7 +337,7 @@ const httpOws = (c: i32): boolean => c === 32 || c === 9
  *   when nothing offered is acceptable and identity is refused too
  */
 export const httpAcceptEncoding = (buf: u8[], start: i32, end: i32, offered: i32): i32 => {
-  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  // A caller contract (`src/analysis/caller-contract.ts`): each call proves the window.
   if (start < 0 || end < start || end > toI32(buf.length)) {
     panic("httpAcceptEncoding: the window lies outside its buffer")
   }
@@ -619,7 +619,7 @@ export class HttpCompressor {
    *   sized for it once, here
    */
   constructor(level: i32, minLength: i32, maxLength: i32) {
-    // A caller contract (`src/caller-contract.ts`): the level is the one
+    // A caller contract (`src/analysis/caller-contract.ts`): the level is the one
     // `Deflater` takes. A `maxLength` below `minLength` needs no refusal: no
     // body is both, so nothing is compressed.
     if (level < 0 || toI64(level) * toI64(level) > toI64(81) || minLength < 0) {
@@ -670,7 +670,7 @@ export class HttpCompressor {
    *   to send the body uncompressed; `decision` says which reason applied
    */
   compress(coding: i32, body: u8[], off: i32, len: i32): i32 {
-    // A caller contract (`src/caller-contract.ts`): each call proves the window.
+    // A caller contract (`src/analysis/caller-contract.ts`): each call proves the window.
     if (off < 0 || len < 0 || off > toI32(body.length) - len) {
       panic("HttpCompressor.compress: the window lies outside its body")
     }
@@ -771,7 +771,7 @@ export class HttpCompressor {
    *   to send the body uncompressed
    */
   compressAnyway(coding: i32, body: u8[], off: i32, len: i32): i32 {
-    // A caller contract (`src/caller-contract.ts`): each call proves the window.
+    // A caller contract (`src/analysis/caller-contract.ts`): each call proves the window.
     if (off < 0 || len < 0 || off > toI32(body.length) - len) {
       panic("HttpCompressor.compressAnyway: the window lies outside its body")
     }
@@ -1085,7 +1085,7 @@ export const httpCompressorDefault = (): HttpCompressor => new HttpCompressor(DE
  * @returns the one coding named, `HTTP_CODING_IDENTITY` for none, or `HTTP_CODING_NONE`
  */
 export const httpContentEncoding = (buf: u8[], start: i32, end: i32): i32 => {
-  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  // A caller contract (`src/analysis/caller-contract.ts`): each call proves the window.
   if (start < 0 || end < start || end > toI32(buf.length)) {
     panic("httpContentEncoding: the window lies outside its buffer")
   }
@@ -1229,7 +1229,7 @@ export class HttpBodyDecoder {
    *   After a refusal `output` means nothing.
    */
   decode(coding: i32, src: u8[], off: i32, len: i32): i32 {
-    // A caller contract (`src/caller-contract.ts`): each call proves the
+    // A caller contract (`src/analysis/caller-contract.ts`): each call proves the
     // coding is gzip or deflate and the window lies inside `src`.
     if (
       coding < HTTP_CODING_GZIP ||

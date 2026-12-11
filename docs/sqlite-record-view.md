@@ -478,7 +478,7 @@ This note does not break down where the 2,812 Ir go.
 Two rules of the checker shaped the `after` form. A method a lent view
 reaches must be declared before the method that lends it. A lent view may
 reach at most 8 distinct signature and parameter pairs (`LEND_DEPTH` in
-`src/module-storage.ts`; NL2842 past it), so the fast path is written inline
+`src/features/module-storage.ts`; NL2842 past it), so the fast path is written inline
 in `Fields.read` rather than split into helpers.
 
 **Verdict: the one-KB threshold stands; `record` stays the reader for small

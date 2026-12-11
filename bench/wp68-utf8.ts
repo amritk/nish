@@ -16,7 +16,7 @@
 // tokenizer's real path: `skipJsonText` from `nish/bytes` (which
 // `jsonTokSkipPlain` calls), then `jsonTokUtf8Length` at the byte where the run
 // stopped. Built natively, `skipJsonText` is the runtime's
-// `nish_bytes_skip_json_text` (src/kernels.ts), whose block width
+// `nish_bytes_skip_json_text` (src/analysis/kernels.ts), whose block width
 // `nish_run_choose` picks when the program starts: 32 bytes with AVX2, 16
 // with SSE2, or as `NISH_SIMD` says.
 //

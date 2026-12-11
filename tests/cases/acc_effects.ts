@@ -1,4 +1,4 @@
-// What a self-recursive sum's loop (src/emit-accumulate.ts) does before its
+// What a self-recursive sum's loop (src/emit/emit-accumulate.ts) does before its
 // first test. `noisy` prints before it tests anything, so the loop tests its
 // last step before the print and, when that step cannot stay in the loop,
 // makes the recursion's call there: each line prints once and in order.

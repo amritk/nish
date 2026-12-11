@@ -5,15 +5,15 @@ recommendation in §13 was accepted, with Q1 revised: the functions a page suppl
 `import` from the page's own TypeScript module (§3), not a `declare function`.
 Stage 1 (§14) is built: `--profile wasm-host`, `--memory`, `--inline`, the
 loader's `loadSync` and `nish/vite`. Stage 2 is built: host modules
-(`--host`, `nish.host`, `src/host-module.ts`), their import attributes,
+(`--host`, `nish.host`, `src/modules/host-module.ts`), their import attributes,
 `HostHandle<K>`, `Imports` in the `.d.ts`, the loader's adapters, the kept
 `import` under `--emit-ts`, the refusals NL2661–NL2670, NL3049 and NL3050, and
 the plugin's `host` option (`tests/run.js`, section `host-import`). Stage 3 is
-built: module storage (`src/module-storage.ts`) and its codes, `Layout` and
+built: module storage (`src/features/module-storage.ts`) and its codes, `Layout` and
 `views()`, buffer windows, the `nish.panic` import with site numbers and
 `<out>.sites.json`, the loader's re-entry and dead-module guard, `nish/page`
 and `nish/host/ring`, and the storage's TypeScript reading
-(`src/emit-ts-storage.ts`, which departs from §5.4's sketch as it says); its
+(`src/emit-ts/emit-ts-storage.ts`, which departs from §5.4's sketch as it says); its
 security record is `docs/security/wasm-host.md`. Stage 4 is built: string
 parameters of host imports and string results of exports (§7), `nish/host/text`,
 a module-storage `u8[]` lent to a `u8[]` parameter, and `runtime/runtime-text.c`
@@ -64,17 +64,17 @@ Each row was checked against `main` at `39a87b3b`.
 
 | | Today | Where |
 | --- | --- | --- |
-| Imports | none. A `declare function` is `declare <ret> @name(...)` with no attributes, and `--profile wasm` links it against the C it is given. An unresolved one is `wasm-ld: undefined symbol`, because the link has no `--allow-undefined`. The loader instantiates with `{}` | `src/emit.ts:1071` (`foreignDeclarationFor`), `scripts/build.sh:752-755`, `src/interop-wasm.ts` (`generateWasmLoader`) |
-| The TypeScript reading of a declaration | refused: NL4010, "`--emit-ts` cannot write a module that declares C functions" | `src/emit-ts-edits.ts:1288`, `src/codes.ts:436` |
+| Imports | none. A `declare function` is `declare <ret> @name(...)` with no attributes, and `--profile wasm` links it against the C it is given. An unresolved one is `wasm-ld: undefined symbol`, because the link has no `--allow-undefined`. The loader instantiates with `{}` | `src/emit/emit.ts:1071` (`foreignDeclarationFor`), `scripts/build.sh:752-755`, `src/interop/interop-wasm.ts` (`generateWasmLoader`) |
+| The TypeScript reading of a declaration | refused: NL4010, "`--emit-ts` cannot write a module that declares C functions" | `src/emit-ts/emit-ts-edits.ts:1288`, `src/base/codes.ts:436` |
 | Shared memory | none the page can hold. Every array argument is copied into the arena by `arrayIn` and copied back out by `arrayOut(...).slice()` | [wp8](wp8-interop.md) "`--emit-dts`", [wp30](wp30-bytes-interop.md) "Deferred" |
 | Long-lived state | **none.** A module has no top-level `let`, and a module `const` is a folded scalar or string with no symbol: "an array, class, or interface constant would need an allocation, and there is no code to run it" | LANGUAGE.md "Module constants", "Top-level code" |
-| Strings on wasm | none. `runtime/runtime-wasm.c` has no string runtime, and `wasmSkipReason` leaves out every function that takes or returns one | `runtime/runtime-wasm.c:1-14`, `src/interop-wasm.ts:163-198` |
+| Strings on wasm | none. `runtime/runtime-wasm.c` has no string runtime, and `wasmSkipReason` leaves out every function that takes or returns one | `runtime/runtime-wasm.c:1-14`, `src/interop/interop-wasm.ts:163-198` |
 | Reclaiming | one bump arena from `__heap_base`, grown by `memory.grow`, never shrunk. The loader brackets each call in `nish_arena_mark` / `nish_arena_release`. Regions are refused by `build.sh`, not by a diagnostic: "it has no malloc" | `runtime/runtime-wasm.c:40-86`, `scripts/build.sh:676-686` |
 | Panics on wasm | `__builtin_trap()`, with the message and the operands discarded. The page sees a bare `RuntimeError` | `runtime/runtime-wasm.c:118-128` |
-| Loading | `export async function load(bytes)` and `WebAssembly.instantiate(bytes, {})`. The generated loader imports nothing from Node. The guide tells a browser to pass it a `fetch` | `src/interop-wasm.ts:699-700`, `docs/guide/using-nish/interop.md` |
+| Loading | `export async function load(bytes)` and `WebAssembly.instantiate(bytes, {})`. The generated loader imports nothing from Node. The guide tells a browser to pass it a `fetch` | `src/interop/interop-wasm.ts:699-700`, `docs/guide/using-nish/interop.md` |
 | Exports | `--export-all`, so every runtime symbol is exported and `--gc-sections` cannot drop any of it: `floor`, `ceil`, `trunc`, `nish_round_init`, every panic stub and the linker's own globals (`__data_end`, `__stack_low`, `__table_base`, ...) come with every module that links `runtime-wasm.c` | `scripts/build.sh:754` |
 | Memory size | wasm-ld's defaults: no `--initial-memory`, no `--max-memory`, no `-z stack-size` | `scripts/build.sh:752-755` |
-| `Math` on wasm | `sin`, `cos`, `exp`, `log` and `pow` lower to `llvm.sin.f64` and friends, which become libm calls that **fail to link** on freestanding wasm (`undefined symbol: sin`). No diagnostic catches it first. `tan`, `atan2` and `hypot` are Nish code in `std/math.ts` and link | `src/emit-builtins.ts:176-190`, `src/checker.ts:382-390` |
+| `Math` on wasm | `sin`, `cos`, `exp`, `log` and `pow` lower to `llvm.sin.f64` and friends, which become libm calls that **fail to link** on freestanding wasm (`undefined symbol: sin`). No diagnostic catches it first. `tan`, `atan2` and `hypot` are Nish code in `std/math.ts` and link | `src/emit/emit-builtins.ts:176-190`, `src/checker/checker.ts:382-390` |
 | Browser CI | the `interop` workflow's `chrome` job runs Playwright's Chromium against the QUIC and TLS servers. No job loads a `.wasm` in a browser | `.github/workflows/interop.yml:389-461` |
 | A size guard | none for wasm. `scripts/size-report.sh` prints a row and nothing fails on it | `scripts/size-report.sh:79-83` |
 
@@ -110,7 +110,7 @@ crossing on a per-frame path is a number or a window `(view, at, n)` into that
 memory: nothing is copied and nothing is allocated in JavaScript.
 
 Everything below is opt-in at two places. At compile time it is a **wasm
-build**: `isWasmBuild` (`src/visibility.ts`), which is `--target wasm32-*` or
+build**: `isWasmBuild` (`src/modules/visibility.ts`), which is `--target wasm32-*` or
 `--emit-dts`. At link time it is a new profile, `scripts/build.sh --profile
 wasm-host`, so that `--profile wasm` and every module built with it today stay
 byte-identical (Q5).
@@ -461,7 +461,7 @@ is a plain object whose fields are accessors over the heap's views at
 `(at + i * stride + offset) >> shift`, so `instances[i].yaw = a` stays as it
 is written and runs a setter that writes the buffer, and a whole-element copy
 is `Object.assign`, field by field as the native copy is
-(`src/emit-ts-storage.ts`). The source needs no rewrite at each access, and
+(`src/emit-ts/emit-ts-storage.ts`). The source needs no rewrite at each access, and
 the page sees the same bytes either way. The offsets are the reading's own,
 each storage on an 8-byte boundary from 0, so a page reads them from `layout`
 and never spells one. A scalar storage is the typed-array view sketched above
@@ -738,13 +738,13 @@ to agree is refused under the flag.
 What already agrees, and why:
 
 - **`+ - * /` and `Math.sqrt` on `f64`** are IEEE-754 correctly rounded on
-  every target. The emitter writes no `contract` or `fast` flag (`src/emit-ops.ts`).
+  every target. The emitter writes no `contract` or `fast` flag (`src/emit/emit-ops.ts`).
   Nothing passes `-ffast-math` or `-march=native`, and since stage 5b every
   C unit and the program's IR are compiled with `-ffp-contract=off`
   (`scripts/build.sh`). So the IR's `fmul` and `fadd` are never fused into an
   FMA on aarch64.
 - **`f32`.** Native builds use single-precision instructions. The TS reading
-  writes `Math.fround(a op b)` (`src/emit-ts-numbers.ts:392`). Rounding to
+  writes `Math.fround(a op b)` (`src/emit-ts/emit-ts-numbers.ts:392`). Rounding to
   double and then to single gives the same answer as rounding once for
   `+ - * /` and `sqrt`, because 53 ≥ 2·24 + 2, so the two agree.
 - **`floor`, `ceil`, `trunc`, `round`, `abs`, `sign`, `min` and `max`** are

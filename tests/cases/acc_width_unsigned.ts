@@ -1,5 +1,5 @@
 // Self-recursive sums over the unsigned widths are not the checked-sum loop
-// (src/accumulate.ts, `hasCheckedSum`): their `+` wraps by definition, so
+// (src/features/accumulate.ts, `hasCheckedSum`): their `+` wraps by definition, so
 // there is no overflow check to defer, and each compiles as the plain
 // recursion it is (no `rec.head` in acc_width_unsigned.ll). Each sum below
 // passes its width's MAX and wraps, as the recursion's adds do.

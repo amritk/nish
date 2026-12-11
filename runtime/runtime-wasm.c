@@ -385,7 +385,7 @@ void *nish_alloc_struct(uint64_t size) {
   return nish_arena_grow(size);
 }
 
-/* A module with root storage defines both itself (src/emit-root.ts), emptying
+/* A module with root storage defines both itself (src/emit/emit-root.ts), emptying
    every root first through nish_runtime_root_reset; scripts/build.sh compiles
    it with NISH_WASM_ROOTS, which leaves these two out and takes the root keep
    below in. The wasm profile exports every function, so the root keep is
@@ -440,7 +440,7 @@ void nish_array_grow(nish_array *a, uint64_t elem_size) {
  * reach between export calls, release the rest.
  *
  * The loader of a program with root storage calls `nish_root_keep(mark)`
- * (written by the compiler, src/emit-root.ts) where it would release the
+ * (written by the compiler, src/emit/emit-root.ts) where it would release the
  * call's arena, and that calls `nish_runtime_root_keep` with every root table.
  * The **kept region** is [floor, off): `floor` is the lowest mark a keep has
  * seen, and nothing below it ever moves. While the region is at most
@@ -473,7 +473,7 @@ void nish_array_grow(nish_array *a, uint64_t elem_size) {
 #define NISH_TRACE_ARRAY 2
 #define NISH_TRACE_UNION 3
 
-/* `%nish.trace = type { i32, i32, i32, i32*, i8** }` (src/emit-root.ts). */
+/* `%nish.trace = type { i32, i32, i32, i32*, i8** }` (src/emit/emit-root.ts). */
 typedef struct nish_trace {
   int32_t kind;
   int32_t size;
@@ -489,13 +489,13 @@ typedef struct nish_root {
   const nish_trace *desc;
 } nish_root;
 
-/* The two layouts above are what src/emit-root.ts writes as wasm32 IR: three
+/* The two layouts above are what src/emit/emit-root.ts writes as wasm32 IR: three
  * `i32`s and two 4-byte pointers, and a pointer, an `i32` and a pointer. A
  * target with another pointer size would read every descriptor at the wrong
  * offsets, so the build refuses it here rather than tracing garbage. */
 _Static_assert(sizeof(void *) == 4, "root descriptors are emitted for wasm32's 4-byte pointers");
-_Static_assert(sizeof(nish_trace) == 20, "%nish.trace layout is ABI: src/emit-root.ts");
-_Static_assert(sizeof(nish_root) == 12, "%nish.root layout is ABI: src/emit-root.ts");
+_Static_assert(sizeof(nish_trace) == 20, "%nish.trace layout is ABI: src/emit/emit-root.ts");
+_Static_assert(sizeof(nish_root) == 12, "%nish.root layout is ABI: src/emit/emit-root.ts");
 
 static const nish_root *const *nish_roots;
 static int32_t nish_root_count;

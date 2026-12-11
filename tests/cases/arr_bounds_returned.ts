@@ -1,5 +1,5 @@
 // The length of an array a helper builds and returns (`returnedLength` in
-// `src/bounds.ts`). Each helper allocates a fresh array, touches nothing but
+// `src/analysis/bounds.ts`). Each helper allocates a fresh array, touches nothing but
 // its elements, and returns it, so the call starts the caller's array with
 // the length the helper built it with — and every access below is proved.
 const SIZE: i32 = 5;

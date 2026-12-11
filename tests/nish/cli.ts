@@ -54,8 +54,8 @@
  */
 import { sha256 } from "../../std/crypto/sha256";
 import { jsonField } from "../../std/json";
-import { VERSION } from "../../src/branding";
-import { hexDigitLower } from "../../src/strings";
+import { VERSION } from "../../src/base/branding";
+import { hexDigitLower } from "../../src/base/strings";
 import { Suite } from "../../std/testing";
 import { contains, splitLines, trim } from "../../std/text";
 
@@ -245,7 +245,7 @@ const hasStackFrame = (text: string): boolean => {
   return false;
 };
 
-/** The flag a compile of a program that may panic on purpose passes, as `ALLOW_PANICS_FLAG` in `src/options.ts` spells it. */
+/** The flag a compile of a program that may panic on purpose passes, as `ALLOW_PANICS_FLAG` in `src/base/options.ts` spells it. */
 const ALLOW_PANICS: string = "--allow-panics";
 
 /** Whether `word`, as the first argument, is a command whose arguments are not a compile's. */
@@ -475,8 +475,8 @@ const toolName = (manifest: string): string | null => {
  *
  * Taking them from the manifest rather than writing them here is what stops this
  * file from being the thing that goes red at a release: the version moves in
- * `package.json`, the compiler bakes it in (stage0's `src/branding.ts`,
- * `src/branding.ts`), and the expectation follows both.
+ * `package.json`, the compiler bakes it in (stage0's `src/base/branding.ts`,
+ * `src/base/branding.ts`), and the expectation follows both.
  */
 const checkIdentity = (t: Suite, cli: Cli): string => {
   const manifestRead = readFileSync("package.json");
@@ -521,7 +521,7 @@ const checkHelp = (t: Suite, cli: Cli, name: string, env: boolean): void => {
   if (env) {
     t.contains("--help prints the usage on stdout", help.stdout, "usage: ");
     // The spelling rather than the shape: the usage text has to name the tool
-    // the user typed. The compiler builds it from `CLI` in `src/branding.ts`.
+    // the user typed. The compiler builds it from `CLI` in `src/base/branding.ts`.
     t.contains("the usage text names the tool itself", help.stdout, `usage: ${name}`);
     // Each flag between spaces, as its row prints it, so `--deny` is not found
     // inside `--deny-panics`.
@@ -1452,7 +1452,7 @@ const checkInternalError = (t: Suite, cli: Cli, env: boolean): void => {
   const run = cli.run("ice", ["NISH_SIMULATE_ICE=1"], [source, "-o", `${WORK}/ice.ll`]);
   if (run.status === 0) {
     // Not a gap: a compiler without the hook still answers 70 with the same
-    // report when it really breaks (`src/ice.ts`); it has nothing to provoke one with.
+    // report when it really breaks (`src/base/ice.ts`); it has nothing to provoke one with.
     t.skip(
       "an internal compiler error",
       `${cli.label} has no NISH_SIMULATE_ICE hook: it compiled ${FIXTURE_OK} with the variable set`
@@ -1478,7 +1478,7 @@ const checkInternalError = (t: Suite, cli: Cli, env: boolean): void => {
   t.eqI32("with NISH_DEBUG=1 it is still 70", debug.status, 70);
   // A native compiler has no exceptions, so there is no stack to print: what
   // the variable owes the reader is the report saying so, rather than a line
-  // promising a trace a rerun would not produce (`src/ice.ts`).
+  // promising a trace a rerun would not produce (`src/base/ice.ts`).
   t.contains(
     "and the report says there is no stack behind it",
     debug.stderr,
@@ -1679,7 +1679,7 @@ const writeEnginesFixture = (name: string, range: string): string => {
  * The `engines.nish` boundary, at this compiler's own version (WP21 S3): a
  * floor equal to it is met and compiles, one patch above it is refused as
  * NL3018, and every refusal names the version that was compared. Both are
- * derived from `VERSION` in `src/branding.ts`, the constant `--version`
+ * derived from `VERSION` in `src/base/branding.ts`, the constant `--version`
  * prints, so they test the boundary after a release as well as before it.
  */
 const checkEnginesBoundary = (t: Suite, cli: Cli): void => {

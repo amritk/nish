@@ -114,7 +114,7 @@ export class Failure<C> implements Error {
 
 /**
  * The text of a code: the member's string for an enum `C`, the code itself
- * for `string`. The compiler lowers each instantiation (`src/failure-seams.ts`);
+ * for `string`. The compiler lowers each instantiation (`src/emit/failure-seams.ts`);
  * this body is what `--emit-ts` replaces with `String(code)`.
  *
  * @param _code - the code
@@ -124,7 +124,7 @@ const failureCodeText = <C>(_code: C): string => ""
 
 /**
  * The name of a code's type, one constant per `C` whose address the compiler
- * compares (`src/failure-seams.ts`), so `findCause` can tell a `Failure<A>`
+ * compares (`src/emit/failure-seams.ts`), so `findCause` can tell a `Failure<A>`
  * from a `Failure<B>` holding the same text.
  *
  * @param _code - the code, which only picks `C`

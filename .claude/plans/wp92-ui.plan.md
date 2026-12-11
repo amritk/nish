@@ -36,7 +36,7 @@ stages:
         content: Port alien-signals' tests to tests/cases signals programs with the upstream notice, and add the string-growth check — see WP92 S2
         status: pending
       - id: s2-docs
-        content: Register signals in src/std-modules.ts, std/README.md and standard-library.md, add docs/guide/using-nish/signals.md with its route, regenerate docs/reference and the goldens — see WP92 S2
+        content: Register signals in src/modules/std-modules.ts, std/README.md and standard-library.md, add docs/guide/using-nish/signals.md with its route, regenerate docs/reference and the goldens — see WP92 S2
         status: pending
   - id: s3-bindings
     title: WP92 S3 — headless UI bindings and dirty marking
@@ -54,7 +54,7 @@ stages:
         content: Add the virtualList, textInput, theme hot-swap and HUD scenario programs to tests/cases and register them as differential goldens — see WP92 S3
         status: pending
       - id: s3-docs
-        content: Register ui/node and ui/dirty in src/std-modules.ts, add docs/guide/using-nish/ui.md with its route, regenerate docs/reference and the goldens — see WP92 S3
+        content: Register ui/node and ui/dirty in src/modules/std-modules.ts, add docs/guide/using-nish/ui.md with its route, regenerate docs/reference and the goldens — see WP92 S3
         status: pending
   - id: s4-gfx-loop
     title: WP92 S4 — std/ui on the std/gfx idle loop
@@ -497,7 +497,7 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
 ## WP92 S2 — std/signals, the reactive runtime
 
 - **`std/signals.ts`.** The S1 API, ported from alien-signals' `src/system.ts` and `src/index.ts`. The upstream MIT notice ("Copyright (c) 2024-present Johnson Chu") goes at the head of the file.
-  - Every index into the link arrays is guarded or proven by `src/bounds.ts`, so a `--deny-panics` caller can use the module.
+  - Every index into the link arrays is guarded or proven by `src/analysis/bounds.ts`, so a `--deny-panics` caller can use the module.
   - It has no `wrappingAdd`, because counters stay in range.
 - **Licensing** ([.claude/licensing.md](../licensing.md): a port is a copy).
   - Add `std/LICENSE-alien-signals` beside the module, as `std/LICENSE-fdlibm` is.
@@ -513,7 +513,7 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
 
   Register them with `node tests/differential/goldens.js --update`.
 - **Docs.**
-  - Add `signals` to `stdModuleNames` in `src/std-modules.ts` (a string-only `src/` edit: no new construct, so no freeze issue; run `node tests/run.js wasi` and `node tests/run.js performance`). Add its rows in `std/README.md` and `docs/guide/using-nish/standard-library.md`.
+  - Add `signals` to `stdModuleNames` in `src/modules/std-modules.ts` (a string-only `src/` edit: no new construct, so no freeze issue; run `node tests/run.js wasi` and `node tests/run.js performance`). Add its rows in `std/README.md` and `docs/guide/using-nish/standard-library.md`.
   - Add `docs/guide/using-nish/signals.md` with its route in `scalar.config.json`, showing the Todo example.
   - Add a public-declaration doc comment for each export, with `@param` and `@returns`.
   - Run `node scripts/gen-reference.mjs` and `node tests/self/goldens.js --update`.
@@ -541,7 +541,7 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
   - Runs a game HUD on continuous mode, where the game loop already draws every frame.
 - **`examples/ui/todos.ts`** (idle mode) and **`examples/ui/hud.ts`** (continuous mode) run natively and in the browser, in CI's `examples` job.
 - **Docs and scope.**
-  - Register `ui/app` in `stdModuleNames` (`src/std-modules.ts`).
+  - Register `ui/app` in `stdModuleNames` (`src/modules/std-modules.ts`).
   - Add the runner section to `docs/guide/using-nish/ui.md`, and regenerate `docs/reference`.
   - `std/ui/app.ts` reads input events through std/gfx, so name it in [docs/security/gfx.md](../../docs/security/gfx.md)'s scope, which `node scripts/security-scope.mjs` checks. It adds no new reader of the network, terminal or another process.
 
@@ -724,7 +724,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - **Errors.** A `TokenError` names the token path and what is wrong with it.
 - **`nish ui import-tokens <tokens.json> [-o theme.ts] [--name Brand]`.**
   - A subcommand in `src/compile.ts`.
-  - It imports `../std/ui/tokens.ts` by a relative path, as `src/cli-style.ts` imports `std/cli.ts`, so the CLI and the run time share one resolver. That module is therefore under the rolling freeze ([.claude/selfhost.md](../selfhost.md)).
+  - It imports `../std/ui/tokens.ts` by a relative path, as `src/cli/cli-style.ts` imports `std/cli.ts`, so the CLI and the run time share one resolver. That module is therefore under the rolling freeze ([.claude/selfhost.md](../selfhost.md)).
   - It writes a module exporting `brandTheme(): Theme` built from literals, so a shipped app parses no JSON.
   - The `src/` change runs `node tests/run.js wasi` and `node tests/run.js performance`.
 - **Tests.**
@@ -851,7 +851,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT OR Apache-2.0), whose one C API covers Windows UI Automation, macOS NSAccessibility and Linux AT-SPI.
 - It is fetched and checksummed like SDL in `scripts/fetch-gfx.sh`, and its licence text ships beside it with a `THIRD_PARTY_NOTICES.md` row.
 - The browser gets an ARIA DOM mirror in the page host.
-- The shim's new calls are reserved in `src/c-symbols.ts`, and the shim file's `docs/security/gfx.md` scope covers the tree updates it forwards.
+- The shim's new calls are reserved in `src/modules/c-symbols.ts`, and the shim file's `docs/security/gfx.md` scope covers the tree updates it forwards.
 
 ## Out of scope
 

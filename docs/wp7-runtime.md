@@ -16,9 +16,9 @@ The living reference for every builtin is [LANGUAGE.md](LANGUAGE.md) ("Math",
 decisions behind them and the runtime size budget, which `tests/run.js`
 enforces.
 
-Each builtin is declared once in `src/builtins.ts` and `src/runtime.ts`, with
+Each builtin is declared once in `src/checker/builtins.ts` and `src/emit/runtime.ts`, with
 its signature, its lowering, the attributes on its callee, and the
-`MemoryEffect` it contributes to the purity fixpoint in `src/attributes.ts`.
+`MemoryEffect` it contributes to the purity fixpoint in `src/analysis/attributes.ts`.
 Identifier builtins (`toI32`, `readFileSync`) are consulted only when no user
 function of that name is in scope, so a user's function shadows the builtin. A
 module declares only the runtime symbols and intrinsics it uses.
@@ -392,7 +392,7 @@ with and without the unit, to the same bytes.
 
 `scripts/build.sh` pairs it with `runtime.c`, as it does the other six. Its
 `--runtime-from` link needs an object for every unit it pairs, and `nish run`'s
-runtime cache holds only the units `src/run-cache.ts` lists, so the pairing and
+runtime cache holds only the units `src/cli/run-cache.ts` lists, so the pairing and
 that list changed in one commit, the one in which the compiler first called the
 unit (WP38 S5's lowering). A program that never reaches a seam of
 `std/crypto/aes.ts` keeps none of it, by section GC.
@@ -452,7 +452,7 @@ them, because a task's arena is rewound once it returns whether it ran on a
 thread of its own or on the calling thread at the join. `runtime.c` does not
 include `nish.h`, so the arena chunk's layout, which both files walk, is pinned
 by the same `_Static_assert`s in each. `scripts/build.sh` pairs the unit and
-`src/run-cache.ts` lists it in one commit, as the AES unit's were. A program
+`src/cli/run-cache.ts` lists it in one commit, as the AES unit's were. A program
 that answers, sends or guards no string keeps none of it, by section GC.
 
 ### The byte-class unit
@@ -481,7 +481,7 @@ wasm32, which has no libc to read `NISH_SIMD` with, where the kernels call the
 base path directly. `scripts/build.sh --profile wasm` adds the file to a
 freestanding link whose IR calls a kernel, as it adds `runtime-aes.c`, so a
 module compiled for the host links there too. `scripts/build.sh` pairs it,
-`src/run-cache.ts` lists it and the compiler first calls it in one commit. A
+`src/cli/run-cache.ts` lists it and the compiler first calls it in one commit. A
 program that never reaches a run keeps none of it, by section GC.
 
 ### The checksum unit

@@ -91,7 +91,7 @@ A class `R` is compact when all of these hold:
    inline bumps name the symbol there, so an 8-aligned compact class does
    too. A module that allocates nothing names nothing. A busy range address
    is the start-up panic every range build has. The automatic rule
-   (`src/compact-rule.ts`, test 1) still leaves a header build alone.
+   (`src/features/compact-rule.ts`, test 1) still leaves a header build alone.
 2. **Something links to `R`**: some class, `R` itself included, has a field
    typed exactly `R` or `R | null`.
 3. **Narrowing saves memory on every instance**: `R` is at least 24 bytes,
@@ -127,7 +127,7 @@ A class `R` is compact when all of these hold:
    is lexically inside a loop, or inside a function that can reach itself in
    the call graph. A class made once or a few times per run is left alone.
    Layout is fixed when classes are collected, before bodies are checked
-   (`src/structs.ts:1070`), so this is a scan of the parsed bodies: a direct
+   (`src/checker/structs.ts:1070`), so this is a scan of the parsed bodies: a direct
    call by name is an edge, a call through a value is not, and a class whose
    only `new` sits behind one is left alone. A miss costs memory, not
    correctness.
@@ -189,7 +189,7 @@ For a compact class `R`:
   values, union members other than `null`, and a generic's `T` stay full
   pointers.
 - **A load decodes and a store encodes**, in `loadField` and `storeField`
-  (`src/emit-classes.ts:82`, `:89`), the two helpers nearly every field access
+  (`src/emit/emit-classes.ts:82`, `:89`), the two helpers nearly every field access
   already goes through (§6 lists the ones that do not).
 - **`R`'s instances are 4-byte aligned**, so a node of an `i32` and two links
   is 12 bytes, not 16. An instance is still allocated in the arena, by the
@@ -237,7 +237,7 @@ An instance must be 4-aligned and is rounded to 4. Every other allocation
 must stay 8-aligned. Today every bump assumes `off` is 8-aligned and rounds
 to 8, so in a compact program each ordinary bump first aligns `off` up to 8
 (one add and one and). The bump sites are the inline `@nish_alloc_struct`
-(`src/runtime.ts:1752`), runtime.c's `nish_alloc_struct`,
+(`src/emit/runtime.ts:1752`), runtime.c's `nish_alloc_struct`,
 runtime-text.c:73's `nish_text_alloc`, runtime.c:610's in-place array
 growth, runtime-cross.c:221 and :240, and runtime-wasm.c. A compact instance
 gets its own inline bump (`@nish_alloc_ref`) that rounds to 4.
@@ -287,7 +287,7 @@ range"; the record is `docs/security/runtime.md`, "The compact-class range"):
   (`nish_array_grow_here`), now on main, hands out no new block: its bump
   lengthens the array that ends at the offset by an 8-byte multiple, and its
   `realloc` never touches a chunk the range owns (RT-58). runtime-wasm.c is unchanged and never gets the
-  define. The inline bump in `src/runtime.ts` is unchanged: stage 2 adds
+  define. The inline bump in `src/emit/runtime.ts` is unchanged: stage 2 adds
   `@nish_alloc_ref` and the realign together.
 - `--debug-arena` with the range makes the debug reservation the range
   itself (`PROT_NONE`, opened page by page), so its never-reuse rule holds
@@ -313,18 +313,18 @@ does with each.
 | invariant | Design A | this design |
 | --- | --- | --- |
 | **Arena shape** | every chunk from one 32 GiB range, every program | only programs with a compact class; chunks ≤ 2 MiB from a 15 GiB range, exact chunks stay on `malloc`. Prototyped in §5: `ptr-range` (unchanged IR on the range runtime) measures the same as `ptr`, within the band. |
-| **Thread sharing** | threads share the range | the same. A worker carves its chunks from the shared range under the size-class lock (a chunk grab, not a bump, so the lock is cold). `nish_cross_adopt` links range chunks unchanged. A compact instance riding in a parallel task payload (`src/emit-parallel.ts:421-512`) stays a full pointer, because a payload slot is not a class field. |
-| **Escape analysis** | a stack instance has no offset | a compact class is never promoted to the stack. `holdsNoPointerSlot` (`src/escape.ts:1893`) and the promotion site (`src/emit-classes.ts:105`) refuse it. That costs the promotion for that one class, which for a linked node rarely applied anyway (a node is stored, so it escapes). A test pins it. |
-| **Alignment and attributes** | — | a compact instance is `align 4 dereferenceable(size)`, not `align 8`. `src/attributes.ts:1951` and `:7053-7073` read the class's alignment instead of assuming 8, and `src/attributes.ts:2465` and `src/emit.ts:~2334` stop assuming 8-byte rounding. A decoded link is `nonnull` only once it is tested. With the zero-based decode, `o != 0` and `p != null` are the same test, and LLVM folds it (§5's assembly). `nocapture` counts an encoding store as a capture, as it counts a pointer store today. |
-| **TBAA** | a compressed field may-aliases every `i32` | a compressed field gets a scalar node of its own, `ref32`, under the root, beside `i32`. A store of a link then does not alias a store of an `i32` field. The struct-path nodes carry the new offsets. Landed in stage 2b (`ref32Node` and `fieldScalar` in `src/tbaa.ts`); two tags that both name a class are told apart by the class path whatever their scalars, so the node decides only once LLVM merges link stores through two classes into one store tagged with the bare scalar. `tests/cases/compact_tbaa.ts` pins that case: after `simplifycfg` sinks the two stores, `gvn` forwards an `i32` field and a pointer field across the merged store, and renaming the node to `i32` or `ptr` keeps the matching reload (`tests/run.js`, "compact tbaa"). `--plain` reloads both. |
-| **C ABI and headers** | every struct holding a reference changes for C | a class holding a compressed field is **opaque** in `--emit-header` output, the same way a `Map` or a `Secret` already is (`holdsLink` in `src/interop-header.ts`): the compact class itself, any class with a field narrowed to `i32`, and an instantiation such as `Box<Cell>`. C holds it as a handle. A compact instance passed to or returned from C is a full `struct X *`, so FFI signatures do not change. Done in stage 2c, with a C host round trip in `tests/run.js` ("compact header"). N-API stays refused (NL4020, NL4021), also beside `--emit-header`: an addon runs in Node's process. Out of scope: a header build linked into a shared library another process loads. A `declare class` (a C layout) may not hold a compact field: that is a checker refusal. |
-| **wasm32** | no-op | no-op. A wasm32 pointer is already 4 bytes, so a compact class compiles to exactly today's IR there: no range, no decode. Found on the way: `computeLayout` gave a class's pointer field 8 bytes on wasm32 where LLVM's `p:32:32` lays out 4 (only a `declare class` was special-cased), so `info.size` over-allocated on wasm32. Stage 6 fixed that separately: `computeLayout` now takes a pointer field's width from `pointerBytes` in `src/structs.ts`, 4 bytes on wasm32, so a class's size, alignment and field offsets there are LLVM's own. `resultLayout` (`src/result.ts`) took the same width later (#1749), so a `Result`'s pointer payload sits at LLVM's offset on wasm32 too. |
-| **Debug info** | a member gdb cannot follow | the same, but only for compact classes: the member is a `DW_TAG_typedef` named for what it is (`ref32 TNode`) over `unsigned int` (a typedef, not a renamed base type, because lldb shows a base type by its encoding and drops the name), and a debugger pretty-printer in `tools/` decodes it: `tools/gdb/ref32.py` (a printer and `$ref32(link)`) and `tools/lldb/ref32.py` (a summary and a synthetic child provider). Each picks the zero-based or based decode from the inferior's OS ABI or triple, as `zeroBasedLinks` does, with an override. Decoded locals are ordinary pointers, so stepping through code that holds them shows them as today. Landed in stage 2b (`linkType` in `src/debug.ts`); `tests/run.js` walks a list to `null` in both debuggers on Linux. |
-| **Pointer hashing** | must hash the decoded pointer | a `Map` key or a `Set` element is never a compressed field (§3.2), so every `ptrtoint` in `src/emit-map.ts` and `src/emit-parallel.ts` already sees a full pointer. Nothing to change. A test pins a compact class as a `Map` key. |
+| **Thread sharing** | threads share the range | the same. A worker carves its chunks from the shared range under the size-class lock (a chunk grab, not a bump, so the lock is cold). `nish_cross_adopt` links range chunks unchanged. A compact instance riding in a parallel task payload (`src/emit/emit-parallel.ts:421-512`) stays a full pointer, because a payload slot is not a class field. |
+| **Escape analysis** | a stack instance has no offset | a compact class is never promoted to the stack. `holdsNoPointerSlot` (`src/analysis/escape.ts:1893`) and the promotion site (`src/emit/emit-classes.ts:105`) refuse it. That costs the promotion for that one class, which for a linked node rarely applied anyway (a node is stored, so it escapes). A test pins it. |
+| **Alignment and attributes** | — | a compact instance is `align 4 dereferenceable(size)`, not `align 8`. `src/analysis/attributes.ts:1951` and `:7053-7073` read the class's alignment instead of assuming 8, and `src/analysis/attributes.ts:2465` and `src/emit/emit.ts:~2334` stop assuming 8-byte rounding. A decoded link is `nonnull` only once it is tested. With the zero-based decode, `o != 0` and `p != null` are the same test, and LLVM folds it (§5's assembly). `nocapture` counts an encoding store as a capture, as it counts a pointer store today. |
+| **TBAA** | a compressed field may-aliases every `i32` | a compressed field gets a scalar node of its own, `ref32`, under the root, beside `i32`. A store of a link then does not alias a store of an `i32` field. The struct-path nodes carry the new offsets. Landed in stage 2b (`ref32Node` and `fieldScalar` in `src/analysis/tbaa.ts`); two tags that both name a class are told apart by the class path whatever their scalars, so the node decides only once LLVM merges link stores through two classes into one store tagged with the bare scalar. `tests/cases/compact_tbaa.ts` pins that case: after `simplifycfg` sinks the two stores, `gvn` forwards an `i32` field and a pointer field across the merged store, and renaming the node to `i32` or `ptr` keeps the matching reload (`tests/run.js`, "compact tbaa"). `--plain` reloads both. |
+| **C ABI and headers** | every struct holding a reference changes for C | a class holding a compressed field is **opaque** in `--emit-header` output, the same way a `Map` or a `Secret` already is (`holdsLink` in `src/interop/interop-header.ts`): the compact class itself, any class with a field narrowed to `i32`, and an instantiation such as `Box<Cell>`. C holds it as a handle. A compact instance passed to or returned from C is a full `struct X *`, so FFI signatures do not change. Done in stage 2c, with a C host round trip in `tests/run.js` ("compact header"). N-API stays refused (NL4020, NL4021), also beside `--emit-header`: an addon runs in Node's process. Out of scope: a header build linked into a shared library another process loads. A `declare class` (a C layout) may not hold a compact field: that is a checker refusal. |
+| **wasm32** | no-op | no-op. A wasm32 pointer is already 4 bytes, so a compact class compiles to exactly today's IR there: no range, no decode. Found on the way: `computeLayout` gave a class's pointer field 8 bytes on wasm32 where LLVM's `p:32:32` lays out 4 (only a `declare class` was special-cased), so `info.size` over-allocated on wasm32. Stage 6 fixed that separately: `computeLayout` now takes a pointer field's width from `pointerBytes` in `src/checker/structs.ts`, 4 bytes on wasm32, so a class's size, alignment and field offsets there are LLVM's own. `resultLayout` (`src/checker/result.ts`) took the same width later (#1749), so a `Result`'s pointer payload sits at LLVM's offset on wasm32 too. |
+| **Debug info** | a member gdb cannot follow | the same, but only for compact classes: the member is a `DW_TAG_typedef` named for what it is (`ref32 TNode`) over `unsigned int` (a typedef, not a renamed base type, because lldb shows a base type by its encoding and drops the name), and a debugger pretty-printer in `tools/` decodes it: `tools/gdb/ref32.py` (a printer and `$ref32(link)`) and `tools/lldb/ref32.py` (a summary and a synthetic child provider). Each picks the zero-based or based decode from the inferior's OS ABI or triple, as `zeroBasedLinks` does, with an override. Decoded locals are ordinary pointers, so stepping through code that holds them shows them as today. Landed in stage 2b (`linkType` in `src/emit/debug.ts`); `tests/run.js` walks a list to `null` in both debuggers on Linux. |
+| **Pointer hashing** | must hash the decoded pointer | a `Map` key or a `Set` element is never a compressed field (§3.2), so every `ptrtoint` in `src/emit/emit-map.ts` and `src/emit/emit-parallel.ts` already sees a full pointer. Nothing to change. A test pins a compact class as a `Map` key. |
 | **Size limit** | 32 GiB, whole program | 15 GiB of arena for chunks of 2 MiB or less, only in programs the compiler gives a compact class (§7, decision 2). |
 | **AddressSanitizer** | — | the ASAN runtime (`-DNISH_ASAN`) mallocs every block, which a range cannot hold. Compression is a layout change with the same behaviour, so the ASAN build compiles compact classes uncompressed. The differential ASAN run tests the program's behaviour, not its layout. |
 | **Persistent roots (WP55)** | — | WP55's root slots exist on wasm32 only, where nothing is compressed. On a native target a root slot is a full pointer, not a class field. |
-| **JSON, `structuredClone`, copies** | — | the JSON encoders and decoders go through `loadField`/`storeField`. A whole-struct copy (`emitStructCopy`, `src/emit-arrays.ts:1050`'s record memcpy) copies the encoded bytes, which stay valid because the offset is absolute within the range, not relative to the object. |
+| **JSON, `structuredClone`, copies** | — | the JSON encoders and decoders go through `loadField`/`storeField`. A whole-struct copy (`emitStructCopy`, `src/emit/emit-arrays.ts:1050`'s record memcpy) copies the encoded bytes, which stay valid because the offset is absolute within the range, not relative to the object. |
 
 `null` is all-zero bits in both shapes, so zero-filled fields stay valid. The
 range's first 64 bytes are never handed out, which keeps offset 0 free for
@@ -682,33 +682,33 @@ time ratio against Goose is claimed.
 From a survey of `src/` at `8036aff1`.
 
 **Covered by the shared helpers**, once `loadField`, `storeField` and
-`fieldLLVMType` (`src/emit-classes.ts:82`, `:89`, `:614`) learn the encoding:
-`src/emit-classes.ts` 187, 250, 270, 374, 478 and 482; the JSON emitters in
-`src/emit-json.ts`; `src/emit-parallel.ts` 724, 762 and 886.
+`fieldLLVMType` (`src/emit/emit-classes.ts:82`, `:89`, `:614`) learn the encoding:
+`src/emit/emit-classes.ts` 187, 250, 270, 374, 478 and 482; the JSON emitters in
+`src/emit/emit-json.ts`; `src/emit/emit-parallel.ts` 724, 762 and 886.
 
 **Spell field access themselves**, so each needs a look:
 
-- `src/emit-classes.ts:487-507`, compound `op=` (numeric fields only, so a
+- `src/emit/emit-classes.ts:487-507`, compound `op=` (numeric fields only, so a
   link cannot reach it; this needs a test, not code)
-- `src/emit-parallel.ts:1038`, `senderStateIn`, which loads a `Channel` class
+- `src/emit/emit-parallel.ts:1038`, `senderStateIn`, which loads a `Channel` class
   pointer (not compact, so a test)
-- `src/emit-secret.ts:91-95`, the wipe's payload load (a `Secret` is never
+- `src/emit/emit-secret.ts:91-95`, the wipe's payload load (a `Secret` is never
   compact, so a refusal and a test)
-- `src/emit-arrays.ts:1050`, the record memcpy; `arenaObject`,
+- `src/emit/emit-arrays.ts:1050`, the record memcpy; `arenaObject`,
   `emitStructCopy`, `emitNew` (they read `info.size` and `info.align`, which
   `computeLayout` sets)
-- `src/emit-root.ts:203-217`, `writeTrace` (wasm32 only, nothing compressed)
-- `src/tbaa.ts` and `src/debug.ts` (done in stage 2b: `fieldScalar` and `linkType`)
-- `src/attributes.ts:1951`, `:2465`, `:7053-7073`, and `src/emit.ts:~2334`
-- `src/interop-header.ts:200-216`, `src/interop-abi.ts:627` at `8036aff1`;
+- `src/emit/emit-root.ts:203-217`, `writeTrace` (wasm32 only, nothing compressed)
+- `src/analysis/tbaa.ts` and `src/emit/debug.ts` (done in stage 2b: `fieldScalar` and `linkType`)
+- `src/analysis/attributes.ts:1951`, `:2465`, `:7053-7073`, and `src/emit/emit.ts:~2334`
+- `src/interop/interop-header.ts:200-216`, `src/interop/interop-abi.ts:627` at `8036aff1`;
   since stage 2c the header's handling is `holdsLink` and the opaque branch
-  of `structDefinitions` (`src/interop-header.ts:199-245`), and the refusals
-  are `refuseCompactSidecars` (`src/interop-abi.ts:1340`)
+  of `structDefinitions` (`src/interop/interop-header.ts:199-245`), and the refusals
+  are `refuseCompactSidecars` (`src/interop/interop-abi.ts:1340`)
 
-**Layout is computed in one place**: `computeLayout` (`src/structs.ts`),
-called from `src/structs.ts:1070`, `:1186` and `src/inline-arrays.ts:895`. A
+**Layout is computed in one place**: `computeLayout` (`src/checker/structs.ts`),
+called from `src/checker/structs.ts:1070`, `:1186` and `src/features/inline-arrays.ts:895`. A
 compressed field is 4 wide and 4 aligned there, and the struct body built in
-`structTypeDeclarations` (`src/emit-classes.ts:526`) spells it `i32`.
+`structTypeDeclarations` (`src/emit/emit-classes.ts:526`) spells it `i32`.
 
 The decoded pointer's type stays `%struct.R*` everywhere past the load, so the
 expression emitter, the checker's flow typing and every caller of a method

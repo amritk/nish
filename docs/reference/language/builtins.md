@@ -813,7 +813,7 @@ check for the whole vector, `i < len` and `i + N <= len`.
   the element's address bitcast to `<N x T>*` and one `load` aligned to the
   lane, with the `!alias.scope`, `!noalias` and `!tbaa` of a scalar element
   access of the lane type. The check is left out where the bounds proof
-  (`src/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
+  (`src/analysis/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
   `i` non-negative under a guard such as `i <= n - N` or `i + N - 1 < n` on the
   array's length, or a literal index into an array of known length. A guard one
   lane short proves nothing, and the access keeps its check.
@@ -1740,7 +1740,7 @@ Reference: [`nish:region`](../nish-region.md).
 
 `f` is an arrow or a named function, and an arrow captures nothing (NL2335),
 so the ways into a region are its root, `arg` and module state. The checker
-follows each (`src/region-rules.ts`), with two kinds of value: *region memory*
+follows each (`src/features/region-rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
 `Region` are copied, never pointed at, so they cross freely
@@ -4603,7 +4603,7 @@ stored in a field would land in the written set and lose the `const` its
 annotation promised (`tests/cases/arr_readonly_escape`). The checker is what
 makes the promise true — no store, no `push`, no `pop`, and no widening back to
 a mutable `T[]` — and it is exact where the fixpoint is not
-(`writtenArrayParams`, `src/interop-abi.ts`).
+(`writtenArrayParams`, `src/interop/interop-abi.ts`).
 
 `process.argv` is read-only under a rule of its own rather than this type
 (`` `process.argv` is read-only ``), because it is a value and not an

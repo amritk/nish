@@ -21,7 +21,7 @@ stages:
         content: Infer the alias's type arguments from a reference argument at a generic call, or refuse with a message naming the explicit form — see WP93 S1 — generic function-type aliases, so a factory can store its function
         status: pending
       - id: s1-escape-join-heap
-        content: Skip the escape-join refusal (NL2736, src/compilation.ts escape-join loop) for an argument whose allocation the call does not decide, such as a field or element read — see WP93 S1 — generic function-type aliases, so a factory can store its function
+        content: Skip the escape-join refusal (NL2736, src/modules/compilation.ts escape-join loop) for an argument whose allocation the call does not decide, such as a field or element read — see WP93 S1 — generic function-type aliases, so a factory can store its function
         status: pending
       - id: s1-construct
         content: Ship golden .ll, llvm-as pass, native round trip, negatives, LANGUAGE.md rule, cookbook entry and guide page for generic function-type aliases — see WP93 S1 — generic function-type aliases, so a factory can store its function
@@ -36,10 +36,10 @@ stages:
         content: Add bench/wp93-dispatch/ — switch against a table of function pointers at K = 8, 16, 32, 64 on monomorphic, periodic, aperiodic and signals-propagation streams, plus WP28 section 7.4's programs re-run at the same commit — see WP93 S2 — dispatch for sets wider than eight, measured
         status: pending
       - id: s2-lowering
-        content: Lower a set past the measured crossover to the faster form in src/fnref-places.ts makeDispatcher and src/emit-fnrefs.ts, or record that the switch stays — see WP93 S2 — dispatch for sets wider than eight, measured
+        content: Lower a set past the measured crossover to the faster form in src/features/fnref-places.ts makeDispatcher and src/emit/emit-fnrefs.ts, or record that the switch stays — see WP93 S2 — dispatch for sets wider than eight, measured
         status: pending
       - id: s2-dense-tags
-        content: If a table lowering is chosen, number each table-lowered set's members densely (tags are numbered per signature today, src/emit-fnrefs.ts), or remap at the call, and state which in the design note — see WP93 S2 — dispatch for sets wider than eight, measured
+        content: If a table lowering is chosen, number each table-lowered set's members densely (tags are numbered per signature today, src/emit/emit-fnrefs.ts), or remap at the call, and state which in the design note — see WP93 S2 — dispatch for sets wider than eight, measured
         status: pending
       - id: s2-forged-tag
         content: Give a table lowering a bounds mask so any i32 tag reaches a real member (the speed profile emits no tag check today; the place pass proves membership and the switch has a default), with a tests/run.js check that fails when the mask is removed — see WP93 S2 — dispatch for sets wider than eight, measured
@@ -54,7 +54,7 @@ stages:
     issue: 2412
     todos:
       - id: s3-narrow-nl2733
-        content: Narrow refuseHostReferences (src/fnrefs.ts) under everyLayoutShared (sidecar builds, src/visibility.ts) from every root class to the classes a host-visible signature reaches, the rule plain wasm32 builds already follow — see WP93 S3 — function-typed class fields in sidecar builds
+        content: Narrow refuseHostReferences (src/features/fnrefs.ts) under everyLayoutShared (sidecar builds, src/modules/visibility.ts) from every root class to the classes a host-visible signature reaches, the rule plain wasm32 builds already follow — see WP93 S3 — function-typed class fields in sidecar builds
         status: pending
       - id: s3-tests
         content: Add a baseline wasm32 round trip of a class with a stored reference (passes today), the same class under --emit-dts (refused today, compiles after), and a negative tests/link case for a class a signature reaches — see WP93 S3 — function-typed class fields in sidecar builds
@@ -75,13 +75,13 @@ stages:
         content: Start only once WP51 S3 (amritk/nish#1899, capture-free arrows in value position) and WP93 S1–S3 are merged — see WP93 S4 — capturing arrows stored as inline-environment closures
         status: pending
       - id: s4-layout
-        content: Size each place's slot as an i32 tag plus the widest capture list stored there, capped at four 8-byte slots, in src/fnref-places.ts and the class layout. Over the cap is a new refusal code — see WP93 S4 — capturing arrows stored as inline-environment closures
+        content: Size each place's slot as an i32 tag plus the widest capture list stored there, capped at four 8-byte slots, in src/features/fnref-places.ts and the class layout. Over the cap is a new refusal code — see WP93 S4 — capturing arrows stored as inline-environment closures
         status: pending
       - id: s4-dispatch
         content: Unpack the slots in each dispatcher arm into the extra parameters WP29's capture lowering already passes, so each arm keeps its own escape facts — see WP93 S4 — capturing arrows stored as inline-environment closures
         status: pending
       - id: s4-origins
-        content: Make src/escape.ts, the arena block rules that a stored value provokes (NL2418–NL2424) and src/region-rules.ts (NL2609, NL2610) treat storing a closure as storing each captured value, with a negative for each — see WP93 S4 — capturing arrows stored as inline-environment closures
+        content: Make src/analysis/escape.ts, the arena block rules that a stored value provokes (NL2418–NL2424) and src/features/region-rules.ts (NL2609, NL2610) treat storing a closure as storing each captured value, with a negative for each — see WP93 S4 — capturing arrows stored as inline-environment closures
         status: pending
       - id: s4-refusals
         content: Refuse closure equality, a closure as a Map key, a capturing arrow passed where a generic `Derive<C, T>` parameter is instantiated, a closure printed or converted to a string, and a closure crossing a thread, the C ABI or the host, with new codes and tests/link negatives named so `node tests/run.js closure` selects them — see WP93 S4 — capturing arrows stored as inline-environment closures
@@ -151,7 +151,7 @@ Confirmed scope:
 | Escape facts | joined over the set for declared args; S1 lifts the join for args already on the heap | captures go per arm; only declared args are joined |
 | New lifetime rule | none | none; storing a closure is storing its captures |
 
-**Why inline, not a region-allocated environment.** The node arrays sit outside any scope's region. A region-allocated environment stored there is NL2609 (`regionToOuterMessage`, [`src/region-rules.ts`](../../src/region-rules.ts)). A computed in a child scope reading a parent's signal hits NL2609 or NL2610 whichever way the edge points. Inline slots need no new rule, and they keep [`docs/ARCHITECTURE.md:136-146`](../../docs/ARCHITECTURE.md)'s "no … environment struct" true for allocation, while S4 rewrites its "no closure value" wording.
+**Why inline, not a region-allocated environment.** The node arrays sit outside any scope's region. A region-allocated environment stored there is NL2609 (`regionToOuterMessage`, [`src/features/region-rules.ts`](../../src/features/region-rules.ts)). A computed in a child scope reading a parent's signal hits NL2609 or NL2610 whichever way the edge points. Inline slots need no new rule, and they keep [`docs/ARCHITECTURE.md:136-146`](../../docs/ARCHITECTURE.md)'s "no … environment struct" true for allocation, while S4 rewrites its "no closure value" wording.
 
 **Strict, not WP28 compat.** Both forms are checked whole-program and erase to plain TypeScript: a stored arrow over `const` captures behaves the same in JavaScript. So they belong in strict, and WP28 C2b shrinks to what strict still refuses (S6).
 
@@ -178,7 +178,7 @@ S2's gate, therefore:
 - A set of one stays within ±3% of a direct call.
 - §7.4's programs are re-run at the same commit, so the comparison has a pinned baseline.
 
-**What S3 is.** A plain `--target wasm32` build already compiles a class with a function-typed field: NL2733 there refuses only classes a host-visible signature reaches. Only a sidecar build (`--emit-dts`, a C header, napi; `everyLayoutShared`, `src/visibility.ts`) refuses every root class, which is the page-module case std/ui's loader is likely to hit. S3 narrows that case.
+**What S3 is.** A plain `--target wasm32` build already compiles a class with a function-typed field: NL2733 there refuses only classes a host-visible signature reaches. Only a sidecar build (`--emit-dts`, a C header, napi; `everyLayoutShared`, `src/modules/visibility.ts`) refuses every root class, which is the page-module case std/ui's loader is likely to hit. S3 narrows that case.
 
 **Dependencies.** S4 needs WP51 S3 ([amritk/nish#1899](https://github.com/amritk/nish/issues/1899), capture-free arrows in value position) merged first. That stage is filed under WP51 and is not repeated here. S2 and S3 do not depend on S1. S5 needs S1–S4. S4 and S5 each open with a gate todo saying so.
 
@@ -201,7 +201,7 @@ const computed = <C, T>(rt: Rt, ctx: C, fn: Derive<C, T>): Computed<C, T> => { c
 **Inference.** At `computed(rt, t, rowLabel)`, C comes from `t` and T from `rowLabel`'s return type. Where inference cannot settle a type argument, the refusal names the explicit form `computed<Todo, string>(…)`.
 
 **The escape join for heap arguments.**
-- NL2736 refuses a call when one member of the set keeps a pointer argument and another does not, because the call would then have to allocate that argument in the arena ([`src/compilation.ts:3160-3185`](../../src/compilation.ts)).
+- NL2736 refuses a call when one member of the set keeps a pointer argument and another does not, because the call would then have to allocate that argument in the arena ([`src/modules/compilation.ts:3160-3185`](../../src/modules/compilation.ts)).
 - When the argument is a field or element read, it is already on the heap, so the call decides no allocation and the refusal is skipped. A signals node passing its stored context is exactly this case.
 - A fresh `new`, or a local escape analysis would keep on the stack, is still joined and still refused.
 - A `tests/run.js` check proves the skip does not change the argument's allocation: same IR as the direct call.
@@ -232,7 +232,7 @@ Method: best of seven, interleaved, band stated, commit named. Each side calls t
 - If no K crosses on every stream, the switch stays and the data is recorded.
 - The members' joined escape facts are unchanged either way. Only the branch changes.
 
-**Tags.** Tags are numbered per signature, not per set (`src/emit-fnrefs.ts:13-18`), so a table indexed by tag needs the set's members numbered densely or a remap at the call. Which, and its cost, goes in the design note.
+**Tags.** Tags are numbered per signature, not per set (`src/emit/emit-fnrefs.ts:13-18`), so a table indexed by tag needs the set's members numbered densely or a remap at the call. Which, and its cost, goes in the design note.
 
 **Forged tags.** Today the speed profile emits no tag check: the place pass proves membership and the switch has a `default` arm. A table lowering adds:
 - a bounds mask on native, so any i32 lands on a member;
@@ -242,7 +242,7 @@ Method: best of seven, interleaved, band stated, commit named. Each side calls t
 
 ## WP93 S3 — function-typed class fields in sidecar builds
 
-Today `refuseHostReferences` ([`src/fnrefs.ts:305`](../../src/fnrefs.ts)) refuses with NL2733 a function-typed field in a class that a host-visible parameter, return or field type reaches. That holds for every build, including a plain `--target wasm32` one, so `Computed` already builds for wasm32 when it is not exported. Under `everyLayoutShared`, though, which is every sidecar build (`--emit-dts`, a C header, napi; [`src/visibility.ts`](../../src/visibility.ts)), it refuses the field in every root-package class, because the sidecar describes every layout. [`docs/wp51-function-references.md:898-904`](../../docs/wp51-function-references.md) says this holds for "a wasm build" too; that line is stale and S3 corrects it.
+Today `refuseHostReferences` ([`src/features/fnrefs.ts:305`](../../src/features/fnrefs.ts)) refuses with NL2733 a function-typed field in a class that a host-visible parameter, return or field type reaches. That holds for every build, including a plain `--target wasm32` one, so `Computed` already builds for wasm32 when it is not exported. Under `everyLayoutShared`, though, which is every sidecar build (`--emit-dts`, a C header, napi; [`src/modules/visibility.ts`](../../src/modules/visibility.ts)), it refuses the field in every root-package class, because the sidecar describes every layout. [`docs/wp51-function-references.md:898-904`](../../docs/wp51-function-references.md) says this holds for "a wasm build" too; that line is stale and S3 corrects it.
 
 **Narrowing.**
 - In a sidecar build, refuse only classes a host-visible signature reaches, the rule a plain build already follows. A class described in the sidecar but reachable from no signature cannot be handed to or by the host, so its field holds only tags this program wrote.
@@ -263,19 +263,19 @@ Lifts NL2731 for an arrow in value position that reads only `const` locals and p
 - Capped at four slots, so 36 bytes with the tag: a new refusal over the cap tells the author to bundle the captures into one object.
 - A capture-free member leaves its slots unread.
 - Tag 0 with zeroed slots is `null`.
-- A closure place in a class a host-visible signature reaches is refused, as S3 leaves it for references, since the loader describes the layout (`src/inline-arrays.ts:815` inlines nothing there either).
+- A closure place in a class a host-visible signature reaches is refused, as S3 leaves it for references, since the loader describes the layout (`src/features/inline-arrays.ts:815` inlines nothing there either).
 
 **Dispatch.**
-- Each dispatcher arm loads the slots it needs and passes them as the extra arguments WP29's capture lowering already uses (`liftArrow`, `src/generics.ts`).
+- Each dispatcher arm loads the slots it needs and passes them as the extra arguments WP29's capture lowering already uses (`liftArrow`, `src/checker/generics.ts`).
 - The call to the member is direct, so the member's own escape facts apply to its captures. Only declared parameters are joined across the set.
 
 **Origins.** Storing a closure is storing each captured value. The three checkers read it that way:
 
 | Checker | Rule applied to each captured value |
 | --- | --- |
-| `src/escape.ts` | a captured pointer escapes where the closure does |
+| `src/analysis/escape.ts` | a captured pointer escapes where the closure does |
 | arena block rules (`decideArenaBlock`, NL2418–NL2424: outer local, field, element, stored, push, return, callee stores) | a closure capturing a young pointer is young |
-| `src/region-rules.ts` | a closure's origin is the join of its captures' origins, so NL2609/NL2610 fire as they would for the pointer |
+| `src/features/region-rules.ts` | a closure's origin is the join of its captures' origins, so NL2609/NL2610 fire as they would for the pointer |
 
 Each gets a negative that the pointer alone already provokes, rewritten through a closure.
 

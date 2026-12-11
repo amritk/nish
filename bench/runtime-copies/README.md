@@ -158,7 +158,7 @@ pay (see "Tried and dropped").
 
 Natively, the compiler replaces `copyBytes`'s call to its private walk with
 one `llvm.memmove` on the two data pointers (`bytesWalkOf` in
-`src/kernels.ts`, `emitBytesKernel` in `src/emit-arrays.ts`). For a constant
+`src/analysis/kernels.ts`, `emitBytesKernel` in `src/emit/emit-arrays.ts`). For a constant
 count, LLVM then writes the move out itself. A 13-byte `copyBytes`, once its
 range check is inlined, is three loads (8, 4 and 1 bytes) and then three
 stores, with no loop and no libc call. The loads all come before the stores,
@@ -196,7 +196,7 @@ that ratio.
 
 ## The cut: `join` stores a one-byte part
 
-`emitJoin` (`src/emit-arrays.ts`) used to copy each part with `llvm.memcpy` of
+`emitJoin` (`src/emit/emit-arrays.ts`) used to copy each part with `llvm.memcpy` of
 the part's length. That length is a load, so LLVM emitted a libc call for
 every part, including the one-byte strings a byte-at-a-time encoder pushes.
 The copy loop now tests `len == 1` and does one `load i8` and one `store i8`
@@ -346,7 +346,7 @@ would remove; the derivation is in the row. None of them was built here.
 | 2 | `nish_plain_base` fused scan and copy: the JSON writer scans a string run for bytes to escape, then copies it. One pass would do both | `runtime/runtime-bytes.c` and `std/json.ts` | about −1 to −1.5% of `http1-request json4k`: 40–60% of `nish_plain_base`'s 2.51% (about 118 Ir a call) goes. The scan stays; the separate copy pass, which reads the run again, goes |
 | 3 | `nish_array_grow` from a known final size: `hs256` grows arrays whose length is fixed by the input | the std modules that build them (`std/crypto`, `std/bytes.ts`), or a reserve hint in the emitter | at most −2.2% of `hs256`, its whole inclusive share (1.21% in itself, 0.98% in the copies it makes); one allocation stays, so less in practice. `pg-decode rows` grows almost nothing (under 0.01%) |
 | 4 | `http1HeadAppend` building the head in place rather than `memmove`-ing it (73 bytes average) | `std/net/http1-codec.ts` (the net stage) | about −1% of `http1-request browser` and −0.7% of `api`: its `memmove` is 2.10% and 1.33%, and the bytes must still be written once, taken as half |
-| 5 | `join`'s separator copy of one byte (`join(",")`): the same test as the cut, on the separator | `src/emit-arrays.ts` | about 16 Ir a part, only where the separator is one byte and not constant. No measured program has one hot |
+| 5 | `join`'s separator copy of one byte (`join(",")`): the same test as the cut, on the separator | `src/emit/emit-arrays.ts` | about 16 Ir a part, only where the separator is one byte and not constant. No measured program has one hot |
 | 6 | `pg-decode`'s `receive` copies | `std/net/postgres` | none: they average 4.5 KB, already at libc's bulk rate. Avoiding them needs a zero-copy read, which is a design change |
 
 ## Tried and dropped

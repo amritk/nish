@@ -126,10 +126,10 @@ stages:
     issue: 2485
     todos:
       - id: s8-map-audit
-        content: Measure src/map.ts's StringMap and StringSet against the global Map and Set on the compiler's own key mix (a bench row driven by the names src/compile.ts interns), and record the verdict — see WP95 S8
+        content: Measure src/base/map.ts's StringMap and StringSet against the global Map and Set on the compiler's own key mix (a bench row driven by the names src/compile.ts interns), and record the verdict — see WP95 S8
         status: pending
       - id: s8-map
-        content: Replace StringMap and StringSet in src/ with Map and Set, module by module, where the audit and the self-compile row allow, and delete src/map.ts once nothing imports it — see WP95 S8
+        content: Replace StringMap and StringSet in src/ with Map and Set, module by module, where the audit and the self-compile row allow, and delete src/base/map.ts once nothing imports it — see WP95 S8
         status: pending
       - id: s8-generics
         content: Replace the hand-rolled list classes in src/ (ConstraintList, ManifestList, NodeList and the rest) with generic classes or plain arrays — see WP95 S8
@@ -220,13 +220,13 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 ## WP95 S3 — for-of
 
 - Rewrite only loops whose index is used only as `xs[i]` on the array the loop bounds. Keep a loop that writes through the index, reads `xs[i ± k]`, uses `i` after the loop, or mutates `xs` in its body.
-- `src/bounds.ts` proves both forms. A loop where the for-of loses a proof that an indexed body held (an NL9007 warning in `node tests/run.js performance`) is kept.
+- `src/analysis/bounds.ts` proves both forms. A loop where the for-of loses a proof that an indexed body held (an NL9007 warning in `node tests/run.js performance`) is kept.
 
 ## WP95 S4 — enums
 
 - Classify every family first. Enum operators are `===`, `!==` and `switch` only (`reject_enum_bitwise`, `reject_enum_arith`), so flags, wire codes, byte values and constants used in arithmetic stay `i32`. The classification goes in `docs/wp95-adoption.md` and drives the `kind-consts` rule.
 - In std/, an exported constant a caller reads stays exported: an exported family becomes an exported enum only where every caller in the repo moves in the same PR and the guide page that shows it is updated.
-- src/ families of the `NodeKind` kind (for example `kind: i32` fields such as `src/parallel.ts:5574` and `src/program.ts:808`) convert. `TOK_` and `CH_` are checked individually: `CH_` are character codes and stay.
+- src/ families of the `NodeKind` kind (for example `kind: i32` fields such as `src/features/parallel.ts:5574` and `src/checker/program.ts:808`) convert. `TOK_` and `CH_` are checked individually: `CH_` are character codes and stay.
 
 ## WP95 S5 — destructuring
 
@@ -251,11 +251,11 @@ The owner decided on 2026-11-28 that `src/` may use any modern construct, provid
 
 | Today in `src/` | Becomes | Size |
 | --- | --- | --- |
-| `StringMap` / `StringSet` ([`src/map.ts`](../../src/map.ts)) | global `Map` / `Set` | about 500 lines in 51 files (program.ts and compilation.ts 25 `new` each, parallel.ts 17, c-import.ts 17, interop-abi.ts 12) |
-| hand-rolled list classes (`ConstraintList` at `src/program.ts:719`, `ManifestList`, `NodeList`, ...) | generic classes or plain arrays | about 6 classes |
+| `StringMap` / `StringSet` ([`src/base/map.ts`](../../src/base/map.ts)) | global `Map` / `Set` | about 500 lines in 51 files (program.ts and compilation.ts 25 `new` each, parallel.ts 17, c-import.ts 17, interop-abi.ts 12) |
+| hand-rolled list classes (`ConstraintList` at `src/checker/program.ts:719`, `ManifestList`, `NodeList`, ...) | generic classes or plain arrays | about 6 classes |
 | int-code `switch` dispatch standing in for a function value | function references (WP51) | about 11 sites |
 
-- **Measure the map first.** `src/map.ts` already uses WP32's layout, so the global `Map` may be no faster. A swap may also cost, through generic instantiation or a different hash. `s8-map-audit` adds a bench row that interns the compiler's real key mix (names, paths, symbols from compiling `src/compile.ts`) through both. A swap goes ahead only where `Map` is at least as fast, and the `self-compile` row then confirms each module's PR.
+- **Measure the map first.** `src/base/map.ts` already uses WP32's layout, so the global `Map` may be no faster. A swap may also cost, through generic instantiation or a different hash. `s8-map-audit` adds a bench row that interns the compiler's real key mix (names, paths, symbols from compiling `src/compile.ts`) through both. A swap goes ahead only where `Map` is at least as fast, and the `self-compile` row then confirms each module's PR.
 - **One module family per PR** (the checker tables, emission, interop), so a rise is traced to its cause.
 - The compiler's *output* may move (pre-1.0), but only toward faster: a PR that moves it regenerates the goldens, adds nish-cmp `DECLARED` entries for each moved program, and shows those programs' rows fell or held.
 - `scripts/bootstrap.sh --verify` and CI's `bootstrap` job must pass on every PR. They prove the seed compiles the new `src/` and that the fixed point holds.

@@ -191,7 +191,7 @@ export class Crc32 {
  * nothing replaces. Natively the compiler puts the call
  * behind a branch on `nish_crc32_hw` and hands the same window to the
  * runtime's `nish_crc32_update`, which runs it on PCLMULQDQ or the ARMv8
- * CRC32 instructions (`src/kernels.ts`); a machine without them, a process
+ * CRC32 instructions (`src/analysis/kernels.ts`); a machine without them, a process
  * run with `NISH_CRC32=soft`, a wasm32 build and Node run this.
  */
 const crc32Walk = (t: u32[], bt: u32[], crc: u32, buf: u8[], off: i32, len: i32): u32 => {
@@ -325,7 +325,7 @@ export const adler32Update = (adler: u32, buf: u8[], off: i32, len: i32): u32 =>
  * checked. Natively the compiler puts the call behind a branch on
  * `nish_adler32_hw` and hands the same window to the runtime's
  * `nish_adler32_update`, which runs it on SSSE3 or NEON vectors
- * (`src/kernels.ts`); a machine without SSSE3, a process run with
+ * (`src/analysis/kernels.ts`); a machine without SSSE3, a process run with
  * `NISH_ADLER32=soft`, a wasm32 build and Node run this.
  */
 const adler32Walk = (adler: u32, buf: u8[], off: i32, len: i32): u32 => {

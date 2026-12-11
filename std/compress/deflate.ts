@@ -981,7 +981,7 @@ export class Deflater {
    */
   constructor(level: i32) {
     // `level * level > 81` is `level > 9` for a level past the first test,
-    // in the product shape a caller contract reads (src/caller-contract.ts),
+    // in the product shape a caller contract reads (src/analysis/caller-contract.ts),
     // so a caller that has checked the level proves this panic away.
     if (level < 0 || toI64(level) * toI64(level) > toI64(81)) {
       panic(`Deflater: level ${level} is outside 0 to 9`)

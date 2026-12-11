@@ -1,9 +1,9 @@
-// `src/lexer.ts` over one file, many times: the measurement WP38 S4 was
+// `src/syntax/lexer.ts` over one file, many times: the measurement WP38 S4 was
 // declined on (docs/wp38-simd.md §7).
 //
 //   npm run build
 //   build/nish bench/lexer.ts -o build/bench/lexer/ --link build/bench/lexer/app
-//   cat src/*.ts > build/bench/lexer/src.ts
+//   cat src/*.ts src/*/*.ts > build/bench/lexer/src.ts
 //   build/bench/lexer/app build/bench/lexer/src.ts
 //
 // Each pass lexes the file with the pass number appended as a trailing line
@@ -19,8 +19,8 @@
 // printed too, and a lexical error stops the program with exit 1, so that a
 // pass cut short by an error is never timed as if it had read the whole file.
 import { monotonicNanos } from "nish:process"
-import { Lexer } from "../src/lexer"
-import { TOK_END, TOK_ERROR } from "../src/tokens"
+import { Lexer } from "../src/syntax/lexer"
+import { TOK_END, TOK_ERROR } from "../src/syntax/tokens"
 
 const PASSES: i32 = 25
 

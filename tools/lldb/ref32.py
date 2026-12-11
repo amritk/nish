@@ -13,7 +13,7 @@
 # `next = (Cell *) 0x40000068` with the linked cell's fields beneath it.
 #
 # The decode depends on the target the program was built for, as the compiler
-# chooses it (`zeroBasedLinks` in src/target.ts): on `*-linux-gnu` a link is
+# chooses it (`zeroBasedLinks` in src/emit/target.ts): on `*-linux-gnu` a link is
 # zero-based, the address being `offset << 2`; everywhere else (macOS) it is
 # based, `nish_ref_base + (offset << 2)`. The formatter reads the target's
 # triple; `NISH_REF32_SHAPE=zero|based` in lldb's environment overrides it.

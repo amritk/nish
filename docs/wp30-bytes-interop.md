@@ -20,8 +20,8 @@ array and gets `readonly nocapture` from the fixpoint like any other), and the
 runtime's `nish_alloc_array(elem_size, len)` already took the element size, so
 `runtime/runtime-wasm.c` needed no change.
 
-So the change was four rows in `typedView` in `src/interop-abi.ts` and the
-loader entries they generate (`src/interop-wasm.ts`), with `elemSize` widened
+So the change was four rows in `typedView` in `src/interop/interop-abi.ts` and the
+loader entries they generate (`src/interop/interop-wasm.ts`), with `elemSize` widened
 from `4 | 8` to `1 | 2 | 4 | 8`. The package was scoped as `u8` and `u16`; `u32`
 and `u64` have exact typed arrays too and are one line each, and leaving them
 out would have left them declined for the wrong reason, so all four unsigned

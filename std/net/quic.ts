@@ -686,7 +686,7 @@ export interface QuicServerConfig {
  * when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a
  * worker of a steered group (0 <= k < N <= 255). A caller that ran it and
  * left on a fault has made `quicWorkerCheck`'s check (the fault contract,
- * `src/fault-contract.ts`).
+ * `src/analysis/fault-contract.ts`).
  *
  * @param config The configuration whose `workerIndex` and `workerCount` are read.
  * @returns "" for a valid pair, else the message naming it.

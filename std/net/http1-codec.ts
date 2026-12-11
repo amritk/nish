@@ -2645,7 +2645,7 @@ const http1HexDigits = (len: i32): i32 => {
  * @returns the offset in `out` just past the chunk, or `HTTP1_NO_ROOM` when it does not fit
  */
 export const http1WriteChunk = (out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 => {
-  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  // A caller contract (`src/analysis/caller-contract.ts`): each call proves the window.
   if (off < 0 || len < 0 || off > toI32(data.length) - len) {
     panic("http1WriteChunk: the window is outside the buffer")
   }
@@ -2726,7 +2726,7 @@ const http1PutChunk = (out: u8[], at: i32, data: readonly u8[], off: i32, len: i
  * @returns the chunk's bytes, framing included, in a fresh array the caller owns
  */
 export const http1Chunk = (data: u8[], off: i32, len: i32): u8[] => {
-  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  // A caller contract (`src/analysis/caller-contract.ts`): each call proves the window.
   if (off < 0 || len < 0 || off > toI32(data.length) - len) {
     panic("http1Chunk: the window is outside the buffer")
   }

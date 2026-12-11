@@ -10,7 +10,7 @@ the owner (§9).
 Every claim about today's code is anchored at commit `0eefa5e9`, on `main`.
 `main` has moved since. At `ce9bfd3a` the survey finds 87 sites and 1,193
 lines: `1d6311f8` (`nish c-import`) added a sixteenth hex decoder,
-`src/c-import-json.ts` `jsonHexValue` (12 lines, -1 for a byte that is not a
+`src/tools/c-import-json.ts` `jsonHexValue` (12 lines, -1 for a byte that is not a
 digit), which S2 owns with the other fifteen. Every other cluster has the
 same counts, but some sites have moved lines (in `std/net/postgres.ts`, for
 one), so rerun the survey for today's.
@@ -142,7 +142,7 @@ The script prints each site as `file:line name (n lines)`, then the totals.
 Its counts are a lower bound, because a copy that no marker matches is not
 counted. The known misses and false matches:
 
-- **hex**: `- 87` matches by shape only, so `src/manifest.ts:349`
+- **hex**: `- 87` matches by shape only, so `src/modules/manifest.ts:349`
   `manifestHexDigit`, which takes the value from the low bits (`& 15`), is not
   counted. §4 benches it all the same.
 - **be-load**: the marker misses the multiply form (`std/bytes.ts`
@@ -166,11 +166,11 @@ At `0eefa5e9` it found 86 sites and 1,181 lines in eight clusters:
 | `hex`: hex digit → value | 15 | 136 | **Diverge.** Eleven answer -1 for a byte that is not a digit. `tlsHexNibble`, `pixelsHex` and `yamlJsonHexValue` trust that their caller has already checked the byte, and return a wrong value otherwise. The checks come in two orders, lower case first or upper case first. |
 | `be-load`: big-endian `u32` load | 15 | 59 | **Agree in range.** The types differ: `u32` in most copies, `i64` in `http2FrameU32` and `i32` in some inline copies. `poly1305Le64` is a little-endian 64-bit load that the marker counts (§3.1). Outside the range they differ, as `std/bytes.ts` records. |
 | `decimal`: decimal writer and its digit count | 8 | 159 | **Diverge.** `http1` writes non-negative `i32` values. `pg` writes signed `i64` values two digits at a time. `jsonWriterPutDigits` handles the sign and writes a suffix. Each counts digits its own way. |
-| `json-escape`: JSON string quoter and escape table | 7 | 239 | **Diverge in interface.** `src/` quotes into a `string` and `std/` into bytes. `jsonWriterPutRuns` copies whole runs where `jsonWriterPutString` copies byte by byte. `src/debug.ts` `quote` is not in this cluster: it quotes LLVM metadata strings, not JSON. |
+| `json-escape`: JSON string quoter and escape table | 7 | 239 | **Diverge in interface.** `src/` quotes into a `string` and `std/` into bytes. `jsonWriterPutRuns` copies whole runs where `jsonWriterPutString` copies byte by byte. `src/emit/debug.ts` `quote` is not in this cluster: it quotes LLVM metadata strings, not JSON. |
 | `utf8`: encode, validate and measure UTF-8 | 19 | 440 | **They agree on what is well formed, but the interfaces diverge.** Every validator is RFC 3629 strict: no overlong form, no surrogate, nothing past U+10FFFF. They differ in what they answer. `urlIsUtf8` checks a whole range. `websocketUtf8Run` is resumable. `bytesUtf8Length` answers a sequence length. `termUtf8At` replaces bad input with U+FFFD. `x509IsUtf8Name` also refuses NUL. |
 | `digit`: ASCII digit predicate | 9 | 9 | **Agree.** Each is `c >= 48 && c <= 57`. Some spell the bounds as named constants. |
 | `grow`: byte-buffer grow and reserve | 8 | 122 | **Diverge on policy.** Some double from 64 bytes with a 1 GiB cap. Some grow to exactly the size asked for. The `http1` copies also compact live bytes to the front. `quicFrameGrow` calls `quicPacketGrow` rather than copying it. |
-| `fnv`: FNV-1a 32-bit hash | 5 | 17 | **Agree** on the hash. The callers differ in what they hash: a `string` by its UTF-16 code units in `src/map.ts`, and bytes in the `std/` copies. |
+| `fnv`: FNV-1a 32-bit hash | 5 | 17 | **Agree** on the hash. The callers differ in what they hash: a `string` by its UTF-16 code units in `src/base/map.ts`, and bytes in the `std/` copies. |
 
 The sites, at `0eefa5e9`:
 
@@ -179,8 +179,8 @@ The sites, at `0eefa5e9`:
   - std/math.ts:1221, std/net/dns-config.ts:224, std/net/http1-codec.ts:1615
   - std/net/router.ts:1585 (`routerHex`), std/net/tls/codec.ts:1258, std/net/url.ts:127
   - std/regex.ts:378, std/term-pixels.ts:143, std/yaml-json.ts:1190
-  - std/yaml.ts:1136, src/constants.ts:168 (inline), src/emit-ts-strings.ts:152
-  - added after `0eefa5e9`: src/c-import-json.ts:33 (`jsonHexValue`, at `ce9bfd3a`)
+  - std/yaml.ts:1136, src/checker/constants.ts:168 (inline), src/emit-ts/emit-ts-strings.ts:152
+  - added after `0eefa5e9`: src/tools/c-import-json.ts:33 (`jsonHexValue`, at `ce9bfd3a`)
 - **be-load**:
   - std/compress/zlib.ts:183, std/crypto/aes.ts:567, std/crypto/bcrypt.ts:310
   - std/crypto/chacha20poly1305.ts:398, std/crypto/p256.ts:4407, std/crypto/sha1.ts:51
@@ -195,18 +195,18 @@ The sites, at `0eefa5e9`:
   - std/net/postgres.ts:548 and :567
 - **json-escape**:
   - std/json-tokenizer.ts:525, std/json.ts:864, :1696 and :1833
-  - src/ice.ts:152, src/strings.ts:133 (`jsonQuote`) and :144 (`addJsonQuoted`)
+  - src/base/ice.ts:152, src/base/strings.ts:133 (`jsonQuote`) and :144 (`addJsonQuoted`)
 - **utf8**:
   - std/bytes.ts:764
   - std/crypto/jwt.ts:636 and :650, std/crypto/x509.ts:1116
   - std/json-tokenizer.ts:458, :498 and :509, std/json.ts:394, :408 and :422
   - std/net/url.ts:531, std/net/websocket.ts:164, :188 and :233
   - std/regex.ts:453, std/term.ts:2036 and :2154
-  - src/json-typed.ts:159, src/lexer.ts:336
+  - src/features/json-typed.ts:159, src/syntax/lexer.ts:336
 - **digit**:
   - std/crypto/pki-roots.ts:222, std/json-format.ts:132, std/json-number.ts:78
   - std/json-tokenizer.ts:336, std/net/url.ts:721, std/yaml-json.ts:1178
-  - std/yaml-write.ts:85, std/yaml.ts:1135, src/lexer.ts:201
+  - std/yaml-write.ts:85, std/yaml.ts:1135, src/syntax/lexer.ts:201
 - **grow**:
   - std/net/handler.ts:1659, std/net/http1-client-codec.ts:910
   - std/net/http1-codec.ts:660 and :1006
@@ -215,7 +215,7 @@ The sites, at `0eefa5e9`:
 - **fnv**:
   - std/net/postgres.ts:4247 (inline), std/net/router.ts:1377 (`routerHashWith`)
   - std/net/tls/ticket.ts:613 (inline), std/yaml.ts:4595 (the prime alone)
-  - src/map.ts:34
+  - src/base/map.ts:34
 
 Clusters the survey does not count yet are character-class tables, decimal
 parsers, and the blank-skipping cursors that predate `skipBlank`. Each one gets
@@ -270,7 +270,7 @@ gives the noise band. For example, 0.14 means the side took 14% of the first
 side's time, about 7 times faster.
 
 **hex**, 4 MiB × 20 passes. `chainA` is the `http1HexValue` chain, `lower`
-is `std/math.ts` `hexDigit` with `| 32`, `mask` is `src/manifest.ts`
+is `std/math.ts` `hexDigit` with `| 32`, `mask` is `src/modules/manifest.ts`
 `manifestHexDigit` with `& 15`, and `table` is a 256-entry `readonly u8[]`
 indexed by a `u8` (a candidate). On `i32` code units the table is `guarded`:
 it answers -1 for anything outside `[0, 256)` before it indexes.
@@ -369,7 +369,7 @@ share of bytes escaped (quotes, backslashes, the five letter escapes and
 control bytes that take `\u00xx`; 0x7f and bytes from 0x80 up pass through).
 The empty case quotes a million empty strings. The first side, `byteA`, is
 the byte loop of `jsonWriterPutBytes` over a `u8[]` window. `runs` is
-`jsonWriterPutRuns`, an existing copy. `builder` is `src/strings.ts`
+`jsonWriterPutRuns`, an existing copy. `builder` is `src/base/strings.ts`
 `addJsonQuoted` with `StringBuilder`'s `add` and `addChar` written out
 (`addChar` as `String.fromCharCode`), without the method call; it builds a
 `string`.
@@ -442,14 +442,14 @@ where its shape looks like a timed side's.
 
 | Cluster | Timed (side) | Not timed | What callers pass |
 | --- | --- | --- | --- |
-| `hex` | `http1HexValue` (`chainA`), `hexDigit` in `std/math.ts` (`lower`), `manifestHexDigit` in `src/manifest.ts` (`mask`) | `jwtHexValue`, `pkiHexDigit`, `jsonHexDigit`, `dnsHexValue`, `routerHex`, `tlsHexNibble`, `urlHexValue`, `regexHexValue`, `pixelsHex`, `yamlJsonHexValue`, `yamlHexValue`, `escapeDigit` in `src/emit-ts-strings.ts`, and the inline decoder at `src/constants.ts:168` | A `u8` widened to `i32` or -1: `jwtHexValue`, `dnsHexValue`, `http1HexValue`, `routerHex`, `urlHexValue` (the byte inputs). A `charCodeAt` code unit, which can be 256 or more: `pkiHexDigit`, `jsonHexDigit`, `hexDigit`, `tlsHexNibble`, `regexHexValue`, `yamlJsonHexValue` and `yamlHexValue` (both also -1), `escapeDigit`, `manifestHexDigit`, `src/constants.ts:168` (the code-unit input). A `string`: `pixelsHex` |
+| `hex` | `http1HexValue` (`chainA`), `hexDigit` in `std/math.ts` (`lower`), `manifestHexDigit` in `src/modules/manifest.ts` (`mask`) | `jwtHexValue`, `pkiHexDigit`, `jsonHexDigit`, `dnsHexValue`, `routerHex`, `tlsHexNibble`, `urlHexValue`, `regexHexValue`, `pixelsHex`, `yamlJsonHexValue`, `yamlHexValue`, `escapeDigit` in `src/emit-ts/emit-ts-strings.ts`, and the inline decoder at `src/checker/constants.ts:168` | A `u8` widened to `i32` or -1: `jwtHexValue`, `dnsHexValue`, `http1HexValue`, `routerHex`, `urlHexValue` (the byte inputs). A `charCodeAt` code unit, which can be 256 or more: `pkiHexDigit`, `jsonHexDigit`, `hexDigit`, `tlsHexNibble`, `regexHexValue`, `yamlJsonHexValue` and `yamlHexValue` (both also -1), `escapeDigit`, `manifestHexDigit`, `src/checker/constants.ts:168` (the code-unit input). A `string`: `pixelsHex` |
 | `be-load` | `getU32BE` (`bytesA`), `sha1LoadWord` (`shifts`), `http2FrameU32` (`wide`) | `p256LoadWord`, `bcryptSaltWords`, and the inline loads in zlib, http1-server, tls/codec and `websocket.ts:432`; `aesLoad32`, which is `sha1LoadWord` with its shift counts written as `toU32(24)`; the inline `i32` loads that sign-extend the top byte (at `0eefa5e9`: `postgres.ts:1749` and `:1983`, `postgres-async.ts:2210`, `websocket.ts:566`; and the two frame-length loads WP81 S1 added to `postgres-async.ts`); `tls.ts:2403`, an `i64` load narrowed by `toU32`. `poly1305Le64` is little-endian and not a copy | `getU32BE`: directly, `dns-message.ts:539`, once per resource record; through `getI32BE`, the postgres decoders, per array word, `int4` value and (in `postgres-async.ts`) message, which `bench/pg-decode` runs. The others: bytes of a frame, block or key, in their own module |
 | `decimal` | every site: `http1PutDecimal` and `http1DecimalDigits` (`http1A`), `pgPutDecimal` and `pgDecimalLength` (`pg`, `pgA`), `jsonWriterPutDigits` (`json`), `jsonWriterPutDigits64` (`json64`), `http1ClientPutDecimal` and its count (`client`), `httpDecimalDigits` (`compress`) | `jsonWriterPutDigits` on negative values and with its suffix | Non-negative `i32`: the `http1` writers and `httpDecimalDigits`. Non-negative `i64`: `http1ClientPutDecimal`. Signed `i32` and a suffix: `jsonWriterPutDigits`. Signed `i64`: `jsonWriterPutDigits64`, `pgPutDecimal` |
-| `json-escape` | the `jsonWriterPutString` byte loop (`byteA`), `jsonWriterPutRuns` (`runs`), `addJsonQuoted` (`builder`) | `jsonTokShortEscape` and `jsonShortEscape`, the escape tables inside the byte loops; `jsonQuote`, a wrapper over `addJsonQuoted`; the inline quoter in `src/ice.ts` `internalErrorFor` | Bytes in `std/`; a `string` in `src/` |
-| `utf8` | `urlIsUtf8` (`urlA`), `jsonTokUtf8Length` (`jsonTokLoop`, and after `skipJsonText` in `kernel`). `bytesWalk` is a driver the bench wrote around a copy of `bytesUtf8Length`, not the shipped walk | The validators `websocketUtf8Run` and `websocketIsUtf8` (resumable), `x509IsUtf8Name` (also refuses NUL), `termUtf8At` (replaces bad input with U+FFFD), `src/json-typed.ts` `jsonIsUtf8` (over a `string`), and `JwtJson.utf8Tail` (`std/crypto/jwt.ts:999`, a private method, which §3's survey does not count). The encoders `jwtUtf8Width`, `jwtUtf8Byte`, `jsonTokUtf8Width`, `jsonTokUtf8Byte`, `jsonUtf8`, `jsonUtf8Width`, `jsonUtf8Byte`, `regexPushUtf8`, `termPushUtf8` and `src/lexer.ts` `utf8Encode`. `websocketUtf8Reset` is a name match, not a copy | Bytes, as a range or a stream, in `std/`; a `string` or a code point in `src/` |
+| `json-escape` | the `jsonWriterPutString` byte loop (`byteA`), `jsonWriterPutRuns` (`runs`), `addJsonQuoted` (`builder`) | `jsonTokShortEscape` and `jsonShortEscape`, the escape tables inside the byte loops; `jsonQuote`, a wrapper over `addJsonQuoted`; the inline quoter in `src/base/ice.ts` `internalErrorFor` | Bytes in `std/`; a `string` in `src/` |
+| `utf8` | `urlIsUtf8` (`urlA`), `jsonTokUtf8Length` (`jsonTokLoop`, and after `skipJsonText` in `kernel`). `bytesWalk` is a driver the bench wrote around a copy of `bytesUtf8Length`, not the shipped walk | The validators `websocketUtf8Run` and `websocketIsUtf8` (resumable), `x509IsUtf8Name` (also refuses NUL), `termUtf8At` (replaces bad input with U+FFFD), `src/features/json-typed.ts` `jsonIsUtf8` (over a `string`), and `JwtJson.utf8Tail` (`std/crypto/jwt.ts:999`, a private method, which §3's survey does not count). The encoders `jwtUtf8Width`, `jwtUtf8Byte`, `jsonTokUtf8Width`, `jsonTokUtf8Byte`, `jsonUtf8`, `jsonUtf8Width`, `jsonUtf8Byte`, `regexPushUtf8`, `termPushUtf8` and `src/syntax/lexer.ts` `utf8Encode`. `websocketUtf8Reset` is a name match, not a copy | Bytes, as a range or a stream, in `std/`; a `string` or a code point in `src/` |
 | `digit` | none | all nine | A byte or code unit as `i32` |
 | `grow` | none | all eight; `quicFrameGrow` calls `quicPacketGrow` rather than copying it | A buffer and the size wanted |
-| `fnv` | none | all five | A `string` by code units in `src/map.ts`; bytes in `std/` |
+| `fnv` | none | all five | A `string` by code units in `src/base/map.ts`; bytes in `std/` |
 
 ### 4.4 Ranking
 
@@ -498,7 +498,7 @@ copy. Ties go to the gain that callers of the slower copies get, then to sites
 
 **Kernel-bound byte primitives are atoms.** `skipBlank`, `skipDigits`,
 `skipJsonText`, `skipJsonPlain` and `copyBytes` in `std/bytes.ts` walk a
-buffer, but `src/kernels.ts` binds each one's walk to a runtime kernel or to
+buffer, but `src/analysis/kernels.ts` binds each one's walk to a runtime kernel or to
 one `llvm.memmove`, so natively the Nish body is not what runs. They import
 nothing. `std/bytes.ts` as a whole therefore sits in the atom tier, at its
 public path `nish/bytes`. The json-escape molecule built from `skipJsonPlain`
@@ -607,7 +607,7 @@ it replaces the baseline.
 | json-escape | byte by byte, with a `switch` for short escapes | runs found with `skipJsonPlain` and copied with `copyBytes` where strings are long and escapes sparse, byte by byte otherwise (both measured; the switch between them *not measured*). Short escapes from a `readonly u8[]` table (*not measured*) | `skipJsonPlain`: today. Tables 0.40.0 |
 | utf8 | a hand-written state machine per module | a validator that resumes from a state given as a string enum. The `skipJsonText` kernel with `jsonTokUtf8Length` at each stop, as the tokenizer runs it (measured). One RFC 3629 table walk with ASCII words skipped by SIMD (0.28.0, 0.34.0, *not measured*) | SIMD 0.34.0, string enums 0.40.0 |
 | grow | `new Array<u8>(size)` and a copy | `withCapacity` and `grow` in `std/array` | *blocked* on WP65 S2, not built |
-| string builders in `src/` | `src/strings.ts:21` `StringBuilder`, which pushes each part onto a `parts: string[]` and joins them; json-escape's `builder` side models it | `builder()` from `nish:string` | *blocked* on WP56 S2, not built |
+| string builders in `src/` | `src/base/strings.ts:21` `StringBuilder`, which pushes each part onto a `parts: string[]` and joins them; json-escape's `builder` side models it | `builder()` from `nish:string` | *blocked* on WP56 S2, not built |
 | fnv | a `while` loop | a `for…of` over bytes with `u32` wrapping arithmetic, unchanged | today |
 
 The *blocked* rows ship in today's form. A stage here does not wait for
@@ -741,9 +741,9 @@ cluster, and every stage has the same parts:
 | S4 | be-load | `shifts` (`sha1LoadWord`), the form every surveyed site has | none established: `wide` is the same speed. In the micro-bench the shift form is 1.5x `getU32BE`, if the Node answer holds; what that is worth to `getI32BE`'s postgres callers is not timed | `bench/pg-decode` `rows`, which runs `getI32BE` | S2, D6 |
 | S5 | json-escape | `jsonWriterPutRuns` on strings of 16 bytes or more, the byte loop below, as `jsonWriterPutBytes` already does | none claimed: byte callers already switch at 16. Open: a density switch, and runs for `jsonWriterPutString` over a `string`, neither measured | `bench/json-writer` (`jsonWriterPutString`), `bench/http1-request`'s JSON cases (`jsonWriterPutBytes` through `stringBytes`, and `jsonWriterPutString`) | S2, D4 |
 | S6 | utf8 | the tokenizer's kernel path, `skipJsonText` and then `jsonTokUtf8Length` | none measured. `wordSkip` is slower on both inputs; the table walk is not measured | `bench/json-tokenizer` runs `skipJsonText`, but its body is ASCII: its `\u` escapes are escape text, not non-ASCII bytes, so it never reaches `jsonTokUtf8Length`, and S6 adds a non-ASCII body before it gates on it. `bench/jwt-verify` links only the encoders and `JwtJson.utf8Tail`, which its ASCII tokens do not run, so S6 adds non-ASCII claims before it gates on it | S2, S5 |
-| S7 | digit | the one shape every copy has | none: one shape. Not yet measured | `bench/json-tokenizer` (`jsonTokIsDigit` on its numbers), `bench/lexer.ts` (`src/lexer.ts` `isDigit`) | S2 |
+| S7 | digit | the one shape every copy has | none: one shape. Not yet measured | `bench/json-tokenizer` (`jsonTokIsDigit` on its numbers), `bench/lexer.ts` (`src/syntax/lexer.ts` `isDigit`) | S2 |
 | S8 | grow | not yet measured; the copies differ in policy | none proposed. Which policy the shared copy keeps is a D4 question | `bench/http1-request`, `bench/http1-conn`, whose hot loops mostly take `http1Reserve`'s early return when the buffer has room, not its grow body. No existing bench grows a buffer in `handler.ts`, `serve.ts`, `websocket.ts`, `quic-packet.ts` or `http1-client-codec.ts`, so S8 adds inputs that grow before it gates those | S2 |
-| S9 | fnv | the one loop every copy has | none: one shape. Not yet measured | `bench/router.ts` (`routerHashWith`). No existing bench runs `src/map.ts` `fnv1a`: `bench/map-vs-stringmap.ts` times a private copy of it, which a shared copy does not change. S9 adds one before it gates on it | S2 |
+| S9 | fnv | the one loop every copy has | none: one shape. Not yet measured | `bench/router.ts` (`routerHashWith`). No existing bench runs `src/base/map.ts` `fnv1a`: `bench/map-vs-stringmap.ts` times a private copy of it, which a shared copy does not change. S9 adds one before it gates on it | S2 |
 
 digit, grow and fnv each get their own stage, rather than one shared stage,
 because each touches different modules and records its own measurement. For

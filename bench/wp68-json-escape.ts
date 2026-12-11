@@ -215,11 +215,11 @@ const runs = (out: u8[], at0: i32, src: u8[], off: i32, len: i32): i32 => {
   return at + 1
 }
 
-/** `hexDigitLower`, src/strings.ts. */
+/** `hexDigitLower`, src/base/strings.ts. */
 const hexDigitLower = (n: i32): string => "0123456789abcdef".substring(n & 15, (n & 15) + 1)
 
 /**
- * `addJsonQuoted`, src/strings.ts, with `StringBuilder`'s `parts` as a plain
+ * `addJsonQuoted`, src/base/strings.ts, with `StringBuilder`'s `parts` as a plain
  * array and its `add` and `addChar` written out: each pushes the part
  * (`addChar` as `String.fromCharCode`) as the method bodies do, without the
  * method call.

@@ -33,7 +33,7 @@ stages:
     issue: 2077
     todos:
       - id: s2-reader
-        content: Add a darwin-only builtin in a runtime C file that reads the system, admin and user trust-settings domains through Security.framework and answers DER certificates with a trust verdict each, reserved in src/c-symbols.ts — see WP75 S2
+        content: Add a darwin-only builtin in a runtime C file that reads the system, admin and user trust-settings domains through Security.framework and answers DER certificates with a trust verdict each, reserved in src/modules/c-symbols.ts — see WP75 S2
         status: pending
       - id: s2-link
         content: Link -framework Security and -framework CoreFoundation in scripts/build.sh on darwin only when the program reaches the builtin, and declare it in runtime/nish.d.ts with its capability — see WP75 S2
@@ -142,7 +142,7 @@ The owner chose the in-process reader. A darwin-only function in a `runtime/*.c`
 
 - a new builtin, declared in [`runtime/nish.d.ts`](../../runtime/nish.d.ts) with its capability and doc comment, and refused on other targets at compile time;
 - `-framework Security -framework CoreFoundation` on darwin links in `scripts/build.sh`, only when the program reaches the builtin;
-- a [`src/c-symbols.ts`](../../src/c-symbols.ts) reservation for every new C call (`node tests/run.js c-symbols`);
+- a [`src/modules/c-symbols.ts`](../../src/modules/c-symbols.ts) reservation for every new C call (`node tests/run.js c-symbols`);
 - the runtime file's scope in a `docs/security/` record (`node scripts/security-scope.mjs`).
 
 Spawning `/usr/bin/security` was rejected because it ignores trust settings and would give `fetch` the `process.spawn` capability.

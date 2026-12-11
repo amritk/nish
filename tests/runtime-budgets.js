@@ -1462,7 +1462,7 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * `docs/security/quic.md`): `quicDatagramBytes`, `quicDatagramLengths`,
  * `quicPacketTake` and `quicCidSequences` grow a long array with `push` or return
  * another call's array, so the layout pass cannot prove they return a fresh array
- * (`freshReturnOf`, `src/inline-arrays.ts`) and the fields they fill keep a
+ * (`freshReturnOf`, `src/features/inline-arrays.ts`) and the fields they fill keep a
  * pointer to a header of their own instead of a boxed `len` and `data`: the
  * datagram ring takes 32 bytes more, the packet header 32 and the
  * connection-ID retire list 16.

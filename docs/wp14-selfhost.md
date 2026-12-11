@@ -63,7 +63,7 @@ Nish had single inheritance then (WP2b; WP25 has since removed it) and no
 downcast, and adding one would mean a
 runtime tag check, a `T | null` result and a checker rule for a cast that can
 fail. So `src/` uses **one `Node` class** with a `kind` discriminant and
-the union of the fields any node needs (`src/nodes.ts`; the discriminant is
+the union of the fields any node needs (`src/syntax/nodes.ts`; the discriminant is
 `NodeKind` since Nish-0 admitted enums). Field access is
 guarded by `kind`, exactly as `switch (node.kind)` reads. It costs memory and
 removes downcasting from the critical path. Types and symbols follow the same
@@ -71,10 +71,10 @@ pattern: a type is an `i32` interned in a `TypeTable`.
 
 ### 2.2 No hash-map builtin
 
-Name lookup is `StringMap` / `StringSet` in `src/map.ts`, library code over
+Name lookup is `StringMap` / `StringSet` in `src/base/map.ts`, library code over
 parallel arrays with FNV-1a hashing. Adding `Map<K, V>` to the language for
 it would have dragged in generics, which were not on the path. (WP18 later
-added generics and WP32 a global `Map`, whose layout `src/map.ts` now shares;
+added generics and WP32 a global `Map`, whose layout `src/base/map.ts` now shares;
 Nish-0 still uses neither.)
 
 ### 2.3 String building
@@ -103,13 +103,13 @@ the language of the day. Every row shipped with the full
   that can fail without exiting the process; since replaced by the `Result`
   of `readFileSync`), and contextual `[]` in a field
   assignment.
-- **Wave C, library code with no language change:** `src/strings.ts`
+- **Wave C, library code with no language change:** `src/base/strings.ts`
   (`StringBuilder`, byte-wise `compareStrings`, `jsonQuote`, the LLVM `c"..."`
-  escape, hex float formatting), `src/map.ts` and `src/paths.ts`, plus a
+  escape, hex float formatting), `src/base/map.ts` and `src/base/paths.ts`, plus a
   stable merge sort for the golden-compared diagnostic order. Two shape
   decisions remain load-bearing: in `StringMap`, **iteration is insertion
   order, which is what a golden-compared dump needs** (a hash order would make
-  the output depend on the table size); and `src/paths.ts` matches
+  the output depend on the table size); and `src/base/paths.ts` matches
   `node:path` **exactly, quirks included**, because D3's failure mode is a
   `..` normalised differently. The test is
   `tests/self/support-oracle.js`, which compares against `node:path`,
@@ -140,7 +140,7 @@ registering it in a table, touching no other file. `src/` dispatches with one
 compiles to a jump table. The cost, accepted: a construct is an entry in the
 central `switch` as well as in its family's module, and pairings that locality
 used to enforce (a builtin's `emit` and its `callees`) sit side by side in
-`src/emit-builtins.ts` and need a test.
+`src/emit/emit-builtins.ts` and need a test.
 
 **D3. Module resolution is a hazard, not tedium.** Module identity is the
 resolved path, and a `..` normalised differently from Node loads one file
@@ -165,10 +165,10 @@ from a bump arena it never releases while the AST lives. Measured at S5
 
 | | Deliverable | Proof at the time |
 | --- | --- | --- |
-| **S1 Lexer** | `src/lexer.ts` | Token stream equal to the `typescript` scanner's: 482 of 482 files (`tests/lexer-oracle.js`) |
-| **S2 Parser** | `src/parser.ts`, the `Node` tree of §2.1 | Tree equal to the `typescript` parser's, span for span: 447 of 447 files (`tests/parser-oracle.js`) |
-| **S3 Checker** | `src/checker.ts`, types, scopes, side tables | Every `reject_*` case refused with the same message (`tests/self/reject-oracle.js`); the `--emit-checked` dump equal to stage0's |
-| **S4 Emitter** | `src/emit.ts`, IR text | `IR(stage0, p) == IR(stage1, p)` over the whole corpus, no whitelist |
+| **S1 Lexer** | `src/syntax/lexer.ts` | Token stream equal to the `typescript` scanner's: 482 of 482 files (`tests/lexer-oracle.js`) |
+| **S2 Parser** | `src/syntax/parser.ts`, the `Node` tree of §2.1 | Tree equal to the `typescript` parser's, span for span: 447 of 447 files (`tests/parser-oracle.js`) |
+| **S3 Checker** | `src/checker/checker.ts`, types, scopes, side tables | Every `reject_*` case refused with the same message (`tests/self/reject-oracle.js`); the `--emit-checked` dump equal to stage0's |
+| **S4 Emitter** | `src/emit/emit.ts`, IR text | `IR(stage0, p) == IR(stage1, p)` over the whole corpus, no whitelist |
 | **S5 Bootstrap** | `src/` compiles `src/` | The equalities of §1 |
 
 S1 and S2 were new code — stage0 had no lexer or parser of its own — so they
@@ -182,7 +182,7 @@ the oracles found real bugs on both sides cheaply: four in S1–S2, all the
 front end "having opinions" the scanner did not (the lexer now lexes `==` and
 `?.` and leaves the refusing to the parser); wrong *attributes* in stage0 at
 S4, the class a golden `.ll` is worst at catching. The escape analysis wanted
-parent links, which `src/parents.ts` builds once as a side table indexed by
+parent links, which `src/syntax/parents.ts` builds once as a side table indexed by
 `Node.id`; the checker threads the contextual type down instead.
 
 Most of those oracles compared against stage0 and went with it in R6;
@@ -193,7 +193,7 @@ Most of those oracles compared against stage0 and went with it in R6;
 lines, 4 MB of IR — cost stage1 **86 MB of peak RSS and 91 ms**, against
 stage0's 178 MB and 786 ms: a factor of 8.6 in time and half the memory. The
 never-released arena does not matter at that size. The same run also caught
-`src/lexer.ts` breaking §2.3 inside its own string scan (fixed: 400 KB of
+`src/syntax/lexer.ts` breaking §2.3 inside its own string scan (fixed: 400 KB of
 literal text went from 408 MB and 392 ms to 2.4 MB and 10 ms).
 
 **The module header.** stage0 resolved module names against `process.cwd()`;
@@ -203,7 +203,7 @@ which is why the comparison was byte for byte rather than normalised.
 
 ### `-g` on both sides
 
-`src/debug.ts` is the DWARF emitter: a compile unit, a `DISubprogram` per
+`src/emit/debug.ts` is the DWARF emitter: a compile unit, a `DISubprogram` per
 function, a `DILocation` on every instruction, `llvm.dbg.value` /
 `llvm.dbg.declare`, and the type mapping down to the packed `Result` word a
 call boundary carries (WP17). `-g` reaches `scripts/build.sh` too, so the DWARF
@@ -283,10 +283,10 @@ with a kind tag and a `switch`, the trade D2 made.
 package's node names and line:column spans; matching it would have meant
 carrying a mirror of `ts.SyntaxKind` inside the self-hosted compiler to imitate
 an implementation detail of the seed. WP19 R1 answered the flag with the
-compiler's own tree and its own golden (`src/ast-text.ts`) instead.
+compiler's own tree and its own golden (`src/syntax/ast-text.ts`) instead.
 
 The machine-readable surfaces were not equal at first: an internal error's
-`--json` object (`NL0003`) was stage0's alone until `src/ice.ts` took a `json`
+`--json` object (`NL0003`) was stage0's alone until `src/base/ice.ts` took a `json`
 flag, and a syntax error's `--json` object differed on 178 programs until #117
 (wp19 §A8). Both compilers then wrote the same objects.
 
@@ -319,8 +319,8 @@ package closed; all four have since closed:
 | | What closed it |
 | --- | --- |
 | `--emit-ast` | WP19 R1: the compiler's own tree, not a mirror of stage0's (§7) |
-| `--target host` | `process.platform` and `process.arch`, runtime calls answering a constant string (`readnone willreturn`, not `noalias`), 8 bytes of `.text` each; `src/target.ts` composes the triple |
-| exit **70** for an internal error | `src/ice.ts`, below |
+| `--target host` | `process.platform` and `process.arch`, runtime calls answering a constant string (`readnone willreturn`, not `noalias`), 8 bytes of `.text` each; `src/emit/target.ts` composes the triple |
+| exit **70** for an internal error | `src/base/ice.ts`, below |
 | `-o <dir>` without a trailing slash | `isDirectorySync(path)`, one question rather than a `stat` struct |
 
 ### The three builtins, and the runtime they cost

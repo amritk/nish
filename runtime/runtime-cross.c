@@ -163,7 +163,7 @@ typedef struct nish_xfer {
   struct nish_xfer *prev;
 } nish_xfer;
 _Static_assert(sizeof(nish_xfer) == (sizeof(void *) == 8 ? 32 : 24),
-               "src/emit-parallel.ts allocas the state as { i8*, i8*, i64, i8* }");
+               "src/emit/emit-parallel.ts allocas the state as { i8*, i8*, i64, i8* }");
 static NISH_TLS nish_xfer *nish_xfer_top;
 
 void nish_cross_begin(void *state, void **list) {

@@ -6,7 +6,7 @@
 [LANGUAGE.md: `export` and `import`](LANGUAGE.md#export-and-import) and
 [`main`](LANGUAGE.md#main); the IR is in
 [IR_COOKBOOK.md](IR_COOKBOOK.md#modules-the-exporter). The code is
-`src/compilation.ts` (loading, binding, the symbol check) and `src/emit.ts`;
+`src/modules/compilation.ts` (loading, binding, the symbol check) and `src/emit/emit.ts`;
 the goldens are `tests/cases/export_*`, `entry_main*`, and the whole programs
 under `tests/link/`.
 

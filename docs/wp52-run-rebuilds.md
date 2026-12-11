@@ -49,7 +49,7 @@ and once for the runtime cache's key.
 
 **A module cache.** In the debug profile, the link keeps each module's object
 in `$XDG_CACHE_HOME/nish/module/<sha256 of the key>/` beside its key
-(`src/build-cache.ts`, `stageModules` and `keepModules` in `src/compile.ts`).
+(`src/cli/build-cache.ts`, `stageModules` and `keepModules` in `src/compile.ts`).
 The key is the runtime entry's key — the compiler's version, the profile and
 its flags, `CC` and what `$CC --version` printed, `scripts/build.sh` and the
 runtime's files — then the module's stem and the SHA-256 of its IR. Before a link, every

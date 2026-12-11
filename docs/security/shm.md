@@ -35,7 +35,7 @@ decided.
 | --- | --- |
 | `runtime/runtime-shm.c` | the region table and its handles (`region_of`, `region_checked`, `slot_take`, `adopt`); the checks (`slot_at`, `window`, `order_check`); `nishshm_create`, `nishshm_open`, `nishshm_unlink`, `nishshm_close`, `name_ok`, `path_of`; the atomics, `nishshm_read`, `nishshm_write`, `nishshm_wait_i32`, `nishshm_wake`; the windows, `window_of`, `nishshm_lend`, `nishshm_give_back` and the emptying in `nishshm_close` |
 | `std/sync/shm.ts` | `createRegion`, `openRegion`, `unlinkRegion`, `SharedRegion` and its accessors, `lend` and `giveBack` |
-| `src/shm-window.ts`, `src/emit-shm-window.ts` | the compiler-known `shmLend` / `shmGiveBack`, whose bodies the compiler writes as the runtime calls, and their facts in `src/attributes.ts` (`markShmWindow`) |
+| `src/features/shm-window.ts`, `src/emit/emit-shm-window.ts` | the compiler-known `shmLend` / `shmGiveBack`, whose bodies the compiler writes as the runtime calls, and their facts in `src/analysis/attributes.ts` (`markShmWindow`) |
 | `std/sync/ring.ts` | `SpscRing`, `MpscRing`: `tryPush`, `tryPop`, `popBatch`, `popWait`, `lengthAt`; `SpscRing`'s in-place calls `reserve`, `commit`, `abandon`, `peek`, `release` and their skip marker; `initSpscRing`, `attachSpscRing`, `initMpscRing`, `attachMpscRing`, `ringCheckPlace` |
 
 Out of scope: `examples/prefork-jobs.ts` and `bench/ring-latency/`, which are

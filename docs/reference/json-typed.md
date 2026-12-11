@@ -193,7 +193,7 @@ A JSON number kept as the text it was written in, so that no digit is lost: an i
 value)` are generic, and the bodies written below are not what runs natively:
 the compiler lowers every call in place, in the module that makes it, to code
 it writes from the layout of the class the call binds `T` to
-(`src/json-typed.ts`, `src/emit-json.ts`).
+(`src/features/json-typed.ts`, `src/emit/emit-json.ts`).
 
 That code is straight-line calls into the methods of `JsonDecoder` and the
 functions here for each field, and into `JsonWriter`'s, so all of the parsing

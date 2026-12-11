@@ -37,7 +37,7 @@ in each of four places.
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
   header leaves out enums, handle classes and `declare class` structs
-  (`src/interop-header.ts:119`).
+  (`src/interop/interop-header.ts:119`).
 - **C++ and Rust have no route of their own.** Each reaches Nish only through
   the C header, by hand. There is no `--emit-rust`, no cargo helper, no
   `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only
@@ -52,16 +52,16 @@ it moved that number.
 
 | Area | Today | Where |
 | --- | --- | --- |
-| Scalars | `boolean`, `u8` `u16` `u32` `u64` `i32` `i64` `f32` `f64`, with `zeroext` on narrow ones | `src/types.ts:30`, `src/emit.ts:2498` |
-| Strings | `string` borrowed with a NUL check (`ffi-nul`); a `string \| null` result is copied | `src/emit-strings.ts:675`, `src/panics.ts:229` |
-| Buffers | `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (and `readonly`) followed by a `u64` count; `CountedBy<T,"n">` | `src/declarations.ts:130` |
-| Pointers | `CPtr`, and `CPtr \| null` narrowed before use | `src/types.ts:90` |
-| Structs | a `declare class` laid out as C lays it out, passed by pointer; array fields `Record<integer<0,Hi>,T>`; opaque field-less classes | `src/structs.ts:219`, `:1376`, `:562` |
-| Reading C memory | `readCString`, `readStruct`, `cErrno` from `nish:unsafe` | `src/builtins.ts:932` |
+| Scalars | `boolean`, `u8` `u16` `u32` `u64` `i32` `i64` `f32` `f64`, with `zeroext` on narrow ones | `src/checker/types.ts:30`, `src/emit/emit.ts:2498` |
+| Strings | `string` borrowed with a NUL check (`ffi-nul`); a `string \| null` result is copied | `src/emit/emit-strings.ts:675`, `src/analysis/panics.ts:229` |
+| Buffers | `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (and `readonly`) followed by a `u64` count; `CountedBy<T,"n">` | `src/checker/declarations.ts:130` |
+| Pointers | `CPtr`, and `CPtr \| null` narrowed before use | `src/checker/types.ts:90` |
+| Structs | a `declare class` laid out as C lays it out, passed by pointer; array fields `Record<integer<0,Hi>,T>`; opaque field-less classes | `src/checker/structs.ts:219`, `:1376`, `:562` |
+| Reading C memory | `readCString`, `readStruct`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:932` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
-| Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/c-import.ts:2603` |
-| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/manifest.ts:589`, `src/capabilities.ts:39` |
-| Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop-header.ts`, `src/interop-abi.ts:1424` |
+| Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/tools/c-import.ts:2603` |
+| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/modules/manifest.ts:589`, `src/analysis/capabilities.ts:39` |
+| Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop/interop-header.ts`, `src/interop/interop-abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
 
 What is refused today, and the refusal's tests, is in
@@ -75,7 +75,7 @@ ones.
   SysV it happens to work for integer arguments. On Apple arm64 the variadic
   arguments go on the stack, so the same program passes garbage. That is
   undefined behaviour the compiler cannot see (S7).
-- **`owned` in an override only writes a comment** (`src/c-import.ts:3156`).
+- **`owned` in an override only writes a comment** (`src/tools/c-import.ts:3156`).
   The generated module returns a bare `CPtr`, so a leak or a double free is
   the user's problem (S9). The override is also unchecked: nothing compares
   it with the library, and neither are `buffer`, `nonnull` and `nullable`
@@ -100,7 +100,7 @@ entries of the module's `Not bound:` list, by reason.
 | `openssl/sha.h` | 23 | 5 | 0 | 0 | 0 | — |
 | `lzma.h` | **0** | 10 | 0 | 0 | 2 | an umbrella header: its functions are in `lzma/*.h` |
 | `pcre2.h` | **fails** | — | — | — | — | needs `-DPCRE2_CODE_UNIT_WIDTH=8`; c-import passes no `-D` |
-| `openssl/evp.h` | **fails** | — | — | — | — | clang's AST is over the 16 MiB cap (`src/c-import.ts:1068`) |
+| `openssl/evp.h` | **fails** | — | — | — | — | clang's AST is over the 16 MiB cap (`src/tools/c-import.ts:1068`) |
 
 What these numbers say:
 
@@ -156,7 +156,7 @@ A library author in C, C++ or Rust should be able to do all of these.
 - **Every crossing stays checked.** A NUL in a string panics (`ffi-nul`). A
   buffer's count comes from its length. A handle is used after close only if
   the type system allows it, and it does not. A new crossing adds its panic
-  site to `src/panics.ts` or proves it cannot fail.
+  site to `src/analysis/panics.ts` or proves it cannot fail.
 - **Everything at link time is a grant, and it fails closed.** A key in
   `nish.link` that the build does not know counts as a grant. A dependency's
   link needs the root package's grant (NL3059 to NL3061). That covers running
@@ -180,7 +180,7 @@ ships it with the full construct checklist. c-import then maps these:
 - plain `char` to the target's signedness: `i8` on x86-64 and Apple arm64,
   `u8` on aarch64 Linux.
 
-`DATA_MODEL_LINE` (`src/c-import-model.ts`) already records the data model,
+`DATA_MODEL_LINE` (`src/tools/c-import-model.ts`) already records the data model,
 so a module generated for one signedness is refused on a target with the
 other.
 
@@ -231,7 +231,7 @@ other.
   one up.
 - **Packed** and **aligned** are layout flags, spelled `CPacked` and
   `CAligned<N>` on the generated `declare class` and read by
-  `computeLayout` (`src/structs.ts:219`). Under D9 only c-import writes
+  `computeLayout` (`src/checker/structs.ts:219`). Under D9 only c-import writes
   them, from clang's record layout.
 - **Exporting a union.** A discriminated union at an export has no C
   spelling today (NL4009). S15 writes it as the same tag-plus-union struct,
@@ -254,7 +254,7 @@ other.
   `va_list` stays refused.
 - **The hole S7 closes.** A fixed-arity `declare function` whose name is a
   known variadic is refused with a new diagnostic. Known variadics are the
-  ones c-import saw and the libc ones `src/c-symbols.ts` lists. This turns a
+  ones c-import saw and the libc ones `src/modules/c-symbols.ts` lists. This turns a
   compiling program into a refused one, so the stage adds `exit` entries to
   nish-cmp.
 - **C globals**: `declare const x: T` reads a C `extern` variable, and
@@ -484,7 +484,7 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 ## 7. Out of scope
 
 - **Windows** (LLP64, MSVC ABI, `__stdcall`). The host triple refuses it
-  (`src/target.ts:98`). A Windows target is its own package.
+  (`src/emit/target.ts:98`). A Windows target is its own package.
 - **`va_list`** and **`setjmp`/`longjmp`** across the boundary.
 - **C++ templates, exceptions crossing into Nish, and the RTTI ABI.** The
   shim stops them at the boundary.

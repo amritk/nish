@@ -114,7 +114,7 @@ stages:
         content: Emit one class per message with encode(w ProtoWriter) and decode(r ProtoReader) — scalars, string, bytes, enums, nested messages, repeated (packed for scalars, unpacked accepted on read), optional with a presence flag, map with an integer or string key, oneof as a case field, and each service's method paths as constants — see WP72 S5
         status: done
       - id: s5-cli
-        content: Dispatch `nish proto` in src/compile.ts beside c-import, its helpText row in src/cli-style.ts with --check, exit codes 0/1/2, and regenerate break-web and docs/reference/command-line.md — see WP72 S5
+        content: Dispatch `nish proto` in src/compile.ts beside c-import, its helpText row in src/cli/cli-style.ts with --check, exit codes 0/1/2, and regenerate break-web and docs/reference/command-line.md — see WP72 S5
         status: done
       - id: s5-tests
         content: Golden .proto → .ts cases under tests/proto/, one negative per refusal, and a tests/link program that compiles generated classes and round-trips them byte for byte against vectors made by the reference protobuf implementation (with the command that made them); a tests/run.js section named proto runs them — see WP72 S5
@@ -249,7 +249,7 @@ Decided (owner, 2026-11-20): both clients, `grpcurl` for correctness and `ghz` f
 
 Spec: [§5 Stages](../../docs/wp72-grpc.md#5-stages) (S5) and [§6](../../docs/wp72-grpc.md#6-decisions) D2. Un-deferred by the owner, 2026-11-21. Runs beside S6a.
 
-`nish schema` (WP62) is still a design, so the built model for a generator subcommand is `nish c-import` (WP66 S2): `src/c-import*.ts`, dispatched in `src/compile.ts`, a usage row in `src/cli-style.ts`, golden cases under `tests/c-import/`, a guide page. `nish proto` follows it. The generator is part of the compiler, so it is written in the seed's constructs only (the rolling freeze, `.claude/selfhost.md`).
+`nish schema` (WP62) is still a design, so the built model for a generator subcommand is `nish c-import` (WP66 S2): `src/c-import*.ts`, dispatched in `src/compile.ts`, a usage row in `src/cli/cli-style.ts`, golden cases under `tests/c-import/`, a guide page. `nish proto` follows it. The generator is part of the compiler, so it is written in the seed's constructs only (the rolling freeze, `.claude/selfhost.md`).
 
 **The subset.** proto3 only (`syntax = "proto3";`, or no syntax line), one file, no imports:
 
@@ -276,7 +276,7 @@ Refused, by construct name and line, writing nothing: proto2, `import`, groups, 
 The generated decoders read bytes from a peer, so `docs/security/protobuf.md` gains a "Generated decoders" section: what the generated code adds to the reader (a repeated field's growth, a map's growth, nesting), each bound with its test.
 
 Owns:
-- `src/proto-*.ts`, `src/compile.ts`, `src/cli-style.ts`
+- `src/proto-*.ts`, `src/compile.ts`, `src/cli/cli-style.ts`
 - `tests/proto/**`, `tests/link/net_proto_classes*/**`, `tests/nish/cli.ts`, `tests/run.js` (its new `proto` section only)
 - `docs/wp72-proto-classes.md`, `docs/guide/using-nish/protobuf-classes.md`, `docs/guide/using-nish/cli.md`, `scalar.config.json` (the new guide route; `/reference` routes are generated)
 - `docs/security/protobuf.md`, `docs/security/README.md` (the protobuf row only)

@@ -1,6 +1,6 @@
 ---
 name: WP88 — std/net windows proven, window guards fallible
-overview: std/net builds with no window or net-call slice site. As of main 6140650b it holds 24 slice sites in the range check emitNetCall adds to netRead/netWrite/netWrite2/udpRecvFrom, and 30 window sites (calls into five panicking window guards). A window-fact extension to src/bounds.ts plus std reshapes prove the 24; the five guards answer an error code instead of panicking. The entropy item of #2214 is the separate run entropy-result (#2559), and the follow-through stage waits for it.
+overview: std/net builds with no window or net-call slice site. As of main 6140650b it holds 24 slice sites in the range check emitNetCall adds to netRead/netWrite/netWrite2/udpRecvFrom, and 30 window sites (calls into five panicking window guards). A window-fact extension to src/analysis/bounds.ts plus std reshapes prove the 24; the five guards answer an error code instead of panicking. The entropy item of #2214 is the separate run entropy-result (#2559), and the follow-through stage waits for it.
 priority: 250
 labels: []
 issue: 2214
@@ -8,12 +8,12 @@ stages:
   - id: s1-prover-window
     status: completed
     title: WP88 S1 — a window fact for a guarded local length
-    goal: src/bounds.ts proves a net-call or window-guard window whose length is a local (or parameter) guarded by `len > L - off` (with `off >= 0`, `len >= 0`, `off <= L`) on the same unmodified buffer, offset and length, the way it already proves `end - off`. Any store to buf, off or len, or a call, between the guard and the use drops the fact.
+    goal: src/analysis/bounds.ts proves a net-call or window-guard window whose length is a local (or parameter) guarded by `len > L - off` (with `off >= 0`, `len >= 0`, `off <= L`) on the same unmodified buffer, offset and length, the way it already proves `end - off`. Any store to buf, off or len, or a call, between the guard and the use drops the fact.
     verification: npm run build && node tests/run.js window_ && node tests/run.js bounds && node tests/run.js net_window && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/run.js link && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js
     issue: null
     todos:
       - id: s1-fact
-        content: Teach provesWindow (src/bounds.ts) the guarded-local-length fact, dropped like the array-length facts (store, call, await, path rewrite) — see WP88 S1
+        content: Teach provesWindow (src/analysis/bounds.ts) the guarded-local-length fact, dropped like the array-length facts (store, call, await, path rewrite) — see WP88 S1
         status: completed
       - id: s1-tests
         content: Add a positive tests/cases program (golden .ll, llvm-as, native round trip) whose netRead window with a guarded local len drops its check, and negatives where a store or a call between guard and use keeps it; a tests/run.js check that fails when the guard is removed — see WP88 S1
@@ -177,7 +177,7 @@ The negative `tests/link` cases that pin today's panics become the checks for th
 
 ### S1 — a window fact for a guarded local length
 
-**Owns:** `src/bounds.ts`, `src/window-contract.ts`, `tests/cases/net_window_*/**`, `tests/differential/**`, `tests/run.js`, `tests/std-panics.json`, `tests/self/goldens/checked/**`, `tests/nish-cmp.js`, `tests/link/*/expected.panics`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/LANGUAGE.md`, `docs/wp*.md`, `bench/instructions.json`, `std/net/postgres-async.ts` (only the `pgAsyncRead` guard, if the fact needs its guard reshaped)
+**Owns:** `src/analysis/bounds.ts`, `src/analysis/window-contract.ts`, `tests/cases/net_window_*/**`, `tests/differential/**`, `tests/run.js`, `tests/std-panics.json`, `tests/self/goldens/checked/**`, `tests/nish-cmp.js`, `tests/link/*/expected.panics`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/LANGUAGE.md`, `docs/wp*.md`, `bench/instructions.json`, `std/net/postgres-async.ts` (only the `pgAsyncRead` guard, if the fact needs its guard reshaped)
 
 Record, in `provesWindow`'s facts, a window `(buf, off, len)` when a guard of the shape `off < 0 || len < 0 || off > L || len > L - off` (L being `toI32(buf.length)`, or a local alias the existing facts already tie to it) exits; prove a later window on the same holder, offset and length with it. Drop it on any store to the three, any call or await, and any path rewrite, as the array-length facts are dropped. `src/` may use no construct the seed lacks. The cookbook entry, if one shows a window check, moves with it.
 

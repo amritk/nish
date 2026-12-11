@@ -18,17 +18,17 @@ and is not duplicated here. This file is the map of where to look.
 nish a.ts b.ts [-o out/] [--link exe]                             src/compile.ts
    │
    ▼
-Compilation                                                            src/compilation.ts
+Compilation                                                            src/modules/compilation.ts
    ├─ load (per module, transitively through imports; each file once)
-   │    ├─ Phase A  lex, parse   one Node class, dense ids              src/lexer.ts, parser.ts
-   │    ├─ Phase 0  validate     forbidden-syntax sweep, hard fail      src/validator.ts
-   │    └─ Phase B1 signatures   functions, classes, interfaces, imports src/checker.ts
+   │    ├─ Phase A  lex, parse   one Node class, dense ids              src/syntax/lexer.ts, parser.ts
+   │    ├─ Phase 0  validate     forbidden-syntax sweep, hard fail      src/checker/validator.ts
+   │    └─ Phase B1 signatures   functions, classes, interfaces, imports src/checker/checker.ts
    ├─ check
    │    ├─ Phase B1b bind imports to the exporters' signatures
-   │    └─ Phase B2 bodies       statements/expressions, switch on kind  src/statements.ts, expressions.ts
+   │    └─ Phase B2 bodies       statements/expressions, switch on kind  src/checker/statements.ts, expressions.ts
    ├─ emit
-   │    ├─ Phase C0 attributes   program-wide purity/escape/loop fixpoint src/attributes.ts
-   │    └─ Phase C1 IR text      one module per source file             src/emit.ts
+   │    ├─ Phase C0 attributes   program-wide purity/escape/loop fixpoint src/analysis/attributes.ts
+   │    └─ Phase C1 IR text      one module per source file             src/emit/emit.ts
    └─ interop sidecars           --emit-header / --emit-dts / --emit-napi src/interop-*.ts
    │
    ▼
@@ -38,31 +38,31 @@ Compilation                                                            src/compi
 ## The rules that shape every change
 
 - **The checker records, the emitter reads.** Everything the emitter needs is
-  written into the side tables of `src/program.ts`, arrays indexed by
+  written into the side tables of `src/checker/program.ts`, arrays indexed by
   `Node.id`; the emitter never re-derives a type. `src/emit*.ts` has no
   diagnostics; an unexpected node there is an internal
   error (exit 70).
 - **Dispatch, not `if` chains.** The validator, checker and emitter each
   dispatch through a central `switch` on the node kind. A construct is added as
   an entry in each, mirrored across the layers.
-- **No attribute without a proof.** `src/attributes.ts` may only emit
+- **No attribute without a proof.** `src/analysis/attributes.ts` may only emit
   an LLVM attribute (`readnone`, `willreturn`, `nounwind`, `dereferenceable`,
   `nsw`) that the whole-program fact fixpoint justifies, with the reason
   written next to the code. See "Attribute soundness rules" in
   `docs/ARCHITECTURE.md`.
 - **Layout changes are two-sided.** A struct layout lives in
-  `src/runtime.ts` and `runtime/runtime.c` / `runtime/nish.h`;
+  `src/emit/runtime.ts` and `runtime/runtime.c` / `runtime/nish.h`;
   they change in the same commit and a layout test grows with them.
   `tests/run.js` fails when the runtime symbol table disagrees between them.
 - **A new type kind is checked at every depth.** Before review, put it
   everywhere a value can sit: a field, an array element, an inline array, a
   `Result` arm, a generic argument, a `Map` value, a parallel or task capture.
   At each of those depths, check every place a type is laid out, aligned,
-  zeroed or described. That means the layout in `src/structs.ts` and
-  `src/inline-arrays.ts`, the slot accesses in `src/emit-parallel.ts`,
-  `src/result.ts`, the Node defaults (`fillZero` in `src/emit-ts-records.ts`
+  zeroed or described. That means the layout in `src/checker/structs.ts` and
+  `src/features/inline-arrays.ts`, the slot accesses in `src/emit/emit-parallel.ts`,
+  `src/checker/result.ts`, the Node defaults (`fillZero` in `src/emit-ts/emit-ts-records.ts`
   and `runtime/core/arrays.mjs`), and the bridges: `cType`, `cFieldType` and
-  `tsKeyword` in `src/interop-abi.ts`, and `wasmSkipReason`. #1068's
+  `tsKeyword` in `src/interop/interop-abi.ts`, and `wasmSkipReason`. #1068's
   `nish:simd` vectors failed five times this way, one nesting at a time:
   a heap overflow, unaligned payloads, a header `void *`, a hole under Node.
 - **The runtime has a budget per translation unit.** Every `.text*` section of
@@ -100,11 +100,11 @@ Compilation                                                            src/compi
   in `scripts/build.sh` that pairs units with `runtime.c` (without it every
   `--link` fails on an undefined symbol), `RUNTIME_C` and the `npm pack` check
   in `tests/run.js`, the link line in `tests/nish/run.ts`, the `nish run` cache
-  key in `src/run-cache.ts`, and a `*_TEXT_BUDGET` of its own in
+  key in `src/cli/run-cache.ts`, and a `*_TEXT_BUDGET` of its own in
   `tests/runtime-budgets.js`. `package.json`'s `files` already ships all of `runtime/`. A
   plan whose stage may split the runtime must give that stage
   `scripts/build.sh` (WP34 N3, #312, needed it and had not been given it).
-- **The name lives in one file.** `src/branding.ts` is the only source file
+- **The name lives in one file.** `src/base/branding.ts` is the only source file
   that spells the project's name. Every string the
   compiler prints builds it from `LANGUAGE` / `CLI` there; prose is exempt, and
   the `nish_` prefix on the runtime's C symbols is ABI rather than branding:

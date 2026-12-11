@@ -1,5 +1,5 @@
 // A method that forwards into a caller contract, called with sizes known only
-// at run time, in the shape of `src/break-director.ts`'s `fb.resize(w, h)`
+// at run time, in the shape of `src/break/break-director.ts`'s `fb.resize(w, h)`
 // (docs/LANGUAGE.md, "Panic sites"). `pixelsArea` panics on a negative side
 // and on a product past 2^31 - 1; `Frame.resize` starts with a call into it
 // with its own parameters, so it holds those comparisons. `fit` tests each

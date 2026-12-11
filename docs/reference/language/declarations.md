@@ -556,7 +556,7 @@ export const step = (): void => {
   `load` as the wasm loader has them (they take the module's exports where the
   wasm loader takes its bytes), and each storage as a view of the buffer; the
   module's `new` is written as that
-  view (`src/emit-ts-storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
+  view (`src/emit-ts/emit-ts-storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
   storage is the typed array its element reads as (`Int32Array`,
   `Float32Array`, …; a `boolean` one is a byte array behind a proxy that reads
   `!== 0`). A record storage is an array of objects whose fields are getters
@@ -997,7 +997,7 @@ and their `.ll` goldens are byte-identical files.
     declared, where an imported class can be resolved provisionally and bound
     later. Every module of the program therefore declares its names and binds
     its imported enums before any module collects a signature (`load` in
-    `src/compilation.ts`).
+    `src/modules/compilation.ts`).
 - **`const enum` and `declare enum` are refused.** `const enum` asks for the
   inlining every member already gets —
   `` `const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing ``
@@ -1199,7 +1199,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   is that executable's, not an object for another link; build with `-o` alone,
   or with a sidecar, to hand a host the program. `main` is the one exception:
   the runtime calls it, and it is never assumed anything about. The rule is
-  `hostVisible` in `src/visibility.ts`, and `docs/ARCHITECTURE.md` (the
+  `hostVisible` in `src/modules/visibility.ts`, and `docs/ARCHITECTURE.md` (the
   call-site ranges row of the attribute soundness rules) is why it is sound.
 - **An exported function is not named after a C library function.** A module of
   the program's own package has no symbol prefix, so an exported function's
@@ -1229,7 +1229,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   function there too. The names are reserved on every target, whichever target
   each one binds on: a name only wasi-libc defines (`strdup`, `unlink`) is
   refused in a native build as well, and no flag lifts the rule. The names and
-  where each comes from are in `src/c-symbols.ts`: the symbols the runtime
+  where each comes from are in `src/modules/c-symbols.ts`: the symbols the runtime
   leaves undefined on every platform it builds for, the libm calls behind every
   `Math` builtin and `%` on a float in `double` and in `float`, with the ones
   LLVM rewrites them into, the `memcpy` family, the rest of the C allocator,
@@ -4914,7 +4914,7 @@ export const main = (): i32 => {
   takes no memory; a `reuse` that is still lent, or not this region's, panics.
   Windows belong to the thread that lent them, as the region does.
 - **Why an intrinsic, not FFI.** `lend` and `giveBack` are the module's two
-  compiler-known functions (`src/shm-window.ts`), whose bodies the compiler
+  compiler-known functions (`src/features/shm-window.ts`), whose bodies the compiler
   writes as a call of `nishshm_lend` / `nishshm_give_back`: a foreign function
   may take a `u8[]` but answers no array, and a window must be one the program
   indexes. Known by its package and path, as `nish:region` is, the call is
@@ -5031,7 +5031,7 @@ export const main = (): i32 => {
   `std/text.ts` writes `indexOfAny` as its checks and its clamp followed by
   one call to a private walker, a loop over `charCodeAt`, which is what runs
   under Node. The compiler recognises that call by module and name
-  (`src/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
+  (`src/analysis/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
   place; everything around it is emitted as written, so the kernel is only
   ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
   of the test: a root-package file that happens to sit at `std/text.ts` is an
@@ -5131,7 +5131,7 @@ export const main = (): i32 => {
   and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
   one array copy as if every byte were read before any was written, as
   `copyWithin` does. The range test is a caller contract
-  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  (`src/analysis/caller-contract.ts`). Under `--deny-panics`, a call with a constant
   `count` whose caller first tests that `at` and `from` are not negative and
   that both windows fit is proven and compiles
   (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
@@ -5148,7 +5148,7 @@ export const main = (): i32 => {
 - **The walkers are the meaning.** Each public function clamps or checks its
   range, then makes one call to a private walker, a plain loop over the bytes,
   which is what runs under Node. Natively the compiler recognises that call by
-  module and name (`src/kernels.ts`), as it does `indexOfAny`'s, and emits the
+  module and name (`src/analysis/kernels.ts`), as it does `indexOfAny`'s, and emits the
   runtime's `nish_bytes_skip_blank`, `nish_bytes_skip_digits` or
   `nish_bytes_skip_json_text` or `nish_bytes_skip_json_plain` (`runtime/runtime-bytes.c`) in its place, or one
   `llvm.memmove` for the copy. The kernels pick a scalar, a 16-byte (SSE2,
@@ -5661,7 +5661,7 @@ declare function free(block: CPtr): void;
 - **It gets no pointer attributes.** `dereferenceable`, `align`, `nonnull`,
   `nocapture` and `readonly` are each a claim about memory this compiler laid
   out, and it laid out none of this; `isPointerParam` in
-  `src/attributes.ts` is an allow-list so that a `CPtr` falls out of it
+  `src/analysis/attributes.ts` is an allow-list so that a `CPtr` falls out of it
   by construction rather than by a case somebody remembered to write.
 
 ### `readCString`: a string out of a buffer C owns

@@ -4,7 +4,7 @@
  * (docs/wp46-long-running-memory.md, section 2.1, "Runtime and ABI").
  *
  * A translation unit of its own, paired with runtime.c in scripts/build.sh's
- * `halves` and src/run-cache.ts's `runtimeUnits()` like the others, so it has
+ * `halves` and src/cli/run-cache.ts's `runtimeUnits()` like the others, so it has
  * its own measured `.text*` ceiling in tests/runtime-budgets.js and a program
  * that never makes a region links none of it. The wasm profile has no malloc
  * to give a region its chunks, so `scripts/build.sh --profile wasm` refuses IR

@@ -404,7 +404,7 @@ const x509DerRead = (der: u8[], at: i32, limit: i32): X509DerElement | null => {
 /**
  * `a + b` when neither is negative and the sum is at most `limit`, else `-1`:
  * an offset past a length the parser has checked. It is summed as differences
- * of ordered values that are not negative, which src/bounds.ts proves where it
+ * of ordered values that are not negative, which src/analysis/bounds.ts proves where it
  * cannot carry `b <= limit - a` into `a + b`; past the first two checks, the
  * others are always false and only state that order for the proof.
  */
@@ -696,7 +696,7 @@ const x509DerTime = (der: u8[], e: X509DerElement): i64 => {
     year = x509DerDigits(der, e, 0, 2)
     if (year >= 0) {
       // The mask keeps what two digits hold (at most 99) and lets
-      // src/bounds.ts prove the sum.
+      // src/analysis/bounds.ts prove the sum.
       if (year >= 50) {
         year = (year & 127) + 1900
       } else {
@@ -731,7 +731,7 @@ const x509DerTime = (der: u8[], e: X509DerElement): i64 => {
   // itself. 1969 * 365 + 492 - 19 + 4 is the same count for 1970.
   const y: i32 = year - 1
   const years: i32 = 365 * y + y / 4 - y / 100 + y / 400 - 719162
-  // At most 365 days, which the mask keeps: it lets src/bounds.ts prove the
+  // At most 365 days, which the mask keeps: it lets src/analysis/bounds.ts prove the
   // sum, as `years` is bounded by the year's checks above.
   let yday: i32 = day - 1
   for (let m: i32 = 1; m < month; m++) {
@@ -1206,7 +1206,7 @@ const x509DerTimeAt = (seconds: i64): u8[] => {
       break
     }
     // Not negative (the loop's test) less the year's length, which the mask
-    // keeps: src/bounds.ts proves the difference.
+    // keeps: src/analysis/bounds.ts proves the difference.
     days = days - (length & 511)
     year++
   }
@@ -1217,7 +1217,7 @@ const x509DerTimeAt = (seconds: i64): u8[] => {
       break
     }
     // Not negative (the loop's test) less the month's length, which the mask
-    // keeps: src/bounds.ts proves the difference.
+    // keeps: src/analysis/bounds.ts proves the difference.
     days = days - (length & 31)
     month++
   }
@@ -1226,7 +1226,7 @@ const x509DerTimeAt = (seconds: i64): u8[] => {
   x509PushDigits(text, year, !utc)
   x509PushDigits(text, month, false)
   // `days` is below its month's length for any time up to 9999-12-31, which the
-  // mask keeps: it lets src/bounds.ts prove the sum.
+  // mask keeps: it lets src/analysis/bounds.ts prove the sum.
   x509PushDigits(text, (days & 31) + 1, false)
   x509PushDigits(text, rest / 3600, false)
   x509PushDigits(text, (rest / 60) % 60, false)

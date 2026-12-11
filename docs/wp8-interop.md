@@ -30,7 +30,7 @@ no hidden context and no name mangling. `runtime/nish.h` is the runtime half
 of the ABI. It declares `nish_str`, `nish_array`, `struct nish_arena`, every
 runtime prototype and `NISH_SYMBOL`, and is C11- and C++-clean under
 `-Wall -Wextra -Werror -pedantic`. `tests/run.js` fails if it and
-`src/runtime.ts` drift apart.
+`src/emit/runtime.ts` drift apart.
 
 | Nish | C | N-API (JS) | wasm, through the generated loader |
 | --- | --- | --- | --- |

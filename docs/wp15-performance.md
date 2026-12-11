@@ -70,7 +70,7 @@ tables.
 
 The compiler should prove an access safe at build time and emit no check.
 The runtime panic is only the floor, used when nothing proves the access. The
-proof is `src/bounds.ts`, and `docs/LANGUAGE.md` ("Element access") states its
+proof is `src/analysis/bounds.ts`, and `docs/LANGUAGE.md` ("Element access") states its
 rules normatively.
 
 **The measurement protocol** used throughout this section, and cited by later
@@ -165,7 +165,7 @@ the node group measured 155,411,436 against the records' 148,644,840: its
 record's field access does not. So the equal-length fact stays
 unbuilt, and the layout is the rewrite `NL9007` points to.
 
-**Call-site ranges** (`src/ranges.ts`, #222) carry facts across a call, and they
+**Call-site ranges** (`src/analysis/ranges.ts`, #222) carry facts across a call, and they
 feed the same walk.
 
 - **A summary of what each callee may store.** A call with a summary resizes no
@@ -174,7 +174,7 @@ feed the same walk.
 - **Entry facts.** These are a floor and a `maxIndex` per integer parameter,
   plus length facts about parameter-rooted paths. A function gets them only
   when every call site proves them, and only when every caller is visible.
-  `hostVisible` in `src/visibility.ts` decides visibility from the build: an
+  `hostVisible` in `src/modules/visibility.ts` decides visibility from the build: an
   export takes entry facts only in a closed `--link` build with no sidecar and
   no `declare function`.
 - **Recursion.** The entries form a fixpoint that only weakens, so it ends.
@@ -200,7 +200,7 @@ check them again.
   function that is not exported and not `hidden` (`FunctionSig.hidden`). The
   other is a method written `private`. The parser keeps no `private` flag, so
   it is read from the words before the name, comments skipped
-  (`isPrivateMethod` in `src/ranges.ts`). A `public` method with `private` only in a
+  (`isPrivateMethod` in `src/analysis/ranges.ts`). A `public` method with `private` only in a
   comment does not qualify (`tests/cases/arr_bounds_exit_fact_refs`).
   The callee must also meet every one of these conditions:
   - It is declared in the caller's own source file, and it has a caller.
@@ -208,7 +208,7 @@ check them again.
     a lifted arrow or `async`. A generator is refused before this (NL1044).
   - It takes no compile-time parameter.
   - Its body holds no arrow, nested function or class, which could outlive
-    the call (`plainBody` in `src/bounds.ts`). It holds no `try` either, which
+    the call (`plainBody` in `src/analysis/bounds.ts`). It holds no `try` either, which
     the language refuses (NL1033). It holds no `orReturn()`, a return that no
     `return` statement shows: a body with one gathers no exits at all.
   - The call names the callee. A call through a function reference, a
@@ -261,7 +261,7 @@ check them again.
   the local or the field drops them, as does an assignment the prover cannot
   see through or an opaque call, as it would any fact.
 - **Settling.** Exit facts are computed in the call-site ranges fixpoint
-  (`src/ranges.ts`), from the same walk that settles a body's entry facts. A
+  (`src/analysis/ranges.ts`), from the same walk that settles a body's entry facts. A
   change marks the callee's callers stale, as a return summary's change does.
   After 16 moves the callee's exits are given up; no test case reaches that
   bound. If the fixpoint does not
@@ -271,7 +271,7 @@ check them again.
   exported function has at a call is not the body the caller was checked
   against:
   - A module twin may keep a different body behind one public signature
-    (`src/module-twins.ts` compares the signature and lets the body differ).
+    (`src/modules/module-twins.ts` compares the signature and lets the body differ).
   - A sidecar or a C host links against the declaration alone.
   - A package can be rebuilt without the module that calls it.
 
@@ -326,7 +326,7 @@ not a migration:
 - One `FunctionSig` is held in `program.functions`, `methodSigs` and `ctor` at
   once and written through whichever is to hand.
 - 54 identity comparisons in 10 modules ask whether an element of a `Local[]`
-  or `Node[]` *is* a given object. Twenty of them are in `src/bounds.ts`. Nine of
+  or `Node[]` *is* a given object. Twenty of them are in `src/analysis/bounds.ts`. Nine of
   those are the `!==` guards in `forget`, and with value slots those guards would
   never match. No fact would ever be retracted, so the compiler would drop needed
   checks: a miscompile, not a slow program (`perf_bounds_loop` catches it).
@@ -334,7 +334,7 @@ not a migration:
 
 A program that wants the layout declares the element type as an `interface`,
 and `C | null` gives back a pointer array. `inlineElementStruct` in
-`src/program.ts` is where the decision lives.
+`src/checker/program.ts` is where the decision lives.
 
 ---
 
@@ -346,7 +346,7 @@ store could clobber `len` and `data`. LICM therefore reloaded the header on
 every iteration, and the vectoriser gave up. The header and the elements are now
 **separate alias domains**. The proof is about bytes: every header and every
 element buffer the compiler produces occupies its own byte range, and the
-argument sits beside the code in `src/emit-arrays.ts`. Strings are left out
+argument sits beside the code in `src/emit/emit-arrays.ts`. Strings are left out
 because a string is one block, and struct fields are left out until a
 measurement asks for them.
 
@@ -375,7 +375,7 @@ The comparison is between two shapes, using §2's protocol with 8192 doubles and
 - **Parameter shape:** `scale(dst: f64[], src: f64[])` loops
   `while (i < src.length) { dst[i] = src[i] * 2.0; ... }`.
 - **Field shape:** the same loop over `h.xs`, where `h` is a `Holder` class. This
-  is how `src/` is written. `knownAtMost` in `src/bounds.ts` is this shape
+  is how `src/` is written. `knownAtMost` in `src/analysis/bounds.ts` is this shape
   verbatim.
 
 | build | parameter | field |
@@ -434,7 +434,7 @@ GVN dropping `!alias.scope` named no program and was withdrawn.
   `resizesArray`, which is computed after it runs, and because a callee that
   stores `h.xs = shorter` resizes nothing and still rebinds the path. The
   checker still does not read it: a user callee now answers with its own
-  summary of what it stores (`callSummary` in `src/bounds.ts`), and a foreign
+  summary of what it stores (`callSummary` in `src/analysis/bounds.ts`), and a foreign
   callee, which has none, drops every path. No path is built through a
   nullable link. Each of these rules has a must-panic program in
   `tests/cases/arr_path_*`.
@@ -443,7 +443,7 @@ On `bench/hoist-field.ts` (clang 18, loop alignment pinned, `taskset -c 0`), the
 field scan went from **577 ms to 242 ms (2.38x)**, level with the parameter and
 hand-hoisted shapes at 243 ms. That closes the gap §2c measured as 2.48x on
 another box. `tests/cases/arr_header_hoist` pins `@fieldScale`'s loop as
-`@constScale`'s, register for register. In `src/bounds.ts` under `opt -O2`,
+`@constScale`'s, register for register. In `src/analysis/bounds.ts` under `opt -O2`,
 bounds-check exits inside loops fell from 110 to 87.
 
 One gap found during that work, the hoist missing a whole-record element store
@@ -457,7 +457,7 @@ one rule.
 | Flag | Default | What it buys | Status now |
 | --- | --- | --- | --- |
 | `--strict-exports` | **on** | Non-exported functions get `internal` linkage: inlining, specialisation and dead-stripping, for speed *and* size. | Unchanged. `--no-strict-exports` restores the C-ABI symbols. |
-| `--nsw` | was **on** | Signed overflow was undefined, so LLVM could widen and strength-reduce induction variables. | **Superseded by #426.** Signed overflow is a checked panic by default, with `nsw` written only where `src/bounds.ts` proves the operation fits. `--nsw` is refused (exit 2). A wrap is asked for per site with `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe`, or with the deprecated `--wrapping` (NL9015). |
+| `--nsw` | was **on** | Signed overflow was undefined, so LLVM could widen and strength-reduce induction variables. | **Superseded by #426.** Signed overflow is a checked panic by default, with `nsw` written only where `src/analysis/bounds.ts` proves the operation fits. `--nsw` is refused (exit 2). A wrap is asked for per site with `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe`, or with the deprecated `--wrapping` (NL9015). |
 
 The `nsw` flip was the largest semantic change in this note, and it was made in
 the open. The docs were re-pointed, and every differential and golden case that
@@ -518,7 +518,7 @@ unwinding tables, so every function stays `nounwind`. Generics
 ([wp18-generics.md](wp18-generics.md)) are monomorphised as this section
 required: no boxing, no dictionaries and no runtime type information. WP18 §6.1
 explains why `Result` and `Array` stayed built-in rather than becoming library
-code, and why `src/map.ts`'s `StringMap` was not retired.
+code, and why `src/base/map.ts`'s `StringMap` was not retired.
 
 ---
 

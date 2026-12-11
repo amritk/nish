@@ -555,7 +555,7 @@ static void pool_task_finish(void *p) {
   pool_finished[pool_finish_count++] = t->index;
 }
 
-/* Channels, spelled as the compiler spells them (src/emit-parallel.ts): a
+/* Channels, spelled as the compiler spells them (src/emit/emit-parallel.ts): a
    sender is counted at its spawn and uncounted when it returns, the scope's
    own 1 is taken away just before the join, and the receiver drains until
    the channel closes. Every sender is spawned before its receiver (wp29 C6),

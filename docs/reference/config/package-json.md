@@ -42,7 +42,7 @@ Only the root package's manifest is read for this field. A dependency's `nish` f
 {
   "nish": {
     "noPanic": [
-      "src/parser.ts"
+      "src/syntax/parser.ts"
     ],
     "capabilities": {
       "deny": [
@@ -214,8 +214,8 @@ An entry that names no module of the program is [NL3031](../diagnostics/nl3xxx.m
 {
   "nish": {
     "noPanic": [
-      "src/parser.ts",
-      "src/lexer.ts"
+      "src/syntax/parser.ts",
+      "src/syntax/lexer.ts"
     ]
   }
 }

@@ -491,7 +491,7 @@ const asks = (args, cwd, env = person(false)) => spawnSync(nish, args, { cwd, en
   check("the shell's nish --help is the compiler's", shell?.answer("nish --help") === wanted && help.status === 0,
     `${help.status}: ${help.stdout.slice(0, 80)}`)
   // The game's intro breaks the help apart as the terminal game's does: the
-  // same text, in its colours (src/break.ts passes helpText(new Style(true, true), "")).
+  // same text, in its colours (src/break/break.ts passes helpText(new Style(true, true), "")).
   const helpTs = fs.readFileSync(path.join(root, "examples", "break-web", "help.ts"), "utf8")
   const gameHelp = JSON.parse(/export const BREAK_HELP: string =\n  ("(?:[^"\\]|\\.)*")\n/.exec(helpTs)?.[1] ?? "null")
   const coloured = asks(["--help"], undefined, person(true))
@@ -1113,7 +1113,7 @@ const standIn = JSON.parse(
   const wanted = Object.fromEntries([...reference.matchAll(/^([\w ]+): scene \d+, (\d+x\d+), hash (\d+)$/gm)].map((m) => [m[1], `${m[2]} ${m[3]}`]))
   const saves = []
   let quits = 0
-  // BreakSettings' defaults (src/break-menu.ts) but resolution 1, 270 lines, as break_core_wasm sets.
+  // BreakSettings' defaults (src/break/break-menu.ts) but resolution 1, 270 lines, as break_core_wasm sets.
   const settings = [0, 1, -1, 1, 1, 0, 0]
   const game = await linkLoader(loader, settings, (w) => saves.push(w), () => quits++, standIn).load(
     fs.readFileSync(path.join(built, "game.wasm"))
@@ -1251,7 +1251,7 @@ const standIn = JSON.parse(
     idle(30)
     return { game, link, step, idle, key, tap, menu, aim, frame: () => hashFrame(game) }
   }
-  // Start level is the title's second line, Settings its fourth (src/break-menu.ts's ITEM_*).
+  // Start level is the title's second line, Settings its fourth (src/break/break-menu.ts's ITEM_*).
   const line = (i) => 82 + 13 * i + 3.5
 
   const byKey = await fresh()
@@ -1478,7 +1478,7 @@ const standIn = JSON.parse(
   }
   const ok = verify()
   check("--check passes on the committed build", ok.status === 0 && /is up to date/.test(ok.stdout), ok.stderr)
-  edited((m) => (m.inputs["src/break-director.ts"] = "0".repeat(64)))
+  edited((m) => (m.inputs["src/break/break-director.ts"] = "0".repeat(64)))
   const stale = verify()
   check("--check names an input changed since the build", stale.status === 1 && /stale[\s\S]*src\/break-director\.ts/.test(stale.stderr),
     stale.stderr)

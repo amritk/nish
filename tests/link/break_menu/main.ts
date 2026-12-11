@@ -1,4 +1,4 @@
-// The title card of the brick breaker (`src/break-menu.ts`), driven a step at a
+// The title card of the brick breaker (`src/break/break-menu.ts`), driven a step at a
 // time with scripted input: the title's navigation and level choice, How to
 // play, every Settings row both ways and the one MENU_APPLY that leaving
 // answers, the outro's length, its skip and the wipe that closes it, the
@@ -48,14 +48,14 @@ import {
   rowHint,
   rowValue,
   stepBreakMenu,
-} from "../../../src/break-menu"
+} from "../../../src/break/break-menu"
 import {
   STEPS_PER_SECOND,
   View,
   pixelX,
   pixelY,
   viewFor,
-} from "../../../src/break-gfx"
+} from "../../../src/break/break-gfx"
 import {
   rasterTextWidth,
 } from "../../../std/raster"

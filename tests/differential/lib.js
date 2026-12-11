@@ -82,7 +82,7 @@ const program = (name, entry, argsFile, kind) => ({
 
 /**
  * Every `tests/cases/*.ts` with an exported `main` in either spelling (WP22), or named
- * `script_*` and written as top-level code (`src/script.ts`), and no `.err`, and
+ * `script_*` and written as top-level code (`src/syntax/script.ts`), and no `.err`, and
  * every corpus program: `tests/differential/corpus/<name>.ts` (+ `<name>.args`)
  * or `tests/differential/corpus/<name>/main.ts` (+ `args`) for multi-module ones.
  */

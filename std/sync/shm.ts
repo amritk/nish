@@ -92,7 +92,7 @@ declare function nishshm_wait_i32(h: i32, at: i32, expected: i32, timeoutMs: i32
 declare function nishshm_wake(h: i32, at: i32, count: i32): i32
 declare function strerror(errnum: i32): string | null
 
-// The window intrinsics (`src/shm-window.ts`): each body is a call of itself,
+// The window intrinsics (`src/features/shm-window.ts`): each body is a call of itself,
 // which the compiler replaces with `nishshm_lend` or `nishshm_give_back`. They
 // are not `declare function`s because C would be handed `data` and not the
 // `nish_array` header, and could not answer a `u8[]`.

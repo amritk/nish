@@ -93,7 +93,7 @@ stages:
     issue: 1950
     todos:
       - id: s5-analysis
-        content: Add the confined-graph analysis and the split callee summary in src/escape.ts — see WP56 S5
+        content: Add the confined-graph analysis and the split callee summary in src/analysis/escape.ts — see WP56 S5
         status: pending
       - id: s5-tests
         content: Add mem_using_arena_graph and one negative per route a graph member can leave by — see WP56 S5
@@ -118,11 +118,11 @@ Likely files: `tests/cases/`, `tests/link/`, `docs/guide/`, `docs/cookbook/`.
 
 ## WP56 S2 — builder() from nish:string
 Spec: [§4](../../docs/wp56-flat-memory-generators.md#4-the-api), [§5](../../docs/wp56-flat-memory-generators.md#5-the-runtime), [§6](../../docs/wp56-flat-memory-generators.md#6-the-checker). The largest stage; if it grows past one PR, split runtime and checker from the docs. A new construct, so the construct checklist applies and the builder's runtime ships with its `docs/security/` rows. nish-cmp must report no difference, because no existing program makes a builder.
-Likely files: `runtime/`, `src/escape.ts`, `std/`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`.
+Likely files: `runtime/`, `src/analysis/escape.ts`, `std/`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`.
 
 ## WP56 S3 — files from a builder, writeFileSync of a builder and a write handle that flushes
 Spec: [§4](../../docs/wp56-flat-memory-generators.md#4-the-api). Overloads, `fileCreate`, `fileWrite`, `fileWriteBytes`, capability rows, the guide's flush section and `flush.ts` in the bench.
-Likely files: `std/`, `src/capabilities.ts`, `tests/link/`.
+Likely files: `std/`, `src/analysis/capabilities.ts`, `tests/link/`.
 
 ## WP56 S4 — the diagnostics name the builder, and the flat-memory gate runs in CI
 Spec: [§8](../../docs/wp56-flat-memory-generators.md#8-the-proof). NL9002, NL9016 and NL9018 hints, `docs/AI.md`, and `gen_flat_memory` (G3).
@@ -130,4 +130,4 @@ Likely files: `src/`, `tests/wordings/`, `docs/AI.md`.
 
 ## WP56 S5 — an object graph made inside a using arena block belongs to the block
 Spec: [§6](../../docs/wp56-flat-memory-generators.md#6-the-checker), decision D7. The deferred extension to parallel bodies and `scope()` tasks stays out and gets its own note.
-Likely files: `src/escape.ts`, `docs/LANGUAGE.md`, `docs/guide/`.
+Likely files: `src/analysis/escape.ts`, `docs/LANGUAGE.md`, `docs/guide/`.

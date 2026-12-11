@@ -14,7 +14,7 @@
 # spells it. Both read it from .github/seed-targets.json, because a contract
 # each side writes down separately is two strings that agree until one is
 # edited. That file carries all four of WP19 G5's platforms, the canonical
-# target triple each one is (src/target.ts), the runner label that
+# target triple each one is (src/emit/target.ts), the runner label that
 # provides it, and the version from which a release attaches it; tests/run.js
 # checks all four of those against the compiler's own table, against the labels
 # this file can ask for, and against this file's own text.
@@ -389,7 +389,7 @@ jobs:
       # fiat-crypto's and libsecp256k1's beside p256.ts): a copy that ships
       # takes its notice with it. The modules are not spelled here: each gate
       # takes them from `node scripts/std-module-paths.mjs`, which reads
-      # src/std-modules.ts's `stdModuleNames` in this checkout -- the commit
+      # src/modules/std-modules.ts's `stdModuleNames` in this checkout -- the commit
       # being released -- so a new module never edits this file. tests/run.js
       # holds that literal to every module in std/, nested or not, and each
       # gate to calling the script; the assignment fails the step under

@@ -3,9 +3,9 @@
  * an arrow, which is how the language declares a function
  * (`docs/wp22-arrow-functions.md` §1).
  *
- *   node scripts/arrowify.mjs src/lexer.ts ...     rewrite in place
- *   node scripts/arrowify.mjs --stdout src/map.ts  print the rewrite, change nothing
- *   node scripts/arrowify.mjs --check src/*.ts     report what is left, exit 1 if any
+ *   node scripts/arrowify.mjs src/syntax/lexer.ts ...     rewrite in place
+ *   node scripts/arrowify.mjs --stdout src/base/map.ts  print the rewrite, change nothing
+ *   node scripts/arrowify.mjs --check $(git ls-files 'src/*.ts')  report what is left, exit 1 if any
  *   node scripts/arrowify.mjs --concise tests/cases/fn_arrow.ts
  *
  * The rewrite is **textual, driven by the parse tree**. `typescript` locates

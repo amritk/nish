@@ -1,4 +1,4 @@
-// The drawing kit behind the brick breaker (`src/break-gfx.ts`), pinned pixel by
+// The drawing kit behind the brick breaker (`src/break/break-gfx.ts`), pinned pixel by
 // pixel: the view that maps the 320×180 world onto a framebuffer, every shape,
 // the font, the colour and easing arithmetic, and the two pools. The negatives
 // are the framebuffers too small to draw in and a pool spawned past its
@@ -41,7 +41,7 @@ import {
   pixelY,
   stepParticles,
   viewFor,
-} from "../../../src/break-gfx"
+} from "../../../src/break/break-gfx"
 import {
   RASTER_GLYPH_ADVANCE,
   RASTER_GLYPH_H,

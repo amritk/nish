@@ -49,7 +49,7 @@ page cannot fetch a module at the moment the compiler asks for it.
 `modules.mjs` walks the imports first, with a `read` that may be a `fetch`,
 and the worker gets a filesystem that already holds everything:
 
-- `./x` and `./x.js` are a module beside the importer, as in `src/paths.ts`.
+- `./x` and `./x.js` are a module beside the importer, as in `src/base/paths.ts`.
 - `nish/x` is `std/x.ts` at the filesystem's root, plus its wasm twin
   `std/x.wasm32.ts`. Most modules have no twin, so a page sees a 404 for each
   one it asks about; that is the answer "no such file", not a failure.
@@ -98,12 +98,12 @@ integration would read ([../AGENTS.md](../AGENTS.md)).
   which WASI answers with `-1`; the compiler reports that as a toolchain
   failure and exits 3, the same as a machine with no `bash`.
 - **No `--target host`.** `process.platform` and `process.arch` are `unknown`
-  under WASI, so the compiler refuses to guess a triple (`src/target.ts`).
+  under WASI, so the compiler refuses to guess a triple (`src/emit/target.ts`).
   Name a triple instead: `--target wasm32-wasi`. With no `--target` at all
   the IR is the same as the native compiler's except where it depends on the
   machine the compiler runs on: on an x86-64 host `Math.floor` and kin call
   the runtime's SSE4.1 dispatch (`dispatchesRounding` in
-  `src/emit-builtins.ts`), and under WASI they keep the LLVM intrinsic. Name
+  `src/emit/emit-builtins.ts`), and under WASI they keep the LLVM intrinsic. Name
   the target and the two agree byte for byte.
 - **One instance per compile.** The arena only grows and `proc_exit` ends the
   instance that ran it, so each request is instantiated fresh. The module is

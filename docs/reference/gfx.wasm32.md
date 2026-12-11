@@ -2,7 +2,7 @@
 
 # nish/gfx.wasm32
 
-`nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/module-twins.ts`). The page runs the loop, not the module: `runApp` stores the settings in `GFX_APP` and returns, and `nish/page/gfx` (`runtime/page-gfx.mjs`) reads them once the game's `start` export returns, then calls the `step`, `update` and `draw` exports by name each frame on the clock of `nish/gfx/clock`, and draws what `draw` left in `nish/gfx/sprite`'s and `nish/gfx/framebuffer`'s storage with the page's WebGPU. No function reference crosses to the page, which is why the hooks must be exported. `runFrame` and `appScheduler` are here too, so a test steps the same frame on either target.
+`nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/modules/module-twins.ts`). The page runs the loop, not the module: `runApp` stores the settings in `GFX_APP` and returns, and `nish/page/gfx` (`runtime/page-gfx.mjs`) reads them once the game's `start` export returns, then calls the `step`, `update` and `draw` exports by name each frame on the clock of `nish/gfx/clock`, and draws what `draw` left in `nish/gfx/sprite`'s and `nish/gfx/framebuffer`'s storage with the page's WebGPU. No function reference crosses to the page, which is why the hooks must be exported. `runFrame` and `appScheduler` are here too, so a test steps the same frame on either target.
 
 ```ts
 import {

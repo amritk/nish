@@ -64,7 +64,7 @@
  * address (§5.2). SipHash's reference is CC0; MurmurHash3 is public domain.
  *
  * The body is never emitted. Every call is lowered in place, per key type, by
- * `src/emit-map.ts`; the constant is what the checker and the whole-program
+ * `src/emit/emit-map.ts`; the constant is what the checker and the whole-program
  * facts see, and the facts of the function that calls it are what decide its
  * attributes, because every call is inside a probe that reads the table.
  */
@@ -360,7 +360,7 @@ export class Map<K, V> {
    * `absentAt`.
    *
    * @internal Called by name by the code the compiler writes for a `Map`,
-   *   src/emit-map.ts.
+   *   src/emit/emit-map.ts.
    */
   probe(key: K): i64 {
     return probeTable(this.slots, this.mask, this.entryHashes, this.entryKeys, key)
@@ -436,18 +436,18 @@ export class Map<K, V> {
    * that leaves the loop. Two stores a loop, and none per entry.
    *
    * @internal Called by name by the code the compiler writes for a `Map`,
-   *   src/emit-map.ts.
+   *   src/emit/emit-map.ts.
    */
   walkOpen(): void {
     this.walks = this.walks + 1 // a `u32`: no program nests 2^32 walks
   }
 
-  /** @internal Called by name by the code the compiler writes for a `Map`, src/emit-map.ts. */
+  /** @internal Called by name by the code the compiler writes for a `Map`, src/emit/emit-map.ts. */
   walkNext(from: i32): i32 {
     return nextLive(this.entryHashes, from)
   }
 
-  /** @internal Called by name by the code the compiler writes for a `Map`, src/emit-map.ts. */
+  /** @internal Called by name by the code the compiler writes for a `Map`, src/emit/emit-map.ts. */
   walkClose(): void {
     this.walks = this.walks - 1
   }
@@ -456,7 +456,7 @@ export class Map<K, V> {
    * The key of entry `index`, which `walkNext` answered.
    *
    * @internal Called by name by the code the compiler writes for a `Map`,
-   *   src/emit-map.ts.
+   *   src/emit/emit-map.ts.
    */
   keyAt(index: i32, none: K): K {
     if (index >= 0 && index < toI32(this.entryKeys.length)) {
@@ -469,7 +469,7 @@ export class Map<K, V> {
    * The value of the entry a probe found, or a walk reached.
    *
    * @internal Called by name by the code the compiler writes for a `Map`,
-   *   src/emit-map.ts.
+   *   src/emit/emit-map.ts.
    */
   valueAt(index: i32, none: V): V {
     if (index >= 0 && index < toI32(this.entryValues.length)) {
@@ -482,7 +482,7 @@ export class Map<K, V> {
    * Overwrite the value of the entry a probe found; it keeps its place.
    *
    * @internal Called by name by the code the compiler writes for a `Map`,
-   *   src/emit-map.ts.
+   *   src/emit/emit-map.ts.
    */
   setValueAt(index: i32, value: V): void {
     if (index >= 0 && index < toI32(this.entryValues.length)) {
@@ -495,7 +495,7 @@ export class Map<K, V> {
    * reusing its hash.
    *
    * @internal Called by name by the code the compiler writes for a `Map`,
-   *   src/emit-map.ts.
+   *   src/emit/emit-map.ts.
    */
   insertAt(absent: i64, key: K, value: V): void {
     const packed = -1 - absent
@@ -568,7 +568,7 @@ export class Map<K, V> {
    * two an array holds; filling one that size runs out of memory first.
    *
    * @internal Called by name by the code the compiler writes for `reserve` from
-   *   `nish/map`, src/emit-map.ts.
+   *   `nish/map`, src/emit/emit-map.ts.
    */
   reserveSlots(n: number): void {
     const want = toF64(n)
@@ -639,7 +639,7 @@ export class Set<T> {
     this.entryHashes = []
   }
 
-  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit-map.ts. */
+  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit/emit-map.ts. */
   probe(key: T): i64 {
     return probeTable(this.slots, this.mask, this.entryHashes, this.entryKeys, key)
   }
@@ -703,23 +703,23 @@ export class Set<T> {
    * this one.
    *
    * @internal Called by name by the code the compiler writes for a `Set`,
-   *   src/emit-map.ts.
+   *   src/emit/emit-map.ts.
    */
   walkOpen(): void {
     this.walks = this.walks + 1 // a `u32`: no program nests 2^32 walks
   }
 
-  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit-map.ts. */
+  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit/emit-map.ts. */
   walkNext(from: i32): i32 {
     return nextLive(this.entryHashes, from)
   }
 
-  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit-map.ts. */
+  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit/emit-map.ts. */
   walkClose(): void {
     this.walks = this.walks - 1
   }
 
-  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit-map.ts. */
+  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit/emit-map.ts. */
   keyAt(index: i32, none: T): T {
     if (index >= 0 && index < toI32(this.entryKeys.length)) {
       return this.entryKeys[index]
@@ -727,7 +727,7 @@ export class Set<T> {
     return none
   }
 
-  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit-map.ts. */
+  /** @internal Called by name by the code the compiler writes for a `Set`, src/emit/emit-map.ts. */
   insertAt(absent: i64, key: T): void {
     const packed = -1 - absent
     this.entryKeys.push(storedKey(key))

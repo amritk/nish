@@ -13,10 +13,10 @@ stages:
     issue: 1883
     todos:
       - id: s1-collector
-        content: Record interface method signatures in a list on StructInfo in src/structs.ts and admit them in refuseMembers in src/statements.ts — see WP60 S1 — interface method signatures and T extends I, with no IR moved
+        content: Record interface method signatures in a list on StructInfo in src/checker/structs.ts and admit them in refuseMembers in src/checker/statements.ts — see WP60 S1 — interface method signatures and T extends I, with no IR moved
         status: pending
       - id: s1-implements
-        content: Check implements against signatures (NL2778), refuse a method-bearing interface as an argument (NL2780) and add the NL2774 branch in src/members.ts and src/generics.ts — see WP60 S1 — interface method signatures and T extends I, with no IR moved
+        content: Check implements against signatures (NL2778), refuse a method-bearing interface as an argument (NL2780) and add the NL2774 branch in src/checker/members.ts and src/checker/generics.ts — see WP60 S1 — interface method signatures and T extends I, with no IR moved
         status: pending
       - id: s1-docs
         content: Add the tests, LANGUAGE.md rule, cookbook entry, guide page and --emit-ts reading — see WP60 S1 — interface method signatures and T extends I, with no IR moved
@@ -69,7 +69,7 @@ Only the design and measurement have landed (a `Dyn<I>` of a tag and a pointer, 
 
 ## WP60 S1 — interface method signatures and T extends I, with no IR moved
 An interface may declare method signatures; `implements` checks them (NL2778); `<T extends I>` calls them on `T`; a method call on a plain `I` is NL2774. Signatures live in their own list on the interface's `StructInfo`, never in `methodSigs`, so nothing emits them. Duplicate member checks must cover the new list. The note lists the exact sites (`refuseMembers`, the interface collector, `checkImplements`, `satisfiesConstraint`, NL2556's check).
-Likely files: `src/statements.ts`, `src/structs.ts`, `src/members.ts`, `src/generics.ts`, `src/parser.ts` comments.
+Likely files: `src/checker/statements.ts`, `src/checker/structs.ts`, `src/checker/members.ts`, `src/checker/generics.ts`, `src/syntax/parser.ts` comments.
 
 ## WP60 S2 — Dyn of an interface in locals, parameters, returns and calls
 `Dyn<I>` in locals, parameters, returns and calls; per-place sets; the escape-join refusal; the debug tag check; a stored `Dyn<I>` refused (NL2779) until S3. Gated on the note's stage 2 gate: the build's own timing against hand-written dispatch decides whether it lands. Depends on S1.

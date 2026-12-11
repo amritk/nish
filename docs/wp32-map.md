@@ -213,7 +213,7 @@ they did not exist, which under `tsc` they do not.
 ### 5.2 Hash and equality per key type
 
 `hashKey<K>`, `sameKey<K>` and `storedKey<K>` are intrinsics lowered per `K` in
-`src/emit-map.ts` as inline IR, with no runtime call (the runtime's `.text`
+`src/emit/emit-map.ts` as inline IR, with no runtime call (the runtime's `.text`
 budget has no room), and because `fmix64`'s constants, above 2^53, were once
 past what a Nish body literal could spell.
 
@@ -389,7 +389,7 @@ gets. None refuses the compile.
 
 ### 9.1 The fusion patterns
 
-`src/fusion.ts` turns three patterns into one `probe` and a write through its
+`src/features/fusion.ts` turns three patterns into one `probe` and a write through its
 packed answer — `setValueAt` where the key was found, `insertAt` with the
 probe's hash where it was not:
 

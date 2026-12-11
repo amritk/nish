@@ -116,7 +116,7 @@ the codemod refuses; the third column counts the definitions without it:
 | `src/`, `std/`, `tests/self/`, `tests/nish/`, `tests/differential/corpus/`, `tests/layout/`, the JavaScript tooling the plugin lists | **0** | **0** | done, and the Biome plugin (or, for `tests/`, the `arrow-corpus` check) keeps it that way |
 | `runtime/**/*.mjs`, `bin/launcher.js` (JavaScript, outside the plugin's list) | 197, 1 | | not Nish programs; counted with the same pattern over `.mjs` and `.js` and not in the total below |
 | `bench/` | 39 | 0 | all `async` |
-| `examples/` | 2 | 2 | `wasm-arena/host.ts`, a host module: `src/host-module.ts` reads `export function` |
+| `examples/` | 2 | 2 | `wasm-arena/host.ts`, a host module: `src/modules/host-module.ts` reads `export function` |
 | `docs/cookbook/` | 2 | 2 | `fn-add-function.ts`, which exists *to be* the `function` spelling and is excluded from the plugin in `biome.json` (§9a), and the host module `host/scale.ts` |
 | `tests/cases/` | 221 | 24 | 197 `async`; 18 on the allowlist, 6 refused forms (`export default`, `function*`, a bodiless signature) |
 | `tests/link/` | 154 | 0 | all `async` |
@@ -148,7 +148,7 @@ allowlist cannot see them; #1743 and #1748 spelled such programs as arrows by
 hand after #1722. `node scripts/inline-functions.mjs`, which the
 `arrow-corpus` check runs, reads every `tests/**/*.{js,mjs,cjs}` file and fails
 on a literal whose text opens a top-level `function` definition. A literal that
-must keep the spelling (a host module, which `src/host-module.ts` reads as
+must keep the spelling (a host module, which `src/modules/host-module.ts` reads as
 `export function`; arrowify's own unit cases; a syntax-error source) is exempt
 only under a `// nish-function: <reason>` comment that leads it or its
 statement, and a marker with no reason, or one that covers no definition, fails
@@ -304,8 +304,8 @@ refused for carrying a body, and §9 keeps that rule.
 
 **Where the rule goes.** The parser normalises both spellings to one
 `NodeKind.FunctionDecl` and records no flag for which one it read (§2). So D needs a flag
-on the node for the keyword form, set in `src/parser.ts`. The refusal then goes
-in `refuseBindingForm` (`src/statements.ts`), *after* the two checks that
+on the node for the keyword form, set in `src/syntax/parser.ts`. The refusal then goes
+in `refuseBindingForm` (`src/checker/statements.ts`), *after* the two checks that
 already run there: `Functions must be named` (NL2203) and the `export default`
 refusal. It must not fire for a `declare function`. That ordering gives the
 first two rows above for free. `reject_fn_nested` is untouched, because a

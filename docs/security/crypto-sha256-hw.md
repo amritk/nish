@@ -25,9 +25,9 @@ Scope are at that change.
   `cold` function, `NISH_SHA256` read at `:385`), and the wasm32 and
   other-target stubs. Its contract in
   `runtime/nish.h`.
-- The lowering: `isSha256Seam` (`src/kernels.ts:178`), which picks out
+- The lowering: `isSha256Seam` (`src/analysis/kernels.ts:178`), which picks out
   `sha256Compress` by its module and signature, and `emitKernelArm`
-  (`src/emit.ts:1737`, called at `:1690`), which emits
+  (`src/emit/emit.ts:1737`, called at `:1690`), which emits
   `if (nish_sha256_hw() && nish_sha256_compress(h, w, src, at)) {} else <the
   Nish body>`. The kernel answers 0 when the guard fails, so the Nish body runs
   and panics with its own message.

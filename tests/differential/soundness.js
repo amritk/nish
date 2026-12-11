@@ -2,7 +2,7 @@
 /**
  * The soundness differential: every program compiled twice by the same
  * compiler, once as usual and once with `--no-elision` (`Options.noElision` in
- * `src/options.ts` lists what that turns off), both linked at `-O2` and run,
+ * `src/base/options.ts` lists what that turns off), both linked at `-O2` and run,
  * and the two runs compared. A proof the compiler acted on is one it was
  * allowed to act on only if the program means the same without it, so any
  * difference here -- stdout, the exit status, a signal, or a panic only one
@@ -81,7 +81,7 @@
  * the program's meaning.
  *
  * The reference compile drops `--deny-panics` and `--deny-retention` from a
- * program's `.args`. Neither changes a byte of the IR (`src/options.ts`), and
+ * program's `.args`. Neither changes a byte of the IR (`src/base/options.ts`), and
  * with every proof forgotten the reference has none left to satisfy them, so
  * it would refuse what the default build accepts.
  *
@@ -445,7 +445,7 @@ const ending = (r) => {
 /**
  * The runtime's own panic lines (`runtime/runtime.c`): an index or slice out of
  * range, checked arithmetic, out of memory, and a foreign buffer's count
- * (`emitForeignBuffers` in `src/emit-strings.ts`).
+ * (`emitForeignBuffers` in `src/emit/emit-strings.ts`).
  */
 const RUNTIME_PANIC =
   /^(index out of range: |slice out of range: |attempt to |nish: out of memory$|`[^`]+`: argument \d+ \(.*\) counts more (?:bytes|elements) than )/

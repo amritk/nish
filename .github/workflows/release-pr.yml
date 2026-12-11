@@ -159,10 +159,10 @@ jobs:
               // here for a bump to leave a release behind.
               fs.writeFileSync(f, JSON.stringify(j,null,2)+"\n");
             }
-            // src/branding.ts carries the version too, and tests/run.js fails
+            // src/base/branding.ts carries the version too, and tests/run.js fails
             // when the two disagree -- a bump that touches only package.json
             // turns CI red on the release PR itself.
-            const b="src/branding.ts";
+            const b="src/base/branding.ts";
             fs.writeFileSync(b, fs.readFileSync(b,"utf8").replace(
               /export const VERSION: string = "[^"]*"/,
               `export const VERSION: string = "${v}"`));

@@ -148,7 +148,7 @@ path, so a checkout and an installed compiler agree — and its symbols carry
 the `nish.` prefix (`tests/link/std_package_scope`). What remains is that every
 `std/` module shares package `nish`'s namespace with every other, so **a `std/`
 module's private functions carry its own name** (`isTextBlankByte`,
-`quicFrame…`, `hpack…`), the way `src/manifest.ts`'s helpers are
+`quicFrame…`, `hpack…`), the way `src/modules/manifest.ts`'s helpers are
 `manifest`-prefixed. Module constants are folded at their uses and are exempt.
 
 ### 3f. A function is not a value, so `jsonFields` shares a step, not a loop
@@ -242,7 +242,7 @@ named.
 3. **The admission criterion.** A module earns its place when more than one
    program would otherwise write the same loop. `src/` may not import `std/`
    (the compiler must build before the library means anything, and a `std/`
-   edit must not move the bootstrap), so `src/strings.ts` and `src/paths.ts`
+   edit must not move the bootstrap), so `src/base/strings.ts` and `src/base/paths.ts`
    do not count as importers. `std/json` was admitted with one importer, as the
    exception: it reads this project's own `--json` contract, which every Nish
    program reading compiler output needs. `contains`, `containsAll` and
@@ -261,7 +261,7 @@ named.
 8. **Whether a loop over `jsonFields` keeps its per-pass release. Answered:
    yes**, on a line older than the pass (§3f). The values it stores go into an
    array the call itself allocated and returns, and nothing older than the
-   call can reach that array, so `src/escape.ts` now carries a store into it
+   call can reach that array, so `src/analysis/escape.ts` now carries a store into it
    as returned rather than stored (LANGUAGE.md, Memory model). On `bench/json`
    that takes `jsonFields`' peak RSS from 105.5 to 88.1 MB, the same as
    `jsonField` ×3.

@@ -12,7 +12,7 @@ stages:
     issue: 2082
     todos:
       - id: s1-api
-        content: Add std/credential.ts with CredentialStore (get, set, delete, accounts) and the CRED_BACKEND and CRED_E codes, registered in src/std-modules.ts stdModuleNames — see WP77 S1
+        content: Add std/credential.ts with CredentialStore (get, set, delete, accounts) and the CRED_BACKEND and CRED_E codes, registered in src/modules/std-modules.ts stdModuleNames — see WP77 S1
         status: pending
       - id: s1-location
         content: Place the store under XDG_CONFIG_HOME or HOME/.config on Linux and HOME/Library/Application Support on macOS, refusing a relative or unset base with a code — see WP77 S1

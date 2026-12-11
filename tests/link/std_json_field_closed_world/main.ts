@@ -4,7 +4,7 @@
 // was left unreached, and with it `skipJsonTextWalk` and `bytesUtf8End`, so
 // `bytesUtf8End`'s `b[i]` was walked knowing nothing and refused, where the
 // open-world build of the same program enters `skipJsonText` knowing nothing
-// and proves it. `src/ranges.ts` now enters such an export as the open build
+// and proves it. `src/analysis/ranges.ts` now enters such an export as the open build
 // does (`enterUnreachedRoots`). `tests/run.js`'s "closed-world" check compares
 // the two builds' --emit-panics reports site by site.
 import { jsonField } from "nish/json"

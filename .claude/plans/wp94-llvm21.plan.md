@@ -19,7 +19,7 @@ stages:
         content: Add .github/workflows/llvm-next.yml, a dispatch-and-weekly lane outside ci-gate that runs on ubuntu-26.04, installs the distro's LLVM 21, links its tools by plain names and runs the nine test shards with their summaries uploaded — see WP94 S1
         status: pending
       - id: s1-probe
-        content: Add scripts/llvm-probe.mjs, which diffs src/target.ts layouts and module flags against clang -S -emit-llvm, parses the seed's and the branch's IR with llvm-as, diffs llvm-tli-checker --dump-tli against src/c-symbols.ts and reports wasm triple and default-feature warnings — see WP94 S1
+        content: Add scripts/llvm-probe.mjs, which diffs src/emit/target.ts layouts and module flags against clang -S -emit-llvm, parses the seed's and the branch's IR with llvm-as, diffs llvm-tli-checker --dump-tli against src/modules/c-symbols.ts and reports wasm triple and default-feature warnings — see WP94 S1
         status: pending
       - id: s1-note
         content: Write docs/wp94-llvm21.md with the trial run's failures by tests/run.js section, the probe's report and the commit both ran at — see WP94 S1
@@ -31,10 +31,10 @@ stages:
     issue: 2467
     todos:
       - id: s2-layouts
-        content: Make src/target.ts write the data layout and module flags the installed clang expects, choosing by the major from cc --version only where S1 found 18 and 21 differ — see WP94 S2
+        content: Make src/emit/target.ts write the data layout and module flags the installed clang expects, choosing by the major from cc --version only where S1 found 18 and 21 differ — see WP94 S2
         status: pending
       - id: s2-c-symbols
-        content: Reserve in src/c-symbols.ts the union of LLVM 18's and LLVM 21's TargetLibraryInfo names on the five CI triples, closing the first gap of issue 651 — see WP94 S2
+        content: Reserve in src/modules/c-symbols.ts the union of LLVM 18's and LLVM 21's TargetLibraryInfo names on the five CI triples, closing the first gap of issue 651 — see WP94 S2
         status: pending
       - id: s2-build-flags
         content: Fix each scripts/build.sh flag, triple or wasm-opt step S1 found warned about or behaving differently under clang 21 (wasm32-wasi, -mbulk-memory, the wasm-opt step at l.1213-1250) — see WP94 S2
@@ -97,15 +97,15 @@ Nothing in the repo reads a clang version number. [`src/compile.ts`](../../src/c
 
 | Pinned to clang 18 | Where | Moves on 21 |
 | --- | --- | --- |
-| Data layouts and module flags | [`src/target.ts`](../../src/target.ts) (l.5, 176) | Only if 21 changed a target's layout. A layout that disagrees with clang is a build error. |
-| Reserved libc names | [`src/c-symbols.ts`](../../src/c-symbols.ts) | 21's TargetLibraryInfo knows more names (issue 651) |
+| Data layouts and module flags | [`src/emit/target.ts`](../../src/emit/target.ts) (l.5, 176) | Only if 21 changed a target's layout. A layout that disagrees with clang is a build error. |
+| Reserved libc names | [`src/modules/c-symbols.ts`](../../src/modules/c-symbols.ts) | 21's TargetLibraryInfo knows more names (issue 651) |
 | Runtime `.text` ceilings, wasm size ceilings, wasm digests | [`tests/runtime-budgets.js`](../../tests/runtime-budgets.js) | Every one is byte-exact |
 | Instruction counts | [`bench/instructions.json`](../../bench/instructions.json) | 67 rows at 0.1% tolerance |
 | Constant-time asm | [`tests/ct-asm.js`](../../tests/ct-asm.js), [`tests/ct-asm-runtime.js`](../../tests/ct-asm-runtime.js), the `ct_asm` section | Whatever `clang -O2` now branches on |
 | Wipe root counts | [`tests/wipes/`](../../tests/wipes/index.js) | "as LLVM 18's `opt -O2` leaves them" |
 | CT-16 and the `--cpu native` refusal | [`docs/security/ct-verification.md`](../../docs/security/ct-verification.md), `src/compile.ts:170-176` | Measured at clang 18.1.3 |
 
-The golden `tests/cases/*.ll` files are nish's own output, not LLVM's, so the toolchain move alone does not change them. The emitter still writes spellings that LLVM 19 to 21 auto-upgrade when they parse: `nocapture` ([`src/attributes.ts`](../../src/attributes.ts) l.7724-7796), function-level `readnone`/`readonly`, `llvm.dbg.declare`/`llvm.dbg.value` ([`src/debug.ts`](../../src/debug.ts) l.782-836), and one typed-pointer `metadata T*` (`src/debug.ts:836`). LLVM 18 cannot read the new spellings, so this package keeps the old ones (see Out of scope).
+The golden `tests/cases/*.ll` files are nish's own output, not LLVM's, so the toolchain move alone does not change them. The emitter still writes spellings that LLVM 19 to 21 auto-upgrade when they parse: `nocapture` ([`src/analysis/attributes.ts`](../../src/analysis/attributes.ts) l.7724-7796), function-level `readnone`/`readonly`, `llvm.dbg.declare`/`llvm.dbg.value` ([`src/emit/debug.ts`](../../src/emit/debug.ts) l.782-836), and one typed-pointer `metadata T*` (`src/emit/debug.ts:836`). LLVM 18 cannot read the new spellings, so this package keeps the old ones (see Out of scope).
 
 ## Approach
 
@@ -119,9 +119,9 @@ The golden `tests/cases/*.ll` files are nish's own output, not LLVM's, so the to
 **The lane.** `.github/workflows/llvm-next.yml` takes a `llvm` input (default `21`). It installs the distro's LLVM (see Decided), links `clang clang++ llc llvm-as llvm-link llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld lldb` by plain names as ci.yml's "Link the LLVM 18 tools" step does, and runs `node tests/run.js --shard i/9` for i in 1..9. Each shard's summary goes to `GITHUB_STEP_SUMMARY` and its log is uploaded. The workflow must pass the checks `node tests/run.js ci.yml` applies to every workflow: actions pinned by SHA, the one Node pin, `npm ci --ignore-scripts`, and least permissions. [`scripts/ci-scope.mjs`](../../scripts/ci-scope.mjs) learns the new file.
 
 **The probe.** `scripts/llvm-probe.mjs` takes a clang binary and prints:
-- for each target in `src/target.ts`, its `datalayout` and module flags next to what `clang --target=<triple> -S -emit-llvm` writes for an empty C file;
+- for each target in `src/emit/target.ts`, its `datalayout` and module flags next to what `clang --target=<triple> -S -emit-llvm` writes for an empty C file;
 - whether `llvm-as` accepts the IR that `build/seed/bin/nish` and `build/nish` emit for `examples/*.ts` and a sample of `tests/cases`;
-- the `llvm-tli-checker --dump-tli` names on the five CI triples that `src/c-symbols.ts` does not reserve;
+- the `llvm-tli-checker --dump-tli` names on the five CI triples that `src/modules/c-symbols.ts` does not reserve;
 - any warning clang prints for `--target=wasm32-wasi`, and the wasm target features it enables by default.
 
 **The note.** `docs/wp94-llvm21.md` records both runs at a named `main` commit: each failing check by `tests/run.js` section, each failure marked *pinned* (a measurement that S3 regenerates) or *code* (fixed in S2), and the probe's output.
@@ -136,7 +136,7 @@ Whether GitHub offers the 26.04 images generally has not been checked from this 
 
 Each fix here comes from a *code* row of the S1 note and must pass under both versions.
 
-- **Layouts.** If the probe finds a target whose layout or module flags differ, `src/target.ts` picks by the clang major parsed from the `cc --version` text that [`src/compile.ts`](../../src/compile.ts) already captures. An unrecognised major gets the newest table. If no layout differs, this todo is closed as not needed.
+- **Layouts.** If the probe finds a target whose layout or module flags differ, `src/emit/target.ts` picks by the clang major parsed from the `cc --version` text that [`src/compile.ts`](../../src/compile.ts) already captures. An unrecognised major gets the newest table. If no layout differs, this todo is closed as not needed.
 - **c-symbols.** Reserving extra names is safe under both versions, so the list becomes the union of 18's and 21's TLI names. The check "c-symbols: a private function named after a C23 libm function LLVM 18 does not know is spelled apart" is renamed to describe both versions.
 - **build.sh.** A triple that 21 deprecates becomes the spelling both versions accept, or is chosen by version. `-mbulk-memory` stays if 18 needs it. The wasm-opt step relies on clang 18 running a `wasm-opt` it finds after an `-O` link (l.1213), so it is checked against 21's behaviour.
 - **Constant time and wipes.** A branch that clang 21 adds to a `ct_*` function, or a wipe store it drops, is a real finding. It is fixed in the Nish or C source (a barrier, a different loop shape), never by loosening the checker, and recorded in the area's `docs/security/` record.

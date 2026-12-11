@@ -471,7 +471,7 @@ export class Router {
    * @returns true once the step is bound, false for a step or a route the table does not hold
    */
   use(route: RouteHandle, step: i32): boolean {
-    // A caller contract (`src/caller-contract.ts`): no step id `step`
+    // A caller contract (`src/analysis/caller-contract.ts`): no step id `step`
     // answers reaches `ROUTER_MAX_STEPS`.
     if (step < 0 || step >= ROUTER_MAX_STEPS) {
       panic(`Router.use: step ${step} is outside 0 to ${ROUTER_MAX_STEPS - 1}`)

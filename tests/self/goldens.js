@@ -99,7 +99,7 @@ const link = (seed, source, stem) => {
 
 /**
  * The dump's lines, blanks dropped — `checked_oracle.js`'s normalisation —
- * with `src/branding.ts`'s folded `VERSION` replaced by a placeholder.
+ * with `src/base/branding.ts`'s folded `VERSION` replaced by a placeholder.
  *
  * The checker folds module constants, so the dump records `VERSION`'s value,
  * which is the compiler's version and changes at every release. Pinning it
@@ -124,7 +124,7 @@ const header = (what) => [
 /** The directory under `GOLDENS` that holds the `--emit-checked` goldens, one file per module. */
 const CHECKED_DIR = "checked"
 
-/** `src/checker.ts` → `checked/src/checker.ts.txt`: a module's golden sits at its own path. */
+/** `src/checker/checker.ts` → `checked/src/checker/checker.ts.txt`: a module's golden sits at its own path. */
 const moduleGolden = (module) => `${CHECKED_DIR}/${module}.txt`
 
 /** A body line that carries a source position: `  local 3503:9 owner: ...`. */
@@ -137,7 +137,7 @@ const POSITIONED = /^(\s+(?:local|callee|sharedWrite:) )(\d+):(\d+)/
  * starts a body; the indented lines after it belong to it.
  *
  * The dump prints absolute lines, and an absolute line moves whenever
- * anything above it does: adding one line near the top of `src/checker.ts`
+ * anything above it does: adding one line near the top of `src/checker/checker.ts`
  * rewrote every later `local` and `callee` of the module, so a one-function
  * fix moved a thousand golden lines and two unrelated changes to one file
  * conflicted all the way down. Counted from the body, a line moves only when
@@ -168,6 +168,64 @@ const relativeLines = (lines) => {
 }
 
 /**
+ * `text` as `moduleSymbolQualifier` (`src/modules/packages.ts`) spells it: every
+ * character outside `[A-Za-z0-9_]` written as `_`, and a leading digit, or
+ * nothing at all, given a `_`.
+ */
+const qualifierSpelling = (text) => {
+  const mangled = text.replace(/[^A-Za-z0-9_]/g, "_")
+  return mangled.length === 0 || /^[0-9]/.test(mangled) ? `_${mangled}` : mangled
+}
+
+/**
+ * The dump with the symbol qualifier (`<qualifier>$.<name>`) of each module
+ * whose body is shared between programs spelled as it is when the entry sits
+ * in that module's own directory: its file name. A `[package …]` module is
+ * compared per program, so its spelling stays as the program loads it.
+ *
+ * The compiler spells a module of the entry's package by its path from the
+ * entry's directory, so `src/analysis/contract-violation.ts` qualifies its
+ * functions `contract_violation$.` under an entry in `src/analysis/` and
+ * `___analysis_contract_violation$.` under one in `src/base/`. One module then
+ * dumps two ways, and the per-module golden below holds one body per module.
+ * The spelling is a function of the two paths and nothing else, so letting it
+ * go loses nothing the checker decided; which module a call reaches is still
+ * pinned by the callee's name and the body it is printed in.
+ */
+const canonicalQualifiers = (lines, entry) => {
+  const entryDir = path.posix.dirname(entry)
+  const spellings = []
+  for (const line of lines) {
+    const header = /^module (\S+\.ts)(?: \(entry\))?$/.exec(line)
+    if (header === null) {
+      continue
+    }
+    const module = header[1].slice(0, -3)
+    const asLoaded = qualifierSpelling(path.posix.relative(entryDir, module))
+    const canonical = qualifierSpelling(path.posix.basename(module))
+    if (asLoaded !== canonical) {
+      spellings.push([new RegExp(`(?<![A-Za-z0-9_])${asLoaded}\\$\\.`, "g"), `${canonical}$.`])
+    }
+  }
+  if (spellings.length === 0) {
+    return lines
+  }
+  return lines.map((line) => {
+    const out = spellings.reduce((text, [from, to]) => text.replace(from, to), line)
+    // A `calls:` list is sorted by the spelled name, so a respelt one is
+    // sorted again, as the compiler would have sorted it.
+    const calls = /^(\s+calls: )(.*)$/.exec(out)
+    if (out === line || calls === null) {
+      return out
+    }
+    return `${calls[1]}${calls[2]
+      .split(" ")
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .join(" ")}`
+  })
+}
+
+/**
  * `--emit-checked` over the whole corpus, one golden file per module.
  *
  * The layout is set by how the goldens are changed rather than by how they are
@@ -193,7 +251,7 @@ const relativeLines = (lines) => {
  * line, and is compared per program.
  */
 const produceChecked = (seed) => {
-  const dumper = link(seed, path.join("src", "dump-checked.ts"), "dump_checked")
+  const dumper = link(seed, path.join("src", "dump", "dump-checked.ts"), "dump_checked")
   if (dumper.error !== undefined) {
     return { error: dumper.error }
   }
@@ -216,7 +274,7 @@ const produceChecked = (seed) => {
       entries.set(named, `reject${label}: ${firstLine(result.stderr)}`)
       continue
     }
-    const lines = relativeLines(dumpLines(result.stdout))
+    const lines = relativeLines(canonicalQualifiers(dumpLines(result.stdout), named))
     dumped++
     dumpLineCount += lines.length
     const order = []
@@ -335,7 +393,7 @@ const GOLDEN_SET = [
       "types",
       path.join("tests", "self", "types.ts"),
       [],
-      "`src/types.ts` over the type list `tests/self/types.ts` builds: every LLVM type, alignment, printed name, flag and assignable pair."
+      "`src/checker/types.ts` over the type list `tests/self/types.ts` builds: every LLVM type, alignment, printed name, flag and assignable pair."
     ),
   },
   {
@@ -348,7 +406,7 @@ const GOLDEN_SET = [
         path.join("tests", "self", "diagnostics-fixture.txt"),
         path.join("tests", "self", "diagnostics-second.txt"),
       ],
-      "`src/diagnostics.ts` over the fixtures: the line/column index, every summary line and excerpt, the `--json` object, the sink's order and its `...and N more` cut."
+      "`src/base/diagnostics.ts` over the fixtures: the line/column index, every summary line and excerpt, the `--json` object, the sink's order and its `...and N more` cut."
     ),
   },
   {
@@ -358,7 +416,7 @@ const GOLDEN_SET = [
       "symbols",
       path.join("tests", "self", "symbols.ts"),
       [],
-      "`src/symbols.ts` over the scope script: what each name resolves to, what it reads as, and where every narrowing stops."
+      "`src/checker/symbols.ts` over the scope script: what each name resolves to, what it reads as, and where every narrowing stops."
     ),
   },
 ]

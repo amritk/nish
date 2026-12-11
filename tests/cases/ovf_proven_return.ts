@@ -1,4 +1,4 @@
-// A function's return range proves its callers' arithmetic (src/ranges.ts,
+// A function's return range proves its callers' arithmetic (src/analysis/ranges.ts,
 // return summaries). Every return of `clamp` is in [0, 1000], so the sum of two
 // calls is a plain `add nsw`. `half` is only entered with a byte, so its `Ok`
 // payload is at most 127; `orMinus` hands that payload back or returns -1, so

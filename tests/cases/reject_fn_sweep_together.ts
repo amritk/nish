@@ -10,7 +10,7 @@
 // its missing return type rather than its missing body; `two` the `**` before
 // its second name; and `counter` its `let` rather than its pattern. The module
 // declares a `main`, so its top-level `let` is refused rather than lifted into
-// one (src/script.ts).
+// one (src/syntax/script.ts).
 interface Point {
   x: i32
 }

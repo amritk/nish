@@ -1,4 +1,4 @@
-// The driver for `src/ice.ts` (docs/wp14-selfhost.md §7a), run by the WP14
+// The driver for `src/base/ice.ts` (docs/wp14-selfhost.md §7a), run by the WP14
 // block of `tests/run.js`, which holds it to the report and the status below.
 //
 // A real internal compiler error cannot be provoked from a command line — the
@@ -7,7 +7,7 @@
 // `process.exit(internalError(...))` site in `src/` prints, and exit 70,
 // which is the code `docs/wp12-release.md` gives internal errors and the one
 // `NISH_SIMULATE_ICE` provokes in the compiler itself.
-import { internalError } from "../../src/ice"
+import { internalError } from "../../src/base/ice"
 
 export const main = (): number => {
   process.exit(internalError("emitter: no callee recorded for `f`"))

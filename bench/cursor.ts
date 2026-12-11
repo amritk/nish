@@ -2,7 +2,7 @@
 // item 6 is a number anyone can re-derive (WP31 §10 step 1). `scan` walks a
 // string with a cursor the body advances by a variable amount -- a run of
 // letters, a run of digits, or one byte of anything else -- which is what
-// `for (const c of s)` cannot express and what `src/lexer.ts` is made of.
+// `for (const c of s)` cannot express and what `src/syntax/lexer.ts` is made of.
 //
 // Every `charCodeAt` in `scan` is proven by the loop condition that guards it,
 // so `@scan` carries no bounds check; `tests/cases/str_bounds_proven` pins the
@@ -14,7 +14,7 @@
 // range entry the proof cannot place, and each gets wp31 §8's warning:
 // `tests/run.js` compiles that twin of this file and counts them.
 //
-//   cat src/*.ts > build/cursor.txt
+//   cat src/*.ts src/*/*.ts > build/cursor.txt
 //   build/nish bench/cursor.ts --link build/cursor --profile speed
 //   build/cursor build/cursor.txt
 //

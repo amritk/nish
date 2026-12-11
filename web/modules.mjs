@@ -9,10 +9,10 @@
 // Two kinds of import lead to a file:
 //
 //   ./x, ../x, ./x.js   a module beside the importer (`resolveModule` in
-//                        src/paths.ts: `.js` and no extension both mean `.ts`)
+//                        src/base/paths.ts: `.js` and no extension both mean `.ts`)
 //   nish/x               the library, `std/x.ts` at the filesystem's root,
 //                        and its wasm twin `std/x.wasm32.ts` when it has one
-//                        (`wasmTwinOf` in src/std-modules.ts)
+//                        (`wasmTwinOf` in src/modules/std-modules.ts)
 //
 // The library is at the root because `nish.wasm` runs as plain `nish`, with no
 // path to find a package by, so it reads `nish/x` from `/std/x.ts`
@@ -21,11 +21,11 @@
 //
 // Some library modules are loaded with no import at all: naming `Map` loads
 // `nish/collections`, `new Error` loads `nish/failure`, `Temporal` loads
-// `nish/temporal` (the checker's `import*` methods, `src/checker.ts`). Those are
+// `nish/temporal` (the checker's `import*` methods, `src/checker/checker.ts`). Those are
 // `IMPLICIT`, read for every program, and `nish/temporal` for a file that names
 // `Temporal`, the checker's own test. `nish:secret` and `nish:region` are the
 // two builtins with source behind them, `std/secret.ts` and `std/region.ts`
-// (`resolveSpecifier` in src/compilation.ts). Every other `nish:x` module is
+// (`resolveSpecifier` in src/modules/compilation.ts). Every other `nish:x` module is
 // built into the compiler and has no file, and anything else is left alone. The compiler is the authority on what an import means: a file
 // this misses is a "not part of the standard library" or "cannot read"
 // diagnostic from the compiler, never a wrong program.
@@ -33,7 +33,7 @@
 /** Where the library lives in the in-memory filesystem, and in an install. */
 export const STD_DIR = "std"
 
-/** The prefix that names a library module (`STD_PREFIX` in src/std-modules.ts). */
+/** The prefix that names a library module (`STD_PREFIX` in src/modules/std-modules.ts). */
 const STD_PREFIX = "nish/"
 
 /**
@@ -47,7 +47,7 @@ export const IMPLICIT = ["nish/array", "nish/collections", "nish/failure", "nish
 /** The global that loads `nish/temporal`, and the module, ten times the size of any of `IMPLICIT`. */
 const TEMPORAL = { global: "Temporal", specifier: "nish/temporal" }
 
-/** The builtin modules whose source is a library file (`isNishSourceModule` in src/nish-modules.ts). */
+/** The builtin modules whose source is a library file (`isNishSourceModule` in src/modules/nish-modules.ts). */
 const SOURCE_BUILTINS = new Map([
   ["nish:secret", "nish/secret"],
   ["nish:region", "nish/region"],

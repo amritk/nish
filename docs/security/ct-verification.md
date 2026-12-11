@@ -433,7 +433,7 @@ one of three ways. The base64 character maps in `std/crypto/base64url.ts`
 (both alphabets, and `base64urlRangeMask` they share; x509's own copy,
 `x509RangeMask`, went when its padded base64 moved there) stay plain `i32`:
 each masks its input, a sextet to 6 bits and a character code to 16, and the
-range bounds are `integer<0, 255>`, so `src/bounds.ts` proves every sum and
+range bounds are `integer<0, 255>`, so `src/analysis/bounds.ts` proves every sum and
 no check is emitted; the `ct_asm_k1_base64url` rows, "no branch, call,
 secret-indexed access or secret-dependent latency", fail if one is. x25519's
 limbs go through `f25519Add64`, `f25519Sub64` and `f25519Mul64`, which are
@@ -759,9 +759,9 @@ code is a property of the machine and its environment, not of the key.
 own (above).
 
 **The lowering** (anchors at `7890aee`). The compiler asks `nish_aes_hw` again
-in front of each of the four seam calls (`src/emit.ts:1443`,
+in front of each of the four seam calls (`src/emit/emit.ts:1443`,
 `emitKernelArm` at `:1737` today; the seams are recognised by `isAesSeam`,
-`src/kernels.ts:89`), and branches on its answer: the kernel on one arm, the
+`src/analysis/kernels.ts:89`), and branches on its answer: the kernel on one arm, the
 bitsliced walker's own call on the other. The branch is the dispatch above,
 asked once per call rather than once per process, and its answer is the
 stored one after the first call, so it is a branch on the machine and the

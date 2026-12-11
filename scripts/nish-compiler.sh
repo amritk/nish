@@ -27,7 +27,7 @@ nish_compiler() {
 #   "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} program.ts -o out.ll
 #
 # The `${allow_panics[@]+...}` spelling is for macOS's bash 3.2, which calls
-# an empty array unbound under `set -u`. The flag is the one `ALLOW_PANICS_FLAG` in src/options.ts spells, and
+# an empty array unbound under `set -u`. The flag is the one `ALLOW_PANICS_FLAG` in src/base/options.ts spells, and
 # tests/allow-panics.js asks the same question for the test scripts. It is a
 # probe, not "the seed never gets it": a released compiler older than the flag
 # exits 2 on it, and a `NISH_BOOTSTRAP` seed can be any release. Once every

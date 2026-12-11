@@ -30,7 +30,7 @@ link. The options are
 in `build.sh`, under "SQLite's compile-time options". `NISH_SQLITE_CFLAGS` adds
 to them (`docs/guide/using-nish/cli.md`). `nish --link` and `nish run` compile
 these units once per recipe into an entry of the runtime cache of their own
-(`src/compile.ts`, `cachedRuntime`). `src/run-cache.ts` reads this directory
+(`src/compile.ts`, `cachedRuntime`). `src/cli/run-cache.ts` reads this directory
 for the units and the files the cache key fingerprints (`sqliteUnits`,
 `sqliteFingerprint`), so a file added here needs no list updated.
 `tests/run.js` ("sqlite-link") checks the two hashes above against the files.

@@ -31,7 +31,7 @@ stages:
         content: Add reject_atomic_array_* cases for par_result, member_nested, the region_* and sibling_* routes in tests/cases — see WP47 S3
         status: pending
       - id: s3-wording
-        content: Make the diagnostics in src/parallel.ts name AtomicI32Array or AtomicI64Array and regenerate the .err files — see WP47 S3
+        content: Make the diagnostics in src/features/parallel.ts name AtomicI32Array or AtomicI64Array and regenerate the .err files — see WP47 S3
         status: pending
       - id: s3-header
         content: Decide whether std/threads.ts classes appear in a program's header only when reached, and add or skip DECLARED entries in tests/nish-cmp.js — see WP47 S3
@@ -55,7 +55,7 @@ Issue #1606 is this stage; its three gaps in one PR's worth of tests.
 - Criterion 4: only 8 `tests/cases/reject_atomic_array_*` cases exist against about 35 for `AtomicI32`; none cover `par_result`, `member_nested`, 14 of 15 `region_*` routes or 10 of 11 `sibling_*` routes, and most messages say "an atomic" rather than naming the array type.
 - Criterion 7: adding the classes to `std/threads.ts` changes `threads.ll` and adds `struct AtomicI32Array;` to the header of about 126 corpus programs, declared in `tests/nish-cmp.js`.
 - Criterion 1: no test runs `nish --emit-ts` output for the new classes.
-Likely files: `src/parallel.ts`, `tests/cases/`, `tests/nish-cmp.js`, `tests/run.js`.
+Likely files: `src/features/parallel.ts`, `tests/cases/`, `tests/nish-cmp.js`, `tests/run.js`.
 
 ### Decision needed
 Is the header and `threads.ll` change for programs that never use the arrays a defect? Option A accept it as inherent to growing a std module (DECLARED entries stay); option B emit an imported module's classes and header declarations only when reached (no entries, but a compiler change). The issue leaves the call to the owner.

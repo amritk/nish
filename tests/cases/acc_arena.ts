@@ -1,5 +1,5 @@
 // Self-recursive sums whose frames allocate on the arena, emitted as one loop
-// (src/emit-accumulate.ts, "Arena scope"). Each frame builds a string the
+// (src/emit/emit-accumulate.ts, "Arena scope"). Each frame builds a string the
 // next frame cannot reach, so the loop releases the frame's arena scope at
 // the end of every step, as each frame of the recursion does on its return.
 

@@ -149,7 +149,7 @@ export const TLS_LAST_SEQUENCE: i64 = 9007199254740991
  * The sequence number after `sequence`, or -1 when no record may use
  * `sequence`: below 0, or at `TLS_LAST_SEQUENCE`, where §5.3's counter would
  * have to wrap. Counted down from `TLS_LAST_SEQUENCE`, so every step is a sum
- * `src/bounds.ts` proves, never a wrap.
+ * `src/analysis/bounds.ts` proves, never a wrap.
  */
 const tlsNextSequence = (sequence: i64): i64 => {
   if (sequence < 0) {

@@ -14,7 +14,7 @@
  *
  *   nish_sandbox(caps, mode, read_dirs, write_dirs, exec_paths, net_rings)
  *
- * `caps` is `main`'s capability mask (src/capabilities.ts numbers the bits),
+ * `caps` is `main`'s capability mask (src/analysis/capabilities.ts numbers the bits),
  * `mode` is 1 for `--sandbox` and 2 for `--sandbox=best-effort`. The two
  * directory lists are the `--allow fs.read=<dir>` and `--allow fs.write=<dir>`
  * scopes, each a run of NUL-terminated absolute paths ended by an empty one,
@@ -104,7 +104,7 @@
 #include <linux/filter.h>
 #include <linux/seccomp.h>
 
-/* The capability bits of src/capabilities.ts this file reads. */
+/* The capability bits of src/analysis/capabilities.ts this file reads. */
 #define CAP_BIT_FS_READ (1 << 5)
 #define CAP_BIT_FS_WRITE (1 << 6)
 #define CAP_BIT_NET (1 << 7)

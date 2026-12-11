@@ -35,8 +35,8 @@ fails a change that uses a construct too early.
 
 | | Deliverable | State |
 | --- | --- | --- |
-| S1 | `src/lexer.ts` tokenises Nish-0 | **done** — `tests/lexer-oracle.js` |
-| S2 | `src/parser.ts` builds the tree | **done** — `tests/parser-oracle.js` |
+| S1 | `src/syntax/lexer.ts` tokenises Nish-0 | **done** — `tests/lexer-oracle.js` |
+| S2 | `src/syntax/parser.ts` builds the tree | **done** — `tests/parser-oracle.js` |
 | S3 | the checker: types, scopes, side tables | **done** — proved against stage0 by `checked_oracle.js` until R6, by `tests/self/goldens/` since |
 | S4 | the emitter: IR text | **done** — proved against stage0 by `ir_oracle.js` and `interop_oracle.js` until R6, by the `.ll` goldens and `tests/nish-cmp.js` since |
 | S5 | `src/` compiles `src/` | **done** — `tests/self/bootstrap.js`: `IR(stage1) == IR(stage2)`, stage3 == stage2 |
@@ -76,10 +76,10 @@ the working directory only when the binary itself lies inside it
 `--version`, `--target host` and the interop sidecars (`--emit-header`,
 `--emit-dts`, `--emit-napi`, and the loader `--emit-dts` writes beside its
 declarations) are all answered there. `--emit-ast` prints the flattened tree
-`src/nodes.ts` defines, with byte offsets, through `src/ast-text.ts` — shared
-with `src/dump-ast.ts` so the flag and the parser oracle cannot drift — and is
+`src/syntax/nodes.ts` defines, with byte offsets, through `src/syntax/ast-text.ts` — shared
+with `src/dump/dump-ast.ts` so the flag and the parser oracle cannot drift — and is
 pinned by `tests/cases/dump_ast.stdout`. A broken invariant exits **70** with
-the report `src/ice.ts` prints, and `NISH_SIMULATE_ICE` is the hook the suite
+the report `src/base/ice.ts` prints, and `NISH_SIMULATE_ICE` is the hook the suite
 drives that path with.
 
 ## The rules that are specific to this work
@@ -141,17 +141,17 @@ inheritance and no downcasts. **Arrow functions came off that list in WP22**:
 a top-level `const` bound to an arrow is a *declaration*, not a value, and the
 prohibition that matters — a function is never a value — is untouched by it.
 **Numeric `enum` came on**: a closed family of kinds is an enum whose members
-are compared with `===` / `!==` and switched on (`NodeKind` in `src/nodes.ts`);
+are compared with `===` / `!==` and switched on (`NodeKind` in `src/syntax/nodes.ts`);
 bit flags stay `i32` module constants, as `docs/LANGUAGE.md` → "Enums" rules
 for every program. What the rest forces:
 
 - **One `Node` class** with a `kind: NodeKind` discriminant and the union of the
-  fields any node needs (`src/nodes.ts`). No hierarchy, no downcast; the child
+  fields any node needs (`src/syntax/nodes.ts`). No hierarchy, no downcast; the child
   layout per kind is the contract and is written beside each kind there.
 - **One `TypeInfo`**: a type is an `i32` interned in a `TypeTable`
-  (`src/types.ts`), so type equality is an integer compare.
+  (`src/checker/types.ts`), so type equality is an integer compare.
 - **No `Map`**: `StringMap` / `StringSet` over parallel arrays with FNV-1a and
-  linear probing (`src/map.ts`), in the layout WP32 chose for the global `Map`
+  linear probing (`src/base/map.ts`), in the layout WP32 chose for the global `Map`
   (`docs/wp32-map.md` §2): a `u32` bucket of eight fingerprint bits above an
   entry index plus one, and each entry's full hash stored beside its key, so a
   probe reads a key only on a fingerprint and hash match and growth never
@@ -161,7 +161,7 @@ for every program. What the rest forces:
   returns; callers test a status or a `T_ERROR` sentinel. `panic(msg)` is for
   the internal invariants.
 - **Side tables are arrays indexed by `Node.id`**, not `WeakMap`s
-  (`src/program.ts`). The parser hands out dense ids, so the size is known
+  (`src/checker/program.ts`). The parser hands out dense ids, so the size is known
   before the checker starts.
 - **String building goes through `StringBuilder` + `join`**, never `s = s + t`
   in a loop: that is quadratic in time *and* arena, and measured 180 MB of peak
@@ -169,40 +169,28 @@ for every program. What the rest forces:
 
 ## The modules
 
+`src/` is one folder per compiler stage, with `compile.ts` (the CLI) at its
+root. A module's basename is unique across the tree: the compiler names each
+module's IR file by it (`-o dir/` writes `dir/<basename>.ll`).
+
 | `src/` | holds |
 | --- | --- |
-| `strings.ts` `map.ts` `paths.ts` | the standard library the compiler needs and Nish-0 does not have |
-| `packages.ts` `nish-modules.ts` `std-modules.ts` `manifest.ts` | module resolution: which package a module is in and the prefix its symbols carry, the `nish:` builtin modules, the `nish/` standard library, and the `nish` condition of a `package.json` (WP21) |
-| `branding.ts` | the language name every diagnostic reads — the one source file that spells it |
-| `ice.ts` | the exit-70 report a broken invariant prints, which the language's `panic` (exit 1) is not |
-| `tokens.ts` `lexer.ts` | the scanner |
-| `nodes.ts` `parser.ts` `parents.ts` | the tree, and the parent links it does not carry itself |
-| `diagnostics.ts` `codes.ts` | the diagnostic sink and the hand-kept code registry |
-| `types.ts` `symbols.ts` | interned types, the scope chain and locals |
-| `program.ts` `context.ts` | the side tables, and the checker's context |
-| `validator.ts` | Phase 0 |
-| `checker.ts` `declarations.ts` `structs.ts` `annotations.ts` `constants.ts` `assignment.ts` | pass 1, pass 1b and the declaration-level rules |
-| `generics.ts` `result.ts` | monomorphisation (WP18) and `Result<T, E>` (WP16) |
-| `secret.ts` `emit-secret.ts` | `nish:secret`: where a `Secret` may not go, the wiped-or-returned walk, the `expose` rules over the facts, and the volatile body of `wipe` |
-| `simd.ts` | `nish:simd`: the rules for the six vector types' constructors, `splat…`, `load…`, `store`, `extract` and `replace`, and their lowering to `insertelement`, `shufflevector` and a vector `load` or `store`; the bounds check of a load or store is `emitVectorAccess` in `emit-arrays.ts` |
-| `expressions.ts` `statements.ts` `members.ts` `arrays.ts` `builtins.ts` | pass 2, one module per construct family |
-| `bounds.ts` | the WP15 §2 bounds-check proof, whose verdicts the emitter reads out of `nodeProvenIndex` |
-| `ir.ts` `runtime.ts` `target.ts` `options.ts` | the IR builder, the runtime ABI table, the target triples, the options |
-| `tbaa.ts` | the type-based alias metadata on class field accesses (WP9) |
-| `inline-arrays.ts` | which array fields are stored inside their objects, decided once every body is checked (docs/LANGUAGE.md, "Fixed-length array fields are stored inline") |
-| `escape.ts` `attributes.ts` | escape analysis and the whole-program attribute fixpoint |
-| `debug.ts` | the DWARF metadata `-g` emits |
-| `emit.ts` `emit-util.ts` `emit-ops.ts` `emit-control.ts` `emit-strings.ts` `emit-arrays.ts` `emit-classes.ts` `emit-builtins.ts` `emit-result.ts` | the emitter |
-| `compilation.ts` | the whole-program driver |
-| `interop-abi.ts` `interop-header.ts` `interop-dts.ts` `interop-wasm.ts` `interop-napi.ts` | the WP8 sidecars, one module per file |
-| `emit-ts.ts` `emit-ts-edits.ts` `emit-ts-numbers.ts` `emit-ts-strings.ts` `emit-ts-records.ts` `emit-ts-control.ts` | `--emit-ts` (wp33 §3): where each module is written and what its imports name, the composer that turns the checked tree into edits over the source, and one hook module per row of the translation table |
-| `dump.ts` `ast-text.ts` | the `--emit-checked` and `--emit-ast` text, printed by both the driver and the dump entries |
-| `dump-tokens.ts` `dump-ast.ts` `dump-checked.ts` `compile.ts` | the dump entry points the oracles spawn, and the CLI |
-| `cli-style.ts` | the `--help` text, for `compile.ts`; its colour policy and the agent check are `std/cli.ts`'s, imported by a relative path, so that module is under the rolling freeze too |
-| `run-cache.ts` | `nish run`'s cache: where an entry lives, the key a hit is compared on, and the hash that names it |
+| `base/` | what every stage reads: `strings.ts` `map.ts` `paths.ts` (the standard library the compiler needs and Nish-0 does not have), `diagnostics.ts` `codes.ts` (the diagnostic sink and the hand-kept code registry), `branding.ts` (the language name every diagnostic reads — the one source file that spells it), `ice.ts` (the exit-70 report a broken invariant prints, which the language's `panic` (exit 1) is not), `options.ts` |
+| `syntax/` | `tokens.ts` `lexer.ts` (the scanner), `nodes.ts` `parser.ts` `parents.ts` (the tree, and the parent links it does not carry itself), `script.ts`, `ast-text.ts` (the `--emit-ast` text) |
+| `checker/` | `validator.ts` (Phase 0); `types.ts` `symbols.ts` (interned types, the scope chain and locals); `program.ts` `context.ts` (the side tables, and the checker's context); `checker.ts` `declarations.ts` `structs.ts` `annotations.ts` `constants.ts` `assignment.ts` (pass 1, pass 1b and the declaration-level rules); `generics.ts` `result.ts` (monomorphisation (WP18) and `Result<T, E>` (WP16)); `expressions.ts` `statements.ts` `members.ts` `arrays.ts` `builtins.ts` (pass 2, one module per construct family); `overloads.ts` `defaults.ts` `compat.ts` `loop-flow.ts` `hygiene.ts` |
+| `features/` | the checker's rules for one construct or `nish:` module each: `secret.ts` (`nish:secret`: where a `Secret` may not go, the wiped-or-returned walk, the `expose` rules over the facts), `simd.ts` (`nish:simd`: the rules for the six vector types' constructors, `splat…`, `load…`, `store`, `extract` and `replace`, and their lowering to `insertelement`, `shufflevector` and a vector `load` or `store`; the bounds check of a load or store is `emitVectorAccess` in `emit/emit-arrays.ts`), `inline-arrays.ts` (which array fields are stored inside their objects, decided once every body is checked: docs/LANGUAGE.md, "Fixed-length array fields are stored inline"), `region*.ts`, `parallel.ts`, `async-check.ts`, `fnrefs.ts`, … |
+| `modules/` | `compilation.ts` (the whole-program driver); `packages.ts` `nish-modules.ts` `std-modules.ts` `manifest.ts` (module resolution: which package a module is in and the prefix its symbols carry, the `nish:` builtin modules, the `nish/` standard library, and the `nish` condition of a `package.json` (WP21)); `c-symbols.ts`, `host-module.ts`, `visibility.ts`, … |
+| `analysis/` | the whole-program facts the emitter reads: `bounds.ts` (the WP15 §2 bounds-check proof, whose verdicts the emitter reads out of `nodeProvenIndex`), `escape.ts` `attributes.ts` (escape analysis and the whole-program attribute fixpoint), `tbaa.ts` (the type-based alias metadata on class field accesses (WP9)), `panics.ts`, `capabilities.ts`, `kernels.ts`, the contracts, … |
+| `emit/` | `ir.ts` `runtime.ts` `target.ts` (the IR builder, the runtime ABI table, the target triples), `debug.ts` (the DWARF metadata `-g` emits), `emit.ts` `emit-util.ts` `emit-ops.ts` `emit-control.ts` `emit-strings.ts` `emit-arrays.ts` `emit-classes.ts` `emit-builtins.ts` `emit-result.ts` … (the emitter), `emit-secret.ts` (the volatile body of `wipe`) |
+| `interop/` | `interop-abi.ts` `interop-header.ts` `interop-dts.ts` `interop-wasm.ts` `interop-napi.ts`: the WP8 sidecars, one module per file |
+| `emit-ts/` | `emit-ts.ts` `emit-ts-edits.ts` `emit-ts-numbers.ts` `emit-ts-strings.ts` `emit-ts-records.ts` `emit-ts-control.ts` … (`--emit-ts` (wp33 §3): where each module is written and what its imports name, the composer that turns the checked tree into edits over the source, and one hook module per row of the translation table), and `portability*.ts` |
+| `cli/` | `cli-style.ts` (the `--help` text, for `compile.ts`; its colour policy and the agent check are `std/cli.ts`'s, imported by a relative path, so that module is under the rolling freeze too), `run-cache.ts` (`nish run`'s cache: where an entry lives, the key a hit is compared on, and the hash that names it), `build-cache.ts`, `watch.ts`, `fix.ts`, `upgrade.ts`, `files.ts` |
+| `dump/` | `dump.ts` (the `--emit-checked` text, printed by both the driver and the dump entries), `dump-tokens.ts` `dump-ast.ts` `dump-checked.ts` (the dump entry points the oracles spawn) |
+| `break/` | `nish break`: the director `break.ts` and its scenes `break-*.ts` |
+| `tools/` | `c-import*.ts` (`nish c-import`) and `proto-*.ts` (the protobuf generator) |
 
 Cyclic imports between family modules are fine and already used
-(`expressions.ts` ↔ `members.ts`), because the dispatch entry point and its
+(`checker/expressions.ts` ↔ `checker/members.ts`), because the dispatch entry point and its
 handlers live on opposite sides of the cycle.
 
 ## Adding a builtin
@@ -216,21 +204,21 @@ before any program calls it, so take the list whole. The worked examples are `se
 `runtime/runtime-host.c` already carried. #425 shows the whole list; #417
 predates #423's capabilities audit, so its `CAP_NONE` row came later.
 
-- **`src/builtins.ts`**: the name in `isBuiltinFunction`, and its rule in
+- **`src/checker/builtins.ts`**: the name in `isBuiltinFunction`, and its rule in
   `checkBuiltinFunctionNamed` (arity, argument types, a statement position
   where there is nothing to answer, a refusal on wasm32 where its runtime unit
   is empty).
-- **`src/runtime.ts`**: the `declare` of the runtime function it calls, in the
+- **`src/emit/runtime.ts`**: the `declare` of the runtime function it calls, in the
   runtime ABI table, with the effect and attributes the C keeps — an LLVM
   attribute the runtime does not honour is a finding (CG-8).
-- **`src/emit-builtins.ts`**: the lowering in `emitIdentifierBuiltinCall`, and
+- **`src/emit/emit-builtins.ts`**: the lowering in `emitIdentifierBuiltinCall`, and
   the runtime functions it reaches in `identifierBuiltinCalleesNamed`, which
   the attribute fixpoint reads.
-- **`src/emit-util.ts`**: only for a builtin that writes an argument's
+- **`src/emit/emit-util.ts`**: only for a builtin that writes an argument's
   elements: its letters in `builtinArgumentLetters` (`secureZero` is `w`), so
-  the attribute fixpoint (`src/attributes.ts`) and the region rules
-  (`src/parallel.ts`) see the write.
-- **`src/capabilities.ts`**: exactly one row in `builtinCapability`, a
+  the attribute fixpoint (`src/analysis/attributes.ts`) and the region rules
+  (`src/features/parallel.ts`) see the write.
+- **`src/analysis/capabilities.ts`**: exactly one row in `builtinCapability`, a
   capability or a deliberate `CAP_NONE`. `tests/capabilities.js` audits the
   table against the checker's own lists and fails a builtin with no row, two
   rows, or a row for a name the checker no longer accepts — before any program
@@ -260,14 +248,14 @@ freeze), which is why CLI-7 and CLI-9 waited a release after #425 (fixed by #486
 
 Five pairings CI checks and a local run on one machine does not:
 
-- **A new runtime unit is paired in `scripts/build.sh` and `src/run-cache.ts`
+- **A new runtime unit is paired in `scripts/build.sh` and `src/cli/run-cache.ts`
   in one commit**: `build.sh`'s `halves` and `run-cache.ts`'s `runtimeUnits()`
   together. In `halves` alone, the cache entry lacks the unit's object, so
   `build.sh --runtime-from` exits 2 on every cached `nish --link` and
   `nish run`. In `runtimeUnits()` alone, moving the objects into the entry
   fails, the entry never gets its key, and the runtime cache is silently off.
   #594 added `runtime/runtime-aes.c` and left the pairing to #598.
-- **A declaration added to `src/runtime.ts` moves `docs/IR_COOKBOOK.md`'s
+- **A declaration added to `src/emit/runtime.ts` moves `docs/IR_COOKBOOK.md`'s
   runtime prelude.** The `<!-- cookbook:begin runtime-prelude -->` block is the
   generated `--runtime-decls` output: regenerate it with
   `docs/cookbook/regen.sh` in the same change, or CI's `regen.sh --check`
@@ -286,7 +274,7 @@ Five pairings CI checks and a local run on one machine does not:
   `.github/workflows/ci.yml`, where the instructions are known to exist. #598's
   "calls all four kernels" check was gated that way and required nowhere until
   review.
-- **A new libc call in `runtime/*.c` is reserved in `src/c-symbols.ts`.** A
+- **A new libc call in `runtime/*.c` is reserved in `src/modules/c-symbols.ts`.** A
   program function that takes a C library name as its symbol is refused
   (NL3037), and the list it is refused from is held to what the toolchain
   reaches: `node tests/run.js c-symbols` reads `llvm-nm` over the runtime's
@@ -319,11 +307,11 @@ clang.
 | the golden cases | every `tests/cases/` and `tests/link/` program against its `.ll`, `.out`, `.err` and `.stdout` — the specification of every lowering and every refusal |
 | `tests/nish-cmp.js` | the last **released** compiler against the one HEAD builds, byte for byte over the corpus: every module's IR and the four WP8 sidecars. A difference fails unless `DECLARED` names it and `CHANGELOG.md` carries the words — the successor to `ir_oracle.js` and `interop_oracle.js` |
 | `tests/self/goldens.js` | stage1 against `tests/self/goldens/`: the `--emit-checked` dump of the corpus and of `src/`, and the stdout of the types, diagnostics and symbols drivers — the successor to the four stage0 oracles that compared those (WP19 G2.4) |
-| `tests/lexer-oracle.js` | `src/lexer.ts` against the `typescript` scanner, token for token |
-| `tests/parser-oracle.js` | `src/parser.ts` against the `typescript` parser, node for node and span for span |
+| `tests/lexer-oracle.js` | `src/syntax/lexer.ts` against the `typescript` scanner, token for token |
+| `tests/parser-oracle.js` | `src/syntax/parser.ts` against the `typescript` parser, node for node and span for span |
 | `tests/self/support-oracle.js` | `strings.ts` / `map.ts` / `paths.ts` against `node:path`, `JSON.stringify`, `Buffer` and `Map`, and the escapes stage0 used to answer, frozen in `tests/self/goldens/` |
 | `tests/self/reject-oracle.js` | every `reject_*` case and every `tests/link/` negative, against its own expected fragments. The comparison is driven over fabricated inputs by a `selfCheck` on every run |
-| `tests/diagnostic-coverage.js` | the compiler against `tests/wordings/`, one program per diagnostic code, and against **the registry**: a code in `src/codes.ts` that no program provokes and no line of `tests/wordings/unreachable.txt` explains fails the run (WP19 G2.4, "The wording gap") |
+| `tests/diagnostic-coverage.js` | the compiler against `tests/wordings/`, one program per diagnostic code, and against **the registry**: a code in `src/base/codes.ts` that no program provokes and no line of `tests/wordings/unreachable.txt` explains fails the run (WP19 G2.4, "The wording gap") |
 | `tests/self/bootstrap.js` | the stages: `IR(stage1) == IR(stage2)`, and stage3 byte-identical to stage2 |
 | `tests/differential/` | every whole program natively against its **frozen** JavaScript rewrite under Node, and `fuzz.js --stage1` over random programs the WP13 generator invents |
 
@@ -353,9 +341,9 @@ a count.
 
 Some checks in `tests/run.js` prove a gate can fail by feeding it a copy of
 `src/` with one line changed: `codes: --check rejects …` edits
-`src/codes.ts` for `scripts/gen-diagnostic-codes.mjs --check`, and
-`capabilities: the audit check refuses …` edits `src/builtins.ts` and
-`src/capabilities.ts` for `tests/capabilities.js --src`. Each finds its line
+`src/base/codes.ts` for `scripts/gen-diagnostic-codes.mjs --check`, and
+`capabilities: the audit check refuses …` edits `src/checker/builtins.ts` and
+`src/analysis/capabilities.ts` for `tests/capabilities.js --src`. Each finds its line
 by exact text with `String.replace` — `'  if (name === "getenv") {'`,
 `'    name === "getenv" ||\n'`, `'"NL2186",'` — which replaces the first match
 and nothing else. **When an edit touches a line one of them targets, keep that
@@ -365,8 +353,8 @@ moved, it can match somewhere else first, and the mutation then tests a line
 the gate was never about. #425 met this against #423's capabilities audit:
 `geteuid` is `CAP_ENV` like `getenv`, and it went in as its own
 `if (name === "geteuid")` below the untouched `if (name === "getenv") {`
-rather than into that condition. Before editing `src/codes.ts`,
-`src/builtins.ts` or `src/capabilities.ts`, grep `tests/run.js` for the text.
+rather than into that condition. Before editing `src/base/codes.ts`,
+`src/checker/builtins.ts` or `src/analysis/capabilities.ts`, grep `tests/run.js` for the text.
 
 ### Running one
 
@@ -441,7 +429,7 @@ commit, or `differential: the frozen rewrites` fails (#548).
   message and exactly one diagnostic — never the parser, whose only sentence
   is the token it expected. WP33 R1 fixed the shape, and every construct that
   comes off `tests/self/parser-refusals.txt` follows it; the full statement is
-  beside the flags in `src/nodes.ts`:
+  beside the flags in `src/syntax/nodes.ts`:
   - it **resembles a node that exists** → that node with a flag: `var` is an
     `NodeKind.Var` with `FLAG_VAR`, `for...in` and `for await` a `NodeKind.ForOf` with
     `FLAG_FOR_IN` / `FLAG_AWAIT`, a top-level `let` a `NodeKind.ModuleConst`
@@ -532,7 +520,7 @@ commit, or `differential: the frozen rewrites` fails (#548).
   return type is the sweep's rather than the collector's, because a generic
   class's members are collected only once instantiated
   (`reject_method_return_template`).
-  `src/ast-text.ts` prints every flag so that `--emit-ast` and
+  `src/syntax/ast-text.ts` prints every flag so that `--emit-ast` and
   `tests/parser-oracle.js` compare it. A word the lexer treats as an
   identifier (`var`, `try`, `with`, `in`, `await`, `typeof`, `as`, …) is
   matched by text where it opens the construct, as `of` and `using` are, so

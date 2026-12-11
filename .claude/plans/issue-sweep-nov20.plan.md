@@ -25,7 +25,7 @@ stages:
     verification: npm run check && npm run lint && node tests/run.js reject_num && node tests/run.js wordings && node tests/run.js wasi && node tests/run.js performance
     todos:
       - id: message
-        content: Change the message in src/members.ts for numeric receivers calling toString, keep the quick-fix — see num-tostring
+        content: Change the message in src/checker/members.ts for numeric receivers calling toString, keep the quick-fix — see num-tostring
         status: pending
       - id: pin
         content: Negative test pinning the text; grep the old text across the repo and move every pin — see num-tostring
@@ -115,7 +115,7 @@ Generated (regenerate, never hand-merge): `tests/self/goldens/checked/**`,
 
 ## field-init
 
-Owns: `src/**` except `src/members.ts`; `tests/cases/cls_field_init*`,
+Owns: `src/**` except `src/checker/members.ts`; `tests/cases/cls_field_init*`,
 `tests/cases/reject_cls_field_init*`, `tests/link/cls_field_init*/**`,
 `docs/LANGUAGE.md`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`,
 `docs/guide/language/classes-and-interfaces.md`, `tests/nish-cmp.js`.
@@ -132,7 +132,7 @@ arithmetic a constant may do (today it is refused as `Unsupported operator`).
 
 ## num-tostring
 
-Owns: `src/members.ts`, `tests/cases/reject_num_tostring*`,
+Owns: `src/checker/members.ts`, `tests/cases/reject_num_tostring*`,
 `tests/wordings/*tostring*`, `docs/AI.md`, `docs/wp65-lexer-surface.md`.
 
 Issue #1632, the second option: keep `toString` out and make the message name

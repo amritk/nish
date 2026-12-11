@@ -4,7 +4,7 @@
  * std/compress/checksum.ts is the checksum; this is a faster body for its two
  * private walkers, `crc32Walk` and `adler32Walk`, which the compiler calls in
  * their place when `nish_crc32_hw` or `nish_adler32_hw` says this machine can
- * run it (src/kernels.ts). The CRC-32 half comes first; the Adler-32 half,
+ * run it (src/analysis/kernels.ts). The CRC-32 half comes first; the Adler-32 half,
  * after it, says what its kernels are.
  *
  * A translation unit of its own for the reason runtime-aes.c is one: it carries

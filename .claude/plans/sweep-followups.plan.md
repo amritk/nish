@@ -67,7 +67,7 @@ stages:
         content: Make the field-type check in the spread lowering of src/ accept a field a later spread supplies, with a golden and a negative beside tests/cases/obj_spread_override_type — see SWEEP S5 — object spread over-refusal
         status: pending
       - id: s5-attributes
-        content: Tighten the attribute facts a spread produces in src/attributes.ts and pin them with a case — see SWEEP S5 — object spread over-refusal
+        content: Tighten the attribute facts a spread produces in src/analysis/attributes.ts and pin them with a case — see SWEEP S5 — object spread over-refusal
         status: pending
   - id: s6-spread-private
     title: SWEEP S6 — object spread, a private field spreads into a target that declares it

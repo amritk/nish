@@ -1,6 +1,6 @@
 ---
 name: WP48 stage 3 — the compiler picks compact classes
-overview: Turn on the compact-class rule that #1736 built as a report only (`src/compact-rule.ts`, `nish --explain-layout`). First measure the holder-only picks the survey found (every src/ and std/ pick passes test 3 only because a holder shrinks by 8 bytes) and tighten test 3 to what the numbers support. Then codegen narrows what the rule picks exactly as `implements Compact` does, `implements Wide` refuses it, and `--compact off` turns it off for one build. Gate per docs/wp48-ref32-classes.md §8, with the corpus and bench/goose built both ways.
+overview: Turn on the compact-class rule that #1736 built as a report only (`src/features/compact-rule.ts`, `nish --explain-layout`). First measure the holder-only picks the survey found (every src/ and std/ pick passes test 3 only because a holder shrinks by 8 bytes) and tighten test 3 to what the numbers support. Then codegen narrows what the rule picks exactly as `implements Compact` does, `implements Wide` refuses it, and `--compact off` turns it off for one build. Gate per docs/wp48-ref32-classes.md §8, with the corpus and bench/goose built both ways.
 stages:
   - id: s1-rule-on
     title: "feat(codegen): the compiler picks compact classes, with implements Wide and --compact off"
@@ -17,7 +17,7 @@ stages:
         content: Decide P256ProjectivePoint (std/crypto/p256.ts) against the Secret code beside it, and record the decision in docs/security/crypto-ecc.md — see S1, "P256ProjectivePoint"
         status: pending
       - id: tighten-test3
-        content: Tighten test 3 in src/compact-rule.ts to what the figures support, with explain_layout cases for the dropped and kept shapes — see S1, "Tighten test 3"
+        content: Tighten test 3 in src/features/compact-rule.ts to what the figures support, with explain_layout cases for the dropped and kept shapes — see S1, "Tighten test 3"
         status: pending
       - id: codegen
         content: Codegen narrows every class the rule picks exactly as `implements Compact` does; `implements Compact` still forces; one decision shared by codegen and --explain-layout — see S1, "Codegen"
@@ -43,7 +43,7 @@ stages:
 
 Sources: `docs/roadmap/wp48-ref32-classes.md` (stage 3 line),
 `docs/wp48-ref32-classes.md` §3.1 (the five tests) and §8 (the gate),
-`src/compact-rule.ts` (the rule, report-only, from #1736), and the
+`src/features/compact-rule.ts` (the rule, report-only, from #1736), and the
 "Survey" section of #1736's description (the 18 src/ and 7 std/ picks,
 all holder-only).
 
@@ -147,7 +147,7 @@ regenerated. `--explain-layout` names `Wide` as the reason.
 ### CLI flag
 
 `--compact off` (and `on`, the default) works for compile and `nish run`.
-It adds help rows in `src/cli-style.ts`, `examples/break-web/help.ts`,
+It adds help rows in `src/cli/cli-style.ts`, `examples/break-web/help.ts`,
 `tests/nish/cli.ts` and the `tests/run.js` flag lists. It is documented
 in `docs/guide/using-nish/cli.md` and the guide's compact-classes page,
 `docs/reference/` is regenerated, and `docs/site/break` is rebuilt

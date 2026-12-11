@@ -810,7 +810,7 @@ program:
   (`tests/cases/arr_repeat_check_call`, `cls_inline_array_order`).
 - **No host can see the class's layout.** The class is not host-visible as
   [`export`](declarations.md#export-and-import) decides it for a call (`hostVisible` in
-  `src/visibility.ts`): an exported class keeps today's layout in every build
+  `src/modules/visibility.ts`): an exported class keeps today's layout in every build
   that is not a closed-world `--link`. And no build that describes or shares
   layouts with code this compiler did not write inlines anything at all —
   `--emit-header` (whose C structs list every class), `--emit-dts`,
@@ -828,7 +828,7 @@ program:
   from a call still makes its array and then copies it, a cost that is about
   the same at 8 slots as at 64. A field reassigned from a call and read fewer
   than a few dozen times per assignment is therefore slower inline; the
-  measurement is in the header of `src/inline-arrays.ts`.
+  measurement is in the header of `src/features/inline-arrays.ts`.
 
 **A field that fails only on its lengths is boxed.** When every condition
 holds except that some assignment's fresh array has a length the compiler does

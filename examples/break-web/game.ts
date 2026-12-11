@@ -1,5 +1,5 @@
 // The game behind the docs hero terminal, as a page runs it: the terminal
-// game's director and scenes (src/break-director.ts), stepped and drawn over
+// game's director and scenes (src/break/break-director.ts), stepped and drawn over
 // nish/host/game instead of a terminal. break.mjs is the page side, and
 // build.mjs builds both into docs/site/break/.
 //
@@ -33,10 +33,10 @@ import {
   sizeBreakFramebuffer,
   stepBreakDirector,
   tapBreakDirector,
-} from "../../src/break-director"
-import { SOUND_COUNT } from "../../src/break-game"
-import { BreakSettings, SCREEN_TITLE } from "../../src/break-menu"
-import { SAMPLE_RATE, SOUND_HELLO, voiceSamples } from "../../src/break-voices"
+} from "../../src/break/break-director"
+import { SOUND_COUNT } from "../../src/break/break-game"
+import { BreakSettings, SCREEN_TITLE } from "../../src/break/break-menu"
+import { SAMPLE_RATE, SOUND_HELLO, voiceSamples } from "../../src/break/break-voices"
 import { BREAK_HELP } from "./help"
 
 /** A frame time to start from, until frames are timed: 60 Hz, in milliseconds. */

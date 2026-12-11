@@ -59,7 +59,7 @@ Node keep resolving the package exactly as before. The artifact rows are what
 WP8's `--emit-napi`, `--emit-dts` and `tsc` already produce. The `nish` row
 also carries the number mode, by spelling — `nish-f64`, `nish-i32`, or plain
 `nish` for a package correct under either (§6). The spelling is a form of the
-project's name, so it lives in `src/branding.ts` as `PACKAGE_CONDITION`, with
+project's name, so it lives in `src/base/branding.ts` as `PACKAGE_CONDITION`, with
 `packageConditionFor` spelling the mode-qualified forms.
 
 ## 3. Why source, and not a compiled library
@@ -280,7 +280,7 @@ A module's package is read off its path, and the entry's own package directory
 `node_modules/<pkg>` from being taken for a dependency. Since S2 a module
 reached by a bare specifier is in the package whose manifest the resolver read;
 the path rule still answers relative imports into `node_modules` and a
-dependency's own relative imports (`src/packages.ts`).
+dependency's own relative imports (`src/modules/packages.ts`).
 
 ### 9c. Where S1 deliberately stops
 
@@ -317,7 +317,7 @@ resolution the module is compiled like any other — §3 in one sentence.
 **The walk is spelled, not computed.** The compiler has no `process.cwd()`
 (module identity is the path as written, WP19 §A3), so above the entry's
 directory it climbs as `..`, `../..`, and lets the operating system resolve
-those (`parentDirectory` in `src/compilation.ts`). It cannot recognise the
+those (`parentDirectory` in `src/modules/compilation.ts`). It cannot recognise the
 filesystem root (`/..` is `/`), so a limit of 256 levels ends it; that keeps a
 failed resolution near 10 ms, where probing PATH_MAX's worth of levels cost
 1.8 s of kernel time. `tests/link/package_above` is the ordinary npm layout
@@ -333,7 +333,7 @@ inside, refused from the root).
 
 ### 10b. The manifest reader
 
-`src/manifest.ts` is a narrow scan, not a JSON parser — the compiler compiles
+`src/modules/manifest.ts` is a narrow scan, not a JSON parser — the compiler compiles
 itself and has no `JSON.parse`, and the scan's limits are written down rather
 than left to be discovered: only the `nish` conditions are honoured (`default`,
 `import` and `node` are JavaScript), a subpath is an exact key rather than a
@@ -398,7 +398,7 @@ The reasoning that still governs the code:
 - **The floor is `>=X.Y.Z` or `>=X.Y` and nothing else.** A caret, a tilde, an
   upper bound, a `||` or a bare version is refused rather than read as met: a
   floor the compiler cannot read is one it cannot claim to meet. It is compared
-  with `VERSION` in `src/branding.ts`, prerelease tag ignored, and
+  with `VERSION` in `src/base/branding.ts`, prerelease tag ignored, and
   `tests/nish/cli.ts` tests the boundary at the compiler's own version so the
   test moves with each release.
 - **A mode mismatch is recognised by the other mode's condition alone**, after
@@ -415,7 +415,7 @@ after every module is checked (`Compilation.refuseHostlessBuiltins`), not at
 the import. On `--target wasm32` without a WASI sysroot, the analysis's facts
 for the program's roots — `main` and every exported function of the root
 package — are read for the capabilities a freestanding module cannot have
-(`hostlessOnFreestandingWasm` in `src/capabilities.ts`: clock, entropy, env,
+(`hostlessOnFreestandingWasm` in `src/analysis/capabilities.ts`: clock, entropy, env,
 fs.read, fs.write, process.spawn, signal, tty; `net` is refused at every call
 but `netMss`, which a wasm build compiles to `-1`). For each one reached, the
 first root's witness chain names the builtin, the chain, and — walking the

@@ -2,8 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/compile.ts",
-    "src/dump-*.ts",
-    "src/break-*.ts",
+    "src/dump/dump-*.ts",
+    "src/break/break-*.ts",
     "std/*.ts",
     "tests/nish/*.ts",
     "tests/gfx/*.ts",

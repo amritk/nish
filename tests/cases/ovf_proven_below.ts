@@ -1,4 +1,4 @@
-// A proven step is a plain `add nsw`, with no overflow check (src/bounds.ts,
+// A proven step is a plain `add nsw`, with no overflow check (src/analysis/bounds.ts,
 // "Signed overflow"). `i < n` for any `i32` `n` leaves `i` at most
 // `INT_MAX - 1`, so `i++` fits; `i < xs.length` does the same for `i + 1`.
 // `s` is unbounded and keeps its check, which is what the proven ones are

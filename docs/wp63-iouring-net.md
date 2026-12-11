@@ -750,7 +750,7 @@ section prints its skip line, and the runner's skip count is read as for
 - The c-symbols section (`node tests/run.js c-symbols`) fails on any new
   undefined libc symbol in the runtime. Rings are driven by raw `syscall`
   with no liburing, and `syscall` is already reserved
-  (`src/c-symbols.ts:772`). `eventfd` and `mmap`/`munmap` need entries in
+  (`src/modules/c-symbols.ts:772`). `eventfd` and `mmap`/`munmap` need entries in
   `isCLibrarySymbol` if they are not reserved already, in the same PR.
 - The runtime budgets (`tests/runtime-budgets.js`): the ring path's object
   size, with the reason beside its ceiling.

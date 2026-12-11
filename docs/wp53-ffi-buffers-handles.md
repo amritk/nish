@@ -112,19 +112,19 @@ C contract.
 ## 2. What exists at `8790ea3`
 
 - **The foreign signature check.** `checkForeignSignature`
-  (src/declarations.ts:153) refuses every parameter that is not `isForeignType`
-  (src/types.ts:90): a scalar, or `CPtr`. S3 admits three more shapes: a
+  (src/checker/declarations.ts:153) refuses every parameter that is not `isForeignType`
+  (src/checker/types.ts:90): a scalar, or `CPtr`. S3 admits three more shapes: a
   `string` or `string | null` parameter, borrowed for the call (S3.1,
-  src/declarations.ts:165-172); a `CPtr | null` parameter, whose null the
+  src/checker/declarations.ts:165-172); a `CPtr | null` parameter, whose null the
   call site holds to the literal one (S3.3, :173-176,
-  `refuseForeignNullable` in src/expressions.ts); and a `string` result,
+  `refuseForeignNullable` in src/checker/expressions.ts); and a `string` result,
   copied into the arena at the call (S3.2, :188-194). Every other return type
   goes through the same check (:197).
 - **The foreign declaration.** `foreignDeclarationFor`
-  (src/emit.ts:893) emits a bare `declare` with no attributes. This is
-  because `isPointerParam` (src/attributes.ts:1780) is an allow-list, and
+  (src/emit/emit.ts:893) emits a bare `declare` with no attributes. This is
+  because `isPointerParam` (src/analysis/attributes.ts:1780) is an allow-list, and
   `CPtr` falls out of it.
-- **The foreign callee's facts** (src/attributes.ts:3562-3585) are the worst
+- **The foreign callee's facts** (src/analysis/attributes.ts:3562-3585) are the worst
   case of everything:
   - `EFFECT_WRITE`, `sharedWrite`, `writesPastParams`, `writesElsewhere`;
   - `willReturn = false`, `readsMemory`;
@@ -139,48 +139,48 @@ C contract.
   an array, the second check of a compound store `a[i] += f()` is kept
   (docs/LANGUAGE.md, "Panic sites", the `index` row).
 - **The `CPtr` placement rule.** `rejectForeignPointer`
-  (src/annotations.ts:169) refuses `CPtr` in each of these positions:
-  - a field (src/structs.ts:541);
-  - an array element (src/annotations.ts:137, src/arrays.ts:688);
-  - a `Result` arm (src/annotations.ts:521, :524);
-  - a generic type argument of a function template (src/generics.ts:1254).
-    The class-template path has no such check: src/generics.ts:999-1007 is a
+  (src/checker/annotations.ts:169) refuses `CPtr` in each of these positions:
+  - a field (src/checker/structs.ts:541);
+  - an array element (src/checker/annotations.ts:137, src/checker/arrays.ts:688);
+  - a `Result` arm (src/checker/annotations.ts:521, :524);
+  - a generic type argument of a function template (src/checker/generics.ts:1254).
+    The class-template path has no such check: src/checker/generics.ts:999-1007 is a
     TODO, and `new Empty<CPtr>()` compiles at `8790ea3`. §6 row 5 depends on
     closing that path;
   - a parameter or return of a function the program defines
-    (src/declarations.ts:92, :132; src/structs.ts:687).
+    (src/checker/declarations.ts:92, :132; src/checker/structs.ts:687).
 - **Readonly arrays.** `readonly T[]` exists already (docs/LANGUAGE.md,
   "Readonly arrays"). It has the same header and the same LLVM type as `T[]`,
   and every write is refused. A `T[]` widens to it, and nothing converts it
   back. The C header already renders it as `const nish_array *`
-  (docs/LANGUAGE.md:169; src/interop-abi.ts:357).
+  (docs/LANGUAGE.md:169; src/interop/interop-abi.ts:357).
 - **The element-reference rule.** A call that is handed an array as a
   non-`readonly` parameter is taken to push through it. So an element
   reference cannot be held across the call (docs/LANGUAGE.md:5433-5452,
   `reject_arr_element_across_push`).
 - **`using` today.** It takes only `scope()`, a `Mutex`'s `lock()` and
   `arena()`.
-  - `walkScopes` (src/parallel.ts:2472) enforces this, with
+  - `walkScopes` (src/features/parallel.ts:2472) enforces this, with
     `usingNotScopeMessage` (:1809) at :2495.
   - A `[Symbol.dispose]` method outside `nish/threads` is refused
-    (src/structs.ts:619-623, `disposeElsewhereMessage` at
-    src/parallel.ts:162).
+    (src/checker/structs.ts:619-623, `disposeElsewhereMessage` at
+    src/features/parallel.ts:162).
   - The emitter opens each declarator on a stack (`openScope`,
-    src/emit-parallel.ts:786; `openOneScope`, :797). It closes the stack in
+    src/emit/emit-parallel.ts:786; `openOneScope`, :797). It closes the stack in
     LIFO order (`closeScope`, :843):
     - on the fall-through (`closeBlockScopes`, :884);
     - on `break`, `continue` and `return` (`emitScopeJoins`, :868);
     - for locks, through `emitLockReleases` (:902).
-  - `emitScopeExit` (src/emit.ts:712) releases after the return value is
+  - `emitScopeExit` (src/emit/emit.ts:712) releases after the return value is
     computed, because the value may read what the block allocated (the comment
-    at src/emit.ts:1163).
+    at src/emit/emit.ts:1163).
 - **No inheritance.** `extends` is refused (docs/LANGUAGE.md:2166,
   `reject_cls_extends`). `implements` is the one subtyping relation
   (docs/LANGUAGE.md:150-151).
 - **The capability.** Every call to a declared function offers `ffi`
-  (src/attributes.ts:2859-2861, `CAP_FFI` at src/capabilities.ts:39).
+  (src/analysis/attributes.ts:2859-2861, `CAP_FFI` at src/analysis/capabilities.ts:39).
 - **The closed build.** If any module of the program declares a C function,
-  the closed build is off (`declaresForeign`, src/visibility.ts:82;
+  the closed build is off (`declaresForeign`, src/modules/visibility.ts:82;
   `buildModeOf`, :94-104).
 - **The differential oracle.** Every FFI program is outside the oracle by
   construction (tests/differential/known-failures.txt:40-51).
@@ -211,7 +211,7 @@ language converts no integer implicitly, so the count is written
 "convert with toU32 or toU64").
 
 **The compare is unsigned.** `n` is a `u64`, and the header's `len` is an
-`i64` (`%struct.nish_array = type { i64, i64, i8* }`, src/runtime.ts:30). The
+`i64` (`%struct.nish_array = type { i64, i64, i8* }`, src/emit/runtime.ts:30). The
 check is `icmp ule i64 %n, %len`, and the panic branch is its negation. A
 signed `icmp sle` would read `toU64(0) - toU64(1)`, which is 2^64 − 1
 (docs/LANGUAGE.md:444), as −1, pass it, and let C run past the block. `len` is
@@ -308,7 +308,7 @@ these hold, and kept otherwise:
 - no argument evaluated after the count can resize any array: it contains
   no `push` or `pop` call on any receiver, and no call or `new` whose callee
   facts say `resizesArray`. A constructor is a callee here, as it is for the
-  existing `mayResize` (src/emit-arrays.ts:561), which already follows `new`. `len` is loaded last, so a resize between the count and
+  existing `mayResize` (src/emit/emit-arrays.ts:561), which already follows `new`. `len` is loaded last, so a resize between the count and
   the load would make them differ. The receiver is not matched against `x`,
   because aliases are not tracked (`const b = x; … toI64(b.pop())` resizes
   `x`): any resizing call disqualifies. `push` and `pop` must be named here
@@ -407,11 +407,11 @@ of them a rule.
   checker's index proof does not carry `i < buf.length` across the call.
   That proof drops every array length fact and every path fact at any call
   it cannot summarise ("any call drops every array length fact",
-  src/bounds.ts:87). `applyCallEffects` (src/bounds.ts:5669) asks
+  src/analysis/bounds.ts:87). `applyCallEffects` (src/analysis/bounds.ts:5669) asks
   `callSummary` (:5633). A foreign callee has no body, so it has no summary
   (`at` at :5507, `summaryOf` at :5552), and the call goes to
   `forgetCallEffects` (:1150). The range pass agrees: `noteCall`
-  (src/ranges.ts:1027) marks a function that calls a foreign one opaque
+  (src/analysis/ranges.ts:1027) marks a function that calls a foreign one opaque
   (:1049), so its own callers get no summary either. So under B1 as written,
   `buf[i]` after the call keeps its range check, even where `i < buf.length`
   was proved just before it. bounds.ts and ranges.ts never read
@@ -419,7 +419,7 @@ of them a rule.
   owner whether B1.3 should also extend the proof across a foreign call, and
   states what that costs.
   - **Decision (recommended, Q3):** B1 re-derives the emitter's
-    `resizesArray` fact, as the comment at src/attributes.ts:3570-3574
+    `resizesArray` fact, as the comment at src/analysis/attributes.ts:3570-3574
     asks. After B1, the only Nish addresses that
     reach C are data pointers: S3's `s->data` and B1's `buf->data`. No header
     crosses, and a `CPtr` comes only from C. So no C body can reach an array
@@ -501,7 +501,7 @@ A **handle class** is a class that declares a field of type `CPtr` or
 - **D2.** Other fields, of any type the language already allows in a field
   except one that names the handle class itself (§4d's type rule).
 - **D3.** At most one constructor. Its parameters follow
-  src/declarations.ts:92, so none is a `CPtr`, and §4d's H2 does not include
+  src/checker/declarations.ts:92, so none is a `CPtr`, and §4d's H2 does not include
   constructor parameters, so none is a handle either.
 - **D4.** Instance methods, whose parameters and return types follow §4d's
   type rule. `static` and accessors are refused for every class already
@@ -531,7 +531,7 @@ and nowhere else:
 Every other write is refused (`reject_ffi_handle_field_copy`): a second
 `this.f = …` anywhere, including a second one in the constructor, which the
 seed's `readonly` check admits today because `assignableReadonly`
-(src/members.ts) does not count assignments; a write in a loop or a branch; a
+(src/checker/members.ts) does not count assignments; a write in a loop or a branch; a
 write in a method; a compound assignment; an assignment from anything but a
 foreign call (`this.f = other.f`, `this.f = null`, `this.f = c ? fopen(a) :
 fopen(b)`); and an assignment used as an expression, which the seed accepts
@@ -604,7 +604,7 @@ has one of two shapes, and no other:
 In both shapes, `close` is a `declare function` and the call's result is
 discarded. Any other body is refused (`reject_ffi_handle_dispose_body`).
 Today the body of a dispose method is never resolved or typed
-(src/structs.ts:619 skips the method). H1.1 therefore type-checks the close
+(src/checker/structs.ts:619 skips the method). H1.1 therefore type-checks the close
 call itself:
 - its name resolves to a `declare function`;
 - it takes exactly one argument;
@@ -616,7 +616,7 @@ close (`reject_ffi_handle_dispose_arity`) and a `CPtr | null` field passed
 straight to a `CPtr` parameter (`reject_ffi_handle_dispose_arg_type`) each
 have a case. A
 dispose method on a class with no `CPtr` field keeps today's refusal
-(src/structs.ts:619-623).
+(src/checker/structs.ts:619-623).
 
 This is TypeScript's own protocol, so `tsc` reads the class and Node runs it
 (where the C exists). The close function is a declared symbol named in the
@@ -625,7 +625,7 @@ source. It is not a Nish function pointer, which the language does not have
 
 The emitter does not call the method. Like a lock's release, the close is
 emitted by the construct: `using` pushes a fourth kind onto the stack that
-`openOneScope` (src/emit-parallel.ts:797) keeps beside scope, arena and lock.
+`openOneScope` (src/emit/emit-parallel.ts:797) keeps beside scope, arena and lock.
 `closeScope` (:843) then emits the call on every exit, the same exits a lock
 is released on (§2), exactly as the dispose spells it: behind the `!== null`
 test for shape 2, and on the field as it is for shape 1, so shape 1 on a
@@ -634,14 +634,14 @@ test for shape 2, and on the field as it is for shape 1, so shape 1 on a
 
 "Every exit" is a list of emitter paths, and each one is wired for the fourth
 kind, as each was for locks:
-- the fall-through, `closeBlockScopes` (src/emit-parallel.ts:884);
+- the fall-through, `closeBlockScopes` (src/emit/emit-parallel.ts:884);
 - `break`, `continue` and `return`, through `emitScopeJoins` (:868). Its
   `later` test at :871, `openScopeArenas[i] || openScopeLocks[i]`, gains the
   handle stack, or a scope holding only a handle would be skipped;
-- `emitScopeExit` (src/emit.ts:712), called at src/emit.ts:595, :1167, :1194,
+- `emitScopeExit` (src/emit/emit.ts:712), called at src/emit/emit.ts:595, :1167, :1194,
   :1206 and :1548, and on the `orReturn()` propagation path at
-  src/emit-result.ts:560 and :564. Today it calls `emitLockReleases`
-  (src/emit-parallel.ts:902), a pass over locks alone. H1.2 replaces that
+  src/emit/emit-result.ts:560 and :564. Today it calls `emitLockReleases`
+  (src/emit/emit-parallel.ts:902), a pass over locks alone. H1.2 replaces that
   with one LIFO pass over `openScopes` that releases a lock or closes a
   handle as it meets each one. Two passes, one per kind, would get the order
   wrong: under `using l = m.lock(); using f = new File(p)`, `f` closes before
@@ -653,17 +653,17 @@ kind, as each was for locks:
   arenas after the pass, so on a `return` the order is scopes, then handles
   and locks innermost first, then arenas, while `break`, `continue` and the
   fall-through close every kind strictly innermost first;
-- the tail-call suppression. `holdsLock` (src/emit-parallel.ts:913) stops
-  src/emit.ts:676 from marking a call in return position `tail` while a lock
+- the tail-call suppression. `holdsLock` (src/emit/emit-parallel.ts:913) stops
+  src/emit/emit.ts:676 from marking a call in return position `tail` while a lock
   is held, because the release runs after it. An open handle needs the same:
   a call in return position inside the block would otherwise be marked `tail`
   with the close emitted after it. The test widens to "holds a lock or a
-  handle". Only a call `marksTailCall` (src/escape.ts:1474) accepts can be
+  handle". Only a call `marksTailCall` (src/analysis/escape.ts:1474) accepts can be
   marked at all, which means every argument a number, a `bool` or an enum
   (`isScalarArgument`). A method call on the handle, `return f.readByte()`,
   is never marked: a method's `paramTypes` starts with `this`
-  (src/declarations.ts:50-53) while the call's argument list does not, so the
-  arity test at src/escape.ts:1484 refuses it. Passing the handle explicitly
+  (src/checker/declarations.ts:50-53) while the call's argument list does not, so the
+  arity test at src/analysis/escape.ts:1484 refuses it. Passing the handle explicitly
   would fail `isScalarArgument` instead. Either way it cannot test this. The case that can is a scalar call: `return twice(n)` inside
   `using f = new File(p)`, where `twice(n: i32): i32` is a function of the
   program.
@@ -837,7 +837,7 @@ the list. "Value" is a handle object, "field" its `CPtr` field.
 | Generic functions, classes, interfaces and methods | `C` as a type argument, explicit or inferred (`id(f)`), is refused, on both template paths, and `C` may not have type parameters (row 5) | Unchanged from S2 |
 | Function parameters: callbacks and function types | A function is never a value (docs/LANGUAGE.md, "Function parameters": no function pointer, no indirect call). So the only way to pass a function is at a function-typed parameter of a top-level function, where it is instantiated. A function type that names `C`, such as `(f: File) => void`, is refused by the type rule. Naming an H2 function as an argument would need exactly that type, so it is refused too. A callback that captures a handle is refused (row 4) | A closure capturing either is refused (row 4) |
 | `nish:threads`, `scope()`, `spawnWith`, `Channel`, `Mutex` | A task capturing a handle (row 10), `spawnWith<File>` and `Channel<File>` (type rule), `ch.send(f)` (not U2) are refused | A task capturing the field or a local is refused (row 4) |
-| Calling C: `declare function` | A declared parameter of type `C` is refused by the type rule and by src/declarations.ts | R1 and L1 are the field's only way out |
+| Calling C: `declare function` | A declared parameter of type `C` is refused by the type rule and by src/checker/declarations.ts | R1 and L1 are the field's only way out |
 | Module constants and module-level bindings | Refused: H1 is inside a function body (row 15) | Unchanged from S2 |
 | Classes: fields, constructors, methods, `this` | A field of type `C` in any class (row 12); a constructor parameter (not H2); a method parameter is H2 unless the class is exported (row 19); `this` is H3, and `h.l = this`, `return this`, `xs.push(this)`, `{ me: this }` and `const self = this` are refused (rows 3, 15) | §4a: D1, F, R1, R2 |
 | Interfaces | An interface field of type `C`, and `implements` on a handle class, are refused (rows 13, 28). Interface methods are refused for every interface (docs/LANGUAGE.md:4299) | An interface field of type `CPtr` is S2's |
@@ -916,18 +916,18 @@ design, decided on a program that needs them.
 - **`throw`.** There is no third exit through `throw`: it is refused for every
   program by Phase 0 (`reject_throw`, docs/LANGUAGE.md:4821), as `try` is
   (`reject_try_catch`). The emitter still has `emitThrow`
-  (src/emit-control.ts:324-329), which evaluates its operand and calls
+  (src/emit/emit-control.ts:324-329), which evaluates its operand and calls
   `llvm.trap`; if `throw` were ever admitted, it would be an exit like a panic,
   ending the process without the close, and the LANGUAGE.md rule would say so.
 - **The return value.** As with an arena, the return value is computed before
-  the close (src/emit.ts:1163), so `return f.readByte()` reads from an open
+  the close (src/emit/emit.ts:1163), so `return f.readByte()` reads from an open
   file.
 - **Multiple declarators.** Built under (a) in H1.2, for every kind `using`
   opens; the text below is the analysis that chose it, and its line numbers
   are `8790ea3`'s. `using a = new File(p), b = new File(q)` closes
   `b`, then `a`, as `openScope` already orders declarators. That holds once
   both are open. It does not hold while the second initialiser runs:
-  src/emit.ts:1114-1118 runs `emitVariableDeclarations` for every
+  src/emit/emit.ts:1114-1118 runs `emitVariableDeclarations` for every
   declarator first and calls `openScope` after them. So
   `using a = new File(p), b = new File(q.orReturn())` returns from the
   `orReturn()` with `a` open and nothing on the stack to close it, a leak.
@@ -971,17 +971,17 @@ design, decided on a program that needs them.
 
 ## 5. Interactions
 
-**src/escape.ts and the arena scopes.**
+**src/analysis/escape.ts and the arena scopes.**
 - *Buffers.* A buffer argument does not escape, exactly as S3's string does
   not, so an array allocated in a released scope may be passed. Escape
-  analysis decides that at `useOutcome` (src/escape.ts:725): an argument
-  flows out only when `calleeCaptures` (src/escape.ts:672, read at :753)
+  analysis decides that at `useOutcome` (src/analysis/escape.ts:725): an argument
+  flows out only when `calleeCaptures` (src/analysis/escape.ts:672, read at :753)
   says the callee keeps it, and `calleeCaptures` answers `true` for a callee
   with no facts entry, which a foreign callee is today. So B1.2 gives each
   declared function that takes a buffer a facts entry whose buffer
   parameters are pointer parameters with `captured = false` (and
   `writesThrough = true` for `u8[]`), which is the borrow written as a fact.
-  The comment at src/escape.ts:1524-1527, "the only pointer this compiler
+  The comment at src/analysis/escape.ts:1524-1527, "the only pointer this compiler
   allocated that crosses the C boundary is a `string` lent to a `declare
   function` for the length of that call" (S3.1), goes stale the moment
   `buf->data` crosses, so B1.2 extends it to name the buffer too, borrowed
@@ -999,10 +999,10 @@ design, decided on a program that needs them.
   (B1.3 then rewrites the attributes comment of §3c; the escape comment
   belongs to the step that first passes the pointer, which is B1.2.) It is not a read, though. A
   foreign callee gets no per-argument facts today: `addCallee`
-  (src/attributes.ts:2852-2887) returns before `noteArguments` for a foreign
+  (src/analysis/attributes.ts:2852-2887) returns before `noteArguments` for a foreign
   callee, which was sound while no array could reach one. B1.2 adds the
   missing step, and it is path-aware. For each `u8[]` argument of a foreign
-  call, B1.2 calls `noteSlotWrite(call, arg)` (src/attributes.ts:1998), the
+  call, B1.2 calls `noteSlotWrite(call, arg)` (src/analysis/attributes.ts:1998), the
   recorder an element store `arg[i] = v` already goes through, so the call
   records exactly what a store through that argument would:
   - a parameter `b` sets its `writesThrough`, and `noteSharedWrite`;
@@ -1015,7 +1015,7 @@ design, decided on a program that needs them.
     facts entry above. Escape analysis asks `calleeCaptures` whether the
     foreign callee keeps the argument, and that entry's pointer parameter
     answers `captured = false`. Without the entry, `calleeCaptures` answers
-    `true` (src/escape.ts:672), the array escapes, and it loses its private
+    `true` (src/analysis/escape.ts:672), the array escapes, and it loses its private
     placement. `ffi_buffer_read`'s golden `.ll` shows the array allocated
     after `echo`'s `nish_arena_mark` and released by its
     `nish_arena_release`, after both calls;
@@ -1030,15 +1030,15 @@ design, decided on a program that needs them.
   - the LLVM attributes on the caller's own array parameter: an
     `f(b: u8[])` that calls `read(fd, b, n)` must not get `readonly` on `b`;
   - `--emit-header`'s `const`, which `writtenArrayParams`
-    (src/interop-abi.ts:231-250) derives from `writesThrough`: that `f`, if
+    (src/interop/interop-abi.ts:231-250) derives from `writesThrough`: that `f`, if
     exported, renders as `nish_array *b`, not `const nish_array *b`;
   - the wasm glue's copy-back of an exported `u8[]` parameter
-    (src/interop-wasm.ts:570-576, [wp30-bytes-interop.md](wp30-bytes-interop.md)),
+    (src/interop/interop-wasm.ts:570-576, [wp30-bytes-interop.md](wp30-bytes-interop.md)),
     which copies the bytes back to the host only for a written parameter, and
-    the `const` of napi's C declaration (src/interop-napi.ts:318);
-  - the `scope()` sharing rule (`writesThroughMessage`, src/parallel.ts:3047),
+    the `const` of napi's C declaration (src/interop/interop-napi.ts:318);
+  - the `scope()` sharing rule (`writesThroughMessage`, src/features/parallel.ts:3047),
     which refuses a task that writes an array its parent also reads, through
-    `writesThrough || writesReach` (src/parallel.ts:3068). §3a's concurrency
+    `writesThrough || writesReach` (src/features/parallel.ts:3068). §3a's concurrency
     claim depends on it for every path: a task that calls `read(fd, b, n)`
     on a parameter (`reject_ffi_buffer_scope_race`), on a field path
     `o.bytes` (`reject_ffi_buffer_scope_field_race`), or on an element
@@ -1058,17 +1058,17 @@ design, decided on a program that needs them.
   (`ffi_handle_arena`).
 
 **`nish_arena_keep`.**
-- *Buffers.* `reclaimsReturnedString` (src/escape.ts:1414) applies only to a
+- *Buffers.* `reclaimsReturnedString` (src/analysis/escape.ts:1414) applies only to a
   callee that returns a `string`, and a buffer is never returned (§3b).
   Nothing changes.
 - *Handles.* A method of a handle class that returns a string, such as
   `readLine`, is an ordinary program method, and its string may be reclaimed
-  with `nish_arena_keep` (src/emit.ts:630) as today. The handle object itself
+  with `nish_arena_keep` (src/emit/emit.ts:630) as today. The handle object itself
   is never returned, so it never passes through a keep.
 
 **`--deny ffi` and the capability report.**
 - *Buffers.* A call with a buffer is a call to a declared function, so it
-  offers `ffi` at that call (src/attributes.ts:2860). There is nothing new.
+  offers `ffi` at that call (src/analysis/attributes.ts:2860). There is nothing new.
 - *Handles.* The constructor's `fopen` offers `ffi` as written. The close is
   emitted, not written, so the `using` statement offers `ffi` itself, naming
   the close function, and the report points to the `using` line. Otherwise
@@ -1085,7 +1085,7 @@ design, decided on a program that needs them.
   function's own `u8[]` parameter
   ([wp30-bytes-interop.md](wp30-bytes-interop.md)): it is written, so it
   renders without `const` and is copied back. That comes from `writesThrough`
-  (src/escape.ts and the arena scopes, above), and no generator changes.
+  (src/analysis/escape.ts and the arena scopes, above), and no generator changes.
 - *Handles.* WP89 S5a exports a handle class between Nish modules, never
   across the entry module's exports, which are the C symbols the generators
   render: the entry may not export a handle class, nor a function whose
@@ -1094,7 +1094,7 @@ design, decided on a program that needs them.
   run no close (`tests/link/reject_handle_entry_export`). So none of the
   three generators is ever asked to render one, and each of them is left
   unchanged. If they were asked:
-  - the header would flatten the class into a C `struct` (src/interop-abi.ts:360-364)
+  - the header would flatten the class into a C `struct` (src/interop/interop-abi.ts:360-364)
     whose `CPtr` field has no case in `cType` (:322), and that is the default,
     `""` (:375-376);
   - a host could copy the struct, which would give two owners;
@@ -1168,12 +1168,12 @@ case. A review that finds one of them probes the rest in the same round.
 | 2 | Every declarator of `using a = …, b = …` | Each declarator is checked on its own, and each initialiser must be exactly `new C(args)` (H1), so `using a = new File(p), b = a`, `using b = c ? a : new File(q)` and `using b = a as File` are refused at `b`. An exit inside a later declarator's initialiser closes the earlier handles under Q12(a) and is refused under Q12(b) (§4e) | `reject_ffi_handle_using_second_declarator`, `reject_ffi_handle_using_initialiser`; `reject_ffi_handle_using_exit_in_initialiser` (Q12(b) only) |
 | 3 | `this` leaving a constructor or method (`h.l = this`, `return this`, `xs.push(this)`, `{ me: this }`, an interface field), or used in the constructor as anything but a field-write target | Refused: `this` is H3, whose only uses are U1, U2 and, in the constructor, field writes (§4d) | `reject_ffi_handle_this_escapes` |
 | 4 | A closure capture of the `using` binding or of a handle parameter; inside the class, a closure capture of the `CPtr` field or of a `const` local read from it | Refused, even for an arrow called at once (§4a) | `reject_ffi_handle_closure_capture`, `reject_ffi_handle_field_capture` |
-| 5 | A generic type argument (`Box<File>`, `new Box<File>()`, `id<File>(f)`, `Secret<File>`), and a generic handle class (`class File<T>`) | Refused on both template paths. src/generics.ts:1254 checks function templates only, and the class-template path (src/generics.ts:999-1007) has no check today, so H1.1 adds one there for the handle rule and for `CPtr` alike. A handle class may not have type parameters | `reject_ffi_handle_type_argument` (a function and a class template each), `reject_ffi_handle_generic_class` |
+| 5 | A generic type argument (`Box<File>`, `new Box<File>()`, `id<File>(f)`, `Secret<File>`), and a generic handle class (`class File<T>`) | Refused on both template paths. src/checker/generics.ts:1254 checks function templates only, and the class-template path (src/checker/generics.ts:999-1007) has no check today, so H1.1 adds one there for the handle rule and for `CPtr` alike. A handle class may not have type parameters | `reject_ffi_handle_type_argument` (a function and a class template each), `reject_ffi_handle_generic_class` |
 | 6 | An array element (`File[]`, `[f]`) | Refused | `reject_ffi_handle_array` |
 | 7 | A `Result` arm (`Result<File, E>`) | Refused. A fallible open is written with a `CPtr \| null` field (§4a) | `reject_ffi_handle_result` |
 | 8 | A return from a program function or method | Refused | `reject_ffi_handle_return` |
 | 9 | An `async` function: a handle parameter, or a `using` of one, in its body | Closed by an existing rule: `async` is refused outright (docs/LANGUAGE.md:9230), so no suspension point can split the close from the code that uses the handle. If `async` arrives, this row comes back | `reject_async_function` (existing) |
-| 10 | A `scope()` task capturing a handle, `spawnWith<File>`, or a `Channel<File>` | Refused: a capture is not U1 or U2, and `File` as a type argument is not H2. Two tasks would otherwise call the same C handle concurrently. The order of the join and the close is harmless either way, because no task of `s` can name `f`. In `using s = scope(); using f = new File(p);`, `f` closes before `s` joins (LIFO) on fall-through, `break` and `continue`. On `return`, `emitScopeJoins(…, 0, false)` (src/emit.ts:1164) joins every open scope before the value is computed, so `s` joins first and `f` closes after the value, in `emitScopeExit` | `reject_ffi_handle_scope_task` |
+| 10 | A `scope()` task capturing a handle, `spawnWith<File>`, or a `Channel<File>` | Refused: a capture is not U1 or U2, and `File` as a type argument is not H2. Two tasks would otherwise call the same C handle concurrently. The order of the join and the close is harmless either way, because no task of `s` can name `f`. In `using s = scope(); using f = new File(p);`, `f` closes before `s` joins (LIFO) on fall-through, `break` and `continue`. On `return`, `emitScopeJoins(…, 0, false)` (src/emit/emit.ts:1164) joins every open scope before the value is computed, so `s` joins first and `f` closes after the value, in `emitScopeExit` | `reject_ffi_handle_scope_task` |
 | 11 | An inherited field, or a `static` member of a handle class | Closed by existing rules: there is no `extends` (docs/LANGUAGE.md:2166) and no `static` but `static readonly json` (docs/LANGUAGE.md:2177, :2183), which D4 refuses on a handle class. If either arrives, this row comes back | `reject_cls_extends` (existing) |
 | 12 | A field of another class, or of the handle class itself, whose type is the handle class | Refused by the type rule (§4d) | `reject_ffi_handle_field` |
 | 13 | Widening to an interface (`class File implements Closer`, then `const c: Closer = f`) | Refused: a handle class may not `implements`, so it has no other type to widen to | `reject_ffi_handle_implements` |
@@ -1213,22 +1213,22 @@ and H1.1's commit lists the files it adds.
 
 Plan stage 9 asked whether a `std/` function that calls a `declare function`
 can keep everything that the builtin it replaces has today. The candidate is
-the `getenv` builtin (src/builtins.ts:945), which is `nish_getenv` in the
+the `getenv` builtin (src/checker/builtins.ts:945), which is `nish_getenv` in the
 runtime. It is the smallest builtin whose C is one libc call, and S3 makes its
 string argument expressible. Moved to `std/` over `declare function getenv`,
 it loses all four properties:
 
 1. **Its attributes.** `nish_getenv` is declared with `plain()`
-   (src/runtime.ts:153, used at :503), which gives `nounwind willreturn`. A
+   (src/emit/runtime.ts:153, used at :503), which gives `nounwind willreturn`. A
    `std/` wrapper's foreign callee gets the worst case
-   (src/attributes.ts:3562-3585). `willReturn = false` and `sharedWrite` then
+   (src/analysis/attributes.ts:3562-3585). `willReturn = false` and `sharedWrite` then
    reach every caller through the fixpoint, so a program that reads one
    environment variable loses `willreturn` from `main` down.
-2. **Its capability.** `getenv` is `env` (src/capabilities.ts:243). A call to
-   a declared function is `ffi` (src/attributes.ts:2860). So `--deny ffi`
+2. **Its capability.** `getenv` is `env` (src/analysis/capabilities.ts:243). A call to
+   a declared function is `ffi` (src/analysis/attributes.ts:2860). So `--deny ffi`
    would refuse every program that reads an environment variable, and
    `--emit-capabilities` would report `ffi` where it reports `env` today.
-3. **Its closed-build status.** `declaresForeign` (src/visibility.ts:82)
+3. **Its closed-build status.** `declaresForeign` (src/modules/visibility.ts:82)
    walks every module of the program, `std/` included, so importing the
    wrapper turns the closed build off (:100-101) for the whole program.
 4. **Its oracle coverage.** `runtime/shim.mjs` cannot run a C call, so every
@@ -1245,7 +1245,7 @@ would cost:
 - a summary syntax that `tsc` must accept;
 - a check that confines it to `std/`;
 - and, above all, a channel for unchecked attributes in a compiler whose rule
-  is "no attribute without a proof" (src/attributes.ts).
+  is "no attribute without a proof" (src/analysis/attributes.ts).
 
 What it would buy is the deletion of a C function a few lines long that
 already works. **It is not worth building, and stage 9 is this finding:** no
@@ -1272,15 +1272,15 @@ release, because a refusal binds `src/` from the commit that adds it (the rollin
 
 | Refused | Why | Case | Rolling freeze |
 | --- | --- | --- | --- |
-| Raw pointers, pointer arithmetic, dereference | A `CPtr` stays opaque. `readCString` (WP27 §8e) copies in C and is the only read | `reject_ffi_pointer_arithmetic` (existing), `reject_ffi_pointer_deref`: `p[0]` on a `CPtr`, pinning "Cannot index a value of type CPtr" (src/arrays.ts:156) | Refused by the seed already |
+| Raw pointers, pointer arithmetic, dereference | A `CPtr` stays opaque. `readCString` (WP27 §8e) copies in C and is the only read | `reject_ffi_pointer_arithmetic` (existing), `reject_ffi_pointer_deref`: `p[0]` on a `CPtr`, pinning "Cannot index a value of type CPtr" (src/checker/arrays.ts:156) | Refused by the seed already |
 | `CPtr` in an array or a generic type argument | §7a's placement rule. A handle field is the one widening (§4a) | `reject_ffi_pointer_array` (existing), `reject_ffi_pointer_type_argument` (existing), and the class-template path in `reject_ffi_handle_type_argument` (§6 row 5) | The function-template and array refusals are in the seed. The class-template refusal lands with H1.1; until the release after it, the seed accepts `new Empty<CPtr>()`, and `src/` does not write one |
 | Inline asm | No TypeScript spelling, and no attribute could be proved for it | `reject_ffi_asm`: `asm("nop")`, pinning the existing unknown-name diagnostic. A `declare function asm(…)` is an ordinary C declaration of a symbol named `asm`, not an instruction, and needs no case of its own | Refused by the seed already |
-| Direct syscalls that bypass libc | `syscall(2)` is variadic. A raw `svc`/`syscall` instruction is inline asm. A fixed-arity `declare function syscall(n: i64, a: i64, b: i64): i64` is accepted today (`checkForeignSignature`, src/declarations.ts:153, checks arity only), so the refusal is Q11's choice | `reject_ffi_syscall` under Q11(a); none under Q11(b) | Under Q11(a), the refusal lands with B1.1, and `src/` makes no syscall |
+| Direct syscalls that bypass libc | `syscall(2)` is variadic. A raw `svc`/`syscall` instruction is inline asm. A fixed-arity `declare function syscall(n: i64, a: i64, b: i64): i64` is accepted today (`checkForeignSignature`, src/checker/declarations.ts:153, checks arity only), so the refusal is Q11's choice | `reject_ffi_syscall` under Q11(a); none under Q11(b) | Under Q11(a), the refusal lands with B1.1, and `src/` makes no syscall |
 | User allocators | Every Nish allocation is the arena's or the runtime's, and an allocator hook would make escape analysis's facts about them unprovable | `reject_ffi_allocator`: `using a = arena(p)` with a `CPtr` argument. The builtin takes no argument, and the case pins the diagnostic that call gets today | Refused by the seed already |
 | Function pointers and C callbacks | Nish has no function pointer type, and a callback would run Nish code from inside C, under facts that say C calls nothing | `reject_ffi_callback` (an arrow passed to a `declare function`) | Refused by the seed already (an arrow is not `isForeignType`) |
 | Variadic C functions, spelled variadically | `declare function printf(fmt: string, ...args: i32[])`: the C variadic ABI differs from a fixed one and is not expressed by the IR `declare` | `reject_ffi_variadic` | Refused by the seed already (a rest parameter is an array, not `isForeignType`). B1.1 makes `u8[]` a foreign type, so it keeps a rest parameter refused by its form, before its type is read: `...bytes: u8[]` gets the variadic message, not a buffer's, pinned by `reject_ffi_buffer_rest` |
 | Variadic C functions, declared with a fixed arity | `declare function printf(fmt: string, x: i32): i32` is accepted today and calls a variadic function through a fixed-arity type, which is undefined behaviour on some ABIs (arm64 Apple passes variadic arguments on the stack). The compiler cannot tell a variadic C function from its name in general: `open` is variadic too. Q11 | `reject_ffi_syscall` covers `syscall` only, under Q11(a). The rest is a stated C contract | Not a refusal |
-| A SIMD type | [WP38](wp38-simd.md) owns it. Once its first stage adds `f32x4` and its siblings, `isForeignType` (src/types.ts:90) refuses them with no new code, since they are neither scalar nor `CPtr` | `reject_ffi_simd_param`, not yet written | Refused by the seed today: `f32x4` imported from `nish:simd` is refused as a parameter type of a `declare function` (the types exist since WP38's first stage) |
+| A SIMD type | [WP38](wp38-simd.md) owns it. Once its first stage adds `f32x4` and its siblings, `isForeignType` (src/checker/types.ts:90) refuses them with no new code, since they are neither scalar nor `CPtr` | `reject_ffi_simd_param`, not yet written | Refused by the seed today: `f32x4` imported from `nish:simd` is refused as a parameter type of a `declare function` (the types exist since WP38's first stage) |
 | `string[]` across the boundary | It would need an array of borrowed `char *` built per call, which is a C struct layout question (WP27 S4) | `reject_ffi_string_array_param` (existing, WP27 S3.1, [wp27-ffi.md](wp27-ffi.md) §8g) | The seed refuses it already, since `string[]` is not a foreign type |
 | C struct layout | WP27 S4 | WP27 S4's own cases | WP27's |
 | `errno` | WP27 S5 | WP27 S5's own cases | WP27's |
@@ -1343,8 +1343,8 @@ in the guide, and the cases below do not need S3.
 | Step | What | Tests |
 | --- | --- | --- |
 | B1.1 | `u8[]` and `readonly u8[]` parameters in `checkForeignSignature`, the run-and-count rule (§3a) and the refusals, with a rest `...b: u8[]` still refused as variadic (§8); `reject_ffi_syscall` if Q11 is (a) | `reject_ffi_buffer_length_missing`, `reject_ffi_buffer_length_type`, `reject_ffi_buffer_element`, `reject_ffi_buffer_nullable`, `reject_ffi_buffer_nullable_in_run`, `reject_ffi_buffer_return`, `reject_ffi_buffer_rest`, `reject_ffi_buffer_call_spawn` (the one that exists) and, for the other ways a call reaches the refusal, `reject_ffi_buffer_call_param`, `reject_ffi_buffer_call_constructor` and `reject_ffi_buffer_call_method` (not written), `reject_ffi_variadic`, `reject_ffi_callback`, `reject_ffi_pointer_deref`, `reject_ffi_asm`, `reject_ffi_allocator`, and `reject_ffi_syscall` under Q11(a) |
-| B1.2 | Lifting NL2554 together with the foreign write fact (`writesThrough = true` for a `u8[]` argument's parameter, §5), never one without the other. Lowering: `buf->data` as `ptr` and `len` loaded after every argument (§3a), the `n <= len` check per buffer of a run and the `ffi-length` panic kind; the unsigned `icmp ule` and the narrow proof (§3a); the foreign argument facts through `noteSlotWrite`, path-aware, nothing for `readonly u8[]`, and the callee's facts entry with `captured = false` (§5); the extended comment at src/escape.ts:1524-1527 (§5); the wasm32 checks (§5) | `ffi_buffer_write` (golden `.ll` + native round trip: `write(1, bytes, toU64(bytes.length))` and a prefix `write(1, bytes, 3)`, with all output through `write` so that it does not interleave with `console.log`'s buffer); `ffi_buffer_read` (sidecar `ffi_buffer_read.c` whose `main` makes a pipe, fills it and calls the case's exported `run(fd)`, which `read`s into a `new Array<u8>(64)` from a function whose arena scope releases after the call and prints the bytes); `panics_ffi_length` (a count past the length: exit 1 and the message, plus the `--emit-panics` entry, `proven: false`); `panics_ffi_length_wrapped` (`toU64(0) - toU64(1)` as the count: the unsigned compare fails); `panics_ffi_length_shrink` and `panics_ffi_length_inline_pop` (§3a, a later argument that pops); `panics_ffi_length_unchecked` (§3a, `panics_ffi_length` again under `--unchecked-indexing`); the proof of `read(fd, buf, toU64(buf.length))` shown in `ffi_buffer_read.ll` as no check, and `ffi_buffer_count_proved` (§3a: the credited shape and the three uncredited ones); `ffi_buffer_late_load` (§3a: the `grow` round trip, and the `pwrite` arms with no resize, a resizing callee, an inline `pop` and a resizing constructor); `ffi_buffer_memcpy` (a two-buffer run, a native round trip, and `panics_ffi_length_memcpy`, whose source is the shorter array); `ffi_buffer_export_written` (§5: the header, `.ll` and wasm glue goldens); `reject_ffi_buffer_scope_race`, `reject_ffi_buffer_scope_field_race` and `reject_ffi_buffer_scope_element_race` (§5); in the `wasi` section, the `--target wasm32` IR check and the `--profile wasm` link of `ffi_buffer_write` |
-| B1.3 | Re-derive `resizesArray = false` for a foreign callee (§3c), and rewrite the comment at src/attributes.ts:3570-3574 that asks for it. It does not touch the checker's index proof, which drops every length fact at a foreign call whatever this fact says (§3c, src/bounds.ts:87), unless the owner takes Q15(b). Every reader of the fact inspects only a subtree, so B1.3 moves IR only where a foreign call sits inside that subtree, and these are its three effects: `emitCompoundElementStore` (src/emit-arrays.ts:1268) stops re-checking and re-addressing the element when the store's right-hand side calls `read`; `openHeaderScope` (:747, through `mayResize`) hoists the header out of a counted loop whose body calls `read`; and `isCountedLoop` (src/attributes.ts:5245, through `bodyMayExtend`) counts a `for…of` whose body calls `read`, so the enclosing function's `loopsBounded` becomes true. That third effect never reaches the `.ll`: the foreign callee's `willReturn = false` (src/attributes.ts:3568, which §3c keeps) still takes `willreturn` from the caller, so it shows only in the facts line of the `--emit-checked` dump (src/dump.ts:105) | `ffi_buffer_no_resize`, golden `.ll` with one function per effect, each of which differs from the `.ll` before B1.3 (the commit body shows both): `buf[i] += toU8(read(fd, buf, toU64(buf.length)))`, with no second range check after the call; `for (let i = 0; i < buf.length; i++) { read(fd, buf, 1); s += buf[i] }`, with one `len` load before the loop; and `for (const b of buf) { read(fd, buf, 1); s += b }`, whose function's line in `tests/self/goldens/checked.txt` reads `loopsBounded=true` (it reads `false` before B1.3). A loop that only follows the call is not a test of B1.3: its IR is the same before and after |
+| B1.2 | Lifting NL2554 together with the foreign write fact (`writesThrough = true` for a `u8[]` argument's parameter, §5), never one without the other. Lowering: `buf->data` as `ptr` and `len` loaded after every argument (§3a), the `n <= len` check per buffer of a run and the `ffi-length` panic kind; the unsigned `icmp ule` and the narrow proof (§3a); the foreign argument facts through `noteSlotWrite`, path-aware, nothing for `readonly u8[]`, and the callee's facts entry with `captured = false` (§5); the extended comment at src/analysis/escape.ts:1524-1527 (§5); the wasm32 checks (§5) | `ffi_buffer_write` (golden `.ll` + native round trip: `write(1, bytes, toU64(bytes.length))` and a prefix `write(1, bytes, 3)`, with all output through `write` so that it does not interleave with `console.log`'s buffer); `ffi_buffer_read` (sidecar `ffi_buffer_read.c` whose `main` makes a pipe, fills it and calls the case's exported `run(fd)`, which `read`s into a `new Array<u8>(64)` from a function whose arena scope releases after the call and prints the bytes); `panics_ffi_length` (a count past the length: exit 1 and the message, plus the `--emit-panics` entry, `proven: false`); `panics_ffi_length_wrapped` (`toU64(0) - toU64(1)` as the count: the unsigned compare fails); `panics_ffi_length_shrink` and `panics_ffi_length_inline_pop` (§3a, a later argument that pops); `panics_ffi_length_unchecked` (§3a, `panics_ffi_length` again under `--unchecked-indexing`); the proof of `read(fd, buf, toU64(buf.length))` shown in `ffi_buffer_read.ll` as no check, and `ffi_buffer_count_proved` (§3a: the credited shape and the three uncredited ones); `ffi_buffer_late_load` (§3a: the `grow` round trip, and the `pwrite` arms with no resize, a resizing callee, an inline `pop` and a resizing constructor); `ffi_buffer_memcpy` (a two-buffer run, a native round trip, and `panics_ffi_length_memcpy`, whose source is the shorter array); `ffi_buffer_export_written` (§5: the header, `.ll` and wasm glue goldens); `reject_ffi_buffer_scope_race`, `reject_ffi_buffer_scope_field_race` and `reject_ffi_buffer_scope_element_race` (§5); in the `wasi` section, the `--target wasm32` IR check and the `--profile wasm` link of `ffi_buffer_write` |
+| B1.3 | Re-derive `resizesArray = false` for a foreign callee (§3c), and rewrite the comment at src/analysis/attributes.ts:3570-3574 that asks for it. It does not touch the checker's index proof, which drops every length fact at a foreign call whatever this fact says (§3c, src/analysis/bounds.ts:87), unless the owner takes Q15(b). Every reader of the fact inspects only a subtree, so B1.3 moves IR only where a foreign call sits inside that subtree, and these are its three effects: `emitCompoundElementStore` (src/emit/emit-arrays.ts:1268) stops re-checking and re-addressing the element when the store's right-hand side calls `read`; `openHeaderScope` (:747, through `mayResize`) hoists the header out of a counted loop whose body calls `read`; and `isCountedLoop` (src/analysis/attributes.ts:5245, through `bodyMayExtend`) counts a `for…of` whose body calls `read`, so the enclosing function's `loopsBounded` becomes true. That third effect never reaches the `.ll`: the foreign callee's `willReturn = false` (src/analysis/attributes.ts:3568, which §3c keeps) still takes `willreturn` from the caller, so it shows only in the facts line of the `--emit-checked` dump (src/dump/dump.ts:105) | `ffi_buffer_no_resize`, golden `.ll` with one function per effect, each of which differs from the `.ll` before B1.3 (the commit body shows both): `buf[i] += toU8(read(fd, buf, toU64(buf.length)))`, with no second range check after the call; `for (let i = 0; i < buf.length; i++) { read(fd, buf, 1); s += buf[i] }`, with one `len` load before the loop; and `for (const b of buf) { read(fd, buf, 1); s += b }`, whose function's line in `tests/self/goldens/checked.txt` reads `loopsBounded=true` (it reads `false` before B1.3). A loop that only follows the call is not a test of B1.3: its IR is the same before and after |
 
 B1's bar is that `read` and `write` on a `u8[]` are callable with no shim.
 `ffi_buffer_read` and `ffi_buffer_write` are that bar.
@@ -1406,7 +1406,7 @@ reason untrue comes back here before building anything else.
 | Q12 | An exit inside a later declarator's initialiser of a `using` that already opened a handle | (a) open each declarator before the next initialiser runs, as JavaScript does; (b) refuse the exit | **Decided: (a) (2026-10-19).** It is the semantics `tsc` and Node give the same source, and the leak is otherwise silent. It moves the emit order for every kind `using` opens and the goldens with multi-declarator `using`; (b) moves nothing and refuses valid programs; widened to every kind, it also closes the existing lock and scope leak, which deserves its own issue either way (§4e). |
 | Q13 | Whether §4d's allow-list is too restrictive | (a) ship it as written: no handle in a constructor parameter, a closure or another module, and nothing in the constructor but field writes; (b) widen one position now, each needing its own walk against the list (most likely a cross-module import, which needs the export refusal to tell a Nish import from the ABI surface) | **Decided: (a) (2026-10-19).** It admits every program this design set out to admit. Nothing off the list is admitted, so what the checker sees is sound by construction. The C contracts of §4c stay, as they would under any option. Each widening is additive and can wait for a program that needs it (§4d). |
 | Q14 | How a class gets a non-nullable `CPtr` field from a C function that may return `NULL` | (a) as written: a `CPtr` field only from a C function declared to return `CPtr`, and otherwise a `CPtr \| null` field narrowed at each use (§4a); (b) a second write shape, F2: `const r = g(args); if (r === null) { panic(msg); } this.f = r;` as three consecutive top-level constructor statements, with `r` used in nothing else | **Decided: (a) (2026-10-19).** (b) is sound if its siblings are refused, and each needs its own rule and case: `r` passed to C before the write, `r` copied, a second write of `r`, an `if` whose body does anything but `panic`, an `else`, a `return` in place of the `panic` (a constructor that leaves the field unset), and a `r!` or `r.expect()` spelling in place of the test. It costs one more write form and a constructor-local rule beside R2. All it buys is the null test written once in the constructor rather than at each use, which shape 2 of §4b already does in the dispose (§4a). |
-| Q15 | The checker's length facts across a foreign call | (a) leave them as they are: `callSummary` (src/bounds.ts:5633) has no summary for a foreign callee, so the call forgets every array length and path fact, and an index after it keeps its check; (b) in B1.3, answer a foreign callee with the empty summary (`tables.none`) in `callSummary`, and keep its caller out of `scan.opaque` in `noteCall` (src/ranges.ts:1027-1049), so a fact proved before `read(fd, buf, n)` holds after it | **Decided: (a) (2026-10-19).** (b) is sound by the same argument as Q3: C sees no header and no Nish object, so it can move no length and store to no field. But it changes the soundness core of the checker in two files, moves panic-site and `--emit-checked` goldens beyond the three effects B1.3 lists, and gives a later stage that carries a header to C two more places to set back. What (a) costs is one compare and one well-predicted branch per index after a foreign call, and `--emit-panics` reports an index whose only proof came before the call as `proven: false`. (b) can follow B1 as its own change if a program shows the cost. |
+| Q15 | The checker's length facts across a foreign call | (a) leave them as they are: `callSummary` (src/analysis/bounds.ts:5633) has no summary for a foreign callee, so the call forgets every array length and path fact, and an index after it keeps its check; (b) in B1.3, answer a foreign callee with the empty summary (`tables.none`) in `callSummary`, and keep its caller out of `scan.opaque` in `noteCall` (src/analysis/ranges.ts:1027-1049), so a fact proved before `read(fd, buf, n)` holds after it | **Decided: (a) (2026-10-19).** (b) is sound by the same argument as Q3: C sees no header and no Nish object, so it can move no length and store to no field. But it changes the soundness core of the checker in two files, moves panic-site and `--emit-checked` goldens beyond the three effects B1.3 lists, and gives a later stage that carries a header to C two more places to set back. What (a) costs is one compare and one well-predicted branch per index after a foreign call, and `--emit-panics` reports an index whose only proof came before the call as `proven: false`. (b) can follow B1 as its own change if a program shows the cost. |
 
 ## 11. Declined
 

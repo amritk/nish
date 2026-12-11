@@ -244,21 +244,21 @@ function exportsOf(instance, state) {
     step: (nowMs) => guarded(() => raw.step(typedIn(nowMs, "number", "step: argument 1 (nowMs)"))),
     /** game.ts: draw(alpha: number, frameMs: number): void */
     draw: (alpha, frameMs) => guarded(() => raw.draw(typedIn(alpha, "number", "draw: argument 1 (alpha)"), typedIn(frameMs, "number", "draw: argument 2 (frameMs)"))),
-    /** ../../src/break-director.ts: clockPassed(now: i64, since: i64, settle: boolean): boolean */
+    /** ../../src/break/break-director.ts: clockPassed(now: i64, since: i64, settle: boolean): boolean */
     clockPassed: (now, since, settle) => guarded(() => raw.clockPassed(typedIn(now, "bigint", "clockPassed: argument 1 (now)"), typedIn(since, "bigint", "clockPassed: argument 2 (since)"), typedIn(settle, "boolean", "clockPassed: argument 3 (settle)"))),
-    /** ../../src/break-director.ts: breakGraphicsToast(graphics: number): string */
+    /** ../../src/break/break-director.ts: breakGraphicsToast(graphics: number): string */
     breakGraphicsToast: (graphics) => guarded(() => {
       return stringOut(raw.breakGraphicsToast(typedIn(graphics, "number", "breakGraphicsToast: argument 1 (graphics)")));
     }),
-    /** ../../src/break-gfx.ts: lerp(a: number, b: number, t: number): number */
+    /** ../../src/break/break-gfx.ts: lerp(a: number, b: number, t: number): number */
     lerp: (a, b, t) => guarded(() => raw.lerp(typedIn(a, "number", "lerp: argument 1 (a)"), typedIn(b, "number", "lerp: argument 2 (b)"), typedIn(t, "number", "lerp: argument 3 (t)"))),
-    /** ../../src/break-gfx.ts: clamp(x: number, lo: number, hi: number): number */
+    /** ../../src/break/break-gfx.ts: clamp(x: number, lo: number, hi: number): number */
     clamp: (x, lo, hi) => guarded(() => raw.clamp(typedIn(x, "number", "clamp: argument 1 (x)"), typedIn(lo, "number", "clamp: argument 2 (lo)"), typedIn(hi, "number", "clamp: argument 3 (hi)"))),
-    /** ../../src/break-gfx.ts: outCubic(t: number): number */
+    /** ../../src/break/break-gfx.ts: outCubic(t: number): number */
     outCubic: (t) => guarded(() => raw.outCubic(typedIn(t, "number", "outCubic: argument 1 (t)"))),
-    /** ../../src/break-gfx.ts: outBack(t: number): number */
+    /** ../../src/break/break-gfx.ts: outBack(t: number): number */
     outBack: (t) => guarded(() => raw.outBack(typedIn(t, "number", "outBack: argument 1 (t)"))),
-    /** ../../src/break-gfx.ts: outBounce(t: number): number */
+    /** ../../src/break/break-gfx.ts: outBounce(t: number): number */
     outBounce: (t) => guarded(() => raw.outBounce(typedIn(t, "number", "outBounce: argument 1 (t)"))),
     /** ../../std/raster.ts: rasterFrame(pixels: number[]): number[] */
     rasterFrame: (pixels) => guarded(() => {
@@ -307,37 +307,37 @@ function exportsOf(instance, state) {
       raw.rasterGlow(pixels$, typedIn(width, "number", "rasterGlow: argument 2 (width)"), typedIn(height, "number", "rasterGlow: argument 3 (height)"), typedIn(cx, "number", "rasterGlow: argument 4 (cx)"), typedIn(cy, "number", "rasterGlow: argument 5 (cy)"), typedIn(r, "number", "rasterGlow: argument 6 (r)"), typedIn(colour, "number", "rasterGlow: argument 7 (colour)"), typedIn(strength, "number", "rasterGlow: argument 8 (strength)"));
       copyBack(pixels$, pixels);
     }),
-    /** ../../src/break-game.ts: brickX(col: number): number */
+    /** ../../src/break/break-game.ts: brickX(col: number): number */
     brickX: (col) => guarded(() => raw.brickX(typedIn(col, "number", "brickX: argument 1 (col)"))),
-    /** ../../src/break-game.ts: timeBonusFor(level: number, seconds: number): number */
+    /** ../../src/break/break-game.ts: timeBonusFor(level: number, seconds: number): number */
     timeBonusFor: (level, seconds) => guarded(() => raw.timeBonusFor(typedIn(level, "number", "timeBonusFor: argument 1 (level)"), typedIn(seconds, "number", "timeBonusFor: argument 2 (seconds)"))),
-    /** ../../src/break-game.ts: livesBonusFor(level: number, lives: number): number */
+    /** ../../src/break/break-game.ts: livesBonusFor(level: number, lives: number): number */
     livesBonusFor: (level, lives) => guarded(() => raw.livesBonusFor(typedIn(level, "number", "livesBonusFor: argument 1 (level)"), typedIn(lives, "number", "livesBonusFor: argument 2 (lives)"))),
-    /** ../../src/break-levels.ts: clampLevel(level: number): number */
+    /** ../../src/break/break-levels.ts: clampLevel(level: number): number */
     clampLevel: (level) => guarded(() => raw.clampLevel(typedIn(level, "number", "clampLevel: argument 1 (level)"))),
-    /** ../../src/break-levels.ts: levelMap(level: number): string */
+    /** ../../src/break/break-levels.ts: levelMap(level: number): string */
     levelMap: (level) => guarded(() => {
       return stringOut(raw.levelMap(typedIn(level, "number", "levelMap: argument 1 (level)")));
     }),
-    /** ../../src/break-levels.ts: levelRows(level: number): number */
+    /** ../../src/break/break-levels.ts: levelRows(level: number): number */
     levelRows: (level) => guarded(() => raw.levelRows(typedIn(level, "number", "levelRows: argument 1 (level)"))),
-    /** ../../src/break-levels.ts: levelName(level: number): string */
+    /** ../../src/break/break-levels.ts: levelName(level: number): string */
     levelName: (level) => guarded(() => {
       return stringOut(raw.levelName(typedIn(level, "number", "levelName: argument 1 (level)")));
     }),
-    /** ../../src/break-levels.ts: brickKind(c: number): number */
+    /** ../../src/break/break-levels.ts: brickKind(c: number): number */
     brickKind: (c) => guarded(() => raw.brickKind(typedIn(c, "number", "brickKind: argument 1 (c)"))),
-    /** ../../src/break-levels.ts: brickHits(c: number): integer<0, 3> */
+    /** ../../src/break/break-levels.ts: brickHits(c: number): integer<0, 3> */
     brickHits: (c) => guarded(() => raw.brickHits(typedIn(c, "number", "brickHits: argument 1 (c)"))),
-    /** ../../src/break-menu.ts: fpsChoice(index: number): number */
+    /** ../../src/break/break-menu.ts: fpsChoice(index: number): number */
     fpsChoice: (index) => guarded(() => raw.fpsChoice(typedIn(index, "number", "fpsChoice: argument 1 (index)"))),
-    /** ../../src/break-menu.ts: resolutionChoice(index: number): number */
+    /** ../../src/break/break-menu.ts: resolutionChoice(index: number): number */
     resolutionChoice: (index) => guarded(() => raw.resolutionChoice(typedIn(index, "number", "resolutionChoice: argument 1 (index)"))),
-    /** ../../src/break-menu.ts: logoRelease(column: number): number */
+    /** ../../src/break/break-menu.ts: logoRelease(column: number): number */
     logoRelease: (column) => guarded(() => raw.logoRelease(typedIn(column, "number", "logoRelease: argument 1 (column)"))),
-    /** ../../src/break-menu.ts: wallColour(row: number): number */
+    /** ../../src/break/break-menu.ts: wallColour(row: number): number */
     wallColour: (row) => guarded(() => raw.wallColour(typedIn(row, "number", "wallColour: argument 1 (row)"))),
-    /** ../../src/break-voices.ts: voiceSamples(id: number): number[] */
+    /** ../../src/break/break-voices.ts: voiceSamples(id: number): number[] */
     voiceSamples: (id) => guarded(() => {
       return arrayOut(raw.voiceSamples(typedIn(id, "number", "voiceSamples: argument 1 (id)")), Float64Array);
     }),

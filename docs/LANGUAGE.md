@@ -45,7 +45,7 @@ Contents: [Lexical rules](#lexical-rules) · [Types](#types) ·
 ## Lexical rules
 
 Nish source is TypeScript syntax, read by the compiler's own lexer and
-parser (`src/lexer.ts`, `src/parser.ts`), which follow TypeScript's rules for
+parser (`src/syntax/lexer.ts`, `src/syntax/parser.ts`), which follow TypeScript's rules for
 tokens, comments, and ASI; `tests/lexer-oracle.js` and
 `tests/parser-oracle.js` hold them to the `typescript` package's scanner and
 parser over the test corpus. Syntax errors are reported as `syntax error:` in
@@ -140,7 +140,7 @@ the same `file:line:col` shape (`tests/run.js`, WP10 block).
   library instead, `regexCompile` from `nish/regex` (`std/regex.ts`).
 - **Reserved prefix.** Function, class, and interface names starting with
   `nish_` are reserved for the runtime: `` Function names starting with `nish_` are reserved for the runtime ``
-  *(CLI only; `src/declarations.ts`)*.
+  *(CLI only; `src/checker/declarations.ts`)*.
 - **Identifiers** that may never appear as values: `eval`, `Function`,
   `Proxy`, `Reflect`, `Symbol`, `globalThis`, `arguments`, `undefined`
   (see [Forbidden constructs](#forbidden-constructs-phase-0-validator)).
@@ -297,10 +297,10 @@ Anywhere else it is a function reference, LLVM `i32`, 4 / 4: a tag naming
 one of the program's functions of that signature, never an address
 ([Function references](#function-references)). Not in C.
 
-Sources: `src/types.ts` (`TypeTable.llvmType`, `alignOf`; a type is
+Sources: `src/checker/types.ts` (`TypeTable.llvmType`, `alignOf`; a type is
 interned, and two types are the same type exactly when they are the same
 `i32`),
-`src/interop-abi.ts` (`cType`); `tests/cases/i64_basic`, `f64_mode`,
+`src/interop/interop-abi.ts` (`cType`); `tests/cases/i64_basic`, `f64_mode`,
 `str_literal`, `arr_literal`, `cls_point`; the ten-struct layout test
 `tests/layout/structs.ts` (offsets and `sizeof` cross-checked against clang,
 [wp2-classes.md](wp2-classes.md#layout)).
@@ -322,7 +322,7 @@ interned, and two types are the same type exactly when they are the same
   members as a type, `Kind.If` ([Enums](#enums)), and the
   name of a class or interface declared or imported in the module. Anything else is
   `` Unsupported type `...` `` / `` Unsupported type reference `...` ``
-  (`src/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
+  (`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
   `keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
   number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
   (NL2038), and it is refused in a generic declaration nothing instantiates too, because the
@@ -501,7 +501,7 @@ literal is, and one spelled with digits past the `i64` range is
 
 A numeric literal has the mode's default type (`i32`, or `f64` in f64 mode)
 unless its *immediate* context demands another numeric type, in which case it
-takes that type (`src/expressions.ts`, `checkNumericLiteral`;
+takes that type (`src/checker/expressions.ts`, `checkNumericLiteral`;
 `tests/cases/i64_basic`, `math_i32`, `conversions`):
 
 | Context | Example | Literal type |
@@ -733,7 +733,7 @@ value, so nothing is boxed; `null` takes its type from context. A
   each other (`` Cannot compare two `string | null` values; compare each with `null` ``,
   `tests/cases/reject_null_compare_two`), and neither can a nullable and a
   plain `T` *(CLI only)*: narrow first.
-- **Narrowing** (`src/expressions.ts`): inside the region a condition
+- **Narrowing** (`src/checker/expressions.ts`): inside the region a condition
   guards, a nullable *variable* (a local or parameter, never a property
   path) reads as `T`:
 
@@ -1515,7 +1515,7 @@ spelling that reaches the success payload without deciding what happens to the
 failure, so the success path cannot be written before the error path is
 handled.
 
-Narrowing is the same engine as `T | null` (`src/expressions.ts`) and
+Narrowing is the same engine as `T | null` (`src/checker/expressions.ts`) and
 obeys the same rules: it applies to a **variable**, not a property path; it
 ends at any assignment to that variable; and it is dropped before a loop that
 assigns it. All three spellings compose with `!`, `&&`, `||` and the ternary,
@@ -2433,7 +2433,7 @@ export const step = (): void => {
   `load` as the wasm loader has them (they take the module's exports where the
   wasm loader takes its bytes), and each storage as a view of the buffer; the
   module's `new` is written as that
-  view (`src/emit-ts-storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
+  view (`src/emit-ts/emit-ts-storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
   storage is the typed array its element reads as (`Int32Array`,
   `Float32Array`, …; a `boolean` one is a byte array behind a proxy that reads
   `!== 0`). A record storage is an array of objects whose fields are getters
@@ -2874,7 +2874,7 @@ and their `.ll` goldens are byte-identical files.
     declared, where an imported class can be resolved provisionally and bound
     later. Every module of the program therefore declares its names and binds
     its imported enums before any module collects a signature (`load` in
-    `src/compilation.ts`).
+    `src/modules/compilation.ts`).
 - **`const enum` and `declare enum` are refused.** `const enum` asks for the
   inlining every member already gets —
   `` `const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing ``
@@ -3076,7 +3076,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   is that executable's, not an object for another link; build with `-o` alone,
   or with a sidecar, to hand a host the program. `main` is the one exception:
   the runtime calls it, and it is never assumed anything about. The rule is
-  `hostVisible` in `src/visibility.ts`, and `docs/ARCHITECTURE.md` (the
+  `hostVisible` in `src/modules/visibility.ts`, and `docs/ARCHITECTURE.md` (the
   call-site ranges row of the attribute soundness rules) is why it is sound.
 - **An exported function is not named after a C library function.** A module of
   the program's own package has no symbol prefix, so an exported function's
@@ -3106,7 +3106,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   function there too. The names are reserved on every target, whichever target
   each one binds on: a name only wasi-libc defines (`strdup`, `unlink`) is
   refused in a native build as well, and no flag lifts the rule. The names and
-  where each comes from are in `src/c-symbols.ts`: the symbols the runtime
+  where each comes from are in `src/modules/c-symbols.ts`: the symbols the runtime
   leaves undefined on every platform it builds for, the libm calls behind every
   `Math` builtin and `%` on a float in `double` and in `float`, with the ones
   LLVM rewrites them into, the `memcpy` family, the rest of the C allocator,
@@ -6787,7 +6787,7 @@ export const main = (): i32 => {
   takes no memory; a `reuse` that is still lent, or not this region's, panics.
   Windows belong to the thread that lent them, as the region does.
 - **Why an intrinsic, not FFI.** `lend` and `giveBack` are the module's two
-  compiler-known functions (`src/shm-window.ts`), whose bodies the compiler
+  compiler-known functions (`src/features/shm-window.ts`), whose bodies the compiler
   writes as a call of `nishshm_lend` / `nishshm_give_back`: a foreign function
   may take a `u8[]` but answers no array, and a window must be one the program
   indexes. Known by its package and path, as `nish:region` is, the call is
@@ -6904,7 +6904,7 @@ export const main = (): i32 => {
   `std/text.ts` writes `indexOfAny` as its checks and its clamp followed by
   one call to a private walker, a loop over `charCodeAt`, which is what runs
   under Node. The compiler recognises that call by module and name
-  (`src/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
+  (`src/analysis/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
   place; everything around it is emitted as written, so the kernel is only
   ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
   of the test: a root-package file that happens to sit at `std/text.ts` is an
@@ -7004,7 +7004,7 @@ export const main = (): i32 => {
   and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
   one array copy as if every byte were read before any was written, as
   `copyWithin` does. The range test is a caller contract
-  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  (`src/analysis/caller-contract.ts`). Under `--deny-panics`, a call with a constant
   `count` whose caller first tests that `at` and `from` are not negative and
   that both windows fit is proven and compiles
   (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
@@ -7021,7 +7021,7 @@ export const main = (): i32 => {
 - **The walkers are the meaning.** Each public function clamps or checks its
   range, then makes one call to a private walker, a plain loop over the bytes,
   which is what runs under Node. Natively the compiler recognises that call by
-  module and name (`src/kernels.ts`), as it does `indexOfAny`'s, and emits the
+  module and name (`src/analysis/kernels.ts`), as it does `indexOfAny`'s, and emits the
   runtime's `nish_bytes_skip_blank`, `nish_bytes_skip_digits` or
   `nish_bytes_skip_json_text` or `nish_bytes_skip_json_plain` (`runtime/runtime-bytes.c`) in its place, or one
   `llvm.memmove` for the copy. The kernels pick a scalar, a 16-byte (SSE2,
@@ -7532,7 +7532,7 @@ declare function free(block: CPtr): void;
 - **It gets no pointer attributes.** `dereferenceable`, `align`, `nonnull`,
   `nocapture` and `readonly` are each a claim about memory this compiler laid
   out, and it laid out none of this; `isPointerParam` in
-  `src/attributes.ts` is an allow-list so that a `CPtr` falls out of it
+  `src/analysis/attributes.ts` is an allow-list so that a `CPtr` falls out of it
   by construction rather than by a case somebody remembered to write.
 
 #### `readCString`: a string out of a buffer C owns
@@ -9109,7 +9109,7 @@ no `break` aimed at it; a labelled block whose statements terminate and no
 `break` names. A `break` aimed at a statement is an unlabelled one directly
 inside it or a labelled one that names it from any depth, so a `break outer`
 in an inner loop makes `outer: while (true)` one that may finish. Any other
-loop may run zero times and does not terminate. Rules (`src/statements.ts`, `checker.ts`):
+loop may run zero times and does not terminate. Rules (`src/checker/statements.ts`, `checker.ts`):
 
 - A non-`void` function's body must terminate
   (`must return a value of type i32 on every path`,
@@ -9128,7 +9128,7 @@ Some lines type-check and still cannot be what their author meant. Rust
 warns about most of them and Clippy denies the rest. Here each one is an
 error, because it is a bug far more often than it is a choice. Each rule fires only
 where the answer is certain, and each has a spelling that says "on purpose".
-Rules (`src/hygiene.ts`):
+Rules (`src/checker/hygiene.ts`):
 
 - **A local is read at least once** (NL2712). A `let` or `const`, a
   `for...of` binding included, that nothing reads is
@@ -10035,7 +10035,7 @@ program:
   (`tests/cases/arr_repeat_check_call`, `cls_inline_array_order`).
 - **No host can see the class's layout.** The class is not host-visible as
   [`export`](#export-and-import) decides it for a call (`hostVisible` in
-  `src/visibility.ts`): an exported class keeps today's layout in every build
+  `src/modules/visibility.ts`): an exported class keeps today's layout in every build
   that is not a closed-world `--link`. And no build that describes or shares
   layouts with code this compiler did not write inlines anything at all —
   `--emit-header` (whose C structs list every class), `--emit-dts`,
@@ -10053,7 +10053,7 @@ program:
   from a call still makes its array and then copies it, a cost that is about
   the same at 8 slots as at 64. A field reassigned from a call and read fewer
   than a few dozen times per assignment is therefore slower inline; the
-  measurement is in the header of `src/inline-arrays.ts`.
+  measurement is in the header of `src/features/inline-arrays.ts`.
 
 **A field that fails only on its lengths is boxed.** When every condition
 holds except that some assignment's fresh array has a length the compiler does
@@ -10911,7 +10911,7 @@ check for the whole vector, `i < len` and `i + N <= len`.
   the element's address bitcast to `<N x T>*` and one `load` aligned to the
   lane, with the `!alias.scope`, `!noalias` and `!tbaa` of a scalar element
   access of the lane type. The check is left out where the bounds proof
-  (`src/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
+  (`src/analysis/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
   `i` non-negative under a guard such as `i <= n - N` or `i + N - 1 < n` on the
   array's length, or a literal index into an array of known length. A guard one
   lane short proves nothing, and the access keeps its check.
@@ -11838,7 +11838,7 @@ Reference: [`nish:region`](reference/nish-region.md).
 
 `f` is an arrow or a named function, and an arrow captures nothing (NL2335),
 so the ways into a region are its root, `arg` and module state. The checker
-follows each (`src/region-rules.ts`), with two kinds of value: *region memory*
+follows each (`src/features/region-rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
 `Region` are copied, never pointed at, so they cross freely
@@ -14701,7 +14701,7 @@ stored in a field would land in the written set and lose the `const` its
 annotation promised (`tests/cases/arr_readonly_escape`). The checker is what
 makes the promise true — no store, no `push`, no `pop`, and no widening back to
 a mutable `T[]` — and it is exact where the fixpoint is not
-(`writtenArrayParams`, `src/interop-abi.ts`).
+(`writtenArrayParams`, `src/interop/interop-abi.ts`).
 
 `process.argv` is read-only under a rule of its own rather than this type
 (`` `process.argv` is read-only ``), because it is a value and not an
@@ -17522,7 +17522,7 @@ by the caller.
   [wp10-ci.md](wp10-ci.md#code). A clean compile with no warnings prints
   nothing.
 - **`--emit-ast`** prints the syntax tree of every module after Phase 0 as an
-  indented `<KIND> <start> <end>` tree — the node kinds of `src/nodes.ts` and
+  indented `<KIND> <start> <end>` tree — the node kinds of `src/syntax/nodes.ts` and
   each node's span as byte offsets, identifier and literal text appended — and
   writes no IR (`tests/cases/dump_ast`).
 - **`--emit-checked`** checks the program and prints the side tables the
@@ -17576,7 +17576,7 @@ by the caller.
 
 - **`--emit-ts <dir>` writes the checked program back out as TypeScript**
   that Node runs with its type stripping ([wp33](wp33-round-trip.md) §3),
-  one file per module, and emits no IR (`src/emit-ts.ts`). Each module of the
+  one file per module, and emits no IR (`src/emit-ts/emit-ts.ts`). Each module of the
   root package keeps its path relative to the directory they all share; each
   standard-library module the program reaches is written under `nish/` beside
   them (`std/pair.ts` as `nish/pair.ts`); a dependency package's module is not
@@ -18242,7 +18242,7 @@ only the modules the root package's `package.json` — the one nearest above the
 entry file — lists, by their path relative to that file:
 
 ```json
-{ "nish": { "noPanic": ["src/parser.ts", "src/lexer.ts"] } }
+{ "nish": { "noPanic": ["src/syntax/parser.ts", "src/syntax/lexer.ts"] } }
 ```
 
 A listed module stays in the scope under `--allow-panics`; with the flag and
@@ -18866,7 +18866,7 @@ explain-memory: 7 of 9 allocating loops keep what a pass allocates past the pass
 
 ## Forbidden constructs (Phase 0 validator)
 
-`src/validator.ts` walks the whole syntax tree before the checker and rejects
+`src/checker/validator.ts` walks the whole syntax tree before the checker and rejects
 everything below on the first hit, regardless of where it appears (even in
 dead code or nested type arguments). Each row gives the exact message
 fragment `tests/run.js` matches and the case that proves it.
@@ -19033,7 +19033,7 @@ TypeScript reads one; anywhere else a `/` divides.
 
 Everything the validator lets through but the checker cannot compile. The
 messages are exact for the cases cited; other entries quote the checker
-(`src/checker.ts` and the modules beside it) and `src/types.ts`.
+(`src/checker/checker.ts` and the modules beside it) and `src/checker/types.ts`.
 
 - **top-level statement other than
   function/class/interface/const/type/enum/import, outside an entry without

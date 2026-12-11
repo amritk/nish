@@ -18,7 +18,7 @@ stages:
         content: Specify the package-relative stem rule and how it stays distinct from the existing _n suffix in docs/wp19-stage0-retirement.md section 5a item 5 — see WP19 S2 — output file stems taken from package-relative names
         status: pending
       - id: s2-outputstems
-        content: Change Compilation.outputStems in src/compilation.ts to take a package module's stem from its package-relative name, keeping the _n suffix for a collision — see WP19 S2 — output file stems taken from package-relative names
+        content: Change Compilation.outputStems in src/modules/compilation.ts to take a package module's stem from its package-relative name, keeping the _n suffix for a collision — see WP19 S2 — output file stems taken from package-relative names
         status: pending
       - id: s2-tests
         content: Add a tests/link case with the same package installed at two paths that must emit identical file names, with expected output — see WP19 S2 — output file stems taken from package-relative names
@@ -36,4 +36,4 @@ Stage0 was deleted in #150 and 0.7.0 is the first release without it; see [the d
 ## WP19 S2 — output file stems taken from package-relative names
 Spec: [design note §5a item 5](../../docs/wp19-stage0-retirement.md) (`outputStems` under `-o <dir>/`).
 Two modules whose paths differ only by a climb or a link used to share one output stem; since #198 the later module gets `<stem>_<n>`. Taking a package module's stem from its package-relative name, which would make stems independent of the install location, is still open. That also keeps the working directory out of emitted names, which the note ties to reproducible builds. This changes `src/`, so it follows the rolling freeze and the `wasi` and `performance` runs in CLAUDE.md.
-Likely files: `src/compilation.ts` (`outputStems`, near line 4703), `tests/link/`, `tests/self/goldens/checked/`.
+Likely files: `src/modules/compilation.ts` (`outputStems`, near line 4703), `tests/link/`, `tests/self/goldens/checked/`.

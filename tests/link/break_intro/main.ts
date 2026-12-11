@@ -1,4 +1,4 @@
-// The opening of the brick breaker (`src/break-intro.ts`): the help cut into
+// The opening of the brick breaker (`src/break/break-intro.ts`): the help cut into
 // pieces with the colours its escapes set, the missing brick its rule leaves
 // found and dropped in, the collapse, the sweep of courses and the clear that
 // leaves the title's wall, driven a step at a time. It checks the sounds each
@@ -11,7 +11,7 @@ import { ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, KEY_CHAR, KEY_ESCAPE, KEY_SPAC
 import { StepInput } from "../../../std/input"
 import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import { Style } from "../../../std/cli"
-import { helpText } from "../../../src/cli-style"
+import { helpText } from "../../../src/cli/cli-style"
 import {
   BreakIntro,
   INTRO_DONE,
@@ -20,9 +20,9 @@ import {
   drawBreakIntro,
   newBreakIntro,
   stepBreakIntro,
-} from "../../../src/break-intro"
-import { drawBreakMenu, newBreakMenu } from "../../../src/break-menu"
-import { SOUND_CLEAR, SOUND_STEEL, SOUND_WALL } from "../../../src/break-game"
+} from "../../../src/break/break-intro"
+import { drawBreakMenu, newBreakMenu } from "../../../src/break/break-menu"
+import { SOUND_CLEAR, SOUND_STEEL, SOUND_WALL } from "../../../src/break/break-game"
 
 /** The letter codes the intro reads. */
 const CH_Q: i32 = 113

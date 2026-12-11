@@ -86,10 +86,10 @@ on:
       # WP38 S5: the AES kernels every TLS and QUIC connection here runs, the
       # lowering that calls them in place of std/crypto/aes.ts's seams, their
       # declarations, and the pairing and cache that link them.
-      - "src/kernels.ts"
-      - "src/emit.ts"
-      - "src/runtime.ts"
-      - "src/run-cache.ts"
+      - "src/analysis/kernels.ts"
+      - "src/emit/emit.ts"
+      - "src/emit/runtime.ts"
+      - "src/cli/run-cache.ts"
       - "scripts/build.sh"
       - "runtime/runtime-aes.c"
       - "runtime/runtime-sha256.c"
@@ -120,9 +120,9 @@ on:
       # WP50 stage 6: the arena's page module, what builds and loads it, and
       # the ring it reads its input through.
       - "examples/wasm-arena/**"
-      - "src/interop-wasm.ts"
-      - "src/interop-dts.ts"
-      - "src/host-module.ts"
+      - "src/interop/interop-wasm.ts"
+      - "src/interop/interop-dts.ts"
+      - "src/modules/host-module.ts"
       - "runtime/runtime-wasm.c"
       - "runtime/page.mjs"
       - "std/host/**"

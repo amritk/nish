@@ -1,5 +1,5 @@
 /**
- * The S2 oracle: `src/parser.ts` against the `typescript` parser
+ * The S2 oracle: `src/syntax/parser.ts` against the `typescript` parser
  * (docs/wp14-selfhost.md, milestone S2).
  *
  *   node tests/parser-oracle.js              the whole corpus
@@ -8,7 +8,7 @@
  *
  * The same idea as `tests/lexer-oracle.js`: stage0's parser is the
  * `typescript` package's, so walk its tree, print it in the shape and format
- * `src/dump-ast.ts` prints, and diff. What that tests is not "did it parse"
+ * `src/dump/dump-ast.ts` prints, and diff. What that tests is not "did it parse"
  * but "did it build the same tree, with the same spans, out of the same
  * pieces" — over every construct the corpus contains, which is every construct
  * the language has.
@@ -60,7 +60,7 @@ const byteOffsets = (source) => {
  * Print the `typescript` tree of `source` in `dump_ast`'s format.
  *
  * The printer is a pair of mutually recursive emitters — one for the node
- * kinds `src/nodes.ts` models, one for the list wrappers — and every
+ * kinds `src/syntax/nodes.ts` models, one for the list wrappers — and every
  * unhandled kind raises, which is how a construct Nish-0 has no node for
  * becomes a skip rather than a silent difference.
  */
@@ -122,7 +122,7 @@ const printTypeScriptTree = (source, sf) => {
 
   /**
    * What a `const`, `let` or `var` list prints after its kind. `var` is a flag
-   * stage1 parses for Phase 0 to refuse (WP33 R1, `src/nodes.ts`), and it is
+   * stage1 parses for Phase 0 to refuse (WP33 R1, `src/syntax/nodes.ts`), and it is
    * printed so that it is compared.
    */
   const letFlags = (declarationList) => {
@@ -323,7 +323,7 @@ const printTypeScriptTree = (source, sf) => {
         return
       case ts.SyntaxKind.NumericLiteral:
         // As written, less its separators: the parser drops them
-        // (`withoutSeparators` in src/lexer.ts), and the lexer has already
+        // (`withoutSeparators` in src/syntax/lexer.ts), and the lexer has already
         // refused one anywhere but between two digits.
         emit(depth, "NUMBER", s, e, source.slice(node.getStart(sf), node.end).replaceAll("_", ""))
         return
@@ -382,7 +382,7 @@ const printTypeScriptTree = (source, sf) => {
         }
         return
       // WP33 R1: the forbidden expressions stage1 parses for the phase that
-      // owns each rule to refuse (`src/nodes.ts`). A hole is an EMPTY element.
+      // owns each rule to refuse (`src/syntax/nodes.ts`). A hole is an EMPTY element.
       case ts.SyntaxKind.OmittedExpression:
         empty(depth)
         return
@@ -878,7 +878,7 @@ const printTypeScriptTree = (source, sf) => {
       }
       // `for...in`, `for await` and a head that assigns rather than declares
       // are the same FOR_OF with a flag or an expression for a head, for the
-      // phase that owns each rule to refuse (WP33 R1, `src/nodes.ts`).
+      // phase that owns each rule to refuse (WP33 R1, `src/syntax/nodes.ts`).
       case ts.SyntaxKind.ForOfStatement:
       case ts.SyntaxKind.ForInStatement: {
         const forIn = node.kind === ts.SyntaxKind.ForInStatement ? "+in" : ""
@@ -1071,7 +1071,7 @@ const printTypeScriptTree = (source, sf) => {
         optional(depth + 1, node.type, type)
         optional(depth + 1, node.body, block)
         // WP18: the type parameters are the fifth child, after the body, because
-        // `src/nodes.ts` appends rather than renumbers.
+        // `src/syntax/nodes.ts` appends rather than renumbers.
         typeParameters(node.typeParameters, depth + 1)
         return
       }
@@ -1242,7 +1242,7 @@ const printTypeScriptTree = (source, sf) => {
    * `static` and `readonly` are recorded and `public` / `private` /
    * `protected` are ignored, exactly as Nish does (docs/LANGUAGE.md, Classes):
    * both are flags the checker refuses on rather than syntax the parser turns
-   * down, so `src/ast-text.ts` prints them and this has to print the same
+   * down, so `src/syntax/ast-text.ts` prints them and this has to print the same
    * words in the same order. `async` and the `*` of a generator are printed
    * first, by `functionFlags`, and a decorator is `decorated`'s, all three for
    * Phase 0 to refuse (WP33 R1). Anything else — `abstract`, `declare` — is a
@@ -1344,7 +1344,7 @@ const printTypeScriptTree = (source, sf) => {
     list(depth + 1, implementsClause?.types ?? [], (t, d) => heritageType(node, t, d))
     list(depth + 1, node.members, member)
     // The type parameters are the fifth child, after the members, because
-    // `src/nodes.ts` appends rather than renumbers (WP18 G5).
+    // `src/syntax/nodes.ts` appends rather than renumbers (WP18 G5).
     typeParameters(node.typeParameters, depth + 1)
   }
 
@@ -1542,7 +1542,8 @@ const corpus = () => {
     if (!fs.existsSync(dir)) {
       continue
     }
-    for (const name of fs.readdirSync(dir).sort()) {
+    // `src/` is one program laid out in a folder per stage: every module counts.
+    for (const name of fs.readdirSync(dir, { recursive: dir === path.join(root, "src") }).sort()) {
       // `recovery.ts` is the one fixture the oracle cannot judge: the
       // `typescript` parser recovers from a syntax error and this one reports
       // and moves on, so it has a golden of its own in `tests/run.js`.
@@ -1555,12 +1556,12 @@ const corpus = () => {
 }
 
 /**
- * `src/dump-ast.ts`, linked by the seed rather than by stage0 (WP19 G2.3):
+ * `src/dump/dump-ast.ts`, linked by the seed rather than by stage0 (WP19 G2.3):
  * what this oracle compares against is the `typescript` parser, which outlives
  * stage0's `src/`, so the compiler that builds its subject has to as well.
  */
 const build = (seed) =>
-  linkWith(seed, path.join("src", "dump-ast.ts"), path.join(root, "build", "self", "dump_ast"))
+  linkWith(seed, path.join("src", "dump", "dump-ast.ts"), path.join(root, "build", "self", "dump_ast"))
 
 const main = (argv) => {
   const verbose = argv.includes("--verbose")

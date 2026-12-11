@@ -149,7 +149,7 @@ Each stage is one PR.
      itself.
    - It also ships the LANGUAGE.md rule, the cookbook entry and the guide
      page for the builtin.
-   - **Built.** `src/temporal-global.ts` holds the names: the scan finds each
+   - **Built.** `src/features/temporal-global.ts` holds the names: the scan finds each
      dotted spelling a module writes and imports `nish/temporal`'s export
      under that spelling, so the rest of the checker and the emitters see an
      ordinary imported call, `new` or class. A dotted type is the class the
@@ -217,7 +217,7 @@ Each stage is one PR.
    `PlainYearMonth` `compare`, `add`, `subtract`, `until` and `since` with
    their option bags; `toLocaleString()` on all eight types.
    `tests/link/std_temporal` pins them, and its `check.mjs` holds each answer
-   to Node's `Temporal`. Left out: the global spelling. `src/temporal-global.ts`
+   to Node's `Temporal`. Left out: the global spelling. `src/features/temporal-global.ts`
    and `runtime/nish.d.ts` were outside the stage, so the two types are
    reached only by importing `nish/temporal`. Also left out: `with`, and a
    property bag to `toPlainDate`, which takes the day or the year as a number.

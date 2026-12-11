@@ -1,5 +1,5 @@
 // The program `tests/run.js` builds to hold a private function named after a
-// C23 `<math.h>` function to the `$` spelling (`src/c-symbols.ts`, #651). LLVM
+// C23 `<math.h>` function to the `$` spelling (`src/modules/c-symbols.ts`, #651). LLVM
 // 18 does not know `tgamma`, `erf`, `ilogb` or `fmaximum_num` by name, but a
 // later LLVM does, and folds a call to one with a constant argument as the C
 // library's. Each is spelled apart (`@tgamma$`) so that the native binary

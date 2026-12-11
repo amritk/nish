@@ -1,4 +1,4 @@
-// The brick breaker behind `nish break` (`src/break-game.ts`, `src/break-levels.ts`),
+// The brick breaker behind `nish break` (`src/break/break-game.ts`, `src/break/break-levels.ts`),
 // driven step by step: the difficulty formulas, every phase from the intro to
 // the last screen, the swept ball against the rails, the bricks and the paddle,
 // each power-up, combos, the clear and its tally, the advancing wall, pause and
@@ -40,7 +40,7 @@ import {
   levelName,
   levelRows,
   levelTuning
-} from "../../../src/break-levels"
+} from "../../../src/break/break-levels"
 import {
   BALL_R,
   BRICK_H,
@@ -111,7 +111,7 @@ import {
   tallied,
   timeBonusFor,
   wallBottom
-} from "../../../src/break-game"
+} from "../../../src/break/break-game"
 import { Rng } from "../../../std/random"
 
 /** `t.eqF64`, as a function so its literal arguments are typed `f64` by the parameters. */

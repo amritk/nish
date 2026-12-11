@@ -2,7 +2,7 @@
 
 # Forbidden constructs (Phase 0 validator)
 
-`src/validator.ts` walks the whole syntax tree before the checker and rejects
+`src/checker/validator.ts` walks the whole syntax tree before the checker and rejects
 everything below on the first hit, regardless of where it appears (even in
 dead code or nested type arguments). Each row gives the exact message
 fragment `tests/run.js` matches and the case that proves it.

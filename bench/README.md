@@ -254,7 +254,7 @@ they compile on any compiler that builds this tree.
 
 | Name | Layout |
 | --- | --- |
-| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/map.ts`) had before WP32 S6 |
+| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/base/map.ts`) had before WP32 S6 |
 | `map-proto-ordered-fp` | insertion-ordered, an `i64` bucket holding the full hash above the entry index |
 | `map-proto-ordered-fp32` | insertion-ordered, a `u32` bucket holding eight fingerprint bits above a 24-bit entry index, the layout WP32 chose |
 | `map-proto-unordered` | unordered: hash, key and value in the bucket |
@@ -282,9 +282,9 @@ checksum:
 | `map-vs-stringmap` | `map`: all ten workloads on `Map`; `stringmap`: `insert`, `hit`, `miss` and `count` on `StringMap`, which is `string -> i32` and has no `delete` | (d) | `map-node.mjs` |
 
 `StringMap` is compiler-internal, so `map-vs-stringmap.ts` carries a copy of
-it, lines 28 to 204 of `src/map.ts` between two marked rules, and the `bench`
+it, lines 28 to 204 of `src/base/map.ts` between two marked rules, and the `bench`
 check in `tests/run.js` fails when the copy is no longer a verbatim part of
-`src/map.ts`. Given `time [variant]`, each program prints its workloads'
+`src/base/map.ts`. Given `time [variant]`, each program prints its workloads'
 elapsed nanoseconds to stderr; naming a variant runs it alone. The runner times
 every variant, and every twin, in a process of its own, because in one process
 the second variant would run on the memory the first left, and under Node on a
@@ -555,7 +555,7 @@ glibc patch release or a kernel's vDSO. It does not cover a different glibc
 minor and valgrind: `map-proto-ordered` reads 0.553% apart between this
 container and CI's runner ("Which environment a count is from", below). A
 looser bound would have cost real
-regressions: switching off the bounds prover in `src/bounds.ts` costs Queens
+regressions: switching off the bounds prover in `src/analysis/bounds.ts` costs Queens
 0.858% and changes no other benchmark by more than two instructions. A count below
 its baseline by more than the tolerance does not fail. `--check` prints a note,
 and the next `--update` makes the gain the new bar.
@@ -3682,7 +3682,7 @@ suite.
   `--link` alone would run it; `-o` keeps the module, which is where `opt -O2`
   shows the `umin` the file header tells you to look for.
 
-  The field shape is `knownAtMost` in [src/bounds.ts](../src/bounds.ts) — the
+  The field shape is `knownAtMost` in [src/analysis/bounds.ts](../src/analysis/bounds.ts) — the
   file header says why — so the distance between it and the other two is what
   candidate 2 of [docs/wp15-performance.md](../docs/wp15-performance.md) §2c had
   to recover, and did: the emitter hoist (#104) and property-path length facts

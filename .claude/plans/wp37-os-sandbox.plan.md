@@ -35,7 +35,7 @@ stages:
         content: Scan each ffi object's symbol table on the link path for STT_GNU_IFUNC and R_*_IRELATIVE under --sandbox — see WP37 S7 — refuse IFUNC resolvers at link time
         status: pending
       - id: s7-diagnostic
-        content: Add the diagnostic code in src/codes.ts with a tests/link negative that provokes it, and regenerate docs/reference/diagnostics — see WP37 S7 — refuse IFUNC resolvers at link time
+        content: Add the diagnostic code in src/base/codes.ts with a tests/link negative that provokes it, and regenerate docs/reference/diagnostics — see WP37 S7 — refuse IFUNC resolvers at link time
         status: pending
       - id: s7-record
         content: Move the IFUNC limit in docs/security/sandbox.md from a stated limit to a fixed finding, and say a shared library's resolvers are still out of reach — see WP37 S7 — refuse IFUNC resolvers at link time

@@ -1,6 +1,6 @@
 ---
 name: Router prover performance — win back std-router's 4.3% by proving its guards
-overview: The panic-free sweep (04495bf8) raised the std-router instruction count from 155,580,314 to 162,304,316 (+4.32%), because std/net/router.ts gained about 22 hand-written guards whose comment says they are never true — the range prover cannot carry a bound around a while loop, out of a call, or out of a private field. This plan teaches src/bounds.ts those three facts, deletes the guards it then proves, and gates std-router at or below 155,580,314 with the std-panics ratchet unchanged or lower. No library helpers; the prover does the work.
+overview: The panic-free sweep (04495bf8) raised the std-router instruction count from 155,580,314 to 162,304,316 (+4.32%), because std/net/router.ts gained about 22 hand-written guards whose comment says they are never true — the range prover cannot carry a bound around a while loop, out of a call, or out of a private field. This plan teaches src/analysis/bounds.ts those three facts, deletes the guards it then proves, and gates std-router at or below 155,580,314 with the std-panics ratchet unchanged or lower. No library helpers; the prover does the work.
 priority: 250
 issue: 2220
 stages:
@@ -23,10 +23,10 @@ stages:
     issue: 2222
     todos:
       - id: rp-s2-passbound
-        content: Extend passBound in src/bounds.ts to read a bound from any conjunct of a && condition, and accumulatorFacts to while loops whose step is the last statement of the body — see Router perf S2
+        content: Extend passBound in src/analysis/bounds.ts to read a bound from any conjunct of a && condition, and accumulatorFacts to while loops whose step is the last statement of the body — see Router perf S2
         status: pending
       - id: rp-s2-counter
-        content: Add the at-most-once-per-pass counter fact in src/bounds.ts (a local incremented by one on some paths of each pass, never written otherwise, is bounded by its entry value plus the trip bound) — see Router perf S2
+        content: Add the at-most-once-per-pass counter fact in src/analysis/bounds.ts (a local incremented by one on some paths of each pass, never written otherwise, is bounded by its entry value plus the trip bound) — see Router perf S2
         status: pending
       - id: rp-s2-tests
         content: Add tests/cases/arr_bounds_while_conj and arr_bounds_counter_per_pass goldens (.ll, llvm-as, native round trip), a negative where the counter rises twice per pass and keeps its check, and perf_bounds checks in tests/run.js performance — see Tests
@@ -44,7 +44,7 @@ stages:
         content: Write the exit-fact rule into docs/wp15-performance.md §2 (which callees qualify, which facts, how a throw or an early return is joined, why a public method never qualifies) before the code — see Router perf S3
         status: pending
       - id: rp-s3-impl
-        content: Compute exit facts in src/ranges.ts as the meet over every normal return of a qualifying callee, and apply them at the call site in src/bounds.ts, invalidated by any later write the prover cannot see — see Router perf S3
+        content: Compute exit facts in src/analysis/ranges.ts as the meet over every normal return of a qualifying callee, and apply them at the call site in src/analysis/bounds.ts, invalidated by any later write the prover cannot see — see Router perf S3
         status: pending
       - id: rp-s3-tests
         content: Add tests/cases/arr_bounds_exit_fact (positive) and negatives where one return path breaks the fact and where the callee is public, plus a tests/link case across modules that must not take the fact — see Tests
@@ -100,8 +100,8 @@ The router's guards fall into five families. These are taken from reading the ho
 
 | Family | Where (std/net/router.ts) | Why the prover misses it today |
 | --- | --- | --- |
-| Loop-carried | `segments` cap in `descend` / `staticRoute` ("a proof does not follow a loop"), `end` floor, `routerDecode` `length >= n` | `forgetAcross` (src/bounds.ts) drops a loop-written local's upper bound; `passBound` takes only a plain `<`/`<=` on a local stepped by one, so a `&&` condition gives -1; `accumulatorFacts` handles `for` only |
-| Cross-call | `tStart < 0 \|\| tEnd < 0` after `enter()` in `match`; the same range re-checked at the top of `descend` / `staticRoute` | entry facts flow from caller to a private callee (src/ranges.ts) but nothing flows back; there is no callee postcondition |
+| Loop-carried | `segments` cap in `descend` / `staticRoute` ("a proof does not follow a loop"), `end` floor, `routerDecode` `length >= n` | `forgetAcross` (src/analysis/bounds.ts) drops a loop-written local's upper bound; `passBound` takes only a plain `<`/`<=` on a local stepped by one, so a `&&` condition gives -1; `accumulatorFacts` handles `for` only |
+| Cross-call | `tStart < 0 \|\| tEnd < 0` after `enter()` in `match`; the same range re-checked at the top of `descend` / `staticRoute` | entry facts flow from caller to a private callee (src/analysis/ranges.ts) but nothing flows back; there is no callee postcondition |
 | Field invariant | `deepest > 1073741822`, `pushPair` `top` cap | a field's value is unknown at every read; the constructor caps (maxSegments ≤ 256, maxParams ≤ 256) are not facts |
 | Parallel array | `walk`, `span`, `endpointFor`: one index checked against `segStart`, `segEnd`, `firstChild`, `labelStart`, ... | no equal-length relation between arrays; rejected on purpose in docs/wp15-performance.md §2.4 |
 | Mask | `staticRoute` slot vs `staticSlots.length` (power-of-two table) | no fact for `x & (len - 1)` |
@@ -192,7 +192,7 @@ The parallel-array family dominates: +15.1M of the +18.2M guard delta (83%), spr
 
 ## Router perf S2 — loop-carried bounds in while loops and conjunctive conditions
 
-**passBound.** Today ([src/bounds.ts](../../src/bounds.ts), `passBound`):
+**passBound.** Today ([src/analysis/bounds.ts](../../src/analysis/bounds.ts), `passBound`):
 
 ```ts
 const cond = unwrapBoundsParens(loop.children[1])
@@ -205,7 +205,7 @@ Walk a `&&` chain and take the bound from any conjunct of the form `i < e` / `i 
 
 **Router.** Delete the `segments < 0 || segments > 1073741821` guards in `descend` and `staticRoute`, the `end` floor, and the `routerDecode` length re-check once the goldens show the checks gone.
 
-- **Owns:** `src/bounds.ts`, `std/net/router.ts`, `tests/cases/arr_bounds_while_*`, `tests/cases/arr_bounds_counter_*`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the docs that pin router line numbers (`docs/wp48-layout-survey.txt`, `docs/wp51-function-references.md`, `docs/wp68-shared-libraries.md`), and the generated files (`tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`). Not this plan file.
+- **Owns:** `src/analysis/bounds.ts`, `std/net/router.ts`, `tests/cases/arr_bounds_while_*`, `tests/cases/arr_bounds_counter_*`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the docs that pin router line numbers (`docs/wp48-layout-survey.txt`, `docs/wp51-function-references.md`, `docs/wp68-shared-libraries.md`), and the generated files (`tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`). Not this plan file.
 - **Model:** default.
 - **Depends on:** nothing; runs beside S1.
 
@@ -218,11 +218,11 @@ Write the rule into docs/wp15-performance.md §2 first. The draft:
 - At the call site, the caller takes the exit facts for fields the callee wrote. They hold until the next write to that field, or a call the prover cannot see into, which might write it.
 - Recursion: a callee in a cycle gets no exit facts (no fixpoint in this stage).
 
-Implement the meet in [src/ranges.ts](../../src/ranges.ts) next to the entry-fact join, and apply it in `src/bounds.ts` where a call's result is bound. The router's `enter()` writes the target start and end. After S3, `match`, `descend` and `staticRoute` drop their `tStart < 0 || tStart >= tEnd || tEnd > target.length` re-checks.
+Implement the meet in [src/analysis/ranges.ts](../../src/analysis/ranges.ts) next to the entry-fact join, and apply it in `src/analysis/bounds.ts` where a call's result is bound. The router's `enter()` writes the target start and end. After S3, `match`, `descend` and `staticRoute` drop their `tStart < 0 || tStart >= tEnd || tEnd > target.length` re-checks.
 
-- **Owns:** `src/ranges.ts`, `src/bounds.ts`, `std/net/router.ts`, `tests/cases/arr_bounds_exit_fact*`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the router line-pin docs named in S2, and the generated files named in S2.
+- **Owns:** `src/analysis/ranges.ts`, `src/analysis/bounds.ts`, `std/net/router.ts`, `tests/cases/arr_bounds_exit_fact*`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the router line-pin docs named in S2, and the generated files named in S2.
 - **Model:** default.
-- **Depends on:** S2 (both edit `src/bounds.ts` and `std/net/router.ts`).
+- **Depends on:** S2 (both edit `src/analysis/bounds.ts` and `std/net/router.ts`).
 
 ## Router perf S4 — private field invariants through ranged integers
 

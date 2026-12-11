@@ -810,7 +810,7 @@ unchecked.
 `.github/seed-matrix.sh` is a file rather than inline shell so that
 `tests/run.js` can drive it against a stand-in for `gh` through every state;
 inline shell nothing could run is how the logic was got wrong twice. The same
-block checks each row's `triple` against `src/target.ts` and that each `asset`
+block checks each row's `triple` against `src/emit/target.ts` and that each `asset`
 is the triple with vendor and ABI dropped.
 
 G3 is checked on both operating systems: the darwin pair's `attachedSince` is
@@ -860,9 +860,9 @@ of that run were:
 
 | Check (`a89bee7`, local run of 660.5 s) | Cost |
 | --- | --- |
-| `src/emit.ts emits the IR stage0 emits` | 90.1 s |
+| `src/emit/emit.ts emits the IR stage0 emits` | 90.1 s |
 | `codes: every registry code is provoked by a program or explained` | 80.0 s |
-| `src/checker.ts agrees with stage0 on what it accepts` | 70.5 s |
+| `src/checker/checker.ts agrees with stage0 on what it accepts` | 70.5 s |
 | `differential` | 51.1 s |
 | `src/ compiles src/: the bootstrap reaches a fixed point` | 46.1 s |
 
@@ -998,7 +998,7 @@ row and `build.sh --profile wasm` exits 2.
 
 ## Diagnostic format
 
-Every error is a `Diagnostic` (`src/diagnostics.ts`), printed to stderr as:
+Every error is a `Diagnostic` (`src/base/diagnostics.ts`), printed to stderr as:
 
 ```
 tests/cases/reject_type_mismatch.ts:1:40: error: Operator `+` requires two operands of the same numeric type, got i32 and boolean
@@ -1019,15 +1019,15 @@ format's tests are the `// ---- WP10: diagnostics` block of `tests/run.js`.
 ## Multi-error reporting
 
 Every phase that can recover reports into one `DiagnosticSink` owned by the
-`Compilation` (`src/compilation.ts`):
+`Compilation` (`src/modules/compilation.ts`):
 
 | Phase | Recovery unit | Where |
 | --- | --- | --- |
-| Parser | every parse diagnostic of the file | `parse` (`src/parser.ts`) |
-| Phase 0 validator | every forbidden construct (a rejected node's subtree is skipped) | `validate` (`src/validator.ts`) |
+| Parser | every parse diagnostic of the file | `parse` (`src/syntax/parser.ts`) |
+| Phase 0 validator | every forbidden construct (a rejected node's subtree is skipped) | `validate` (`src/checker/validator.ts`) |
 | Pass 1 (signatures) | per declaration; a broken class is marked `poisoned` | `Checker.collectSignatures`, `Compilation.load` |
 | Pass 1b/1c | per import binding; every symbol clash | `Checker.bindImports`, `Compilation.rejectSymbolClashes` |
-| Pass 2 (bodies) | per statement; the enclosing function is `poisoned` | `checkStatements` (`src/statements.ts`) |
+| Pass 2 (bodies) | per statement; the enclosing function is `poisoned` | `checkStatements` (`src/checker/statements.ts`) |
 
 The language has no exceptions, so a phase returns a sentinel and the sink is
 asked at the end of the phase whether to stop: pass 2 never runs over broken
@@ -1056,7 +1056,7 @@ on stderr, with the same exit code:
 
 `code` is the stable identifier of the broken rule and the field to key on:
 `message` may improve between releases, the code may not. The registry is
-`src/codes.ts`, **kept by hand**: a new diagnostic takes the next free number
+`src/base/codes.ts`, **kept by hand**: a new diagnostic takes the next free number
 in its band (`node scripts/gen-diagnostic-codes.mjs` with no flag prints
 them), a number is never moved or reused, and a retired rule keeps its entry so
 its number stays reserved. `--check`, run by `npm test` and by CI, validates
@@ -1075,7 +1075,7 @@ The band says which phase refused the program:
 | `NL0001` | a syntax error; every one shares this code |
 | `NL0002` | the C toolchain `--link` needs, or the prebuilt compiler itself, could not be run (exit 3) |
 | `NL0003` | an internal compiler error (exit 70) |
-| `NL1xxx` | Phase 0, the forbidden-syntax sweep (`src/validator.ts`) |
+| `NL1xxx` | Phase 0, the forbidden-syntax sweep (`src/checker/validator.ts`) |
 | `NL2xxx` | the checker: signatures, bodies, types |
 | `NL3xxx` | the driver and module loading |
 | `NL4xxx` | the interop sidecar generators |
@@ -1123,7 +1123,7 @@ rest.
 
 ## `--emit-ast` and `--emit-checked`
 
-Both write to stdout instead of IR (`src/ast-text.ts`, `src/dump.ts`), with
+Both write to stdout instead of IR (`src/syntax/ast-text.ts`, `src/dump/dump.ts`), with
 file names relative to the working directory.
 
 - `--emit-ast`: the tree of every module after Phase 0, one node per line,
@@ -1139,7 +1139,7 @@ Goldens: `tests/cases/dump_*.stdout`.
 
 ## `-g` debug info
 
-`src/debug.ts` builds the DWARF metadata; `IRFunction` (`src/ir.ts`) carries
+`src/emit/debug.ts` builds the DWARF metadata; `IRFunction` (`src/emit/ir.ts`) carries
 the `subprogram` and the current location the emitter sets around every
 statement and expression. Emitted: `!llvm.dbg.cu`, the `Dwarf Version` and
 `Debug Info Version` module flags, a `DICompileUnit` (`DW_LANG_C99`, producer
@@ -1156,7 +1156,7 @@ layouts.
   `const` or `function`), not its arrow (`tests/cases/dbg_arrow`).
 - A `DILocation` column is a **byte** offset plus one, as `clang -g` writes
   (`tests/cases/dbg_utf8`); diagnostic columns are UTF-16 code units for an
-  editor (`columnOf` and `byteColumnOf` in `src/diagnostics.ts`).
+  editor (`columnOf` and `byteColumnOf` in `src/base/diagnostics.ts`).
 
 Without `-g` the IR is byte-identical. `--link -g` passes `-g` to
 `scripts/build.sh`, which builds every input with it and drops the strip flag.

@@ -58,13 +58,13 @@ Every reader of the module's memory from the JavaScript side, at `d38a94b0`:
 
 | Who | Where | What it reads or writes | In the arena? |
 | --- | --- | --- | --- |
-| `views()` / `layout` | `src/interop-wasm.ts:1645` (`heapViews`), `:1659` (`heapViewsNew`), `:1725` (`layoutLoader`) | whole-memory typed arrays; the layout names each exported storage's `{ at, length }` | Storage is not. The views also cover the arena, the stack, static data and root tables. |
+| `views()` / `layout` | `src/interop/interop-wasm.ts:1645` (`heapViews`), `:1659` (`heapViewsNew`), `:1725` (`layoutLoader`) | whole-memory typed arrays; the layout names each exported storage's `{ at, length }` | Storage is not. The views also cover the arena, the stack, static data and root tables. |
 | a ring | `runtime/page.mjs:76` (`ringOver`), `:87` | `Int32Array(memory.buffer, at, length)` over a layout entry | no: module storage |
-| an export's array argument | `src/interop-wasm.ts:1140` (`arrayIn`) | `raw.nish_alloc_array`, then `new Ctor(memory.buffer, data, n).set(value)` | **yes** |
+| an export's array argument | `src/interop/interop-wasm.ts:1140` (`arrayIn`) | `raw.nish_alloc_array`, then `new Ctor(memory.buffer, data, n).set(value)` | **yes** |
 | an export's array result | `:1168` (`arrayOut`), `:1184` (`copyBack`) | reads, or writes back, an arena array's elements | **yes** |
 | an export's string result | `:1178` (`stringOut`) | a `{ i64 len, bytes }` header, read before the mark is released | **yes**, or static data |
-| a host import's string argument | `:1388` (`text`); `src/emit-strings.ts:636`–`:643` (`emitHostString`) | `(p, n)` of any string the module holds | **yes** for a built string, static data for a literal |
-| a host import's window | `:1363` (`win`); `src/emit-strings.ts:652`–`:682` (`emitHostWindow`) | a whole-memory view plus the data offset of *any* array | **yes** for a local array, no for storage |
+| a host import's string argument | `:1388` (`text`); `src/emit/emit-strings.ts:636`–`:643` (`emitHostString`) | `(p, n)` of any string the module holds | **yes** for a built string, static data for a literal |
+| a host import's window | `:1363` (`win`); `src/emit/emit-strings.ts:652`–`:682` (`emitHostWindow`) | a whole-memory view plus the data offset of *any* array | **yes** for a local array, no for storage |
 | a panic's message | `:912` (`panicText`) | `Uint8Array(memory.buffer, msg, len)` | **yes** for a built `panic(msg)` string |
 | the arena bracket | `:1011` | calls `nish_root_keep(mark)` or `nish_arena_release(mark)` | not read by JavaScript |
 
@@ -76,7 +76,7 @@ Most of what the page can write is not data it was meant to see:
   `scripts/build.sh:1025`);
 - **compiler output**: the root tables `@<sym>.root`; the root slots, the
   `internal` storage data that root storage keeps; and the trace descriptors
-  `@nish.trace.N`, `internal constant`s that `src/emit-root.ts:227` writes.
+  `@nish.trace.N`, `internal constant`s that `src/emit/emit-root.ts:227` writes.
   `constant` is a promise to LLVM, not to the engine: a wasm data segment is
   writable memory.
 
@@ -220,7 +220,7 @@ does not touch it.
 | the arena (every object a call or the kept graph allocates) | 0, unexported | The point of the work package: what WH-10 leaves standing lives here. LLVM 18 can only load and store memory 0 (§3.1). |
 | root slots, root tables, trace descriptors | 0, unexported | The trace trusts them. Today a page can rewrite a descriptor (§2, §10.1). |
 | the stack, static data, `nish_arena`, `nish_roots`, scratch | 0, unexported | Runtime state the page never had a reason to see. Static data includes every string literal and the panic texts. |
-| exported module storage | 0, mirrored in 1 at the same offset | Codegen indexes storage like any array (`src/emit-arrays.ts:2085`–`:2102`: a `%struct.nish_array` header over a `.data` global), so storage flows wherever an array flows, and which memory a pointer names is not known statically. It stays in 0, where every access works, and the mirror is what the page sees (§4.1). |
+| exported module storage | 0, mirrored in 1 at the same offset | Codegen indexes storage like any array (`src/emit/emit-arrays.ts:2085`–`:2102`: a `%struct.nish_array` header over a `.data` global), so storage flows wherever an array flows, and which memory a pointer names is not known statically. It stays in 0, where every access works, and the mirror is what the page sees (§4.1). |
 | the rings | 1, as part of the mirror | A ring is a storage layout entry (`runtime/page.mjs:76`). Its offsets do not change. |
 | the `views()` typed arrays | over memory 1 | `views()` builds them over the exported `memory.buffer`, which is now memory 1, so each one reads the mirror at the offset `layout` gives. They hold no view of memory 0. §4.2 says when they are rebuilt. |
 | module storage that is not exported | 0 only | The page has no layout entry for it, so no mirror is made. |
@@ -278,13 +278,13 @@ over and calls `views()` again when it changes (`docs/wp50-wasm-host.md`
 linked module does not hold a storage's size: `scripts/build.sh:1012`–`:1016`
 exports each `<name>.data` symbol as a global holding its address, and the
 loader's `length` and `stride` are literals in the loader's JavaScript
-(`src/interop-wasm.ts:1738`). So the rewrite takes its two inputs from two
+(`src/interop/interop-wasm.ts:1738`). So the rewrite takes its two inputs from two
 places:
 
 - **`at`**, from the linked module: the exported `<name>.data` global's
   initial value, the address the loader's `layout` reads at run time;
 - **the size in bytes**, from the objects S1 links: `<name>.data` is a
-  `[<length> x <slot>]` global (`src/emit-arrays.ts:2091`–`:2094`), and a
+  `[<length> x <slot>]` global (`src/emit/emit-arrays.ts:2091`–`:2094`), and a
   wasm object records each data symbol's size, which `llvm-nm -S` prints
   (§12.5: 400 bytes for `[100 x i32]`, 240 for ten 24-byte cells). The
   objects exist because S1 compiles each input with `-c` before the link
@@ -402,14 +402,14 @@ to exactly one:
 
 - **An export call.** The loader's array arguments, the results it reads
   (`arrayOut`, `stringOut`) and its copy-back blocks are taken after the
-  export's mark (`src/interop-wasm.ts:992`). They are released with the arena
+  export's mark (`src/interop/interop-wasm.ts:992`). They are released with the arena
   bracket in the call's `finally` (`:1005`–`:1011`), after the loader has
   read every result. The loader resets the exchange area itself, with a new
   export, `nish_exchange_reset()`, called in that `finally` beside
   `nish_arena_release(mark)` (no root storage) or `nish_root_keep(mark)`
   (root storage). Nothing in the area is kept in either case. The reset is
   not part of `nish_arena_release`, because compiled code also calls that at
-  scope exits (`src/emit.ts:839`, `:851`, `:1383`), in the middle of a call
+  scope exits (`src/emit/emit.ts:839`, `:851`, `:1383`), in the middle of a call
   whose exchange blocks are still live.
 - **A host-import call.** Before the import, the runtime takes an exchange
   mark. The import's strings and its non-storage windows are copied in above
@@ -418,7 +418,7 @@ to exactly one:
   space of one import, not the sum of them.
 
 Neither scope nests inside itself. A page that calls an export from inside an
-import is refused today (`NishReentry`, `src/interop-wasm.ts:987`), so an
+import is refused today (`NishReentry`, `src/interop/interop-wasm.ts:987`), so an
 import's mark is always above its export's blocks, and resetting it never
 releases them.
 
@@ -533,8 +533,8 @@ build is the owner's call (§8).
 WP59 adds no language construct and no builtin, so `src/` can ship it in the
 release that builds it:
 
-- the emitter and loader changes in `src/interop-wasm.ts` and
-  `src/emit-strings.ts` are code the compiler *writes*, not code it is
+- the emitter and loader changes in `src/interop/interop-wasm.ts` and
+  `src/emit/emit-strings.ts` are code the compiler *writes*, not code it is
   written in;
 - the inline assembly lives in `runtime/runtime-wasm.c`, the runtime a
   `wasm-host` module links, not in the compiler's source;
@@ -588,7 +588,7 @@ What lands:
 - in `runtime/runtime-wasm.c`, `nish_page_copy_in`, `nish_page_copy_out`,
   `nish_page_fill` and `nish_page_grow` over memory 1, compiled with
   `-mmultimemory`;
-- the new runtime calls reserved in `src/c-symbols.ts`, if any are libc
+- the new runtime calls reserved in `src/modules/c-symbols.ts`, if any are libc
   names.
 
 Tests:
@@ -610,8 +610,8 @@ Tests:
 
 What lands:
 
-- the loader (`src/interop-wasm.ts`) and the emitted host-import glue
-  (`src/emit-strings.ts`) do §5's copies;
+- the loader (`src/interop/interop-wasm.ts`) and the emitted host-import glue
+  (`src/emit/emit-strings.ts`) do §5's copies;
 - the runtime syncs the storage mirror around exports and imports (§4.1);
 - `views()` is built over memory 1;
 - the runtime exports §5 relies on, all behind the flag:
@@ -1089,7 +1089,7 @@ ld1(): 2.5 ns per call (true)
 S1's `nish_page_fill` is the one instruction of §3's four that §12.1 does not
 run. It is emitted and run here. The same step shows where the rewrite reads a
 storage's size (§4.2): `storage.ll` declares two `.data` globals the way
-`src/emit-arrays.ts:2091`–`:2094` does, and `llvm-nm -S` prints each one's size
+`src/emit/emit-arrays.ts:2091`–`:2094` does, and `llvm-nm -S` prints each one's size
 from the object. `rewrite.mjs` is §12.2's.
 
 `fill.c`:

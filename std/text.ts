@@ -478,7 +478,7 @@ const fixedDigitsAdd = (digits: u8[], doubling: boolean, amount: i32): void => {
 export const toFixed = (x: f64, digits: i32): string => {
   // `digits * digits > 100 * 100` is `digits > 100` for a `digits` not below
   // zero; the cap 10000 is the caller contract's product of 100 and 100
-  // (`src/caller-contract.ts`), so a call with a constant count proves it.
+  // (`src/analysis/caller-contract.ts`), so a call with a constant count proves it.
   if (digits < 0 || toI64(digits) * toI64(digits) > toI64(10000)) {
     panic("toFixed: digits must be 0 to 100")
   }
@@ -569,7 +569,7 @@ export const toFixed = (x: f64, digits: i32): string => {
 /**
  * Where the `count` bytes from `at` end, `at + count`, when they end by
  * `length`; `-1` when any of the three is negative or they run past it. Written as
- * differences, each of which `src/bounds.ts` proves, so the end needs no
+ * differences, each of which `src/analysis/bounds.ts` proves, so the end needs no
  * overflow check and no cast through `u32`.
  */
 const textSpanEnd = (length: i32, at: i32, count: i32): i32 => {
@@ -712,7 +712,7 @@ export const indexOfAny = (text: string, bytes: string, from: i32): i32 => {
  * `indexOfAny`'s walk for a set of 1 to 16 bytes, once `from` is clamped.
  *
  * Natively the compiler recognises the one call `indexOfAny` makes to it and
- * calls the runtime kernel instead (`src/kernels.ts`), so what it calls is the
+ * calls the runtime kernel instead (`src/analysis/kernels.ts`), so what it calls is the
  * kernel's meaning written in the language rather than its implementation;
  * under Node that walk runs. The name is long for the reason
  * `isTextBlankByte`'s is.

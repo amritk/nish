@@ -68,7 +68,7 @@ stages:
 `nish --link` hands the IR to `bash scripts/build.sh` (src/compile.ts:3023), which runs `$CC` (default `clang`) with "our IR is target-neutral; clang fills the triple in" (build.sh:444):
 
 - **The host decides everything.** `uname -s` chooses ld64 on Darwin or lld/GNU ld on Linux (build.sh:455, 480–490). There is no `-target` and no `--sysroot` on any line.
-- **`--target <triple>` only stamps the IR** (src/compile.ts:967–985; [`src/target.ts`](../../src/target.ts):45–52 lists the four native triples and two wasm ones). [The CLI guide](../../docs/guide/using-nish/cli.md) says "`--link` does not need it". Linking a foreign triple is neither refused nor supported. It runs the host toolchain against foreign IR.
+- **`--target <triple>` only stamps the IR** (src/compile.ts:967–985; [`src/emit/target.ts`](../../src/emit/target.ts):45–52 lists the four native triples and two wasm ones). [The CLI guide](../../docs/guide/using-nish/cli.md) says "`--link` does not need it". Linking a foreign triple is neither refused nor supported. It runs the host toolchain against foreign IR.
 - **The runtime is compiled from source** per recipe and cached (`--runtime-objects` / `--runtime-from`, build.sh:145; cache key at compile.ts:3185–3300 holds the recipe and `cc --version`, not a triple).
 - **The one cross-link precedent** is the WASI profile: `WASI_SYSROOT` and `wasm-ld` found through `$CC -print-prog-name` (build.sh:1183–1211).
 - **Nish's own releases** use a native runner per platform, "nothing cross-compiled" ([`docs/wp12-release.md`](../../docs/wp12-release.md):204), because bootstrap needs stage1 to run. That reason applies to the compiler, not to a user's program.
@@ -81,7 +81,7 @@ S2 needs S1's build.sh flags. S3's guide uses whatever S1 and S2 deliver.
 
 - **Sysroot-driven, like WASI.** The caller supplies the target's libc headers and libraries (`NISH_SYSROOT`, or `--sysroot` to build.sh); Nish ships none. Debian and Ubuntu package them (`crossbuild-essential-arm64` and `-amd64` install `/usr/aarch64-linux-gnu` and `/usr/x86_64-linux-gnu`).
 - **lld is required for a cross link**, where it is optional for a native one, because GNU ld is per-target.
-- **Refuse, don't guess.** Every pairing this plan does not support is a usage error (exit 2) with a code from `src/codes.ts`, its `tests/link` negative and its page under `docs/reference/diagnostics/`.
+- **Refuse, don't guess.** Every pairing this plan does not support is a usage error (exit 2) with a code from `src/base/codes.ts`, its `tests/link` negative and its page under `docs/reference/diagnostics/`.
 - **This is a `src/` change.** It runs `node tests/run.js wasi` and `node tests/run.js performance` and stays inside the rolling freeze: `src/` uses no construct or builtin the seed lacks.
 
 ## WP78 S1 — nish --link --target for the other Linux architecture, with a sysroot
@@ -115,7 +115,7 @@ The recipe, `docs/guide/using-nish/releasing-binaries.md` (routed in `scalar.con
 ## Out of scope
 
 - Windows targets (WP79).
-- musl or fully static Linux binaries (a new triple in `src/target.ts`, its own plan).
+- musl or fully static Linux binaries (a new triple in `src/emit/target.ts`, its own plan).
 - Shipping sysroots or SDKs with Nish.
 - Cross-building the compiler itself. Its release chain stays native per platform.
 

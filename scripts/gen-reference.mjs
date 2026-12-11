@@ -28,10 +28,10 @@
 // how that comment is laid out, and so how it renders.
 //
 // The compiler reference is generated beside it: docs/reference/diagnostics.md
-// from the rule tables of src/codes.ts, with each tests/wordings/ example and
+// from the rule tables of src/base/codes.ts, with each tests/wordings/ example and
 // its .err, and tests/wordings/unreachable.txt's reason for a code no program
 // provokes; docs/reference/command-line.md from `helpText` in
-// src/cli-style.ts, read as a TypeScript AST.
+// src/cli/cli-style.ts, read as a TypeScript AST.
 //
 // The configuration files Nish reads are generated from their JSON Schemas:
 // each schemas/*.schema.json, in SCHEMAS' order, becomes a page under
@@ -1244,7 +1244,7 @@ const renderIndex = (pages) => {
 // ---- Modules --------------------------------------------------------------
 
 /**
- * The builtin modules with Nish source behind them (`src/nish-modules.ts`,
+ * The builtin modules with Nish source behind them (`src/modules/nish-modules.ts`,
  * `isNishSourceModule`): a program imports `nish:region`, never `nish/region`,
  * which the compiler refuses. Their page comes from `runtime/nish.d.ts`, as
  * every builtin module's does, so the reference and the editor read one doc
@@ -1841,14 +1841,14 @@ const leadOf = (lines) => {
 
 // ---- The compiler reference -----------------------------------------------
 
-const codesSource = "src/codes.ts"
+const codesSource = "src/base/codes.ts"
 const wordingsDir = "tests/wordings"
 const unreachableSource = `${wordingsDir}/unreachable.txt`
 const diagnosticsPage = `${outDir}/diagnostics.md`
 /** One page per band of codes, beside the index. */
 const bandPage = (band) => `${outDir}/diagnostics/nl${band}xxx.md`
-const helpSource = "src/cli-style.ts"
-const brandingSource = "src/branding.ts"
+const helpSource = "src/cli/cli-style.ts"
+const brandingSource = "src/base/branding.ts"
 const commandLinePage = `${outDir}/command-line.md`
 const guideCli = "docs/guide/using-nish/cli.md"
 
@@ -1874,7 +1874,7 @@ const diagnosticsRoutes = () => {
 }
 
 /**
- * Band 0's codes, from their constants in `src/codes.ts`: each with the doc
+ * Band 0's codes, from their constants in `src/base/codes.ts`: each with the doc
  * comment above it, or above the declaration it follows when two share one.
  */
 const bandZero = (text) => {
@@ -2224,7 +2224,7 @@ const helpCalls = () => {
 
 /**
  * docs/reference/command-line.md: `nish --help` as a page, one section per
- * section of the help, in its order, read from `helpText` in src/cli-style.ts.
+ * section of the help, in its order, read from `helpText` in src/cli/cli-style.ts.
  */
 const renderCommandLine = (link) => {
   const { cli, calls } = helpCalls()

@@ -556,8 +556,8 @@ and the stages in §9 build it.
 | **R6** | wp28's compat mode, on wp28's own staging. In progress: its spikes are measured ([wp28](wp28-compatibility-mode.md) §7.4 to §7.9) and no compatibility construct is built | The way in widens once there is a safe way back out. |
 
 **R1's portability half is built.** `--warn-portability` runs the pass
-(`src/portability.ts`), the band is NL8xxx with every row's code registered
-(`portabilityRules` in `src/codes.ts`), and the rows are documented in
+(`src/emit-ts/portability.ts`), the band is NL8xxx with every row's code registered
+(`portabilityRules` in `src/base/codes.ts`), and the rows are documented in
 [LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags), the string and
 record rows with their exact predicates. Every row is live
 (#293, #301, #302, #304, #329) except NL8011, which #329 retired: the `-0` it flagged
@@ -583,7 +583,7 @@ bindings, #315 classes, interfaces and enums, and #337 imports and exports.
 **R2 is built.** The typed-array row of §3.3 is class A for every receiver
 [LANGUAGE.md](LANGUAGE.md#typed-array-names-have-no-push-or-pop) lists: a
 receiver spelled `Int32Array`, `Float32Array`, `Float64Array` or
-`BigInt64Array` refuses `push` and `pop` (NL2415, `src/arrays.ts`, #335), and
+`BigInt64Array` refuses `push` and `pop` (NL2415, `src/checker/arrays.ts`, #335), and
 no `.ll` golden moved. #409 closed the three shapes #335 left — another
 module's `type` alias, a `Map` read, and a generic function's `T` result —
 again with no `.ll` golden moving (`reject_typed_push_map`,

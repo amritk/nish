@@ -220,7 +220,7 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 
   // ---- which links take the shim ---------------------------------------------------
   // scripts/build.sh links runtime/gfx/ for a module whose IR has a `declare`
-  // line naming an `@nishgfx_` function before any string, and src/run-cache.ts
+  // line naming an `@nishgfx_` function before any string, and src/cli/run-cache.ts
   // `callsGfx` keys `nish run`'s binary on runtime/gfx/ under the same rule.
   // A name inside a string constant, or one the module defines, is not a call
   // into the shim.
@@ -283,7 +283,7 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   // source with its type annotations dropped. An edit to either that changes
   // an answer turns this red.
   const buildSh = fs.readFileSync(path.join(root, "scripts", "build.sh"), "utf8")
-  const runCache = fs.readFileSync(path.join(root, "src", "run-cache.ts"), "utf8")
+  const runCache = fs.readFileSync(path.join(root, "src", "cli", "run-cache.ts"), "utf8")
   const grepLine = /grep -Eq '(\^declare [^']*@nishgfx_)'/.exec(buildSh)
   const gfxPrefixes = /const callsGfx = \(ir: string\): boolean => declaresPrefixed\(ir, (\[[^\]]*\])\)/.exec(
     runCache
@@ -305,7 +305,7 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     return { name, sh, ts, want: name === "calls" }
   })
   check(
-    "gfx: scripts/build.sh and src/run-cache.ts callsGfx select the shim by the same declare prefix",
+    "gfx: scripts/build.sh and src/cli/run-cache.ts callsGfx select the shim by the same declare prefix",
     answers.every((a) => a.sh === a.want && a.ts === a.want),
     answers.map((a) => `${a.name}: build.sh ${a.sh}, callsGfx ${a.ts}`).join("; ")
   )
@@ -427,7 +427,7 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   const libs = ["-L", path.join(prefix, "lib"), "-lSDL3", "-lwgpu_native", ...systemLibs()]
 
   // Every C symbol the shim calls, less SDL's and wgpu-native's own, is one
-  // src/c-symbols.ts reserves, as tests/run.js's c-symbols section asks of the
+  // src/modules/c-symbols.ts reserves, as tests/run.js's c-symbols section asks of the
   // runtime: a Nish function of that name would otherwise take the call.
   const nm = ["llvm-nm", "llvm-nm-18"].find(has)
   const shimObj = path.join(dir, "nish-gfx.o")
@@ -442,7 +442,7 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     skip("gfx: no llvm-nm on PATH, so the shim's C symbols are not read")
   } else {
     const symbols = shimCc.status === 0 ? spawnSync(nm, ["-u", "-j", shimObj], { encoding: "utf8" }) : shimCc
-    const cSymbols = fs.readFileSync(path.join(root, "src", "c-symbols.ts"), "utf8")
+    const cSymbols = fs.readFileSync(path.join(root, "src", "modules", "c-symbols.ts"), "utf8")
     const listed = new Set([...cSymbols.matchAll(/name === "([^"]+)"/g)].map((m) => m[1]))
     const prefixes = [...cSymbols.matchAll(/name\.startsWith\("([^"]+)"\)/g)].map((m) => m[1])
     const unreserved =
@@ -454,7 +454,7 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
             .filter((s) => !listed.has(s) && !prefixes.some((p) => s.startsWith(p)))
         : null
     check(
-      "gfx: every C symbol runtime/gfx/nish-gfx.c calls, less SDL's and wgpu-native's, is one src/c-symbols.ts reserves",
+      "gfx: every C symbol runtime/gfx/nish-gfx.c calls, less SDL's and wgpu-native's, is one src/modules/c-symbols.ts reserves",
       unreserved !== null && unreserved.length === 0,
       unreserved === null ? shown(symbols) : `add to isCLibrarySymbol: ${unreserved.sort().join(" ")}`
     )

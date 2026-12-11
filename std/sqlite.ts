@@ -887,7 +887,7 @@ declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[]
 declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
 declare function nishsqlite_lend_code(): i32
 
-// Cursor.withRecord's intrinsics (`src/shm-window.ts`): each body is a call of
+// Cursor.withRecord's intrinsics (`src/features/shm-window.ts`): each body is a call of
 // itself, which the compiler replaces with `nishsqlite_cursor_lend` or
 // `nishsqlite_cursor_give_back`. They are not `declare function`s because C
 // answers the `nish_array` header itself, which FFI cannot answer as a `u8[]`.

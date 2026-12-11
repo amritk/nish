@@ -1,4 +1,4 @@
-// The driver for `src/types.ts` (docs/wp14-selfhost.md, milestone S3),
+// The driver for `src/checker/types.ts` (docs/wp14-selfhost.md, milestone S3),
 // checked against stage0 until R6; `tests/self/goldens/types.txt` is its output.
 //
 // The model is stage0's, written differently: stage0 compared types
@@ -28,7 +28,7 @@ import {
   T_U8,
   T_VOID,
   TypeTable,
-} from "../../src/types"
+} from "../../src/checker/types"
 
 /**
  * Every type the two models can both build, in an order the oracle repeats:
@@ -135,7 +135,7 @@ export const main = (): number => {
   out.push(`member base ${table.baseOf(array) === firstKind ? 1 : 0}`)
   out.push(`table size ${table.size()}`)
 
-  // `T_ERROR` has no counterpart in stage0's `src/types.ts`: it is D1's sentinel, and
+  // `T_ERROR` has no counterpart in stage0's `src/checker/types.ts`: it is D1's sentinel, and
   // its whole job is to be assignable in both directions so that one bad
   // expression does not produce a diagnostic at every site it reaches.
   out.push(`error name ${table.typeName(T_ERROR)}`)

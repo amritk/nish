@@ -24,7 +24,7 @@ one *is* the `ffi` capability.
 ## 1. The set
 
 Twelve capabilities, each a bit of an `i32` mask in alphabetical order
-(`src/capabilities.ts`): `clock`, `entropy`, `env`, `exit`, `ffi`, `fs.read`,
+(`src/analysis/capabilities.ts`): `clock`, `entropy`, `env`, `exit`, `ffi`, `fs.read`,
 `fs.write`, `net`, `process.spawn`, `signal`, `tty`, `unsafe`. Printing, argv,
 `process.platform` and `process.arch`, `panic`, arena control and pure
 computation are ambient: none of them can make a program's answer differ
@@ -53,7 +53,7 @@ which do carry it; `--wrapping` has no fixer, and its note names the
 ## 2. The audit
 
 Every builtin the checker accepts has exactly one row in `builtinCapability`
-(`src/capabilities.ts`): a capability, or a deliberate `none`. The key is the
+(`src/analysis/capabilities.ts`): a capability, or a deliberate `none`. The key is the
 checker-facing name (`readFileSync`, `process.exit`, `netRead`), not the
 runtime symbol a call lowers to, because one runtime symbol can serve several
 builtins and the witness needs the call site anyway. A `nish:` export is keyed
@@ -97,8 +97,8 @@ Four rows deserve their reason:
 **Unlabelled is a bug, and it is executable.** `builtinCapability` answers a
 capability's index, `CAP_NONE` (-1, the deliberate none) or `CAP_UNLABELLED`
 (-2). The walk in
-`src/attributes.ts` that meets a builtin call answering `CAP_UNLABELLED` is an
-internal compiler error (exit 70, `src/ice.ts`'s
+`src/analysis/attributes.ts` that meets a builtin call answering `CAP_UNLABELLED` is an
+internal compiler error (exit 70, `src/base/ice.ts`'s
 `unlabelledBuiltinError`, which names the builtin under `--json` too), and `tests/capabilities.js`
 enumerates every name the checker accepts — the plain callees of
 `isBuiltinFunction`, the conversions, the `nish:net` exports, the dotted list
@@ -110,7 +110,7 @@ as usual but treats `<name>` as unlabelled.
 
 ## 3. Propagation and the witness
 
-Round 2 of the attribute walk in `src/attributes.ts` seeds a builtin call's
+Round 2 of the attribute walk in `src/analysis/attributes.ts` seeds a builtin call's
 bit (and a `declare function` call's `ffi`) with a witness at distance 0, and
 records each user call as an edge. `propagateCapabilities` then relaxes over
 those edges with a worklist: a function's mask is the union of its callees',
@@ -136,7 +136,7 @@ refuses there (`tests/link/caps_parallel`, `reject_caps_parallel_clock`).
 `--emit-capabilities` writes version 1: entry, `deterministic`, the program's
 set, then packages, modules and exported functions with their sets and a
 witness chain per capability, every path relative to the entry's directory.
-Since #443 each function also lists its `"panics"`. `src/capability-report.ts`
+Since #443 each function also lists its `"panics"`. `src/analysis/capability-report.ts`
 lays it out and decides nothing; `tests/nish/cli.ts` holds it byte for byte.
 `--capabilities` prints one line on stderr before the program runs and is not
 part of the run-cache key, since the IR names the entry.

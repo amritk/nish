@@ -1064,7 +1064,7 @@ nish_str *nish_str_from_f64(double v) {
 }
 
 /* `JsonWriter.f64`'s digits straight into the writer's buffer (std/json.ts,
-   `jsonPutF64Walk`; the emitter makes the call, src/kernels.ts): `v`'s
+   `jsonPutF64Walk`; the emitter makes the call, src/analysis/kernels.ts): `v`'s
    spelling at `buf[at]`, all of it or none. Answers the new end, or -1 when
    `at` is negative or the bytes do not fit before `len`, and then writes
    nothing, as `jsonWriterPutText` does. `len` is the array's length as the

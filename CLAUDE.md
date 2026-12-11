@@ -17,7 +17,7 @@ only the guide your task touches; the rules there are authoritative:
 | pick up a work package ("pick up WP50", `/feature --next`) | its parent issue under the [Roadmap issue](https://github.com/amritk/nish/issues/1849), its plan `.claude/plans/<slug>.plan.md`, [`AGENTS.md`](AGENTS.md#picking-up-a-work-package) → "Picking up a work package", and the `pickup` skill; the PR `Fixes` the stage's issue |
 | change a workflow skill or agent (`feature`, `plan-issues`, `pickup`, `decide`, the reviewers) | they are the `ai` plugin (`ai@amritk`, enabled in `.claude/settings.json`), from [`amritk/ai`](https://github.com/amritk/ai): change them there, not here |
 
-**An untyped emit-ts walk knows nothing.** In `src/emit-ts-*.ts`, read
+**An untyped emit-ts walk knows nothing.** In `src/emit-ts/emit-ts-*.ts`, read
 types only through `walk.typeAt`, and treat a null binding table
 (`nodeCallees`, `nodeLocals`, ...) under `walk.untyped` as unknown:
 call `walk.missType()`, never take the "not bound" branch.
@@ -60,7 +60,7 @@ removes lines in a `std/*.ts` file moves every `std/<file>.ts:LINE:COL` in
 from the compiler's output in the same PR (`expected.panics` with
 `node tests/run.js <name> --update-link-goldens`). A `nish:simd` access whose
 lanes `bounds.ts` proves in range is recorded as a proven index site and an
-unguarded one as unproven (`src/attributes.ts`), so `std/` code a
+unguarded one as unproven (`src/analysis/attributes.ts`), so `std/` code a
 `--deny-panics` caller can reach uses only guarded ones.
 
 **Removing a panic site raises no instruction count.** A change that removes
@@ -76,7 +76,7 @@ raise `raises` does not record.
 **A wrap is spelled, never cast.** Nish code here (`std/`, `src/`,
 `examples/`) never makes `i32` or `i64` arithmetic wrap by casting it through
 `u32` or `u64` (`toI32(toU32(a) + toU32(b))`). Where the wrap would hide an
-overflow, the site gets a bound `src/bounds.ts` proves or a `Result`: a wrap
+overflow, the site gets a bound `src/analysis/bounds.ts` proves or a `Result`: a wrap
 never stands in for a panic. Where wrapping is the algorithm's answer (a hash
 multiply, a counter mod 2^32), it is `wrappingAdd`, `wrappingSub` or
 `wrappingMul` from `nish:unsafe`, so every deliberate wrap is greppable and
@@ -208,7 +208,7 @@ before it is pushed (read the `wasi` skip line; it needs
 `WASI_SYSROOT=/usr`): a new index in `src/` the prover cannot discharge is an
 NL9007 warning, and that run's ratchet fails on it. A change to `runtime/*.c`
 runs `node tests/run.js c-symbols`, which fails on a new libc call until
-`src/c-symbols.ts` reserves it (`.claude/selfhost.md` →
+`src/modules/c-symbols.ts` reserves it (`.claude/selfhost.md` →
 ["Changing the runtime"](.claude/selfhost.md#changing-the-runtime)). One
 that grows a unit's `.text` moves its ceiling in `tests/runtime-budgets.js`
 (`node tests/run.js budget`) and its row in `docs/wp7-runtime.md` in the same

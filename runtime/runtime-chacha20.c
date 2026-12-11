@@ -2,7 +2,7 @@
  * several blocks at once in vector registers. std/crypto/chacha20poly1305.ts
  * is the cipher and the AEAD; this is a faster body for its private
  * `chacha20XorInto`, which the compiler calls in that function's place when
- * `nish_chacha20_hw` says this machine runs it (src/kernels.ts). Poly1305
+ * `nish_chacha20_hw` says this machine runs it (src/analysis/kernels.ts). Poly1305
  * stays in Nish: WP38 S10 timed it beside this kernel and found the Nish
  * code within the noise of a C copy (docs/wp38-simd.md §3.1).
  *

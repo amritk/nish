@@ -34,7 +34,7 @@ deletes the path a target does not take.
 | wasm32 lowering | The four 32×32→64 product sequence std wrote by hand, emitted inline, with no `i128` and no `__multi3` | wasm has no wide multiply. Emitting it inline keeps wasm exactly as fast as the old helpers and links no compiler-rt |
 | Algorithm fallback | A second builtin, `mulHighIsNative(): boolean`. It is a constant `true` on 64-bit native targets, and `false` on wasm32 and under Node | std keeps both algorithms and the build keeps one. A constant `i1` lets LLVM delete the unused path |
 | TypeScript reading | `mulHigh` is `(a * b) >> 64n` over the BigInt that `runtime/nish.mjs` uses for `u64`, and `mulHighIsNative` is `false` | The answers are exact, and Node keeps running the narrow-limb code |
-| Attributes | No new attribute in `src/attributes.ts` | The call is not a panic site, holds no index, and reads no memory |
+| Attributes | No new attribute in `src/analysis/attributes.ts` | The call is not a panic site, holds no index, and reads no memory |
 | Capability | `CAP_NONE` | It touches nothing outside its operands |
 | Constant time | `mulHigh` has no data-dependent branch on any lowering. x86 `mul`/`mulx` and AArch64 `umulh` are constant time on the CPUs the CT checker models | This is recorded in each security record a drop-in touches. `tests/ct-asm.js` already models `mulx` (CT-5) |
 | Measured bars | Each std stage has a pre-registered bar. A stage that misses its bar lands its measurement and no std change | This has been the repo's rule since WP38: nothing ships on a hunch |

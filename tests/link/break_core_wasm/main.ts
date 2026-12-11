@@ -20,7 +20,7 @@ import {
 import { StepInput } from "../../../std/input"
 import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
 import { TermStats } from "nish/term-rate"
-import { BreakSettings } from "../../../src/break-menu"
+import { BreakSettings } from "../../../src/break/break-menu"
 import {
   BreakDirector,
   SCENE_GAME,
@@ -29,7 +29,7 @@ import {
   drawBreakDirector,
   sizeBreakFramebuffer,
   stepBreakDirector
-} from "../../../src/break-director"
+} from "../../../src/break/break-director"
 
 const HELP: string = "nish: a compiler\n"
 

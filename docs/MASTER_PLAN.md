@@ -75,11 +75,11 @@ prototypes, `eval`, reflection, exceptions as control flow.
 Design rules that every WP must respect:
 
 - **Checker records, emitter reads.** The checker writes types and bindings
-  into side tables (`src/program.ts`). The emitter contains no user-facing
+  into side tables (`src/checker/program.ts`). The emitter contains no user-facing
   error handling; any node it sees is valid, and an unexpected one is exit 70.
 - **Attributes are guarantees.** An LLVM attribute is emitted only when the
   checker has proved it. A wrong attribute is undefined behaviour.
-- **ABI is a contract.** Struct layouts in `src/runtime.ts` and
+- **ABI is a contract.** Struct layouts in `src/emit/runtime.ts` and
   `runtime/runtime.c` / `runtime/nish.h` must match byte for byte, and
   `tests/run.js` fails when they disagree.
 - **Every construct ships with a golden test** (`.ts` in, `.ll` out) and a
@@ -200,12 +200,12 @@ modules; the table below is the inventory.
 | Area | State | Where |
 | --- | --- | --- |
 | CLI and driver: `-o`, `--link`, `nish run`, `--profile`, `--number-mode`, `--target`, `-g`, `--json`, `--fix`, the dumps, the interop sidecars, `--emit-panics`, `--deny-panics`, `--emit-capabilities`, `--allow`/`--deny`, `--version`, exit codes 0/1/2/3/70 | done | `src/compile.ts`, `compilation.ts`, `fix.ts`, `ice.ts`, `branding.ts` |
-| Parse and Phase 0 validate | done (WP0) | `src/lexer.ts`, `parser.ts`, `validator.ts` |
-| Checker: pass 1 signatures, pass 1b imports, pass 2 bodies; generics, `Result`, ranged integers, bounds facts, panic sites, capabilities | done | `src/checker.ts` and its families |
+| Parse and Phase 0 validate | done (WP0) | `src/syntax/lexer.ts`, `parser.ts`, `validator.ts` |
+| Checker: pass 1 signatures, pass 1b imports, pass 2 bodies; generics, `Result`, ranged integers, bounds facts, panic sites, capabilities | done | `src/checker/checker.ts` and its families |
 | Emitter, attributes and escape analysis | done (WP1–WP9, WP15) | `src/emit*.ts`, `attributes.ts`, `escape.ts`, `bounds.ts` |
-| Debug info | done (WP10, WP17) | `src/debug.ts` |
+| Debug info | done (WP10, WP17) | `src/emit/debug.ts` |
 | Interop: C header, `.d.ts` and loader, N-API (sync and async), wasm, C calls through `declare function` | done (WP8, WP17, WP24, WP27, WP30) | `src/interop-*.ts` |
-| Packages: `package.json` `exports`, bare specifiers, real-path identity, the manifest's `nish` field | S1–S2 and half of S3 (WP21) | `src/manifest.ts`, `paths.ts` |
+| Packages: `package.json` `exports`, bare specifiers, real-path identity, the manifest's `nish` field | S1–S2 and half of S3 (WP21) | `src/modules/manifest.ts`, `paths.ts` |
 | Runtime: eighteen C translation units (`runtime/*.c`, the freestanding wasm one among them), the WASI twin, the Node, browser and page shims and prelude | done | `runtime/` |
 | Threads: `parallelMapInto`, `parallelReduce`, `parallelMap`, `parallelFrom`, `using s = scope()`, `Mutex<T>`, `AtomicI32`/`AtomicI64`, `Channel<T>` | done (WP20, WP29) | `std/threads.ts`, `runtime/runtime-parallel.c` |
 | Standard library: testing, text, json, pair, collections, secret, threads, `nish/crypto/*`, `nish/net/*` | growing (WP26, WP34) | `std/`, [std/README.md](../std/README.md) |
@@ -342,13 +342,13 @@ two packages that edit the checker do not run in parallel.
    rolling freeze `src/` may not *use* it in its own source until the seed
    compiles it, which is the next release; CI's `bootstrap` job, which builds
    stage1 from the released seed, is what checks that. A new diagnostic is an
-   entry added by hand to `src/codes.ts` with the next free number in its
+   entry added by hand to `src/base/codes.ts` with the next free number in its
    band, never a renumbered or reused one, and it needs a case that *reaches
    its words* (`tests/diagnostic-coverage.js`, inside `npm test`), not only a
    code.
 3. Do not emit an attribute you cannot cite a checker proof for. Write the
-   reason in `src/attributes.ts` alongside the code.
-4. Any change to a struct layout touches `src/runtime.ts` and the C runtime in
+   reason in `src/analysis/attributes.ts` alongside the code.
+4. Any change to a struct layout touches `src/emit/runtime.ts` and the C runtime in
    the same commit and adds or extends a layout smoke test.
 5. Keep every runtime translation unit within its ceiling (§2). Report the
    size of whichever you changed in the pull request.

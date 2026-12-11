@@ -1,5 +1,5 @@
 // A counted loop's `x + i` tests for overflow once, before the loop
-// (src/emit-arrays.ts, `emitAddGuards`): when `x + J` and `x + (B - 1)` both
+// (src/emit/emit-arrays.ts, `emitAddGuards`): when `x + J` and `x + (B - 1)` both
 // fit, every `x + i` of `for (let i = J; i < B; i++)` is `add nsw`; when one
 // may not, each addition is checked as before and panics where it runs.
 //

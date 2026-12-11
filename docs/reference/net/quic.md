@@ -562,7 +562,7 @@ Why `config`'s worker fields are not a pair a server can run under, or ""
 when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a
 worker of a steered group (0 <= k < N <= 255). A caller that ran it and
 left on a fault has made `quicWorkerCheck`'s check (the fault contract,
-`src/fault-contract.ts`).
+`src/analysis/fault-contract.ts`).
 
 ```ts
 const quicWorkerFault: (config: QuicServerConfig) => string

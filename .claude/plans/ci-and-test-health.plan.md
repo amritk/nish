@@ -237,4 +237,4 @@ One write per `console.log` (runtime change, so the `c-symbols` and `performance
 
 Found by the WP48 S3 rule run (tracker #1776): its ECC-9 sweep built 1097 of 1098 programs, and `bench/chacha20.ts` stopped at the link. Nobody investigated it, and no issue tracks it. Reproduce it, find whether the cause is the compact rule, the bench or the toolchain, then fix it or file it.
 
-Likely files: `bench/chacha20.ts`, `src/compact-rule.ts`.
+Likely files: `bench/chacha20.ts`, `src/features/compact-rule.ts`.

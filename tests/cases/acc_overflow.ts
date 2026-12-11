@@ -1,4 +1,4 @@
-// The overflow check of a self-recursive sum's loop (src/emit-accumulate.ts)
+// The overflow check of a self-recursive sum's loop (src/emit/emit-accumulate.ts)
 // panics exactly when the recursion would. `chain(c, i)` answers
 // term(c, i) + term(c, i - 1) + ... + term(c, 1) + last(c), added deepest
 // first as the recursion unwinds, and is emitted as one loop.

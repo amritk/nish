@@ -1,6 +1,6 @@
 ---
 name: WP91 — no wrap spelled as a cast
-overview: std/, src/ and examples/ hold 555 casts that make signed arithmetic wrap through u32 or u64 (toI32(toU32(a) + toU32(b))) in 69 files, pinned by scripts/wrap-casts.txt. This package takes the count to zero, each cast becoming a sum src/bounds.ts proves, a Result where input can reach the overflow, or wrappingAdd/wrappingSub/wrappingMul from nish:unsafe where the wrap is the algorithm's answer, and then makes scripts/wrap-casts.mjs allow none.
+overview: std/, src/ and examples/ hold 555 casts that make signed arithmetic wrap through u32 or u64 (toI32(toU32(a) + toU32(b))) in 69 files, pinned by scripts/wrap-casts.txt. This package takes the count to zero, each cast becoming a sum src/analysis/bounds.ts proves, a Result where input can reach the overflow, or wrappingAdd/wrappingSub/wrappingMul from nish:unsafe where the wrap is the algorithm's answer, and then makes scripts/wrap-casts.mjs allow none.
 priority: 165
 labels: [ready]
 issue: 2359
@@ -18,7 +18,7 @@ stages:
         content: Rewrite deflate.ts's eight multiplicative-hash casts as wrappingMul from nish:unsafe and empty COMPRESS_UNSIGNED_OPS — see WP91 S1
         status: pending
       - id: s1-src
-        content: Rewrite src/constants.ts's wrapAdd, wrapSub, wrapMul and its literal fold, and src/emit-ops.ts's negated literal, as nish:unsafe wrapping calls — see WP91 S1
+        content: Rewrite src/checker/constants.ts's wrapAdd, wrapSub, wrapMul and its literal fold, and src/emit/emit-ops.ts's negated literal, as nish:unsafe wrapping calls — see WP91 S1
         status: pending
       - id: s1-examples
         content: Prove or turn into a Result each cast in the nine examples/ files, dropping any --allow-panics opt-out that goes with it — see WP91 S1
@@ -101,13 +101,13 @@ stages:
 
 ## Context
 
-A cast through an unsigned type, such as `toI32(toU32(a) + toU32(b))`, makes `i32` or `i64` arithmetic wrap. It does so without the overflow check or a proof from `src/bounds.ts`. Where the operands can overflow, the cast hides a panic: the program goes on with a wrong value, and the site leaves the panic count without anything being proven. Where the wrap is meant, a reader cannot tell. The owner's rule, now in [CLAUDE.md](../../CLAUDE.md) ("A wrap is spelled, never cast"), extends the #2219 decision from `std/compress` to all the Nish code here. A wrap never stands in for a panic, and a wrap the algorithm means is spelled `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
+A cast through an unsigned type, such as `toI32(toU32(a) + toU32(b))`, makes `i32` or `i64` arithmetic wrap. It does so without the overflow check or a proof from `src/analysis/bounds.ts`. Where the operands can overflow, the cast hides a panic: the program goes on with a wrong value, and the site leaves the panic count without anything being proven. Where the wrap is meant, a reader cannot tell. The owner's rule, now in [CLAUDE.md](../../CLAUDE.md) ("A wrap is spelled, never cast"), extends the #2219 decision from `std/compress` to all the Nish code here. A wrap never stands in for a panic, and a wrap the algorithm means is spelled `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
 
 [scripts/wrap-casts.mjs](../../scripts/wrap-casts.mjs), in `npm run lint`, finds these casts in `std/`, `src/` and `examples/`. It pins their count per file in [scripts/wrap-casts.txt](../../scripts/wrap-casts.txt): 555 casts in 69 files when the rule landed. A count may only fall. This package takes it to zero.
 
 | Stage | Files | Casts |
 | --- | --- | --- |
-| S1 | `std/compress/deflate.ts`, `src/constants.ts`, `src/emit-ops.ts`, nine `examples/` | 26 |
+| S1 | `std/compress/deflate.ts`, `src/checker/constants.ts`, `src/emit/emit-ops.ts`, nine `examples/` | 26 |
 | S2 | `std/regex.ts` | 131 |
 | S3 | `std/json*.ts` (6), `std/text.ts`, `std/temporal.ts`, `std/sqlite.ts`, `std/sync/ring.ts`, `std/sync/shm.ts` | 95 |
 | S4 | `std/net/` http1-codec, hpack, url, http1-client-codec, fetch, upstream, http-compress, static, http-fields, http2, handler, http-server, outbound, serve, prefork, protobuf, http2-cleartext, http1-server, http2-frame, http2-tls | 161 |
@@ -119,7 +119,7 @@ The counts are read from `scripts/wrap-casts.txt` at the commit that added it. A
 ## Approach
 
 - **Three outcomes, chosen per site.**
-  1. If the operands provably fit, write the plain `i32` sum and let `src/bounds.ts` discharge it. A loop index under `i < n` plus one, or a byte widened and added to a small constant, are examples.
+  1. If the operands provably fit, write the plain `i32` sum and let `src/analysis/bounds.ts` discharge it. A loop index under `i < n` plus one, or a byte widened and added to a small constant, are examples.
   2. If input can reach the overflow (a length from the wire, a count times a slot size), return the module's existing error or a `Result`.
   3. If the wrap is the answer (a hash multiply, a sequence or packet counter mod 2^n, cipher word arithmetic on an `i32`), call `wrappingAdd`, `wrappingSub` or `wrappingMul`.
 
@@ -138,8 +138,8 @@ The counts are read from `scripts/wrap-casts.txt` at the commit that added it. A
 
 **Files.**
 - [std/compress/deflate.ts](../../std/compress/deflate.ts): eight multiplicative hashes, listed in `COMPRESS_UNSIGNED_OPS` in [tests/run.js](../../tests/run.js).
-- [src/constants.ts](../../src/constants.ts): `wrapAdd`, `wrapSub` and `wrapMul`, the constant folder's model of the `wrapping*` builtins, and the radix fold at line 176.
-- [src/emit-ops.ts](../../src/emit-ops.ts): the negated literal at line 538.
+- [src/checker/constants.ts](../../src/checker/constants.ts): `wrapAdd`, `wrapSub` and `wrapMul`, the constant folder's model of the `wrapping*` builtins, and the radix fold at line 176.
+- [src/emit/emit-ops.ts](../../src/emit/emit-ops.ts): the negated literal at line 538.
 - The `examples/` files that `scripts/wrap-casts.txt` lists.
 
 **Deflate.** Each hash becomes `wrappingMul(word, DEFLATE_HASH_MUL) >>> 17` (or `>>> shift`), with the hash's word in `i32`. Check that the shift keeps its logical meaning on an `i32`. If it does not, keep the product in `u32` and shift there, so no cast back to `i32` wraps. `COMPRESS_UNSIGNED_OPS` ends empty.

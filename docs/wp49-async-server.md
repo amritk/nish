@@ -239,7 +239,7 @@ server makes no `malloc` per request.
 
 A value a task stores where it outlives the task, such as module state or a
 cache, must not point into the task's region. The region rules of
-`nish:region` (NL2609 through NL2618, `src/region-rules.ts`) refuse that for
+`nish:region` (NL2609 through NL2618, `src/features/region-rules.ts`) refuse that for
 `region(...)` blocks, and a task is a region block whose extent ends at the
 task's end: the same walk judges a spawned function's body against the
 objects it was handed ([Stage 5, part 3](#stage-5-part-3-a-task-reaches-what-its-spawner-owns)).
@@ -819,7 +819,7 @@ Decisions taken in part 1:
 
 ## Stage 4, part 2: the lowering
 
-Part 2 compiles what part 1 checks, as §3 lays it out (`src/emit-async.ts`).
+Part 2 compiles what part 1 checks, as §3 lays it out (`src/emit/emit-async.ts`).
 NL2653 is retired; NL2652 (wasm) stays. A program with no `async` function
 writes the same IR as before, byte for byte, over every positive case.
 
@@ -934,7 +934,7 @@ The three debts stage 4 left are paid:
 spawn, wait and async `main` declares its runtime call, so a program with
 `async` gets `runtime-async.c` compiled and linked beside `runtime.c`, and any
 other program links none of it. `--runtime-objects` builds it into the runtime
-cache with the rest (`src/run-cache.ts`), and `--runtime-from` links its
+cache with the rest (`src/cli/run-cache.ts`), and `--runtime-from` links its
 object only when wanted. Measured on this change: a non-async program's IR is
 byte-identical to its IR before the executor landed (D1 over every positive
 case: 918 the same, the 10 that differ all `async` by design), and `llvm-nm`
@@ -1100,7 +1100,7 @@ capture rule was built**, because it leaves `std/` untouched (no new
 `serve` signature to document, audit and keep beside the old one) and covers
 any spawned task, not only `serve`.
 
-The rule, in `taskFindings` (`src/region-rules.ts`):
+The rule, in `taskFindings` (`src/features/region-rules.ts`):
 
 - At the spawn, each capture of the arrows the task is handed (through every
   level of function argument, `capturesOf`) is a number, `boolean` or enum,
@@ -1115,7 +1115,7 @@ The rule, in `taskFindings` (`src/region-rules.ts`):
   capture is NL2609.
 - A call that may run a handed arrow answers unknown memory, since the arrow
   may answer a capture.
-- `spawnsShared` (`src/attributes.ts`) counts a captured shareable object,
+- `spawnsShared` (`src/analysis/attributes.ts`) counts a captured shareable object,
   so the spawner releases no arena scope over it; an arrow that itself
   spawns makes the task `feedsTasks`, refused as a nested spawn (NL2689).
 - Each arrow is its own instance (WP29), so the facts are per call site: one
@@ -1167,7 +1167,7 @@ parameter is judged by facts that assume the worst for every pointer
 argument, so `serve`'s task may not hand its handler anything it shares: the
 region rules refuse `await handle(new Request(r), ctx)` with "may store
 memory outside the region into it" and "may grow it", whatever the handler's
-body. Lifting that needs facts per function value, in `src/region-rules.ts`.
+body. Lifting that needs facts per function value, in `src/features/region-rules.ts`.
 
 ## Stage 6: a task reads its spawner's request in place (design B)
 
@@ -1189,10 +1189,10 @@ read with no library-only route around them; the construct is the route
   (`tests/link/async_lend_store`); `lend` of a number, `boolean`, enum or
   `string` is NL2693. Outside a task, and under `--emit-ts`, `lend` is the
   identity (LANGUAGE.md, "`lend(x)` reads a spawner's object in place").
-- **The lowering.** `lend` lowers to its argument (`src/emit.ts`), so the
-  task reads the spawner's pointer; `src/region-rules.ts` gives the view its
+- **The lowering.** `lend` lowers to its argument (`src/emit/emit.ts`), so the
+  task reads the spawner's pointer; `src/features/region-rules.ts` gives the view its
   spawner's origin and judges what may hold it, from the per-callee store
-  and keep facts in `src/attributes.ts`.
+  and keep facts in `src/analysis/attributes.ts`.
 - **The library.** `serveTask` hands its handler
   `new Request(lend(st.reqs[k]))`. The connection lends its parsed request
   head out for the task's life (`ServeConns.lendOut`), keeps a lent head out

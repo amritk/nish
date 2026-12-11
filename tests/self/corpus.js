@@ -112,6 +112,10 @@ const programs = () => {
     if (!fs.existsSync(full)) {
       continue
     }
+    if (SOURCE_TREES.has(dir)) {
+      files.push(...treeModules(full))
+      continue
+    }
     for (const name of fs.readdirSync(full).sort()) {
       const file = path.join(full, name)
       if (!name.endsWith(".ts")) {
@@ -133,6 +137,22 @@ const programs = () => {
   }
   return files
 }
+
+/**
+ * The corpus directories that are one program's source tree rather than a
+ * directory of programs: every module counts, at any depth. `src/` is the
+ * compiler, laid out in one folder per stage (`.claude/selfhost.md` → "The
+ * modules"), so a walk one level deep would see only `compile.ts`.
+ */
+const SOURCE_TREES = new Set(["src"])
+
+/** Every `.ts` module under `dir`, at any depth, sorted by path. */
+const treeModules = (dir) =>
+  fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort()
 
 /**
  * The whole programs of `tests/link/`, which is where the multi-module shapes

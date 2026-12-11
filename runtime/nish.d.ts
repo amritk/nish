@@ -6164,7 +6164,7 @@ declare module "nish:region" {
 // `nish:async` (WP49, docs/LANGUAGE.md -> Async functions). `tsc` sees ordinary
 // promises; what `nish` adds is that each argument is a direct call to an
 // `async` function, written where it is made, which the checker holds it to
-// (`src/async-check.ts`), and that `awaitAll` takes two to eight of them.
+// (`src/features/async-check.ts`), and that `awaitAll` takes two to eight of them.
 /**
  * Tasks for `async` functions: start one and go on, or await two to eight at
  * once.
@@ -6186,7 +6186,7 @@ declare module "nish:region" {
  *
  * All five are reached only through the import. Each argument to `awaitAll`
  * or `spawn` is a direct call to an `async` function, written where it is
- * made, which the checker holds it to (`src/async-check.ts`); `tsc` sees ordinary promises. A spawned
+ * made, which the checker holds it to (`src/features/async-check.ts`); `tsc` sees ordinary promises. A spawned
  * call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
  * task outlives the function that spawned it.
  *
@@ -6571,7 +6571,7 @@ declare interface CPtr {
  */
 // The brand is keyed by the string `__nishHostKind`, not a `unique symbol`:
 // `--emit-ts` declares the same shape for itself (`HOST_HANDLE_ALIAS` in
-// `src/emit-ts-edits.ts`), and so does the `"nish"` module below, and two
+// `src/emit-ts/emit-ts-edits.ts`), and so does the `"nish"` module below, and two
 // declarations of a `unique symbol` would be two types, so the page's function
 // would refuse the reading's handle. With a string key the three declarations
 // are one type; keep them spelled alike.

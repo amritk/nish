@@ -5,8 +5,8 @@
 // the twin's path and name, a native build keeps the module's, a module with
 // no twin is the same in both, and each build compares the pair (NL3063).
 import { Suite } from "../../../std/testing"
-import { Compilation } from "../../../src/compilation"
-import { Options } from "../../../src/options"
+import { Compilation } from "../../../src/modules/compilation"
+import { Options } from "../../../src/base/options"
 
 const ROOT: string = "tests/link/module_target_std_twin/root"
 

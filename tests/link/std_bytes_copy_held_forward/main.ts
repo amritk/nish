@@ -1,5 +1,5 @@
 // `copyBytes` behind a forwarder (std/bytes.ts). `put` passes its parameters
-// straight to `copyBytes`, so `holdCallerContracts` in `src/panics.ts`
+// straight to `copyBytes`, so `holdCallerContracts` in `src/analysis/panics.ts`
 // counts `copyBytes` as a forward's target (its `targets` set) and keeps it
 // all or nothing, not held per call. `copyAny` passes a count nothing tests,
 // so every `copyBytes` call reaches the callee's `panic`: the one in `put`,

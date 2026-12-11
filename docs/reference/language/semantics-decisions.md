@@ -1231,7 +1231,7 @@ by the caller.
   [wp10-ci.md](https://github.com/amritk/nish/blob/main/docs/wp10-ci.md#code). A clean compile with no warnings prints
   nothing.
 - **`--emit-ast`** prints the syntax tree of every module after Phase 0 as an
-  indented `<KIND> <start> <end>` tree — the node kinds of `src/nodes.ts` and
+  indented `<KIND> <start> <end>` tree — the node kinds of `src/syntax/nodes.ts` and
   each node's span as byte offsets, identifier and literal text appended — and
   writes no IR (`tests/cases/dump_ast`).
 - **`--emit-checked`** checks the program and prints the side tables the
@@ -1285,7 +1285,7 @@ by the caller.
 
 - **`--emit-ts <dir>` writes the checked program back out as TypeScript**
   that Node runs with its type stripping ([wp33](https://github.com/amritk/nish/blob/main/docs/wp33-round-trip.md) §3),
-  one file per module, and emits no IR (`src/emit-ts.ts`). Each module of the
+  one file per module, and emits no IR (`src/emit-ts/emit-ts.ts`). Each module of the
   root package keeps its path relative to the directory they all share; each
   standard-library module the program reaches is written under `nish/` beside
   them (`std/pair.ts` as `nish/pair.ts`); a dependency package's module is not
@@ -1951,7 +1951,7 @@ only the modules the root package's `package.json` — the one nearest above the
 entry file — lists, by their path relative to that file:
 
 ```json
-{ "nish": { "noPanic": ["src/parser.ts", "src/lexer.ts"] } }
+{ "nish": { "noPanic": ["src/syntax/parser.ts", "src/syntax/lexer.ts"] } }
 ```
 
 A listed module stays in the scope under `--allow-panics`; with the flag and

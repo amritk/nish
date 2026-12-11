@@ -82,7 +82,7 @@ Instructions retired (callgrind, `n = 150000`):
 The control experiment was C with its alias information removed, and it did
 more work than Nish. So Nish's code generation was not behind; it was handing
 LLVM less. A store to `bi.vx` and a load of `bj.mass` are both "a double
-behind a `%struct.Body*`". Struct-path `!tbaa` (`src/tbaa.ts`) separates them
+behind a `%struct.Body*`". Struct-path `!tbaa` (`src/analysis/tbaa.ts`) separates them
 by offset, so `bj.mass` loads once and `bi`'s fields leave the loop. This is
 not a general "TBAA is worth 9 %": vec3 and spectral retire exactly the same
 count with or without it. Clang still SLP-vectorises nbody's x/y pair where
@@ -92,7 +92,7 @@ Nish stays scalar.
 
 ### `--target <triple>` and `--target host`
 
-`src/target.ts` maps a triple (x86_64 / aarch64 Linux, x86_64 / arm64 Darwin,
+`src/emit/target.ts` maps a triple (x86_64 / aarch64 Linux, x86_64 / arm64 Darwin,
 `wasm32`, `wasm32-wasi`, and their aliases) to the `target datalayout` string
 clang 18 emits for it. It writes that line and `target triple`. `host`
 resolves from the running machine, and an unknown triple is a usage error
@@ -118,8 +118,8 @@ was measured for. The `opt_nsw` golden now pins that default.
 ### Self-recursive checked sums as a loop
 
 A function whose recursive returns are `X + self(args)` over a checked `+`
-(fib, a tree sum) is emitted as one loop (`src/accumulate.ts` records it,
-`src/emit-accumulate.ts` writes it). LLVM's tail-recursion elimination does
+(fib, a tree sum) is emitted as one loop (`src/features/accumulate.ts` records it,
+`src/emit/emit-accumulate.ts` writes it). LLVM's tail-recursion elimination does
 this only for a plain `add`; `llvm.sadd.with.overflow` and its branch defeat
 it, which is what made fib 1.68x Rust after #426. The loop's header carries
 the previous partial sum and the last `X` as phis and tests their signs: while
@@ -130,7 +130,7 @@ function and adds the call's answer with checked adds, so where the recursion
 would overflow the program panics at the same add, with the same output. A
 recursion deep enough to exhaust the stack is the one difference: the loop
 completes it, or makes its cold call only every 2^31 or so steps. The proof is
-the header comment of `src/emit-accumulate.ts`.
+the header comment of `src/emit/emit-accumulate.ts`.
 
 - **fib(40)**: 1.68x → 0.99x and 1.06x of Rust (Nish 329 / 348 ms minima
   against Rust 333 / 329 on two interleaved `bench/run.mjs --runs 15` runs).
@@ -192,7 +192,7 @@ what it built, as each frame of the recursion did on its return. A step that
 passes memory it built (`` f(`${n}`) ``, `f(s + "y")`) would have that
 memory freed under the next pass, and such a function keeps its recursion
 (`tests/cases/acc_arena_ineligible`). The proof is "Arena scope" in the
-header of `src/emit-accumulate.ts`. fib and treesum have no scope, and main's
+header of `src/emit/emit-accumulate.ts`. fib and treesum have no scope, and main's
 compiler and this one give them byte-identical IR. 15 runs after 2 warm-ups,
 interleaved, two rounds, minimum / median ms:
 
@@ -322,7 +322,7 @@ a better position than the callee, because **a call hands back exactly one
 value**. At a call to `f`, the emitter writes `nish_arena_mark()` after the
 arguments, the call, and then `nish_arena_keep(mark, t)`, and uses the kept
 pointer from then on. It does this when all four of these hold
-(`reclaimsReturnedString`, `src/escape.ts`):
+(`reclaimsReturnedString`, `src/analysis/escape.ts`):
 
 1. `f` returns a plain `string`. Only a string is one flat block with no
    interior pointers, so only a string can be moved.

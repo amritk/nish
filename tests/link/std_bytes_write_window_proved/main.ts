@@ -3,7 +3,7 @@
 // `getU32LE` does, and `put` tests `b.length >= 4` before writing at offset
 // 0, so the call's window site is proven and `--deny-panics` (`args`) builds
 // it. The value is `toU32(...)`, a builtin conversion that calls nothing
-// (`callsNothing` in `src/bounds.ts`): were it taken for a call, it would
+// (`callsNothing` in `src/analysis/bounds.ts`): were it taken for a call, it would
 // drop the length fact the window is proven by before the write's check
 // reads it. `std_bytes_write_window_unproven` writes at offset 1 under the
 // same test. `done.ts` is only the cross-module call every linked case makes.

@@ -109,7 +109,7 @@ stages:
         status: done
   - id: s5b-child-handles
     title: WP89 S5b — a handle class opens a child from its parent's pointer
-    goal: A handle class opens a child native object from its parent's pointer, as every std/gpu object after the instance needs, under the owner's rules (a) to (c) in src/handles.ts
+    goal: A handle class opens a child native object from its parent's pointer, as every std/gpu object after the instance needs, under the owner's rules (a) to (c) in src/features/handles.ts
     verification: tests/cases/ffi_handle_lent (golden .ll and a native run whose C driver checks each child's parent and every close) and the multi-module tests/link/ffi_handle_lent pass, a negative fires for each refused path, the rule is in docs/LANGUAGE.md and the interop guide, and the goldens, wasi and performance gates pass
     issue: 2553
     todos:
@@ -468,8 +468,8 @@ What the compiler offers this work, from the research:
 | C callbacks are refused: `nish c-import` refuses a function pointer, and NL2728 refuses a function reference to a declared C function; WP66 S6 is `needs-decision` | [c-import guide](../../docs/guide/using-nish/c-import.md), [wp66 plan](wp66-c-headers.plan.md) | the shim never calls back into Nish: adapter and device requests wait inside C, and Nish owns the native loop |
 | The only array C takes is `u8[]` ("Only `u8` crosses") | LANGUAGE.md "A `u8[]` parameter", `tests/cases/reject_ffi_buffer_element` | vertex data in `f32[]` needs S2 |
 | `nish c-import` writes bindings from a header | [c-import guide](../../docs/guide/using-nish/c-import.md) | it replaces the proposed `gen_bindings.py` |
-| `build.sh` links SQLite only for a program that declares `sqlite3_`/`nishsqlite_`, and `src/run-cache.ts` (`callsSqlite`) mirrors the rule | [scripts/build.sh](../../scripts/build.sh) lines 372–440 | the same wiring for `nishgfx_`, in both places |
-| Targets are Linux and macOS (x86_64, arm64), wasm32 and wasi | [src/target.ts](../../src/target.ts) | Windows waits on [WP79](wp79-windows-target.plan.md); iOS and Android need targets of their own |
+| `build.sh` links SQLite only for a program that declares `sqlite3_`/`nishsqlite_`, and `src/cli/run-cache.ts` (`callsSqlite`) mirrors the rule | [scripts/build.sh](../../scripts/build.sh) lines 372–440 | the same wiring for `nishgfx_`, in both places |
+| Targets are Linux and macOS (x86_64, arm64), wasm32 and wasi | [src/emit/target.ts](../../src/emit/target.ts) | Windows waits on [WP79](wp79-windows-target.plan.md); iOS and Android need targets of their own |
 | Function references (WP51 S1/S2) are built: a top-level, non-generic, non-async function passes as an argument or sits in a class field or `| null` | LANGUAGE.md "Function references" | `runApp` takes the game's hooks natively |
 | Host modules turn typed TS exports into wasm imports, with `HostHandle` tables | [interop guide](../../docs/guide/using-nish/interop.md) | the browser backend of `std/gpu` |
 | No module or export chooses a file by target | LANGUAGE.md packages, `nish` condition | S6 |
@@ -564,14 +564,14 @@ Extend the buffer rule in [docs/LANGUAGE.md](../../docs/LANGUAGE.md) ("A `u8[]` 
 | `runtime/gfx/nish-gfx.h` | the shim API: `nishgfx_` functions over opaque handles, c-import-clean |
 | `runtime/gfx/nish-gfx.c` | window and surface creation, sync adapter and device, event poll into a queue, surface configure and present, offscreen target and pixel readback |
 | `scripts/build.sh` | when the IR declares `@nishgfx_`, compile `runtime/gfx/*.c` and add `-I`/`-L` from `NISH_GFX_PREFIX` or `build/gfx/`, `-lSDL3 -lwgpu_native`; error naming the fetch script when they are missing; refuse under `--profile wasm`/`wasm-host`/`wasi` (unlike SQLite, which builds on wasi: wasi has no window or GPU) |
-| `src/run-cache.ts` | `callsGfx` beside `callsSqlite`, so `nish run`'s link cache asks for the shim's objects by the same rule; a `tests/run.js` check like the sqlite-link ones pins that the two rules agree |
+| `src/cli/run-cache.ts` | `callsGfx` beside `callsSqlite`, so `nish run`'s link cache asks for the shim's objects by the same rule; a `tests/run.js` check like the sqlite-link ones pins that the two rules agree |
 | `tests/gfx/triangle.c` | a C hello-triangle against the shim, rendered offscreen and read back |
 | `tests/run.js` section `gfx` | builds and runs it; a `SKIP` line names the missing library or adapter, never a silent pass |
 | `.github/workflows/ci.yml` job `gfx` | ubuntu, installs Mesa lavapipe (Vulkan in software), runs `fetch-gfx.sh` and `node tests/run.js gfx`; a macOS job links and runs offscreen if a Metal adapter answers, else reports the SKIP; `scripts/ci-scope.mjs` read set traced per the CLAUDE.md rule |
 | `docs/security/gfx.md` + index row | scope `runtime/gfx/`: window-system and input-device input, readback bounds, the libraries' trust boundary |
 | `scripts/security-scope.mjs` | its surface lists only top-level `runtime/*.c` today, so `runtime/gfx/*.c` would pass unseen: extend the surface to it, with a `tests/run.js` check that an unscoped file under `runtime/gfx/` is refused |
 
-`node tests/run.js c-symbols` reads `llvm-nm` over the runtime's own objects against `src/c-symbols.ts`. The stage checks whether that includes optional units such as `runtime/sqlite/`; if not, it adds the shim's objects, and reserves each libc call the shim makes.
+`node tests/run.js c-symbols` reads `llvm-nm` over the runtime's own objects against `src/modules/c-symbols.ts`. The stage checks whether that includes optional units such as `runtime/sqlite/`; if not, it adds the shim's objects, and reserves each libc call the shim makes.
 
 ## WP89 S3b — a module exports its C bindings
 

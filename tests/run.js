@@ -184,7 +184,7 @@ process.env.XDG_CACHE_HOME = suiteCache
  * makes and frees one at a time and `runtime-async.c` the executor `spawn` parks tasks on, split apart so that each carries its own `.text*`
  * budget (the `*_TEXT_BUDGET` constants in tests/runtime-budgets.js). `scripts/build.sh` pairs every one
  * of them with `runtime.c`, and its `--runtime-from` link needs an object for each,
- * which is why `nish run`'s runtime cache (src/run-cache.ts) lists the same nineteen
+ * which is why `nish run`'s runtime cache (src/cli/run-cache.ts) lists the same nineteen
  * (`runtime-async.c` among them, though a link takes its object only for async IR):
  * the two lists move together, as `runtime-aes.c` joined both with the compiler's
  * first call into it (WP38 S5).
@@ -646,7 +646,7 @@ const STD_HOST_MODULES = ["std/gpu/web.ts"]
 
 /**
  * The std/ modules whose classes take their meaning from being the library's
- * module: `markAtomicClass` (src/parallel.ts) makes `AtomicI32` and the atomic
+ * module: `markAtomicClass` (src/features/parallel.ts) makes `AtomicI32` and the atomic
  * arrays atomic only when `isThreadsModule` sees `nish/threads`, so the same
  * file built as a program's root is ordinary classes whose bodies have index,
  * overflow and fault sites no importer of `nish/threads` can reach. The panic
@@ -1405,7 +1405,7 @@ const runCase = async (name) => {
     // WP5: a case with its own exported `main` is a whole program; link it without the driver.
     // Either spelling declares it (WP22): `export function main` or `export const main = (...) => ...`,
     // and `export async function main` (WP49). A `script_*` case is one too: its top-level code
-    // becomes `main` (src/script.ts).
+    // becomes `main` (src/syntax/script.ts).
     const hasEntry =
       name.startsWith("script_") ||
       /\bexport\s+(?:(?:async\s+)?function\s+main\b|const\s+main\s*=)/.test(fs.readFileSync(src, "utf8"))
@@ -2200,7 +2200,7 @@ const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShar
 
 // ---- The --emit-panics kinds and the map-seed site, against docs/LANGUAGE.md ------
 
-// Every kind `panicKindName` in `src/panics.ts` can write into an
+// Every kind `panicKindName` in `src/analysis/panics.ts` can write into an
 // `--emit-panics` report has a row in docs/LANGUAGE.md's table under "Panic
 // sites", and the row's "Allowed by default" cell says what `isAllowed`
 // answers for the constants that name it: "yes", "no", or, for a name two
@@ -2209,7 +2209,7 @@ const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShar
 // A constant with no `case` is written as the `default:` name. The source is
 // read as text, so the check also fails when it finds fewer than 20 names.
 if (SHARD === 1 && selects("panics", "deny_panics")) {
-  const source = fs.readFileSync(path.join(root, "src", "panics.ts"), "utf8")
+  const source = fs.readFileSync(path.join(root, "src", "analysis", "panics.ts"), "utf8")
   const constants = [...source.matchAll(/^(?:export )?const (PANIC_[A-Z0-9_]+): i32 = \d+$/gm)].map((m) => m[1])
   const switchAt = source.indexOf("const panicKindName = ")
   const switchText = source.slice(switchAt, source.indexOf("\n}\n", switchAt))
@@ -2265,7 +2265,7 @@ if (SHARD === 1 && selects("panics", "deny_panics")) {
     if (!answers.has(name)) wrong.push(`${name}: in the table, but no constant is written as it`)
   }
   check(
-    `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/panics.ts names, allowed as isAllowed says`,
+    `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/analysis/panics.ts names, allowed as isAllowed says`,
     answers.size >= 20 && answers.has("oom") && allowedConstants.size >= 4 && wrong.length === 0,
     `${constants.length} constants, ${answers.size} names, ${allowedConstants.size} allowed constants, ${rows.size} rows\n${wrong.join("\n")}`
   )
@@ -4066,7 +4066,7 @@ if (!only || "spawn_fds".includes(only)) {
 
 // `misuse` from `nish:panic`, by how its import is spelled and by what a
 // module's own `misuse` is not. `--emit-ts` renames every `misuse` specifier
-// to `nish/runtime`'s `panic` (`misuseImports` in src/emit-ts-edits.ts) and
+// to `nish/runtime`'s `panic` (`misuseImports` in src/emit-ts/emit-ts-edits.ts) and
 // writes the calls as spelled, so the module runs under Node and stops as
 // `panic` does. An alias ends a path and is an allowed site, so a caller of a
 // certain `misuse` lists none; a function named `misuse` is an ordinary call
@@ -6108,7 +6108,7 @@ if (dealtHere("tlsClient")) {
 
 // ---- A guarded local length proves a net-call window (WP88 S1) ------------------------
 // A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
-// and `provesWindow` (src/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
+// and `provesWindow` (src/analysis/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
 // under --deny-panics the guarded read compiles. The same read refuses with the
 // guard taken out or missing `off < 0`, and with a store to the length, to the
 // offset or to the buffer, or a call that may grow or shrink the buffer,
@@ -6320,7 +6320,7 @@ for (const name of [
   )
 }
 
-// ---- The mistakes every type accepts wait for every other rule (src/hygiene.ts) ---------
+// ---- The mistakes every type accepts wait for every other rule (src/checker/hygiene.ts) ---------
 // `reject_hygiene_held` has a type error and an unread local. The local's
 // finding is held until everything else passes, so the count is what says the
 // type error was reported alone; a `.err` substring could not.
@@ -6509,7 +6509,7 @@ if (dealtHere("diagnostics")) {
 
   // ---- stable diagnostic codes ---------------------------------------------
   // `code` is what a tool keys on instead of the prose, so it has to mean the
-  // same rule next release. The registry is `src/codes.ts`, and the generator's
+  // same rule next release. The registry is `src/base/codes.ts`, and the generator's
   // `--check` is what says it is well formed.
   const codesGen = spawnSync("node", [path.join(root, "scripts", "gen-diagnostic-codes.mjs"), "--check"], {
     cwd: root,
@@ -6579,7 +6579,7 @@ if (dealtHere("diagnostics")) {
   // the pair reader, so it would pass for well-formed while every later rule
   // took its neighbour's code; a gap in NL9xxx is a performance rule that lost
   // its number.
-  const codesLive = fs.readFileSync(path.join(root, "src", "codes.ts"), "utf8")
+  const codesLive = fs.readFileSync(path.join(root, "src", "base", "codes.ts"), "utf8")
   const codesStray = '  "a fragment that nobody gave a code to",\n'
   const codesMutations = [
     [
@@ -6654,11 +6654,11 @@ if (dealtHere("diagnostics")) {
       return { pairs: [], error: err.message }
     }
   }
-  const registryText = fs.readFileSync(path.join(root, "src", "codes.ts"), "utf8")
-  const registryRead = registryOf(registryText, "src/codes.ts")
+  const registryText = fs.readFileSync(path.join(root, "src", "base", "codes.ts"), "utf8")
+  const registryRead = registryOf(registryText, "src/base/codes.ts")
   const registryCodes = registryRead.pairs.map((p) => `${p.code} ${JSON.stringify(p.fragment)}`)
   check(
-    `codes: src/codes.ts reads as a registry (${registryCodes.length} rules)`,
+    `codes: src/base/codes.ts reads as a registry (${registryCodes.length} rules)`,
     registryRead.error === null && registryCodes.length > 0,
     registryRead.error ?? "an empty registry"
   )
@@ -6666,10 +6666,10 @@ if (dealtHere("diagnostics")) {
   const dupCodes = registryCodes.map((p) => p.split(" ")[0]).filter((c, i, a) => a.indexOf(c) !== i)
   check("codes: every rule has its own number", dupCodes.length === 0, `reused: ${dupCodes.join(", ")}`)
 
-  // `--json`'s `doc` (`docFor` in `src/diagnostics.ts`) is computed from the
+  // `--json`'s `doc` (`docFor` in `src/base/diagnostics.ts`) is computed from the
   // code, not looked up, so nothing in the compiler notices a code with no
   // page. These do: every code the registry hands out, and the four fallbacks
-  // `src/codes.ts` answers outside it, has its `## NLxxxx` heading on the page
+  // `src/base/codes.ts` answers outside it, has its `## NLxxxx` heading on the page
   // `doc` names; and every `doc` a tests/link `expected.json` pins is that
   // spelling of its own code and lands on such a heading.
   const docHeadings = new Map()
@@ -6686,7 +6686,7 @@ if (dealtHere("diagnostics")) {
   const docCodes = [...new Set(["NL0000", "NL0001", "NL0002", "NL0003", ...registryRead.pairs.map((p) => p.code)])]
   const docless = docCodes.filter((code) => !docTarget(docOf(code)))
   check(
-    `doc: every code src/codes.ts can answer has its heading on the page --json's \`doc\` names (${docCodes.length} codes)`,
+    `doc: every code src/base/codes.ts can answer has its heading on the page --json's \`doc\` names (${docCodes.length} codes)`,
     registryRead.pairs.length > 0 && docless.length === 0,
     `no heading: ${docless.join(", ")}`
   )
@@ -6721,7 +6721,7 @@ if (dealtHere("diagnostics")) {
   // data rather than against a fixture that can drift from it.
   const reindented = registryOf(
     registryText.replace(/^ {2}/gm, "    "),
-    "src/codes.ts reindented to four spaces"
+    "src/base/codes.ts reindented to four spaces"
   )
   check(
     "codes: the registry reader is indentation-agnostic",
@@ -6732,7 +6732,7 @@ if (dealtHere("diagnostics")) {
 
   const flattened = registryOf(
     registryText.replace(/^[ \t]+/gm, ""),
-    "src/codes.ts with its indentation stripped"
+    "src/base/codes.ts with its indentation stripped"
   )
   check(
     "codes: a registry the reader cannot parse raises rather than reading as empty",
@@ -7665,7 +7665,7 @@ if (dealtHere("performance")) {
   const foreignDefault = compile("perf_inline_foreign", "perf_inline_foreign_default.ll")
   // The foreign ones: the runtime's and LLVM's own declarations follow what the
   // module calls, and under the flag an exported function proves less of its
-  // arithmetic, so more of it is checked (src/ranges.ts takes no entry facts in
+  // arithmetic, so more of it is checked (src/analysis/ranges.ts takes no entry facts in
   // an open build).
   const declaresIn = (f) =>
     (fs.readFileSync(path.join(buildDir, f), "utf8").match(/^declare .*$/gm) ?? [])
@@ -8200,7 +8200,7 @@ if (dealtHere("performance")) {
 // branch. A call into a window or fault guard is a `window` or `fault` site
 // its caller must prove, and so is a call into a contract every call holds; a
 // caller that leaves the contract unproven reaches the `panic` through a plain
-// `call` site (src/panics.ts drops its `contract` site). Either way the panic
+// `call` site (src/analysis/panics.ts drops its `contract` site). Either way the panic
 // is counted once, here, and not in `modules`, `kept` or `toFix`: the
 // `obligations` map counts those by module and function, and is
 // compared exactly, as `residual` is: an obligation added or removed fails
@@ -8718,7 +8718,7 @@ if (dealtHere("stdPanics")) {
 
   // ---- std-panics: the same modules under a closed-world link -------------------
   //
-  // A `--link` build is closed-world (src/visibility.ts): an export takes its
+  // A `--link` build is closed-world (src/modules/visibility.ts): an export takes its
   // entry facts from its call sites, and one no call reaches is entered as an
   // open-world root (#2539). A downstream program links, so the counts above,
   // taken from open-world builds, are not what it sees (amritk/vector reported
@@ -8951,7 +8951,7 @@ if (dealtHere("downstreamReport")) {
   )
 }
 
-// A `--link` build is closed-world (src/visibility.ts), so its exported
+// A `--link` build is closed-world (src/modules/visibility.ts), so its exported
 // functions take entry facts from their call sites; it must prove at least
 // what the same program's open-world build proves (#2525). An export no call
 // reaches was left unreached, and the private callees only it calls were
@@ -9003,7 +9003,7 @@ if (dealtHere("downstreamReport")) {
 // AWFY harness is built as bench/run.mjs builds it, and no port calls `Arena`:
 // what each inner iteration allocates is handed back by the automatic arena
 // scope of the scalar-returning function that called the allocating one (#210,
-// `settleScope` in src/attributes.ts). #207 measured 1.002x and 1.00x; with
+// `settleScope` in src/analysis/attributes.ts). #207 measured 1.002x and 1.00x; with
 // that scope switched off, Storage 1 1000 peaks at 390 MB and List 1 100000 at
 // 49 MB, against under 2 MB for each. Like `mem_loop_scope_chunk`, the bound is
 // a ratio between two runs of one binary, so the runtime's footprint can move.
@@ -9204,7 +9204,7 @@ if (!only || "portability".includes(only) || only.startsWith("port_")) {
 }
 
 // ---- WP33 R4: `--emit-ts` ------------------------------------------------------------
-// The program written back out as TypeScript (src/emit-ts.ts). Each fixture in
+// The program written back out as TypeScript (src/emit-ts/emit-ts.ts). Each fixture in
 // tests/emit-ts/<group>/ with a `.out` is an entry: it is written out, the
 // `entry.ts` run under Node and the program run natively, and both must print
 // the `.out` and exit 0 — or, where a `<name>.err` sits beside it, write that
@@ -9306,7 +9306,7 @@ if (dealtHere("emitTs")) {
 
   // WP67 S1: the `nish/failure` module a program's errors are written with
   // extends the platform's `Error` (`failureClassRow` in
-  // src/emit-ts-failure.ts), so a `Failure` is an `instanceof Error`, carries
+  // src/emit-ts/emit-ts-failure.ts), so a `Failure` is an `instanceof Error`, carries
   // a native stack, and its chain is the native `cause` a tool reads; a text
   // cause a generic instance hands over becomes a `PlainError` link.
   const failureModule = path.join(work, "records", "failure-uncalled", "nish", "failure.ts")
@@ -9715,7 +9715,7 @@ if (!only || "arena_removed".includes(only)) {
 
 // ---- Machine-applicable fixes: tests/fix/ --------------------------------------------
 // A diagnostic may carry `fix`, a list of edits that `nish --fix` applies
-// (`src/fix.ts`, AGENTS.md "Machine-readable surfaces"). Each case runs on a copy
+// (`src/cli/fix.ts`, AGENTS.md "Machine-readable surfaces"). Each case runs on a copy
 // in a directory of its own, because `--fix` rewrites the file it is given:
 // `<name>.ts` must come out as `<name>.fixed.ts` byte for byte and that must
 // compile clean, and `<name>.nofix.ts` must be reported with no `fix` key and
@@ -10818,8 +10818,9 @@ if (dealtHere("selfHosting")) {
   const selfDir = path.join(root, "src")
   const modules = fs.existsSync(selfDir)
     ? fs
-        .readdirSync(selfDir)
+        .readdirSync(selfDir, { recursive: true })
         .filter((f) => f.endsWith(".ts"))
+        .map((f) => f.split(path.sep).join("/"))
         .sort()
     : []
   check("src/ has at least one module", modules.length > 0, `${modules.length} modules`)
@@ -10935,7 +10936,7 @@ if (dealtHere("selfHosting")) {
   if (fs.existsSync(tokensLl)) {
     const ir = fs.readFileSync(tokensLl, "utf8")
     check(
-      "src/tokens.ts emits no global for its token kinds",
+      "src/syntax/tokens.ts emits no global for its token kinds",
       !/^@(?!\.str\.)/m.test(ir),
       ir
         .split("\n")
@@ -10945,15 +10946,15 @@ if (dealtHere("selfHosting")) {
   }
 
   // The DWARF `producer` string is "nish <version>", and stage1 cannot read
-  // package.json to find the version, so it is a constant in `src/branding.ts`.
+  // package.json to find the version, so it is a constant in `src/base/branding.ts`.
   // This is what stops that constant going stale: a disagreement here is a
   // `--version` and a byte of every `-g` module that name the wrong release.
-  const brandingTs = path.join(root, "src", "branding.ts")
+  const brandingTs = path.join(root, "src", "base", "branding.ts")
   if (fs.existsSync(brandingTs)) {
     const branding = fs.readFileSync(brandingTs, "utf8")
     const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
     check(
-      `src/branding.ts names the CLI and the version package.json does (nish ${pkg.version})`,
+      `src/base/branding.ts names the CLI and the version package.json does (nish ${pkg.version})`,
       branding.includes(`export const CLI: string = "nish"`) &&
         branding.includes(`export const VERSION: string = "${pkg.version}"`),
       branding
@@ -10965,7 +10966,7 @@ if (dealtHere("selfHosting")) {
 
   // stage1 cannot read `std/` to list it: `src/` has to compile under the last
   // *released* compiler (the WP19 G2 gate), and `readdirSync` is newer than
-  // that release, so `src/std-modules.ts` carries the list as a literal. This
+  // that release, so `src/modules/std-modules.ts` carries the list as a literal. This
   // is what stops the literal going stale: a module added to `std/` at any
   // depth and not to the list would be one the "not part of the standard
   // library" diagnostic leaves out, and no golden triggers that by chance.
@@ -10979,15 +10980,15 @@ if (dealtHere("selfHosting")) {
       .map((f) => f.slice("std/".length, -".ts".length))
       .sort()
       .join(", ")
-    const stage1 = fs.readFileSync(path.join(root, "src", "std-modules.ts"), "utf8")
+    const stage1 = fs.readFileSync(path.join(root, "src", "modules", "std-modules.ts"), "utf8")
     // The formatter may break the arrow before a long literal, so the literal
     // is read from the declaration wherever it wrapped.
     const listed = /stdModuleNames = \(\): string =>\s*"([^"]*)"/.exec(stage1)
     check(
-      `src/std-modules.ts lists the modules std/ actually has (${actual})`,
+      `src/modules/std-modules.ts lists the modules std/ actually has (${actual})`,
       listed !== null && listed[1] === actual,
       listed === null
-        ? 'no `stdModuleNames = (): string => "..."` in src/std-modules.ts'
+        ? 'no `stdModuleNames = (): string => "..."` in src/modules/std-modules.ts'
         : `it lists: ${listed[1]}`
     )
 
@@ -11052,7 +11053,7 @@ if (dealtHere("selfHosting")) {
   })
   const summary = oracle.stdout.trim().split("\n").pop() ?? ""
   check(
-    `src/lexer.ts agrees with the typescript scanner (${summary})`,
+    `src/syntax/lexer.ts agrees with the typescript scanner (${summary})`,
     oracle.status === 0,
     `${oracle.stdout}${oracle.stderr}`
   )
@@ -11065,12 +11066,12 @@ if (dealtHere("selfHosting")) {
     cwd: root,
     encoding: "utf8",
   })
-  if (check("src/dump-tokens.ts links", built.status === 0, built.stderr)) {
+  if (check("src/dump/dump-tokens.ts links", built.status === 0, built.stderr)) {
     const errorsTs = path.join(root, "tests", "lexer", "errors.ts")
     const run = spawnSync(dumper, [errorsTs], { cwd: root, encoding: "utf8" })
     const want = fs.readFileSync(path.join(root, "tests", "lexer", "errors.out"), "utf8")
     check(
-      "src/lexer.ts stops at a lexical error with its message and position",
+      "src/syntax/lexer.ts stops at a lexical error with its message and position",
       run.stdout === want && run.status === 1,
       `exit ${run.status}\n${run.stdout}`
     )
@@ -11086,7 +11087,7 @@ if (dealtHere("selfHosting")) {
   })
   const parserSummary = parserOracle.stdout.trim().split("\n").pop() ?? ""
   check(
-    `src/parser.ts agrees with the typescript parser (${parserSummary})`,
+    `src/syntax/parser.ts agrees with the typescript parser (${parserSummary})`,
     parserOracle.status === 0,
     `${parserOracle.stdout}${parserOracle.stderr}`
   )
@@ -11099,7 +11100,7 @@ if (dealtHere("selfHosting")) {
     cwd: root,
     encoding: "utf8",
   })
-  if (check("src/dump-ast.ts links", builtAst.status === 0, builtAst.stderr)) {
+  if (check("src/dump/dump-ast.ts links", builtAst.status === 0, builtAst.stderr)) {
     // Relative, because the diagnostics quote the path they were given and
     // the golden cannot hold this machine's checkout directory.
     // strict: the AST dumper parses the file, it builds nothing
@@ -11107,7 +11108,7 @@ if (dealtHere("selfHosting")) {
     const wantOut = fs.readFileSync(path.join(root, "tests", "parser", "recovery.out"), "utf8")
     const wantErr = fs.readFileSync(path.join(root, "tests", "parser", "recovery.err"), "utf8")
     check(
-      "src/parser.ts reports a syntax error and keeps parsing what follows",
+      "src/syntax/parser.ts reports a syntax error and keeps parsing what follows",
       recovery.stdout === wantOut && recovery.stderr === wantErr && recovery.status === 1,
       `exit ${recovery.status}\n${recovery.stdout}${recovery.stderr}`
     )
@@ -11123,7 +11124,7 @@ if (dealtHere("selfHosting")) {
   const namesRun = spawnNish(["tests/parser/names.ts", "-o", namesLl], { cwd: root, encoding: "utf8" })
   const namesIr = namesRun.status === 0 ? fs.readFileSync(namesLl, "utf8") : ""
   check(
-    "src/parser.ts reads `with`, `try` and `var` as names where they cannot open a statement",
+    "src/syntax/parser.ts reads `with`, `try` and `var` as names where they cannot open a statement",
     namesRun.status === 0 &&
       namesIr.includes("call i32 @with(i32 %1)") &&
       namesIr.includes("call i32 @finally()") &&
@@ -11142,7 +11143,7 @@ if (dealtHere("selfHosting")) {
     })
     const literalIr = literalRun.status === 0 ? fs.readFileSync(literalLl, "utf8") : ""
     check(
-      `src/parser.ts reads \`catch(<literal>)\` after a \`try\`-named block as a call (tests/parser/${literal}.ts)`,
+      `src/syntax/parser.ts reads \`catch(<literal>)\` after a \`try\`-named block as a call (tests/parser/${literal}.ts)`,
       literalRun.status === 0 && literalIr.includes("call i32 @catch("),
       `exit ${literalRun.status}\n${literalRun.stdout}${literalRun.stderr}`
     )
@@ -11175,7 +11176,7 @@ if (dealtHere("selfHosting")) {
   const wordsIr = wordsRun.status === 0 ? fs.readFileSync(wordsLl, "utf8") : ""
   const missingLocals = operatorWords.filter((word) => !wordsIr.includes(`%${word}.addr = alloca i32`))
   check(
-    "src/parser.ts reads the operator words as names where an operator cannot stand (tests/parser/names-operators.ts)",
+    "src/syntax/parser.ts reads the operator words as names where an operator cannot stand (tests/parser/names-operators.ts)",
     wordsRun.status === 0 && missingLocals.length === 0,
     `exit ${wordsRun.status}, no slot for ${missingLocals.join(", ")}\n${wordsRun.stdout}${wordsRun.stderr}`
   )
@@ -11203,7 +11204,7 @@ if (dealtHere("selfHosting")) {
     (word) => callsIr.split(`call i32 @${word}(`).length - 1 !== wantCalls[word]
   )
   check(
-    "src/parser.ts reads a call of a function named like an operator as the call (tests/parser/names-operator-calls.ts)",
+    "src/syntax/parser.ts reads a call of a function named like an operator as the call (tests/parser/names-operator-calls.ts)",
     callsRun.status === 0 && wrongCalls.length === 0,
     `exit ${callsRun.status}, wrong call count for ${wrongCalls.join(", ")}\n${callsRun.stdout}${callsRun.stderr}`
   )
@@ -11223,7 +11224,7 @@ if (dealtHere("selfHosting")) {
   const declsIr = declsRun.status === 0 ? fs.readFileSync(declsLl, "utf8") : ""
   const missingDeclLocals = declarationWords.filter((word) => !declsIr.includes(`%${word}.addr = alloca i32`))
   check(
-    "src/parser.ts reads the declaration words as names where a declaration cannot start (tests/parser/names-declarations.ts)",
+    "src/syntax/parser.ts reads the declaration words as names where a declaration cannot start (tests/parser/names-declarations.ts)",
     declsRun.status === 0 && missingDeclLocals.length === 0 && declsIr.includes("%struct.keyof = type"),
     `exit ${declsRun.status}, no slot for ${missingDeclLocals.join(", ")}\n${declsRun.stdout}${declsRun.stderr}`
   )
@@ -11240,7 +11241,7 @@ if (dealtHere("selfHosting")) {
     (word) => declCallsIr.split(`call i32 @${word}(`).length - 1 !== wantDeclCalls[word]
   )
   check(
-    "src/parser.ts reads a call of a function named like a declaration word as the call (tests/parser/names-declaration-calls.ts)",
+    "src/syntax/parser.ts reads a call of a function named like a declaration word as the call (tests/parser/names-declaration-calls.ts)",
     declCallsRun.status === 0 && wrongDeclCalls.length === 0,
     `exit ${declCallsRun.status}, wrong call count for ${wrongDeclCalls.join(", ")}\n${declCallsRun.stdout}${declCallsRun.stderr}`
   )
@@ -11269,7 +11270,7 @@ if (dealtHere("selfHosting")) {
   ]
   const missingBindings = wantBindings.filter((want) => !bindingsIr.includes(want))
   check(
-    "src/parser.ts keeps the readings beside the function and binding forms (tests/parser/names-bindings.ts)",
+    "src/syntax/parser.ts keeps the readings beside the function and binding forms (tests/parser/names-bindings.ts)",
     bindingsRun.status === 0 && missingBindings.length === 0,
     `exit ${bindingsRun.status}, missing ${missingBindings.join(", ")}\n${bindingsRun.stdout}${bindingsRun.stderr}`
   )
@@ -11300,7 +11301,7 @@ if (dealtHere("selfHosting")) {
   ]
   const missingClasses = wantClasses.filter((want) => !classesIr.includes(want))
   check(
-    "src/parser.ts keeps the readings beside the class, interface and enum forms (tests/parser/names-classes.ts)",
+    "src/syntax/parser.ts keeps the readings beside the class, interface and enum forms (tests/parser/names-classes.ts)",
     classesRun.status === 0 && missingClasses.length === 0,
     `exit ${classesRun.status}, missing ${missingClasses.join(", ")}\n${classesRun.stdout}${classesRun.stderr}`
   )
@@ -11355,7 +11356,7 @@ if (dealtHere("selfHosting")) {
   // The other half of milestone S3: refusing the programs it should, for the
   // reason each case names. A dump comparison cannot see that, so every
   // `reject_*` case and every `tests/link/` negative is run through
-  // `src/dump-checked.ts` and its own expected fragments are required of the
+  // `src/dump/dump-checked.ts` and its own expected fragments are required of the
   // output -- the assertion section A makes of the driver, made of the checker
   // on its own.
   const rejectOracle = spawnSync(
@@ -11867,7 +11868,7 @@ if (dealtHere("selfHosting")) {
       `${withG.status}: ${withG.stdout}${withG.stderr}${dwarf ? dwarf.stdout.slice(0, 400) : ""}`
     )
 
-    // stage1 answers `--version` itself: `src/branding.ts` carries the
+    // stage1 answers `--version` itself: `src/base/branding.ts` carries the
     // version as a constant because stage1 cannot read `package.json`, so
     // this is what catches the two drifting apart at the next release bump.
     const ourVersion = spawnSync(compiler, withAllowPanics(compiler, ["--version"]), { cwd: root, encoding: "utf8" })
@@ -12111,7 +12112,7 @@ if (dealtHere("selfHosting")) {
 
     // `--emit-checked` through the driver, rather than through the
     // `dump_checked` entry `tests/self/goldens.js` spawns: the same text has
-    // to come out of both, which is why one `src/dump.ts` writes it for
+    // to come out of both, which is why one `src/dump/dump.ts` writes it for
     // both, and the entry's is the one the goldens hold. A whole program is
     // dumped module by module, the entry named as one.
     const dumpCase = path.join("examples", "multi", "main.ts")
@@ -12119,7 +12120,7 @@ if (dealtHere("selfHosting")) {
     const dumpEntry = path.join(shipDir, "dump_checked")
     const dumpBuilt = spawnSync(
       compiler,
-      withAllowPanics(compiler, ["src/dump-checked.ts", "--link", dumpEntry, "--profile", "debug"]),
+      withAllowPanics(compiler, ["src/dump/dump-checked.ts", "--link", dumpEntry, "--profile", "debug"]),
       {
         cwd: root,
         encoding: "utf8",
@@ -12131,7 +12132,7 @@ if (dealtHere("selfHosting")) {
         : {
             status: dumpBuilt.status,
             stdout: "",
-            stderr: `could not link src/dump-checked.ts:\n${dumpBuilt.stderr}`,
+            stderr: `could not link src/dump/dump-checked.ts:\n${dumpBuilt.stderr}`,
           }
     check(
       "the self-hosted compiler: --emit-checked dumps a whole program as the dump entry does",
@@ -12356,7 +12357,7 @@ if (dealtHere("selfHosting")) {
     )
 
     // `--target host`: the machine answers, through `process.platform` and
-    // `process.arch`, and `src/target.ts` composes the triple from them. The
+    // `process.arch`, and `src/emit/target.ts` composes the triple from them. The
     // module it writes has to be the one naming that triple outright writes --
     // the whole module rather than the triple line, which keeps the check
     // honest about the layout string too. A host with no triple of its own is
@@ -12390,7 +12391,7 @@ if (dealtHere("selfHosting")) {
     // `--emit-ast`, the last flag that was stage0's by name (WP19 R1, §2A).
     // What it prints is deliberately *not* stage0's output: stage0 dumps the
     // `typescript` package's node names and 1-based line:column spans, and
-    // this dumps the flattened vocabulary of `src/nodes.ts` with byte
+    // this dumps the flattened vocabulary of `src/syntax/nodes.ts` with byte
     // offsets, because that is the tree this compiler actually has. So there
     // is no oracle between the two — there is a golden per compiler, over
     // the same input file, and this is stage1's. The check is that the flag
@@ -13063,7 +13064,7 @@ if (dealtHere("nishRunner")) {
 // Node's `Map`, and the three `Map` measurements of docs/wp32-map.md §10 to print
 // what their Node twins print, lines of that same output. Those three are held
 // to the performance gate's zero warnings, and map-vs-stringmap's copy of
-// `StringMap` to being a verbatim part of src/map.ts. Also: `--target host` pins a module to a
+// `StringMap` to being a verbatim part of src/base/map.ts. Also: `--target host` pins a module to a
 // data layout, so `opt -O2` vectorises it without `-mtriple`, and every user-level signed
 // add/sub/mul is proven `nsw` or checked, and nothing else is.
 if (dealtHere("bench") && (!only || "bench".includes(only) || "wp9".includes(only))) {
@@ -13111,19 +13112,19 @@ if (dealtHere("bench") && (!only || "bench".includes(only) || "wp9".includes(onl
     )
   }
   // map-vs-stringmap.ts cannot import the compiler, so it carries a copy of
-  // StringMap between two rules; the copy must still be src/map.ts's code.
+  // StringMap between two rules; the copy must still be src/base/map.ts's code.
   const vsSource = fs.readFileSync(path.join(root, "bench", "map-vs-stringmap.ts"), "utf8")
   const copied = vsSource.match(
     /\/\/ ---- copy of src\/map\.ts ----\n([\s\S]*?)\/\/ ---- end of the copy of src\/map\.ts ----/
   )
   check(
-    "bench: map-vs-stringmap.ts's copy of StringMap is a verbatim part of src/map.ts",
+    "bench: map-vs-stringmap.ts's copy of StringMap is a verbatim part of src/base/map.ts",
     copied !== null &&
       copied[1].includes("export class StringMap") &&
-      fs.readFileSync(path.join(root, "src", "map.ts"), "utf8").includes(copied[1]),
+      fs.readFileSync(path.join(root, "src", "base", "map.ts"), "utf8").includes(copied[1]),
     copied === null
-      ? "the two `copy of src/map.ts` rules are missing"
-      : "copy the block from src/map.ts again"
+      ? "the two `copy of src/base/map.ts` rules are missing"
+      : "copy the block from src/base/map.ts again"
   )
   // WP31 §10: the acceptance programs. bench/cursor.ts's `@scan` carries no
   // bounds check; the cursor declared `integer<0, …>` warns at each of its
@@ -13267,7 +13268,7 @@ if (dealtHere("bench") && (!only || "bench".includes(only) || "wp9".includes(onl
   )
   // Checked signed arithmetic is the default, and `opt_nsw.ll` pins exactly how
   // each operation is written: a signed `i32` add/sub/mul is either `nsw`
-  // because `src/bounds.ts` proved it fits, or a `llvm.s*.with.overflow` call
+  // because `src/analysis/bounds.ts` proved it fits, or a `llvm.s*.with.overflow` call
   // and a branch to the panic — never a plain, unflagged instruction, which
   // would be a silent wrap. Signedness is not in the LLVM type — a `u32` is an
   // `i32` — so the check is per function: `mix` is the case's unsigned one and
@@ -14820,7 +14821,7 @@ if (dealtHere("sqliteLink")) {
     const program = "tests/link/sqlite_link/main.ts"
     // The units of runtime/sqlite/: every `.c` but the amalgamation, which the
     // `nish/sqlite` adapter includes so its cursor calls reach SQLite's static
-    // functions. `sqliteUnits` (src/run-cache.ts) reads the directory, so a
+    // functions. `sqliteUnits` (src/cli/run-cache.ts) reads the directory, so a
     // unit added there compiles, lands in the entry and is linked.
     const sqliteC = fs
       .readdirSync(path.join(root, "runtime", "sqlite"))
@@ -19459,7 +19460,7 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
-  // An offset index (`offsetIndex` in `src/bounds.ts`). `arr_bounds_offset` is
+  // An offset index (`offsetIndex` in `src/analysis/bounds.ts`). `arr_bounds_offset` is
   // the positive: a guard on the sum `i + c` proves `xs[i + c]`, so every
   // function in it keeps no check but `passed`, whose first access proves the
   // two after it. Each negative breaks one rule the proof rests on — the reach,
@@ -19512,7 +19513,7 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
-  // A computed index proved by its range (`provesByRange` in `src/bounds.ts`).
+  // A computed index proved by its range (`provesByRange` in `src/analysis/bounds.ts`).
   // `arr_bounds_range` is the positive: `c + r`, `c - r + 7` and `r * 4 + c`
   // stay inside the lengths the arrays were made with, so no check survives.
   // Each negative breaks one rule the proof rests on and keeps its check: a
@@ -19568,7 +19569,7 @@ if (dealtHere("arrayChecks")) {
   }
 
   // The length of an array a helper returns (`returnedLength` in
-  // `src/bounds.ts`). `arr_bounds_returned` is the positive: `filled(8, 2)`,
+  // `src/analysis/bounds.ts`). `arr_bounds_returned` is the positive: `filled(8, 2)`,
   // `sized()`, `grown(3)`, `either(true)` and `this.rows = filledFlags(8)` each
   // start the caller's array with the length the helper built, so no check
   // survives. Each negative breaks one rule the proof rests on and keeps its
@@ -19704,7 +19705,7 @@ if (dealtHere("arrayChecks")) {
   }
 
   // The soundness pin of the call-site ranges pass's narrowing and shortcuts
-  // (`src/ranges.ts`; docs/ARCHITECTURE.md, the call-site ranges row).
+  // (`src/analysis/ranges.ts`; docs/ARCHITECTURE.md, the call-site ranges row).
   // `--range-reference` runs the pass by the rule #222 shipped — every access
   // pass 2 left checked opens a body, every round joins every entry again, every
   // reached caller is walked to its end — and the default must prove exactly
@@ -19776,7 +19777,7 @@ if (dealtHere("arrayChecks")) {
   }
 
   // The reference build of the soundness differential (`--no-elision`,
-  // `noElision` in `src/options.ts`; `tests/differential/soundness.js`). One
+  // `noElision` in `src/base/options.ts`; `tests/differential/soundness.js`). One
   // program reaches every proof the flag turns off: `sum` indexes by a loop
   // counter proven in bounds whose increment is proven to fit, `norm` builds a
   // `Point` that never escapes, `width` makes a string per iteration that the
@@ -20703,10 +20704,10 @@ if (dealtHere("arrayChecks")) {
     }
 
     // An element store cannot write the class field that holds the array, and the
-    // element's own `!tbaa` tag is what tells LLVM so (`elementTbaa`, src/tbaa.ts).
+    // element's own `!tbaa` tag is what tells LLVM so (`elementTbaa`, src/analysis/tbaa.ts).
     // Without it `opt -O3` reloads `this.v` and its `data` after `this.v[i] = ...` in
     // AWFY Permute's swap: two field loads (before the repeated checks were proven in
-    // `src/bounds.ts` it reloaded the length too and checked `j` a second time). With
+    // `src/analysis/bounds.ts` it reloaded the length too and checked `j` a second time). With
     // it the swap loads the field once and the length once. The two checks left are
     // `i`'s and `j`'s, and they must stay on: a swap with none passes nothing it
     // should. The field load is the one `load ptr` that carries `!tbaa` and no alias
@@ -20733,7 +20734,7 @@ if (dealtHere("arrayChecks")) {
     }
 
     // A vector store cannot write a class field either: `emitVectorAccess` tags it as
-    // the element data a scalar access of its lane type is (src/emit-arrays.ts).
+    // the element data a scalar access of its lane type is (src/emit/emit-arrays.ts).
     // Untagged, `opt -O3` reloads `this.count` after every `store(v, this.out, i)` in
     // `@Sink.fill`; tagged, it promotes the field to a register for the whole loop.
     const vectorReloadLl = caseLl("simd_store_field_reload")
@@ -20750,7 +20751,7 @@ if (dealtHere("arrayChecks")) {
     }
 
     // A class-field store cannot write an array header, and the header's own `!tbaa`
-    // subtree is what tells LLVM so (`headerTbaa`, src/tbaa.ts). Without it `opt -O3`
+    // subtree is what tells LLVM so (`headerTbaa`, src/analysis/tbaa.ts). Without it `opt -O3`
     // reloads `this.piles`'s `data` after `top.next = null` and again after
     // `disk.next = top` in AWFY Towers' inlined `moveTopDisk`, three loads of each of
     // `len` and `data` per move where one of each will do. The header's tags are read
@@ -20842,7 +20843,7 @@ if (dealtHere("arrayChecks")) {
     // The first is the hoist: no load in the *header* alias domain is left inside
     // `@fieldScale`'s loop. §2b's domains do not reach this shape on their own,
     // because the header load sits in a bounds-checked block where LLVM may not
-    // speculate it out — which is exactly what §2c found in `src/bounds.ts`.
+    // speculate it out — which is exactly what §2c found in `src/analysis/bounds.ts`.
     //
     // The second is §2c's criterion, and it is the one that matters: the `len` the
     // `while` condition compares against and the `len` the bounds check compares
@@ -20874,7 +20875,7 @@ if (dealtHere("arrayChecks")) {
       }
       // §2c's criterion — one length value feeding the loop condition and every
       // check that reads that array — is now met by there being *no* check on
-      // `h.xs` at all: `src/bounds.ts` keys length facts by property path too
+      // `h.xs` at all: `src/analysis/bounds.ts` keys length facts by property path too
       // (#106), so `h.xs.length` proves `h.xs[i]` the way `xs.length` proves
       // `xs[i]`. What is pinned is the strongest form of that: `@fieldScale`'s
       // loop *is* `@constScale`'s, instruction for instruction once the registers
@@ -21108,7 +21109,7 @@ if (dealtHere("arrayChecks")) {
   }
 
   // ---- WP6: every allocating builtin is an allocation site -----------------------------
-  // `isAllocatingBuiltin` in src/escape.ts names the identifier builtins whose result is
+  // `isAllocatingBuiltin` in src/analysis/escape.ts names the identifier builtins whose result is
   // fresh arena memory. A builtin that belongs there and is missing is not a lost
   // optimisation: the function that returns its result gets an automatic arena scope
   // whose `nish_arena_release` runs before the `ret`, rewinding the arena past the bytes
@@ -21125,8 +21126,8 @@ if (dealtHere("arrayChecks")) {
   //     non-allocators are not candidates: `nish_platform` hands back the same constant
   //     and is deliberately not `noalias`, and `process.argv` is `malloc`ed once by the
   //     entry wrapper (neither is an identifier builtin either). The builtins are the ones
-  //     `isBuiltinFunction` in src/builtins.ts names, the callees of each are what
-  //     `identifierBuiltinCalleesNamed` in src/emit-builtins.ts answers for it -- the
+  //     `isBuiltinFunction` in src/checker/builtins.ts names, the callees of each are what
+  //     `identifierBuiltinCalleesNamed` in src/emit/emit-builtins.ts answers for it -- the
   //     list the attribute pass itself reads, so this asks the emitter rather than a copy
   //     of the emitter -- and the table is the compiler's own, printed by
   //     `--runtime-decls`.
@@ -21207,7 +21208,7 @@ if (dealtHere("arrayChecks")) {
     // this scan cannot see is a failure naming the builtin, not a pass.
     const unread = builtins.filter((b) => !calleesOf.has(b))
     check(
-      "src/builtins.ts and src/emit-builtins.ts still read as a builtin list and a callee table " +
+      "src/checker/builtins.ts and src/emit/emit-builtins.ts still read as a builtin list and a callee table " +
         `(${builtins.length} builtins, ${calleesOf.size} with callees)`,
       builtins.length > 0 && calleesOf.size > 0 && unread.length === 0,
       unread.length > 0
@@ -21232,7 +21233,7 @@ if (dealtHere("arrayChecks")) {
         : []
     )
     // `nish_alloc_struct` is not declared but defined, `internal`, in each module
-    // that calls it (`src/runtime.ts` writes it from a template), so
+    // that calls it (`src/emit/runtime.ts` writes it from a template), so
     // `--runtime-decls` has no line for it; its `define` line in a module that
     // allocates a class is its table entry, read the same way.
     const allocLl = path.join(buildDir, "alloc_runtime_define.ll")
@@ -21291,14 +21292,14 @@ if (dealtHere("arrayChecks")) {
     check(
       `every identifier builtin declares runtime callees the table knows (${builtins.length} builtins)`,
       unknownSymbols.length === 0,
-      unknownSymbols.map((u) => `${u} is not in the runtime table (src/runtime.ts)`).join("\n")
+      unknownSymbols.map((u) => `${u} is not in the runtime table (src/emit/runtime.ts)`).join("\n")
     )
 
     // The set is read out of the source because it is private to escape.ts, which is
     // where it belongs: nothing but the escape analysis has any business consulting it.
     const declared = new Set(namesTestedIn(declarationOf(selfSource("escape.ts"), "isAllocatingBuiltin")))
     check(
-      "src/escape.ts declares isAllocatingBuiltin as a test against a literal list of names",
+      "src/analysis/escape.ts declares isAllocatingBuiltin as a test against a literal list of names",
       declared.size > 0,
       "the declaration moved or changed shape; this check reads it by name, so point it at the new one"
     )
@@ -21313,7 +21314,7 @@ if (dealtHere("arrayChecks")) {
           ([builtin, symbol]) =>
             `${builtin} allocates -- its lowering calls @${symbol}, whose declaration is a noalias pointer ` +
             "return, which in the runtime table means a fresh allocation per call -- but it is not in " +
-            `isAllocatingBuiltin in src/escape.ts. Add it there, or a function returning ${builtin}(...) ` +
+            `isAllocatingBuiltin in src/analysis/escape.ts. Add it there, or a function returning ${builtin}(...) ` +
             "gets an arena scope that releases the result before the ret. Add a tests/cases/mem_*_scope case for it " +
             "beside the others while you are there."
         ),
@@ -21665,7 +21666,7 @@ if (dealtHere("arrayChecks")) {
     // sidecar so `Rows` holds its arrays inside the object, against its C twin.
     // The twin mirrors each field as `struct { nish_array h; T slots[K]; }` from
     // nish.h, so the three places that state the header -- `ARRAY_TYPE` in
-    // src/runtime.ts, `INLINE_HEADER_BYTES` in src/structs.ts and nish.h's
+    // src/emit/runtime.ts, `INLINE_HEADER_BYTES` in src/checker/structs.ts and nish.h's
     // `nish_array` -- are read here and held to one 24-byte layout, and the
     // object's size is the `nish_alloc_struct` the IR asks for.
     {
@@ -21674,14 +21675,14 @@ if (dealtHere("arrayChecks")) {
       const inlineLl = path.join(buildDir, "layout_inline_array.ll")
       const ic = spawnNish([inlineTs, "-o", inlineLl], { cwd: root })
       check("layout: tests/layout/inline-array.ts compiles", ic.status === 0, String(ic.stderr))
-      const runtimeTs = fs.readFileSync(path.join(root, "src", "runtime.ts"), "utf8")
-      const structsTs = fs.readFileSync(path.join(root, "src", "structs.ts"), "utf8")
+      const runtimeTs = fs.readFileSync(path.join(root, "src", "emit", "runtime.ts"), "utf8")
+      const structsTs = fs.readFileSync(path.join(root, "src", "checker", "structs.ts"), "utf8")
       const nishH = fs.readFileSync(path.join(root, "runtime", "nish.h"), "utf8")
       const arrayType = runtimeTs.match(/ARRAY_TYPE: string = "%struct\.nish_array = type \{ ([^}]*) \}"/)
       const headerBytes = structsTs.match(/INLINE_HEADER_BYTES: i32 = (\d+)/)
       const cHeader = nishH.match(/typedef struct nish_array \{ ([^}]*) \} nish_array;/)
       check(
-        "layout: src/runtime.ts, src/structs.ts and nish.h state one array header (i64 len, i64 cap, i8* data; 24 bytes)",
+        "layout: src/emit/runtime.ts, src/checker/structs.ts and nish.h state one array header (i64 len, i64 cap, i8* data; 24 bytes)",
         arrayType !== null &&
           arrayType[1] === "i64, i64, i8*" &&
           headerBytes !== null &&
@@ -22048,7 +22049,7 @@ if (dealtHere("arrayChecks")) {
       ran === null ? built.stderr : shown(ran)
     )
     // ovf_loop_guard's `x + i` additions test for overflow once before their loop
-    // (src/emit-arrays.ts, emitAddGuards); a loop that may overflow keeps the checked
+    // (src/emit/emit-arrays.ts, emitAddGuards); a loop that may overflow keeps the checked
     // add, so each case prints every value up to the overflow and then panics there.
     const guardLl = caseLl("ovf_loop_guard")
     const guardExe = path.join(buildDir, "ovf_loop_guard")
@@ -22078,7 +22079,7 @@ if (dealtHere("arrayChecks")) {
 
   // ---- Self-recursive checked sums ------------------------------------------------
   // A function whose recursive returns are `X + self(...)` is one loop whose overflow
-  // check panics where the recursion would (src/emit-accumulate.ts). acc_overflow's cases 0-3
+  // check panics where the recursion would (src/emit/emit-accumulate.ts). acc_overflow's cases 0-3
   // each overflow one add of the recursion, and the loop must panic as the recursion
   // did; acc_soundness' two divide-by-zero cases must panic as theirs do, though an
   // overflow is pending; acc_ineligible's sums must stay recursion.
@@ -24116,12 +24117,12 @@ int main(void) {
     // so the guard runs wherever clang does.
     //
     // The arena and array assertions are derived, not typed out. The field types come
-    // from `ARENA_TYPE` and `ARRAY_TYPE` in src/runtime.ts, the strings the compiler
+    // from `ARENA_TYPE` and `ARRAY_TYPE` in src/emit/runtime.ts, the strings the compiler
     // writes into every module. They are laid out the way LLVM lays out a non-packed
     // struct: an `i64` is 8 bytes aligned to 8 on both targets, and an `i8*` is the
     // target's pointer, which clang reports for each target as `__SIZEOF_POINTER__`.
     // The C names are pinned here by the index the compiler means them at (the
-    // `inlineAllocator` GEPs in src/runtime.ts, the array GEPs, the wasm loader), not
+    // `inlineAllocator` GEPs in src/emit/runtime.ts, the array GEPs, the wasm loader), not
     // read from nish.h, so reordering nish.h's fields fails too. Each named field is
     // asserted at its IR offset and with its IR size, and the struct at its IR size.
     // The numbers used to be typed out here, so an `ARENA_TYPE` edit that moves fields
@@ -24130,7 +24131,7 @@ int main(void) {
     // the smoke run above links for. A type this layout does not know, a definition
     // the pattern no longer finds, or a field count the names do not cover fails the
     // derivation check. The clang runs below still run then, with what is left.
-    const abiRuntimeTs = fs.readFileSync(path.join(root, "src", "runtime.ts"), "utf8")
+    const abiRuntimeTs = fs.readFileSync(path.join(root, "src", "emit", "runtime.ts"), "utf8")
     const abiIrFields = (constant, struct) => {
       const m = abiRuntimeTs.match(new RegExp(`${constant}: string = "%struct\\.${struct} = type \\{ ([^}]*) \\}"`))
       return m === null ? null : m[1].split(", ")
@@ -24181,7 +24182,7 @@ int main(void) {
     }
     const abiDerived = abiTargets.map(({ ptr }) => abiAsserts(ptr))
     check(
-      "the runtime ABI asserts are derived from src/runtime.ts's ARENA_TYPE and ARRAY_TYPE on every target",
+      "the runtime ABI asserts are derived from src/emit/runtime.ts's ARENA_TYPE and ARRAY_TYPE on every target",
       abiDerived.every((lines) => lines !== null),
       [
         ...abiStructs.map((s) => `${s.c}: IR fields ${JSON.stringify(s.ir)}, names ${JSON.stringify(s.names)}`),
@@ -24406,7 +24407,7 @@ int main(void) {
     {
       const { IMPLICIT } = await import(pathToFileURL(path.join(root, "web/modules.mjs")).href)
       const sources = fs
-        .readdirSync(path.join(root, "src"))
+        .readdirSync(path.join(root, "src"), { recursive: true })
         .filter((file) => file.endsWith(".ts"))
         .map((file) => fs.readFileSync(path.join(root, "src", file), "utf8"))
         .join("\n")
@@ -24485,7 +24486,7 @@ int main(void) {
         // wordcount `nish/map` and the `nish/collections` that naming `Map`
         // loads with no import. The target is named on both sides: an empty one
         // is the machine the compiler runs on, which under WASI is no x86 host
-        // (`dispatchesRounding` in src/emit-builtins.ts).
+        // (`dispatchesRounding` in src/emit/emit-builtins.ts).
         for (const name of ["merge-patch", "wordcount"]) {
           const target = "x86_64-unknown-linux-gnu"
           const referenceDir = path.join(buildDir, `web_${name}`)
@@ -25717,7 +25718,7 @@ if (dealtHere("simd")) {
 
   // ---- WP38 S5: the AES kernels against the bitsliced walkers, end to end ---------------
   // The compiler lowers each seam of std/crypto/aes.ts to a branch on `nish_aes_hw`: the
-  // runtime kernel on one arm, the walker it replaces on the other (src/kernels.ts). Two
+  // runtime kernel on one arm, the walker it replaces on the other (src/analysis/kernels.ts). Two
   // programs run both arms here. `tests/link/crypto_aes` holds the module to its
   // specifications and every Wycheproof case it keeps; `tests/link/crypto_aes_agree`
   // adds a seeded corpus and folds every output into a checksum. Each is linked with
@@ -26052,7 +26053,7 @@ if (dealtHere("simd")) {
   // on `nish_sha256_hw`: runtime-sha256.c's `nish_sha256_compress` on one arm, the Nish
   // function on the other, and the walker again when the kernel's own copy of the
   // function's guard refuses the block, so a block outside its buffer panics with the
-  // Nish message on either path (src/kernels.ts). `tests/link/sha256_hw_vectors` holds
+  // Nish message on either path (src/analysis/kernels.ts). `tests/link/sha256_hw_vectors` holds
   // both arms to FIPS 180-4's digests and RFC 4231's HMAC-SHA-256 tags, and
   // `tests/link/sha256_hw_agree` to Node's digests of a seeded corpus hashed whole and
   // in pieces. Each is linked with the kernel wrapped (`-Wl,--wrap`) by a counter that
@@ -26529,7 +26530,7 @@ if (dealtHere("simd")) {
   // blocks at once on AVX2, four on NEON) on one arm, the Nish loop on the other, and the
   // Nish loop again when the kernel's guard refuses the call (under four blocks, an
   // offset or window it cannot vouch for), so a bad window takes the Nish loop on either
-  // path, which stops at the window's end (WP83 S5; src/kernels.ts). `tests/link/chacha20_hw_agree` holds both arms to
+  // path, which stops at the window's end (WP83 S5; src/analysis/kernels.ts). `tests/link/chacha20_hw_agree` holds both arms to
   // Node's ChaCha20-Poly1305 and raw ChaCha20 over a seeded corpus whose lengths sit at
   // each of the kernel's block boundaries. It is linked with the kernel wrapped
   // (`-Wl,--wrap`) by a counter that reports its calls on exit, then run with
@@ -26759,7 +26760,7 @@ if (dealtHere("simd")) {
   // The compiler lowers `Crc32.update`'s call of std/compress/checksum.ts's `crc32Walk` to
   // a branch on `nish_crc32_hw`: runtime-checksum.c's `nish_crc32_update` (PCLMULQDQ
   // folding on x86-64, the ARMv8 CRC32 instructions on AArch64) on one arm, the walk on
-  // the other (src/kernels.ts). `tests/link/std_compress_crc_paths` holds the checksum to
+  // the other (src/analysis/kernels.ts). `tests/link/std_compress_crc_paths` holds the checksum to
   // its check value, empty input, gzip trailers and streamed pieces;
   // `tests/link/std_compress_crc_diff` folds 65,552 window CRCs and twelve large ones into
   // its stdout. Each is linked with the kernel wrapped (`-Wl,--wrap`) by a counter that
@@ -27468,7 +27469,7 @@ if (dealtHere("cliChecks")) {
     const publicHeader = fs.readFileSync(path.join(runtimeDir, "nish.h"), "utf8")
     // The table is the compiler's own: `--runtime-decls` declares every runtime
     // function whether or not the module calls it, so its `declare` lines are
-    // `src/runtime.ts` as the compiler under test was built from it. An LLVM
+    // `src/emit/runtime.ts` as the compiler under test was built from it. An LLVM
     // intrinsic is not the runtime's and is never declared there.
     const declsLl = path.join(interopDir, "runtime_decls.ll")
     const decls = spawnNish([path.join(casesDir, "string_params.ts"), "--runtime-decls", "-o", declsLl], {
@@ -30314,7 +30315,7 @@ export const main = (): i32 => {
   }
 
   // ---- propagate's guard ---------------------------------------------------------------
-  // `NISH_CHECK_PROPAGATE` checks the worklist's answer twice (src/attributes.ts):
+  // `NISH_CHECK_PROPAGATE` checks the worklist's answer twice (src/analysis/attributes.ts):
   // one more whole round-robin pass over the settled facts must change nothing
   // (`checkSettled`), and every table, collected again and settled by whole
   // passes from the start, must agree on each function's attributes,
@@ -30330,7 +30331,7 @@ export const main = (): i32 => {
       ["tests/cases/dump_shared_write_field.ts", 0],
       ["tests/cases/dump_shared_write_panic.ts", 0],
       ["tests/cases/reject_caps_parallel_clock.ts", 1],
-      ["src/attributes.ts", 0],
+      ["src/analysis/attributes.ts", 0],
     ]
     for (const [file, status] of guarded) {
       const r = spawnNish(["--emit-checked", file], {
@@ -30353,7 +30354,7 @@ export const main = (): i32 => {
   // ---- WP12: exit codes --------------------------------------------------------------
   // The CLI's contract (docs/wp12-release.md): 0 ok, 1 compile error, 2 usage, 3 toolchain,
   // 70 internal compiler error. Each failure mode is driven from outside the compiler:
-  // NISH_SIMULATE_ICE=1 is the test hook for the ICE path (`src/ice.ts`), an empty PATH stands in
+  // NISH_SIMULATE_ICE=1 is the test hook for the ICE path (`src/base/ice.ts`), an empty PATH stands in
   // for a machine without clang, and CC=<stub> makes scripts/build.sh fail after the IR
   // was written.
   if (!only || "exit-codes".includes(only) || "wp12".includes(only)) {
@@ -30836,7 +30837,7 @@ export const main = (): i32 => {
   // (the body walk, the whole-program questions, and the ternary arms of the move)
   // is built by the seed, and it compiles every one of them but the cases another
   // rule refuses (`secretMoveCases`). Each edit finds its line by exact text, so
-  // those lines in `src/secret.ts` stay byte-identical. Then what the rule must go
+  // those lines in `src/features/secret.ts` stay byte-identical. Then what the rule must go
   // on accepting: a recursive function that answers a literal, a `Result`'s fresh
   // payload, the copy the diagnostic suggests, and every `std/` caller of `secret`.
   if (!only || "secret alias mutation".includes(only) || only.startsWith("reject_secret_alias")) {
@@ -30845,7 +30846,7 @@ export const main = (): i32 => {
     fs.cpSync(path.join(root, "src"), path.join(mutDir, "src"), { recursive: true })
     // The compiler imports from `../std/` (its help's colour policy is `std/cli.ts`).
     fs.cpSync(path.join(root, "std"), path.join(mutDir, "std"), { recursive: true })
-    const secretTs = path.join(mutDir, "src", "secret.ts")
+    const secretTs = path.join(mutDir, "src", "features", "secret.ts")
     const live = fs.readFileSync(secretTs, "utf8")
     const edits = [
       ["    checkSoleReferences(ctx, body, flow.sites)\n", ""],
@@ -30984,7 +30985,7 @@ export const main = (): i32 => {
   }
 
   // ---- #1328: every bodiless instance states its write facts ------------------------------
-  // `tests/bodiless-stance.js` reads `src/attributes.ts`: every `mark*` helper
+  // `tests/bodiless-stance.js` reads `src/analysis/attributes.ts`: every `mark*` helper
   // answers a stance, nothing else sets those facts, no call drops the answer,
   // and every body the emitter writes is on `needsStance`'s list. Its
   // self-test mutates the source once per rule and has each mutant refused.
@@ -31068,24 +31069,24 @@ export const main = (): i32 => {
     // sources it reads are copied with one line changed, and the copy has to be
     // refused with the problem named: a builtin added with no row, a row whose
     // builtin was renamed away, and a builtin with two rows.
-    const auditFiles = ["builtins.ts", "nish-modules.ts", "result.ts", "capabilities.ts"]
+    const auditFiles = ["checker/builtins.ts", "modules/nish-modules.ts", "checker/result.ts", "analysis/capabilities.ts"]
     const auditMutations = [
       [
         "a builtin with no row",
-        "builtins.ts",
+        "checker/builtins.ts",
         (t) =>
           t.replace('    name === "getenv" ||\n', '    name === "getenv" ||\n    name === "chmodSync" ||\n'),
         "the builtin `chmodSync` has no row",
       ],
       [
         "a row for a builtin that is gone",
-        "builtins.ts",
+        "checker/builtins.ts",
         (t) => t.replace('    name === "getenv" ||\n', '    name === "getEnvironment" ||\n'),
         "the row `getenv` names no builtin the checker accepts",
       ],
       [
         "a builtin with two rows",
-        "capabilities.ts",
+        "analysis/capabilities.ts",
         (t) => t.replace('  if (name === "getenv") {', '  if (name === "getenv" || name === "panic") {'),
         "the builtin `panic` has 2 rows",
       ],
@@ -31095,6 +31096,7 @@ export const main = (): i32 => {
       fs.rmSync(dir, { recursive: true, force: true })
       fs.mkdirSync(dir, { recursive: true })
       for (const f of auditFiles) {
+        fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true })
         fs.copyFileSync(path.join(root, "src", f), path.join(dir, f))
       }
       const live = fs.readFileSync(path.join(dir, file), "utf8")
@@ -31129,7 +31131,7 @@ export const main = (): i32 => {
       "capabilities: an unlabelled builtin is an internal compiler error, exit 70, naming the builtin",
       ice.status === 70 &&
         ice.stderr.includes("internal compiler error") &&
-        ice.stderr.includes("a builtin call has no capability label in src/capabilities.ts: `readFileSync`") &&
+        ice.stderr.includes("a builtin call has no capability label in src/analysis/capabilities.ts: `readFileSync`") &&
         !fs.existsSync(path.join(capsDir, "ice.ll")),
       shown(ice)
     )
@@ -31145,7 +31147,7 @@ export const main = (): i32 => {
         iceObjects[0].code === "NL0003" &&
         iceObjects[0].doc === "docs/reference/diagnostics/nl0xxx.md#nl0003" &&
         iceObjects[0].message ===
-          "internal compiler error: a builtin call has no capability label in src/capabilities.ts: `readFileSync`",
+          "internal compiler error: a builtin call has no capability label in src/analysis/capabilities.ts: `readFileSync`",
       shown(iceJson)
     )
     const unaffected = spawnNish(
@@ -32324,7 +32326,7 @@ export const main = (): i32 => {
         ],
       },
     ]
-    // Test 1: every build but a closed native link (`src/visibility.ts`) refuses
+    // Test 1: every build but a closed native link (`src/modules/visibility.ts`) refuses
     // every class. `--emit-dts` is refused on its own: a native compile still
     // writes the `.d.ts`, though the loader beside it is for a wasm build. The
     // wasm32 case writes IR only, as a wasm link needs a WASI sysroot; its
@@ -34084,13 +34086,13 @@ if (dealtHere("releaseChecks")) {
     // And on the largest Nish program there is: the compiler itself.
     const selfDir = path.join(root, "src")
     const selfModules = fs
-      .readdirSync(selfDir)
+      .readdirSync(selfDir, { recursive: true })
       .filter((f) => f.endsWith(".ts"))
       .map((f) => path.join(selfDir, f))
     const selfCheck = typeCheck("stage1", selfModules)
     // `a.pop()` is `T` here and `T | undefined` in lib.es5 (the foot of
     // runtime/nish.d.ts says why it stays that way), so the one call in
-    // `src/checker.ts` that pops without a null check carries a
+    // `src/checker/checker.ts` that pops without a null check carries a
     // `@ts-expect-error` -- which is also what `npm run check` holds it to: if
     // the error goes away, the unused directive is an error of its own. Anything
     // tsc reports here is a hole in the declarations.
@@ -37240,7 +37242,7 @@ if (dealtHere("releaseChecks")) {
 
   // ---- WP12: the release train's version bump ------------------------------------------
   // `release-pr.yml` bumps three things in one `node -e` script: package.json's version,
-  // package-lock.json's two copies of it, and VERSION in src/branding.ts. Nothing ran it. It is a
+  // package-lock.json's two copies of it, and VERSION in src/base/branding.ts. Nothing ran it. It is a
   // workflow step, so it executes exactly once per merge to main, in a place where a
   // failure stops the release train rather than a pull request -- and the person who finds
   // out is whoever wanted to cut a release.
@@ -37271,11 +37273,11 @@ if (dealtHere("releaseChecks")) {
         .join("\n")
       const work = path.join(buildDir, "release-pr-bump")
       fs.rmSync(work, { recursive: true, force: true })
-      fs.mkdirSync(path.join(work, "src"), { recursive: true })
+      fs.mkdirSync(path.join(work, "src", "base"), { recursive: true })
       for (const f of ["package.json", "package-lock.json"]) {
         fs.copyFileSync(path.join(root, f), path.join(work, f))
       }
-      fs.copyFileSync(path.join(root, "src", "branding.ts"), path.join(work, "src", "branding.ts"))
+      fs.copyFileSync(path.join(root, "src", "base", "branding.ts"), path.join(work, "src", "base", "branding.ts"))
       const next = "9.9.9"
       const ran = spawnSync("bash", ["-c", `set -e\nnext=${next}\n${bump}\n`], { cwd: work, encoding: "utf8" })
       check(
@@ -37303,9 +37305,9 @@ if (dealtHere("releaseChecks")) {
           ls.status === 0,
           ls.stdout + ls.stderr
         )
-        const branding = fs.readFileSync(path.join(work, "src", "branding.ts"), "utf8")
+        const branding = fs.readFileSync(path.join(work, "src", "base", "branding.ts"), "utf8")
         check(
-          "release-pr: the bump moves VERSION in src/branding.ts, which tests/run.js pins",
+          "release-pr: the bump moves VERSION in src/base/branding.ts, which tests/run.js pins",
           new RegExp(`VERSION: string = "${next}"`).test(branding),
           (branding.match(/VERSION: string = "[^"]*"/) ?? ["not found"])[0]
         )
@@ -37363,7 +37365,7 @@ if (dealtHere("releaseChecks")) {
     /**
      * The triple the compiler under test writes for `--target <spec>`, or null when
      * it refuses the spelling. Asked of the compiler rather than read out of
-     * `src/target.ts`, so an alias it resolves counts as the canonical triple it
+     * `src/emit/target.ts`, so an alias it resolves counts as the canonical triple it
      * resolves to and nothing else does.
      */
     const resolveTarget = (spec) => {
@@ -38980,7 +38982,7 @@ if (dealtHere("releaseChecks")) {
 }
 
 if (dealtHere("cSymbols")) {
-  // #618: `src/c-symbols.ts` says which symbols are reserved to C: two prefixes
+  // #618: `src/modules/c-symbols.ts` says which symbols are reserved to C: two prefixes
   // and a list. Held here to what the toolchain actually reaches, by reading
   // `llvm-nm` over everything a program is linked with and everything its own
   // code turns into:
@@ -39005,7 +39007,7 @@ if (dealtHere("cSymbols")) {
     const LLVM_TLI =
       ["llvm-tli-checker", "llvm-tli-checker-18"].find(has) ??
       ["/usr/lib/llvm-18/bin/llvm-tli-checker"].find((f) => fs.existsSync(f))
-    const cSymbolsSource = fs.readFileSync(path.join(root, "src", "c-symbols.ts"), "utf8")
+    const cSymbolsSource = fs.readFileSync(path.join(root, "src", "modules", "c-symbols.ts"), "utf8")
     const listed = new Set([...cSymbolsSource.matchAll(/name === "([^"]+)"/g)].map((m) => m[1]))
     const prefixes = [...cSymbolsSource.matchAll(/name\.startsWith\("([^"]+)"\)/g)].map((m) => m[1])
     const reserved = (name) => listed.has(name) || prefixes.some((p) => name.startsWith(p))
@@ -39026,7 +39028,7 @@ if (dealtHere("cSymbols")) {
           ? []
           : [...new Set(found)].filter((name) => !exempt(name) && !ownNames.has(name) && !reserved(name))
       check(
-        `c-symbols: every C symbol ${label} is one src/c-symbols.ts reserves`,
+        `c-symbols: every C symbol ${label} is one src/modules/c-symbols.ts reserves`,
         found !== null && missing.length === 0,
         found === null
           ? (error ?? "llvm-nm could not read the objects")
@@ -39402,7 +39404,7 @@ if (dealtHere("runCache")) {
   // ---- `nish run`'s module cache: each module's object, kept between links -------------
   // The debug recipe keeps the object every module compiles to in
   // `$XDG_CACHE_HOME/nish/module/<sha256 of the key>/` beside its key, and a later
-  // link copies it rather than compiling that module again (src/build-cache.ts,
+  // link copies it rather than compiling that module again (src/cli/build-cache.ts,
   // docs/security/cli.md CLI-12). What a link compiled is read off a `CC` wrapper on
   // PATH that logs every `.ll` it is handed, so "reused" means the module never
   // reached the compiler.
@@ -39702,7 +39704,7 @@ if (dealtHere("runCache")) {
     }
   }
 
-  // `nish run --watch` (src/watch.ts): the program runs, an edit to a file it
+  // `nish run --watch` (src/cli/watch.ts): the program runs, an edit to a file it
   // imports rebuilds and reruns it, a failed build prints its diagnostics and
   // keeps what runs, and Ctrl-C ends it all. A server is swapped under load:
   // the new build starts beside the old one on its SO_REUSEPORT port before the
@@ -40746,7 +40748,7 @@ server.listen(0, "127.0.0.1", () =>
     }
   }
 
-  // `nish upgrade` and the update notice (src/upgrade.ts, std/release.ts,
+  // `nish upgrade` and the update notice (src/cli/upgrade.ts, std/release.ts,
   // docs/security/release.md). A local server stands in for GitHub: its
   // `/<name>/releases/latest` answers as the name says, and every request is
   // logged so a check can say none was made. The notice is read through a
@@ -41001,7 +41003,7 @@ export const main = (): number => {
         }
 
         // Refusals that need no network: a version that is not one, an unknown flag.
-        // The CLI's own `validVersion` (src/upgrade.ts) runs first, so it is held to the library's cases too.
+        // The CLI's own `validVersion` (src/cli/upgrade.ts) runs first, so it is held to the library's cases too.
         for (const bad of [
           "1.0.0/../x",
           "0.40.0?x",
@@ -43660,7 +43662,7 @@ if (!only || "vite".includes(only)) {
       ].join("\n"),
       { mode: 0o755 }
     )
-    fs.copyFileSync(path.join(root, "examples", "arrays.ts"), path.join(app, "src", "arrays.ts"))
+    fs.copyFileSync(path.join(root, "examples", "arrays.ts"), path.join(app, "src", "checker", "arrays.ts"))
     fs.writeFileSync(
       path.join(app, "src", "clash.ts"),
       "export const bytes = (n: number): number => n + 1\nexport const loadSync = (n: number): number => n * 2\n"
@@ -43826,7 +43828,7 @@ if (!only || "vite".includes(only)) {
     // generated module imports the host file whole and passes it as `host`, so the
     // page passes nothing, and Node's type stripping runs the host file as it is.
     const hostFile = path.join(app, "src", "page.ts")
-    // nish-function: a host module: src/host-module.ts reads `export function`
+    // nish-function: a host module: src/modules/host-module.ts reads `export function`
     fs.writeFileSync(
       hostFile,
       'import type { f64 } from "nish"\nexport function twice(x: f64): f64 {\n  return x * 2\n}\n'
@@ -44596,10 +44598,10 @@ if (!only || "host-import".includes(only)) {
         { cwd: root, encoding: "utf8" }
       )
     }
-    // nish-function: a host module: src/host-module.ts reads `export function`
+    // nish-function: a host module: src/modules/host-module.ts reads `export function`
     const marked = read("bom", "\uFEFFexport function first(x: i32): i32 {\n  return x\n}\n")
     check("host-import: a host module that starts with a byte order mark keeps its first export", marked.status === 0, shown(marked))
-    // nish-function: a host module: src/host-module.ts reads `export function`
+    // nish-function: a host module: src/modules/host-module.ts reads `export function`
     const braced = read(
       "constraint",
       "export function first<T extends { id: i32 }>(x: T): T { return x }\n"
@@ -44615,7 +44617,7 @@ if (!only || "host-import".includes(only)) {
 
     // The build reads only the host exports a Nish module imports: a page's file
     // may export what the page alone calls, in types no wasm import carries.
-    // nish-function: a host module: src/host-module.ts reads `export function`
+    // nish-function: a host module: src/modules/host-module.ts reads `export function`
     const object = read(
       "object",
       "export function area(r: { w: i32 }): i32 {\n  return r.w\n}\nexport function first(x: i32): i32 {\n  return x\n}\n"
@@ -44711,7 +44713,7 @@ if (!only || "host-import".includes(only)) {
     }
     const whole = typeCheckEntry("whole", hostText)
     check("host-import: the entry and its host module type-check under tsc --strict", whole.ok, whole.output)
-    // nish-function: a host module: src/host-module.ts reads `export function`
+    // nish-function: a host module: src/modules/host-module.ts reads `export function`
     const dropped = typeCheckEntry("dropped", hostText.replace("export function hU16(x: u16): u16 {\n  return x + 70000\n}\n", ""))
     check(
       "host-import: tsc fails the entry when the host module drops an export it imports (TS2305)",
@@ -48961,7 +48963,7 @@ if (!only || "arrow".includes(only) || "spelling".includes(only)) {
     "WP22: the verifier counts a program as evidence only when the change reached it",
     sitsOnChange("tests/link/std_testing/main.ts", new Set(["std/testing.ts"])) &&
       sitsOnChange("tests/link/std_testing/main.ts", new Set(["tests/link/std_testing/main.ts"])) &&
-      !sitsOnChange("tests/link/std_testing/main.ts", new Set(["src/lexer.ts"])),
+      !sitsOnChange("tests/link/std_testing/main.ts", new Set(["src/syntax/lexer.ts"])),
     "an imported module counts, an unrelated file does not"
   )
 
@@ -48997,7 +48999,7 @@ if (SHARD > 1) {
 // ---- fault-eval: a guard's check run at compile time, against the native run -------
 //
 // WP96 S2: the compiler proves a call into a fault guard whose argument is a
-// literal by running the guard's check on it itself (`src/fault-eval.ts`) and
+// literal by running the guard's check on it itself (`src/analysis/fault-eval.ts`) and
 // getting the empty string. The answer the compiler gives is the site's
 // `proven` in `--emit-panics`; the answer the program gives is the check's
 // output when it runs natively. Each literal is used twice: a call of the
@@ -50449,7 +50451,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "scripts/build.sh",
         "tests/self/bootstrap.js",
         "tests/allow-panics.js",
-        "src/capability-lock.ts",
+        "src/analysis/capability-lock.ts",
         "src/compile.ts",
         "runtime/nish.d.ts",
       ],
@@ -50541,8 +50543,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       'node tests/run.js "gfx checks"': [
         ...importsOf("tests/run.js"),
         "scripts/build.sh",
-        "src/run-cache.ts",
-        "src/c-symbols.ts",
+        "src/cli/run-cache.ts",
+        "src/modules/c-symbols.ts",
         "runtime/gfx/nish-gfx.c",
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
@@ -50578,8 +50580,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       'node tests/run.js "gfx checks"': [
         ...importsOf("tests/run.js"),
         "scripts/build.sh",
-        "src/run-cache.ts",
-        "src/c-symbols.ts",
+        "src/cli/run-cache.ts",
+        "src/modules/c-symbols.ts",
         "runtime/gfx/nish-gfx.c",
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
@@ -56668,7 +56670,7 @@ pinsModuleId(
 // from the importer was the same string under a relative entry and the whole
 // checkout path under an absolute one, which is why the corpus never saw it
 // and 37 rows of `--parity` did (WP19 §A3, and §A5 on why that gap keeps
-// happening). `src/std-modules.ts` writes the rule down for stage1 and its
+// happening). `src/modules/std-modules.ts` writes the rule down for stage1 and its
 // comment asserts this one; this check is what keeps that sentence true.
 pinsModuleId(
   "link/std_bare_specifier: a `nish/` module is named package-relative, whatever the entry was called",
@@ -56885,7 +56887,7 @@ if (has("opt") && fs.existsSync(fillZeroLl)) {
   )
 }
 
-// WP15 §2.4, the build-mode rule (`hostVisible` in `src/visibility.ts`). A
+// WP15 §2.4, the build-mode rule (`hostVisible` in `src/modules/visibility.ts`). A
 // `--link` build with no sidecar, no wasm and no C function declared is its own
 // final link, so an exported function takes the facts its call sites prove:
 // `tests/link/range_export` is AWFY Permute as an exported class, and its
@@ -57005,7 +57007,7 @@ if (!only || "range_export".includes(only) || only.startsWith("range_export") ||
 // `tests/link/range_exit_export/fits.ts` leaves `0 <= i < xs.length` on every
 // return that answers true, but it is exported and lives in another module, so
 // `pick` in `main.ts` takes nothing from it and keeps its check. Removing the
-// exported/own-module guards in `takesExitFacts` (src/ranges.ts) drops it to 0.
+// exported/own-module guards in `takesExitFacts` (src/analysis/ranges.ts) drops it to 0.
 if (!only || "range_exit_export".includes(only) || only.startsWith("range_exit_export")) {
   const ir = path.join(buildDir, "link", "range_exit_export", "main.ll")
   const got = fs.existsSync(ir) ? panicCount(fs.readFileSync(ir, "utf8"), "pick") : -1

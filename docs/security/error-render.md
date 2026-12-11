@@ -12,11 +12,11 @@ branch's `runtime/runtime.c` and `runtime/runtime-wasm.c`.
 | File | What |
 | --- | --- |
 | `std/failure.ts` | The rendering section: `escapeControls`, `jsonQuote`, `renderLink`, `renderChain`, `failureErrorChain`, `failureErrorText` and their `Text` and `Enum` twins, `contextJson`, `isoTime`, `failureMembers`, `failureToLogJson`, `failureToPublic`, `failureToPublicJson` and `PublicFailure` |
-| `src/checker.ts` | `importFailure` and `importFailureCall`, which rewrite each spelling into a call of those bodies, and their arity and argument checks (NL2847, NL2831) |
-| `src/emit-ts-failure.ts` | `renderCall` and `unrewritten`, the same calls under `--emit-ts` |
+| `src/checker/checker.ts` | `importFailure` and `importFailureCall`, which rewrite each spelling into a call of those bodies, and their arity and argument checks (NL2847, NL2831) |
+| `src/emit-ts/emit-ts-failure.ts` | `renderCall` and `unrewritten`, the same calls under `--emit-ts` |
 | `runtime/runtime.c` | `nish_write_escaped` and `nish_panic_chain` (S4), which print `expect`'s message, the error and its causes to stderr natively |
 | `runtime/runtime-wasm.c` | `nish_chain_put`, `nish_chain_escaped` and `nish_panic_chain_at` (S4), the same lines gathered for the `wasm32` host |
-| `src/emit-result.ts` | `emitExpectPanic` (S4), which passes `expect`'s error to `nish_panic_chain` |
+| `src/emit/emit-result.ts` | `emitExpectPanic` (S4), which passes `expect`'s error to `nish_panic_chain` |
 
 ## Threat model
 

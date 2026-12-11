@@ -2,7 +2,7 @@
 // module whose own calls into `copyBytes` nothing proves (std/bytes.ts,
 // std/compress/gzip.ts). `copy3` tests its range as `std_bytes_copy_proved`
 // does. The held decision is per call (`holdCallerContracts` in
-// `src/panics.ts`), so gzip's untested calls keep `copyBytes`'s `panic` theirs
+// `src/analysis/panics.ts`), so gzip's untested calls keep `copyBytes`'s `panic` theirs
 // and `copy3`'s call still holds it: the program compiles under
 // `--deny-panics`. `done.ts` is only the cross-module call every linked case
 // makes.

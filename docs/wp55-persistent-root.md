@@ -49,9 +49,9 @@ and an Asyncify build (`wasm-opt --asyncify`) where it does not. It needs no
 language change, but it does not bound memory: inside one call nothing
 releases the arena, so every step's allocations stay until the call returns,
 which it never does. That is exactly how native `nish break` runs today, and
-it grows with play time too: `nish src/break.ts --explain-memory` reports that
+it grows with play time too: `nish src/break/break.ts --explain-memory` reports that
 `wallUpdate` and `stepBreakDirector` store what they allocate into memory, so
-no pass of `playBreak`'s loop (`src/break.ts`, around `runTerminal`) is
+no pass of `playBreak`'s loop (`src/break/break.ts`, around `runTerminal`) is
 scoped, and each frame's allocations live until `playBreak` returns. D would
 also add a second build path: JSPI is not in every browser, and Asyncify needs
 binaryen's `wasm-opt`, which `scripts/build.sh` treats as optional, and its
@@ -208,7 +208,7 @@ pointer into the arena across calls. So a compaction moves every pointer that
 names a kept object.
 
 Inside a call, a function's own arena scope must not release what it stored
-into the root graph. The escape analysis (`src/escape.ts`) counts any store of
+into the root graph. The escape analysis (`src/analysis/escape.ts`) counts any store of
 an allocation into memory as an escape, so an allocation stored into a root
 slot, or into an object or array loaded from one, is heap memory, never a stack
 slot or memory the storing function's scope releases. What it could not see

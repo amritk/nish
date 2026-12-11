@@ -1,5 +1,5 @@
 // Four refused expression forms, three of them in one function. Phase 0 ends
-// the module at its first refusal (`src/compilation.ts`), so the one
+// the module at its first refusal (`src/modules/compilation.ts`), so the one
 // diagnostic is the first in source order, the `==` — the `typeof`, the `?.`
 // and the comma after it are never reached. `tests/run.js` pins the count
 // through `--json`.

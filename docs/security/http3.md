@@ -437,7 +437,7 @@ without the sites the prover discharges:
 Every `panic` left checks an argument the program passes: a stream ID, or a
 server's slot size. None is reached by a byte a peer sends. The compiler counts
 each `nish:net` call that takes a buffer range as a `slice` site, proven or
-not (`src/panics.ts`), so the server's three sends stay on the
+not (`src/analysis/panics.ts`), so the server's three sends stay on the
 list. Each is given `rx` or `tx` with a range inside it, and the server's own
 guards hold that. Its two `io-exit` sites, the runtime's exit when the
 system could not supply random bytes, are gone: the accept draws with
@@ -458,7 +458,7 @@ identifier, 0 for a frame header not yet whole, and 9, the header's size,
 for one claiming the largest length a varint holds.
 
 **From examples-strict S8 to WP88 S5** `h3CheckWindow` had the window
-guard's shape (`src/window-contract.ts`), so a caller's window over its own
+guard's shape (`src/analysis/window-contract.ts`), so a caller's window over its own
 buffer was a `window` site the prover discharged where it could, not the one
 `panic` inside the guard every caller reached; WP88 S5 removed it once
 `examples/relay`, its last caller, tested its windows inline. A program that

@@ -66,13 +66,13 @@ Auto-numbering is TypeScript's. The record here once said an enum cannot be
 exported. That changed in 0.14.0: an imported enum is the exporter's type, bound
 before any signature is collected. LANGUAGE.md "Enums" has the rules. `src/`
 uses numeric enums since Nish-0 admitted them: the AST node kinds are
-`NodeKind` in `src/nodes.ts`, and bit flags stay `i32`
+`NodeKind` in `src/syntax/nodes.ts`, and bit flags stay `i32`
 ([`.claude/selfhost.md`](../.claude/selfhost.md)).
 
 ## 4. Module-level mutable state — **decided: no**
 
 This was the one *functional* item. Its only candidate was a `--json` flag that
-`src/ice.ts` wanted, so that an internal error could print an `NL0003` object.
+`src/base/ice.ts` wanted, so that an internal error could print an `NL0003` object.
 §4.2 designed the narrowest version, and §4.6 decided against it.
 
 **The revisit trigger is concrete**, in the shape
@@ -81,7 +81,7 @@ want module state for a reason that is **not** "a CLI flag a driver already
 parsed" bring this back with their own cases.
 
 **The divergence that motivated it is closed, without a language change.**
-`internalErrorFor(message, json)` in `src/ice.ts` takes `Options.json` from its
+`internalErrorFor(message, json)` in `src/base/ice.ts` takes `Options.json` from its
 call site and prints one `NL0003` object under `--json`. This is the parameter
 remedy §4.6 recommended, and it landed before the first release (`afdb3066`).
 
@@ -142,16 +142,16 @@ enough for that.
 [`std/pair.ts`](../std/pair.ts) is `export interface Pair<A, B> { first: A;
 second: B; }`, imported as `import { Pair } from "nish/pair"`. It needs no
 grammar and no new diagnostics. The `tests/link/std_pair_*` programs return
-one across a module boundary in several shapes. `src/lexer.ts` still keeps its
+one across a module boundary in several shapes. `src/syntax/lexer.ts` still keeps its
 `escapeEnd` out-parameter field, because Nish-0 has no generics.
 
 ### 5.1 The evidence
 
 The one real case was `scanEscape`'s second return value, held in a field on
-`Lexer`. Two other cited sites did not count. `src/codes.ts` is flat for
-mirroring reasons, and `src/target.ts` is a counter-example. The house style
+`Lexer`. Two other cited sites did not count. `src/base/codes.ts` is flat for
+mirroring reasons, and `src/emit/target.ts` is a counter-example. The house style
 already prefers parallel arrays to an array of records
-(`src/program.ts`). So a pair type is for *returning two values from one call*,
+(`src/checker/program.ts`). So a pair type is for *returning two values from one call*,
 not for storing two values side by side.
 
 ### 5.2 The design: `Pair<A, B>` under WP18, not new syntax
@@ -306,5 +306,5 @@ what the chain stands for. The rule and its cases are in
 - **`src/` adopting §2 or §5.** Nish-0 excludes aliases and generics (it has
   admitted §3's numeric enums), and a construct enters the language before it
   enters `src/` (the rolling freeze, [`.claude/selfhost.md`](../.claude/selfhost.md)).
-- **Diagnostic codes.** These are allocated in `src/codes.ts` when a rule
+- **Diagnostic codes.** These are allocated in `src/base/codes.ts` when a rule
   lands, never in a design note.

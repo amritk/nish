@@ -72,7 +72,7 @@ small dynamic blocks makes the decoder rebuild its tables for each (COMP-8).
 | `std/compress/zlib.ts` | `ZlibDecompressor`, `ZlibCompressor` |
 | `std/compress/checksum.ts` | `Crc32`, `crc32`, `adler32`, `adler32Update` |
 | `runtime/runtime-checksum.c` | `nish_crc32_hw`, `nish_crc32_update`, `nish_crc32_path`, `nish_crc32_cpu`, `nish_crc32_sysctl`, `nish_crc32_clmul`, `nish_crc32_fold`, `nish_crc32_bytes`, `nish_crc32_arm`, `nish_crc32_insn`: the CRC-32 kernels `Crc32.update` runs where the CPU has them; `nish_adler32_hw`, `nish_adler32_update`, `nish_adler32_path`, `nish_adler32_cpu`, `nish_adler32_ssse3`, `nish_adler32_neon`, `nish_adler32_hsum`, `nish_adler32_tail`: the Adler-32 kernels `adler32Update` runs |
-| `src/kernels.ts`, `src/emit.ts` | `isCrc32Seam`, `isAdler32Seam`, `emitSumKernelArm`, `joinSumArms`: the call that hands `crc32Walk`'s or `adler32Walk`'s window to the kernel |
+| `src/analysis/kernels.ts`, `src/emit/emit.ts` | `isCrc32Seam`, `isAdler32Seam`, `emitSumKernelArm`, `joinSumArms`: the call that hands `crc32Walk`'s or `adler32Walk`'s window to the kernel |
 | `std/net/http-compress.ts` | `httpAcceptEncoding`, `httpQValue`, `httpCodingIs`, `httpIdentityRefused`, `httpSegments`, `HttpCompressor`; `httpContentEncoding`, `HttpBodyDecoder` (`decode`): a request body's `Content-Encoding` and its decoding under a limit |
 | `std/net/http1-server.ts` | `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded`, `unrespond` (the rest of the file is `http1-codec.md`'s) |
 
@@ -95,7 +95,7 @@ and `Inflater.inflate` (COMP-22) and from the range decoders (COMP-18); the
 public `decompress` of each decoder and `GzipReader` keep a panic for it, and a
 negative `limit` or a level outside 0 to 9 panics, as caller misuse.
 In `std/net/http-compress.ts` each such check is a caller contract
-(`src/caller-contract.ts`, #2399): `httpAcceptEncoding`, `httpContentEncoding`,
+(`src/analysis/caller-contract.ts`, #2399): `httpAcceptEncoding`, `httpContentEncoding`,
 `HttpCompressor.compress`, `compressAnyway` and `HttpBodyDecoder.decode` (a
 coding other than gzip or deflate included) are proven at each call or
 refused at build time, and the `HttpCompressor` constructor's level and

@@ -15,7 +15,7 @@ stages:
         content: Find which pass drops the proof under --link for jsonHex4, jsonTokDigitsExceed and bytesUtf8End — see Prove under --link what the open-world build proves
         status: pending
       - id: gap-fix
-        content: Fix the cause in src/ranges.ts, src/visibility.ts or src/bounds.ts so a closed-world entry is never weaker than the open-world one — see Prove under --link what the open-world build proves
+        content: Fix the cause in src/analysis/ranges.ts, src/modules/visibility.ts or src/analysis/bounds.ts so a closed-world entry is never weaker than the open-world one — see Prove under --link what the open-world build proves
         status: pending
       - id: gap-check
         content: Add a tests/run.js check that builds the jsonField one-liner and the downstream-report program both ways and fails on a site proven open-world and open closed-world — see Tests
@@ -62,7 +62,7 @@ stages:
     verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance
     todos:
       - id: setu32le-prove
-        content: Teach src/bounds.ts to discharge the setU32LE window the getU32LE window already discharges — see Prove setU32LE's window under the same guard getU32LE passes
+        content: Teach src/analysis/bounds.ts to discharge the setU32LE window the getU32LE window already discharges — see Prove setU32LE's window under the same guard getU32LE passes
         status: pending
       - id: setu32le-cases
         content: Add a tests/link positive for the guarded setU32LE and a negative that still refuses setU32LE(b, 1, v) under b.length >= 4 — see Prove setU32LE's window under the same guard getU32LE passes
@@ -80,7 +80,7 @@ stages:
         content: Recount the threads.ts and serve.ts sites on main with --emit-panics and write the per-site table into the stage issue — see Prove or remove the threads.ts and serve.ts sites left from WP80
         status: pending
       - id: residual-threads
-        content: Prove the atomic element-method index sites and the new Array lengths in std/threads.ts, or file each prover gap under src/bounds.ts — see Prove or remove the threads.ts and serve.ts sites left from WP80
+        content: Prove the atomic element-method index sites and the new Array lengths in std/threads.ts, or file each prover gap under src/analysis/bounds.ts — see Prove or remove the threads.ts and serve.ts sites left from WP80
         status: pending
       - id: residual-serve
         content: Prove the slice sites in std/net/serve.ts and answer its explicit panics by the order the owner set on 2026-11-29 — see Prove or remove the threads.ts and serve.ts sites left from WP80
@@ -89,7 +89,7 @@ stages:
 
 ## Context
 
-A `--link` build is closed-world (`src/visibility.ts:141`): `hostVisible` answers no for an exported function, so `takesEntryFacts` (`src/ranges.ts:355`) gives it entry facts joined from its call sites. That should prove at least as much as the open-world build, which gives an exported function none. It proves less.
+A `--link` build is closed-world (`src/modules/visibility.ts:141`): `hostVisible` answers no for an exported function, so `takesEntryFacts` (`src/analysis/ranges.ts:355`) gives it entry facts joined from its call sites. That should prove at least as much as the open-world build, which gives an exported function none. It proves less.
 
 - `build/nish tests/downstream-report/main.ts --emit-panics p.json --json -o out/` reports 0 open std sites; with `--link exe` it reports the 15 json sites `tests/downstream-report/known.json` pins as `"owner": "unowned"`. Their roots are `jsonHex4` (`std/json.ts:419`–`422`) and `jsonTokDigitsExceed` (`std/json-tokenizer.ts:295:72`).
 - A one-line `jsonField` program reports 0 sites without `--link` and 3 `std/bytes.ts` sites with it (`bytesUtf8End` 701–702, `skipJsonText` 587–589 via `skipJsonTextWalk` 756); `702:27` is proven in one mode and open in the other.
@@ -106,7 +106,7 @@ Fix the prover, not the std functions: every open-world proof already exists, so
 Reuses #2525.
 
 1. Reproduce with `jsonHex4` alone: a program calling `jsonField` once, built with and without `--link exe`, and `--emit-panics` on each. Bisect which input to `takesEntryFacts` or which entry join differs, and find the fact the closed-world walk lacks at `std/json.ts:419`.
-2. Fix it in `src/ranges.ts`, `src/visibility.ts` or `src/bounds.ts` so an entry fact only adds to what a body proves on its own. Treat the `std/bytes.ts` and `jsonTokDigitsExceed` sites as the same bug until shown otherwise; a second cause gets its own todo here.
+2. Fix it in `src/analysis/ranges.ts`, `src/modules/visibility.ts` or `src/analysis/bounds.ts` so an entry fact only adds to what a body proves on its own. Treat the `std/bytes.ts` and `jsonTokDigitsExceed` sites as the same bug until shown otherwise; a second cause gets its own todo here.
 3. Drop the 15 `unowned` entries from `tests/downstream-report/known.json`; the remaining entries are #2493's.
 4. A `src/` change: run `wasi` and `performance` (NL9007 ratchet), regenerate `tests/self/goldens/checked/`, rerun the cookbook check, and add `DECLARED` entries to `tests/nish-cmp.js` for any corpus program whose IR moves.
 
@@ -131,7 +131,7 @@ The stage closes #2513 when every row is recorded.
 
 ## Prove setU32LE's window under the same guard getU32LE passes
 
-From #2515. Under `if (b.length >= 4)`, `getU32LE(b, 0)` compiles with `--deny-panics` and `setU32LE(b, 0, v)` is refused with NL2457, though both guard the same four-byte window with `bytesWindow` ([`std/bytes.ts`](../../std/bytes.ts), `getU32LE` and `setU32LE`). The difference is in how [`src/bounds.ts`](../../src/bounds.ts) carries the caller's guard into the call for a `void` writer; find it and close it, without raising any `bench/instructions.json` row.
+From #2515. Under `if (b.length >= 4)`, `getU32LE(b, 0)` compiles with `--deny-panics` and `setU32LE(b, 0, v)` is refused with NL2457, though both guard the same four-byte window with `bytesWindow` ([`std/bytes.ts`](../../std/bytes.ts), `getU32LE` and `setU32LE`). The difference is in how [`src/analysis/bounds.ts`](../../src/analysis/bounds.ts) carries the caller's guard into the call for a `void` writer; find it and close it, without raising any `bench/instructions.json` row.
 
 - A `tests/link` positive: the guarded `setU32LE(b, 0, v)` builds with `--link exe --deny-panics`.
 - A `tests/link` negative: `setU32LE(b, 1, v)` under the same guard is still refused (offset 1 needs `b.length >= 5`).
@@ -143,7 +143,7 @@ Done when both cases pass and the workaround is gone.
 
 From the WP80 acceptance pass on #2204. Its C2 table left two modules with sites no open stage owns: [`std/threads.ts`](../../std/threads.ts) (index sites on atomic element methods, plus fault, overflow and panic sites) and [`std/net/serve.ts`](../../std/net/serve.ts) (slice and panic sites). Counts move with every merge, so recount first with `--emit-panics` on main and write the per-site table into this stage's issue.
 
-- **threads.ts:** the index sites on atomic element methods are a prover gap (#2204's "src: index proofs for atomic element methods"). Teach [`src/bounds.ts`](../../src/bounds.ts) to discharge them where it can; a gap it cannot close gets its own `src/bounds.ts` issue, like #2206, #2207 and #2208.
+- **threads.ts:** the index sites on atomic element methods are a prover gap (#2204's "src: index proofs for atomic element methods"). Teach [`src/analysis/bounds.ts`](../../src/analysis/bounds.ts) to discharge them where it can; a gap it cannot close gets its own `src/analysis/bounds.ts` issue, like #2206, #2207 and #2208.
 - **serve.ts:** prove the slice sites; an explicit panic becomes a compile error at the call (a contract) or a `Result`, by the order the owner set on 2026-11-29 (recorded on #2204).
 - Neither may raise a `bench/instructions.json` row (`CLAUDE.md` → "Removing a panic site raises no instruction count").
 

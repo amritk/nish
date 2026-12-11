@@ -1,7 +1,7 @@
 // A bounded accumulation: each of at most 256 passes adds at most 255, so
 // `sum` stays below 65281, and each of at most `n` passes adds one to `count`
-// — `n` is below 1001 because every caller passes 1000 (src/ranges.ts). Both
-// sums are plain `add nsw`, with no overflow check (src/bounds.ts, "Bounded
+// — `n` is below 1001 because every caller passes 1000 (src/analysis/ranges.ts). Both
+// sums are plain `add nsw`, with no overflow check (src/analysis/bounds.ts, "Bounded
 // accumulation").
 export const sumBytes = (buf: u8[]): i32 => {
   if (buf.length < 256) {

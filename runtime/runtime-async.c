@@ -4,7 +4,7 @@
  * docs/security/async.md).
  *
  * A translation unit of its own, paired with runtime.c in scripts/build.sh's
- * `halves` and src/run-cache.ts's `runtimeUnits()` like the others, and linked
+ * `halves` and src/cli/run-cache.ts's `runtimeUnits()` like the others, and linked
  * only into a program whose IR names `@nish_async_`: one with no `async`
  * function links none of it. The wasm profiles refuse `async` (NL2652), so
  * under wasm this file is empty.
@@ -15,7 +15,7 @@
  * task kind: a free list, refilled by chunks of nodes whose count doubles, so
  * a program's slab grows to the most tasks it ever had in flight and is then
  * reused; a node is never given back to `malloc`. The compiled driver
- * (`@nish.async.run`, emitted by src/emit-async.ts) resumes a node through a
+ * (`@nish.async.run`, emitted by src/emit/emit-async.ts) resumes a node through a
  * switch over the kinds, not a function pointer, so nothing here calls into
  * the program.
  *
@@ -116,7 +116,7 @@ typedef int nish_async_unused_in_wasm;
 
 #define NISH_COLD __attribute__((noreturn, cold, noinline))
 
-/* The bytes ahead of a frame in a node; src/emit-async.ts's NODE_HEADER. */
+/* The bytes ahead of a frame in a node; src/emit/emit-async.ts's NODE_HEADER. */
 #define NISH_ASYNC_HEADER 32
 
 typedef struct nish_task {

@@ -611,7 +611,7 @@ const DECLARED = []
  * cmp.withoutHardening(candidate) === reference`.
  *
  * 0.44.0 shipped the last of the loop-guarded additions (`emitAddGuards`,
- * src/emit-arrays.ts), which an entry here stated with
+ * src/emit/emit-arrays.ts), which an entry here stated with
  * `explains: (reference, candidate) => onlyAddsLoopGuards(reference, candidate)`:
  * a counted loop gains a pre-loop overflow flag and an unchecked add beside
  * each checked one. `onlyAddsLoopGuards` stays, held to fabricated pairs, for
