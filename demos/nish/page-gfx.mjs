@@ -2553,7 +2553,7 @@ const pixelRatio = () => {
  * device pixels would grow it again. A canvas with no box keeps the app's
  * sides.
  */
-const canvasDeviceSize = (canvas, width, height) => {
+export const canvasDeviceSize = (canvas, width, height) => {
   canvas.width = width;
   canvas.height = height;
   const box = canvas.getBoundingClientRect?.();
@@ -2580,7 +2580,7 @@ const canvasDeviceSize = (canvas, width, height) => {
  * devicePixelContentBoxSize where the browser gives one, else its CSS
  * content box times devicePixelRatio, rounded. [0, 0] for an empty box.
  */
-const observedDeviceSize = (entry, canvas) => {
+export const observedDeviceSize = (entry, canvas) => {
   const device = entry?.devicePixelContentBoxSize?.[0];
   if (device?.inlineSize > 0 && device?.blockSize > 0) {
     return [deviceSide(device.inlineSize), deviceSide(device.blockSize)];
