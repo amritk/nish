@@ -4215,6 +4215,53 @@
                 }
               }
             }
+          },
+          "/contributing": {
+            "type": "group",
+            "title": "Contributing",
+            "icon": "phosphor/regular/git-pull-request",
+            "children": {
+              "/": {
+                "type": "page",
+                "title": "How the repository works",
+                "filepath": "docs/contributing/index.md",
+                "head": {
+                  "title": "How the repository works · Nish",
+                  "meta": [{ "property": "og:title", "content": "How the repository works" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/contributing/" }]
+                }
+              },
+              "/compiler": {
+                "type": "page",
+                "title": "The compiler",
+                "filepath": "docs/contributing/compiler.md",
+                "head": {
+                  "title": "The compiler · Nish",
+                  "meta": [{ "property": "og:title", "content": "The compiler" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/contributing/compiler" }]
+                }
+              },
+              "/runtime": {
+                "type": "page",
+                "title": "The runtime",
+                "filepath": "docs/contributing/runtime.md",
+                "head": {
+                  "title": "The runtime · Nish",
+                  "meta": [{ "property": "og:title", "content": "The runtime" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/contributing/runtime" }]
+                }
+              },
+              "/tests": {
+                "type": "page",
+                "title": "Tests and CI",
+                "filepath": "docs/contributing/tests.md",
+                "head": {
+                  "title": "Tests and CI · Nish",
+                  "meta": [{ "property": "og:title", "content": "Tests and CI" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/contributing/tests" }]
+                }
+              }
+            }
           }
         }
       }

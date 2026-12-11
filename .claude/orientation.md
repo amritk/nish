@@ -155,6 +155,7 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | --- | --- |
 | I am working on `src/` | [`selfhost.md`](./selfhost.md) |
 | Where did stage0 go, and what replaced its oracles? | `docs/wp19-stage0-retirement.md` |
+| Which file holds X, and what is each directory for? | `docs/contributing/` — `index.md` (directories), `compiler.md` (every `src/` file), `runtime.md` (every `runtime/` file), `tests.md` (the suite, generated files, CI) |
 | How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" |
 | What does the language allow? | `docs/LANGUAGE.md` |
 | I am writing a *program*, not the compiler | `docs/AI.md` — the same rules in one pass, examples compiled by `npm test` |

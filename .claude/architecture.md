@@ -149,6 +149,11 @@ What an author meets:
 
 ## Repository layout
 
+The full map, file by file, is `docs/contributing/` (`index.md` for the
+directories, `compiler.md` for `src/`, `runtime.md` for `runtime/`,
+`tests.md` for the suite and CI); `node scripts/contributing-maps.mjs` fails
+when it misses a file. The sketch:
+
 ```
 src/                the compiler, in Nish, built by the last release (see selfhost.md)
   compile.ts         CLI: flags, output planning, exit codes
