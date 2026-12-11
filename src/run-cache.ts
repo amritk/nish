@@ -653,6 +653,16 @@ const profileLine = (
   }${arenaRange ? " --arena-range" : ""}\n`
 
 /**
+ * The line a cross link (`nish --link --target`, WP78 S1) adds to the runtime
+ * and SQLite keys: the triple the objects are compiled for and the sysroot
+ * whose headers they read. `clang --version` names only the host's target, so
+ * without it a cross build would be handed the host's objects. Empty for a
+ * native link, whose key is the bytes it was before cross linking existed.
+ */
+const crossLine = (triple: string, sysroot: string): string =>
+  triple.length > 0 ? `cross ${triple} --sysroot ${sysroot}\n` : ""
+
+/**
  * Everything a link's result depends on, as one text: a header line per
  * input to the recipe, then each module's name and IR. `name` is the file the
  * binary is kept in (`runBinaryName`), which is part of what a hit hands
@@ -710,7 +720,9 @@ export const runCacheKey = (
  * are fingerprinted; it reads no variable but `CC` for the runtime's units. A
  * `--cpu` level is on the profile line, as in `runCacheKey`: objects compiled
  * for x86-64-v3 are never handed to a baseline link, nor the other way round,
- * and `--debug-arena` is there likewise. The SQLite key below never names it:
+ * and `--debug-arena` is there likewise; a cross link's triple and sysroot
+ * are on a line of their own (`crossLine`). The SQLite key below never names
+ * the arena flag:
  * SQLite reads no arena, and its objects are compiled without the flag.
  */
 export const runtimeCacheKey = (
@@ -722,6 +734,8 @@ export const runtimeCacheKey = (
   threads: boolean,
   debugArena: boolean,
   arenaRange: boolean,
+  crossTriple: string,
+  crossSysroot: string,
   cc: string,
   ccVersion: string
 ): string => {
@@ -729,6 +743,7 @@ export const runtimeCacheKey = (
   key.add(`${CLI} ${VERSION}\n`)
   key.add("runtime-objects\n")
   key.add(profileLine(profile, cpu, debugInfo, threads, debugArena, arenaRange))
+  key.add(crossLine(crossTriple, crossSysroot))
   key.add(`cc ${cc}\n`)
   key.add(`cc-version ${ccVersion.length}\n`)
   key.add(ccVersion)
@@ -753,6 +768,8 @@ export const sqliteCacheKey = (
   cpu: string,
   debugInfo: boolean,
   threads: boolean,
+  crossTriple: string,
+  crossSysroot: string,
   cc: string,
   ccVersion: string,
   sqlite: string
@@ -761,6 +778,7 @@ export const sqliteCacheKey = (
   key.add(`${CLI} ${VERSION}\n`)
   key.add("sqlite-objects\n")
   key.add(profileLine(profile, cpu, debugInfo, threads, false, false))
+  key.add(crossLine(crossTriple, crossSysroot))
   key.add(`cc ${cc}\n`)
   key.add(`cc-version ${ccVersion.length}\n`)
   key.add(ccVersion)
