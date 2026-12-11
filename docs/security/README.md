@@ -32,7 +32,7 @@ the record that found it. The notes below the table name each such finding.
 | SHA-2, HMAC, HKDF, ct, base64url | [crypto-k1.md](crypto-k1.md) | `std/crypto/sha256.ts`, `sha512.ts`, `hmac.ts`, `hkdf.ts`, `ct.ts`, `base64url.ts` | 0 / 3 / 0 / 7 ¹ | 0 / 0 / 0 / 2 |
 | DER, PEM, X.509 | [crypto-x509.md](crypto-x509.md) | `std/crypto/x509.ts` | 0 / 0 / 1 / 12 | 0 / 0 / 0 / 2 |
 | Constant-time checks | [ct-verification.md](ct-verification.md) | `tests/ct-asm.js`, `tests/ct-asm-runtime.js`, `tests/ct-timing.js`, the `ct_asm_*` fixtures, the harness in `tests/run.js` | 0 / 0 / 0 / 18 ² | 0 / 0 / 0 / 1 |
-| Codegen | [codegen.md](codegen.md) | `src/bounds.ts`, `src/attributes.ts`, `src/escape.ts`, `src/parallel.ts`, `src/emit-arrays.ts` | 0 / 6 / 3 / 4 ³ | 0 / 1 / 0 / 0 |
+| Codegen | [codegen.md](codegen.md) | `src/bounds.ts`, `src/attributes.ts`, `src/escape.ts`, `src/parallel.ts`, `src/emit-arrays.ts` | 0 / 7 / 3 / 4 ³ | 0 / 1 / 0 / 0 |
 | C runtime | [runtime.md](runtime.md) | `runtime/*.c`, `runtime/nish.h`; RT-14 to RT-16, RT-18 and RT-51 to RT-53 anchor in `src/` (`emit-strings.ts`, `escape.ts`, `emit.ts`, `declarations.ts`, `builtins.ts`, `expressions.ts`, `attributes.ts`, `parallel.ts`, `structs.ts`, `emit-classes.ts`, `annotations.ts`, `interop-abi.ts`, `interop-header.ts`) | 0 / 3 / 25 / 22 ⁴ | 0 / 0 / 0 / 2 |
 | CLI and `nish run` | [cli.md](cli.md) | `src/compile.ts`, `src/run-cache.ts`, `src/compilation.ts` (module resolution), `std/cli.ts` (the terminal and colour probe) | 0 / 1 / 2 / 7 ⁵ | 0 / 0 / 0 / 0 |
 | TLS 1.3 server and client handshakes, records and TCP carrier | [tls.md](tls.md) | `std/net/tls.ts`, `std/net/tls/codec.ts`, `std/net/tls/schedule.ts`, `std/net/tls/record.ts`, `std/net/tls/record-server.ts`, `std/net/tls/client.ts`, `std/net/tls/record-client.ts`, `std/net/tls/verify.ts`, `std/net/tls-tcp.ts` | 0 / 0 / 1 / 6 ⁹ | 0 / 0 / 0 / 2 |
@@ -58,7 +58,7 @@ the record that found it. The notes below the table name each such finding.
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/kernels.ts` and `src/emit-arrays.ts`; the N-API array argument in `src/interop-napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
-| `--sandbox` | [sandbox.md](sandbox.md) | `runtime/runtime-sandbox.c`; the wrapper and the scope constants in `src/emit.ts`; the flag, its refusals and the directory scopes in `src/compile.ts`, `src/options.ts`; the `ffi` widening in `src/compilation.ts`; the spawn handed to the sandbox in `runtime/runtime-os.c` | 0 / 1 / 0 / 0 | 0 / 0 / 0 / 0 |
+| `--sandbox` | [sandbox.md](sandbox.md) | `runtime/runtime-sandbox.c`; the wrapper and the scope constants in `src/emit.ts`; the flag, its refusals and the directory scopes in `src/compile.ts`, `src/options.ts`; the `ffi` widening in `src/compilation.ts`; the spawn handed to the sandbox in `runtime/runtime-os.c` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 0 |
 | io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 11 / 20 | 0 / 0 / 0 / 6 ³⁸ |
 | Shared memory between processes | [shm.md](shm.md) | `runtime/runtime-shm.c`, `std/sync/shm.ts`, `std/sync/ring.ts`, `src/shm-window.ts`, `src/emit-shm-window.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 1 |
 | SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 3 |
@@ -75,7 +75,7 @@ the record that found it. The notes below the table name each such finding.
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
 | Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 1 |
-| One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 6 / 2 | 0 / 0 / 0 / 4 |
+| One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 6 / 2 | 0 / 0 / 0 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
 | The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop-wasm.ts`; `emitHostWindow` and `emitHostString` in `src/emit-strings.ts`, `hostWindowProven` in `src/attributes.ts`, `src/module-storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) in `runtime/runtime-wasm.c` and its descriptors in `src/emit-root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 1 |
 | Async executor | [async.md](async.md) | `runtime/runtime-async.c`; the emitted driver and `awaitAll`'s lanes (`src/emit-async.ts`); what a spawned task may share (`src/async-check.ts`, `src/region-rules.ts`); `nish_region_adopt` in `runtime/runtime-region.c` and the carved chunk it leaves in `runtime/runtime.c` | 0 / 1 / 9 / 2 | 0 / 0 / 0 / 4 |
@@ -83,11 +83,12 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import` | [c-import.md](c-import.md) | `src/c-import.ts`, `src/c-import-model.ts`, `src/c-import-json.ts`; the NL3062 data-model refusal in `src/compilation.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 1 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/proto-lex.ts`, `src/proto-parse.ts`, `src/proto-emit.ts`, `src/proto-cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 19 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 21 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 1 ³⁷ |
-| SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ³⁹ |
-| **Total** ⁸ | | | **3 / 20 / 117 / 256** | **0 / 1 / 2 / 82** |
+| SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 3 ³⁹ |
+| ML-KEM-768 | [crypto-mlkem.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mlkem.md) | `std/crypto/mlkem.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ⁴⁰ |
+| **Total** ⁸ | | | **3 / 21 / 118 / 259** | **0 / 1 / 2 / 85** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -564,6 +565,10 @@ the record that found it. The notes below the table name each such finding.
     a trap no panic raised on a worker, and a pool that runs out of memory
     for a worker's block, and GFX-23 (Low, open), a worker's stack with no
     guard page, whose canary misses a write that skips it: open +2 Low.
+    WP101 S1 (native-size rendering) recorded GFX-24 (Low, open), the
+    native window's first size and mouse density, which no check reaches at
+    a density other than 1, and GFX-25 (Low, open), the divisor's rounding
+    that only a passes game at an odd side reaches: open +2 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to
@@ -600,15 +605,27 @@ the record that found it. The notes below the table name each such finding.
     UR_SLEEP_MAX_MS, only unwatched): fixed +1 Low. NURING-66 (Low), a
     `pollWaitBatch` loop that hears an ordinary descriptor or a signal up to
     twice `maxWaitMs` after it came, is open, its bound pinned: open +1 Low.
-    NURING-67 (Low), the 64-event cap on one batch, is decided and moves no
+    NURING-67 (Low), the 256-event cap on one batch, is decided and moves no
     count. NURING-68 (Low), `pollWaitBatch`'s Darwin branch, never run in CI,
     is decided, untested, and moves no count.
-39. SHA3-3 (Low), the sponge left unwiped, a gate on passing it a secret;
-    SHA3-6 (Low), a one-shot's output allocated at the caller's length; and
-    SHA3-4 and SHA3-5 (Low), the f64 absorb path for an array over 2^31 − 1
-    bytes and `reset`'s block wipe, which no test reaches, are open. SHA3-1
-    and SHA3-2 are properties and are not counted. The Total moves by this
-    row: open +4 Low.
+39. SHA3-6 (Low), a one-shot's output allocated at the caller's length, and
+    SHA3-4 (Low), the f64 absorb path for an array over 2^31 − 1 bytes, which
+    no test reaches, are open, and so is SHA3-7 (Low), the sponge functions
+    outside the permutation and the absorb step, which carry ML-KEM's
+    secrets and are held constant time by reading alone. SHA3-3 (Low), the sponge left unwiped, and
+    SHA3-5 (Low), `reset`'s untested block wipe, were fixed by PQ S3, whose
+    volatile wipe an `-O2` check pins. SHA3-1 and SHA3-2 are properties and
+    are not counted. The Total moves by this row: open +4 Low when the record
+    landed, then fixed +2 Low and open −2 Low with PQ S3, and open +1 Low
+    with SHA3-7.
+40. MLKEM-4 (Low), the NTT, its inverse, the multiply-accumulate, the CBD
+    sampler and the module's loops held constant time by reading rather than
+    by a ct_asm copy, and MLKEM-5 (Low), the memory each call keeps because
+    no arena scope may release around it (NL2424), are open, and so are
+    MLKEM-6 (Low), the data-dependent branches read in the encapsulation,
+    decapsulation and SampleNTT loops with no check pinning them, and MLKEM-7
+    (Low), which arrays each wipe reaches, read from the code. MLKEM-1, -2
+    and -3 are properties and are not counted. The Total moves open +4 Low.
 
 ## Fuzzed
 

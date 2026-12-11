@@ -172,6 +172,8 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
 int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap);
+void nish_uring_drain_efd(struct nish_uring_set *s);
 int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
                                int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
@@ -360,7 +362,7 @@ enum { UR_ACCEPT = 1, UR_RECV = 2, UR_SEND = 3, UR_CLOSE = 4, UR_CANCEL = 5, UR_
 #define GEN_MASK 0xffffffu
 
 #define BGID 1
-#define ACCEPT_DEPTH 32
+#define ACCEPT_DEPTH 256
 /* The back-off after an accept that found memory short: 10 ms, doubling to
  * 640 ms while accepts keep failing. Connections wait in the listener's
  * backlog meanwhile, as they do at a full set. */
@@ -392,8 +394,8 @@ struct ur_send {
  * 256 KiB is 32 of them. Bytes that outgrow it go on in further buffers
  * chained behind it on the slot's queue, each its own SEND: a 64 KiB body
  * behind a head is nine (NURING-51). A ring keeps free at most one buffer
- * for each of its live connections, never fewer than UR_SENDPOOL_MIN (512 KiB)
- * nor more than UR_SENDPOOL_MAX (4 MiB), and frees what comes back past that
+ * for each of its live connections, never fewer than UR_SENDPOOL_MIN (256 KiB)
+ * nor more than UR_SENDPOOL_MAX (1 MiB), and frees what comes back past that
  * and what a close leaves past it (NURING-41). Keyed to the live count, a
  * ring whose every connection has one response in flight takes each record
  * from the list and gives it back there: with a fixed 32, 64 connections
@@ -401,7 +403,7 @@ struct ur_send {
 #define UR_CHUNK 8192
 #define UR_CHUNK_DATA ((uint32_t)(UR_CHUNK - sizeof(struct ur_send)))
 #define UR_SENDPOOL_MIN 32
-#define UR_SENDPOOL_MAX 512
+#define UR_SENDPOOL_MAX 128
 
 struct ur_slot {
   uint32_t st;           /* its state bits and generation */
@@ -1107,8 +1109,8 @@ static int64_t ur_now_ms(void) {
   return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-/* Keep min(ACCEPT_DEPTH on each listener, free slots) accepts in flight on
- * the accepting ring (behaviours 2 and 3); a ring the job left with several
+/* Keep min(ACCEPT_DEPTH, or 32 on each listener when more, free slots)
+ * accepts in flight on the accepting ring (behaviours 2 and 3); a ring the job left with several
  * listeners may keep some of its own until they complete. A full acceptor with nothing in flight
  * hands the job to the next ring with a free slot, making one when none has
  * and the set may grow; with `rings_max` reached and every ring full,
@@ -1146,10 +1148,11 @@ static void ur_top_up(struct nish_uring_set *s) {
     if (s->acceptor >= s->nused) s->nused = s->acceptor + 1;
     r = s->rings[s->acceptor];
   }
-  /* ACCEPT_DEPTH on each listener, each new accept on the one with the
-   * fewest in flight, tagged with its index so its completion is counted
-   * back to it. */
-  long depth = (long)ACCEPT_DEPTH * (long)s->nlisteners;
+  /* Up to ACCEPT_DEPTH accepts in flight across the set's listeners (at least
+   * 32 per listener when spread), each new accept on the one with the fewest
+   * in flight, tagged with its index so its completion is counted back to it. */
+  long depth = (long)ACCEPT_DEPTH;
+  if (depth < (long)32 * (long)s->nlisteners) depth = (long)32 * (long)s->nlisteners;
   while (r->accepting < depth && r->live + r->accepting < (long)s->slots) {
     uint32_t li = 0;
     for (uint32_t i = 1; i < s->nlisteners; i++)
@@ -1781,6 +1784,42 @@ static void ur_submit_queued(struct nish_uring_set *s) {
   }
 }
 
+/* One pass of a wait that never sleeps and never reads `nish_uring_fd`:
+ * services every ring that has work (`ur_has_work`) and writes at most `cap`
+ * events, at most 256, answering the count or -EINVAL. It costs no syscall
+ * when no ring has work, but it leaves the rings' eventfd counts unread, so a
+ * caller that then sleeps on `nish_uring_fd` calls `nish_uring_drain_efd`
+ * first, or that sleep ends at once (NURING-54). */
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap) {
+  if (cap <= 0) return -EINVAL;
+  if (cap > EVENTS_MAX) cap = EVENTS_MAX;
+  ur_catch_up(s);
+  int n = 0;
+  for (int ri = 0; ri < s->nused && n < cap; ri++)
+    if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
+  ur_submit_queued(s);
+  s->events_seen += (uint64_t)n;
+  return n;
+}
+
+/* Read every ring's eventfd count that `nish_uring_fd` reports readable, so
+ * a caller about to sleep on it after `nish_uring_poll` is woken only by a
+ * signal that comes after the read. A signal that comes between the read and
+ * the sleep is still readable then. One that the read took was raised with
+ * its ring's IORING_SQ_TASKRUN, which the kernel sets before it signals, so a
+ * caller that asks `nish_uring_sleep_ms` again after the read gets 0, or what
+ * is left of NURING-65's bound while that flag is held stale. */
+void nish_uring_drain_efd(struct nish_uring_set *s) {
+  struct epoll_event ready[64];
+  int k = epoll_wait(s->ep, ready, 64, 0);
+  for (int i = 0; i < k; i++) {
+    uint32_t ri = ready[i].data.u32;
+    if (ri >= (uint32_t)s->nrings) continue;
+    uint64_t v;
+    (void)!read(s->rings[ri]->efd, &v, sizeof v);
+  }
+}
+
 /* Wait for events and write at most `cap` of them, at most 256. Answers the
  * count or a negative errno. A DATA event's bytes are the set's buffer until
  * the next wait. A `timeout_ms` of -1 waits until there are events (or answers
@@ -1792,13 +1831,8 @@ static void ur_submit_queued(struct nish_uring_set *s) {
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap) {
   if (cap <= 0) return -EINVAL;
   if (cap > EVENTS_MAX) cap = EVENTS_MAX;
-again:
-  ur_catch_up(s);
-  int n = 0;
-  for (int ri = 0; ri < s->nused && n < cap; ri++)
-    if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
-  ur_submit_queued(s);
-  s->events_seen += (uint64_t)n;
+again:;
+  int n = nish_uring_poll(s, ev, cap);
   if (n > 0) return n;
   /* No eventfd is trusted to end the sleep (NURING-8): the bound does, and the
    * flagged rings are serviced below whether an eventfd was read or not. */
@@ -2388,6 +2422,13 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token) {
   (void)s;
   (void)token;
 }
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap) {
+  (void)s;
+  (void)ev;
+  (void)cap;
+  return -38;
+}
+void nish_uring_drain_efd(struct nish_uring_set *s) { (void)s; }
 void nish_uring_destroy(struct nish_uring_set *s) { (void)s; }
 #endif
 #endif

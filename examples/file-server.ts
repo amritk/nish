@@ -157,7 +157,7 @@ const serve = (served: Served, listener: i32): i32 => {
     // No timeout and no idle close: a client that stops reading keeps its
     // slot, one of 64, until it goes away. A real server would time it out.
     const n: i32 = pollWait(loop, ready, -1)
-    // `pollWait` fills at most 64 pairs, all inside `ready`; the tests on `k`
+    // `pollWait` fills at most `ready.length / 2` pairs; the tests on `k`
     // and `word` say so, and never cut the loop short.
     for (let k: i32 = 0; k < n && k < 64; k++) {
       const word: i32 = 2 * k

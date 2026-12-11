@@ -17,9 +17,13 @@
 //      `Content-Encoding`, `Vary: Accept-Encoding`, a per-variant ETag, and a
 //      range counted in the coded bytes.
 //   4. The cache follows the disk: a file rewritten is served new, with a new
-//      ETag, and a file removed is not found.
-//   5. HTTP/2 over TLS, h2c, HTTP/3 and the handler: a type, a range, a 304
-//      and a refused traversal on each.
+//      ETag, also when the new bytes are the old size, and a file removed is
+//      not found.
+//   5. HTTP/2 over TLS, h2c, HTTP/3 and the handler: a type, a range, a 304,
+//      a traversal answered not found with `refused` set, and a file past
+//      the cache streamed whole on each; on HTTP/3, every type of item 1.
+//   6. Symbolic links, committed in `links/`: one to a file beside it is
+//      followed, one out of the root is not found with `refused` set.
 import { Secret, secret, wipe } from "nish:secret"
 import { mkdirSync, unlinkSync, writeFileBytesSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
@@ -44,10 +48,13 @@ const WOULD_BLOCK: i32 = -11
 /** The size of `big.bin`: more than the cache keeps and more than one read. */
 const BIG: i32 = 100000
 
-/** The bytes of `big.bin`: `a` to `z` over and over. */
-const bigBytes = (): u8[] => {
-  const out: u8[] = new Array<u8>(BIG)
-  for (let k: i32 = 0; k < BIG; k++) {
+/** The size of `mid.bin`: more than the cache keeps, less than an HTTP/2 stream's first window. */
+const MID: i32 = 30000
+
+/** `size` bytes: `a` to `z` over and over. */
+const bigBytes = (size: i32): u8[] => {
+  const out: u8[] = new Array<u8>(size)
+  for (let k: i32 = 0; k < size; k++) {
     out[k] = toU8(97 + (k % 26))
   }
   return out
@@ -81,7 +88,8 @@ const writeFixtures = (): boolean => {
     put(`${WWW}/sub/index.html`, "<p>sub</p>\n") &&
     put(`${WWW}/.secret`, "hidden\n") &&
     put(`${WWW}/../outside.txt`, "outside\n") &&
-    writeFileBytesSync(`${WWW}/big.bin`, bigBytes()) >= 0
+    writeFileBytesSync(`${WWW}/big.bin`, bigBytes(BIG)) >= 0 &&
+    writeFileBytesSync(`${WWW}/mid.bin`, bigBytes(MID)) >= 0
   )
 }
 
@@ -176,19 +184,28 @@ const expect = (t: Suite, name: string, response: string, status: string, body: 
   t.eqStr(name, got, want)
 }
 
+/** A file of each extension the stage names. */
+const typeNames = (): string[] => ["site.css", "app.js", "page.html", "font.woff2", "logo.svg", "img.webp", "data.json"]
+
+/** The Content-Type of each of `typeNames`. */
+const typeValues = (): string[] => [
+  "text/css; charset=utf-8",
+  "text/javascript; charset=utf-8",
+  "text/html; charset=utf-8",
+  "font/woff2",
+  "image/svg+xml",
+  "image/webp",
+  "application/json",
+]
+
+/** The bytes `writeFixtures` gives each of `typeNames`. */
+const typeBodies = (): string[] => ["body{color:red}\n", "console.log(1)\n", "<p>page</p>\n", "wOF2xxxx", "<svg/>\n", "RIFFxxxxWEBP", `{"v":1}\n`]
+
 /** A content type for each extension the stage names. */
 const typeChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   const port: i32 = rig.h2.h1Port
-  const names: string[] = ["site.css", "app.js", "page.html", "font.woff2", "logo.svg", "img.webp", "data.json"]
-  const types: string[] = [
-    "text/css; charset=utf-8",
-    "text/javascript; charset=utf-8",
-    "text/html; charset=utf-8",
-    "font/woff2",
-    "image/svg+xml",
-    "image/webp",
-    "application/json",
-  ]
+  const names: string[] = typeNames()
+  const types: string[] = typeValues()
   for (let k: i32 = 0; k < toI32(names.length); k++) {
     const r: string = h1(rig, key, port, "GET", `/static/${names[k]}`, "")
     t.eqStr(`.${names[k].substring(names[k].indexOf(".") + 1, toI32(names[k].length))}: 200 as ${types[k]}`, `${statusOf(r)} ${fieldOf(r, "content-type")}`, `200 ${types[k]}`)
@@ -339,9 +356,20 @@ const changedChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   expect(t, "changed file: rewritten, the new bytes are served", second, "200", `{"v":22}\n`, ["content-length", "9"])
   t.ok("changed file: with a new ETag", fieldOf(second, "etag") !== fieldOf(first, "etag") && fieldOf(second, "etag").startsWith(`"9-`))
   expect(t, "changed file: the old ETag no longer matches", h1(rig, key, port, "GET", "/static/data.json", `If-None-Match: ${fieldOf(first, "etag")}\r\n`), "200", `{"v":22}\n`, [])
+  // The same size again: only the modification time tells the cache the bytes moved.
+  pause(20)
+  if (writeFileSync(`${WWW}/data.json`, `{"v":33}\n`).isErr()) {
+    t.ok("data.json is rewritten at the same size", false)
+    return
+  }
+  const third: string = h1(rig, key, port, "GET", "/static/data.json", "")
+  expect(t, "changed file: rewritten at the same size, the new bytes are served", third, "200", `{"v":33}\n`, ["content-length", "9"])
+  t.ok("changed file: at the same size, with a new ETag", fieldOf(third, "etag") !== fieldOf(second, "etag") && fieldOf(third, "etag").startsWith(`"9-`))
   unlinkSync(`${WWW}/data.json`)
   const gone: string = h1(rig, key, port, "GET", "/static/data.json", "")
   t.ok("changed file: removed, it is not found", statusOf(gone) === "404" && !rig.files.refused)
+  // Put back, so the carriers after this ask for every type.
+  t.ok("data.json is written again", put(`${WWW}/data.json`, `{"v":1}\n`))
 }
 
 // ---- HTTP/2, HTTP/3 and the handler ------------------------------------------------
@@ -373,20 +401,64 @@ const h2Answers = (t: Suite, name: string, frames: string): void => {
   t.ok(`${name}: a traversal, 404`, frames.indexOf("HEADERS 7 :status=404 ") >= 0 && frames.indexOf("outside") < 0)
 }
 
+/** The DATA bytes a frame log shows on `stream`, and ` end` when one of its frames ended it. */
+const dataOn = (frames: string, stream: i32): string => {
+  const prefix: string = `DATA ${stream} `
+  let total: i32 = 0
+  let ended: string = ""
+  let rest: string = frames
+  while (toI32(rest.length) > 0) {
+    const cut: i32 = rest.indexOf("; ")
+    const part: string = cut < 0 ? rest : rest.substring(0, cut)
+    rest = cut < 0 ? "" : rest.substring(cut + 2, toI32(rest.length))
+    if (part.startsWith(prefix)) {
+      let at: i32 = toI32(prefix.length)
+      let n: i32 = 0
+      while (at < toI32(part.length) && toI32(part.charCodeAt(at)) >= 48 && toI32(part.charCodeAt(at)) <= 57) {
+        n = n * 10 + toI32(part.charCodeAt(at)) - 48
+        at++
+      }
+      total += n
+      if (part.endsWith(" end")) {
+        ended = " end"
+      }
+    }
+  }
+  return `${total}${ended}`
+}
+
 const h2Checks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): void => {
   const h2 = new H2TlsClient(rig)
   t.ok("HTTP/2 over TLS: the handshake, h2", h2.handshake(rig.h2.port, key) && h2.verified)
+  const refused: i32 = rig.refused
   fourRequests(h2.wire, etag)
   h2.flush(key, null, null)
   h2Answers(t, "HTTP/2 over TLS", h2.awaitFrames(n32(13), key, null, null))
+  t.eqI32("HTTP/2 over TLS: the traversal is refused, not only missing", rig.refused - refused, 1)
+  h2.wire.headers(n32(9), getOf("/static/mid.bin"), H2_FLAG_END_STREAM)
+  h2.flush(key, null, null)
+  let frames: string = ""
+  for (let k: i32 = 0; k < 20 && !dataOn(frames, 9).endsWith(" end"); k++) {
+    frames = `${frames}; ${h2.awaitFrames(n32(1), key, null, null)}`
+  }
+  t.eqStr("HTTP/2 over TLS: a file past the cache streams whole", `${frames.indexOf("HEADERS 9 :status=200 ") >= 0} ${frames.indexOf(`content-length=${MID}`) >= 0} ${dataOn(frames, 9)}`, `true true ${MID} end`)
 }
 
 const h2cChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): void => {
   const c = new H2cClient(rig)
   t.ok("h2c: a connection", c.connect(rig.h2.h2cPort))
+  const refused: i32 = rig.refused
   fourRequests(c.wire, etag)
   c.flush(key)
   h2Answers(t, "h2c", c.awaitFrames(n32(13), key))
+  t.eqI32("h2c: the traversal is refused, not only missing", rig.refused - refused, 1)
+  c.wire.headers(n32(9), getOf("/static/mid.bin"), H2_FLAG_END_STREAM)
+  c.flush(key)
+  let frames: string = ""
+  for (let k: i32 = 0; k < 20 && !dataOn(frames, 9).endsWith(" end"); k++) {
+    frames = `${frames}; ${c.awaitFrames(n32(1), key)}`
+  }
+  t.eqStr("h2c: a file past the cache streams whole", `${frames.indexOf("HEADERS 9 :status=200 ") >= 0} ${frames.indexOf(`content-length=${MID}`) >= 0} ${dataOn(frames, 9)}`, `true true ${MID} end`)
 }
 
 /** The HEADERS frame of an HTTP/3 GET of `path` with `names`/`values`. */
@@ -419,15 +491,38 @@ const h3Checks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): vo
   h3.turnUntil(key, n64(8), false)
   const same = h3Answer(h3.stream(n64(8)))
   t.eqStr("HTTP/3: If-None-Match, 304 with no body", `${same.status} ${same.body}`, "304 ")
+  const refused: i32 = rig.refused
   h3.send(n64(12), h3Get("/static/%2e%2e/outside.txt", none, none), true)
   h3.turnUntil(key, n64(12), false)
   const out = h3Answer(h3.stream(n64(12)))
   t.ok("HTTP/3: a traversal, 404", out.status === "404" && out.body.indexOf("outside") < 0)
+  t.eqI32("HTTP/3: the traversal is refused, not only missing", rig.refused - refused, 1)
   const br = h3Get("/static/app.js", ["accept-encoding"], ["br"])
   h3.send(n64(16), br, true)
   h3.turnUntil(key, n64(16), false)
   const coded = h3Answer(h3.stream(n64(16)))
   t.eqStr("HTTP/3: app.js.br as br", `${coded.status} ${coded.body} ${coded.fields.indexOf("content-encoding=br") >= 0}`, "200 BR-js true")
+  // Every other type, on streams 20 to 40.
+  const names: string[] = typeNames()
+  const types: string[] = typeValues()
+  const bodies: string[] = typeBodies()
+  for (let k: i32 = 1; k < toI32(names.length); k++) {
+    const id: i64 = toI64(16 + 4 * k)
+    h3.send(n64(id), h3Get(`/static/${names[k]}`, none, none), true)
+    h3.turnUntil(key, n64(id), false)
+    const x = h3Answer(h3.stream(n64(id)))
+    t.eqStr(`HTTP/3: a GET of ${names[k]}, 200 as ${types[k]} with its body`, `${x.status} ${x.body} ${x.fields.indexOf(`content-type=${types[k]}`) >= 0}`, `200 ${bodies[k]} true`)
+  }
+  // The client acknowledges only when it sends, so an empty packet after
+  // each turn carries the ACK that opens the server's congestion window.
+  h3.send(n64(44), h3Get("/static/big.bin", none, none), true)
+  const ackOnly: u8[] = []
+  for (let k: i32 = 0; k < 200 && !h3.stream(n64(44)).fin && h3.stream(n64(44)).reset < 0; k++) {
+    h3.turnUntil(key, n64(-1), false)
+    h3.packet(ackOnly)
+  }
+  const big = h3Answer(h3.stream(n64(44)))
+  t.eqStr("HTTP/3: a file past the cache streams whole", `${big.status} ${big.body.length} ${big.body.startsWith("abcdefghijklmnopqrstuvwxyzabc")} ${big.body.endsWith("wxyzabcd")}`, `200 ${BIG} true true`)
 }
 
 /** The same requests through `serveHandler`, on the handler's own listener. */
@@ -454,6 +549,19 @@ const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string
   const missing: string = h1(rig, key, port, "GET", "/static/nothing-here.txt", "")
   t.eqStr("tryServeHandler: a file that is not there, Ok(STATIC_NOT_FOUND) and refused", `${statusOf(missing)} ${rig.last === STATIC_NOT_FOUND} [${rig.again}]`, "404 true []")
   rig.tryMode = false
+}
+
+/** The directory of committed symbolic links: one to a file beside it, one out to `expected.code`. */
+const LINKS: string = "tests/link/net_static/links"
+
+/** A symbolic link within the root is followed; one that leads out is refused. */
+const linkChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, limits: StaticLimits): void => {
+  rig.files = new StaticFiles(LINKS, limits)
+  const port: i32 = rig.h2.h1Port
+  const inside: string = h1(rig, key, port, "GET", "/static/inside.txt", "")
+  t.ok("a symbolic link to a file beside it is followed, 200", statusOf(inside) === "200" && inside.endsWith("plain\n") && !rig.files.refused)
+  const out: string = h1(rig, key, port, "GET", "/static/escape.txt", "")
+  t.ok("a symbolic link out of the root is 404 and refused", statusOf(out) === "404" && rig.files.refused)
 }
 
 /** Limits out of range leave the root empty, so nothing is served, rather than panicking. */
@@ -500,6 +608,7 @@ export const main = (): i32 => {
   h2cChecks(t, rig, key, etag)
   h3Checks(t, rig, key, etag)
   handlerChecks(t, rig, key, etag)
+  linkChecks(t, rig, key, limits)
   limitChecks(t)
   wipe(key)
   return t.done()

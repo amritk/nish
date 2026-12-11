@@ -2182,6 +2182,69 @@ const gfxFrameBenches = () =>
     why: "the bench imports nish/gfx, which the reference's standard library does not have, so the reference refuses it; a default run hides this behind the sidecar build both compilers refuse",
   }))
 
+/** The changelog words of WP101 S1, nish/gfx's native-size rendering. */
+const GFX_NATIVE_SIZE = "native-size rendering"
+/**
+ * Each corpus program WP101 S1 moves, from a `--no-sidecars` run against the
+ * same compiler over `main`'s `std/`: a default run reports them as refused by
+ * both for their sidecars.
+ */
+const gfxNativeSize = () => [
+  ...[
+    "bench/gfx-idle/main.ts",
+    "bench/gfx-shrine/main.ts",
+    "bench/gfx-sprites/main.ts",
+    "examples/game-starter/native.ts",
+    "examples/gfx/demos/diorama-run.ts",
+    "examples/gfx/demos/diorama.ts",
+    "examples/gfx/demos/harness.ts",
+    "examples/gfx/demos/hud.ts",
+    "examples/gfx/demos/particles-run.ts",
+    "examples/gfx/demos/particles.ts",
+    "examples/gfx/demos/prism.ts",
+    "examples/gfx/demos/raymarch.ts",
+    "examples/gfx/demos/shrine-run.ts",
+    "examples/gfx/demos/shrine.ts",
+    "examples/gfx/demos/sprites.ts",
+    "examples/gfx/demos/swarm-run.ts",
+    "examples/gfx/demos/swarm.ts",
+    "examples/gfx/demos/terrain-run.ts",
+    "examples/gfx/demos/terrain.ts",
+    "examples/gfx/demos/web/diorama.ts",
+    "examples/gfx/demos/web/particles.ts",
+    "examples/gfx/demos/web/raymarch.ts",
+    "examples/gfx/demos/web/shrine.ts",
+    "examples/gfx/demos/web/sprites.ts",
+    "examples/gfx/demos/web/swarm.ts",
+    "examples/gfx/demos/web/terrain.ts",
+    "examples/gfx/sprites.ts",
+    "tests/gfx/harness-stats.ts",
+    "tests/gfx/passes-caps.ts",
+    "tests/gfx/passes-compute.ts",
+    "tests/gfx/passes-full.ts",
+    "tests/gfx/passes-scale.ts",
+    "tests/gfx/passes-trail.ts",
+    "tests/gfx/passes.ts",
+    "tests/gfx/raymarch-page.ts",
+    "tests/gfx/scale-offscreen.ts",
+    "tests/gfx/scale-window.ts",
+    "tests/gfx/sprites-offscreen.ts",
+  ].flatMap((program) =>
+    ["gfx.ll", "scale.ll"].map((file) => ({
+      program,
+      file,
+      changelog: GFX_NATIVE_SIZE,
+      why: "nish/gfx renders at the window's device-pixel size and std/gfx/scale.ts gains the render divisor it reads from GFX_APP, so gfx.ll and scale.ll change",
+    }))
+  ),
+  ...["clock.ll", "std_gfx_scale.ll"].map((file) => ({
+    program: "tests/gfx/scale.ts",
+    file,
+    changelog: GFX_NATIVE_SIZE,
+    why: "std/gfx/scale.ts gains the render divisor, which it keeps in nish/gfx/clock's GFX_APP, so the scale module changes and the program reaches the clock module it did not",
+  })),
+]
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -12560,6 +12623,8 @@ const openDatabaseVfs = (why, filesByProgram) =>
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
 const HTTP1_TICK = "Http1Server.tick"
+/** The changelog words of WP39 G7 (#2703): nish/net/http-server gives a slot its HTTP/2 stream table only once its first bytes are the preface. The change's commit subject carries these words verbatim. */
+const LAZY_H2_TABLES = "HTTP/2 stream state given to a slot only once its first bytes are the preface"
 /** The changelog words of WP80 S6: std/threads.ts gains checked atomic array twins, std/json-typed.ts and std/net/websocket.ts prove their windows, and the histogram-atomic example drops `--allow-panics`. The change's commit subject carries these words verbatim, which is how the changelog check finds them. */
 const WP80_EXAMPLES_FREED = "histogram-atomic example without --allow-panics"
 /** The changelog words of #2457: `Http3Connection.readHeader` answers H3_INVALID for a header block outside its window, so the method writes its connection. The change's commit subject carries these words verbatim. */
@@ -14366,6 +14431,8 @@ const wideU64Diagnostics = () => [
 
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
+/** The await bounds fix's release-note words: the squash subject carries them verbatim. */
+const AWAIT_FORGETS = "forget array lengths at an await"
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
@@ -14419,6 +14486,31 @@ const DECLARED = [
       why: "the program imports nish/crypto/sha3, which is new in this release, so the seed's standard library has no such module and refuses it",
     })
   ),
+  // PQ S3: nish/crypto/mlkem is new, so the seed refuses the programs that use it.
+  ...[
+    "tests/link/crypto_mlkem/main.ts",
+    "tests/link/crypto_mlkem_f64/main.ts",
+    "tests/link/crypto_mlkem_proven/main.ts",
+    "bench/crypto/kem/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
+    why: "the program imports nish/crypto/mlkem, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // PQ S3: the SHA-3 sponge is wiped with volatile stores (nish:secret's wipe),
+  // so every program that links std/crypto/sha3 has a new sha3.ll.
+  ...[
+    "tests/link/crypto_sha3/main.ts",
+    "tests/link/crypto_sha3_f64/main.ts",
+    "tests/link/crypto_sha3_proven/main.ts",
+    "bench/crypto/hash/main.ts",
+  ].map((program) => ({
+    program,
+    file: "sha3.ll",
+    changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
+    why: "std/crypto/sha3 now wipes the sponge's lanes and block with nish:secret's wipe, which the seed's sha3 zeroed with a plain loop",
+  })),
   // #2776: an all-scalar Result too wide for the packed word crosses a Nish
   // call as { i1, i64, i64 }, so a module that declares a std/ method
   // returning Result<i64, i32> declares it by value.
@@ -17531,6 +17623,7 @@ const DECLARED = [
   ...lentHandles(),
   ...gpuCore(),
   ...gfxFrameBenches(),
+  ...gfxNativeSize(),
   ...storageIndex(),
   ...arenaStrict(),
   ...constWidths(),
@@ -27937,6 +28030,16 @@ const DECLARED = [
       "tests/link/std_http1_config_checked/main.ts": ["main.h"],
     }
   ),
+  // `HttpServer` gains the lazy stream table's index and free list and each
+  // slot's preface buffer, so the struct grows and every module that lays it
+  // out or names its `dereferenceable` size moves.
+  ...byFinding(LAZY_H2_TABLES)(
+    "HttpServer gains the lazy HTTP/2 stream table's index and free list and the slots' preface buffers, so the struct grows, and each module or header that lays it out or names its dereferenceable size moves",
+    {
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["main.h", "main.ll", "taken.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["main.h", "main.ll", "server.ll"],
+    }
+  ),
   // WP39: HttpHandler.drive holds a pipelined request behind a stream that
   // finishes on its length until that stream ends; the probe is new to the
   // corpus.
@@ -29418,6 +29521,18 @@ const DECLARED = [
     changelog: OWNED_MEMORY,
     why: "a case new in this change: a task writes through fields its objects' initializers and a helper allocated, which the seed counts as memory the other tasks can see",
   },
+  // The await bounds fix: an `await` is a call that may resize every array.
+  ...[
+    ["tests/link/async_bounds_await/main.ts", "main.ll"],
+    ["tests/link/async_poller_fail/main.ts", "main.ll"],
+    ["tests/link/net_http_server_h1_tls/main.ts", "net_serve_client.ll"],
+    ["tests/link/std_release_no_panics/main.ts", "fetch.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: AWAIT_FORGETS,
+    why: "an `await` now forgets what the bounds prover knew of an array's length and counts as resizing, so a loop or store across an `await` reloads the array's header and checks its index, and the async frame no longer carries the length it loaded before the `await`",
+  })),
 ]
 
 /**

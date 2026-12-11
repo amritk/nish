@@ -1,11 +1,12 @@
 // The gallery's page side (examples/gfx/demos/build.mjs serves it as
 // demos/gallery.mjs, with this import pointed at the copy of
 // nish/page/gfx beside it). A card's button starts its demo full-window on a
-// fresh canvas whose backing has the canvas's own shape at the screen's pixel
-// density, up to PIXELS of them: the gallery calls the module's `pageSize`
-// with it before `start`, so a phone held upright gets a tall, sharp frame
-// rather than a wide one stretched. Turning the screen restarts the demo at
-// its new shape. Close, Escape or the demo's own quit ends it. With no WebGPU adapter the
+// fresh canvas, drawn at every device pixel of its box: the gallery calls the
+// module's `pageSize` with that size before `start`, so a phone held upright
+// gets a tall, sharp frame rather than a wide one stretched. A resize or a
+// turned screen reaches the running demo as its resize event, in device
+// pixels, and the demo goes on at its new shape. Close, Escape or the demo's
+// own quit ends it. With no WebGPU adapter the
 // page says so and starts nothing: the adapter is asked before any module is
 // fetched.
 //
@@ -22,23 +23,15 @@ const stage = document.getElementById("stage")
 const notice = document.getElementById("notice")
 const cards = [...document.querySelectorAll(".card")]
 
-/** The most pixels a backing has: more costs a phone's GPU frames for little the eye sees. */
-const PIXELS = 1280 * 720
-/** The most device pixels a CSS pixel gets: past 2 a phone's screen shows no more. */
-const DENSITY = 2
-
-/** The backing for `canvas`: its CSS box at the screen's density, its shape kept within PIXELS. */
+/** The backing for `canvas`: its CSS box in device pixels, as nish/page/gfx sizes it. */
 const backing = (canvas) => {
   const box = canvas.getBoundingClientRect()
-  const density = Math.min(Math.max(globalThis.devicePixelRatio || 1, 1), DENSITY)
-  const w = Math.max(box.width, 1) * density
-  const h = Math.max(box.height, 1) * density
-  const fit = Math.min(Math.sqrt(PIXELS / (w * h)), 1)
-  return { width: Math.max(Math.round(w * fit), 1), height: Math.max(Math.round(h * fit), 1) }
+  const density = globalThis.devicePixelRatio > 0 ? globalThis.devicePixelRatio : 1
+  return {
+    width: Math.max(Math.round(box.width * density), 1),
+    height: Math.max(Math.round(box.height * density), 1),
+  }
 }
-
-/** The running demo's name and backing, or null. */
-let shown = null
 
 /** The running demo, or null. */
 let game = null
@@ -79,7 +72,6 @@ const end = () => {
   starts += 1
   const running = game
   game = null
-  shown = null
   running?.stop()
   stage.querySelector("canvas")?.remove()
   if (body.dataset.state === "running") {
@@ -140,7 +132,6 @@ const run = async (name) => {
       return
     }
     game = started
-    shown = { name, ...size }
     const threads = document.querySelector(`.card[data-demo="${name}"] .threads`)
     if (threads !== null && started.threads !== undefined) {
       threads.textContent = threadText(started.threads)
@@ -175,23 +166,6 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape" && game !== null) {
     end()
   }
-})
-// A turned screen restarts the running demo at its new shape; a resize that
-// keeps the shape within a tenth (a browser's bar sliding away) keeps it.
-let turning = 0
-addEventListener("resize", () => {
-  clearTimeout(turning)
-  turning = setTimeout(() => {
-    const canvas = stage.querySelector("canvas")
-    if (shown === null || canvas === null) {
-      return
-    }
-    const size = backing(canvas)
-    const change = size.width / size.height / (shown.width / shown.height)
-    if (change > 1.1 || change < 1 / 1.1) {
-      run(shown.name)
-    }
-  }, 250)
 })
 isolate()
 adapter.then((ok) => {

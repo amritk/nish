@@ -2393,10 +2393,10 @@ export class Http1Connection {
 
   /**
    * The content coding to answer the current request with, read from its
-   * `Accept-Encoding` with gzip offered (`httpAcceptEncoding`):
-   * `HTTP_CODING_GZIP`, `HTTP_CODING_IDENTITY` (also with no such field), or
-   * `HTTP_CODING_NONE` when the client refuses identity and does not take
-   * gzip. Allocates nothing. Read at `H1_REQUEST`, `H1_BODY` or `H1_END`
+   * `Accept-Encoding` with gzip alone offered (`httpAcceptEncoding`), never
+   * deflate: `HTTP_CODING_GZIP`, `HTTP_CODING_IDENTITY` (also with no such
+   * field), or `HTTP_CODING_NONE` when the client refuses identity and does
+   * not take gzip. Allocates nothing. Read at `H1_REQUEST`, `H1_BODY` or `H1_END`
    * alike: the head stays the request's until its response is done.
    *
    * @returns the `HTTP_CODING_` value the response should use, ready to pass to `respondEncoded`
@@ -2407,7 +2407,7 @@ export class Http1Connection {
 
   /**
    * Whether the current request's `Accept-Encoding` refuses the body as it
-   * is (`httpIdentityRefused`); `respondEncoded` then gzips any body it can.
+   * is (`httpIdentityRefused`); `respondEncoded` given gzip then gzips any body it can.
    *
    * @returns true when the client's `Accept-Encoding` rules out the body as it is, so only a compressed one is acceptable
    */
@@ -2456,8 +2456,8 @@ export class Http1Connection {
   /**
    * Answers the current request with all of `body[off .. off + len)` in one
    * call: `respond`, `write` and `end`, the body compressed by `enc` when
-   * `coding` (from `acceptEncoding`) is gzip and `enc.compress` takes it, with
-   * `Content-Encoding: gzip` and the compressed `Content-Length`, and otherwise
+   * `coding` is gzip or deflate and `enc.compress` takes it, with that coding's
+   * `Content-Encoding` and the compressed `Content-Length`, and otherwise
    * sent as it is; `Vary: Accept-Encoding` while `enc.vary` is set and the
    * choice turned on the request (`HttpCompressor.varies`).
    *
@@ -2466,8 +2466,8 @@ export class Http1Connection {
    * as it is, and a response that fits one segment as it is goes so without
    * compressing (`enc.oneSegment`); `enc.decision` says what was chosen. A
    * request that refuses identity (`identityRefused`) is sent gzip whatever the
-   * length, the saving or the segments (`enc.compressAnyway`). The program's
-   * fields may not name `Content-Encoding` or, with `enc.vary`, `Vary`.
+   * length, the saving or the segments (`enc.compressAnyway`); deflate keeps to
+   * the policy. Fields may not name `Content-Encoding` or, with `enc.vary`, `Vary`.
    *
    * The whole response is written or none of it: `H1_AGAIN` when the output has
    * no room for it yet (`H1_WRITE` says when to try again, compressing again),
@@ -2483,8 +2483,8 @@ export class Http1Connection {
    * @param body the program's bytes the body is in, read but not kept
    * @param off where in `body` the response body starts
    * @param len how many bytes the response body holds as it is
-   * @param enc the compressor that gzips the body and adds the coding fields; its scratch output is reused per call
-   * @param coding the coding chosen for this request, normally what `acceptEncoding` answered
+   * @param enc the compressor that gzips or deflates the body and adds the coding fields; its scratch output is reused per call
+   * @param coding the coding chosen for this request: what `acceptEncoding` answered, or deflate from the program's own `httpAcceptEncoding`
    * @returns 0 once the whole response is queued, else `H1_AGAIN`, `H1_INVALID` or `H1_CLOSED` as above
    */
   respondEncoded(

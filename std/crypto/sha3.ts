@@ -34,8 +34,15 @@
  * condition the loop or block it sits in runs under, so the permutation and
  * the block loads run with no bounds check.
  *
+ * Every sponge is wiped when it is done with: a one-shot wipes its own before
+ * it returns, and a stream's `reset` wipes it, with the volatile stores of
+ * `nish:secret` that no optimizer may drop, so a secret a caller hashes (ML-KEM's
+ * seed and shared secret) is not left in the state.
+ *
  * Written from the specification, not ported from another implementation.
  */
+
+import { wipe } from "nish:secret"
 
 /** The length of a SHA3-256 digest in bytes (FIPS 202 §6.1, d = 256). */
 export const SHA3_256_SIZE: i32 = 32
@@ -547,25 +554,21 @@ const sha3Squeeze = (s: Sha3Sponge, out: u8[], at: i32, length: i32): boolean =>
 }
 
 /**
- * Puts a sponge back to empty: every lane and block byte set to zero, absorbing
- * again. The stores are plain ones, not the volatile wipe `nish:secret` pins,
- * so an optimizer may drop them: this clears the state, it does not securely
- * wipe it.
+ * Puts a sponge back to empty, absorbing again: every lane and block byte set
+ * to zero by `wipe`, whose volatile stores no optimizer may drop, so the state
+ * a secret passed through is wiped, not only cleared.
  */
 const sha3Clear = (s: Sha3Sponge): void => {
-  const lanes: u64[] = s.lanes
-  for (let i: i32 = 0; i < toI32(lanes.length); i += 1) {
-    lanes[i] = 0
-  }
-  const block: u8[] = s.block
-  for (let i: i32 = 0; i < toI32(block.length); i += 1) {
-    block[i] = 0
-  }
+  wipe(s.lanes)
+  wipe(s.block)
   s.fill = 0
   s.squeezing = false
 }
 
-/** The one-shot body of every export: absorbs `message` whole and squeezes `length` bytes. */
+/**
+ * The one-shot body of every export: absorbs `message` whole, squeezes
+ * `length` bytes and wipes the sponge before it returns them.
+ */
 const sha3OneShot = (rate: i32, domain: i32, message: u8[], length: i32): u8[] => {
   if (length < 0) {
     return []
@@ -575,6 +578,7 @@ const sha3OneShot = (rate: i32, domain: i32, message: u8[], length: i32): u8[] =
   const out: u8[] = new Array<u8>(length)
   const from: i32 = 0
   sha3Squeeze(sponge, out, from, length)
+  sha3Clear(sponge)
   return out
 }
 
@@ -677,7 +681,7 @@ export class Shake128 {
   }
 
   /**
-   * Starts a new, empty message: the state is cleared, not securely wiped, and
+   * Starts a new, empty message: the state is wiped with volatile stores, and
    * the stream absorbs again.
    */
   reset(): void {
@@ -732,7 +736,7 @@ export class Shake256 {
   }
 
   /**
-   * Starts a new, empty message: the state is cleared, not securely wiped, and
+   * Starts a new, empty message: the state is wiped with volatile stores, and
    * the stream absorbs again.
    */
   reset(): void {

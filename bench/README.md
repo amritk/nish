@@ -438,11 +438,13 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy programs: the
+`bench/instructions.json` holds one count for each of the seventy-three programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
-the seven AWFY ports, twelve crypto kernels (the nine of
-`bench/crypto/`'s families with HMAC-SHA-256 and HKDF-SHA-256, and
-`bench/jwt-verify`'s HS256 `verify`) and thirty-four programs that drive the
+the seven AWFY ports, thirteen crypto kernels (the ten of
+`bench/crypto/`'s families, `kem/`'s ML-KEM-768 decapsulation among them, with
+HMAC-SHA-256 and HKDF-SHA-256, and
+`bench/jwt-verify`'s HS256 `verify`), two `nish/gfx` programs counted with nothing drawn (`gfx-swarm` and
+`gfx-terrain`) and thirty-six programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
@@ -459,7 +461,8 @@ a browser game draws and plays through, `std-temporal-arith`, `std-temporal-form
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
-for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, and `json-feed` for twenty-object feeds written
+for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
+`nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
 from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
@@ -475,12 +478,12 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all seventy and print them against the baseline
+node bench/run.mjs --instructions            # count all seventy-three and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
 node bench/run.mjs --instructions --runs 3   # count each three times; the spread column should read 0
-node bench/run.mjs --instructions --only Queens,fib   # a subset (`awfy` names the seven ports, `maps` the four prototypes, `crypto` the twelve kernels)
+node bench/run.mjs --instructions --only Queens,fib   # a subset (`awfy` names the seven ports, `maps` the four prototypes, `crypto` the thirteen kernels)
 ```
 
 Each program is built as the timing mode builds it: `--profile speed`, the
@@ -567,7 +570,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all seventy restamps them. `--update --only Queens` stamps a `commit` and
+all seventy-three restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
@@ -946,7 +949,7 @@ the other CPUs, so the server has one core to itself:
 
 ```bash
 npm run build
-build/nish bench/http1-server.ts --link build/bench/h1 --profile speed
+build/nish bench/http1-server.ts --allow-panics --link build/bench/h1 --profile speed
 cp build/bench/h1 build/bench/h1-copy
 node bench/http.mjs build/bench/h1 build/bench/h1-copy      # the noise band: a build against its own copy
 node bench/http.mjs build/bench/h1 build/bench/h1-other     # two builds, interleaved round by round
@@ -995,6 +998,57 @@ Under load, the peak RSS at 500 keep-alive connections fell from 65 MB to
 connections never reached are never built. Throughput did not move outside the
 noise band. Over seven rounds, the two byte-identical copies differed by up to
 37% in a scenario, and the lazy build's medians fell inside that band.
+
+**Measured for WP39 H1 (#744), on a four-core Intel Xeon @ 2.30 GHz
+container**, a different machine and run from the 2.10 GHz one under
+"Measured on the commit that adds this section" below. That change still left
+16,384 slots 0.7 MB above 1,024 (`/proc/<pid>/status` at the first answer,
+median of seven starts: 1,016 KB of anonymous memory against 276 KB). Since
+then the server serves through `HttpHandler`, and the gap is 280 KB on `main`
+at `b99633d8` (804 KB against 524 KB) and 224 KB on the commit that adds this
+paragraph (740 KB against 516 KB), after the quick-ack table (`seenGen`) moved
+from a slot each up front to one grown on a slot's first request. What is left
+is about 14.5 bytes a slot (1,432 KB at 65,536 slots against 516 KB at 1,024,
+in KiB), of which 14 are `HttpHandler`'s own five per-slot arrays: a
+generation and a current request (four bytes each), an open and an owing flag
+(one each), and an owed count (four). Those are `std/net/handler.ts`'s, and
+are kept: 224 KB at 16,384 slots is the bookkeeping that lets a handler tell a
+stale reply from a live one.
+
+The start-up run behind the next table is nine rounds of `startup`, four
+starts a build each a round (36 starts a build); the anonymous-memory figures
+above are a separate run of seven starts a build. "This commit" is the bench
+code of the commit that adds this paragraph:
+
+| slots | base | lazy slots (#734) | `main` | `main`'s copy | this commit | its copy |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16,384 | 23.9 ms, 65.3 MB | 3.0 ms, 2.6 MB | 3.1 ms, 2.5 MB | 3.5 ms, 2.5 MB | 3.1 ms, 2.5 MB | 3.9 ms, 2.5 MB |
+| 1,024 | 3.9 ms, 5.8 MB | 2.9 ms, 1.8 MB | 2.9 ms, 2.3 MB | 2.9 ms, 2.3 MB | 3.0 ms, 2.3 MB | 3.1 ms, 2.3 MB |
+
+`main` and this commit at 1,024 slots are 0.5 MB above #734's build, about
+0.2 MB of it file-backed (1,800 KB against 1,612 KB): this commit's binary
+is 338,952 bytes and `main`'s 339,784, against #734's 142,896.
+
+The same run's throughput, seven rounds of five seconds of `ping`, `query`
+and `body`, resolved no difference between this commit and `main`, so nothing
+here acts on throughput. `main` against a byte-identical copy of itself
+differed by up to 41.2% (the copy below `main` on `query`), this commit
+against its copy by up to 35.2% (the copy above it on `body`), and every
+build's spread overlapped every other's in every scenario. Its peak RSS found
+a leak instead: on `main`, `query` peaked at 30 MB (its copy 23 MB) against
+#734's 4 MB, while `ping` held 3 MB; on this commit `query` peaks at 3 MB. The
+`query` and `deep` routes read their parameters with `tryParamStart` and
+`tryParamEnd`, and each call builds a `Result` the arena keeps until exit,
+about 32 bytes a request (9.8 MB after 214,000 requests on `/id/42?name=bun`,
+48.6 MB after 1.45 million). They now decode each parameter with
+`HttpRequest.param` into a buffer the server keeps, which builds none:
+`/id/42?name=bun` held 3,008 KB after 264,000 requests and 3,004 KB after
+666,000, and the deep route 3,020 KB after 282,000 and 3,016 KB after 1.06
+million. Decoding also changes what those routes answer: `%41` comes back as
+`A`, and a malformed escape (`%` not followed by two hex digits) adds nothing,
+where the old path echoed the raw bytes; a missing parameter added nothing
+before and adds nothing now. `docs/BENCHMARKS.md` ("Http1Server lazy slots")
+names the commits and every side's figures.
 
 **Measured on the commit that adds this section.** x86-64, four-core Intel
 Xeon at 2.10 GHz (a virtual machine), Ubuntu clang 18.1.3, wrk 4.1.0, `-t3`.

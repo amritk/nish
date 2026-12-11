@@ -821,6 +821,11 @@ function forgetPathsRecord(walk: BoundsWalk, state: State, stored: i32): void ->
   local +0:14 path: PathHolder (const)
   callee +1:9 recordRewritesPath -> @recordRewritesPath
   callee +2:7 forget -> @forget
+function isAwait(node: Node): boolean -> @isAwait [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function forgetCallEffects(walk: BoundsWalk, state: State): void -> @forgetCallEffects
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via forgetArrayLengths
@@ -2878,9 +2883,9 @@ function walkArgument(walk: BoundsWalk, state: State, arg: Node, callee: Functio
 function walkOperands(walk: BoundsWalk, state: State, expr: Node): void -> @walkOperands
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via walkExpression
-  calls: SliceStart.constructor addFacts applyAssignment applyCallEffects applyDecrement atomicArgumentsStill callsNothing cloneState conditionFacts copyInto exitFactsAt exitOfCall forgetCallEffects forgetPathsThrough holderOf intersect isArrayPop isAtomicElementCall isCallerContract isCharCodeAt isParallelMapInto isSliceCall isSlotSpawn isSubstringCall judge judgeArrayLength judgeClampBound judgeForeignStrings judgeOverflow judgeParallelLength judgePop judgeRangeCheck judgeSliceBound judgeVectorAccess lazyResultMethod lengthHolder localOf nish_panic_index nish_panic_overflow nish_str_eq noteCallSite noteProof provesPrecondition quietArguments recordPassedCheck unwrapBoundsParens vectorAccessLanes walkArgument walkBinary walkExpression writesLocal
-  pointer walk: size=216 writesThrough=true captured=false passedTo=walkExpression#0 walkExpression#0 judge#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 walkArgument#0 judge#0 judgeSliceBound#0 judgeClampBound#0 holderOf#0 recordPassedCheck#0 judge#0 judge#0 judgeParallelLength#0 judgeVectorAccess#0 judgePop#0 judgeRangeCheck#0 judgeForeignStrings#0 noteCallSite#0 applyCallEffects#0 exitOfCall#0 exitFactsAt#0 walkArgument#0 judgeArrayLength#0 provesPrecondition#0 noteProof#0 applyCallEffects#0 walkBinary#0 walkExpression#0 conditionFacts#0 walkExpression#0 walkExpression#0 walkExpression#0 judgeOverflow#0 forgetPathsThrough#0 applyAssignment#0 applyDecrement#0 walkExpression#0
-  pointer state: size=184 writesThrough=true captured=false passedTo=walkExpression#1 walkExpression#1 judge#1 walkExpression#1 walkExpression#1 cloneState#0 copyInto#0 intersect#0 forgetCallEffects#1 walkArgument#1 judge#1 judgeSliceBound#1 judgeClampBound#1 recordPassedCheck#1 judge#1 judge#1 judgeParallelLength#1 judgeVectorAccess#1 judgePop#1 judgeRangeCheck#1 judgeForeignStrings#1 noteCallSite#1 applyCallEffects#1 addFacts#0 walkArgument#1 judgeArrayLength#1 provesPrecondition#1 applyCallEffects#1 walkBinary#1 walkExpression#1 conditionFacts#1 cloneState#0 cloneState#0 copyInto#0 walkExpression#1 judgeOverflow#1 forgetPathsThrough#1 applyAssignment#1 applyDecrement#1 walkExpression#1
+  calls: SliceStart.constructor addFacts applyAssignment applyCallEffects applyDecrement atomicArgumentsStill callsNothing cloneState conditionFacts copyInto exitFactsAt exitOfCall forgetCallEffects forgetPathsThrough holderOf intersect isArrayPop isAtomicElementCall isAwait isCallerContract isCharCodeAt isParallelMapInto isSliceCall isSlotSpawn isSubstringCall judge judgeArrayLength judgeClampBound judgeForeignStrings judgeOverflow judgeParallelLength judgePop judgeRangeCheck judgeSliceBound judgeVectorAccess lazyResultMethod lengthHolder localOf nish_panic_index nish_panic_overflow nish_str_eq noteCallSite noteProof provesPrecondition quietArguments recordPassedCheck unwrapBoundsParens vectorAccessLanes walkArgument walkBinary walkExpression writesLocal
+  pointer walk: size=216 writesThrough=true captured=false passedTo=walkExpression#0 walkExpression#0 judge#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 walkArgument#0 judge#0 judgeSliceBound#0 judgeClampBound#0 holderOf#0 recordPassedCheck#0 judge#0 judge#0 judgeParallelLength#0 judgeVectorAccess#0 judgePop#0 judgeRangeCheck#0 judgeForeignStrings#0 noteCallSite#0 applyCallEffects#0 exitOfCall#0 exitFactsAt#0 walkArgument#0 judgeArrayLength#0 provesPrecondition#0 noteProof#0 applyCallEffects#0 walkBinary#0 walkExpression#0 conditionFacts#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 judgeOverflow#0 forgetPathsThrough#0 applyAssignment#0 applyDecrement#0 walkExpression#0
+  pointer state: size=184 writesThrough=true captured=false passedTo=walkExpression#1 walkExpression#1 judge#1 walkExpression#1 walkExpression#1 cloneState#0 copyInto#0 intersect#0 forgetCallEffects#1 walkArgument#1 judge#1 judgeSliceBound#1 judgeClampBound#1 recordPassedCheck#1 judge#1 judge#1 judgeParallelLength#1 judgeVectorAccess#1 judgePop#1 judgeRangeCheck#1 judgeForeignStrings#1 noteCallSite#1 applyCallEffects#1 addFacts#0 walkArgument#1 judgeArrayLength#1 provesPrecondition#1 applyCallEffects#1 walkBinary#1 walkExpression#1 conditionFacts#1 cloneState#0 cloneState#0 copyInto#0 walkExpression#1 forgetCallEffects#1 judgeOverflow#1 forgetPathsThrough#1 applyAssignment#1 applyDecrement#1 walkExpression#1
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   stackSites=1 stackLocals=0
   local +0:9 ctx: CheckContext (const)
@@ -2969,16 +2974,18 @@ function walkOperands(walk: BoundsWalk, state: State, expr: Node): void -> @walk
   callee +157:21 intersect -> @intersect
   local +162:11 operand: Node (const)
   callee +163:5 walkExpression -> @walkExpression
-  callee +165:5 judgeOverflow -> @judgeOverflow
-  local +169:11 field: Node (const)
-  callee +169:19 unwrapBoundsParens -> @unwrapBoundsParens
-  callee +171:7 forgetPathsThrough -> @forgetPathsThrough
-  local +174:11 v: Local | null (const)
-  callee +174:15 localOf -> @localOf
-  callee +179:7 applyAssignment -> @applyAssignment
-  callee +181:7 applyDecrement -> @applyDecrement
-  local +190:14 child: Node (const)
-  callee +191:5 walkExpression -> @walkExpression
+  callee +164:9 isAwait -> @isAwait
+  callee +165:7 forgetCallEffects -> @forgetCallEffects
+  callee +169:5 judgeOverflow -> @judgeOverflow
+  local +173:11 field: Node (const)
+  callee +173:19 unwrapBoundsParens -> @unwrapBoundsParens
+  callee +175:7 forgetPathsThrough -> @forgetPathsThrough
+  local +178:11 v: Local | null (const)
+  callee +178:15 localOf -> @localOf
+  callee +183:7 applyAssignment -> @applyAssignment
+  callee +185:7 applyDecrement -> @applyDecrement
+  local +194:14 child: Node (const)
+  callee +195:5 walkExpression -> @walkExpression
 function storesBackRange(ctx: CheckContext, node: Node): boolean -> @storesBackRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isRanged isBoundsAssignment nish_panic_index nish_str_eq
@@ -3325,33 +3332,34 @@ function noteStoredField(ctx: CheckContext, target: Node, effects: Effects): voi
   callee +3:20 recordStoreType -> @recordStoreType
 function collectEffects(walk: BoundsWalk, node: Node, effects: Effects): void -> @collectEffects
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: callsNothing collectEffects isBoundsAssignment isDecrement isIncrement literalValue localOf nish_array_grow nish_panic_index nish_str_eq noteCallEffects noteMask noteStoredField
+  sharedWrite: +0:5
+  calls: callsNothing collectEffects isAwait isBoundsAssignment isDecrement isIncrement literalValue localOf nish_array_grow nish_panic_index nish_str_eq noteCallEffects noteMask noteStoredField
   pointer walk: size=216 writesThrough=false captured=false passedTo=noteCallEffects#0 collectEffects#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1 noteCallEffects#1 noteMask#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1 noteCallEffects#1 isAwait#0 noteMask#0
   pointer effects: size=72 writesThrough=true captured=false passedTo=noteCallEffects#2 noteStoredField#2 noteMask#2 noteStoredField#2 collectEffects#2
   stackSites=0 stackLocals=0
-  local -17:9 ctx: CheckContext (const)
-  local -16:9 stepped: Local[] (const)
-  local -15:9 clobbered: Local[] (const)
-  callee -14:70 callsNothing -> @callsNothing
-  callee -13:5 noteCallEffects -> @noteCallEffects
-  callee -11:40 isBoundsAssignment -> @isBoundsAssignment
-  callee -10:5 noteStoredField -> @noteStoredField
-  local -9:11 v: Local | null (const)
-  callee -9:15 localOf -> @localOf
-  local -7:13 steps: boolean (const)
-  callee -6:31 isIncrement -> @isIncrement
-  callee -5:32 literalValue -> @literalValue
-  local -4:13 falls: boolean (const)
-  callee -3:31 isDecrement -> @isDecrement
-  callee -2:32 literalValue -> @literalValue
-  callee +5:9 noteMask -> @noteMask
-  callee +10:5 noteStoredField -> @noteStoredField
-  local +11:11 v: Local | null (const)
-  callee +11:15 localOf -> @localOf
-  local +20:14 child: Node (const)
-  callee +23:7 collectEffects -> @collectEffects
+  local -7:9 ctx: CheckContext (const)
+  local -6:9 stepped: Local[] (const)
+  local -5:9 clobbered: Local[] (const)
+  callee -4:70 callsNothing -> @callsNothing
+  callee -3:5 noteCallEffects -> @noteCallEffects
+  callee -1:7 isAwait -> @isAwait
+  callee +2:40 isBoundsAssignment -> @isBoundsAssignment
+  callee +3:5 noteStoredField -> @noteStoredField
+  local +4:11 v: Local | null (const)
+  callee +4:15 localOf -> @localOf
+  local +6:13 steps: boolean (const)
+  callee +7:31 isIncrement -> @isIncrement
+  callee +8:32 literalValue -> @literalValue
+  local +9:13 falls: boolean (const)
+  callee +10:31 isDecrement -> @isDecrement
+  callee +11:32 literalValue -> @literalValue
+  callee +18:9 noteMask -> @noteMask
+  callee +23:5 noteStoredField -> @noteStoredField
+  local +24:11 v: Local | null (const)
+  callee +24:15 localOf -> @localOf
+  local +33:14 child: Node (const)
+  callee +36:7 collectEffects -> @collectEffects
 function noteCallEffects(walk: BoundsWalk, call: Node, effects: Effects): void -> @noteCallEffects
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4854,14 +4862,15 @@ function arithmeticSiteFacts(walk: BoundsWalk, state: State, arg: Node, type: i3
   callee -2:17 valueRange -> @valueRange
 function mayWrite(ctx: CheckContext, node: Node): boolean -> @mayWrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: callsNothing isBoundsAssignment mayWrite nish_str_eq
+  calls: callsNothing isAwait isBoundsAssignment mayWrite nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=callsNothing#0 mayWrite#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1 isAwait#0
   stackSites=0 stackLocals=0
   callee +0:70 callsNothing -> @callsNothing
   callee +3:40 isBoundsAssignment -> @isBoundsAssignment
-  local +9:14 child: Node (const)
-  callee +10:9 mayWrite -> @mayWrite
+  callee +9:7 isAwait -> @isAwait
+  local +12:14 child: Node (const)
+  callee +13:9 mayWrite -> @mayWrite
 function laterEffects(walk: BoundsWalk, args: Node[], k: i32): Effects -> @laterEffects
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=72
   sharedWrite: via collectEffects

@@ -156,10 +156,8 @@ size.
   `isDown(GFX_PAD_SOUTH)` and the other `GFX_PAD_*` buttons, and
   `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
 - `width` and `height`, the window's size in pixels, and `quit`, true once
-  the player closed it. In the browser they are set before the first frame;
-  in a native window they read 0 until the window is first resized, so a game
-  that needs its size before then uses the `app.width` and `app.height` it
-  asked for.
+  the player closed it. They are set before `setup` runs, in a browser, in a
+  native window and offscreen, and they follow each resize.
 
 `touch` and `pad` answer `null` for an index out of range, so a game reads
 them with no panic site.
@@ -175,8 +173,11 @@ An input event the game does not read before the queue fills
 `GFX_FRAMEBUFFER` (`0xRRGGBB` each, a row at a time from the top), stretched
 over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
 height)` copies a frame of your own there first. Both answer `false`, and
-draw nothing, for a size larger than 960 by 540 or a buffer shorter than the
-size.
+draw nothing, for a side of 0, wider than 960 or taller than 540, wider or
+taller than the window's device pixels, or a buffer shorter than the size.
+`GFX_FRAMEBUFFER` holds 960 by 540 pixels whatever the window: a smaller
+window takes a frame its own size, and a larger one stretches a 960 by 540
+frame over it.
 
 ## Your own shaders
 
@@ -449,6 +450,31 @@ another, from that one's end. The budget is 60 Hz's and `app.refreshHz` is
 lowers the scale after its first few frames rather than queueing frames at
 full size.
 
+The game draws at its surface's device pixels, not its points. On a HiDPI
+display a native window asks for high pixel density (every window the
+runtime opens does, a `nish/gpu` one too), so a window of
+`app.width` by `app.height` points has a surface of twice those sides at a
+density of 2, and `width`, `height` and the mouse are in those pixels. In a
+browser the canvas is sized to its CSS box times `devicePixelRatio` and
+follows its device-pixel box as the page resizes or turns, with no restart.
+A canvas no stylesheet sizes keeps `app.width` by `app.height`.
+
+To draw fewer pixels and keep them sharp, call `setRenderDivisor(d)` from
+`nish/gfx/scale` before `runApp`. The scene is then drawn at
+`ceil(width / d)` by `ceil(height / d)` and stretched with nearest sampling,
+so each scene pixel is an exact `d` by `d` block with no blur at its edges.
+`d` is held to 1 to 4 (`GFX_RENDER_DIVISOR_MAX`), and `setRenderDivisor`
+answers the divisor it holds; `renderDivisor()` reads it back, 1 until set.
+With `dynamicResolution` the scale applies below the divided size. To keep a
+game at its full size however slow its frames, leave `dynamicResolution`
+false, or pin it with `app.minScale = app.maxScale = 1`.
+
+```ts
+import { setRenderDivisor } from "nish/gfx/scale";
+
+setRenderDivisor(2); // a 1920x1080 window draws a 960x540 scene, upscaled 2x
+```
+
 `bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
 their figures.
@@ -678,7 +704,8 @@ stretched over it. With no `--scale` the scale is automatic: it starts at
 from the median of each quarter second's frame work (the CPU time, not the
 wait for the display, so under `--vsync` it still sees a fast machine), so a
 few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
-automatic scale off. The framebuffer is at most 960 by 540, so on a larger
+automatic scale off. The demo keeps its frame to at most 960 by 540
+(`GFX_FRAMEBUFFER_MAX_WIDTH` and `GFX_FRAMEBUFFER_MAX_HEIGHT`), so on a larger
 window the frame renders at most that size, and the automatic scale stops at
 that share.
 
@@ -695,7 +722,7 @@ work. Four more flags time frames for a test instead of measuring them:
 `--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
 apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
 frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
-times the share it draws squared (the scale, or less where the framebuffer's
+times the share it draws squared (the scale, or less where the demo's
 960 by 540 cap is reached first), LATER from frame AT on. A bad value
 of any of these flags prints one line to stderr and exits 2. After a
 `--bench` run the demo prints `scale S, least L, moves M`: the scale it ended

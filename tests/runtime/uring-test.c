@@ -116,6 +116,12 @@
  *    counted), a response takes at least one SEND per pool buffer it fills,
  *    and a shutdown takes a pool buffer too (NURING-51). The mode prints
  *    the SENDs per response.
+ *  - `idlesleep`: a pollWait that has slept in the ring, whose pump then
+ *    took bytes with `nish_uring_poll` (which leaves the eventfd counts
+ *    unread), and that must now sleep in epoll, a pipe beside its slots,
+ *    sleeps out 300 ms idle on little CPU and leaves `nish_uring_fd`
+ *    unreadable, rather than waking at once on the counts and spinning
+ *    (NURING-54).
  *  `coalesce`, `inflight`, `pool` and `bigsend` drive their set and clients
  *  in one process, as `move` does.
  */
@@ -3239,12 +3245,12 @@ static int batchnoext(void) {
   return 0;
 }
 
-/* The 64-event cap: `nish_poll_wait_batch` fills one batch from at most
- * `NISH_POLL_CHUNK` (64) events, whatever `minEvents` asks and however much
- * room `ready` has. 100 connections with a byte each, asked for 128 with
- * room for 150, answer 64 at once rather than all 100 at the window's end.
+/* The 256-event cap: `nish_poll_wait_batch` fills one batch from at most
+ * `NISH_POLL_CHUNK` (256) events, whatever `minEvents` asks and however much
+ * room `ready` has. 300 connections with a byte each, asked for 320 with
+ * room for 350, answer 256 at once rather than all 300 at the window's end.
  * (The bytes are left unread, so readiness, being level-triggered, would
- * report the same 64 again to a second wait.) */
+ * report the same 256 again to a second wait.) */
 static int batchcap(void) {
   int p = nish_uring_probe();
   if (probe_skips(p)) return SKIP;
@@ -3254,13 +3260,13 @@ static int batchcap(void) {
   if (!host) return fail("malloc");
   host->len = 9;
   memcpy(host->data, "127.0.0.1", 9);
-  int32_t l = nish_tcp_listen_flags(host, 0, 128, 8);
+  int32_t l = nish_tcp_listen_flags(host, 0, 512, 8);
   if (l < 0) return fail("a ring listener was refused");
   if (nish_net_ring_state() != 1) {
     printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
     return SKIP;
   }
-  enum { CONNS = 100 };
+  enum { CONNS = 300 };
   int fd[CONNS];
   int32_t h[CONNS];
   int32_t loop = nish_poll_create();
@@ -3272,21 +3278,93 @@ static int batchcap(void) {
   for (int i = 0; i < CONNS; i++)
     if (write(fd[i], "x", 1) != 1) return fail("client write");
   poll(NULL, 0, 200);
-  int32_t ready_data[300];
-  nish_array ready = {300, 300, (char *)ready_data};
+  int32_t ready_data[700];
+  nish_array ready = {700, 700, (char *)ready_data};
   long long t0 = now_ms();
-  int32_t n = nish_poll_wait_batch(loop, &ready, 5000, 128, 2000);
+  int32_t n = nish_poll_wait_batch(loop, &ready, 5000, 320, 2000);
   long long took = now_ms() - t0;
-  if (n != 64 || took >= 1000) {
-    fprintf(stderr, "uring-test: a wait for 128 with 100 ready and room for 150 answered %d after %lld ms, not 64 at once\n",
+  if (n != 256 || took >= 1000) {
+    fprintf(stderr, "uring-test: a wait for 320 with 300 ready and room for 350 answered %d after %lld ms, not 256 at once\n",
             (int)n, took);
     return 1;
   }
-  printf("batchcap: a wait for 128 with 100 events ready and room for 150 answered 64 in %lld ms\n", took);
+  printf("batchcap: a wait for 320 with 300 events ready and room for 350 answered 256 in %lld ms\n", took);
   for (int i = 0; i < CONNS; i++) {
     nish_net_close(h[i]);
     close(fd[i]);
   }
+  nish_net_close(l);
+  free(host);
+  return 0;
+}
+
+/* The pump's `nish_uring_poll` never reads the rings' eventfds, so before a
+ * pollWait sleeps in epoll on `nish_uring_fd` it must read them, or the sleep
+ * wakes at once on counts for completions already taken, every round. */
+static int idlesleep(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  nish_str *host = malloc(sizeof *host + 9);
+  if (!host) return fail("malloc");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 128, 8);
+  if (l < 0) return fail("a ring listener was refused");
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return SKIP;
+  }
+  int fd;
+  int32_t h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  int32_t loop = nish_poll_create();
+  if (loop < 0) return fail("pollCreate");
+  if (nish_poll_add(loop, h, 1, 7) != 0) return fail("pollAdd");
+  int32_t ready_data[8];
+  nish_array ready = {8, 8, (char *)ready_data};
+  /* Each round sleeps in the ring idle, then takes a byte that arrived
+   * meanwhile, which signals an eventfd the pump does not read. */
+  for (int round = 0; round < 3; round++) {
+    if (nish_poll_wait(loop, &ready, 30) != 0) return fail("an idle pollWait answered events");
+    if (write(fd, "x", 1) != 1) return fail("client write");
+    poll(NULL, 0, 20);
+    if (nish_poll_wait(loop, &ready, 2000) != 1 || ready_data[0] != 7) return fail("pollWait missed the byte");
+    uint8_t in[4];
+    nish_array rd = {sizeof in, sizeof in, (char *)in};
+    if (nish_net_read(h, &rd, 0, sizeof in) != 1) return fail("netRead did not take the byte");
+  }
+  int pp[2];
+  if (pipe(pp) != 0) return fail("pipe");
+  if (nish_poll_add(loop, pp[0], 1, 8) != 0) return fail("pollAdd of the pipe");
+  struct timespec c0, c1;
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c0);
+  long long t0 = now_ms();
+  int32_t n = nish_poll_wait(loop, &ready, 300);
+  long long took = now_ms() - t0;
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c1);
+  long long cpu = (c1.tv_sec - c0.tv_sec) * 1000LL + (c1.tv_nsec - c0.tv_nsec) / 1000000;
+  if (n != 0 || took < 250) {
+    fprintf(stderr, "uring-test: an idle pollWait of 300 ms answered %d after %lld ms\n", (int)n, took);
+    return 1;
+  }
+  /* The deterministic half: a sleep that did not read the eventfds first
+     leaves the set's descriptor readable, and its epoll_wait answered at once. */
+  struct pollfd pf = {.fd = nish_uring_fd(ut_last_set), .events = POLLIN};
+  if (poll(&pf, 1, 0) != 0) {
+    fprintf(stderr, "uring-test: after an idle pollWait in epoll the set's descriptor is still readable: it spun\n");
+    return 1;
+  }
+  if (cpu > took / 3) {
+    fprintf(stderr, "uring-test: an idle pollWait of %lld ms in epoll spent %lld ms of CPU: it spun\n", took, cpu);
+    return 1;
+  }
+  printf("idlesleep: an idle 300 ms pollWait in epoll took %lld ms of CPU and left the descriptor unreadable\n", cpu);
+  close(pp[0]);
+  close(pp[1]);
+  nish_net_close(h);
+  close(fd);
   nish_net_close(l);
   free(host);
   return 0;
@@ -3320,6 +3398,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "netviews") == 0) return netviews();
   if (strcmp(argv[1], "batchnoext") == 0) return batchnoext();
   if (strcmp(argv[1], "batchcap") == 0) return batchcap();
+  if (strcmp(argv[1], "idlesleep") == 0) return idlesleep();
   if (strcmp(argv[1], "viewcap") == 0) return viewcap();
   static const struct mode modes[] = {
       {"beyond", {0, 8, 0, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
