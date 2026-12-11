@@ -1480,7 +1480,7 @@ const standIn = JSON.parse(
   check("--check passes on the committed build", ok.status === 0 && /is up to date/.test(ok.stdout), ok.stderr)
   edited((m) => (m.inputs["src/break/break-director.ts"] = "0".repeat(64)))
   const stale = verify()
-  check("--check names an input changed since the build", stale.status === 1 && /stale[\s\S]*src\/break-director\.ts/.test(stale.stderr),
+  check("--check names an input changed since the build", stale.status === 1 && /stale[\s\S]*src\/break\/break-director\.ts/.test(stale.stderr),
     stale.stderr)
   edited((m) => (m.help = "0".repeat(64)))
   const help = verify()

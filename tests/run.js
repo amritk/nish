@@ -11062,7 +11062,7 @@ if (dealtHere("selfHosting")) {
   // lexical error and this lexer stops, so the message and the position it
   // stops at are a golden of their own.
   const dumper = path.join(buildDir, "self", "dump_tokens")
-  const built = spawnNish([path.join(selfDir, "dump-tokens.ts"), "--link", dumper], {
+  const built = spawnNish([path.join(selfDir, "dump", "dump-tokens.ts"), "--link", dumper], {
     cwd: root,
     encoding: "utf8",
   })
@@ -11096,7 +11096,7 @@ if (dealtHere("selfHosting")) {
   // parse is a `NodeKind.Error` node and a diagnostic, and the declaration after
   // it still parses (docs/wp14-selfhost.md §3a D1).
   const astDumper = path.join(buildDir, "self", "dump_ast")
-  const builtAst = spawnNish([path.join(selfDir, "dump-ast.ts"), "--link", astDumper], {
+  const builtAst = spawnNish([path.join(selfDir, "dump", "dump-ast.ts"), "--link", astDumper], {
     cwd: root,
     encoding: "utf8",
   })
@@ -13115,7 +13115,7 @@ if (dealtHere("bench") && (!only || "bench".includes(only) || "wp9".includes(onl
   // StringMap between two rules; the copy must still be src/base/map.ts's code.
   const vsSource = fs.readFileSync(path.join(root, "bench", "map-vs-stringmap.ts"), "utf8")
   const copied = vsSource.match(
-    /\/\/ ---- copy of src\/map\.ts ----\n([\s\S]*?)\/\/ ---- end of the copy of src\/map\.ts ----/
+    /\/\/ ---- copy of src\/base\/map\.ts ----\n([\s\S]*?)\/\/ ---- end of the copy of src\/base\/map\.ts ----/
   )
   check(
     "bench: map-vs-stringmap.ts's copy of StringMap is a verbatim part of src/base/map.ts",
@@ -43662,7 +43662,7 @@ if (!only || "vite".includes(only)) {
       ].join("\n"),
       { mode: 0o755 }
     )
-    fs.copyFileSync(path.join(root, "examples", "arrays.ts"), path.join(app, "src", "checker", "arrays.ts"))
+    fs.copyFileSync(path.join(root, "examples", "arrays.ts"), path.join(app, "src", "arrays.ts"))
     fs.writeFileSync(
       path.join(app, "src", "clash.ts"),
       "export const bytes = (n: number): number => n + 1\nexport const loadSync = (n: number): number => n * 2\n"
