@@ -201,8 +201,9 @@ macOS. Every lane runs on:
 The `test` shards, `examples` and `lint` are not lanes and do not wait for
 `scope`. The shards and `examples` skip every step after their first only
 for a pull request every changed path of which is one the whole suite never
-reads (`SUITE_UNREAD` in `scripts/ci-scope.mjs`, today `.claude/plans/**`),
-and still report green under their names. Each decides that in the step
+reads (`SUITE_UNREAD` in `scripts/ci-scope.mjs`: `.claude/plans/**` and the
+top-level `docs/*.md` notes, less the ones `SUITE_READ` lists), and still
+report green under their names. Each decides that in the step
 after its checkout (`node scripts/ci-scope.mjs --suite`, which reads the
 pull request's number from the event payload and its labels and files from
 the API), and every later step is gated on it. A job-level `needs: scope`
@@ -211,12 +212,20 @@ only once that one ends, so on a full queue every pull request's shards
 waited for `scope`'s own runner first: in run 46097423926 `scope` waited 12
 minutes and the shards were created after it. Such a pull request runs
 `lint` (docs/check-links.mjs reads every Markdown file); any other change,
-event or label runs both. `node tests/run.js ci-scope` fails if any file of
-tests/, scripts/, bench/, src/, std/ or .github/ names a path under it
-outside a comment, or if a step of either job after the decision is
-ungated. A path joins that list only with the same proof: the suite reads
-docs/, CLAUDE.md and most of `.claude/` (its checks compile the guide's
-examples and pin rules' text), so a docs change runs it.
+event or label runs both. A removed file, and a rename whose old path the
+suite reads, run it. A note is read by name, so an added, copied or renamed
+`docs/*.md` note runs the suite too (`SUITE_UNREAD_BY_NAME`): a new name has
+not yet been checked against the code. `node tests/run.js ci-scope` fails if
+any tracked or untracked code file (scripts, sources, YAML, JSON,
+Dockerfiles and Makefiles; not the changelog or the backtest fixture) names a path under `.claude/plans/` outside a comment;
+if it names a top-level note `SUITE_READ` does not list (by its bare name,
+or by `docs/<name>` where another file shares the name), or `SUITE_READ`
+lists a note nothing names; if it lists `docs/` or walks the whole tree
+outside the check's short list of recorded non-readers (each with the line
+it matches and why it reads no note); or if a step of either job after the
+decision is ungated. The rest of docs/, CLAUDE.md and most of `.claude/`
+stay read (the suite compiles the guide's examples and pins rules' text),
+so a change there runs it.
 
 **`ci-gate`** needs every other job, runs `if: always()`, and fails unless each
 one succeeded or was skipped by its own `if:` on this run (`runtime-net`, and
@@ -576,6 +585,16 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   recognizer" until one was added. The
   same shard took 8.4 to 14 minutes across those runs, so a refit's gain is
   read off later runs, not predicted.
+
+  By December the slowest shard of a pull request's run took 16 to 18
+  minutes and the fastest 9 to 10. The table was refitted from `main`'s
+  runs 48689436617, 48684618321 and 48667334694, whose `test` jobs took
+  9.3 to 16.3, 10.3 to 19.3 and 9.6 to 15.1 minutes. Four costs had grown
+  past the deal: `gfxDemos` 92 s to 359 s, `stdPanics` 8 s to 144 s,
+  `selfHosting` 293 s to 413 s and `cryptoBench` 149 s to 310 s, and 285 of
+  the 1,760 link programs had no cost. Summed under the new median costs,
+  the old deal's shards carry 546 to 917 s of the table and the new deal's
+  742 s each.
 
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
