@@ -628,6 +628,9 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 
 ## IETF RFCs
 
+`rfcs/rfc1950.txt` and `rfcs/rfc1952.txt` carry their authors' own notice,
+not the IETF Trust's: see [RFC 1950 and RFC 1952](#rfc-1950-and-rfc-1952).
+
 `rfcs/rfc2046.txt`, `rfcs/rfc4231.txt`, `rfcs/rfc4648.txt`,
 `rfcs/rfc5802.txt`, `rfcs/rfc5869.txt`, `rfcs/rfc6234.txt`,
 `rfcs/rfc6455.txt`, `rfcs/rfc6979.txt`, `rfcs/rfc7578.txt`, `rfcs/rfc7677.txt`,

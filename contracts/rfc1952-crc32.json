@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/checksum — CRC-32",
     "main": "rfc1952-crc32",
-    "sha256": "a869cf1d0a364c586d935b77e20e6ecd374736bfb07ff26b38e77472f0888f0d"
+    "sha256": "04d74b0b153b83f8fa3c35a7bdb6749bc940fd32d010112019ef30da058f4010"
   },
   "sources": [
     {

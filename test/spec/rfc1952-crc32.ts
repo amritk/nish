@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: c7fafcb368fdcc663f58411fee2183ea73140cade7a3b7035cbe69ab52f6c32a
+// vector-contract-sha256: f061f3824d5ddcba1c6d1088600d796973c14b6253699fb76b30ca410e81d9dc
 
 import { Suite } from "nish/testing";
 import { crc32 } from "nish/compress/checksum";
