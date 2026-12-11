@@ -22,6 +22,7 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
 | `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, and gRPC's unary `benchmark.BenchmarkService/GetSum` through `nish/net/grpc` and `nish/net/protobuf` on every HTTP/2 carrier, the mounted `/data/static` at `/static/*` through `nish/net/static` (its `.br` or `.gz` sibling when the request offers that coding, identity otherwise), one prefork worker a core in each process the image runs. An h2c port of -1 serves h2c on 8080 beside HTTP/1.1, by its preface; a port of -1 serves h2c alone. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
+| `held-rss.sh` | Measures the 8080 process's RSS idle and holding connections, for each build it is given ("Held connections" below). |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
 | `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18, and a CMD that runs two entries: HTTP/1.1, h2c by preface and TLS on 8080, 8081 and 8443, and h2c alone on 8082. One server holds one h2c carrier, and HttpArena wants h2c on 8080 (`unary-grpc`) and on 8082 (`baseline-h2c`, `json-h2c`). When either exits, the CMD stops the other and exits with its status; on a stop it stops both and exits 0. |
 
@@ -112,18 +113,40 @@ worker by the CPU a connection arrives on, and under HttpArena's cpusets
 those are the load generator's CPUs, not the server's, so workers are not
 handed equal shares. A slot not yet used costs about 40 bytes (a worker given
 1,048,576 slots idles at 87,344 kB of RSS, one given 16,384 at 47,264 kB). The
-h2c-only process on 8082 keeps 16,384 slots, because its stream tables are
-allocated for every slot up front.
+h2c-only process on 8082 keeps 16,384 slots.
 
-h2c by preface on 8080 costs memory. It shares the HTTP/1.1 slots, so each
-worker's HTTP/2 stream tables are allocated up front for all of them, 100
-streams a slot. Measured with one worker holding 1,048,576 slots, the entry
-idled at about 1 GB of RSS with h2c by preface, against 148 MB with an h2c
-port of its own. HttpArena's gRPC check and load call 8080 with prior
-knowledge, so the entry takes that cost. Stream tables grown as connections
-arrive, in `nish/net/http-server`, would remove it.
+h2c by preface on 8080 costs memory. It shares the HTTP/1.1 slotsh2c by preface on 8080 shares the HTTP/1.1 slots. A slot gets its 24-byte
+preface buffer on its first sniff and its HTTP/2 stream table only once those
+bytes are the preface, and gives the table back on close, so a held HTTP/1.1
+connection holds no HTTP/2 state. What every slot still carries is six small
+per-slot arrays the HTTP/2 side indexes by slot, 22 bytes a slot.
+HttpArena's gRPC check and load call 8080 with prior knowledge, so the entry
+keeps h2c there.
 
-`connections-1m-tls` asks for its million as TLS 1.3 sessions against 8081,
+`held-rss.sh` measures it: one worker holding 1,048,576 slots, TLS off, its
+RSS idle and while `wrk` holds 16,000 keep-alive connections on
+`/baseline11`. The sides were this entry (**h2c**), a byte-identical copy of it
+(**h2c-copy**, whose gap from h2c is the noise band), the entry with no h2c
+carrier on 8080 (**none**: `server.ts` with `listenHttp1`'s last argument
+`null`, a scratch build), and the entry as it was before stream tables were
+made lazy (**before**, main `f94cd24a`). Five rounds, sides rotated by one
+each round; medians, with the range in brackets:
+
+| Side | Idle RSS (kB) | Holding RSS (kB) |
+| --- | --- | --- |
+| h2c | 158,612 [158,580–158,664] | 185,404 [182,220–187,460] |
+| h2c-copy | 158,564 [158,520–158,580] | 185,836 [182,656–191,136] |
+| none | 134,992 [134,976–135,024] | 160,608 [160,588–164,728] |
+| before | 1,022,680 [1,022,620–1,022,696] | 1,047,280 [1,046,156–1,049,880] |
+
+h2c against h2c-copy, round by round, is at most 124 kB idle and 3,824 kB
+holding. h2c costs 23,620 kB idle over none (about 23 bytes a slot, the
+22-byte arrays above) and 24,796 kB holding, against 887,688 kB idle before.
+These are a 4-CPU cloud container's figures (Linux 6.18, node v22.23.5,
+16 GB), not HttpArena's server's; `wrk`'s request rates on this box are
+noise and are not a claim. `docs/BENCHMARKS.md` names the commit.
+
+inst 8081,
 spread over the same 32 addresses (HttpArena commit
 `58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
 `scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for

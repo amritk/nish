@@ -5261,3 +5261,18 @@ The verdict is **no-go**:
 | --- | --- | --- | --- |
 | `nish/http-server` | v2: `/`, `/user/:id`, `POST /user`, `/serialization`, `/deserialization`, `/upload` | `tests/link/web_frameworks_entry`, and upstream's `.spec/run.rb` against a local server (bench/web-frameworks/README.md) | none recorded |
 <!-- web-frameworks:end -->
+
+<!-- httparena-held-rss:begin -->
+## HttpArena entry: h2c by preface under a million slots (WP39 G7)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `bench/httparena/held-rss.sh` runs the HttpArena entry's 8080 process with one worker holding 1,048,576 HTTP/1.1 slots and TLS off, and reads its VmRSS 2 s after it starts listening (idle) and 10 s into a 14 s `wrk -t 2 -c 16000` run on `/baseline11?a=1&b=2` (holding). Code: `held-rss.sh`, `bench/httparena/` and `std/net/http-server.ts` as of the squash commit on `main` of the pull request that fixes #2703; the **before** side is main `f94cd24a`. Each side was built with `nish --allow-panics main.ts --link <bin> --profile speed`. **h2c** is the entry, which takes h2c on 8080 by its preface; **h2c-copy** is a byte-identical copy of that binary, and its gap from h2c is the noise band; **none** is the entry with `listenHttp1`'s h2c argument `null` (a scratch build, not committed); **before** is the entry from before a slot's HTTP/2 stream table waited for the preface. Five rounds, sides in an order rotated by one each round; medians, the range in brackets. Machine: a 4-CPU cloud container, Linux 6.18.44, node v22.23.5, 16 GB. These are that container's figures, not HttpArena's server's.
+
+| Side | Idle RSS (kB) | Holding RSS (kB) |
+| --- | --- | --- |
+| h2c | 158,612 [158,580–158,664] | 185,404 [182,220–187,460] |
+| h2c-copy | 158,564 [158,520–158,580] | 185,836 [182,656–191,136] |
+| none | 134,992 [134,976–135,024] | 160,608 [160,588–164,728] |
+| before | 1,022,680 [1,022,620–1,022,696] | 1,047,280 [1,046,156–1,049,880] |
+
+h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 kB holding. At the medians h2c idles 23,620 kB above none, about 23 bytes a slot, and holds 24,796 kB above it; before idled 887,688 kB above none. The 22 bytes a slot that remain are the six arrays the HTTP/2 side indexes by slot (`h2Grow` in `std/net/http-server.ts`), which every slot gets whether or not it sees a preface. `wrk`'s request rates on this box were noise and are not recorded.
+<!-- httparena-held-rss:end -->

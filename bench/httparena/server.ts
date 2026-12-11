@@ -256,8 +256,7 @@ export const arenaH1Slots = (asked: i32, workers: i32, tlsSlots: i32): i32 => {
 
 /**
  * A worker's HTTP/2 over TLS slots: h2c's count (`asked` when above 0, else
- * `MIN_SLOTS`), half of `MAX_SLOTS` at most, as each slot's stream tables are
- * allocated up front.
+ * `MIN_SLOTS`), half of `MAX_SLOTS` at most.
  */
 export const arenaH2TlsSlots = (asked: i32): i32 => {
   const h2c: i32 = asked > 0 ? asked : MIN_SLOTS
