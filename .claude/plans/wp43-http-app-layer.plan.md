@@ -111,7 +111,7 @@ stages:
     title: WP43 S6 — the acceptance gaps, h3 Content-Type for every static type and HttpServer's no-step cost
     goal: tests/link/net_static asks for all seven static types over HTTP/3, a bench side calling HttpServer.before and after on a no-step route is recorded in docs/BENCHMARKS.md, and the review carry-overs of S3, S4 and S5 are fixed, so WP43's criteria 1 and 9 are met.
     issue: 2171
-    verification: node tests/run.js static && node tests/run.js net_http_server && node tests/run.js net_handler && node tests/run.js std_http_compress && node tests/run.js link && node scripts/gen-reference.mjs --check && node docs/check-links.mjs && npm run lint
+    verification: node tests/run.js net_static && node tests/run.js net_http_server && node tests/run.js net_handler && node tests/run.js std_http_compress && npm run check && node scripts/gen-reference.mjs --check && node docs/check-links.mjs && npm run lint && npm run lint:dead
     status: pending
     todos:
       - id: s6-h3-types
@@ -178,11 +178,15 @@ Likely files: `std/net/handler.ts`, `std/net/http-server.ts`, `std/net/router.ts
 
 Issue #2171. The owner decided on 2026-11-22 (via `/decide`) to add this stage. It is one small PR before WP43 is called accepted. WP43's parent #1857 was closed after that decision and is reopened for it.
 
+**Owns:** `tests/link/net_static/**`, `tests/link/net_static_*/**` (new), `tests/link/net_http_server*/**`, `tests/link/net_handler*/**`, `tests/link/std_http_compress*/**`, `tests/run.js`, `bench/**`, `docs/BENCHMARKS.md`, `docs/security/**`, `docs/wp43-http-app-layer.md`, `docs/guide/**`, `std/net/http1-server.ts` (doc comments only), `.claude/plans/wp43-http-app-layer.plan.md`
+**Generated (regenerate, never hand-edit):** `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/IR_COOKBOOK.md`. A line move in `std/net/http1-server.ts` moves its `std/net/http1-server.ts:LINE:COL` pins (CLAUDE.md, "`std/` line moves and panic proofs are pinned"); grep and regenerate them.
+**Refined at pickup (2026-12-11):** the pin carry-over below is moot: `http-server.ts:219:14` appears nowhere else in this plan, and the historical `docs/wp48-layout-survey.txt` stays as recorded. HANDLER-15 already states the measured 25.0 to 26.8 instructions; check its wording against the h2/h3 side's figure once measured.
+
 - **Criterion 1.** `tests/link/net_static/main.ts` checks only `.css` over HTTP/3 ("HTTP/3: a GET of site.css, 200 as text/css with its body"), because the container's curl has no HTTP/3. Ask for `.js`, `.html`, `.woff2`, `.svg`, `.webp` and `.json` the same way, through the suite's own h3 client.
 - **Criterion 9.** `HttpServer` (the h2/h3 façade) has no before/after cost. Add a bench side that calls `HttpServer.before`/`after` on a route bound to no step, interleaved against main. Record its figure in [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) beside "Steps on a route bound to none (WP43 S5)", naming a commit `main` can reach.
 - **Docs carry-overs.**
   - ROUTE-8 in [`docs/security/router.md`](../../docs/security/router.md) still says static files are "planned, not built".
-  - Correct this plan's pin `http-server.ts:219:14` to the current line.
+  - ~~Correct this plan's pin to the current line~~ (moot, see above).
   - In [`std/net/http1-server.ts`](../../std/net/http1-server.ts), the doc comments on `respondEncoded`, `enc`, `acceptEncoding` and `required` describe gzip only. Name deflate, or say why `acceptEncoding()` offers gzip only.
 - **Test gaps.**
   - From #2166 (static):
