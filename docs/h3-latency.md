@@ -188,16 +188,15 @@ effect on timers, wake-ups and system time is not in these counts.
 
 ## Decision
 
-Accept the pacer's cost. No `std/` change.
+Accept the pacer's cost at 96 connections. No `std/` change.
 
 The accept rests on one ground: at 96 connections, the scenarios #700 is
 about, the pacer's cost is not distinguishable from noise on this machine.
 Every 96-connection cell of the isolated run is inside its band, and the
 original −3.8% cannot be resolved at bands of ±4.9% to ±15.9%. The profile
 names no user-space cost outside a band: the pacer's own lines and
-`pacerDelay` come to 0.26% to 0.89% of the server's instructions, which is
-all that skipping pacing above the quantum or reworking the quantum could
-save in user space.
+`pacerDelay` come to 0.26% to 0.89% of the server's instructions, the
+user-space work those lines do now.
 
 The single-connection row is outside its band (−8.0% req/s, +4.0% CPU/req,
 p99 +17%) and is unexplained on this machine. The profile cannot clear the
