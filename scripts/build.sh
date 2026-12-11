@@ -293,6 +293,9 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
   [ -z "$cpu" ] || [ "$cross_target" = x86_64-unknown-linux-gnu ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
   [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
   [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
+  # The runtime and SQLite compile from inside runtime/, so a relative sysroot
+  # is made absolute here, before any cd.
+  cross_sysroot="$(cd "$cross_sysroot" && pwd)"
   command -v ld.lld >/dev/null 2>&1 || { echo "error: --target $cross_target links with lld, and ld.lld is not on PATH; install lld" >&2; exit 2; }
 fi
 if [ "$debug_arena" = 1 ]; then

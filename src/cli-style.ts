@@ -56,7 +56,7 @@ export const helpText = (style: Style, guide: string): string => {
   menu.row("--cpu", "x86-64-v3", "allow AVX2; such a binary needs it to start")
   menu.row("--pgo-generate", "", "link a binary that writes a .profraw per run")
   menu.row("--pgo-use", "<file.profdata>", "optimise the link with a merged profile")
-  menu.row("--target", "<triple>|host", "stamp the IR with a target's data layout")
+  menu.row("--target", "<triple>|host", "the IR's data layout; with --link, a cross link")
   menu.row("--threads", "", "an arena per thread, for --emit-napi-async")
   menu.row("--debug-arena", "", "trap a stale arena reference; for tests, slow")
   menu.row("--host", "<file.ts>", "a page module whose functions wasm imports")

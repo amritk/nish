@@ -3243,12 +3243,16 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
     )
   }
   const sysroot = getenv("NISH_SYSROOT")
+  const needs = `--link --target ${target} needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: \`/\` on Debian and Ubuntu with the target's libc6-dev cross package installed`
   if (sysroot === null || sysroot.length === 0) {
-    return new CrossLink(
-      "",
-      "",
-      `--link --target ${target} needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: \`/\` on Debian and Ubuntu with the target's libc6-dev cross package installed`
-    )
+    return new CrossLink("", "", needs)
+  }
+  // build.sh compiles the runtime and SQLite from inside `runtime/`, so a
+  // relative sysroot would name another directory there: it is made absolute
+  // here, once, and the cache keys hold the same path the compiles read.
+  const real = realpathSync(sysroot)
+  if (real === null || !isDirectorySync(real)) {
+    return new CrossLink("", "", `${needs}; ${sysroot} is not a directory`)
   }
   if (programOnPath("ld.lld").length === 0) {
     return new CrossLink(
@@ -3257,7 +3261,7 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
       `--link --target ${target} links with lld, and ld.lld is not on PATH; install lld`
     )
   }
-  return new CrossLink(target, sysroot, "")
+  return new CrossLink(target, real, "")
 }
 
 /**

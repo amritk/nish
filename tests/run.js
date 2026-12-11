@@ -16411,6 +16411,13 @@ export const main = (): i32 => {
       refused(noSysroot, "no-sysroot", "NL3066", "needs NISH_SYSROOT"),
       detail(noSysroot)
     )
+    // A sysroot that is no directory is refused before the IR is written, not by build.sh after it.
+    const noDir = link("no-dir", ["--target", other], { NISH_SYSROOT: path.join(crossDir, "no-such-sysroot") })
+    check(
+      `cross_link: --link --target ${other} with NISH_SYSROOT naming no directory is refused, NL3066, exit 2, and writes nothing`,
+      refused(noDir, "no-dir", "NL3066", "is not a directory"),
+      detail(noDir)
+    )
     // A PATH that holds no ld.lld: an empty directory, since `/bin` is `/usr/bin` here.
     const emptyPath = path.join(crossDir, "empty-path")
     fs.mkdirSync(emptyPath, { recursive: true })
@@ -16480,6 +16487,40 @@ export const main = (): i32 => {
         "cross_link: a second cross link reuses its cache entries and adds none",
         again.status === 0 && entries().join(" ") === crossEntries.join(" "),
         `${detail(again)}\n${entries().join(" ")}`
+      )
+      // `/` spelled relative to the working directory: nish makes it absolute
+      // before build.sh changes into runtime/, so the key is the one `/` gave.
+      const relative = path.relative(root, "/")
+      const viaRelative = link("cross-relative", ["--target", other], { NISH_SYSROOT: relative })
+      check(
+        `cross_link: NISH_SYSROOT=${relative} (relative) links and keys its cache as the absolute sysroot does`,
+        viaRelative.status === 0 && entries().join(" ") === crossEntries.join(" "),
+        `${detail(viaRelative)}\n${entries().join(" ")}`
+      )
+      // build.sh on its own makes a relative --sysroot absolute before it
+      // compiles the runtime inside runtime/.
+      const shOut = path.join(crossDir, "cross-sh")
+      const sh = spawnSync(
+        "bash",
+        [
+          path.join(root, "scripts", "build.sh"),
+          path.join(crossDir, "cross-ir", "main.ll"),
+          "-o",
+          shOut,
+          "--profile",
+          "debug",
+          "--target",
+          other,
+          "--sysroot",
+          relative,
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+      const shRun = sh.status === 0 ? spawnSync(qemu, ["-L", path.join("/usr", gnu), shOut, input], { encoding: "utf8" }) : null
+      check(
+        `cross_link: scripts/build.sh --target ${other} --sysroot ${relative} (relative) compiles the runtime against it and the binary runs`,
+        shRun !== null && shRun.stdout === nativeRun.stdout,
+        `status ${sh.status}\n${sh.stdout}${sh.stderr}\n${shRun === null ? "" : `run: ${shRun.status}\n${shRun.stdout}${shRun.stderr}`}`
       )
     }
   }

@@ -75,7 +75,9 @@ native build of the same program.
 A cross link that cannot be done is a usage error: `nish` exits with status
 2, before it compiles anything, and names what is missing.
 
-- **No sysroot.** Without `NISH_SYSROOT`, or with it empty:
+- **No sysroot.** Without `NISH_SYSROOT`, with it empty, or naming no
+  directory (that case adds `; <path> is not a directory`). A relative path
+  is read from where you run `nish`:
 
   ```log
   error: --link --target aarch64-unknown-linux-gnu needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: `/` on Debian and Ubuntu with the target's libc6-dev cross package installed
@@ -97,6 +99,10 @@ A cross link that cannot be done is a usage error: `nish` exits with status
 and needs neither a sysroot nor lld. A cross link takes the `debug`,
 `speed` and `size` profiles; a profile-guided build (`--pgo-generate`,
 `--pgo-use`) is not cross-linked.
+
+A program that imports `nish:gfx` does not cross-link yet: its link reads the
+host's SDL3 and wgpu libraries, which are the wrong architecture, so it fails
+at the link with the linker's error.
 
 ## The build cache
 
