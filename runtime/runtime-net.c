@@ -843,7 +843,11 @@ static void nr_pump(struct nr_set *S) {
     int n = nish_uring_poll(S->u, ev, NR_EVENTS);
     if (n <= 0) break;
     for (int i = 0; i < n; i++) nr_dispatch(S, &ev[i]);
-    if (n < NR_EVENTS) break;
+    /* No break on a short pass: the pass that answers 0 is the one whose
+       catch-up gives back what the last lent. Left lent, they are work
+       `nish_uring_sleep_ms` answers 0 for, so a batch window's ring wait
+       answers at once and the window sleeps a whole-millisecond poll(2)
+       slice instead. With no ring holding work that pass makes no syscall. */
   }
   int full = S->npend > 0 && nish_uring_full(S->u);
   uint32_t keep = 0;
