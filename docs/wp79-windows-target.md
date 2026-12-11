@@ -20,12 +20,11 @@ each runtime file and each builtin becomes on Windows and which stage does it
 | Decision | Chosen | Why |
 | --- | --- | --- |
 | ABI and triple | `x86_64-w64-windows-gnu`, the mingw-w64 ABI | clang and lld support the triple as a cross target from Linux and macOS, and Debian and Ubuntu package its sysroot. The MSVC ABI (`x86_64-pc-windows-msvc`) is rejected: its headers, CRT and import libraries ship only with Visual Studio's SDK, whose licence does not let CI fetch them onto a Linux runner. |
-| Sysroot | Ubuntu's `mingw-w64` packages, installed by apt as CI installs `wasi-libc`, found as `MINGW_SYSROOT=/usr/x86_64-w64-mingw32` the way `scripts/build.sh` finds `WASI_SYSROOT=/usr` | The owner's choice, as the plan records it. Ubuntu 24.04's `mingw-w64-x86-64-dev` (11.0.1-3build1) carries the import libraries (`libws2_32.a`, `libbcrypt.a`), winpthreads (`libwinpthread.a`) and the CRT; `gcc-mingw-w64-x86-64`'s `libgcc` supplies `__chkstk_ms` and the other builtins clang calls. Only the sysroot is used: the system's clang and `ld.lld` compile and link, as for every other triple. Its default CRT is `msvcrt.dll` (its `libmsvcrt.a` is byte-identical to `libmsvcrt-os.a`, which imports `msvcrt.dll`). That serves the runtime, which reaches the operating system through the wide Win32 API and uses no CRT locale, wide `printf` or UTF-8 `fopen`; S2 checks every libc call `src/c-symbols.ts` reserves against it. See the open decision below. |
+| Sysroot | Ubuntu's `mingw-w64` packages, installed by apt as CI installs `wasi-libc`, found as `MINGW_SYSROOT=/usr/x86_64-w64-mingw32` the way `scripts/build.sh` finds `WASI_SYSROOT=/usr` | The owner's choice, as the plan records it. Ubuntu 24.04's `mingw-w64-x86-64-dev` (11.0.1-3build1) carries the import libraries (`libws2_32.a`, `libbcrypt.a`), winpthreads (`libwinpthread.a`) and the CRT; `gcc-mingw-w64-x86-64`'s `libgcc` supplies `__chkstk_ms` and the other builtins clang calls. The system's clang and `ld.lld` compile and link, as for every other triple. `libgcc` is not under `MINGW_SYSROOT`: the package installs it under `/usr/lib/gcc/x86_64-w64-mingw32/<version>-posix` (and a `-win32` twin), so the link adds that directory with `-L` and takes the `posix` flavour, the one built against winpthreads; S2's probe finds the version directory rather than naming one. Its default CRT is `msvcrt.dll` (its `libmsvcrt.a` is byte-identical to `libmsvcrt-os.a`, which imports `msvcrt.dll`). That serves the runtime, which reaches the operating system through the wide Win32 API and uses no CRT locale, wide `printf` or UTF-8 `fopen`; S2 checks every libc call `src/c-symbols.ts` reserves against it. See the open decision below. |
 | Architectures | x86_64 only | `aarch64-w64-windows-gnu` waits until S4 has landed and a Windows-on-ARM runner exists to test it on. |
 | What runs on Windows | programs, not the compiler | `nish` stays a Linux and macOS executable (and runs under WSL for a Windows developer). `--target x86_64-w64-windows-gnu` cross-compiles and cross-links a `.exe`. Porting the compiler would need `scripts/build.sh` and the toolchain probes rewritten for a shell Windows does not have. |
 | Threads | winpthreads, from the sysroot | `runtime-parallel.c` and `runtime-cross.c` keep their `pthread_*` calls; winpthreads implements them over Windows threads, so the parallel runtime needs no second copy. |
-| Minimum Windows | Windows 10 version 2004 (build 19041), Windows Server 2022 | It is the oldest release that has every call S2 to S4 rely on: `AF_UNIX` stream sockets (1803), the UTF-8 console output code page, POSIX-semantics delete
-(`FileDispositionInfoEx`, 1709) and rename (`FileRenameInfoEx`, 1809), and a `WSAPoll` that reports a failed non-blocking `connect` (fixed in 2004). `windows-latest` on GitHub Actions is newer. |
+| Minimum Windows | Windows 10 version 2004 (build 19041), Windows Server 2022 | It is the oldest release that has every call S2 to S4 rely on: `AF_UNIX` stream sockets (1803), the UTF-8 console output code page, POSIX-semantics delete (`FileDispositionInfoEx`, 1709) and rename (`FileRenameInfoEx`, 1809), and a `WSAPoll` that reports a failed non-blocking `connect` (fixed in 2004). `windows-latest` on GitHub Actions is newer. |
 | `process.platform` | `"win32"` | Node's answer on Windows, so code written for Node branches the same way. `process.arch` stays `"x64"`. |
 | Sockets and the executor | `WSAPoll`, not IOCP (§4.8) | |
 | A file mode (`0o600`, `0o700`) | an owner-only DACL (§4.2) | |
@@ -125,7 +124,7 @@ system and work from S2 unchanged; they are not listed again.
 | `udpSendBatch`, `udpRecvBatch` | S4, different cost | a loop of `sendto`/`recvfrom`: the same results, without Linux's `sendmmsg` and GSO batching |
 | `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`, `pollWaitBatchUs` | S4 | a runtime-owned interest set waited on with `WSAPoll`; `pollWaitBatchUs` rounds its timeout up to whole milliseconds (§4.8) |
 | `unixListen`, `unixConnect`, `unixAccept` | S4 | `AF_UNIX` stream sockets (Windows 10 1803 and later). Windows has no abstract namespace, so an `@name` path answers `EOPNOTSUPP` (95) |
-| `unixSocketPair` | S4, different semantics | kind 1 (`NET_UNIX_STREAM`) is built from what Windows has: a listener on a fresh `AF_UNIX` path under `GetTempPathW`, named from `BCryptGenRandom`, a `connect`, an `accept`, then the listener closed and the path deleted. Both ends are the connected pair `socketpair` gives, and the pair is all `std/net/serve.ts`'s `serveOn` and `std/net/postgres-async.ts` use it for (a wake descriptor). Kind 2 (`NET_UNIX_SEQPACKET`) answers `EOPNOTSUPP` (95), as on Darwin. S4's check makes a pair and passes a byte each way. |
+| `unixSocketPair` | S4, different semantics | kind 1 (`NET_UNIX_STREAM`) is built from what Windows has: a listener on a fresh `AF_UNIX` path under `GetTempPathW`, named from `BCryptGenRandom`, a `connect`, an `accept`, then the listener closed and the path deleted. Both ends are made non-blocking with `ioctlsocket(FIONBIO)` and not inheritable (`WSA_FLAG_NO_HANDLE_INHERIT` on `WSASocketW`), as `nish.d.ts` promises. Before the pair is handed back, `SIO_AF_UNIX_GETPEERPID` on the accepted socket must name this process; any other peer closes both ends and the call fails, so a process that raced to the random path gets nothing. Both ends are the connected pair `socketpair` gives, and the pair is all `std/net/serve.ts`'s `serveOn` and `std/net/postgres-async.ts` use it for (a wake descriptor). Kind 2 (`NET_UNIX_SEQPACKET`) answers `EOPNOTSUPP` (95), as on Darwin. S4's check makes a pair and passes a byte each way. |
 | `netRingState`, and `NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`, `NET_RING_RESERVE` | S4, as on Darwin | `netRingState` answers `EOPNOTSUPP` (95), and the ring flags of `tcpListenFlags` do nothing, as `runtime-net.c`'s non-Linux branch does today. `std/net/handler.ts`'s `listen` passes `NET_LISTEN_RING` on every platform, so refusing the constant would refuse `serve`. |
 | `nish:async`'s tasks and timers | S4 | §4.8 |
 
@@ -218,13 +217,16 @@ exports and signatures, so a caller never branches on the platform.
   `EINVAL` (22) before any Win32 call, from every builtin that takes a path,
   so a name a server builds from a request cannot reach them:
   - a device name as any component, in any case and with any extension
-    (`CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, so
-    `a/nul.txt` too), which Windows opens as the device wherever it appears;
+    (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM0` to `COM9`,
+    `LPT0` to `LPT9`, and the superscript-digit `COM¹`, `COM²`, `COM³`,
+    `LPT¹`, `LPT²`, `LPT³`, so `a/nul.txt` too), which Windows opens as the device wherever it appears;
   - a `:` anywhere after a leading drive prefix, which names an alternate
     data stream (`file::$DATA`, `file:stream`) that bypasses a check on the
     file's name;
   - a component that ends in `.` or a space, which Windows strips, so
-    `x.txt.` would open `x.txt` while a check on the name saw `x.txt.`;
+    `x.txt.` would open `x.txt` while a check on the name saw `x.txt.`; a
+    component that is exactly `.` or `..` is not refused, and resolves as
+    it does on Linux;
   - a caller's own `\\?\` or `\\.\` prefix, which turns off that
     normalisation and reaches devices; only the runtime adds `\\?\` (below).
 - **Short names resolve to long ones.** An 8.3 name (`PROGRA~1`) is not
@@ -354,7 +356,11 @@ the refusal as it answers a child that cannot start (§4.7).
 `STARTUPINFOEXW` whose `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` holds only its
 standard input, output and error. Any other inheritable handle the process
 has, a socket or a file another thread opened, does not reach the child, as
-`O_CLOEXEC` keeps it from a Linux child.
+`O_CLOEXEC` keeps it from a Linux child. The list holds each handle once
+(stdout and stderr may be one handle, as `2>&1` makes them), and each is
+made inheritable for the call alone: `DuplicateHandle` with `bInheritHandle`
+true gives the copy the list names, and the copies are closed once
+`CreateProcessW` returns.
 
 S3's check spawns a helper that prints its `argv` and compares it for
 arguments holding spaces, quotes, trailing backslashes and a backslash before
@@ -378,13 +384,19 @@ a quote; and a check per batch spelling above that expects the refusal.
   the lookup does not find, their sentinel for a child that cannot be
   started. `spawn`, whose answer is a pid or a negative errno, answers `-22`
   (`EINVAL`) for a batch file and `-2` (`ENOENT`) for a program not found.
-- **`kill(pid, sig)`** takes any pid, as on Linux, not only a child: it opens
-  the process with `OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE |
+- **`kill(pid, sig)`** takes any pid, as on Linux, not only a child. A pid
+  of 0 or below, or a signal other than 0, 2, 9 or 15, answers `EINVAL` (22)
+  before any Win32 call, as `nish.d.ts` states. A child in the runtime's
+  table (below) is reached through the table's handle, which also keeps
+  Windows from reusing its pid; any other pid is opened with
+  `OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE |
   PROCESS_QUERY_LIMITED_INFORMATION)`. A pid with no process
-  (`ERROR_INVALID_PARAMETER`) answers `ESRCH` (3); a process the user may not
-  open (`ERROR_ACCESS_DENIED`) answers `EPERM` (1). Signal 0 probes: 0 while
-  `WaitForSingleObject(h, 0)` times out, `ESRCH` (3) once the process has
-  exited.
+  (`ERROR_INVALID_PARAMETER`) answers `ESRCH` (3), a reaped child included;
+  a process the user may not open (`ERROR_ACCESS_DENIED`) answers `EPERM`
+  (1). Signal 0 probes: 0 while the process runs. A child in the table that
+  has exited but not been reaped answers 0, as a Linux zombie does, and
+  `kill` with 9 or 15 on it answers 0 and leaves its status as it exited. A
+  process outside the table that has exited answers `ESRCH` (3).
 - **`kill(pid, 15)` and `kill(pid, 9)`** call `TerminateProcess(h, 128 + sig)`,
   so the child's status reads 143 or 137, the 128-plus-signal number Linux's
   `spawnSync` answers for a child killed by that signal. A program that tests
@@ -395,12 +407,15 @@ a quote; and a check per batch spelling above that expects the refusal.
 - **`waitPid`** waits only on children this process spawned, as on Linux.
   The runtime keeps a table of each spawned child's pid and process handle.
   `waitPid(pid, 0)` waits on that child's handle; `waitPid(-1, 0)` waits on
-  every handle in the table with `WaitForMultipleObjects`, in groups of 64
-  (`MAXIMUM_WAIT_OBJECTS`). Flag 1 (`WNOHANG`) makes the wait a zero timeout
-  and answers `[0, 0]` when no child has exited. A pid the table does not
-  hold, or `-1` with an empty table, answers `[-10, 0]` (`ECHILD`). Reaping a
-  child takes its entry out of the table and closes its handle; any other
-  flag bit answers `[-22, 0]`, as on Linux.
+  every handle in the table with `WaitForMultipleObjects`. With 64 children
+  or fewer (`MAXIMUM_WAIT_OBJECTS`) that is one blocking wait; with more, the
+  wait goes round the groups of 64, 10 ms on each, until one answers. A pid
+  that is neither `-1` nor positive (`0`, `-5`), or a flag bit other than 1,
+  answers `[-22, 0]` (`EINVAL`) before the table is read, as on Linux. Flag 1
+  (`WNOHANG`) makes the wait a zero timeout and answers `[0, 0]` when no
+  child has exited. A positive pid the table does not hold, or `-1` with an
+  empty table, answers `[-10, 0]` (`ECHILD`). Reaping a child takes its entry
+  out of the table and closes its handle.
 
 ### 4.8 Sockets: `WSAPoll`, not IOCP
 
@@ -424,7 +439,12 @@ minimum Windows of §1 is set so that `WSAPoll` reports a failed `connect`
 
 Pipes are not sockets, and `WSAPoll` cannot wait on them. A spawn's pipes are
 named pipes the runtime creates (`CreateNamedPipeW` with a name drawn from
-`BCryptGenRandom` and `FILE_FLAG_OVERLAPPED` on the parent's end), read and
+`BCryptGenRandom`, `FILE_FLAG_OVERLAPPED` on the parent's end,
+`FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS` and one
+instance). The pipe takes the default DACL of the process token, which
+grants the creator, `SYSTEM` and Administrators, and the parent opens the
+child's end at once and checks `GetNamedPipeClientProcessId` against its own
+pid before the spawn, so no other process holds the other end. They are read and
 written with overlapped I/O, and waited on with `WaitForMultipleObjects`
 together with the child's process handle, which is how `spawnPiped` drains
 both streams and how `spawnPipedWithin` meets its deadline (S3).
