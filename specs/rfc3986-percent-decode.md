@@ -32,9 +32,11 @@ urlDecode with flags 0. The flags URL_DECODE_FORM, URL_DECODE_LENIENT and
 URL_DECODE_ALLOW_NUL widen what it accepts, and are not tested here.
 
 The module has no percent-encoder. Decoding what an encoder writes gives its
-input back, so the vectors below whose source is Python check that by hand:
-each one's input is what Python's `urllib.parse.quote` writes for the
-expected string, and its source asserts that before it prints the string.
+input back, so the vectors below whose source runs Python's
+`urllib.parse.quote` check that by hand: each one's input is what quote
+writes for the expected string, and its source asserts that before it prints
+the string. The other Python vectors print what `urllib.parse.unquote` makes
+of their input.
 Several of those strings are not ASCII, so they check the UTF-8 decoding of
 Section 2.5 as well. Python's `unquote` copies a malformed escape as it
 stands rather than refusing it, so the vectors that expect null cite this
