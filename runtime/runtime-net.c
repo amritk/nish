@@ -359,9 +359,10 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
 /* What a held slot's queue may still take from the kernel before the cancel
    lands; past it the connection ends with -105 (ENOBUFS). */
 #define NR_RECV_MAX (16 * 1024 * 1024)
-/* A slot's first receive queue, doubled as it fills: small enough for
-   glibc's thread cache, and freed once drained (NURING-38). */
-#define NR_RECV_FIRST 1024
+/* A slot's first receive queue, doubled as it fills: sized for typical small
+   HTTP/text requests so a backlog across hundreds of thousands of connections
+   does not inflate heap RSS, and freed once drained (NURING-38). */
+#define NR_RECV_FIRST 128
 /* The most slots per ring: a table is the kernel's memory, sized up front,
    and so is the set's record of each slot. NET_LISTEN_RING_WIDE asks for
    the larger. */

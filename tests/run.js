@@ -23380,7 +23380,7 @@ int main(void) {
       // The send-record free list follows the ring's live connections
       // (runtime-uring.c, `ur_pool_cap`; NURING-41): one cached record a live
       // connection, never fewer than UR_SENDPOOL_MIN (32) nor more than
-      // UR_SENDPOOL_MAX (512), and a close frees what the list holds past
+      // UR_SENDPOOL_MAX (128), and a close frees what the list holds past
       // the new cap. The harness reuses tests/runtime/uring-test.c's helpers:
       // 100 clients each take a record in one burst, all 100 come back to the
       // list, then closing 60 slots leaves 40 cached and closing 30 more
@@ -23409,7 +23409,7 @@ static int closes(struct nish_uring_set *s, const int *ring, const int *slot, in
 int main(void) {
   struct ur_ring fake;
   memset(&fake, 0, sizeof fake);
-  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {512, 512}, {1024, 512}, {5000, 512}};
+  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {128, 128}, {512, 128}, {1024, 128}, {5000, 128}};
   for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) {
     fake.live = want[i][0];
     if (ur_pool_cap(&fake) != want[i][1]) {
@@ -23464,7 +23464,7 @@ int main(void) {
         if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
         else
           check(
-            "uring: a ring's send-record free list keeps one record a live connection within 32 to 512: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
+            "uring: a ring's send-record free list keeps one record a live connection within 32 to 128: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
             run !== null && run.status === 0 && run.stdout === "ok\n",
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
