@@ -1107,30 +1107,38 @@ const urlHostEnd = (bytes: u8[], h: i32, b: i32): i32 => {
     }
     return close + 1
   }
-  // One pass finds the port's `:`, holds each byte before it to the
-  // unreserved set, and notes whether the current label holds a byte no
-  // number has (one outside digits, hex letters and `x`). Only a last label
-  // without one can read as a number, so only then does the label scan run.
+  // One pass finds the port's `:` and holds each byte before it to the
+  // unreserved set, lowercase letters, the common case, first.
+  const n: i32 = toI32(bytes.length)
   let i: i32 = h
-  let plain: boolean = false
-  while (i >= 0 && i < b && i < toI32(bytes.length)) {
+  while (i >= 0 && i < b && i < n) {
     const c: i32 = toI32(bytes[i])
-    if (c >= 97 && c <= 122) {
-      if (c > 102 && c !== 120) {
-        plain = true
+    if (c < 97 || c > 122) {
+      if (c === URL_COLON) {
+        break
       }
-    } else if (c === URL_COLON) {
-      break
-    } else if (c === URL_DOT) {
-      plain = false
-    } else if (!urlIsUnreserved(c)) {
-      return -1
-    } else if (!urlIsDigit(c) && !(c >= 65 && c <= 70) && c !== 88) {
-      plain = true
+      if (!urlIsUnreserved(c)) {
+        return -1
+      }
     }
     i += 1
   }
-  if (!plain && urlLooksNumeric(bytes, h, i) && !urlIsIpv4(bytes, h, i)) {
+  // A label that reads as a number ends in a digit, a hex letter or the `x`
+  // of a bare `0x`, a trailing `.` aside, so a host whose last byte is any
+  // other skips `urlLooksNumeric`'s scan of its last label.
+  let last: i32 = i - 1
+  if (last > h && last >= 0 && last < n && toI32(bytes[last]) === URL_DOT) {
+    last -= 1
+  }
+  if (last < h || last < 0 || last >= n) {
+    return i
+  }
+  const tail: i32 = toI32(bytes[last]) | 32
+  if (
+    (urlIsDigit(tail) || (tail >= 97 && tail <= 102) || tail === 120) &&
+    urlLooksNumeric(bytes, h, i) &&
+    !urlIsIpv4(bytes, h, i)
+  ) {
     return -1
   }
   return i
