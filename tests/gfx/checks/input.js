@@ -119,6 +119,18 @@ move.update(step(win(11, 0, 6, 80, 50, 0, 0)), 16.0)
 console.log(\`drag move \${move.moved} \${move.dx} \${move.dy}\`)
 move.update(step(win(10, 0, 6, 80, 50, 0, 0)), 16.0)
 console.log(\`drag move tap \${move.tapped}\`)
+const moveHold = new GfxDrag(10.0, 500.0)
+moveHold.update(step(win(9, 0, 8, 50, 50, 0, 0)), 16.0)
+moveHold.update(step(win(11, 0, 8, 80, 50, 0, 0)), 16.0)
+let moveHoldPresses: i32 = 0
+for (let i: i32 = 0; i < 40; i++) {
+  moveHold.update(gfxReadInput(), 16.0)
+  if (moveHold.longPressed) {
+    moveHoldPresses++
+  }
+}
+moveHold.update(step(win(10, 0, 8, 80, 50, 0, 0)), 16.0)
+console.log(\`drag move hold \${moveHoldPresses}\`)
 
 // A drag that a second finger joined: the second finger left alone is no
 // tap and no long press, and starts no drag until every finger has lifted.
@@ -368,6 +380,7 @@ const NATIVE_LINES = [
   ["a GfxDrag held still past its time is one long press and no tap", "drag long 1 false"],
   ["a GfxDrag past its slop moves by the step's motion", "drag move true 30 0"],
   ["a GfxDrag that moved is no tap", "drag move tap false"],
+  ["a GfxDrag held past its time after it moved is no long press", "drag move hold 0"],
   ["a GfxDrag pinched and then lifted is no tap", "drag pinch lift tapped false"],
   ["a GfxDrag starts no drag on the finger left after a pinch", "drag pinch lift down false"],
   ["a GfxDrag held by the finger left after a pinch is no long press", "drag pinch hold 0 false false"],
@@ -557,7 +570,9 @@ const pageRun = (create, check) => {
 // The native mutants: each relinks PROGRAM against copies of nish/gfx's input
 // modules with one or more guards dropped, and each dropped guard loses a
 // line of NATIVE_LINES no other edit of its mutant loses. `refused` marks a
-// mutant the compiler's no-panic rule refuses to link at all.
+// mutant the compiler's no-panic rule refuses to link at all. `each` builds
+// one mutant per edit, for guards on shared state (GfxDrag's `moved`,
+// `spent` and `waitLift`) where one edit could hide what another drops.
 const NATIVE_MUTANTS = [
   {
     name: "input",
@@ -658,6 +673,7 @@ const NATIVE_MUTANTS = [
   {
     name: "touch",
     target: "touch.ts",
+    each: true,
     edits: [
       {
         guard: "GfxDrag's wait for every finger to lift after a second one",
@@ -684,10 +700,16 @@ const NATIVE_MUTANTS = [
         line: "drag move true 30 0",
       },
       {
-        guard: "GfxDrag's no long press after a move or a join",
+        guard: "GfxDrag's one long press per drag",
         was: "if (!this.moved && !this.spent && this.heldMs >= this.longPressMs) {",
         to: "if (!this.moved && this.heldMs >= this.longPressMs) {",
         line: "drag long 1 false",
+      },
+      {
+        guard: "GfxDrag's no long press after a move",
+        was: "if (!this.moved && !this.spent && this.heldMs >= this.longPressMs) {",
+        to: "if (!this.spent && this.heldMs >= this.longPressMs) {",
+        line: "drag move hold 0",
       },
       {
         guard: "GfxStick's dead zone",
@@ -713,12 +735,6 @@ const NATIVE_MUTANTS = [
         to: "    if (true) {",
         line: "pinch third repick 1 0 0 true",
       },
-    ],
-  },
-  {
-    name: "rim",
-    target: "touch.ts",
-    edits: [
       {
         guard: "GfxStick's rim",
         was: "const reach = Math.min(len, this.radius)",
@@ -762,7 +778,10 @@ const nativeMutants = (helpers) => {
     fs.writeFileSync(path.join(from, `${f}.ts`), localImports(text))
   }
   const kit = demoKit(helpers, "input.js")
-  for (const m of NATIVE_MUTANTS) {
+  const built = NATIVE_MUTANTS.flatMap((m) =>
+    m.each ? m.edits.map((e, i) => ({ ...m, name: `${m.name}-${i}`, edits: [e] })) : [m]
+  )
+  for (const m of built) {
     const edits = m.edits.map((e) => [e.was, e.to])
     const { exe, why } = kit.mutant(m.name, { from, program: "main.ts", target: m.target, edits })
     if (m.refused !== undefined) {

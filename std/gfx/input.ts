@@ -1015,7 +1015,7 @@ export const GFX_RUMBLE_MAX_MS: i32 = 10000
  */
 export const GFX_PAD_RUMBLE = new Int32Array(16) // 4 * GFX_PADS
 
-/** A rumble strength from 0 to 1 as 0 to 65535; one not finite is 0. */
+/** A rumble strength from 0 to 1 as 0 to 65535; NaN and one below 0 are 0, and one above 1 is 65535. */
 const gfxRumbleLevel = (v: f64): i32 => {
   if (!(v > 0.0)) {
     return 0
