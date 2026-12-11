@@ -100,6 +100,7 @@ import {
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
+  NISHGFX_EVENT_RESIZED,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
@@ -158,7 +159,7 @@ import {
   nishgfx_texture_write,
   nishgfx_window_set_fullscreen,
 } from "nish/gpu/sys"
-import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz } from "nish/gfx/scale"
+import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz, renderDivisor } from "nish/gfx/scale"
 import {
   FrameScheduler,
   GFX_APP,
@@ -234,7 +235,13 @@ import {
   gfxPassShaderBuilt,
   gfxPassShaderSource,
 } from "nish/gfx/pass"
-import { GFX_FRAMEBUFFER, GFX_FRAMEBUFFER_MAX_HEIGHT, GFX_FRAMEBUFFER_MAX_WIDTH } from "nish/gfx/framebuffer"
+import {
+  GFX_FRAMEBUFFER,
+  GFX_FRAMEBUFFER_MAX_HEIGHT,
+  GFX_FRAMEBUFFER_MAX_WIDTH,
+  GFX_FRAMEBUFFER_RESIZE,
+  GFX_FRAMEBUFFER_WINDOW,
+} from "nish/gfx/framebuffer"
 import {
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
@@ -822,7 +829,7 @@ const gfxRun = (app: App): Result<i32, GpuError> => {
   if (app.fullscreen) {
     native.fullscreen(gpu)
   }
-  return gfxLoop(gpu, native, app, width, height)
+  return gfxLoop(gpu, native, app)
 }
 
 /** The loop's clock: the real one, or turn times `fakeFrameMs`. */
@@ -833,14 +840,36 @@ const gfxNow = (app: App, turn: i32): f64 => {
   return toF64(monotonicNanos()) / 1000000.0
 }
 
+/**
+ * Records the surface's size, in device pixels, as the size `GfxInput`
+ * reads from the first frame, offscreen as well as windowed.
+ */
+const gfxTakeFirstSize = (event: i32[], width: i32, height: i32): void => {
+  const last: i32 = 9
+  if (last >= toI32(event.length)) {
+    return
+  }
+  for (let i: i32 = 0; i < toI32(event.length); i++) {
+    event[i] = 0
+  }
+  event[0] = NISHGFX_EVENT_RESIZED
+  event[last - 1] = width
+  event[last] = height
+  gfxPushWindowEvent(event)
+}
+
+/**
+ * The pixels of a side `side` long that a render divisor `divisor` draws:
+ * `ceil(side / divisor)`, `side` itself for a divisor below 2.
+ *
+ * @param side the side in pixels
+ * @param divisor the render divisor, 1 to 4
+ * @returns the side it draws
+ */
+const gfxDivided = (side: f64, divisor: i32): f64 => (divisor > 1 ? Math.ceil(side / toF64(divisor)) : side)
+
 /** Opens what a frame draws with and turns the loop until it ends. */
-const gfxLoop = (
-  gpu: GpuContext,
-  native: GfxNative,
-  app: App,
-  width: i32,
-  height: i32
-): Result<i32, GpuError> => {
+const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuError> => {
   const inFlight: i32 = gfxFramesInFlight(app)
   if (inFlight < 1 || inFlight > GFX_MAX_FRAMES_IN_FLIGHT) {
     return Ok(toI32(1))
@@ -866,12 +895,14 @@ const gfxLoop = (
   group.bindTexture(toI32(1), atlas).orReturn()
   group.bindTexture(toI32(2), frame).orReturn()
   group.bindBuffer(toI32(3), cameraBuffer).orReturn()
-  using target = createRenderTarget(gpu).orReturn()
   // A game that draws its own passes (`nish/gfx/pass`) draws the sprites
   // into a scene target too, as dynamic resolution does, so that its passes
   // can read them.
   const hooks: boolean = app.scene !== null || app.post !== null
-  const useOff: boolean = dynamic || hooks
+  // A render divisor above 1 draws into the scene target's top-left
+  // `1 / divisor` of each side, which the upscale stretches back nearest.
+  const divisor: i32 = renderDivisor()
+  const useOff: boolean = dynamic || hooks || divisor > 1
   // The scene target's own pipelines: the sprites' into the scene target,
   // in the window's encoding, and the upscale's into the window. Without
   // one the sprites' is not built; the upscale's is, and stays unused.
@@ -884,6 +915,9 @@ const gfxLoop = (
   upLayout.blend = GPU_BLEND_NONE
   using upPipeline = createRenderPipeline(gpu, upShader, upLayout).orReturn()
   using sampler = createSampler(gpu, GPU_FILTER_LINEAR).orReturn()
+  // The upscale's sampler: nearest under a divisor, so each scene pixel
+  // covers a sharp divisor-by-divisor block of the window.
+  using upSampler = createSampler(gpu, divisor > 1 ? GPU_FILTER_NEAREST : GPU_FILTER_LINEAR).orReturn()
   // The passes' lifetime resources, made only for a game with a hook: the
   // texture a binding no target fills reads, binding 5's sampler, and one
   // uniform slot a draw.
@@ -922,6 +956,12 @@ const gfxLoop = (
       .orReturn()
   }
   const event = new Array<i32>(GFX_WINDOW_EVENT_WORDS)
+  const sched = appScheduler(app)
+  // The window's first event is its size in device pixels, which a HiDPI
+  // display makes larger than the points it was opened at: taken before the
+  // setup, so the targets it declares and the first frame see that size.
+  let running = !native.drain(gpu, sched, event)
+  gfxTakeFirstSize(event, toI32(gpu.width), toI32(gpu.height))
   const chunk = new Array<f32>(GFX_CHUNK_FLOATS)
   // The device's error messages are drained into this, made once.
   const message = new Array<u8>(GFX_MESSAGE_BYTES)
@@ -966,15 +1006,19 @@ const gfxLoop = (
   if (GFX_FRAME[0] === 0.0 && GFX_FRAME[1] === 0.0 && GFX_FRAME[2] === 0.0 && GFX_FRAME[3] === 0.0) {
     GFX_FRAME[3] = 1.0
   }
-  const sched = appScheduler(app)
   let turn: i32 = 0
-  let running = true
   let scenes: i32 = 0
   while (running && (app.frames <= 0 || turn < app.frames)) {
     // One scene target a window size: a resize ends the inner loop, and
     // the next turn of this one makes the target again at the new size.
     const sceneWidth = gpu.width
     const sceneHeight = gpu.height
+    // gfxPresentPixels refuses a buffer past the window's device pixels.
+    GFX_FRAMEBUFFER_WINDOW[0] = toI32(sceneWidth)
+    GFX_FRAMEBUFFER_WINDOW[1] = toI32(sceneHeight)
+    // Offscreen, the target is the size of this turn's frame, read back
+    // into app.pixels when the turn ends.
+    using target = createRenderTarget(gpu).orReturn()
     using scene = new GfxScene(gpu, scenePipeline, sceneFormat, useOff)
     gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
     gfxPassForgetGroups()
@@ -984,7 +1028,7 @@ const gfxLoop = (
     let presented: i32 = GFX_TARGET_SCENE
     scene.bind(table, atlas, frame, cameraBuffer)
     using upGroup = createBindGroup(gpu, upPipeline, 0).orReturn()
-    upGroup.bindSampler(toI32(0), sampler).orReturn()
+    upGroup.bindSampler(toI32(0), upSampler).orReturn()
     scene.bindInto(upGroup)
     upGroup.bindBuffer(toI32(2), cameraBuffer).orReturn()
     // A window the scene target cannot match (a side past
@@ -992,7 +1036,7 @@ const gfxLoop = (
     // take the direct path rather than an upscale with nothing bound.
     const scaled: boolean = useOff && scene.drawable()
     const resizing: boolean = dynamic && scaled
-    if (scenes > 0 && scenes < GFX_MAX_COUNT) {
+    if (useOff && scenes > 0 && scenes < GFX_MAX_COUNT) {
       const resizes: i32 = app.sceneResizes
       if (resizes >= 0 && resizes < GFX_MAX_COUNT) {
         app.sceneResizes = resizes + 1
@@ -1004,9 +1048,15 @@ const gfxLoop = (
     while (
       running &&
       (app.frames <= 0 || turn < app.frames) &&
-      (!useOff || (gpu.width === sceneWidth && gpu.height === sceneHeight))
+      gpu.width === sceneWidth &&
+      gpu.height === sceneHeight
     ) {
       native.poll(gpu)
+      if (!gpu.windowed && GFX_FRAMEBUFFER_RESIZE[0] > 0 && GFX_FRAMEBUFFER_RESIZE[1] > 0) {
+        gpu.resize(GFX_FRAMEBUFFER_RESIZE[0], GFX_FRAMEBUFFER_RESIZE[1]).orReturn()
+        GFX_FRAMEBUFFER_RESIZE[0] = 0
+        GFX_FRAMEBUFFER_RESIZE[1] = 0
+      }
       if (gfxTakeRedraw()) {
         sched.request()
       }
@@ -1016,9 +1066,9 @@ const gfxLoop = (
       if (native.takeDisplayChanged()) {
         gfxTakeRefresh(app, controller, native.refreshMillihz(gpu))
       }
-      // A resize drained just now leaves the scene target at the old size:
-      // the frame waits, still due, for the next outer turn to remake it.
-      const stale: boolean = useOff && (gpu.width !== sceneWidth || gpu.height !== sceneHeight)
+      // A resize drained just now leaves the targets at the old size: the
+      // frame waits, still due, for the next outer turn to remake them.
+      const stale: boolean = gpu.width !== sceneWidth || gpu.height !== sceneHeight
       if (running && !stale && sched.due()) {
         const began = monotonicNanos()
         runFrame(app, sched, gfxNow(app, turn))
@@ -1046,13 +1096,16 @@ const gfxLoop = (
         }
         const fullWidth: i32 = toI32(sceneWidth)
         const fullHeight: i32 = toI32(sceneHeight)
-        const sx: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
-        const sy: f64 =
-          resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
         // The scene's sides the frame draws, which a pass into the scene or
-        // a scaled target covers.
-        const aw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
-        const ah: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        // a scaled target covers: the controller's side, then a divisor's
+        // share of it, rounded up. The camera shrinks by the divisor only
+        // when the frame draws to the scene target the upscale stretches.
+        const dw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
+        const dh: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        const aw: f64 = gfxDivided(dw, divisor)
+        const ah: f64 = gfxDivided(dh, divisor)
+        const sx: f64 = fullWidth > 0 ? dw / toF64(fullWidth) / (scaled ? toF64(divisor) : 1.0) : 1.0
+        const sy: f64 = fullHeight > 0 ? dh / toF64(fullHeight) / (scaled ? toF64(divisor) : 1.0) : 1.0
         app.scale = resizing ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         // The hooks record the frame's passes, after draw staged its sprites.
@@ -1232,13 +1285,15 @@ const gfxLoop = (
         running = false
       }
     }
-  }
-  if (target.readable() && width >= 1 && height >= 1) {
-    if (width <= GFX_MAX_WINDOW_SIDE && height <= GFX_MAX_WINDOW_SIDE) {
-      const size: i32 = width * height * 4
-      const pixels = new Array<u8>(size)
-      target.read(pixels).orReturn()
-      app.pixels = pixels
+    const readWidth: i32 = toI32(sceneWidth)
+    const readHeight: i32 = toI32(sceneHeight)
+    if (target.readable() && readWidth >= 1 && readHeight >= 1) {
+      if (readWidth <= GFX_MAX_WINDOW_SIDE && readHeight <= GFX_MAX_WINDOW_SIDE) {
+        const size: i32 = readWidth * readHeight * 4
+        const pixels = new Array<u8>(size)
+        target.read(pixels).orReturn()
+        app.pixels = pixels
+      }
     }
   }
   return Ok(toI32(0))

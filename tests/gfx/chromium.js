@@ -9,7 +9,7 @@
 //
 // `readCanvas` is the export later stages import; `inChromium` opens any
 // served page, as tests/gfx-demos/check.mjs does the demos gallery. Run as a script,
-// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name]]` prints its answer as JSON, so a
+// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name] [--scale R --box WxH]]` prints its answer as JSON, so a
 // synchronous check in tests/gfx/checks/ can spawn it.
 import fs from "node:fs"
 import http from "node:http"
@@ -162,8 +162,11 @@ window.__done = (async () => {
  * at a deadline that grows with `frames`, for a page that stopped drawing.
  * The stand-in also takes the listener and focus calls `startGfx` makes, and
  * the page has no `ResizeObserver`, which observes only a real element.
+ * With `box`, `[width, height]` in CSS pixels, the stand-in is laid out at
+ * that box, as a canvas a stylesheet sizes, so startGfx sizes it at the
+ * box times the page's devicePixelRatio.
  */
-const gfxPageOf = (frames, after, frameMs, workers, smash) => `<!doctype html>
+const gfxPageOf = (frames, after, frameMs, workers, smash, box = null) => `<!doctype html>
 <meta charset="utf-8">
 <script type="module">
 import { startGfx } from "/runtime/page-gfx.mjs";
@@ -173,6 +176,11 @@ ${readFrameSource}
 globalThis.ResizeObserver = undefined;
 window.__done = (async () => {
   const { canvas, frame } = standIn(1);
+  const box = ${JSON.stringify(box)};
+  if (box !== null) {
+    canvas.style = { width: "", height: "" };
+    canvas.getBoundingClientRect = () => ({ width: box[0], height: box[1] });
+  }
   const failures = [];
   let game;
   try {
@@ -201,7 +209,7 @@ window.__done = (async () => {
   const pieces = game.module.threads === undefined ? null : Array.from({ length: game.threads.count - 1 }, (_, i) => game.module.threads.pieces(i));
   const memory = game.module.memory.buffer.byteLength;
   game.stop();
-  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, answered, errors, failures, threads: game.threads, pieces, memory };
+  return { adapter: true, ratio: window.devicePixelRatio, running, stats, settings: game.settings, format: frame.format, ...read, answered, errors, failures, threads: game.threads, pieces, memory };
 })().catch((error) => ({ error: String((error && error.stack) || error) }));
 </script>
 `
@@ -309,6 +317,8 @@ const connect = async (url) => {
  * gives. Answers `{ value, requested }` (the expression's value and every
  * pathname the page asked for), `{ skip }` when no Chromium is installed, or
  * `{ error }`. With `isolated`, the page is served cross-origin isolated.
+ * With `scale`, the page is shown at that deviceScaleFactor, its
+ * devicePixelRatio.
  */
 export const inChromium = async ({
   route,
@@ -316,6 +326,7 @@ export const inChromium = async ({
   at = "/",
   webgpu = true,
   isolated = false,
+  scale = null,
   timeoutMs = 60000,
   chromium = findChromium(),
 }) => {
@@ -377,6 +388,13 @@ export const inChromium = async ({
               source:
                 'Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true })',
             },
+            sessionId
+          )
+        }
+        if (scale !== null) {
+          await cdp.send(
+            "Emulation.setDeviceMetricsOverride",
+            { width: 800, height: 600, deviceScaleFactor: scale, mobile: false },
             sessionId
           )
         }
@@ -449,7 +467,9 @@ export const inChromium = async ({
  * linked `--threads` (else null). `smash`, once the frames are drawn, zeroes
  * the canary word at the low end of each worker's stack (`threads.stacks`)
  * and waits up to 20 s for the game to stop, as a piece that overflowed its
- * stack would leave it.
+ * stack would leave it. `scale` shows the page at that deviceScaleFactor and
+ * `box` lays the gfx page's canvas out at `[width, height]` CSS pixels;
+ * the gfx answer's `ratio` is the page's devicePixelRatio.
  */
 export const readCanvas = async ({
   dir,
@@ -462,13 +482,17 @@ export const readCanvas = async ({
   workers = null,
   isolated = false,
   smash = false,
+  scale = null,
+  box = null,
   timeoutMs = 60000 + frames * frameMs,
   chromium = findChromium(),
 }) => {
-  const html = page === "gfx" ? gfxPageOf(frames, after, frameMs, workers, smash) : pageOf(entry, side, after)
+  const html =
+    page === "gfx" ? gfxPageOf(frames, after, frameMs, workers, smash, box) : pageOf(entry, side, after)
   const answer = await inChromium({
     route: appRoute(dir, html),
     isolated,
+    scale,
     expression: "window.__done",
     timeoutMs,
     chromium,
@@ -483,8 +507,11 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     return at === -1 || at + 1 >= rest.length ? null : rest[at + 1]
   }
   const after = option("--after")
-  // `<dir> --gfx [--frames N] [--after name]` starts the module as a nish/gfx
-  // game through runtime/page-gfx.mjs.
+  // `<dir> --gfx [--frames N] [--after name] [--scale R --box WxH]` starts
+  // the module as a nish/gfx game through runtime/page-gfx.mjs, with --scale
+  // at that devicePixelRatio and --box on a canvas laid out W by H CSS pixels.
+  const scale = option("--scale")
+  const box = option("--box")
   const answer =
     entry === "--gfx"
       ? await readCanvas({
@@ -492,6 +519,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
           page: "gfx",
           after,
           frames: Number(option("--frames") ?? 3),
+          scale: scale === null ? null : Number(scale),
+          box: box === null ? null : box.split("x").map(Number),
         })
       : await readCanvas({ dir: path.resolve(dir), entry, after })
   // Exit once the answer is flushed: a piped stdout is written asynchronously,

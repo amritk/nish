@@ -1,0 +1,117 @@
+{
+  "version": "0.65.0",
+  "date": "2026-12-11",
+  "tag": "v0.65.0",
+  "range": {
+    "from": "v0.64.0",
+    "to": "0917c5767"
+  },
+  "entries": [
+    {
+      "id": "skip-the-release-pr-merge-s-main-run",
+      "type": "ci",
+      "breaking": false,
+      "title": "skip the Release PR merge's main run when its own run tested the tree",
+      "body": "The push to main that merging the Release PR makes ran the whole CI again\n(about 25 minutes and 236 runner-minutes for 0.63.0), although the Release\nPR's dispatched run on release/next had tested the same tree. ci-scope.mjs\nnow asks ci-verdict.mjs's findTestedRun, the question release.yml's verdict\njob asks of the tag, for that push: when a green dispatched run on\nrelease/next has the pushed commit's tree, every lane, the other platforms'\nseed rows and the suite are off, and the summaries name the run. A re-run,\nNISH_CI_SCOPE=full, a tree that differs or any error runs everything.\nci.yml and release.yml's ci job grant actions: read for the lookup.",
+      "metrics": [],
+      "refs": [
+        "docs/wp10-ci.md#the-release-reuses-the-release-prs-run"
+      ],
+      "tests": [
+        "tests/run.js ci-scope",
+        "ci-verdict",
+        "release.yml"
+      ],
+      "commits": [
+        "1e21479"
+      ],
+      "pr": 3009,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "h1-lazy-http1server-slots-the-rss-gap-and",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "H1 — lazy Http1Server slots, the RSS gap and the throughput run left open after the first change",
+      "body": "The bench server's quick-ack table (`seenGen`) now starts empty and grows to a slot's index on that slot's first request, instead of holding one entry per slot up front, which closes the RssAnon gap #734 left at 16,384 and 65,535 slots. Route parameters are read with `HttpRequest.param` into a reused buffer instead of building a Result per parameter, which also fixes a per-request leak; `%41` now answers `A`, and a malformed escape or empty value emits nothing.\n\n`docs/BENCHMARKS.md` gains the `http-lazy-slots` section: start-up, RssAnon and an interleaved wrk run of ping, query and body against `main` and this squash commit, with each side's copy. The run resolves no throughput change in either direction. `bench/README.md` and `docs/security/http1-codec.md` record which servers build a slot on first use and why Http3Server keeps its fixed per-slot tables.\n\nFixes #744",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ef5d988"
+      ],
+      "pr": 3008,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "fix-json-md-s-stale-json-value-cites",
+      "type": "docs",
+      "breaking": false,
+      "title": "fix json.md's stale json-value cites and add six approved CLAUDE.md rules",
+      "body": "## Summary\n\nDocs only. This fixes the stale line cites in `docs/security/json.md` (#2884) and adds the six CLAUDE.md rules the owner approved on #2816, #2824, #2825, #2912, #2954 and #2965.\n\n## Changes\n\n- `docs/security/json.md`: `:507/:511/:627/:631` → `:506/:510/:626/:630` (the `n < 0 ? JSON_VALUE_ERR_VALUES` lines in `parse`/`parseRanged`), `:1956` → `:1983` (`if (after < 0)`) and `:1283` → `:1310` (`keys(v: JsonValue)`). I checked the other bare cites in those paragraphs against `std/json-value.ts` on main and they all still land: `:900`, `:1080`, `:1112`, `:455`, `:566`, `:987`, `:2101`.\n- CLAUDE.md, Definition of done:\n  - **#2824**: \"A test cited for a change fails without it\", next to the error-path rule.\n  - **#2825**: \"An 'allocates nothing' claim names its cases and its pin\", among the record rules.\n  - **#2954**: \"A fuzz declaration declares its rule, not its neighbourhood\".\n  - **#2912**: \"The gfx demos gallery hashes its inputs\", after the goldens paragraph.\n  - **#2816**: the break-web sentence now lists every input `examples/break-web/build.mjs` `inputs()` hashes, and says to run `--check` before pushing a `std/` or `runtime/` change.\n  - **#2965**: the goldens sentence now says `bench/*.ts` or `bench/<dir>/main.ts`, because `tests/self/corpus.js` `programs()` walks only one level deep.\n\nWhere the approved wording didn't match the code, I followed the code:\n\n- **#2912**: the manifest is `demos/manifest.json` (the build writes to `<root>/demos` by default), not `docs/site/demos/manifest.json`. The input list also needs `runtime/page-gfx.mjs` and `runtime/page.mjs`, which the build hashes (its `PAGE` list).\n- **#2912**: the approved text said \"`test (shard 7/9)` and both `gfx` lanes go red\", which is wrong on two counts. Shards are dealt by cost, so the number moves. And the `gfx` lanes run `\"gfx checks\"`, which deliberately leaves out the `gfx-demos` section (`ci.yml`, around line 2140). The rule now names the `gfx-demos` section of a `test` shard and `node tests/run.js gfx-demos`.\n- **#2816**: kept the existing \"A conflict in those files is regenerated, never resolved by hand.\"\n\n## Testing\n\n- [x] `npm run check` passes\n- [x] `npm run lint`, `npm run lint:dead` and `node docs/check-links.mjs` pass (exit 0 each)\n- [ ] Every CI `test (…, shard N/9)` row green on the current head\n\nFigures checked: 6 json.md cites corrected and 7 others confirmed against the file; 2 `inputs()` lists and 1 corpus walk read for the rules.\n\n## Related issues\n\nFixes #2884\nFixes #2816\nFixes #2824\nFixes #2825\nFixes #2912\nFixes #2954\nFixes #2965\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "53a9856"
+      ],
+      "pr": 3013,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "pq-s3-ml-kem-768-fips-203-in",
+      "type": "feat",
+      "scope": "crypto",
+      "breaking": false,
+      "title": "PQ S3 — ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
+      "body": "New module nish/crypto/mlkem implements ML-KEM-768 (FIPS 203): KeyGen, Encaps and Decaps with implicit rejection. mlkem768EncapsulationKey and mlkem768DecapsulationKey derive the two keys from a seed, mlkem768EncapsCiphertext and mlkem768EncapsSharedSecret give the two halves of an encapsulation, and mlkem768Decaps recovers the shared secret. Each half comes from its own call, which repeats the computation. The seed, the decapsulation key, m and the shared secret are Secret<u8[]>, and every secret intermediate is wiped before return. Encaps refuses an encapsulation key with a coefficient at or above q, Decaps refuses a decapsulation key whose stored H(ek) does not match, and both refuse wrong lengths; each refusal answers null. Decaps compares the re-encryption and selects K or K-bar in constant time, which a ct-asm fixture pins.\n\nnish/crypto/sha3 now wipes each sponge's lanes and block with a volatile wipe that -O2 keeps, since ML-KEM hashes its seed and shared secret through it.\n\nThe module is checked against the ACVP keyGen, encaps and decaps vectors and the accumulated vector. bench/crypto/kem compares it with Go's crypto/mlkem, and crypto-mlkem768-decaps is a counted instruction row. Its security record is docs/security/crypto-mlkem.md.\n\nFixes #2711\nTests: tests/link/crypto_mlkem, tests/cases/ct_asm_mlkem\nVerified: adversarial review 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "41ab3f5"
+      ],
+      "pr": 2992,
+      "author": "Redis Stasa",
+      "date": "2026-12-11"
+    },
+    {
+      "id": "file-wp102-nish-host-socket-for-wasm32-games",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "file WP102, nish/host/socket for wasm32 games in the page",
+      "body": "Adds the plan for a WebSocket a wasm32 game reaches through module-storage\nbyte rings that nish/page/game and nish/page/gfx pump, filed as #3016 with\nstages #3017 to #3021 at the head of the Roadmap.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e9d5e83"
+      ],
+      "pr": 3022,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-11"
+    },
+    {
+      "id": "2-tier-rbuf-cache-256-512b-and-zero",
+      "type": "perf",
+      "scope": "net",
+      "breaking": false,
+      "title": "2-tier rbuf cache (256/512B) and zero busy-path epoll/eventfd syscalls",
+      "body": "* perf(net): 2-tier rbuf cache (256/512B) and zero busy-path epoll/eventfd syscalls\n\n- Raise NR_RECV_FIRST from 128 to 256 and add a 2nd-tier 512 B LIFO\n  cache (rcache2, up to 1024 entries = 512 KiB) so both typical HTTP\n  GETs (~110-140 B with standard User-Agent/Accept-Encoding headers)\n  and POSTs (~340-450 B) avoid malloc/free while keeping backlog rbuf\n  RAM 4x smaller than 1024 B.\n- Add nish_uring_poll() (non-blocking ring poll without epoll_wait /\n  eventfd read) and nish_uring_drain_efd(), keeping nish_uring_wait()'s\n  public contract unchanged (ring-idle-test passes).\n- In nr_pump(), call nish_uring_poll() and stop after a short round\n  (< NR_EVENTS). In nr_poll_wait(), return immediately when n > 0 on a\n  direct loop with no signalFd watch, and drain eventfds via\n  nish_uring_drain_efd() right before any blocking epoll_wait(loop).\n- In nish_uring_wait(), skip ur_enter() after draining a stale eventfd\n  when ur_has_work(r) is false.\n\n* fix(runtime): read the ring eventfds before a pollWait sleeps in epoll, and raise the .text budgets\n\nnr_poll_wait read each set's eventfd before an epoll sleep but kept the\nbound it had asked for before the read: a wake that read took left its\nring's IORING_SQ_TASKRUN up and slept the full timeout past it. It now asks\nnish_uring_sleep_ms again after the read. nish_uring_wait starts with\nnish_uring_poll rather than a copy of its first pass, and enters the ring\nafter an eventfd read unconditionally again, as on main: the ur_has_work\nguard could drop a real wake while NURING-65 masks a stale TASKRUN.\n\nruntime-net.c grows to 17,487 bytes of .text at -Oz and runtime-uring.c to\n12,416; their ceilings move to 17,664 and 12,544, with the per-function\nsizes in tests/runtime-budgets.js and docs/wp7-runtime.md. The net-uring\nrecord states the 256-byte first queue, the 512-byte queue cache (its cap\nuntested) and the read before an epoll sleep.\n\nTests: uring idlesleep (fails with nr_poll_wait's nish_uring_drain_efd removed)\n\n* fix(runtime): pump a ring set until a pass answers 0, so a batch window's ring wait sleeps\n\n`nr_pump` stopped after a pass that took fewer than a full batch of\nevents. The pass that answers 0 is the one whose catch-up gives back the\nbuffers the last pass lent; left lent, `nish_uring_sleep_ms` answers 0 for\nthem, so `pollWaitBatchUs`'s ring wait answered without entering and each\n300 us window slept a whole-millisecond poll(2) slice instead. The pump\nagain runs until a pass answers 0; with no ring holding work that pass\nmakes no syscall.\n\nTests: net_ring (the pollWaitBatchUs 300 us window check fails without it)\n\n* docs(runtime): restate runtime-net.c's .text after the pump runs to a pass of 0\n\nThe 2026-12-11 measurement was taken while `nr_pump` still stopped on a\nshort pass. Without that stop `nr_pump` is 1,736 bytes rather than 1,806,\nand runtime-net.c 17,417 rather than 17,487; the 17,664 ceiling stands,\nleaving 247.\n\nTests: budget",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0917c57"
+      ],
+      "pr": 3015,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-11"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ The dynamic-resolution controller: the internal scale a game draws at, so a fram
 
 ```ts
 import {
+  GFX_RENDER_DIVISOR_MAX,
   GFX_SCALE_BUDGET,
   GFX_SCALE_FALLBACK_HZ,
   GFX_SCALE_HEADROOM,
@@ -20,6 +21,8 @@ import {
   ScaleController,
   gfxScaleBudgetMs,
   gfxScaleRefreshHz,
+  renderDivisor,
+  setRenderDivisor,
 } from "nish/gfx/scale";
 ```
 
@@ -34,6 +37,18 @@ The frame time above which a controller aiming at `hz` drops its scale: `GFX_SCA
 <scalar-card title="gfx​Scale​Refresh​Hz" icon="phosphor/regular/function" href="#gfxscalerefreshhz">
 
 The refresh rate a controller aims at for a display that reports `millihz` thousandths of a hertz, as `nishgfx_display_refresh_millihz` does: the rate in hertz held to 1 to 1000, or `GFX_SCALE_FALLBACK_HZ` where the display reports none (0).
+
+</scalar-card>
+
+<scalar-card title="render​Divisor" icon="phosphor/regular/function" href="#renderdivisor">
+
+The render divisor `setRenderDivisor` set, 1 to 4: 1 when it was never set.
+
+</scalar-card>
+
+<scalar-card title="set​Render​Divisor" icon="phosphor/regular/function" href="#setrenderdivisor">
+
+Sets the render divisor `runApp` draws at: with `d` above 1, a frame draws into `ceil(width / d)` by `ceil(height / d)` pixels and is stretched over the window by `d`, each pixel a `d` by `d` block, sampled nearest so its edges stay sharp. 1, the default, draws at the window's device pixels.
 
 </scalar-card>
 
@@ -126,6 +141,46 @@ the rate in hertz to pass to `ScaleController.setRefresh`
 
 </scalar-field>
 
+### renderDivisor
+
+The render divisor `setRenderDivisor` set, 1 to 4: 1 when it was never set.
+
+```ts
+const renderDivisor: () => i32
+```
+
+<scalar-field name="returns" type="i32">
+
+the divisor
+
+</scalar-field>
+
+### setRenderDivisor
+
+Sets the render divisor `runApp` draws at: with `d` above 1, a frame draws
+into `ceil(width / d)` by `ceil(height / d)` pixels and is stretched over
+the window by `d`, each pixel a `d` by `d` block, sampled nearest so its
+edges stay sharp. 1, the default, draws at the window's device pixels.
+Set it before `runApp`; it holds for the run. `d` is held to 1 to
+`GFX_RENDER_DIVISOR_MAX`. With dynamic resolution on, the controller's
+scale applies below the divided size.
+
+```ts
+const setRenderDivisor: (d: i32) => i32
+```
+
+<scalar-field name="d" type="i32" required>
+
+the divisor, 1 to 4
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the divisor set, `d` held to 1 to 4
+
+</scalar-field>
+
 ## Classes
 
 ### ScaleController
@@ -158,6 +213,14 @@ class ScaleController
 ## Limits
 
 <scalar-grid cols="2">
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`GFX_RENDER_DIVISOR_MAX: i32`
+
+The largest render divisor: a game draws at no less than a quarter of each side.
+
+</scalar-card>
 
 <scalar-card title="250.0" icon="phosphor/regular/hash">
 
