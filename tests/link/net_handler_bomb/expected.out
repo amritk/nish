@@ -45,7 +45,7 @@ PASS  a gzip body on a path no route takes is refused 404 by the program
 PASS  after its decode
 PASS  and a bomb on that path is answered 413, its decode ahead of the 404
 PASS  which the program never takes to refuse
-PASS  a warm connection answers forty bodies and forty bombs
+PASS  a warm connection answers forty bodies and eighty bombs, half on a path no route takes
 PASS  and the arena stays flat
 PASS  a gzip body behind an unread answer is not taken while it is unread
 PASS  the answer before it is read whole

@@ -136,13 +136,41 @@ const freePort = () =>
     })
   })
 
+/** How long one counted run may take, cachegrind's start included, before it is killed. */
+const RUN_TIMEOUT_MS = 300_000
+
+/** How many ports a run tries when its binary exits before it listens. */
+const PORT_TRIES = 3
+
+/** A binary that exited before it listened, which a port taken since `freePort` closed it causes. */
+class NotListening extends Error {}
+
 /**
  * `side`'s binary counted once: started under cachegrind, sent `requests`
  * requests for `route` one at a time over one connection, and waited for
  * until it returns. The answer is every distinct status line and body.
+ * `freePort` closes its socket before the binary binds the port, so another
+ * process can take it between: a binary that exits before it listens is run
+ * again on a new port, up to `PORT_TRIES` times.
  */
 const countOnce = async (side, route, requests) => {
-  const port = await freePort()
+  for (let tries = 1; ; tries++) {
+    try {
+      return await countOn(side, route, requests, await freePort())
+    } catch (e) {
+      if (!(e instanceof NotListening) || tries >= PORT_TRIES) {
+        throw e
+      }
+    }
+  }
+}
+
+/**
+ * One counted run on `port`. The child is killed if the run fails or takes
+ * past `RUN_TIMEOUT_MS`, so a stalled server or client never hangs the bench
+ * or outlives it.
+ */
+const countOn = async (side, route, requests, port) => {
   const dir = path.dirname(side.exe)
   const file = `${side.exe}.${side.steps}.cachegrind`
   const child = spawn(
@@ -165,6 +193,30 @@ const countOnce = async (side, route, requests) => {
   let stderr = ""
   child.stderr.on("data", (d) => (stderr += d))
   const exited = new Promise((resolve) => child.on("exit", (status) => resolve(status)))
+  let timer
+  const timedOut = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${side.exe} ${side.steps}: no exit in ${RUN_TIMEOUT_MS} ms\n${stderr}`)),
+      RUN_TIMEOUT_MS
+    )
+  })
+  const talking = talk(side, route, requests, port, child, exited, () => stderr)
+  talking.catch(() => {
+    // A run the timer ends may still reject once its child is killed; the timer's error is the one thrown.
+  })
+  try {
+    return await Promise.race([talking, timedOut])
+  } finally {
+    clearTimeout(timer)
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGKILL")
+    }
+  }
+}
+
+/** Waits for `child` to listen on `port`, sends it the requests and reads its count. */
+const talk = async (side, route, requests, port, child, exited, stderr) => {
+  const file = `${side.exe}.${side.steps}.cachegrind`
   await new Promise((resolve, reject) => {
     let out = ""
     child.stdout.on("data", (d) => {
@@ -173,7 +225,9 @@ const countOnce = async (side, route, requests) => {
         resolve()
       }
     })
-    exited.then((status) => reject(new Error(`${side.exe} exited ${status} before listening\n${stderr}`)))
+    exited.then((status) =>
+      reject(new NotListening(`${side.exe} exited ${status} before listening\n${stderr()}`))
+    )
   })
   const request = Buffer.from(`GET ${route} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n`)
   const answers = new Set()
@@ -212,7 +266,7 @@ const countOnce = async (side, route, requests) => {
   })
   const code = await exited
   if (code !== 0) {
-    throw new Error(`${side.exe} ${side.steps}: exit ${code}\n${stderr}`)
+    throw new Error(`${side.exe} ${side.steps}: exit ${code}\n${stderr()}`)
   }
   return { count: summary(file), answer: [...answers].join("; ") }
 }

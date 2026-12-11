@@ -551,7 +551,6 @@ const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string
   rig.tryMode = false
 }
 
-/** Limits out of range leave the root empty, so nothing is served, rather than panicking. */
 /** The directory of committed symbolic links: one to a file beside it, one out to `expected.code`. */
 const LINKS: string = "tests/link/net_static/links"
 
@@ -565,6 +564,7 @@ const linkChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, limits: StaticL
   t.ok("a symbolic link out of the root is 404 and refused", statusOf(out) === "404" && rig.files.refused)
 }
 
+/** Limits out of range leave the root empty, so nothing is served, rather than panicking. */
 const limitChecks = (t: Suite): void => {
   const none = new StaticLimits()
   none.maxEntries = 0

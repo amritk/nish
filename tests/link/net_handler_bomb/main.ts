@@ -16,9 +16,10 @@
 //   - The body is decoded before the program answers the router's refusal: a
 //     gzip body on a path no route takes reaches `refuse` decoded, and a bomb
 //     there is answered 413 rather than 404.
-//   - A body parked behind an answer its peer has not read is decoded all the
-//     same, and taken once the peer reads.
-//   - Bombs sent over a warm connection leave `Arena.used()` flat.
+//   - A body parked behind an answer its peer has not read is taken decoded
+//     once the peer reads.
+//   - Bombs sent over a warm connection, on a route and on a path no route
+//     takes, leave `Arena.used()` flat.
 import { DEFLATE_DEFAULT, compressBound } from "nish/compress/deflate"
 import { gzipCompress } from "nish/compress/gzip"
 import { zlibCompress } from "nish/compress/zlib"
@@ -406,9 +407,11 @@ export const main = (): i32 => {
   t.ok("and a bomb on that path is answered 413, its decode ahead of the 404", response(app, c) && c.status === 413)
   t.eqI32("which the program never takes to refuse", app.refused, toI32(1))
 
-  // Bombs and decoded bodies over a warm connection leave the arena flat.
+  // Bombs and decoded bodies over a warm connection leave the arena flat,
+  // a bomb on a path no route takes as well as one on a route.
   const request: u8[] = post("gzip", gzipped(hello))
   const bombRequest: u8[] = post("gzip", bomb)
+  const strayBomb: u8[] = postTo("/nowhere", "gzip", bomb)
   let good: i32 = 0
   let before: i64 = 0
   for (let round: i32 = 0; round < 40; round++) {
@@ -416,12 +419,14 @@ export const main = (): i32 => {
     good += response(app, c) && c.status === 200 ? 1 : 0
     sendAll(app, c, bombRequest)
     good += response(app, c) && c.status === 413 ? 1 : 0
+    sendAll(app, c, strayBomb)
+    good += response(app, c) && c.status === 413 ? 1 : 0
     if (round === 9) {
       before = Arena.used()
     }
   }
   const kept: i64 = Arena.used() - before
-  t.eqI32("a warm connection answers forty bodies and forty bombs", good, toI32(80))
+  t.eqI32("a warm connection answers forty bodies and eighty bombs, half on a path no route takes", good, toI32(120))
   t.eqI64("and the arena stays flat", kept, toI64(0))
   netClose(c.fd)
 
