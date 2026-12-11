@@ -34,6 +34,8 @@
 export const FLUID_GROUP: i32 = 8
 /** The Jacobi iterations a frame runs: even, so the last writes pressure 0. */
 export const FLUID_JACOBI: i32 = 30
+/** The floats of one stir: x, y, force x, force y, radius, dye, copy flag and the stroke's start x and y. */
+export const FLUID_STIR: i32 = 9
 /** The share of velocity a cell keeps each step. */
 export const FLUID_VEL_KEEP: f64 = 0.998
 /** The share of density a cell keeps each step. */
@@ -132,7 +134,9 @@ fn p1At(x: i32, y: i32, own: f32) -> f32 {
 }
 
 // u[1] = (x, y, force x, force y) in cells and cells a second; u[2] =
-// (radius in cells, dye, 1 to copy density 1 first, 0).
+// (radius in cells, dye, 1 to copy density 1 first, start x); u[3].x = the
+// start y, where the stroke began this frame. A cell's weight falls off with its distance
+// from the segment between the two, so a fast stroke leaves one trail.
 @compute @workgroup_size(${FLUID_GROUP}, ${FLUID_GROUP})
 fn splat(@builtin(global_invocation_id) g: vec3<u32>) {
   let x = i32(g.x);
@@ -141,7 +145,11 @@ fn splat(@builtin(global_invocation_id) g: vec3<u32>) {
     return;
   }
   let i = at(x, y);
-  let d = vec2<f32>(f32(x), f32(y)) - u[1].xy;
+  let p = vec2<f32>(f32(x), f32(y));
+  let a = vec2<f32>(u[2].w, u[3].x);
+  let ab = u[1].xy - a;
+  let t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.000001), 0.0, 1.0);
+  let d = p - (a + ab * t);
   let r = u[2].x;
   let w = exp(-dot(d, d) / (r * r));
   vel0[i] = vel0[i] + u[1].zw * w;
@@ -229,7 +237,7 @@ fn advectDens(@builtin(global_invocation_id) g: vec3<u32>) {
  * @param ny the grid's cells down
  * @param dt the step's seconds
  * @param flag 1 for a Jacobi step from pressure 1 into pressure 0, else 0
- * @param stir the stir's x, y, force x, force y, radius, dye and copy flag, as splat reads them
+ * @param stir the stir's x, y, force x, force y, radius, dye, copy flag and the x and y its stroke started at, as splat reads them
  */
 export const fluidUniforms = (
   u: Float32Array,
@@ -240,20 +248,20 @@ export const fluidUniforms = (
   flag: f64,
   stir: Float64Array
 ): void => {
-  if (at < 0 || at > u.length - 16 || stir.length < 7) {
+  if (at < 0 || at > u.length - 16 || stir.length < FLUID_STIR) {
     return
   }
   u[at] = toF32(toF64(nx))
   u[at + 1] = toF32(toF64(ny))
   u[at + 2] = toF32(dt)
   u[at + 3] = toF32(flag)
-  for (let k: i32 = 0; k < 7 && k < stir.length; k++) {
+  for (let k: i32 = 0; k < FLUID_STIR && k < stir.length; k++) {
     const i = at + 4 + k
     if (i < u.length) {
       u[i] = toF32(stir[k])
     }
   }
-  for (let k: i32 = 11; k < 16; k++) {
+  for (let k: i32 = 4 + FLUID_STIR; k < 16; k++) {
     const i = at + k
     if (i < u.length) {
       u[i] = 0

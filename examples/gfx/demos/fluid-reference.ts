@@ -4,7 +4,7 @@
 // f64 and stores f32, as the storages do, so the two differ only by the
 // rounding of the steps between stores.
 // smoke: skip the module has no main; fluid-step.ts links it, and tests/gfx.js runs that
-import { FLUID_DENS_KEEP, FLUID_LIFT, FLUID_VEL_KEEP } from "./fluid-kernel"
+import { FLUID_DENS_KEEP, FLUID_LIFT, FLUID_STIR, FLUID_VEL_KEEP } from "./fluid-kernel"
 
 /** The most cells along a side the reference takes. */
 const MOST: i32 = 2048
@@ -124,15 +124,16 @@ const sample = (field: Float32Array, nx: i32, ny: i32, px: f64, py: f64, stride:
 
 /**
  * The WGSL's `splat`: one stir's force into velocity 0 and its dye into
- * density 0, from density 1 when the stir's copy flag is set.
+ * density 0, from density 1 when the stir's copy flag is set, weighted by
+ * each cell's distance from the segment the stroke swept this frame.
  *
  * @param g the grid
- * @param stir the stir's x, y, force x, force y, radius, dye and copy flag
+ * @param stir the stir's x, y, force x, force y, radius, dye, copy flag and the x and y its stroke started at
  */
 export const fluidSplat = (g: FluidGrid, stir: Float64Array): void => {
   const nx = g.nx
   const ny = g.ny
-  if (stir.length < 7 || !usable(nx, ny)) {
+  if (stir.length < FLUID_STIR || !usable(nx, ny)) {
     return
   }
   const sx = toF64(toF32(stir[0]))
@@ -142,11 +143,17 @@ export const fluidSplat = (g: FluidGrid, stir: Float64Array): void => {
   const r = toF64(toF32(stir[4]))
   const dye = toF64(toF32(stir[5]))
   const copy = stir[6] > 0.5
+  const ax = toF64(toF32(stir[7]))
+  const ay = toF64(toF32(stir[8]))
+  const abx = sx - ax
+  const aby = sy - ay
+  const long = Math.max(abx * abx + aby * aby, 0.000001)
   for (let y = 0; y < ny; y++) {
     for (let x = 0; x < nx; x++) {
       const i = y * nx + x
-      const dx = toF64(x) - sx
-      const dy = toF64(y) - sy
+      const t = Math.min(Math.max(((toF64(x) - ax) * abx + (toF64(y) - ay) * aby) / long, 0), 1)
+      const dx = toF64(x) - (ax + abx * t)
+      const dy = toF64(y) - (ay + aby * t)
       const w = Math.exp(-(dx * dx + dy * dy) / (r * r))
       put(g.vel0, 2 * i, get(g.vel0, 2 * i) + fx * w)
       put(g.vel0, 2 * i + 1, get(g.vel0, 2 * i + 1) + fy * w)

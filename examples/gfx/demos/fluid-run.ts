@@ -4,8 +4,13 @@
 //
 // A step reads the input and turns it into stirs: the left button's drag
 // pushes the smoke the way the pointer moves, and so does every finger down,
-// each followed by its slot. With no input for IDLE_FRAMES frames, a stir of
-// its own wanders along the bottom of the frame so the smoke never dies out.
+// each followed by its slot. A stir covers the whole segment from the
+// pointer's last cell to this one, so a fast stroke leaves one trail, not a
+// row of dots. With no input for IDLE_SECONDS, a stir of its own fades in
+// over IDLE_FADE and wanders along the bottom of the frame so the smoke never
+// dies out; input fades it out again over the same time, so it never jumps.
+// Everything that moves advances by the frame's measured step, clamped to
+// DT_MAX.
 // The scene then runs one frame of fluid-kernel.ts's solver, a splat a stir
 // (STIR_MAX at most, and at least one, which carries the density over), and
 // draws the smoke from density 1 into the scene: STIR_MAX + 4 + FLUID_JACOBI
@@ -37,6 +42,7 @@ import { hudDraw, hudInput } from "./hud.ts"
 import {
   FLUID_GROUP,
   FLUID_JACOBI,
+  FLUID_STIR,
   fluidDrawUniforms,
   fluidDrawWgsl,
   fluidSolverWgsl,
@@ -54,8 +60,10 @@ export const FLUID_SIDE_MIN: i32 = 8
 /** The most stirs a frame splats; a further one in the same frame is dropped. */
 export const STIR_MAX: i32 = 8
 
-// The frames with no input after which the idle stir starts.
-const IDLE_FRAMES: f64 = 90.0
+// The seconds with no input after which the idle stir fades in.
+const IDLE_SECONDS: f64 = 1.5
+// The seconds the idle stir takes to fade fully in or out.
+const IDLE_FADE: f64 = 0.75
 // The longest step the solver takes, in seconds, however long the frame.
 const DT_MAX: f64 = 1.0 / 30.0
 // The step under --time and --drive, so a run is the same on every device.
@@ -72,12 +80,14 @@ const IDLE_DYE: f64 = 0.22
 const IDLE_PUSH: f64 = 900.0
 
 // [0] cells across, [1] down, [2] 1 once setup made every id, [3] the clock,
-// [4] frames since the last input stir, [5] the stirs queued, [6] the mouse
+// [4] seconds since the last input stir, [5] the stirs queued, [6] the mouse
 // button down, [7] and [8] its last cell, [9] 1 under --drive, [10] the
 // mouse stirs, [11] the touch stirs, [12] the idle stirs, [13] the stirs
 // dropped, [14] the drive steps, [15] the dispatches the last scene
-// recorded, [16] the most it recorded, [17] the scenes.
-const STATE = new Float64Array(18)
+// recorded, [16] the most it recorded, [17] the scenes, [18] the longest
+// segment a stir covered, in cells, [19] the idle stir's fade, 0 to 1,
+// [20] and [21] the idle stir's last cell, [20] below 0 when it has none.
+const STATE = new Float64Array(22)
 const NX: i32 = 0
 const NY: i32 = 1
 const READY: i32 = 2
@@ -96,14 +106,19 @@ const DRIVE_STEP: i32 = 14
 const DISPATCHES: i32 = 15
 const DISPATCHES_MOST: i32 = 16
 const SCENES: i32 = 17
+const LONGEST: i32 = 18
+const FADE: i32 = 19
+const IDLE_X: i32 = 20
+const IDLE_Y: i32 = 21
 
-// The queued stirs, 7 floats each as fluidUniforms takes them: x, y, push x,
-// push y, radius, dye and the copy flag.
-const STIRS = new Float64Array(STIR_MAX * 7)
+// The queued stirs, FLUID_STIR floats each as fluidUniforms takes them: x,
+// y, push x, push y, radius, dye, the copy flag and the x and y the stroke
+// started at.
+const STIRS = new Float64Array(STIR_MAX * FLUID_STIR)
 // A touch slot's last cell, x then y, and 1 while it is down.
 const TOUCHES = new Float64Array(GFX_TOUCHES * 3)
 // The stir a dispatch reads.
-const STIR = new Float64Array(7)
+const STIR = new Float64Array(FLUID_STIR)
 // The ids: storages [0] to [6], the solver's six computes [7] to [12], the draw [13].
 const IDS = new Int32Array(14)
 // The 16 floats a dispatch or the draw reads, written before each.
@@ -173,8 +188,12 @@ const send = (u: Float32Array): void => {
   }
 }
 
-/** Queues a stir at cell (`x`, `y`) that adds (`px`, `py`) cells a second and `dye`; counts it as dropped once STIR_MAX are queued. */
-const stir = (x: f64, y: f64, px: f64, py: f64, dye: f64): void => {
+/**
+ * Queues a stir along the segment from cell (`x0`, `y0`) to (`x`, `y`) that
+ * adds (`px`, `py`) cells a second and `dye`; counts it as dropped once
+ * STIR_MAX are queued.
+ */
+const stir = (x: f64, y: f64, x0: f64, y0: f64, px: f64, py: f64, dye: f64): void => {
   const n: i32 = toI32(STATE[QUEUED])
   if (n < 0 || n >= STIR_MAX) {
     STATE[DROPPED] = STATE[DROPPED] + 1.0
@@ -183,8 +202,8 @@ const stir = (x: f64, y: f64, px: f64, py: f64, dye: f64): void => {
   const most: f64 = PUSH_MAX * scale()
   const speed: f64 = Math.sqrt(px * px + py * py)
   const cut: f64 = speed > most ? most / speed : 1.0
-  const at: i32 = n * 7
-  if (at < 0 || at + 6 >= STIRS.length) {
+  const at: i32 = n * FLUID_STIR
+  if (at < 0 || at + 8 >= STIRS.length) {
     return
   }
   STIRS[at] = x
@@ -194,7 +213,11 @@ const stir = (x: f64, y: f64, px: f64, py: f64, dye: f64): void => {
   STIRS[at + 4] = Math.max(RADIUS * scale(), 1.5)
   STIRS[at + 5] = dye
   STIRS[at + 6] = 0.0
+  STIRS[at + 7] = x0
+  STIRS[at + 8] = y0
   STATE[QUEUED] = toF64(n + 1)
+  const long: f64 = Math.sqrt((x - x0) * (x - x0) + (y - y0) * (y - y0))
+  STATE[LONGEST] = Math.max(STATE[LONGEST], long)
 }
 
 /** The cell across that pixel `x` falls in, as a fraction. */
@@ -214,7 +237,7 @@ const mouse = (input: GfxInput): void => {
         STATE[MOUSE_DOWN] = 1.0
         STATE[MOUSE_X] = x
         STATE[MOUSE_Y] = y
-        stir(x, y, 0.0, 0.0, DYE)
+        stir(x, y, x, y, 0.0, 0.0, DYE)
         STATE[MOUSE_STIRS] = STATE[MOUSE_STIRS] + 1.0
         STATE[QUIET] = 0.0
       } else if (e.action === ACTION_RELEASE) {
@@ -228,7 +251,7 @@ const mouse = (input: GfxInput): void => {
   const dx: f64 = x - STATE[MOUSE_X]
   const dy: f64 = y - STATE[MOUSE_Y]
   if (dx !== 0.0 || dy !== 0.0) {
-    stir(x, y, dx * PUSH, dy * PUSH, DYE)
+    stir(x, y, STATE[MOUSE_X], STATE[MOUSE_Y], dx * PUSH, dy * PUSH, DYE)
     STATE[MOUSE_STIRS] = STATE[MOUSE_STIRS] + 1.0
     STATE[QUIET] = 0.0
   }
@@ -251,14 +274,14 @@ const touches = (input: GfxInput): void => {
       const x: f64 = cellOfX(t.x)
       const y: f64 = cellOfY(t.y)
       if (TOUCHES[at + 2] === 0.0) {
-        stir(x, y, 0.0, 0.0, DYE)
+        stir(x, y, x, y, 0.0, 0.0, DYE)
         STATE[TOUCH_STIRS] = STATE[TOUCH_STIRS] + 1.0
         STATE[QUIET] = 0.0
       } else {
         const dx: f64 = x - TOUCHES[at]
         const dy: f64 = y - TOUCHES[at + 1]
         if (dx !== 0.0 || dy !== 0.0) {
-          stir(x, y, dx * PUSH, dy * PUSH, DYE)
+          stir(x, y, TOUCHES[at], TOUCHES[at + 1], dx * PUSH, dy * PUSH, DYE)
           STATE[TOUCH_STIRS] = STATE[TOUCH_STIRS] + 1.0
           STATE[QUIET] = 0.0
         }
@@ -271,7 +294,8 @@ const touches = (input: GfxInput): void => {
 }
 
 // --drive's script: DRIVE_ROUND steps a round, a mouse drag up and to the right,
-// then a finger's drag up and to the left.
+// then a finger's drag up and to the left, then one fast stroke: the mouse
+// moved half the frame across in a single step.
 const DRIVE_ROUND: i32 = 40
 
 /** The pixel `share` of the way across the frame. */
@@ -298,6 +322,12 @@ const drive = (): void => {
     gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_MOVE, across(0.75 - s * 0.025), down(0.85 - s * 0.035))
   } else if (k === 27) {
     gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_RELEASE, across(0.5), down(0.5))
+  } else if (k === 30) {
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, across(0.2), down(0.35))
+  } else if (k === 31) {
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_MOVE, across(0.7), down(0.35))
+  } else if (k === 32) {
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, across(0.7), down(0.35))
   }
 }
 
@@ -322,7 +352,11 @@ export const fluidRunTickOnce = (_seconds: f64): void => {
   fluidRunTick()
 }
 
-/** The idle stir at the clock `t`: a source that wanders along the bottom, pushing up and side to side. */
+/**
+ * The idle stir at the clock `t`, a step of `dt` seconds: a source that
+ * wanders along the bottom, pushing up and side to side, its push and dye
+ * scaled by its fade, along the segment from where it was the step before.
+ */
 const idle = (t: f64, dt: f64): void => {
   const nx: f64 = toF64(cellsX())
   const ny: f64 = toF64(cellsY())
@@ -330,7 +364,13 @@ const idle = (t: f64, dt: f64): void => {
   const y: f64 = ny * (0.86 + 0.04 * Math.sin(t * 1.3))
   const px: f64 = IDLE_PUSH * scale() * 0.6 * Math.sin(t * 0.83)
   const py: f64 = -IDLE_PUSH * scale() * (0.7 + 0.3 * Math.sin(t * 0.51))
-  stir(x, y, px * dt, py * dt, IDLE_DYE)
+  const fade: f64 = STATE[FADE]
+  const fresh: boolean = STATE[IDLE_X] < 0.0
+  const x0: f64 = fresh ? x : STATE[IDLE_X]
+  const y0: f64 = fresh ? y : STATE[IDLE_Y]
+  stir(x, y, x0, y0, px * dt * fade, py * dt * fade, IDLE_DYE * fade)
+  STATE[IDLE_X] = x
+  STATE[IDLE_Y] = y
   STATE[IDLE_STIRS] = STATE[IDLE_STIRS] + 1.0
 }
 
@@ -368,9 +408,15 @@ export const fluidRunScene = (alpha: f64): void => {
     STATE[CLOCK] = demoTime()
   }
   STATE[CLOCK] = STATE[CLOCK] + dt
-  STATE[QUIET] = STATE[QUIET] + 1.0
-  if (STATE[QUIET] > IDLE_FRAMES) {
+  STATE[QUIET] = STATE[QUIET] + dt
+  const toward: f64 = STATE[QUIET] > IDLE_SECONDS ? 1.0 : 0.0
+  const most: f64 = dt / IDLE_FADE
+  STATE[FADE] = STATE[FADE] + Math.min(Math.max(toward - STATE[FADE], -most), most)
+  if (STATE[FADE] > 0.0) {
     idle(STATE[CLOCK], dt)
+  } else {
+    // Faded out: the next fade in starts a fresh stroke where it is then.
+    STATE[IDLE_X] = -1.0
   }
   if (STATE[READY] !== 0.0) {
     const n: i32 = toI32(STATE[QUEUED])
@@ -378,8 +424,8 @@ export const fluidRunScene = (alpha: f64): void => {
       if (s > 0 && s >= n) {
         break
       }
-      const at: i32 = s * 7
-      for (let k: i32 = 0; k < 7; k++) {
+      const at: i32 = s * FLUID_STIR
+      for (let k: i32 = 0; k < FLUID_STIR; k++) {
         const i: i32 = at + k
         STIR[k] = s < n && i >= 0 && i < STIRS.length ? STIRS[i] : 0.0
       }
@@ -429,10 +475,11 @@ export const fluidRunDrive = (): void => {
 }
 
 /**
- * The `--held` line: the scenes, the stirs by kind, the dispatches, and the
- * storages and computes the frame declared.
+ * The `--held` line: the scenes, the stirs by kind, the longest segment a
+ * stir covered, the dispatches, and the storages and computes the frame
+ * declared.
  *
  * @returns one line of JSON
  */
 export const fluidRunHeldLine = (): string =>
-  `{"cellsX":${cellsX()},"cellsY":${cellsY()},"scenes":${STATE[SCENES]},"driveSteps":${STATE[DRIVE_STEP]},"mouseStirs":${STATE[MOUSE_STIRS]},"touchStirs":${STATE[TOUCH_STIRS]},"idleStirs":${STATE[IDLE_STIRS]},"dropped":${STATE[DROPPED]},"dispatches":${STATE[DISPATCHES]},"mostDispatches":${STATE[DISPATCHES_MOST]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`
+  `{"cellsX":${cellsX()},"cellsY":${cellsY()},"scenes":${STATE[SCENES]},"driveSteps":${STATE[DRIVE_STEP]},"mouseStirs":${STATE[MOUSE_STIRS]},"touchStirs":${STATE[TOUCH_STIRS]},"idleStirs":${STATE[IDLE_STIRS]},"dropped":${STATE[DROPPED]},"longestStroke":${STATE[LONGEST]},"dispatches":${STATE[DISPATCHES]},"mostDispatches":${STATE[DISPATCHES_MOST]},"storages":${GFX_PASS_STATE[GFX_PASS_STORAGES_AT]},"computes":${GFX_PASS_STATE[GFX_PASS_COMPUTES_AT]}}`

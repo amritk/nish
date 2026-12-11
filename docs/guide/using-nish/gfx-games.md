@@ -857,7 +857,8 @@ two for the velocity, two for the pressure, one for the divergence and two
 for the density. Each frame runs these dispatches, in order:
 
 1. One splat for each stir, at most eight. A splat adds the stir's push to
-   the velocity and its smoke to the density.
+   the velocity and its smoke to the density, along the whole segment the
+   pointer moved since the last frame.
 2. One advect, which traces the velocity back along itself and adds the
    smoke's lift.
 3. One divergence of that velocity.
@@ -875,16 +876,21 @@ reads other cells and writes only its own, so no order of the GPU's
 invocations changes the answer.
 
 To stir the smoke, drag with the left button, or touch with any number of
-fingers. Each finger stirs on its own. Leave it alone for a second and a
-half and a stir of its own wanders along the bottom.
+fingers. Each finger stirs on its own. A fast stroke leaves one continuous
+trail, not a row of dots, because each stir covers the segment from the
+pointer's last position to its new one. Leave it alone for a second and a
+half and a stir of its own fades in over three quarters of a second and
+wanders along the bottom. When you stir again, it fades out over the same
+time. The solver steps by the frame's measured time, at most 1/30 of a
+second, so the smoke moves at the same speed at any frame rate.
 
 Besides the harness's flags, the demo takes these:
 
 | Flag | What |
 | --- | --- |
 | `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing or out of range exits 2. |
-| `--drive` | Plays a scripted mouse drag and then a finger's drag. |
-| `--held` | Prints the stirs by kind, the dispatches, and the storages and computes the frame declared. |
+| `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
+| `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, and the storages and computes the frame declared. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
 
 ```sh

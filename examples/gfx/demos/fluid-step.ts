@@ -11,6 +11,12 @@
 // after it (velocity 0), read back from the GPU, and the root mean square
 // divergence of each. The pressure solve must remove most of it: the ratio
 // after over before is printed, and must be under DIV_RATIO.
+//
+// And the trail: frame 0's first stir is one fast stroke, TRAIL_FROM to
+// TRAIL_TO along row TRAIL_Y in a single frame, as a pointer moved fast
+// between two frames gives. Density 0 is read back right after that frame's
+// splats, and every cell along the stroke must hold at least half the
+// stroke's peak, so the stroke left one trail, not a dot at its end.
 // tests/gfx/checks/fluid.js links and runs it, and answers 77 as a skip when
 // no adapter answers, as tests/gfx/particles-step.ts does.
 // smoke: skip links wgpu-native, which the examples job does not install; tests/gfx.js runs it
@@ -19,7 +25,7 @@ import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer } from "nish/gpu/b
 import { createComputePipeline, createShaderModule } from "nish/gpu/pipeline"
 import { createComputeBindGroup } from "nish/gpu/texture"
 import { beginCompute } from "nish/gpu/frame"
-import { FLUID_GROUP, FLUID_JACOBI, fluidSolverWgsl, fluidUniforms } from "./fluid-kernel"
+import { FLUID_GROUP, FLUID_JACOBI, FLUID_STIR, fluidSolverWgsl, fluidUniforms } from "./fluid-kernel"
 import {
   FluidGrid,
   fluidAdvectDens,
@@ -47,19 +53,34 @@ const REL: f64 = 0.001
 const DIV_RATIO: f64 = 0.5
 // How much dye the reference must hold for the check to mean anything.
 const DYED: f64 = 1.0
+// Frame 0's fast stroke: the row it runs along and the cells it starts and
+// ends at, 23 cells in one frame.
+const TRAIL_Y: i32 = 11
+const TRAIL_FROM: i32 = 3
+const TRAIL_TO: i32 = 26
+// The least of the stroke's peak each cell along it must hold.
+const TRAIL_HALF: f64 = 0.5
 
 /**
  * Frame k's stir s (0 or 1) into `stir`; the answer is false when the frame
- * has no such stir. The first stir moves across the grid pushing right and
- * up, and on odd frames a second pushes left from the other side.
+ * has no such stir. The first stir pushes right and up along a segment a
+ * cell long that moves a cell right each frame, and on frame 0 it is the
+ * fast stroke along TRAIL_Y; on odd frames a second pushes left from the
+ * other side, as a point.
  */
 const stirAt = (stir: Float64Array, k: i32, s: i32): boolean => {
-  if ((s === 1 && k % 2 === 0) || stir.length < 7) {
+  if ((s === 1 && k % 2 === 0) || stir.length < FLUID_STIR) {
     return false
   }
   const first = s === 0
-  stir[0] = first ? 6.0 + toF64(k) : 22.0
-  stir[1] = first ? 11.0 : 6.0 + 0.5 * toF64(k)
+  const stroke = first && k === 0
+  const x: f64 = first ? 6.0 + toF64(k) : 22.0
+  const y: f64 = first ? toF64(TRAIL_Y) : 6.0 + 0.5 * toF64(k)
+  stir[0] = stroke ? toF64(TRAIL_TO) : x
+  stir[1] = y
+  const back: f64 = first ? 1.0 : 0.0
+  stir[7] = stroke ? toF64(TRAIL_FROM) : x - back
+  stir[8] = y
   stir[2] = first ? 90.0 : -70.0
   stir[3] = first ? -40.0 : 25.0
   stir[4] = 2.5
@@ -112,11 +133,18 @@ const typed = (got: f32[]): Float32Array => {
 }
 
 /**
- * Runs FRAMES frames on the GPU, reading back velocity 0 into `vel`,
- * velocity 1 into `before`, pressure 0 into `pressure` and density 1 into
- * `dens`; the Ok is 0 when every read filled, 77 when no adapter answered.
+ * Runs FRAMES frames on the GPU, reading back density 0 after frame 0's
+ * splats into `trail`, and at the end velocity 0 into `vel`, velocity 1 into
+ * `before`, pressure 0 into `pressure` and density 1 into `dens`; the Ok is
+ * 0 when every read filled, 77 when no adapter answered.
  */
-const runGpu = (vel: f32[], before: f32[], pressure: f32[], dens: f32[]): Result<i32, GpuError> => {
+const runGpu = (
+  trail: f32[],
+  vel: f32[],
+  before: f32[],
+  pressure: f32[],
+  dens: f32[]
+): Result<i32, GpuError> => {
   using gpu = openOffscreenGpu(1, 1).orReturn()
   if (gpu.lost()) {
     const e = gpu.nextError()
@@ -171,8 +199,9 @@ const runGpu = (vel: f32[], before: f32[], pressure: f32[], dens: f32[]): Result
   const gx = (NX + FLUID_GROUP - 1) / FLUID_GROUP
   const gy = (NY + FLUID_GROUP - 1) / FLUID_GROUP
   const u = new Float32Array(16)
-  const stir = new Float64Array(7)
-  const still = new Float64Array(7)
+  const stir = new Float64Array(FLUID_STIR)
+  const still = new Float64Array(FLUID_STIR)
+  let filled = true
   // One pass per dispatch: each pass is its own submit, so each reads the
   // uniforms written just before it.
   for (let k = 0; k < FRAMES; k++) {
@@ -185,6 +214,9 @@ const runGpu = (vel: f32[], before: f32[], pressure: f32[], dens: f32[]): Result
         pass.setBindGroup(0, splatGroup).orReturn()
         pass.dispatch(gx, gy, 1).orReturn()
       }
+    }
+    if (k === 0) {
+      filled = dens0.readInto(gpu, trail, 0).orReturn()
     }
     fluidUniforms(u, 0, NX, NY, DT, 0.0, still)
     params.writeF32(gpu, 0, block(u)).orReturn()
@@ -223,7 +255,7 @@ const runGpu = (vel: f32[], before: f32[], pressure: f32[], dens: f32[]): Result
       pass.dispatch(gx, gy, 1).orReturn()
     }
   }
-  let filled = vel0.readInto(gpu, vel, 0).orReturn()
+  filled = vel0.readInto(gpu, vel, 0).orReturn() && filled
   filled = vel1.readInto(gpu, before, 0).orReturn() && filled
   filled = p0.readInto(gpu, pressure, 0).orReturn() && filled
   filled = dens1.readInto(gpu, dens, 0).orReturn() && filled
@@ -239,7 +271,8 @@ export const main = (): i32 => {
   const before = new Array<f32>(VELS)
   const pressure = new Array<f32>(CELLS)
   const dens = new Array<f32>(CELLS)
-  const r = runGpu(vel, before, pressure, dens)
+  const trail = new Array<f32>(CELLS)
+  const r = runGpu(trail, vel, before, pressure, dens)
   if (r.isErr()) {
     const e = r.error
     console.error(`fluid-step: gpu error ${e.kind}: ${e.message}`)
@@ -253,8 +286,22 @@ export const main = (): i32 => {
     console.log("the read did not fill")
     return 1
   }
+  let peak: f64 = 0.0
+  let least: f64 = 1e9
+  for (let x = TRAIL_FROM; x <= TRAIL_TO; x++) {
+    const i = TRAIL_Y * NX + x
+    if (i >= 0 && i < trail.length) {
+      const d = toF64(trail[i])
+      peak = Math.max(peak, d)
+      least = Math.min(least, d)
+    }
+  }
+  const continuous = peak > 0.0 && least >= TRAIL_HALF * peak
+  console.log(
+    `trail ${continuous ? "continuous" : "broken"}: a stroke of ${TRAIL_TO - TRAIL_FROM} cells in one frame, least ${least} of peak ${peak}`
+  )
   const g = new FluidGrid(NX, NY)
-  const stir = new Float64Array(7)
+  const stir = new Float64Array(FLUID_STIR)
   for (let k = 0; k < FRAMES; k++) {
     for (let s = 0; s < 2; s++) {
       if (stirAt(stir, k, s)) {
@@ -289,5 +336,5 @@ export const main = (): i32 => {
   console.log(
     `projection ${projected ? "removes" : "keeps"} the divergence: ${left} of ${was}, ratio ${ratio} against ${DIV_RATIO}`
   )
-  return matched && projected ? 0 : 1
+  return matched && projected && continuous ? 0 : 1
 }

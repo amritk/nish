@@ -762,6 +762,13 @@ one-term mutants must miss the reference:
 - "gfx: a fluid kernel with its Jacobi steps reading the same pressure
   storage every step misses the Nish reference"
 
+A stir splats along the segment from the pointer's last position to its
+new one, so a fast stroke is one trail. "gfx: a fast stroke of 23 cells in
+one frame splats one continuous trail on the GPU, every cell along it at
+least half its peak" checks it, and "gfx: a fluid kernel with its splat at
+the stroke's end only, not along its segment misses the continuous trail"
+is its mutant.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |

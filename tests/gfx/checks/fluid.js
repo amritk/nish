@@ -2,8 +2,10 @@
 // drawn as white smoke lit from its own density. examples/gfx/demos/fluid-step.ts
 // runs the solver's kernels (fluid-kernel.ts) at 30x17 for 12 frames and
 // compares every storage with the Nish reference (fluid-reference.ts), then
-// measures what the project step leaves of the velocity's divergence; a
-// kernel with its advect, its project or its Jacobi swap changed must miss.
+// measures what the project step leaves of the velocity's divergence, and
+// what density one fast stroke left along its path; a kernel with its
+// advect, its project or its Jacobi swap changed must miss, and one that
+// splats only at the stroke's end must leave a broken trail.
 // The demo itself runs at 16x9 under its drive script and idle, and its
 // --held line reports what GFX_PASS_STATE counted the frame declaring, which
 // a build that declares one compute more must change. A 320x180 frame of the
@@ -22,6 +24,7 @@ const DEMO = path.join(DEMOS, "fluid.ts")
 const DYED = "dyed yes\n"
 const MATCHES = "fluid matches the reference over 12 frames of 30x17: worst "
 const PROJECTS = "projection removes the divergence: "
+const TRAIL = "trail continuous: a stroke of 23 cells in one frame, "
 
 // Each kernel mutant, by what it changes, its edit to fluid-kernel.ts, and
 // the line fluid-step.ts must then print.
@@ -44,11 +47,21 @@ const KERNEL_MUTANTS = [
     ["if (u[0].w < 0.5) {", "if (u[0].w < 2.0) {"],
     "fluid differs from the reference",
   ],
+  [
+    "its splat at the stroke's end only, not along its segment",
+    "point",
+    ["let a = vec2<f32>(u[2].w, u[3].x);", "let a = u[1].xy;"],
+    "trail broken: ",
+  ],
 ]
 
 // The behaviour runs: no pixels compared, 120 frames at 16x9, once under the
 // drive script and once left alone.
 const BEHAVIOUR = ["--offscreen", "--size", "16x9", "--time", "0", "--held"]
+
+// The script's fast stroke moves the mouse half the frame across in one
+// step; its stir must cover at least this share of the grid's width.
+const STROKE_SHARE = 0.45
 
 // What every frame of the demo declares and dispatches: seven storages, six
 // computes, and one splat, an advect, a divergence, 30 Jacobi steps, a
@@ -109,6 +122,11 @@ const stepChecks = ({ check, skip, shown }, kit, env) => {
     ran.status === 0 && ran.stdout.includes(PROJECTS),
     shown(ran)
   )
+  check(
+    "gfx: a fast stroke of 23 cells in one frame splats one continuous trail on the GPU, every cell along it at least half its peak",
+    ran.status === 0 && ran.stdout.includes(TRAIL),
+    shown(ran)
+  )
   for (const [what, name, edit, miss] of KERNEL_MUTANTS) {
     const mutant = kit.mutant(
       name,
@@ -117,7 +135,7 @@ const stepChecks = ({ check, skip, shown }, kit, env) => {
     )
     const missed = mutant.exe === null ? null : kit.run(mutant.exe)
     check(
-      `gfx: a fluid kernel with ${what} misses the Nish reference`,
+      `gfx: a fluid kernel with ${what} misses ${name === "point" ? "the continuous trail" : "the Nish reference"}`,
       missed !== null && missed.status === 1 && missed.stdout.includes(miss),
       missed === null ? mutant.why : shown(missed)
     )
@@ -145,7 +163,7 @@ const demoChecks = ({ check, shown }, kit, env) => {
   const driven = kit.run(exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive"])
   const d = heldOf(driven)
   check(
-    "gfx: fluid.ts under --drive steps all 120 frames of its script, stirring by mouse and by finger with none dropped and no idle stir",
+    "gfx: fluid.ts under --drive steps all 120 frames of its script, stirring by mouse and by finger with none dropped and no idle stir, its fast stroke one stir along at least 45% of the grid",
     driven.status === 0 &&
       d !== null &&
       d.scenes === frames &&
@@ -153,7 +171,8 @@ const demoChecks = ({ check, shown }, kit, env) => {
       d.mouseStirs > 0 &&
       d.touchStirs > 0 &&
       d.idleStirs === 0 &&
-      d.dropped === 0,
+      d.dropped === 0 &&
+      d.longestStroke >= STROKE_SHARE * d.cellsX,
     shown(driven)
   )
   check(
