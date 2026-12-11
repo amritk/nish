@@ -882,7 +882,12 @@ pointer's last position to its new one. Leave it alone for a second and a
 half and a stir of its own fades in over three quarters of a second and
 wanders along the bottom. When you stir again, it fades out over the same
 time. The solver steps by the frame's measured time, at most 1/30 of a
-second, so the smoke moves at the same speed at any frame rate.
+second. Its fade, the idle stir's push and smoke, and a drag's push and
+smoke are all set by the second, not by the frame, so the smoke moves and
+thins the same at 60 and at 120 frames a second. The pointer is read 60
+times a second whatever the display's rate: a press puffs smoke once where
+it lands, a drag pushes in proportion to its speed, up to a cap, and a
+release finishes the stroke at the point where the button came up.
 
 Besides the harness's flags, the demo takes these:
 
@@ -890,7 +895,7 @@ Besides the harness's flags, the demo takes these:
 | --- | --- |
 | `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing, not a whole number or out of range exits 2. |
 | `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
-| `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, and the storages and computes the frame declared. |
+| `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, the storages' bytes and the largest, and the storages and computes the frame declared. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
 
 ```sh
@@ -901,7 +906,8 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/fluid.ts --l
 
 The gfx tests compare the kernels with `fluid-reference.ts`, the same
 solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
-the GPU and on the CPU, and the two must agree within 0.001.
+the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
+and the two must agree within 0.001.
 
 ## In a browser
 

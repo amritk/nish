@@ -4,11 +4,16 @@
 // compares every storage with the Nish reference (fluid-reference.ts), then
 // measures what the project step leaves of the velocity's divergence, and
 // what density one fast stroke left along its path; a kernel with its
-// advect, its project or its Jacobi swap changed must miss, and one that
+// advect, its project, its Jacobi swap or its fade changed must miss, and one that
 // splats only at the stroke's end must leave a broken trail.
+// fluid-step.ts also runs the reference alone for one second at 60 and at
+// 120 steps a second and expects the same dye left, and a kernel that fades
+// by the frame, not by the second, must miss the reference.
 // The demo itself runs at 16x9 under its drive script and idle, and its
-// --held line reports what GFX_PASS_STATE counted the frame declaring, which
-// a build that declares one compute more must change. A 320x180 frame of the
+// --held line reports the storages and computes GFX_PASS_STATE counted the
+// frame declaring, which a build that declares one compute more must change,
+// the dispatches the demo counted, and the bytes it asked gfxStorage for, at
+// 16x9, the default 256x144 and 512x512. A 320x180 frame of the
 // fluid on a 64x36 grid is matched against tests/gfx/grids/fluid.txt. Each
 // check reads the program's printed lines and exit status, never a tool's
 // message. docs/security/gfx.md cites each check by its exact name.
@@ -25,32 +30,48 @@ const DYED = "dyed yes\n"
 const MATCHES = "fluid matches the reference over 12 frames of 30x17: worst "
 const PROJECTS = "projection removes the divergence: "
 const TRAIL = "trail continuous: a stroke of 23 cells in one frame, "
+const FADE = "fade alike at 60 and 120 steps a second: "
 
-// Each kernel mutant, by what it changes, its edit to fluid-kernel.ts, and
+// Each kernel mutant, by what it changes, its edits to fluid-kernel.ts, and
 // the line fluid-step.ts must then print.
 const KERNEL_MUTANTS = [
   [
     "its advect tracing forward instead of back",
     "advect",
-    ["return vec2<f32>(f32(x), f32(y)) - u[0].z * v;", "return vec2<f32>(f32(x), f32(y)) + u[0].z * v;"],
+    [["return vec2<f32>(f32(x), f32(y)) - u[0].z * v;", "return vec2<f32>(f32(x), f32(y)) + u[0].z * v;"]],
     "fluid differs from the reference",
   ],
   [
     "its project leaving the pressure's gradient in",
     "project",
-    ["vel0[i] = vel1[i] - 0.5 * vec2<f32>(gx, gy);", "vel0[i] = vel1[i];"],
+    [["vel0[i] = vel1[i] - 0.5 * vec2<f32>(gx, gy);", "vel0[i] = vel1[i];"]],
     "projection keeps the divergence: ",
   ],
   [
     "its Jacobi steps reading the same pressure storage every step",
     "jacobi",
-    ["if (u[0].w < 0.5) {", "if (u[0].w < 2.0) {"],
+    [["if (u[0].w < 0.5) {", "if (u[0].w < 2.0) {"]],
+    "fluid differs from the reference",
+  ],
+  [
+    "its velocity and density faded by the frame, not by the second",
+    "decay",
+    [
+      [
+        "sampleVel0(backtrace(x, y, vel0[i])) * exp(-u[0].z * VEL_FADE);",
+        "sampleVel0(backtrace(x, y, vel0[i])) * exp(-VEL_FADE / 60.0);",
+      ],
+      [
+        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-u[0].z * DENS_FADE);",
+        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-DENS_FADE / 60.0);",
+      ],
+    ],
     "fluid differs from the reference",
   ],
   [
     "its splat at the stroke's end only, not along its segment",
     "point",
-    ["let a = vec2<f32>(u[2].w, u[3].x);", "let a = u[1].xy;"],
+    [["let a = vec2<f32>(u[2].w, u[3].x);", "let a = u[1].xy;"]],
     "trail broken: ",
   ],
 ]
@@ -85,6 +106,17 @@ const TWICE = [
 // by less than this.
 const GRID = ["--offscreen", "--size", "320x180", "--cells", "64x36", "--time", "0", "--drive", "--grid"]
 const TOLERANCE = 4
+
+// The bytes fluidRunSetup asks gfxStorage for at each grid size: two
+// velocities of 8 bytes a cell and five fields of 4, all together, and the
+// largest, a velocity. 16x9 is small enough to sum by hand (2 x 1152 +
+// 5 x 576), the default grid is 256x144, and 512x512 the most fluidRunCells
+// takes.
+const BYTES = [
+  { cells: ["--cells", "16x9"], what: "16x9", total: 5184, largest: 1152 },
+  { cells: [], what: "the default 256x144", total: 1327104, largest: 294912 },
+  { cells: ["--cells", "512x512"], what: "512x512", total: 9437184, largest: 2097152 },
+]
 
 // Each refused before the GPU opens, with status 2: a side under 8, a side
 // over 512, no `x`, a sign, a fraction, and no value at all.
@@ -127,10 +159,15 @@ const stepChecks = ({ check, skip, shown }, kit, env) => {
     ran.status === 0 && ran.stdout.includes(TRAIL),
     shown(ran)
   )
-  for (const [what, name, edit, miss] of KERNEL_MUTANTS) {
+  check(
+    "gfx: the fluid reference left to itself for one second holds the same dye within 2% at 60 and at 120 steps a second",
+    ran.status === 0 && ran.stdout.includes(FADE),
+    shown(ran)
+  )
+  for (const [what, name, edits, miss] of KERNEL_MUTANTS) {
     const mutant = kit.mutant(
       name,
-      { from: DEMOS, program: "fluid-step.ts", target: "fluid-kernel.ts", edits: [edit] },
+      { from: DEMOS, program: "fluid-step.ts", target: "fluid-kernel.ts", edits },
       env
     )
     const missed = mutant.exe === null ? null : kit.run(mutant.exe)
@@ -188,6 +225,30 @@ const demoChecks = ({ check, shown }, kit, env) => {
       d.mostDispatches + 1 <= PASS_BUDGET,
     shown(driven)
   )
+
+  for (const { cells, what, total, largest } of BYTES) {
+    const ran = kit.run(exe, [
+      "--offscreen",
+      "--size",
+      "16x9",
+      "--time",
+      "0",
+      "--held",
+      "--frames",
+      "2",
+      ...cells,
+    ])
+    const h = heldOf(ran)
+    check(
+      `gfx: fluid.ts at ${what} asks gfxStorage for ${total} bytes, the largest storage ${largest}`,
+      ran.status === 0 &&
+        h !== null &&
+        h.storageBytes === total &&
+        h.largestStorage === largest &&
+        h.storages === STORAGES,
+      shown(ran)
+    )
+  }
 
   const idle = kit.run(exe, [...BEHAVIOUR, "--frames", `${frames}`])
   const i = heldOf(idle)

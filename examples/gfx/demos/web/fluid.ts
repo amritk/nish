@@ -8,7 +8,13 @@
 import { App, runApp } from "nish/gfx"
 import { demoHeight, demoPageSize, demoReset, demoStart, demoWidth } from "../harness.ts"
 import { hudSetup } from "../hud.ts"
-import { fluidRunFrame, fluidRunScene, fluidRunSetup, fluidRunTick } from "../fluid-run.ts"
+import {
+  FLUID_STEPS_PER_SECOND,
+  fluidRunFrame,
+  fluidRunScene,
+  fluidRunSetup,
+  fluidRunTick,
+} from "../fluid-run.ts"
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
@@ -62,6 +68,7 @@ export const start = (): i32 => {
   hudSetup(false)
   const app = new App(draw)
   app.step = step
+  app.stepsPerSecond = FLUID_STEPS_PER_SECOND
   app.setup = setup
   app.scene = scene
   app.title = "fluid"

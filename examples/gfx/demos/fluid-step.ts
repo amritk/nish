@@ -3,9 +3,11 @@
 // the demo's order (its stirs, advectVel, divergence, FLUID_JACOBI jacobi
 // steps, project and advectDens), and the grid read back with
 // `Buffer.readInto` and compared with examples/gfx/demos/fluid-reference.ts
-// doing the same on the CPU. A float within REL of the reference, relative
-// to its size plus 1, matches; the largest difference is printed with the
-// verdict.
+// doing the same on the CPU. The frames alternate SLOW and FAST steps, as a
+// display whose frames vary gives, so a kernel that fades by the frame and
+// not by the step's seconds misses. A float within REL of the reference,
+// relative to its size plus 1, matches; the largest difference is printed
+// with the verdict.
 //
 // Then the projection: the last frame's velocity before it (velocity 1) and
 // after it (velocity 0), read back from the GPU, and the root mean square
@@ -17,6 +19,9 @@
 // between two frames gives. Density 0 is read back right after that frame's
 // splats, and every cell along the stroke must hold at least half the
 // stroke's peak, so the stroke left one trail, not a dot at its end.
+// And the fade: the reference alone, a puff of dye left for one second, at
+// 60 and at 120 steps a second. Fading by the second, both keep the same
+// dye, within RATE_GAP of each other.
 // tests/gfx/checks/fluid.js links and runs it, and answers 77 as a skip when
 // no adapter answers, as tests/gfx/particles-step.ts does.
 // smoke: skip links wgpu-native, which the examples job does not install; tests/gfx.js runs it
@@ -44,9 +49,12 @@ const NY: i32 = 17
 const CELLS: i32 = 510
 // The velocity floats, two a cell.
 const VELS: i32 = 1020
-// The frames, each 1/60 s.
+// The frames, alternately SLOW and FAST seconds long, as a display whose
+// frame time moves gives: a solver that fades by the frame, not by the
+// second, misses the reference on the long ones.
 const FRAMES: i32 = 12
-const DT: f64 = 0.016666666666666666
+const SLOW: f64 = 0.03333333333333333
+const FAST: f64 = 0.008333333333333333
 // The tolerance relative to a float's size plus 1.
 const REL: f64 = 0.001
 // The most the projection may leave of the divergence it was given.
@@ -89,6 +97,52 @@ const stirAt = (stir: Float64Array, k: i32, s: i32): boolean => {
   stir[6] = first ? 1.0 : 0.0
   return true
 }
+
+// The rate check: one second of the reference, left to itself after one
+// puff, at 60 and at 120 steps a second. The dye each holds after it may
+// differ by at most RATE_GAP of the first's, as a fade by the second gives;
+// a fade by the step leaves the faster one nearly a third less.
+const RATE_GAP: f64 = 0.02
+
+/**
+ * The dye the reference holds after one second of `steps` equal steps,
+ * from one puff rising on its own lift.
+ */
+const dyeAfterSecond = (steps: i32): f64 => {
+  const g = new FluidGrid(NX, NY)
+  const puff = new Float64Array(FLUID_STIR)
+  if (puff.length < FLUID_STIR) {
+    return 0.0
+  }
+  puff[0] = 15.0
+  puff[1] = 12.0
+  puff[4] = 3.0
+  puff[5] = 1.0
+  puff[7] = 15.0
+  puff[8] = 12.0
+  fluidSplat(g, puff)
+  const dt = 1.0 / toF64(steps)
+  for (let k = 0; k < steps; k++) {
+    fluidAdvectVel(g, dt)
+    fluidDivergence(g)
+    for (let j = 0; j < FLUID_JACOBI; j++) {
+      fluidJacobi(g, toF64(j % 2))
+    }
+    fluidProject(g)
+    fluidAdvectDens(g, dt)
+    for (let i = 0; i < g.dens0.length && i < g.dens1.length; i++) {
+      g.dens0[i] = g.dens1[i]
+    }
+  }
+  let dye: f64 = 0.0
+  for (let i = 0; i < g.dens1.length; i++) {
+    dye += toF64(g.dens1[i])
+  }
+  return dye
+}
+
+/** Frame k's seconds: SLOW on even frames, FAST on odd ones. */
+const dtAt = (k: i32): f64 => (k % 2 === 0 ? SLOW : FAST)
 
 /** The 16 floats in `u` as the list a buffer write takes. */
 const block = (u: Float32Array): f32[] => {
@@ -205,9 +259,10 @@ const runGpu = (
   // One pass per dispatch: each pass is its own submit, so each reads the
   // uniforms written just before it.
   for (let k = 0; k < FRAMES; k++) {
+    const dt = dtAt(k)
     for (let s = 0; s < 2; s++) {
       if (stirAt(stir, k, s)) {
-        fluidUniforms(u, 0, NX, NY, DT, 0.0, stir)
+        fluidUniforms(u, 0, NX, NY, dt, 0.0, stir)
         params.writeF32(gpu, 0, block(u)).orReturn()
         using pass = beginCompute(gpu).orReturn()
         pass.setPipeline(splat)
@@ -218,7 +273,7 @@ const runGpu = (
     if (k === 0) {
       filled = dens0.readInto(gpu, trail, 0).orReturn()
     }
-    fluidUniforms(u, 0, NX, NY, DT, 0.0, still)
+    fluidUniforms(u, 0, NX, NY, dt, 0.0, still)
     params.writeF32(gpu, 0, block(u)).orReturn()
     {
       using pass = beginCompute(gpu).orReturn()
@@ -233,14 +288,14 @@ const runGpu = (
       pass.dispatch(gx, gy, 1).orReturn()
     }
     for (let j = 0; j < FLUID_JACOBI; j++) {
-      fluidUniforms(u, 0, NX, NY, DT, toF64(j % 2), still)
+      fluidUniforms(u, 0, NX, NY, dt, toF64(j % 2), still)
       params.writeF32(gpu, 0, block(u)).orReturn()
       using pass = beginCompute(gpu).orReturn()
       pass.setPipeline(jacobi)
       pass.setBindGroup(0, jacobiGroup).orReturn()
       pass.dispatch(gx, gy, 1).orReturn()
     }
-    fluidUniforms(u, 0, NX, NY, DT, 0.0, still)
+    fluidUniforms(u, 0, NX, NY, dt, 0.0, still)
     params.writeF32(gpu, 0, block(u)).orReturn()
     {
       using pass = beginCompute(gpu).orReturn()
@@ -303,18 +358,19 @@ export const main = (): i32 => {
   const g = new FluidGrid(NX, NY)
   const stir = new Float64Array(FLUID_STIR)
   for (let k = 0; k < FRAMES; k++) {
+    const dt = dtAt(k)
     for (let s = 0; s < 2; s++) {
       if (stirAt(stir, k, s)) {
         fluidSplat(g, stir)
       }
     }
-    fluidAdvectVel(g, DT)
+    fluidAdvectVel(g, dt)
     fluidDivergence(g)
     for (let j = 0; j < FLUID_JACOBI; j++) {
       fluidJacobi(g, toF64(j % 2))
     }
     fluidProject(g)
-    fluidAdvectDens(g, DT)
+    fluidAdvectDens(g, dt)
   }
   let dye: f64 = 0.0
   for (let i = 0; i < g.dens1.length; i++) {
@@ -336,5 +392,12 @@ export const main = (): i32 => {
   console.log(
     `projection ${projected ? "removes" : "keeps"} the divergence: ${left} of ${was}, ratio ${ratio} against ${DIV_RATIO}`
   )
-  return matched && projected && continuous ? 0 : 1
+  const at60 = dyeAfterSecond(60)
+  const at120 = dyeAfterSecond(120)
+  const gap: f64 = at60 > 0.0 ? Math.abs(at120 - at60) / at60 : 1.0
+  const alike = gap <= RATE_GAP
+  console.log(
+    `fade ${alike ? "alike" : "differs"} at 60 and 120 steps a second: ${at60} and ${at120} of dye after one second, gap ${gap} against ${RATE_GAP}`
+  )
+  return matched && projected && continuous && alike ? 0 : 1
 }

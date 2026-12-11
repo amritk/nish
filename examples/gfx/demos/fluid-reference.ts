@@ -4,7 +4,7 @@
 // f64 and stores f32, as the storages do, so the two differ only by the
 // rounding of the steps between stores.
 // smoke: skip the module has no main; fluid-step.ts links it, and tests/gfx.js runs that
-import { FLUID_DENS_KEEP, FLUID_LIFT, FLUID_STIR, FLUID_VEL_KEEP } from "./fluid-kernel"
+import { FLUID_DENS_FADE, FLUID_LIFT, FLUID_STIR, FLUID_VEL_FADE } from "./fluid-kernel"
 
 /** The most cells along a side the reference takes. */
 const MOST: i32 = 2048
@@ -165,7 +165,7 @@ export const fluidSplat = (g: FluidGrid, stir: Float64Array): void => {
 
 /**
  * The WGSL's `advectVel`: velocity 0 traced back along itself into velocity
- * 1, kept by FLUID_VEL_KEEP, less the lift of density 0.
+ * 1, faded by FLUID_VEL_FADE over dt, less the lift of density 0.
  *
  * @param g the grid
  * @param dt the step's seconds
@@ -176,7 +176,7 @@ export const fluidAdvectVel = (g: FluidGrid, dt: f64): void => {
   if (!usable(nx, ny)) {
     return
   }
-  const keep = toF64(toF32(FLUID_VEL_KEEP))
+  const keep = Math.exp(-dt * FLUID_VEL_FADE)
   const lift = dt * FLUID_LIFT
   for (let y = 0; y < ny; y++) {
     for (let x = 0; x < nx; x++) {
@@ -272,7 +272,7 @@ export const fluidProject = (g: FluidGrid): void => {
 
 /**
  * The WGSL's `advectDens`: density 0 traced back along velocity 0 into
- * density 1, kept by FLUID_DENS_KEEP.
+ * density 1, faded by FLUID_DENS_FADE over dt.
  *
  * @param g the grid
  * @param dt the step's seconds
@@ -283,7 +283,7 @@ export const fluidAdvectDens = (g: FluidGrid, dt: f64): void => {
   if (!usable(nx, ny)) {
     return
   }
-  const keep = toF64(toF32(FLUID_DENS_KEEP))
+  const keep = Math.exp(-dt * FLUID_DENS_FADE)
   for (let y = 0; y < ny; y++) {
     for (let x = 0; x < nx; x++) {
       const i = y * nx + x

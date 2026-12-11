@@ -36,10 +36,10 @@ export const FLUID_GROUP: i32 = 8
 export const FLUID_JACOBI: i32 = 30
 /** The floats of one stir: x, y, force x, force y, radius, dye, copy flag and the stroke's start x and y. */
 export const FLUID_STIR: i32 = 9
-/** The share of velocity a cell keeps each step. */
-export const FLUID_VEL_KEEP: f64 = 0.998
-/** The share of density a cell keeps each step. */
-export const FLUID_DENS_KEEP: f64 = 0.994
+/** The rate velocity fades at, per second: a cell keeps exp(-dt * FLUID_VEL_FADE) of it over a step of dt seconds. */
+export const FLUID_VEL_FADE: f64 = 0.12
+/** The rate density fades at, per second: a cell keeps exp(-dt * FLUID_DENS_FADE) of it over a step of dt seconds. */
+export const FLUID_DENS_FADE: f64 = 0.36
 /** The lift a unit of density gives, in cells a second a second, upward. */
 export const FLUID_LIFT: f64 = 24.0
 
@@ -62,8 +62,8 @@ const SOLVER_HEAD: string = `
  * @returns the module's source
  */
 export const fluidSolverWgsl = (): string => `${SOLVER_HEAD}
-const VEL_KEEP: f32 = ${FLUID_VEL_KEEP};
-const DENS_KEEP: f32 = ${FLUID_DENS_KEEP};
+const VEL_FADE: f32 = ${FLUID_VEL_FADE};
+const DENS_FADE: f32 = ${FLUID_DENS_FADE};
 const LIFT: f32 = ${FLUID_LIFT};
 
 fn size() -> vec2<i32> {
@@ -165,7 +165,7 @@ fn advectVel(@builtin(global_invocation_id) g: vec3<u32>) {
     return;
   }
   let i = at(x, y);
-  let v = sampleVel0(backtrace(x, y, vel0[i])) * VEL_KEEP;
+  let v = sampleVel0(backtrace(x, y, vel0[i])) * exp(-u[0].z * VEL_FADE);
   vel1[i] = v - vec2<f32>(0.0, u[0].z * LIFT * dens0[i]);
 }
 
@@ -222,7 +222,7 @@ fn advectDens(@builtin(global_invocation_id) g: vec3<u32>) {
     return;
   }
   let i = at(x, y);
-  dens1[i] = sampleDens0(backtrace(x, y, vel0[i])) * DENS_KEEP;
+  dens1[i] = sampleDens0(backtrace(x, y, vel0[i])) * exp(-u[0].z * DENS_FADE);
 }
 `
 

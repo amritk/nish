@@ -42,6 +42,7 @@ import { hudSetup } from "./hud.ts"
 import {
   FLUID_SIDE_MAX,
   FLUID_SIDE_MIN,
+  FLUID_STEPS_PER_SECOND,
   fluidRunCells,
   fluidRunDrive,
   fluidRunFrame,
@@ -153,6 +154,7 @@ export const main = (): i32 => {
     app.update = fluidRunTickOnce
   } else {
     app.step = fluidRunTick
+    app.stepsPerSecond = FLUID_STEPS_PER_SECOND
   }
   app.setup = fluidRunSetup
   app.scene = fluidRunScene
