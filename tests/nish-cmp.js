@@ -27942,6 +27942,7 @@ const DECLARED = [
   ...byFinding(LAZY_H2_TABLES)(
     "HttpServer gains the lazy HTTP/2 stream table's index and free list and the slots' preface buffers, so the struct grows, and each module or header that lays it out or names its dereferenceable size moves",
     {
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["main.h", "main.ll", "taken.ll"],
       "tests/link/web_frameworks_entry/main.ts": ["main.h", "main.ll", "server.ll"],
     }
   ),
