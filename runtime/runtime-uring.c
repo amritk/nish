@@ -1107,8 +1107,8 @@ static int64_t ur_now_ms(void) {
   return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-/* Keep min(ACCEPT_DEPTH on each listener, free slots) accepts in flight on
- * the accepting ring (behaviours 2 and 3); a ring the job left with several
+/* Keep min(ACCEPT_DEPTH, or 32 on each listener when more, free slots)
+ * accepts in flight on the accepting ring (behaviours 2 and 3); a ring the job left with several
  * listeners may keep some of its own until they complete. A full acceptor with nothing in flight
  * hands the job to the next ring with a free slot, making one when none has
  * and the set may grow; with `rings_max` reached and every ring full,

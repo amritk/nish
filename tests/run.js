@@ -23464,7 +23464,7 @@ int main(void) {
         if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
         else
           check(
-            "uring: a ring's send-record free list keeps one record a live connection within 32 to 512: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
+            "uring: a ring's send-record free list keeps one record a live connection within 32 to 128: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
             run !== null && run.status === 0 && run.stdout === "ok\n",
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
