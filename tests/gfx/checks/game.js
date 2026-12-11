@@ -124,7 +124,7 @@ const APP_STARTED = 5
  * count, and a requestAnimationFrame that only queues: `tick(nowMs)` runs the
  * queued callback, if any, and answers whether one was queued.
  */
-const fakeGame = ({ mode = GFX_RUN_CONTINUOUS, maxSteps = 8, onDraw = () => undefined } = {}) => {
+export const fakeGame = ({ mode = GFX_RUN_CONTINUOUS, maxSteps = 8, onDraw = () => undefined } = {}) => {
   const app = new Float64Array(16)
   app[APP_STEPS_PER_SECOND] = RATE
   app[APP_MAX_STEPS] = maxSteps
