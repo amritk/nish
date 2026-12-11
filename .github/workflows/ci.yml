@@ -1076,7 +1076,7 @@ jobs:
         run: |
           echo "### Not selected: the bootstrap lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the bootstrap lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the bootstrap lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.bootstrap != 'false'
 
@@ -1266,7 +1266,7 @@ jobs:
         run: |
           echo "### Not selected: the nish_cmp lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the nish_cmp lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the nish_cmp lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.nish_cmp != 'false'
 
@@ -1408,7 +1408,7 @@ jobs:
         run: |
           echo "### Not selected: the elision lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the elision lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the elision lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.elision != 'false'
 
@@ -1647,7 +1647,7 @@ jobs:
         run: |
           echo "### Not selected: the simd lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the simd lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the simd lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.simd != 'false'
 
@@ -1982,7 +1982,7 @@ jobs:
         run: |
           echo "### Not selected: the sha256_macos lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the sha256_macos lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the sha256_macos lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.sha256_macos != 'false'
 
@@ -2084,7 +2084,7 @@ jobs:
         run: |
           echo "### Not selected: the gfx lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the gfx lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the gfx lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.gfx != 'false'
 
@@ -2166,7 +2166,7 @@ jobs:
         run: |
           echo "### Not selected: the gfx_macos lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the gfx_macos lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the gfx_macos lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.gfx_macos != 'false'
 
@@ -2243,7 +2243,7 @@ jobs:
         run: |
           echo "### Not selected: the fuzz lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the fuzz lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the fuzz lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.fuzz != 'false'
 
@@ -2375,7 +2375,7 @@ jobs:
         run: |
           echo "### Not selected: the postgres lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the postgres lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the postgres lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.postgres != 'false'
 
