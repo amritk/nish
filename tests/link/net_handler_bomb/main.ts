@@ -11,6 +11,13 @@
 //     body with no zlib wrapper are answered 400.
 //   - Under `maxDecoded` 0 a deflate body reaches the program as it arrived.
 //   - An unknown coding, or two stacked, reach the program as they arrived.
+//   - Two gzip members back to back decode to both, and the cap counts them
+//     together; an empty body named gzip is taken empty, as identity.
+//   - The body is decoded before the program answers the router's refusal: a
+//     gzip body on a path no route takes reaches `refuse` decoded, and a bomb
+//     there is answered 413 rather than 404.
+//   - A body parked behind an answer its peer has not read is decoded all the
+//     same, and taken once the peer reads.
 //   - Bombs sent over a warm connection leave `Arena.used()` flat.
 import { DEFLATE_DEFAULT, compressBound } from "nish/compress/deflate"
 import { gzipCompress } from "nish/compress/gzip"
@@ -40,26 +47,36 @@ const FIVE_SECONDS: i64 = 5000000000
 const CAP: i32 = 65536
 /** What the bomb inflates to: 64 times the cap. */
 const BOMB: i32 = 4194304
+/** The route `GET /big`, and its answer's length: more than loopback's socket buffers hold. */
+const BIG: i32 = 1
+const BIG_LENGTH: i32 = 8388608
 
 /** The server half: a handler with one route that answers how long the body was. */
 class App {
   h: HttpHandler
-  port: i32 = 0
   text: u8[]
   ok: u8[]
+  big: u8[]
+  /** The bytes the next request's body should be. */
+  expect: u8[]
+  port: i32 = 0
+  /** How many `GET /big` the program has answered. */
+  bigCount: i32 = 0
+  /** How many requests the router refused that the program took, and answered with `refuse`. */
+  refused: i32 = 0
   /** How many requests the program has taken. */
   taken: i32 = 0
   /** The last request's decoded length, its coding, and its body's first byte. */
   length: i32 = -1
   coding: i32 = -9
   first: i32 = -1
-  /** The bytes the next request's body should be, and whether the last one was. */
-  expect: u8[]
+  /** Whether the last request's body was `expect`. */
   matched: boolean = false
 
   constructor(cap: i32) {
     const router = new Router(new RouterLimits())
     router.add("POST", "/")
+    router.add("GET", "/big")
     const limits = new HandlerLimits()
     limits.slots = 4
     limits.maxDecoded = cap
@@ -68,6 +85,7 @@ class App {
     this.h = new HttpHandler(limits, listener, router)
     this.text = ascii("text/plain")
     this.ok = ascii("ok")
+    this.big = new Array<u8>(BIG_LENGTH)
     this.expect = []
   }
 
@@ -75,6 +93,19 @@ class App {
     this.h.wait(toI32(1))
     let req: HttpRequest | null = this.h.take()
     while (req !== null) {
+      if (req.route === BIG) {
+        this.bigCount += 1
+        this.h.send(req, 200, this.text, this.big, ZERO, BIG_LENGTH)
+        req = this.h.take()
+        continue
+      }
+      if (req.route < 0) {
+        this.refused += 1
+        this.coding = req.decodedFrom
+        this.h.refuse(req)
+        req = this.h.take()
+        continue
+      }
       this.taken += 1
       this.length = req.bodyLength
       this.coding = req.decodedFrom
@@ -205,10 +236,56 @@ const response = (app: App, c: Client): boolean => {
   return false
 }
 
-/** The request `POST /` with `body` and, when not empty, `Content-Encoding: coding`. */
-const post = (coding: string, body: u8[]): u8[] => {
+/** The request `POST path` with `body` and, when not empty, `Content-Encoding: coding`. */
+const postTo = (path: string, coding: string, body: u8[]): u8[] => {
   const field: string = coding.length > 0 ? `Content-Encoding: ${coding}\r\n` : ""
-  return join([ascii(`POST / HTTP/1.1\r\nHost: t\r\n${field}Content-Length: ${body.length}\r\n\r\n`), body])
+  return join([ascii(`POST ${path} HTTP/1.1\r\nHost: t\r\n${field}Content-Length: ${body.length}\r\n\r\n`), body])
+}
+
+/** The request `POST /` with `body` and, when not empty, `Content-Encoding: coding`. */
+const post = (coding: string, body: u8[]): u8[] => postTo("/", coding, body)
+
+/** Reads past one response with a `content-length` too long for `c.buf`: true with its status in `c`. */
+const skipResponse = (app: App, c: Client): boolean => {
+  let total: i32 = -1
+  const deadline: i64 = monotonicNanos() + FIVE_SECONDS
+  while (total < 0 && monotonicNanos() < deadline && !c.closed) {
+    const headEnd: i32 = find(c.buf, ZERO, c.length, "\r\n\r\n")
+    if (headEnd > 0) {
+      c.status = headerNumber(c.buf, headEnd, "HTTP/1.1 ")
+      const length: i32 = headerNumber(c.buf, headEnd, "\r\nContent-Length: ")
+      total = length >= 0 ? headEnd + 4 + length : -1
+      if (total < 0) {
+        return false
+      }
+    } else {
+      app.turn()
+      const n: i32 = netRead(c.fd, c.buf, c.length, toI32(c.buf.length) - c.length)
+      if (n > 0) {
+        c.length += n
+      } else if (n === 0) {
+        c.closed = true
+      }
+    }
+  }
+  while (total > 0 && monotonicNanos() < deadline) {
+    const take: i32 = total < c.length ? total : c.length
+    for (let k: i32 = 0; k < c.length - take; k++) {
+      c.buf[k] = c.buf[take + k]
+    }
+    c.length -= take
+    total -= take
+    if (total > 0) {
+      app.turn()
+      const n: i32 = netRead(c.fd, c.buf, c.length, toI32(c.buf.length) - c.length)
+      if (n > 0) {
+        c.length += n
+      } else if (n === 0) {
+        return false
+      }
+    }
+  }
+  return total === 0
 }
 
 /** Sends `post(coding, body)` and reads the answer: its status, or -1 for none. */
@@ -307,6 +384,28 @@ export const main = (): i32 => {
   t.ok("two codings in two fields are taken", response(app, c) && c.status === 200)
   t.ok("as they arrived", app.length === toI32(twice.length) && app.coding === HTTP_CODING_IDENTITY)
 
+  const world: u8[] = ascii("world, world")
+  app.expect = join([hello, world])
+  t.eqI32("two gzip members back to back are taken", ask(app, c, "gzip", join([gzipped(hello), gzipped(world)])), toI32(200))
+  t.ok("decoded to both, in order", app.coding === HTTP_CODING_GZIP && app.matched)
+  taken = app.taken
+  const half: u8[] = gzipped(bytesOf(CAP / 2 + 1, 5))
+  t.eqI32("two members each under the cap but past it together are answered 413", ask(app, c, "gzip", join([half, half])), toI32(413))
+  t.eqI32("untaken as well", app.taken, taken)
+  app.expect = []
+  t.eqI32("an empty body named gzip is taken", ask(app, c, "gzip", []), toI32(200))
+  t.ok("empty, with decodedFrom identity", app.length === 0 && app.coding === HTTP_CODING_IDENTITY && app.matched)
+  app.expect = hello
+
+  // The decode runs as the body ends, before the program answers the
+  // router's refusal: the decode's cost is spent on a path no route takes.
+  sendAll(app, c, postTo("/nowhere", "gzip", gzipped(hello)))
+  t.ok("a gzip body on a path no route takes is refused 404 by the program", response(app, c) && c.status === 404)
+  t.ok("after its decode", app.refused === 1 && app.coding === HTTP_CODING_GZIP)
+  sendAll(app, c, postTo("/nowhere", "gzip", bomb))
+  t.ok("and a bomb on that path is answered 413, its decode ahead of the 404", response(app, c) && c.status === 413)
+  t.eqI32("which the program never takes to refuse", app.refused, toI32(1))
+
   // Bombs and decoded bodies over a warm connection leave the arena flat.
   const request: u8[] = post("gzip", gzipped(hello))
   const bombRequest: u8[] = post("gzip", bomb)
@@ -325,6 +424,19 @@ export const main = (): i32 => {
   t.eqI32("a warm connection answers forty bodies and forty bombs", good, toI32(80))
   t.eqI64("and the arena stays flat", kept, toI64(0))
   netClose(c.fd)
+
+  // A body behind an answer its peer does not read is parked whole, decoded.
+  const p = connect(app)
+  taken = app.taken
+  sendAll(app, p, join([ascii("GET /big HTTP/1.1\r\nHost: t\r\n\r\n"), post("gzip", gzipped(hello))]))
+  for (let k: i32 = 0; k < 20; k++) {
+    app.turn()
+  }
+  t.ok("a gzip body behind an unread answer is not taken while it is unread", app.bigCount === 1 && app.taken === taken)
+  t.ok("the answer before it is read whole", skipResponse(app, p) && p.status === 200)
+  t.eqI32("then the parked body is answered", response(app, p) ? p.status : -1, toI32(200))
+  t.ok("decoded, as gzip", app.taken === taken + 1 && app.coding === HTTP_CODING_GZIP && app.matched)
+  netClose(p.fd)
 
   // `maxDecoded` 0 decodes nothing: a deflate body arrives as it was sent.
   const off = new App(toI32(0))
