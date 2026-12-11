@@ -2600,12 +2600,13 @@ const readLinkIncludes = (
   debugArena: boolean,
   arenaRange: boolean
 ): void => {
+  const native = nativeLink()
   for (const source of links.sources) {
     const scratch = makeScratchFile(cacheRoot, ".d")
     let paths: string[] | null = null
     if (scratch.length > 0) {
       const argv: string[] = ["bash", `${root}/scripts/build.sh`, "--link-depends", source]
-      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, nativeLink())
+      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, native)
       const status = spawnSyncTo(argv, scratch, "/dev/null")
       const read = readFileSync(scratch)
       if (status === 0 && read.isOk()) {
