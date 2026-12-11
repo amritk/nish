@@ -197,6 +197,10 @@ footer a:hover { color: var(--ink); }
 /* touch-action: none hands every drag and pinch to the demo (nish/page/gfx
    reads touches as pointers) instead of scrolling or zooming the page. */
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+/* The canvas draws at its box's device pixels, and a demo that renders below
+   that upscales by a whole factor on the GPU; image-rendering keeps the
+   browser's own last step, a rounding pixel at most, sharp too. */
+#stage canvas { image-rendering: pixelated; }
 #close {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
