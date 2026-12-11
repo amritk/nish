@@ -48057,8 +48057,7 @@ if (!only || "rfc-specs".includes(only)) {
   // pins its hash: `rfcSpec` writes all three, `rfcContract` the contract alone.
   const rfcContract = (mod, ...rfcs) =>
     JSON.stringify({ target: { module: mod }, sources: rfcs.map((rfc) => ({ id: `rfc${rfc}`, rfc })) })
-  const rfcSpec = (name, mod, ...rfcs) => {
-    const contract = rfcContract(mod, ...rfcs)
+  const rfcSpecOf = (name, contract) => {
     const sha = crypto.createHash("sha256").update(contract).digest("hex")
     return {
       [`contracts/${name}.json`]: contract,
@@ -48066,6 +48065,18 @@ if (!only || "rfc-specs".includes(only)) {
       [`test/spec/${name}.ts`]: `// vector-contract-sha256: ${sha}\n`,
     }
   }
+  const rfcSpec = (name, mod, ...rfcs) => rfcSpecOf(name, rfcContract(mod, ...rfcs))
+  // A contract of nish/crypto/other that declares `fresh` of nish/new; a
+  // property calls it, nested in its assert, only when `calls` is true.
+  const rfcCalling = (calls) =>
+    JSON.stringify({
+      target: { module: "nish/crypto/other" },
+      sources: [{ id: "rfc9999", rfc: 9999 }],
+      functions: [{ name: "other" }, { name: "fresh", module: "nish/new" }],
+      clauses: [
+        { kind: "property", id: "P", assert: { op: "==", args: [{ call: calls ? "fresh" : "other", args: [] }, { int: 0 }] } },
+      ],
+    })
   // The script's preRuleDigest: the pairs sorted, one per line.
   const rfcPin = (...keys) =>
     crypto
@@ -48168,6 +48179,24 @@ if (!only || "rfc-specs".includes(only)) {
       files: { "std/crypto/new.ts": "// RFC 9999\n", ...rfcSpec("new", "nish/crypto/new", 9998) },
       exit: 1,
       has: ["std/crypto/new.ts:1: cites RFC9999"],
+    },
+    {
+      name: "accepts a citation a spec covers through a function of that module that a clause calls",
+      files: {
+        "std/new.ts": "// RFC 9999\n",
+        ...rfcSpecOf("other", rfcCalling(true)),
+      },
+      exit: 0,
+      has: ["1 covered by a spec"],
+    },
+    {
+      name: "refuses a citation a spec names a function of that module for, when no clause calls it",
+      files: {
+        "std/new.ts": "// RFC 9999\n",
+        ...rfcSpecOf("other", rfcCalling(false)),
+      },
+      exit: 1,
+      has: ["std/new.ts:1: cites RFC9999"],
     },
     {
       name: "refuses a contract no test was emitted from, which covers nothing",

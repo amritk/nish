@@ -21,7 +21,9 @@
 // one: list it as `cites:`.
 //
 // A contract `contracts/<n>.json` covers the pair (std/<module>.ts, RFC r) for
-// its `target.module` `nish/<module>` and each `sources[].rfc` r, once its spec
+// its `target.module` `nish/<module>` and each `sources[].rfc` r, and the same
+// pairs for each `functions[]` entry with its own `module` that a clause calls
+// (base64Encode of nish/base64 in a nish/crypto/base64url contract), once its spec
 // `specs/<n>.md` exists and its test `test/spec/<n>.ts` pins its SHA-256: the
 // test is what vector emits from the contract, so a contract no test was
 // emitted from covers nothing.
@@ -43,8 +45,8 @@ import fs from "node:fs"
 import path from "node:path"
 
 /** How many lines of scripts/rfc-unspecified.txt predate the rule, and their preRuleDigest. */
-const PRE_RULE_LINES = 230
-const PRE_RULE_SHA256 = "fd0f7ed197c9f71c8cae9e000d7195026f9587dcfc40289de0de27ca79f17e41"
+const PRE_RULE_LINES = 224
+const PRE_RULE_SHA256 = "7f81f84faf457f0d9861b599d1ad5dc4d992409f1cbc4b30ed65d5c90589f4a6"
 
 const usage = "the flags are --update-baseline, --grow-baseline, and --root D [--pin H]"
 const fail = (message) => {
@@ -176,6 +178,19 @@ for (const file of walk("std").sort()) {
   }
 }
 
+// The names a contract's clauses call, at any depth (a property's assert nests them).
+const callsIn = (v, out = new Set()) => {
+  if (v !== null && typeof v === "object") {
+    if (typeof v.call === "string") {
+      out.add(v.call)
+    }
+    for (const x of Object.values(v)) {
+      callsIn(x, out)
+    }
+  }
+  return out
+}
+
 const problems = []
 const covered = new Set()
 const contractsDir = path.join(root, "contracts")
@@ -224,10 +239,21 @@ for (const name of contracts) {
     problems.push(`${rel}: ${testRel} was not emitted from it as it is now, so it covers nothing`)
     continue
   }
-  const file = `std/${mod.slice("nish/".length)}.ts`
-  for (const source of sources) {
-    if (source?.rfc !== undefined) {
-      covered.add(pairKey(file, source.rfc))
+  // A function with its own `module` credits that module's file too, but only
+  // when a clause calls it, so no file is credited that no test reaches.
+  const called = callsIn(contract.clauses)
+  const mods = new Set([mod])
+  for (const fn of Array.isArray(contract.functions) ? contract.functions : []) {
+    if (typeof fn?.module === "string" && fn.module.startsWith("nish/") && called.has(fn.name)) {
+      mods.add(fn.module)
+    }
+  }
+  for (const m of mods) {
+    const file = `std/${m.slice("nish/".length)}.ts`
+    for (const source of sources) {
+      if (source?.rfc !== undefined) {
+        covered.add(pairKey(file, source.rfc))
+      }
     }
   }
 }
