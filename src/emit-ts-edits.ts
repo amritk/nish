@@ -81,14 +81,13 @@ import { isInteger, TypeTable } from "./types"
  */
 const AMBIENT_NAMES: string =
   " write writeError panic readFileSync" +
-  " readFileBytesSync writeFileSync appendFileSync mkdirSync" +
+  " writeFileSync appendFileSync mkdirSync" +
   " isDirectorySync readdirSync realpathSync getenv spawnSync spawnSyncTo" +
   " spawn kill waitPid availableParallelism totalMemory setNice setIdlePriority setCpuAffinity" +
   " monotonicNanos wallClockNanos statMtimeSync lstatOwnerModeSync geteuid isExecutableSync toI32 toI64" +
   " toF64 f64ToBits f32ToBits bitsToF64 bitsToF32 ctSelect ctEq mulHigh mulHighIsNative parseInt parseFloat secureZero" +
   " Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode" +
-  " setTerminalRestore renameSync unlinkSync writeFileBytesSync writeBytes" +
-  " writeFileSyncMode createFileExclusiveSync mkdirSyncMode spawnPiped" +
+  " setTerminalRestore renameSync unlinkSync writeBytes mkdirSyncMode spawnPiped" +
   " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync" +
   " renameSyncResult unlinkSyncResult mkdirSyncResult mkdirSyncModeResult readdirSyncResult realpathSyncResult" +
   " fileOpenResult fileReadAtResult fileSizeResult fileCloseResult lstatOwnerModeSyncResult statMtimeSyncResult "

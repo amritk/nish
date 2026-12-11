@@ -70,8 +70,8 @@ export class Local {
   place: i32
   mutable: boolean
   /**
-   * WP34 N2: a `const` whose initialiser allocated a fresh array — a literal,
-   * a `new`, a `readFileBytesSync` — so the element buffer it names belongs to
+   * WP34 N2: a `const` whose initialiser allocated a fresh array — a literal
+   * or a `new` — so the element buffer it names belongs to
    * it and to no other binding. Two such locals name two buffers that cannot
    * overlap, which is the whole of the proof `dst.set(src)` needs before it
    * may copy with `memcpy` (`disjointCopy` in `src/arrays.ts`).

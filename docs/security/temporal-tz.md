@@ -50,7 +50,7 @@ read from the code (Open findings). Three findings fixed (TZ-1, TZ-3 and TZ-4, L
 | `std/temporal-tzdata-embedded.ts` (WP64 S6) | the database `--embed-tzdata` compiles in, whose tables the compiler writes from `std/temporal-tzdata.zones`: `tzdataFind`, `tzdataMissNote`, `TzdataFound`, `tzdataEmbeddedDecode`, `tzdataEmbeddedSextet`, `tzdataEmbeddedSameFolded`, `tzdataEmbeddedCharAt`, and the tables `tzdataEmbeddedNamed`, `tzdataEmbeddedNames`, `tzdataEmbeddedTargets`, `tzdataEmbeddedBlobs` |
 | `std/temporal.ts` (WP64 S3c) | the local zone, which reads `$TZ` and the `/etc/localtime` link: `temporalLocalNamed`, `temporalLocalZone`, `temporalNowZone`, and the public routes that call them, `nowTimeZoneId`, `nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and `nowPlainTimeISO` |
 
-Out of scope: `readFileBytesSync`, `readdirSync` and `realpathSync` (the C
+Out of scope: `readBytesSync`, `readdirSync` and `realpathSync` (the C
 runtime's file, directory and link reads, covered by [runtime.md](runtime.md)), and the rest of
 `std/temporal.ts`, which reads no file and no environment. The
 `ZonedDateTime` arithmetic is in scope only where it is a zone lookup

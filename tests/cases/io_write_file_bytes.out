@@ -1,6 +1,6 @@
-wrote: 256
+wrote: ok
 read back: true
-truncated: 2
+truncated: ok
 length now: 2
-no directory: -2
-nul in path: -22
+no directory: errno 2
+nul in path: errno 22

@@ -42,7 +42,6 @@ export declare function exit(code: i32): never;
 export declare function argv(): string[];
 /** `readFileSync(path)`: `Ok(text)`, or `Err(errno)`. */
 export declare function readFileSync(path: string): Result<string, i32>;
-export declare function readFileBytesSync(path: string): u8[] | null;
 /** `readBytesSync(path)`: `Ok(bytes)`, or `Err(errno)`. */
 export declare function readBytesSync(path: string): Result<u8[], i32>;
 export declare function fileOpen(path: string): i32;
@@ -67,11 +66,8 @@ export declare function writeFileSync(path: string, data: string, mode: i32): Re
 export declare function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
 /** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`. */
 export declare function appendFileSync(path: string, data: string): Result<void, i32>;
-export declare function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;
 export declare function renameSync(from: string, to: string): i32;
 export declare function unlinkSync(path: string): i32;
-export declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
-export declare function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
 export declare function mkdirSyncMode(path: string, mode: i32): i32;
 export declare function mkdirSync(path: string): boolean;
 export declare function isDirectorySync(path: string): boolean;

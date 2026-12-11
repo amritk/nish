@@ -10133,9 +10133,8 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:panic`](reference/nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](reference/nish-fs.md)** exports `readFileSync`,
-`readBytesSync`, `readFileBytesSync`, `writeFileSync`,
-`appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`,
-`writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSync`,
+`readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
+`unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
 `statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, the path
 bridges `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
@@ -12025,22 +12024,26 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | --- | --- | --- | --- |
 | `readFileSync` | `string` | `Result<string, i32>` | write |
 | `readBytesSync` | `string` | `Result<u8[], i32>` | write |
-| `readFileBytesSync` (deprecated) | `string` | `u8[] \| null` | write |
 | `writeFileSync` | `string, string` | `Result<void, i32>` | write |
 | `writeFileSync` | `string, readonly u8[]` | `Result<void, i32>` | write |
 | `writeFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `appendFileSync` | `string, string` | `Result<void, i32>` | write |
-| `writeFileBytesSync` (deprecated) | `string, readonly u8[]` | `i32` | write |
 | `renameSync` | `string, string` | `i32` | write |
 | `unlinkSync` | `string` | `i32` | write |
-| `writeFileSyncMode` (deprecated) | `string, string, i32` | `i32` | write |
 | `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
-| `createFileExclusiveSync` (deprecated) | `string, string, i32` | `i32` | write |
 | `mkdirSyncMode` | `string, i32` | `i32` | write |
 | `fileOpen` | `string` | `i32` | write |
 | `fileReadAt` | `i32, u8[], i32, i32, i64` | `i32` | write |
 | `fileSize` | `i32` | `i64` | write |
 | `fileClose` | `i32` | `i32` | write |
+
+Four older names are gone, and a call to one, or an import of it from
+`nish:fs`, is refused by name with its replacement: `readFileBytesSync` is
+`readBytesSync(path)`, `writeFileBytesSync` is `writeFileSync(path, bytes)`,
+`writeFileSyncMode` is `writeFileSync(path, data, mode)` and
+`createFileExclusiveSync` is `createFileSync(path, data, mode)`, each
+answering a `Result` where the old name answered `null` or a negative errno
+(`fs_file_twins_gone`).
 
 **`readFileSync(path: string): Result<string, i32>`** reads the whole file
 as one arena string, or answers `Err` of the positive errno of the read that
@@ -12071,19 +12074,9 @@ I/O error, a dropped result is refused, and a `wasm32` build has none, as for
 `Array.from(fs.readFileSync(path))`.
 
 - *Tests:* `file_result_forms` (every byte value round trips, natively, under
-  WASI and `--emit-ts`), `fs_mode`; `reject_read_bytes_result_discarded`.
-
-**`readFileBytesSync(path: string): u8[] | null`** is deprecated: use
-`readBytesSync`, which keeps the errno this drops. It answers the file's
-**bytes**, as they are on disk, or `null` for exactly the paths
-`readFileSync` answers an `Err` for. The
-result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
-`if (b !== null)`. A `wasm32` build has no `readFileBytesSync`, as it has no
-`readFileSync`. The TypeScript reading is class A (WP34 N2).
-
-- *Tests:* `bytes_read`, `bytes_read_import`, `mem_read_bytes_scope`;
-  `reject_bytes_read_unchecked`, `reject_bytes_read_arity` (NL2061),
-  `reject_bytes_read_type` (NL2268).
+  WASI and `--emit-ts`), `fs_mode`, `bytes_read`, `bytes_read_import`,
+  `mem_read_bytes_scope`; `reject_read_bytes_result_discarded`,
+  `reject_bytes_read_arity` (NL2061).
 
 **`writeFileSync(path: string, data: string): Result<void, i32>`** creates
 or truncates the file (`0644`) and writes, answering `Ok()` or `Err` of the
@@ -12099,35 +12092,34 @@ the byte form: it creates or truncates the file (`0644`) and writes the
 array's bytes as they are, answering as the string form does, a symbolic
 link as the last component refused with `Err(40)`.
 
-- *Tests:* `file_result_forms`, `fs_mode` (the bytes `0, 128, 255` read back);
-  `reject_write_bytes_result_discarded`.
+- *Tests:* `file_result_forms`, `fs_mode` (the bytes `0, 128, 255` read back),
+  `io_write_file_bytes`, `io_write_bytes`;
+  `reject_write_bytes_result_discarded`, `reject_write_file_bytes_type`
+  (NL2268), `reject_write_file_bytes_wasm`.
 
 **`writeFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
-is the mode form: the write `writeFileSyncMode` makes, the file left at
-exactly `mode` before its first byte, answering `Ok()` or `Err` of the
-positive errno that function answers negated (`Err(22)` for a mode outside
-`0..0o777`, `Err(40)` for a symbolic link). A WASI build answers `Err` of
-ENOSYS (`52`), as `writeFileSyncMode` answers `-52` there.
+is the mode form: the string form with the file left at exactly `mode`. An
+`fchmod(2)` sets it **before the first byte is written**, so the umask cannot
+widen it and a wider existing file is narrowed before it holds the new
+contents. A descriptor opened before is not revoked. The file is written
+**in place**: a failure leaves it empty or partial, and a file this process
+may write but does not own is emptied before `Err(1)` (EPERM), so a secret
+that replaces another goes through a temporary and `renameSync`. A symbolic
+link as the last component is refused with `Err(40)` (ELOOP), its target
+untouched. A mode outside `0..0o777` is `Err(22)` (the setuid, setgid and
+sticky bits are refused, not applied). A WASI build answers `Err` of ENOSYS
+(`52`).
 
-- *Tests:* `file_result_forms`, `fs_mode` (mode `600` read back by `stat`,
-  a `0644` file narrowed, `Err(13)` in a directory it cannot write when not
-  run as root); `reject_write_mode_result_discarded`.
+- *Tests:* `file_result_forms`, `io_write_file_mode`, `caps_fs_mode`,
+  `fs_mode` (mode `600` read back by `stat`, umask `022` and `077`, a `0644`
+  file narrowed, `Err(13)` in a directory it cannot write when not run as
+  root); `reject_write_mode_result_discarded`, `reject_write_file_mode_wasm`.
 
 **`appendFileSync(path: string, data: string): Result<void, i32>`** creates
 or appends and writes, answering as `writeFileSync` does. A symbolic link as
 the last component is refused, as for `writeFileSync`.
 
 - *Tests:* `io_files`; `reject_append_result_discarded`.
-
-**`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** is
-deprecated: use `writeFileSync(path, bytes)`, which answers a `Result`. It creates or
-truncates the file (`0644`) and writes the array's bytes as they are. A
-symbolic link as the last component is refused (`-40` ELOOP). It
-**answers** `bytes.length` or a negative errno, never a panic.
-
-- *Tests:* `io_write_file_bytes`, `io_write_bytes`;
-  `reject_write_file_bytes_arity`, `reject_write_file_bytes_type` (NL2268),
-  `reject_write_file_bytes_wasm`.
 
 **`renameSync(from: string, to: string): i32`** is `rename(2)`: `from`
 replaces `to` in one step, so a reader sees the old file or the new one and
@@ -12145,45 +12137,21 @@ fallback to `rmdir`. It answers `0`, or a negative errno. Never a panic.
 - *Tests:* `io_unlink`, `caps_fs_replace`; `reject_unlink_arity`,
   `reject_unlink_type`, `reject_unlink_wasm`.
 
-**`writeFileSyncMode(path: string, data: string, mode: i32): i32`** is
-deprecated: use `writeFileSync(path, data, mode)`, which answers a `Result`.
-It is `writeFileSync` with the file left at exactly `mode`. An `fchmod(2)` sets it
-**before the first byte is written**, so the umask cannot widen it and a
-wider existing file is narrowed before it holds the new contents. A
-descriptor opened before is not revoked. The file is written **in place**: a
-failure leaves it empty or partial, and a file this process may write but
-does not own is emptied before `-1` EPERM, so a secret that replaces another
-goes through a temporary and `renameSync`. A symbolic link as the last
-component is refused (`-40` ELOOP), its target untouched. A mode outside
-`0..0o777` is `-22` (the setuid, setgid and sticky bits are refused, not
-applied). It answers the length written, or a negative errno. Never a panic.
-
-- *Tests:* `io_write_file_mode`, `caps_fs_mode`, `fs_mode` (modes read back
-  by `stat`, umask `022` and `077`); `reject_write_file_mode_arity`,
-  `reject_write_file_mode_type`, `reject_write_file_mode_wasm`.
-
 **`createFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
-is `createFileExclusiveSync` answering a `Result`: `Ok()`, `Err(17)` (EEXIST)
-when any name is already at `path`, whose bytes it leaves, or `Err` of the
-errno the mode form of `writeFileSync` answers. A WASI build answers `Err` of
-ENOSYS (`52`). A dropped result is refused.
+is `O_CREAT|O_EXCL` at exactly `mode`, set as for the mode form of
+`writeFileSync`. It answers `Ok()`, `Err(17)` (EEXIST) when any name is
+already at `path`, a dangling symbolic link included, which is never followed
+and whose bytes it leaves, or `Err` of the errno the mode form of
+`writeFileSync` answers. Exactly one of any number of racing processes wins,
+so it is a lock file; a winner whose write fails removes the file before it
+answers. A WASI build answers `Err` of ENOSYS (`52`). A dropped result is
+refused.
 
-- *Tests:* `file_result_forms`, `fs_mode` (mode `600`, `Err(17)` the second
-  time with the first bytes kept); `reject_create_file_result_discarded`.
-
-**`createFileExclusiveSync(path: string, data: string, mode: i32): i32`** is
-deprecated: use `createFileSync`, which answers a `Result`. It is
-`O_CREAT|O_EXCL` at exactly `mode`, set as for `writeFileSyncMode`. It
-answers `-17` **EEXIST** when any name is already there, a dangling symbolic
-link included, which is never followed. Exactly one of any number of racing
-processes wins, so it is a lock file; a winner whose write fails removes the
-file before it answers. It answers the length written, or a negative errno.
-Never a panic.
-
-- *Tests:* `io_create_exclusive`, `fs_mode` (eight children race, one wins;
-  a failed write leaves no file); `reject_create_exclusive_arity`,
-  `reject_create_exclusive_type`, `reject_create_exclusive_mode_type`,
-  `reject_create_exclusive_wasm`.
+- *Tests:* `file_result_forms`, `io_create_exclusive`, `fs_mode` (mode `600`,
+  `Err(17)` the second time with the first bytes kept, eight children race
+  and one wins, a failed write leaves no file);
+  `reject_create_file_result_discarded`, `reject_create_exclusive_arity`,
+  `reject_create_exclusive_type`, `reject_create_exclusive_wasm`.
 
 **`mkdirSyncMode(path: string, mode: i32): i32`** is `mkdir(2)` of one level
 at `mode`, with the process umask applied. An existing name is `-17` EEXIST,
@@ -12342,7 +12310,7 @@ same numbers.
 - *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
 
 The three that take a mode, `writeFileSync`'s mode form,
-`createFileExclusiveSync` and `mkdirSyncMode`, answer the platform's errno
+`createFileSync` and `mkdirSyncMode`, answer the platform's errno
 values, untranslated, and the same numbers under Node; the ones shown here
 are Linux's, so compare against a negative result. The window functions and
 their bridges above are the exception: `runtime-os.c`'s `nish_fs_err` gives
@@ -12362,8 +12330,8 @@ unit, which leaves as UTF-8, so a byte above 127 becomes two; under
 U+FFFD. `writeBytes` and the byte form of `writeFileSync` send a `u8[]` as it is on
 every host, and are the route for bytes that are not text.
 
-Paths are relative to the working directory. `readFileSync`,
-`readBytesSync` and `readFileBytesSync` treat a file longer than
+Paths are relative to the working directory. `readFileSync`
+and `readBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
 byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
@@ -13249,8 +13217,7 @@ answers for a datagram socket, on both (`net_udp_calls`). A number rather than a
 `Result`, because no builtin answers one and a failure here is routine, and
 because a number allocates nothing. It follows the shape `signalFd` set, where
 a negative `i32` is a failure, and adds the errno to it: `signalFd` and
-`readSignal` answer a plain `-1` for any failure (and `readFileBytesSync`
-answers `null`), while a `nish:net` call says which failure it was, so a loop
+`readSignal` answer a plain `-1` for any failure, while a `nish:net` call says which failure it was, so a loop
 tells "would block" from "the peer has gone" without asking again. No
 `nish:net` call touches the arena (`net_tcp_echo` serves two hundred messages
 in a loop whose pass scope gives back what each pass builds, and prints `flat`
@@ -14570,7 +14537,7 @@ whole.
   checker **proves** the two buffers distinct, and records the proof for the
   emitter: when either operand is an array literal or a `new` written at the
   call, or when both are different `const` locals each initialised with a
-  fresh allocation — a literal, a `new` or a `readFileBytesSync` — since a
+  fresh allocation — a literal or a `new` — since a
   second name for either buffer would not be such a local
   (`bytes_set_disjoint`). A parameter, a field, a `let` and a self-copy are
   "not proven", which is the `memmove` and never wrong (`bytes_set_self`).
@@ -15810,8 +15777,8 @@ policy](#the-capability-policy); without one, the set is a report.
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileSync`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |

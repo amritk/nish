@@ -1,4 +1,5 @@
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.void.i32 = type { i1, i32 }
 
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c".tmp\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"build/test/caps_fs_replace.txt\00" }, align 8
@@ -16,6 +17,7 @@ declare void @nish_panic_slice(i64 noundef, i64 noundef, i64 noundef) #2
 define internal noundef i32 @replace(i8* noundef nonnull noalias readonly align 8 nocapture %path, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %bytes) #0 {
 entry:
   %temp.addr = alloca i8*, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_str_concat(i8* %path, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
   store i8* %0, i8** %temp.addr, align 8
@@ -24,17 +26,27 @@ entry:
   %3 = load i8*, i8** %temp.addr, align 8
   %4 = call i32 @nish_write_file_bytes(i8* %3, %struct.nish_array* %bytes)
   %5 = icmp slt i32 %4, 0
-  br i1 %5, label %if.then, label %if.end
+  %6 = sub i32 0, %4
+  %7 = select i1 %5, i32 %6, i32 0
+  %8 = icmp eq i32 %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %8, i1* %9, align 1
+  %10 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %7, i32* %10, align 4
+  %11 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %12 = load i1, i1* %11, align 1
+  %13 = xor i1 %12, true
+  br i1 %13, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 -1
 
 if.end:
-  %6 = load i8*, i8** %temp.addr, align 8
-  %7 = call i32 @nish_rename(i8* %6, i8* %path)
+  %14 = load i8*, i8** %temp.addr, align 8
+  %15 = call i32 @nish_rename(i8* %14, i8* %path)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %7
+  ret i32 %15
 }
 
 define noundef i32 @nish_main() #0 {

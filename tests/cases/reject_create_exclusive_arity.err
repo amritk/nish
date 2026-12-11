@@ -1,1 +1,1 @@
-`createFileExclusiveSync` expects exactly 3 arguments, got 4
+`createFileSync` expects exactly 3 arguments, got 4

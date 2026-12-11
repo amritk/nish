@@ -25,12 +25,12 @@ export const benchParse = (
     console.error("usage: <program> <file> <iterations> <at>")
     return 2
   }
-  const read: u8[] | null = readFileBytesSync(process.argv[1])
-  if (read === null) {
+  const read: Result<u8[], i32> = readBytesSync(process.argv[1])
+  if (read.isErr()) {
     console.error(`cannot read ${process.argv[1]}`)
     return 1
   }
-  const src: u8[] = read
+  const src: u8[] = read.value
   const iterations: i32 = toI32(parseInt(process.argv[2]))
   const at: i32 = toI32(parseInt(process.argv[3]))
   doc.maxValues = JSON_VALUE_MAX_VALUES

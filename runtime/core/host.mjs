@@ -135,10 +135,6 @@ export function readFileSync(path) {
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
 
-export function readFileBytesSync(path) {
-  return host.call("readFileBytesSync", [path]);
-}
-
 /** `readBytesSync(path)`: `Ok(bytes)`, never decoded, or `Err(errno)`, as `readFileSync`. */
 export function readBytesSync(path) {
   const r = host.call("readBytesSync", [path]);
@@ -202,9 +198,10 @@ function statusResult(status) {
 
 /**
  * `writeFileSync(path, data)`, `(path, bytes)` or `(path, data, mode)`: `Ok`,
- * or `Err(errno)`, as the native builtin answers. The bytes and mode forms are
- * `writeFileBytesSync`'s and `writeFileSyncMode`'s bodies, whose byte count
- * is `Ok`.
+ * or `Err(errno)`, as the native builtin answers. The bytes and mode forms
+ * go through the host calls `writeFileBytesSync` and `writeFileSyncMode`
+ * (`runtime/node.mjs`), whose byte count is `Ok`; those are host protocol
+ * names, not builtins.
  */
 export function writeFileSync(path, data, mode) {
   if (mode !== undefined) {
@@ -226,24 +223,12 @@ export function appendFileSync(path, data) {
   return statusResult(host.call("appendFileSync", [path, data]));
 }
 
-export function writeFileBytesSync(path, bytes) {
-  return host.call("writeFileBytesSync", [path, bytes]);
-}
-
 export function renameSync(from, to) {
   return host.call("renameSync", [from, to]);
 }
 
 export function unlinkSync(path) {
   return host.call("unlinkSync", [path]);
-}
-
-export function writeFileSyncMode(path, data, mode) {
-  return host.call("writeFileSyncMode", [path, data, mode]);
-}
-
-export function createFileExclusiveSync(path, data, mode) {
-  return host.call("createFileExclusiveSync", [path, data, mode]);
 }
 
 export function mkdirSyncMode(path, mode) {

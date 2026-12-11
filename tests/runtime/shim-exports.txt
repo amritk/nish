@@ -56,7 +56,6 @@ platform
 pop
 popcount32
 popcount64
-readFileBytesSync
 readFileSync
 readSignal
 readdirSync

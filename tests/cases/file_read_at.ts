@@ -10,7 +10,7 @@ export const main = (): number => {
   for (let i = 0; i < text.length; i++) {
     bytes.push(toU8(text.charCodeAt(i)));
   }
-  console.log(`wrote: ${writeFileBytesSync(path, bytes)}`);
+  console.log(`wrote: ${writeFileSync(path, bytes).isOk()}`);
   const fd = fileOpen(path);
   if (fd < 0) {
     console.log(`fileOpen ${fd}`);
