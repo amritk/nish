@@ -16,6 +16,43 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-11
+
+### Added
+
+- bench: WP71 S2h — connections-1m-tls, held TLS 1.3 sessions on 8081 ([#2971](https://github.com/amritk/nish/pull/2971))
+
+### Fixed
+
+- net: Revert sub-ms single-slice batch wait (keep ur_flush CQE reap) ([#2972](https://github.com/amritk/nish/pull/2972))
+
+### Performance
+
+- runtime: Profile /plaintext before #1532 against main and cut urlIsHostPort (H1) ([#2996](https://github.com/amritk/nish/pull/2996))
+- net: Tighten io_uring rbuf/sendpool caps and raise accept depth ([#2998](https://github.com/amritk/nish/pull/2998))
+- net: Raise NISH_POLL_CHUNK from 64 to 256 ([#3001](https://github.com/amritk/nish/pull/3001))
+- runtime: G7 — HTTP/2 stream state given to a slot only once its first bytes are the preface ([#3003](https://github.com/amritk/nish/pull/3003))
+
+### Documentation
+
+- plan: Refine WP71 S2h at pickup ([#2977](https://github.com/amritk/nish/pull/2977))
+- plans: Split remove-file-twins and add flip-real-names ([#2982](https://github.com/amritk/nish/pull/2982))
+- plan: Add WP101, the gfx demos redesign ([#2991](https://github.com/amritk/nish/pull/2991))
+- runtime: H1 — a built and measured slot-indexed struct-of-arrays hot block for Http1Server ([#2997](https://github.com/amritk/nish/pull/2997))
+- runtime: G5 — the HTTP/3 microsecond pacer's cost at 96 connections ([#3002](https://github.com/amritk/nish/pull/3002))
+
+### Tests
+
+- web-frameworks: Send POST /user with an empty body, upstream's Method dispatch row ([#2978](https://github.com/amritk/nish/pull/2978))
+- spec: Hold the WebSocket handshake key and accept value to RFC 6455 under vector 0.8.0 ([#2980](https://github.com/amritk/nish/pull/2980))
+- runtime: H3 — HTTP/3 and WebTransport review leftovers from the examples-strict run ([#2995](https://github.com/amritk/nish/pull/2995))
+
+### CI
+
+- Stop the gfx jobs running the gfx-demos gallery ([#2979](https://github.com/amritk/nish/pull/2979))
+- Rebalance the test shards and skip the suite for docs notes no code reads ([#3005](https://github.com/amritk/nish/pull/3005))
+
+
 ## [0.63.0] - 2026-12-10
 
 ### Added
@@ -2984,3 +3021,4 @@ file per release, and each release's notes and downloads are on the
 [0.62.1]: https://github.com/amritk/nish/releases/tag/v0.62.1
 [0.62.2]: https://github.com/amritk/nish/releases/tag/v0.62.2
 [0.63.0]: https://github.com/amritk/nish/releases/tag/v0.63.0
+[0.64.0]: https://github.com/amritk/nish/releases/tag/v0.64.0

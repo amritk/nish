@@ -1,0 +1,295 @@
+{
+  "version": "0.64.0",
+  "date": "2026-12-11",
+  "tag": "v0.64.0",
+  "range": {
+    "from": "v0.63.0",
+    "to": "b99633d81"
+  },
+  "entries": [
+    {
+      "id": "wp71-s2h-connections-1m-tls-held-tls-1",
+      "type": "feat",
+      "scope": "bench",
+      "breaking": false,
+      "title": "WP71 S2h — connections-1m-tls, held TLS 1.3 sessions on 8081",
+      "body": "The HttpArena entry enters `connections-1m-tls`: HTTP/1.1 over TLS 1.3 on 8081, listening on every loopback address, with each worker's TLS slots sized for its share of a million sessions as 8080's are. `arenaSlotSplit` gives TLS the share `arenaSlots` gives cleartext HTTP/1.1 (62,500 a worker on 64 CPUs, where it had 16,384), at most half of the 1,048,576 slots one server holds, and cleartext the rest. HTTP/2 over TLS on 8443 keeps 16,384, because its stream tables are allocated up front. `meta.json` now lists 23 profiles.\n\n`bench/httparena/README.md` records a held TLS 1.3 session at about 168 KB of RSS and an unused TLS slot at about 88 bytes, measured with up to 12,000 sessions held on a 4-CPU machine. Under HttpArena's 96 GiB cap, that puts the ceiling of connections-1m-tls's step ramp at its 501,024 step, not a million. The cost is state `std/net/tls-tcp.ts` keeps per session (record buffers held while idle, handshake state kept after the handshake), recorded as an open finding. HttpArena's validate.sh passes at 58f61745 (107 passed, 0 failed). The link test checks /baseline11 over TLS 1.3 on 127.0.0.2 and 127.0.0.32, and the slot split at 1, 4, 64 and 256 workers.\n\nMeasured: 168,093-168,400 B a held TLS 1.3 session at 4,000 held, 168,281-168,311 at 12,000 (3 runs each); 87.9-88.1 B an unused TLS slot; 4-CPU Xeon, Nish 0.62.2\nRefs: docs/wp71-httparena.md, bench/httparena/README.md#memory-per-held-tls-session\nTests: tests/link/httparena_entry\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "675a3b6"
+      ],
+      "pr": 2971,
+      "author": "Redis Stasa",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "revert-sub-ms-single-slice-batch-wait-keep",
+      "type": "fix",
+      "scope": "net",
+      "breaking": false,
+      "title": "revert sub-ms single-slice batch wait (keep ur_flush CQE reap)",
+      "body": "",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "fcf4ea3"
+      ],
+      "pr": 2972,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "refine-wp71-s2h-at-pickup-2977",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "refine WP71 S2h at pickup",
+      "body": "Undefers connections-1m-tls by the owner's decision on #2314, gives the\nstage its Owns, a runnable verification, a harness re-read, 8081's own slot\nsizing apart from 8443's HTTP/2 tables, the unused-slot cost beside the\nper-session figure, and the validate.sh run as its own todo.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "bf14f16"
+      ],
+      "pr": 2977,
+      "author": "Redis Stasa",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "send-post-user-with-an-empty-body-upstream",
+      "type": "test",
+      "scope": "web-frameworks",
+      "breaking": false,
+      "title": "send POST /user with an empty body, upstream's Method dispatch row",
+      "body": "The web-frameworks entry's link test now sends POST /user with an empty body, with Content-Length: 0 and chunked, and pins 200 with no body: the one case of upstream's routing.feature it never sent. Upstream's fixtures stay with the upstream suite run.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/web_frameworks_entry"
+      ],
+      "commits": [
+        "c9e1ba2"
+      ],
+      "pr": 2978,
+      "author": "Redis Stasa",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "stop-the-gfx-jobs-running-the-gfx-demos",
+      "type": "ci",
+      "breaking": false,
+      "title": "stop the gfx jobs running the gfx-demos gallery",
+      "body": "Both gfx jobs ran `node tests/run.js gfx`, and the bare word also\nselects the gfx-demos section by substring. That section's 53 checks\nalready run in a `test` shard and need neither the gfx shim nor a GPU\nadapter, so in the gfx jobs they only repeated work: 344 s of the\nlavapipe job's 1011 s step and 404 s of the Metal job's 1023 s on\nmain's run 48471767381. The jobs now pass \"gfx checks\", which selects\nthe shim's checks and every tests/gfx/checks/ file and nothing else.\n\nMeasured: one run each, run 48471767381's job logs; locally\n\"gfx checks\" gives 754 passed, 0 failed, 0 skipped, both lines the\nlavapipe step greps for printed",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9727e5f"
+      ],
+      "pr": 2979,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "split-remove-file-twins-and-add-flip-real",
+      "type": "docs",
+      "scope": "plans",
+      "breaking": false,
+      "title": "split remove-file-twins and add flip-real-names",
+      "body": "The owner split the fallible-builtins plan's N+1 stage in two, as its text allowed: remove-file-twins (#2604) moves src/ to the Result file forms and removes the four twins, and flip-real-names (#2981) moves src/ to the bridges and flips the twelve real names. drop-fs-bridges (#2890) now waits on a release that ships flip-real-names. Acceptance criterion 14 becomes 14-16.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f94cd24"
+      ],
+      "pr": 2982,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "hold-the-websocket-handshake-key-and-accept-value",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "hold the WebSocket handshake key and accept value to RFC 6455 under vector 0.8.0",
+      "body": "A vector spec for nish/net/websocket's three pure handshake functions:\nwebsocketAcceptKey (RFC 6455 Sections 1.3 and 4.2.2), websocketClientKey\n(Section 4.1) and websocketKeyIsValid (Section 4.2.1). Its contract covers\nstd/net/websocket.ts's citation of RFC 6455, whose line leaves\nscripts/rfc-unspecified.txt.\n\nThe accept value is held to the RFC's printed example and rebuilt from\nnish/crypto/sha1 and nish/crypto/base64url for any key. Section 4.1 prints\nthe key for the nonce 0x01 ... 0x10 as AQIDBAUGBwgJCgsMDQ4PEC==, which is\nnot that nonce's base64 (...PEA==); its row takes the value from Python's\nbase64, and websocketKeyIsValid's refusal of the printed spelling is a\nrequirement of its own.\n\nThe pin moves to vector 0.8.0. The other contracts and emitted tests are\nunchanged under it.",
+      "metrics": [],
+      "refs": [
+        ".claude/plans/vector-spec-coverage.plan.md#vspec-s1--rfc-6455-websocketacceptkey"
+      ],
+      "tests": [
+        "test/spec/rfc6455-websocket-accept.ts"
+      ],
+      "commits": [
+        "a585c15"
+      ],
+      "pr": 2980,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "add-wp101-the-gfx-demos-redesign-2991",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add WP101, the gfx demos redesign",
+      "body": "Plans WP101 in eight stages: native-size rendering (S1), game input in std with exact wheel scroll, touch sticks and gestures, an action map, rumble and focus (S2), game audio in std from nish/synth (S3), four new demos, a ray tracer, a GPU fluid, an SDF nave and a neon arena shooter (S4 to S7), and the retirement of the eight old demos (S8). Filed as #2984.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "1db90cb"
+      ],
+      "pr": 2991,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "h3-http-3-and-webtransport-review-leftovers-from",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "H3 — HTTP/3 and WebTransport review leftovers from the examples-strict run",
+      "body": "Adds the HTTP/3 and WebTransport tests and security-record rows the examples-strict review left open, including a zero-timeout case for listenHttp3.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "eab20eb"
+      ],
+      "pr": 2995,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "profile-plaintext-before-1532-against-main-and-cut",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "profile /plaintext before #1532 against main and cut urlIsHostPort (H1)",
+      "body": "Profiles /plaintext against main before #1532, records the profile diff and Ir per request in docs/BENCHMARKS.md, and cuts urlIsHostPort's per-request cost with a single-pass host scan.\n\nFixes #2649",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "1989cca"
+      ],
+      "pr": 2996,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "tighten-io-uring-rbuf-sendpool-caps-and-raise",
+      "type": "perf",
+      "scope": "net",
+      "breaking": false,
+      "title": "tighten io_uring rbuf/sendpool caps and raise accept depth",
+      "body": "Three runtime constants for io_uring servers holding 300,000 to 350,000\nconnections on a 2 GB, one-vCPU box:\n\n- NR_RECV_FIRST 1024 -> 128 (runtime-net.c): a small HTTP request fits the\n  first receive queue, so a backlog queued across hundreds of thousands of\n  connections holds an eighth of the heap; at 320,000 connections the\n  server no longer OOMs (anon-rss 420 MB before, 148 to 194 MB after).\n- UR_SENDPOOL_MAX 512 -> 128 (runtime-uring.c): a ring caches at most\n  1 MiB of free send buffers, not 4 MiB.\n- ACCEPT_DEPTH 32 -> 256 across a set's listeners, never fewer than 32 on\n  each: one listener keeps 256 accepts in flight, and eight keep 256 as\n  before, so a 5,000 connections a second ramp no longer overflows the\n  listen queue.\n\nNURING-38, -41, -57 and -58 and the free-list check carry the new figures.",
+      "metrics": [
+        "250K users, 60 s ramp + 120 s hold, one A/B pair on a 1 vCPU / 2 GB VM: hold p95 331.0 -> 95.7 ms, p99 1,317.9 -> 582.2 ms, TCP timeouts 5,070 -> 2,300"
+      ],
+      "refs": [],
+      "tests": [
+        "tests/run.js \"uring: a ring's send-record free list keeps one record a live connection within 32 to 128\""
+      ],
+      "commits": [
+        "df41468"
+      ],
+      "pr": 2998,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "h1-a-built-and-measured-slot-indexed-struct",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "H1 — a built and measured slot-indexed struct-of-arrays hot block for Http1Server",
+      "body": "Build and measure a slot-indexed struct-of-arrays hot block for Http1Server. The result is no gain, so it is not adopted, and std/net/http1-server.ts is unchanged. bench/http1-conn gains a server shape that serves the shipped Http1Server over loopback, plus the block as soa-hot-block.patch. bench/http1-conn/README.md and the docs/BENCHMARKS.md section http-conn-soa record the figures: 4769 ns against 4706 ns a request, inside the noise band, and 0.563 against 0.564 D1 read misses a request.\n\nFixes #2650",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e458c79"
+      ],
+      "pr": 2997,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "g5-the-http-3-microsecond-pacer-s-cost",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "G5 — the HTTP/3 microsecond pacer's cost at 96 connections",
+      "body": "Measures what the HTTP/3 server's microsecond pacer costs at 96 connections, against the base it replaced, with interleaved runs and a noise band for each figure, and records the result in docs/h3-latency.md: the pacer's lines are a fraction of a percent of the server's instructions, and its cost at 96 connections is accepted.\n\nFixes #700",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "cfec205"
+      ],
+      "pr": 3002,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "raise-nish-poll-chunk-from-64-to-256",
+      "type": "perf",
+      "scope": "net",
+      "breaking": false,
+      "title": "raise NISH_POLL_CHUNK from 64 to 256",
+      "body": "* perf(net): raise NISH_POLL_CHUNK from 64 to 256\n\nMatches NR_EVENTS/EVENTS_MAX (256), cutting pollWait passes under load\nand saving another -5.6% CPU (-3.0 pts) in 2/2 alternating 250K A/Bs\nand -35% p99 / -7.7 CPU pts on 5-ring 320K runs.\n\n* docs(runtime): state the 256-event poll chunk everywhere the 64 cap was\n\nNISH_POLL_CHUNK is now 256, so pollWait, pollWaitBatch and\npollWaitBatchUs answer at most 256 pairs. Their declarations, the C\nheader, HandlerLimits.minEvents, docs/LANGUAGE.md, the networking and\nHTTP server guide pages and the generated reference now say 256, and\nNURING-67 records the raise with the batchcap check's new before/after.\n\nTests: tests/runtime/uring-test.c batchcap\n\n* test(runtime): pin the 256-event poll chunk in the runtime unit test\n\ntest_poll watched 70 sockets and expected one wait to report 64; with\nNISH_POLL_CHUNK at 256 it reported all 70. It now watches 270, expects 256\nfrom each wait, and lifts the soft descriptor limit first so a runner with a\nlow one opens them all. The prefork example's comment now names its own\narray, not the old cap, as what bounds its loop.\n\nTests: tests/runtime-test.c test_poll\n\n* chore(interop): rebuild the gfx demos manifest for the nish.h comment\n\nThe gallery's manifest hashes runtime/nish.h as an input; the 256-event cap\ncomment there moved its hash. Every module rebuilt to the same bytes.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "92e7e7a"
+      ],
+      "pr": 3001,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "rebalance-the-test-shards-and-skip-the-suite",
+      "type": "ci",
+      "breaking": false,
+      "title": "rebalance the test shards and skip the suite for docs notes no code reads",
+      "body": "The test shards' cost table is refitted from three December runs of main. The old table had drifted, and the slowest shard took 1.68 times as long as the fastest. On the same timings the new deal's nine shards come out even.\n\nThe test shards and examples already skipped for a pull request that changed only .claude/plans/. They now also skip when every other changed path is a top-level docs/*.md note no code names. SUITE_READ lists the 27 notes code does name, and an added, copied or renamed note still runs the suite. node tests/run.js ci-scope fails on a note named outside SUITE_READ, a stale entry, or a new listing of docs/.",
+      "metrics": [],
+      "refs": [
+        "docs/wp10-ci.md#scoped-lanes"
+      ],
+      "tests": [
+        "node tests/run.js ci-scope"
+      ],
+      "commits": [
+        "b719d77"
+      ],
+      "pr": 3005,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "g7-http-2-stream-state-given-to-a",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "G7 — HTTP/2 stream state given to a slot only once its first bytes are the preface",
+      "body": "An HttpServer that serves HTTP/2 no longer gives every connection slot an HTTP/2 stream table up front. A slot gets one from a free list only once its first bytes are the client preface, and gives it back when the connection closes, so an HTTP/1.1-only workload keeps no HTTP/2 stream table. The per-slot arrays h2Grow sizes and the 24-byte preface buffer of a slot that has sniffed are the cost that remains.\n\nThe new index and overflow sites the lazy table brought are proved, so std/net/http-server.ts keeps no index, overflow or divide site. Four tests/link programs pin the cost, a mixed HTTP/1.1 and h2c load, a refused table and table reuse. The HTTPSRV-33 security row, the networking guide and the httparena notes record what is and is not held.\n\nFixes #2703",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b99633d"
+      ],
+      "pr": 3003,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    }
+  ]
+}
