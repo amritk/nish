@@ -34,6 +34,16 @@
 // labels are read again from the API, so re-running a workflow after adding
 // `ci:full` runs everything. Lane names are output names, so they use `_`.
 //
+// One push is not a pull request and still skips: the push to `main` that
+// merging the Release PR makes (`isReleaseMerge`). Its tree is the one the
+// Release PR's dispatched run on `release/next` tested when that branch was up
+// to date with `main`, so when ci-verdict.mjs finds that green run
+// (`findTestedRun`, the question release.yml's `verdict` job asks of the tag)
+// every lane and the suite are off (`reused`). Anything else, an error
+// included, runs everything. That reads GITHUB_REF, GITHUB_SHA,
+// GITHUB_RUN_ATTEMPT and the payload's head commit too, and the token needs
+// `actions: read`.
+//
 // The `ci-gate` job's environment: NEEDS (`toJSON(needs)`) and EXPECT_SKIP (a
 // JSON array of the job ids whose own `if:` is false on this run).
 
@@ -296,16 +306,72 @@ export const DEFERRED =
   "this pull request changes none of their own paths, so they are left to the push to main, the merge queue, the Release PR and the release (add ci:full to run them here)"
 
 /**
- * Paths the whole suite never reads: no file of tests/, scripts/, bench/,
- * src/, std/ or .github/ names them (`node tests/run.js ci-scope` greps for
- * it). A pull request every one of whose changed paths is here skips every
- * step of the `test` shards and `examples` after the first (`--suite`, which
- * each runs itself rather than waiting on the `scope` job: a job that needs
- * another is created only once that one ends, and on a full queue that wait
- * was every pull request's); `lint` still runs, since docs/check-links.mjs
- * reads every Markdown file.
+ * Paths the whole suite never reads. A pull request every one of whose
+ * changed files is here skips every step of the `test` shards and `examples`
+ * after the first (`--suite`, which each runs itself rather than waiting on
+ * the `scope` job: a job that needs another is created only once that one
+ * ends, and on a full queue that wait was every pull request's); `lint` still
+ * runs, since docs/check-links.mjs reads every Markdown file.
+ * `node tests/run.js ci-scope` proves each entry: no code file names a path
+ * under `.claude/plans/`, and no code file names a note of `docs/*.md` that
+ * {@link SUITE_READ} does not list, or lists `docs/` itself.
  */
-export const SUITE_UNREAD = [".claude/plans/**"]
+export const SUITE_UNREAD = [".claude/plans/**", "docs/*.md"]
+
+/**
+ * The globs of {@link SUITE_UNREAD} proven name by name rather than as a
+ * whole directory. A file added, copied or renamed under one runs the suite,
+ * so the proof sees the new name before a change to that file alone can skip.
+ */
+export const SUITE_UNREAD_BY_NAME = ["docs/*.md"]
+
+/**
+ * The notes of `docs/*.md` that some code file names, so a change to one
+ * runs the suite. `node tests/run.js ci-scope` fails when this misses a
+ * named note or keeps one no code names any more.
+ */
+export const SUITE_READ = [
+  "docs/AI.md",
+  "docs/BENCHMARKS.md",
+  "docs/FAQ.md",
+  "docs/INSTALL.md",
+  "docs/IR_COOKBOOK.md",
+  "docs/LANGUAGE.md",
+  "docs/LEADERBOARDS.md",
+  "docs/MASTER_PLAN.md",
+  "docs/RUN_UNDER_NODE.md",
+  "docs/crypto-performance.md",
+  "docs/h3-multicore.md",
+  "docs/wp10-ci.md",
+  "docs/wp12-release.md",
+  "docs/wp13-differential.md",
+  "docs/wp15-performance.md",
+  "docs/wp19-stage0-retirement.md",
+  "docs/wp20-threads.md",
+  "docs/wp30-bytes-interop.md",
+  "docs/wp32-map.md",
+  "docs/wp33-round-trip.md",
+  "docs/wp38-simd.md",
+  "docs/wp49-async-server.md",
+  "docs/wp50-wasm-host.md",
+  "docs/wp64-temporal.md",
+  "docs/wp67-error-causes.md",
+  "docs/wp7-runtime.md",
+  "docs/wp9-optimisation.md",
+]
+
+/** {@link SUITE_UNREAD} in words, for the job summary and the decision's reason. */
+const unreadWords = () => `${SUITE_UNREAD.join(", ")}, less the ${SUITE_READ.length} notes SUITE_READ lists`
+
+/**
+ * Whether the suite never reads a changed file, before or after the change.
+ *
+ * @param {{path: string, status?: string, previous?: string}} f the changed file
+ * @returns {boolean} true when its change alone may skip the suite
+ */
+const suiteUnread = (f) =>
+  [f.path, f.previous].filter(Boolean).every((p) => matches(p, SUITE_UNREAD) && !matches(p, SUITE_READ)) &&
+  !(matches(f.path, SUITE_UNREAD_BY_NAME) && ["added", "copied", "renamed"].includes(f.status ?? ""))
 
 /** The lanes a pull request leaves to the push to main and the release. */
 export const deferredLanes = () => LANES.filter((l) => l.pullRequests === false).map((l) => l.name)
@@ -340,6 +406,7 @@ const FULL = [
   "**/package-lock.json",
   "package*.json",
   "scripts/ci-scope.mjs",
+  "scripts/ci-verdict.mjs",
 ]
 
 /** Events that always run everything: only a pull_request may be scoped. */
@@ -510,7 +577,7 @@ export const decide = (change) => {
     return { full, lanes, rows: "all", deferred: [], suite: true }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
-  const suite = !paths.every((p) => matches(p, SUITE_UNREAD))
+  const suite = !change.files.every(suiteUnread)
   const deferred = []
   for (const lane of LANES.filter((l) => l.pullRequests === false)) {
     if (lanes[lane.name] && !paths.some((p) => matches(p, lane.pullRequestPaths ?? []))) {
@@ -721,12 +788,95 @@ const backtest = (file) => {
 }
 
 /**
+ * Whether this run is the push to `main` that merging the Release PR makes,
+ * and so may stand on that pull request's dispatched run. A re-run and
+ * NISH_CI_SCOPE=full run everything, so a person can always ask for it. The
+ * subject only spares every other push the API calls: the proof is the tree
+ * `findTestedRun` matches.
+ *
+ * @param {object} push what the run is
+ * @param {string} push.event the GitHub event name
+ * @param {string} push.ref GITHUB_REF
+ * @param {unknown} push.message the head commit's message, from the payload
+ * @param {string} [push.attempt] GITHUB_RUN_ATTEMPT
+ * @param {string} [push.mode] the NISH_CI_SCOPE variable
+ * @returns {boolean} whether to look for the Release PR's run
+ */
+export const isReleaseMerge = ({ event, ref, message, attempt = "1", mode = "" }) =>
+  event === "push" &&
+  ref === "refs/heads/main" &&
+  attempt === "1" &&
+  mode.trim().toLowerCase() !== "full" &&
+  typeof message === "string" &&
+  message.startsWith("chore(release)")
+
+/**
+ * The decision for a push whose tree a green run already tested: every lane,
+ * the other platforms' rows and the suite off, with the run named for `why`.
+ *
+ * @param {{id: number, html_url?: string}} run the run that tested the tree
+ * @returns {ReturnType<typeof decide> & {reused: {id: number, url: string}}} the decision
+ */
+export const reused = (run) => ({
+  full: null,
+  lanes: Object.fromEntries(LANES.map((l) => [l.name, false])),
+  rows: "native",
+  deferred: [],
+  suite: false,
+  reused: { id: run.id, url: typeof run.html_url === "string" ? run.html_url : "" },
+})
+
+/**
+ * For the release merge (`isReleaseMerge`), `reused` of the run `find` names;
+ * null, so everything runs, for any other push, when there is no such run,
+ * or on any error.
+ *
+ * @param {object} input
+ * @param {Record<string, string | undefined>} input.env the process environment
+ * @param {unknown} input.message the head commit's message, from the payload
+ * @param {(q: {repo: string, sha: string, token: string, api?: string}) => Promise<{run: {id: number, html_url?: string} | null, tree: string}>} input.find
+ *   ci-verdict.mjs's `findTestedRun`, or a fake
+ * @returns {Promise<ReturnType<typeof reused> | null>} the decision, or null
+ */
+export const reuseRelease = async ({ env, message, find }) => {
+  const push = {
+    event: env.GITHUB_EVENT_NAME ?? "",
+    ref: env.GITHUB_REF ?? "",
+    message,
+    attempt: env.GITHUB_RUN_ATTEMPT || "1",
+    mode: env.NISH_CI_SCOPE ?? "",
+  }
+  if (!isReleaseMerge(push)) {
+    return null
+  }
+  try {
+    const { run, tree } = await find({
+      repo: env.GITHUB_REPOSITORY ?? "",
+      sha: env.GITHUB_SHA ?? "",
+      token: env.GITHUB_TOKEN ?? "",
+      api: env.GITHUB_API_URL || undefined,
+    })
+    if (run !== null && Number.isSafeInteger(run?.id) && run.id > 0) {
+      return reused(run)
+    }
+    console.log(`ci-scope: no green dispatched run on release/next has tree ${tree}; everything runs`)
+  } catch (err) {
+    console.error(`ci-scope: ${err.message}; everything runs`)
+  }
+  return null
+}
+
+/** The `why` of a `reused` decision. */
+const reusedWords = ({ id, url }) =>
+  `run ${id}${url ? ` (${url})` : ""}, the Release PR's dispatched run on release/next, already tested this tree, so every lane, row and the suite skip`
+
+/**
  * Writes the decision for the `scope` job, or prints it.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) => {
+const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true, reused: run = null }) => {
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
   if (off.length > 0) {
@@ -741,7 +891,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
   }
   if (!suite) {
     parts.push(
-      `the test shards and examples skip: every changed path is one the suite never reads (${SUITE_UNREAD.join(", ")})`
+      `the test shards and examples skip: every changed path is one the suite never reads (${unreadWords()})`
     )
   }
   // `full` alone is the reason when every lane runs; on a pull request that
@@ -749,6 +899,9 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
   let why = parts.length > 0 ? parts.join("; ") : "every lane reads a changed path"
   if (full !== null) {
     why = parts.length === 0 ? full : `${full}; ${parts.join("; ")}`
+  }
+  if (run !== null) {
+    why = reusedWords(run)
   }
   const lines = [
     ...Object.entries(lanes).map(([k, v]) => `${k}=${v}`),
@@ -813,6 +966,16 @@ const main = async () => {
     out(decide({ ...base, event: base.event || "pull_request", files }))
     return
   }
+  // ci-gate's sparse checkout has no ci-verdict.mjs, so it is imported only here.
+  const release = await reuseRelease({
+    env,
+    message: payloadCommit(env.GITHUB_EVENT_PATH),
+    find: async (q) => (await import("./ci-verdict.mjs")).findTestedRun(q),
+  })
+  if (release !== null) {
+    out(release)
+    return
+  }
   let fetched = { files: null, truncated: false }
   if (SCOPED_EVENTS.has(base.event)) {
     try {
@@ -845,12 +1008,26 @@ const payloadPr = (file) => {
 }
 
 /**
+ * The pushed head commit's message from the event payload, or undefined.
+ *
+ * @param {string | undefined} file GITHUB_EVENT_PATH
+ * @returns {unknown} the message
+ */
+const payloadCommit = (file) => {
+  try {
+    return JSON.parse(fs.readFileSync(file ?? "", "utf8"))?.head_commit?.message
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Writes `suite=` alone, for `--suite`, and one summary line when it is false.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emitSuite = ({ suite }) => {
+const emitSuite = ({ suite, reused: run = null }) => {
   const line = `suite=${suite}`
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`)
@@ -858,7 +1035,9 @@ const emitSuite = ({ suite }) => {
   if (!suite && process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Not run: the suite\n\nEvery changed path is one the suite never reads (${SUITE_UNREAD.join(", ")}), so every step after this one was skipped. Add the ci:full label and use Re-run all jobs to run it.\n`
+      run !== null
+        ? `### Not run: the suite\n\nThe ${reusedWords(run)}. Use Re-run all jobs to run it.\n`
+        : `### Not run: the suite\n\nEvery changed path is one the suite never reads (${unreadWords()}), so every step after this one was skipped. Add the ci:full label and use Re-run all jobs to run it.\n`
     )
   }
   console.log(line)

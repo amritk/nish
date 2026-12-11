@@ -143,11 +143,14 @@ jobs:
     # run did, on ci-gate's `statuses: write`). Without a block of its own
     # this job would inherit `contents: write` and nothing else.
     # `statuses: write` is ci-gate's, for the `ci-gate` commit status it
-    # reports on a dispatched run. `node tests/run.js workflow-permissions`
+    # reports on a dispatched run. `actions: read` is ci.yml's top block's,
+    # for ci-scope.mjs's lookup of the Release PR's run (which a tag's run
+    # never makes: its ref is not main). `node tests/run.js workflow-permissions`
     # fails when a caller here grants less than its callee asks for.
     permissions:
       contents: read
       attestations: read
+      actions: read
       statuses: write
     uses: ./.github/workflows/ci.yml
 

@@ -539,8 +539,8 @@ export const main = (): i32 => {
 - With no ring listener, or with a `minEvents` of 1 or a `maxWaitMs` of 0,
   it is `pollWait`. On macOS the code makes it `pollWait` too, but no test
   has run there: the project's macOS network CI job is off.
-- The runtime fills a batch from at most 64 events, so a `minEvents` above
-  64 waits as 64 does. A process with two or more open ring listeners does
+- The runtime fills a batch from at most 256 events, so a `minEvents` above
+  256 waits as 256 does. A process with two or more open ring listeners does
   not batch: each call answers as `pollWait` would.
 
 A millisecond is long next to a request a server answers in tens of
@@ -1411,6 +1411,14 @@ call it every so often, say whenever `pollWait` returns. Once the preface is
 in, the slot has no clock of its own: close one you judge idle yourself.
 `curl --http2-prior-knowledge http://127.0.0.1:8080/` talks to it. What it
 refuses and why is its [security record](../../security/http2-cleartext.md).
+
+To serve HTTP/1.1 and h2c on one port, give the `HttpServer` façade's
+`listenHttp1` an `Http2Config`
+([Cleartext HTTP/2](http-server.md#cleartext-http2)).
+A slot there takes HTTP/2 stream state only once its first 24 bytes are the
+preface, and gives it back when the connection closes, so a port holding
+many idle HTTP/1.1 connections costs about what it would with no h2c at all
+([HTTPSRV-33](../../security/http-server.md)).
 
 ## Trusting a peer's address
 

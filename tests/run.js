@@ -39,6 +39,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
+import http from "node:http"
 import https from "node:https"
 import dgram from "node:dgram"
 import net from "node:net"
@@ -23197,7 +23198,7 @@ if (dealtHere("runtimeChecks")) {
         ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
         ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
-        ["batchcap", "pollWaitBatch fills one batch from at most 64 events (NISH_POLL_CHUNK): a wait for 128 with 100 ready and room for 150 answers 64 at once, not 100 at its maxWaitMs (NURING-67)"],
+        ["batchcap", "pollWaitBatch fills one batch from at most 256 events (NISH_POLL_CHUNK): a wait for 320 with 300 ready and room for 350 answers 256 at once, not 300 at its maxWaitMs (NURING-67)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -23380,7 +23381,7 @@ int main(void) {
       // The send-record free list follows the ring's live connections
       // (runtime-uring.c, `ur_pool_cap`; NURING-41): one cached record a live
       // connection, never fewer than UR_SENDPOOL_MIN (32) nor more than
-      // UR_SENDPOOL_MAX (512), and a close frees what the list holds past
+      // UR_SENDPOOL_MAX (128), and a close frees what the list holds past
       // the new cap. The harness reuses tests/runtime/uring-test.c's helpers:
       // 100 clients each take a record in one burst, all 100 come back to the
       // list, then closing 60 slots leaves 40 cached and closing 30 more
@@ -23409,7 +23410,7 @@ static int closes(struct nish_uring_set *s, const int *ring, const int *slot, in
 int main(void) {
   struct ur_ring fake;
   memset(&fake, 0, sizeof fake);
-  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {512, 512}, {1024, 512}, {5000, 512}};
+  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {128, 128}, {512, 128}, {1024, 128}, {5000, 128}};
   for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) {
     fake.live = want[i][0];
     if (ur_pool_cap(&fake) != want[i][1]) {
@@ -23464,7 +23465,7 @@ int main(void) {
         if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
         else
           check(
-            "uring: a ring's send-record free list keeps one record a live connection within 32 to 512: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
+            "uring: a ring's send-record free list keeps one record a live connection within 32 to 128: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
             run !== null && run.status === 0 && run.stdout === "ok\n",
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
@@ -49298,52 +49299,152 @@ if (selects("ci-scope", "ci.yml")) {
   )
   // `suite`: the test shards and examples skip for a pull request whose
   // every changed path is one the suite never reads, and for nothing else.
-  const plansOnly = on([".claude/plans/a.plan.md", ".claude/plans/b.plan.md"])
+  const unreadNote = "docs/wp2-classes.md"
+  const suiteSkips = {
+    "plans only": on([".claude/plans/a.plan.md", ".claude/plans/b.plan.md"]),
+    "an unread note": on([unreadNote]),
+    "a plan and an unread note": on([".claude/plans/a.plan.md", unreadNote]),
+    "a new plan": on([{ path: ".claude/plans/c.plan.md", status: "added" }]),
+  }
   const suiteRuns = {
     "a plan and a test": on([".claude/plans/a.plan.md", "tests/run.js"]),
     "another .claude file": on([".claude/testing.md"]),
-    "a docs page": on(["docs/x.md"]),
+    "a note SUITE_READ lists": on(["docs/LANGUAGE.md"]),
+    "a guide page": on(["docs/guide/index.md"]),
+    "a nested docs page": on(["docs/security/README.md"]),
+    "a new note": on([{ path: "docs/x.md", status: "added" }]),
+    "a copied note": on([{ path: "docs/x.md", status: "copied", previous: unreadNote }]),
+    "a note renamed within docs": on([{ path: "docs/x.md", status: "renamed", previous: unreadNote }]),
+    "a note renamed from a read one": on([{ path: unreadNote, status: "modified", previous: "docs/LANGUAGE.md" }]),
     "a deleted plan": on([{ path: ".claude/plans/a.plan.md", status: "removed" }]),
-    "a plan renamed from elsewhere": on([{ path: ".claude/plans/a.plan.md", status: "renamed", previous: "docs/a.md" }]),
+    "a deleted note": on([{ path: unreadNote, status: "removed" }]),
+    "a plan renamed from elsewhere": on([{ path: ".claude/plans/a.plan.md", status: "renamed", previous: "src/a.ts" }]),
     "a plan with ci:full": on([".claude/plans/a.plan.md"], { labels: ["ci:full"] }),
     "a push to main": ciScope.decide({ event: "push", files: [{ path: ".claude/plans/a.plan.md", status: "modified" }] }),
   }
   const skippedWrongly = Object.entries(suiteRuns).filter(([, r]) => r.suite !== true).map(([n]) => n)
+  const ranWrongly = Object.entries(suiteSkips).filter(([, r]) => r.suite !== false).map(([n]) => n)
   check(
-    "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/, and run for every other change and event",
-    plansOnly.suite === false && skippedWrongly.length === 0 && fullCases.every(([, r]) => r.suite === true),
-    `skipped: ${skippedWrongly.join(", ") || "none"}; plans only: ${JSON.stringify(plansOnly)}`
+    "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/ and docs/*.md notes SUITE_READ does not list, and run for every other change and event",
+    ranWrongly.length === 0 && skippedWrongly.length === 0 && fullCases.every(([, r]) => r.suite === true),
+    `skipped: ${skippedWrongly.join(", ") || "none"}; ran: ${ranWrongly.join(", ") || "none"}`
   )
-  // What makes that skip honest: no file of the code CI runs names a path
-  // under SUITE_UNREAD, or walks .claude/ from the checkout's root.
-  const codeFiles = ["tests", "scripts", "bench", "src", "std", ".github"].flatMap((dir) =>
-    fs
-      .readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
-      .filter((e) => e.isFile() && /\.(m?js|ts|sh|ya?ml|json|py)$/.test(e.name))
-      .map((e) => path.join(e.parentPath, e.name))
-  )
+  // What makes that skip honest: no code file names a path under
+  // .claude/plans/ or a docs/*.md note SUITE_READ leaves out, or lists docs/
+  // or the checkout's root except as the walks below do. Code is every
+  // tracked file of a code type, less the changelog's release notes and the
+  // recorded pull requests' file lists, which name notes as data.
+  const CODE_FILE = /\.(m?js|cjs|ts|sh|ya?ml|json|py|c|h|go|rs|toml)$|(^|\/)(Dockerfile[^/]*|Makefile|[^/]*\.dockerfile)$/
+  const codeFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+    cwd: root,
+    maxBuffer: 1 << 28,
+  })
+    .toString()
+    .split("\0")
+    .filter(
+      (f) =>
+        CODE_FILE.test(f) &&
+        !f.startsWith("changelog/") &&
+        !f.startsWith(".claude/plans/") &&
+        f !== "tests/ci-scope/backtest-prs.json" &&
+        f !== "scripts/ci-scope.mjs" &&
+        fs.existsSync(path.join(root, f))
+    )
   // Comments are prose, not reads; tests/run.js's own ci-scope block names
   // the paths as changes to decide about, and ci-scope.mjs defines the list.
-  const codeOf = (f) => {
-    let text = fs.readFileSync(f, "latin1")
-    if (f === path.join(root, "tests", "run.js")) {
+  const codeLines = (f) => {
+    let text = fs.readFileSync(path.join(root, f), "latin1")
+    if (f === "tests/run.js") {
       const start = text.indexOf('if (selects("ci-scope", "ci.yml")) {')
       text = text.slice(0, start) + text.slice(text.indexOf("\n}\n", start))
     }
-    return text
-      .split("\n")
-      .filter((line) => !/^\s*(\/\/|#|\*|\/\*)/.test(line))
-      .join("\n")
+    return text.split("\n").filter((line) => !/^\s*(\/\/|#|\*|\/\*)/.test(line))
   }
-  const namesPlans = codeFiles.filter(
-    (f) =>
-      !f.endsWith(path.join("scripts", "ci-scope.mjs")) &&
-      /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/.test(codeOf(f))
+  const notes = fs
+    .readdirSync(path.join(root, "docs"))
+    .filter((n) => n.endsWith(".md"))
+    .sort()
+  // A note's bare name is its read only when no other file shares it
+  // (README.md); otherwise it counts when written after `docs/` or as the
+  // next argument after "docs".
+  const elsewhere = new Set(
+    execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 1 << 28 })
+      .toString()
+      .split("\0")
+      .filter((f) => f && !/^docs\/[^/]+$/.test(f))
+      .map((f) => path.basename(f))
   )
+  const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const noteRe = (n) =>
+    elsewhere.has(n) ? new RegExp(`docs(/|["'\`],\\s*["'\`])${escaped(n)}`) : new RegExp(`(^|[^\\w.+-])${escaped(n)}`)
+  const noteRes = notes.map((n) => [`docs/${n}`, noteRe(n)])
+  // docs/ itself as a path, or a glob over it; root walks by the forms
+  // tests/, scripts/ and bench/ use.
+  const DOCS_DIR = /["'`]docs\/?["'`](?!\s*,\s*["'`])|(^|[^\w.-])docs\/\*(?!\.mjs)/
+  const ROOT_WALK =
+    /readdirSync\(\s*root\s*[,)]|["'`]ls-files["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|["'`]ls-files["'`],\s*["'`]--cached[^\]]*--exclude-standard["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|walk\w*\(\s*["'`]{2}\s*\)|\bfind \. /
+  // Each listing that reads no note, by file and the text of its line.
+  const notReads = [
+    ["bench/worker.mjs", 'flag("docs", 1000)', "a flag's name"],
+    ["docs/check-links.mjs", 'listMarkdown(path.join(root, "docs"))', "lint's link check, which runs on every pull request"],
+    ["tests/nish/cli.ts", 'arg.startsWith("docs/")', "a test of a program path's prefix"],
+    ["tests/run.js", '"docs".includes(only)', "a section filter's word"],
+    ["tests/run.js", 'path.join(stage, "docs")', "the staged package's directory"],
+    ["bench/http1-e2e/report.mjs", ".readdirSync(root)", "its own results directory"],
+    ["bench/wp28-s2/run.mjs", "readdirSync(root, { recursive: true }).filter(isSource)", "an unpacked package"],
+    ["scripts/rebuild-compare.sh", 'cd "$got" && find . -type f', "a release archive's contents"],
+    ["tests/differential/lib.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
+    ["tests/differential/emit-ts.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
+    ["tests/differential/soundness.js", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
+    ["scripts/arrow-verify.mjs", '["ls-files", "-z"]', "copies the tree and compiles src/ in the copy"],
+    ["scripts/check-filenames.mjs", '["ls-files", "-z"]', "reads names, and a new note's name runs the suite"],
+    ["tests/run.js", 'walkSources("")', "keeps only source files, never .md"],
+  ]
+  const named = new Map()
+  const listings = []
+  const usedNotReads = new Set()
+  for (const f of codeFiles) {
+    const lines = codeLines(f)
+    const text = lines.join("\n")
+    for (const [note, re] of noteRes) {
+      if (re.test(text)) {
+        named.set(note, [...(named.get(note) ?? []), f])
+      }
+    }
+    for (const line of lines) {
+      if (f.startsWith("tests/link/") || !(DOCS_DIR.test(line) || ROOT_WALK.test(line))) {
+        continue
+      }
+      const known = notReads.findIndex(([file, text]) => file === f && line.includes(text))
+      if (known === -1) {
+        listings.push(`${f}: ${line.trim()}`)
+      } else {
+        usedNotReads.add(known)
+      }
+    }
+  }
+  const namedNotes = [...named.keys()].sort()
+  const missing = namedNotes.filter((n) => !ciScope.SUITE_READ.includes(n))
+  const stale = ciScope.SUITE_READ.filter((n) => !named.has(n))
+  const staleNotReads = notReads.filter((_, i) => !usedNotReads.has(i)).map(([f, t]) => `${f}: ${t}`)
   check(
-    "ci-scope: no file of tests/, scripts/, bench/, src/, std/ or .github/ names .claude/plans or walks .claude/ from the root, so the suite never reads SUITE_UNREAD",
-    ciScope.SUITE_UNREAD.join() === ".claude/plans/**" && codeFiles.length > 1000 && namesPlans.length === 0,
-    `files that name it: ${namesPlans.map((f) => path.relative(root, f)).join(", ") || "none"} (of ${codeFiles.length})`
+    `ci-scope: no code file names .claude/plans, names a docs/*.md note SUITE_READ does not list (${ciScope.SUITE_READ.length} listed), or lists docs/ or the root but as the ${notReads.length} recorded listings do, so the suite never reads SUITE_UNREAD`,
+    ciScope.SUITE_UNREAD.join() === ".claude/plans/**,docs/*.md" &&
+      ciScope.SUITE_UNREAD_BY_NAME.join() === "docs/*.md" &&
+      codeFiles.length > 5000 &&
+      notes.length > 50 &&
+      !codeFiles.some((f) => /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/.test(codeLines(f).join("\n"))) &&
+      missing.length === 0 &&
+      stale.length === 0 &&
+      listings.length === 0 &&
+      staleNotReads.length === 0,
+    [
+      `named, not in SUITE_READ: ${missing.map((n) => `${n} (${named.get(n).slice(0, 3).join(", ")})`).join("; ") || "none"}`,
+      `in SUITE_READ, named by no code: ${stale.join(", ") || "none"}`,
+      `listings of docs/ or the root: ${listings.join("; ") || "none"}`,
+      `recorded listings no longer there: ${staleNotReads.join("; ") || "none"}`,
+      `of ${codeFiles.length} code files and ${notes.length} notes`,
+    ].join("\n")
   )
   // ci.yml: `test` and `examples` wait on no job: each decides `suite` in
   // the step after its checkout, and every later step is gated on it, so a
@@ -49556,8 +49657,9 @@ if (selects("ci-scope", "ci.yml")) {
     JSON.stringify(someOff.lines)
   )
   check(
-    "ci-scope: the why= output of a docs-only change names every lane as off, then the rows it defers",
-    whyOf(goodLabels) === `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}`,
+    "ci-scope: the why= output of a change to an unread note names every lane as off, the rows it defers, then the suite's skip",
+    whyOf(goodLabels) ===
+      `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards and examples skip: every changed path is one the suite never reads (.claude/plans/**, docs/*.md, less the ${ciScope.SUITE_READ.length} notes SUITE_READ lists)`,
     JSON.stringify(goodLabels.lines)
   )
   check(
@@ -49568,6 +49670,174 @@ if (selects("ci-scope", "ci.yml")) {
       whyOf(allOn) === `why=${deferredWhy}` &&
       whyOf(badLabels) === "why=the pull request has the `ci:full` label",
     JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
+  )
+
+  // The push that merges the Release PR stands on that pull request's
+  // dispatched run: only that push, only a first attempt, and only without
+  // NISH_CI_SCOPE=full asks; a run found turns every lane, row and the suite
+  // off; none found, or any error, runs everything.
+  const releasePush = { event: "push", ref: "refs/heads/main", message: "chore(release): 0.64.0 (#2974)\n\nbody" }
+  const notRelease = {
+    "a pull request": { event: "pull_request" },
+    "a dispatch": { event: "workflow_dispatch" },
+    "a tag's push": { ref: "refs/tags/v0.64.0" },
+    "a push to release/next": { ref: "refs/heads/release/next" },
+    "an ordinary merge": { message: "fix(cli): chore(release) in the body" },
+    "a push with no payload": { message: undefined },
+    "a re-run": { attempt: "2" },
+    "NISH_CI_SCOPE=full": { mode: " Full " },
+  }
+  const wronglyRelease = Object.entries(notRelease)
+    .filter(([, change]) => ciScope.isReleaseMerge({ ...releasePush, ...change }))
+    .map(([what]) => what)
+  check(
+    "ci-scope: only a first-attempt push to main whose subject is chore(release) looks for the Release PR's run",
+    ciScope.isReleaseMerge(releasePush) && wronglyRelease.length === 0,
+    `looked though not the release merge: ${wronglyRelease.join(", ") || "none"}`
+  )
+  const releaseEnv = {
+    GITHUB_EVENT_NAME: "push",
+    GITHUB_REF: "refs/heads/main",
+    GITHUB_RUN_ATTEMPT: "1",
+    GITHUB_REPOSITORY: "amritk/nish",
+    GITHUB_SHA: "e".repeat(40),
+    GITHUB_TOKEN: "t",
+  }
+  const finds = []
+  const finding = (answer) => async (q) => {
+    finds.push(q)
+    if (answer instanceof Error) {
+      throw answer
+    }
+    return { run: answer, tree: "f".repeat(40) }
+  }
+  const reuse = (find, env = releaseEnv, message = releasePush.message) =>
+    ciScope.reuseRelease({ env, message, find })
+  const tested = await reuse(finding({ id: 99, html_url: "https://example.test/runs/99" }))
+  const untested = await reuse(finding(null))
+  const failedFind = await reuse(finding(new Error("GET x: 502")))
+  const badId = await reuse(finding({ id: "99" }))
+  const asksBefore = finds.length
+  const ordinary = await reuse(finding({ id: 99 }), releaseEnv, "fix(cli): a fix")
+  const rerun = await reuse(finding({ id: 99 }), { ...releaseEnv, GITHUB_RUN_ATTEMPT: "2" })
+  check(
+    "ci-scope: a release merge whose tree a green run tested turns every lane, row and the suite off; no run, a bad run or an error runs everything, and any other push never asks",
+    tested !== null &&
+      Object.keys(tested.lanes).join() === lanes.join() &&
+      Object.values(tested.lanes).every((v) => v === false) &&
+      tested.rows === "native" &&
+      tested.suite === false &&
+      tested.full === null &&
+      tested.reused.id === 99 &&
+      finds[0].sha === "e".repeat(40) &&
+      finds[0].repo === "amritk/nish" &&
+      untested === null &&
+      failedFind === null &&
+      badId === null &&
+      ordinary === null &&
+      rerun === null &&
+      finds.length === asksBefore,
+    JSON.stringify({ tested, untested, failedFind, badId, ordinary, rerun, finds: finds.length, asksBefore })
+  )
+
+  // The same end to end: the script imports ci-verdict.mjs (the `scope` job's
+  // sparse checkout must hold it) and asks a stand-in API, served here.
+  const apiAsked = []
+  const fakeApi = http.createServer((req, res) => {
+    apiAsked.push(req.url)
+    res.setHeader("content-type", "application/json")
+    if (/^\/repos\/amritk\/nish\/git\/commits\/[0-9a-f]{40}$/.test(req.url)) {
+      res.end(JSON.stringify({ tree: { sha: "f".repeat(40) } }))
+    } else if (req.url.startsWith("/repos/amritk/nish/actions/workflows/ci.yml/runs?")) {
+      res.end(
+        JSON.stringify({
+          workflow_runs: [
+            {
+              id: 4242,
+              html_url: "https://example.test/runs/4242",
+              path: ".github/workflows/ci.yml",
+              event: "workflow_dispatch",
+              head_branch: "release/next",
+              status: "completed",
+              conclusion: "success",
+              repository: { full_name: "amritk/nish" },
+              head_repository: { full_name: "amritk/nish" },
+              head_sha: "a".repeat(40),
+            },
+          ],
+        })
+      )
+    } else {
+      res.statusCode = 404
+      res.end("{}")
+    }
+  })
+  await new Promise((resolve) => fakeApi.listen(0, "127.0.0.1", resolve))
+  const pushDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-push-"))
+  const runPush = async (message, args = [], env = {}) => {
+    const payload = path.join(pushDir, "event.json")
+    const output = path.join(pushDir, "output.txt")
+    const summary = path.join(pushDir, "summary.md")
+    fs.writeFileSync(payload, JSON.stringify({ head_commit: { message } }))
+    fs.writeFileSync(output, "")
+    fs.writeFileSync(summary, "")
+    const childEnv = { ...process.env }
+    for (const k of Object.keys(childEnv)) {
+      if (/^(GITHUB_|PR_|NISH_CI_SCOPE$|NODE_USE_ENV_PROXY$)/.test(k) || /_proxy$/i.test(k)) {
+        delete childEnv[k]
+      }
+    }
+    Object.assign(childEnv, releaseEnv, {
+      GITHUB_API_URL: `http://127.0.0.1:${fakeApi.address().port}`,
+      GITHUB_EVENT_PATH: payload,
+      GITHUB_OUTPUT: output,
+      GITHUB_STEP_SUMMARY: summary,
+      ...env,
+    })
+    const child = spawn(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), ...args], {
+      env: childEnv,
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+    let stderr = ""
+    child.stderr.on("data", (d) => (stderr += d))
+    child.stdout.resume()
+    const status = await new Promise((resolve) => child.on("close", resolve))
+    return {
+      status,
+      stderr,
+      lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean),
+      summary: fs.readFileSync(summary, "utf8"),
+    }
+  }
+  const mergePush = await runPush(releasePush.message)
+  const mergeSuite = await runPush(releasePush.message, ["--suite"])
+  const askedByMerge = apiAsked.length
+  const plainPush = await runPush("fix(cli): a fix")
+  const noToken = await runPush(releasePush.message, [], { GITHUB_TOKEN: "" })
+  fakeApi.close()
+  fs.rmSync(pushDir, { recursive: true, force: true })
+  check(
+    "ci-scope: the release merge's scope and --suite steps find the Release PR's run through ci-verdict.mjs and skip; any other push, or no token, runs everything",
+    mergePush.status === 0 &&
+      laneLines(mergePush.lines).length === lanes.length &&
+      laneLines(mergePush.lines).every((l) => l.endsWith("=false")) &&
+      mergePush.lines.includes("rows=native") &&
+      mergePush.lines.includes("suite=false") &&
+      mergePush.lines.some((l) => l.startsWith("why=run 4242 (https://example.test/runs/4242),")) &&
+      mergeSuite.status === 0 &&
+      mergeSuite.lines.join() === "suite=false" &&
+      mergeSuite.summary.includes("run 4242") &&
+      askedByMerge === 6 &&
+      plainPush.status === 0 &&
+      laneLines(plainPush.lines).every((l) => l.endsWith("=true")) &&
+      plainPush.lines.includes("rows=all") &&
+      plainPush.lines.includes("suite=true") &&
+      apiAsked.length === askedByMerge &&
+      noToken.status === 0 &&
+      /the repository, the commit or the token is missing; everything runs/.test(noToken.stderr) &&
+      laneLines(noToken.lines).every((l) => l.endsWith("=true")) &&
+      noToken.lines.includes("suite=true"),
+    JSON.stringify({ mergePush, mergeSuite, plainPush, noToken, apiAsked })
   )
   fs.rmSync(scopeDir, { recursive: true, force: true })
 
@@ -50802,6 +51072,37 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     picked?.id === 4 && none === null && notTree === null,
     `picked ${picked?.id ?? "none"}, unmatched ${none?.id ?? "none"}, empty tree ${notTree?.id ?? "none"}`
   )
+  // findTestedRun, the lookup both release.yml's `verdict` and ci-scope.mjs's
+  // release merge make: it asks the API for the commit's tree and the green
+  // dispatched runs on release/next, and throws rather than answer on bad input.
+  const asked = []
+  const fakeApi = async (url) => {
+    asked.push(url)
+    const commit = /\/git\/commits\/([0-9a-f]{40})$/.exec(url)?.[1]
+    if (commit === sha("d")) {
+      return { tree: { sha: sha("2") } }
+    }
+    if (commit !== undefined) {
+      return { tree: { sha: trees[commit] ?? "" } }
+    }
+    return { workflow_runs: runs }
+  }
+  const found = await ciVerdict.findTestedRun({ repo, sha: sha("d"), token: "t", api: "https://api.test", get: fakeApi })
+  const listUrl = asked.find((u) => u.includes("/actions/workflows/ci.yml/runs?"))
+  let refusedInput = ""
+  try {
+    await ciVerdict.findTestedRun({ repo, sha: sha("d"), token: "", get: fakeApi })
+  } catch (err) {
+    refusedInput = err.message
+  }
+  check(
+    "ci-verdict: findTestedRun lists green dispatched runs on release/next, matches the commit's tree, and throws without a token",
+    found.run?.id === 4 &&
+      found.tree === sha("2") &&
+      listUrl === "https://api.test/repos/amritk/nish/actions/workflows/ci.yml/runs?branch=release%2Fnext&event=workflow_dispatch&status=success&per_page=20" &&
+      refusedInput !== "",
+    JSON.stringify({ found: found.run?.id ?? null, tree: found.tree, asked, refusedInput })
+  )
 
   const releaseText = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
   const job = (name) => ciJob(releaseText, name)
@@ -50826,7 +51127,7 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     "${{ !cancelled() && needs.targets.result == 'success' && needs.binaries.result == 'success' && " +
     "(needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.verdict.result == 'success' && needs.verdict.outputs.tested != '')) }}"
   check(
-    "release.yml: `verdict` reads actions only, `ci` runs unless it named a run, and `release` needs a passed `ci` or that run",
+    "release.yml: `verdict` reads actions only, `ci` grants what ci.yml asks (actions read for ci-scope's lookup) and runs unless `verdict` named a run, and `release` needs a passed `ci` or that run",
     JSON.stringify(permsOf(verdictJob)) === JSON.stringify(["actions: read", "contents: read"]) &&
       /^ {8}run: node scripts\/ci-verdict\.mjs$/m.test(verdictJob) &&
       /^ {6}tested: \$\{\{ steps\.verdict\.outputs\.tested \}\}$/m.test(verdictJob) &&
@@ -50837,9 +51138,11 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       ifOf(job("release")) === releaseIf &&
       ifOf(job("interop")) === "${{ !cancelled() && needs.release.result == 'success' }}" &&
       ifOf(job("npm")) === "${{ !cancelled() && needs.targets.result == 'success' && needs.release.result == 'success' }}" &&
-      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 1 &&
+      JSON.stringify(permsOf(job("ci"))) ===
+        JSON.stringify(["actions: read", "attestations: read", "contents: read", "statuses: write"]) &&
+      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 2 &&
       /^ {6}actions: read$/m.test(verdictJob),
-    `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
+    `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci permissions: ${permsOf(job("ci")).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
   )
 }
