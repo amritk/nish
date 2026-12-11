@@ -163,7 +163,10 @@ console.log(\`focus back \${back.focused}\`)
 const NATIVE_LINES = [
   ["a native wheel sums its notches as 48 pixels each within the step", "wheel 24 96"],
   ["the wheel starts each step at zero", "wheel next 0 0"],
-  ["gfxWheelFixed drops a NaN and an infinity and clamps a huge delta", "wheel fixed 0 0 16777216 -16777216 384"],
+  [
+    "gfxWheelFixed drops a NaN and an infinity and clamps a huge delta",
+    "wheel fixed 0 0 16777216 -16777216 384",
+  ],
   ["a GfxStick pushed past its rim reads 1 with its knob on the rim", "stick 1 0 true 70"],
   ["a GfxStick inside its dead zone reads 0", "stick dead 0 true"],
   ["a GfxStick lets go when its finger lifts", "stick lifted 0 false"],
