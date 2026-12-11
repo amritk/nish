@@ -66,7 +66,7 @@ const wheel = step(win(7, 0, 0, 4, 4, 0, -256))
 console.log(\`wheel \${wheel.wheelX} \${wheel.wheelY}\`)
 const after = gfxReadInput()
 console.log(\`wheel next \${after.wheelX} \${after.wheelY}\`)
-console.log(\`wheel fixed \${gfxWheelFixed(0.0 / 0.0)} \${gfxWheelFixed(1.0 / 0.0)} \${gfxWheelFixed(1e30)} \${gfxWheelFixed(-1e30)} \${gfxWheelFixed(1.5)}\`)
+console.log(\`wheel fixed \${gfxWheelFixed(1e30)} \${gfxWheelFixed(-1e30)} \${gfxWheelFixed(1.5)}\`)
 
 // A stick: pushed past its rim, which holds its knob there, then back inside its dead zone.
 const stick = new GfxStick(0, 0, 100, 100, 50.0, 0.2)
@@ -118,7 +118,6 @@ move.update(step(win(9, 0, 6, 50, 50, 0, 0)), 16.0)
 move.update(step(win(11, 0, 6, 80, 50, 0, 0)), 16.0)
 console.log(\`drag move \${move.moved} \${move.dx} \${move.dy}\`)
 move.update(step(win(10, 0, 6, 80, 50, 0, 0)), 16.0)
-move.update(gfxReadInput(), 16.0)
 console.log(\`drag move tap \${move.tapped}\`)
 
 // A drag that a second finger joined: the second finger left alone is no
@@ -167,7 +166,9 @@ const joinedDx = joined.dx
 gfxPushWindowEvent(win(11, 0, 46, 260, 260, 0, 0))
 joined.update(step(win(11, 0, 45, 60, 50, 0, 0)), 16.0)
 console.log(\`drag joined \${joinedDx} \${joined.dx} \${joined.moved}\`)
-joined.update(step(win(10, 0, 45, 60, 50, 0, 0)), 16.0)
+joined.update(step(win(11, 0, 45, 90, 50, 0, 0)), 16.0)
+console.log(\`drag joined far \${joined.dx} \${joined.x} \${joined.moved}\`)
+joined.update(step(win(10, 0, 45, 90, 50, 0, 0)), 16.0)
 console.log(\`drag joined lift tap \${joined.tapped}\`)
 console.log(\`drag joined rest down \${joined.down}\`)
 joined.update(step(win(10, 0, 46, 260, 260, 0, 0)), 16.0)
@@ -320,9 +321,13 @@ console.log(
 // Rumble: a pad out of range is refused, and the levels and time clamp.
 console.log(\`rumble refused \${gfxPadRumble(4, 1.0, 1.0, 100)} \${gfxPadRumble(-1, 1.0, 1.0, 100)}\`)
 const asked = gfxPadRumble(0, 0.5, 2.0, 99999)
-console.log(\`rumble \${asked} \${GFX_PAD_RUMBLE[0]} \${GFX_PAD_RUMBLE[1]} \${GFX_PAD_RUMBLE[2]} \${GFX_PAD_RUMBLE[3]}\`)
+console.log(\`rumble \${asked} \${GFX_PAD_RUMBLE[0]} \${GFX_PAD_RUMBLE[1]}\`)
+console.log(\`rumble high \${GFX_PAD_RUMBLE[2]}\`)
+console.log(\`rumble time \${GFX_PAD_RUMBLE[3]}\`)
 gfxPadRumble(3, 0.0 / 0.0, -1.0, -5)
-console.log(\`rumble low \${GFX_PAD_RUMBLE[12]} \${GFX_PAD_RUMBLE[13]} \${GFX_PAD_RUMBLE[14]} \${GFX_PAD_RUMBLE[15]}\`)
+console.log(\`rumble low \${GFX_PAD_RUMBLE[12]} \${GFX_PAD_RUMBLE[15]}\`)
+console.log(\`rumble low negative \${GFX_PAD_RUMBLE[14]}\`)
+console.log(\`rumble low nan \${GFX_PAD_RUMBLE[13]}\`)
 
 // A lost focus releases a held key, mouse button and finger.
 gfxPushWindowEvent(win(2, 97, 0, 4, 4, 0, 0))
@@ -341,16 +346,17 @@ for (const e of lost.step.events) {
 console.log(\`focus lost \${lost.isDown(KEY_CHAR, 97)} \${lost.touchCount()} \${releases} \${map.down(fire)} \${lost.focused}\`)
 const back = step(win(18, 0, 0, 4, 4, 0, 0))
 console.log(\`focus back \${back.focused}\`)
+
+// Last, as a mutant that lets a NaN through may stop the program here.
+console.log(\`wheel nan \${gfxWheelFixed(0.0 / 0.0)} \${gfxWheelFixed(1.0 / 0.0)}\`)
 `
 
 // Each rule PROGRAM prints, and the line it must print.
 const NATIVE_LINES = [
   ["a native wheel sums its notches as 48 pixels each within the step", "wheel 24 96"],
   ["the wheel starts each step at zero", "wheel next 0 0"],
-  [
-    "gfxWheelFixed drops a NaN and an infinity and clamps a huge delta",
-    "wheel fixed 0 0 16777216 -16777216 384",
-  ],
+  ["gfxWheelFixed clamps a huge delta", "wheel fixed 16777216 -16777216 384"],
+  ["gfxWheelFixed drops a NaN and an infinity", "wheel nan 0 0"],
   ["a GfxStick pushed past its rim reads 1 with its knob on the rim", "stick 1 0 true 70"],
   ["a GfxStick inside its dead zone reads 0", "stick dead 0 true"],
   ["a GfxStick lets go when its finger lifts", "stick lifted 0 false"],
@@ -366,7 +372,8 @@ const NATIVE_LINES = [
   ["a GfxDrag starts no drag on the finger left after a pinch", "drag pinch lift down false"],
   ["a GfxDrag held by the finger left after a pinch is no long press", "drag pinch hold 0 false false"],
   ["a GfxDrag starts again once every finger has lifted", "drag after lift true"],
-  ["a GfxDrag a second finger joins stops moving", "drag joined 3 2 false"],
+  ["a GfxDrag a second finger joins reports no motion", "drag joined 0 0 false"],
+  ["a GfxDrag a second finger joined moves past its slop with no motion", "drag joined far 0 55 false"],
   ["a GfxDrag a second finger joined is no tap on its lift", "drag joined lift tap false"],
   ["a GfxDrag a second finger joined does not start on the finger left", "drag joined rest down false"],
   [
@@ -394,8 +401,12 @@ const NATIVE_LINES = [
   ["an action's axes longer than 1 are normalised to length 1", "action diagonal true true"],
   ["GfxActionMap refuses a bad mouse button, pad or action", "action refused false false false false false"],
   ["gfxPadRumble refuses a pad out of range", "rumble refused false false"],
-  ["gfxPadRumble clamps its levels and its time", "rumble true 1 32768 65535 10000"],
-  ["gfxPadRumble reads a NaN or negative level as 0", "rumble low 1 0 0 0"],
+  ["gfxPadRumble scales its levels to 0..65535", "rumble true 1 32768"],
+  ["gfxPadRumble clamps a level above 1 to 65535", "rumble high 65535"],
+  ["gfxPadRumble clamps its time to 10 seconds", "rumble time 10000"],
+  ["gfxPadRumble clamps a negative time to 0", "rumble low 1 0"],
+  ["gfxPadRumble reads a negative level as 0", "rumble low negative 0"],
+  ["gfxPadRumble reads a NaN level as 0", "rumble low nan 0"],
   ["a key, mouse button and finger are held before the focus is lost", "focus held true 1 true true"],
   ["a lost focus releases the held key, mouse button and finger", "focus lost false 0 1 false false"],
   ["a gained focus reads as focused", "focus back true"],
@@ -556,13 +567,31 @@ const NATIVE_MUTANTS = [
         guard: "the native wheel clamp",
         was: "  const v = Math.min(Math.max(px, -max), max)",
         to: "  const v = Math.min(Math.max(px, px - max), px + max)",
-        line: "wheel fixed 0 0 16777216 -16777216 384",
+        line: "wheel fixed 16777216 -16777216 384",
       },
       {
         guard: "the release a lost focus makes",
         was: "    pushed = gfxNativeReleaseAll()",
         to: "    pushed = false",
         line: "focus lost false 0 1 false false",
+      },
+      {
+        guard: "the native wheel's NaN and infinity guard",
+        was: "  if (px - px !== 0.0) {",
+        to: "  if (false) {",
+        line: "wheel nan 0 0",
+      },
+      {
+        guard: "gfxPadRumble's level clamp at 0",
+        was: "  if (!(v > 0.0)) {",
+        to: "  if (false) {",
+        line: "rumble low negative 0",
+      },
+      {
+        guard: "gfxPadRumble's time clamp",
+        was: "Math.min(Math.max(ms, 0), GFX_RUMBLE_MAX_MS)",
+        to: "ms",
+        line: "rumble time 10000",
       },
     ],
   },
@@ -637,10 +666,40 @@ const NATIVE_MUTANTS = [
         line: "drag pinch lift down false",
       },
       {
+        guard: "GfxDrag's stop on a second finger",
+        was: "    if (this.waitLift) {\n      // A second finger joined",
+        to: "    if (false) {\n      // A second finger joined",
+        line: "drag joined 0 0 false",
+      },
+      {
         guard: "GfxDrag spending a drag a second finger joins",
-        was: "if (count > 1) {\n      this.spent = true",
-        to: "if (false) {\n      this.spent = true",
+        was: "      this.spent = true\n      return\n    }\n    this.dx",
+        to: "      return\n    }\n    this.dx",
         line: "drag joined lift tap false",
+      },
+      {
+        guard: "GfxDrag's slop",
+        was: "if (ox * ox + oy * oy > this.slop * this.slop) {",
+        to: "if (ox * ox + oy * oy > 1e18) {",
+        line: "drag move true 30 0",
+      },
+      {
+        guard: "GfxDrag's no long press after a move or a join",
+        was: "if (!this.moved && !this.spent && this.heldMs >= this.longPressMs) {",
+        to: "if (!this.moved && this.heldMs >= this.longPressMs) {",
+        line: "drag long 1 false",
+      },
+      {
+        guard: "GfxStick's dead zone",
+        was: "push > this.deadZone ?",
+        to: "push > -1.0 ?",
+        line: "stick dead 0 true",
+      },
+      {
+        guard: "GfxStick's region test",
+        was: "      px >= this.left &&\n",
+        to: "",
+        line: "stick outside false",
       },
       {
         guard: "GfxStick's re-anchoring",
@@ -665,6 +724,18 @@ const NATIVE_MUTANTS = [
         was: "const reach = Math.min(len, this.radius)",
         to: "const reach = len",
         line: "stick 1 0 true 70",
+      },
+      {
+        guard: "GfxPinch's keeping of its pair",
+        was: "const kept = a !== null && b !== null",
+        to: "const kept = false",
+        line: "pinch third spread 2 -50 0",
+      },
+      {
+        guard: "GfxDrag's no tap after a move",
+        was: "if (this.down && !this.moved && !this.spent) {",
+        to: "if (this.down && !this.spent) {",
+        line: "drag move tap false",
       },
     ],
   },

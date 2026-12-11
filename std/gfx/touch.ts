@@ -239,17 +239,19 @@ export class GfxPinch {
 
 /**
  * A one-finger drag, with its tap and long press. It follows the first
- * touch down while it is the only one; a second finger ends it with no tap,
- * and no finger starts a new one until every finger has lifted.
+ * touch down while it is the only one; a second finger ends it with no tap
+ * and no long press, and from then on it reports no motion (its `dx`, `dy`,
+ * `x`, `y` and `moved` hold), and no finger starts a new one until every
+ * finger has lifted.
  * A touch that moves further than the slop from where it landed is a drag
  * and taps nothing; one that stays inside it and lifts before the long
  * press's time is a tap, and one that stays inside it that long is a long
  * press.
  */
 export class GfxDrag {
-  /** The finger's motion in pixels since the last step; 0 while no finger drags. */
+  /** The finger's motion in pixels since the last step; 0 while no finger drags or a second one joined. */
   dx: f64
-  /** The finger's motion in pixels since the last step; 0 while no finger drags. */
+  /** The finger's motion in pixels since the last step; 0 while no finger drags or a second one joined. */
   dy: f64
   /** How long the finger has been down, in milliseconds. */
   heldMs: f64
@@ -352,8 +354,11 @@ export class GfxDrag {
       this.spent = false
       return
     }
-    if (count > 1) {
+    this.heldMs += stepMs >= 0.0 && stepMs - stepMs === 0.0 ? stepMs : 0.0
+    if (this.waitLift) {
+      // A second finger joined this drag: it is spent, and reports no motion.
       this.spent = true
+      return
     }
     this.dx = toF64(t.x) - toF64(this.x)
     this.dy = toF64(t.y) - toF64(this.y)
@@ -364,7 +369,6 @@ export class GfxDrag {
     if (ox * ox + oy * oy > this.slop * this.slop) {
       this.moved = true
     }
-    this.heldMs += stepMs >= 0.0 && stepMs - stepMs === 0.0 ? stepMs : 0.0
     if (!this.moved && !this.spent && this.heldMs >= this.longPressMs) {
       this.longPressed = true
       this.spent = true

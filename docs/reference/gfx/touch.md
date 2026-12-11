@@ -49,8 +49,10 @@ takes the step's milliseconds from its caller).
 ### GfxDrag
 
 A one-finger drag, with its tap and long press. It follows the first
-touch down while it is the only one; a second finger ends it with no tap,
-and no finger starts a new one until every finger has lifted.
+touch down while it is the only one; a second finger ends it with no tap
+and no long press, and from then on it reports no motion (its `dx`, `dy`,
+`x`, `y` and `moved` hold), and no finger starts a new one until every
+finger has lifted.
 A touch that moves further than the slop from where it landed is a drag
 and taps nothing; one that stays inside it and lifts before the long
 press's time is a tap, and one that stays inside it that long is a long
@@ -64,8 +66,8 @@ class GfxDrag
 | --- | --- |
 | `new GfxDrag(slop: f64, longPressMs: f64)` | A drag with no finger down. |
 | `down: boolean` | Whether a finger is down. |
-| `dx: f64` | The finger's motion in pixels since the last step; 0 while no finger drags. |
-| `dy: f64` | The finger's motion in pixels since the last step; 0 while no finger drags. |
+| `dx: f64` | The finger's motion in pixels since the last step; 0 while no finger drags or a second one joined. |
+| `dy: f64` | The finger's motion in pixels since the last step; 0 while no finger drags or a second one joined. |
 | `heldMs: f64` | How long the finger has been down, in milliseconds. |
 | `longPressed: boolean` | True on the one step a still finger reached the long press's time. |
 | `longPressMs: f64` | How long a still finger is held to be a long press, in milliseconds. |
