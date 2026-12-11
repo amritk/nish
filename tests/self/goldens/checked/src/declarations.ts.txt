@@ -400,29 +400,30 @@ function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, 
   callee +38:18 TypeTable.stripNull -> @TypeTable.stripNull
   callee +39:39 isForeignBuffer -> @isForeignBuffer
   callee +59:16 layoutClass -> @layoutClass
-  callee +63:16 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +64:7 refuseForeignRange -> @refuseForeignRange
-  callee +65:29 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +68:17 isForeignType -> @isForeignType
-  callee +77:7 CheckContext.error -> @CheckContext.error
-  callee +79:82 TypeTable.typeName -> @TypeTable.typeName
-  callee +85:5 CheckContext.error -> @CheckContext.error
-  callee +90:3 checkCountedBuffers -> @checkCountedBuffers
-  callee +91:7 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +98:7 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee +98:26 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +103:7 layoutClass -> @layoutClass
-  callee +103:43 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +106:5 CheckContext.error -> @CheckContext.error
-  callee +108:69 TypeTable.typeName -> @TypeTable.typeName
-  callee +108:162 TypeTable.typeName -> @TypeTable.typeName
-  callee +108:181 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +110:14 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +111:5 refuseForeignRange -> @refuseForeignRange
-  callee +112:15 isForeignType -> @isForeignType
-  local +113:11 spelled: string (const)
-  callee +113:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +114:5 CheckContext.error -> @CheckContext.error
+  callee +59:70 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +64:16 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +65:7 refuseForeignRange -> @refuseForeignRange
+  callee +66:29 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +69:17 isForeignType -> @isForeignType
+  callee +78:7 CheckContext.error -> @CheckContext.error
+  callee +80:82 TypeTable.typeName -> @TypeTable.typeName
+  callee +86:5 CheckContext.error -> @CheckContext.error
+  callee +91:3 checkCountedBuffers -> @checkCountedBuffers
+  callee +92:7 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +99:7 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +99:26 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +104:7 layoutClass -> @layoutClass
+  callee +104:43 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +107:5 CheckContext.error -> @CheckContext.error
+  callee +109:69 TypeTable.typeName -> @TypeTable.typeName
+  callee +109:162 TypeTable.typeName -> @TypeTable.typeName
+  callee +109:181 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +111:14 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +112:5 refuseForeignRange -> @refuseForeignRange
+  callee +113:15 isForeignType -> @isForeignType
+  local +114:11 spelled: string (const)
+  callee +114:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +115:5 CheckContext.error -> @CheckContext.error
 function refuseMixedRun(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string, i: i32, first: string, elem: i32): void -> @refuseMixedRun
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

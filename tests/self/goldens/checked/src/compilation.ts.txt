@@ -166,6 +166,7 @@ import stdModulePath from "./std-modules" -> function @stdModulePath
 import wasmTwinOf from "./std-modules" -> function @wasmTwinOf
 import twinMismatch from "./module-twins" -> function @twinMismatch
 import HOST_IMPORT_MODULE from "./page-modules" -> const HOST_IMPORT_MODULE
+import PAGE_GFX_IMPORT_MODULE from "./page-modules" -> const PAGE_GFX_IMPORT_MODULE
 import PAGE_GFX_SPECIFIER from "./page-modules" -> const PAGE_GFX_SPECIFIER
 import PAGE_GFX_TEXT from "./page-modules" -> const PAGE_GFX_TEXT
 import PAGE_MODULE_REFUSAL from "./page-modules" -> const PAGE_MODULE_REFUSAL
@@ -716,18 +717,18 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   callee +214:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
   callee +217:91 stdModuleNames -> @stdModuleNames
   callee +225:10 buildsPageModule -> @buildsPageModule
-  callee +227:9 StringSet.has -> @StringSet.has
-  callee +227:33 Compilation.identityOf -> @Compilation.identityOf
-  callee +229:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +242:13 targetIdentity: string (const)
-  callee +242:30 Compilation.identityOf -> @Compilation.identityOf
-  callee +245:11 Compilation.tzdataWaits -> @Compilation.tzdataWaits
-  callee +250:12 Compilation.discover -> @Compilation.discover
-  callee +255:9 StringMap.set -> @StringMap.set
-  callee +255:42 StringMap.get -> @StringMap.get
-  local +256:15 mismatch: string (const)
-  callee +256:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
-  callee +258:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee +228:9 StringSet.has -> @StringSet.has
+  callee +228:33 Compilation.identityOf -> @Compilation.identityOf
+  callee +230:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +243:13 targetIdentity: string (const)
+  callee +243:30 Compilation.identityOf -> @Compilation.identityOf
+  callee +246:11 Compilation.tzdataWaits -> @Compilation.tzdataWaits
+  callee +251:12 Compilation.discover -> @Compilation.discover
+  callee +256:9 StringMap.set -> @StringMap.set
+  callee +256:42 StringMap.get -> @StringMap.get
+  local +257:15 mismatch: string (const)
+  callee +257:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
+  callee +259:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
 function Compilation.pageModule(this: Compilation): ResolvedModule -> @Compilation.pageModule [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5

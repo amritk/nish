@@ -1666,14 +1666,14 @@ export const createGfxRenderer = ({
    * `height` pixels at element `at` of the i32 array at `ptr` straight from
    * memory to the lent frame, laid out as the shader reads it. It answers 0,
    * writing nothing, for a side below 1, more pixels than the `n` the array
-   * holds or than GFX_FRAMEBUFFER_MAX_LENT, a side past the canvas, or a range
-   * past memory's end, and 1 once the pixels are written.
+   * holds or than GFX_FRAMEBUFFER_MAX_LENT, or a range past memory's end, and
+   * 1 once the pixels are written. gfxPresentPixels holds the sides to the
+   * window before it calls.
    */
   const lend = (ptr, at, n, width, height) => {
     const w = width | 0;
     const h = height | 0;
-    const canvas = context.canvas;
-    if (w < 1 || h < 1 || w > (canvas?.width ?? 0) || h > (canvas?.height ?? 0)) {
+    if (w < 1 || h < 1) {
       return 0;
     }
     const pixels = w * h;

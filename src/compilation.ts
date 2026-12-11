@@ -203,7 +203,13 @@ import {
   wasmTwinOf,
 } from "./std-modules"
 import { twinMismatch } from "./module-twins"
-import { HOST_IMPORT_MODULE, PAGE_GFX_IMPORT_MODULE, PAGE_GFX_SPECIFIER, PAGE_GFX_TEXT, PAGE_MODULE_REFUSAL } from "./page-modules"
+import {
+  HOST_IMPORT_MODULE,
+  PAGE_GFX_IMPORT_MODULE,
+  PAGE_GFX_SPECIFIER,
+  PAGE_GFX_TEXT,
+  PAGE_MODULE_REFUSAL,
+} from "./page-modules"
 import {
   TZDATA_EMBEDDED_MODULE,
   TZDATA_EMBEDDED_SPECIFIER,

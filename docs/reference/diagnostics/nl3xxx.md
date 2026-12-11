@@ -785,5 +785,5 @@ export const main = (): i32 => run();
 The message of an error contains:
 
 ```log
-`nish/page/gfx` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`
+`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`
 ```

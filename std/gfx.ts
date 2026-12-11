@@ -1033,7 +1033,11 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
     scene.bind(table, atlas, frame, cameraBuffer)
     // The texture gfxPresentPixels lends a caller's buffer to, as tall as
     // this turn's window needs: bound in the shim until the turn ends.
-    using lentFrame = createTexture(gpu, GFX_FRAMEBUFFER_MAX_WIDTH, gfxLentRows(sceneWidth, sceneHeight)).orReturn()
+    using lentFrame = createTexture(
+      gpu,
+      GFX_FRAMEBUFFER_MAX_WIDTH,
+      gfxLentRows(sceneWidth, sceneHeight)
+    ).orReturn()
     using lending = new GfxFrameLend(gpu, lentFrame)
     if (lentBound) {
       gfxBindFrame(group, overlayGroup, scene, table, atlas, lentFrame, cameraBuffer).orReturn()
@@ -4211,6 +4215,7 @@ const gfxReplay = (
  * @param texture the texture, `GFX_FRAMEBUFFER_MAX_WIDTH` texels wide
  * @returns the lend, which `nishgfx_frame_unbind` closes
  */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
 declare function nishgfx_frame_bind(device: NishGfxDevice, texture: NishGfxTexture): CPtr | null
 
 /**
@@ -4218,6 +4223,7 @@ declare function nishgfx_frame_bind(device: NishGfxDevice, texture: NishGfxTextu
  *
  * @param lend what `nishgfx_frame_bind` answered
  */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
 declare function nishgfx_frame_unbind(lend: CPtr): void
 
 /**
@@ -4237,7 +4243,10 @@ const gfxLentRows = (width: u32, height: u32): i32 => {
   }
   const pixels: i32 = w * h
   const rows: i32 = (pixels + 959) / 960
-  return rows < GFX_FRAMEBUFFER_MAX_HEIGHT ? GFX_FRAMEBUFFER_MAX_HEIGHT : rows > most ? most : rows
+  if (rows < GFX_FRAMEBUFFER_MAX_HEIGHT) {
+    return GFX_FRAMEBUFFER_MAX_HEIGHT
+  }
+  return rows > most ? most : rows
 }
 
 /** Binds `frame` as the framebuffer texture of the window's, the overlay's and the scene's groups. */
@@ -4248,7 +4257,7 @@ const gfxBindFrame = (
   table: Buffer,
   atlas: Texture,
   frame: Texture,
-  camera: Buffer,
+  camera: Buffer
 ): Result<boolean, GpuError> => {
   group.bindTexture(toI32(2), frame).orReturn()
   overlay.bindTexture(toI32(2), frame).orReturn()
