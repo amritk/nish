@@ -34737,13 +34737,13 @@ attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-realpath -->
 
-### `readFileBytesSync`
+### `readBytesSync`
 
-One call, `nish_read_file_bytes`, answers the array header or null, which is the
-language's `u8[] | null` as it is. The runtime reads the file through the same
-path as `readFileSync` and hands the bytes it put in the arena to a fresh
-header with `len == cap`, so nothing is copied twice and nothing assumes UTF-8.
-The declaration is `noalias` without `nonnull`, like `nish_readdir`'s, and the
+One call, `nish_read_bytes`, answers the positive errno (`0` for a read) and
+writes the array header through its out-parameter; the `Result<u8[], i32>`
+record is built from both. The runtime reads the file through the same path
+as `readFileSync` and hands the bytes it put in the arena to a fresh header
+with `len == cap`, so nothing is copied twice and nothing assumes UTF-8. The
 call is not `readnone`: it allocates, and the file is not memory LLVM tracks.
 
 <!-- cookbook:begin builtin-read-bytes -->
@@ -34858,9 +34858,9 @@ attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 
 ### Replacing a file, and bytes out
 
-`writeFileBytesSync`, `renameSync` and `unlinkSync` each answer an `i32`, the
-count or 0 on success and a negative errno otherwise, so the write-then-rename
-below branches on a value and no call can exit. `writeBytes` lowers as
+`writeFileSync(path, bytes)` answers a `Result<void, i32>`, and `renameSync`
+and `unlinkSync` each an `i32`, 0 on success and a negative errno otherwise, so
+the write-then-rename below branches on a value and no call can exit. `writeBytes` lowers as
 `netWrite` does with the descriptor fixed at 1: the range check is the
 `slice` panic's, emitted once after the arguments, and the call after it takes
 the array header and the two widened `i64`s.
@@ -34984,12 +34984,13 @@ attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 ### A secret on disk, a lock file and a private directory
 
-`writeFileSyncMode`, `createFileExclusiveSync` and `mkdirSyncMode` lower to one
-runtime call each, the mode passed as the `i32` it is and the answer the `i32`
-the program branches on: the `fchmod` that fixes the mode before the first
+`writeFileSync(path, data, mode)`, `createFileSync` and `mkdirSyncMode` lower
+to one runtime call each, the mode passed as the `i32` it is and the answer
+(the `Result` folded from the runtime's `i32`, or the `i32` itself) what the
+program branches on: the `fchmod` that fixes the mode before the first
 byte is written, and the `O_NOFOLLOW` or `O_EXCL` that keeps a link from
 redirecting the write, are inside the runtime, not in the IR. The `0o600`
-literal is `384`, and the lock's `>= 0` is one `icmp sge`.
+literal is `384`, and the lock's `isOk()` tests the runtime's `i32` with one `icmp slt`.
 
 <!-- cookbook:begin builtin-secret-file -->
 ```ts
@@ -35115,9 +35116,9 @@ attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ### The Result forms of the file builtins
 `readBytesSync`, the byte and mode forms of `writeFileSync` and
 `createFileSync` each lower to one runtime call whose answer the program
-branches on, with no exit and no panic. The writers call the same runtime
-functions as `writeFileBytesSync`, `writeFileSyncMode` and
-`createFileExclusiveSync` and fold their negative `i32` into the
+branches on, with no exit and no panic. The writers call `nish_write_file_bytes`,
+`nish_write_file_mode` and `nish_create_file_exclusive` and fold their
+negative `i32` into the
 `Result<void, i32>` record, `{ ok, error }` with the errno negated.
 `readBytesSync` calls `nish_read_bytes`, which answers the positive errno
 (`0` for a read) and writes the array header through its out-parameter, so the
