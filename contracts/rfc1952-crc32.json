@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/checksum — CRC-32",
     "main": "rfc1952-crc32",
-    "sha256": "04d74b0b153b83f8fa3c35a7bdb6749bc940fd32d010112019ef30da058f4010"
+    "sha256": "1c2c71aa7e9d7682a74cb00734b05bfb096a4bada9a4b5f5e784e41c02a566cd"
   },
   "sources": [
     {
@@ -622,7 +622,7 @@
     {
       "file": "std/compress/checksum.ts",
       "line": 119,
-      "reason": "Equivalent: starting at 257 leaves entry 256 at zero, the CRC of a zero byte followed by a zero byte, which it already is. Running to 2048 writes one entry past the table, which no read reaches."
+      "reason": "Starting at 257 is equivalent: it leaves entry 256 at zero, the CRC of a zero byte followed by a zero byte, which it already is. Running to 2048 is an unobservable heap write past the table, which no row can detect."
     },
     {
       "file": "std/compress/checksum.ts",
@@ -662,7 +662,7 @@
     {
       "file": "std/compress/checksum.ts",
       "line": 206,
-      "reason": "Equivalent: the braided and the plain walks are both exact, so moving the threshold between them only changes which one answers. DIGITS-79, -80 and -81 pin each side."
+      "reason": "Equivalent: the braided and the plain walks are both exact, so moving the threshold between them only changes which one answers. DIGITS-79, -80 and -81 reach each side only under NISH_CRC32=soft; as CI runs the emitted test, the hardware kernel answers natively and those rows pin only the CRC at those lengths. The soft loops are pinned by tests/link/std_compress_crc_* and the soft-vs-hardware diff."
     },
     {
       "file": "std/compress/checksum.ts",
