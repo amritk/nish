@@ -49,7 +49,8 @@ takes the step's milliseconds from its caller).
 ### GfxDrag
 
 A one-finger drag, with its tap and long press. It follows the first
-touch down while it is the only one; a second finger ends it with no tap.
+touch down while it is the only one; a second finger ends it with no tap,
+and no finger starts a new one until every finger has lifted.
 A touch that moves further than the slop from where it landed is a drag
 and taps nothing; one that stays inside it and lifts before the long
 press's time is a tap, and one that stays inside it that long is a long

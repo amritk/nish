@@ -1003,7 +1003,7 @@ function GfxNative.wait(this: GfxNative, gpu: GpuContext): void -> @nish.GfxNati
   local -2:11 w: NishGfxWindow | null (const)
   callee +0:7 nishgfx_events_wait -> @nishgfx_events_wait
 function GfxNative.drain(this: GfxNative, gpu: GpuContext, sched: FrameScheduler, event: i32[]): boolean -> @nish.GfxNative.drain [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:14
   calls: nish.FrameScheduler.request nish.GpuContext.resize nish.gfxPlayRumble nish.gfxPushWindowEvent nishgfx_event_read nishgfx_events_poll
   pointer this: size=8 writesThrough=true captured=false
@@ -2052,9 +2052,9 @@ function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i32 -> @ni
   sharedWrite: foreign
   stackSites=0 stackLocals=0
 function gfxPlayRumble(): void -> @nish.gfxPlayRumble
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nishgfx_pad_rumble
+  calls: nish_panic_index nish_panic_overflow nishgfx_pad_rumble
   stackSites=0 stackLocals=0
   local -3:12 slot: i32 (let)
   local -2:11 base: i32 (const)
