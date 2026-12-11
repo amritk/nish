@@ -78,7 +78,6 @@ flags 0; a `+` stays a `+`.
 forall (t: string /* 0..24 " !\"#$&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" */) => urlDecode(t, 0) === t
 ~~~
 
-
 # Decoding Once
 
 > Because the percent ("%") character serves as the indicator for percent-encoded octets, it must be percent-encoded as "%25" for that octet to be used as data within a URI.

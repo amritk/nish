@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/url — percent-decoding a string",
     "main": "rfc3986-percent-decode",
-    "sha256": "04be1a6943683dffc2e9a033101886c35698e8efcda158415a540e93bdd91c6c"
+    "sha256": "f12325729de310c91a2e8acc2214382f8ac58cb2060a8f9ed58bf1a8e21b4df7"
   },
   "sources": [
     {
