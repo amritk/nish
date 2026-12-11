@@ -260,6 +260,7 @@ const dial = (port: i32, name: string, protocols: string[], groups: string): Tls
   const config = new TlsClientConfig(name, protocols);
   if (groups === "both") {
     config.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1];
+    config.shareGroup = TLS_GROUP_X25519;
   } else if (groups === "x25519") {
     config.groups = [TLS_GROUP_X25519];
     config.shareGroup = TLS_GROUP_X25519;

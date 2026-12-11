@@ -133,22 +133,23 @@ chain whose path holds a certificate with that key, with `bad_certificate`
 
 A `TlsClientConfig` names the server (sent as SNI) and the ALPN protocols to
 offer, in order of preference. A `TlsClient` takes the config and its
-randomness: 32 random bytes for the ClientHello and a 32-byte private key per
-key-exchange group. Use a fresh key from a secure random source for every
-connection; the fixed bytes below are only for the example:
+randomness: 32 random bytes for the ClientHello, a 32-byte private key for
+each of x25519 and secp256r1, and a 64-byte ML-KEM-768 seed for the
+X25519MLKEM768 share it offers first. Use fresh bytes from a secure random
+source for every connection; the fixed bytes below are only for the example:
 
 <!-- nish:ok -->
 ```ts
 import { TLS_LEVEL_INITIAL } from "nish/net/tls";
 import { TLS_CLIENT_STATE_WAIT_SERVER_HELLO, TlsClient, TlsClientConfig } from "nish/net/tls/client";
 
-// 32 bytes counting up from `start`, which must leave the last one a byte.
-const bytes = (start: i32): u8[] => {
+// `count` bytes counting up from `start`, which must leave the last one a byte.
+const bytes = (start: i32, count: i32): u8[] => {
   const out: u8[] = [];
-  if (start < 0 || start > 224) {
+  if (start < 0 || count < 0 || start > 256 - count) {
     return out;
   }
-  for (let k: i32 = 0; k < 32; k++) {
+  for (let k: i32 = 0; k < count; k++) {
     out.push(toU8(start + k));
   }
   return out;
@@ -156,7 +157,7 @@ const bytes = (start: i32): u8[] => {
 
 export const main = (): number => {
   const config = new TlsClientConfig("example.com", ["h2", "http/1.1"]);
-  const client = new TlsClient(config, bytes(1), bytes(0x40), bytes(0x60));
+  const client = new TlsClient(config, bytes(1, 32), bytes(0x40, 32), bytes(0x60, 32), bytes(0x80, 64));
   if (client.start() !== 0) {
     return 1;
   }

@@ -127,7 +127,7 @@ const handshakeChecks = (t: Suite, key: Secret<u8[]>): void => {
   const zero: i32 = 0;
   const server: TlsServer = newServer(rsaConfig(tcpConfig(["h2"])));
   const seed: u8[] = new Array<u8>(32);
-  const client = new TlsClient(new TlsClientConfig("localhost", ["h2"]), seed, serverPrivate(), serverPrivate());
+  const client = new TlsClient(new TlsClientConfig("localhost", ["h2"]), seed, serverPrivate(), serverPrivate(), new Array<u8>(64));
   t.eqI32("start", client.start(), zero);
   const ch: u8[] = client.takeOutput(TLS_LEVEL_INITIAL);
   t.eqI32("the server reads the ClientHello", server.receive(TLS_LEVEL_INITIAL, ch, zero, toI32(ch.length)), zero);

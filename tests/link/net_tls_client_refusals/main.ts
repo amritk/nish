@@ -142,7 +142,7 @@ const join = (parts: u8[][]): u8[] => {
 const goodExts = (): u8[] => join([share(TLS_GROUP_X25519, serverPublic()), versions()]);
 
 const started = (config: TlsClientConfig): TlsClient => {
-  const client = new TlsClient(config, counting(1, 32), counting(0x40, 32), counting(0x60, 32));
+  const client = new TlsClient(config, counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
   client.start();
   client.takeOutput(TLS_LEVEL_INITIAL);
   return client;
@@ -208,7 +208,7 @@ class Real {
   flight: u8[];
 
   constructor() {
-    this.client = new TlsClient(new TlsClientConfig("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32));
+    this.client = new TlsClient(new TlsClientConfig("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
     this.server = newServer(tcpConfig(["h2"]));
     this.client.start();
     const ch: u8[] = this.client.takeOutput(TLS_LEVEL_INITIAL);
@@ -344,7 +344,7 @@ const helloExtHex = (ch: u8[], type: i32): string => {
 
 /** The first ClientHello a client with `config` sends. */
 const firstHello = (config: TlsClientConfig): u8[] => {
-  const client = new TlsClient(config, counting(1, 32), counting(0x40, 32), counting(0x60, 32));
+  const client = new TlsClient(config, counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
   client.start();
   return client.takeOutput(TLS_LEVEL_INITIAL);
 };
@@ -550,7 +550,7 @@ export const main = (): i32 => {
   t.ok("at WAIT_AUTH: not over other content", !p256VerifySha256(leafPublic(), flipped, raw));
 
   // Each message of a real flight moves the client one state on.
-  const unstarted = new TlsClient(new TlsClientConfig("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32));
+  const unstarted = new TlsClient(new TlsClientConfig("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
   t.eqI32("a new client: START", unstarted.state, TLS_CLIENT_STATE_START);
   t.eqI32("a new client: nothing to send at the application level", toI32(unstarted.takeOutput(TLS_LEVEL_APPLICATION).length), ZERO);
   t.eqI32("a started client", unstarted.start(), ZERO);

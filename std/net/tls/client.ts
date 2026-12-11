@@ -5,7 +5,7 @@
  *
  *     import { TlsClient, TlsClientConfig } from "nish/net/tls/client";
  *
- *     const client = new TlsClient(new TlsClientConfig("example.com", ["h2"]), random, x25519Key, p256Key);
+ *     const client = new TlsClient(new TlsClientConfig("example.com", ["h2"]), random, x25519Key, p256Key, mlkemSeed);
  *     client.start();
  *     // send client.takeOutput(TLS_LEVEL_INITIAL); hand the server's bytes to
  *     // client.receive(level, bytes, 0, n); install secrets as they are known;
@@ -22,8 +22,8 @@
  * Finished at Handshake — and its secrets are readable as they become known.
  * `nish/net/tls/record-client` puts it on a byte stream.
  *
- * **Sans-IO.** The client random and both private keys, x25519's and P-256's,
- * are constructor arguments. Nothing here reads a socket, a clock or the
+ * **Sans-IO.** The client random, the x25519 and P-256 private keys and the
+ * ML-KEM-768 key seed are constructor arguments. Nothing here reads a socket, a clock or the
  * random device.
  *
  * **Authentication is the caller's.** Once the server's CertificateVerify is
@@ -39,9 +39,12 @@
  *
  * **What is offered.** TLS 1.3 only, with a 32-byte `legacy_session_id` for
  * middlebox compatibility (§D.4). The suites, groups and first key share are
- * the configuration's: by default the three suites this tree negotiates and
- * the group x25519; `secp256r1` may be configured too, for the first share or
- * for a HelloRetryRequest to pick. `signature_algorithms` lists ECDSA
+ * the configuration's: by default the three suites this tree negotiates, the
+ * groups X25519MLKEM768, x25519 and secp256r1 in that order, and a first share
+ * of X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation
+ * key then an x25519 key, 1216 bytes, whose shared secret is the ML-KEM
+ * secret then the x25519 one, 64 bytes. A HelloRetryRequest may pick either
+ * classical group instead. `signature_algorithms` lists ECDSA
  * P-256 and P-384 and RSA-PSS; `server_name` is sent unless the name is an
  * IP literal (RFC 6066 §3); ALPN is the configuration's. One
  * HelloRetryRequest is answered (§4.1.4); resumption, 0-RTT and client
@@ -53,9 +56,11 @@
  * and it answers the same alert to every call. Nothing the peer sends can
  * make it panic.
  *
- * **Secrets.** Both private keys are copied into `Secret` fields and the
- * caller's arrays zeroed; the one the server did not pick is wiped when it
- * picks, and both once the exchange is done. The ECDHE secret is a `Secret`
+ * **Secrets.** The private keys and the ML-KEM seed are copied into `Secret`
+ * fields and the caller's arrays zeroed; those of the groups the server did
+ * not pick are wiped when it picks, and all once the exchange is done. The
+ * ML-KEM decapsulation key lives only inside the exchange and is wiped there.
+ * The ECDHE secret (the 64-byte hybrid secret under X25519MLKEM768) is a `Secret`
  * wiped on every path; the handshake, traffic and exporter secrets are the
  * fields of two `TlsSecretPool`s. `fail` and `wipe` zero them all.
  *
@@ -69,6 +74,14 @@ import { timingSafeEqualAt } from "nish/crypto/ct"
 import { X25519_SIZE, x25519, x25519Base } from "nish/crypto/x25519"
 import { P256_SCALAR_SIZE, p256Ecdh, p256PublicKey } from "nish/crypto/p256"
 import {
+  MLKEM768_CT_SIZE,
+  MLKEM768_EK_SIZE,
+  MLKEM768_SEED_SIZE,
+  mlkem768Decaps,
+  mlkem768DecapsulationKey,
+  mlkem768EncapsulationKey,
+} from "nish/crypto/mlkem"
+import {
   TLS_ALERT_BAD_CERTIFICATE,
   TLS_ALERT_DECODE_ERROR,
   TLS_ALERT_DECRYPT_ERROR,
@@ -80,6 +93,7 @@ import {
   TLS_ALERT_UNSUPPORTED_EXTENSION,
   TLS_GROUP_SECP256R1,
   TLS_GROUP_X25519,
+  TLS_GROUP_X25519MLKEM768,
   TLS_HANDSHAKE_CERTIFICATE,
   TLS_HANDSHAKE_CERTIFICATE_VERIFY,
   TLS_HANDSHAKE_ENCRYPTED_EXTENSIONS,
@@ -91,6 +105,8 @@ import {
   TLS_RANDOM_SIZE,
   TLS_VERSION_13,
   TLS_X25519_SHARE_SIZE,
+  TLS_X25519MLKEM768_CLIENT_SHARE_SIZE,
+  TLS_X25519MLKEM768_SERVER_SHARE_SIZE,
   TlsServerFlightView,
   tlsCertificateVerifyContent,
   tlsClientOffersScheme,
@@ -185,14 +201,14 @@ export class TlsClientConfig {
   alpn: string[]
   /** The cipher suites offered, most preferred first: a non-empty subset of the three this tree negotiates. */
   suites: i32[]
-  /** The groups offered in `supported_groups`: a non-empty subset of x25519 and secp256r1. */
+  /** The groups offered in `supported_groups`, most preferred first: a non-empty subset of X25519MLKEM768, x25519 and secp256r1. */
   groups: i32[]
   /** The group of the one key share the first ClientHello carries; one of `groups`. */
   shareGroup: i32
 
   /**
-   * A configuration for `serverName` offering `alpn`, with every suite this tree negotiates and an x25519
-   * share. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration.
+   * A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups
+   * X25519MLKEM768, x25519 and secp256r1, and an X25519MLKEM768 share. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration.
    *
    * @param serverName The host to reach: at most 253 ASCII bytes, sent as `server_name` unless it is an
    *   IP literal, and the name the caller authenticates the certificate against.
@@ -203,8 +219,8 @@ export class TlsClientConfig {
     this.serverName = serverName
     this.alpn = alpn
     this.suites = [TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256]
-    this.groups = [TLS_GROUP_X25519]
-    this.shareGroup = TLS_GROUP_X25519
+    this.groups = [TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519, TLS_GROUP_SECP256R1]
+    this.shareGroup = TLS_GROUP_X25519MLKEM768
   }
 }
 
@@ -213,7 +229,35 @@ const tlsClientKnowsSuite = (suite: i32): boolean => tlsSuiteHashLength(suite) !
 
 /** Whether `group` is one the client can send a share for. */
 const tlsClientKnowsGroup = (group: i32): boolean =>
-  group === TLS_GROUP_X25519 || group === TLS_GROUP_SECP256R1
+  group === TLS_GROUP_X25519MLKEM768 || group === TLS_GROUP_X25519 || group === TLS_GROUP_SECP256R1
+
+/**
+ * Copies an exposed x25519 shared secret into the second half of the
+ * hybrid secret's bytes, for `exposeWith` to run on the hybrid secret.
+ */
+const tlsClientHeldCopyInSecondHalf = (held: u8[], from: u8[]): i32 => {
+  for (let k: i32 = 0; k < X25519_SIZE && k < toI32(from.length); k++) {
+    const i: i32 = k + X25519_SIZE
+    if (i < toI32(held.length)) {
+      held[i] = from[k]
+    }
+  }
+  return 0
+}
+
+/**
+ * Copies an exposed x25519 shared secret after the ML-KEM secret in the
+ * hybrid secret (draft-ietf-tls-ecdhe-mlkem §3), for `exposeWith` to run on
+ * the x25519 secret with the hybrid one as its argument.
+ */
+const tlsClientAppendX25519 = (from: u8[], to: Secret<u8[]>): i32 =>
+  exposeWith(to, from, tlsClientHeldCopyInSecondHalf)
+
+/**
+ * Copies an exposed ML-KEM shared secret over the first 32 bytes of the
+ * hybrid secret, for `exposeWith` to run on the ML-KEM secret.
+ */
+const tlsClientPrependMlkem = (from: u8[], to: Secret<u8[]>): i32 => exposeWith(to, from, tlsHeldCopyIn)
 
 /**
  * Whether `name` is an IP literal, which RFC 6066 §3 keeps out of
@@ -301,6 +345,8 @@ export class TlsClient {
   private readonly x25519Key: Secret<u8[]>
   /** The P-256 private key, held the same way. */
   private readonly p256Key: Secret<u8[]>
+  /** The ML-KEM-768 key seed d || z, held the same way; wiped once the server picks a group other than X25519MLKEM768. */
+  private readonly mlkemSeed: Secret<u8[]>
   /** The legacy_session_id sent, which the ServerHello must echo. */
   sessionId: u8[]
   private transcript: TlsTranscript
@@ -366,9 +412,9 @@ export class TlsClient {
 
   /**
    * A client for one connection under `config`, with the 32-byte client
-   * random and the 32-byte x25519 and P-256 private keys drawn for it; both
-   * keys are copied in and the caller's arrays zeroed. A random or key of
-   * another length, or a configuration it cannot offer, leaves the client
+   * random, the 32-byte x25519 and P-256 private keys and the 64-byte
+   * ML-KEM-768 seed drawn for it; the keys and the seed are copied in and the
+   * caller's arrays zeroed. A random, key or seed of another length, or a configuration it cannot offer, leaves the client
    * failed with `internal_error` before it writes anything.
    *
    * @param config What to offer; kept, not copied, so it must not change while the handshake runs.
@@ -378,10 +424,20 @@ export class TlsClient {
    *   `Secret`, and this array zeroed whatever its length.
    * @param p256Private 32 fresh random bytes for a P-256 key share, used only if the share or a
    *   HelloRetryRequest names secp256r1; copied and zeroed the same way.
+   * @param mlkemSeed 64 fresh random bytes, d || z (FIPS 203 §7.1), for the ML-KEM-768 half of an
+   *   X25519MLKEM768 share, used only if the share or a HelloRetryRequest names that group; copied and
+   *   zeroed the same way.
    */
-  constructor(config: TlsClientConfig, clientRandom: u8[], x25519Private: u8[], p256Private: u8[]) {
+  constructor(
+    config: TlsClientConfig,
+    clientRandom: u8[],
+    x25519Private: u8[],
+    p256Private: u8[],
+    mlkemSeed: u8[]
+  ) {
     const x25519Length: i32 = toI32(x25519Private.length)
     const p256Length: i32 = toI32(p256Private.length)
+    const seedLength: i32 = toI32(mlkemSeed.length)
     this.config = config
     this.clientRandom =
       toI32(clientRandom.length) === TLS_RANDOM_SIZE
@@ -390,9 +446,12 @@ export class TlsClient {
     this.x25519Key = secret(new Array<u8>(X25519_SIZE))
     this.p256Key = secret(new Array<u8>(P256_SCALAR_SIZE))
     exposeWith(this.x25519Key, x25519Private, tlsHeldCopyIn)
+    this.mlkemSeed = secret(new Array<u8>(MLKEM768_SEED_SIZE))
     exposeWith(this.p256Key, p256Private, tlsHeldCopyIn)
+    exposeWith(this.mlkemSeed, mlkemSeed, tlsHeldCopyIn)
     secureZero(x25519Private)
     secureZero(p256Private)
+    secureZero(mlkemSeed)
     // Public, and derived from the public random, so it gives nothing away;
     // its only job is to make the hello look like a resumption (§D.4).
     this.sessionId = tlsCopyWindow(this.clientRandom, TLS_CLIENT_FROM, TLS_CLIENT_SESSION_ID_SIZE)
@@ -414,6 +473,7 @@ export class TlsClient {
       toI32(this.clientRandom.length) !== TLS_RANDOM_SIZE ||
       x25519Length !== X25519_SIZE ||
       p256Length !== P256_SCALAR_SIZE ||
+      seedLength !== MLKEM768_SEED_SIZE ||
       !tlsClientConfigFits(config)
     ) {
       this.fail(TLS_ALERT_INTERNAL_ERROR)
@@ -453,8 +513,11 @@ export class TlsClient {
    * near that size).
    */
   private writeHello(): i32 {
-    const share: u8[] | null =
-      this.shareGroup === TLS_GROUP_X25519 ? x25519Base(this.x25519Key) : p256PublicKey(this.p256Key)
+    const share: u8[] | null = this.shareGroup === TLS_GROUP_X25519MLKEM768
+      ? this.hybridShare()
+      : this.shareGroup === TLS_GROUP_X25519
+        ? x25519Base(this.x25519Key)
+        : p256PublicKey(this.p256Key)
     if (share === null) {
       return -1
     }
@@ -504,6 +567,29 @@ export class TlsClient {
       return -1
     }
     return end
+  }
+
+  /**
+   * The client's X25519MLKEM768 share (draft-ietf-tls-ecdhe-mlkem §3): the
+   * ML-KEM-768 encapsulation key of the seed, then the x25519 public key,
+   * 1216 bytes; null when either key gives none.
+   */
+  private hybridShare(): u8[] | null {
+    const ek: u8[] | null = mlkem768EncapsulationKey(this.mlkemSeed)
+    const point: u8[] | null = x25519Base(this.x25519Key)
+    if (ek === null || point === null) {
+      return null
+    }
+    const share: u8[] = new Array<u8>(TLS_X25519MLKEM768_CLIENT_SHARE_SIZE)
+    for (let k: i32 = 0; k < TLS_X25519MLKEM768_CLIENT_SHARE_SIZE; k++) {
+      const j: i32 = k - MLKEM768_EK_SIZE
+      if (k < MLKEM768_EK_SIZE && k < toI32(ek.length)) {
+        share[k] = ek[k]
+      } else if (j >= 0 && j < toI32(point.length)) {
+        share[k] = point[j]
+      }
+    }
+    return share
   }
 
   /** Fails the handshake with `alert` and answers it, wiping every secret the client holds. */
@@ -563,7 +649,7 @@ export class TlsClient {
   }
 
   /**
-   * Wipes every secret the client holds, both private keys and both pools,
+   * Wipes every secret the client holds, the private keys, the ML-KEM seed and both pools,
    * and fails it: a wiped client has nothing left to go on with. `fail`
    * calls it, and the carriers when a connection ends; wiped without a
    * failure, it answers `internal_error` from then on.
@@ -571,6 +657,7 @@ export class TlsClient {
   wipe(): void {
     wipe(this.x25519Key)
     wipe(this.p256Key)
+    wipe(this.mlkemSeed)
     this.secrets256.wipe()
     this.secrets384.wipe()
     this.state = TLS_CLIENT_STATE_FAILED
@@ -887,7 +974,11 @@ export class TlsClient {
     if (view.shareGroup !== this.shareGroup) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
-    const shareSize: i32 = this.shareGroup === TLS_GROUP_X25519 ? TLS_X25519_SHARE_SIZE : TLS_P256_SHARE_SIZE
+    const shareSize: i32 = this.shareGroup === TLS_GROUP_X25519MLKEM768
+      ? TLS_X25519MLKEM768_SERVER_SHARE_SIZE
+      : this.shareGroup === TLS_GROUP_X25519
+        ? TLS_X25519_SHARE_SIZE
+        : TLS_P256_SHARE_SIZE
     if (view.shareLength !== shareSize) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
@@ -950,8 +1041,8 @@ export class TlsClient {
    * name a group the client offered and did not send a share for, or carry
    * a cookie, and changes the hello. The transcript restarts from
    * `message_hash` (§4.4.1), and the second ClientHello carries a share of
-   * the new group and echoes the cookie. The key of the group not picked is
-   * wiped now.
+   * the new group and echoes the cookie. The keys of the groups not picked
+   * are wiped now.
    */
   private handleRetry(length: i32): i32 {
     const view: TlsServerFlightView = this.view
@@ -989,32 +1080,44 @@ export class TlsClient {
     return 0
   }
 
-  /** Zeroes both private keys, once the exchange is done or cannot be. */
+  /** Zeroes the private keys and the ML-KEM seed, once the exchange is done or cannot be. */
   private wipeKeys(): void {
     exposeWith(this.x25519Key, TLS_CLIENT_FROM, tlsZeroHeld)
     exposeWith(this.p256Key, TLS_CLIENT_FROM, tlsZeroHeld)
+    exposeWith(this.mlkemSeed, TLS_CLIENT_FROM, tlsZeroHeld)
   }
 
-  /** Zeroes the private key of the group the client's share is not of. */
+  /**
+   * Zeroes the keys the client's share does not use: the ML-KEM seed unless
+   * the share is X25519MLKEM768, the x25519 key when it is secp256r1, and
+   * the P-256 key otherwise.
+   */
   private wipeUnpicked(): void {
-    if (this.shareGroup === TLS_GROUP_X25519) {
-      exposeWith(this.p256Key, TLS_CLIENT_FROM, tlsZeroHeld)
-    } else {
+    if (this.shareGroup !== TLS_GROUP_X25519MLKEM768) {
+      exposeWith(this.mlkemSeed, TLS_CLIENT_FROM, tlsZeroHeld)
+    }
+    if (this.shareGroup === TLS_GROUP_SECP256R1) {
       exposeWith(this.x25519Key, TLS_CLIENT_FROM, tlsZeroHeld)
+    } else {
+      exposeWith(this.p256Key, TLS_CLIENT_FROM, tlsZeroHeld)
     }
   }
 
   /**
    * The ECDHE exchange with the server's share, `input[view.shareAt ..)`, and
-   * the handshake secret from it. Both private keys are wiped on every path,
-   * and the shared and early secrets before it returns. An all-zero x25519
-   * secret is `illegal_parameter` (RFC 7748 §6.1, RFC 8446 §7.4.2), and so is
-   * a secp256r1 share that is not an uncompressed point on the curve
-   * (§4.2.8.2); its shared secret is the product's x, which may be zero.
+   * the handshake secret from it. The private keys and the ML-KEM seed are
+   * wiped on every path, and the shared and early secrets before it returns.
+   * An all-zero x25519 secret is `illegal_parameter` (RFC 7748 §6.1, RFC 8446
+   * §7.4.2), and so is a secp256r1 share that is not an uncompressed point on
+   * the curve (§4.2.8.2); its shared secret is the product's x, which may be
+   * zero.
    */
   private exchangeKeys(): i32 {
     const view: TlsServerFlightView = this.view
     const peer: u8[] = tlsCopyWindow(view.data, view.shareAt, view.shareLength)
+    if (this.shareGroup === TLS_GROUP_X25519MLKEM768) {
+      return this.exchangeHybrid(peer)
+    }
     const isX25519: boolean = this.shareGroup === TLS_GROUP_X25519
     const shared: Secret<u8[]> | null = isX25519 ? x25519(this.x25519Key, peer) : p256Ecdh(this.p256Key, peer)
     this.wipeKeys()
@@ -1025,6 +1128,53 @@ export class TlsClient {
       wipe(shared)
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
+    const h: i32 = this.hashLength
+    const early: Secret<u8[]> = tlsEarlySecret(h)
+    const derived: boolean = tlsHandshakeSecretHeld(h, early, shared, this.secrets().handshake)
+    wipe(early)
+    wipe(shared)
+    return derived ? 0 : TLS_ALERT_INTERNAL_ERROR
+  }
+
+  /**
+   * The X25519MLKEM768 exchange (draft-ietf-tls-ecdhe-mlkem §3) with the
+   * server's 1120-byte share, ML-KEM-768 ciphertext first and x25519 key
+   * after: the shared secret is the ML-KEM secret then the x25519 one, 64
+   * bytes, fed to the schedule as the ECDHE secret. The decapsulation key is
+   * made from the seed here and wiped with the seed and both private keys on
+   * every path. An all-zero x25519 secret is `illegal_parameter`, as it is
+   * alone; a ciphertext ML-KEM cannot read gives the implicit-rejection
+   * secret (FIPS 203 §6.3), so the handshake fails at the server's Finished.
+   */
+  private exchangeHybrid(peer: u8[]): i32 {
+    const ct: u8[] = tlsCopyWindow(peer, TLS_CLIENT_FROM, MLKEM768_CT_SIZE)
+    const point: u8[] = tlsCopyWindow(peer, MLKEM768_CT_SIZE, X25519_SIZE)
+    const dk: Secret<u8[]> | null = mlkem768DecapsulationKey(this.mlkemSeed)
+    const classical: Secret<u8[]> | null = x25519(this.x25519Key, point)
+    this.wipeKeys()
+    if (dk === null || classical === null) {
+      if (dk !== null) {
+        wipe(dk)
+      }
+      if (classical !== null) {
+        wipe(classical)
+      }
+      return TLS_ALERT_ILLEGAL_PARAMETER
+    }
+    const quantum: Secret<u8[]> | null = mlkem768Decaps(dk, ct)
+    wipe(dk)
+    if (quantum === null || expose(classical, tlsIsZeroSecret)) {
+      if (quantum !== null) {
+        wipe(quantum)
+      }
+      wipe(classical)
+      return TLS_ALERT_ILLEGAL_PARAMETER
+    }
+    const shared: Secret<u8[]> = secret(new Array<u8>(2 * X25519_SIZE))
+    exposeWith(quantum, shared, tlsClientPrependMlkem)
+    exposeWith(classical, shared, tlsClientAppendX25519)
+    wipe(quantum)
+    wipe(classical)
     const h: i32 = this.hashLength
     const early: Secret<u8[]> = tlsEarlySecret(h)
     const derived: boolean = tlsHandshakeSecretHeld(h, early, shared, this.secrets().handshake)
