@@ -18,7 +18,7 @@
 //   --held         after the --bench line, print a JSON line of the scenes,
 //                  the stirs by kind, the dispatches, and the storages and
 //                  computes the last frame declared
-//   --grid         after the run, print the last frame as a 16 by 9 grid
+//   --grid         after the run, print the last frame as a 64 by 36 grid
 //                  of each cell's mean `r,g,b`, a row a line (offscreen only)
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/fluid.ts --link build/fluid
@@ -54,8 +54,8 @@ import {
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
-const COLUMNS: i32 = 16
-const ROWS: i32 = 9
+const COLUMNS: i32 = 64
+const ROWS: i32 = 36
 /** `pixels`, an RGBA frame `width` by `height`, as COLUMNS by ROWS cells of each one's mean `r,g,b`. */
 const gridOf = (pixels: u8[], width: f64, height: f64): string => {
   const lines: string[] = []
