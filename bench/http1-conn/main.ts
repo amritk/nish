@@ -43,6 +43,20 @@
 //                                                each holds a lent input and
 //                                                head buffer and a borrowed
 //                                                output buffer at the peak
+//   main server <requests> <connections> <batches>
+//                                                the shipped `Http1Server`
+//                                                itself, over that many
+//                                                loopback TCP connections it
+//                                                accepted: each request is
+//                                                the client's write, then
+//                                                `readable`, `next`, `flush`
+//                                                and `rearm` on its slot, then
+//                                                the client's read of the
+//                                                response, so it costs four
+//                                                system calls; every
+//                                                connection takes two
+//                                                descriptors, so `ulimit -n`
+//                                                caps <connections>
 //
 // With `[evict]` MiB (default 0), the idle and direct shapes write one byte
 // of every cache line of an eviction ring that big between requests, a slice
@@ -62,15 +76,19 @@
 
 import { copyBytes } from "nish/bytes"
 import { netRead, netWrite2, unixSocketPair } from "nish:net"
+import { netAddress, netLocalPort, netWrite, tcpConnect, tcpListen } from "nish:net"
 import { monotonicNanos } from "nish:process"
 import {
+  H1_AGAIN,
   H1_BODY,
   H1_END,
   H1_NEED_MORE,
+  H1_DONE,
   H1_REQUEST,
   Http1Config,
   Http1Connection,
   Http1OutputPool,
+  Http1Server,
   HttpDate,
 } from "nish/net/http1-server"
 import { Http1Parser } from "nish/net/http1-codec"
@@ -753,6 +771,117 @@ const stages = (requests: i32, count: i32, batches: i32, calibrate: boolean): i3
   return 0
 }
 
+/**
+ * The server shape's state: `count` loopback clients of one `Http1Server`,
+ * client `i` accepted into slot `i`.
+ */
+class ServerBench {
+  server: Http1Server
+  clients: i32[] = []
+  req: u8[]
+  body: u8[]
+  names: u8[][]
+  values: u8[][]
+  got: u8[]
+  sum: i64 = 0
+
+  constructor(count: i32) {
+    const listener: i32 = tcpListen("127.0.0.1", 0, 4096)
+    if (listener < 0) {
+      panic(`bench: tcpListen ${listener}`)
+    }
+    const addr: u8[] = new Array<u8>(18)
+    if (netAddress(addr, "127.0.0.1", netLocalPort(listener)) < 0) {
+      panic("bench: netAddress")
+    }
+    this.server = new Http1Server(new Http1Config(), listener, count)
+    this.req = request()
+    this.body = ascii('{"id":42,"name":"widget","price":1999,"tags":["a","b"],"ok":true}')
+    this.names = [ascii("content-type")]
+    this.values = [ascii("application/json")]
+    this.got = new Array<u8>(4096)
+    for (let i: i32 = 0; i < count; i += 1) {
+      const fd: i32 = tcpConnect(addr)
+      if (fd < 0) {
+        panic(`bench: tcpConnect ${fd} at ${i}`)
+      }
+      this.clients.push(fd)
+      // A loopback handshake is done or nearly so when `tcpConnect` returns.
+      let slot: i32 = this.server.accept()
+      for (let tries: i32 = 0; slot === H1_AGAIN && tries < 1000000; tries += 1) {
+        slot = this.server.accept()
+      }
+      if (slot !== i) {
+        panic(`bench: accept ${slot} at ${i}`)
+      }
+    }
+  }
+
+  /** One GET on slot `at`: written by its client, served as a program's loop serves it, and read back. */
+  serve(at: i32): void {
+    const server: Http1Server = this.server
+    const client: i32 = this.clients[at]
+    const len: i32 = toI32(this.req.length)
+    if (netWrite(client, this.req, 0, len) !== len) {
+      panic("bench: the client's write was short")
+    }
+    server.readable(at)
+    const conn: Http1Connection = server.connection(at)
+    let event: i32 = server.next(at)
+    while (event !== H1_NEED_MORE) {
+      if (event === H1_END) {
+        const n: i32 = toI32(this.body.length)
+        if (conn.respond(200, this.names, this.values, n) !== 0 || conn.write(this.body, 0, n) !== n) {
+          panic("bench: the response was refused")
+        }
+        conn.end()
+      } else if (event !== H1_REQUEST) {
+        panic(`bench: unexpected event ${event}`)
+      }
+      event = server.next(at)
+    }
+    const wants: i32 = server.flush(at)
+    if ((wants & H1_DONE) !== 0) {
+      panic("bench: the connection closed")
+    }
+    server.rearm(at, wants)
+    const n: i32 = netRead(client, this.got, 0, toI32(this.got.length))
+    if (n < 10) {
+      panic(`bench: the client read ${n}`)
+    }
+    this.sum = this.sum + toI64(n) + toI64(this.got[9])
+  }
+}
+
+/** The server shape: `requests` GETs a batch, round-robin over `count` loopback connections. */
+const serverShape = (requests: i32, count: i32, batches: i32): i32 => {
+  const b: ServerBench = new ServerBench(count)
+  // One untimed pass, as for the other shapes: every slot has served a
+  // request and rests.
+  for (let i: i32 = 0; i < count; i += 1) {
+    b.serve(i)
+  }
+  b.sum = 0
+  let best: i64 = 0
+  let at: i32 = 0
+  for (let batch: i32 = 0; batch < batches; batch += 1) {
+    const started: i64 = monotonicNanos()
+    for (let k: i32 = 0; k < requests; k += 1) {
+      b.serve(at)
+      at += 1
+      if (at === count) {
+        at = 0
+      }
+    }
+    const ns: i64 = monotonicNanos() - started
+    if (batch === 0 || ns < best) {
+      best = ns
+    }
+  }
+  console.log(`server ${best} ${requests} ${b.sum}`)
+  return 0
+}
+
 export const main = (): i32 => {
   const shape: string = process.argv.length > 1 ? process.argv[1] : "hot"
   const requests: i32 = process.argv.length > 2 ? parseInt(process.argv[2]) : 1000000
@@ -776,6 +905,9 @@ export const main = (): i32 => {
     shape === "rss-serving"
   ) {
     return idle(shape, requests, count, batches, evictMib)
+  }
+  if (shape === "server") {
+    return serverShape(requests, count, batches)
   }
   if (shape === "hot") {
     count = 1

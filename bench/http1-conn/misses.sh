@@ -5,7 +5,7 @@
 # `cg_annotate --diff` of the two, so the difference is N requests' worth and
 # setup cancels.
 #
-#   bash bench/http1-conn/misses.sh [connections] [requests] [dram-requests] [evict-MiB]
+#   bash bench/http1-conn/misses.sh [connections] [requests] [dram-requests] [evict-MiB] [server-requests]
 #
 # Needs valgrind, and `build/bench/http1-conn/old-package/`, which
 # `node bench/http1-conn/run.mjs` leaves holding the base's std/ and a copy of
@@ -21,6 +21,14 @@ connections="${1:-10000}"
 requests="${2:-100000}"
 dram_requests="${3:-20000}"
 evict="${4:-1024}"
+server_requests="${5:-20000}"
+# The server shape holds two descriptors a connection (the client's and the
+# server's), so `ulimit -n` caps its connections as run.mjs does.
+fd_limit="$(ulimit -n)"
+server_connections="$connections"
+if [ "$fd_limit" != unlimited ] && [ $(((fd_limit - 100) / 2)) -lt "$server_connections" ]; then
+  server_connections=$(((fd_limit - 100) / 2))
+fi
 out="$root/build/bench/http1-conn/misses"
 old_nish="$root/build/bench/http1-conn/old-package/bin/nish"
 . "$root/scripts/nish-compiler.sh"
@@ -80,6 +88,18 @@ for build in old new; do
       --annotate --no-show-percs --context 0 "$dir/$shape-0.cg" "$dir/$shape-$n.cg") > "$out/$build-$shape-lines.txt"
     echo "$build $shape: $n requests, $out/$build-$shape.txt"
   done
+  # The server shape: the shipped Http1Server over loopback TCP, whose
+  # untimed first pass over every connection runs in both counts and cancels.
+  for count in 0 "$server_requests"; do
+    logged "$dir/server-$count.log" valgrind --tool=cachegrind --cache-sim=yes \
+      --cachegrind-out-file="$dir/server-$count.cg" \
+      "$dir/conn" server "$count" "$server_connections" 1
+  done
+  (cd "$dir" && cg_annotate --diff --show=Dr,D1mr,DLmr,Dw,D1mw,DLmw --sort=D1mr \
+    --no-annotate --no-show-percs "server-0.cg" "server-$server_requests.cg") > "$out/$build-server.txt"
+  (cd "$src" && cg_annotate --diff --show=Dr,D1mr,DLmr,Dw,D1mw,DLmw --sort=D1mr \
+    --annotate --no-show-percs --context 0 "$dir/server-0.cg" "$dir/server-$server_requests.cg") > "$out/$build-server-lines.txt"
+  echo "$build server: $server_requests requests over $server_connections connections, $out/$build-server.txt"
   # The stages shape without its calibration (stages-loop): 1 batch of N
   # requests after the warm pass over every connection, less 0 requests, so
   # `other` holds no clock or `sendmsg` loop, only the timed loop's own work.
