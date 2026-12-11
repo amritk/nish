@@ -377,11 +377,7 @@ const mlkemDecode = (input: u8[], io: i32, d: u32, f: u32[], fo: i32): void => {
 const mlkemCopy = (dst: u8[], dOff: i32, src: u8[], so: i32, len: i32): void => {
   let d: i32 = dOff
   let s: i32 = so
-  for (
-    let i: i32 = 0;
-    i < len && d >= 0 && d < toI32(dst.length) && s >= 0 && s < toI32(src.length);
-    i++
-  ) {
+  for (let i: i32 = 0; i < len && d >= 0 && d < toI32(dst.length) && s >= 0 && s < toI32(src.length); i++) {
     dst[d] = src[s]
     d++
     s++
@@ -696,7 +692,11 @@ const mlkemSelectKey = (out: u8[], kr: u8[], kbar: u8[], ct: u8[], again: u8[]):
     acc = acc | toU32(ct[i] ^ again[i])
   }
   const same: u32 = ctEq(acc, 0)
-  for (let i: i32 = 0; i < 32 && i < toI32(out.length) && i < toI32(kr.length) && i < toI32(kbar.length); i++) {
+  for (
+    let i: i32 = 0;
+    i < 32 && i < toI32(out.length) && i < toI32(kr.length) && i < toI32(kbar.length);
+    i++
+  ) {
     out[i] = toU8(ctSelect(same, toU32(kr[i]), toU32(kbar[i])))
   }
 }

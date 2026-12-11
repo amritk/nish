@@ -11,7 +11,7 @@ import {
   mlkem768DecapsulationKey,
   mlkem768EncapsCiphertext,
   mlkem768EncapsSharedSecret,
-  mlkem768EncapsulationKey
+  mlkem768EncapsulationKey,
 } from "nish/crypto/mlkem"
 import { timingSafeEqual } from "nish/crypto/ct"
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
