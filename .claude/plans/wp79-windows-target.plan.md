@@ -8,7 +8,7 @@ stages:
   - id: wp78-s1-linux-cross
     title: WP78 S1 — nish --link --target for the other Linux architecture, with a sysroot
     goal: On a Linux host, nish --link --target aarch64-unknown-linux-gnu (or x86_64 from aarch64) with a glibc sysroot compiles the runtime and SQLite for that triple, links with lld, and the binary runs under qemu-user with the same output as a native build; a cross link without a sysroot or lld is a usage error naming what is missing.
-    verification: node tests/run.js cross_link && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && node scripts/gen-diagnostic-codes.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js cross_link && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && node scripts/gen-diagnostic-codes.mjs --check && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node tests/run.js gfx-demos && NISH=build/nish bash docs/cookbook/regen.sh --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2090
     todos:
       - id: s1-build-sh
@@ -50,7 +50,7 @@ stages:
   - id: s2-core
     title: WP79 S2 — the triple, a cross link through WP78's sysroot path, and the core runtime
     goal: nish --link --target x86_64-w64-windows-gnu on Linux produces a .exe whose arena, strings, console output, process.exit, clock and entropy work, and every positive tests/cases program that uses only those runs under Wine with the same stdout as on Linux.
-    verification: node tests/run.js windows && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && node tests/run.js c-symbols && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js windows && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && node tests/run.js c-symbols && node tests/run.js budget && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node tests/run.js gfx-demos && NISH=build/nish bash docs/cookbook/regen.sh --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2095
     todos:
       - id: s2-triple
@@ -74,7 +74,7 @@ stages:
   - id: s3-os
     title: WP79 S3 — files, environment, terminal and processes on Windows
     goal: The file, directory, environment, terminal and spawn builtins work on the Windows triple with the semantics S1 wrote down, including spawnPiped with argv quoted for CreateProcessW, and their tests/link programs pass under Wine and on the windows-latest job.
-    verification: node tests/run.js windows && node tests/run.js c-symbols && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js windows && node tests/run.js wasi && node tests/run.js performance && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js ci-scope && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node tests/run.js gfx-demos && NISH=build/nish bash docs/cookbook/regen.sh --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2096
     todos:
       - id: s3-files
@@ -95,7 +95,7 @@ stages:
   - id: s4-net
     title: WP79 S4 — sockets, the async executor and fetch with Windows' root store
     goal: nish:net and the async executor run on Winsock, so fetchSync and fetch reach an https server from a Windows binary that trusts the roots in Windows' certificate store, proven against a local server under Wine and on the windows-latest job.
-    verification: node tests/run.js windows && node tests/run.js net_http_fetch && node tests/run.js c-symbols && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js windows && node tests/run.js net_http_fetch && node tests/run.js wasi && node tests/run.js performance && node tests/run.js c-symbols && node tests/run.js budget && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node tests/run.js gfx-demos && NISH=build/nish bash docs/cookbook/regen.sh --check && node bench/run.mjs --instructions --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2097
     todos:
       - id: s4-sockets
@@ -179,7 +179,7 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 
 ## WP79 S2 — the triple, a cross link through WP78's sysroot path, and the core runtime
 
-**Owns:** src/target.ts, src/visibility.ts, src/context.ts, src/compilation.ts, src/compile.ts, src/builtins.ts, src/capabilities.ts, src/failure.ts, src/c-symbols.ts, src/codes.ts, src/run-cache.ts, src/build-cache.ts, src/cli-style.ts, scripts/build.sh, runtime/**, tests/**, .github/workflows/ci.yml, .github/actions/apt-install/**, docs/LANGUAGE.md, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/security/runtime.md, docs/security/cli.md, docs/security/README.md, docs/guide/getting-started/installation.md, docs/guide/using-nish/cross-compiling.md, docs/guide/using-nish/cli.md, docs/INSTALL.md, docs/FAQ.md, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+**Owns:** src/target.ts, src/visibility.ts, src/context.ts, src/compilation.ts, src/compile.ts, src/builtins.ts, src/capabilities.ts, src/failure.ts, src/c-symbols.ts, src/codes.ts, src/run-cache.ts, src/build-cache.ts, src/cli-style.ts, scripts/build.sh, runtime/**, tests/**, .github/workflows/ci.yml, .github/actions/apt-install/**, docs/LANGUAGE.md, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/security/runtime.md, docs/security/term.md, docs/security/cli.md, docs/security/README.md, docs/guide/getting-started/installation.md, docs/guide/using-nish/cross-compiling.md, docs/guide/using-nish/cli.md, docs/INSTALL.md, docs/FAQ.md, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
 
 **Depends on:** WP78 S1 (consumes its `--target`/`--sysroot` path through `scripts/build.sh`) and WP79 S1 (builds to the note). **Sensitive:** `.github/workflows/ci.yml` (mingw-w64 and wine64 on the test shards), so it ends awaiting a human merge.
 
@@ -199,7 +199,7 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 - `runtime-os.c`'s file and directory builtins on the wide API (`CreateFileW`, `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` for `renameSync`, `CreateDirectoryW`), with the mode mapping S1 chose. `createFileExclusiveSync` uses `CREATE_NEW`.
 - `spawnSync`, `spawnPiped` and `spawnPipedWithin` on `CreateProcessW` with anonymous pipes, with argv quoted by the MSVCRT rules. The quoting needs a test with spaces, embedded quotes and trailing backslashes, because a mistake there is argument injection.
 - `runtime-term.c`: `isTerminal` through `GetConsoleMode`, raw mode through `SetConsoleMode`. `getenv` through `GetEnvironmentVariableW`.
-- CI: a scoped `windows-latest` job runs the `.exe` files the `windows` section built (uploaded as an artifact from the Linux shard, or built in-job under WSL if that proves simpler) and checks each by exit status.
+- CI: a scoped `windows-latest` job runs the `.exe` files the `windows` section built (uploaded as an artifact from the Linux shard; never built on Windows, since the compiler stays on Linux) and checks each by exit status. The job runs every `.exe` the section builds, whatever stage added it, so S4's network programs run natively with no change to `ci.yml`.
 
 ## WP79 S4 — sockets, the async executor and fetch with Windows' root store
 
@@ -232,3 +232,5 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 ## Verification
 
 Per stage, its `verification:` line, plus CLAUDE.md's definition of done: `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, `node scripts/gen-reference.mjs --check`, `node scripts/security-scope.mjs`, `node tests/run.js c-symbols` for every `runtime/*.c` change, `node tests/run.js wasi` and `node tests/run.js performance` for the `src/` change in S2, the goldens regenerated with `node tests/self/goldens.js --update`, a `ci-scope` per-command test for each new lane, and every CI test shard green on the PR head.
+
+The `windows` and `cross_link` sections skip in a container without their tools. A worker installs them first (`apt-get install -y mingw-w64 wine64 qemu-user` and, for WP78 S1, an arm64 glibc sysroot) and reads the section's skip line: a run that skipped its cases proves nothing (`AGENTS.md` → "Trusting a test run").
