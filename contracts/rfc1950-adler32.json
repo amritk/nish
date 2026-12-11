@@ -1,0 +1,567 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc1950-adler32",
+  "source": {
+    "title": "nish/compress/checksum — Adler-32",
+    "main": "rfc1950-adler32",
+    "sha256": "9221d961eea26f1df6826b7ec0a25409a6e0c7c3e49d295f2a9bbc4559a9b7ec"
+  },
+  "sources": [
+    {
+      "id": "rfc1950-adler32",
+      "path": "../specs/rfc1950-adler32.xml"
+    },
+    {
+      "id": "rfc1950",
+      "rfc": 1950,
+      "path": "../rfcs/rfc1950.txt",
+      "file": "rfcs/rfc1950.txt",
+      "sha256": "8f0475a5c984657bf26277f73df9456c9b97f175084f0c1748f1eb1f0b9b10b9"
+    }
+  ],
+  "target": {
+    "module": "nish/compress/checksum"
+  },
+  "requirements": [
+    {
+      "id": "R-ADLER",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "Adler-32 is composed of two sums accumulated per byte: s1 is the sum of all bytes, s2 is the sum of all s1 values. Both sums are done modulo 65521. s1 is initialized to 1, s2 to zero. The Adler-32 checksum is stored as s2*65536 + s1 in most- significant-byte first (network) order."
+    },
+    {
+      "id": "R-VALUE",
+      "section": "3",
+      "level": "MUST",
+      "quote": "adler32 MUST return the value s2*65536 + s1 as a non-negative integer, not its bytes in network order."
+    },
+    {
+      "id": "R-BLOCK",
+      "source": "rfc1950",
+      "section": "8",
+      "level": "DEFINITION",
+      "quote": "The modulo on unsigned long accumulators can be delayed for 5552 bytes, so the modulo operation time is negligible."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "adler32",
+      "params": [
+        {
+          "name": "buf",
+          "type": "bytes",
+          "form": "window"
+        }
+      ],
+      "returns": "i64"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "EMPTY",
+      "title": "the empty input leaves s1 at 1 and s2 at 0",
+      "covers": ["R-ADLER", "R-VALUE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"\"))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ONE",
+      "title": "one byte",
+      "covers": ["R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"a\"))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "ascii": "a"
+        }
+      ],
+      "expect": {
+        "int": 6422626
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHECK",
+      "title": "the nine digits of the common check string",
+      "covers": ["R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"123456789\"))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "ascii": "123456789"
+        }
+      ],
+      "expect": {
+        "int": 152961502
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "WIKIPEDIA",
+      "title": "the worked example, 0x11e60398",
+      "covers": ["R-ADLER", "R-VALUE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"Wikipedia\"))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "ascii": "Wikipedia"
+        }
+      ],
+      "expect": {
+        "int": 300286872
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FF-5551",
+      "title": "one byte short of a block of 0xff",
+      "covers": ["R-BLOCK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"\\xff\" * 5551))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "hex": "ff",
+          "repeat": 5551
+        }
+      ],
+      "expect": {
+        "int": 1443076749
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FF-5552",
+      "title": "exactly one block of 0xff, the most an unreduced sum holds",
+      "covers": ["R-BLOCK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"\\xff\" * 5552))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "hex": "ff",
+          "repeat": 5552
+        }
+      ],
+      "expect": {
+        "int": 4052720524
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FF-5553",
+      "title": "one byte past a block of 0xff",
+      "covers": ["R-BLOCK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"\\xff\" * 5553))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "hex": "ff",
+          "repeat": 5553
+        }
+      ],
+      "expect": {
+        "int": 2385091723
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FF-11104",
+      "title": "two whole blocks of 0xff",
+      "covers": ["R-BLOCK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"\\xff\" * 11104))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "hex": "ff",
+          "repeat": 11104
+        }
+      ],
+      "expect": {
+        "int": 4285478694
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A-5552",
+      "title": "one block of \"a\"",
+      "covers": ["R-BLOCK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.adler32(b\"a\" * 5552))'"
+      },
+      "section": "6",
+      "call": "adler32",
+      "args": [
+        {
+          "hex": "61",
+          "repeat": 5552
+        }
+      ],
+      "expect": {
+        "int": 1194539049
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-RANGE",
+      "title": "both sums are below 65521, so the value is too",
+      "covers": ["R-ADLER", "R-VALUE"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": ">=",
+            "args": [
+              {
+                "call": "adler32",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              }
+            ]
+          },
+          {
+            "op": "<",
+            "args": [
+              {
+                "op": "%",
+                "args": [
+                  {
+                    "call": "adler32",
+                    "args": [
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 65536
+                  }
+                ]
+              },
+              {
+                "int": 65521
+              }
+            ]
+          },
+          {
+            "op": "<",
+            "args": [
+              {
+                "call": "adler32",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              },
+              {
+                "int": 4293984256
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ZEROES",
+      "title": "a run of zero bytes leaves s1 at 1, and each zero byte adds 1 to s2",
+      "covers": ["R-ADLER", "R-VALUE"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 4096
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "%",
+                "args": [
+                  {
+                    "call": "adler32",
+                    "args": [
+                      {
+                        "op": "zeros",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 65536
+                  }
+                ]
+              },
+              {
+                "int": 1
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "-",
+                "args": [
+                  {
+                    "call": "adler32",
+                    "args": [
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "op": "zeros",
+                            "args": [
+                              {
+                                "var": "n"
+                              }
+                            ]
+                          },
+                          {
+                            "op": "zeros",
+                            "args": [
+                              {
+                                "int": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "call": "adler32",
+                    "args": [
+                      {
+                        "op": "zeros",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "int": 65536
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 64
+    },
+    {
+      "kind": "property",
+      "id": "P-APPEND-ZERO",
+      "title": "a zero byte appended keeps s1 and adds it to s2, either side of the 5552-byte block",
+      "covers": ["R-ADLER", "R-BLOCK"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 128
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "m",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 255
+                    },
+                    {
+                      "int": 5480
+                    }
+                  ]
+                },
+                {
+                  "var": "b"
+                }
+              ]
+            }
+          },
+          {
+            "name": "a",
+            "value": {
+              "call": "adler32",
+              "args": [
+                {
+                  "var": "m"
+                }
+              ]
+            }
+          },
+          {
+            "name": "s1",
+            "value": {
+              "op": "%",
+              "args": [
+                {
+                  "var": "a"
+                },
+                {
+                  "int": 65536
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "call": "adler32",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "m"
+                    },
+                    {
+                      "op": "zeros",
+                      "args": [
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "+",
+              "args": [
+                {
+                  "op": "%",
+                  "args": [
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "op": "-",
+                          "args": [
+                            {
+                              "var": "a"
+                            },
+                            {
+                              "var": "s1"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "*",
+                          "args": [
+                            {
+                              "var": "s1"
+                            },
+                            {
+                              "int": 65536
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "int": 4293984256
+                    }
+                  ]
+                },
+                {
+                  "var": "s1"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "Crc32",
+      "reason": "a class that holds a running CRC-32 across calls, RFC 1952's checksum, not RFC 1950's"
+    },
+    {
+      "name": "crc32",
+      "reason": "the CRC-32 of RFC 1952, which its own contract tests"
+    },
+    {
+      "name": "adler32Update",
+      "reason": "a running Adler-32 continued over another window, which panics on a bad window"
+    },
+    {
+      "name": "adler32Range",
+      "reason": "an internal form of adler32 that takes an end offset in place of a length"
+    }
+  ]
+}
