@@ -49,6 +49,22 @@ const nativeChecks = (helpers, kit) => {
   }
 }
 
+/**
+ * tests/gfx/present-sides.ts, which needs no GPU: a side past GFX_LENT_SIDE
+ * is refused before the sides are multiplied. Without that refusal the
+ * product can overflow, so the link itself fails on the panic site.
+ */
+const sideChecks = (helpers, kit) => {
+  const { check, shown } = helpers
+  const { exe, result } = kit.link(path.join("tests", "gfx", "present-sides.ts"))
+  const run = exe === null ? result : kit.run(exe)
+  check(
+    "gfx: nish/gfx/framebuffer refuses a side past 16384 (46341 by 46341, 16385 by 1, 1 by 16385) before it multiplies the sides",
+    run.status === 0 && run.stdout.split("\n").includes("sides refused true true true"),
+    shown(run)
+  )
+}
+
 /** The `0xRRGGBB` colour tests/gfx/present-web.ts paints at column `x` and row `y`, as RGBA bytes. */
 const named = (x, y) => [x & 255, y & 255, (((x >> 8) & 15) << 4) | ((y >> 8) & 15), 255]
 
@@ -173,6 +189,7 @@ const pageChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   const kit = demoKit(helpers, "present.js")
+  sideChecks(helpers, kit)
   nativeChecks(helpers, kit)
   kit.done()
   pageChecks(helpers)
