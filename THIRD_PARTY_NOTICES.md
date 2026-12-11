@@ -656,6 +656,9 @@ legends and authors' addresses intact. vector's `spec check` reads them, and
 every contract in `contracts/` records the SHA-256 of the RFC it was checked
 against, so a modified copy is caught.
 
+`rfcs/rfc3986.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc3986.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -675,6 +678,7 @@ against, so a modified copy is caught.
 | 8439 | ChaCha20 and Poly1305 for IETF Protocols | IRTF | © 2018 IETF Trust and the persons identified as the document authors |
 | 8446 | The Transport Layer Security (TLS) Protocol Version 1.3 | IETF | © 2018 IETF Trust and the persons identified as the document authors |
 | 9636 | The Time Zone Information Format (TZif) | IETF | © 2024 IETF Trust and the persons identified as the document authors |
+| 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
