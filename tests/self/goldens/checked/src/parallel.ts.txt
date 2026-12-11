@@ -387,10 +387,16 @@ function sharedWriteMessage(program: CheckedProgram, table: TypeTable, sig: Func
   callee +24:94 withSerial -> @withSerial
   callee +27:77 intrinsicName -> @intrinsicName
   callee +29:5 withSerial -> @withSerial
+function elementContained(f: FunctionFacts): boolean -> @elementContained
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer f: size=512 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function recyclesPerElement(f: FunctionFacts): boolean -> @recyclesPerElement [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=480 writesThrough=false captured=false
+  calls: elementContained
+  pointer f: size=512 writesThrough=false captured=false passedTo=elementContained#0
   stackSites=0 stackLocals=0
+  callee +0:3 elementContained -> @elementContained
 function arenaMessage(sig: FunctionSig, fn: FunctionSig, facts: FactsTable): string -> @arenaMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get intrinsicName nish_str_concat
@@ -404,7 +410,7 @@ function arenaMessage(sig: FunctionSig, fn: FunctionSig, facts: FactsTable): str
 function escapeMessage(program: CheckedProgram, table: TypeTable, sig: FunctionSig, fn: FunctionSig, facts: FactsTable, call: Node): string -> @escapeMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via serialRemedy
-  calls: FactsTable.get intrinsicName nish_panic_index nish_panic_overflow nish_str_concat positionIn serialRemedy withSerial
+  calls: FactsTable.get elementContained intrinsicName nish_panic_index nish_panic_overflow nish_str_concat positionIn serialRemedy withSerial
   pointer program: size=936 writesThrough=false captured=false passedTo=serialRemedy#0
   pointer table: size=176 writesThrough=false captured=false passedTo=serialRemedy#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=intrinsicName#0 intrinsicName#0
@@ -414,6 +420,7 @@ function escapeMessage(program: CheckedProgram, table: TypeTable, sig: FunctionS
   stackSites=0 stackLocals=0
   local +0:9 own: FunctionFacts | null (const)
   callee +0:37 FactsTable.get -> @FactsTable.get
+  callee +1:41 elementContained -> @elementContained
   local +4:7 where: string (let)
   local +5:9 site: Node | null (const)
   local +7:11 at: string (const)
