@@ -183,6 +183,9 @@ const TLS_CLIENT_FROM: i32 = 0
 /** The legacy_session_id the client sends (§4.1.2, §D.4): 32 bytes, so that middleboxes see a resumption. */
 const TLS_CLIENT_SESSION_ID_SIZE: i32 = 32
 
+/** Bytes of the X25519MLKEM768 shared secret: ML-KEM's 32, then x25519's 32. */
+const TLS_CLIENT_HYBRID_SECRET_SIZE: i32 = 64
+
 /** The client's longest Finished: its header (4) and a SHA-384 verify_data. */
 const TLS_CLIENT_FINISHED_MAX: i32 = 4 + SHA384_SIZE
 
@@ -581,12 +584,15 @@ export class TlsClient {
       return null
     }
     const share: u8[] = new Array<u8>(TLS_X25519MLKEM768_CLIENT_SHARE_SIZE)
-    for (let k: i32 = 0; k < TLS_X25519MLKEM768_CLIENT_SHARE_SIZE; k++) {
-      const j: i32 = k - MLKEM768_EK_SIZE
-      if (k < MLKEM768_EK_SIZE && k < toI32(ek.length)) {
-        share[k] = ek[k]
-      } else if (j >= 0 && j < toI32(point.length)) {
-        share[k] = point[j]
+    const key: u8[] = ek
+    const pub: u8[] = point
+    for (let k: i32 = 0; k < toI32(key.length) && k < toI32(share.length); k++) {
+      share[k] = key[k]
+    }
+    for (let j: i32 = 0; j < X25519_SIZE && j < toI32(pub.length); j++) {
+      const k: i32 = j + MLKEM768_EK_SIZE
+      if (k < toI32(share.length)) {
+        share[k] = pub[j]
       }
     }
     return share
@@ -1170,7 +1176,7 @@ export class TlsClient {
       wipe(classical)
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
-    const shared: Secret<u8[]> = secret(new Array<u8>(2 * X25519_SIZE))
+    const shared: Secret<u8[]> = secret(new Array<u8>(TLS_CLIENT_HYBRID_SECRET_SIZE))
     exposeWith(quantum, shared, tlsClientPrependMlkem)
     exposeWith(classical, shared, tlsClientAppendX25519)
     wipe(quantum)

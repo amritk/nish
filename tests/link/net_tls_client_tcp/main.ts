@@ -26,6 +26,7 @@ import {
   TLS_ALERT_NO_APPLICATION_PROTOCOL,
   TLS_GROUP_SECP256R1,
   TLS_GROUP_X25519,
+  TLS_GROUP_X25519MLKEM768,
   TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
   TLS_SIGNATURE_ECDSA_SECP384R1_SHA384,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
@@ -248,12 +249,13 @@ const verifyChecks = (t: Suite): void => {
 /**
  * A client for `name` offering `protocols`, opened by `tlsConnectWith` to
  * 127.0.0.1:`port` with the default groups, or with `groups` "both" X25519
- * and P-256 offered and an X25519 share, "x25519" X25519 alone or "p256"
- * P-256 alone.
+ * and P-256 offered and an X25519 share, "x25519" X25519 alone, "p256"
+ * P-256 alone or "retry" X25519MLKEM768 and X25519 offered and an X25519
+ * share, for a server that asks for the hybrid one.
  * @param port The server's port on 127.0.0.1.
  * @param name The server name to send and check.
  * @param protocols The ALPN protocols to offer.
- * @param groups "both", "x25519", "p256" or anything else for the defaults.
+ * @param groups "both", "x25519", "p256", "retry" or anything else for the defaults.
  * @returns The client, open or failed.
  */
 const dial = (port: i32, name: string, protocols: string[], groups: string): TlsTcpClient => {
@@ -267,6 +269,9 @@ const dial = (port: i32, name: string, protocols: string[], groups: string): Tls
   } else if (groups === "p256") {
     config.groups = [TLS_GROUP_SECP256R1];
     config.shareGroup = TLS_GROUP_SECP256R1;
+  } else if (groups === "retry") {
+    config.groups = [TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519];
+    config.shareGroup = TLS_GROUP_X25519;
   }
   const addr: u8[] = new Array<u8>(18);
   netAddress(addr, "127.0.0.1", port);

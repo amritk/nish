@@ -1044,6 +1044,30 @@ in order, null compression only, and the extensions `server_name`,
 SHA-256, -384 and -512, one share of the configured group, no cookie
 ("ClientHello: …").
 
+**X25519MLKEM768 is offered first, by default (PQ S4).** A default
+`TlsClientConfig` lists X25519MLKEM768 (0x11EC), X25519 and secp256r1 in that
+order and shares X25519MLKEM768 in the first ClientHello: ML-KEM-768's
+1,184-byte encapsulation key, made from the constructor's 64-byte
+`mlkemSeed`, then the 32-byte x25519 public key, 1,216 bytes
+("ClientHello by default: supported_groups", "ClientHello by default: one
+X25519MLKEM768 share"). A server share must be 1,120 bytes, the ciphertext
+first and the x25519 share after; the shared secret is the ML-KEM key
+followed by the x25519 secret, 64 bytes, as draft-ietf-tls-ecdhe-mlkem
+orders them. The seed is held as a `Secret` and wiped with the other private
+keys: when the server picks another group (its ServerHello or a
+HelloRetryRequest), once the exchange is done, and on any failure. A server
+that does not speak the group (`TlsServer`, OpenSSL before 3.5) asks for
+x25519 with one HelloRetryRequest, which costs that round trip; every
+hand-built server flight in `net_tls_client_refusals` is written for an
+x25519 ServerHello, so that program configures x25519 alone outside its
+default-ClientHello checks. Every `std/` client built on `TlsClient` sends
+the hybrid share: tests/run.js, "tls-client-groups: tcp's ClientHello offers
+and shares X25519MLKEM768 first" (and `fetch`'s, and `postgres`'s), reads
+the first record `tlsConnect`, `fetchSync` and `PgCarrier` send to a
+listener and fails without 0x11EC first in `supported_groups` and as the
+1,216-byte share. The handshake itself is proven against Go's crypto/tls
+restricted to the group (below).
+
 `server_name` is left out for an IPv4 or IPv6 literal
 (RFC 6066 §3) and ALPN when none is configured ("ClientHello to an IPv4
 literal: no server_name", "ClientHello to an IPv6 literal: no server_name",
@@ -1256,6 +1280,21 @@ the default mode it reads the answer s_server is given, then `close`s first,
 and s_server, let run to its own exit, prints DONE: its read of the client's
 `close_notify`. A TCP close with none is an unexpected EOF there, printed
 ERROR, and an ERROR fails the check even beside a DONE — it does when `close` skips the `close_notify`.
+
+**X25519MLKEM768 against Go's crypto/tls** (`tests/run.js`, "Go crypto/tls,
+…"): no server in this repository speaks the hybrid group, so the handshake
+on it is proven against `tests/interop/go-tls-mlkem`, a crypto/tls server
+whose `CurvePreferences` is X25519MLKEM768 alone, built with
+`GOTOOLCHAIN=local`. It exits 0 only once a handshake completes, and each
+case reads both programs' exit statuses and the client's printed group.
+With the default groups the client opens on group 4588 (0x11EC) with no
+retry ("the default groups share X25519MLKEM768 first"); offering the hybrid
+group but sharing X25519, it opens on 4588 after the server's
+HelloRetryRequest ("an X25519 share retried onto X25519MLKEM768"); offering
+X25519 and P-256 alone, the server exits non-zero and the client reads
+handshake_failure (40) ("a client that does not offer X25519MLKEM768 is
+refused"), which is what proves the server takes nothing else. Without `go`
+on PATH the block is a counted skip; CI's test job installs Go.
 
 **Against `TlsTcpServer` over loopback** (`net_tls_client_tcp`): the verdict
 reaches the server as an alert, ALPN and the name reach it, an IP literal

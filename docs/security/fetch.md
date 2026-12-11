@@ -435,7 +435,15 @@ HTTP_E_TLS`, `and the error names the alert the server sent`), and a server
 silent through the handshake is a read timeout, not a TLS failure (`a server
 that never answers the handshake is HTTP_E_READ_TIMEOUT`).
 
-A handshake whose client random or key shares the operating system cannot
+Every https request offers X25519MLKEM768 first and sends its 1,216-byte
+share in the first ClientHello, with x25519 and secp256r1 after it, from
+`TlsClient`'s default (PQ S4; tests/run.js, "tls-client-groups: fetch's
+ClientHello offers and shares X25519MLKEM768 first"); a server that does not
+speak the hybrid group asks for x25519 with one HelloRetryRequest
+(`docs/security/tls.md`). The 64-byte ML-KEM seed is drawn with the client
+random and the other keys, and zeroed on the same paths.
+
+A handshake whose client random or key shares (the ML-KEM seed among them) the operating system cannot
 draw is `HTTP_E_TLS`, "the operating system gave no randomness for the TLS
 handshake", from `fetchSync` and the async `fetch` alike, rather than the
 process exiting (#2559). The TCP connection is made before the draw, so the

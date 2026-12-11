@@ -259,10 +259,15 @@ whoever answered, so never skip it.
 ## What it offers and refuses
 
 The client offers the three TLS 1.3 cipher suites (AES-128-GCM, AES-256-GCM
-and ChaCha20-Poly1305) and X25519 key exchange, and answers a
-HelloRetryRequest once. Add P-256 (`secp256r1`) to the config's `groups` and
-a server may pick it instead, in its ServerHello or in a HelloRetryRequest;
-the client's third argument is the P-256 private key. It refuses, with an
+and ChaCha20-Poly1305) and, by default, three groups: X25519MLKEM768 (the
+post-quantum hybrid of ML-KEM-768 and X25519) first, with its share in the
+first ClientHello, then X25519 and P-256 (`secp256r1`). A server that does not
+speak X25519MLKEM768 asks for one of the others with a HelloRetryRequest,
+which the client answers once; that costs one round trip. To skip it against
+a server you know is classical, set the config's `groups` to
+`[TLS_GROUP_X25519]` and its `shareGroup` to `TLS_GROUP_X25519` (`shareGroup`
+must be one of `groups`). The client's fourth argument is the P-256 private
+key and its fifth the ML-KEM seed. It refuses, with an
 alert:
 
 - **TLS 1.2 and older.** A server that cannot speak 1.3 fails the handshake.

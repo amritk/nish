@@ -34,6 +34,7 @@ import { tlsEarlySecret, tlsHandshakeSecretHeld } from "nish/net/tls/schedule";
 import { Secret, secret, wipe } from "nish:secret";
 import { p256Ecdh, p256VerifySha256 } from "nish/crypto/p256";
 import { x509DerSignatureRS } from "nish/crypto/x509";
+import { mlkem768EncapsulationKey } from "nish/crypto/mlkem";
 import { p256PublicKeyPlain } from "../crypto_p256/plain";
 import { secretHex } from "../net_tls_common/secrets";
 import { x25519BasePlain } from "../crypto_x25519/plain";
@@ -141,6 +142,17 @@ const join = (parts: u8[][]): u8[] => {
 /** The extensions of a good ServerHello: an x25519 share, then TLS 1.3. */
 const goodExts = (): u8[] => join([share(TLS_GROUP_X25519, serverPublic()), versions()]);
 
+/**
+ * A config offering x25519 alone, its share x25519: the ServerHellos below
+ * answer an x25519 share, which the default X25519MLKEM768 share refuses.
+ */
+const x25519Config = (host: string, alpn: string[]): TlsClientConfig => {
+  const config = new TlsClientConfig(host, alpn);
+  config.groups = [TLS_GROUP_X25519];
+  config.shareGroup = TLS_GROUP_X25519;
+  return config;
+};
+
 const started = (config: TlsClientConfig): TlsClient => {
   const client = new TlsClient(config, counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
   client.start();
@@ -148,11 +160,11 @@ const started = (config: TlsClientConfig): TlsClient => {
   return client;
 };
 
-const fresh = (): TlsClient => started(new TlsClientConfig("localhost", ["h2"]));
+const fresh = (): TlsClient => started(x25519Config("localhost", ["h2"]));
 
 /** A client offering x25519 and secp256r1, its share of `shareGroup`. */
 const twoGroups = (shareGroup: i32): TlsClient => {
-  const config = new TlsClientConfig("localhost", ["h2"]);
+  const config = x25519Config("localhost", ["h2"]);
   config.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1];
   config.shareGroup = shareGroup;
   return started(config);
@@ -208,7 +220,7 @@ class Real {
   flight: u8[];
 
   constructor() {
-    this.client = new TlsClient(new TlsClientConfig("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
+    this.client = new TlsClient(x25519Config("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
     this.server = newServer(tcpConfig(["h2"]));
     this.client.start();
     const ch: u8[] = this.client.takeOutput(TLS_LEVEL_INITIAL);
@@ -483,10 +495,10 @@ export const main = (): i32 => {
   // EncryptedExtensions.
   c = afterHello();
   refused(t, "unoffered ALPN", c, feed(c, TLS_LEVEL_HANDSHAKE, encryptedExtensions(alpnOf("spdy/3"))), TLS_ALERT_ILLEGAL_PARAMETER);
-  c = started(new TlsClientConfig("localhost", []));
+  c = started(x25519Config("localhost", []));
   feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, goodExts()));
   refused(t, "ALPN when none was offered", c, feed(c, TLS_LEVEL_HANDSHAKE, encryptedExtensions(alpnOf("h2"))), TLS_ALERT_UNSUPPORTED_EXTENSION);
-  const config = new TlsClientConfig("127.0.0.1", ["h2"]);
+  const config = x25519Config("127.0.0.1", ["h2"]);
   c = started(config);
   feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, goodExts()));
   refused(t, "server_name acknowledged unsent", c, feed(c, TLS_LEVEL_HANDSHAKE, encryptedExtensions(ext(SERVER_NAME, []))), TLS_ALERT_UNSUPPORTED_EXTENSION);
@@ -500,7 +512,7 @@ export const main = (): i32 => {
   // The ClientHello (§4.1.2): TLS 1.3 only, the three suites, the groups and
   // one share, the client's signature schemes, ALPN, and server_name for a
   // host name but not an IP literal (RFC 6066 §3).
-  const ch: u8[] = firstHello(new TlsClientConfig("localhost", ["h2"]));
+  const ch: u8[] = firstHello(x25519Config("localhost", ["h2"]));
   t.eqI32("ClientHello: the message type", toI32(ch[0]), 1);
   t.eqI32("ClientHello: the length is the message's", messageEnd(ch, 0), toI32(ch.length));
   t.eqStr("ClientHello: legacy_version", toHex(part(ch, 4, 6)), "0303");
@@ -516,10 +528,17 @@ export const main = (): i32 => {
   t.eqStr("ClientHello: supported_versions", helloExtHex(ch, SUPPORTED_VERSIONS), "020304");
   t.eqStr("ClientHello: one x25519 share", helloExtHex(ch, KEY_SHARE), "0024001d0020" + toHex(clientX25519Public()));
   t.eqStr("ClientHello: no cookie", helloExtHex(ch, COOKIE), "absent");
-  t.eqStr("ClientHello to an IPv4 literal: no server_name", helloExtHex(firstHello(new TlsClientConfig("127.0.0.1", ["h2"])), SERVER_NAME), "absent");
-  t.eqStr("ClientHello to an IPv6 literal: no server_name", helloExtHex(firstHello(new TlsClientConfig("::1", ["h2"])), SERVER_NAME), "absent");
-  t.eqStr("ClientHello with no ALPN: no ALPN extension", helloExtHex(firstHello(new TlsClientConfig("localhost", [])), ALPN), "absent");
-  const both = new TlsClientConfig("localhost", ["h2", "http/1.1"]);
+  t.eqStr("ClientHello to an IPv4 literal: no server_name", helloExtHex(firstHello(x25519Config("127.0.0.1", ["h2"])), SERVER_NAME), "absent");
+  t.eqStr("ClientHello to an IPv6 literal: no server_name", helloExtHex(firstHello(x25519Config("::1", ["h2"])), SERVER_NAME), "absent");
+  t.eqStr("ClientHello with no ALPN: no ALPN extension", helloExtHex(firstHello(x25519Config("localhost", [])), ALPN), "absent");
+  // The default config offers X25519MLKEM768, x25519 and secp256r1, and
+  // shares X25519MLKEM768: ML-KEM-768's encapsulation key, then the x25519
+  // key (draft-ietf-tls-ecdhe-mlkem §3).
+  const hybrid: u8[] = firstHello(new TlsClientConfig("localhost", ["h2"]));
+  t.eqStr("ClientHello by default: supported_groups", helloExtHex(hybrid, 0x000a), "000611ec001d0017");
+  const ek: u8[] | null = mlkem768EncapsulationKey(secret(counting(0x80, 64)));
+  t.eqStr("ClientHello by default: one X25519MLKEM768 share", helloExtHex(hybrid, KEY_SHARE), "04c411ec04c0" + toHex(ek === null ? [] : ek) + toHex(clientX25519Public()));
+  const both = x25519Config("localhost", ["h2", "http/1.1"]);
   both.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1];
   both.shareGroup = TLS_GROUP_SECP256R1;
   const ch2: u8[] = firstHello(both);
@@ -550,7 +569,7 @@ export const main = (): i32 => {
   t.ok("at WAIT_AUTH: not over other content", !p256VerifySha256(leafPublic(), flipped, raw));
 
   // Each message of a real flight moves the client one state on.
-  const unstarted = new TlsClient(new TlsClientConfig("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
+  const unstarted = new TlsClient(x25519Config("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 64));
   t.eqI32("a new client: START", unstarted.state, TLS_CLIENT_STATE_START);
   t.eqI32("a new client: nothing to send at the application level", toI32(unstarted.takeOutput(TLS_LEVEL_APPLICATION).length), ZERO);
   t.eqI32("a started client", unstarted.start(), ZERO);
