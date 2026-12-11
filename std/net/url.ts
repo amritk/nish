@@ -1126,7 +1126,7 @@ const urlHostEnd = (bytes: u8[], h: i32, b: i32): i32 => {
   // A label that reads as a number ends in a digit, a hex letter or the `x`
   // of a bare `0x`, a trailing `.` aside, so a host whose last byte is any
   // other skips `urlLooksNumeric`'s scan of its last label.
-  let last: i32 = i - 1
+  let last: i32 = i > 0 ? i - 1 : -1
   if (last > h && last >= 0 && last < n && toI32(bytes[last]) === URL_DOT) {
     last -= 1
   }
