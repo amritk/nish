@@ -101,6 +101,7 @@ import {
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
   NISHGFX_EVENT_RESIZED,
+  NishGfxWindow,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
@@ -243,6 +244,7 @@ import {
   GFX_FRAMEBUFFER_WINDOW,
 } from "nish/gfx/framebuffer"
 import {
+  GFX_PAD_RUMBLE,
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
@@ -1708,6 +1710,7 @@ class GfxNative {
         break
       }
     }
+    gfxPlayRumble(w)
     return quit
   }
 
@@ -4178,6 +4181,28 @@ const gfxReplay = (
           c = c + 1
         }
       }
+    }
+  }
+}
+
+/**
+ * nish-gfx.c's: rumbles the gamepad in `slot`, its motors at 0 to 65535.
+ * Answers -1 for a slot or value out of range, 0 for no pad or no motors.
+ */
+declare function nishgfxPadRumble(window: NishGfxWindow, slot: i32, low: i32, high: i32, ms: i32): i32
+
+/** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
+const gfxPlayRumble = (w: NishGfxWindow): void => {
+  for (let base: i32 = 0; base < toI32(GFX_PAD_RUMBLE.length) - 3; base += 4) {
+    if (GFX_PAD_RUMBLE[base] !== 0) {
+      GFX_PAD_RUMBLE[base] = 0
+      nishgfxPadRumble(
+        w,
+        base / 4,
+        GFX_PAD_RUMBLE[base + 1],
+        GFX_PAD_RUMBLE[base + 2],
+        GFX_PAD_RUMBLE[base + 3]
+      )
     }
   }
 }
