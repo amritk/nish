@@ -2242,6 +2242,35 @@ const gfxNativeSize = () => [
   })),
 ]
 
+/** The changelog words of WP101 S1b, the framebuffer's lend without a copy. */
+const GFX_PRESENT_LEND = "lend gfxPresentPixels's buffer to the frame without a copy"
+/**
+ * Each corpus program WP101 S1b moves, from a `--no-sidecars` run: a default
+ * run reports them as refused by both for their sidecars.
+ */
+const gfxPresentLend = () => [
+  ...["bench/gfx-idle/main.ts", "bench/gfx-shrine/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "framebuffer.ll",
+    changelog: GFX_PRESENT_LEND,
+    why: "std/gfx/framebuffer.ts presents through the nish/gfx/page host import and gains its window, resize and lend storage, so the module's globals and gfxPresent change",
+  })),
+  ...[
+    ["bench/gfx-idle/main.ts", "std_gfx_input.ll"],
+    ["bench/gfx-shrine/main.ts", "std_gfx_input.ll"],
+    ["bench/gfx-shrine/main.ts", "harness.ll"],
+    ["bench/gfx-shrine/main.ts", "hud.ll"],
+    ["bench/gfx-shrine/main.ts", "shrine-run.ll"],
+    ["bench/gfx-shrine/main.ts", "shrine-scene.ll"],
+    ["bench/gfx-sprites/main.ts", "std_gfx_input.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: GFX_PRESENT_LEND,
+    why: "nish/gfx/framebuffer now imports the nish/gfx/page module, so every module after it in the program takes the next module number and its storage and constant names move",
+  })),
+]
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -17621,6 +17650,7 @@ const DECLARED = [
   ...gpuCore(),
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
+  ...gfxPresentLend(),
   ...storageIndex(),
   ...arenaStrict(),
   ...constWidths(),
