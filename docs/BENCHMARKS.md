@@ -5251,7 +5251,7 @@ Read by each side's least count:
 
 ### A loop that asks for steps
 
-The "loop" side is `bench/http1-server.ts` at 082ebba1 with its `run` changed by the driver, a copy kept out of the tree: before `this.answer(r)` it calls `this.h.before(r)` until it returns a negative, and on `HANDLER_NEXT` calls `this.h.after(r)` until it returns a negative, then answers. Neither route is bound to a step, so each request runs one `before` and one `after`, each answering `HANDLER_NEXT` at once. It measures `HttpHandler`'s pair only; `HttpServer`'s `before` and `after` run the same algorithm, with an `own` check in front; their cost was not measured. The other sides and every setting are as above, with "head" `bench/http1-server.ts` unchanged at 082ebba1; the six binaries are counted in 3 interleaved rounds.
+The "loop" side is `bench/http1-server.ts` at 082ebba1 with its `run` changed by the driver, a copy kept out of the tree: before `this.answer(r)` it calls `this.h.before(r)` until it returns a negative, and on `HANDLER_NEXT` calls `this.h.after(r)` until it returns a negative, then answers. Neither route is bound to a step, so each request runs one `before` and one `after`, each answering `HANDLER_NEXT` at once. It measures `HttpHandler`'s pair only; [`HttpServer`'s pair, beside `HttpHandler`'s](#httpservers-pair-beside-httphandlers-wp43-s6) measures both with an in-tree bench. The other sides and every setting are as above, with "head" `bench/http1-server.ts` unchanged at 082ebba1; the six binaries are counted in 3 interleaved rounds.
 
 | route | requests | head commit | main | main copy | head | head copy | loop | loop copy |
 | --- | ---: | --- | --- | --- | --- | --- | --- | --- |
@@ -5267,6 +5267,47 @@ Read by each side's least count:
 - So the 2,000 requests more add 53,625 and 50,007 to loop's gap over head, and 53,625 and 52,000 to the copies' gap: 25.0 to 26.8 instructions a request for one `before` and one `after` on a route bound to no step. The spread is one round's move, 1,625 and 1,993 instructions, as in the first table.
 - For scale, head's 2,000 requests more cost 12,418,000 instructions on `/plaintext` and 15,139,993 on `/id`, 6,209 and 7,570 a request, so the pair adds about 0.4% on `/plaintext` and 0.3% on `/id`.
 - head against main in this run: 3,795 more at 2,000 requests on both routes, 3,795 (`/plaintext`) and 5,788 (`/id`) at 4,000; the copies 5,392 (`/plaintext`) and 3,767 (`/id`) at 2,000 and 3,767 and 3,464 at 4,000. That is the first table's once-a-process cost plus one round's move, none of it a request's.
+
+### `HttpServer`'s pair, beside `HttpHandler`'s (WP43 S6)
+
+`bench/http-steps/` counts the same pair on both servers: `server.ts` serves the two routes with `HttpServer`, `handler.ts` with `HttpHandler`, and each loop calls `before` and `after` on every request only when started with steps 1 (the "steps" side) and calls neither when started with steps 0 (the "none" side). One binary serves both sides, so start-up and every other path are the same code. Neither route is bound to a step.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| nish | a build of this branch's `src/`, which is `main`'s at f2bbd034 (nish 0.64.0), `--profile speed`; the programs are `bench/http-steps/` at this section's commit, the squash commit of the pull request that adds both to `main`. Only the branch's side was built: its `std/` differs from `main`'s at f2bbd034 only in `std/net/http1-server.ts`'s doc comments |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 logical cores |
+| Runs | as above; each binary and a byte-identical copy counted as both sides in 3 interleaved rounds |
+| Command | `node bench/http-steps/run.mjs --compiler build/nish-test` |
+
+Each cell is the whole process's instruction count as the three rounds' counts.
+
+`HttpServer`:
+
+| route | requests | none | steps | none copy | steps copy |
+| --- | ---: | --- | --- | --- | --- |
+| `/plaintext` | 2,000 | 15,038,966 ×3 | 15,282,968 15,282,968 15,284,152 | 15,038,964 ×3 | 15,282,966 ×3 |
+| `/plaintext` | 4,000 | 29,680,966 ×3 | 30,170,152 30,168,968 30,170,152 | 29,680,964 29,682,148 29,680,964 | 30,170,150 30,168,966 30,170,150 |
+| `/id/42?name=x` | 2,000 | 16,274,928 16,276,093 16,274,928 | 16,520,095 16,518,930 16,520,095 | 16,274,926 ×3 | 16,518,928 ×3 |
+| `/id/42?name=x` | 4,000 | 32,152,928 ×3 | 32,642,095 32,640,930 32,642,095 | 32,152,926 32,154,091 32,152,926 | 32,640,928 32,640,928 32,642,093 |
+
+`HttpHandler`:
+
+| route | requests | none | steps | none copy | steps copy |
+| --- | ---: | --- | --- | --- | --- |
+| `/plaintext` | 2,000 | 11,623,241 11,624,426 11,623,241 | 11,669,243 11,669,243 11,670,428 | 11,623,225 ×3 | 11,670,412 11,669,227 11,670,412 |
+| `/plaintext` | 4,000 | 22,889,241 22,890,426 22,889,241 | 22,982,428 22,981,243 22,982,428 | 22,889,225 22,890,410 22,889,225 | 22,981,227 ×3 |
+| `/id/42?name=x` | 2,000 | 12,891,203 ×3 | 12,937,205 ×3 | 12,891,187 ×3 | 12,938,355 12,937,189 12,938,355 |
+| `/id/42?name=x` | 4,000 | 25,425,203 25,426,369 25,425,203 | 25,518,371 25,517,205 25,517,205 | 25,425,187 25,425,187 25,426,353 | 25,517,189 25,518,355 25,517,189 |
+
+Every binary answered `/plaintext` with `200` and `Hello, World!` and `/id/42?name=x` with `200` and `42 x`. Read by each side's least count:
+
+- `HttpServer`: steps costs 244,002 instructions more than none at 2,000 requests and 488,002 at 4,000, on both routes, and so do the copies: 122.00 instructions a request for one `before` and one `after`.
+- `HttpHandler`: steps costs 46,002 instructions more than none at 2,000 requests and 92,002 at 4,000, on both routes, and so do the copies: 23.00 instructions a request for the pair. On both servers the 2 instructions left over are paid once a process.
+- One binary's count moves by up to 1,185 instructions between rounds; the least counts give the same gaps in every pair, so the per-request figures carry no spread.
+- For scale, none's 2,000 requests more cost `HttpServer` 14,642,000 instructions on `/plaintext` and 15,878,000 on `/id`, 7,321 and 7,939 a request, so its pair adds about 1.7% and 1.5%. They cost `HttpHandler` 11,266,000 and 12,534,000, 5,633 and 6,267 a request, so its pair adds about 0.4% on both.
+- `HttpServer`'s pair costs 99 instructions a request more than `HttpHandler`'s. Its `before` and `after` each call the private `own` check first, and the emitted IR of `own` (`nish.HttpServer.own` in the bench's `http-server.ll`) opens an arena scope on entry and closes it on return (`nish_arena_mark`, `nish_arena_release`), on every call, for the string its panic message builds. That is read from the IR, not measured per function: the binary is stripped. `own` also runs in front of `respond` and the server's other request methods, so the none side pays it too.
+- The S5 run above measured 25.0 to 26.8 instructions for `HttpHandler`'s pair on a copy of `bench/http1-server.ts`; this bench's 23.00 is a different program, with no spread across rounds.
 <!-- http-steps:end -->
 
 <!-- brotli-measure:begin -->
