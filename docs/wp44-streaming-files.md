@@ -217,7 +217,7 @@ else's.
 - **Attributes.** None of the four is `willreturn`, for the reason
   `nish_read_file_bytes` is not (`src/emit/runtime.ts`): a file on a network or FUSE
   file system can block for as long as it likes. `buf` is `nocapture` and is
-  recorded as written through `builtinArgumentLetters` (`src/emit/emit-util.ts`),
+  recorded as written through `builtinArgumentLetters` (`src/checker/tree-queries.ts`),
   as `netRead`'s `w` is. So the region and attribute rules see the write.
 - **Parallel code.** All four reach a capability (§4), so each is refused in a
   `scope()` task and in a parallel body by the rule that already refuses every
@@ -403,7 +403,7 @@ rolling freeze), and nothing in this package needs it to.
 1. **F1: the four builtins, native and Node.** Checker rules in
    `src/checker/builtins.ts` and `src/modules/nish-modules.ts` (`nish:fs`), runtime
    declarations in `src/emit/runtime.ts`, lowering in `src/emit/emit-builtins.ts`, the
-   written-buffer letter in `src/emit/emit-util.ts`, four `fs.read` rows in
+   written-buffer letter in `src/checker/tree-queries.ts`, four `fs.read` rows in
    `src/analysis/capabilities.ts`, and the C in `runtime/runtime-os.c` with `nish_fs_err`
    and its `.text*` ceiling in `tests/runtime-budgets.js`. The Node half is in
    `runtime/shim.mjs`, `runtime/nish.mjs` and `runtime/nish.d.ts`. Planned

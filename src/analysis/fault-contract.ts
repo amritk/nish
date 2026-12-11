@@ -12,7 +12,7 @@
 
 import { isGuardPanic } from "./caller-contract"
 import { declaresName } from "../checker/checker"
-import { isAssignmentOperator } from "../emit/emit-util"
+import { isAssignmentOperator } from "../syntax/node-queries"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "../syntax/nodes"
 import { CheckedProgram, FunctionSig, ROLE_CONSTRUCTOR, ROLE_FUNCTION, ROLE_METHOD } from "../checker/program"
 import { T_I32, T_STRING, T_VOID } from "../checker/types"

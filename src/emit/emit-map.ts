@@ -42,7 +42,8 @@
 import { Emitter, LoopTarget } from "./emit"
 import { FactsTable } from "../analysis/attributes"
 import { internalErrorFor } from "../base/ice"
-import { coalescesMaybe, intrinsicType, isOptionalChain, unwrapParens } from "./emit-util"
+import { coalescesMaybe, intrinsicType } from "../checker/tree-queries"
+import { isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import { StringSet } from "../base/map"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../syntax/nodes"
 import {

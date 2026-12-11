@@ -46,18 +46,15 @@ import {
   arrayMethodName,
   builtinNameOf,
   coalescesMaybe,
-  dottedName,
   isArenaCall,
   intrinsicType,
-  isAssignmentOperator,
   isJoinCall,
   isPushCall,
   isStringAllocCall,
-  isTemplateExpression,
   storesInlineElements,
-  unwrapParens,
   unwrapStringPassthrough,
-} from "../emit/emit-util"
+} from "../checker/tree-queries"
+import { dottedName, isAssignmentOperator, isTemplateExpression, unwrapParens } from "../syntax/node-queries"
 import { FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { literalLength } from "../emit/emit-arrays"
 import { isResultConstructorCall, resultMethodName } from "../emit/emit-result"

@@ -109,7 +109,8 @@ import {
   refuseValueArrow,
 } from "../features/fnrefs"
 import { ParentTable } from "../syntax/parents"
-import { cArrayField, isOptionalChain, unwrapParens } from "../emit/emit-util"
+import { cArrayField } from "./tree-queries"
+import { isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import {
   TEMPORAL_GLOBAL,
   temporalDotted,

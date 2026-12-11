@@ -30,7 +30,7 @@ import {
   isDeterministic,
 } from "./capabilities"
 import { Compilation, ModuleUnit } from "../modules/compilation"
-import { builtinNameOf } from "../emit/emit-util"
+import { builtinNameOf } from "../checker/tree-queries"
 import { StringMap } from "../base/map"
 import { ROOT_PACKAGE } from "../modules/packages"
 import { isStdModule } from "../modules/std-modules"

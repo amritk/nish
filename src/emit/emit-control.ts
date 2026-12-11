@@ -30,7 +30,7 @@ import {
   storeLocal,
   targetLocal,
 } from "./emit-ops"
-import { unwrapParens } from "./emit-util"
+import { unwrapParens } from "../syntax/node-queries"
 import { internalErrorFor } from "../base/ice"
 import { IRBlock } from "./ir"
 import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"

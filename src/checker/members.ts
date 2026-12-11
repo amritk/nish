@@ -42,7 +42,7 @@ import { CheckContext } from "./context"
 import { errorTagMessage } from "../features/failure"
 import { Edit } from "../base/diagnostics"
 import { internalErrorFor } from "../base/ice"
-import { isOptionalChain, unwrapParens } from "../emit/emit-util"
+import { isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import {
   checkGenericCall,
   instantiateWritten,

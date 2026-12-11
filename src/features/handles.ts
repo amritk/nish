@@ -22,7 +22,7 @@
  */
 
 import { CheckContext } from "../checker/context"
-import { unwrapParens, isAssignmentOperator } from "../emit/emit-util"
+import { unwrapParens, isAssignmentOperator } from "../syntax/node-queries"
 import { StringSet } from "../base/map"
 import { FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import {

@@ -30,7 +30,8 @@
 
 import { parameterSpelling } from "../checker/checker"
 import { CheckContext } from "../checker/context"
-import { dottedName, isAssignmentOperator, storesInlineElements, unwrapParens } from "../emit/emit-util"
+import { storesInlineElements } from "../checker/tree-queries"
+import { dottedName, isAssignmentOperator, unwrapParens } from "../syntax/node-queries"
 import { FLAG_ASYNC, Node, NodeKind, unwrapGrouping } from "../syntax/nodes"
 import { isCollectionStruct } from "../checker/generics"
 import {

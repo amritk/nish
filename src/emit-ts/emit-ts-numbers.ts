@@ -55,7 +55,7 @@
 import { ConstInfo } from "../checker/program"
 import { Operands, Walk } from "./emit-ts-edits"
 import { elementArguments, idxArguments } from "./emit-ts-records"
-import { bigLiteral, hasFraction, isAssignmentOperator } from "../emit/emit-util"
+import { bigLiteral, hasFraction, isAssignmentOperator } from "../syntax/node-queries"
 import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
 import {
   T_BOOL,

@@ -54,7 +54,7 @@ import { Options } from "../base/options"
 import { CheckedProgram, FunctionSig } from "../checker/program"
 import { resolveTarget } from "./target"
 import { buildsWasmModule, isWasmBuild } from "../modules/visibility"
-import { builtinNameOf, rangedStoreOf } from "./emit-util"
+import { builtinNameOf, rangedStoreOf } from "../checker/tree-queries"
 import { ARGV_GLOBAL, ARRAY_TYPE } from "./runtime"
 import { f64Hex } from "../base/strings"
 import {

@@ -34,13 +34,8 @@ import {
   slotOverwrites,
   slotStoreArray,
 } from "../checker/arrays"
-import {
-  isAssignmentOperator,
-  isPushCall,
-  methodReceiver,
-  storesInlineElements,
-  unwrapParens,
-} from "../emit/emit-util"
+import { isPushCall, storesInlineElements } from "../checker/tree-queries"
+import { isAssignmentOperator, methodReceiver, unwrapParens } from "../syntax/node-queries"
 import { Node, NodeKind } from "../syntax/nodes"
 import { StringMap, StringSet } from "../base/map"
 import { PortabilityFinding, PortabilityWalk } from "./portability"

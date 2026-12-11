@@ -14,7 +14,8 @@
 
 import { AnalysisUnit, CallSite, FactsTable, FunctionFacts, LoopScope } from "./attributes"
 import { isBuiltinConversion } from "./bounds"
-import { builtinNameOf, dottedName, isAssignmentOperator, unwrapParens } from "../emit/emit-util"
+import { builtinNameOf } from "../checker/tree-queries"
+import { dottedName, isAssignmentOperator, unwrapParens } from "../syntax/node-queries"
 import {
   ArenaFinding,
   FLOW_LEAKS,

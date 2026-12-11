@@ -145,7 +145,7 @@
 import { condBranch } from "./emit-control"
 import { Emitter } from "./emit"
 import { emitCheckedArith, OVERFLOW_ADD } from "./emit-ops"
-import { unwrapParens } from "./emit-util"
+import { unwrapParens } from "../syntax/node-queries"
 import { FunctionFacts } from "../analysis/attributes"
 import { internalError } from "../base/ice"
 import { IRBlock, IRFunction, paramValue } from "./ir"

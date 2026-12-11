@@ -34,7 +34,7 @@
 // in `src/emit/emit-map.ts`).
 
 import { CheckContext } from "../checker/context"
-import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../emit/emit-util"
+import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import { isCollectionStruct, isMapOwner } from "../checker/generics"
 import { Node, NodeKind } from "../syntax/nodes"
 import {

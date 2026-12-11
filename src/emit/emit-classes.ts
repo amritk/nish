@@ -49,7 +49,7 @@ import {
 import { wrappingSub } from "nish:unsafe"
 import { numericLiteralValue, parseIntegerLiteral } from "../checker/constants"
 import { emitStringLength, emitStringMethodCall, guardKeep } from "./emit-strings"
-import { intrinsicType, omittedDefaults } from "./emit-util"
+import { intrinsicType, omittedDefaults } from "../checker/tree-queries"
 import { internalErrorFor } from "../base/ice"
 import { isGuardedAccess } from "../features/parallel"
 import { Node, NodeKind } from "../syntax/nodes"

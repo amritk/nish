@@ -155,7 +155,8 @@ import {
   isCallerContract,
 } from "./caller-contract"
 import { CheckContext } from "../checker/context"
-import { cArrayField, isOptionalChain, unwrapParens } from "../emit/emit-util"
+import { cArrayField, isUncheckedAccess, rangedStoreOf } from "../checker/tree-queries"
+import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import { DiagnosticSink } from "../base/diagnostics"
 import { FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { StringMap } from "../base/map"
@@ -2879,7 +2880,7 @@ const declarationsOf = (n: Node, name: string): i32 => {
 const writesName = (n: Node, name: string): boolean => {
   if (
     n.kind === NodeKind.Binary &&
-    isBoundsAssignment(n.text) &&
+    isAssignmentOperator(n.text) &&
     isNamed(unwrapBoundsParens(n.children[0]), name)
   ) {
     return true
@@ -2952,7 +2953,7 @@ const usesKeepLength = (scan: KeepScan, n: Node, name: string, returnable: boole
   if (n.kind === NodeKind.Member && n.text === "length" && isNamed(n.children[0], name)) {
     return true
   }
-  if (n.kind === NodeKind.Binary && isBoundsAssignment(n.text)) {
+  if (n.kind === NodeKind.Binary && isAssignmentOperator(n.text)) {
     const target = unwrapBoundsParens(n.children[0])
     if (target.kind === NodeKind.Member && isNamed(target.children[0], name)) {
       return false
@@ -3601,7 +3602,7 @@ const isQuietBound = (walk: BoundsWalk, expr: Node): boolean => {
  * integer conversion calls nothing, so a position spelled `toI64(0)` is quiet.
  */
 const changesAnything = (program: CheckedProgram, node: Node): boolean => {
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
+  if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
     return true
   }
   if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
@@ -4157,14 +4158,14 @@ const lazyResultMethod = (ctx: CheckContext, call: Node): string => {
  * `toU32(7)` argument of `setU32LE(b, 0, toU32(7))` would drop the
  * `b.length >= 4` its window is proven by.
  * `uncheckedGet` and `uncheckedSet` are the load and the store `xs[i]` and
- * `xs[i] = v` are, less the check (`isUncheckedElementCall`), and without them
+ * `xs[i] = v` are, less the check (`isUncheckedAccess`), and without them
  * the rewrite of one access in `a[at[0]] + b[at[1]]` would un-prove the other.
  * The walk and the loop-effect scan both ask this, so they cannot disagree.
  */
 export const callsNothing = (ctx: CheckContext, call: Node): boolean =>
   isCharCodeAt(ctx, call) ||
   isQuietConversion(ctx.program, call) ||
-  isUncheckedElementCall(ctx.program, call) ||
+  isUncheckedAccess(ctx.program, call) ||
   isSimdCall(ctx.program, call)
 
 /**
@@ -4254,28 +4255,6 @@ const judgeVectorAccess = (walk: BoundsWalk, state: State, call: Node, lanes: i3
   }
   addFact(state, new Fact(FACT_NON_NEGATIVE, i, null, 0))
   addFact(state, new Fact(FACT_BELOW, i, holder, last))
-}
-
-/**
- * `uncheckedGet(xs, i)` or `uncheckedSet(xs, i, v)` from `nish:unsafe`, by the
- * name it was imported as: `isUncheckedAccess` in `src/emit/emit-util.ts`, spelled
- * again here rather than imported, as `isBoundsAssignment` is. Neither moves a
- * length or a local, and `uncheckedSet` stores only a number (`src/checker/builtins.ts`),
- * which no fact here describes, so neither changes the state. Neither has a
- * check to have passed, either, so neither records one (`recordPassedCheck`).
- */
-const isUncheckedElementCall = (program: CheckedProgram, call: Node): boolean => {
-  const callee = call.children[0]
-  if (
-    callee.kind !== NodeKind.Ident ||
-    program.nodeCallees[call.id] !== null ||
-    call.children[1].children.length === 0
-  ) {
-    return false
-  }
-  const imported = program.nodeBuiltins[call.id]
-  const name = imported.length > 0 ? imported : callee.text
-  return name === "uncheckedGet" || name === "uncheckedSet"
 }
 
 /**
@@ -4662,7 +4641,7 @@ const asciiLiteralLength = (walk: BoundsWalk, expr: Node): i32 => {
  *     left-hand side sees every write there is.
  *   - `+=` is numeric (``Operator `+=` requires two operands of the same
  *     numeric type``) — so `=` is the only operator that writes a `string`,
- *     and `isBoundsAssignment` covers it.
+ *     and `isAssignmentOperator` covers it.
  *   - no comma expression (`Comma expressions are forbidden in Nish`) — an
  *     argument is one expression, so a write cannot ride along beside a value.
  *   - no spread argument (`Unsupported expression in Phase 1: SpreadElement`)
@@ -4679,7 +4658,7 @@ const asciiLiteralLength = (walk: BoundsWalk, expr: Node): i32 => {
  */
 const writesLocal = (program: CheckedProgram, node: Node, v: Local): boolean => {
   const steps = node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")
-  if ((node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) || steps) {
+  if ((node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) || steps) {
     const target = localOf(program, node.children[0])
     if (target !== null && target === v) {
       return true
@@ -4811,7 +4790,7 @@ const callsSomething = (node: Node): boolean => {
 
 /** Whether `node` assigns, increments or decrements anything, anywhere inside it. */
 const writesSomething = (node: Node): boolean => {
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
+  if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
     return true
   }
   if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
@@ -5130,18 +5109,6 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
 const I32_MIN: i64 = -2147483648
 
 /**
- * Whether `node` stores back into a ranged place: a compound assignment or an
- * increment, whose sum enters the target's range again. It is
- * `rangedStoreOf` in `src/emit/emit-util.ts`, asked here without reaching into the
- * emitter (the reason `isBoundsAssignment` gives).
- */
-const storesBackRange = (ctx: CheckContext, node: Node): boolean => {
-  const steps = node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")
-  const compound = node.kind === NodeKind.Binary && node.text !== "=" && isBoundsAssignment(node.text)
-  return (steps || compound) && ctx.table.isRanged(ctx.program.nodeTypes[node.children[0].id])
-}
-
-/**
  * The range a value enters at `node` with a check, or -1: an entry the
  * checker recorded (a ranged `nodeTypes` beside the source in
  * `nodeCoercions`), or a store back into a ranged place. The two the emitter
@@ -5156,7 +5123,7 @@ const rangeEntryOf = (ctx: CheckContext, node: Node): i32 => {
   if (from >= 0 && table.isRanged(to)) {
     return table.entryIsFree(from, to) ? -1 : to
   }
-  if (storesBackRange(ctx, node)) {
+  if (rangedStoreOf(ctx.program, ctx.table, node) >= 0) {
     const target = program.nodeTypes[node.children[0].id]
     return table.entryIsFree(T_I32, target) ? -1 : target
   }
@@ -5279,23 +5246,6 @@ const applyDecrement = (walk: BoundsWalk, state: State, v: Local, c: i32): void 
   if (floor >= c) {
     addFact(state, new Fact(FACT_MIN_VALUE, v, null, floor - c))
   }
-}
-
-/**
- * Whether an operator writes its left operand: `=` and every `op=`. The same
- * rule `src/emit/emit-util.ts` states, spelled again here rather than imported,
- * because a checker module that reaches into the emitter is a dependency
- * neither compiler has.
- */
-export const isBoundsAssignment = (op: string): boolean => {
-  if (op === "=") {
-    return true
-  }
-  if (op.length < 2 || !op.endsWith("=")) {
-    return false
-  }
-  // `===`, `!==`, `<=`, `>=` end in `=` and write nothing.
-  return op !== "===" && op !== "!==" && op !== "==" && op !== "!=" && op !== "<=" && op !== ">="
 }
 
 /** `recordStoreType`: the element store writes a pointer or a value, and rewrites no record. */
@@ -5491,7 +5441,7 @@ const walkBinary = (walk: BoundsWalk, state: State, expr: Node): void => {
     return
   }
 
-  if (!isBoundsAssignment(op)) {
+  if (!isAssignmentOperator(op)) {
     walkExpression(walk, state, left)
     walkExpression(walk, state, right)
     judgeOverflow(walk, state, expr, left, right)
@@ -5778,7 +5728,7 @@ const collectEffects = (walk: BoundsWalk, node: Node, effects: Effects): void =>
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
     noteCallEffects(walk, node, effects)
   }
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
+  if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
     noteStoredField(ctx, node.children[0], effects)
     const v = localOf(ctx.program, node.children[0])
     if (v !== null) {
@@ -7112,7 +7062,7 @@ const STEP_LIMIT: i64 = 2147483648
 const collectSteps = (walk: BoundsWalk, node: Node, list: Accumulator[], nested: boolean): void => {
   const ctx = walk.ctx
   const steps = node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")
-  if ((node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) || steps) {
+  if ((node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) || steps) {
     const v = localOf(ctx.program, node.children[0])
     if (v !== null) {
       const a = accumulatorOf(list, v)
@@ -7267,7 +7217,7 @@ const widenedRange = (walk: BoundsWalk, state: State, e: Node, type: i32): Inter
 /** Whether evaluating `node` assigns, increments or decrements any local. */
 const writesAnyLocal = (program: CheckedProgram, node: Node): boolean => {
   const steps = node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")
-  if ((node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) || steps) {
+  if ((node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) || steps) {
     if (localOf(program, node.children[0]) !== null) {
       return true
     }
@@ -8296,7 +8246,7 @@ const mayWrite = (ctx: CheckContext, node: Node): boolean => {
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
     return true
   }
-  if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
+  if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
     return true
   }
   if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {

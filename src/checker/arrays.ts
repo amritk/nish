@@ -21,7 +21,8 @@ import {
   unproven,
   WANT_INFERRED,
 } from "./expressions"
-import { isArrayWriteMethod, storesInlineElements, unwrapParens } from "../emit/emit-util"
+import { isArrayWriteMethod, storesInlineElements } from "./tree-queries"
+import { unwrapParens } from "../syntax/node-queries"
 import { checkGenericCall, genericCallSpelling, indexOfName } from "./generics"
 import { checkIndexArgument, isGlobalMapType, mapReadSpelling } from "./members"
 import {

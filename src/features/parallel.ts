@@ -54,15 +54,12 @@ import { Edit } from "../base/diagnostics"
 import { isScalarArgument } from "../analysis/escape"
 import {
   isArrayWriteMethod,
-  isAssignmentOperator,
   builtinArgumentLetters,
   builtinNameOf,
-  dottedName,
   isArenaCall,
   isWrittenArgument,
-  isTemplateExpression,
-  unwrapParens,
-} from "../emit/emit-util"
+} from "../checker/tree-queries"
+import { isAssignmentOperator, dottedName, isTemplateExpression, unwrapParens } from "../syntax/node-queries"
 import { FLAG_COMPUTED, FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import {
   CheckedProgram,

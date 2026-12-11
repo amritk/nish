@@ -43,7 +43,8 @@
 // the composer, which this row tells by setting `walk.instanceChoice`.
 
 import { isSortInstance } from "../checker/arrays"
-import { bigLiteral, isOptionalChain, omittedDefaults } from "../emit/emit-util"
+import { omittedDefaults } from "../checker/tree-queries"
+import { bigLiteral, isOptionalChain } from "../syntax/node-queries"
 import { Operands, splice, Walk } from "./emit-ts-edits"
 import { failureCallRow, failureClassRow, failureTypeRow } from "./emit-ts-failure"
 import {

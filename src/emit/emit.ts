@@ -181,14 +181,8 @@ import {
   emitTemplate,
   isEnumStringCall,
 } from "./emit-strings"
-import {
-  dottedName,
-  intrinsicType,
-  isAssignmentOperator,
-  isOptionalChain,
-  isBoundStaticCall,
-  receiverIsValue,
-} from "./emit-util"
+import { intrinsicType, isBoundStaticCall, receiverIsValue } from "../checker/tree-queries"
+import { dottedName, isAssignmentOperator, isOptionalChain } from "../syntax/node-queries"
 import { internalErrorFor } from "../base/ice"
 import { IRBlock, IRFunction, IRModule, IRParam, PanicSiteTable, paramValue } from "./ir"
 import {

@@ -59,7 +59,7 @@
 //   keeps the bytes, and the length changes with it.
 
 import { Operands, Walk } from "./emit-ts-edits"
-import { isOptionalChain } from "../emit/emit-util"
+import { isOptionalChain } from "../syntax/node-queries"
 import { Node, NodeKind } from "../syntax/nodes"
 import { StringBuilder } from "../base/strings"
 import { T_STRING } from "../checker/types"

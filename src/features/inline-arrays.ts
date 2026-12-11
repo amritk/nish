@@ -58,7 +58,8 @@
 
 import { numericLiteralValue } from "../checker/constants"
 import { CheckContext } from "../checker/context"
-import { intrinsicType, isAssignmentOperator } from "../emit/emit-util"
+import { intrinsicType } from "../checker/tree-queries"
+import { isAssignmentOperator } from "../syntax/node-queries"
 import { StringMap } from "../base/map"
 import { Node, NodeKind } from "../syntax/nodes"
 import {

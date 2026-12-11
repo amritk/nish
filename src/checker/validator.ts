@@ -32,7 +32,7 @@ import { builtinTypeName } from "./annotations"
 import { LANGUAGE } from "../base/branding"
 import { CheckContext } from "./context"
 import { Edit } from "../base/diagnostics"
-import { isOptionalChain, unwrapParens } from "../emit/emit-util"
+import { isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import { isIteratorMethod, isThreadsSource } from "../features/parallel"
 import {
   FLAG_ASYNC,

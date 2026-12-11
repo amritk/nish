@@ -36,7 +36,7 @@
  */
 
 import { CheckContext, LoopFlow } from "./context"
-import { isOptionalChain, unwrapParens } from "../emit/emit-util"
+import { isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import { enumMembersOf, heldMembers, holdKept, narrowToVariants, writesLeft } from "./expressions"
 import { internalErrorFor } from "../base/ice"
 import { FLAG_CONST, Node, NodeKind } from "../syntax/nodes"

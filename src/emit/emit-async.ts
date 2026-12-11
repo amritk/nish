@@ -32,7 +32,7 @@
 
 import { Emitter } from "./emit"
 import { unpackReturnedResult } from "./emit-result"
-import { unwrapParens } from "./emit-util"
+import { unwrapParens } from "../syntax/node-queries"
 import { internalErrorFor } from "../base/ice"
 import { IRBlock, IRFunction, IRParam, paramSuffix } from "./ir"
 import { isDigit } from "../syntax/lexer"

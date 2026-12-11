@@ -47,7 +47,7 @@ import {
   recordRangeEntry,
   WANT_RANGE,
 } from "./expressions"
-import { unwrapParens } from "../emit/emit-util"
+import { unwrapParens } from "../syntax/node-queries"
 import {
   annotationName,
   annotationSpelling,

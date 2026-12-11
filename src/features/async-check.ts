@@ -13,7 +13,7 @@
  */
 import { CheckContext } from "../checker/context"
 import { checkExpression } from "../checker/expressions"
-import { unwrapParens } from "../emit/emit-util"
+import { unwrapParens } from "../syntax/node-queries"
 import { BuiltinExport } from "../modules/nish-modules"
 import { AwaitEdge, FunctionSig } from "../checker/program"
 import { recordRegionCall } from "./region-rules"

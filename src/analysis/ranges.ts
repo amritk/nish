@@ -126,6 +126,7 @@
 // a Nish function is using is a data race that breaks the facts inside one
 // body just as much as across a call.
 
+import { isAssignmentOperator } from "../syntax/node-queries"
 import {
   BoundsWalk,
   CallSummary,
@@ -140,7 +141,6 @@ import {
   commitProofs,
   gatheredExit,
   gatheredReturn,
-  isBoundsAssignment,
   isInertBuiltin,
   isOpenAccess,
   joinEntryFacts,
@@ -1199,7 +1199,7 @@ const scanStores = (node: Node, scan: StoreScan, inArrow: boolean): void => {
   const program = ctx.program
   const kind = node.kind
   if (kind === NodeKind.Binary) {
-    if (isBoundsAssignment(node.text)) {
+    if (isAssignmentOperator(node.text)) {
       noteStore(program, ctx, node.children[0], scan)
     }
     noteOpenArithmetic(node, scan, inArrow)

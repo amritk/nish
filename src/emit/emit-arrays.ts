@@ -41,13 +41,8 @@ import {
   floatText,
   isBitwiseAssignment,
 } from "./emit-ops"
-import {
-  cArrayField,
-  isAssignmentOperator,
-  isOptionalChain,
-  isUncheckedAccess,
-  unwrapParens,
-} from "./emit-util"
+import { cArrayField, isUncheckedAccess } from "../checker/tree-queries"
+import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import { emitWalk } from "./emit-map"
 import { RootTraces, rootTable } from "./emit-root"
 import { emitChannelWalk } from "./emit-parallel"

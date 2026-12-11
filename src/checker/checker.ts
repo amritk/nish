@@ -155,7 +155,7 @@ import {
   StructTemplateInfo,
 } from "./program"
 import { BoundsWalk, Offset, analyzeBounds, isBuiltinConversion, offsetIndex } from "../analysis/bounds"
-import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../emit/emit-util"
+import { isAssignmentOperator, isOptionalChain, unwrapParens } from "../syntax/node-queries"
 import { checkResultLocalsHandled } from "./result"
 import { isResultConstructorCall } from "../emit/emit-result"
 import { checkHygiene } from "./hygiene"

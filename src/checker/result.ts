@@ -27,7 +27,7 @@ import { carriesChain, checkResultContext, failureError } from "../features/fail
 import { Edit } from "../base/diagnostics"
 import { isResultConstructorCall } from "../emit/emit-result"
 import { holdsLocal } from "../analysis/escape"
-import { isAssignmentOperator, unwrapParens } from "../emit/emit-util"
+import { isAssignmentOperator, unwrapParens } from "../syntax/node-queries"
 import {
   ERROR_ENUM_LOCAL,
   ERROR_NEW_LOCAL,

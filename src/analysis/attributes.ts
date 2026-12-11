@@ -79,25 +79,27 @@ import {
   arrayMethodName,
   builtinNameOf,
   isArrayWriteMethod,
-  dottedName,
   intrinsicType,
-  isAssignmentOperator,
-  isAssignmentTarget,
   isArenaCall,
   isJoinCall,
   isPushCall,
   builtinArgumentLetters,
   isWrittenArgument,
   isStringMethodCall,
-  isTemplateExpression,
   rangedStoreOf,
   isTemporalStaticCall,
   receiverIsValue,
-  methodReceiver,
   storesInlineElements,
+} from "../checker/tree-queries"
+import {
+  dottedName,
+  isAssignmentOperator,
+  isAssignmentTarget,
+  isTemplateExpression,
+  methodReceiver,
   templateParts,
   unwrapParens,
-} from "../emit/emit-util"
+} from "../syntax/node-queries"
 import { StringMap, StringSet } from "../base/map"
 import { compareStrings } from "../base/strings"
 import {

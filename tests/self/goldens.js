@@ -177,6 +177,14 @@ const qualifierSpelling = (text) => {
   return mangled.length === 0 || /^[0-9]/.test(mangled) ? `_${mangled}` : mangled
 }
 
+/** Orders two names as the compiler sorts a `calls:` list: by UTF-16 code unit. */
+const byCodeUnits = (a, b) => {
+  if (a === b) {
+    return 0
+  }
+  return a < b ? -1 : 1
+}
+
 /**
  * The dump with the symbol qualifier (`<qualifier>$.<name>`) of each module
  * whose body is shared between programs spelled as it is when the entry sits
@@ -196,11 +204,11 @@ const canonicalQualifiers = (lines, entry) => {
   const entryDir = path.posix.dirname(entry)
   const spellings = []
   for (const line of lines) {
-    const header = /^module (\S+\.ts)(?: \(entry\))?$/.exec(line)
-    if (header === null) {
+    const moduleLine = /^module (\S+\.ts)(?: \(entry\))?$/.exec(line)
+    if (moduleLine === null) {
       continue
     }
-    const module = header[1].slice(0, -3)
+    const module = moduleLine[1].slice(0, -3)
     const asLoaded = qualifierSpelling(path.posix.relative(entryDir, module))
     const canonical = qualifierSpelling(path.posix.basename(module))
     if (asLoaded !== canonical) {
@@ -218,10 +226,7 @@ const canonicalQualifiers = (lines, entry) => {
     if (out === line || calls === null) {
       return out
     }
-    return `${calls[1]}${calls[2]
-      .split(" ")
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-      .join(" ")}`
+    return `${calls[1]}${calls[2].split(" ").sort(byCodeUnits).join(" ")}`
   })
 }
 

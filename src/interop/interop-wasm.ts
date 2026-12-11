@@ -54,7 +54,7 @@ import {
 } from "./interop-abi"
 import { takesRange } from "../emit/emit-builtins"
 import { StringSet } from "../base/map"
-import { unwrapParens } from "../emit/emit-util"
+import { unwrapParens } from "../syntax/node-queries"
 import { basename, dirname, relativePath, resolvePath } from "../base/paths"
 import { elementStride, FunctionSig, inlineElementStruct } from "../checker/program"
 import {

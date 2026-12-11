@@ -16,13 +16,8 @@
 // its body.
 
 import { FactsTable, FunctionFacts, PointerParamFacts, isResizeCall } from "../analysis/attributes"
-import {
-  arrayMethodName,
-  builtinNameOf,
-  isAssignmentOperator,
-  methodReceiver,
-  unwrapParens,
-} from "../emit/emit-util"
+import { arrayMethodName, builtinNameOf } from "../checker/tree-queries"
+import { isAssignmentOperator, methodReceiver, unwrapParens } from "../syntax/node-queries"
 import { isScalarArgument } from "../analysis/escape"
 import { StringSet } from "../base/map"
 import { Node, NodeKind } from "../syntax/nodes"
