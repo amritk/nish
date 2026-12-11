@@ -168,7 +168,7 @@ function held(input: GfxInput, special: i32, code: i32): f64 -> @held
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code special
   calls: nish.GfxInput.isDown
-  pointer input: size=48 writesThrough=false captured=false passedTo=nish.GfxInput.isDown#0 nish.GfxInput.isDown#0 nish.GfxInput.isDown#0
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxInput.isDown#0 nish.GfxInput.isDown#0 nish.GfxInput.isDown#0
   stackSites=0 stackLocals=0
   callee +0:3 GfxInput.isDown -> @nish.GfxInput.isDown
   callee +0:31 GfxInput.isDown -> @nish.GfxInput.isDown
@@ -177,7 +177,7 @@ function shrineInput(input: GfxInput): void -> @shrineInput [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: clamp cursorGround held
-  pointer input: size=48 writesThrough=false captured=false passedTo=held#0 held#0 held#0 held#0
+  pointer input: size=64 writesThrough=false captured=false passedTo=held#0 held#0 held#0 held#0
   stackSites=0 stackLocals=0
   local +3:9 events: TermEvent[] (const)
   local +4:12 i: i32 (let)
