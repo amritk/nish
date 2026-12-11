@@ -1792,5 +1792,7 @@ const pgCarrierTlsStart = (name: string): TlsRecordClient | null => {
     secureZero(mlkem)
     return null
   }
-  return new TlsRecordClient(new TlsClient(new TlsClientConfig(name, ["postgresql"]), random, x25519, p256, mlkem))
+  return new TlsRecordClient(
+    new TlsClient(new TlsClientConfig(name, ["postgresql"]), random, x25519, p256, mlkem)
+  )
 }

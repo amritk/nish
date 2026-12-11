@@ -516,11 +516,14 @@ export class TlsClient {
    * near that size).
    */
   private writeHello(): i32 {
-    const share: u8[] | null = this.shareGroup === TLS_GROUP_X25519MLKEM768
-      ? this.hybridShare()
-      : this.shareGroup === TLS_GROUP_X25519
-        ? x25519Base(this.x25519Key)
-        : p256PublicKey(this.p256Key)
+    let share: u8[] | null = null
+    if (this.shareGroup === TLS_GROUP_X25519MLKEM768) {
+      share = this.hybridShare()
+    } else if (this.shareGroup === TLS_GROUP_X25519) {
+      share = x25519Base(this.x25519Key)
+    } else {
+      share = p256PublicKey(this.p256Key)
+    }
     if (share === null) {
       return -1
     }
@@ -980,11 +983,12 @@ export class TlsClient {
     if (view.shareGroup !== this.shareGroup) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
-    const shareSize: i32 = this.shareGroup === TLS_GROUP_X25519MLKEM768
-      ? TLS_X25519MLKEM768_SERVER_SHARE_SIZE
-      : this.shareGroup === TLS_GROUP_X25519
-        ? TLS_X25519_SHARE_SIZE
-        : TLS_P256_SHARE_SIZE
+    let shareSize: i32 = TLS_P256_SHARE_SIZE
+    if (this.shareGroup === TLS_GROUP_X25519MLKEM768) {
+      shareSize = TLS_X25519MLKEM768_SERVER_SHARE_SIZE
+    } else if (this.shareGroup === TLS_GROUP_X25519) {
+      shareSize = TLS_X25519_SHARE_SIZE
+    }
     if (view.shareLength !== shareSize) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }

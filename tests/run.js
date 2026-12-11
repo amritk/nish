@@ -6128,11 +6128,12 @@ if (dealtHere("tlsClient")) {
   const exe = path.join(dir, "app")
   const goDir = path.join(root, "tests", "interop", "go-tls-mlkem")
   const server = path.join(dir, "go-tls-mlkem")
-  if (!has("go")) {
+  const goTool = "go"
+  if (!has(goTool)) {
     skip("net_tls_client_tcp: Go crypto/tls, X25519MLKEM768: no `go` on PATH")
   } else {
     const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
-    const built = spawnSync("go", ["build", "-o", server, "."], { cwd: goDir, env: goEnv, encoding: "utf8" })
+    const built = spawnSync(goTool, ["build", "-o", server, "."], { cwd: goDir, env: goEnv, encoding: "utf8" })
     if (
       check("net_tls_client_tcp: the Go crypto/tls server builds", built.status === 0, String(built.stderr)) &&
       check("net_tls_client_tcp: the client was linked for the Go server", fs.existsSync(exe), exe)
@@ -6195,8 +6196,8 @@ if (dealtHere("tlsClient")) {
 // `nish/net/tls-tcp`, `nish/net/fetch` and `nish/net/postgres-carrier` each
 // build their own `TlsClientConfig`; a module that narrows its groups (as the
 // carrier did before this stage, to X25519 alone) drops the post-quantum
-// share without a word. `tests/interop/tls-client-groups.ts` (tcp, fetch)
-// and `tls-client-groups-pg.ts` make one connection attempt through each to
+// share without a word. `tests/link/net_tls_client_groups/probe.ts` (tcp,
+// fetch) and `probe-pg.ts` make one connection attempt through each to
 // a listener here, which answers the
 // carrier's SSLRequest with `S`, keeps the first TLS record and closes. The
 // check reads the bytes that record holds, not the source: the ClientHello's
@@ -6212,9 +6213,9 @@ if (dealtHere("tlsClient")) {
   const exe = path.join(dir, "app")
   const pgExe = path.join(dir, "app-pg")
   const builds = [
-    ["tls-client-groups.ts", exe],
-    ["tls-client-groups-pg.ts", pgExe],
-  ].map(([file, out]) => spawnNish([path.join(root, "tests", "interop", file), "-o", dir + path.sep, "--link", out, "--profile", "debug"], { cwd: root, encoding: "utf8" }))
+    ["probe.ts", exe],
+    ["probe-pg.ts", pgExe],
+  ].map(([file, out]) => spawnNish([path.join(root, "tests", "link", "net_tls_client_groups", file), "-o", dir + path.sep, "--link", out, "--profile", "debug"], { cwd: root, encoding: "utf8" }))
   const built = builds.every((b) => b.status === 0)
   if (check("tls-client-groups: the probes build", built, builds.map((b) => String(b.stderr)).join("\n"))) {
     /** The groups of supported_groups and the first key_share entry of the ClientHello in `record`, or a reason it has none. */

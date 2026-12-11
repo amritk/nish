@@ -1,4 +1,4 @@
-// The `PgCarrier` half of tls-client-groups.ts, in a program of its own:
+// The `PgCarrier` half of probe.ts, in a program of its own:
 // nish/net/postgres-carrier reaches nish/net/handler, whose `HttpRequest`
 // cannot share a program with nish/net/fetch's.
 //

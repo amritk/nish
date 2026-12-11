@@ -5,7 +5,7 @@
 //   tcp <port>       `tlsConnect` from nish/net/tls-tcp
 //   fetch <port>     `fetchSync` of https://127.0.0.1:<port>/ from nish/net/fetch
 //
-// `PgCarrier`'s attempt is tls-client-groups-pg.ts, a program of its own.
+// `PgCarrier`'s attempt is probe-pg.ts, a program of its own.
 //
 // The listener in tests/run.js keeps the first TLS record and closes the
 // connection, so every attempt here fails; the program only has to send its
