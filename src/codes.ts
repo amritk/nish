@@ -253,7 +253,7 @@ const diagnosticRules = (): string[] => [
   "NL2338",
   "`new Failure(...)` is not how a `Failure` is built: write `Failure.internal(code, message)`, `Failure.public(code, message)` or `Failure.from(e, code, message)`, which record the call site",
   "NL2832",
-  "` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored",
+  "` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there",
   "NL2352",
   "`, which is not a tagged union: `jsonDecodeUnion` picks a variant by the object's tag and answers it, so its value is a union of classes; a class is decoded into with `jsonDecode(d, out)`",
   "NL2723",

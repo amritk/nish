@@ -447,6 +447,35 @@ export const sharedWriteMessage = (
 }
 
 /**
+ * Whether nothing a body with facts `f` allocates is reachable once an element
+ * returns, except through its result: `contained`, or a second proof that only
+ * a data-parallel body can use.
+ *
+ * A body the shared-write rule admits writes no memory older than the call
+ * (`!sharedWrite`): every store it makes, through any callee, is into memory
+ * allocated during the call, a stack object of its own, or an object of its
+ * own that no `DirtMark` says may hold anything older. So nothing older can
+ * come to hold a pointer into the element's memory, and what the element
+ * allocated is reachable afterwards only from its result. That is the
+ * argument of `rootsHoldNoPointer` (escape.ts) made about writes instead of
+ * types, and it holds where `allocEscapes`, which counts a store into a fresh
+ * object of the body's own as an escape, cannot see it: a body that builds an
+ * object holding an array it allocated. It is not the callee fixpoint the
+ * `contained` doc rules out: in `mem_callee_scope_nested` the caller stores a
+ * pointer read back out of an object into its own parameter, which is a shared
+ * write of its own.
+ *
+ * The two writes `sharedWrite` does not count cannot reach a data-parallel
+ * body: a write through a guard needs a lock, and a body that takes one is
+ * refused (`bodyLockMessageFor`); a channel cannot be captured
+ * (`reject_par_capture_channel`) and carries only scalars and strings, which
+ * `send` copies. A function that fills a parameter or feeds a task keeps
+ * memory past the call by those routes instead, so neither is admitted.
+ */
+const elementContained = (f: FunctionFacts): boolean =>
+  f.contained || (!f.sharedWrite && f.fillsParam < 0 && !f.feedsTasks)
+
+/**
  * Whether the allocations of a body with facts `f` can be given back after
  * every element, which is what makes a body that allocates legal. Three things
  * have to hold, and they are the ones the callee-scope rule in
@@ -457,9 +486,13 @@ export const sharedWriteMessage = (
  *   - `returnsScalar`: and the result is not a pointer, so nothing is;
  *   - `!readsArenaState`: nothing in the call reads the bump position, whose
  *     answer would depend on which thread's arena the element ran in.
+ *
+ * `contained` is read as `elementContained`, which a body that writes no
+ * shared memory meets however it nests its allocations.
  */
 export const recyclesPerElement = (f: FunctionFacts): boolean =>
-  f.contained && f.returnsScalar && !f.readsArenaState
+  elementContained(f) && f.returnsScalar && !f.readsArenaState
+
 
 /**
  * The body reads or moves the arena. Every thread has an arena of its own, so
@@ -479,11 +512,12 @@ export const arenaMessage = (sig: FunctionSig, fn: FunctionSig, facts: FactsTabl
 }
 
 /**
- * The body allocates and the escape analysis cannot see every allocation die
- * before it returns, so the scope that gives an element's memory back after
- * it could free something still in use. The analysis stops following a value
- * once it is stored into memory, so that is what this usually means, and the
- * site is named when the function's own allocation is the one that escapes.
+ * The body allocates and nothing proves every allocation dead before it
+ * returns (`elementContained`), so the scope that gives an element's memory
+ * back after it could free something still in use. A body that writes no
+ * shared memory is always proved, so this is reported beside the shared-write
+ * refusal, and names the site when the function's own allocation is the one
+ * that escapes.
  */
 export const escapeMessage = (
   program: CheckedProgram,
@@ -494,7 +528,7 @@ export const escapeMessage = (
   call: Node
 ): string => {
   const own: FunctionFacts | null = facts.get(fn.name)
-  if (own === null || !own.allocates || own.contained) {
+  if (own === null || !own.allocates || elementContained(own)) {
     return ""
   }
   let where = ""
@@ -512,7 +546,7 @@ export const escapeMessage = (
   return (
     `\`${fn.sourceName}\` allocates${where} and stores the allocation into memory, and \`${intrinsicName(sig)}\` ` +
     "releases what a body allocates after every element: a parallel body may allocate only temporaries it drops " +
-    "before it returns, and this analysis stops following a value once it is stored; " +
+    "before it returns, and one that writes memory its caller can see may leave an allocation there; " +
     withSerial("make it answer what it allocates and do the store after the call", serial)
   )
 }
