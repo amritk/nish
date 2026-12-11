@@ -3155,7 +3155,12 @@ class FactCollector {
     }
     if (v.kind === NodeKind.Ident) {
       const local = program.nodeLocals[v.id]
-      if (local === null || local.mutable || !table.isArray(local.type) || !this.isPlainValue(table.refOf(local.type))) {
+      if (
+        local === null ||
+        local.mutable ||
+        !table.isArray(local.type) ||
+        !this.isPlainValue(table.refOf(local.type))
+      ) {
         return false
       }
       return isFreshArrayLocal(table, local, this.declarationOf(body, local))
@@ -3224,7 +3229,13 @@ class FactCollector {
       return
     }
     const desc = this.valueOf(value)
-    if (desc.params.length > 0 || desc.owns.length > 0 || desc.ctors.length > 0 || desc.fresh.length > 0 || desc.unknown) {
+    if (
+      desc.params.length > 0 ||
+      desc.owns.length > 0 ||
+      desc.ctors.length > 0 ||
+      desc.fresh.length > 0 ||
+      desc.unknown
+    ) {
       this.facts.paramStores.push(new ParamStore(slot.kind === ROOT_PARAM ? slot.name : "", desc))
     }
   }
@@ -6670,7 +6681,10 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
   if (settleKeeps(f)) {
     changed = true
   }
-  if (!f.returnsForeign && (f.sharedWrite || answersForeign(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))) {
+  if (
+    !f.returnsForeign &&
+    (f.sharedWrite || answersForeign(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))
+  ) {
     f.returnsForeign = true
     changed = true
   }

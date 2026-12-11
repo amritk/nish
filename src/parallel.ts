@@ -493,7 +493,6 @@ const elementContained = (f: FunctionFacts): boolean =>
 export const recyclesPerElement = (f: FunctionFacts): boolean =>
   elementContained(f) && f.returnsScalar && !f.readsArenaState
 
-
 /**
  * The body reads or moves the arena. Every thread has an arena of its own, so
  * `Arena.used()` would answer differently depending on which thread ran the
