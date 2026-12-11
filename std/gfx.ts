@@ -159,7 +159,7 @@ import {
   nishgfx_texture_write,
   nishgfx_window_set_fullscreen,
 } from "nish/gpu/sys"
-import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz } from "nish/gfx/scale"
+import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz, renderDivisor } from "nish/gfx/scale"
 import {
   FrameScheduler,
   GFX_APP,
@@ -852,6 +852,16 @@ const gfxTakeFirstSize = (event: i32[], width: i32, height: i32): void => {
   gfxPushWindowEvent(event)
 }
 
+/**
+ * The pixels of a side `side` long that a render divisor `divisor` draws:
+ * `ceil(side / divisor)`, `side` itself for a divisor below 2.
+ *
+ * @param side the side in pixels
+ * @param divisor the render divisor, 1 to 4
+ * @returns the side it draws
+ */
+const gfxDivided = (side: f64, divisor: i32): f64 => (divisor > 1 ? Math.ceil(side / toF64(divisor)) : side)
+
 /** Opens what a frame draws with and turns the loop until it ends. */
 const gfxLoop = (
   gpu: GpuContext,
@@ -890,7 +900,10 @@ const gfxLoop = (
   // into a scene target too, as dynamic resolution does, so that its passes
   // can read them.
   const hooks: boolean = app.scene !== null || app.post !== null
-  const useOff: boolean = dynamic || hooks
+  // A render divisor above 1 draws into the scene target's top-left
+  // `1 / divisor` of each side, which the upscale stretches back nearest.
+  const divisor: i32 = renderDivisor()
+  const useOff: boolean = dynamic || hooks || divisor > 1
   // The scene target's own pipelines: the sprites' into the scene target,
   // in the window's encoding, and the upscale's into the window. Without
   // one the sprites' is not built; the upscale's is, and stays unused.
@@ -903,6 +916,9 @@ const gfxLoop = (
   upLayout.blend = GPU_BLEND_NONE
   using upPipeline = createRenderPipeline(gpu, upShader, upLayout).orReturn()
   using sampler = createSampler(gpu, GPU_FILTER_LINEAR).orReturn()
+  // The upscale's sampler: nearest under a divisor, so each scene pixel
+  // covers a sharp divisor-by-divisor block of the window.
+  using upSampler = createSampler(gpu, divisor > 1 ? GPU_FILTER_NEAREST : GPU_FILTER_LINEAR).orReturn()
   // The passes' lifetime resources, made only for a game with a hook: the
   // texture a binding no target fills reads, binding 5's sampler, and one
   // uniform slot a draw.
@@ -1007,7 +1023,7 @@ const gfxLoop = (
     let presented: i32 = GFX_TARGET_SCENE
     scene.bind(table, atlas, frame, cameraBuffer)
     using upGroup = createBindGroup(gpu, upPipeline, 0).orReturn()
-    upGroup.bindSampler(toI32(0), sampler).orReturn()
+    upGroup.bindSampler(toI32(0), upSampler).orReturn()
     scene.bindInto(upGroup)
     upGroup.bindBuffer(toI32(2), cameraBuffer).orReturn()
     // A window the scene target cannot match (a side past
@@ -1069,13 +1085,15 @@ const gfxLoop = (
         }
         const fullWidth: i32 = toI32(sceneWidth)
         const fullHeight: i32 = toI32(sceneHeight)
-        const sx: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
-        const sy: f64 =
-          resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
         // The scene's sides the frame draws, which a pass into the scene or
-        // a scaled target covers.
-        const aw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
-        const ah: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        // a scaled target covers: the controller's side, then a divisor's
+        // share of it, rounded up.
+        const dw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
+        const dh: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        const aw: f64 = gfxDivided(dw, divisor)
+        const ah: f64 = gfxDivided(dh, divisor)
+        const sx: f64 = fullWidth > 0 ? dw / toF64(fullWidth) / toF64(divisor) : 1.0
+        const sy: f64 = fullHeight > 0 ? dh / toF64(fullHeight) / toF64(divisor) : 1.0
         app.scale = resizing ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         // The hooks record the frame's passes, after draw staged its sprites.

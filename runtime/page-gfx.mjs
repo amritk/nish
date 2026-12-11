@@ -49,6 +49,11 @@ const APP_DYNAMIC = 10;
 const APP_MIN_SCALE = 11;
 const APP_MAX_SCALE = 12;
 const APP_SCALE = 13;
+// std/gfx/scale.ts's render divisor: the game draws at 1 / d of each side and
+// the page upscales it by d with a nearest sampler.
+const APP_DIVISOR = 14;
+/** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
+const DIVISOR_MAX = 4;
 
 // The storage nish/gfx declares, which the module's `layout` must name:
 // nish/gfx imports nish/gfx/sprite, which imports nish/gfx/texture.
@@ -314,6 +319,12 @@ export class FrameScheduler {
   }
 }
 
+/**
+ * The render divisor GFX_APP's slot holds, as std/gfx/scale.ts's
+ * `renderDivisor` reads it: 2 to DIVISOR_MAX, else 1.
+ */
+const renderDivisor = (d) => (d >= 2 && d <= DIVISOR_MAX ? Math.floor(d) : 1);
+
 /** The app's settings GFX_APP holds once `start` returned, each held to its range. */
 export const readSettings = (app) => {
   const n = (i, fallback) => (Number.isFinite(app[i]) ? app[i] : fallback);
@@ -330,6 +341,7 @@ export const readSettings = (app) => {
     dynamicResolution: app[APP_DYNAMIC] === 1,
     minScale: n(APP_MIN_SCALE, SCALE_MIN),
     maxScale: n(APP_MAX_SCALE, SCALE_MAX),
+    divisor: renderDivisor(app[APP_DIVISOR]),
   };
 };
 
@@ -559,9 +571,12 @@ export const createGfxLoop = ({
         // views() after each call: a memory that grew has a new buffer.
         // The scene's sides this frame draws, as std/gfx.ts sizes them.
         const [fullWidth, fullHeight] = size?.() ?? [settings.width, settings.height];
+        // A render divisor draws at 1 / d of the controller's sides, as
+        // std/gfx.ts's gfxDivided does.
+        const d = settings.divisor;
         const active = {
-          width: controller?.side(fullWidth) ?? fullWidth,
-          height: controller?.side(fullHeight) ?? fullHeight,
+          width: Math.ceil((controller?.side(fullWidth) ?? fullWidth) / d),
+          height: Math.ceil((controller?.side(fullHeight) ?? fullHeight) / d),
         };
         if (hooks) {
           storage().GFX_APP[APP_SCALE] = controller?.scale ?? 1;
@@ -1503,6 +1518,7 @@ export const createGfxRenderer = ({
   layout,
   framesInFlight,
   passes = null,
+  divisor = 1,
 }) => {
   const usage = globalThis.GPUBufferUsage ?? {
     VERTEX: 0x20,
@@ -1512,6 +1528,7 @@ export const createGfxRenderer = ({
   const tex = globalThis.GPUTextureUsage ?? {
     TEXTURE_BINDING: 0x4,
     COPY_DST: 0x2,
+    RENDER_ATTACHMENT: 0x10,
   };
   const parts = Math.max(1, Math.min(GFX_MAX_FRAMES_IN_FLIGHT, framesInFlight));
   const instances = device.createBuffer({ size: PART_BYTES * parts, usage: usage.VERTEX | usage.COPY_DST });
@@ -1597,6 +1614,52 @@ export const createGfxRenderer = ({
     passes === null ? null : spritePipeline(passes.sceneFormat);
   const sceneGroup =
     scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer);
+  // A game with no passes and a render divisor draws its scene into
+  // `divided`, the window's size, in the corner its camera squeezes it to,
+  // and that corner is drawn over the window by d with a nearest sampler,
+  // as std/gfx.ts's offscreen target and upscale do; the overlay goes after.
+  const dividing = passes === null && divisor > 1;
+  const dividedModule = dividing
+    ? device.createShaderModule({ code: UPSCALE_WGSL })
+    : null;
+  const dividedUpscale = dividing
+    ? device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: dividedModule, entryPoint: "vs" },
+        fragment: {
+          module: dividedModule,
+          entryPoint: "fs",
+          targets: [{ format }],
+        },
+        primitive: { topology: "triangle-list" },
+      })
+    : null;
+  const dividedSampler = dividing
+    ? device.createSampler({ magFilter: "nearest", minFilter: "nearest" })
+    : null;
+  const dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
+  let divided = null;
+  let dividedUp = null;
+  // Makes `divided` again when the window's sides moved.
+  const dividedTarget = (w, h) => {
+    if (divided !== null && divided.width === w && divided.height === h) {
+      return;
+    }
+    divided?.destroy();
+    divided = device.createTexture({
+      size: [w, h],
+      format,
+      usage: tex.TEXTURE_BINDING | tex.RENDER_ATTACHMENT,
+    });
+    dividedUp = device.createBindGroup({
+      layout: dividedUpscale.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: dividedSampler },
+        { binding: 1, resource: divided.createView() },
+        { binding: 2, resource: { buffer: cameraBuffer } },
+      ],
+    });
+  };
   let sceneView = passes?.scene.createView();
   let targetViews = passes?.targets.map((t) => t?.createView() ?? null) ?? [];
   // The passes' generation the views and bind groups were made at.
@@ -1612,7 +1675,10 @@ export const createGfxRenderer = ({
       g = device.createBindGroup({
         layout: passes.upscale.getBindGroupLayout(0),
         entries: [
-          { binding: 0, resource: passes.linear },
+          {
+            binding: 0,
+            resource: divisor > 1 ? passes.nearest : passes.linear,
+          },
           { binding: 1, resource: viewOf(t) },
           { binding: 2, resource: { buffer: cameraBuffer } },
         ],
@@ -1839,8 +1905,12 @@ export const createGfxRenderer = ({
     view[6] = 1;
     view[7] = 1;
     device.queue.writeBuffer(overlayCamera, 0, view);
-    const sceneW = passes?.scene.width ?? 1;
-    const sceneH = passes?.scene.height ?? 1;
+    const out = passes === null ? context.getCurrentTexture() : null;
+    if (dividing) {
+      dividedTarget(out.width, out.height);
+    }
+    const sceneW = passes?.scene.width ?? divided?.width ?? 1;
+    const sceneH = passes?.scene.height ?? divided?.height ?? 1;
     const sides = {
       width: Math.min(Math.max(active?.width ?? sceneW, 1), sceneW),
       height: Math.min(Math.max(active?.height ?? sceneH, 1), sceneH),
@@ -1873,23 +1943,49 @@ export const createGfxRenderer = ({
       }
       return pass;
     };
-    if (passes === null) {
-      const pass = sprites(
-        context.getCurrentTexture().createView(),
+    // SpriteBatch.overlay's run index, plus 1: the runs from it on go on
+    // the window after the upscale.
+    const total = Math.max(0, s.GFX_RUNS[0]);
+    const sceneRuns =
+      f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
+    if (dividing) {
+      const scenePass = sprites(
+        divided.createView(),
         "clear",
         pipeline,
-        group,
+        dividedGroup,
       );
+      for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
+        scenePass.draw(6, n, 0, first);
+      }
+      scenePass.end();
+      const screen = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: out.createView(),
+            clearValue: clear,
+            loadOp: "clear",
+            storeOp: "store",
+          },
+        ],
+      });
+      screen.setPipeline(dividedUpscale);
+      screen.setBindGroup(0, dividedUp);
+      screen.draw(6);
+      screen.setPipeline(pipeline);
+      screen.setBindGroup(0, group);
+      screen.setVertexBuffer(0, instances, offset, PART_BYTES);
+      for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
+        screen.draw(6, n, 0, first);
+      }
+      screen.end();
+    } else if (passes === null) {
+      const pass = sprites(out.createView(), "clear", pipeline, group);
       for (const [, first, n] of runs) {
         pass.draw(6, n, 0, first);
       }
       pass.end();
     } else {
-      // SpriteBatch.overlay's run index, plus 1: the runs from it on go on
-      // the window after the upscale.
-      const total = Math.max(0, s.GFX_RUNS[0]);
-      const sceneRuns =
-        f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
       const st = s.GFX_PASS_STATE;
       const ready = passesDrawable(s, passes.storages.length);
       st[PASS_GROUPS_BUILT] = 0;
@@ -1954,6 +2050,7 @@ export const createGfxRenderer = ({
     overlayCamera.destroy();
     atlas.destroy();
     frame.destroy();
+    divided?.destroy();
     passes?.destroy();
   };
   return { render, destroy };
@@ -2617,6 +2714,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       layout: game.layout,
       framesInFlight: settings.framesInFlight,
       passes,
+      divisor: settings.divisor,
     });
   } catch (e) {
     device.destroy();
