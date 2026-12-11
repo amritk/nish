@@ -735,3 +735,30 @@ notice, and each is marked public domain where its constants appear:
   gate on its second-order test (`tests/ct-timing/dudect.c`), from
   `src/dudect.h` in oreparaz/dudect, which is public domain under the
   Unlicense.
+
+## RFC 1950 and RFC 1952
+
+`rfcs/rfc1950.txt` and `rfcs/rfc1952.txt` are complete, unmodified copies of
+the RFC Editor's plain-text publications, byte-identical to
+<https://www.rfc-editor.org/rfc/rfc1950.txt> and
+<https://www.rfc-editor.org/rfc/rfc1952.txt>. Both are Informational RFCs from
+1996 whose authors kept the copyright, so they are redistributed under the
+permission each prints, with its copyright notice and that permission intact:
+
+| RFC | Title | Copyright |
+| --- | --- | --- |
+| 1950 | ZLIB Compressed Data Format Specification version 3.3 | © 1996 L. Peter Deutsch and Jean-Loup Gailly |
+| 1952 | GZIP file format specification version 4.3 | © 1996 L. Peter Deutsch |
+
+```
+Permission is granted to copy and distribute this document for any
+purpose and without charge, including translations into other
+languages and incorporation into compilations, provided that the
+copyright notice and this notice are preserved, and that any
+substantive changes or deletions from the original are clearly
+marked.
+```
+
+`contracts/rfc1950-adler32.json`, `contracts/rfc1952-crc32.json` and the tests
+vector emits from them quote short, unmodified sentences of these RFCs, each
+citing its RFC and section.

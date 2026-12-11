@@ -18,8 +18,6 @@
 std/base64.ts RFC4648
 std/bytes.ts RFC3629
 std/bytes.ts RFC8259
-std/compress/checksum.ts RFC1950
-std/compress/checksum.ts RFC1952
 std/compress/deflate.ts RFC1951
 std/compress/gzip.ts RFC1952
 std/compress/zlib.ts RFC1950

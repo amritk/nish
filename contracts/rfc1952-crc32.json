@@ -1,0 +1,596 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc1952-crc32",
+  "source": {
+    "title": "nish/compress/checksum — CRC-32",
+    "main": "rfc1952-crc32",
+    "sha256": "a869cf1d0a364c586d935b77e20e6ecd374736bfb07ff26b38e77472f0888f0d"
+  },
+  "sources": [
+    {
+      "id": "rfc1952-crc32",
+      "path": "../specs/rfc1952-crc32.xml"
+    },
+    {
+      "id": "rfc1952",
+      "rfc": 1952,
+      "path": "../rfcs/rfc1952.txt",
+      "file": "rfcs/rfc1952.txt",
+      "sha256": "164ef0897b4cbec63abf1b57f069f3599bd0fb7c72c2a4dee21bd7e03ec9af67"
+    }
+  ],
+  "target": {
+    "module": "nish/compress/checksum"
+  },
+  "requirements": [
+    {
+      "id": "R-CRC",
+      "source": "rfc1952",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "This contains a Cyclic Redundancy Check value of the uncompressed data computed according to CRC-32 algorithm used in the ISO 3309 standard and in section 8.1.1.6.2 of ITU-T recommendation V.42."
+    },
+    {
+      "id": "R-SAMPLE",
+      "source": "rfc1952",
+      "section": "8",
+      "level": "DEFINITION",
+      "quote": "Return the CRC of the bytes buf[0..len-1]."
+    },
+    {
+      "id": "R-VALUE",
+      "section": "3",
+      "level": "MUST",
+      "quote": "crc32 MUST return the CRC as a non-negative integer below 2^32, not its bytes in the gzip trailer's order."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "crc32",
+      "params": [
+        {
+          "name": "buf",
+          "type": "bytes",
+          "form": "window"
+        }
+      ],
+      "returns": "i64"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "EMPTY",
+      "title": "the empty input",
+      "covers": ["R-CRC", "R-SAMPLE", "R-VALUE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ONE",
+      "title": "one byte",
+      "covers": ["R-CRC"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"a\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "ascii": "a"
+        }
+      ],
+      "expect": {
+        "int": 3904355907
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHECK",
+      "title": "the CRC-32 check value 0xcbf43926 of the nine digits",
+      "covers": ["R-CRC", "R-SAMPLE", "R-VALUE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"123456789\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "ascii": "123456789"
+        }
+      ],
+      "expect": {
+        "int": 3421780262
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOX",
+      "title": "a pangram",
+      "covers": ["R-CRC"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"The quick brown fox jumps over the lazy dog\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "ascii": "The quick brown fox jumps over the lazy dog"
+        }
+      ],
+      "expect": {
+        "int": 1095738169
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGITS-79",
+      "title": "79 digits, one byte short of two 40-byte blocks",
+      "covers": ["R-SAMPLE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"0123456789012345678901234567890123456789012345678901234567890123456789012345678\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "ascii": "0123456789012345678901234567890123456789012345678901234567890123456789012345678"
+        }
+      ],
+      "expect": {
+        "int": 3577781887
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGITS-80",
+      "title": "80 digits, two 40-byte blocks",
+      "covers": ["R-SAMPLE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"01234567890123456789012345678901234567890123456789012345678901234567890123456789\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "ascii": "01234567890123456789012345678901234567890123456789012345678901234567890123456789"
+        }
+      ],
+      "expect": {
+        "int": 1298680758
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGITS-81",
+      "title": "81 digits, one byte past two 40-byte blocks",
+      "covers": ["R-SAMPLE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"012345678901234567890123456789012345678901234567890123456789012345678901234567890\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "ascii": "012345678901234567890123456789012345678901234567890123456789012345678901234567890"
+        }
+      ],
+      "expect": {
+        "int": 3600064979
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DIGITS-120",
+      "title": "120 digits, three 40-byte blocks",
+      "covers": ["R-SAMPLE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789\"))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "ascii": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+        }
+      ],
+      "expect": {
+        "int": 648670167
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RUN-00-4097",
+      "title": "4097 zero bytes",
+      "covers": ["R-CRC"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"\\x00\" * 4097))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "hex": "00",
+          "repeat": 4097
+        }
+      ],
+      "expect": {
+        "int": 3094729599
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RUN-61-10000",
+      "title": "10000 \"a\"",
+      "covers": ["R-CRC"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"a\" * 10000))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "hex": "61",
+          "repeat": 10000
+        }
+      ],
+      "expect": {
+        "int": 1182717079
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RUN-FF-65536",
+      "title": "65536 0xff bytes",
+      "covers": ["R-CRC"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.crc32(b\"\\xff\" * 65536))'"
+      },
+      "section": "5",
+      "call": "crc32",
+      "args": [
+        {
+          "hex": "ff",
+          "repeat": 65536
+        }
+      ],
+      "expect": {
+        "int": 3735780942
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-RANGE",
+      "title": "the value fits in 32 bits",
+      "covers": ["R-CRC", "R-VALUE"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": ">=",
+            "args": [
+              {
+                "call": "crc32",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              }
+            ]
+          },
+          {
+            "op": "<",
+            "args": [
+              {
+                "call": "crc32",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              },
+              {
+                "int": 4294967296
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-RESIDUE",
+      "title": "a message followed by its own CRC, low byte first, leaves the CRC-32 residue 0x2144df1c",
+      "covers": ["R-CRC", "R-SAMPLE"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "crc32",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "var": "b"
+                  },
+                  {
+                    "op": "slice",
+                    "args": [
+                      {
+                        "op": "le64",
+                        "args": [
+                          {
+                            "call": "crc32",
+                            "args": [
+                              {
+                                "var": "b"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "int": 4
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "int": 558161692
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LINEAR",
+      "title": "for two messages of one length, the CRC of their xor is the xor of their CRCs and the CRC of that many zero bytes",
+      "covers": ["R-CRC", "R-SAMPLE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        },
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 300
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "c",
+            "value": {
+              "op": "slice",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "op": "zeros",
+                      "args": [
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "a"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "int": 0
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "a"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "op": "slice",
+              "args": [
+                {
+                  "op": "le64",
+                  "args": [
+                    {
+                      "call": "crc32",
+                      "args": [
+                        {
+                          "op": "xor",
+                          "args": [
+                            {
+                              "var": "a"
+                            },
+                            {
+                              "var": "c"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "int": 0
+                },
+                {
+                  "int": 4
+                }
+              ]
+            },
+            {
+              "op": "xor",
+              "args": [
+                {
+                  "op": "xor",
+                  "args": [
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "op": "le64",
+                          "args": [
+                            {
+                              "call": "crc32",
+                              "args": [
+                                {
+                                  "var": "a"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 4
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "op": "le64",
+                          "args": [
+                            {
+                              "call": "crc32",
+                              "args": [
+                                {
+                                  "var": "c"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 4
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "op": "le64",
+                      "args": [
+                        {
+                          "call": "crc32",
+                          "args": [
+                            {
+                              "op": "zeros",
+                              "args": [
+                                {
+                                  "op": "len",
+                                  "args": [
+                                    {
+                                      "var": "a"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "int": 4
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "Crc32",
+      "reason": "a class that holds a running CRC-32 across calls, whose state this contract's language cannot carry"
+    },
+    {
+      "name": "adler32",
+      "reason": "the Adler-32 of RFC 1950, which its own contract tests"
+    },
+    {
+      "name": "adler32Update",
+      "reason": "a running Adler-32 continued over another window, RFC 1950's checksum, not RFC 1952's"
+    },
+    {
+      "name": "adler32Range",
+      "reason": "an internal form of adler32 that takes an end offset in place of a length"
+    }
+  ]
+}
