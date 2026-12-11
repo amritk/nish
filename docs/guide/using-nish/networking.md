@@ -1412,6 +1412,14 @@ in, the slot has no clock of its own: close one you judge idle yourself.
 `curl --http2-prior-knowledge http://127.0.0.1:8080/` talks to it. What it
 refuses and why is its [security record](../../security/http2-cleartext.md).
 
+To serve HTTP/1.1 and h2c on one port, give the `HttpServer` façade's
+`listenHttp1` an `Http2Config`
+([Cleartext HTTP/2](http-server.md#cleartext-http2)).
+A slot there takes HTTP/2 stream state only once its first 24 bytes are the
+preface, and gives it back when the connection closes, so a port holding
+many idle HTTP/1.1 connections costs about what it would with no h2c at all
+([HTTPSRV-33](../../security/http-server.md)).
+
 ## Trusting a peer's address
 
 A TCP peer's address is proven: the handshake that `tcpAccept` completes needs
