@@ -14308,6 +14308,9 @@ const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 /** The release-note words of the change that adds `readBytesSync`, `createFileSync` and the byte and mode forms of `writeFileSync`. */
 const FILE_RESULT_FORMS = "add Result-shaped byte, mode and exclusive-create file builtins"
 
+/** The release-note words of the change that removes `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and `createFileExclusiveSync`. */
+const FILE_TWINS_GONE = "remove the four file twins in favour of the Result file forms"
+
 /** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
 const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
 
@@ -29390,6 +29393,96 @@ const DECLARED = [
     file: "exit",
     changelog: BYTES_F32,
     why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/fs_file_twins_gone/main.ts",
+    file: "exit",
+    changelog: FILE_TWINS_GONE,
+    why: "a negative new in this change: it calls or imports a removed file twin, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "tests/link/fs_file_twins_gone_import/main.ts",
+    file: "exit",
+    changelog: FILE_TWINS_GONE,
+    why: "a negative new in this change: it calls or imports a removed file twin, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "docs/cookbook/builtin-temporal.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "bench/temporal-tzif.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/differential/corpus/temporal_global.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/caps_temporal_now/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/caps_temporal_zone/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_of_errs/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_tzif/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_zoned/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global_shadow/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global_until_options/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "std/net/dns.ts reads /etc/resolv.conf and /etc/hosts with readBytesSync's Result where it called readFileBytesSync, so the module lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "std/net/dns.ts reads /etc/resolv.conf and /etc/hosts with readBytesSync's Result where it called readFileBytesSync, so the module lowers to a Result read instead of the nullable one",
   },
 ]
 
