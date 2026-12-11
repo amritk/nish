@@ -370,9 +370,21 @@ Likely files: `std/net/http1-server.ts`, `bench/http1-conn/`.
 Issue #744 (after #734). Open: (1) RSS at 16,384 slots is 0.7 MB above 1,024 (2.6 against 1.9 MB), likely the bench server's own per-slot state at `bench/http1-server.ts:269-272`; accept it or make that lazy; (2) ping, query and body throughput were never compared with `wrk`. Item 3, a stale preallocation claim in `bench/README.md`, is already met per the owner's comment of 2026-11-12. Also unblocked: the same lazy-slot change for `Http1TlsServer`, `std/net/tls-tcp.ts`, `http2*` and `http3*`.
 Likely files: `bench/http1-server.ts`, `std/net/http1-server.ts`, `std/net/tls-tcp.ts`, `bench/README.md`.
 
+
+**Run of 2026-12-11.** Wave 2, after `soa-hot-block-stage`, `lazy-h2-streams` and `h3-pacer-cost` merge (it shares `std/net/http1-server.ts`, the HTTP/2 files and `std/net/http3-server.ts` with them).
+Owns: `bench/http1-server.ts`, `bench/http.mjs`, `bench/README.md`, `std/net/http1-server.ts`, `std/net/tls-tcp.ts`, `std/net/tls.ts`, `std/net/http2.ts`, `std/net/http2-tls.ts`, `std/net/http2-cleartext.ts`, `std/net/http3-server.ts`, `tests/link/net_http1_*/**`, `tests/link/net_http2_*/**`, `tests/link/net_http3_server*/**`, `tests/link/net_tls_*/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `docs/security/http1-codec.md`, `docs/security/http-server.md`, its own section of `docs/BENCHMARKS.md`.
+Verification: `node bench/http.mjs --only startup --rounds 9 && node tests/run.js net && node tests/run.js budget && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`.
+Machine (owner's undefer decision of 2026-11-30 on this issue): measure in the worker's own cloud container, every side built from this checkout and interleaved, with a base-against-base noise band for each figure; act only on a difference outside its band, and record the machine (cores, kernel, `node --version`) and the bench code's commit with each table. `wrk` installs with `apt-get install -y wrk`.
+
 ## WP39 G5 — the HTTP/3 microsecond pacer's cost at 96 connections
 Issue #700 (after #694). At 100 B and 96 connections the fix measured −3.8% req/s (c96m10, band ±0.8%) and +3.4% CPU a request, against the fix stage's own run showing none; the 4 kB cases are at or just outside the band. The owner's decisions (comment of 2026-10-19): profile first, re-measuring every scenario the before-figures cover on a quiet machine, then profile `pacerQuantum`, `quicListenerFlightTime` and the microsecond refill and decide from that; criterion 2 at 100 B is dropped; the p256 WASI intermittent is #708. Measure: `node bench/h3-latency.mjs --runs 9 --baseline 5f983c9 --size 100` and `--size 4096`.
 Likely files: `std/net/http3-server.ts`, `std/net/quic*.ts`, `docs/h3-latency.md`.
+
+
+**Run of 2026-12-11.** Wave 2, after `h3-review-leftovers` merges (both read the HTTP/3 server's tests and records).
+Owns: `std/net/http3-server.ts`, `std/net/quic*.ts`, `std/net/http3.ts`, `bench/h3-latency.mjs`, `bench/h3-latency/**`, `docs/h3-latency.md` (new), `tests/link/net_http3_server*/**`, `tests/link/net_quic*/**`, its own section of `docs/BENCHMARKS.md`.
+Verification: `node bench/h3-latency.mjs --runs 9 --baseline 5f983c9 --size 100 && node bench/h3-latency.mjs --runs 9 --baseline 5f983c9 --size 4096 && node tests/run.js http3 && node tests/run.js quic && node bench/run.mjs --instructions --check && npm run check && npm run lint && node docs/check-links.mjs`.
+Machine (owner's undefer decision of 2026-11-30 on this issue): measure in the worker's own cloud container, every side built from this checkout and interleaved, with a base-against-base noise band for each figure; act only on a difference outside its band, and record the machine (cores, kernel, `node --version`) and the bench code's commit with each table. `wrk` installs with `apt-get install -y wrk`. Criterion 2 at 100 B stays dropped (decision of 2026-10-19); a code change lands only if the profile names a cost outside the band.
 
 ## WP39 H1 — repeated Date fields and the HTTP/2 and HTTP/3 cost of the Date header
 Issue #696 (after #675 and #692). Two open points: a program passing two `date` fields gets both sent because `httpFieldsCheckOutgoing` does not refuse a repeated singleton field, and HTTP/2 and HTTP/3 have no measured cost (h1 is measured inside the band; `bench/http.mjs` drives only h1). Criterion 5 was judged met.
@@ -421,12 +433,20 @@ From #2497 (the #2464 relay-handoff review). Confirm each is still live on `main
 - H3-10 rests on one check: add a second, independent one.
 - WebTransport `sessions < 1` now answers 501. That is a contract change: note it in the guide page and the record.
 
+
+**Run of 2026-12-11.** Wave 1. Confirm each item live on `main` first; one already met is recorded as met in the PR body, not redone.
+Owns: `tests/link/net_http3_server*/**`, `tests/link/net_http_server_h3_*/**` (a new zero-timeout case goes here), `tests/link/net_webtransport*/**`, `docs/security/http3.md`, `docs/security/webtransport.md`, its rows of `docs/security/README.md`, the HTTP/3 and WebTransport sections of `docs/guide/using-nish/networking.md`, the HTTP/3, WebTransport and seccomp checks in `tests/run.js`. No `std/` source change, except `std/net/webtransport.ts` where a test shows it wrong (with the pinned `LINE:COL` files regenerated). `std/net/http-server.ts` is `lazy-h2-streams`' file in this wave: a fix `listenHttp3` needs is named in the PR body as a follow-up, not made.
+Verification: `node tests/run.js net_http3_server && node tests/run.js net_http_server && node tests/run.js webtransport && node tests/run.js std-panics && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`.
+
 ## WP39 H1 — bisect the explicit /json loss at 128 to 512 connections between #1460 and #1457
 
 Owner decision on #2401 (2026-11-28), from the second WP39 run's acceptance (#2324, criterion 7). The explicit `/json` loss at 128 to 512 connections (as low as −18.7%) did not reproduce on a shared 4-core VM within ±2.4% and ±3.4%, and neither candidate was isolated: #1460's section scan or #1457's head state. This stage needs a quiet multi-core machine; a shared VM cannot answer it.
 
 - Build the commits before and after #1460 and #1457 and run `bench/techempower` explicit `/json` at 128, 256 and 512 connections, interleaved, enough rounds for a band below the loss.
 - Record the machine, commits, figures and band in [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) under "Follow-up at `9533b5d5`", naming a main-reachable commit for the bench code. Fix the cause if one is named, as its own PR.
+
+
+**Run of 2026-12-11: left out.** The stage says a shared VM cannot answer it and no decision since says otherwise, so it is labelled `needs-decision` with a request: wait for a quiet multi-core machine, or run it in a cloud container with a base-against-base band.
 
 ## WP39 H1 — profile /plaintext at the commit before #1532 against main
 
@@ -435,12 +455,23 @@ Owner decision on #2401 (2026-11-28), criterion 7. `/plaintext` measures 4,125 I
 - Profile `/plaintext` with cachegrind at the parent of #1532 and at `main`, and diff by function.
 - If `urlIsHostPort` is the cause, cut it (no `bench/instructions.json` row may rise); otherwise record what is. Either way the figures go into [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md).
 
+
+**Run of 2026-12-11.** Wave 1. Profile in the worker's container with valgrind's cachegrind (installed); Ir counts do not depend on machine noise.
+Owns: `std/net/url.ts`, `std/net/http1-codec.ts`, `bench/techempower/**`, `tests/link/net_url_parse*/**`, its own section of `docs/BENCHMARKS.md`, `bench/instructions.json` (regenerated by `--update`; falls only).
+Verification: `node bench/run.mjs --instructions --check && node tests/run.js url && node tests/run.js net_http1 && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`.
+
 ## WP39 H1 — a built and measured slot-indexed struct-of-arrays hot block for Http1Server
 
 Owner decision on #2401 (2026-11-28), criterion 8. #2394 measured only a stand-in for the inline offsets (a private `parked` flag: 15.28 against 15.27 D1 misses per idle request) and did not build the slot-indexed struct-of-arrays hot block. `Http1Server` already keeps resting slots in slot-indexed arrays and lends warm spare connections LIFO ([`bench/http1-conn/README.md`](../../bench/http1-conn/README.md)).
 
 - Build the struct-of-arrays hot block in [`std/net/http1-server.ts`](../../std/net/http1-server.ts), with the public API unchanged and an idle connection still about 1.1 KiB.
 - Measure it with `node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base <main>` and `bash bench/http1-conn/misses.sh`, interleaved. Adopt it only with a gain beyond the noise band; otherwise record "no gain" with the figures in [`bench/http1-conn/README.md`](../../bench/http1-conn/README.md) and [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md).
+
+
+**Run of 2026-12-11.** Wave 1.
+Owns: `std/net/http1-server.ts`, `bench/http1-conn/**`, `tests/link/net_http1_server*/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, its own section of `docs/BENCHMARKS.md`, `bench/instructions.json` (regenerated by `--update`).
+Verification: `node tests/run.js net_http1_server && node tests/run.js budget && bash bench/http1-conn/misses.sh && node bench/run.mjs --instructions --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`.
+Machine (owner's undefer decision of 2026-11-30 on this issue): measure in the worker's own cloud container, every side built from this checkout and interleaved, with a base-against-base noise band for each figure; act only on a difference outside its band, and record the machine (cores, kernel, `node --version`) and the bench code's commit with each table. `wrk` installs with `apt-get install -y wrk`. A build that is not adopted is not merged: the PR then carries only the figures and the "no gain" record.
 
 ## WP39 G7 — HTTP/2 stream state given to a slot only once its first bytes are the preface
 
@@ -454,6 +485,30 @@ Owner decision on #2015 (2026-12-01): plan this follow-up to `g7-h2c-preface`; t
 - Measure with the entry's two-process layout, on the machine the record names: idle RSS at 1,048,576 slots with h2c by preface against with none, and the holding RSS of the largest fleet the box can hold. The result says whether the entry can return to one process (more than one h2c carrier a server, the other change WP71 S2c names, is not part of this stage).
 
 Likely files: `std/net/http-server.ts`, `tests/link/net_http_server*`, `tests/link/httparena_entry`, `bench/httparena/README.md`, `docs/BENCHMARKS.md`, `docs/http-one-handler.md`, `docs/security/http-server.md`, `docs/guide/`.
+
+
+**Run of 2026-12-11.** Wave 1.
+Owns: `std/net/http-server.ts`, `std/net/http2-cleartext.ts`, `std/net/http2.ts`, `tests/link/net_http2_cleartext*/**`, `tests/link/net_http_server_h2*/**` (new lazy-table cases go here), `tests/link/net_http_server/**`, `tests/link/httparena_entry/**`, `bench/httparena/**`, `docs/http-one-handler.md`, `docs/security/http-server.md` and its row of `docs/security/README.md`, the h2c section of `docs/guide/using-nish/networking.md`, its own section of `docs/BENCHMARKS.md`.
+Verification: `node tests/run.js net_http_server && node tests/run.js net_http2_cleartext && node tests/run.js httparena_entry && node tests/run.js net && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`.
+Machine (owner's undefer decision of 2026-11-30 on this issue): measure in the worker's own cloud container, every side built from this checkout and interleaved, with a base-against-base noise band for each figure; act only on a difference outside its band, and record the machine (cores, kernel, `node --version`) and the bench code's commit with each table. `wrk` installs with `apt-get install -y wrk`. The RSS figures are this container's; the record says so and does not claim the HttpArena box's.
+
+## Run of 2026-12-11: stages, waves and acceptance criteria
+
+Building: `h3-review-leftovers` (#2647), `plaintext-profile` (#2649), `soa-hot-block-stage` (#2650), `lazy-h2-streams` (#2703) in wave 1; `h3-pacer-cost` (#700) after `h3-review-leftovers`, and `lazy-slots` (#744) after `soa-hot-block-stage`, `lazy-h2-streams` and `h3-pacer-cost`. Left out: `json-bisect` (#2648, `needs-decision`). No stage is `Model: sonnet`, and no stage's Owns matches a sensitive path.
+
+Shared, append-only across concurrent stages (each its own section or row, a conflict resolved by keeping both): `docs/BENCHMARKS.md`, `tests/run.js`, `docs/security/README.md` (each record its own row), `docs/guide/using-nish/networking.md` (each its own section). Generated, regenerated never hand-merged: `tests/self/goldens/checked/**`, `docs/reference/**`, `bench/instructions.json` (by `--update`), `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `tests/wordings/*.err`, `docs/reference/diagnostics/**`.
+
+Acceptance criteria:
+
+1. `listenHttp3`'s zero-timeout branch is reached by a `tests/run.js` check or `tests/link` case that fails when the branch is removed (#2647).
+2. WT-5 in `docs/security/webtransport.md` cites the WT_BUFFERED_STREAM_REJECTED check; the `ctor_timeout` wording claims only what the constructor checks; WebTransport `sessions < 1` answering 501 is stated in the guide and the record (#2647).
+3. The seccomp helper check proves its result by a built helper's exit status and says it is Linux-only, and H3-10 cites two independent checks (#2647).
+4. `docs/BENCHMARKS.md` records `/plaintext` Ir per request at the parent of #1532 and at `main`, a per-function diff, and what the rise is; if `urlIsHostPort` is the cause it is cut, and no `bench/instructions.json` row rose (#2649).
+5. A slot-indexed struct-of-arrays hot block for `Http1Server` was built and measured interleaved against `main` with a band, and is either on `main` with a gain beyond the band and the public API unchanged, or recorded as "no gain" with the figures in `bench/http1-conn/README.md` and `docs/BENCHMARKS.md` (#2650).
+6. On an opted-in `listenHttp1`, a slot holds no HTTP/2 stream table until its preface matches, a closed connection's table is reused, `Arena.used()` stays flat over warmed rounds, each with a test that fails without it; idle RSS at 1,048,576 slots with h2c by preface against none is recorded (#2703).
+7. The pacer's cost at 100 B and 4 kB is re-measured with a band, `pacerQuantum`, `quicListenerFlightTime` and the microsecond refill are profiled, and the decision is in `docs/h3-latency.md` (#700).
+8. The 16,384-slot RSS gap is removed or accepted with its cause; ping, query and body throughput against the pre-change build are measured with `wrk` and a band; the TLS, HTTP/2 and HTTP/3 servers take lazy slots or each records why not (#744).
+9. CI on `main` is green after the run's merges.
 
 ## Out of scope
 - **E9, submitting the entry to TechEmpower.** TechEmpower archived TechEmpower/FrameworkBenchmarks on 2026-03-24 ([its issue 10932](https://github.com/TechEmpower/FrameworkBenchmarks/issues/10932)) and takes no entries; #1859 is closed as not planned. The entry stays in `bench/techempower/` as this repository's benchmark, and a public number goes through [WP71](https://github.com/amritk/nish/pull/1809)'s HttpArena entry.
