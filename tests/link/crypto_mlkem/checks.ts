@@ -74,6 +74,26 @@ const shorter = (bytes: u8[]): u8[] => {
   return out;
 };
 
+/** `ek` with its first 12-bit coefficient set to `value` (the low byte, then the low nibble of the next). */
+const withCoefficient = (ek: u8[], value: u32): u8[] => {
+  const out: u8[] = copyOf(ek);
+  if (out.length < 2) {
+    return out;
+  }
+  out[0] = toU8(value & 0xff);
+  out[1] = toU8((toU32(out[1]) & 0xf0) | ((value >> 8) & 0x0f));
+  return out;
+};
+
+/** `bytes` with the byte at `at` complemented, or unchanged where `at` is past its end. */
+const flipped = (bytes: u8[], at: i32): u8[] => {
+  const out: u8[] = copyOf(bytes);
+  if (at >= 0 && at < toI32(out.length)) {
+    out[at] = out[at] ^ 0xff;
+  }
+  return out;
+};
+
 export const mlkemChecks = (): i32 => {
   const t = new Suite("mlkem");
 
@@ -111,6 +131,15 @@ export const mlkemChecks = (): i32 => {
   t.eqStr("a 2401-byte dk is refused", toHex(decapsPlain(longer(dk), ct)), "null");
   t.eqStr("a 1087-byte ciphertext is refused", toHex(decapsPlain(dk, shorter(ct))), "null");
   t.eqStr("a 1089-byte ciphertext is refused", toHex(decapsPlain(dk, longer(ct))), "null");
+
+  // --- The §7.2 and §7.3 checks at their edges --------------------------------
+  t.eqStr("an ek whose first coefficient is exactly q (3329) has no ciphertext", toHex(ctPlain(withCoefficient(ek, 3329), m)), "null");
+  t.eqI32(
+    "an ek whose first coefficient is q - 1 (3328) has a ciphertext",
+    toI32(orEmpty(ctPlain(withCoefficient(ek, 3328), m)).length),
+    MLKEM768_CT_SIZE
+  );
+  t.eqStr("a dk with a byte of its embedded ek flipped is refused", toHex(decapsPlain(flipped(dk, 1152), ct)), "null");
 
   // --- Accumulated vector ----------------------------------------------------
   t.eqStr(

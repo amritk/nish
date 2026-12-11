@@ -182,5 +182,8 @@ PASS  a 2399-byte dk is refused
 PASS  a 2401-byte dk is refused
 PASS  a 1087-byte ciphertext is refused
 PASS  a 1089-byte ciphertext is refused
+PASS  an ek whose first coefficient is exactly q (3329) has no ciphertext
+PASS  an ek whose first coefficient is q - 1 (3328) has a ciphertext
+PASS  a dk with a byte of its embedded ek flipped is refused
 PASS  the accumulated vector over 10,000 keys (Go crypto/mlkem, C2SP CCTV)
-mlkem: 185 passed, 0 failed, 0 skipped
+mlkem: 188 passed, 0 failed, 0 skipped

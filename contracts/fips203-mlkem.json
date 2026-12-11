@@ -4,7 +4,7 @@
   "source": {
     "title": "ML-KEM-768",
     "main": "fips203-mlkem",
-    "sha256": "e3bdc709a759c7112a369c917c657faf077690905b750f02ad20d50e8d3b294e"
+    "sha256": "19f2818cc7304a61c56420d94e7ef4c88f1777249a2eec61da29593738bd2dbe"
   },
   "sources": [
     {
@@ -122,7 +122,7 @@
     {
       "section": "7",
       "quote": "Key generation and decapsulation MUST wipe every secret intermediate they hold (s-hat, the decrypted m', the re-encryption's r', e1 and e2, and the hash state) before they return (FIPS 203 Section 3.3, \"Destruction of intermediate values\").",
-      "reason": "What a function leaves in memory after it returns is not in what it returns: tests/run.js pins the wipes under opt -O2, recorded in docs/security/crypto-mlkem.md."
+      "reason": "What a function leaves in memory after it returns is not in what it returns: tests/run.js pins each function's count of volatile wipes under opt -O2 (MLKEM-3 in docs/security/crypto-mlkem.md); which arrays those wipes reach is read from the code and recorded open there as MLKEM-7."
     }
   ],
   "functions": [
@@ -2218,7 +2218,7 @@
   "outOfScope": [
     {
       "name": "MLKEM768_SEED_SIZE",
-      "reason": "an i32 constant a vector or property cannot call; every property draws a 64-octet seed"
+      "reason": "an i32 constant a vector or property cannot call; P-SEED-LEN draws seeds of 0 to 80 octets and every other property a 64-octet seed"
     },
     {
       "name": "MLKEM768_EK_SIZE",

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ecfe4a20a1e68367715c9317741ea553712bfe77379c71efb1217ed8ace650e3
+// vector-contract-sha256: 2e777bab529b12f163cb4819f3f8b1c50b86ce1ae68869611d42d8a62ec718cc
 
 import { Suite } from "nish/testing";
 import { mlkem768Decaps, mlkem768DecapsulationKey, mlkem768EncapsCiphertext, mlkem768EncapsSharedSecret, mlkem768EncapsulationKey } from "nish/crypto/mlkem";

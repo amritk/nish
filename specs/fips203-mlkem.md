@@ -39,14 +39,15 @@ for this spec and independent of the module, as a command `spec check
 NIST's ACVP-Server ML-KEM FIPS 203 vectors (keyGen and encapDecap,
 internalProjection.json, ML-KEM-768 groups), and the rows titled CCTV are
 C2SP's CCTV ML-KEM vectors. nish's own tests (tests/link/crypto\_mlkem)
-run every ML-KEM-768 test of those ACVP groups, all 780 CCTV modulus keys,
-and the accumulated test over 10,000 iterations in the form Go's
-crypto/internal/fips140/mlkem runs it for FIPS 203, as they are too many
-rows for this table. CCTV's own accumulated hashes are for the FIPS 203
-draft, whose key generation hashes d alone rather than d \|\| 3, so no
-FIPS 203 implementation reproduces them.
+run every ML-KEM-768 test of those ACVP groups and the accumulated test
+over 10,000 iterations in the form Go's crypto/internal/fips140/mlkem runs
+it for FIPS 203, as they are too many rows for this table. Of CCTV's
+modulus keys only one runs, as the row ENC-CCTV-MODULUS. CCTV's own
+accumulated hashes are for the FIPS 203 draft, whose key generation hashes
+d alone rather than d \|\| 3, so no FIPS 203 implementation reproduces
+them.
 
-Out of scope: MLKEM768\_SEED\_SIZE, an `i32` constant a vector or property cannot call; every property draws a 64-octet seed
+Out of scope: MLKEM768\_SEED\_SIZE, an `i32` constant a vector or property cannot call; P-SEED-LEN draws seeds of 0 to 80 octets and every other property a 64-octet seed
 
 Out of scope: MLKEM768\_EK\_SIZE, an `i32` constant a vector or property cannot call; P-EK-SIZE holds the 1184-octet encapsulation key
 
@@ -236,7 +237,7 @@ Untested: How the code runs, not what it returns: no functional test observes a 
 Key generation and decapsulation MUST wipe every secret intermediate they hold (s-hat, the decrypted m', the re-encryption's r', e1 and e2, and the hash state) before they return (FIPS 203 Section 3.3, "Destruction of intermediate values").
 {: #R-WIPE}
 
-Untested: What a function leaves in memory after it returns is not in what it returns: tests/run.js pins the wipes under opt -O2, recorded in docs/security/crypto-mlkem.md.
+Untested: What a function leaves in memory after it returns is not in what it returns: tests/run.js pins each function's count of volatile wipes under opt -O2 (MLKEM-3 in docs/security/crypto-mlkem.md); which arrays those wipes reach is read from the code and recorded open there as MLKEM-7.
 
 # Test Vectors
 
