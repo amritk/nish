@@ -21,6 +21,7 @@ stages:
     title: VSPEC S0 — pin vector 0.8.1 and re-extract rfc9636-tzif
     goal: ".vector-version names 0.8.1, every contract extracts byte-identical or regenerates under it, and rfc9636-tzif extracts again (0.8.0 refused its command-source rows; amritk/vector#269 fixed that in 0.8.1)."
     verification: "bash scripts/fetch-vector.sh && for n in rfc9636-tzif; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec && for c in contracts/*.json; do n=$(basename $c .json); case $n in *.survivors) continue;; esac; build/vector/dist/vector spec extract specs/$n.xml -o $c --check || exit 1; done"
+    issue: 3026
     todos:
       - id: s0-base64
         content: "Drop std/base64.ts RFC4648 from rfc-unspecified, adding RFC 4648 §10 rows for nish/base64 to specs/rfc4648-base64.md if rfc-specs needs them — see VSPEC S0"
@@ -128,6 +129,7 @@ stages:
     title: VSPEC S8a — RFC 9001 QUIC initial secrets
     goal: "quicInitialSecrets is held to RFC 9001 Appendix A.1's keys, IVs and header-protection keys for DCID 8394c8f03e515708, covering std/net/quic-packet.ts's RFC 9001 citation."
     verification: "bash scripts/fetch-vector.sh && for n in rfc9001-quic-initial; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3027
     todos:
       - id: s8a-spec
         content: "Write specs/rfc9001-quic-initial.md for quicInitialSecrets with a `/* project … */` per secret, generate the contract and test, copy rfcs/rfc9001.txt and drop the quic-packet RFC9001 line — see VSPEC S8a"
@@ -136,6 +138,7 @@ stages:
     title: VSPEC S8b — RFC 3339 dates and times in std/temporal
     goal: "plainDateFromOrNull, plainTimeFromOrNull and plainDateTimeFromOrNull are held to RFC 3339 §5.6 and §5.8, covering std/temporal.ts's RFC 3339 citation."
     verification: "bash scripts/fetch-vector.sh && for n in rfc3339-temporal; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3028
     todos:
       - id: s8b-spec
         content: "Write specs/rfc3339-temporal.md with §5.8's examples as rows read back through `/* project … */`, null rows for §5.6 grammar violations, generate, copy rfcs/rfc3339.txt and drop the temporal RFC3339 line — see VSPEC S8b"
@@ -144,6 +147,7 @@ stages:
     title: VSPEC S8c — RFC 7515 and RFC 8037 JWS examples in std/crypto/jwt
     goal: "std/crypto/jwt.ts is held to RFC 7515 Appendix A.1 (HS256) and RFC 8037 Appendix A.4 (Ed25519), covering its RFC 7515 and RFC 8037 citations."
     verification: "bash scripts/fetch-vector.sh && for n in rfc7515-jws-hs256 rfc8037-jws-ed25519; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3029
     todos:
       - id: s8c-hs256
         content: "Write specs/rfc7515-jws-hs256.md from Appendix A.1 with a `/* make … */` HMAC key — see VSPEC S8c"
@@ -155,6 +159,7 @@ stages:
     title: VSPEC S8d — RFC 7541 HPACK integer and Huffman decoding
     goal: "hpackDecodeInteger and hpackHuffmanDecode are held to RFC 7541 C.1 and C.4, covering std/net/hpack.ts's RFC 7541 citation."
     verification: "bash scripts/fetch-vector.sh && for n in rfc7541-hpack-decode; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3030
     todos:
       - id: s8d-spec
         content: "Write specs/rfc7541-hpack-decode.md from C.1.1–C.1.3 and C.4's Huffman-coded strings, generate, copy rfcs/rfc7541.txt and drop the hpack RFC7541 line — see VSPEC S8d"
@@ -163,6 +168,7 @@ stages:
     title: VSPEC S9a — SHA test 3, one million a
     goal: "The SHA-1 and SHA-256 specs hold RFC 6234 test 3 (one million `a`), which vector 0.8.0's long repeats can write."
     verification: "bash scripts/fetch-vector.sh && for n in rfc6234-sha1 rfc6234-sha256; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3031
     todos:
       - id: s9a-rows
         content: "Add test 3 to specs/rfc6234-sha1.md and specs/rfc6234-sha256.md and regenerate both — see VSPEC S9a"
@@ -171,6 +177,7 @@ stages:
     title: VSPEC S9b — clear the SCRAM bare-integer warnings
     goal: "The SCRAM spec's two bare-integer warnings (4096 and 0) are gone, now that vector 0.8.0 pairs byte-array arguments with prose."
     verification: "bash scripts/fetch-vector.sh && for n in scram-sha256; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec && ! build/vector/dist/vector spec extract specs/scram-sha256.xml -o /tmp/scram-check.json 2>&1 | grep -i warn"
+    issue: 3032
     todos:
       - id: s9b-warnings
         content: "Rewrite the two SCRAM rows or sentences so extract prints no warning, and regenerate — see VSPEC S9b"
@@ -179,6 +186,7 @@ stages:
     title: VSPEC S10a — std/json-format date-time, URI, IRI, UUID and URI-template checkers
     goal: "std/json-format.ts's RFC 3339, 3986, 3987, 4122 and 6570 citations are covered by specs of its string-to-boolean checkers, with the RFCs' examples and grammar as rows."
     verification: "bash scripts/fetch-vector.sh && for n in rfc3339-json-format-date-time rfc3986-json-format-uri rfc3987-json-format-iri rfc4122-json-format-uuid rfc6570-json-format-uri-template; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3033
     todos:
       - id: s10a-specs
         content: "Write one spec per RFC for isDateTime/isDate/isTime (RFC 3339 §5.6, §5.8), the URI and URI-reference checkers (RFC 3986), the IRI checkers (RFC 3987), the UUID checker (RFC 4122) and the URI-template checker (RFC 6570), generate each, and drop the five json-format lines — see VSPEC S10a"
@@ -187,6 +195,7 @@ stages:
     title: VSPEC S10b — std/json-format hostname, IPv4, IPv6 and email checkers
     goal: "std/json-format.ts's RFC 1123, 2673, 4291, 5321 and 5322 citations are covered by specs of its hostname, IPv4, IPv6 and email checkers."
     verification: "bash scripts/fetch-vector.sh && for n in rfc1123-json-format-hostname rfc2673-json-format-ipv4 rfc4291-json-format-ipv6 rfc5321-json-format-email rfc5322-json-format-email; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3034
     todos:
       - id: s10b-specs
         content: "Write one spec per RFC for the hostname (RFC 1123 §2.1), IPv4 (RFC 2673), IPv6 (RFC 4291 §2.2) and email (RFC 5321 §4.1.2, RFC 5322 §3.4.1) checkers, with python ipaddress or email.utils commands where the RFC prints no example, generate each, and drop the five json-format lines — see VSPEC S10b"
@@ -195,6 +204,7 @@ stages:
     title: VSPEC S12 — RFC 1950, 1951 and 1952 zlib, deflate and gzip
     goal: "std/compress/zlib.ts, deflate.ts and gzip.ts's RFC 1950, 1951 and 1952 citations are covered by specs whose rows are python zlib and gzip commands, round trips included."
     verification: "bash scripts/fetch-vector.sh && for n in rfc1950-zlib rfc1951-deflate rfc1952-gzip; do bash scripts/build-spec.sh --check specs/$n.md && build/vector/dist/vector spec extract specs/$n.xml -o contracts/$n.json --check && build/vector/dist/vector spec check contracts/$n.json --run-sources --nish-root . && build/vector/dist/vector spec stale test/spec/$n.ts contracts/$n.json || exit 1; done && node scripts/rfc-specs.mjs && node tests/run.js spec"
+    issue: 3035
     todos:
       - id: s12-specs
         content: "Write specs/rfc1950-zlib.md, rfc1951-deflate.md and rfc1952-gzip.md for the modules' byte-to-byte compress and decompress exports, with python zlib/gzip command rows, null rows for corrupt streams and a decompress-of-compress property, generate each, and drop the three lines — see VSPEC S12"
