@@ -185,7 +185,11 @@ class AppBench {
   doc: JsonDocument
   order: Order
   decoder: JsonDecoder
-  /** Each slot's connection generation BENCH_QUICKACK's `once0` last set; -1 before any. */
+  /**
+   * Each slot's connection generation BENCH_QUICKACK's `once0` last set; -1
+   * before any. Grown on a slot's first request, so a slot never accepted
+   * into costs nothing at start-up, as the server's own slots do.
+   */
   seenGen: i32[]
   textNames: u8[][]
   textValues: u8[][]
@@ -242,10 +246,7 @@ class AppBench {
     this.doc = new JsonDocument(new JsonLimits())
     this.order = new Order()
     this.decoder = new JsonDecoder(this.h.scratch, ZERO, ZERO, new JsonLimits())
-    this.seenGen = new Array<i32>(limits.slots)
-    for (let k: i32 = 0; k < limits.slots; k++) {
-      this.seenGen[k] = -1
-    }
+    this.seenGen = []
     this.textNames = [appBytesOf("Server"), appBytesOf("Content-Type")]
     this.textValues = [appBytesOf("nish"), appBytesOf("text/plain")]
     this.jsonNames = [appBytesOf("Server"), appBytesOf("Content-Type")]
@@ -433,7 +434,14 @@ class AppBench {
   /** BENCH_QUICKACK's `once0`: TCP_QUICKACK to 0 at a connection's first request. */
   ackOnce(r: HttpRequest): void {
     const slot: i32 = r.slot
-    if (slot >= 0 && slot < toI32(this.seenGen.length) && this.seenGen[slot] !== r.gen) {
+    if (slot < 0) {
+      return
+    }
+    // The server hands out slots below its count, so this grows at most to that.
+    while (toI32(this.seenGen.length) <= slot) {
+      this.seenGen.push(-1)
+    }
+    if (slot < toI32(this.seenGen.length) && this.seenGen[slot] !== r.gen) {
       this.seenGen[slot] = r.gen
       netSetOption(this.h.server.fd(slot), NET_TCP_QUICKACK, 0)
     }
