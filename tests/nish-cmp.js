@@ -14426,6 +14426,42 @@ const wideU64Diagnostics = () => [
   },
 ]
 
+/** PQ S4's release-note words, lower-case as in its subject. */
+const PQ_HYBRID_CLIENT = "X25519MLKEM768 first on the TLS client"
+
+/**
+ * PQ S4's IR moves: std/net/tls/client.ts imports nish/crypto/mlkem (which
+ * imports nish/crypto/sha3) for its X25519MLKEM768 share, so every program
+ * that links the client gains those two modules; the client's constructor
+ * takes a fifth argument, so the seed refuses the programs that pass it.
+ */
+const PQ_HYBRID_CLIENT_DECLARED = [
+  ...[
+    ["mlkem.ll", "std/net/tls/client.ts builds and decapsulates an X25519MLKEM768 share through nish/crypto/mlkem, so every program that links the TLS client now writes that module"],
+    ["sha3.ll", "nish/crypto/mlkem hashes through nish/crypto/sha3, which the TLS client now reaches, so every program that links the client now writes that module"],
+  ].map(([file, why]) => ({ file, changelog: PQ_HYBRID_CLIENT, why })),
+  ...[
+    ["tests/link/net_tls_client_handshake/main.ts", "the program passes the 64-byte ML-KEM seed `new TlsClient` now takes, so the seed's four-argument constructor refuses it"],
+    ["tests/link/net_tls_client_record/main.ts", "the program passes the 64-byte ML-KEM seed `new TlsClient` now takes, so the seed's four-argument constructor refuses it"],
+    ["tests/link/net_tls_client_refusals/main.ts", "the program imports nish/crypto/mlkem to answer the hybrid share, a module the seed's standard library does not have"],
+    ["tests/link/net_tls_client_tcp/main.ts", "the program imports TLS_GROUP_X25519MLKEM768, which this change adds, so the seed's standard library has no such export and refuses it"],
+  ].map(([program, why]) => ({ program, file: "exit", changelog: PQ_HYBRID_CLIENT, why })),
+  ...[
+    ["tests/link/net_http3_server_refused_config/main.ts", "main.h", "the program links the TLS client, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs and the Secret<u8[]> monomorph moves"],
+    ["tests/link/std_fetch_cause/main.ts", "main.h", "the program links the TLS client through fetch, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "main.h", "the program links the TLS client through the postgres carrier, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "client.ll", "TlsClient gains the ML-KEM decapsulation key field and the hybrid share and secret paths, so the class's layout and the module change"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "main.ll", "the carrier's opener draws 64 more bytes of entropy for the ML-KEM seed and passes it to the client, so the program's module moves"],
+    ["tests/link/std_release_no_panics/main.ts", "main.h", "the program links the TLS client, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs"],
+    ["tests/link/std_release_no_panics/main.ts", "client.ll", "TlsClient gains the ML-KEM decapsulation key field and the hybrid share and secret paths, so the class's layout and the module change"],
+    ["tests/link/std_release_no_panics/main.ts", "hkdf.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/std_release_no_panics/main.ts", "hmac.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/std_release_no_panics/main.ts", "rsa-sign.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/std_release_no_panics/main.ts", "tls.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/web_frameworks_entry/main.ts", "client.ll", "TlsClient gains the ML-KEM decapsulation key field and the hybrid share and secret paths, so the class's layout and the module change"],
+  ].map(([program, file, why]) => ({ program, file, changelog: PQ_HYBRID_CLIENT, why })),
+]
+
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 /** The await bounds fix's release-note words: the squash subject carries them verbatim. */
@@ -14450,6 +14486,7 @@ const DECLARED = [
   ...LOOP_CARRIED_DECLARED,
   ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
+  ...PQ_HYBRID_CLIENT_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
   // #2595: the std panics that are input or environment errors answer an

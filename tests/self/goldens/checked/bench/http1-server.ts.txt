@@ -33238,10 +33238,10 @@ function TlsClient.writeHello(this: TlsClient): i32 -> @nish.TlsClient.writeHell
   calls: nish.TlsClient.hybridShare nish.TlsClient.reserveOutput nish.TlsClient.sent nish.p256PublicKey nish.tlsClientIsIpLiteral nish.tlsWriteClientHello nish.x25519Base
   pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.hybridShare#0 nish.TlsClient.reserveOutput#0 nish.TlsClient.sent#0
   stackSites=1 stackLocals=1
-  local -9:11 share: u8[] | null (const)
-  callee -8:9 TlsClient.hybridShare -> @nish.TlsClient.hybridShare
-  callee -6:11 x25519Base -> @nish.x25519Base
-  callee -5:11 p256PublicKey -> @nish.p256PublicKey
+  local -12:9 share: u8[] | null (let)
+  callee -10:15 TlsClient.hybridShare -> @nish.TlsClient.hybridShare
+  callee -8:15 x25519Base -> @nish.x25519Base
+  callee -6:15 p256PublicKey -> @nish.p256PublicKey
   local -1:11 serverName: string (const)
   callee -1:32 tlsClientIsIpLiteral -> @nish.tlsClientIsIpLiteral
   local +1:11 none: u8[] (const)
@@ -33435,12 +33435,12 @@ function TlsClient.handleServerHello(this: TlsClient, length: i32): i32 -> @nish
   calls: nish.TlsClient.checkHello nish.TlsClient.exchangeKeys nish.TlsClient.handleRetry nish.TlsClient.hashMessage nish.TlsClient.secrets nish.TlsClient.startTranscript nish.TlsTranscript.hashInto nish.tlsDeriveSecretHeld nish.tlsReadServerHello
   pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.checkHello#0 nish.TlsClient.handleRetry#0 nish.TlsClient.startTranscript#0 nish.TlsClient.hashMessage#0 nish.TlsClient.exchangeKeys#0 nish.TlsClient.secrets#0
   stackSites=0 stackLocals=0
-  local -60:11 view: TlsServerFlightView (const)
-  callee -59:5 tlsReadServerHello -> @nish.tlsReadServerHello
-  local -54:11 checked: i32 (const)
-  callee -54:26 TlsClient.checkHello -> @nish.TlsClient.checkHello
-  callee -49:14 TlsClient.handleRetry -> @nish.TlsClient.handleRetry
-  local -41:11 shareSize: i32 (const)
+  local -61:11 view: TlsServerFlightView (const)
+  callee -60:5 tlsReadServerHello -> @nish.tlsReadServerHello
+  local -55:11 checked: i32 (const)
+  callee -55:26 TlsClient.checkHello -> @nish.TlsClient.checkHello
+  callee -50:14 TlsClient.handleRetry -> @nish.TlsClient.handleRetry
+  local -42:9 shareSize: i32 (let)
   callee -33:27 TlsClient.startTranscript -> @nish.TlsClient.startTranscript
   callee -30:10 TlsClient.hashMessage -> @nish.TlsClient.hashMessage
   local -27:11 alert: i32 (const)
