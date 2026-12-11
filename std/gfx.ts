@@ -100,6 +100,7 @@ import {
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
+  NISHGFX_EVENT_RESIZED,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
@@ -833,6 +834,24 @@ const gfxNow = (app: App, turn: i32): f64 => {
   return toF64(monotonicNanos()) / 1000000.0
 }
 
+/**
+ * Records the surface's size, in device pixels, as the size `GfxInput`
+ * reads from the first frame, offscreen as well as windowed.
+ */
+const gfxTakeFirstSize = (event: i32[], width: i32, height: i32): void => {
+  const last: i32 = 9
+  if (last >= toI32(event.length)) {
+    return
+  }
+  for (let i: i32 = 0; i < toI32(event.length); i++) {
+    event[i] = 0
+  }
+  event[0] = NISHGFX_EVENT_RESIZED
+  event[last - 1] = width
+  event[last] = height
+  gfxPushWindowEvent(event)
+}
+
 /** Opens what a frame draws with and turns the loop until it ends. */
 const gfxLoop = (
   gpu: GpuContext,
@@ -922,6 +941,12 @@ const gfxLoop = (
       .orReturn()
   }
   const event = new Array<i32>(GFX_WINDOW_EVENT_WORDS)
+  const sched = appScheduler(app)
+  // The window's first event is its size in device pixels, which a HiDPI
+  // display makes larger than the points it was opened at: taken before the
+  // setup, so the targets it declares and the first frame see that size.
+  let running = !native.drain(gpu, sched, event)
+  gfxTakeFirstSize(event, toI32(gpu.width), toI32(gpu.height))
   const chunk = new Array<f32>(GFX_CHUNK_FLOATS)
   // The device's error messages are drained into this, made once.
   const message = new Array<u8>(GFX_MESSAGE_BYTES)
@@ -966,9 +991,7 @@ const gfxLoop = (
   if (GFX_FRAME[0] === 0.0 && GFX_FRAME[1] === 0.0 && GFX_FRAME[2] === 0.0 && GFX_FRAME[3] === 0.0) {
     GFX_FRAME[3] = 1.0
   }
-  const sched = appScheduler(app)
   let turn: i32 = 0
-  let running = true
   let scenes: i32 = 0
   while (running && (app.frames <= 0 || turn < app.frames)) {
     // One scene target a window size: a resize ends the inner loop, and
