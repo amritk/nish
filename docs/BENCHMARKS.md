@@ -5356,3 +5356,36 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. `ben
 
 h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 kB holding. At the medians h2c idles 23,620 kB above none, about 23 bytes a slot, and holds 24,796 kB above it; before idled 887,688 kB above none. The 22 bytes a slot that remain are the six arrays the HTTP/2 side indexes by slot (`h2Grow` in `std/net/http-server.ts`), which every slot gets whether or not it sees a preface. `wrk`'s request rates on this box were noise and are not recorded.
 <!-- httparena-held-rss:end -->
+
+<!-- http1-lazy-slots:begin -->
+## Http1Server lazy slots: start-up RSS and throughput (WP39 H1, #744)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/http.mjs --only startup --rounds 9` and `--only ping,query,body --rounds 7 --duration 5`, the harness at `b99633d8`, each side's `bench/http1-server.ts` built from its own tree with `--allow-panics --profile speed`, interleaved. Machine: four cores, Linux 6.18.44, node v22.23.5, wrk 4.1.0, the server pinned to CPU 0 and wrk to CPUs 1–3. Sides: base is `da92b6b3` (every slot built up front), lazy is #734's squash commit `4765ef2e`, `main` is `b99633d8`, quick-ack is `main` with this PR's `seenGen` change and no other, and each copy is its side's binary byte for byte.
+
+Start-up, median time from spawn to the first answer and the RSS then:
+
+| slots | base | lazy | `main` | `main`'s copy | quick-ack |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 16,384 | 28.1 ms, 65.3 MB | 4.0 ms, 2.6 MB | 3.8 ms, 2.6 MB | 3.7 ms, 2.6 MB | 3.9 ms, 2.5 MB |
+| 1,024 | 4.6 ms, 5.8 MB | 3.4 ms, 1.9 MB | 3.4 ms, 2.3 MB | 3.4 ms, 2.3 MB | 3.5 ms, 2.3 MB |
+
+Anonymous RSS (`RssAnon`, KB) at the first answer, median of seven starts:
+
+| slots | lazy | `main` | quick-ack |
+| ---: | ---: | ---: | ---: |
+| 1,024 | 276 | 524 | 520 |
+| 16,384 | 1,016 | 800 | 740 |
+| 65,536 | 3,340 | 1,692 | 1,432 |
+
+Throughput, requests a second, median of seven rounds at keep-alive c=500 (against base), and peak RSS:
+
+| side | ping | query | body |
+| --- | ---: | ---: | ---: |
+| base | 99,980, 65 MB | 90,146, 65 MB | 79,048, 67 MB |
+| base's copy | 142,797 (+42.8%), 65 MB | 133,644 (+48.3%), 65 MB | 84,501 (+6.9%), 67 MB |
+| lazy | 123,928 (+24.0%), 4 MB | 132,044 (+46.5%), 4 MB | 90,464 (+14.4%), 7 MB |
+| `main` | 154,038 (+54.1%), 3 MB | 118,610 (+31.6%), 25 MB | 150,299 (+90.1%), 3 MB |
+| quick-ack | 151,085 (+51.1%), 3 MB | 123,354 (+36.8%), 26 MB | 85,603 (+8.3%), 3 MB |
+
+Base against its copy, the same bytes, differs by up to 48.3% (`query`), and `main` against quick-ack, which differ only in how the quick-ack table is sized, by 43% on `body`. Every side's spread overlaps every other side's in every scenario (`body`: `main` 89,977–247,344, quick-ack 83,258–125,472), so the run resolves no difference between these sides, and `main`'s +90.1% on `body` is no more than the band allows. The 25 MB `query` peak is the parameter-read leak `bench/README.md` ("HTTP") describes, which this PR's squash commit removes.
+<!-- http1-lazy-slots:end -->

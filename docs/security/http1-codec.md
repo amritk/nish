@@ -614,6 +614,38 @@ A slot never built reads as a free one there too: its `connection`, `alpn` and
 never slot 0's ("TLS: while slot 0 is open, a slot never built reads as a free
 one: not held, no descriptor, no ALPN, not refused, not slot 0's connection").
 
+**Which servers build a slot on first use** (WP39 H1, #744). Each pool was
+read for state it builds for every slot before a peer reaches it, and none
+was changed:
+
+- `Http1Server`, `Http1TlsServer` and `TlsTcpServer` build a slot's
+  connection and TLS state on the first accept into it, as above; their
+  ceilings are `HTTP1_SERVER_START_BYTES`, `HTTP1_TLS_SERVER_START_BYTES` and
+  `TLS_TCP_START_BYTES` in `tests/runtime-budgets.js`. `TlsTcpServer`'s
+  record pools are built empty, with only their ceilings.
+- `Http2TlsServer` and `Http2CleartextServer` build slot 0's
+  `Http2Connection` in the constructor, so that an `Http2Config` it refuses
+  panics there with its words, and every other slot's on the first accept
+  into it; `Http2Pools` is sized by a ceiling and holds no buffer a slot.
+  `HTTP2_TLS_SERVER_START_BYTES` holds the first; the cleartext pool has no
+  start-up check of its own. #3003 made the HTTP/2 stream table of
+  `nish/net/http-server`'s h2c path lazy too (HTTPSRV-33 in
+  [http-server.md](http-server.md)): that meets the h2c part of #744, and
+  leaves nothing for `Http2CleartextServer`, which held no table a slot.
+- `Http3Server` already builds a slot's QUIC and HTTP/3 connections on the
+  first Initial accepted into it (`HTTP3_SERVER_SLOT_BYTES`, 111,496 bytes a
+  built slot). What it builds up front is its per-slot tables, some 232
+  bytes a slot (`HTTP3_SERVER_START_BYTES`): the connection ID index, the
+  timer wheel and the state tables. These are kept. Grown on demand, the
+  open-addressed ID index would rehash every filed ID on a packet's path
+  mid-handshake, and the tables' bounds proofs rest on the constructor's
+  sizing; at 1,024 slots they are about 237 KB, two built slots' worth.
+
+The bench server, `bench/http1-server.ts`, kept a quick-ack table a slot up
+front; it now grows on a slot's first request. What it still holds a slot
+is `HttpHandler`'s 14 bytes (`std/net/handler.ts`), measured in
+`bench/README.md` ("HTTP").
+
 `readable`, `next` and `flush` act only on a slot `live` names, one `tls` holds
 with its connection built, so a slot accepted on `tls` directly reads as free.
 A cap out of range panics when the connection is made

@@ -46465,22 +46465,23 @@ struct AppBench (class) size=160 align=8
   field doc: JsonDocument index=1 offset=8
   field order: Order index=2 offset=16
   field decoder: JsonDecoder index=3 offset=24
-  field seenGen: i32[] index=4 offset=32 boxed
-  field textNames: u8[][] index=5 offset=48
-  field textValues: u8[][] index=6 offset=56
-  field jsonNames: u8[][] index=7 offset=64
-  field jsonValues: u8[][] index=8 offset=72
-  field queryNames: u8[][] index=9 offset=80
-  field queryValues: u8[][] index=10 offset=88
-  field plainBody: u8[] index=11 offset=96
-  field hi: u8[] index=12 offset=104
-  field ok: u8[] index=13 offset=112
-  field notFound: u8[] index=14 offset=120
-  field badRequest: u8[] index=15 offset=128
-  field out: u8[] index=16 offset=136
-  field requests: i32 index=17 offset=144 initialized
-  field limit: i32 index=18 offset=148 initialized
-  field quickack: i32 index=19 offset=152 initialized
+  field seenGen: i32[] index=4 offset=32
+  field textNames: u8[][] index=5 offset=40
+  field textValues: u8[][] index=6 offset=48
+  field jsonNames: u8[][] index=7 offset=56
+  field jsonValues: u8[][] index=8 offset=64
+  field queryNames: u8[][] index=9 offset=72
+  field queryValues: u8[][] index=10 offset=80
+  field plainBody: u8[] index=11 offset=88
+  field hi: u8[] index=12 offset=96
+  field ok: u8[] index=13 offset=104
+  field notFound: u8[] index=14 offset=112
+  field badRequest: u8[] index=15 offset=120
+  field out: u8[] index=16 offset=128
+  field paramBytes: u8[] index=17 offset=136
+  field requests: i32 index=18 offset=144 initialized
+  field limit: i32 index=19 offset=148 initialized
+  field quickack: i32 index=20 offset=152 initialized
   constructor -> @AppBench.constructor
   method text -> @AppBench.text
   method answer -> @AppBench.answer
@@ -46519,7 +46520,7 @@ function AppBench.constructor(this: AppBench, listener: i32, limits: HandlerLimi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via appAdd
   escaping: listener
-  calls: Order.constructor appAdd appBytesOf extraRoutes nish.HttpHandler.constructor nish.JsonDecoder.constructor nish.JsonDocument.constructor nish.JsonLimits.constructor nish.Router.constructor nish_alloc_struct nish_panic nish_panic_index nish_panic_overflow nish_panic_slice nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new routeTable
+  calls: Order.constructor appAdd appBytesOf extraRoutes nish.HttpHandler.constructor nish.JsonDecoder.constructor nish.JsonDocument.constructor nish.JsonLimits.constructor nish.Router.constructor nish_alloc_struct nish_panic nish_panic_overflow nish_panic_slice nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new routeTable
   pointer this: size=160 writesThrough=true captured=false
   pointer limits: size=40 writesThrough=false captured=false passedTo=nish.HttpHandler.constructor#1
   stackSites=3 stackLocals=0
@@ -46550,26 +46551,25 @@ function AppBench.constructor(this: AppBench, listener: i32, limits: HandlerLimi
   callee +33:18 new Order -> @Order.constructor
   callee +34:20 new JsonDecoder -> @nish.JsonDecoder.constructor
   callee +34:64 new JsonLimits -> @nish.JsonLimits.constructor
-  local +36:14 k: i32 (let)
-  callee +39:23 appBytesOf -> @appBytesOf
-  callee +39:45 appBytesOf -> @appBytesOf
+  callee +36:23 appBytesOf -> @appBytesOf
+  callee +36:45 appBytesOf -> @appBytesOf
+  callee +37:24 appBytesOf -> @appBytesOf
+  callee +37:44 appBytesOf -> @appBytesOf
+  callee +38:23 appBytesOf -> @appBytesOf
+  callee +38:45 appBytesOf -> @appBytesOf
+  callee +39:24 appBytesOf -> @appBytesOf
+  callee +39:44 appBytesOf -> @appBytesOf
   callee +40:24 appBytesOf -> @appBytesOf
-  callee +40:44 appBytesOf -> @appBytesOf
-  callee +41:23 appBytesOf -> @appBytesOf
+  callee +40:46 appBytesOf -> @appBytesOf
+  callee +40:74 appBytesOf -> @appBytesOf
+  callee +41:25 appBytesOf -> @appBytesOf
   callee +41:45 appBytesOf -> @appBytesOf
-  callee +42:24 appBytesOf -> @appBytesOf
-  callee +42:44 appBytesOf -> @appBytesOf
-  callee +43:24 appBytesOf -> @appBytesOf
-  callee +43:46 appBytesOf -> @appBytesOf
-  callee +43:74 appBytesOf -> @appBytesOf
-  callee +44:25 appBytesOf -> @appBytesOf
-  callee +44:45 appBytesOf -> @appBytesOf
-  callee +44:71 appBytesOf -> @appBytesOf
-  callee +45:22 appBytesOf -> @appBytesOf
-  callee +46:15 appBytesOf -> @appBytesOf
-  callee +47:15 appBytesOf -> @appBytesOf
-  callee +48:21 appBytesOf -> @appBytesOf
-  callee +49:23 appBytesOf -> @appBytesOf
+  callee +41:71 appBytesOf -> @appBytesOf
+  callee +42:22 appBytesOf -> @appBytesOf
+  callee +43:15 appBytesOf -> @appBytesOf
+  callee +44:15 appBytesOf -> @appBytesOf
+  callee +45:21 appBytesOf -> @appBytesOf
+  callee +46:23 appBytesOf -> @appBytesOf
 function AppBench.text(this: AppBench, r: HttpRequest, status: i32, body: u8[]): void -> @AppBench.text [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.sendFields
@@ -46720,27 +46720,26 @@ function AppBench.deep(this: AppBench, r: HttpRequest): void -> @AppBench.deep [
   callee +2:46 AppBench.space -> @AppBench.space
   callee +4:5 HttpHandler.sendFields -> @nish.HttpHandler.sendFields
 function AppBench.putParam(this: AppBench, r: HttpRequest, at: i32, k: i32): i32 -> @AppBench.putParam [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via AppBench.put
-  escaping: at k
-  calls: AppBench.put nish.HttpRequest.tryParamEnd nish.HttpRequest.tryParamStart
-  pointer this: size=160 writesThrough=true captured=false passedTo=AppBench.put#0
-  pointer r: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.tryParamStart#0 nish.HttpRequest.tryParamEnd#0 AppBench.put#1
-  stackSites=0 stackLocals=0
-  local +0:11 start: Result<i32, string> (const)
-  callee +0:40 HttpRequest.tryParamStart -> @nish.HttpRequest.tryParamStart
-  local +1:11 end: Result<i32, string> (const)
-  callee +1:38 HttpRequest.tryParamEnd -> @nish.HttpRequest.tryParamEnd
-  callee +2:48 AppBench.put -> @AppBench.put
-function AppBench.ackOnce(this: AppBench, r: HttpRequest): void -> @AppBench.ackOnce [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.Http1Server.fd nish_net_set_option
+  escaping: at k
+  calls: AppBench.room nish.HttpRequest.param nish_panic_index nish_panic_overflow
+  pointer this: size=160 writesThrough=true captured=false passedTo=AppBench.room#0
+  pointer r: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.param#0
+  stackSites=0 stackLocals=0
+  local +2:11 n: i32 (const)
+  callee +2:20 HttpRequest.param -> @nish.HttpRequest.param
+  callee +6:5 AppBench.room -> @AppBench.room
+  local +7:14 j: i32 (let)
+function AppBench.ackOnce(this: AppBench, r: HttpRequest): void -> @AppBench.ackOnce [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.Http1Server.fd nish_array_grow nish_net_set_option
   pointer this: size=160 writesThrough=false captured=false
   pointer r: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -2:11 slot: i32 (const)
-  callee +1:20 Http1Server.fd -> @nish.Http1Server.fd
+  local -6:11 slot: i32 (const)
+  callee +4:20 Http1Server.fd -> @nish.Http1Server.fd
 function AppBench.run(this: AppBench): void -> @AppBench.run [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.wait
