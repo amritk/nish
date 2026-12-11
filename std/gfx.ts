@@ -4193,7 +4193,7 @@ declare function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i3
 
 /** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
 const gfxPlayRumble = (): void => {
-  for (let slot: i32 = 0; slot < 4; slot++) {
+  for (let slot: i32 = 0; slot < toI32(GFX_PAD_RUMBLE.length) / 4; slot++) {
     const base = slot * 4
     if (base + 3 < toI32(GFX_PAD_RUMBLE.length) && GFX_PAD_RUMBLE[base] !== 0) {
       GFX_PAD_RUMBLE[base] = 0

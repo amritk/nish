@@ -196,7 +196,9 @@ the game keeps and calls `update` on once a step, after `gfxReadInput`:
 - `new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
   it has gone past `slop` pixels. `tapped` is true for one step when it
   lifts inside the slop before `longPressMs`, and `longPressed` for one step
-  once it has stayed that long. Its `update` takes the step's milliseconds.
+  once it has stayed that long. A second finger ends the drag with no tap,
+  and no finger starts a new one until every finger has lifted, so a pinch
+  never ends in a tap. Its `update` takes the step's milliseconds.
 
 ```ts
 import { GfxStick } from "nish/gfx/touch"

@@ -239,7 +239,8 @@ export class GfxPinch {
 
 /**
  * A one-finger drag, with its tap and long press. It follows the first
- * touch down while it is the only one; a second finger ends it with no tap.
+ * touch down while it is the only one; a second finger ends it with no tap,
+ * and no finger starts a new one until every finger has lifted.
  * A touch that moves further than the slop from where it landed is a drag
  * and taps nothing; one that stays inside it and lifts before the long
  * press's time is a tap, and one that stays inside it that long is a long
@@ -276,6 +277,8 @@ export class GfxDrag {
   longPressed: boolean
   // Whether this touch was a long press already, or a second finger ended it.
   private spent: boolean
+  // Whether two fingers were down since the last step none was.
+  private waitLift: boolean
 
   /**
    * A drag with no finger down.
@@ -299,6 +302,7 @@ export class GfxDrag {
     this.tapped = false
     this.longPressed = false
     this.spent = false
+    this.waitLift = false
   }
 
   /**
@@ -323,13 +327,18 @@ export class GfxDrag {
         }
       }
     }
+    if (count > 1) {
+      this.waitLift = true
+    } else if (count === 0) {
+      this.waitLift = false
+    }
     const t: GfxTouch | null = this.down ? gfxTouchById(input, this.touchId) : null
     if (t === null) {
       if (this.down && !this.moved && !this.spent) {
         this.tapped = true
       }
       this.down = false
-      if (first === null || count > 1) {
+      if (first === null || this.waitLift) {
         return
       }
       this.down = true
