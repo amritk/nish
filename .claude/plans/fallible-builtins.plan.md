@@ -168,29 +168,44 @@ stages:
         content: Add a round trip and an Err check per bridge read by exit status and stdout, a discarded-result negative, and the runtime/nish.d.ts (global and nish:fs), docs/LANGUAGE.md, guide, docs/AI.md and docs/reference entries — see Add Result-shaped bridges for the descriptor and stat file builtins
         status: pending
   - id: remove-file-twins
-    title: Move src to the Result file builtins, remove the twins and flip the real names
-    goal: Once a release that ships stages file-result-forms, path-bridges and fd-bridges is the seed, src/ calls only the Result forms and bridges; readFileBytesSync, writeFileBytesSync, writeFileSyncMode and createFileExclusiveSync are removed; and the twelve real names return the Result shape their bridges have, with every caller outside src/ moved
+    title: Move src to the Result file forms and remove the four twins
+    goal: src/ calls readBytesSync, createFileSync and the two writeFileSync overloads instead of the four twins; readFileBytesSync, writeFileBytesSync, writeFileSyncMode and createFileExclusiveSync are removed from src/builtins.ts, the runtime and runtime/nish.d.ts; every caller outside src/ is moved; and a program that calls a twin is refused by name
     after: [fd-bridges]
-    labels: [deferred]
     verification: bash scripts/bootstrap.sh && node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
     issue: 2604
     todos:
       - id: rt-seed
-        content: Run bash scripts/fetch-seed.sh --force and confirm the seed accepts readBytesSync, createFileSync, the writeFileSync overloads and the twelve bridges; stop if it does not — see Move src to the Result file builtins, remove the twins and flip the real names
+        content: Run bash scripts/fetch-seed.sh --force and confirm the seed accepts readBytesSync, createFileSync and the two writeFileSync overloads; stop if it does not — see Move src to the Result file forms and remove the four twins
         status: pending
       - id: rt-src
-        content: Move every src/ call of the four twins to the Result forms and every src/ call of the twelve real names to their bridges, and build src/ with the seed — see Move src to the Result file builtins, remove the twins and flip the real names
+        content: Move every src/ call of the four twins to its Result form and build src/ with the seed — see Move src to the Result file forms and remove the four twins
         status: pending
-      - id: rt-remove-flip
-        content: Remove the four twins, flip the twelve real names to their bridge's Result shape, and rewrite every caller in std, examples, bench, tests, web and docs — see Move src to the Result file builtins, remove the twins and flip the real names
+      - id: rt-remove
+        content: Remove the four twins from src/builtins.ts, the runtime and runtime/nish.d.ts, and move every caller in std, examples, bench, tests, web and docs — see Move src to the Result file forms and remove the four twins
         status: pending
       - id: rt-docs
-        content: Add the negatives, the file "exit" and IR DECLARED entries, and update runtime/nish.d.ts, docs/LANGUAGE.md, the guide, docs/AI.md, the cookbook and docs/reference — see Move src to the Result file builtins, remove the twins and flip the real names
+        content: Add a negative per removed twin, the file "exit" and IR DECLARED entries, and update runtime/nish.d.ts, docs/LANGUAGE.md, the guide, docs/AI.md, the cookbook and docs/reference — see Move src to the Result file forms and remove the four twins
+        status: pending
+  - id: flip-real-names
+    title: Move src to the file bridges and flip the twelve real names to Result
+    goal: src/ calls the twelve <name>Result bridges instead of the real names; renameSync, unlinkSync, mkdirSync, mkdirSyncMode, readdirSync, realpathSync, fileOpen, fileReadAt, fileSize, fileClose, lstatOwnerModeSync and statMtimeSync return their bridge's Result shape; every caller outside src/ is moved; and a dropped answer is refused
+    after: [remove-file-twins]
+    verification: bash scripts/bootstrap.sh && node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
+    issue: 2981
+    todos:
+      - id: fr-src
+        content: Move every src/ call of the twelve real names to its bridge and build src/ with the seed — see Move src to the file bridges and flip the twelve real names to Result
+        status: pending
+      - id: fr-flip
+        content: Retype the twelve real names to their bridge's Result shape in src/builtins.ts, the runtime, runtime/nish.mjs and runtime/nish.d.ts, and move every caller in std, examples, bench, tests, web and docs — see Move src to the file bridges and flip the twelve real names to Result
+        status: pending
+      - id: fr-docs
+        content: Move the round trips to the flipped names, add a dropped-answer negative per flipped name, the file "exit" and IR DECLARED entries, and update runtime/nish.d.ts, docs/LANGUAGE.md, the guide, docs/AI.md, the cookbook and docs/reference — see Move src to the file bridges and flip the twelve real names to Result
         status: pending
   - id: drop-fs-bridges
     title: Move src back to the real file builtin names and remove the bridges
-    goal: Once a release that ships stage remove-file-twins is the seed, src/ calls the twelve real names, the twelve <name>Result bridges are removed from src/builtins.ts, the runtime and runtime/nish.d.ts, and no file calls one
-    after: [remove-file-twins]
+    goal: Once a release that ships stage flip-real-names is the seed, src/ calls the twelve real names, the twelve <name>Result bridges are removed from src/builtins.ts, the runtime and runtime/nish.d.ts, and no file calls one
+    after: [flip-real-names]
     labels: [deferred]
     verification: bash scripts/bootstrap.sh && node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
     issue: 2890
@@ -355,23 +370,30 @@ Owns: `src/**`, `runtime/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `
 - **Tests:** a round trip and an `Err` check per bridge (a closed descriptor gives `Err(9)`), and a discarded-result negative.
 - **Out of this stage:** a handle class for the descriptor (`CLAUDE.md` → "A `std/` resource"). These stay builtins on a raw `i32`.
 
-## Move src to the Result file builtins, remove the twins and flip the real names
+## Move src to the Result file forms and remove the four twins
 
 Owns: `src/**`, `runtime/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `web/**`, `docs/**`, `scalar.config.json`, `changelog/**`
 
-- **Gate:** this stage is labelled `deferred` until a release that ships stages `file-result-forms`, `path-bridges` and `fd-bridges` is the seed. Its first step is `bash scripts/fetch-seed.sh --force`, then a check that the seed accepts every new form and bridge. If it does not, the stage stops.
-- **`src/` first:**
-  - move each twin call to its Result form;
-  - move each call of the twelve real names to its bridge;
-  - build `src/` with the seed.
-- **Remove and flip:** drop the four twins, then retype the twelve real names to their bridge's Result shape, in `src/builtins.ts`, the runtime and `runtime/nish.d.ts`. Rewrite every caller outside `src/`. This is the largest caller sweep in the plan: `mkdirSync` has about 155 files and `readdirSync` about 95. Split it into two PRs if it runs past one review, with the twins in the first. A program that calls a twin, or drops a flipped builtin's answer, is now refused, so add `file: "exit"` `DECLARED` entries for each corpus program it flips.
-- **Tests:** a negative per removed twin, and the existing round trips moved to the flipped names.
+The owner split the plan's single N+1 stage in two on 2026-12-11, as its text allowed, with the twins first. This stage and `flip-real-names` ship in the same release, so `drop-fs-bridges` waits on that release.
+
+- **Gate:** a release that ships stages `file-result-forms`, `path-bridges` and `fd-bridges` is the seed (0.62.0 ships all three; 0.63.0 is the latest). The first step is `bash scripts/fetch-seed.sh --force`, then a check that the seed accepts the four forms. If it does not, the stage stops.
+- **`src/` first:** move each twin call to its Result form (`readFileBytesSync` → `readBytesSync`, `writeFileBytesSync` → `writeFileSync(path, bytes)`, `writeFileSyncMode` → `writeFileSync(path, data, mode)`, `createFileExclusiveSync` → `createFileSync`), and build `src/` with the seed.
+- **Remove:** drop the four twins from `src/builtins.ts`, `runtime/nish.mjs`, the runtime entry points nothing else calls, and `runtime/nish.d.ts`. Move every caller in `std/`, `examples/`, `bench/`, `tests/`, `web/` and the docs. A corpus program that calls a twin is now refused, so add `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each one it flips.
+- **Tests:** a negative per removed twin that reads the diagnostic naming its replacement, and the twins' existing round trips moved to the forms.
+
+## Move src to the file bridges and flip the twelve real names to Result
+
+Owns: `src/**`, `runtime/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `web/**`, `docs/**`, `scalar.config.json`, `changelog/**`
+
+- **`src/` first:** move each call of the twelve real names to its `<name>Result` bridge, and build `src/` with the seed. `src/` keeps calling the bridges until `drop-fs-bridges`.
+- **Flip:** retype `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync`, `realpathSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and `statMtimeSync` to their bridge's Result shape, in `src/builtins.ts`, the runtime, `runtime/nish.mjs` and `runtime/nish.d.ts`. The real name and its bridge answer the same way: `readdirSync`, `realpathSync`, `lstatOwnerModeSync` and `statMtimeSync` stop dropping the errno. Rewrite every caller outside `src/`. This is the largest sweep in the plan: `mkdirSync` has about 40 Nish files and `realpathSync` about 37. A dropped answer is now refused, so add `file: "exit"` `DECLARED` entries for each corpus program it flips.
+- **Tests:** the bridges' round trips run on the real names too, and a negative per flipped name whose answer is dropped.
 
 ## Move src back to the real file builtin names and remove the bridges
 
 Owns: `src/**`, `runtime/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `web/**`, `docs/**`, `scalar.config.json`, `changelog/**`
 
-- **Gate:** `deferred` until a release that ships stage `remove-file-twins` is the seed.
+- **Gate:** `deferred` until a release that ships stage `flip-real-names` is the seed.
 - Move `src/` back from the bridges to the real names and build it with the seed. Then remove the twelve bridges and every remaining caller.
 - **Tests:** a negative that calls a removed bridge.
 
@@ -447,4 +469,6 @@ Each stage's `verification` line, then CI's nine `test` shards, `lint`, `example
 11. No file calls `readFileSyncOrNull`, and `runtime/nish.d.ts` does not declare it. A program that calls it is refused by name.
 12. `writeFileSync(p, bytes)`, `writeFileSync(p, s, mode)`, `readBytesSync(p)` and `createFileSync(p, s, mode)` each round-trip with expected stdout, natively and under `--emit-ts`. Each answers `Err` with the positive errno for a missing directory, and `createFileSync` answers `Err(17)` for an existing path. A file written by the mode overload reads mode 0600 by `stat`. Bytes 0x00 and 0x80–0xff survive `readBytesSync` under `--emit-ts`.
 13. Each of the twelve `<name>Result` bridges answers `Ok` for the real name's success and `Err` with the positive errno for its failure. This includes `readdirSyncResult`, `realpathSyncResult`, `lstatOwnerModeSyncResult` and `statMtimeSyncResult`, whose real names drop the errno today. A dropped answer is refused.
-14. Deferred (stages `remove-file-twins` and `drop-fs-bridges`, each after a release): no file calls the four twins or a bridge, and the twelve real names return a Result.
+14. No file calls `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` or `createFileExclusiveSync`, and `runtime/nish.d.ts` does not declare them. A program that calls one is refused by name.
+15. The twelve real names answer exactly as their `<name>Result` bridges do, natively and under `--emit-ts`: `Ok` on success, `Err` with the positive errno on failure, and a dropped answer is refused. `src/` calls only the bridges, and the seed builds it.
+16. Deferred (stage `drop-fs-bridges`, after a release that ships `flip-real-names`): no file calls a bridge, and the bridges are removed.
