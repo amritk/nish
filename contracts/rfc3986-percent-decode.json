@@ -2184,12 +2184,12 @@
     {
       "file": "std/net/url.ts",
       "line": 630,
-      "reason": "the UTF-8 check's initial value is overwritten before it is read"
+      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
     },
     {
       "file": "std/net/url.ts",
       "line": 636,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+      "reason": "the UTF-8 check's initial value is overwritten before it is read"
     },
     {
       "file": "std/net/url.ts",
@@ -2209,17 +2209,17 @@
     {
       "file": "std/net/url.ts",
       "line": 660,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+      "reason": "weakening one half of the cut-short guard leaves the other half, or the zero padding after the decoded bytes, which is refused as no continuation octet, to refuse a sequence cut short"
     },
     {
       "file": "std/net/url.ts",
       "line": 674,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+      "reason": "the test on end at line 660 already refuses a three-octet sequence cut short, so a weaker bound here never decides"
     },
     {
       "file": "std/net/url.ts",
       "line": 685,
-      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+      "reason": "the test on end at line 660 already refuses a four-octet sequence cut short, so a weaker bound here never decides"
     },
     {
       "file": "std/net/url.ts",
