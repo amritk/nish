@@ -536,8 +536,10 @@ export const main = (): i32 => {
   // key (draft-ietf-tls-ecdhe-mlkem §3).
   const hybrid: u8[] = firstHello(new TlsClientConfig("localhost", ["h2"]));
   t.eqStr("ClientHello by default: supported_groups", helloExtHex(hybrid, 0x000a), "000611ec001d0017");
-  const ek: u8[] | null = mlkem768EncapsulationKey(secret(counting(0x80, 64)));
-  t.eqStr("ClientHello by default: one X25519MLKEM768 share", helloExtHex(hybrid, KEY_SHARE), "04c411ec04c0" + toHex(ek === null ? [] : ek) + toHex(clientX25519Public()));
+  const mlkemSeed = secret(counting(0x80, 64));
+  const ek: u8[] | null = mlkem768EncapsulationKey(mlkemSeed);
+  wipe(mlkemSeed);
+  t.eqStr("ClientHello by default: one X25519MLKEM768 share", helloExtHex(hybrid, KEY_SHARE), "04c411ec04c0" + (ek === null ? "no key" : toHex(ek)) + toHex(clientX25519Public()));
   const both = x25519Config("localhost", ["h2", "http/1.1"]);
   both.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1];
   both.shareGroup = TLS_GROUP_SECP256R1;

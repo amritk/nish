@@ -115,6 +115,8 @@ PASS  ClientHello: no cookie
 PASS  ClientHello to an IPv4 literal: no server_name
 PASS  ClientHello to an IPv6 literal: no server_name
 PASS  ClientHello with no ALPN: no ALPN extension
+PASS  ClientHello by default: supported_groups
+PASS  ClientHello by default: one X25519MLKEM768 share
 PASS  ClientHello offering both groups: supported_groups
 PASS  ClientHello offering both groups: one P-256 share
 PASS  ClientHello with two protocols: ALPN in order
@@ -223,4 +225,4 @@ PASS  a wiped client: failed
 PASS  a wiped client: keeps its alert
 PASS  a secret pool of a negative hash length: no client Finished
 PASS  a secret pool of a negative hash length: no CertificateVerify input
-tls client refusals: 225 passed, 0 failed, 0 skipped
+tls client refusals: 227 passed, 0 failed, 0 skipped
