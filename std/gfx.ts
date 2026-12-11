@@ -101,7 +101,6 @@ import {
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
   NISHGFX_EVENT_RESIZED,
-  NishGfxWindow,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
@@ -1710,7 +1709,7 @@ class GfxNative {
         break
       }
     }
-    gfxPlayRumble(w)
+    gfxPlayRumble()
     return quit
   }
 
@@ -4186,23 +4185,19 @@ const gfxReplay = (
 }
 
 /**
- * nish-gfx.c's: rumbles the gamepad in `slot`, its motors at 0 to 65535.
- * Answers -1 for a slot or value out of range, 0 for no pad or no motors.
+ * nish-gfx.c's: rumbles the gamepad in `slot` of the window polled last, its
+ * motors at 0 to 65535. Answers -1 for a slot or value out of range, 0 for no pad.
  */
-declare function nishgfxPadRumble(window: NishGfxWindow, slot: i32, low: i32, high: i32, ms: i32): i32
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i32
 
 /** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
-const gfxPlayRumble = (w: NishGfxWindow): void => {
-  for (let base: i32 = 0; base < toI32(GFX_PAD_RUMBLE.length) - 3; base += 4) {
-    if (GFX_PAD_RUMBLE[base] !== 0) {
+const gfxPlayRumble = (): void => {
+  for (let slot: i32 = 0; slot < 4; slot++) {
+    const base = slot * 4
+    if (base + 3 < toI32(GFX_PAD_RUMBLE.length) && GFX_PAD_RUMBLE[base] !== 0) {
       GFX_PAD_RUMBLE[base] = 0
-      nishgfxPadRumble(
-        w,
-        base / 4,
-        GFX_PAD_RUMBLE[base + 1],
-        GFX_PAD_RUMBLE[base + 2],
-        GFX_PAD_RUMBLE[base + 3]
-      )
+      nishgfx_pad_rumble(slot, GFX_PAD_RUMBLE[base + 1], GFX_PAD_RUMBLE[base + 2], GFX_PAD_RUMBLE[base + 3])
     }
   }
 }
