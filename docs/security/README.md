@@ -600,7 +600,7 @@ the record that found it. The notes below the table name each such finding.
     UR_SLEEP_MAX_MS, only unwatched): fixed +1 Low. NURING-66 (Low), a
     `pollWaitBatch` loop that hears an ordinary descriptor or a signal up to
     twice `maxWaitMs` after it came, is open, its bound pinned: open +1 Low.
-    NURING-67 (Low), the 64-event cap on one batch, is decided and moves no
+    NURING-67 (Low), the 256-event cap on one batch, is decided and moves no
     count. NURING-68 (Low), `pollWaitBatch`'s Darwin branch, never run in CI,
     is decided, untested, and moves no count.
 39. SHA3-3 (Low), the sponge left unwiped, a gate on passing it a secret;

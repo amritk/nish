@@ -2323,7 +2323,7 @@ int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t
    given. Nothing allocates: the kernel's records for one wait are on the
    stack, at most `NISH_POLL_CHUNK` of them, and whatever did not fit is still
    ready at the next wait. */
-#define NISH_POLL_CHUNK 64
+#define NISH_POLL_CHUNK 256
 #if defined(__linux__)
 #define NISH_POLL_ADD EPOLL_CTL_ADD
 #define NISH_POLL_MODIFY EPOLL_CTL_MOD
