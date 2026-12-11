@@ -729,7 +729,16 @@ write. Each row names the check that fails when its bound is removed.
 attack surface: no shim, page or `std/` code. Its WGSL is the demo's own
 (`fluid-kernel.ts`). The only input it reads is the harness's flags, its
 own `--cells`, and the window's pointer and touches. Its own bounds are
-below. Each row's guard was removed, and the check the row names failed.
+below. The grid's side is held twice, by `sideOf` in `fluid.ts` and again
+by `fluidRunCells`: with both upper bounds removed, `--cells 16x513` ran
+and exited 0, and "gfx: fluid.ts refuses --cells 16x513 with status 2
+before the GPU opens" failed. With either one removed, the other still
+refused it. The lower bounds are held the same two ways: with both
+removed, `--cells 7x9` exited 1, not 2. With `sideOf`'s digit test
+removed, `--cells 8.5x9` exited 1; `-8x9` still exited 2, because the
+range refuses it too. The "with no value" guard cannot be removed: without
+it the compiler's no-panic proof refuses `args[i + 1]`. The third row's
+check failed against the mutant it names.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
