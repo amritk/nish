@@ -5,6 +5,30 @@ priority: 160
 labels: [ready]
 issue: 2093
 stages:
+  - id: wp78-s1-linux-cross
+    title: WP78 S1 — nish --link --target for the other Linux architecture, with a sysroot
+    goal: On a Linux host, nish --link --target aarch64-unknown-linux-gnu (or x86_64 from aarch64) with a glibc sysroot compiles the runtime and SQLite for that triple, links with lld, and the binary runs under qemu-user with the same output as a native build; a cross link without a sysroot or lld is a usage error naming what is missing.
+    verification: node tests/run.js cross_link && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && node scripts/gen-diagnostic-codes.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 2090
+    todos:
+      - id: s1-build-sh
+        content: Add --target and --sysroot to scripts/build.sh, passing --target= and --sysroot= to every clang compile and link, and requiring lld for a foreign Linux triple — see WP78 S1
+        status: pending
+      - id: s1-compile
+        content: Pass a non-host --target from src/compile.ts to build.sh with the sysroot from NISH_SYSROOT, and refuse a foreign triple with no sysroot under a new usage diagnostic — see WP78 S1
+        status: pending
+      - id: s1-cache
+        content: Add the triple and sysroot to the runtime and SQLite object cache key in src/compile.ts so a cross build never links host objects — see WP78 S1
+        status: pending
+      - id: s1-refusals
+        content: Refuse --link with a darwin triple on a Linux host and a Linux triple on a macOS host until S2 and S3 say otherwise, and keep the existing --cpu and --sandbox refusals — see WP78 S1
+        status: pending
+      - id: s1-tests
+        content: Add a tests/run.js cross_link section that builds an aarch64 program against the Debian arm64 cross sysroot, runs it under qemu-aarch64, and compares stdout with a native build, plus a tests/link negative per refusal — see WP78 S1
+        status: pending
+      - id: s1-docs
+        content: Document cross linking in docs/guide/using-nish/cli.md and a new docs/guide/using-nish/cross-compiling.md routed in scalar.config.json, and regenerate docs/reference/diagnostics — see WP78 S1
+        status: pending
   - id: s1-design
     title: WP79 S1 — the design note, the mingw-w64 target and what Windows refuses
     goal: docs/wp79-windows-target.md records the owner's decisions (mingw-w64 cross-linked from Linux, x86_64 only, programs not the compiler), which builtins and std modules Windows supports or refuses at compile time, how each runtime file is ported, and how CI tests it, so S2 to S4 build to a written contract.
@@ -104,7 +128,7 @@ Windows is absent end to end:
 
 A CLI written in Nish therefore cannot ship a Windows binary, which most API CLIs are expected to. This plan makes Windows a **target**: a program cross-linked on Linux runs on Windows. The compiler itself keeps running on Linux and macOS, so its bash `build.sh` and its bootstrap chain are untouched.
 
-S1 decides. S2 needs WP78 S1's `--target`/`--sysroot` path through `scripts/build.sh`. S3 needs S2, and S4 needs S3.
+WP78 S1 is folded into this run as its own stage (`wp78-s1-linux-cross`, #2090), built alongside WP79 S1. S1 decides. S2 needs WP78 S1's `--target`/`--sysroot` path through `scripts/build.sh`. S3 needs S2, and S4 needs S3.
 
 ## Approach
 
@@ -113,7 +137,25 @@ S1 decides. S2 needs WP78 S1's `--target`/`--sysroot` path through `scripts/buil
 - **Refused on Windows:** `--sandbox` (Landlock and seccomp), io_uring, `nish:sync` shared memory, the HTTP/3 and prefork servers, and anything else S1's inventory lists. Each is a diagnostic from `src/codes.ts` with its `tests/link` negative.
 - **Every ported runtime file keeps its record current.** `node scripts/security-scope.mjs` covers `runtime/*.c`, and `node tests/run.js c-symbols` fails on each new C call until [`src/c-symbols.ts`](../../src/c-symbols.ts) reserves it.
 
+## WP78 S1 — nish --link --target for the other Linux architecture, with a sysroot (folded into this run)
+
+**Owns:** scripts/build.sh, src/compile.ts, src/run-cache.ts, src/build-cache.ts, src/target.ts, src/codes.ts, src/cli-style.ts, tests/**, .github/workflows/ci.yml, .github/actions/apt-install/**, docs/guide/using-nish/cli.md, docs/guide/using-nish/cross-compiling.md, docs/security/cli.md, docs/INSTALL.md, scalar.config.json, scripts/ci-scope.mjs, docs/wp10-ci.md; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+
+**Depends on:** nothing; runs alongside WP79 S1. Fixes #2090 (WP78 S1, parent #2089). Its stage text is copied from `.claude/plans/wp78-cross-target-linking.plan.md`, which stays the source for WP78 S2 and S3. **Sensitive:** `.github/workflows/ci.yml` (`qemu-user` and the arm64 cross sysroot on the test shards), so it ends awaiting a human merge.
+
+
+- `scripts/build.sh` gains `--target <triple>` and `--sysroot <dir>`. When given, every `$CC -c` and the link get `--target=<triple>` and `--sysroot=<dir>`, plus `-fuse-ld=lld`, which is required: no `ld.lld` is a usage error. The runtime objects and SQLite are compiled the same way.
+- `src/compile.ts` passes a non-host `--target` through, with the sysroot from `NISH_SYSROOT`. A foreign Linux triple without a sysroot is a new usage diagnostic naming `NISH_SYSROOT`.
+- The runtime cache key (compile.ts:3185–3300) gains the triple and the sysroot path, so a cross build never picks up host objects.
+- **Refused:** a darwin triple on a Linux host (permanently, by the owner's decision in S3) and a Linux triple on a macOS host (for now; it can follow S1 once it is proven on Linux). The existing refusals stay: `--cpu x86-64-v3` with a non-x86-64 target (compile.ts:1281), `--sandbox` with darwin (compile.ts:1405).
+- Tests: a `cross_link` section in `tests/run.js`. On an x86_64 Linux runner with `crossbuild-essential-arm64` and `qemu-user`, it builds a program that prints, reads a file and uses SQLite for `aarch64-unknown-linux-gnu`, runs it with `qemu-aarch64 -L /usr/aarch64-linux-gnu`, and compares stdout and exit status with the native build. Skipping when the sysroot or qemu is absent prints a SKIP line, and CI installs both so it never skips there. One `tests/link` negative per new refusal.
+- Docs: the `--target` entry in [`docs/guide/using-nish/cli.md`](../../docs/guide/using-nish/cli.md) and a new `docs/guide/using-nish/cross-compiling.md`, routed in `scalar.config.json`.
+
 ## WP79 S1 — the design note, the mingw-w64 target and what Windows refuses
+
+**Owns:** docs/wp79-windows-target.md, docs/README.md, docs/MASTER_PLAN.md
+
+**Depends on:** nothing; runs alongside WP78 S1.
 
 ### Decided
 
@@ -137,6 +179,10 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 
 ## WP79 S2 — the triple, a cross link through WP78's sysroot path, and the core runtime
 
+**Owns:** src/target.ts, src/visibility.ts, src/context.ts, src/compilation.ts, src/compile.ts, src/builtins.ts, src/capabilities.ts, src/failure.ts, src/c-symbols.ts, src/codes.ts, src/run-cache.ts, src/build-cache.ts, src/cli-style.ts, scripts/build.sh, runtime/**, tests/**, .github/workflows/ci.yml, .github/actions/apt-install/**, docs/LANGUAGE.md, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/security/runtime.md, docs/security/cli.md, docs/security/README.md, docs/guide/getting-started/installation.md, docs/guide/using-nish/cross-compiling.md, docs/guide/using-nish/cli.md, docs/INSTALL.md, docs/FAQ.md, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+
+**Depends on:** WP78 S1 (consumes its `--target`/`--sysroot` path through `scripts/build.sh`) and WP79 S1 (builds to the note). **Sensitive:** `.github/workflows/ci.yml` (mingw-w64 and wine64 on the test shards), so it ends awaiting a human merge.
+
 - `src/target.ts` gains `x86_64-w64-windows-gnu` and its data layout. `scripts/build.sh` links it with lld against the mingw sysroot through WP78 S1's `--target`/`--sysroot` path, and emits `.exe`.
 - `runtime.c` reserves its fixed arena range with `VirtualAlloc(MEM_RESERVE)` and commits as it grows, where Linux uses `mmap` with `MAP_NORESERVE`.
 - `runtime-host.c`: the wall clock from `GetSystemTimePreciseAsFileTime`, the monotonic clock from `QueryPerformanceCounter`, entropy from `BCryptGenRandom`, and the console output code page set to UTF-8.
@@ -146,12 +192,20 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 
 ## WP79 S3 — files, environment, terminal and processes on Windows
 
+**Owns:** runtime/**, src/builtins.ts, src/capabilities.ts, src/compilation.ts, src/c-symbols.ts, src/codes.ts, tests/**, .github/workflows/ci.yml, scripts/ci-scope.mjs, docs/wp10-ci.md, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/security/runtime.md, docs/security/term.md, docs/security/cli.md, docs/security/README.md, docs/guide/**, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+
+**Depends on:** WP79 S2. **Sensitive:** `.github/workflows/ci.yml` (the `windows-latest` job, its `scope` output and `ci-gate` need), so it ends awaiting a human merge.
+
 - `runtime-os.c`'s file and directory builtins on the wide API (`CreateFileW`, `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` for `renameSync`, `CreateDirectoryW`), with the mode mapping S1 chose. `createFileExclusiveSync` uses `CREATE_NEW`.
 - `spawnSync`, `spawnPiped` and `spawnPipedWithin` on `CreateProcessW` with anonymous pipes, with argv quoted by the MSVCRT rules. The quoting needs a test with spaces, embedded quotes and trailing backslashes, because a mistake there is argument injection.
 - `runtime-term.c`: `isTerminal` through `GetConsoleMode`, raw mode through `SetConsoleMode`. `getenv` through `GetEnvironmentVariableW`.
 - CI: a scoped `windows-latest` job runs the `.exe` files the `windows` section built (uploaded as an artifact from the Linux shard, or built in-job under WSL if that proves simpler) and checks each by exit status.
 
 ## WP79 S4 — sockets, the async executor and fetch with Windows' root store
+
+**Owns:** runtime/**, runtime/nish.d.ts, std/crypto/pki-roots.ts, std/crypto/pki.ts, std/net/**, src/builtins.ts, src/capabilities.ts, src/compilation.ts, src/c-symbols.ts, src/codes.ts, tests/**, bench/instructions.json, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/security/runtime.md, docs/security/net-uring.md, docs/security/async.md, docs/security/fetch.md, docs/security/tls.md, docs/security/crypto-pki.md, docs/security/README.md, docs/guide/**, std/README.md; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+
+**Depends on:** WP79 S3 (the `windows-latest` job and the spawn port the local-server test drives).
 
 - `runtime-net.c` on Winsock, with readiness through `WSAPoll` or completion through IOCP, as S1 decides. Winsock errors are translated to the Linux errno values `std/net` already reads, as the Darwin branch does today.
 - `runtime-async.c`'s wait on the same mechanism, so `await fetch(...)` works.
