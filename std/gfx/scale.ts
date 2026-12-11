@@ -137,7 +137,12 @@ const GFX_APP_RENDER_DIVISOR: i32 = 14
  * @returns the divisor set, `d` held to 1 to 4
  */
 export const setRenderDivisor = (d: i32): i32 => {
-  const held: i32 = d < 1 ? 1 : d > GFX_RENDER_DIVISOR_MAX ? GFX_RENDER_DIVISOR_MAX : d
+  let held: i32 = d
+  if (held < 1) {
+    held = 1
+  } else if (held > GFX_RENDER_DIVISOR_MAX) {
+    held = GFX_RENDER_DIVISOR_MAX
+  }
   GFX_APP[GFX_APP_RENDER_DIVISOR] = toF64(held)
   return held
 }
