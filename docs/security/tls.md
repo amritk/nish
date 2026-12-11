@@ -1057,10 +1057,31 @@ orders them. The seed is held as a `Secret` and wiped with the other private
 keys: when the server picks another group (its ServerHello or a
 HelloRetryRequest), once the exchange is done, and on any failure. A server
 that does not speak the group (`TlsServer`, OpenSSL before 3.5) asks for
-x25519 with one HelloRetryRequest, which costs that round trip; every
-hand-built server flight in `net_tls_client_refusals` is written for an
-x25519 ServerHello, so that program configures x25519 alone outside its
-default-ClientHello checks. Every `std/` client built on `TlsClient` sends
+x25519 with one HelloRetryRequest, which costs that round trip. Most
+hand-built server flights in `net_tls_client_refusals` answer an x25519
+share, so that program configures x25519 alone for them; its X25519MLKEM768
+cases build the server's share as a server would, encapsulating to the
+client's key with `mlkem768EncapsCiphertext`, and derive the handshake secret
+from `mlkem768EncapsSharedSecret` and the server's x25519 key: the client
+reaches the same secret on the first ServerHello ("an X25519MLKEM768 share:
+the server's handshake secret"), after a retry from the hybrid share to
+secp256r1 ("a retry from X25519MLKEM768 to P-256: the server's handshake
+secret") and after a retry from x25519 onto it ("a retry onto
+X25519MLKEM768: the server's handshake secret"). An x25519 ServerHello
+answering the hybrid share, before a retry or after one onto it, a hybrid
+share a byte short or of the client's 1,216 bytes, and one whose x25519 half
+is all zero are each `illegal_parameter` ("an x25519 share answering an
+X25519MLKEM768 share", "after a retry onto X25519MLKEM768, an x25519 share",
+"an X25519MLKEM768 share a byte short", "… with the client's own 1216
+bytes", "… with an all-zero x25519 half"); a `mlkemSeed` of 63 bytes fails
+the client at `start()` with `internal_error` and no hello ("an ML-KEM seed
+of 63 bytes"). `exchangeHybrid`'s arms for a null decapsulation key, x25519
+secret or ML-KEM secret are not reached by any test and cannot be: those
+functions answer null only for arguments of the wrong length (or a key
+failing its check), and the client hands them its 64-byte seed, its 32-byte
+key and fixed windows of a share whose length it has already checked. Those arms are untested: removing one changes no
+test's answer, and they stay as defence against a later caller that passes
+other lengths. Every `std/` client built on `TlsClient` sends
 the hybrid share: tests/run.js, "tls-client-groups: tcp's ClientHello offers
 and shares X25519MLKEM768 first" (and `fetch`'s, and `postgres`'s), reads
 the first record `tlsConnect`, `fetchSync` and `PgCarrier` send to a
@@ -1111,12 +1132,12 @@ answers the same alert):
 | Server's flight | Alert |
 | --- | --- |
 | Extensions cut short; a message longer than the input could hold; a Certificate with no entries; a CertificateVerify cut short or with bytes after it; a NewSessionTicket with no ticket | `decode_error` |
-| A duplicate extension; an unoffered suite; a share or retry for an unoffered group; a retry for the group already shared; the session id not echoed; a suite changed after the retry; an unoffered ALPN protocol; the TLS 1.2 or TLS 1.1 downgrade sentinel; a `legacy_version` other than 0x0303; `supported_versions` selecting anything but 0x0304; non-null compression; an extension known but out of place (ALPN in the ServerHello, `key_share` in EncryptedExtensions, RFC 8446 §4.2); a secp256r1 share off the curve or compressed; an all-zero x25519 share; a retry with neither `key_share` nor `cookie`; a Certificate with a request context; a CertificateVerify scheme the client did not offer | `illegal_parameter` |
+| A duplicate extension; an unoffered suite; a share or retry for an unoffered group; a retry for the group already shared; the session id not echoed; a suite changed after the retry; an unoffered ALPN protocol; the TLS 1.2 or TLS 1.1 downgrade sentinel; a `legacy_version` other than 0x0303; `supported_versions` selecting anything but 0x0304; non-null compression; an extension known but out of place (ALPN in the ServerHello, `key_share` in EncryptedExtensions, RFC 8446 §4.2); a secp256r1 share off the curve or compressed; an all-zero x25519 share; an x25519 share answering an X25519MLKEM768 one; an X25519MLKEM768 share of the wrong length or with an all-zero x25519 half; a retry with neither `key_share` nor `cookie`; a Certificate with a request context; a CertificateVerify scheme the client did not offer | `illegal_parameter` |
 | No `supported_versions` | `protocol_version` |
 | No `key_share` | `missing_extension` |
 | `server_name` acknowledged when none was sent; ALPN when none was offered; an unknown extension in the ServerHello or EncryptedExtensions; a Certificate entry with an extension | `unsupported_extension` |
 | Bytes after the ServerHello at its level; a second retry; EncryptedExtensions at the Initial level; Certificate before EncryptedExtensions; a Finished first; a CertificateRequest | `unexpected_message` |
-| A retry cookie too long for the second ClientHello's extensions to hold; any message to a client already wiped; a second `start()`; a verdict before one is due | `internal_error` |
+| A retry cookie too long for the second ClientHello's extensions to hold; any message to a client already wiped; a second `start()`; a verdict before one is due; an ML-KEM seed other than 64 bytes | `internal_error` |
 | A bad server Finished | `decrypt_error` |
 
 **The Finished and the session id are compared with `timingSafeEqualAt`**

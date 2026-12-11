@@ -457,6 +457,14 @@ both fetches' connections carry bytes; starved, neither does. It fails with
 the draw's check in `httpClientTlsStart` removed (both fetches then write a
 ClientHello).
 
+That check reaches the failure on the client random, the first value drawn;
+a draw that fails later, on the 64-byte ML-KEM seed after the random and the
+classical keys succeeded, takes the same refusal and zeroes the values
+already drawn, but no test reaches it: the starved helper refuses every
+`getrandom`, so the 32-byte random fails first and the seed is never drawn.
+That path, and its zeroing, are untested, as `postgres.md`'s PG-47 records for
+the same draw in the Postgres carrier.
+
 A redirect from https to http is refused even
 when cross-origin hops are allowed (`a redirect from https to http is refused
 even with crossOriginRedirects`), and https through a proxy is a `CONNECT`
