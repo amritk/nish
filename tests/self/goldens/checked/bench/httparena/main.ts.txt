@@ -19077,7 +19077,7 @@ function http1FieldBase(spans: i32[], field: i32): i32 -> @nish.http1FieldBase
   stackSites=0 stackLocals=0
   local +0:9 k: i32 (const)
 function http1EndOfHead(p: Http1Parser): i32 -> @nish.http1EndOfHead
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.http1ContentLength nish.http1Fail nish.http1FieldBase nish.http1Tally nish.urlIsHostPort nish_alloc_struct nish_array_grow nish_str_eq
   pointer p: size=232 writesThrough=true captured=false passedTo=nish.http1Fail#0 nish.http1Fail#0 nish.http1Fail#0 nish.http1Fail#0 nish.http1Tally#0 nish.http1Fail#0 nish.http1Fail#0 nish.http1Fail#0 nish.http1Fail#0 nish.http1Fail#0 nish.http1Fail#0
@@ -20017,9 +20017,9 @@ function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish
   local +27:11 port: i32 (const)
   callee +27:23 urlPortOf -> @nish.urlPortOf
 function urlHostEnd(bytes: u8[], h: i32, b: i32): i32 -> @nish.urlHostEnd
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b h
-  calls: nish.urlFind nish.urlIsDigit nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric nish_panic_overflow
+  calls: nish.urlFind nish.urlIsDigit nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
   stackSites=0 stackLocals=0
   local +0:11 close: i32 (const)
@@ -20044,7 +20044,7 @@ function urlPortOf(bytes: u8[], a: i32, b: i32): i32 -> @nish.urlPortOf
   local +3:11 c: i32 (const)
   local +8:11 next: i32 (const)
 function urlIsHostPort(bytes: u8[], a: i32, b: i32): boolean -> @nish.urlIsHostPort [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
   calls: nish.urlHostEnd nish.urlPortOf
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlHostEnd#0 nish.urlPortOf#0
