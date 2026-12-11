@@ -888,7 +888,7 @@ Besides the harness's flags, the demo takes these:
 
 | Flag | What |
 | --- | --- |
-| `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing or out of range exits 2. |
+| `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing, not a whole number or out of range exits 2. |
 | `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
 | `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, and the storages and computes the frame declared. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
