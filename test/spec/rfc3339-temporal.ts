@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: c14a8956f5e8abbed60845fd699662cd7a00fbc88e56e6b9f8c503470993a872
+// vector-contract-sha256: 201a3566cbe057425f75f60cb0bacb71646390906d13c2a40e5f193119b5f563
 
 import { Suite } from "nish/testing";
 import { PlainDate, PlainDateTime, PlainTime, plainDateFromOrNull, plainDateTimeFromOrNull, plainTimeFromOrNull } from "nish/temporal";
@@ -325,6 +325,151 @@ const clause_DT_LOWER_T = (t: Suite): boolean => {
   return t.eqStr("[DT-LOWER-T] Section 5.8's second example with a lower-case t (R-LOWER)", proj_r.toString(), "1996-12-19T16:39:57");
 };
 
+/**
+ * a date-time with nine fraction digits, read for its time
+ *
+ * R-DATE-TIME — RFC 3339 §5.6, DEFINITION:
+ *   date-time = full-date "T" full-time
+ *
+ * R-PARTIAL-TIME — RFC 3339 §5.6, DEFINITION:
+ *   partial-time = time-hour ":" time-minute ":" time-second [time-secfrac]
+ *
+ * R-SECFRAC — RFC 3339 §5.6, DEFINITION:
+ *   time-secfrac = "." 1*DIGIT
+ */
+const clause_TIME_FRAC9 = (t: Suite): boolean => {
+  const proj_r: PlainTime | null = plainTimeFromOrNull("1985-04-12T23:59:59.999999999+00:00");
+  if (proj_r === null) {
+    return t.fail("[TIME-FRAC9] a date-time with nine fraction digits, read for its time (R-DATE-TIME, R-PARTIAL-TIME, R-SECFRAC)", "plainTimeFromOrNull returned null");
+  }
+  return t.eqStr("[TIME-FRAC9] a date-time with nine fraction digits, read for its time (R-DATE-TIME, R-PARTIAL-TIME, R-SECFRAC)", proj_r.toString(), "23:59:59.999999999");
+};
+
+/**
+ * a date-time with nine fraction digits and the -00:00 offset
+ *
+ * R-DATE-TIME — RFC 3339 §5.6, DEFINITION:
+ *   date-time = full-date "T" full-time
+ *
+ * R-PARTIAL-TIME — RFC 3339 §5.6, DEFINITION:
+ *   partial-time = time-hour ":" time-minute ":" time-second [time-secfrac]
+ *
+ * R-SECFRAC — RFC 3339 §5.6, DEFINITION:
+ *   time-secfrac = "." 1*DIGIT
+ */
+const clause_DT_FRAC9 = (t: Suite): boolean => {
+  const proj_r: PlainDateTime | null = plainDateTimeFromOrNull("1985-04-12T23:59:59.999999999-00:00");
+  if (proj_r === null) {
+    return t.fail("[DT-FRAC9] a date-time with nine fraction digits and the -00:00 offset (R-DATE-TIME, R-PARTIAL-TIME, R-SECFRAC)", "plainDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[DT-FRAC9] a date-time with nine fraction digits and the -00:00 offset (R-DATE-TIME, R-PARTIAL-TIME, R-SECFRAC)", proj_r.toString(), "1985-04-12T23:59:59.999999999");
+};
+
+/**
+ * midnight with a one-digit fraction and an offset of +05:30
+ *
+ * R-DATE-TIME — RFC 3339 §5.6, DEFINITION:
+ *   date-time = full-date "T" full-time
+ *
+ * R-PARTIAL-TIME — RFC 3339 §5.6, DEFINITION:
+ *   partial-time = time-hour ":" time-minute ":" time-second [time-secfrac]
+ *
+ * R-HOUR — RFC 3339 §5.6, DEFINITION:
+ *   time-hour = 2DIGIT ; 00-23
+ *
+ * R-SECFRAC — RFC 3339 §5.6, DEFINITION:
+ *   time-secfrac = "." 1*DIGIT
+ */
+const clause_TIME_0530 = (t: Suite): boolean => {
+  const proj_r: PlainTime | null = plainTimeFromOrNull("1996-12-19T00:00:00.1+05:30");
+  if (proj_r === null) {
+    return t.fail("[TIME-0530] midnight with a one-digit fraction and an offset of +05:30 (R-DATE-TIME, R-PARTIAL-TIME, R-HOUR, R-SECFRAC)", "plainTimeFromOrNull returned null");
+  }
+  return t.eqStr("[TIME-0530] midnight with a one-digit fraction and an offset of +05:30 (R-DATE-TIME, R-PARTIAL-TIME, R-HOUR, R-SECFRAC)", proj_r.toString(), "00:00:00.1");
+};
+
+/**
+ * the first day of year 0000, Section 5.6's smallest date-fullyear
+ *
+ * R-FULLYEAR — RFC 3339 §5.6, DEFINITION:
+ *   date-fullyear = 4DIGIT
+ *
+ * R-DATE-TIME — RFC 3339 §5.6, DEFINITION:
+ *   date-time = full-date "T" full-time
+ */
+const clause_DT_YEAR0 = (t: Suite): boolean => {
+  const proj_r: PlainDateTime | null = plainDateTimeFromOrNull("0000-01-01T00:00:00+00:00");
+  if (proj_r === null) {
+    return t.fail("[DT-YEAR0] the first day of year 0000, Section 5.6's smallest date-fullyear (R-FULLYEAR, R-DATE-TIME)", "plainDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[DT-YEAR0] the first day of year 0000, Section 5.6's smallest date-fullyear (R-FULLYEAR, R-DATE-TIME)", proj_r.toString(), "0000-01-01T00:00:00");
+};
+
+/**
+ * the last second of year 9999 at the largest offset, +23:59
+ *
+ * R-FULLYEAR — RFC 3339 §5.6, DEFINITION:
+ *   date-fullyear = 4DIGIT
+ *
+ * R-MONTH — RFC 3339 §5.6, DEFINITION:
+ *   date-month = 2DIGIT ; 01-12
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ *
+ * R-DATE-TIME — RFC 3339 §5.6, DEFINITION:
+ *   date-time = full-date "T" full-time
+ */
+const clause_DT_YEAR9999 = (t: Suite): boolean => {
+  const proj_r: PlainDateTime | null = plainDateTimeFromOrNull("9999-12-31T23:59:59+23:59");
+  if (proj_r === null) {
+    return t.fail("[DT-YEAR9999] the last second of year 9999 at the largest offset, +23:59 (R-FULLYEAR, R-MONTH, R-MDAY, R-DATE-TIME)", "plainDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[DT-YEAR9999] the last second of year 9999 at the largest offset, +23:59 (R-FULLYEAR, R-MONTH, R-MDAY, R-DATE-TIME)", proj_r.toString(), "9999-12-31T23:59:59");
+};
+
+/**
+ * Section 5.8's second example with a space for the T
+ *
+ * R-DATE-TIME — RFC 3339 §5.6, DEFINITION:
+ *   date-time = full-date "T" full-time
+ */
+const clause_DT_SPACE = (t: Suite): boolean => {
+  const proj_r: PlainDateTime | null = plainDateTimeFromOrNull("1996-12-19 16:39:57-08:00");
+  if (proj_r === null) {
+    return t.fail("[DT-SPACE] Section 5.8's second example with a space for the T (R-DATE-TIME)", "plainDateTimeFromOrNull returned null");
+  }
+  return t.eqStr("[DT-SPACE] Section 5.8's second example with a space for the T (R-DATE-TIME)", proj_r.toString(), "1996-12-19T16:39:57");
+};
+
+/**
+ * February 29 of 2000, a leap year by the 400-year rule
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_2000 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("2000-02-29");
+  if (proj_r === null) {
+    return t.fail("[DATE-2000] February 29 of 2000, a leap year by the 400-year rule (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-2000] February 29 of 2000, a leap year by the 400-year rule (R-MDAY)", proj_r.toString(), "2000-02-29");
+};
+
+/**
+ * the last day of a 30-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_APR30 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-04-30");
+  if (proj_r === null) {
+    return t.fail("[DATE-APR30] the last day of a 30-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-APR30] the last day of a 30-day month (R-MDAY)", proj_r.toString(), "1996-04-30");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc3339-temporal");
   let ran: string = "";
@@ -342,6 +487,14 @@ export const main = (): i32 => {
   ran = `${ran}${clause_TIME_ONLY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TIME_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DT_LOWER_T(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_FRAC9(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DT_FRAC9(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_0530(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DT_YEAR0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DT_YEAR9999(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DT_SPACE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_2000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_APR30(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

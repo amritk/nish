@@ -186,8 +186,10 @@ The T may be lower case:
 
 The rows read the examples of RFC 3339 Section 5.8 that carry a numeric
 offset through each of the three readers, the date and time of its first
-example alone, February 29 of a leap year, the last second of a day, and
-a date-time with a lower-case t. RFC 3339 prints no Plain value, so each
+example alone, February 29 of 1996 and of 2000, the last day of a 30-day
+month, the last second of a day, nine fraction digits and one, the first
+and last years and the largest offset, a space for the T, and a
+date-time with a lower-case t. RFC 3339 prints no Plain value, so each
 expected answer below is computed by `--run-sources` from the command in
 its Source cell: `specs/rfc3339-temporal.ref.py`, a reader of Section
 5.6's grammar and Section 5.7's limits written for this spec with
@@ -215,6 +217,14 @@ datetime) and its second is the text.
 | TIME-ONLY | `plainTimeFromOrNull("23:20:50.52")` | `"23:20:50.52"` | R-PARTIAL-TIME, R-SECFRAC, R-HOUR | `python3 -I ../specs/rfc3339-temporal.ref.py time 23:20:50.52` | Section 5.8's first time, a partial-time alone, at hour 23 |
 | TIME-MAX | `plainTimeFromOrNull("23:59:59.999999999")` | `"23:59:59.999999999"` | R-PARTIAL-TIME, R-HOUR, R-MINUTE, R-SECOND, R-SECFRAC | `python3 -I ../specs/rfc3339-temporal.ref.py time 23:59:59.999999999` | the last hour, minute and second, with nine fraction digits |
 | DT-LOWER-T | `plainDateTimeFromOrNull("1996-12-19t16:39:57-08:00")` | `"1996-12-19T16:39:57"` | R-LOWER | `python3 -I ../specs/rfc3339-temporal.ref.py datetime 1996-12-19t16:39:57-08:00` | Section 5.8's second example with a lower-case t |
+| TIME-FRAC9 | `plainTimeFromOrNull("1985-04-12T23:59:59.999999999+00:00")` | `"23:59:59.999999999"` | R-DATE-TIME, R-PARTIAL-TIME, R-SECFRAC | `python3 -I ../specs/rfc3339-temporal.ref.py time 1985-04-12T23:59:59.999999999+00:00` | a date-time with nine fraction digits, read for its time |
+| DT-FRAC9 | `plainDateTimeFromOrNull("1985-04-12T23:59:59.999999999-00:00")` | `"1985-04-12T23:59:59.999999999"` | R-DATE-TIME, R-PARTIAL-TIME, R-SECFRAC | `python3 -I ../specs/rfc3339-temporal.ref.py datetime 1985-04-12T23:59:59.999999999-00:00` | a date-time with nine fraction digits and the -00:00 offset |
+| TIME-0530 | `plainTimeFromOrNull("1996-12-19T00:00:00.1+05:30")` | `"00:00:00.1"` | R-DATE-TIME, R-PARTIAL-TIME, R-HOUR, R-SECFRAC | `python3 -I ../specs/rfc3339-temporal.ref.py time 1996-12-19T00:00:00.1+05:30` | midnight with a one-digit fraction and an offset of +05:30 |
+| DT-YEAR0 | `plainDateTimeFromOrNull("0000-01-01T00:00:00+00:00")` | `"0000-01-01T00:00:00"` | R-FULLYEAR, R-DATE-TIME | `python3 -I ../specs/rfc3339-temporal.ref.py datetime 0000-01-01T00:00:00+00:00` | the first day of year 0000, Section 5.6's smallest date-fullyear |
+| DT-YEAR9999 | `plainDateTimeFromOrNull("9999-12-31T23:59:59+23:59")` | `"9999-12-31T23:59:59"` | R-FULLYEAR, R-MONTH, R-MDAY, R-DATE-TIME | `python3 -I ../specs/rfc3339-temporal.ref.py datetime 9999-12-31T23:59:59+23:59` | the last second of year 9999 at the largest offset, +23:59 |
+| DT-SPACE | `plainDateTimeFromOrNull("1996-12-19 16:39:57-08:00")` | `"1996-12-19T16:39:57"` | R-DATE-TIME | `python3 -I ../specs/rfc3339-temporal.ref.py datetime "1996-12-19 16:39:57-08:00"` | Section 5.8's second example with a space for the T |
+| DATE-2000 | `plainDateFromOrNull("2000-02-29")` | `"2000-02-29"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 2000-02-29` | February 29 of 2000, a leap year by the 400-year rule |
+| DATE-APR30 | `plainDateFromOrNull("1996-04-30")` | `"1996-04-30"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-04-30` | the last day of a 30-day month |
 
 # Out of Scope
 
