@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 050d8a757cc9c3c35eef07b43b1814d9811d2ea11691d56cabca1bfcf10e3ce5
+// vector-contract-sha256: 472492998aa8c3d65e821a3c560b63cb3b2aa0eaf2cdd3aef30bdd1b8f9060db
 
 import { Suite } from "nish/testing";
 import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
@@ -1214,6 +1214,104 @@ const clause_FOOTER_COLON = (t: Suite): boolean => t.eqBool("[FOOTER-COLON] a TZ
  *   the POSIX portable character set as ASCII.
  */
 const clause_FOOTER_EMPTY = (t: Suite): boolean => t.eqBool("[FOOTER-EMPTY] an empty TZ string is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a0a")), true);
+
+/**
+ * a first magic byte of U is refused
+ *
+ * R-MAGIC — RFC 9636 §3.1, DEFINITION:
+ *   The four-octet ASCII [RFC20] sequence "TZif" (0x54 0x5A 0x69 0x66),
+ *   which identifies the file as utilizing the Time Zone Information Format.
+ */
+const clause_BAD_MAGIC_0 = (t: Suite): boolean => t.eqBool("[BAD-MAGIC-0] a first magic byte of U is refused (R-MAGIC)", tzifValid(unhex("555a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000003b9aca000000000077359400000100000e10000000001c200100414141000a4141412d310a")), false);
+
+/**
+ * a second magic byte of [ is refused
+ *
+ * R-MAGIC — RFC 9636 §3.1, DEFINITION:
+ *   The four-octet ASCII [RFC20] sequence "TZif" (0x54 0x5A 0x69 0x66),
+ *   which identifies the file as utilizing the Time Zone Information Format.
+ */
+const clause_BAD_MAGIC_1 = (t: Suite): boolean => t.eqBool("[BAD-MAGIC-1] a second magic byte of [ is refused (R-MAGIC)", tzifValid(unhex("545b69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000003b9aca000000000077359400000100000e10000000001c200100414141000a4141412d310a")), false);
+
+/**
+ * two transitions at one instant are refused
+ *
+ * R-TIMES — RFC 9636 §3.2, DEFINITION:
+ *   A series of four- or eight-octet UNIX leap time values sorted in
+ *   strictly ascending order.
+ */
+const clause_TIMES_EQUAL = (t: Suite): boolean => t.eqBool("[TIMES-EQUAL] two transitions at one instant are refused (R-TIMES)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000003b9aca00000000003b9aca00000100000e10000000001c200100414141000a4141412d310a")), false);
+
+/**
+ * a transition at -2^59 is read
+ *
+ * R-TIMES — RFC 9636 §3.2, DEFINITION:
+ *   A series of four- or eight-octet UNIX leap time values sorted in
+ *   strictly ascending order.
+ */
+const clause_TIME_AT_MIN = (t: Suite): boolean => t.eqBool("[TIME-AT-MIN] a transition at -2^59 is read (R-TIMES)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004f8000000000000000100000e10000000001c200100414141000a4141412d310a")), true);
+
+/**
+ * a first leap occurrence of 0 is read
+ *
+ * R-LEAP-FIRST — RFC 9636 §3.2, MUST:
+ *   The first value, if present, MUST be non-negative,
+ */
+const clause_LEAP_FIRST_AT_0 = (t: Suite): boolean => t.eqBool("[LEAP-FIRST-AT-0] a first leap occurrence of 0 is read (R-LEAP-FIRST)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000000000000000000010a4141412d310a")), true);
+
+/**
+ * a version 3 table truncated at the start, first correction 2, is refused
+ *
+ * R-V2-LEAP — RFC 9636 §3.1, MUST NOT:
+ *   The leap-second records MUST NOT be truncated at the start (Section 6.1)
+ *   and MUST NOT contain an expiration time.
+ *
+ * R-V3 — RFC 9636 §3.1, MUST:
+ *   The file MUST conform to all version 2 requirements, except that any TZ
+ *   string in the footer (Section 3.3)
+ */
+const clause_LEAP_FIRST_2_V3 = (t: Suite): boolean => t.eqBool("[LEAP-FIRST-2-V3] a version 3 table truncated at the start, first correction 2, is refused (R-V2-LEAP, R-V3)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800000000020a4141412d310a")), false);
+
+/**
+ * a first correction of -1 is read
+ *
+ * R-LEAP-FIRST — RFC 9636 §3.2, MUST:
+ *   The first value, if present, MUST be non-negative,
+ */
+const clause_LEAP_FIRST_NEG_1 = (t: Suite): boolean => t.eqBool("[LEAP-FIRST-NEG-1] a first correction of -1 is read (R-LEAP-FIRST)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800ffffffff0a4141412d310a")), true);
+
+/**
+ * a footer of one newline is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_ONE_NEWLINE = (t: Suite): boolean => t.eqBool("[FOOTER-ONE-NEWLINE] a footer of one newline is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a")), false);
+
+/**
+ * a footer that does not start with a newline is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NO_LEADING_NL = (t: Suite): boolean => t.eqBool("[FOOTER-NO-LEADING-NL] a footer that does not start with a newline is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e10000041414100414141412d310a")), false);
+
+/**
+ * a one-character TZ string is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_ONE_CHAR = (t: Suite): boolean => t.eqBool("[FOOTER-ONE-CHAR] a one-character TZ string is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a410a")), false);
 
 /**
  * a TZ string with no offset is refused
@@ -4372,6 +4470,16 @@ export const main = (): i32 => {
   ran = `${ran}${clause_FOOTER_NUL_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_EMPTY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_BAD_MAGIC_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_BAD_MAGIC_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIMES_EQUAL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_AT_MIN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_FIRST_AT_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_FIRST_2_V3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_FIRST_NEG_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_ONE_NEWLINE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NO_LEADING_NL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_ONE_CHAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_NO_OFFSET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_NON_ASCII(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_SHORT_NAME(t) ? "1" : "0"}`;
