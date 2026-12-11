@@ -296,6 +296,14 @@ The gallery deployment itself does not change: [`wrangler.jsonc`](../../wrangler
 
 **Few, legible elements.** No particle fields. The fluid is a continuous field, drawn smoothly. The arena holds tens of sprites, not thousands.
 
+**Smooth motion** (owner, 2026-12-11: "nice and smooth including camera work"). Sharp frames are half of it; the other half is that nothing on screen jumps.
+
+- **Every camera eases.** Drag, wheel and pinch move a *target*. The camera approaches it by `1 - exp(-k·dt)` per frame, so input never snaps and a 60 Hz and a 120 Hz display move the same way. A released drag keeps a short, decaying momentum. The idle auto-orbit fades in after a pause and hands back to input without a jump.
+- **Motion follows measured time.** Everything that moves is driven by the frame's measured `dt`, clamped (≤ 1/20 s) so a stall or a hidden tab does not fling the camera. Nothing advances by a fixed amount per frame.
+- **A fixed-step game draws between its steps.** The arena steps at a fixed rate and draws its sprites and camera interpolated between the last two steps, so a display whose rate is not the step rate shows no judder.
+- **Quality changes do not flicker.** The ray tracer's divisor switch has hysteresis: it drops to 2 after a few missed budgets and returns to 1 after a few met ones, never alternating frame to frame.
+- **Checked, not eyeballed.** Each demo's check drives a scripted drag, wheel step and pinch, and asserts that no frame's camera change exceeds the eased bound and that the pose one second later matches at 60 and at 120 frames per second, within a tolerance. The acceptance pass (criterion 13) also watches each demo move in Chromium.
+
 **A time budget for the gfx section.** Today `node tests/run.js "gfx checks"` takes about 11 minutes on lavapipe (1011 s step less 344 s of gfx-demos on run 48471767381). About 361 s of that is 129 `--link` calls at -O3+LTO, about 110 of them mutant relinks of a whole demo at 3 s each. About 356 s is 340 program runs, and lavapipe's cost scales with pixels (600 diorama frames: 7.4 s at 320×180, 1.0 s at 16×9). The new checks follow one pattern, packaged as `tests/gfx/demo-kit.js` in S1:
 
 - **Links.** One `--profile debug` link (~0.75 s) per demo for the behaviour checks. One -O3 link only where a check measures speed. At most 8 links per demo.
@@ -424,7 +432,7 @@ A gfx program has no sound today. [`nish/synth`](../../std/synth.ts) makes sound
 - one area light giving soft shadows;
 - a dark studio backdrop with a soft gradient.
 
-**Controls.** Drag or touch orbits the camera (`GfxDrag`). The wheel and a pinch dolly in and out, by the wheel's exact distance and the pinch's scale (S2). While the camera moves, each frame is one sharp sample per pixel. When it stops, samples accumulate to a clean image within about a second. With no input, the camera orbits slowly by itself.
+**Controls.** Drag or touch orbits the camera (`GfxDrag`). The wheel and a pinch dolly in and out, by the wheel's exact distance and the pinch's scale (S2). While the camera moves, each frame is one sharp sample per pixel. When it stops, samples accumulate to a clean image within about a second. With no input, the camera orbits slowly by itself. Orbit and dolly are eased, with momentum, as **Smooth motion** says.
 
 **The computation.** It runs entirely in Nish on the CPU. The kernel, [`raytrace-kernel.ts`](../../examples/gfx/demos/), is shaped like [`terrain-sim.ts`](../../examples/gfx/demos/terrain-sim.ts):
 
@@ -433,7 +441,7 @@ A gfx program has no sound today. [`nish/synth`](../../std/synth.ts) makes sound
 - **simd and its scalar twin.** A `nish:simd` `f32x4` path tests four rays (or four spheres) at once, beside a scalar path. A check pins the two to the same hash.
 - **Determinism.** The per-pixel sequence is seeded by pixel and sample index, so the image is the same on 1 and N threads.
 
-**Moving frame.** It renders at native size when the budget allows. If a moving frame misses its budget, it renders at divisor 2, upscaled nearest (S1). When the camera stops, refinement returns to native size, so the clean image is always at native size.
+**Moving frame.** It renders at native size when the budget allows. If a moving frame misses its budget, it renders at divisor 2, upscaled nearest (S1). When the camera stops, refinement returns to native size, so the clean image is always at native size. The switch between divisor 1 and 2 has hysteresis (**Smooth motion**), so a frame rate near the budget does not flicker between sharp and blocky.
 
 **Web.** The demo builds with `--threads` and runs on wasm threads in the cross-origin-isolated gallery. It degrades to one thread, correctly, without isolation. Confirm the gfx web build passes `-msimd128` ([`scripts/build.sh`](../../scripts/build.sh) around lines 342 and 1018). Without it, the simd path is scalar there, and the guide says so.
 
@@ -483,7 +491,7 @@ Every dispatch runs before the frame's first pass, and storage writes are visibl
 
 **Drawing.** A fullscreen pass reads the density from the one storage a pass can bind (binding 6). It filters it bicubically by hand, because there is no hardware sampler on a storage and no float target. It shades the density gradient for self-shadowing and applies an ordered dither below one 8-bit step against banding. The grid is coarser than the screen, but the picture is computed per device pixel, so edges stay smooth rather than blocky.
 
-**Stirring.** Mouse drag and every touch inject force along the motion. With no input, a scripted stir runs, which `--drive` also uses for checks.
+**Stirring.** Mouse drag and every touch inject force along the motion, splatted along the segment from the last pointer position, so a fast stroke leaves one continuous trail, not a row of dots. With no input, a scripted stir runs, which `--drive` also uses for checks.
 
 **Checks** (`tests/gfx/checks/fluid.js`, within 75 s):
 
@@ -515,7 +523,7 @@ Every dispatch runs before the frame's first pass, and storage writes are visibl
 
 **Native size, always.** The pass runs at scale 1. A quality uniform lowers march steps, AO samples and shadow steps when a frame is slow, never the resolution. Reflections take one bounce off the floor.
 
-**Controls.** Drag or touch orbits (`GfxDrag`). The wheel zooms in proportion to `GfxInput.wheelY`, so a trackpad glides and a notched wheel steps evenly, and a pinch zooms by `GfxPinch`'s scale (S2), both eased. With no input, the camera orbits slowly. The camera, time and quality all fit the 16-float uniform block.
+**Controls.** Drag or touch orbits (`GfxDrag`). The wheel zooms in proportion to `GfxInput.wheelY`, so a trackpad glides and a notched wheel steps evenly, and a pinch zooms by `GfxPinch`'s scale (S2), both eased by measured time with drag momentum, as **Smooth motion** says. With no input, the camera orbits slowly, fading in and out of the orbit without a jump. The camera, time and quality all fit the 16-float uniform block.
 
 **Checks** (`tests/gfx/checks/nave.js`, within 75 s):
 
@@ -551,7 +559,7 @@ Every dispatch runs before the frame's first pass, and storage writes are visibl
 
 **Sound.** Shot, hit, explosion and wave sounds are made with `nish/synth` at start-up and played through `std/gfx/audio.ts`, panned by screen position. M or a HUD button mutes.
 
-**Structure.** The game state steps at a fixed rate (`App.step`) in code with no GPU calls, so a check can run whole rounds with no adapter.
+**Structure.** The game state steps at a fixed rate (`App.step`) in code with no GPU calls, so a check can run whole rounds with no adapter. Drawing interpolates the ship, enemies, shots and camera between the last two steps, and any camera follow or hit shake is eased by measured time (**Smooth motion**), so the arena moves without judder at any display rate.
 
 **Crisp art.** Ship, enemies, shots and the light falloff are flat vector shapes, rasterised once into an atlas at 4× supersampling (`gfxAddTexture`) and drawn at scale ≤ 1, so linear sampling minifies them cleanly. The floor lights are large soft sprites drawn with `GFX_BLEND_ALPHA`. The HUD reuses [`hud.ts`](../../examples/gfx/demos/hud.ts)'s bitmap font at integer scale, on positions snapped to device pixels. A frame holds tens to a few hundred sprites. Bursts are capped, and the `dropped` count stays 0.
 
@@ -657,6 +665,7 @@ No stage's `Owns` matches a sensitive path. No stage carries `Model: sonnet`: ea
 10. The eight old demos, their checks, grids and the `gfx-swarm`, `gfx-terrain` and `gfx-shrine` benches are gone. Nothing outside historical docs (`docs/wp89-gfx.md`, changelogs) names them.
 11. On the CI gfx job, each new demo's checks finish within 75 s. After S8, `"gfx checks"` finishes within 6 minutes and gfx-demos within 200 s, as measured on the PRs' CI runs.
 12. After the last merge, CI on `main` is green and `node bench/run.mjs --instructions --check` passes.
+13. Every demo moves smoothly (owner, 2026-12-11). Under a scripted drag, wheel step and pinch, no frame's camera change exceeds its eased bound, and the pose one second later matches at 60 and at 120 frames per second within tolerance. The idle orbit starts and stops without a jump. The arena draws interpolated between fixed steps. The ray tracer's divisor does not alternate frame to frame. A fast stroke stirs the fluid as one continuous trail. In Chromium, QA sees no snap or stutter while the camera moves.
 
 These were derived from the plan's goals, not given separately.
 
