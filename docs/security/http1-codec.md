@@ -636,10 +636,14 @@ was changed:
   first Initial accepted into it (`HTTP3_SERVER_SLOT_BYTES`, 111,496 bytes a
   built slot). What it builds up front is its per-slot tables, some 232
   bytes a slot (`HTTP3_SERVER_START_BYTES`): the connection ID index, the
-  timer wheel and the state tables. These are kept. Grown on demand, the
-  open-addressed ID index would rehash every filed ID on a packet's path
-  mid-handshake, and the tables' bounds proofs rest on the constructor's
-  sizing; at 1,024 slots they are about 237 KB, two built slots' worth.
+  timer wheel and the state tables. At 1,024 slots they are about 237 KB,
+  two built slots' worth, and they are kept, for two reasons. Grown on
+  demand, the open-addressed ID index would rehash every filed ID on a
+  packet's path mid-handshake. And WP82 built the tables to a length the
+  prover can see in the constructor (the `HTTP3_SERVER_START_BYTES`
+  comment), which a growing table would have to prove again. These are
+  reasons for the choice, not properties a check pins: no `tests/run.js`
+  check or `tests/link` case fails if the tables are grown on demand.
 
 The bench server, `bench/http1-server.ts`, kept a quick-ack table a slot up
 front; it now grows on a slot's first request. What it still holds a slot
