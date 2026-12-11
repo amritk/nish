@@ -99,7 +99,11 @@ export const mlkemSelectKey = (out: u8[], kr: u8[], kbar: u8[], ct: u8[], again:
     acc = acc | toU32(ct[i] ^ again[i])
   }
   const same: u32 = ctEq(acc, 0)
-  for (let i: i32 = 0; i < 32 && i < toI32(out.length) && i < toI32(kr.length) && i < toI32(kbar.length); i++) {
+  for (
+    let i: i32 = 0;
+    i < 32 && i < toI32(out.length) && i < toI32(kr.length) && i < toI32(kbar.length);
+    i++
+  ) {
     out[i] = toU8(ctSelect(same, toU32(kr[i]), toU32(kbar[i])))
   }
 }

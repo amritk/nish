@@ -69,10 +69,10 @@ function mlkemSelectKey(out: u8[], kr: u8[], kbar: u8[], ct: u8[], again: u8[]):
   pointer ct: size=0 writesThrough=false captured=false
   pointer again: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -6:7 acc: u32 (let)
-  local -5:12 i: i32 (let)
-  local -2:9 same: u32 (const)
-  local -1:12 i: i32 (let)
+  local -10:7 acc: u32 (let)
+  local -9:12 i: i32 (let)
+  local -6:9 same: u32 (const)
+  local -4:9 i: i32 (let)
 function mlkemSelectKeyBranching(out: u8[], kr: u8[], kbar: u8[], ct: u8[], again: u8[]): void -> @mlkemSelectKeyBranching [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
