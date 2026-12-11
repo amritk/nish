@@ -3773,12 +3773,12 @@
     {
       "file": "std/temporal.ts",
       "line": 3220,
-      "reason": "PlainDate: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
       "line": 3223,
-      "reason": "PlainDate: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
@@ -4143,17 +4143,17 @@
     {
       "file": "std/temporal.ts",
       "line": 4459,
-      "reason": "PlainDateTime: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
       "line": 4472,
-      "reason": "PlainDateTime: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
       "line": 4475,
-      "reason": "PlainDateTime: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",

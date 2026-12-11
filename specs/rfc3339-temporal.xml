@@ -58,10 +58,11 @@ second 60, is read as second 59, since a Plain time has no 60th second.</t>
       <t>The readers also accept what RFC 3339 neither requires nor forbids a
 reader to accept: the extensions of RFC 9557 (a bracketed time zone or
 calendar after the offset; RFC 9557 is listed in
-scripts/rfc-unspecified.txt), a space in place of the T, and the forms of
-ISO 8601 outside RFC 3339's profile (a basic-format date such as 19850412,
-an offset with no colon, a time with no seconds, a comma before the
-fraction). No row below reads them.</t>
+scripts/rfc-unspecified.txt), and the forms of ISO 8601 outside RFC
+3339's profile (a basic-format date such as 19850412, an offset with no
+colon, a time with no seconds, a comma before the fraction). No row
+below reads them. A space in place of the T, which Section 5.6's NOTE
+lets an application choose, is read: the row DT-SPACE reads it.</t>
       <t>The readers' refusals are not tested here: the Out of Scope section says why. Each reader's
 answer for the text it accepts is tested; its null answer is not.</t>
       <t>Out of scope: plainDateFrom, the same reader as plainDateFromOrNull answering a <tt>Result&lt;PlainDate, string&gt;</tt>, which no ts-interface type declares; plainDateFromOrNull answers null exactly where it answers <tt>Err</tt></t>
@@ -171,10 +172,12 @@ leap year:</t>
       <name>Known Answers</name>
       <t>The rows read the examples of RFC 3339 Section 5.8 that carry a numeric
 offset through each of the three readers, the date and time of its first
-example alone, February 29 of 1996 and of 2000, the last day of a 30-day
-month, the last second of a day, nine fraction digits and one, the first
-and last years and the largest offset, a space for the T, and a
-date-time with a lower-case t. RFC 3339 prints no Plain value, so each
+example alone, the last day of every month (February 28 of a common year,
+February 29 of 1980, 1996, 2000 and 2020), the last second of a day,
+fractions of one, three and nine digits and one with trailing zeros, a
+full-time alone, the first and last dates alone and as date-times with
+the largest offset, a space for the T, and a date-time with a lower-case
+t. RFC 3339 prints no Plain value, so each
 expected answer below is computed by <tt>--run-sources</tt> from the command in
 its Source cell: <tt>specs/rfc3339-temporal.ref.py</tt>, a reader of Section
 5.6's grammar and Section 5.7's limits written for this spec with
@@ -439,6 +442,193 @@ datetime) and its second is the text.</t>
               <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-04-30</tt></td>
             <td align="left">the last day of a 30-day month</td>
           </tr>
+          <tr>
+            <td align="left">DATE-JAN31</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-01-31")</tt></td>
+            <td align="left">
+              <tt>"1996-01-31"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-01-31</tt></td>
+            <td align="left">the last day of January, a 31-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-MAR31</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-03-31")</tt></td>
+            <td align="left">
+              <tt>"1996-03-31"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-03-31</tt></td>
+            <td align="left">the last day of March, a 31-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-MAY31</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-05-31")</tt></td>
+            <td align="left">
+              <tt>"1996-05-31"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-05-31</tt></td>
+            <td align="left">the last day of May, a 31-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-JUL31</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-07-31")</tt></td>
+            <td align="left">
+              <tt>"1996-07-31"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-07-31</tt></td>
+            <td align="left">the last day of July, a 31-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-AUG31</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-08-31")</tt></td>
+            <td align="left">
+              <tt>"1996-08-31"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-08-31</tt></td>
+            <td align="left">the last day of August, a 31-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-OCT31</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-10-31")</tt></td>
+            <td align="left">
+              <tt>"1996-10-31"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-10-31</tt></td>
+            <td align="left">the last day of October, a 31-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-JUN30</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-06-30")</tt></td>
+            <td align="left">
+              <tt>"1996-06-30"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-06-30</tt></td>
+            <td align="left">the last day of June, a 30-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-SEP30</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-09-30")</tt></td>
+            <td align="left">
+              <tt>"1996-09-30"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-09-30</tt></td>
+            <td align="left">the last day of September, a 30-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-NOV30</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1996-11-30")</tt></td>
+            <td align="left">
+              <tt>"1996-11-30"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1996-11-30</tt></td>
+            <td align="left">the last day of November, a 30-day month</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-FEB28</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1985-02-28")</tt></td>
+            <td align="left">
+              <tt>"1985-02-28"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1985-02-28</tt></td>
+            <td align="left">February 28 of a common year</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-1980</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("1980-02-29")</tt></td>
+            <td align="left">
+              <tt>"1980-02-29"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 1980-02-29</tt></td>
+            <td align="left">February 29 of 1980, a leap year by the 4-year rule</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-2020</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("2020-02-29")</tt></td>
+            <td align="left">
+              <tt>"2020-02-29"</tt></td>
+            <td align="left">R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 2020-02-29</tt></td>
+            <td align="left">February 29 of 2020, a leap year by the 4-year rule</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-9999</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("9999-12-31")</tt></td>
+            <td align="left">
+              <tt>"9999-12-31"</tt></td>
+            <td align="left">R-FULL-DATE, R-FULLYEAR, R-MONTH, R-MDAY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 9999-12-31</tt></td>
+            <td align="left">the last full-date alone, with a month and day of 10 or more</td>
+          </tr>
+          <tr>
+            <td align="left">DATE-0000</td>
+            <td align="left">
+              <tt>plainDateFromOrNull("0000-01-01")</tt></td>
+            <td align="left">
+              <tt>"0000-01-01"</tt></td>
+            <td align="left">R-FULL-DATE, R-FULLYEAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py date 0000-01-01</tt></td>
+            <td align="left">the first full-date alone</td>
+          </tr>
+          <tr>
+            <td align="left">TIME-FRAC3</td>
+            <td align="left">
+              <tt>plainTimeFromOrNull("1985-04-12T23:20:50.001+01:00")</tt></td>
+            <td align="left">
+              <tt>"23:20:50.001"</tt></td>
+            <td align="left">R-DATE-TIME, R-SECFRAC</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py time 1985-04-12T23:20:50.001+01:00</tt></td>
+            <td align="left">a date-time with a three-digit fraction, read for its time</td>
+          </tr>
+          <tr>
+            <td align="left">TIME-TRIM</td>
+            <td align="left">
+              <tt>plainTimeFromOrNull("12:00:00.500")</tt></td>
+            <td align="left">
+              <tt>"12:00:00.5"</tt></td>
+            <td align="left">R-PARTIAL-TIME, R-SECFRAC</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py time 12:00:00.500</tt></td>
+            <td align="left">a fraction with trailing zeros, printed without them</td>
+          </tr>
+          <tr>
+            <td align="left">TIME-OFFSET</td>
+            <td align="left">
+              <tt>plainTimeFromOrNull("16:39:57-08:00")</tt></td>
+            <td align="left">
+              <tt>"16:39:57"</tt></td>
+            <td align="left">R-PARTIAL-TIME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3339-temporal.ref.py time 16:39:57-08:00</tt></td>
+            <td align="left">a full-time alone, a partial-time with its offset</td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -455,9 +645,14 @@ string, not null". Nor can the refusal be written as an out-of-scope
 export, which extract refuses with "plainDateFromOrNull is a function
 under test, so it cannot be out of scope". The form a null row needs (a
 projected class result that may be null) is filed by VSPEC S7 (#2680);
-until it lands, nish/temporal's own tests hold the refusals, and the
-lines that only a refusal reaches are listed in
-contracts/rfc3339-temporal.survivors.json.</t>
+until it lands, nish/temporal's own tests hold the refusals.</t>
+      <t>contracts/rfc3339-temporal.survivors.json lists, with a reason each, the
+lines of std/temporal.ts whose mutants no row here can kill. Most are
+reached only through a class outside these readers (Duration, Instant,
+ZonedDateTime, rounding and difference). The rest are lines only a
+refusal reaches, equivalent forms of the readers' fast paths and default
+parameters, and printing that no RFC 3339 value reaches, such as a year
+outside 0000 to 9999.</t>
     </section>
   </middle>
   <back>
@@ -505,105 +700,121 @@ contracts/rfc3339-temporal.survivors.json.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-XRSrxu8qChvsf1HEX6qWPQAA
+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
 
 -->
 

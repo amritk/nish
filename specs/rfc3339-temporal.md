@@ -48,10 +48,11 @@ Each value is read back through its `toString()`, which prints the ISO
 The readers also accept what RFC 3339 neither requires nor forbids a
 reader to accept: the extensions of RFC 9557 (a bracketed time zone or
 calendar after the offset; RFC 9557 is listed in
-scripts/rfc-unspecified.txt), a space in place of the T, and the forms of
-ISO 8601 outside RFC 3339's profile (a basic-format date such as 19850412,
-an offset with no colon, a time with no seconds, a comma before the
-fraction). No row below reads them.
+scripts/rfc-unspecified.txt), and the forms of ISO 8601 outside RFC
+3339's profile (a basic-format date such as 19850412, an offset with no
+colon, a time with no seconds, a comma before the fraction). No row
+below reads them. A space in place of the T, which Section 5.6's NOTE
+lets an application choose, is read: the row DT-SPACE reads it.
 
 The readers' refusals are not tested here: the Out of Scope section says why. Each reader's
 answer for the text it accepts is tested; its null answer is not.
@@ -186,10 +187,12 @@ The T may be lower case:
 
 The rows read the examples of RFC 3339 Section 5.8 that carry a numeric
 offset through each of the three readers, the date and time of its first
-example alone, February 29 of 1996 and of 2000, the last day of a 30-day
-month, the last second of a day, nine fraction digits and one, the first
-and last years and the largest offset, a space for the T, and a
-date-time with a lower-case t. RFC 3339 prints no Plain value, so each
+example alone, the last day of every month (February 28 of a common year,
+February 29 of 1980, 1996, 2000 and 2020), the last second of a day,
+fractions of one, three and nine digits and one with trailing zeros, a
+full-time alone, the first and last dates alone and as date-times with
+the largest offset, a space for the T, and a date-time with a lower-case
+t. RFC 3339 prints no Plain value, so each
 expected answer below is computed by `--run-sources` from the command in
 its Source cell: `specs/rfc3339-temporal.ref.py`, a reader of Section
 5.6's grammar and Section 5.7's limits written for this spec with
@@ -225,6 +228,23 @@ datetime) and its second is the text.
 | DT-SPACE | `plainDateTimeFromOrNull("1996-12-19 16:39:57-08:00")` | `"1996-12-19T16:39:57"` | R-DATE-TIME | `python3 -I ../specs/rfc3339-temporal.ref.py datetime "1996-12-19 16:39:57-08:00"` | Section 5.8's second example with a space for the T |
 | DATE-2000 | `plainDateFromOrNull("2000-02-29")` | `"2000-02-29"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 2000-02-29` | February 29 of 2000, a leap year by the 400-year rule |
 | DATE-APR30 | `plainDateFromOrNull("1996-04-30")` | `"1996-04-30"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-04-30` | the last day of a 30-day month |
+| DATE-JAN31 | `plainDateFromOrNull("1996-01-31")` | `"1996-01-31"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-01-31` | the last day of January, a 31-day month |
+| DATE-MAR31 | `plainDateFromOrNull("1996-03-31")` | `"1996-03-31"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-03-31` | the last day of March, a 31-day month |
+| DATE-MAY31 | `plainDateFromOrNull("1996-05-31")` | `"1996-05-31"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-05-31` | the last day of May, a 31-day month |
+| DATE-JUL31 | `plainDateFromOrNull("1996-07-31")` | `"1996-07-31"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-07-31` | the last day of July, a 31-day month |
+| DATE-AUG31 | `plainDateFromOrNull("1996-08-31")` | `"1996-08-31"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-08-31` | the last day of August, a 31-day month |
+| DATE-OCT31 | `plainDateFromOrNull("1996-10-31")` | `"1996-10-31"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-10-31` | the last day of October, a 31-day month |
+| DATE-JUN30 | `plainDateFromOrNull("1996-06-30")` | `"1996-06-30"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-06-30` | the last day of June, a 30-day month |
+| DATE-SEP30 | `plainDateFromOrNull("1996-09-30")` | `"1996-09-30"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-09-30` | the last day of September, a 30-day month |
+| DATE-NOV30 | `plainDateFromOrNull("1996-11-30")` | `"1996-11-30"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1996-11-30` | the last day of November, a 30-day month |
+| DATE-FEB28 | `plainDateFromOrNull("1985-02-28")` | `"1985-02-28"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1985-02-28` | February 28 of a common year |
+| DATE-1980 | `plainDateFromOrNull("1980-02-29")` | `"1980-02-29"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 1980-02-29` | February 29 of 1980, a leap year by the 4-year rule |
+| DATE-2020 | `plainDateFromOrNull("2020-02-29")` | `"2020-02-29"` | R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 2020-02-29` | February 29 of 2020, a leap year by the 4-year rule |
+| DATE-9999 | `plainDateFromOrNull("9999-12-31")` | `"9999-12-31"` | R-FULL-DATE, R-FULLYEAR, R-MONTH, R-MDAY | `python3 -I ../specs/rfc3339-temporal.ref.py date 9999-12-31` | the last full-date alone, with a month and day of 10 or more |
+| DATE-0000 | `plainDateFromOrNull("0000-01-01")` | `"0000-01-01"` | R-FULL-DATE, R-FULLYEAR | `python3 -I ../specs/rfc3339-temporal.ref.py date 0000-01-01` | the first full-date alone |
+| TIME-FRAC3 | `plainTimeFromOrNull("1985-04-12T23:20:50.001+01:00")` | `"23:20:50.001"` | R-DATE-TIME, R-SECFRAC | `python3 -I ../specs/rfc3339-temporal.ref.py time 1985-04-12T23:20:50.001+01:00` | a date-time with a three-digit fraction, read for its time |
+| TIME-TRIM | `plainTimeFromOrNull("12:00:00.500")` | `"12:00:00.5"` | R-PARTIAL-TIME, R-SECFRAC | `python3 -I ../specs/rfc3339-temporal.ref.py time 12:00:00.500` | a fraction with trailing zeros, printed without them |
+| TIME-OFFSET | `plainTimeFromOrNull("16:39:57-08:00")` | `"16:39:57"` | R-PARTIAL-TIME | `python3 -I ../specs/rfc3339-temporal.ref.py time 16:39:57-08:00` | a full-time alone, a partial-time with its offset |
 
 # Out of Scope
 
@@ -239,6 +259,12 @@ string, not null". Nor can the refusal be written as an out-of-scope
 export, which extract refuses with "plainDateFromOrNull is a function
 under test, so it cannot be out of scope". The form a null row needs (a
 projected class result that may be null) is filed by VSPEC S7 (#2680);
-until it lands, nish/temporal's own tests hold the refusals, and the
-lines that only a refusal reaches are listed in
-contracts/rfc3339-temporal.survivors.json.
+until it lands, nish/temporal's own tests hold the refusals.
+
+contracts/rfc3339-temporal.survivors.json lists, with a reason each, the
+lines of std/temporal.ts whose mutants no row here can kill. Most are
+reached only through a class outside these readers (Duration, Instant,
+ZonedDateTime, rounding and difference). The rest are lines only a
+refusal reaches, equivalent forms of the readers' fast paths and default
+parameters, and printing that no RFC 3339 value reaches, such as a year
+outside 0000 to 9999.

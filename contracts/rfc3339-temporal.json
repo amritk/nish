@@ -10,7 +10,7 @@
     {
       "id": "rfc3339-temporal",
       "path": "../specs/rfc3339-temporal.xml",
-      "sha256": "a580e3009a8348cb7f70fa44c1e7e281f99f6463626a37b9b3acb7b2364e3873"
+      "sha256": "8619073bd7a791e12feea995e0f2d0d1fa2255a658e54d958639b89f8ebff467"
     },
     {
       "id": "rfc3339",
@@ -641,6 +641,346 @@
       ],
       "expect": {
         "str": "1996-04-30"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-JAN31",
+      "title": "the last day of January, a 31-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-01-31"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-01-31"
+        }
+      ],
+      "expect": {
+        "str": "1996-01-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-MAR31",
+      "title": "the last day of March, a 31-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-03-31"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-03-31"
+        }
+      ],
+      "expect": {
+        "str": "1996-03-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-MAY31",
+      "title": "the last day of May, a 31-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-05-31"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-05-31"
+        }
+      ],
+      "expect": {
+        "str": "1996-05-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-JUL31",
+      "title": "the last day of July, a 31-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-07-31"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-07-31"
+        }
+      ],
+      "expect": {
+        "str": "1996-07-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-AUG31",
+      "title": "the last day of August, a 31-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-08-31"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-08-31"
+        }
+      ],
+      "expect": {
+        "str": "1996-08-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-OCT31",
+      "title": "the last day of October, a 31-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-10-31"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-10-31"
+        }
+      ],
+      "expect": {
+        "str": "1996-10-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-JUN30",
+      "title": "the last day of June, a 30-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-06-30"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-06-30"
+        }
+      ],
+      "expect": {
+        "str": "1996-06-30"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-SEP30",
+      "title": "the last day of September, a 30-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-09-30"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-09-30"
+        }
+      ],
+      "expect": {
+        "str": "1996-09-30"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-NOV30",
+      "title": "the last day of November, a 30-day month",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-11-30"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-11-30"
+        }
+      ],
+      "expect": {
+        "str": "1996-11-30"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-FEB28",
+      "title": "February 28 of a common year",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1985-02-28"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1985-02-28"
+        }
+      ],
+      "expect": {
+        "str": "1985-02-28"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-1980",
+      "title": "February 29 of 1980, a leap year by the 4-year rule",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1980-02-29"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1980-02-29"
+        }
+      ],
+      "expect": {
+        "str": "1980-02-29"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-2020",
+      "title": "February 29 of 2020, a leap year by the 4-year rule",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 2020-02-29"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "2020-02-29"
+        }
+      ],
+      "expect": {
+        "str": "2020-02-29"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-9999",
+      "title": "the last full-date alone, with a month and day of 10 or more",
+      "covers": ["R-FULL-DATE", "R-FULLYEAR", "R-MONTH", "R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 9999-12-31"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "9999-12-31"
+        }
+      ],
+      "expect": {
+        "str": "9999-12-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-0000",
+      "title": "the first full-date alone",
+      "covers": ["R-FULL-DATE", "R-FULLYEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 0000-01-01"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "0000-01-01"
+        }
+      ],
+      "expect": {
+        "str": "0000-01-01"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-FRAC3",
+      "title": "a date-time with a three-digit fraction, read for its time",
+      "covers": ["R-DATE-TIME", "R-SECFRAC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 1985-04-12T23:20:50.001+01:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "1985-04-12T23:20:50.001+01:00"
+        }
+      ],
+      "expect": {
+        "str": "23:20:50.001"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-TRIM",
+      "title": "a fraction with trailing zeros, printed without them",
+      "covers": ["R-PARTIAL-TIME", "R-SECFRAC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 12:00:00.500"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "12:00:00.500"
+        }
+      ],
+      "expect": {
+        "str": "12:00:00.5"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-OFFSET",
+      "title": "a full-time alone, a partial-time with its offset",
+      "covers": ["R-PARTIAL-TIME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 16:39:57-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "16:39:57-08:00"
+        }
+      ],
+      "expect": {
+        "str": "16:39:57"
       }
     }
   ],
@@ -4472,12 +4812,12 @@
     {
       "file": "std/temporal.ts",
       "line": 3220,
-      "reason": "PlainDate: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
       "line": 3223,
-      "reason": "PlainDate: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
@@ -4842,17 +5182,17 @@
     {
       "file": "std/temporal.ts",
       "line": 4459,
-      "reason": "PlainDateTime: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
       "line": 4472,
-      "reason": "PlainDateTime: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",
       "line": 4475,
-      "reason": "PlainDateTime: reached only through a whole class the readers return (arithmetic, rounding, difference, time zones, Duration, Instant, ZonedDateTime); the profile tests reading and printing only"
+      "reason": "toString: the branch for a year outside 0000-9999, which no RFC 3339 date-fullyear reaches; the readers print every value they read through the four-digit branch, so a mutant that moves the bound or the wide branch prints the same text"
     },
     {
       "file": "std/temporal.ts",

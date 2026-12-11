@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 201a3566cbe057425f75f60cb0bacb71646390906d13c2a40e5f193119b5f563
+// vector-contract-sha256: ae75af2244cd75d93c738e5b606b96f753da57f2dd2b47c4761244615d5ebcb6
 
 import { Suite } from "nish/testing";
 import { PlainDate, PlainDateTime, PlainTime, plainDateFromOrNull, plainDateTimeFromOrNull, plainTimeFromOrNull } from "nish/temporal";
@@ -470,6 +470,262 @@ const clause_DATE_APR30 = (t: Suite): boolean => {
   return t.eqStr("[DATE-APR30] the last day of a 30-day month (R-MDAY)", proj_r.toString(), "1996-04-30");
 };
 
+/**
+ * the last day of January, a 31-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_JAN31 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-01-31");
+  if (proj_r === null) {
+    return t.fail("[DATE-JAN31] the last day of January, a 31-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-JAN31] the last day of January, a 31-day month (R-MDAY)", proj_r.toString(), "1996-01-31");
+};
+
+/**
+ * the last day of March, a 31-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_MAR31 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-03-31");
+  if (proj_r === null) {
+    return t.fail("[DATE-MAR31] the last day of March, a 31-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-MAR31] the last day of March, a 31-day month (R-MDAY)", proj_r.toString(), "1996-03-31");
+};
+
+/**
+ * the last day of May, a 31-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_MAY31 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-05-31");
+  if (proj_r === null) {
+    return t.fail("[DATE-MAY31] the last day of May, a 31-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-MAY31] the last day of May, a 31-day month (R-MDAY)", proj_r.toString(), "1996-05-31");
+};
+
+/**
+ * the last day of July, a 31-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_JUL31 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-07-31");
+  if (proj_r === null) {
+    return t.fail("[DATE-JUL31] the last day of July, a 31-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-JUL31] the last day of July, a 31-day month (R-MDAY)", proj_r.toString(), "1996-07-31");
+};
+
+/**
+ * the last day of August, a 31-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_AUG31 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-08-31");
+  if (proj_r === null) {
+    return t.fail("[DATE-AUG31] the last day of August, a 31-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-AUG31] the last day of August, a 31-day month (R-MDAY)", proj_r.toString(), "1996-08-31");
+};
+
+/**
+ * the last day of October, a 31-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_OCT31 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-10-31");
+  if (proj_r === null) {
+    return t.fail("[DATE-OCT31] the last day of October, a 31-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-OCT31] the last day of October, a 31-day month (R-MDAY)", proj_r.toString(), "1996-10-31");
+};
+
+/**
+ * the last day of June, a 30-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_JUN30 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-06-30");
+  if (proj_r === null) {
+    return t.fail("[DATE-JUN30] the last day of June, a 30-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-JUN30] the last day of June, a 30-day month (R-MDAY)", proj_r.toString(), "1996-06-30");
+};
+
+/**
+ * the last day of September, a 30-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_SEP30 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-09-30");
+  if (proj_r === null) {
+    return t.fail("[DATE-SEP30] the last day of September, a 30-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-SEP30] the last day of September, a 30-day month (R-MDAY)", proj_r.toString(), "1996-09-30");
+};
+
+/**
+ * the last day of November, a 30-day month
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_NOV30 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-11-30");
+  if (proj_r === null) {
+    return t.fail("[DATE-NOV30] the last day of November, a 30-day month (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-NOV30] the last day of November, a 30-day month (R-MDAY)", proj_r.toString(), "1996-11-30");
+};
+
+/**
+ * February 28 of a common year
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_FEB28 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1985-02-28");
+  if (proj_r === null) {
+    return t.fail("[DATE-FEB28] February 28 of a common year (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-FEB28] February 28 of a common year (R-MDAY)", proj_r.toString(), "1985-02-28");
+};
+
+/**
+ * February 29 of 1980, a leap year by the 4-year rule
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_1980 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1980-02-29");
+  if (proj_r === null) {
+    return t.fail("[DATE-1980] February 29 of 1980, a leap year by the 4-year rule (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-1980] February 29 of 1980, a leap year by the 4-year rule (R-MDAY)", proj_r.toString(), "1980-02-29");
+};
+
+/**
+ * February 29 of 2020, a leap year by the 4-year rule
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_2020 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("2020-02-29");
+  if (proj_r === null) {
+    return t.fail("[DATE-2020] February 29 of 2020, a leap year by the 4-year rule (R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-2020] February 29 of 2020, a leap year by the 4-year rule (R-MDAY)", proj_r.toString(), "2020-02-29");
+};
+
+/**
+ * the last full-date alone, with a month and day of 10 or more
+ *
+ * R-FULL-DATE — RFC 3339 §5.6, DEFINITION:
+ *   full-date = date-fullyear "-" date-month "-" date-mday
+ *
+ * R-FULLYEAR — RFC 3339 §5.6, DEFINITION:
+ *   date-fullyear = 4DIGIT
+ *
+ * R-MONTH — RFC 3339 §5.6, DEFINITION:
+ *   date-month = 2DIGIT ; 01-12
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_9999 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("9999-12-31");
+  if (proj_r === null) {
+    return t.fail("[DATE-9999] the last full-date alone, with a month and day of 10 or more (R-FULL-DATE, R-FULLYEAR, R-MONTH, R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-9999] the last full-date alone, with a month and day of 10 or more (R-FULL-DATE, R-FULLYEAR, R-MONTH, R-MDAY)", proj_r.toString(), "9999-12-31");
+};
+
+/**
+ * the first full-date alone
+ *
+ * R-FULL-DATE — RFC 3339 §5.6, DEFINITION:
+ *   full-date = date-fullyear "-" date-month "-" date-mday
+ *
+ * R-FULLYEAR — RFC 3339 §5.6, DEFINITION:
+ *   date-fullyear = 4DIGIT
+ */
+const clause_DATE_0000 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("0000-01-01");
+  if (proj_r === null) {
+    return t.fail("[DATE-0000] the first full-date alone (R-FULL-DATE, R-FULLYEAR)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-0000] the first full-date alone (R-FULL-DATE, R-FULLYEAR)", proj_r.toString(), "0000-01-01");
+};
+
+/**
+ * a date-time with a three-digit fraction, read for its time
+ *
+ * R-DATE-TIME — RFC 3339 §5.6, DEFINITION:
+ *   date-time = full-date "T" full-time
+ *
+ * R-SECFRAC — RFC 3339 §5.6, DEFINITION:
+ *   time-secfrac = "." 1*DIGIT
+ */
+const clause_TIME_FRAC3 = (t: Suite): boolean => {
+  const proj_r: PlainTime | null = plainTimeFromOrNull("1985-04-12T23:20:50.001+01:00");
+  if (proj_r === null) {
+    return t.fail("[TIME-FRAC3] a date-time with a three-digit fraction, read for its time (R-DATE-TIME, R-SECFRAC)", "plainTimeFromOrNull returned null");
+  }
+  return t.eqStr("[TIME-FRAC3] a date-time with a three-digit fraction, read for its time (R-DATE-TIME, R-SECFRAC)", proj_r.toString(), "23:20:50.001");
+};
+
+/**
+ * a fraction with trailing zeros, printed without them
+ *
+ * R-PARTIAL-TIME — RFC 3339 §5.6, DEFINITION:
+ *   partial-time = time-hour ":" time-minute ":" time-second [time-secfrac]
+ *
+ * R-SECFRAC — RFC 3339 §5.6, DEFINITION:
+ *   time-secfrac = "." 1*DIGIT
+ */
+const clause_TIME_TRIM = (t: Suite): boolean => {
+  const proj_r: PlainTime | null = plainTimeFromOrNull("12:00:00.500");
+  if (proj_r === null) {
+    return t.fail("[TIME-TRIM] a fraction with trailing zeros, printed without them (R-PARTIAL-TIME, R-SECFRAC)", "plainTimeFromOrNull returned null");
+  }
+  return t.eqStr("[TIME-TRIM] a fraction with trailing zeros, printed without them (R-PARTIAL-TIME, R-SECFRAC)", proj_r.toString(), "12:00:00.5");
+};
+
+/**
+ * a full-time alone, a partial-time with its offset
+ *
+ * R-PARTIAL-TIME — RFC 3339 §5.6, DEFINITION:
+ *   partial-time = time-hour ":" time-minute ":" time-second [time-secfrac]
+ */
+const clause_TIME_OFFSET = (t: Suite): boolean => {
+  const proj_r: PlainTime | null = plainTimeFromOrNull("16:39:57-08:00");
+  if (proj_r === null) {
+    return t.fail("[TIME-OFFSET] a full-time alone, a partial-time with its offset (R-PARTIAL-TIME)", "plainTimeFromOrNull returned null");
+  }
+  return t.eqStr("[TIME-OFFSET] a full-time alone, a partial-time with its offset (R-PARTIAL-TIME)", proj_r.toString(), "16:39:57");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc3339-temporal");
   let ran: string = "";
@@ -495,6 +751,23 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DT_SPACE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DATE_2000(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DATE_APR30(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_JAN31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_MAR31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_MAY31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_JUL31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_AUG31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_OCT31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_JUN30(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_SEP30(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_NOV30(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_FEB28(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_1980(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_2020(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_9999(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_0000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_FRAC3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_TRIM(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_OFFSET(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";
