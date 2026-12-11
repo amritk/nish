@@ -235,7 +235,12 @@ import {
   gfxPassShaderBuilt,
   gfxPassShaderSource,
 } from "nish/gfx/pass"
-import { GFX_FRAMEBUFFER, GFX_FRAMEBUFFER_MAX_HEIGHT, GFX_FRAMEBUFFER_MAX_WIDTH } from "nish/gfx/framebuffer"
+import {
+  GFX_FRAMEBUFFER,
+  GFX_FRAMEBUFFER_MAX_HEIGHT,
+  GFX_FRAMEBUFFER_MAX_WIDTH,
+  GFX_FRAMEBUFFER_WINDOW,
+} from "nish/gfx/framebuffer"
 import {
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
@@ -1014,6 +1019,9 @@ const gfxLoop = (
     // the next turn of this one makes the target again at the new size.
     const sceneWidth = gpu.width
     const sceneHeight = gpu.height
+    // gfxPresentPixels refuses a buffer past the window's device pixels.
+    GFX_FRAMEBUFFER_WINDOW[0] = toI32(sceneWidth)
+    GFX_FRAMEBUFFER_WINDOW[1] = toI32(sceneHeight)
     using scene = new GfxScene(gpu, scenePipeline, sceneFormat, useOff)
     gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
     gfxPassForgetGroups()
@@ -1087,13 +1095,14 @@ const gfxLoop = (
         const fullHeight: i32 = toI32(sceneHeight)
         // The scene's sides the frame draws, which a pass into the scene or
         // a scaled target covers: the controller's side, then a divisor's
-        // share of it, rounded up.
+        // share of it, rounded up. The camera shrinks by the divisor only
+        // when the frame draws to the scene target the upscale stretches.
         const dw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
         const dh: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
         const aw: f64 = gfxDivided(dw, divisor)
         const ah: f64 = gfxDivided(dh, divisor)
-        const sx: f64 = fullWidth > 0 ? dw / toF64(fullWidth) / toF64(divisor) : 1.0
-        const sy: f64 = fullHeight > 0 ? dh / toF64(fullHeight) / toF64(divisor) : 1.0
+        const sx: f64 = fullWidth > 0 ? dw / toF64(fullWidth) / (scaled ? toF64(divisor) : 1.0) : 1.0
+        const sy: f64 = fullHeight > 0 ? dh / toF64(fullHeight) / (scaled ? toF64(divisor) : 1.0) : 1.0
         app.scale = resizing ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         // The hooks record the frame's passes, after draw staged its sprites.

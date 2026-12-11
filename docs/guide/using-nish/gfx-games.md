@@ -173,8 +173,8 @@ An input event the game does not read before the queue fills
 `GFX_FRAMEBUFFER` (`0xRRGGBB` each, a row at a time from the top), stretched
 over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
 height)` copies a frame of your own there first. Both answer `false`, and
-draw nothing, for a size larger than 960 by 540 or a buffer shorter than the
-size.
+draw nothing, for a size larger than 960 by 540, a size wider or taller than
+the window's device pixels, or a buffer shorter than the size.
 
 ## Your own shaders
 
@@ -448,7 +448,8 @@ lowers the scale after its first few frames rather than queueing frames at
 full size.
 
 The game draws at its surface's device pixels, not its points. On a HiDPI
-display a native window asks for high pixel density, so a window of
+display a native window asks for high pixel density (every window the
+runtime opens does, a `nish/gpu` one too), so a window of
 `app.width` by `app.height` points has a surface of twice those sides at a
 density of 2, and `width`, `height` and the mouse are in those pixels. In a
 browser the canvas is sized to its CSS box times `devicePixelRatio` and

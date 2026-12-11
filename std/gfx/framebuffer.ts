@@ -31,6 +31,13 @@ export const GFX_FRAMEBUFFER_MAX_HEIGHT: i32 = 540
 export const GFX_FRAMEBUFFER = new Int32Array(960 * 540)
 
 /**
+ * The window's size in device pixels, width then height, which the runner
+ * writes: `nish/gfx`'s loop at each window size, and `nish/page/gfx` at
+ * start and at each resize. 0 while no runner has written it.
+ */
+export const GFX_FRAMEBUFFER_WINDOW = new Int32Array(2)
+
+/**
  * Presents the first `width * height` pixels of `GFX_FRAMEBUFFER` this
  * frame, `width` to a row. A size of 0 or below, or past
  * `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`, presents
@@ -53,16 +60,24 @@ export const gfxPresent = (width: i32, height: i32): boolean => {
 
 /**
  * Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents
- * them this frame: for a game that paints into a buffer of its own.
+ * them this frame: for a game that paints into a buffer of its own. A
+ * buffer one pixel wider or taller than the window's device pixels
+ * (`GFX_FRAMEBUFFER_WINDOW`, once a runner has written it) is refused, as is
+ * one past `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`.
  *
  * @param pixels the pixels, `0xRRGGBB`, at least `width * height` of them
  * @param width the frame's width in pixels
  * @param height the frame's height in pixels
- * @returns false when the size was out of range or `pixels` too short, and
- * nothing is presented
+ * @returns false when the size was out of range, past the window, or
+ * `pixels` too short, and nothing is presented
  */
 export const gfxPresentPixels = (pixels: Int32Array, width: i32, height: i32): boolean => {
   if (width < 1 || height < 1 || width > GFX_FRAMEBUFFER_MAX_WIDTH || height > GFX_FRAMEBUFFER_MAX_HEIGHT) {
+    return gfxPresent(0, 0)
+  }
+  const windowWidth: i32 = GFX_FRAMEBUFFER_WINDOW[0]
+  const windowHeight: i32 = GFX_FRAMEBUFFER_WINDOW[1]
+  if ((windowWidth > 0 && width > windowWidth) || (windowHeight > 0 && height > windowHeight)) {
     return gfxPresent(0, 0)
   }
   const n: i32 = width * height

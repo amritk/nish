@@ -3,9 +3,11 @@
 // program, behaviour runs at 16x9, a 64x36 grid golden, one 320x180 browser
 // frame against the native frame, and mutants that relink a small program
 // over the demo's kernel rather than the whole demo. A kit counts what a
-// check file spends and refuses a link, mutant, run or compare past its
-// limit as a failed check, so a stage cannot drift over the budget unseen,
-// and `done` prints the file's time line for the budget to be read from.
+// check file spends: a link, mutant or compare past its limit, or a frame
+// count a check asks through `frames` past the limit, is a failed check, so
+// a stage cannot drift over those unseen. `run` is not counted, and `done`
+// prints the file's time line for the seconds budget to be read from; it
+// does not fail past it.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -52,6 +54,7 @@ export const demoKit = (helpers, file, limits = {}) => {
       cwd: root,
       encoding: "utf8",
       env: { ...process.env, ...env },
+      timeout: 300000,
     })
     return { exe: linked.status === 0 ? exe : null, result: linked }
   }
@@ -100,7 +103,7 @@ export const demoKit = (helpers, file, limits = {}) => {
         if (text.split(was).length !== 2) {
           return { exe: null, why: `${JSON.stringify(was)} is not in ${target} exactly once` }
         }
-        text = text.replace(was, to)
+        text = text.replace(was, () => to)
       }
       fs.writeFileSync(at, text)
       const { exe, result } = linkAt(path.join(copy, program), `mutant-${name}-exe`, env)

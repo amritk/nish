@@ -5,14 +5,17 @@
 // natively with no GPU; tests/gfx/native-size-offscreen.ts reads an upscaled
 // frame back. runtime/page-gfx.mjs's settings, canvas sizing and loop are
 // checked over fakes in node. docs/security/gfx.md cites each check by name.
+import fs from "node:fs"
 import path from "node:path"
 import {
   canvasDeviceSize,
   createGfxLoop,
   observedDeviceSize,
   readSettings,
+  writeWindowSize,
 } from "../../../runtime/page-gfx.mjs"
 import { demoKit } from "../demo-kit.js"
+import { updatingGrids } from "../grid.js"
 import { fakeGame, gfxPrefix } from "./game.js"
 
 // GFX_APP's slots, as std/gfx/clock.ts and std/gfx/scale.ts number them.
@@ -38,6 +41,10 @@ const NATIVE_LINES = [
     "a controller pinned at minScale = maxScale = 1 never drops under 120 frames of 250 ms",
     "pinned low 1 changes 0",
   ],
+  [
+    "gfxPresentPixels takes a buffer the window's size and refuses one a pixel wider or taller; with no window written it bounds nothing",
+    "window fits true wide false tall false unset true",
+  ],
 ]
 
 // What tests/gfx/native-size-offscreen.ts prints, one line a rule.
@@ -49,12 +56,20 @@ const OFFSCREEN_LINES = [
     "pin scale 1 resizes 0",
   ],
   [
-    "at a render divisor of 2 one scene pixel upscales to an exact 2 by 2 white block",
-    `block ${WHITE} ${WHITE} ${WHITE} ${WHITE}`,
+    "every game's setup reads its window's 64 by 64 pixels from gfxReadInput before the first frame",
+    "first 64 64",
   ],
   [
-    "at a render divisor of 2 the block's neighbours stay black, with nothing blended in",
-    `beside ${BLACK} ${BLACK} ${BLACK} ${BLACK}`,
+    "at a render divisor of 1 a rectangle from 1.4 to 3.4 fills window pixels 1 and 2 of its row",
+    `full row ${WHITE} ${WHITE} ${BLACK} ${BLACK}`,
+  ],
+  [
+    "at a render divisor of 2 the same rectangle fills scene pixel 1, upscaled to window pixels 2 and 3 with black neighbours, nothing blended",
+    `halved row ${BLACK} ${WHITE} ${WHITE} ${BLACK}`,
+  ],
+  [
+    "at a render divisor of 2 the upscaled pixel is 2 tall as well as 2 wide",
+    `halved column ${BLACK} ${WHITE} ${WHITE} ${BLACK}`,
   ],
 ]
 
@@ -184,6 +199,48 @@ const canvasChecks = (check) => {
   )
 }
 
+/** writeWindowSize over a fake memory, and startGfx's calls of it. */
+const windowChecks = (check) => {
+  const p = "gfx: nish/page/gfx's window size"
+  const memory = { buffer: new ArrayBuffer(64) }
+  const words = new Int32Array(memory.buffer)
+  writeWindowSize(memory, { at: 8, length: 2 }, 640, 360)
+  check(
+    `${p}: writeWindowSize writes the device-pixel width then height at GFX_FRAMEBUFFER_WINDOW's offset`,
+    words[2] === 640 && words[3] === 360 && words[1] === 0 && words[4] === 0,
+    JSON.stringify([...words.slice(0, 6)])
+  )
+  const before = JSON.stringify([...words])
+  for (const field of [
+    undefined,
+    { at: -4, length: 2 },
+    { at: 6, length: 2 },
+    { at: 8, length: 1 },
+    { at: 1.5, length: 2 },
+  ]) {
+    writeWindowSize(memory, field, 1, 1)
+  }
+  check(
+    `${p}: writeWindowSize writes nothing for a missing field, a negative or unaligned offset, or one word`,
+    JSON.stringify([...words]) === before,
+    JSON.stringify([...words])
+  )
+  const source = fs.readFileSync(
+    path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs"),
+    "utf8"
+  )
+  // startGfx's code with its line comments taken out, so a comment cannot satisfy a pin.
+  const start = source.slice(source.indexOf("export const startGfx")).replace(/^\s*\/\/.*$/gm, "")
+  const observer = /new Observer\(\(entries\) => \{([\s\S]*?)\n {8}\}\)/.exec(start)?.[1] ?? ""
+  check(
+    `${p}: startGfx writes the game's GFX_FRAMEBUFFER_WINDOW at start and at each resize, in device pixels`,
+    /writeWindowSize\(game\.memory, game\.layout\?\.GFX_FRAMEBUFFER_WINDOW, w, h\)/.test(start) &&
+      /windowSize\(canvas\.width, canvas\.height\);/.test(start) &&
+      /windowSize\(w, h\);/.test(observer),
+    "no writeWindowSize of GFX_FRAMEBUFFER_WINDOW in startGfx, at start or in its ResizeObserver"
+  )
+}
+
 /** createGfxLoop's active sides under a divisor and under a pin at 1. */
 const loopChecks = (check) => {
   const p = "gfx: nish/page/gfx's createGfxLoop"
@@ -271,10 +328,9 @@ const kitChecks = (helpers) => {
     failed.includes("gfx: kit.js keeps to its 1 mutants"),
     [missed.why, refused.why, failed],
   ])
-  kit.frames(121)
-  kit.frames(600, { long: true })
+  const asked = [kit.frames(121), kit.frames(600, { long: true })]
   both(`${p}: a run past 120 frames fails a check unless it is about a long run`, [
-    true,
+    asked.join(" ") === "121 600",
     failed.filter((f) => f.includes("frames")).length === 1,
     failed,
   ])
@@ -289,11 +345,19 @@ const kitChecks = (helpers) => {
     failed.includes("gfx: kit.js keeps to its 1 compares"),
     [near, again, failed],
   ])
-  both(`${p}: a grid that is not 64x36 cells is refused before any golden is read`, [
-    kit.grid("none", "0,0,0 0,0,0\n", 0) === "a demo grid is 64x36 cells",
-    true,
-    "",
-  ])
+  // A 64x36 grid passes the size check and reaches the golden: one named
+  // for no file answers that it has none. An update run would write that
+  // golden, so it does not ask.
+  const cells = `${new Array(64).fill("0,0,0").join(" ")}\n`.repeat(36)
+  const sized = updatingGrids() ? "no golden" : kit.grid("demo-kit-no-such-golden", cells, 0)
+  both(
+    `${p}: a grid that is not 64x36 cells is refused before any golden is read, and a 64x36 one is matched`,
+    [
+      kit.grid("none", "0,0,0 0,0,0\n", 0) === "a demo grid is 64x36 cells",
+      typeof sized === "string" && sized.startsWith("no golden"),
+      sized,
+    ]
+  )
 }
 
 /** WP101 S1: `runGfxChecks` calls this with tests/run.js's helpers. */
@@ -302,6 +366,7 @@ export default (helpers) => {
   settingsChecks(helpers.check)
   canvasChecks(helpers.check)
   loopChecks(helpers.check)
+  windowChecks(helpers.check)
   kitChecks(helpers)
   const kit = demoKit(helpers, "native-size.js")
   nativeChecks(helpers, kit)

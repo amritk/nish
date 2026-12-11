@@ -2594,6 +2594,20 @@ export const observedDeviceSize = (entry, canvas) => {
 };
 
 /**
+ * Writes the canvas's device-pixel sides into std/gfx/framebuffer.ts's
+ * GFX_FRAMEBUFFER_WINDOW, whose layout entry is `field`; a game that keeps
+ * no such storage is left as it is.
+ */
+export const writeWindowSize = (memory, field, width, height) => {
+  if (!Number.isInteger(field?.at) || field.at < 0 || field.at % 4 !== 0 || !(field.length >= 2)) {
+    return;
+  }
+  const words = new Int32Array(memory.buffer, field.at, 2);
+  words[0] = width;
+  words[1] = height;
+};
+
+/**
  * Loads the nish/gfx game at `wasmUrl`, runs its `start`, and runs its loop
  * on `canvas`.
  *
@@ -2692,6 +2706,8 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   let context;
   let format;
   let passes = null;
+  // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
+  const pinned = [canvas.style?.width, canvas.style?.height];
   try {
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height);
     context = canvas.getContext("webgpu");
@@ -2725,6 +2741,10 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   let loop = null;
   // Set once the listeners are on; stop() may run before then.
   let observer = null;
+  // std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_WINDOW: gfxPresentPixels
+  // refuses a buffer past the canvas's device pixels.
+  const windowSize = (w, h) => writeWindowSize(game.memory, game.layout?.GFX_FRAMEBUFFER_WINDOW, w, h);
+  windowSize(canvas.width, canvas.height);
   const input = createGfxInput({
     ring: game.layout.GFX_INPUT === undefined ? NO_RING : ringOver(game.memory, game.layout.GFX_INPUT),
     canvas,
@@ -2750,6 +2770,9 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     }
     listeners.length = 0;
     observer?.disconnect?.();
+    if (canvas.style !== undefined) {
+      [canvas.style.width, canvas.style.height] = pinned;
+    }
     renderer.destroy();
     device.destroy();
     ending();
@@ -2822,14 +2845,21 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
           }
           // The native loop remakes its scene and targets at a new window
           // size; here the canvas, its context and the passes follow.
-          if (w !== canvas.width || h !== canvas.height) {
-            canvas.width = w;
-            canvas.height = h;
-            context.configure({ device, format, alphaMode: "opaque" });
-            passes?.resize(w, h);
+          // A throw here stops the game, as one from a frame does, rather
+          // than leave the canvas and the passes at two sizes.
+          try {
+            if (w !== canvas.width || h !== canvas.height) {
+              canvas.width = w;
+              canvas.height = h;
+              context.configure({ device, format, alphaMode: "opaque" });
+              passes?.resize(w, h);
+            }
+            windowSize(w, h);
+            input.resize(w, h);
+            loop?.request();
+          } catch (e) {
+            fail(e);
           }
-          input.resize(w, h);
-          loop?.request();
         })
       : null;
   try {
