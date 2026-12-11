@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/url — percent-decoding a string",
     "main": "rfc3986-percent-decode",
-    "sha256": "f31fe01f8c15a0fe67ec23af80cccce5177b12f9d48c4ba70990128b833eca58"
+    "sha256": "d3ffc66591c43d0069d9f86e4ee8f3447b5d0fd145eb939cf1a72bc438a641a6"
   },
   "sources": [
     {
@@ -81,7 +81,7 @@
       "id": "R-NOT-UTF8",
       "section": "8",
       "level": "MUST",
-      "quote": "urlDecode MUST return null when the octets it decodes are malformed UTF-8: the octet 0xFF, a sequence cut short, a surrogate, or an overlong form."
+      "quote": "urlDecode MUST return null when the octets it decodes are malformed UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray continuation octet, a sequence cut short or broken by an octet outside 0x80 to 0xBF, a surrogate, an overlong form, or a code point past U+10FFFF."
     }
   ],
   "exclusions": [],
@@ -436,6 +436,292 @@
     },
     {
       "kind": "vector",
+      "id": "V-LOWER-F",
+      "title": "the lowercase digit \"f\", the last of its range",
+      "covers": ["R-CASE"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%6\" + \"f\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%6f"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "o"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-ZERO-DIGIT",
+      "title": "an escape whose first digit is 0, the tab",
+      "covers": ["R-TRIPLET"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"a%09\" + \"b\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "a%09b"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "a\tb"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-C2",
+      "title": "the lowest two-octet lead, with the highest continuation octet",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%C2\" + \"%BF\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%C2%BF"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "¿"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-DF",
+      "title": "the highest two-octet lead, U+07FF",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%DF\" + \"%BF\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%DF%BF"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "߿"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-E0",
+      "title": "the lead 0xE0 with its lowest second octet, U+0800",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%E0%A0\" + \"%80\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%E0%A0%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "ࠀ"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-E1",
+      "title": "the lead 0xE1, U+1000",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%E1%80\" + \"%80\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%E1%80%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "က"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-E2BF",
+      "title": "a three-octet character whose last octet is 0xBF",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%E2%82\" + \"%BF\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%E2%82%BF"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "₿"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-ED",
+      "title": "the lead 0xED with its highest second octet, just below the surrogates",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%ED%9F\" + \"%BB\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%ED%9F%BB"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "ퟻ"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-EF",
+      "title": "the highest three-octet lead, U+FF01",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%EF%BC\" + \"%81\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%EF%BC%81"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "！"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-F0",
+      "title": "the lead 0xF0 with its lowest second octet, U+10000",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%F0%90%80\" + \"%80\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F0%90%80%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "𐀀"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-F1",
+      "title": "the lead 0xF1, U+40000",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%F1%80%80\" + \"%80\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F1%80%80%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "񀀀"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-F3",
+      "title": "the lead 0xF3, U+FFFFF",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%F3%BF%BF\" + \"%BF\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F3%BF%BF%BF"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "󿿿"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-UTF8-F4",
+      "title": "the last code point, U+10FFFF",
+      "covers": ["R-TRIPLET", "R-UTF8"],
+      "source": {
+        "command": "python3 -c 'from urllib.parse import unquote; print(unquote(\"%F4%8F%BF\" + \"%BF\", errors=\"strict\"))'"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F4%8F%BF%BF"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "str": "􏿿"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "V-END",
       "title": "a \"%\" at the end of the input",
       "covers": ["R-BAD-ESCAPE"],
@@ -655,62 +941,430 @@
       }
     },
     {
+      "kind": "vector",
+      "id": "V-NUL-ALONE",
+      "title": "the zero octet alone",
+      "covers": ["R-NUL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%00"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NUL-START",
+      "title": "the zero octet first",
+      "covers": ["R-NUL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%00a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NUL-END",
+      "title": "the zero octet last",
+      "covers": ["R-NUL"],
+      "source": {
+        "spec": "7"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "a%00"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-CONT",
+      "title": "a continuation octet with no lead",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-CONT-2",
+      "title": "a continuation octet after an ASCII character",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "a%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-TRAIL-2",
+      "title": "a continuation octet after a whole two-octet character",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%C3%A9%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-TRAIL-3",
+      "title": "the octet 0xFF after a whole three-octet character",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%E2%82%AC%FF"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-TRAIL-4",
+      "title": "the octet 0xFF after a whole four-octet character",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F0%9F%98%80%FF"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-THIRD",
+      "title": "a three-octet character whose third octet is an ASCII letter",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%E2%82A"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-FOURTH",
+      "title": "a four-octet character whose fourth octet is an ASCII letter",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F0%9F%98A"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-OVERLONG-3",
+      "title": "the zero code point in three octets, an overlong form",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%E0%80%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-OVERLONG-4",
+      "title": "the zero code point in four octets, an overlong form",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F0%80%80%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-PAST",
+      "title": "U+110000, past the last code point",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F4%90%80%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NOT-UTF8-F5",
+      "title": "the lead octet 0xF5, which UTF-8 never uses",
+      "covers": ["R-NOT-UTF8"],
+      "source": {
+        "spec": "8"
+      },
+      "section": "9",
+      "call": "urlDecode",
+      "args": [
+        {
+          "str": "%F5%80%80%80"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
       "kind": "property",
       "id": "P-CASE",
-      "title": "an escape in lowercase hex decodes as the same escape in uppercase",
+      "title": "an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does",
       "covers": ["R-CASE"],
       "forall": [
         {
-          "name": "h",
+          "name": "d",
           "type": "string",
-          "minLen": 2,
-          "maxLen": 2,
-          "alphabet": ["hexdigit"]
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["2", "3", "4", "5", "6", "7"]
+        },
+        {
+          "name": "x",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["a", "b", "c", "d", "e", "f"]
         }
       ],
       "assert": {
-        "op": "==",
+        "op": "and",
         "args": [
           {
-            "call": "urlDecode",
+            "op": "notNull",
             "args": [
               {
-                "op": "strConcat",
+                "call": "urlDecode",
                 "args": [
                   {
-                    "str": "%"
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "%"
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "x"
+                      }
+                    ]
                   },
                   {
-                    "var": "h"
+                    "int": 0
                   }
                 ]
-              },
-              {
-                "int": 0
               }
             ]
           },
           {
-            "call": "urlDecode",
+            "op": "==",
             "args": [
               {
-                "op": "strConcat",
+                "call": "urlDecode",
                 "args": [
                   {
-                    "str": "%"
-                  },
-                  {
-                    "op": "upper",
+                    "op": "strConcat",
                     "args": [
                       {
-                        "var": "h"
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "%"
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "x"
                       }
                     ]
+                  },
+                  {
+                    "int": 0
                   }
                 ]
               },
               {
-                "int": 0
+                "call": "urlDecode",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "%"
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "upper",
+                        "args": [
+                          {
+                            "var": "x"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
               }
             ]
           }
@@ -1142,6 +1796,97 @@
           }
         ]
       }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEX-EDGES",
+      "title": "the characters on either side of each range of hex digits are not hex digits",
+      "covers": ["R-BAD-ESCAPE"],
+      "forall": [
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["/", ":", "@", "G", "`", "g"]
+        },
+        {
+          "name": "h",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["hexdigit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "urlDecode",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "%"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "h"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "urlDecode",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "%"
+                          },
+                          {
+                            "var": "h"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "c"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "outOfScope": [
@@ -1212,6 +1957,203 @@
     {
       "name": "urlOrigin",
       "reason": "the origin of a Url, a WHATWG notion"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/url.ts",
+      "line": 87,
+      "reason": "a flag constant urlDecode reads only when its flags are set; the contract calls it with 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 89,
+      "reason": "a flag constant urlDecode reads only when its flags are set; the contract calls it with 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 91,
+      "reason": "a flag constant urlDecode reads only when its flags are set; the contract calls it with 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 94,
+      "reason": "an error code: urlDecode answers null for any negative code, so only its sign is observable"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 96,
+      "reason": "an error code: urlDecode answers null for any negative code, so only its sign is observable"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 98,
+      "reason": "an error code for a space in form mode or a bad window, neither reachable at flags 0 over a whole string"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 100,
+      "reason": "the code for a position outside the window, which a whole-string decode never produces"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 112,
+      "reason": "form mode only: the '+'-to-space rule, off at flags 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 115,
+      "reason": "form mode only: the '+'-to-space rule, off at flags 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 126,
+      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 127,
+      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 130,
+      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 131,
+      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 132,
+      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 135,
+      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 149,
+      "reason": "moving the digit range's lower bound to include '/' still yields a negative digit for it, the same refusal"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 158,
+      "reason": "the not-a-digit value: its caller reads only its sign"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 166,
+      "reason": "a bound already implied by the escape's position check, so the mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 167,
+      "reason": "a bound already implied by the escape's position check, so the mutant answers the same"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 171,
+      "reason": "the mutants still OR a negative digit into a negative escape, the same refusal"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 172,
+      "reason": "a negative or zero escape is refused either way, as a bad escape or as the zero octet"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 178,
+      "reason": "an error code: urlDecode answers null for any negative code, so only its sign is observable"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 207,
+      "reason": "the run starts at offset 0 over the whole string, so the start bound has one value"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 210,
+      "reason": "the run starts at offset 0 over the whole string, so the start bound has one value"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 218,
+      "reason": "the end of the window equals the string's length, so the bound has one value"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 223,
+      "reason": "a negative escape written as 0xFF is refused as malformed UTF-8 instead of as a bad escape: null either way"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 232,
+      "reason": "form mode only: the '+'-to-space rule, off at flags 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 233,
+      "reason": "form mode only: the '+'-to-space rule, off at flags 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 235,
+      "reason": "the output buffer is as long as the input, which a decode never outgrows"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 243,
+      "reason": "an escape found here already implies two characters follow it"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 246,
+      "reason": "the error-position output, which urlDecode does not ask for"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 630,
+      "reason": "the UTF-8 check's initial value is overwritten before it is read"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 636,
+      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 660,
+      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 674,
+      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 685,
+      "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 702,
+      "reason": "two equivalent loop bounds over the string's bytes"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 704,
+      "reason": "a native string holds well-formed UTF-8, never the byte 0xFF this guard refuses"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 718,
+      "reason": "two equivalent loop bounds over the string's bytes"
     }
   ]
 }

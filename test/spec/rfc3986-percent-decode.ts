@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: b2fc7d97cb416d0133ab767cbb889f629f0969816933dc87ab9d763a89832ef4
+// vector-contract-sha256: fda3f30edf4b641f61918c02475e1223a289cc21a2a6daaeaff0bbeb1e404318
 
 import { Suite } from "nish/testing";
 import { urlDecode } from "nish/net/url";
@@ -275,6 +275,212 @@ const clause_V_QUOTE_DE = (t: Suite): boolean => t.eqStr("[V-QUOTE-DE] two-octet
 const clause_V_QUOTE_EMOJI = (t: Suite): boolean => t.eqStr("[V-QUOTE-EMOJI] four-octet UTF-8, a character outside the Basic Multilingual Plane (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%F0%9F%98%80%21", 0)), "\"😀!\"");
 
 /**
+ * the lowercase digit "f", the last of its range
+ *
+ * R-CASE — RFC 3986 §2.1, DEFINITION:
+ *   The uppercase hexadecimal digits 'A' through 'F' are equivalent to the
+ *   lowercase digits 'a' through 'f', respectively.
+ */
+const clause_V_LOWER_F = (t: Suite): boolean => t.eqStr("[V-LOWER-F] the lowercase digit \"f\", the last of its range (R-CASE)", strOrNull(urlDecode("%6f", 0)), "\"o\"");
+
+/**
+ * an escape whose first digit is 0, the tab
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ */
+const clause_V_ZERO_DIGIT = (t: Suite): boolean => t.eqStr("[V-ZERO-DIGIT] an escape whose first digit is 0, the tab (R-TRIPLET)", strOrNull(urlDecode("a%09b", 0)), "\"a\tb\"");
+
+/**
+ * the lowest two-octet lead, with the highest continuation octet
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_C2 = (t: Suite): boolean => t.eqStr("[V-UTF8-C2] the lowest two-octet lead, with the highest continuation octet (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%C2%BF", 0)), "\"¿\"");
+
+/**
+ * the highest two-octet lead, U+07FF
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_DF = (t: Suite): boolean => t.eqStr("[V-UTF8-DF] the highest two-octet lead, U+07FF (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%DF%BF", 0)), "\"߿\"");
+
+/**
+ * the lead 0xE0 with its lowest second octet, U+0800
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_E0 = (t: Suite): boolean => t.eqStr("[V-UTF8-E0] the lead 0xE0 with its lowest second octet, U+0800 (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%E0%A0%80", 0)), "\"ࠀ\"");
+
+/**
+ * the lead 0xE1, U+1000
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_E1 = (t: Suite): boolean => t.eqStr("[V-UTF8-E1] the lead 0xE1, U+1000 (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%E1%80%80", 0)), "\"က\"");
+
+/**
+ * a three-octet character whose last octet is 0xBF
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_E2BF = (t: Suite): boolean => t.eqStr("[V-UTF8-E2BF] a three-octet character whose last octet is 0xBF (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%E2%82%BF", 0)), "\"₿\"");
+
+/**
+ * the lead 0xED with its highest second octet, just below the surrogates
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_ED = (t: Suite): boolean => t.eqStr("[V-UTF8-ED] the lead 0xED with its highest second octet, just below the surrogates (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%ED%9F%BB", 0)), "\"ퟻ\"");
+
+/**
+ * the highest three-octet lead, U+FF01
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_EF = (t: Suite): boolean => t.eqStr("[V-UTF8-EF] the highest three-octet lead, U+FF01 (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%EF%BC%81", 0)), "\"！\"");
+
+/**
+ * the lead 0xF0 with its lowest second octet, U+10000
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_F0 = (t: Suite): boolean => t.eqStr("[V-UTF8-F0] the lead 0xF0 with its lowest second octet, U+10000 (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%F0%90%80%80", 0)), "\"𐀀\"");
+
+/**
+ * the lead 0xF1, U+40000
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_F1 = (t: Suite): boolean => t.eqStr("[V-UTF8-F1] the lead 0xF1, U+40000 (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%F1%80%80%80", 0)), "\"񀀀\"");
+
+/**
+ * the lead 0xF3, U+FFFFF
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_F3 = (t: Suite): boolean => t.eqStr("[V-UTF8-F3] the lead 0xF3, U+FFFFF (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%F3%BF%BF%BF", 0)), "\"󿿿\"");
+
+/**
+ * the last code point, U+10FFFF
+ *
+ * R-TRIPLET — RFC 3986 §2.1, DEFINITION:
+ *   A percent-encoded octet is encoded as a character triplet, consisting of
+ *   the percent character "%" followed by the two hexadecimal digits
+ *   representing that octet's numeric value.
+ *
+ * R-UTF8 — RFC 3986 §2.5, DEFINITION:
+ *   When a new URI scheme defines a component that represents textual data
+ *   consisting of characters from the Universal Character Set [UCS], the
+ *   data should first be encoded as octets according to the UTF-8 character
+ *   encoding [STD63]; then only those octets that do not correspond to
+ *   characters in the unreserved set should be percent- encoded.
+ */
+const clause_V_UTF8_F4 = (t: Suite): boolean => t.eqStr("[V-UTF8-F4] the last code point, U+10FFFF (R-TRIPLET, R-UTF8)", strOrNull(urlDecode("%F4%8F%BF%BF", 0)), "\"􏿿\"");
+
+/**
  * a "%" at the end of the input
  *
  * R-BAD-ESCAPE — rfc3986-percent-decode §6, MUST:
@@ -327,8 +533,10 @@ const clause_V_NUL = (t: Suite): boolean => t.eqStr("[V-NUL] the escape of the z
  *
  * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
  *   urlDecode MUST return null when the octets it decodes are malformed
- *   UTF-8: the octet 0xFF, a sequence cut short, a surrogate, or an overlong
- *   form.
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
  */
 const clause_V_NOT_UTF8_FF = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-FF] the octet 0xFF is never UTF-8 (R-NOT-UTF8)", strOrNull(urlDecode("%FF", 0)), "null");
 
@@ -337,8 +545,10 @@ const clause_V_NOT_UTF8_FF = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-FF] the
  *
  * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
  *   urlDecode MUST return null when the octets it decodes are malformed
- *   UTF-8: the octet 0xFF, a sequence cut short, a surrogate, or an overlong
- *   form.
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
  */
 const clause_V_NOT_UTF8_LEAD = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-LEAD] a two-octet lead followed by an octet that does not continue it (R-NOT-UTF8)", strOrNull(urlDecode("%C3%28", 0)), "null");
 
@@ -347,8 +557,10 @@ const clause_V_NOT_UTF8_LEAD = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-LEAD]
  *
  * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
  *   urlDecode MUST return null when the octets it decodes are malformed
- *   UTF-8: the octet 0xFF, a sequence cut short, a surrogate, or an overlong
- *   form.
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
  */
 const clause_V_NOT_UTF8_CUT = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-CUT] a three-octet character cut after two (R-NOT-UTF8)", strOrNull(urlDecode("%E6%97", 0)), "null");
 
@@ -357,8 +569,10 @@ const clause_V_NOT_UTF8_CUT = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-CUT] a
  *
  * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
  *   urlDecode MUST return null when the octets it decodes are malformed
- *   UTF-8: the octet 0xFF, a sequence cut short, a surrogate, or an overlong
- *   form.
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
  */
 const clause_V_NOT_UTF8_SURROGATE = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-SURROGATE] a surrogate, U+D800, which UTF-8 does not encode (R-NOT-UTF8)", strOrNull(urlDecode("%ED%A0%80", 0)), "null");
 
@@ -367,56 +581,246 @@ const clause_V_NOT_UTF8_SURROGATE = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-
  *
  * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
  *   urlDecode MUST return null when the octets it decodes are malformed
- *   UTF-8: the octet 0xFF, a sequence cut short, a surrogate, or an overlong
- *   form.
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
  */
 const clause_V_NOT_UTF8_OVERLONG = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-OVERLONG] \"/\" written in two octets, an overlong form (R-NOT-UTF8)", strOrNull(urlDecode("%C0%AF", 0)), "null");
 
 /**
- * an escape in lowercase hex decodes as the same escape in uppercase
+ * the zero octet alone
+ *
+ * R-NUL — rfc3986-percent-decode §7, MUST:
+ *   urlDecode MUST return null for input that holds %00, at flags 0.
+ */
+const clause_V_NUL_ALONE = (t: Suite): boolean => t.eqStr("[V-NUL-ALONE] the zero octet alone (R-NUL)", strOrNull(urlDecode("%00", 0)), "null");
+
+/**
+ * the zero octet first
+ *
+ * R-NUL — rfc3986-percent-decode §7, MUST:
+ *   urlDecode MUST return null for input that holds %00, at flags 0.
+ */
+const clause_V_NUL_START = (t: Suite): boolean => t.eqStr("[V-NUL-START] the zero octet first (R-NUL)", strOrNull(urlDecode("%00a", 0)), "null");
+
+/**
+ * the zero octet last
+ *
+ * R-NUL — rfc3986-percent-decode §7, MUST:
+ *   urlDecode MUST return null for input that holds %00, at flags 0.
+ */
+const clause_V_NUL_END = (t: Suite): boolean => t.eqStr("[V-NUL-END] the zero octet last (R-NUL)", strOrNull(urlDecode("a%00", 0)), "null");
+
+/**
+ * a continuation octet with no lead
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_CONT = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-CONT] a continuation octet with no lead (R-NOT-UTF8)", strOrNull(urlDecode("%80", 0)), "null");
+
+/**
+ * a continuation octet after an ASCII character
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_CONT_2 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-CONT-2] a continuation octet after an ASCII character (R-NOT-UTF8)", strOrNull(urlDecode("a%80", 0)), "null");
+
+/**
+ * a continuation octet after a whole two-octet character
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_TRAIL_2 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-TRAIL-2] a continuation octet after a whole two-octet character (R-NOT-UTF8)", strOrNull(urlDecode("%C3%A9%80", 0)), "null");
+
+/**
+ * the octet 0xFF after a whole three-octet character
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_TRAIL_3 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-TRAIL-3] the octet 0xFF after a whole three-octet character (R-NOT-UTF8)", strOrNull(urlDecode("%E2%82%AC%FF", 0)), "null");
+
+/**
+ * the octet 0xFF after a whole four-octet character
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_TRAIL_4 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-TRAIL-4] the octet 0xFF after a whole four-octet character (R-NOT-UTF8)", strOrNull(urlDecode("%F0%9F%98%80%FF", 0)), "null");
+
+/**
+ * a three-octet character whose third octet is an ASCII letter
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_THIRD = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-THIRD] a three-octet character whose third octet is an ASCII letter (R-NOT-UTF8)", strOrNull(urlDecode("%E2%82A", 0)), "null");
+
+/**
+ * a four-octet character whose fourth octet is an ASCII letter
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_FOURTH = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-FOURTH] a four-octet character whose fourth octet is an ASCII letter (R-NOT-UTF8)", strOrNull(urlDecode("%F0%9F%98A", 0)), "null");
+
+/**
+ * the zero code point in three octets, an overlong form
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_OVERLONG_3 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-OVERLONG-3] the zero code point in three octets, an overlong form (R-NOT-UTF8)", strOrNull(urlDecode("%E0%80%80", 0)), "null");
+
+/**
+ * the zero code point in four octets, an overlong form
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_OVERLONG_4 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-OVERLONG-4] the zero code point in four octets, an overlong form (R-NOT-UTF8)", strOrNull(urlDecode("%F0%80%80%80", 0)), "null");
+
+/**
+ * U+110000, past the last code point
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_PAST = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-PAST] U+110000, past the last code point (R-NOT-UTF8)", strOrNull(urlDecode("%F4%90%80%80", 0)), "null");
+
+/**
+ * the lead octet 0xF5, which UTF-8 never uses
+ *
+ * R-NOT-UTF8 — rfc3986-percent-decode §8, MUST:
+ *   urlDecode MUST return null when the octets it decodes are malformed
+ *   UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray
+ *   continuation octet, a sequence cut short or broken by an octet outside
+ *   0x80 to 0xBF, a surrogate, an overlong form, or a code point past
+ *   U+10FFFF.
+ */
+const clause_V_NOT_UTF8_F5 = (t: Suite): boolean => t.eqStr("[V-NOT-UTF8-F5] the lead octet 0xF5, which UTF-8 never uses (R-NOT-UTF8)", strOrNull(urlDecode("%F5%80%80%80", 0)), "null");
+
+/**
+ * an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does
  *
  * R-CASE — RFC 3986 §2.1, DEFINITION:
  *   The uppercase hexadecimal digits 'A' through 'F' are equivalent to the
  *   lowercase digits 'a' through 'f', respectively.
  */
 const clause_P_CASE = (t: Suite): boolean => {
-  const table_h: string[] = [
-    "76",
-    "6b",
-    "fa",
-    "b0",
-    "7e",
-    "5b",
-    "ae",
-    "68",
-    "1b",
-    "10",
-    "72",
-    "03",
-    "16",
-    "77",
-    "7a",
-    "52",
-    "c6",
-    "ab",
-    "ef",
-    "bf",
-    "a8",
-    "b3",
-    "17",
-    "26",
-    "d3",
-    "dc",
+  const table_d: string[] = [
+    "4",
+    "3",
+    "6",
+    "6",
+    "3",
+    "4",
+    "3",
+    "4",
+    "3",
+    "7",
+    "4",
+    "7",
+    "6",
+    "2",
+    "4",
+    "5",
+    "4",
+    "2",
+    "7",
+    "6",
+    "5",
+    "2",
+    "5",
+    "2",
+    "2",
+    "5",
+    "3",
   ];
-  for (let i: i32 = 0; i < 26 && i < table_h.length; i += 1) {
-    const r_h: string = table_h[i];
-    const v_h: string = r_h;
-    const holds: boolean = strEq(urlDecode(`${"%"}${v_h}`, 0), urlDecode(`${"%"}${shiftCase(v_h, true)}`, 0));
+  const table_x: string[] = [
+    "e",
+    "d",
+    "a",
+    "f",
+    "a",
+    "b",
+    "c",
+    "a",
+    "e",
+    "a",
+    "d",
+    "f",
+    "b",
+    "d",
+    "c",
+    "a",
+    "f",
+    "f",
+    "b",
+    "d",
+    "e",
+    "c",
+    "c",
+    "a",
+    "e",
+    "b",
+    "b",
+  ];
+  for (let i: i32 = 0; i < 27 && i < table_d.length && i < table_x.length; i += 1) {
+    const r_d: string = table_d[i];
+    const r_x: string = table_x[i];
+    const v_d: string = r_d;
+    const v_x: string = r_x;
+    const holds: boolean = (!isNullStr(urlDecode(`${`${"%"}${v_d}`}${v_x}`, 0)) && strEq(urlDecode(`${`${"%"}${v_d}`}${v_x}`, 0), urlDecode(`${`${"%"}${v_d}`}${shiftCase(v_x, true)}`, 0)));
     if (!holds) {
-      return t.fail("[P-CASE] an escape in lowercase hex decodes as the same escape in uppercase (R-CASE)", `sample ${i + 1} of 26 (len(h) = ${toI32(v_h.length)}): the assertion is false`);
+      return t.fail("[P-CASE] an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does (R-CASE)", `sample ${i + 1} of 27 (len(d) = ${toI32(v_d.length)}, len(x) = ${toI32(v_x.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-CASE] an escape in lowercase hex decodes as the same escape in uppercase (R-CASE) — 26 samples");
+  return t.pass("[P-CASE] an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does (R-CASE) — 27 samples");
 };
 
 /**
@@ -695,6 +1099,86 @@ const clause_P_NOT_HEX = (t: Suite): boolean => {
   return t.pass("[P-NOT-HEX] a \"%\" followed by a character that is not a hex digit, in either place, gives null (R-BAD-ESCAPE) — 27 samples");
 };
 
+/**
+ * the characters on either side of each range of hex digits are not hex digits
+ *
+ * R-BAD-ESCAPE — rfc3986-percent-decode §6, MUST:
+ *   urlDecode MUST return null for a % with fewer than two hex digits
+ *   directly after it, at flags 0: %zz, %4g, or %4 or % at the end of the
+ *   input.
+ */
+const clause_P_HEX_EDGES = (t: Suite): boolean => {
+  const table_c: string[] = [
+    "g",
+    "/",
+    "G",
+    "/",
+    "G",
+    "G",
+    "@",
+    "/",
+    "G",
+    "/",
+    "`",
+    "G",
+    ":",
+    "@",
+    "@",
+    "@",
+    "g",
+    "G",
+    "@",
+    ":",
+    "G",
+    ":",
+    "`",
+    "g",
+    "/",
+    "@",
+    "g",
+  ];
+  const table_h: string[] = [
+    "b",
+    "7",
+    "f",
+    "0",
+    "9",
+    "0",
+    "8",
+    "6",
+    "e",
+    "b",
+    "e",
+    "6",
+    "f",
+    "1",
+    "9",
+    "6",
+    "e",
+    "b",
+    "f",
+    "6",
+    "c",
+    "c",
+    "2",
+    "0",
+    "3",
+    "a",
+    "9",
+  ];
+  for (let i: i32 = 0; i < 27 && i < table_c.length && i < table_h.length; i += 1) {
+    const r_c: string = table_c[i];
+    const r_h: string = table_h[i];
+    const v_c: string = r_c;
+    const v_h: string = r_h;
+    const holds: boolean = (isNullStr(urlDecode(`${`${"%"}${v_c}`}${v_h}`, 0)) && isNullStr(urlDecode(`${`${"%"}${v_h}`}${v_c}`, 0)));
+    if (!holds) {
+      return t.fail("[P-HEX-EDGES] the characters on either side of each range of hex digits are not hex digits (R-BAD-ESCAPE)", `sample ${i + 1} of 27 (len(c) = ${toI32(v_c.length)}, len(h) = ${toI32(v_h.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-HEX-EDGES] the characters on either side of each range of hex digits are not hex digits (R-BAD-ESCAPE) — 27 samples");
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc3986-percent-decode");
   let ran: string = "";
@@ -713,6 +1197,19 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_QUOTE_JA(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_QUOTE_DE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_QUOTE_EMOJI(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_LOWER_F(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_ZERO_DIGIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_C2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_DF(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_E0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_E1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_E2BF(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_ED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_EF(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_F0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_F1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_F3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_UTF8_F4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_END_ONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NOT_HEX(t) ? "1" : "0"}`;
@@ -723,11 +1220,26 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_NOT_UTF8_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NOT_UTF8_SURROGATE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NOT_UTF8_OVERLONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NUL_ALONE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NUL_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NUL_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_CONT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_CONT_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_TRAIL_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_TRAIL_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_TRAIL_4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_THIRD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_FOURTH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_OVERLONG_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_OVERLONG_4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_PAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NOT_UTF8_F5(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CASE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PLAIN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ONCE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TRUNCATED(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_NOT_HEX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_HEX_EDGES(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

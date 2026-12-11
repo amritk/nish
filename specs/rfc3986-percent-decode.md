@@ -36,7 +36,10 @@ input back, so the vectors below whose source runs Python's
 `urllib.parse.quote` check that by hand: each one's input is what quote
 writes for the expected string, and its source asserts that before it prints
 the string. The other Python vectors print what `urllib.parse.unquote` makes
-of their input.
+of their input. Those rows stand in for a round-trip property because a
+property cannot write the encoding itself: vector's property language has no
+operation that turns a character or an octet into its two hex digits, and the
+module has no encoder for one to call.
 Several of those strings are not ASCII, so they check the UTF-8 decoding of
 Section 2.5 as well. Python's `unquote` copies a malformed escape as it
 stands rather than refusing it, so the vectors that expect null cite this
@@ -60,8 +63,8 @@ export const urlDecode = (s: string, flags: i32): string | null
 {: #R-CASE gi="blockquote"}
 
 ~~~ ts-property
-// P-CASE covers R-CASE — an escape in lowercase hex decodes as the same escape in uppercase
-forall (h: string /* 2..2 hexdigit */) => urlDecode("%" + h, 0) === urlDecode("%" + h.toUpperCase(), 0)
+// P-CASE covers R-CASE — an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does
+forall (d: string /* 1..1 "234567" */, x: string /* 1..1 "abcdef" */) => urlDecode("%" + d + x, 0) !== null && urlDecode("%" + d + x, 0) === urlDecode("%" + d + x.toUpperCase(), 0)
 ~~~
 
 # Other Characters {#plain}
@@ -107,6 +110,11 @@ forall (t: string /* 0..12 "abc~-._+ 0123456789ABCDEF" */, h: string /* 0..1 hex
 forall (c: string /* 1..1 "ghijklmnopqrstuvwxyzGHIJKLMNOPQRSTUVWXYZ -._~!+%" */, h: string /* 1..1 hexdigit */) => urlDecode("%" + c + h, 0) === null && urlDecode("%" + h + c, 0) === null
 ~~~
 
+~~~ ts-property
+// P-HEX-EDGES covers R-BAD-ESCAPE — the characters on either side of each range of hex digits are not hex digits
+forall (c: string /* 1..1 "/:@G`g" */, h: string /* 1..1 hexdigit */) => urlDecode("%" + c + h, 0) === null && urlDecode("%" + h + c, 0) === null
+~~~
+
 # The Zero Octet {#nul}
 
 urlDecode MUST return null for input that holds `%00`, at flags 0.
@@ -123,8 +131,10 @@ through.
 {: #R-UTF8 gi="blockquote"}
 
 urlDecode MUST return null when the octets it decodes are malformed
-UTF-8: the octet 0xFF, a sequence cut short, a
-surrogate, or an overlong form.
+UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray continuation
+octet, a sequence cut short or broken by an octet outside 0x80 to 0xBF, a
+surrogate, an overlong form, or a code point past
+U+10FFFF.
 {: #R-NOT-UTF8}
 
 # Test Vectors
@@ -146,6 +156,19 @@ surrogate, or an overlong form.
 | V-QUOTE-JA | `urlDecode("%E6%97%A5%E6%9C%AC%E8%AA%9E", 0)` | `"日本語"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import quote; s = "日本語"; assert quote(s, safe="") == "%E6%97%A5%E6%9C%AC%E8%AA%9E"; print(s)'` | decoding Python's quote of three-octet UTF-8 gives it back |
 | V-QUOTE-DE | `urlDecode("%C3%BCber%20Stra%C3%9Fe", 0)` | `"über Straße"` | R-TRIPLET, R-UTF8, R-PLAIN | `python3 -c 'from urllib.parse import quote; s = "über Straße"; assert quote(s, safe="") == "%C3%BCber%20Stra%C3%9Fe"; print(s)'` | two-octet UTF-8 between plain letters |
 | V-QUOTE-EMOJI | `urlDecode("%F0%9F%98%80%21", 0)` | `"😀!"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import quote; s = "😀!"; assert quote(s, safe="") == "%F0%9F%98%80%21"; print(s)'` | four-octet UTF-8, a character outside the Basic Multilingual Plane |
+| V-LOWER-F | `urlDecode("%6f", 0)` | `"o"` | R-CASE | `python3 -c 'from urllib.parse import unquote; print(unquote("%6" + "f", errors="strict"))'` | the lowercase digit "f", the last of its range |
+| V-ZERO-DIGIT | `urlDecode("a%09b", 0)` | `"a\tb"` | R-TRIPLET | `python3 -c 'from urllib.parse import unquote; print(unquote("a%09" + "b", errors="strict"))'` | an escape whose first digit is 0, the tab |
+| V-UTF8-C2 | `urlDecode("%C2%BF", 0)` | `"¿"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%C2" + "%BF", errors="strict"))'` | the lowest two-octet lead, with the highest continuation octet |
+| V-UTF8-DF | `urlDecode("%DF%BF", 0)` | `"\u07ff"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%DF" + "%BF", errors="strict"))'` | the highest two-octet lead, U+07FF |
+| V-UTF8-E0 | `urlDecode("%E0%A0%80", 0)` | `"\u0800"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%E0%A0" + "%80", errors="strict"))'` | the lead 0xE0 with its lowest second octet, U+0800 |
+| V-UTF8-E1 | `urlDecode("%E1%80%80", 0)` | `"က"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%E1%80" + "%80", errors="strict"))'` | the lead 0xE1, U+1000 |
+| V-UTF8-E2BF | `urlDecode("%E2%82%BF", 0)` | `"₿"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%E2%82" + "%BF", errors="strict"))'` | a three-octet character whose last octet is 0xBF |
+| V-UTF8-ED | `urlDecode("%ED%9F%BB", 0)` | `"\ud7fb"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%ED%9F" + "%BB", errors="strict"))'` | the lead 0xED with its highest second octet, just below the surrogates |
+| V-UTF8-EF | `urlDecode("%EF%BC%81", 0)` | `"！"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%EF%BC" + "%81", errors="strict"))'` | the highest three-octet lead, U+FF01 |
+| V-UTF8-F0 | `urlDecode("%F0%90%80%80", 0)` | `"\ud800\udc00"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%F0%90%80" + "%80", errors="strict"))'` | the lead 0xF0 with its lowest second octet, U+10000 |
+| V-UTF8-F1 | `urlDecode("%F1%80%80%80", 0)` | `"\ud8c0\udc00"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%F1%80%80" + "%80", errors="strict"))'` | the lead 0xF1, U+40000 |
+| V-UTF8-F3 | `urlDecode("%F3%BF%BF%BF", 0)` | `"\udbbf\udfff"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%F3%BF%BF" + "%BF", errors="strict"))'` | the lead 0xF3, U+FFFFF |
+| V-UTF8-F4 | `urlDecode("%F4%8F%BF%BF", 0)` | `"\udbff\udfff"` | R-TRIPLET, R-UTF8 | `python3 -c 'from urllib.parse import unquote; print(unquote("%F4%8F%BF" + "%BF", errors="strict"))'` | the last code point, U+10FFFF |
 | V-END | `urlDecode("a%", 0)` | `null` | R-BAD-ESCAPE | {{bad-escape}} | a "%" at the end of the input |
 | V-END-ONE | `urlDecode("%4", 0)` | `null` | R-BAD-ESCAPE | {{bad-escape}} | a "%" with one hex digit at the end of the input |
 | V-NOT-HEX | `urlDecode("a%zzb", 0)` | `null` | R-BAD-ESCAPE | {{bad-escape}} | a "%" followed by two letters that are not hex digits |
@@ -156,6 +179,20 @@ surrogate, or an overlong form.
 | V-NOT-UTF8-CUT | `urlDecode("%E6%97", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | a three-octet character cut after two |
 | V-NOT-UTF8-SURROGATE | `urlDecode("%ED%A0%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | a surrogate, U+D800, which UTF-8 does not encode |
 | V-NOT-UTF8-OVERLONG | `urlDecode("%C0%AF", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | "/" written in two octets, an overlong form |
+| V-NUL-ALONE | `urlDecode("%00", 0)` | `null` | R-NUL | {{nul}} | the zero octet alone |
+| V-NUL-START | `urlDecode("%00a", 0)` | `null` | R-NUL | {{nul}} | the zero octet first |
+| V-NUL-END | `urlDecode("a%00", 0)` | `null` | R-NUL | {{nul}} | the zero octet last |
+| V-NOT-UTF8-CONT | `urlDecode("%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | a continuation octet with no lead |
+| V-NOT-UTF8-CONT-2 | `urlDecode("a%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | a continuation octet after an ASCII character |
+| V-NOT-UTF8-TRAIL-2 | `urlDecode("%C3%A9%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | a continuation octet after a whole two-octet character |
+| V-NOT-UTF8-TRAIL-3 | `urlDecode("%E2%82%AC%FF", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | the octet 0xFF after a whole three-octet character |
+| V-NOT-UTF8-TRAIL-4 | `urlDecode("%F0%9F%98%80%FF", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | the octet 0xFF after a whole four-octet character |
+| V-NOT-UTF8-THIRD | `urlDecode("%E2%82A", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | a three-octet character whose third octet is an ASCII letter |
+| V-NOT-UTF8-FOURTH | `urlDecode("%F0%9F%98A", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | a four-octet character whose fourth octet is an ASCII letter |
+| V-NOT-UTF8-OVERLONG-3 | `urlDecode("%E0%80%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | the zero code point in three octets, an overlong form |
+| V-NOT-UTF8-OVERLONG-4 | `urlDecode("%F0%80%80%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | the zero code point in four octets, an overlong form |
+| V-NOT-UTF8-PAST | `urlDecode("%F4%90%80%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | U+110000, past the last code point |
+| V-NOT-UTF8-F5 | `urlDecode("%F5%80%80%80", 0)` | `null` | R-NOT-UTF8 | {{not-utf8}} | the lead octet 0xF5, which UTF-8 never uses |
 
 # Out of Scope
 

@@ -49,7 +49,10 @@ input back, so the vectors below whose source runs Python's
 <tt>urllib.parse.quote</tt> check that by hand: each one's input is what quote
 writes for the expected string, and its source asserts that before it prints
 the string. The other Python vectors print what <tt>urllib.parse.unquote</tt> makes
-of their input.
+of their input. Those rows stand in for a round-trip property because a
+property cannot write the encoding itself: vector's property language has no
+operation that turns a character or an octet into its two hex digits, and the
+module has no encoder for one to call.
 Several of those strings are not ASCII, so they check the UTF-8 decoding of
 Section 2.5 as well. Python's <tt>unquote</tt> copies a malformed escape as it
 stands rather than refusing it, so the vectors that expect null cite this
@@ -73,8 +76,8 @@ export const urlDecode = (s: string, flags: i32): string | null
 <xref section="2.1" sectionFormat="of" target="RFC3986"/></t>
       </blockquote>
       <sourcecode type="ts-property"><![CDATA[
-// P-CASE covers R-CASE — an escape in lowercase hex decodes as the same escape in uppercase
-forall (h: string /* 2..2 hexdigit */) => urlDecode("%" + h, 0) === urlDecode("%" + h.toUpperCase(), 0)
+// P-CASE covers R-CASE — an escape of a printable ASCII octet written with a lowercase letter decodes, and as the same escape in uppercase does
+forall (d: string /* 1..1 "234567" */, x: string /* 1..1 "abcdef" */) => urlDecode("%" + d + x, 0) !== null && urlDecode("%" + d + x, 0) === urlDecode("%" + d + x.toUpperCase(), 0)
 ]]></sourcecode>
     </section>
     <section anchor="plain">
@@ -114,6 +117,10 @@ forall (t: string /* 0..12 "abc~-._+ 0123456789ABCDEF" */, h: string /* 0..1 hex
 // P-NOT-HEX covers R-BAD-ESCAPE — a "%" followed by a character that is not a hex digit, in either place, gives null
 forall (c: string /* 1..1 "ghijklmnopqrstuvwxyzGHIJKLMNOPQRSTUVWXYZ -._~!+%" */, h: string /* 1..1 hexdigit */) => urlDecode("%" + c + h, 0) === null && urlDecode("%" + h + c, 0) === null
 ]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-HEX-EDGES covers R-BAD-ESCAPE — the characters on either side of each range of hex digits are not hex digits
+forall (c: string /* 1..1 "/:@G`g" */, h: string /* 1..1 hexdigit */) => urlDecode("%" + c + h, 0) === null && urlDecode("%" + h + c, 0) === null
+]]></sourcecode>
     </section>
     <section anchor="nul">
       <name>The Zero Octet</name>
@@ -129,8 +136,10 @@ through.</t>
 <xref section="2.5" sectionFormat="of" target="RFC3986"/></t>
       </blockquote>
       <t anchor="R-NOT-UTF8">urlDecode <bcp14>MUST</bcp14> return null when the octets it decodes are malformed
-UTF-8: the octet 0xFF, a sequence cut short, a
-surrogate, or an overlong form.</t>
+UTF-8: the octet 0xFF or any lead octet from 0xF5 up, a stray continuation
+octet, a sequence cut short or broken by an octet outside 0x80 to 0xBF, a
+surrogate, an overlong form, or a code point past
+U+10FFFF.</t>
     </section>
     <section anchor="test-vectors">
       <name>Test Vectors</name>
@@ -312,6 +321,149 @@ surrogate, or an overlong form.</t>
             <td align="left">four-octet UTF-8, a character outside the Basic Multilingual Plane</td>
           </tr>
           <tr>
+            <td align="left">V-LOWER-F</td>
+            <td align="left">
+              <tt>urlDecode("%6f", 0)</tt></td>
+            <td align="left">
+              <tt>"o"</tt></td>
+            <td align="left">R-CASE</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%6" + "f", errors="strict"))'</tt></td>
+            <td align="left">the lowercase digit "f", the last of its range</td>
+          </tr>
+          <tr>
+            <td align="left">V-ZERO-DIGIT</td>
+            <td align="left">
+              <tt>urlDecode("a%09b", 0)</tt></td>
+            <td align="left">
+              <tt>"a\tb"</tt></td>
+            <td align="left">R-TRIPLET</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("a%09" + "b", errors="strict"))'</tt></td>
+            <td align="left">an escape whose first digit is 0, the tab</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-C2</td>
+            <td align="left">
+              <tt>urlDecode("%C2%BF", 0)</tt></td>
+            <td align="left">
+              <tt>"¿"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%C2" + "%BF", errors="strict"))'</tt></td>
+            <td align="left">the lowest two-octet lead, with the highest continuation octet</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-DF</td>
+            <td align="left">
+              <tt>urlDecode("%DF%BF", 0)</tt></td>
+            <td align="left">
+              <tt>"\u07ff"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%DF" + "%BF", errors="strict"))'</tt></td>
+            <td align="left">the highest two-octet lead, U+07FF</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-E0</td>
+            <td align="left">
+              <tt>urlDecode("%E0%A0%80", 0)</tt></td>
+            <td align="left">
+              <tt>"\u0800"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%E0%A0" + "%80", errors="strict"))'</tt></td>
+            <td align="left">the lead 0xE0 with its lowest second octet, U+0800</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-E1</td>
+            <td align="left">
+              <tt>urlDecode("%E1%80%80", 0)</tt></td>
+            <td align="left">
+              <tt>"က"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%E1%80" + "%80", errors="strict"))'</tt></td>
+            <td align="left">the lead 0xE1, U+1000</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-E2BF</td>
+            <td align="left">
+              <tt>urlDecode("%E2%82%BF", 0)</tt></td>
+            <td align="left">
+              <tt>"₿"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%E2%82" + "%BF", errors="strict"))'</tt></td>
+            <td align="left">a three-octet character whose last octet is 0xBF</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-ED</td>
+            <td align="left">
+              <tt>urlDecode("%ED%9F%BB", 0)</tt></td>
+            <td align="left">
+              <tt>"\ud7fb"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%ED%9F" + "%BB", errors="strict"))'</tt></td>
+            <td align="left">the lead 0xED with its highest second octet, just below the surrogates</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-EF</td>
+            <td align="left">
+              <tt>urlDecode("%EF%BC%81", 0)</tt></td>
+            <td align="left">
+              <tt>"！"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%EF%BC" + "%81", errors="strict"))'</tt></td>
+            <td align="left">the highest three-octet lead, U+FF01</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-F0</td>
+            <td align="left">
+              <tt>urlDecode("%F0%90%80%80", 0)</tt></td>
+            <td align="left">
+              <tt>"\ud800\udc00"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%F0%90%80" + "%80", errors="strict"))'</tt></td>
+            <td align="left">the lead 0xF0 with its lowest second octet, U+10000</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-F1</td>
+            <td align="left">
+              <tt>urlDecode("%F1%80%80%80", 0)</tt></td>
+            <td align="left">
+              <tt>"\ud8c0\udc00"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%F1%80%80" + "%80", errors="strict"))'</tt></td>
+            <td align="left">the lead 0xF1, U+40000</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-F3</td>
+            <td align="left">
+              <tt>urlDecode("%F3%BF%BF%BF", 0)</tt></td>
+            <td align="left">
+              <tt>"\udbbf\udfff"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%F3%BF%BF" + "%BF", errors="strict"))'</tt></td>
+            <td align="left">the lead 0xF3, U+FFFFF</td>
+          </tr>
+          <tr>
+            <td align="left">V-UTF8-F4</td>
+            <td align="left">
+              <tt>urlDecode("%F4%8F%BF%BF", 0)</tt></td>
+            <td align="left">
+              <tt>"\udbff\udfff"</tt></td>
+            <td align="left">R-TRIPLET, R-UTF8</td>
+            <td align="left">
+              <tt>python3 -c 'from urllib.parse import unquote; print(unquote("%F4%8F%BF" + "%BF", errors="strict"))'</tt></td>
+            <td align="left">the last code point, U+10FFFF</td>
+          </tr>
+          <tr>
             <td align="left">V-END</td>
             <td align="left">
               <tt>urlDecode("a%", 0)</tt></td>
@@ -421,6 +573,160 @@ surrogate, or an overlong form.</t>
               <xref target="not-utf8"/></td>
             <td align="left">"/" written in two octets, an overlong form</td>
           </tr>
+          <tr>
+            <td align="left">V-NUL-ALONE</td>
+            <td align="left">
+              <tt>urlDecode("%00", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NUL</td>
+            <td align="left">
+              <xref target="nul"/></td>
+            <td align="left">the zero octet alone</td>
+          </tr>
+          <tr>
+            <td align="left">V-NUL-START</td>
+            <td align="left">
+              <tt>urlDecode("%00a", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NUL</td>
+            <td align="left">
+              <xref target="nul"/></td>
+            <td align="left">the zero octet first</td>
+          </tr>
+          <tr>
+            <td align="left">V-NUL-END</td>
+            <td align="left">
+              <tt>urlDecode("a%00", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NUL</td>
+            <td align="left">
+              <xref target="nul"/></td>
+            <td align="left">the zero octet last</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-CONT</td>
+            <td align="left">
+              <tt>urlDecode("%80", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">a continuation octet with no lead</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-CONT-2</td>
+            <td align="left">
+              <tt>urlDecode("a%80", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">a continuation octet after an ASCII character</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-TRAIL-2</td>
+            <td align="left">
+              <tt>urlDecode("%C3%A9%80", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">a continuation octet after a whole two-octet character</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-TRAIL-3</td>
+            <td align="left">
+              <tt>urlDecode("%E2%82%AC%FF", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">the octet 0xFF after a whole three-octet character</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-TRAIL-4</td>
+            <td align="left">
+              <tt>urlDecode("%F0%9F%98%80%FF", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">the octet 0xFF after a whole four-octet character</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-THIRD</td>
+            <td align="left">
+              <tt>urlDecode("%E2%82A", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">a three-octet character whose third octet is an ASCII letter</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-FOURTH</td>
+            <td align="left">
+              <tt>urlDecode("%F0%9F%98A", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">a four-octet character whose fourth octet is an ASCII letter</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-OVERLONG-3</td>
+            <td align="left">
+              <tt>urlDecode("%E0%80%80", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">the zero code point in three octets, an overlong form</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-OVERLONG-4</td>
+            <td align="left">
+              <tt>urlDecode("%F0%80%80%80", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">the zero code point in four octets, an overlong form</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-PAST</td>
+            <td align="left">
+              <tt>urlDecode("%F4%90%80%80", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">U+110000, past the last code point</td>
+          </tr>
+          <tr>
+            <td align="left">V-NOT-UTF8-F5</td>
+            <td align="left">
+              <tt>urlDecode("%F5%80%80%80", 0)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-NOT-UTF8</td>
+            <td align="left">
+              <xref target="not-utf8"/></td>
+            <td align="left">the lead octet 0xF5, which UTF-8 never uses</td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -494,105 +800,127 @@ of nish/net/url is declared out of scope below.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-kRRzKzAAAA==
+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
 
 -->
 
