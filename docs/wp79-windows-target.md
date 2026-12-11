@@ -126,11 +126,12 @@ failure in production.
 | `--sandbox` | a CLI error, not a builtin: Landlock and seccomp are Linux's |
 
 Flags and options that only a run-time value can name are not refusable at
-compile time. On Windows `tcpListenFlags` with `SO_REUSEPORT` (flag 1) or a
-ring flag, `netSetOption` with `NET_TCP_QUICKACK`, `unixListen` with
-`NET_UNIX_SEQPACKET`, and `kill` with a signal other than `SIGTERM` (15) or
-`SIGKILL` (9) answer `EINVAL` (22), the error each already answers on Linux
-for a value it does not take. Each gets a `windows` section check in the
+compile time. Windows answers them as Darwin already does for what it lacks,
+with `EOPNOTSUPP` (95): `tcpListenFlags` with `SO_REUSEPORT` (flag 1) or
+CPU steering (flag 4), `netSetOption` with `NET_TCP_QUICKACK`, and `kill`
+with `SIGINT` (2), which has no per-process equivalent. The io_uring flags
+(8, 16, 32) do nothing, as on Darwin. A value no platform takes stays
+`EINVAL` (22), as on Linux. Each gets a `windows` section check in the
 stage that ports its builtin.
 
 ### 3.3 How a refusal is reported
@@ -276,6 +277,8 @@ the current directory is not searched first for a name with a path.
 - **A child's status** (`spawnSync`, `waitPid`) is its full exit code as an
   `i32`. An exception that kills a child exits with its NTSTATUS
   (`0xC0000005` for an access violation), which reads as a negative number.
+- **`kill(pid, 0)`** probes: 0 while the process handle is still running,
+  `ESRCH` (3) once it has exited or for a pid the table does not hold.
 - **`kill(pid, 15)` and `kill(pid, 9)`** call `TerminateProcess(h, 128 + sig)`,
   so the child's status reads 143 or 137, the 128-plus-signal number Linux's
   `spawnSync` answers for a child killed by that signal. A program that tests
