@@ -3239,12 +3239,12 @@ static int batchnoext(void) {
   return 0;
 }
 
-/* The 64-event cap: `nish_poll_wait_batch` fills one batch from at most
- * `NISH_POLL_CHUNK` (64) events, whatever `minEvents` asks and however much
- * room `ready` has. 100 connections with a byte each, asked for 128 with
- * room for 150, answer 64 at once rather than all 100 at the window's end.
+/* The 256-event cap: `nish_poll_wait_batch` fills one batch from at most
+ * `NISH_POLL_CHUNK` (256) events, whatever `minEvents` asks and however much
+ * room `ready` has. 300 connections with a byte each, asked for 320 with
+ * room for 350, answer 256 at once rather than all 300 at the window's end.
  * (The bytes are left unread, so readiness, being level-triggered, would
- * report the same 64 again to a second wait.) */
+ * report the same 256 again to a second wait.) */
 static int batchcap(void) {
   int p = nish_uring_probe();
   if (probe_skips(p)) return SKIP;
@@ -3254,13 +3254,13 @@ static int batchcap(void) {
   if (!host) return fail("malloc");
   host->len = 9;
   memcpy(host->data, "127.0.0.1", 9);
-  int32_t l = nish_tcp_listen_flags(host, 0, 128, 8);
+  int32_t l = nish_tcp_listen_flags(host, 0, 512, 8);
   if (l < 0) return fail("a ring listener was refused");
   if (nish_net_ring_state() != 1) {
     printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
     return SKIP;
   }
-  enum { CONNS = 100 };
+  enum { CONNS = 300 };
   int fd[CONNS];
   int32_t h[CONNS];
   int32_t loop = nish_poll_create();
@@ -3272,17 +3272,17 @@ static int batchcap(void) {
   for (int i = 0; i < CONNS; i++)
     if (write(fd[i], "x", 1) != 1) return fail("client write");
   poll(NULL, 0, 200);
-  int32_t ready_data[300];
-  nish_array ready = {300, 300, (char *)ready_data};
+  int32_t ready_data[700];
+  nish_array ready = {700, 700, (char *)ready_data};
   long long t0 = now_ms();
-  int32_t n = nish_poll_wait_batch(loop, &ready, 5000, 128, 2000);
+  int32_t n = nish_poll_wait_batch(loop, &ready, 5000, 320, 2000);
   long long took = now_ms() - t0;
-  if (n != 64 || took >= 1000) {
-    fprintf(stderr, "uring-test: a wait for 128 with 100 ready and room for 150 answered %d after %lld ms, not 64 at once\n",
+  if (n != 256 || took >= 1000) {
+    fprintf(stderr, "uring-test: a wait for 320 with 300 ready and room for 350 answered %d after %lld ms, not 256 at once\n",
             (int)n, took);
     return 1;
   }
-  printf("batchcap: a wait for 128 with 100 events ready and room for 150 answered 64 in %lld ms\n", took);
+  printf("batchcap: a wait for 320 with 300 events ready and room for 350 answered 256 in %lld ms\n", took);
   for (int i = 0; i < CONNS; i++) {
     nish_net_close(h[i]);
     close(fd[i]);

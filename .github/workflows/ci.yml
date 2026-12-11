@@ -60,7 +60,8 @@
 #       and row (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples skip their steps
 #       only for a pull request every changed path of which the suite never
-#       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/), and
+#       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/ and the
+#       docs/*.md notes no code names), and
 #       decide that in their own first step rather than waiting on scope.
 #       `ci-gate` needs every job and fails unless each one it selected
 #       succeeded: it is the one check branch protection has to require.
@@ -218,7 +219,8 @@ jobs:
       # job's `rows_native` and `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
       # `false` on a pull request every changed path of which the suite never
-      # reads (SUITE_UNREAD: .claude/plans/): `test` and `examples` skip.
+      # reads (SUITE_UNREAD: .claude/plans/ and the docs/*.md notes no code
+      # names): `test` and `examples` skip.
       suite: ${{ steps.scope.outputs.suite }}
       why: ${{ steps.scope.outputs.why }}
     steps:

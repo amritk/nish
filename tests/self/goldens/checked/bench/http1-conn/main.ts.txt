@@ -7458,18 +7458,21 @@ function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish
 function urlHostEnd(bytes: u8[], h: i32, b: i32): i32 -> @nish.urlHostEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b h
-  calls: nish.urlFind nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlFind#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
+  calls: nish.urlFind nish.urlIsDigit nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
   stackSites=0 stackLocals=0
   local +0:11 close: i32 (const)
   callee +0:24 urlFind -> @nish.urlFind
   callee +3:37 urlIsIpv6 -> @nish.urlIsIpv6
-  local +11:9 portAt: i32 (const)
-  callee +11:23 urlFind -> @nish.urlFind
-  local +12:7 i: i32 (let)
-  callee +13:61 urlIsUnreserved -> @nish.urlIsUnreserved
-  callee +19:7 urlLooksNumeric -> @nish.urlLooksNumeric
-  callee +19:45 urlIsIpv4 -> @nish.urlIsIpv4
+  local +13:9 n: i32 (const)
+  local +14:7 i: i32 (let)
+  local +16:11 c: i32 (const)
+  callee +21:12 urlIsUnreserved -> @nish.urlIsUnreserved
+  local +30:7 last: i32 (let)
+  local +37:9 tail: i32 (const)
+  callee +39:6 urlIsDigit -> @nish.urlIsDigit
+  callee +40:5 urlLooksNumeric -> @nish.urlLooksNumeric
+  callee +41:6 urlIsIpv4 -> @nish.urlIsIpv4
 function urlPortOf(bytes: u8[], a: i32, b: i32): i32 -> @nish.urlPortOf
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a
@@ -38211,17 +38214,25 @@ function pkiLoadSystemRoots(): PkiRoots -> @nish.pkiLoadSystemRoots [exported]
   callee +0:3 pkiLoadRootsFor -> @nish.pkiLoadRootsFor
   callee +0:86 pkiSystemBundles -> @nish.pkiSystemBundles
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
+import netAddress from "nish:net" -> builtin netAddress
+import netLocalPort from "nish:net" -> builtin netLocalPort
 import netRead from "nish:net" -> builtin netRead
+import netWrite from "nish:net" -> builtin netWrite
 import netWrite2 from "nish:net" -> builtin netWrite2
+import tcpConnect from "nish:net" -> builtin tcpConnect
+import tcpListen from "nish:net" -> builtin tcpListen
 import unixSocketPair from "nish:net" -> builtin unixSocketPair
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
+import H1_AGAIN from "nish/net/http1-server" -> const H1_AGAIN
 import H1_BODY from "nish/net/http1-server" -> const H1_BODY
+import H1_DONE from "nish/net/http1-server" -> const H1_DONE
 import H1_END from "nish/net/http1-server" -> const H1_END
 import H1_NEED_MORE from "nish/net/http1-server" -> const H1_NEED_MORE
 import H1_REQUEST from "nish/net/http1-server" -> const H1_REQUEST
 import Http1Config from "nish/net/http1-server" -> struct Http1Config
 import Http1Connection from "nish/net/http1-server" -> struct Http1Connection
 import Http1OutputPool from "nish/net/http1-server" -> struct Http1OutputPool
+import Http1Server from "nish/net/http1-server" -> struct Http1Server
 import HttpDate from "nish/net/http1-server" -> struct HttpDate
 import Http1Parser from "nish/net/http1-codec" -> struct Http1Parser
 const IDLE_FIRST_INPUT: i32 = 1024
@@ -38266,6 +38277,17 @@ struct IdlePool (class) size=136 align=8
   method serve -> @IdlePool.serve
   method answer -> @IdlePool.answer
   method sweep -> @IdlePool.sweep
+struct ServerBench (class) size=64 align=8
+  field server: Http1Server index=0 offset=0
+  field clients: i32[] index=1 offset=8 initialized
+  field req: u8[] index=2 offset=16
+  field body: u8[] index=3 offset=24
+  field names: u8[][] index=4 offset=32
+  field values: u8[][] index=5 offset=40
+  field got: u8[] index=6 offset=48
+  field sum: i64 index=7 offset=56 initialized
+  constructor -> @ServerBench.constructor
+  method serve -> @ServerBench.serve
 function ascii(text: string): u8[] -> @ascii
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -38632,10 +38654,71 @@ function stages(requests: i32, count: i32, batches: i32, calibrate: boolean): i3
   local +116:9 cells: string[] (const)
   local +118:9 named: string[] (const)
   local +119:12 s: i32 (let)
+function ServerBench.constructor(this: ServerBench, count: i32): void -> @ServerBench.constructor [constructor]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish_tcp_listen
+  escaping: count
+  calls: ascii nish.Http1Server.accept nish.Http1Server.constructor nish_alloc_struct nish_array_grow nish_net_address nish_net_local_port nish_panic nish_str_concat nish_str_from_i32 nish_tcp_connect nish_tcp_listen request
+  pointer this: size=64 writesThrough=true captured=false
+  stackSites=2 stackLocals=1
+  local +0:11 listener: i32 (const)
+  local +4:11 addr: u8[] (const)
+  callee +8:19 new Http1Server -> @nish.Http1Server.constructor
+  callee +9:16 request -> @request
+  callee +10:17 ascii -> @ascii
+  callee +11:19 ascii -> @ascii
+  callee +12:20 ascii -> @ascii
+  local +14:14 i: i32 (let)
+  local +15:13 fd: i32 (const)
+  local +21:11 slot: i32 (let)
+  callee +21:23 Http1Server.accept -> @nish.Http1Server.accept
+  local +22:16 tries: i32 (let)
+  callee +23:16 Http1Server.accept -> @nish.Http1Server.accept
+function ServerBench.serve(this: ServerBench, at: i32): void -> @ServerBench.serve [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:20
+  escaping: at
+  calls: nish.Http1Connection.end nish.Http1Connection.respond nish.Http1Connection.write nish.Http1Server.connection nish.Http1Server.flush nish.Http1Server.next nish.Http1Server.readable nish.Http1Server.rearm nish_net_read nish_net_write nish_panic nish_panic_index nish_panic_overflow nish_panic_slice nish_str_concat nish_str_from_i32
+  pointer this: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -26:11 server: Http1Server (const)
+  local -25:11 client: i32 (const)
+  local -24:11 len: i32 (const)
+  callee -20:5 Http1Server.readable -> @nish.Http1Server.readable
+  local -19:11 conn: Http1Connection (const)
+  callee -19:35 Http1Server.connection -> @nish.Http1Server.connection
+  local -18:9 event: i32 (let)
+  callee -18:22 Http1Server.next -> @nish.Http1Server.next
+  local -15:15 n: i32 (const)
+  callee -14:13 Http1Connection.respond -> @nish.Http1Connection.respond
+  callee -14:68 Http1Connection.write -> @nish.Http1Connection.write
+  callee -11:9 Http1Connection.end -> @nish.Http1Connection.end
+  callee -7:15 Http1Server.next -> @nish.Http1Server.next
+  local -5:11 wants: i32 (const)
+  callee -5:24 Http1Server.flush -> @nish.Http1Server.flush
+  callee -1:5 Http1Server.rearm -> @nish.Http1Server.rearm
+  local +0:11 n: i32 (const)
+function serverShape(requests: i32, count: i32, batches: i32): i32 -> @serverShape
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via ServerBench.constructor
+  escaping: count
+  calls: ServerBench.constructor ServerBench.serve nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64
+  stackSites=1 stackLocals=1
+  local +0:9 b: ServerBench (const)
+  callee +0:26 new ServerBench -> @ServerBench.constructor
+  local +3:12 i: i32 (let)
+  callee +4:5 ServerBench.serve -> @ServerBench.serve
+  local +7:7 best: i64 (let)
+  local +8:7 at: i32 (let)
+  local +9:12 batch: i32 (let)
+  local +10:11 started: i64 (const)
+  local +11:14 k: i32 (let)
+  callee +12:7 ServerBench.serve -> @ServerBench.serve
+  local +18:11 ns: i64 (const)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via stages
-  calls: Bench.constructor Bench.serve idle llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 stages
+  calls: Bench.constructor Bench.serve idle llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 serverShape stages
   stackSites=1 stackLocals=1
   local +0:9 shape: string (const)
   local +1:9 requests: i32 (const)
@@ -38644,14 +38727,15 @@ function main(): i32 -> @nish_main [exported entry]
   local +4:9 evictMib: i32 (const)
   callee +12:12 stages -> @stages
   callee +21:12 idle -> @idle
-  local +26:9 b: Bench (const)
-  callee +26:20 new Bench -> @Bench.constructor
-  local +29:12 i: i32 (let)
-  callee +30:5 Bench.serve -> @Bench.serve
-  local +35:7 best: i64 (let)
-  local +36:7 at: i32 (let)
-  local +37:12 batch: i32 (let)
-  local +38:11 started: i64 (const)
-  local +39:14 k: i32 (let)
-  callee +40:7 Bench.serve -> @Bench.serve
-  local +46:11 ns: i64 (const)
+  callee +24:12 serverShape -> @serverShape
+  local +29:9 b: Bench (const)
+  callee +29:20 new Bench -> @Bench.constructor
+  local +32:12 i: i32 (let)
+  callee +33:5 Bench.serve -> @Bench.serve
+  local +38:7 best: i64 (let)
+  local +39:7 at: i32 (let)
+  local +40:12 batch: i32 (let)
+  local +41:11 started: i64 (const)
+  local +42:14 k: i32 (let)
+  callee +43:7 Bench.serve -> @Bench.serve
+  local +49:11 ns: i64 (const)

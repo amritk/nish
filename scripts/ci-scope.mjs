@@ -296,16 +296,72 @@ export const DEFERRED =
   "this pull request changes none of their own paths, so they are left to the push to main, the merge queue, the Release PR and the release (add ci:full to run them here)"
 
 /**
- * Paths the whole suite never reads: no file of tests/, scripts/, bench/,
- * src/, std/ or .github/ names them (`node tests/run.js ci-scope` greps for
- * it). A pull request every one of whose changed paths is here skips every
- * step of the `test` shards and `examples` after the first (`--suite`, which
- * each runs itself rather than waiting on the `scope` job: a job that needs
- * another is created only once that one ends, and on a full queue that wait
- * was every pull request's); `lint` still runs, since docs/check-links.mjs
- * reads every Markdown file.
+ * Paths the whole suite never reads. A pull request every one of whose
+ * changed files is here skips every step of the `test` shards and `examples`
+ * after the first (`--suite`, which each runs itself rather than waiting on
+ * the `scope` job: a job that needs another is created only once that one
+ * ends, and on a full queue that wait was every pull request's); `lint` still
+ * runs, since docs/check-links.mjs reads every Markdown file.
+ * `node tests/run.js ci-scope` proves each entry: no code file names a path
+ * under `.claude/plans/`, and no code file names a note of `docs/*.md` that
+ * {@link SUITE_READ} does not list, or lists `docs/` itself.
  */
-export const SUITE_UNREAD = [".claude/plans/**"]
+export const SUITE_UNREAD = [".claude/plans/**", "docs/*.md"]
+
+/**
+ * The globs of {@link SUITE_UNREAD} proven name by name rather than as a
+ * whole directory. A file added, copied or renamed under one runs the suite,
+ * so the proof sees the new name before a change to that file alone can skip.
+ */
+export const SUITE_UNREAD_BY_NAME = ["docs/*.md"]
+
+/**
+ * The notes of `docs/*.md` that some code file names, so a change to one
+ * runs the suite. `node tests/run.js ci-scope` fails when this misses a
+ * named note or keeps one no code names any more.
+ */
+export const SUITE_READ = [
+  "docs/AI.md",
+  "docs/BENCHMARKS.md",
+  "docs/FAQ.md",
+  "docs/INSTALL.md",
+  "docs/IR_COOKBOOK.md",
+  "docs/LANGUAGE.md",
+  "docs/LEADERBOARDS.md",
+  "docs/MASTER_PLAN.md",
+  "docs/RUN_UNDER_NODE.md",
+  "docs/crypto-performance.md",
+  "docs/h3-multicore.md",
+  "docs/wp10-ci.md",
+  "docs/wp12-release.md",
+  "docs/wp13-differential.md",
+  "docs/wp15-performance.md",
+  "docs/wp19-stage0-retirement.md",
+  "docs/wp20-threads.md",
+  "docs/wp30-bytes-interop.md",
+  "docs/wp32-map.md",
+  "docs/wp33-round-trip.md",
+  "docs/wp38-simd.md",
+  "docs/wp49-async-server.md",
+  "docs/wp50-wasm-host.md",
+  "docs/wp64-temporal.md",
+  "docs/wp67-error-causes.md",
+  "docs/wp7-runtime.md",
+  "docs/wp9-optimisation.md",
+]
+
+/** {@link SUITE_UNREAD} in words, for the job summary and the decision's reason. */
+const unreadWords = () => `${SUITE_UNREAD.join(", ")}, less the ${SUITE_READ.length} notes SUITE_READ lists`
+
+/**
+ * Whether the suite never reads a changed file, before or after the change.
+ *
+ * @param {{path: string, status?: string, previous?: string}} f the changed file
+ * @returns {boolean} true when its change alone may skip the suite
+ */
+const suiteUnread = (f) =>
+  [f.path, f.previous].filter(Boolean).every((p) => matches(p, SUITE_UNREAD) && !matches(p, SUITE_READ)) &&
+  !(matches(f.path, SUITE_UNREAD_BY_NAME) && ["added", "copied", "renamed"].includes(f.status ?? ""))
 
 /** The lanes a pull request leaves to the push to main and the release. */
 export const deferredLanes = () => LANES.filter((l) => l.pullRequests === false).map((l) => l.name)
@@ -510,7 +566,7 @@ export const decide = (change) => {
     return { full, lanes, rows: "all", deferred: [], suite: true }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
-  const suite = !paths.every((p) => matches(p, SUITE_UNREAD))
+  const suite = !change.files.every(suiteUnread)
   const deferred = []
   for (const lane of LANES.filter((l) => l.pullRequests === false)) {
     if (lanes[lane.name] && !paths.some((p) => matches(p, lane.pullRequestPaths ?? []))) {
@@ -741,7 +797,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
   }
   if (!suite) {
     parts.push(
-      `the test shards and examples skip: every changed path is one the suite never reads (${SUITE_UNREAD.join(", ")})`
+      `the test shards and examples skip: every changed path is one the suite never reads (${unreadWords()})`
     )
   }
   // `full` alone is the reason when every lane runs; on a pull request that
@@ -858,7 +914,7 @@ const emitSuite = ({ suite }) => {
   if (!suite && process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Not run: the suite\n\nEvery changed path is one the suite never reads (${SUITE_UNREAD.join(", ")}), so every step after this one was skipped. Add the ci:full label and use Re-run all jobs to run it.\n`
+      `### Not run: the suite\n\nEvery changed path is one the suite never reads (${unreadWords()}), so every step after this one was skipped. Add the ci:full label and use Re-run all jobs to run it.\n`
     )
   }
   console.log(line)

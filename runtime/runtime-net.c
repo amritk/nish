@@ -359,9 +359,10 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
 /* What a held slot's queue may still take from the kernel before the cancel
    lands; past it the connection ends with -105 (ENOBUFS). */
 #define NR_RECV_MAX (16 * 1024 * 1024)
-/* A slot's first receive queue, doubled as it fills: small enough for
-   glibc's thread cache, and freed once drained (NURING-38). */
-#define NR_RECV_FIRST 1024
+/* A slot's first receive queue, doubled as it fills: sized for typical small
+   HTTP/text requests so a backlog across hundreds of thousands of connections
+   does not inflate heap RSS, and freed once drained (NURING-38). */
+#define NR_RECV_FIRST 128
 /* The most slots per ring: a table is the kernel's memory, sized up front,
    and so is the set's record of each slot. NET_LISTEN_RING_WIDE asks for
    the larger. */
@@ -2322,7 +2323,7 @@ int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t
    given. Nothing allocates: the kernel's records for one wait are on the
    stack, at most `NISH_POLL_CHUNK` of them, and whatever did not fit is still
    ready at the next wait. */
-#define NISH_POLL_CHUNK 64
+#define NISH_POLL_CHUNK 256
 #if defined(__linux__)
 #define NISH_POLL_ADD EPOLL_CTL_ADD
 #define NISH_POLL_MODIFY EPOLL_CTL_MOD

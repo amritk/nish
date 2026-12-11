@@ -984,7 +984,7 @@ const pgAsyncSince = (began: i64): i32 => {
  * Wakes the tasks waiting on wake `w` (a turn lane, the pool's or a queue lane):
  * one byte on its socket pair, unless one is already there or none waits.
  * The byte stays until every task then waiting has woken: the runtime reports
- * at most 64 ready sockets a turn, and a byte read back by the first of
+ * at most 256 ready sockets a turn, and a byte read back by the first of
  * many would leave the rest waiting until their time ran out.
  */
 const pgAsyncSignal = (pool: PgAsyncPool, w: i32): void => {
