@@ -450,7 +450,7 @@ struct nr_set {
   int64_t windows, window_waits; /* batch windows, and the ring waits inside them, for the stats line */
   uint8_t **rcache; /* first-size receive queues given back, reused last in, first out */
   uint32_t nrcache;
-  uint8_t **rcache2;
+  uint8_t **rcache2; /* second-size (NR_RECV_SECOND) queues given back, the same way */
   uint32_t nrcache2;
   struct nr_view *views; /* NR_VIEWS of them, made at the first view */
   uint16_t vfree;        /* the first free view, plus 1 */
@@ -463,10 +463,13 @@ struct nr_set {
    kept here they come back hot and cost no allocator call. */
 #define NR_RCACHE 4096
 
-/* A queue of NR_RECV_FIRST bytes: a kept one, else malloc's. */
-#define NR_RCACHE2 1024
+/* The queue a first doubling makes, and how many of them a set keeps: a
+   request a little over NR_RECV_FIRST takes one from the cache rather than
+   malloc's, at most NR_RCACHE2 * NR_RECV_SECOND bytes, 512 KiB (NURING-53). */
 #define NR_RECV_SECOND (NR_RECV_FIRST * 2)
+#define NR_RCACHE2 1024
 
+/* A slot's first queue, of `nc` bytes: a kept one of that size, else malloc's. */
 static uint8_t *nr_rbuf_take_sz(struct nr_set *S, uint32_t nc) {
   if (nc == NR_RECV_FIRST) {
     if (S->nrcache > 0) return S->rcache[--S->nrcache];
@@ -1422,6 +1425,8 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
        reads its epoll set only once the ring's poll says the signal
        descriptor is ready; that read takes the place of NURING-18's share. */
     struct nr_set *D = room > 0 ? nr_direct(loop, &watch) : NULL;
+    /* With slots ready and no descriptor to watch, a direct wait of 0 would
+       enter the ring for nothing the pump has not just taken. */
     if (D && n > 0 && watch < 0) return n;
     if (D) {
       int rc = nish_uring_wait_direct(D->u, watch, 1, t < 0 ? -1 : (int64_t)t * 1000, 0);
@@ -1436,9 +1441,17 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
       }
     }
     if (k == -2) {
-      if (room > 0 && t != 0)
+      /* The pump's polls leave each eventfd's count unread, which would wake
+         this sleep at once with nothing to do: read them first. A wake the
+         read takes leaves its ring's TASKRUN flag up, so the bound is asked
+         again after the read, and sleeps no longer than it allows for that
+         ring (`nish_uring_drain_efd`, NURING-54). */
+      if (room > 0 && t != 0) {
         for (int32_t i = 0; i < nr_nsets; i++)
           if (!nr_sets[i]->dead) nish_uring_drain_efd(nr_sets[i]->u);
+        for (int32_t i = 0; i < nr_nsets; i++)
+          if (!nr_sets[i]->dead) t = nish_uring_sleep_ms(nr_sets[i]->u, t);
+      }
       k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
     }
     /* io_uring's task work interrupts the wait with no signal behind it, so

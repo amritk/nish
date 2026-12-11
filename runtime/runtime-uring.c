@@ -1784,17 +1784,12 @@ static void ur_submit_queued(struct nish_uring_set *s) {
   }
 }
 
-/* Wait for events and write at most `cap` of them, at most 256. Answers the
- * count or a negative errno. A DATA event's bytes are the set's buffer until
- * the next wait. A `timeout_ms` of -1 waits until there are events (or answers
- * 0 when a signal interrupts it); 0 does not sleep. Any other timeout is a
- * most, not a least: the wait sleeps no longer than `nish_uring_sleep_ms`
- * answers (NURING-8), so it can answer 0 early, while work is pending or
- * after UR_SLEEP_MAX_MS, and a caller that wants the whole timeout waits again
- * for what is left of it. */
-/* Non-blocking poll of every ring with pending work, without touching epoll or
- * eventfds. Callers that later sleep on `nish_uring_fd` must drain eventfds
- * with `nish_uring_drain_efd` before blocking in epoll_wait. */
+/* One pass of a wait that never sleeps and never reads `nish_uring_fd`:
+ * services every ring that has work (`ur_has_work`) and writes at most `cap`
+ * events, at most 256, answering the count or -EINVAL. It costs no syscall
+ * when no ring has work, but it leaves the rings' eventfd counts unread, so a
+ * caller that then sleeps on `nish_uring_fd` calls `nish_uring_drain_efd`
+ * first, or that sleep ends at once (NURING-54). */
 int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap) {
   if (cap <= 0) return -EINVAL;
   if (cap > EVENTS_MAX) cap = EVENTS_MAX;
@@ -1807,6 +1802,13 @@ int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, i
   return n;
 }
 
+/* Read every ring's eventfd count that `nish_uring_fd` reports readable, so
+ * a caller about to sleep on it after `nish_uring_poll` is woken only by a
+ * signal that comes after the read. A signal that comes between the read and
+ * the sleep is still readable then. One that the read took was raised with
+ * its ring's IORING_SQ_TASKRUN, which the kernel sets before it signals, so a
+ * caller that asks `nish_uring_sleep_ms` again after the read gets 0, or what
+ * is left of NURING-65's bound while that flag is held stale. */
 void nish_uring_drain_efd(struct nish_uring_set *s) {
   struct epoll_event ready[64];
   int k = epoll_wait(s->ep, ready, 64, 0);
@@ -1818,16 +1820,19 @@ void nish_uring_drain_efd(struct nish_uring_set *s) {
   }
 }
 
+/* Wait for events and write at most `cap` of them, at most 256. Answers the
+ * count or a negative errno. A DATA event's bytes are the set's buffer until
+ * the next wait. A `timeout_ms` of -1 waits until there are events (or answers
+ * 0 when a signal interrupts it); 0 does not sleep. Any other timeout is a
+ * most, not a least: the wait sleeps no longer than `nish_uring_sleep_ms`
+ * answers (NURING-8), so it can answer 0 early, while work is pending or
+ * after UR_SLEEP_MAX_MS, and a caller that wants the whole timeout waits again
+ * for what is left of it. */
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap) {
   if (cap <= 0) return -EINVAL;
   if (cap > EVENTS_MAX) cap = EVENTS_MAX;
-again:
-  ur_catch_up(s);
-  int n = 0;
-  for (int ri = 0; ri < s->nused && n < cap; ri++)
-    if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
-  ur_submit_queued(s);
-  s->events_seen += (uint64_t)n;
+again:;
+  int n = nish_uring_poll(s, ev, cap);
   if (n > 0) return n;
   /* No eventfd is trusted to end the sleep (NURING-8): the bound does, and the
    * flagged rings are serviced below whether an eventfd was read or not. */
@@ -1840,10 +1845,8 @@ again:
     struct ur_ring *r = s->rings[ri];
     uint64_t v;
     (void)!read(r->efd, &v, sizeof v);
-    if (ur_has_work(r)) {
-      (void)ur_enter(r, 0, 0, UR_ENTER_GETEVENTS);
-      n += ur_service(s, (int)ri, ev + n, cap - n);
-    }
+    (void)ur_enter(r, 0, 0, UR_ENTER_GETEVENTS);
+    n += ur_service(s, (int)ri, ev + n, cap - n);
   }
   for (int ri = 0; ri < s->nused && n < cap; ri++)
     if (ur_flagged(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
@@ -2420,7 +2423,10 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token) {
   (void)token;
 }
 int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap) {
-  (void)s; (void)ev; (void)cap; return -38;
+  (void)s;
+  (void)ev;
+  (void)cap;
+  return -38;
 }
 void nish_uring_drain_efd(struct nish_uring_set *s) { (void)s; }
 void nish_uring_destroy(struct nish_uring_set *s) { (void)s; }

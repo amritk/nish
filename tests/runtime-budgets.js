@@ -731,8 +731,18 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * once both of #2957's early returns are reverted (#2961): `nr_poll_wait` 1,081 → 939, its
  * return after a direct wait and its arm before an epoll sleep gone; nothing else moved.
  * Lowered back to 17,152, leaving 73.
+ *
+ * **17,487 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
+ * once a slot's first queue is 256 bytes with a second cache of 512-byte queues, the pump
+ * polls the rings without reading their eventfds and a pollWait reads them before it sleeps
+ * in epoll (#3015): `nr_rbuf_take_sz` 100 in place of `nr_rbuf_take` 40; `nr_rbuf_give`
+ * 114 → 192, the second cache; `nish_net_close` 897 → 952, `nr_close_listener` inlined and
+ * freeing it; `nr_pump` 1,738 → 1,806, `nish_uring_poll` and the stop on a short batch;
+ * `nr_poll_wait` 939 → 1,088, the return with slots ready and nothing to watch, the read of
+ * the eventfds and the bound asked again after it; `nr_views_spill` -6, `nish_poll_wait` +2,
+ * `nr_poll_wait_batch` +2. Raised to 17,664, the next 256-byte boundary, leaving 177.
  */
-const NET_TEXT_BUDGET = 17152
+const NET_TEXT_BUDGET = 17664
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1134,8 +1144,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * nothing reads the eventfds again (#2961): `nish_uring_wait` 1,177 → 1,143;
  * `nish_uring_wait_direct` 636 → 609; `nish_uring_fd_arm` gone (23). Lowered back to
  * 12,288, leaving 111.
+ *
+ * **12,416 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 12,177 on `main` before,
+ * once `nish_uring_poll` services the rings with work without reading their eventfds and
+ * `nish_uring_drain_efd` reads them for a caller about to sleep on `nish_uring_fd` (#3015):
+ * `nish_uring_poll` 825, the first pass of a wait out of line; `nish_uring_wait` 1,143 →
+ * 423, which calls it; `nish_uring_drain_efd` 119; `ur_top_up` +17, `ur_service` -2.
+ * Raised to 12,544, the next 256-byte boundary, leaving 128.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12288
+const RUNTIME_URING_TEXT_BUDGET = 12544
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
