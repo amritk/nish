@@ -1723,15 +1723,33 @@ const shown = (r) => `exit ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}
  * allowing another size lets one draw of that size succeed, so the program
  * reaches a later draw that fails. `label` names the checks.
  *
- * Answers the helper's path, or null when it cannot run: a failed build is
- * recorded as a failed check, and a kernel that takes no filter as a skip.
- * The caller decides by the program's exit status and its own stdout, never
- * by a tool's words (docs/security/runtime.md, "Properties verified").
+ * Seccomp is Linux's, so the helper is too: on any other system this records
+ * a skip and answers null. Before any program runs under it, the helper
+ * proves its own filter: run as `helper --probe` it installs the filter, then
+ * asks `getrandom` for a size `allowed` does not name and for each size it
+ * does, and exits 0 only when the first is refused with EPERM and each of the
+ * others fills, 3 when the kernel takes no filter and 4 otherwise. Its exit
+ * status decides, never a tool's words or a program it execs.
+ *
+ * Answers the helper's path, or null when it cannot run: a failed build or a
+ * failed probe is recorded as a failed check, and a kernel that takes no
+ * filter as a skip. The caller decides by the program's exit status and its
+ * own stdout, never by a tool's words (docs/security/runtime.md, "Properties
+ * verified").
  */
 const noGetrandomHelper = (dir, label, allowed) => {
+  if (process.platform !== "linux") {
+    skip(`${label}: seccomp is Linux-only, so the failing source is not checked on ${process.platform}`)
+    return null
+  }
   const src = path.join(dir, "no-getrandom.c")
   const helper = path.join(dir, "no-getrandom")
   const n = allowed.length
+  // The probe's refused size: the smallest one `allowed` does not name.
+  let refused = 1
+  while (allowed.includes(refused)) {
+    refused++
+  }
   const match =
     n === 0
       ? "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n"
@@ -1740,8 +1758,9 @@ const noGetrandomHelper = (dir, label, allowed) => {
         allowed.map((size, i) => `    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ${size}, ${n - i}, 0),\n`).join("")
   fs.writeFileSync(
     src,
-    "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+    "#include <errno.h>\n#include <stddef.h>\n#include <string.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
       "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+      `static const long allowed[] = {${[...allowed, 0].join(", ")}};\n` +
       "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
       "  struct sock_filter f[] = {\n" +
       "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
@@ -1751,14 +1770,31 @@ const noGetrandomHelper = (dir, label, allowed) => {
       `  struct sock_fprog prog = {${n === 0 ? 4 : 5 + n}, f};\n` +
       "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
       "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+      '  if (strcmp(argv[1], "--probe") == 0) {\n' +
+      "    unsigned char buf[256];\n" +
+      `    errno = 0;\n    if (syscall(SYS_getrandom, buf, ${refused}L, 0) != -1 || errno != EPERM) return 4;\n` +
+      `    for (int i = 0; i < ${n}; i++)\n` +
+      "      if (syscall(SYS_getrandom, buf, allowed[i], 0) != allowed[i]) return 4;\n" +
+      "    return 0;\n  }\n" +
       "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
   )
   const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
   if (!check(`${label}: the getrandom-refusing helper builds`, cc.status === 0, String(cc.stderr))) {
     return null
   }
-  if (spawnSync(helper, ["/bin/true"], { encoding: "utf8" }).status === 3) {
+  const probe = spawnSync(helper, ["--probe"], { encoding: "utf8" })
+  if (probe.status === 3) {
     skip(`${label}: this kernel takes no seccomp filter, so the failing source is not checked`)
+    return null
+  }
+  const passed = n === 0 ? "passes none" : `passes the ${allowed.join(", ")}-byte ones`
+  if (
+    !check(
+      `${label}: the getrandom-refusing helper refuses a ${refused}-byte getrandom with EPERM and ${passed}`,
+      probe.status === 0,
+      shown(probe)
+    )
+  ) {
     return null
   }
   return helper
@@ -1770,18 +1806,27 @@ const noGetrandomHelper = (dir, label, allowed) => {
  * constant, left out where this architecture has no such call), then execs
  * its arguments. `label` names the checks.
  *
+ * Linux-only, as `noGetrandomHelper` is, and proved the same way: run as
+ * `helper --probe` it installs the filter, makes each refused call with every
+ * argument -1, and exits 0 only when each answers EPERM, 3 when the kernel
+ * takes no filter and 4 otherwise.
+ *
  * Answers the helper's path, or null when it cannot run, as
- * `noGetrandomHelper` does: a failed build is a failed check, and a kernel
- * that takes no filter a skip. The caller decides by the program's exit
- * status and its own stdout.
+ * `noGetrandomHelper` does: a failed build or probe is a failed check, and a
+ * kernel that takes no filter or a system other than Linux a skip. The caller
+ * decides by the program's exit status and its own stdout.
  */
 const noSyscallsHelper = (dir, label, names) => {
+  if (process.platform !== "linux") {
+    skip(`${label}: seccomp is Linux-only, so the failing call is not checked on ${process.platform}`)
+    return null
+  }
   fs.mkdirSync(dir, { recursive: true })
   const src = path.join(dir, `${label.replace(/\W/g, "_")}.c`)
   const helper = src.slice(0, -2)
   fs.writeFileSync(
     src,
-    "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+    "#include <errno.h>\n#include <stddef.h>\n#include <string.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
       "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
       "static const unsigned refused[] = {\n" +
       names.map((n) => `#ifdef ${n}\n  ${n},\n#endif\n`).join("") +
@@ -1797,14 +1842,23 @@ const noSyscallsHelper = (dir, label, names) => {
       "  struct sock_fprog prog = {N + 3, f};\n" +
       "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
       "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+      '  if (strcmp(argv[1], "--probe") == 0) {\n' +
+      "    for (unsigned i = 0; i < N; i++) {\n" +
+      "      errno = 0;\n" +
+      "      if (syscall(refused[i], -1L, -1L, -1L, -1L, -1L, -1L) != -1 || errno != EPERM) return 4;\n" +
+      "    }\n    return 0;\n  }\n" +
       "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
   )
   const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
   if (!check(`${label}: the syscall-refusing helper builds`, cc.status === 0, String(cc.stderr))) {
     return null
   }
-  if (spawnSync(helper, ["/bin/true"], { encoding: "utf8" }).status === 3) {
+  const probe = spawnSync(helper, ["--probe"], { encoding: "utf8" })
+  if (probe.status === 3) {
     skip(`${label}: this kernel takes no seccomp filter, so the failing call is not checked`)
+    return null
+  }
+  if (!check(`${label}: the syscall-refusing helper refuses each call it names with EPERM`, probe.status === 0, shown(probe))) {
     return null
   }
   return helper
@@ -17325,10 +17379,12 @@ if (dealtHere("netStartup")) {
   // taken, each time it is sent, the stream is refused, the layer stops its stream with
   // WT_BUFFERED_STREAM_REJECTED, and the program exits 0. Exit status and the
   // program's own stdout decide, never a tool's words.
-  if (
-    process.platform === "linux" &&
-    (!only || "net_http3_server".includes(only) || "net_webtransport".includes(only) || "entropy".includes(only))
-  ) {
+  const entropyWanted =
+    !only || "net_http3_server".includes(only) || "net_webtransport".includes(only) || "entropy".includes(only)
+  if (entropyWanted && process.platform !== "linux") {
+    skip(`net_http3_server: seccomp is Linux-only, so the failing source is not checked on ${process.platform}`)
+  }
+  if (entropyWanted && process.platform === "linux") {
     const dir = path.join(buildDir, "link", "net_http3_server.entropy")
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir, { recursive: true })
@@ -17439,7 +17495,11 @@ if (dealtHere("netStartup")) {
     },
   ]
   for (const p of starvedPrograms) {
-    if (process.platform !== "linux" || (only && !p.name.includes(only) && !"entropy".includes(only))) {
+    if (only && !p.name.includes(only) && !"entropy".includes(only)) {
+      continue
+    }
+    if (process.platform !== "linux") {
+      skip(`${p.name}: seccomp is Linux-only, so the failing source is not checked on ${process.platform}`)
       continue
     }
     const dir = path.join(buildDir, "link", `${p.name}.starved`)
