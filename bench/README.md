@@ -946,7 +946,7 @@ the other CPUs, so the server has one core to itself:
 
 ```bash
 npm run build
-build/nish bench/http1-server.ts --link build/bench/h1 --profile speed
+build/nish bench/http1-server.ts --allow-panics --link build/bench/h1 --profile speed
 cp build/bench/h1 build/bench/h1-copy
 node bench/http.mjs build/bench/h1 build/bench/h1-copy      # the noise band: a build against its own copy
 node bench/http.mjs build/bench/h1 build/bench/h1-other     # two builds, interleaved round by round
