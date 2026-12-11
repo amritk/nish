@@ -8,10 +8,11 @@ import { answer, Peer } from "./peers"
 
 export const main = (): i32 => {
   const p = new Preface(new HttpServerLimits(), true, toI32(8))
-  const a = new Peer(p)
-  const b = new Peer(p)
-  const c = new Peer(p)
-  const d = new Peer(p)
+  const buf: u8[] = new Array<u8>(4096)
+  const a = new Peer(p, buf)
+  const b = new Peer(p, buf)
+  const c = new Peer(p, buf)
+  const d = new Peer(p, buf)
   a.getHttp1("/users/1")
   b.getH2c("/users/2")
   c.getHttp1("/users/3")
