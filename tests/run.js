@@ -16498,13 +16498,33 @@ export const main = (): i32 => {
         `${detail(viaRelative)}\n${entries().join(" ")}`
       )
       // build.sh on its own makes a relative --sysroot absolute before it
-      // compiles the runtime inside runtime/.
+      // compiles SQLite inside runtime/sqlite/. Clang here finds the target's
+      // headers whatever the sysroot names, so the link alone cannot show a
+      // relative one read from the wrong directory: CC is a wrapper that
+      // refuses, by its exit status, any --sysroot= that is not absolute.
+      const wrapper = path.join(crossDir, "cc-absolute-sysroot.sh")
+      fs.writeFileSync(
+        wrapper,
+        `#!/usr/bin/env bash
+for arg in "$@"; do
+  case "$arg" in
+    --sysroot=/*) ;;
+    --sysroot=*) exit 97 ;;
+  esac
+done
+exec clang "$@"
+`,
+        { mode: 0o755 }
+      )
       const shOut = path.join(crossDir, "cross-sh")
+      const ir = path.join(crossDir, "cross-ir")
       const sh = spawnSync(
         "bash",
         [
           path.join(root, "scripts", "build.sh"),
-          path.join(crossDir, "cross-ir", "main.ll"),
+          path.join(ir, "main.ll"),
+          path.join(ir, "sqlite.ll"),
+          path.join(root, "runtime", "runtime.c"),
           "-o",
           shOut,
           "--profile",
@@ -16514,12 +16534,13 @@ export const main = (): i32 => {
           "--sysroot",
           relative,
         ],
-        { cwd: root, encoding: "utf8" }
+        { cwd: root, encoding: "utf8", env: { ...process.env, CC: wrapper } }
       )
-      const shRun = sh.status === 0 ? spawnSync(qemu, ["-L", path.join("/usr", gnu), shOut, input], { encoding: "utf8" }) : null
+      const shRun =
+        sh.status === 0 ? spawnSync(qemu, ["-L", path.join("/usr", gnu), shOut, input], { encoding: "utf8" }) : null
       check(
-        `cross_link: scripts/build.sh --target ${other} --sysroot ${relative} (relative) compiles the runtime against it and the binary runs`,
-        shRun !== null && shRun.stdout === nativeRun.stdout,
+        `cross_link: scripts/build.sh --target ${other} --sysroot ${relative} (relative) hands every compile an absolute sysroot, and the binary runs`,
+        shRun !== null && shRun.status === nativeRun.status && shRun.stdout === nativeRun.stdout,
         `status ${sh.status}\n${sh.stdout}${sh.stderr}\n${shRun === null ? "" : `run: ${shRun.status}\n${shRun.stdout}${shRun.stderr}`}`
       )
     }
