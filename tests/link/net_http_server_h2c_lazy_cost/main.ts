@@ -1,9 +1,10 @@
 // What an HTTP/1.1 listener that takes h2c peers by their preface costs
-// before any peer sends one: no HTTP/2 stream table, so its resident set is
-// within `BAND` of the same listener's without h2c. A table per slot made up
-// front, `perOf` (100 entries) of a stream and a request each, is 800 bytes
-// a slot, 50 MiB at `SLOTS`. The resident set is Linux's VmRSS: elsewhere
-// both sides read 0 and the comparison holds trivially.
+// before any peer sends one: no HTTP/2 stream table and no preface buffer,
+// so its resident set is within `BAND` of the same listener's without h2c.
+// A table per slot made up front, `perOf` (100 entries) of a stream and a
+// request each, is 800 bytes a slot, 50 MiB at `SLOTS`; a 24-byte preface
+// buffer per slot made up front is about 5 MiB. The resident set is Linux's
+// VmRSS: elsewhere both sides read 0 and the comparison holds trivially.
 import { HttpServer, HttpServerLimits } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
@@ -12,8 +13,8 @@ import { bare } from "../net_http_server/taken"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 
 const SLOTS: i32 = 65536
-/** How much more the h2c listener may hold than the plain one, in KiB: 8 MiB, a sixth of the tables. */
-const BAND: i64 = 8192
+/** How much more the h2c listener may hold than the plain one, in KiB: 4 MiB, under either up-front cost. */
+const BAND: i64 = 4096
 
 /** A server whose HTTP/1.1 listener has `SLOTS` slots, taking h2c peers when `h2c`. */
 const listen = (h2c: boolean): HttpServer => {
