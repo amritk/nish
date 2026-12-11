@@ -52528,14 +52528,23 @@ if (!only || "sandbox".includes(only)) {
     if (keysPlain !== null && keysPlain.status === 0 && keysPlain.stdout.includes("EPERM")) {
       skip(`sandbox: this host refuses the kernel keyring unconfined; the keyring checks did not run (${said(keysPlain).trim()})`)
     } else {
-      check(
-        "sandbox: without --sandbox add_key, request_key and keyctl reach the keyring (the control)",
-        keysPlain !== null &&
-          keysPlain.status === 0 &&
-          /^add_key: ok\nrequest_key: \w+\nkeyctl: \w+\n$/.test(keysPlain.stdout) &&
-          !keysPlain.stdout.includes("EPERM"),
-        said(keysPlain)
-      )
+      // A host whose keyring is full or compiled out (EDQUOT, ENOSYS) answers
+      // add_key with neither "ok" nor EPERM: the filter's EPERM is still its
+      // own there, so only the control is skipped.
+      const keysShape = /^add_key: [^\n]+\nrequest_key: [^\n]+\nkeyctl: [^\n]+\n$/
+      if (keysPlain !== null && keysPlain.status === 0 && keysShape.test(keysPlain.stdout) && !keysPlain.stdout.startsWith("add_key: ok\n")) {
+        skip(`sandbox: unconfined add_key did not succeed on this host; the keyring control did not run (${said(keysPlain).trim()})`)
+      } else {
+        check(
+          "sandbox: without --sandbox add_key, request_key and keyctl reach the keyring (the control)",
+          keysPlain !== null &&
+            keysPlain.status === 0 &&
+            keysShape.test(keysPlain.stdout) &&
+            keysPlain.stdout.startsWith("add_key: ok\n") &&
+            !keysPlain.stdout.includes("EPERM"),
+          said(keysPlain)
+        )
+      }
       for (const key of ["none-strict", "none-best-effort", "every-strict", "every-best-effort"]) {
         const keys = run(built.get(key), ["keyring"])
         check(

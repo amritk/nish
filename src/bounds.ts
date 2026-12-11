@@ -8297,9 +8297,9 @@ const arithmeticSiteFacts = (
 }
 
 /**
- * Whether evaluating `node` could put anything in an `Effects`: a call or a
- * `new`, an assignment, or a step. `collectEffects` finds nothing in a node
- * this answers `false` for.
+ * Whether evaluating `node` could put anything in an `Effects`: a call, a
+ * `new` or an `await`, an assignment, or a step. `collectEffects` finds
+ * nothing in a node this answers `false` for.
  */
 const mayWrite = (ctx: CheckContext, node: Node): boolean => {
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
@@ -8309,6 +8309,9 @@ const mayWrite = (ctx: CheckContext, node: Node): boolean => {
     return true
   }
   if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
+    return true
+  }
+  if (isAwait(node)) {
     return true
   }
   for (const child of node.children) {

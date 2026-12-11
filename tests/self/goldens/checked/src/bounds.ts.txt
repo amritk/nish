@@ -4862,14 +4862,15 @@ function arithmeticSiteFacts(walk: BoundsWalk, state: State, arg: Node, type: i3
   callee -2:17 valueRange -> @valueRange
 function mayWrite(ctx: CheckContext, node: Node): boolean -> @mayWrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: callsNothing isBoundsAssignment mayWrite nish_str_eq
+  calls: callsNothing isAwait isBoundsAssignment mayWrite nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=callsNothing#0 mayWrite#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=callsNothing#1 isAwait#0
   stackSites=0 stackLocals=0
   callee +0:70 callsNothing -> @callsNothing
   callee +3:40 isBoundsAssignment -> @isBoundsAssignment
-  local +9:14 child: Node (const)
-  callee +10:9 mayWrite -> @mayWrite
+  callee +9:7 isAwait -> @isAwait
+  local +12:14 child: Node (const)
+  callee +13:9 mayWrite -> @mayWrite
 function laterEffects(walk: BoundsWalk, args: Node[], k: i32): Effects -> @laterEffects
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=72
   sharedWrite: via collectEffects
