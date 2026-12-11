@@ -25,10 +25,10 @@ stages:
         content: Add an App option for an integer render divisor upscaled with the nearest sampler (std/gfx.ts and the UPSCALE_WGSL twin in page-gfx.mjs), and let a program pin dynamic resolution to scale 1 — see WP101 S1
         status: pending
       - id: s1-framebuffer
-        content: Settle and apply the framebuffer size decision in std/gfx/framebuffer.ts and its page-gfx.mjs side — see WP101 S1 Decision needed
+        content: Let gfxPresentPixels take a caller-owned buffer up to the window's device-pixel size, refused past it, natively and in page-gfx.mjs, and keep the static GFX_FRAMEBUFFER at 960x540 — see WP101 S1 The framebuffer's size
         status: pending
       - id: s1-checks
-        content: Add tests/gfx/checks/native-size.js (resize to a new device-pixel size reads back at that size, divisor 2 upscale reads back as exact 2x2 blocks, scale pinned to 1 never drops) and the web.js browser check that a devicePixelRatio 2 page renders at twice its CSS box — see WP101 S1
+        content: Add tests/gfx/checks/native-size.js (resize to a new device-pixel size reads back at that size, a caller-owned buffer one pixel past the window is refused, divisor 2 upscale reads back as exact 2x2 blocks, scale pinned to 1 never drops) and the web.js browser check that a devicePixelRatio 2 page renders at twice its CSS box — see WP101 S1
         status: pending
       - id: s1-kit
         content: Add tests/gfx/demo-kit.js, the shared helper the new demo checks use (one --profile debug link per program, 16x9 runs for checks that compare no pixels, a 64x36 grid golden, one 320x180 browser-vs-native compare, mutants as small kernel programs) and the per-file time line the budget reads — see WP101 S1
@@ -47,7 +47,7 @@ stages:
         content: Write examples/gfx/demos/raytrace-kernel.ts (camera, sphere and plane hits, Fresnel glass, mirror, area-light soft shadows, a seeded per-pixel sequence) with an f32x4 path beside a scalar one, run in bands under parallelMapInto — see WP101 S2
         status: pending
       - id: s2-accumulate
-        content: Add the main-thread accumulator, the one-sample moving frame, the still-camera refinement, the tonemap into GFX_FRAMEBUFFER and the integer-divisor fallback when a moving frame misses its budget — see WP101 S2
+        content: Add the main-thread accumulator, the one-sample moving frame, the still-camera refinement, the tonemap into its own native-size pixel buffer presented with gfxPresentPixels, and the integer-divisor fallback into GFX_FRAMEBUFFER when a moving frame misses its budget — see WP101 S2
         status: pending
       - id: s2-controls
         content: Drag and touch orbit, idle auto-orbit, keyboard and --drive flags through harness.ts — see WP101 S2
@@ -194,7 +194,7 @@ The noise has a separate cause: particles, swarm and diorama draw tens of thousa
 
 | What | Rests on today | Moves to |
 | --- | --- | --- |
-| `GFX_FRAMEBUFFER`, `GFX_FRAMEBUFFER_MAX_WIDTH/HEIGHT` | terrain-run.ts (the only user) | ray tracer, S2 |
+| `GFX_FRAMEBUFFER`, `GFX_FRAMEBUFFER_MAX_WIDTH/HEIGHT` | terrain-run.ts (the only user) | ray tracer's divisor ≥ 2 path, S2 (its native frame is its own buffer) |
 | `nish:parallel` bands plus `nish:simd` kernel | swarm-sim.ts, terrain-sim.ts | ray tracer kernel, S2 |
 | `bench/instructions.json` rows `gfx-swarm` and `gfx-terrain` | bench/gfx-swarm, bench/gfx-terrain with C twins | a `gfx-raytrace` row with a C twin, S2. Old rows deleted in S6 |
 | `GFX_PASS_STATE`, `GFX_PASS_STORAGES_AT`, `GFX_PASS_COMPUTES_AT` | the `--held` lines of shrine-run.ts and diorama-run.ts (only coverage for the last two) | fluid's `--held` line, S3 |
@@ -261,14 +261,13 @@ Plus a `web.js` browser check that a page at `deviceScaleFactor` 2 renders at tw
 
 **Docs.** The render-size, resize and divisor paragraphs go in [`gfx-games.md`](../../docs/guide/using-nish/gfx-games.md). The resize path goes in [`docs/security/gfx.md`](../../docs/security/gfx.md) (a resize is page-controlled input that sizes allocations). Regenerate `docs/reference`.
 
-### Decision needed
+### The framebuffer's size (decided)
 
-**The framebuffer's size.** `GFX_FRAMEBUFFER` is a static `Int32Array` of 960×540, and `gfxPresent` refuses anything larger. The ray tracer wants native size: 1920×1080 or more.
+`GFX_FRAMEBUFFER` is a static `Int32Array` of 960×540, and `gfxPresent` refuses anything larger. The ray tracer wants native size: 1920×1080 or more.
 
-- **(a) Raise the static cap to 2560×1600.** This costs 16 MiB of static memory in every program that imports the framebuffer.
-- **(b) Keep the static at 960×540, and let `gfxPresentPixels` take a caller-owned buffer up to the window size.**
+**Decided by the owner: a caller-owned buffer.** The static stays 960×540. `gfxPresentPixels` takes a caller-owned buffer up to the window's device-pixel size, natively and in `page-gfx.mjs`, and refuses one past it. Every existing program keeps its footprint; raising the static to 2560×1600 would have cost 16 MiB of static memory in each. The ray tracer owns its buffer, because it needs an f32 accumulator beside it anyway. `GFX_FRAMEBUFFER_MAX_WIDTH/HEIGHT` keep their meaning for the static, and S2 still covers them through the moving-frame path at divisor ≥ 2.
 
-**Recommended: (b).** Every existing program keeps its footprint. The ray tracer owns its buffer, because it needs an f32 accumulator beside it anyway. `GFX_FRAMEBUFFER_MAX_WIDTH/HEIGHT` keep their meaning for the static, and S2 still covers them through the moving-frame path at divisor ≥ 2.
+The window-size bound is page-controlled (a resize sets it), so it gets a row in `docs/security/gfx.md` citing the `native-size.js` check that a buffer one pixel past the window is refused.
 
 ## WP101 S2 — the CPU ray tracer, glass and mirror spheres refined to a clean image in Nish threads
 
