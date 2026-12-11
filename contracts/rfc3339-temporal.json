@@ -10,7 +10,7 @@
     {
       "id": "rfc3339-temporal",
       "path": "../specs/rfc3339-temporal.xml",
-      "sha256": "8619073bd7a791e12feea995e0f2d0d1fa2255a658e54d958639b89f8ebff467"
+      "sha256": "18c213e1740bf60946248a5118d04ef8ea32b6a100a6a0d4c888a8de58098f64"
     },
     {
       "id": "rfc3339",
@@ -905,6 +905,26 @@
     },
     {
       "kind": "vector",
+      "id": "DATE-1219",
+      "title": "Section 5.8's second date alone, every pair of digits two different digits",
+      "covers": ["R-FULL-DATE", "R-FULLYEAR", "R-MONTH", "R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-12-19"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-12-19"
+        }
+      ],
+      "expect": {
+        "str": "1996-12-19"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "DATE-0000",
       "title": "the first full-date alone",
       "covers": ["R-FULL-DATE", "R-FULLYEAR"],
@@ -1431,11 +1451,6 @@
     },
     {
       "file": "std/temporal.ts",
-      "line": 424,
-      "reason": "temporalPutDate4: printing: the row prints a value inside RFC 3339's range; this line handles years outside 0000-9999, SIMD lane padding or a bounds guard no in-range value reaches"
-    },
-    {
-      "file": "std/temporal.ts",
       "line": 434,
       "reason": "temporalPutDate4: printing: the row prints a value inside RFC 3339's range; this line handles years outside 0000-9999, SIMD lane padding or a bounds guard no in-range value reaches"
     },
@@ -1621,11 +1636,6 @@
     },
     {
       "file": "std/temporal.ts",
-      "line": 594,
-      "reason": "temporalPutFraction: printing: the row prints a value inside RFC 3339's range; this line handles years outside 0000-9999, SIMD lane padding or a bounds guard no in-range value reaches"
-    },
-    {
-      "file": "std/temporal.ts",
       "line": 607,
       "reason": "temporalPutNanoOfDay: printing: the row prints a value inside RFC 3339's range; this line handles years outside 0000-9999, SIMD lane padding or a bounds guard no in-range value reaches"
     },
@@ -1663,11 +1673,6 @@
       "file": "std/temporal.ts",
       "line": 633,
       "reason": "temporalDaysInMonth: date and overflow arithmetic on the readers' path: an in-range RFC 3339 value never reaches the overflow branch, and the epoch-day and month-length checks only decide refusals (Feb 30, Apr 31, years past the range), which answer null (S7 #2680)"
-    },
-    {
-      "file": "std/temporal.ts",
-      "line": 637,
-      "reason": "temporalMonthLength: date and overflow arithmetic on the readers' path: an in-range RFC 3339 value never reaches the overflow branch, and the epoch-day and month-length checks only decide refusals (Feb 30, Apr 31, years past the range), which answer null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
@@ -4492,252 +4497,247 @@
     {
       "file": "std/temporal.ts",
       "line": 2982,
-      "reason": "temporalIsTimeDesignator: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalIsTimeDesignator: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2985,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2986,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2987,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2990,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2991,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2992,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2993,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
-    },
-    {
-      "file": "std/temporal.ts",
-      "line": 2996,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 2997,
-      "reason": "temporalFastTwo: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTwo: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3006,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3007,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3008,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3009,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3010,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3011,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3013,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3014,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3017,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3018,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3020,
-      "reason": "temporalFastDate: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastDate: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3029,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3031,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3032,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3033,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3035,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3036,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3037,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3038,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3039,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3040,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3041,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3043,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3044,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3046,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3047,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3049,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3050,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3051,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3053,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3054,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3055,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3056,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3058,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3060,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3061,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3063,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3066,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3067,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
       "line": 3069,
-      "reason": "temporalFastTime: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant)"
+      "reason": "temporalFastTime: date-time fast path: the plain readers call it with the text's full length, and a §5.6 date-time always ends in a time-offset (§5.6, §4.4) it never accepts, so it answers -1 and the full reader answers; instantFromOrNull, outside these readers, is the only caller that strips the offset first (equivalent mutant)"
     },
     {
       "file": "std/temporal.ts",
@@ -5057,11 +5057,6 @@
     {
       "file": "std/temporal.ts",
       "line": 4207,
-      "reason": "plainTimeFromOrNull: a refusal answering null (S7 #2680), T-prefixed time or annotation forms beyond §5.6, or offset value: the Plain readers drop the offset, so no answer depends on it (§5.6 time-offset read and discarded)"
-    },
-    {
-      "file": "std/temporal.ts",
-      "line": 4210,
       "reason": "plainTimeFromOrNull: a refusal answering null (S7 #2680), T-prefixed time or annotation forms beyond §5.6, or offset value: the Plain readers drop the offset, so no answer depends on it (§5.6 time-offset read and discarded)"
     },
     {
@@ -5412,67 +5407,67 @@
     {
       "file": "std/temporal.ts",
       "line": 4796,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4798,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4799,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4800,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4801,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4806,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4807,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4808,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4809,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4810,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4811,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4816,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",
       "line": 4820,
-      "reason": "plainDateTimeFromOrNull: no-offset local date-time fast path: §5.6 defines no date-time without an offset (§4.4), and a toggled fast path falls back to the full reader with the same answer (equivalent mutant); or a refusal answering null (S7 #2680)"
+      "reason": "plainDateTimeFromOrNull: full-date fast path: on a §5.6 full-date or date-time the surviving mutant only makes the fast path give up (answer -1, so the full reader answers the same) or changes what it does with text §5.6 refuses (equivalent mutant); or a refusal answering null (S7 #2680)"
     },
     {
       "file": "std/temporal.ts",

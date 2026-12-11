@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ae75af2244cd75d93c738e5b606b96f753da57f2dd2b47c4761244615d5ebcb6
+// vector-contract-sha256: 11280dc22e2d2c0be3254d3c214fd62f822d1bc60c2932c98cdfc39632ba598c
 
 import { Suite } from "nish/testing";
 import { PlainDate, PlainDateTime, PlainTime, plainDateFromOrNull, plainDateTimeFromOrNull, plainTimeFromOrNull } from "nish/temporal";
@@ -662,6 +662,29 @@ const clause_DATE_9999 = (t: Suite): boolean => {
 };
 
 /**
+ * Section 5.8's second date alone, every pair of digits two different digits
+ *
+ * R-FULL-DATE — RFC 3339 §5.6, DEFINITION:
+ *   full-date = date-fullyear "-" date-month "-" date-mday
+ *
+ * R-FULLYEAR — RFC 3339 §5.6, DEFINITION:
+ *   date-fullyear = 4DIGIT
+ *
+ * R-MONTH — RFC 3339 §5.6, DEFINITION:
+ *   date-month = 2DIGIT ; 01-12
+ *
+ * R-MDAY — RFC 3339 §5.6, DEFINITION:
+ *   date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year
+ */
+const clause_DATE_1219 = (t: Suite): boolean => {
+  const proj_r: PlainDate | null = plainDateFromOrNull("1996-12-19");
+  if (proj_r === null) {
+    return t.fail("[DATE-1219] Section 5.8's second date alone, every pair of digits two different digits (R-FULL-DATE, R-FULLYEAR, R-MONTH, R-MDAY)", "plainDateFromOrNull returned null");
+  }
+  return t.eqStr("[DATE-1219] Section 5.8's second date alone, every pair of digits two different digits (R-FULL-DATE, R-FULLYEAR, R-MONTH, R-MDAY)", proj_r.toString(), "1996-12-19");
+};
+
+/**
  * the first full-date alone
  *
  * R-FULL-DATE — RFC 3339 §5.6, DEFINITION:
@@ -764,6 +787,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DATE_1980(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DATE_2020(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DATE_9999(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DATE_1219(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DATE_0000(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TIME_FRAC3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TIME_TRIM(t) ? "1" : "0"}`;
