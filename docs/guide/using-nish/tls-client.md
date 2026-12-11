@@ -143,10 +143,10 @@ source for every connection; the fixed bytes below are only for the example:
 import { TLS_LEVEL_INITIAL } from "nish/net/tls";
 import { TLS_CLIENT_STATE_WAIT_SERVER_HELLO, TlsClient, TlsClientConfig } from "nish/net/tls/client";
 
-// `count` bytes counting up from `start`, which must leave the last one a byte.
+// `count` bytes counting up from `start`: at most 64 of them, from at most 192.
 const bytes = (start: i32, count: i32): u8[] => {
   const out: u8[] = [];
-  if (start < 0 || count < 0 || start > 256 - count) {
+  if (start < 0 || start > 192 || count < 0 || count > 64) {
     return out;
   }
   for (let k: i32 = 0; k < count; k++) {

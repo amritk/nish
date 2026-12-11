@@ -6151,10 +6151,17 @@ if (dealtHere("tlsClient")) {
   const goDir = path.join(root, "tests", "interop", "go-tls-mlkem")
   const server = path.join(dir, "go-tls-mlkem")
   const goTool = "go"
+  // crypto/tls speaks X25519MLKEM768 from Go 1.24, which go.mod names.
+  const goVersion = has(goTool)
+    ? /^go(\d+)\.(\d+)/.exec(String(spawnSync(goTool, ["env", "GOVERSION"], { encoding: "utf8" }).stdout).trim())
+    : null
   if (!has(goTool)) {
     skip("net_tls_client_tcp: Go crypto/tls, X25519MLKEM768: no `go` on PATH")
+  } else if (goVersion === null || Number(goVersion[1]) * 1000 + Number(goVersion[2]) < 1024) {
+    skip("net_tls_client_tcp: Go crypto/tls, X25519MLKEM768: the `go` on PATH is older than 1.24")
   } else {
     const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
+    // strict: `go build` builds the Go test server, not a Nish program
     const built = spawnSync(goTool, ["build", "-o", server, "."], { cwd: goDir, env: goEnv, encoding: "utf8" })
     if (
       check("net_tls_client_tcp: the Go crypto/tls server builds", built.status === 0, String(built.stderr)) &&
