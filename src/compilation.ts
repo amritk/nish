@@ -196,6 +196,7 @@ import {
   isCollectionsModule,
   isStdModule,
   isStdModuleName,
+  STD_DIR,
   SECRET_STD_SPECIFIER,
   stdModuleName,
   stdModuleNames,
@@ -760,6 +761,15 @@ export class Compilation {
   }
 
   /**
+   * Whether the file at `path` lies under the library's `std/`, both sides
+   * taken through `identityOf`, so a compiler run by its absolute path (whose
+   * library root is absolute) and an entry spelled relative still agree.
+   */
+  isLibraryFile(path: string): boolean {
+    return this.identityOf(path).startsWith(`${this.identityOf(joinPath([this.libraryRoot(), STD_DIR]))}/`)
+  }
+
+  /**
    * Pass 1 of `std/failure.ts`, when this load brought it in: it declares the
    * `Error` every implementer's `implements Error` reads (`bindTypeImports`
    * binds that interface before pass 1, the one import that may be
@@ -1162,8 +1172,7 @@ export class Compilation {
       // A library file is the library's wherever the compile starts, so one
       // compiled as the entry (the performance gate's) keeps the import.
       const pageImport = imp.specifier === PAGE_GFX_SPECIFIER
-      const fromLibrary = unit.packageName === CLI || isStdModule(this.libraryRoot(), unit.name, unit.path)
-      if (pageImport && !fromLibrary) {
+      if (pageImport && unit.packageName !== CLI && !this.isLibraryFile(unit.path)) {
         checker.ctx.errorAtSpecifier(imp.decl, PAGE_MODULE_REFUSAL)
         checker.ctx.errored = false
         failedDecl = imp.decl
