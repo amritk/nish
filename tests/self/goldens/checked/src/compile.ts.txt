@@ -4577,13 +4577,14 @@ function readLinkIncludes(links: LinkSet, root: string, cacheRoot: string, profi
   calls: LinkSet.addInclude makeRulePaths makeScratchFile nativeLink nish_read_file nish_spawn nish_spawn_to nish_str_concat pushRecipeFlags
   pointer links: size=32 writesThrough=true captured=false passedTo=LinkSet.addInclude#0
   stackSites=0 stackLocals=0
+  local -16:9 native: CrossLink (const)
+  callee -16:18 nativeLink -> @nativeLink
   local -15:14 source: string (const)
   local -14:11 scratch: string (const)
   callee -14:21 makeScratchFile -> @makeScratchFile
   local -13:9 paths: string[] | null (let)
   local -11:13 argv: string[] (const)
   callee -10:7 pushRecipeFlags -> @pushRecipeFlags
-  callee -10:87 nativeLink -> @nativeLink
   local -9:13 status: i32 (const)
   local -8:13 read: Result<string, i32> (const)
   callee -6:17 makeRulePaths -> @makeRulePaths
@@ -4797,7 +4798,7 @@ function crossLinkFor(link: string, profile: string, target: string): CrossLink 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish_getenv
   escaping: target
-  calls: CrossLink.constructor nativeLink nish_alloc_struct nish_getenv nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from programOnPath resolveTarget
+  calls: CrossLink.constructor nativeLink nish_alloc_struct nish_getenv nish_is_dir nish_realpath nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from programOnPath resolveTarget
   stackSites=0 stackLocals=0
   local +0:9 host: Target | null (const)
   callee +0:16 resolveTarget -> @resolveTarget
@@ -4808,10 +4809,13 @@ function crossLinkFor(link: string, profile: string, target: string): CrossLink 
   callee +12:12 new CrossLink -> @CrossLink.constructor
   callee +19:12 new CrossLink -> @CrossLink.constructor
   local +25:9 sysroot: string | null (const)
-  callee +27:12 new CrossLink -> @CrossLink.constructor
-  callee +33:7 programOnPath -> @programOnPath
-  callee +34:12 new CrossLink -> @CrossLink.constructor
-  callee +40:10 new CrossLink -> @CrossLink.constructor
+  local +26:9 needs: string (const)
+  callee +28:12 new CrossLink -> @CrossLink.constructor
+  local +33:9 real: string | null (const)
+  callee +35:12 new CrossLink -> @CrossLink.constructor
+  callee +37:7 programOnPath -> @programOnPath
+  callee +38:12 new CrossLink -> @CrossLink.constructor
+  callee +44:10 new CrossLink -> @CrossLink.constructor
 function pushRecipeFlags(argv: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cross: CrossLink): void -> @pushRecipeFlags
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
