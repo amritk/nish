@@ -6077,21 +6077,28 @@ if (dealtHere("tlsClient")) {
     // client closes first: s_server is let run to its own exit, and its DONE
     // is its read of the client's close_notify, where a TCP close with none
     // is an unexpected EOF and an ERROR, which fails the check even beside a
-    // DONE. The X25519 case has the client offer X25519 alone.
+    // DONE. The X25519 case has the client offer X25519 alone. A row where
+    // the client offers its default groups ends on X25519MLKEM768 (4588)
+    // where this s_server has it and X25519 (29) where it does not: `hybrid`
+    // is whether s_server, told to take X25519MLKEM768 alone, listens at all
+    // (OpenSSL 3.0 refuses the flag and exits before it does), never what
+    // either side prints about it.
+    const hybrid = (await handshake("p256", ["-tls1_3", "-groups", "X25519MLKEM768"], "connect", ["localhost", "-", "-"])).status !== -1
+    const dflt = hybrid ? 4588 : 29
     const rev = (...flags) => ["-tls1_3", "-rev", ...flags]
     const talks = [
       ["TLS_AES_128_GCM_SHA256", rev("-ciphersuites", "TLS_AES_128_GCM_SHA256"), "-", "gnip", "CLOSE", [],
-        "open suite 4865 group 29 wrote 5 read gnip end 0"],
+        `open suite 4865 group ${dflt} wrote 5 read gnip end 0`],
       ["TLS_AES_256_GCM_SHA384", rev("-ciphersuites", "TLS_AES_256_GCM_SHA384"), "-", "gnip", "CLOSE", [],
-        "open suite 4866 group 29 wrote 5 read gnip end 0"],
+        `open suite 4866 group ${dflt} wrote 5 read gnip end 0`],
       ["TLS_CHACHA20_POLY1305_SHA256", rev("-ciphersuites", "TLS_CHACHA20_POLY1305_SHA256"), "-", "gnip", "CLOSE", [],
-        "open suite 4867 group 29 wrote 5 read gnip end 0"],
+        `open suite 4867 group ${dflt} wrote 5 read gnip end 0`],
       ["an X25519 share", rev("-groups", "X25519"), "x25519", "gnip", "CLOSE", [],
         "open suite 4865 group 29 wrote 5 read gnip end 0"],
       ["a P-256 share", rev("-groups", "P-256"), "p256", "gnip", "CLOSE", [],
         "open suite 4865 group 23 wrote 5 read gnip end 0"],
       ["the client's close_notify", ["-tls1_3"], "-", "pong", "-", [[/ping\n/, "pong\n"]],
-        "open suite 4865 group 29 wrote 5 read pong end -"],
+        `open suite 4865 group ${dflt} wrote 5 read pong end -`],
     ]
     for (const [what, server, groups, reply, last, steps, want] of talks) {
       const clientCloses = last === "-"
@@ -6102,6 +6109,21 @@ if (dealtHere("tlsClient")) {
         got.status === 0 && got.stdout === `${want}\n` && got.stepped === steps.length && done,
         `exit ${got.status}, ${got.stepped} of ${steps.length} steps\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}\nserver: ${got.server}`
       )
+    }
+    // OpenSSL's own default groups against the client's: where s_server has
+    // X25519MLKEM768, the client's first ClientHello shares it and the
+    // handshake ends on it with no HelloRetryRequest. A client whose default
+    // went back to X25519 and P-256 ends on 29 here, so this fails.
+    if (hybrid) {
+      const want = "open suite 4865 group 4588 retried false scheme 1027 alpn -"
+      const got = await handshake("p256", ["-tls1_3"], "connect", ["localhost", "-", "-"])
+      check(
+        "net_tls_client_tcp: openssl s_server, its default groups and the client's: X25519MLKEM768 in the first ClientHello",
+        got.status === 0 && got.stdout === `${want}\n`,
+        `exit ${got.status}\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}`
+      )
+    } else {
+      skip("net_tls_client_tcp: openssl s_server, its default groups and the client's: this OpenSSL has no X25519MLKEM768")
     }
   }
 }
