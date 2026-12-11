@@ -3251,7 +3251,11 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
     )
   }
   if (programOnPath("ld.lld").length === 0) {
-    return new CrossLink("", "", `--link --target ${target} links with lld, and ld.lld is not on PATH; install lld`)
+    return new CrossLink(
+      "",
+      "",
+      `--link --target ${target} links with lld, and ld.lld is not on PATH; install lld`
+    )
   }
   return new CrossLink(target, sysroot, "")
 }

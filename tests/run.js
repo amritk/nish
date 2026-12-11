@@ -2060,6 +2060,7 @@ const DEALT_SECTIONS = {
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
   sqliteLink: { name: "the SQLite link section", selected: selects("sqlite-link") },
+  crossLink: { name: "the cross_link section", selected: selects("cross_link") },
   fileServer: { name: "the file-server example's flat-memory check and the server examples' malformed-request check", selected: selects("file-server", "prefork-server") },
   unboundedPass: {
     name: "NL9018 on a request loop (--json, the flag, the http1 servers and their RSS)",
@@ -16309,6 +16310,173 @@ export const rowid = (cur: Cursor): Result<i64, i32> => {
           b.stderr + dynamic.stderr + dynamic.stdout.slice(0, 2000)
         )
       }
+    }
+  }
+}
+// WP78 S1: `nish --link --target` for the other Linux architecture. On a Linux
+// host with that triple's glibc (Debian's and Ubuntu's `libc6-dev-<arch>-cross`,
+// under `/usr/<triple>`, read through `NISH_SYSROOT=/`), lld and qemu-user, it
+// links its program both ways, runs the cross binary under qemu
+// and compares its stdout and exit status with the native build's. The
+// program prints, reads a file and keeps its lines in SQLite, so the runtime,
+// the C library and runtime/sqlite/ must all be built for the target. The
+// refusals (src/compile.ts `crossLinkFor`) are checked here too: NL3066 and
+// NL3064 also have tests/wordings cases, and NL3067 and NL3065 are provoked
+// only here (tests/wordings/unreachable.txt).
+if (dealtHere("crossLink")) {
+  const crossDir = path.join(buildDir, "cross-link")
+  fs.rmSync(crossDir, { recursive: true, force: true })
+  fs.mkdirSync(crossDir, { recursive: true })
+  // The program prints, reads the file its first argument names, and keeps that
+  // file's lines in an in-memory SQLite database.
+  const program = path.join(crossDir, "main.ts")
+  fs.writeFileSync(
+    program,
+    `import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+
+export const main = (): i32 => {
+  console.log("cross_link: hello");
+  const args = process.argv;
+  if (args.length < 2) return 3;
+  const read = readFileSync(args[1]);
+  if (read.isErr()) return 4;
+  const text = read.value;
+  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
+  db.exec("CREATE TABLE t(line TEXT)").expect("create");
+  const insert = db.prepare("INSERT INTO t VALUES (?1)").expect("prepare");
+  // The lines, each ended by a newline; an empty one is not kept.
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) === 10) {
+      if (i > start) {
+        insert.bindText(1, text.slice(start, i)).expect("bind");
+        insert.step().expect("insert");
+        insert.reset().expect("reset");
+      }
+      start = i + 1;
+    }
+  }
+  const rows = db.prepare("SELECT count(*), max(length(line)) FROM t").expect("prepare");
+  if (!rows.step().expect("step")) return 5;
+  console.log(\`read \${text.length} bytes: \${rows.columnI64(0)} lines, the longest \${rows.columnI64(1)}\`);
+  db.close().expect("close");
+  return 7;
+};
+`
+  )
+  const [other, gnu, qemu] =
+    process.arch === "arm64"
+      ? ["x86_64-unknown-linux-gnu", "x86_64-linux-gnu", "qemu-x86_64"]
+      : ["aarch64-unknown-linux-gnu", "aarch64-linux-gnu", "qemu-aarch64"]
+  const env = (extra = {}) => ({ ...process.env, XDG_CACHE_HOME: path.join(crossDir, "cache"), ...extra })
+  /** `nish <program> -o <dir>/ --link <out> --json ...flags`, writing under crossDir. */
+  const link = (out, flags = [], extra = {}) =>
+    spawnNish(
+      [program, "-o", path.join(crossDir, `${out}-ir`) + "/", "--link", path.join(crossDir, out), "--json", ...flags],
+      { cwd: root, encoding: "utf8", env: env(extra) }
+    )
+  /** Whether a refusal answered exit 2, one `code` diagnostic naming `needle`, and wrote nothing. */
+  const refused = (r, out, code, needle) =>
+    r.status === 2 &&
+    r.stdout.includes(`"code":"${code}"`) &&
+    r.stdout.includes(needle) &&
+    !fs.existsSync(path.join(crossDir, out)) &&
+    !fs.existsSync(path.join(crossDir, `${out}-ir`))
+  const detail = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
+
+  if (process.platform === "darwin") {
+    // A Linux triple from macOS: refused before anything is compiled.
+    const r = link("linux-from-mac", ["--target", "x86_64-unknown-linux-gnu"], { NISH_SYSROOT: "/" })
+    check(
+      "cross_link: --link --target a Linux triple on macOS is refused, NL3065, exit 2, and writes nothing",
+      refused(r, "linux-from-mac", "NL3065", "a Linux binary is not yet linked on this host"),
+      detail(r)
+    )
+  } else if (process.platform !== "linux") {
+    skip(`cross_link: ${process.platform} is not a host the cross link runs or refuses on`)
+  } else {
+    const mac = link("mac", ["--target", "aarch64-apple-darwin"], { NISH_SYSROOT: "/" })
+    check(
+      "cross_link: --link --target a macOS triple on Linux is refused, NL3064, exit 2, and writes nothing",
+      refused(mac, "mac", "NL3064", "a macOS binary is linked on macOS"),
+      detail(mac)
+    )
+    const noSysroot = link("no-sysroot", ["--target", other], { NISH_SYSROOT: "" })
+    check(
+      `cross_link: --link --target ${other} with NISH_SYSROOT empty is refused, NL3066, exit 2, and writes nothing`,
+      refused(noSysroot, "no-sysroot", "NL3066", "needs NISH_SYSROOT"),
+      detail(noSysroot)
+    )
+    // A PATH that holds no ld.lld: an empty directory, since `/bin` is `/usr/bin` here.
+    const emptyPath = path.join(crossDir, "empty-path")
+    fs.mkdirSync(emptyPath, { recursive: true })
+    const noLld = link("no-lld", ["--target", other], { NISH_SYSROOT: "/", PATH: emptyPath })
+    check(
+      `cross_link: --link --target ${other} with no ld.lld on PATH is refused, NL3067, exit 2, and writes nothing`,
+      refused(noLld, "no-lld", "NL3067", "ld.lld is not on PATH"),
+      detail(noLld)
+    )
+    // The host's own triple, spelled out, is a native link and needs no sysroot.
+    const hostTriple = process.arch === "arm64" ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu"
+    const missing = [
+      HAS_CLANG ? "" : "clang",
+      has("ld.lld") ? "" : "ld.lld",
+      has(qemu) ? "" : qemu,
+      fs.existsSync(path.join("/usr", gnu, "lib", "libc.so")) ? "" : `/usr/${gnu}/lib/libc.so (libc6-dev-*-cross)`,
+    ].filter((m) => m.length > 0)
+    if (missing.length > 0) {
+      skip(`cross_link: the ${other} link and its qemu run: ${missing.join(", ")} not installed`)
+    } else {
+      const input = path.join(crossDir, "input.txt")
+      fs.writeFileSync(input, "one\ntwo lines\nthree\n\nfour, the longest line\n")
+      const cacheRoot = path.join(crossDir, "cache", "nish", "runtime")
+      const entries = () => (fs.existsSync(cacheRoot) ? fs.readdirSync(cacheRoot).sort() : [])
+      const native = link("native", ["--target", hostTriple], { NISH_SYSROOT: "" })
+      const nativeEntries = entries()
+      const nativeRun = spawnSync(path.join(crossDir, "native"), [input], { encoding: "utf8" })
+      check(
+        `cross_link: --target ${hostTriple} on its own host links natively with no NISH_SYSROOT, and the program runs`,
+        native.status === 0 &&
+          nativeRun.status === 7 &&
+          nativeRun.stdout === "cross_link: hello\nread 44 bytes: 4 lines, the longest 22\n",
+        `${detail(native)}\nrun: status ${nativeRun.status}\n${nativeRun.stdout}${nativeRun.stderr}`
+      )
+      const cross = link("cross", ["--target", other], { NISH_SYSROOT: "/" })
+      const crossEntries = entries()
+      // The ELF header's e_machine, at byte 18: 183 is aarch64, 62 is x86-64.
+      const crossOut = path.join(crossDir, "cross")
+      const head = fs.existsSync(crossOut) ? fs.readFileSync(crossOut).subarray(0, 20) : Buffer.alloc(0)
+      const machine = head.length === 20 && head.toString("latin1", 0, 4) === "\x7fELF" ? head.readUInt16LE(18) : -1
+      check(
+        `cross_link: --link --target ${other} with NISH_SYSROOT=/ links an ELF for ${other.split("-")[0]}`,
+        cross.status === 0 && machine === (other.startsWith("aarch64") ? 183 : 62),
+        `${detail(cross)}\ne_machine ${machine}`
+      )
+      // The cross build's runtime and SQLite entries are its own: the key names
+      // the triple and the sysroot (src/run-cache.ts `crossLine`).
+      check(
+        "cross_link: the cross link caches its runtime and SQLite apart from the native link's",
+        nativeEntries.length === 2 &&
+          crossEntries.length === 4 &&
+          nativeEntries.every((e) => crossEntries.includes(e)),
+        `native ${nativeEntries.join(" ")}\ncross ${crossEntries.join(" ")}`
+      )
+      const crossRun = spawnSync(qemu, ["-L", path.join("/usr", gnu), path.join(crossDir, "cross"), input], {
+        encoding: "utf8",
+      })
+      check(
+        `cross_link: the ${other} binary under ${qemu} prints and exits as the native one does`,
+        crossRun.status === nativeRun.status &&
+          crossRun.stdout === nativeRun.stdout &&
+          crossRun.stdout.length > 0,
+        `cross: status ${crossRun.status}\n${crossRun.stdout}${crossRun.stderr}\nnative: status ${nativeRun.status}\n${nativeRun.stdout}`
+      )
+      const again = link("cross-again", ["--target", other], { NISH_SYSROOT: "/" })
+      check(
+        "cross_link: a second cross link reuses its cache entries and adds none",
+        again.status === 0 && entries().join(" ") === crossEntries.join(" "),
+        `${detail(again)}\n${entries().join(" ")}`
+      )
     }
   }
 }
