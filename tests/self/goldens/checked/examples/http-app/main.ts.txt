@@ -42483,20 +42483,21 @@ struct HttpServer (class) size=592 align=8 exported
   field altSvcPort: i32 index=72 offset=528 initialized
   field loop: i32 index=73 offset=532 initialized
   field h1Fd: i32 index=74 offset=536 initialized
-  field h1TlsFd: i32 index=75 offset=540 initialized
-  field starvedHead: i32 index=76 offset=544 initialized
-  field headAt: i32 index=77 offset=548 initialized
-  field h2Fd: i32 index=78 offset=552 initialized
-  field perConnection2: i32 index=79 offset=556 initialized
-  field h2cFd: i32 index=80 offset=560 initialized
-  field prefaceTimeout: i32 index=81 offset=564 initialized
-  field minEvents: i32 index=82 offset=568 initialized
-  field maxWaitUs: i32 index=83 offset=572 initialized
-  field perConnection3: i32 index=84 offset=576 initialized
-  field h3Fd: i32 index=85 offset=580 initialized
-  field draining: boolean index=86 offset=584 initialized
-  field jsonBegun: boolean index=87 offset=585 initialized
-  field h3Readable: boolean index=88 offset=586 initialized
+  field h1Sniffs: boolean index=75 offset=540 initialized
+  field h1TlsFd: i32 index=76 offset=544 initialized
+  field starvedHead: i32 index=77 offset=548 initialized
+  field headAt: i32 index=78 offset=552 initialized
+  field h2Fd: i32 index=79 offset=556 initialized
+  field perConnection2: i32 index=80 offset=560 initialized
+  field h2cFd: i32 index=81 offset=564 initialized
+  field prefaceTimeout: i32 index=82 offset=568 initialized
+  field minEvents: i32 index=83 offset=572 initialized
+  field maxWaitUs: i32 index=84 offset=576 initialized
+  field perConnection3: i32 index=85 offset=580 initialized
+  field h3Fd: i32 index=86 offset=584 initialized
+  field draining: boolean index=87 offset=588 initialized
+  field jsonBegun: boolean index=88 offset=589 initialized
+  field h3Readable: boolean index=89 offset=590 initialized
   constructor -> @nish.HttpServer.constructor
   method listenHttp1 -> @nish.HttpServer.listenHttp1
   method listenHttp1Tls -> @nish.HttpServer.listenHttp1Tls
@@ -43010,7 +43011,7 @@ function HttpServer.constructor(this: HttpServer, limits: HttpServerLimits, rout
   callee +61:30 httpFieldBytes -> @nish.httpFieldBytes
   callee +62:21 httpFieldBytes -> @nish.httpFieldBytes
 function HttpServer.listenHttp1(this: HttpServer, fd: i32, config: Http1Config, slots: i32, h2c: Http2Config | null): void -> @nish.HttpServer.listenHttp1 [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fd slots
   calls: nish.Http1Server.constructor nish.HttpServer.checkHttp1 nish.HttpServer.clearHttp2 nish.HttpServer.h1Grow nish_alloc_struct nish_panic nish_poll_add
@@ -43022,8 +43023,6 @@ function HttpServer.listenHttp1(this: HttpServer, fd: i32, config: Http1Config, 
   callee -2:7 HttpServer.clearHttp2 -> @nish.HttpServer.clearHttp2
   callee +0:15 new Http1Server -> @nish.Http1Server.constructor
   callee +2:19 HttpServer.h1Grow -> @nish.HttpServer.h1Grow
-  local +4:13 table: HttpServerH1Slot[] (const)
-  local +5:16 k: i32 (let)
 function HttpServer.listenHttp1Tls(this: HttpServer, fd: i32, tls: TlsServerConfig, config: Http1Config, slots: i32): void -> @nish.HttpServer.listenHttp1Tls [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -43398,7 +43397,7 @@ function HttpServer.h1Record(this: HttpServer, base: i32, slot: i32): HttpServer
   local +0:11 v: i64 (const)
   callee +1:12 HttpServer.h1Slot -> @nish.HttpServer.h1Slot
 function HttpServer.h1Opened(this: HttpServer, s: HttpServerH1Slot, fd: i32): void -> @nish.HttpServer.h1Opened [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_poll_add
   pointer this: size=592 writesThrough=false captured=false
