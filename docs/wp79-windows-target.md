@@ -19,15 +19,35 @@ each runtime file and each builtin becomes on Windows and which stage does it
 
 | Decision | Chosen | Why |
 | --- | --- | --- |
-| ABI and triple | `x86_64-w64-windows-gnu`, the mingw-w64 ABI | clang and lld support the triple as a cross target from Linux and macOS, and its sysroot is a download. The MSVC ABI (`x86_64-pc-windows-msvc`) is rejected: its headers, CRT and import libraries ship only with Visual Studio's SDK, whose licence does not let CI fetch them onto a Linux runner. |
-| Sysroot | a pinned [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) release's `x86_64-w64-mingw32` directory, UCRT flavour, found as `MINGW_SYSROOT=<dir>` the way `scripts/build.sh` finds `WASI_SYSROOT` | It carries the UCRT import libraries, winpthreads and compiler-rt's builtins (`__chkstk_ms` and friends) built for clang. Only its sysroot is used: the system's clang and `ld.lld` compile and link, as for every other triple. S2 pins the release by version and SHA-256 in the script that fetches it. UCRT over MSVCRT because UCRT is the C runtime every supported Windows ships, with C99 `printf` and UTF-8 locale support. |
+| ABI and triple | `x86_64-w64-windows-gnu`, the mingw-w64 ABI | clang and lld support the triple as a cross target from Linux and macOS, and Debian and Ubuntu package its sysroot. The MSVC ABI (`x86_64-pc-windows-msvc`) is rejected: its headers, CRT and import libraries ship only with Visual Studio's SDK, whose licence does not let CI fetch them onto a Linux runner. |
+| Sysroot | Ubuntu's `mingw-w64` packages, installed by apt as CI installs `wasi-libc`, found as `MINGW_SYSROOT=/usr/x86_64-w64-mingw32` the way `scripts/build.sh` finds `WASI_SYSROOT=/usr` | The owner's choice, as the plan records it. Ubuntu 24.04's `mingw-w64-x86-64-dev` (11.0.1-3build1) carries the import libraries (`libws2_32.a`, `libbcrypt.a`), winpthreads (`libwinpthread.a`) and the CRT; `gcc-mingw-w64-x86-64`'s `libgcc` supplies `__chkstk_ms` and the other builtins clang calls. Only the sysroot is used: the system's clang and `ld.lld` compile and link, as for every other triple. Its default CRT is `msvcrt.dll` (its `libmsvcrt.a` is byte-identical to `libmsvcrt-os.a`, which imports `msvcrt.dll`). That serves the runtime, which reaches the operating system through the wide Win32 API and uses no CRT locale, wide `printf` or UTF-8 `fopen`; S2 checks every libc call `src/c-symbols.ts` reserves against it. See the open decision below. |
 | Architectures | x86_64 only | `aarch64-w64-windows-gnu` waits until S4 has landed and a Windows-on-ARM runner exists to test it on. |
 | What runs on Windows | programs, not the compiler | `nish` stays a Linux and macOS executable (and runs under WSL for a Windows developer). `--target x86_64-w64-windows-gnu` cross-compiles and cross-links a `.exe`. Porting the compiler would need `scripts/build.sh` and the toolchain probes rewritten for a shell Windows does not have. |
 | Threads | winpthreads, from the sysroot | `runtime-parallel.c` and `runtime-cross.c` keep their `pthread_*` calls; winpthreads implements them over Windows threads, so the parallel runtime needs no second copy. |
-| Minimum Windows | Windows 10 version 2004 (build 19041), Windows Server 2022 | It is the oldest release that has every call S2 to S4 rely on: `AF_UNIX` stream sockets (1803), the UTF-8 console output code page, POSIX-semantics rename (1809), and a `WSAPoll` that reports a failed non-blocking `connect` (fixed in 2004). `windows-latest` on GitHub Actions is newer. |
+| Minimum Windows | Windows 10 version 2004 (build 19041), Windows Server 2022 | It is the oldest release that has every call S2 to S4 rely on: `AF_UNIX` stream sockets (1803), the UTF-8 console output code page, POSIX-semantics delete
+(`FileDispositionInfoEx`, 1709) and rename (`FileRenameInfoEx`, 1809), and a `WSAPoll` that reports a failed non-blocking `connect` (fixed in 2004). `windows-latest` on GitHub Actions is newer. |
 | `process.platform` | `"win32"` | Node's answer on Windows, so code written for Node branches the same way. `process.arch` stays `"x64"`. |
 | Sockets and the executor | `WSAPoll`, not IOCP (§4.8) | |
 | A file mode (`0o600`, `0o700`) | an owner-only DACL (§4.2) | |
+
+**Open for the owner: the CRT.** The packaged sysroot links `msvcrt.dll`,
+the C runtime older Windows ships for compatibility. Its `libucrt.a` is in the
+package too, but its start-up objects and `libmingwex.a` are built against
+`msvcrt.dll`, and mixing the two CRTs in one program is not supported. The
+alternative is a pinned [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)
+release's UCRT sysroot.
+
+- **apt `mingw-w64` (this note's default, the plan's choice).** Costs nothing
+  to install or pin, and the distribution patches it. It ties the CRT to
+  `msvcrt.dll`: no C99 `printf` without mingw's own (`__USE_MINGW_ANSI_STDIO`),
+  and no UTF-8 locale. Neither matters while the runtime keeps to the wide API.
+- **llvm-mingw UCRT.** UCRT is the CRT every supported Windows ships. It costs
+  a download in every `test` shard, a version and SHA-256 pin, and a new host
+  in the CI network allowlist. The project, not the distribution, then tracks
+  its security fixes.
+
+S2 builds on the apt sysroot. It switches only if a runtime call needs UCRT,
+and records that call as the reason.
 
 Out of scope, as the plan sets it: the compiler on Windows, aarch64,
 `--sandbox`, io_uring, shared memory, the HTTP/3 server, prefork, the
@@ -48,7 +68,7 @@ one of three states:
 
 | File | Lines | On Windows | Stage | What changes |
 | --- | ---: | --- | --- | --- |
-| `runtime.c` | 1,200 | ported | S2 | The compact-class arena's 15 GiB range is `VirtualAlloc(MEM_RESERVE)` at the same fixed address (`0x40000000`), committed with `MEM_COMMIT` as each chunk is cut from it: Windows has no `MAP_NORESERVE`, so a reservation that is never committed costs no commit charge. The address-in-use and refused-size panics keep their wording. The debug arena's `PROT_NONE` is `PAGE_NOACCESS`, and its `SIGSEGV`/`SIGBUS` handlers become one vectored exception handler (`AddVectoredExceptionHandler`) on `EXCEPTION_ACCESS_VIOLATION`, which prints the same report. `process.argv` comes from `GetCommandLineW` and `CommandLineToArgvW`, converted to UTF-8, never from mingw's ANSI `argv`. |
+| `runtime.c` | 1,200 | ported | S2 | The compact-class arena's 15 GiB range is `VirtualAlloc(MEM_RESERVE)` at the same fixed address (`0x40000000`), committed with `MEM_COMMIT` as each chunk is cut from it: Windows has no `MAP_NORESERVE`, so a reservation that is never committed costs no commit charge. When that address is taken (a DLL or ASLR placed something in the range), the runtime does not panic. It reserves 15 GiB wherever `VirtualAlloc(NULL, ...)` puts them, the based shape every non-Linux build (`NISH_RANGE_FIXED` undefined) already takes. Only a failure of that second reservation is the refused-size panic, with its wording kept. The debug arena's `PROT_NONE` is `PAGE_NOACCESS`, and its `SIGSEGV`/`SIGBUS` handlers become one vectored exception handler (`AddVectoredExceptionHandler`) on `EXCEPTION_ACCESS_VIOLATION`, which prints the same report. `process.argv` comes from `GetCommandLineW` and `CommandLineToArgvW`, converted to UTF-8, never from mingw's ANSI `argv`. |
 | `runtime-aes.c` | 575 | unchanged | S2 | AES-NI behind `cpuid`, which clang's `<cpuid.h>` has for the target. |
 | `runtime-bytes.c` | 875 | unchanged | S2 | |
 | `runtime-chacha20.c` | 366 | unchanged | S2 | |
@@ -58,17 +78,17 @@ one of three states:
 | `runtime-simd.c` | 488 | unchanged | S2 | |
 | `runtime-text.c` | 1,079 | unchanged | S2 | |
 | `runtime-host.c` | 250 | ported | S2, S3 | S2: `Date.now()` from `GetSystemTimePreciseAsFileTime`, entropy from `BCryptGenRandom` with `BCRYPT_USE_SYSTEM_PREFERRED_RNG`. S3: `statMtimeSync` from `GetFileAttributesExW`. Refused: the signal descriptor (`signalFd`, `readSignal`, `nish_on_signal`), `lstatOwnerModeSync` and `geteuid` (§3.2). |
-| `runtime-os.c` | 1,282 | ported | S2, S3 | S2: `nish_exit`, `nish_platform`, `nish_arch`, the clocks (`QueryPerformanceCounter` for the monotonic one), `availableParallelism` (`GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)`), `totalMemory` (`GlobalMemoryStatusEx`), and `nish_put_all` to the standard handles. S3: every file call on `CreateFileW`, `ReadFile`, `WriteFile`, `MoveFileExW`, `DeleteFileW`, `CreateDirectoryW`, `FindFirstFileW` and `GetFinalPathNameByHandleW`; `createFileExclusiveSync` with `CREATE_NEW`; the spawns on `CreateProcessW` with anonymous pipes; `getenv` through `GetEnvironmentVariableW`; the scheduling calls (§3.1). Refused: `spawnWithFds`. |
+| `runtime-os.c` | 1,282 | ported | S2, S3 | S2: `nish_exit`, `nish_platform`, `nish_arch`, the clocks (`QueryPerformanceCounter` for the monotonic one), `availableParallelism` (`GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)`), `totalMemory` (`GlobalMemoryStatusEx`), and `nish_put_all` to the standard handles. S3: every file call on `CreateFileW`, `ReadFile`, `WriteFile`, `SetFileInformationByHandle` (§4.4), `CreateDirectoryW`, `FindFirstFileW` and `GetFinalPathNameByHandleW`; `createFileExclusiveSync` with `CREATE_NEW`; the spawns on `CreateProcessW` (§4.6, §4.7); `getenv` through `GetEnvironmentVariableW`; the scheduling calls (§3.1). Refused: `spawnWithFds`. |
 | `runtime-term.c` | 504 | ported | S3 | `GetConsoleMode`/`SetConsoleMode` in place of termios: raw mode clears `ENABLE_LINE_INPUT`, `ENABLE_ECHO_INPUT` and `ENABLE_PROCESSED_INPUT` and sets `ENABLE_VIRTUAL_TERMINAL_INPUT`, so key sequences arrive as the same escape bytes `std/term-io.ts` parses. `terminalSize` from `GetConsoleScreenBufferInfo`; `waitStdin` from `WaitForSingleObject` on the input handle; the restore runs from `atexit` and a `SetConsoleCtrlHandler` routine in place of the signal handlers. |
-| `runtime-parallel.c` | 1,063 | ported | S3 | Its pthreads build against winpthreads; its `mallopt`/`malloc_trim` calls are behind `__GLIBC__`, which mingw does not define, so they drop out as they do on Darwin. |
-| `runtime-cross.c` | 402 | ported | S3 | Its `pthread_mutex_t` builds against winpthreads; nothing else changes. |
+| `runtime-parallel.c` | 1,063 | ported | S3b | Its pthreads build against winpthreads; its `mallopt`/`malloc_trim` calls are behind `__GLIBC__`, which mingw does not define, so they drop out as they do on Darwin. |
+| `runtime-cross.c` | 402 | ported | S3b | Its `pthread_mutex_t` builds against winpthreads; nothing else changes. |
 | `runtime-net.c` | 2,905 | ported | S4 | Winsock 2 (`WSAStartup` once, at the first socket). `poll*` builtins on `WSAPoll` (§4.8). Errors translated to Linux errno numbers, as the Darwin branch already does for its own. The batched UDP calls loop over `sendto`/`recvfrom`. Refused: descriptor passing and peer credentials (§3.2). |
 | `runtime-async.c` | 788 | ported | S4 | The executor's epoll/kqueue wait becomes a `WSAPoll` over its sockets (§4.8); its record is `docs/security/async.md`. |
 | `runtime-shm.c` | 632 | not linked | — | `shm_open` and futexes; `nish/sync/shm` and `nish/sync/ring` are refused. |
 | `runtime-sandbox.c` | 971 | not linked | — | Landlock and seccomp are Linux's; `--sandbox` with `--target x86_64-w64-windows-gnu` is a CLI error. |
 | `runtime-uring.c` | 2,434 | not linked | — | io_uring is Linux's. The ring flags of `tcpListenFlags` answer an error at run time (§3.2). |
 | `runtime-wasm.c` | 992 | not linked | — | wasm32 only, as on every native target. |
-| `sqlite/nish-sqlite.c` | 1,930 | ported | S3 | The vendored `sqlite3.c` has its own Windows layer (`SQLITE_OS_WIN`); S3 builds it with that and checks `nish-sqlite.c` for POSIX calls of its own. |
+| `sqlite/nish-sqlite.c` | 1,930 | ported | S3b | The vendored `sqlite3.c` has its own Windows layer (`SQLITE_OS_WIN`); S3b builds it with that and checks `nish-sqlite.c` for POSIX calls of its own. |
 
 A file whose `.text*` grows from a Windows branch does not move its Linux
 ceiling: `tests/runtime-budgets.js` measures the Linux object, and the
@@ -88,15 +108,15 @@ system and work from S2 unchanged; they are not listed again.
 | --- | --- | --- |
 | `write`, `writeError`, `writeBytes`, `console.*` | S2 | `WriteFile` to `GetStdHandle(STD_OUTPUT_HANDLE)` / `STD_ERROR_HANDLE`, the console's code page set to UTF-8 at start (§4.5) |
 | `process.argv`, `process.exit`, `process.platform`, `process.arch` | S2 | §2 `runtime.c`; exit codes §4.7 |
-| `monotonicNanos`, `wallClockNanos`, `Date.now`, `performance.now` | S2 | `QueryPerformanceCounter`, `GetSystemTimePreciseAsFileTime` |
+| `monotonicNanos`, `wallClockNanos`, `Date.now` | S2 | `QueryPerformanceCounter`, `GetSystemTimePreciseAsFileTime` |
 | `crypto.getRandomValues`, `Math.random`'s seed | S2 | `BCryptGenRandom` |
 | `availableParallelism`, `totalMemory` | S2 | `GetActiveProcessorCount`, `GlobalMemoryStatusEx` |
 | `readFileSync`, `readFileBytesSync`, `readBytesSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` and their `Result` forms | S3 | `CreateFileW` (`FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE`), `ReadFile` with an `OVERLAPPED` offset for `fileReadAt`, `GetFileSizeEx` |
 | `writeFileSync`, `appendFileSync`, `writeFileBytesSync`, `createFileSync` | S3 | `CreateFileW` with the reparse-point refusal of §4.3 |
 | `createFileExclusiveSync` | S3 | `CreateFileW` with `CREATE_NEW` |
-| `renameSync`, `unlinkSync` and their `Result` forms | S3 | `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`, `DeleteFileW` (§4.4) |
+| `renameSync`, `unlinkSync` and their `Result` forms | S3 | `SetFileInformationByHandle` with `FileRenameInfoEx` and `FileDispositionInfoEx`, POSIX semantics; `MoveFileExW`/`DeleteFileW` only where the filesystem refuses those (§4.4) |
 | `mkdirSync`, `isDirectorySync`, `readdirSync`, `realpathSync`, `statMtimeSync` and their `Result` forms | S3 | `CreateDirectoryW`, `GetFileAttributesW`, `FindFirstFileW`/`FindNextFileW` (sorted as today), `GetFinalPathNameByHandleW`, `GetFileAttributesExW` |
-| `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawnPipedWithin`, `spawn`, `waitPid`, `kill` | S3 | `CreateProcessW` with the command line of §4.6 and anonymous pipes; a process handle table keyed by pid for `waitPid` and `kill` (§4.7) |
+| `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawnPipedWithin`, `spawn`, `waitPid`, `kill` | S3 | `CreateProcessW` with an explicit application name, the command line of §4.6, `STARTUPINFOEX` with a handle list, and pipes waited on as §4.8 says; a table of the children it spawned for `waitPid`, and `OpenProcess` for `kill` (§4.7) |
 | `getenv` | S3 | `GetEnvironmentVariableW`, converted to UTF-8 |
 | `setNice`, `setIdlePriority`, `setCpuAffinity` | S3 | `SetPriorityClass` (a nice value maps to the nearest class: below 0 `ABOVE_NORMAL`, 0 `NORMAL`, 1 to 9 `BELOW_NORMAL`, 10 and above `IDLE`), `IDLE_PRIORITY_CLASS`, `SetThreadAffinityMask` (narrow-only, as on Linux, within the first processor group of 64) |
 | `isTerminal`, `terminalSize`, `setRawMode`, `setTerminalRestore`, `readStdin`, `waitStdin` | S3 | §2 `runtime-term.c` |
@@ -104,7 +124,9 @@ system and work from S2 unchanged; they are not listed again.
 | `tcpListen`, `tcpListenFlags`, `tcpAccept`, `tcpConnect`, `connectResult`, `netRead`, `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netAddress`, `netLocalPort`, `netMss`, `netSetOption`, `udpBind`, `udpSendTo`, `udpRecvFrom` | S4 | Winsock 2 |
 | `udpSendBatch`, `udpRecvBatch` | S4, different cost | a loop of `sendto`/`recvfrom`: the same results, without Linux's `sendmmsg` and GSO batching |
 | `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`, `pollWaitBatchUs` | S4 | a runtime-owned interest set waited on with `WSAPoll`; `pollWaitBatchUs` rounds its timeout up to whole milliseconds (§4.8) |
-| `unixListen`, `unixConnect`, `unixAccept` | S4 | `AF_UNIX` stream sockets (Windows 10 1803 and later) |
+| `unixListen`, `unixConnect`, `unixAccept` | S4 | `AF_UNIX` stream sockets (Windows 10 1803 and later). Windows has no abstract namespace, so an `@name` path answers `EOPNOTSUPP` (95) |
+| `unixSocketPair` | S4, different semantics | kind 1 (`NET_UNIX_STREAM`) is built from what Windows has: a listener on a fresh `AF_UNIX` path under `GetTempPathW`, named from `BCryptGenRandom`, a `connect`, an `accept`, then the listener closed and the path deleted. Both ends are the connected pair `socketpair` gives, and the pair is all `std/net/serve.ts`'s `serveOn` and `std/net/postgres-async.ts` use it for (a wake descriptor). Kind 2 (`NET_UNIX_SEQPACKET`) answers `EOPNOTSUPP` (95), as on Darwin. S4's check makes a pair and passes a byte each way. |
+| `netRingState`, and `NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`, `NET_RING_RESERVE` | S4, as on Darwin | `netRingState` answers `EOPNOTSUPP` (95), and the ring flags of `tcpListenFlags` do nothing, as `runtime-net.c`'s non-Linux branch does today. `std/net/handler.ts`'s `listen` passes `NET_LISTEN_RING` on every platform, so refusing the constant would refuse `serve`. |
 | `nish:async`'s tasks and timers | S4 | §4.8 |
 
 ### 3.2 Refused on Windows
@@ -118,21 +140,26 @@ failure in production.
 | `signalFd`, `readSignal` | POSIX signals; a console's Ctrl+C reaches a program through `SetConsoleCtrlHandler`, which is a different API WP79 does not add |
 | `lstatOwnerModeSync` (and its `Result` form), `geteuid` | Windows files have an owner SID and a DACL, not a uid and mode bits; a check written against them (`std/crypto/pki-roots.ts`'s owner test of a roots file, `std/release.ts`'s) would pass on meaningless numbers |
 | `spawnWithFds` | it maps chosen descriptors into the child; Windows passes only the three standard handles through `STARTUPINFO` |
-| `sendFd`, `recvFd`, `peerCredentials`, `unixSocketPair`, `unixListenMode` | Windows `AF_UNIX` has no `SCM_RIGHTS`, no `SO_PEERCRED`, no `socketpair` and no mode on the socket file |
-| `netRingState`, and `NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`, `NET_RING_RESERVE` named as constants | io_uring |
+| `sendFd`, `recvFd`, `peerCredentials`, `unixListenMode` | Windows `AF_UNIX` has no `SCM_RIGHTS`, no `SO_PEERCRED` and no mode on the socket file. No `std/` module a server or client is built from calls them: `std/net/prefork.ts`, refused below, is the only one |
 | `nish/sync/shm`, `nish/sync/ring` | `runtime-shm.c` is not linked |
 | `nish/net/prefork` | it re-executes `/proc/self/exe` per worker on `SO_REUSEPORT` and stops them with `SIGTERM` |
 | `nish/net/http3-server` | its batched UDP path is GSO's, and the plan leaves the HTTP/3 server out |
 | `--sandbox` | a CLI error, not a builtin: Landlock and seccomp are Linux's |
 
-Flags and options that only a run-time value can name are not refusable at
-compile time. Windows answers them as Darwin already does for what it lacks,
-with `EOPNOTSUPP` (95): `tcpListenFlags` with `SO_REUSEPORT` (flag 1) or
-CPU steering (flag 4), `netSetOption` with `NET_TCP_QUICKACK`, and `kill`
-with `SIGINT` (2), which has no per-process equivalent. The io_uring flags
-(8, 16, 32) do nothing, as on Darwin. A value no platform takes stays
-`EINVAL` (22), as on Linux. Each gets a `windows` section check in the
-stage that ports its builtin.
+Flags and options that only a run-time value can name cannot be refused at
+compile time. Windows answers each one so:
+
+| Value | Windows | Darwin today |
+| --- | --- | --- |
+| `tcpListenFlags` flag 1 (`SO_REUSEPORT`) | `EOPNOTSUPP` (95): Winsock's `SO_REUSEADDR` lets a second socket steal the port, which is not what flag 1 asks for | accepted |
+| `tcpListenFlags` flag 4 (CPU steering) | `EOPNOTSUPP` (95) | `EOPNOTSUPP` (95) |
+| `tcpListenFlags` flags 8, 16, 32 (the io_uring ring) | do nothing | do nothing |
+| `netSetOption` with `NET_TCP_QUICKACK` | `EOPNOTSUPP` (95) | `EOPNOTSUPP` (95) |
+| `unixSocketPair` kind 2 (`SEQPACKET`) | `EOPNOTSUPP` (95) | `EOPNOTSUPP` (95) |
+| `kill` with `SIGINT` (2) | `EOPNOTSUPP` (95): there is no per-process Ctrl+C | delivered |
+
+A value no platform takes stays `EINVAL` (22), as on Linux. Each row gets a
+`windows` section check in the stage that ports its builtin.
 
 ### 3.3 How a refusal is reported
 
@@ -175,15 +202,38 @@ exports and signatures, so a caller never branches on the platform.
   holding a NUL already does. A name a directory listing or `realpathSync`
   hands back is converted with `WideCharToMultiByte(CP_UTF8)`; an unpaired
   surrogate in a name becomes U+FFFD.
-- **Both separators are accepted.** `/` and `\` both separate components on
-  the way in. Paths handed back (`realpathSync`, `readdirSync`'s entries are
-  bare names) use `\`, as Windows writes them, and never the `\\?\` prefix.
-- **Absolute** is a drive letter and a separator (`C:\x`, `C:/x`), a UNC
-  path (`\\server\share\x`), or a `\\?\` path. `C:x` (drive-relative) and
-  `\x` (root of the current drive) are relative to the process's current
-  directory, as Windows resolves them.
-- **Long paths.** An absolute path of 260 UTF-16 units or more is passed with
-  the `\\?\` prefix (and `\\?\UNC\` for a UNC path), its separators made `\`
+- **Both separators are accepted; `/` is handed back.** `/` and `\` both
+  separate components on the way in. A path handed back (`realpathSync`;
+  `readdirSync`'s entries are bare names) uses `/` and never the `\\?\`
+  prefix: `realpathSync` answers `C:/x/y`, or `//server/share/x` for a UNC
+  path. `std/net/static.ts` depends on it: it confines a request by
+  `realpathSync(root) + "/"` and refuses any resolved path that does not
+  start with that prefix (`static.ts:649-651`, `:980-986`), which works
+  unchanged only while the separator handed back is the `/` it appends.
+- **Absolute** is a drive letter and a separator (`C:\x`, `C:/x`) or a UNC
+  path (`\\server\share\x`). `C:x` (drive-relative) and `\x` (root of the
+  current drive) are relative to the process's current directory, as Windows
+  resolves them.
+- **Names Windows treats specially are refused.** Each of these answers
+  `EINVAL` (22) before any Win32 call, from every builtin that takes a path,
+  so a name a server builds from a request cannot reach them:
+  - a device name as any component, in any case and with any extension
+    (`CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, so
+    `a/nul.txt` too), which Windows opens as the device wherever it appears;
+  - a `:` anywhere after a leading drive prefix, which names an alternate
+    data stream (`file::$DATA`, `file:stream`) that bypasses a check on the
+    file's name;
+  - a component that ends in `.` or a space, which Windows strips, so
+    `x.txt.` would open `x.txt` while a check on the name saw `x.txt.`;
+  - a caller's own `\\?\` or `\\.\` prefix, which turns off that
+    normalisation and reaches devices; only the runtime adds `\\?\` (below).
+- **Short names resolve to long ones.** An 8.3 name (`PROGRA~1`) is not
+  refused: `realpathSync` takes `GetFinalPathNameByHandleW`'s answer, which is
+  the long name, so a confinement check on `realpathSync`'s answer, as
+  `static.ts`'s is, sees the long form. A check on the unresolved string does
+  not, and the guide page says so.
+- **Long paths.** An absolute path of 260 UTF-16 units or more, once it has
+  passed the refusals above, is passed with the `\\?\` prefix (and `\\?\UNC\` for a UNC path), its separators made `\`
   first, so no `MAX_PATH` limit applies.
 - **`std/`'s own paths.** Code that names a Linux file (`/etc/resolv.conf`
   in `std/net/dns-config.ts`, `/usr/share/zoneinfo` in
@@ -204,6 +254,14 @@ it, so it is never readable by anyone else even for an instant. Any other
 mode creates the file with the directory's inherited DACL, and the bits are
 otherwise ignored; `mode & 0o200` clear sets `FILE_ATTRIBUTE_READONLY`.
 
+`SECURITY_ATTRIBUTES` applies only to a file the call creates; `OPEN_ALWAYS`
+(§4.3) ignores it for one that exists. So for an existing file the writer
+opens the handle with `WRITE_DAC` and calls `SetSecurityInfo` on it with the
+same protected owner-only DACL before it truncates or writes a byte, as
+`runtime/nish.d.ts` promises for `writeFileSyncMode` ("a file that already
+existed at 0644 is narrowed"). As on Linux, a handle another process opened
+before the narrowing keeps the access it was granted.
+
 Ignoring the mode outright was rejected: `0o600` is how `std/` and programs
 ask for a file that holds a key or a token, and on Windows an inherited DACL
 usually lets the machine's administrators and often `Users` read it. The
@@ -216,8 +274,10 @@ symbolic link planted at the name is refused with `ELOOP` (40)
 (`docs/security/runtime.md`, RT-4). Windows has symbolic links and junctions,
 both reparse points. The port opens with `FILE_FLAG_OPEN_REPARSE_POINT`, reads
 `GetFileInformationByHandleEx(FileAttributeTagInfo)` on the handle it opened,
-and if `FILE_ATTRIBUTE_REPARSE_POINT` is set closes it untouched and answers
-`ELOOP` (40). The test is on the opened handle, so there is no window between
+and if its `ReparseTag` is `IO_REPARSE_TAG_SYMLINK` or
+`IO_REPARSE_TAG_MOUNT_POINT` (a junction) closes it untouched and answers
+`ELOOP` (40). Other reparse points are files, not links (a OneDrive
+placeholder, a WOF-compressed or deduplicated file), and open as usual. The test is on the opened handle, so there is no window between
 a check and the open. `CREATE_ALWAYS` would truncate before the test, so the
 writer opens with `OPEN_ALWAYS`, tests, then truncates with
 `SetEndOfFile`. As on Linux, a link among the directories on the way is
@@ -225,12 +285,24 @@ still followed.
 
 ### 4.4 Rename and delete
 
-`renameSync` is `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`, which replaces an
-existing target as `rename(2)` does. Every file the runtime opens shares
-`FILE_SHARE_DELETE`, so a file a Nish program holds open can still be renamed
-over or deleted, as on Linux. A file another program holds open without that
-share answers `EACCES` (13) from `renameSync` and `unlinkSync` where Linux
-would succeed; the guide page states it.
+`renameSync` opens the source with `DELETE` access and calls
+`SetFileInformationByHandle` with `FileRenameInfoEx` and the flags
+`FILE_RENAME_FLAG_POSIX_SEMANTICS | FILE_RENAME_FLAG_REPLACE_IF_EXISTS`;
+`unlinkSync` calls it with `FileDispositionInfoEx` and
+`FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS`. With
+those flags a target that is open elsewhere is still replaced, and a deleted
+name is gone at once though its open handles go on reading, as `rename(2)`
+and `unlink(2)` behave. Every file the runtime opens shares
+`FILE_SHARE_DELETE`, so a file a Nish program holds open can be renamed over
+or deleted too. A file another program holds open without that share answers
+`EACCES` (13) where Linux would succeed.
+
+A filesystem that refuses the POSIX flags (FAT and exFAT, and some network
+shares, which answer `ERROR_INVALID_PARAMETER` or `ERROR_NOT_SUPPORTED`)
+falls back to `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` and `DeleteFileW`.
+There an open target makes `renameSync` answer `EACCES` (13), and a deleted
+name stays visible, and cannot be created again, until its last handle
+closes. The guide page states both differences.
 
 Windows error codes are translated to the Linux errno numbers the `Result`
 forms already answer, as the Darwin branch does: `ERROR_FILE_NOT_FOUND` and
@@ -258,16 +330,35 @@ splits it. The spawns build it from `argv` by the MSVCRT rules
 written as it is; any other is wrapped in `"`, each `"` inside becomes `\"`,
 and a run of `\` is doubled when it precedes a `"` (including the closing
 one). An empty argument is `""`. The program is never run through `cmd.exe`,
-so `&`, `|`, `%` and `^` reach the child as literal bytes, and
-`spawnSync(["x.bat", ...])`, which Windows would hand to `cmd.exe`, is refused
-with `EINVAL` (22): a batch file's arguments cannot be quoted safely (the
-flaw known as BatBadBut). S3's check spawns a helper that prints its
-`argv` and compares it for arguments holding spaces, quotes, trailing
-backslashes and a backslash before a quote.
+so `&`, `|`, `%` and `^` reach the child as literal bytes.
 
-The program is looked up as `CreateProcessW` looks it up when `argv[0]` has
-no separator; S3 passes the application name explicitly when it has one, so
-the current directory is not searched first for a name with a path.
+**Finding the program.** The runtime resolves `argv[0]` itself and always
+passes the full path as `CreateProcessW`'s `lpApplicationName`, so Windows'
+own search, which tries the application's directory and the current
+directory before `PATH`, never runs. A name with a separator is used as
+given. A bare name is looked up in each `PATH` directory in order, trying the
+name as given and then with each `PATHEXT` extension in order; the current
+directory is searched only when `PATH` names it.
+
+**Batch files are refused.** Windows runs a `.bat` or `.cmd` file through
+`cmd.exe` whatever the command line says, and a batch file's arguments cannot
+be quoted safely (the flaw known as BatBadBut). So a resolved path whose
+extension is `.bat` or `.cmd`, in any case, is refused. The test is on the
+name after Windows' own stripping of trailing dots and spaces, so `x.bat.`
+and `x.bat ` are refused too, and it runs on the path the lookup resolved, so
+a bare `x` that `PATHEXT` turns into `x.cmd` is refused. Each spawn answers
+the refusal as it answers a child that cannot start (§4.7).
+
+**Only the three streams are inherited.** The child is started with
+`bInheritHandles` true and `EXTENDED_STARTUPINFO_PRESENT`, and a
+`STARTUPINFOEXW` whose `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` holds only its
+standard input, output and error. Any other inheritable handle the process
+has, a socket or a file another thread opened, does not reach the child, as
+`O_CLOEXEC` keeps it from a Linux child.
+
+S3's check spawns a helper that prints its `argv` and compares it for
+arguments holding spaces, quotes, trailing backslashes and a backslash before
+a quote; and a check per batch spelling above that expects the refusal.
 
 ### 4.7 Exit codes and statuses
 
@@ -277,8 +368,23 @@ the current directory is not searched first for a name with a path.
 - **A child's status** (`spawnSync`, `waitPid`) is its full exit code as an
   `i32`. An exception that kills a child exits with its NTSTATUS
   (`0xC0000005` for an access violation), which reads as a negative number.
-- **`kill(pid, 0)`** probes: 0 while the process handle is still running,
-  `ESRCH` (3) once it has exited or for a pid the table does not hold.
+  The spawns already answer `-1`, `-2` and `-3` for their own failures
+  (`runtime/nish.d.ts`: cannot start, a stream past 16 MiB, the deadline), so
+  an exit code that would read as one of them (`0xFFFFFFFD` to `0xFFFFFFFF`)
+  is answered as its low byte, 253 to 255, which is what Linux reports for a
+  child that called `exit(-3)` to `exit(-1)`. No other exit code is changed.
+- **A refused or missing program.** `spawnSync`, `spawnSyncTo`, `spawnPiped`
+  and `spawnPipedWithin` answer `-1` for a batch file (§4.6) and for a program
+  the lookup does not find, their sentinel for a child that cannot be
+  started. `spawn`, whose answer is a pid or a negative errno, answers `-22`
+  (`EINVAL`) for a batch file and `-2` (`ENOENT`) for a program not found.
+- **`kill(pid, sig)`** takes any pid, as on Linux, not only a child: it opens
+  the process with `OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE |
+  PROCESS_QUERY_LIMITED_INFORMATION)`. A pid with no process
+  (`ERROR_INVALID_PARAMETER`) answers `ESRCH` (3); a process the user may not
+  open (`ERROR_ACCESS_DENIED`) answers `EPERM` (1). Signal 0 probes: 0 while
+  `WaitForSingleObject(h, 0)` times out, `ESRCH` (3) once the process has
+  exited.
 - **`kill(pid, 15)` and `kill(pid, 9)`** call `TerminateProcess(h, 128 + sig)`,
   so the child's status reads 143 or 137, the 128-plus-signal number Linux's
   `spawnSync` answers for a child killed by that signal. A program that tests
@@ -286,6 +392,15 @@ the current directory is not searched first for a name with a path.
 - **`spawnPipedWithin`'s deadline** kills with `TerminateProcess(h, 137)`,
   the status Linux reports for its `SIGKILL`.
 - **A runtime panic** exits with the status it has on Linux.
+- **`waitPid`** waits only on children this process spawned, as on Linux.
+  The runtime keeps a table of each spawned child's pid and process handle.
+  `waitPid(pid, 0)` waits on that child's handle; `waitPid(-1, 0)` waits on
+  every handle in the table with `WaitForMultipleObjects`, in groups of 64
+  (`MAXIMUM_WAIT_OBJECTS`). Flag 1 (`WNOHANG`) makes the wait a zero timeout
+  and answers `[0, 0]` when no child has exited. A pid the table does not
+  hold, or `-1` with an empty table, answers `[-10, 0]` (`ECHILD`). Reaping a
+  child takes its entry out of the table and closes its handle; any other
+  flag bit answers `[-22, 0]`, as on Linux.
 
 ### 4.8 Sockets: `WSAPoll`, not IOCP
 
@@ -307,6 +422,15 @@ blocks it, because the `poll*` builtins hide the mechanism. The
 minimum Windows of §1 is set so that `WSAPoll` reports a failed `connect`
 (earlier releases left it waiting until the timeout).
 
+Pipes are not sockets, and `WSAPoll` cannot wait on them. A spawn's pipes are
+named pipes the runtime creates (`CreateNamedPipeW` with a name drawn from
+`BCryptGenRandom` and `FILE_FLAG_OVERLAPPED` on the parent's end), read and
+written with overlapped I/O, and waited on with `WaitForMultipleObjects`
+together with the child's process handle, which is how `spawnPiped` drains
+both streams and how `spawnPipedWithin` meets its deadline (S3).
+`waitStdin` waits with `WaitForSingleObject` on the input handle, a console
+or a pipe.
+
 TLS roots: `std/net`'s `pkiLoadSystemRoots` reads the `ROOT` store through
 `CertOpenSystemStoreW` and `CertEnumCertificatesInStore` when `SSL_CERT_FILE`
 and `SSL_CERT_DIR` are unset (S4).
@@ -319,8 +443,8 @@ S2 adds a `windows` section to `tests/run.js`. It builds each of its
 programs with `--target x86_64-w64-windows-gnu` and runs it under `wine64`,
 checking the exit status the program gives from its own assertions (never
 Wine's messages, which change between versions, per the rule on checks that
-spawn a process). The `test` shards install `wine64` and fetch the pinned
-llvm-mingw sysroot the way they fetch the WASI one; the section skips with a
+spawn a process). The `test` shards install `wine64` and the `mingw-w64` packages
+with apt, as they install `wasi-libc` (§1); the section skips with a
 reason, counted like any skip, where either is missing locally.
 
 The section also writes every `.exe` it built, with a manifest listing each
@@ -351,9 +475,16 @@ requires.
 | Stage | Delivers | Gate |
 | --- | --- | --- |
 | S1 | this note | `node docs/check-links.mjs`, `npm run lint` |
-| S2 | the triple in `src/target.ts`, the sysroot fetch, `scripts/build.sh`'s link, the §2 S2 rows, both refusal codes with their `tests/link` negatives, the `windows` section under Wine | hello world, the clocks and entropy pass under Wine; every §3.2 builtin and every not-yet-ported one refuses |
-| S3 | files, processes, the terminal, threads, SQLite, the `windows-latest` job | the §4.6 quoting check, the §4.3 reparse-point refusal and the §4.2 DACL pass natively |
-| S4 | sockets, `poll*`, `nish:async`, TLS roots | an HTTP/1.1 server and a TLS client round trip pass natively |
+| S2 | the triple in `src/target.ts`, the apt sysroot, `scripts/build.sh`'s link, the §2 S2 rows, both refusal codes with their `tests/link` negatives, the `windows` section under Wine | hello world, the clocks and entropy pass under Wine; every §3.2 builtin and every not-yet-ported one refuses |
+| S3 | files, processes, the terminal, the `windows-latest` job | the §4.6 quoting and batch checks, the §4.3 reparse-point refusal and the §4.2 DACL pass natively |
+| S3b | threads (`runtime-parallel.c`, `runtime-cross.c` on winpthreads) and SQLite (`SQLITE_OS_WIN`) | a data-parallel program and a SQLite round trip pass natively |
+| S4 | sockets, `poll*`, `unixSocketPair`, `nish:async`, TLS roots | an HTTP/1.1 server built with `std/net/serve.ts`'s `serve`, a `std/net/postgres-async.ts` pool's wake pair and a TLS client round trip pass natively |
+
+S3b is a change to the plan, for the owner to accept: plan stage S3 (#2096)
+lists files, spawn, the terminal, `getenv` and the `windows-latest` job, not
+threads or SQLite, and §2 shows both need a port of their own. Until S3b
+lands, the data-parallel forms and `std/sqlite.ts` answer the not-ported-yet code of
+§3.3.
 
 Each stage updates `docs/guide/` (a Windows page with a route in
 `scalar.config.json`), [INSTALL.md](INSTALL.md#windows) and the
