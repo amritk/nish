@@ -848,6 +848,55 @@ Every number a frame reads lives in `examples/gfx/demos/shrine-scene.ts`'s
 typed arrays, and the cards' positions are worked out in the shaders from
 the uniforms, so the step and scene hooks hold no arena bytes at their end.
 
+### Smoke from stable fluids
+
+`examples/gfx/demos/fluid.ts` solves stable fluids on the GPU with
+[compute shaders](#compute-on-the-gpu) and draws the result as white smoke
+on a dark ground. The grid is 256 by 144 cells. It lives in seven storages:
+two for the velocity, two for the pressure, one for the divergence and two
+for the density. Each frame runs these dispatches, in order:
+
+1. One splat for each stir, at most eight. A splat adds the stir's push to
+   the velocity and its smoke to the density.
+2. One advect, which traces the velocity back along itself and adds the
+   smoke's lift.
+3. One divergence of that velocity.
+4. Thirty Jacobi steps, which solve for the pressure. Each step reads one
+   pressure storage and writes the other.
+5. One project, which subtracts the pressure's gradient so the velocity
+   has no divergence.
+6. One advect of the smoke along the new velocity.
+
+A frame with one stir records 35 dispatches, and one with eight records 42.
+Then one full-screen draw reads the density. The draw smooths it and takes
+its gradient. That gradient tilts a normal for the light, so thick smoke
+facing away from the light shades darker. Every kernel only gathers: it
+reads other cells and writes only its own, so no order of the GPU's
+invocations changes the answer.
+
+To stir the smoke, drag with the left button, or touch with any number of
+fingers. Each finger stirs on its own. Leave it alone for a second and a
+half and a stir of its own wanders along the bottom.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing or out of range exits 2. |
+| `--drive` | Plays a scripted mouse drag and then a finger's drag. |
+| `--held` | Prints the stirs by kind, the dispatches, and the storages and computes the frame declared. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/fluid.ts --link fluid
+./fluid --windowed
+./fluid --offscreen --size 320x180 --cells 64x36 --time 0 --frames 60 --drive --grid
+```
+
+The gfx tests compare the kernels with `fluid-reference.ts`, the same
+solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
+the GPU and on the CPU, and the two must agree within 0.001.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

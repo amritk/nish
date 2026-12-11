@@ -723,6 +723,45 @@ write. Each row names the check that fails when its bound is removed.
 | A canvas's size is its device-pixel box: the CSS box times `devicePixelRatio`, and a canvas no stylesheet sizes keeps the app's size | `canvasDeviceSize` (`runtime/page-gfx.mjs`) | "gfx: nish/page/gfx's canvas sizing: a 160x90 CSS box at devicePixelRatio 2 sizes the canvas to its 320x180 device pixels" and "gfx: nish/page/gfx's canvas sizing: a canvas with no CSS box keeps the app's 960x540" |
 | A resize takes the browser's device-pixel content box first, the CSS box times `devicePixelRatio` rounded without one, and an empty box is 0x0, which the resize skips rather than making a target of side 0 | `observedDeviceSize` (`runtime/page-gfx.mjs`) | "gfx: nish/page/gfx's canvas sizing: a resize reports the browser's device-pixel content box before the CSS box", "gfx: nish/page/gfx's canvas sizing: without a device-pixel box a resize's CSS box is scaled by devicePixelRatio and rounded" and "gfx: nish/page/gfx's canvas sizing: an empty box reports 0x0, which the resize skips" |
 
+## The fluid demo (WP101 S5)
+
+`examples/gfx/demos/fluid.ts` is a program on the S15a API. It adds no new
+attack surface: no shim, page or `std/` code. Its WGSL is the demo's own
+(`fluid-kernel.ts`). The only input it reads is the harness's flags, its
+own `--cells`, and the window's pointer and touches. Its own bounds are
+below. Each row's guard was removed, and the check the row names failed.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| The grid is 8 to 512 cells a side; a `--cells` value out of that range, not a whole number, or missing exits 2 before the GPU opens | `fluidRunCells` (`examples/gfx/demos/fluid-run.ts`), `sideOf` and the flag loop (`examples/gfx/demos/fluid.ts`) | "gfx: fluid.ts refuses --cells X with status 2 before the GPU opens", once each for `7x9`, `16x513`, `64`, `-8x9`, `8.5x9` and "with no value" |
+| A storage holds at most 512 by 512 cells: 2,097,152 bytes for a velocity (8 bytes a cell) and 1,048,576 for a pressure, divergence or density (4 bytes a cell), 9,437,184 bytes for the seven together, far under `gfxStorage`'s 134,217,728-byte cap. The default 256 by 144 grid holds 1,327,104 | `fluidRunSetup` (`fluid-run.ts`), sized by the grid row above | "gfx: fluid.ts refuses --cells 16x513 with status 2 before the GPU opens" |
+| A frame declares 7 storages and 6 computes, within WP101's 8 of each, and a frame with one stir dispatches 35, which with the smoke's one draw is within the 64 a frame takes. The figures are read from the recording's own `GFX_PASS_STATE`, not from the demo's constants | `fluidRunSetup`, `fluidRunScene` (`fluid-run.ts`) | "gfx: every fluid.ts frame declares 7 storages and 6 computes in GFX_PASS_STATE and dispatches 35 at most, within WP101's 8 storages, 8 computes and 64 draws and dispatches"; a `fluid-run.ts` that declares its Jacobi compute a second time reads one more, "gfx: a fluid.ts that declares its Jacobi compute twice reports one compute more on its --held line" |
+
+Three guards are read from the code and are untested. `queue` drops a
+stir once eight are queued and counts it as dropped, and the scene's
+splat loop stops at `STIR_MAX` (8). So a frame dispatches at most 42: 8
+splats, then 34 for the solver. With the one draw, that is 43 of the 64
+slots. No run queues more than one stir in a frame: the drive script's
+mouse and finger take turns, so no check reaches 42 or a dropped stir.
+`fluidRunSetup` and `dispatch` also refuse a side past 512 themselves. The
+compiler's no-panic proof needs that, but no run reaches it, because the
+flag row refuses such a grid first.
+
+The kernels' arithmetic is checked against a Nish reference
+(`fluid-reference.ts`), not trusted. "gfx: the fluid kernels' splat,
+advect, divergence, 30 Jacobi steps, project and dye advect over 12 frames
+of 30x17 on the GPU match the Nish reference within 0.001" runs the whole
+frame. "gfx: the fluid's project step on the GPU leaves under half the
+velocity's divergence" checks what the projection is for. Each of three
+one-term mutants must miss the reference:
+
+- "gfx: a fluid kernel with its advect tracing forward instead of back
+  misses the Nish reference"
+- "gfx: a fluid kernel with its project leaving the pressure's gradient in
+  misses the Nish reference"
+- "gfx: a fluid kernel with its Jacobi steps reading the same pressure
+  storage every step misses the Nish reference"
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |
