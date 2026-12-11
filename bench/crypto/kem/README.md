@@ -35,6 +35,15 @@ from FIPS 203 prints another checksum.
 | `main.ts` | Nish | `mlkem768EncapsulationKey` (the keygen row) and `mlkem768DecapsulationKey`, `mlkem768EncapsCiphertext` (the encaps row; `mlkem768EncapsSharedSecret` and `mlkem768Decaps` check it after the clock stops), and `mlkem768Decaps`, from `nish/crypto/mlkem`. Each seed, `m` and shared secret is a `Secret<u8[]>` and is wiped. The encaps row times `mlkem768EncapsCiphertext` alone, which runs the whole encapsulation and drops the secret; a caller that wants both calls the two functions, which is two encapsulations. |
 | `go/` | Go's standard library | `crypto/mlkem`: `NewDecapsulationKey768` from the seed, `EncapsulationKey().Bytes()`, `Encapsulate` and `Decapsulate`. The keygen row builds the decapsulation key and reads the encapsulation key's bytes. No dependencies. |
 
+The rows are not the same kernel on both sides. Go's key objects keep the
+parsed vector t, H(ek) and the expanded matrix A from when they were built,
+so its `Encapsulate` and `Decapsulate` skip that work. Nish's API takes the
+key as bytes on every call: each `mlkem768EncapsCiphertext` decodes ek, runs
+the modulus check, hashes H(ek) and expands A, and each `mlkem768Decaps`
+expands A again. Go's `Encapsulate` also draws `m` from `crypto/rand` inside
+the timed loop, where Nish takes `m` from the caller. Read the encaps and
+decaps ratios as per-call costs of the two APIs, not of one kernel.
+
 ## The portable columns
 
 | Column | How | What it removes |

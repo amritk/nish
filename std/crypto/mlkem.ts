@@ -279,8 +279,8 @@ const mlkemSampleNtt = (rho: u8[], i: i32, j: i32, out: u32[]): void => {
 
 /**
  * SamplePolyCBD with eta = 2 of PRF(sigma, nonce) = SHAKE256(sigma || nonce, 128)
- * into `f[o .. o + 256)` (FIPS 203 Algorithms 8 and 4.3): coefficient i is the
- * bit count of nibble i's low pair less its high pair. The PRF input and
+ * into `f[o .. o + 256)` (FIPS 203 Algorithm 8, section 4.3): coefficient i is
+ * the bit count of nibble i's low pair less its high pair. The PRF input and
  * output are wiped.
  */
 const mlkemCbd = (sigma: u8[], nonce: i32, f: u32[], o: i32): void => {
@@ -390,9 +390,9 @@ const mlkemCopy = (dst: u8[], dOff: i32, src: u8[], so: i32, len: i32): void => 
 
 /**
  * K-PKE.Encrypt(ek, m, r) into `ct[0 .. 1088)` (FIPS 203 Algorithm 14).
- * `ek` is 1184 bytes that passed the modulus check, `m` the 32 bytes at the
- * start of its array and `r` the 32 bytes of `kr` at 32. Every noise and
- * message polynomial is wiped.
+ * `ek` is 1184 bytes (from Decaps' dk it skips the modulus check: `mlkemMul`
+ * reduces any 12-bit value), `m` the 32 bytes at the start of its array and
+ * `r` the 32 bytes of `kr` at 32. Every noise and message polynomial is wiped.
  */
 const mlkemEncrypt = (tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]): void => {
   const t: u32[] = new Array<u32>(768)
