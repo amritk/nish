@@ -577,6 +577,16 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   same shard took 8.4 to 14 minutes across those runs, so a refit's gain is
   read off later runs, not predicted.
 
+  By December the slowest shard of a pull request's run took 16 to 18
+  minutes and the fastest 9 to 10. The table was refitted from `main`'s
+  runs 48689436617, 48684618321 and 48667334694, whose `test` jobs took
+  9.3 to 16.3, 10.3 to 19.3 and 9.6 to 15.1 minutes. Four costs had grown
+  past the deal: `gfxDemos` 92 s to 359 s, `stdPanics` 8 s to 144 s,
+  `selfHosting` 293 s to 413 s and `cryptoBench` 149 s to 310 s, and 285 of
+  the 1,760 link programs had no cost. Summed under the new median costs,
+  the old deal's shards carry 546 to 917 s of the table and the new deal's
+  742 s each.
+
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
   rather than running their section again, so those sections stay in shard
