@@ -34,6 +34,16 @@
 // labels are read again from the API, so re-running a workflow after adding
 // `ci:full` runs everything. Lane names are output names, so they use `_`.
 //
+// One push is not a pull request and still skips: the push to `main` that
+// merging the Release PR makes (`isReleaseMerge`). Its tree is the one the
+// Release PR's dispatched run on `release/next` tested when that branch was up
+// to date with `main`, so when ci-verdict.mjs finds that green run
+// (`findTestedRun`, the question release.yml's `verdict` job asks of the tag)
+// every lane and the suite are off (`reused`). Anything else, an error
+// included, runs everything. That reads GITHUB_REF, GITHUB_SHA,
+// GITHUB_RUN_ATTEMPT and the payload's head commit too, and the token needs
+// `actions: read`.
+//
 // The `ci-gate` job's environment: NEEDS (`toJSON(needs)`) and EXPECT_SKIP (a
 // JSON array of the job ids whose own `if:` is false on this run).
 
@@ -396,6 +406,7 @@ const FULL = [
   "**/package-lock.json",
   "package*.json",
   "scripts/ci-scope.mjs",
+  "scripts/ci-verdict.mjs",
 ]
 
 /** Events that always run everything: only a pull_request may be scoped. */
@@ -777,12 +788,95 @@ const backtest = (file) => {
 }
 
 /**
+ * Whether this run is the push to `main` that merging the Release PR makes,
+ * and so may stand on that pull request's dispatched run. A re-run and
+ * NISH_CI_SCOPE=full run everything, so a person can always ask for it. The
+ * subject only spares every other push the API calls: the proof is the tree
+ * `findTestedRun` matches.
+ *
+ * @param {object} push what the run is
+ * @param {string} push.event the GitHub event name
+ * @param {string} push.ref GITHUB_REF
+ * @param {unknown} push.message the head commit's message, from the payload
+ * @param {string} [push.attempt] GITHUB_RUN_ATTEMPT
+ * @param {string} [push.mode] the NISH_CI_SCOPE variable
+ * @returns {boolean} whether to look for the Release PR's run
+ */
+export const isReleaseMerge = ({ event, ref, message, attempt = "1", mode = "" }) =>
+  event === "push" &&
+  ref === "refs/heads/main" &&
+  attempt === "1" &&
+  mode.trim().toLowerCase() !== "full" &&
+  typeof message === "string" &&
+  message.startsWith("chore(release)")
+
+/**
+ * The decision for a push whose tree a green run already tested: every lane,
+ * the other platforms' rows and the suite off, with the run named for `why`.
+ *
+ * @param {{id: number, html_url?: string}} run the run that tested the tree
+ * @returns {ReturnType<typeof decide> & {reused: {id: number, url: string}}} the decision
+ */
+export const reused = (run) => ({
+  full: null,
+  lanes: Object.fromEntries(LANES.map((l) => [l.name, false])),
+  rows: "native",
+  deferred: [],
+  suite: false,
+  reused: { id: run.id, url: typeof run.html_url === "string" ? run.html_url : "" },
+})
+
+/**
+ * For the release merge (`isReleaseMerge`), `reused` of the run `find` names;
+ * null, so everything runs, for any other push, when there is no such run,
+ * or on any error.
+ *
+ * @param {object} input
+ * @param {Record<string, string | undefined>} input.env the process environment
+ * @param {unknown} input.message the head commit's message, from the payload
+ * @param {(q: {repo: string, sha: string, token: string, api?: string}) => Promise<{run: {id: number, html_url?: string} | null, tree: string}>} input.find
+ *   ci-verdict.mjs's `findTestedRun`, or a fake
+ * @returns {Promise<ReturnType<typeof reused> | null>} the decision, or null
+ */
+export const reuseRelease = async ({ env, message, find }) => {
+  const push = {
+    event: env.GITHUB_EVENT_NAME ?? "",
+    ref: env.GITHUB_REF ?? "",
+    message,
+    attempt: env.GITHUB_RUN_ATTEMPT || "1",
+    mode: env.NISH_CI_SCOPE ?? "",
+  }
+  if (!isReleaseMerge(push)) {
+    return null
+  }
+  try {
+    const { run, tree } = await find({
+      repo: env.GITHUB_REPOSITORY ?? "",
+      sha: env.GITHUB_SHA ?? "",
+      token: env.GITHUB_TOKEN ?? "",
+      api: env.GITHUB_API_URL || undefined,
+    })
+    if (run !== null && Number.isSafeInteger(run?.id) && run.id > 0) {
+      return reused(run)
+    }
+    console.log(`ci-scope: no green dispatched run on release/next has tree ${tree}; everything runs`)
+  } catch (err) {
+    console.error(`ci-scope: ${err.message}; everything runs`)
+  }
+  return null
+}
+
+/** The `why` of a `reused` decision. */
+const reusedWords = ({ id, url }) =>
+  `run ${id}${url ? ` (${url})` : ""}, the Release PR's dispatched run on release/next, already tested this tree, so every lane, row and the suite skip`
+
+/**
  * Writes the decision for the `scope` job, or prints it.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) => {
+const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true, reused: run = null }) => {
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
   if (off.length > 0) {
@@ -805,6 +899,9 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
   let why = parts.length > 0 ? parts.join("; ") : "every lane reads a changed path"
   if (full !== null) {
     why = parts.length === 0 ? full : `${full}; ${parts.join("; ")}`
+  }
+  if (run !== null) {
+    why = reusedWords(run)
   }
   const lines = [
     ...Object.entries(lanes).map(([k, v]) => `${k}=${v}`),
@@ -869,6 +966,16 @@ const main = async () => {
     out(decide({ ...base, event: base.event || "pull_request", files }))
     return
   }
+  // ci-gate's sparse checkout has no ci-verdict.mjs, so it is imported only here.
+  const release = await reuseRelease({
+    env,
+    message: payloadCommit(env.GITHUB_EVENT_PATH),
+    find: async (q) => (await import("./ci-verdict.mjs")).findTestedRun(q),
+  })
+  if (release !== null) {
+    out(release)
+    return
+  }
   let fetched = { files: null, truncated: false }
   if (SCOPED_EVENTS.has(base.event)) {
     try {
@@ -901,12 +1008,26 @@ const payloadPr = (file) => {
 }
 
 /**
+ * The pushed head commit's message from the event payload, or undefined.
+ *
+ * @param {string | undefined} file GITHUB_EVENT_PATH
+ * @returns {unknown} the message
+ */
+const payloadCommit = (file) => {
+  try {
+    return JSON.parse(fs.readFileSync(file ?? "", "utf8"))?.head_commit?.message
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Writes `suite=` alone, for `--suite`, and one summary line when it is false.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emitSuite = ({ suite }) => {
+const emitSuite = ({ suite, reused: run = null }) => {
   const line = `suite=${suite}`
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`)
@@ -914,7 +1035,9 @@ const emitSuite = ({ suite }) => {
   if (!suite && process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Not run: the suite\n\nEvery changed path is one the suite never reads (${unreadWords()}), so every step after this one was skipped. Add the ci:full label and use Re-run all jobs to run it.\n`
+      run !== null
+        ? `### Not run: the suite\n\nThe ${reusedWords(run)}. Use Re-run all jobs to run it.\n`
+        : `### Not run: the suite\n\nEvery changed path is one the suite never reads (${unreadWords()}), so every step after this one was skipped. Add the ci:full label and use Re-run all jobs to run it.\n`
     )
   }
   console.log(line)

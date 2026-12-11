@@ -39,6 +39,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
+import http from "node:http"
 import https from "node:https"
 import dgram from "node:dgram"
 import net from "node:net"
@@ -49670,6 +49671,174 @@ if (selects("ci-scope", "ci.yml")) {
       whyOf(badLabels) === "why=the pull request has the `ci:full` label",
     JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
   )
+
+  // The push that merges the Release PR stands on that pull request's
+  // dispatched run: only that push, only a first attempt, and only without
+  // NISH_CI_SCOPE=full asks; a run found turns every lane, row and the suite
+  // off; none found, or any error, runs everything.
+  const releasePush = { event: "push", ref: "refs/heads/main", message: "chore(release): 0.64.0 (#2974)\n\nbody" }
+  const notRelease = {
+    "a pull request": { event: "pull_request" },
+    "a dispatch": { event: "workflow_dispatch" },
+    "a tag's push": { ref: "refs/tags/v0.64.0" },
+    "a push to release/next": { ref: "refs/heads/release/next" },
+    "an ordinary merge": { message: "fix(cli): chore(release) in the body" },
+    "a push with no payload": { message: undefined },
+    "a re-run": { attempt: "2" },
+    "NISH_CI_SCOPE=full": { mode: " Full " },
+  }
+  const wronglyRelease = Object.entries(notRelease)
+    .filter(([, change]) => ciScope.isReleaseMerge({ ...releasePush, ...change }))
+    .map(([what]) => what)
+  check(
+    "ci-scope: only a first-attempt push to main whose subject is chore(release) looks for the Release PR's run",
+    ciScope.isReleaseMerge(releasePush) && wronglyRelease.length === 0,
+    `looked though not the release merge: ${wronglyRelease.join(", ") || "none"}`
+  )
+  const releaseEnv = {
+    GITHUB_EVENT_NAME: "push",
+    GITHUB_REF: "refs/heads/main",
+    GITHUB_RUN_ATTEMPT: "1",
+    GITHUB_REPOSITORY: "amritk/nish",
+    GITHUB_SHA: "e".repeat(40),
+    GITHUB_TOKEN: "t",
+  }
+  const finds = []
+  const finding = (answer) => async (q) => {
+    finds.push(q)
+    if (answer instanceof Error) {
+      throw answer
+    }
+    return { run: answer, tree: "f".repeat(40) }
+  }
+  const reuse = (find, env = releaseEnv, message = releasePush.message) =>
+    ciScope.reuseRelease({ env, message, find })
+  const tested = await reuse(finding({ id: 99, html_url: "https://example.test/runs/99" }))
+  const untested = await reuse(finding(null))
+  const failedFind = await reuse(finding(new Error("GET x: 502")))
+  const badId = await reuse(finding({ id: "99" }))
+  const asksBefore = finds.length
+  const ordinary = await reuse(finding({ id: 99 }), releaseEnv, "fix(cli): a fix")
+  const rerun = await reuse(finding({ id: 99 }), { ...releaseEnv, GITHUB_RUN_ATTEMPT: "2" })
+  check(
+    "ci-scope: a release merge whose tree a green run tested turns every lane, row and the suite off; no run, a bad run or an error runs everything, and any other push never asks",
+    tested !== null &&
+      Object.keys(tested.lanes).join() === lanes.join() &&
+      Object.values(tested.lanes).every((v) => v === false) &&
+      tested.rows === "native" &&
+      tested.suite === false &&
+      tested.full === null &&
+      tested.reused.id === 99 &&
+      finds[0].sha === "e".repeat(40) &&
+      finds[0].repo === "amritk/nish" &&
+      untested === null &&
+      failedFind === null &&
+      badId === null &&
+      ordinary === null &&
+      rerun === null &&
+      finds.length === asksBefore,
+    JSON.stringify({ tested, untested, failedFind, badId, ordinary, rerun, finds: finds.length, asksBefore })
+  )
+
+  // The same end to end: the script imports ci-verdict.mjs (the `scope` job's
+  // sparse checkout must hold it) and asks a stand-in API, served here.
+  const apiAsked = []
+  const fakeApi = http.createServer((req, res) => {
+    apiAsked.push(req.url)
+    res.setHeader("content-type", "application/json")
+    if (/^\/repos\/amritk\/nish\/git\/commits\/[0-9a-f]{40}$/.test(req.url)) {
+      res.end(JSON.stringify({ tree: { sha: "f".repeat(40) } }))
+    } else if (req.url.startsWith("/repos/amritk/nish/actions/workflows/ci.yml/runs?")) {
+      res.end(
+        JSON.stringify({
+          workflow_runs: [
+            {
+              id: 4242,
+              html_url: "https://example.test/runs/4242",
+              path: ".github/workflows/ci.yml",
+              event: "workflow_dispatch",
+              head_branch: "release/next",
+              status: "completed",
+              conclusion: "success",
+              repository: { full_name: "amritk/nish" },
+              head_repository: { full_name: "amritk/nish" },
+              head_sha: "a".repeat(40),
+            },
+          ],
+        })
+      )
+    } else {
+      res.statusCode = 404
+      res.end("{}")
+    }
+  })
+  await new Promise((resolve) => fakeApi.listen(0, "127.0.0.1", resolve))
+  const pushDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-push-"))
+  const runPush = async (message, args = [], env = {}) => {
+    const payload = path.join(pushDir, "event.json")
+    const output = path.join(pushDir, "output.txt")
+    const summary = path.join(pushDir, "summary.md")
+    fs.writeFileSync(payload, JSON.stringify({ head_commit: { message } }))
+    fs.writeFileSync(output, "")
+    fs.writeFileSync(summary, "")
+    const childEnv = { ...process.env }
+    for (const k of Object.keys(childEnv)) {
+      if (/^(GITHUB_|PR_|NISH_CI_SCOPE$|NODE_USE_ENV_PROXY$)/.test(k) || /_proxy$/i.test(k)) {
+        delete childEnv[k]
+      }
+    }
+    Object.assign(childEnv, releaseEnv, {
+      GITHUB_API_URL: `http://127.0.0.1:${fakeApi.address().port}`,
+      GITHUB_EVENT_PATH: payload,
+      GITHUB_OUTPUT: output,
+      GITHUB_STEP_SUMMARY: summary,
+      ...env,
+    })
+    const child = spawn(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), ...args], {
+      env: childEnv,
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+    let stderr = ""
+    child.stderr.on("data", (d) => (stderr += d))
+    child.stdout.resume()
+    const status = await new Promise((resolve) => child.on("close", resolve))
+    return {
+      status,
+      stderr,
+      lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean),
+      summary: fs.readFileSync(summary, "utf8"),
+    }
+  }
+  const mergePush = await runPush(releasePush.message)
+  const mergeSuite = await runPush(releasePush.message, ["--suite"])
+  const askedByMerge = apiAsked.length
+  const plainPush = await runPush("fix(cli): a fix")
+  const noToken = await runPush(releasePush.message, [], { GITHUB_TOKEN: "" })
+  fakeApi.close()
+  fs.rmSync(pushDir, { recursive: true, force: true })
+  check(
+    "ci-scope: the release merge's scope and --suite steps find the Release PR's run through ci-verdict.mjs and skip; any other push, or no token, runs everything",
+    mergePush.status === 0 &&
+      laneLines(mergePush.lines).length === lanes.length &&
+      laneLines(mergePush.lines).every((l) => l.endsWith("=false")) &&
+      mergePush.lines.includes("rows=native") &&
+      mergePush.lines.includes("suite=false") &&
+      mergePush.lines.some((l) => l.startsWith("why=run 4242 (https://example.test/runs/4242),")) &&
+      mergeSuite.status === 0 &&
+      mergeSuite.lines.join() === "suite=false" &&
+      mergeSuite.summary.includes("run 4242") &&
+      askedByMerge === 6 &&
+      plainPush.status === 0 &&
+      laneLines(plainPush.lines).every((l) => l.endsWith("=true")) &&
+      plainPush.lines.includes("rows=all") &&
+      plainPush.lines.includes("suite=true") &&
+      apiAsked.length === askedByMerge &&
+      noToken.status === 0 &&
+      /the repository, the commit or the token is missing; everything runs/.test(noToken.stderr) &&
+      laneLines(noToken.lines).every((l) => l.endsWith("=true")) &&
+      noToken.lines.includes("suite=true"),
+    JSON.stringify({ mergePush, mergeSuite, plainPush, noToken, apiAsked })
+  )
   fs.rmSync(scopeDir, { recursive: true, force: true })
 
   // The replay passes with no miss and excuses exactly the flakes the data
@@ -50903,6 +51072,37 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     picked?.id === 4 && none === null && notTree === null,
     `picked ${picked?.id ?? "none"}, unmatched ${none?.id ?? "none"}, empty tree ${notTree?.id ?? "none"}`
   )
+  // findTestedRun, the lookup both release.yml's `verdict` and ci-scope.mjs's
+  // release merge make: it asks the API for the commit's tree and the green
+  // dispatched runs on release/next, and throws rather than answer on bad input.
+  const asked = []
+  const fakeApi = async (url) => {
+    asked.push(url)
+    const commit = /\/git\/commits\/([0-9a-f]{40})$/.exec(url)?.[1]
+    if (commit === sha("d")) {
+      return { tree: { sha: sha("2") } }
+    }
+    if (commit !== undefined) {
+      return { tree: { sha: trees[commit] ?? "" } }
+    }
+    return { workflow_runs: runs }
+  }
+  const found = await ciVerdict.findTestedRun({ repo, sha: sha("d"), token: "t", api: "https://api.test", get: fakeApi })
+  const listUrl = asked.find((u) => u.includes("/actions/workflows/ci.yml/runs?"))
+  let refusedInput = ""
+  try {
+    await ciVerdict.findTestedRun({ repo, sha: sha("d"), token: "", get: fakeApi })
+  } catch (err) {
+    refusedInput = err.message
+  }
+  check(
+    "ci-verdict: findTestedRun lists green dispatched runs on release/next, matches the commit's tree, and throws without a token",
+    found.run?.id === 4 &&
+      found.tree === sha("2") &&
+      listUrl === "https://api.test/repos/amritk/nish/actions/workflows/ci.yml/runs?branch=release%2Fnext&event=workflow_dispatch&status=success&per_page=20" &&
+      refusedInput !== "",
+    JSON.stringify({ found: found.run?.id ?? null, tree: found.tree, asked, refusedInput })
+  )
 
   const releaseText = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
   const job = (name) => ciJob(releaseText, name)
@@ -50927,7 +51127,7 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     "${{ !cancelled() && needs.targets.result == 'success' && needs.binaries.result == 'success' && " +
     "(needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.verdict.result == 'success' && needs.verdict.outputs.tested != '')) }}"
   check(
-    "release.yml: `verdict` reads actions only, `ci` runs unless it named a run, and `release` needs a passed `ci` or that run",
+    "release.yml: `verdict` reads actions only, `ci` grants what ci.yml asks (actions read for ci-scope's lookup) and runs unless `verdict` named a run, and `release` needs a passed `ci` or that run",
     JSON.stringify(permsOf(verdictJob)) === JSON.stringify(["actions: read", "contents: read"]) &&
       /^ {8}run: node scripts\/ci-verdict\.mjs$/m.test(verdictJob) &&
       /^ {6}tested: \$\{\{ steps\.verdict\.outputs\.tested \}\}$/m.test(verdictJob) &&
@@ -50938,9 +51138,11 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       ifOf(job("release")) === releaseIf &&
       ifOf(job("interop")) === "${{ !cancelled() && needs.release.result == 'success' }}" &&
       ifOf(job("npm")) === "${{ !cancelled() && needs.targets.result == 'success' && needs.release.result == 'success' }}" &&
-      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 1 &&
+      JSON.stringify(permsOf(job("ci"))) ===
+        JSON.stringify(["actions: read", "attestations: read", "contents: read", "statuses: write"]) &&
+      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 2 &&
       /^ {6}actions: read$/m.test(verdictJob),
-    `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
+    `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci permissions: ${permsOf(job("ci")).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
   )
 }

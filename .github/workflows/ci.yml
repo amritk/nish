@@ -103,6 +103,10 @@ permissions:
   contents: read
   # gh attestation verify, for the seed scripts/fetch-seed.sh checks.
   attestations: read
+  # ci-scope.mjs lists ci.yml's runs on release/next for the push to main
+  # that merging the Release PR makes (docs/wp10-ci.md, "The release reuses
+  # the Release PR's run"). release.yml's `ci` job grants it too.
+  actions: read
 
 # Node's on-disk V8 compile cache, for every job in this file.
 #
@@ -191,7 +195,10 @@ jobs:
   # `ci:full` label and the NISH_CI_SCOPE repository variable set to `full`.
   # A pull request whose file list it read also defers each
   # `pullRequests: false` lane it changes none of the own paths of, and
-  # writes `rows=native`.
+  # writes `rows=native`. One push turns everything off: the one that merges
+  # the Release PR, when ci-verdict.mjs finds the green dispatched run on
+  # release/next that tested its tree (`reuseRelease`); the shards' and
+  # `examples`' `--suite` step asks the same.
   # The test shards, `examples` and `lint` are never lanes and do not wait on
   # this job; the shards and `examples` decide `suite` in a first step of
   # their own (`ci-scope.mjs --suite`), and `suite` here is for the summary.
@@ -214,19 +221,22 @@ jobs:
       postgres: ${{ steps.scope.outputs.postgres }}
       gfx: ${{ steps.scope.outputs.gfx }}
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
-      # `native` on a pull request without ci:full: `bootstrap` and
-      # `nish-cmp-elision` take only the x86_64-linux seed row (the `seeds`
-      # job's `rows_native` and `cmp_native`); `all` otherwise.
+      # `native` on a pull request without ci:full and on the Release PR's
+      # reused merge: `bootstrap` and `nish-cmp-elision` take only the
+      # x86_64-linux seed row (the `seeds` job's `rows_native` and
+      # `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
       # `false` on a pull request every changed path of which the suite never
       # reads (SUITE_UNREAD: .claude/plans/ and the docs/*.md notes no code
-      # names): `test` and `examples` skip.
+      # names), and on the Release PR's reused merge: `test` and `examples` skip.
       suite: ${{ steps.scope.outputs.suite }}
       why: ${{ steps.scope.outputs.why }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: scripts/ci-scope.mjs
+          sparse-checkout: |
+            scripts/ci-scope.mjs
+            scripts/ci-verdict.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Decide the lanes
