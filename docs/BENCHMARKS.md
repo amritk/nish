@@ -3059,6 +3059,57 @@ For the head stage, reusing the response head within a Date tick in `std/net/htt
 
 The miss case is `bench/http1-request`'s `varied`, at 4,201 instructions a request.
 
+### `/plaintext` at the parent of #1532 against `main` (#2649)
+
+[#2649](https://github.com/amritk/nish/issues/2649) asked whether `urlIsHostPort`, the check [#1532](https://github.com/amritk/nish/pull/1532) added that the one `Host` is a host and an optional port, is what raised `/plaintext` from 3,873 to 4,125 Ir per request. It is. On one VM, the commit #1532 squashed to costs 412 Ir per request more than its parent, and 391 of those are `urlIsHostPort`'s self time. `urlHostEnd` now finds the port and checks the host in one pass, and it skips the numeric-label scan for a host whose last byte cannot end a number. That takes `urlIsHostPort` from 412.3 to 152.2 Ir per request, and `/plaintext` from 4,108 to 3,841, which is below the parent of #1532.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| Sources | parent of #1532: `867f8356`; #1532: `723a82f4`; `main`: `f94cd24a`. Each was built by `npm run build` from its own `src/` and seed, and profiled by its own `bench/techempower/profile.sh` and entry. Fix: this PR's squash commit, whose bench code is `f94cd24a`'s |
+| Command | `bash bench/techempower/profile.sh --only plaintext --top 40`: wrk, 256 connections, 16 pipelined; phases of 5 s (perf, strace) and 10 s (callgrind) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 logical cores, a shared cloud VM |
+| Tools | perf 6.8.12, valgrind-3.22.0, wrk debian/4.1.0-4build2 |
+
+| | parent of #1532 | #1532 | `main` | fix |
+| --- | ---: | ---: | ---: | ---: |
+| explicit Ir per request (callgrind) | 3,871 | 4,283 | 4,108 | 3,841 |
+| async Ir per request | 6,081 | 6,482 | 5,952 | 5,692 |
+| responses in the callgrind window | 568,048 | 510,928 | 597,200 | 625,168 |
+| system calls per request (strace -c) | 0.128 | 0.128 | 0.128 | 0.129 |
+| req/s under perf | 1,640,625 | 1,825,687 | 1,786,356 | 1,634,847 |
+| server CPU µs per request | 0.61 | 0.55 | 0.56 | 0.61 |
+
+Self Ir per request by frame, explicit entry. The parser frame was renamed between #1532 and `main`, from `http1Next` to `Http1Connection.nextRequest`. A dash is a frame that is not among the frames the run listed:
+
+| frame | parent of #1532 | #1532 | `main` | fix |
+| --- | ---: | ---: | ---: | ---: |
+| `http1Next` / `Http1Connection.nextRequest` | 2,324.1 | 2,344.0 | 2,172.9 | 2,168.7 |
+| `TfbServer.resume` | 446.5 | 446.6 | 469.6 | 468.7 |
+| `urlIsHostPort` | — | 390.8 | 412.3 | 152.2 |
+| the handler arrow | 364.8 | 365.0 | 296.2 | 295.6 |
+| `http1ServerKept` | 304.9 | 304.8 | 138.7 | 138.4 |
+| `http1ServerSame8` | — | — | 126.4 | 126.2 |
+| `http1TakeLine` | 120.8 | 120.8 | 110.7 | 110.5 |
+| `http1ServerSame4` | 127.5 | 127.5 | 105.3 | 105.1 |
+| `http1WriteResponseHead` | 4.7 | 5.2 | 103.5 | 103.3 |
+| `memcpy` | 53.0 | 53.1 | 62.0 | 61.9 |
+| `Http1Connection.bodyRoom` | 52.2 | 52.2 | — | — |
+| `nish_arena_release` | 36.2 | 36.2 | — | — |
+
+- **Parent of #1532 to #1532**, the one commit: +412 Ir per request. `urlIsHostPort` is new, at 390.8, and `http1Next` rises by 19.9. Every other listed frame moves by 0.5 or less.
+- **Parent of #1532 to `main`**: +237. `main`'s other changes cut 175 elsewhere: the handler arrow, `http1ServerKept` and `http1Next` fell, and `http1WriteResponseHead` and `http1ServerSame8` rose. Without `urlIsHostPort`'s 412.3, `main` would sit below the parent.
+- **`main` to the fix**: −267. `urlIsHostPort` falls by 260.1, and no other listed frame moves by more than 4.2.
+- **What was cut.** Each request's `Host` is `tfb-server`. Before the fix, `urlHostEnd` made three passes over it:
+  - `urlFind` for the port's `:`;
+  - a `urlIsUnreserved` call per byte;
+  - `urlLooksNumeric` over the last label.
+
+  Now one loop does the first two, and it tests a lowercase letter before calling `urlIsUnreserved`. A label that reads as a number ends in a digit, a hex letter or the `x` of a bare `0x`, so a host ending in any other byte skips the third pass. `tests/link/net_url_parse` refuses `0xab`, `0XAB`, `0xaf`, `a.0x` and `0xab.` as hosts and accepts `cafe` and `a.box`. Each of those cases fails when one part of the last-byte test is removed.
+- **req/s and CPU.** These rows move against the Ir rows. The VM is shared, so this section draws no conclusion from them.
+- **The issue's figure.** It was 4,125, from the follow-up at `9533b5d5` on another VM. This run measures `main` at 4,108.
+- **Instruction rows.** `node bench/run.mjs --instructions --check` was run against `f94cd24a`'s `std/net/url.ts` and against the fix, both on this VM under valgrind 3.22.0. Only `std-http1` moves between the two, and it falls, from 113,602,826 to 113,410,826 (−0.169%); no row rises between them. Both figures sit above the file's baseline of 113,292,236, which was recorded under valgrind 3.26.0, so this run compares the two library versions with each other, not with the file, and `bench/instructions.json` is left as it is.
+
 ### Commands
 
 ```sh
