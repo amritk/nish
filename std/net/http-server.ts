@@ -1053,7 +1053,7 @@ const httpServerFeedHead = (conn: Http1Connection, buf: u8[], off: i32, end: i32
 class HttpServerH1Slot {
   /** The request the slot is reading or answering, null for none. */
   current: HttpServerRequest | null = null
-  /** The slot's first bytes while `sniff`: 24 on a listener that takes h2c peers, none on any other. */
+  /** The slot's first bytes while `sniff`: 24 once a listener that takes h2c peers first accepts into it, none on any other. */
   head: u8[] = []
   /** When the slot was accepted, in `monotonicNanos`: while `sniff`, its `prefaceTimeout` starts here. */
   since: i64 = 0
@@ -1223,6 +1223,12 @@ export class HttpServer {
   /** The readiness loop's descriptor, from `pollCreate`. */
   private loop: i32 = 0
   private h1Fd: i32 = -1
+  /**
+   * Whether the cleartext HTTP/1.1 listener takes h2c peers by preface
+   * (`listenHttp1`'s `h2c`): each of its slots then sniffs its first 24 bytes,
+   * into a `head` made by the slot's first accept and kept.
+   */
+  private h1Sniffs: boolean = false
   /** The HTTP/1.1 over TLS listener, -1 until `listenHttp1Tls`. */
   private h1TlsFd: i32 = -1
   /** Where `feedStarved` takes the next slot of `starved`; the slots before it are spent. */
@@ -1387,12 +1393,7 @@ export class HttpServer {
     this.h1 = new Http1Server(config, fd, slots)
     this.h1Fd = fd
     this.h1Base = this.h1Grow(slots, false, config.outputSize)
-    if (h2c !== null) {
-      const table: HttpServerH1Slot[] = this.h1Slots
-      for (let k: i32 = this.h1Base; k >= 0 && k < toI32(table.length); k++) {
-        table[k].head = new Array<u8>(HTTP_SERVER_H2C_PREFACE_SIZE)
-      }
-    }
+    this.h1Sniffs = h2c !== null
     pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H1_LISTENER)
   }
 
@@ -2057,7 +2058,10 @@ export class HttpServer {
     s.open = true
     s.current = null
     s.armed = H1_WANT_READ
-    s.sniff = toI32(s.head.length) === HTTP_SERVER_H2C_PREFACE_SIZE
+    s.sniff = this.h1Sniffs && !s.tls
+    if (s.sniff && toI32(s.head.length) === 0) {
+      s.head = new Array<u8>(HTTP_SERVER_H2C_PREFACE_SIZE)
+    }
     s.got = 0
     s.since = this.turnAt
     pollAdd(this.loop, fd, H1_WANT_READ, s.slot)
