@@ -13540,7 +13540,7 @@ too.
 **`pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32`** waits until a
 watched descriptor is ready or `timeoutMs` passes, **forever for a negative
 one**, and writes a token and events pair per ready descriptor into `ready`,
-**`4` added for a hang-up or an error**. It answers the count, at most 64, or
+**`4` added for a hang-up or an error**. It answers the count, at most 256, or
 **`0` on a timeout**.
 
 - *Lowering:* not `willreturn`, because it can wait forever.
@@ -13557,7 +13557,7 @@ batches. It writes and answers as `pollWait` does.
 - An idle loop is not woken every `maxWaitMs`: the second wait starts only
   once the first event is in, and an idle call answers `0` at `timeoutMs`.
 - `ready`'s length caps the batch: a call never waits for more pairs than
-  `ready.length / 2`, or than 64, holds.
+  `ready.length / 2`, or than 256, holds.
 - The second wait takes the ring's completions only. A descriptor in the
   loop that becomes ready meanwhile, a UDP socket, a timer's pipe or
   `signalFd()`, is reported **at most `maxWaitMs` late**, by this call or the

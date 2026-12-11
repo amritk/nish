@@ -539,8 +539,8 @@ export const main = (): i32 => {
 - With no ring listener, or with a `minEvents` of 1 or a `maxWaitMs` of 0,
   it is `pollWait`. On macOS the code makes it `pollWait` too, but no test
   has run there: the project's macOS network CI job is off.
-- The runtime fills a batch from at most 64 events, so a `minEvents` above
-  64 waits as 64 does. A process with two or more open ring listeners does
+- The runtime fills a batch from at most 256 events, so a `minEvents` above
+  256 waits as 256 does. A process with two or more open ring listeners does
   not batch: each call answers as `pollWait` would.
 
 A millisecond is long next to a request a server answers in tens of
