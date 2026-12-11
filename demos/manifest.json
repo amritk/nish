@@ -79,7 +79,7 @@
     "examples/gfx/demos/web/swarm.ts": "9fa336b067077e63511942319436eed4b931d6b979534f8bdd1e065c5e2f6bfc",
     "examples/gfx/demos/web/terrain.ts": "d638dba937e0463bbd25d5c85605c3c50fd9a87a23d4751ff9ffe2042d46fc09",
     "examples/gfx/sprites-game.ts": "de9ce1d93364a60a7c362c10ca1fa2faea0c6a592b27b6244e705bd79d4b1483",
-    "runtime/nish.h": "23df50a213b39572341e9088c88c212b38e5fa617df7389564431c79b9148ea9",
+    "runtime/nish.h": "6fd5267583e524a74e749d4ac24c866253df254356ca827d0cd5a4c529a556fa",
     "runtime/page-gfx.mjs": "1a503def22698f816c23e5a2963274dd266bca7605a93d593bd9413d8284d9e2",
     "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
