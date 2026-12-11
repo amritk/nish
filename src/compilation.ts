@@ -203,7 +203,7 @@ import {
   wasmTwinOf,
 } from "./std-modules"
 import { twinMismatch } from "./module-twins"
-import { HOST_IMPORT_MODULE, PAGE_GFX_SPECIFIER, PAGE_GFX_TEXT, PAGE_MODULE_REFUSAL } from "./page-modules"
+import { HOST_IMPORT_MODULE, PAGE_GFX_IMPORT_MODULE, PAGE_GFX_SPECIFIER, PAGE_GFX_TEXT, PAGE_MODULE_REFUSAL } from "./page-modules"
 import {
   TZDATA_EMBEDDED_MODULE,
   TZDATA_EMBEDDED_SPECIFIER,
@@ -518,7 +518,7 @@ export class Compilation {
    * `hostModuleText` rather than as Nish.
    */
   hostIdentities: StringSet
-  /** The identity `nish/page/gfx` resolves to once a library module imports it, and empty before. */
+  /** The identity `nish/gfx/page` resolves to once a library module imports it, and empty before. */
   pageIdentity: string
   /**
    * The whole-program attribute fixpoint, once it has been computed.
@@ -1022,7 +1022,7 @@ export class Compilation {
     let refusals: HostRefusal[] = []
     if (read !== null) {
       source.host = true
-      source.importModule = page ? PAGE_GFX_SPECIFIER : HOST_IMPORT_MODULE
+      source.importModule = page ? PAGE_GFX_IMPORT_MODULE : HOST_IMPORT_MODULE
       refusals = read.refusals
       for (const refusal of hostSignatureProblems(file, parser)) {
         refusals.push(refusal)
@@ -1240,7 +1240,7 @@ export class Compilation {
   }
 
   /**
-   * `nish/page/gfx` (WP101 S1b): a library module with no file, which the
+   * `nish/gfx/page` (WP101 S1b): a library module with no file, which the
    * import loop's host-module refusal holds to a page build like any other.
    */
   pageModule(): ResolvedModule {

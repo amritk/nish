@@ -179,6 +179,16 @@ taller than the window's device pixels, or a buffer shorter than the size.
 window takes a frame its own size, and a larger one stretches a 960 by 540
 frame over it.
 
+`gfxPresentPixels` lends your buffer instead of copying it wherever the
+runner can take it: natively under `runApp`, and on a page that
+`nish/page/gfx` runs. There the frame may be as large as the window's device
+pixels, past 960 by 540 (a 2560 by 1440 window takes a 2560 by 1440 frame),
+and its pixels go to the GPU during the call, so you may paint the next frame
+into the same buffer as soon as it returns. A frame one pixel wider or taller
+than the window is refused, and so is one past 960 by 8192 pixels in all.
+Anywhere else, a `wasm32-wasi` build for one, it copies into
+`GFX_FRAMEBUFFER` as before and keeps its 960 by 540 limit.
+
 ## Your own shaders
 
 `nish/gfx/pass` lets a game draw its own WGSL: into the scene under the

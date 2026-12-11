@@ -265,7 +265,7 @@ import {
   T_VOID,
   TypeTable,
 } from "./types"
-import { PAGE_GFX_SPECIFIER } from "./page-modules"
+import { PAGE_GFX_IMPORT_MODULE } from "./page-modules"
 import { buildsPageModule, isWasmBuild } from "./visibility"
 
 /**
@@ -1213,7 +1213,7 @@ export class Emitter {
     const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), true)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
-    if (origin !== null && origin.host && origin.importModule === PAGE_GFX_SPECIFIER && !buildsPageModule(this.opts)) {
+    if (origin !== null && origin.host && origin.importModule === PAGE_GFX_IMPORT_MODULE && !buildsPageModule(this.opts)) {
       return this.pageDefaultFor(sig)
     }
     return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared

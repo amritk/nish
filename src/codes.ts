@@ -507,7 +507,7 @@ const diagnosticRules = (): string[] => [
   "NL2474",
   "` has a type parameter's type, so a default cannot be one value: the type is the caller's, and TypeScript refuses a constant for it too",
   "NL2596",
-  "`nish/page/gfx` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`",
+  "`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`",
   "NL3064",
   ": a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record",
   "NL2685",
