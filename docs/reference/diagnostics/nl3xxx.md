@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 62 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 63 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -778,4 +778,12 @@ export const main = (): i32 => run();
 
 ```log
 `tests/wordings/nl3_twin/node_modules/pkg_twin/wasm.ts` is the wasm32 twin of `tests/wordings/nl3_twin/node_modules/pkg_twin/native.ts` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: `scale` is `export const scale = (x: i32): i32 =>` in `tests/wordings/nl3_twin/node_modules/pkg_twin/native.ts` and `export const scale = (x: f64): i32 =>` in `tests/wordings/nl3_twin/node_modules/pkg_twin/wasm.ts`
+```
+
+## NL3064
+
+The message of an error contains:
+
+```log
+`nish/page/gfx` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`
 ```

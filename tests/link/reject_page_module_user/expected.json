@@ -1,0 +1,1 @@
+{"file":"tests/link/reject_page_module_user/main.ts","line":3,"column":36,"endLine":3,"endColumn":51,"severity":"error","code":"NL3064","doc":"docs/reference/diagnostics/nl3xxx.md#nl3064","message":"`nish/page/gfx` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`"}

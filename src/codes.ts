@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1047
+export const RULE_COUNT: i32 = 1048
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -507,6 +507,8 @@ const diagnosticRules = (): string[] => [
   "NL2474",
   "` has a type parameter's type, so a default cannot be one value: the type is the caller's, and TypeScript refuses a constant for it too",
   "NL2596",
+  "`nish/page/gfx` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`",
+  "NL3064",
   ": a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record",
   "NL2685",
   "` is not supported: a constraint must be a declared class or interface, because the members a type parameter has are its constraint's",

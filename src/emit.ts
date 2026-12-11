@@ -1212,7 +1212,7 @@ export class Emitter {
     const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), true)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
-    return origin !== null && origin.host ? this.hostDeclarationFor(sig) : declared
+    return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
   }
 
   /**
@@ -1245,12 +1245,12 @@ export class Emitter {
 
   /**
    * A host module's export (WP50 S2, `docs/wp50-wasm-host.md` §4): the same
-   * empty-attribute declaration, imported from the page's `host` namespace by
-   * its own name, so `wasm-ld` leaves it an import and needs no
+   * empty-attribute declaration, imported from the page's `host` namespace (or
+   * from a page module's own, `module`, WP101 S1b) by its own name, so `wasm-ld` leaves it an import and needs no
    * `--allow-undefined`. A value narrower than i32 is `zeroext`: wasm passes it
    * as an i32, and the page reads and writes the whole word.
    */
-  hostDeclarationFor(sig: FunctionSig): string {
+  hostDeclarationFor(sig: FunctionSig, module: string): string {
     const params: string[] = []
     let i = 0
     while (i < sig.paramNames.length) {
@@ -1266,7 +1266,7 @@ export class Emitter {
       i = i + 1
     }
     const group = this.module.attrGroupFor([
-      `"wasm-import-module"="host"`,
+      `"wasm-import-module"="${module}"`,
       `"wasm-import-name"="${sig.name}"`,
     ])
     const result = this.llvmAbi(sig.returnType, ABI_HOST)

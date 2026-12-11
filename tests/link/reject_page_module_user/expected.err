@@ -1,0 +1,1 @@
+main.ts:3:36: error: `nish/page/gfx` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`

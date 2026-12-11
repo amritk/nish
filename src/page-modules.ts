@@ -1,0 +1,27 @@
+/**
+ * The page's own modules (WP101 S1b): host modules the standard library
+ * imports and the runtime's page supplies, so no `--host` names them and no
+ * file holds them. `nish/page/gfx` is the gfx page's: `std/gfx/framebuffer.wasm32.ts`
+ * lends it the caller's pixels for the frame, and `runtime/page-gfx.mjs`
+ * writes the texture straight from memory at that window.
+ */
+
+/** The wasm import module a `--host` file's functions come from: the page's `imports.host`. */
+export const HOST_IMPORT_MODULE: string = "host"
+
+/** The specifier `std/` writes for the gfx page's module. */
+export const PAGE_GFX_SPECIFIER: string = "nish/page/gfx"
+
+/**
+ * The module's text, read as a `--host` file is (`hostModuleText`): each
+ * function a wasm import from module `nish/page/gfx` by its own name. The
+ * window is the caller's pixels, `0xRRGGBB` per element, `width` by `height`
+ * of them from `at`, which the module holds to the array's length before the
+ * call (`emitHostWindow`), so the page reads only the caller's elements.
+ */
+export const PAGE_GFX_TEXT: string =
+  "export function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): void {}\n"
+
+/** What a program outside `std/` is told when it imports the page's module (NL3064). */
+export const PAGE_MODULE_REFUSAL: string =
+  "`nish/page/gfx` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`"
