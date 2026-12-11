@@ -182,6 +182,21 @@
     },
     {
       "file": "std/net/url.ts",
+      "line": 660,
+      "reason": "weakening one half of the cut-short guard leaves the other half, or the zero padding after the decoded bytes, which is refused as no continuation octet, to refuse a sequence cut short"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 674,
+      "reason": "the test on end at line 660 already refuses a three-octet sequence cut short, so a weaker bound here never decides"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 685,
+      "reason": "the test on end at line 660 already refuses a four-octet sequence cut short, so a weaker bound here never decides"
+    },
+    {
+      "file": "std/net/url.ts",
       "line": 702,
       "reason": "two equivalent loop bounds over the string's bytes"
     },
