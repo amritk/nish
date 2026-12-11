@@ -241,7 +241,6 @@ std/net/websocket.ts RFC9110
 std/net/webtransport.ts RFC8441
 std/net/webtransport.ts RFC9220
 std/net/webtransport.ts RFC9297
-std/temporal.ts RFC3339
 std/temporal.ts RFC9557
 std/term-pixels.ts RFC4648
 std/yaml-json.ts RFC8259

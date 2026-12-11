@@ -1,0 +1,487 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc3339-temporal",
+  "source": {
+    "rfc": 3339,
+    "title": "Date and Time on the Internet: Timestamps, read as Plain values",
+    "sha256": "9ab2b8864a85dca73a88f49b0927bc7bc85f596926e4fd1890905777924e700a"
+  },
+  "sources": [
+    {
+      "id": "rfc3339-temporal",
+      "path": "../specs/rfc3339-temporal.xml",
+      "sha256": "abcb588881fc80db7c99315e2e186089314d06032151116e5748936278cc922e"
+    },
+    {
+      "id": "rfc3339",
+      "rfc": 3339,
+      "file": "rfcs/rfc3339.txt",
+      "sha256": "9ab2b8864a85dca73a88f49b0927bc7bc85f596926e4fd1890905777924e700a"
+    }
+  ],
+  "target": {
+    "module": "nish/temporal"
+  },
+  "requirements": [
+    {
+      "id": "R-FULLYEAR",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-fullyear = 4DIGIT"
+    },
+    {
+      "id": "R-MONTH",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-month = 2DIGIT ; 01-12"
+    },
+    {
+      "id": "R-MDAY",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year"
+    },
+    {
+      "id": "R-HOUR",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-hour = 2DIGIT ; 00-23"
+    },
+    {
+      "id": "R-MINUTE",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-minute = 2DIGIT ; 00-59"
+    },
+    {
+      "id": "R-SECOND",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-second = 2DIGIT ; 00-58, 00-59, 00-60 based on leap second ; rules"
+    },
+    {
+      "id": "R-SECFRAC",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-secfrac = \".\" 1*DIGIT"
+    },
+    {
+      "id": "R-PARTIAL-TIME",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "partial-time = time-hour \":\" time-minute \":\" time-second [time-secfrac]"
+    },
+    {
+      "id": "R-FULL-DATE",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "full-date = date-fullyear \"-\" date-month \"-\" date-mday"
+    },
+    {
+      "id": "R-DATE-TIME",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-time = full-date \"T\" full-time"
+    },
+    {
+      "id": "R-LOWER",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "the \"T\" and \"Z\" characters in this syntax may alternatively be lower case \"t\" or \"z\" respectively."
+    }
+  ],
+  "exclusions": [
+    {
+      "section": "3",
+      "quote": "Internet Protocols MUST generate four digit years in dates.",
+      "reason": "binds a generator of timestamps; the readers generate none. Their reading of a four-digit year is R-FULLYEAR"
+    },
+    {
+      "section": "3",
+      "quote": "The problems with two digit years amply demonstrate why all dates and times used in Internet protocols MUST be fully qualified.",
+      "reason": "binds a generator of timestamps; the readers generate none"
+    },
+    {
+      "section": "4.4",
+      "quote": "Systems that are configured with a local time, are unaware of the corresponding UTC offset, and depend on time synchronization with other Internet systems, MUST use a mechanism that ensures correct synchronization with UTC.",
+      "reason": "binds a system that keeps a clock; the readers keep none"
+    },
+    {
+      "section": "4.4",
+      "quote": "This host MUST correct unqualified local times that are transmitted to other hosts.",
+      "reason": "binds a gateway host that forwards times; the readers forward none"
+    }
+  ],
+  "functions": [
+    {
+      "name": "plainDateFromOrNull",
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "string",
+      "project": {
+        "class": "PlainDate",
+        "call": ".toString",
+        "count": 0
+      }
+    },
+    {
+      "name": "plainTimeFromOrNull",
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "string",
+      "project": {
+        "class": "PlainTime",
+        "call": ".toString",
+        "count": 0
+      }
+    },
+    {
+      "name": "plainDateTimeFromOrNull",
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "string",
+      "project": {
+        "class": "PlainDateTime",
+        "call": ".toString",
+        "count": 0
+      }
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "DATE-1996",
+      "title": "Section 5.8's second example, with a numeric offset",
+      "covers": [
+        "R-DATE-TIME",
+        "R-FULL-DATE",
+        "R-FULLYEAR",
+        "R-MONTH",
+        "R-MDAY"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-12-19T16:39:57-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-12-19T16:39:57-08:00"
+        }
+      ],
+      "expect": {
+        "str": "1996-12-19"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-LEAP",
+      "title": "Section 5.8's leap second at -08:00, read as second 59",
+      "covers": [
+        "R-DATE-TIME",
+        "R-FULL-DATE",
+        "R-FULLYEAR",
+        "R-MONTH",
+        "R-MDAY"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1990-12-31T15:59:60-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1990-12-31T15:59:60-08:00"
+        }
+      ],
+      "expect": {
+        "str": "1990-12-31"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-1937",
+      "title": "Section 5.8's last example, with a fraction and an offset of +00:20",
+      "covers": [
+        "R-DATE-TIME",
+        "R-FULL-DATE",
+        "R-FULLYEAR",
+        "R-MONTH",
+        "R-MDAY"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1937-01-01T12:00:27.87+00:20"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1937-01-01T12:00:27.87+00:20"
+        }
+      ],
+      "expect": {
+        "str": "1937-01-01"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-1996",
+      "title": "Section 5.8's second example, with a numeric offset",
+      "covers": [
+        "R-DATE-TIME",
+        "R-PARTIAL-TIME",
+        "R-HOUR",
+        "R-MINUTE",
+        "R-SECOND"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 1996-12-19T16:39:57-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "1996-12-19T16:39:57-08:00"
+        }
+      ],
+      "expect": {
+        "str": "16:39:57"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-LEAP",
+      "title": "Section 5.8's leap second at -08:00, read as second 59",
+      "covers": [
+        "R-DATE-TIME",
+        "R-PARTIAL-TIME",
+        "R-HOUR",
+        "R-MINUTE",
+        "R-SECOND"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 1990-12-31T15:59:60-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "1990-12-31T15:59:60-08:00"
+        }
+      ],
+      "expect": {
+        "str": "15:59:59"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-1937",
+      "title": "Section 5.8's last example, with a fraction and an offset of +00:20",
+      "covers": [
+        "R-DATE-TIME",
+        "R-PARTIAL-TIME",
+        "R-HOUR",
+        "R-MINUTE",
+        "R-SECOND",
+        "R-SECFRAC"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 1937-01-01T12:00:27.87+00:20"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "1937-01-01T12:00:27.87+00:20"
+        }
+      ],
+      "expect": {
+        "str": "12:00:27.87"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-1996",
+      "title": "Section 5.8's second example, with a numeric offset",
+      "covers": ["R-DATE-TIME", "R-FULL-DATE", "R-PARTIAL-TIME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py datetime 1996-12-19T16:39:57-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1996-12-19T16:39:57-08:00"
+        }
+      ],
+      "expect": {
+        "str": "1996-12-19T16:39:57"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-LEAP",
+      "title": "Section 5.8's leap second at -08:00, read as second 59",
+      "covers": ["R-DATE-TIME", "R-FULL-DATE", "R-PARTIAL-TIME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py datetime 1990-12-31T15:59:60-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1990-12-31T15:59:60-08:00"
+        }
+      ],
+      "expect": {
+        "str": "1990-12-31T15:59:59"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-1937",
+      "title": "Section 5.8's last example, with a fraction and an offset of +00:20",
+      "covers": ["R-DATE-TIME", "R-FULL-DATE", "R-PARTIAL-TIME", "R-SECFRAC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py datetime 1937-01-01T12:00:27.87+00:20"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1937-01-01T12:00:27.87+00:20"
+        }
+      ],
+      "expect": {
+        "str": "1937-01-01T12:00:27.87"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-ONLY",
+      "title": "Section 5.8's first date, a full-date alone",
+      "covers": ["R-FULL-DATE", "R-FULLYEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1985-04-12"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1985-04-12"
+        }
+      ],
+      "expect": {
+        "str": "1985-04-12"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DATE-FEB29",
+      "title": "February 29 of a leap year",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py date 1996-02-29"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateFromOrNull",
+      "args": [
+        {
+          "str": "1996-02-29"
+        }
+      ],
+      "expect": {
+        "str": "1996-02-29"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-ONLY",
+      "title": "Section 5.8's first time, a partial-time alone, at hour 23",
+      "covers": ["R-PARTIAL-TIME", "R-SECFRAC", "R-HOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 23:20:50.52"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "23:20:50.52"
+        }
+      ],
+      "expect": {
+        "str": "23:20:50.52"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-MAX",
+      "title": "the last hour, minute and second, with nine fraction digits",
+      "covers": [
+        "R-PARTIAL-TIME",
+        "R-HOUR",
+        "R-MINUTE",
+        "R-SECOND",
+        "R-SECFRAC"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py time 23:59:59.999999999"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainTimeFromOrNull",
+      "args": [
+        {
+          "str": "23:59:59.999999999"
+        }
+      ],
+      "expect": {
+        "str": "23:59:59.999999999"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-LOWER-T",
+      "title": "Section 5.8's second example with a lower-case t",
+      "covers": ["R-LOWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-temporal.ref.py datetime 1996-12-19t16:39:57-08:00"
+      },
+      "section": "5",
+      "sectionSource": "rfc3339-temporal",
+      "call": "plainDateTimeFromOrNull",
+      "args": [
+        {
+          "str": "1996-12-19t16:39:57-08:00"
+        }
+      ],
+      "expect": {
+        "str": "1996-12-19T16:39:57"
+      }
+    }
+  ]
+}
