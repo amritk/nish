@@ -4525,15 +4525,19 @@ export class HttpServer {
     const width: i32 = this.perConnection2
     const reqs: i32[] = this.h2Reqs
     const streams: i32[] = this.h2Streams
-    const at: i64 = toI64(toI32(reqs.length))
-    if (width < 1 || at + toI64(width) > 2147483647) {
+    const at: i32 = toI32(reqs.length)
+    if (width < 1) {
       return -1
     }
+    if (at > 2147483647 - width) {
+      return -1
+    }
+    const index: i32 = at / width
     for (let i: i32 = 0; i < width; i++) {
       streams.push(HTTP_SERVER_ZERO)
       reqs.push(toI32(-1))
     }
-    return toI32(at) / width
+    return index
   }
 
   /** Marks HTTP/2 slot `v` idle since `since`, or busy for 0; nothing outside the table. */
@@ -4551,10 +4555,19 @@ export class HttpServer {
    * with no table to be had; the caller then closes the connection.
    */
   private h2Opened(v: i32, fd: i32): boolean {
+    // The table is taken first: the call grows the stream arrays, so the
+    // slot arrays are read, and `v` checked against them, only after it.
+    const table: i32[] = this.h2Table
+    let taken: i32 = -1
+    if (v >= 0 && v < toI32(table.length) && table[v] < 0) {
+      taken = this.h2TakeTable()
+      if (taken < 0) {
+        return false
+      }
+    }
     const open: boolean[] = this.h2Open
     const count: i32[] = this.h2Count
     const idleSince: i64[] = this.h2IdleSince
-    const table: i32[] = this.h2Table
     // `h2Grow` sizes the four together, and no listener asks for two billion slots.
     const wide: i64 = toI64(HTTP_SERVER_H2_BASE) + toI64(v)
     if (
@@ -4565,14 +4578,13 @@ export class HttpServer {
       v >= toI32(table.length) ||
       wide > 2147483647
     ) {
+      if (taken >= 0) {
+        this.h2Free.push(taken)
+      }
       return false
     }
-    if (table[v] < 0) {
-      const t: i32 = this.h2TakeTable()
-      if (t < 0) {
-        return false
-      }
-      table[v] = t
+    if (taken >= 0) {
+      table[v] = taken
     }
     const token: i32 = toI32(wide)
     open[v] = true
@@ -5051,8 +5063,9 @@ export class HttpServer {
     // Every request the table named was let go above, so it goes back whole.
     const table: i32[] = this.h2Table
     if (slot < toI32(table.length) && table[slot] >= 0) {
-      this.h2Free.push(table[slot])
+      const t: i32 = table[slot]
       table[slot] = -1
+      this.h2Free.push(t)
     }
   }
 
