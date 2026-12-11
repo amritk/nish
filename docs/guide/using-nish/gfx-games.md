@@ -173,8 +173,10 @@ An input event the game does not read before the queue fills
 `GFX_FRAMEBUFFER` (`0xRRGGBB` each, a row at a time from the top), stretched
 over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
 height)` copies a frame of your own there first. Both answer `false`, and
-draw nothing, for a size larger than 960 by 540, a size wider or taller than
-the window's device pixels, or a buffer shorter than the size.
+draw nothing, for a side of 0 or wider or taller than the window's device
+pixels, a frame of more than 3840 by 2160 pixels in all, or a buffer shorter
+than the size. The framebuffer follows the window: a 1920 by 1080 window
+takes a 1920 by 1080 frame.
 
 ## Your own shaders
 
@@ -701,7 +703,8 @@ stretched over it. With no `--scale` the scale is automatic: it starts at
 from the median of each quarter second's frame work (the CPU time, not the
 wait for the display, so under `--vsync` it still sees a fast machine), so a
 few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
-automatic scale off. The framebuffer is at most 960 by 540, so on a larger
+automatic scale off. The demo keeps its frame to at most 960 by 540
+(`GFX_FRAMEBUFFER_MAX_WIDTH` and `GFX_FRAMEBUFFER_MAX_HEIGHT`), so on a larger
 window the frame renders at most that size, and the automatic scale stops at
 that share.
 
@@ -718,7 +721,7 @@ work. Four more flags time frames for a test instead of measuring them:
 `--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
 apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
 frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
-times the share it draws squared (the scale, or less where the framebuffer's
+times the share it draws squared (the scale, or less where the demo's
 960 by 540 cap is reached first), LATER from frame AT on. A bad value
 of any of these flags prints one line to stderr and exits 2. After a
 `--bench` run the demo prints `scale S, least L, moves M`: the scale it ended

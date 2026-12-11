@@ -5,11 +5,14 @@
 // natively with no GPU; tests/gfx/native-size-offscreen.ts reads an upscaled
 // frame back. runtime/page-gfx.mjs's settings, canvas sizing and loop are
 // checked over fakes in node. docs/security/gfx.md cites each check by name.
-import fs from "node:fs"
+import { spawnSync } from "node:child_process"
 import path from "node:path"
 import {
   canvasDeviceSize,
   createGfxLoop,
+  createGfxRenderer,
+  followResize,
+  framebufferSides,
   observedDeviceSize,
   readSettings,
   writeWindowSize,
@@ -17,6 +20,7 @@ import {
 import { demoKit } from "../demo-kit.js"
 import { updatingGrids } from "../grid.js"
 import { fakeGame, gfxPrefix } from "./game.js"
+import { fakeDevice } from "./web.js"
 
 // GFX_APP's slots, as std/gfx/clock.ts and std/gfx/scale.ts number them.
 const APP_WIDTH = 7
@@ -73,6 +77,23 @@ const OFFSCREEN_LINES = [
   ],
 ]
 
+// What tests/gfx/native-size-resize.ts prints, one line a rule.
+const RESIZE_LINES = [
+  [
+    "an offscreen run resized from 64x64 to 96x40 paints its next frames at 96x40",
+    "resize sizes 64x64 64x64 64x64 96x40 96x40 96x40",
+  ],
+  [
+    "a frame drawn after the resize reads back at 96x40, every pixel the colour the game wrote there",
+    "resize read 15360 named true",
+  ],
+  ["the resized frame's far corner reads back as written", "resize corner true"],
+  [
+    "a 1000x600 buffer, past the old 960x540 cap, is presented in a window its size and reads back pixel for pixel",
+    "large presented true far true past true named true",
+  ],
+]
+
 /** tests/gfx/native-size.ts natively: the divisor's range and the pin, with no GPU. */
 const nativeChecks = (helpers, kit) => {
   const { has, check, skip, shown } = helpers
@@ -89,30 +110,38 @@ const nativeChecks = (helpers, kit) => {
   }
 }
 
-/** tests/gfx/native-size-offscreen.ts natively: the pin and the nearest upscale, read back. */
-const offscreenChecks = (helpers, kit) => {
+/**
+ * Links and runs the offscreen program `file` and checks each of its `lines`,
+ * skipping when SDL3 and wgpu-native are not installed or no GPU answers:
+ * `what` names what goes undrawn then.
+ */
+const drawnChecks = (helpers, kit, file, lines, what) => {
   const { check, skip, shown, root } = helpers
   const prefix = gfxPrefix(root)
   if (prefix === null) {
-    skip(
-      "gfx: SDL3 and wgpu-native are not installed, so the render divisor's upscale is not drawn: run scripts/fetch-gfx.sh"
-    )
+    skip(`gfx: SDL3 and wgpu-native are not installed, so ${what} is not drawn: run scripts/fetch-gfx.sh`)
     return
   }
-  const { exe, result } = kit.link(path.join("tests", "gfx", "native-size-offscreen.ts"), {
-    NISH_GFX_PREFIX: prefix,
-  })
+  const { exe, result } = kit.link(path.join("tests", "gfx", file), { NISH_GFX_PREFIX: prefix })
   const run = exe === null ? result : kit.run(exe)
   if (exe !== null && run.status === 77) {
-    skip(`gfx: no GPU adapter answered (${run.stderr.trim()}), so the render divisor's upscale is not drawn`)
+    skip(`gfx: no GPU adapter answered (${run.stderr.trim()}), so ${what} is not drawn`)
     return
   }
-  check("gfx: tests/gfx/native-size-offscreen.ts links and runs to 0", run.status === 0, shown(run))
-  const lines = run.stdout.split("\n")
-  for (const [rule, line] of OFFSCREEN_LINES) {
-    check(`gfx: nish/gfx native size: ${rule}`, lines.includes(line), `want ${line}\n${run.stdout}`)
+  check(`gfx: tests/gfx/${file} links and runs to 0`, run.status === 0, shown(run))
+  const got = run.stdout.split("\n")
+  for (const [rule, line] of lines) {
+    check(`gfx: nish/gfx native size: ${rule}`, got.includes(line), `want ${line}\n${run.stdout}`)
   }
 }
+
+/** tests/gfx/native-size-offscreen.ts natively: the pin and the nearest upscale, read back. */
+const offscreenChecks = (helpers, kit) =>
+  drawnChecks(helpers, kit, "native-size-offscreen.ts", OFFSCREEN_LINES, "the render divisor's upscale")
+
+/** tests/gfx/native-size-resize.ts natively: a resize and a buffer past 960x540, read back. */
+const resizeChecks = (helpers, kit) =>
+  drawnChecks(helpers, kit, "native-size-resize.ts", RESIZE_LINES, "a resized frame")
 
 /** readSettings' divisor: slot 14 held to 1 to 4, anything else 1. */
 const settingsChecks = (check) => {
@@ -225,20 +254,95 @@ const windowChecks = (check) => {
     JSON.stringify([...words]) === before,
     JSON.stringify([...words])
   )
-  const source = fs.readFileSync(
-    path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs"),
-    "utf8"
-  )
-  // startGfx's code with its line comments taken out, so a comment cannot satisfy a pin.
-  const start = source.slice(source.indexOf("export const startGfx")).replace(/^\s*\/\/.*$/gm, "")
-  const observer = /new Observer\(\(entries\) => \{([\s\S]*?)\n {8}\}\)/.exec(start)?.[1] ?? ""
+  // startGfx itself, over stand-ins in a process of its own (tests/gfx/start-resize.mjs).
+  const run = spawnSync(process.execPath, [path.join(import.meta.dirname, "..", "start-resize.mjs")], {
+    encoding: "utf8",
+  })
+  let got = null
+  try {
+    got = JSON.parse(run.stdout)
+  } catch {
+    got = null
+  }
+  const shown = `exit ${run.status} ${run.stdout}${run.stderr}`
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   check(
-    `${p}: startGfx writes the game's GFX_FRAMEBUFFER_WINDOW at start and at each resize, in device pixels`,
-    /writeWindowSize\(game\.memory, game\.layout\?\.GFX_FRAMEBUFFER_WINDOW, w, h\)/.test(start) &&
-      /windowSize\(canvas\.width, canvas\.height\);/.test(start) &&
-      /windowSize\(w, h\);/.test(observer),
-    "no writeWindowSize of GFX_FRAMEBUFFER_WINDOW in startGfx, at start or in its ResizeObserver"
+    `${p}: startGfx writes the game's GFX_FRAMEBUFFER_WINDOW at the canvas's device pixels when it starts`,
+    got !== null &&
+      same(got.start.window, [128, 80]) &&
+      same(got.start.canvas, [128, 80]) &&
+      got.failed === null,
+    shown
   )
+  check(
+    `${p}: startGfx's resize remakes the canvas at a new device-pixel size, reconfigures its context and writes the window`,
+    got !== null &&
+      same(got.resized.window, [150, 90]) &&
+      same(got.resized.canvas, [150, 90]) &&
+      got.resized.configured === got.start.configured + 1,
+    shown
+  )
+  check(
+    `${p}: startGfx's resize writes the window again at the same size without reconfiguring, and skips an empty box`,
+    got !== null &&
+      same(got.same.window, [150, 90]) &&
+      got.same.configured === got.resized.configured &&
+      same(got.empty, got.same),
+    shown
+  )
+  check(
+    `${p}: startGfx's stop() puts back the canvas's CSS size it pinned`,
+    got !== null && same(got.start.style, ["64px", "40px"]) && same(got.stopped.style, ["", ""]),
+    shown
+  )
+}
+
+/** followResize over a fake canvas, context, passes and input. */
+const resizeFollowChecks = (check) => {
+  const p = "gfx: nish/page/gfx's followResize"
+  const rig = () => {
+    const calls = []
+    const page = {
+      canvas: { width: 100, height: 50 },
+      configure: () => calls.push("configure"),
+      passes: { resize: (w, h) => calls.push(`passes ${w}x${h}`) },
+      windowSize: (w, h) => calls.push(`window ${w}x${h}`),
+      input: { resize: (w, h) => calls.push(`input ${w}x${h}`) },
+      request: () => calls.push("request"),
+    }
+    return { calls, page }
+  }
+  const box = (w, h) => ({ devicePixelContentBoxSize: [{ inlineSize: w, blockSize: h }] })
+  {
+    const { calls, page } = rig()
+    const remade = followResize(box(200, 120), page)
+    check(
+      `${p}: a new size sets the canvas, reconfigures, resizes the passes, then writes the window, the input and asks for a frame`,
+      remade === true &&
+        page.canvas.width === 200 &&
+        page.canvas.height === 120 &&
+        calls.join(",") === "configure,passes 200x120,window 200x120,input 200x120,request",
+      JSON.stringify({ remade, calls })
+    )
+  }
+  {
+    const { calls, page } = rig()
+    const remade = followResize(box(100, 50), page)
+    check(
+      `${p}: the canvas's own size remakes nothing and still writes the window`,
+      remade === false && calls.join(",") === "window 100x50,input 100x50,request",
+      JSON.stringify({ remade, calls })
+    )
+  }
+  {
+    const { calls, page } = rig()
+    const remade = followResize({ contentRect: { width: 0, height: 0 } }, page)
+    check(
+      `${p}: an empty box does nothing`,
+      remade === false && calls.length === 0 && page.canvas.width === 100,
+      JSON.stringify({ remade, calls })
+    )
+  }
 }
 
 /** createGfxLoop's active sides under a divisor and under a pin at 1. */
@@ -360,6 +464,74 @@ const kitChecks = (helpers) => {
   )
 }
 
+/**
+ * The page's GFX_FRAMEBUFFER upload: the presented sides it takes, past the
+ * old 960 by 540, and the frame texture it grows to hold them.
+ */
+const frameTextureChecks = (check) => {
+  const p = "gfx: nish/page/gfx's GFX_FRAMEBUFFER upload"
+  const sides = [
+    [4000, 600],
+    [1000, 600],
+    [3840, 2160],
+    [3841, 2160],
+    [0, 5],
+  ].map(([w, h]) => framebufferSides(w, h))
+  check(
+    `${p}: framebufferSides takes any area up to 3840 by 2160 pixels and refuses a larger one or a side of 0`,
+    JSON.stringify(sides) === "[[4000,600],[1000,600],[3840,2160],[0,0],[0,0]]",
+    JSON.stringify(sides)
+  )
+  const device = fakeDevice()
+  const make = device.createTexture
+  // fakeDevice's textures carry no sides; the renderer reads the frame's height.
+  device.createTexture = (d) => ({ ...make(d), width: d.size[0], height: d.size[1] })
+  // The renderer writes its texture table as a Uint32Array; keep a copy of each.
+  const tables = []
+  const write = device.queue.writeBuffer
+  device.queue.writeBuffer = (buffer, offset, data, ...rest) => {
+    if (data instanceof Uint32Array && data.length === 1032) {
+      tables.push(Array.from(data))
+    }
+    return write(buffer, offset, data, ...rest)
+  }
+  const memory = new WebAssembly.Memory({ initial: 160 })
+  const layout = { GFX_FRAMEBUFFER: { at: 65536, length: 3840 * 2160 } }
+  const out = { width: 1000, height: 600, createView: () => ({}) }
+  const renderer = createGfxRenderer({
+    device,
+    context: { getCurrentTexture: () => out },
+    format: "bgra8unorm",
+    memory,
+    layout,
+    framesInFlight: 1,
+  })
+  const frame = new Int32Array(64)
+  frame[4] = 1000
+  frame[5] = 600
+  let failed = null
+  try {
+    renderer.render({ GFX_FRAME: frame, GFX_RUNS: new Int32Array(8), GFX_INSTANCES: new Int32Array(64) }, 0)
+  } catch (e) {
+    failed = String(e)
+  }
+  const made = device.log.filter((e) => e[0] === "createTexture").map((e) => e[1].size.join("x"))
+  const written = device.log
+    .filter((e) => e[0] === "writeTexture")
+    .map((e) => `${e[4].join("x")}@${e[3].offset}`)
+  // The table's FRAMEBUFFER_ENTRY (256) holds the presented sides at words 1 and 2.
+  const words = tables.at(-1)?.slice(4 * 256 + 1, 4 * 256 + 3) ?? []
+  check(
+    `${p}: a 1000 by 600 frame grows the frame texture to 147 rows of 4096, uploads all of them and draws at 1000 by 600`,
+    failed === null &&
+      made.at(-1) === "4096x147" &&
+      written.length === 1 &&
+      written[0] === "4096x147@65536" &&
+      words.join("x") === "1000x600",
+    JSON.stringify({ failed, made, written, words })
+  )
+}
+
 /** WP101 S1: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
@@ -367,9 +539,12 @@ export default (helpers) => {
   canvasChecks(helpers.check)
   loopChecks(helpers.check)
   windowChecks(helpers.check)
+  resizeFollowChecks(helpers.check)
+  frameTextureChecks(helpers.check)
   kitChecks(helpers)
   const kit = demoKit(helpers, "native-size.js")
   nativeChecks(helpers, kit)
   offscreenChecks(helpers, kit)
+  resizeChecks(helpers, kit)
   kit.done()
 }

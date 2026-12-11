@@ -775,8 +775,8 @@ const BOUNDS_LINES = [
   ],
   ["gfxUpdateTexture refuses id 0, id 256 and bytes of another size", "update 1000"],
   [
-    "gfxPresent and gfxPresentPixels refuse a size past 960x540, a side of 0 and a buffer shorter than the size",
-    "present 100010",
+    "the window is the framebuffer's bound: gfxPresentPixels presents a 1280x720 buffer, past the old 960x540 cap, in a 1920x1080 window; gfxPresent refuses a side past the window or of 0, a frame past 3840*2160 pixels, and a buffer shorter than the size",
+    "present 1001 window 1100010",
   ],
   [
     "a SpriteBatch stages 16384 sprites and drops the 16385th, and drops a sprite of texture -1 or 256",

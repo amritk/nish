@@ -237,8 +237,8 @@ import {
 } from "nish/gfx/pass"
 import {
   GFX_FRAMEBUFFER,
-  GFX_FRAMEBUFFER_MAX_HEIGHT,
-  GFX_FRAMEBUFFER_MAX_WIDTH,
+  GFX_FRAMEBUFFER_CAPACITY,
+  GFX_FRAMEBUFFER_RESIZE,
   GFX_FRAMEBUFFER_WINDOW,
 } from "nish/gfx/framebuffer"
 import {
@@ -402,10 +402,11 @@ const GFX_NO_VERTEX: i32 = 0
 const GFX_FRAME_CAMERA: i32 = 8
 // The atlas's RGBA bytes, GFX_MAX_TEXELS * 4.
 const GFX_ATLAS_BYTES: i32 = 4194304
-// The framebuffer texture's pixels, GFX_FRAMEBUFFER_MAX_WIDTH * GFX_FRAMEBUFFER_MAX_HEIGHT.
-const GFX_FRAMEBUFFER_PIXELS: i32 = 518400
-// The framebuffer texture's RGBA bytes, GFX_FRAMEBUFFER_PIXELS * 4.
-const GFX_FRAMEBUFFER_BYTES: i32 = 2073600
+// The framebuffer texture's width: its pixels run row after row, this many to
+// a row, whatever the frame's own width, as the shader's `% 4096u` reads them.
+const GFX_FRAMEBUFFER_ROW: i32 = 4096
+// The framebuffer texture's most rows, GFX_FRAMEBUFFER_CAPACITY / 4096.
+const GFX_FRAMEBUFFER_ROWS: i32 = 2025
 // The widest and tallest window whose pixels an offscreen run reads back.
 const GFX_MAX_WINDOW_SIDE: i32 = 16384
 // Where a counter the loop keeps stops: it saturates rather than wraps.
@@ -491,7 +492,7 @@ fn fs(i: V) -> @location(0) vec4<f32> {
   let at = i.entry.x + y * w + x;
   var t: vec4<f32>;
   if (i.which == 1u) {
-    t = textureLoad(frame, vec2<u32>(at % 960u, at / 960u), 0);
+    t = textureLoad(frame, vec2<u32>(at % 4096u, at / 4096u), 0);
   } else {
     t = textureLoad(atlas, vec2<u32>(at % 1024u, at / 1024u), 0);
   }
@@ -828,7 +829,7 @@ const gfxRun = (app: App): Result<i32, GpuError> => {
   if (app.fullscreen) {
     native.fullscreen(gpu)
   }
-  return gfxLoop(gpu, native, app, width, height)
+  return gfxLoop(gpu, native, app)
 }
 
 /** The loop's clock: the real one, or turn times `fakeFrameMs`. */
@@ -868,13 +869,7 @@ const gfxTakeFirstSize = (event: i32[], width: i32, height: i32): void => {
 const gfxDivided = (side: f64, divisor: i32): f64 => (divisor > 1 ? Math.ceil(side / toF64(divisor)) : side)
 
 /** Opens what a frame draws with and turns the loop until it ends. */
-const gfxLoop = (
-  gpu: GpuContext,
-  native: GfxNative,
-  app: App,
-  width: i32,
-  height: i32
-): Result<i32, GpuError> => {
+const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuError> => {
   const inFlight: i32 = gfxFramesInFlight(app)
   if (inFlight < 1 || inFlight > GFX_MAX_FRAMES_IN_FLIGHT) {
     return Ok(toI32(1))
@@ -885,7 +880,6 @@ const gfxLoop = (
   using table = createBuffer(gpu, GFX_TABLE_WORDS * 4, GPU_BUFFER_UNIFORM).orReturn()
   using cameraBuffer = createBuffer(gpu, GFX_CAMERA_FLOATS * 4, GPU_BUFFER_UNIFORM).orReturn()
   using atlas = createTexture(gpu, GFX_ATLAS_SIDE, GFX_ATLAS_SIDE).orReturn()
-  using frame = createTexture(gpu, GFX_FRAMEBUFFER_MAX_WIDTH, GFX_FRAMEBUFFER_MAX_HEIGHT).orReturn()
   using shader = createShaderModule(gpu, GFX_WGSL).orReturn()
   const layout = new RenderPipelineBuilder("vs", "fs", GFX_INSTANCE_BYTES)
   layout.attribute(GPU_VERTEX_F32X4, toI32(0), toI32(0))
@@ -895,12 +889,6 @@ const gfxLoop = (
   layout.perInstance()
   layout.blend = GPU_BLEND_ALPHA
   using pipeline = createRenderPipeline(gpu, shader, layout).orReturn()
-  using group = createBindGroup(gpu, pipeline, 0).orReturn()
-  group.bindBuffer(toI32(0), table).orReturn()
-  group.bindTexture(toI32(1), atlas).orReturn()
-  group.bindTexture(toI32(2), frame).orReturn()
-  group.bindBuffer(toI32(3), cameraBuffer).orReturn()
-  using target = createRenderTarget(gpu).orReturn()
   // A game that draws its own passes (`nish/gfx/pass`) draws the sprites
   // into a scene target too, as dynamic resolution does, so that its passes
   // can read them.
@@ -933,18 +921,11 @@ const gfxLoop = (
   }
   // The overlay is drawn on the window at full size, through its own camera.
   using overlayCamera = createBuffer(gpu, GFX_CAMERA_FLOATS * 4, GPU_BUFFER_UNIFORM).orReturn()
-  using overlayGroup = createBindGroup(gpu, pipeline, 0).orReturn()
-  overlayGroup.bindBuffer(toI32(0), table).orReturn()
-  overlayGroup.bindTexture(toI32(1), atlas).orReturn()
-  overlayGroup.bindTexture(toI32(2), frame).orReturn()
-  overlayGroup.bindBuffer(toI32(3), overlayCamera).orReturn()
   const controller = new ScaleController(app.minScale, app.maxScale, GFX_SCALE_FALLBACK_HZ)
   gfxTakeRefresh(app, controller, native.refreshMillihz(gpu))
 
   const atlasBytes = new Array<u8>(GFX_ATLAS_BYTES)
   atlas.write(gpu, atlasBytes).orReturn()
-  const frameBytes = new Array<u8>(GFX_FRAMEBUFFER_BYTES)
-  frame.write(gpu, frameBytes).orReturn()
   for (let i: i32 = 0; i < GFX_SEEN_WORDS && i < toI32(GFX_SEEN.length); i++) {
     GFX_SEEN[i] = 0
   }
@@ -1022,6 +1003,28 @@ const gfxLoop = (
     // gfxPresentPixels refuses a buffer past the window's device pixels.
     GFX_FRAMEBUFFER_WINDOW[0] = toI32(sceneWidth)
     GFX_FRAMEBUFFER_WINDOW[1] = toI32(sceneHeight)
+    // The framebuffer texture holds as many pixels as the window, 4096 to a
+    // row, so any frame gfxPresent takes at this size fits it; the groups
+    // that bind it are made with it.
+    const frameRows: i32 = gfxFramebufferRows(toI32(sceneWidth), toI32(sceneHeight))
+    using frame = createTexture(gpu, GFX_FRAMEBUFFER_ROW, frameRows).orReturn()
+    // 16384 bytes to a row: 4096 RGBA pixels.
+    const frameSize: i32 = frameRows >= 1 && frameRows <= GFX_FRAMEBUFFER_ROWS ? frameRows * 16384 : 16384
+    const frameBytes: u8[] = frameSize > 0 ? new Array<u8>(frameSize) : []
+    frame.write(gpu, frameBytes).orReturn()
+    using group = createBindGroup(gpu, pipeline, 0).orReturn()
+    group.bindBuffer(toI32(0), table).orReturn()
+    group.bindTexture(toI32(1), atlas).orReturn()
+    group.bindTexture(toI32(2), frame).orReturn()
+    group.bindBuffer(toI32(3), cameraBuffer).orReturn()
+    using overlayGroup = createBindGroup(gpu, pipeline, 0).orReturn()
+    overlayGroup.bindBuffer(toI32(0), table).orReturn()
+    overlayGroup.bindTexture(toI32(1), atlas).orReturn()
+    overlayGroup.bindTexture(toI32(2), frame).orReturn()
+    overlayGroup.bindBuffer(toI32(3), overlayCamera).orReturn()
+    // Offscreen, the target is the size of this turn's frame, read back
+    // into app.pixels when the turn ends.
+    using target = createRenderTarget(gpu).orReturn()
     using scene = new GfxScene(gpu, scenePipeline, sceneFormat, useOff)
     gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
     gfxPassForgetGroups()
@@ -1039,7 +1042,7 @@ const gfxLoop = (
     // take the direct path rather than an upscale with nothing bound.
     const scaled: boolean = useOff && scene.drawable()
     const resizing: boolean = dynamic && scaled
-    if (scenes > 0 && scenes < GFX_MAX_COUNT) {
+    if (useOff && scenes > 0 && scenes < GFX_MAX_COUNT) {
       const resizes: i32 = app.sceneResizes
       if (resizes >= 0 && resizes < GFX_MAX_COUNT) {
         app.sceneResizes = resizes + 1
@@ -1051,9 +1054,15 @@ const gfxLoop = (
     while (
       running &&
       (app.frames <= 0 || turn < app.frames) &&
-      (!useOff || (gpu.width === sceneWidth && gpu.height === sceneHeight))
+      gpu.width === sceneWidth &&
+      gpu.height === sceneHeight
     ) {
       native.poll(gpu)
+      if (!gpu.windowed && GFX_FRAMEBUFFER_RESIZE[0] > 0 && GFX_FRAMEBUFFER_RESIZE[1] > 0) {
+        gpu.resize(GFX_FRAMEBUFFER_RESIZE[0], GFX_FRAMEBUFFER_RESIZE[1]).orReturn()
+        GFX_FRAMEBUFFER_RESIZE[0] = 0
+        GFX_FRAMEBUFFER_RESIZE[1] = 0
+      }
       if (gfxTakeRedraw()) {
         sched.request()
       }
@@ -1063,9 +1072,10 @@ const gfxLoop = (
       if (native.takeDisplayChanged()) {
         gfxTakeRefresh(app, controller, native.refreshMillihz(gpu))
       }
-      // A resize drained just now leaves the scene target at the old size:
-      // the frame waits, still due, for the next outer turn to remake it.
-      const stale: boolean = useOff && (gpu.width !== sceneWidth || gpu.height !== sceneHeight)
+      // A resize drained just now leaves the targets and the framebuffer
+      // texture at the old size: the frame waits, still due, for the next
+      // outer turn to remake them.
+      const stale: boolean = gpu.width !== sceneWidth || gpu.height !== sceneHeight
       if (running && !stale && sched.due()) {
         const began = monotonicNanos()
         runFrame(app, sched, gfxNow(app, turn))
@@ -1078,8 +1088,14 @@ const gfxLoop = (
             return Err(failed)
           }
         }
-        const fbw = gfxFramebufferSide(GFX_FRAME[4], GFX_FRAMEBUFFER_MAX_WIDTH)
-        const fbh = gfxFramebufferSide(GFX_FRAME[5], GFX_FRAMEBUFFER_MAX_HEIGHT)
+        let fbw = gfxFramebufferSide(GFX_FRAME[4], toI32(sceneWidth))
+        let fbh = gfxFramebufferSide(GFX_FRAME[5], toI32(sceneHeight))
+        // A size written to GFX_FRAME past gfxPresent's checks, more pixels
+        // than the texture holds, draws no framebuffer.
+        if (toI64(fbw) * toI64(fbh) > toI64(GFX_FRAMEBUFFER_ROW) * toI64(frameRows)) {
+          fbw = 0
+          fbh = 0
+        }
         if (gfxFramebufferBytes(frameBytes, fbw, fbh)) {
           const failed = native.writeTexture(gpu, frame, frameBytes)
           if (failed !== null) {
@@ -1282,13 +1298,15 @@ const gfxLoop = (
         running = false
       }
     }
-  }
-  if (target.readable() && width >= 1 && height >= 1) {
-    if (width <= GFX_MAX_WINDOW_SIDE && height <= GFX_MAX_WINDOW_SIDE) {
-      const size: i32 = width * height * 4
-      const pixels = new Array<u8>(size)
-      target.read(pixels).orReturn()
-      app.pixels = pixels
+    const readWidth: i32 = toI32(sceneWidth)
+    const readHeight: i32 = toI32(sceneHeight)
+    if (target.readable() && readWidth >= 1 && readHeight >= 1) {
+      if (readWidth <= GFX_MAX_WINDOW_SIDE && readHeight <= GFX_MAX_WINDOW_SIDE) {
+        const size: i32 = readWidth * readHeight * 4
+        const pixels = new Array<u8>(size)
+        target.read(pixels).orReturn()
+        app.pixels = pixels
+      }
     }
   }
   return Ok(toI32(0))
@@ -1304,6 +1322,24 @@ const gfxMessageOf = (message: u8[]): string => {
     end++
   }
   return end <= message.length ? String.fromBytes(message, 0, end) : ""
+}
+
+/**
+ * The framebuffer texture's rows for a `width` by `height` window: its
+ * pixels at 4096 to a row, at least 1 and at most
+ * `GFX_FRAMEBUFFER_CAPACITY`'s 2025.
+ */
+const gfxFramebufferRows = (width: i32, height: i32): i32 => {
+  if (width < 1 || height < 1 || width > GFX_MAX_WINDOW_SIDE || height > GFX_MAX_WINDOW_SIDE) {
+    return 1
+  }
+  const pixels: i64 = toI64(width) * toI64(height)
+  const whole: i64 = pixels / 4096
+  const rows: i64 = pixels % 4096 > 0 ? whole + 1 : whole
+  if (rows < toI64(1)) {
+    return 1
+  }
+  return rows > toI64(GFX_FRAMEBUFFER_ROWS) ? GFX_FRAMEBUFFER_ROWS : toI32(rows)
 }
 
 /** A framebuffer side `GFX_FRAME` names, held to 0 to `max`. */
@@ -1364,7 +1400,7 @@ const gfxFramebufferBytes = (bytes: u8[], fbw: i32, fbh: i32): boolean => {
     return false
   }
   const n: i32 = fbw * fbh
-  for (let i: i32 = 0; i < n && i < GFX_FRAMEBUFFER_PIXELS && i < toI32(GFX_FRAMEBUFFER.length); i++) {
+  for (let i: i32 = 0; i < n && i < GFX_FRAMEBUFFER_CAPACITY && i < toI32(GFX_FRAMEBUFFER.length); i++) {
     const at: i32 = i * 4
     const last: i32 = at + 3
     if (last >= toI32(bytes.length)) {

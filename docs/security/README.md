@@ -565,8 +565,10 @@ the record that found it. The notes below the table name each such finding.
     for a worker's block, and GFX-23 (Low, open), a worker's stack with no
     guard page, whose canary misses a write that skips it: open +2 Low.
     WP101 S1 (native-size rendering) recorded GFX-24 (Low, open), the
-    native window's first size and mouse density and the page's resize
-    observer, which no check reaches at a density other than 1: open +1 Low.
+    native window's first size and mouse density, which no check reaches at
+    a density other than 1, and GFX-25 (Low, open), the divisor's rounding
+    that only a passes game at an odd side reaches, and the native runner's
+    whole-texture frame upload: open +2 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to

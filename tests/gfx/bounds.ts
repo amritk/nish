@@ -2,7 +2,7 @@
 // checks line for line and docs/security/gfx.md cites. It opens no GPU and
 // no window: the input ring, the touch and pad slots, the texture table and
 // the framebuffer are module arrays this file fills by hand.
-import { gfxPresent, gfxPresentPixels } from "nish/gfx/framebuffer"
+import { GFX_FRAMEBUFFER_WINDOW, gfxPresent, gfxPresentPixels } from "nish/gfx/framebuffer"
 import {
   GFX_EVENT_PAD,
   GFX_EVENT_PAD_AXIS,
@@ -176,11 +176,21 @@ export const main = (): number => {
     `update ${bit(gfxUpdateTexture(first, bytes(4)))}${bit(gfxUpdateTexture(0, bytes(4)))}${bit(gfxUpdateTexture(GFX_MAX_TEXTURES, bytes(4)))}${bit(gfxUpdateTexture(first, bytes(8)))}`
   )
 
-  // The framebuffer: 1 to 960 by 1 to 540, from a buffer at least that long.
+  // The framebuffer: a side of 1 up to the window's device pixels, at most
+  // 3840 * 2160 pixels in all, from a buffer at least that long. Before a
+  // runner writes the window only the capacity bounds it: 1280x720 is past
+  // the old 960x540 cap and presents, and 4000x2160 or 8294401x1 does not.
   const pixels = new Int32Array(4)
+  const wide = new Int32Array(921600)
+  const before = `${bit(gfxPresent(1280, 720))}${bit(gfxPresent(4000, 2160))}${bit(gfxPresent(8294401, 1))}${bit(gfxPresent(3840, 2160))}`
+  // A 1920x1080 window takes a 1280x720 buffer, and refuses a side past it.
+  GFX_FRAMEBUFFER_WINDOW[0] = 1920
+  GFX_FRAMEBUFFER_WINDOW[1] = 1080
   console.log(
-    `present ${bit(gfxPresent(960, 540))}${bit(gfxPresent(961, 1))}${bit(gfxPresent(1, 541))}${bit(gfxPresent(0, 1))}${bit(gfxPresentPixels(pixels, 2, 2))}${bit(gfxPresentPixels(pixels, 5, 1))}`
+    `present ${before} window ${bit(gfxPresentPixels(wide, 1280, 720))}${bit(gfxPresent(1920, 1080))}${bit(gfxPresent(1921, 1))}${bit(gfxPresent(1, 1081))}${bit(gfxPresent(0, 1))}${bit(gfxPresentPixels(pixels, 2, 2))}${bit(gfxPresentPixels(pixels, 5, 1))}`
   )
+  GFX_FRAMEBUFFER_WINDOW[0] = 0
+  GFX_FRAMEBUFFER_WINDOW[1] = 0
 
   // A batch stages 16384 sprites and drops the 16385th; a sprite of texture -1
   // or 256 is dropped from an empty batch.
