@@ -41,6 +41,7 @@ stages:
     goal: gfxPresentPixels presents a caller-owned buffer up to the window's device-pixel size without copying it into the 960x540 static, natively and on the web, and refuses one a pixel larger; std/ can declare a host import that lends an array window to the page.
     verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/gen-diagnostic-codes.mjs --check && NISH=build/nish bash docs/cookbook/regen.sh --check
     status: pending
+    issue: 3045
     todos:
       - id: s1b-host-import
         content: Let a std/ module import a std-owned page host module (a nish/page/gfx import with a buffer window, (xs, at, n)) on a wasm32 page build, with its LANGUAGE.md rule, a tests/link negative for each refusal and the guide's host-modules page — see WP101 S1b
