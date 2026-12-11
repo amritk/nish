@@ -1,12 +1,12 @@
 // A builtin reached through a `nish:` import is the same allocation under
 // another name, so a function returning `bytesOf(path)` must keep the arena
-// exactly as one returning `readFileBytesSync(path)` does (WP6). Escape
+// exactly as one returning `readBytesSync(path)` does (WP6). Escape
 // analysis once read the identifier's own text, which under a rename is the
 // local name, and gave both functions a scope whose `nish_arena_release`
 // rewound past the bytes the caller was about to read.
-import { readFileBytesSync as bytesOf, readFileSync as textOf } from "nish:fs";
+import { readBytesSync as bytesOf, readFileSync as textOf } from "nish:fs";
 
-export const load = (path: string): u8[] | null => {
+export const load = (path: string): Result<u8[], i32> => {
   const label = `read ${path}`;
   console.log(label);
   return bytesOf(path);

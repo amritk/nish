@@ -1055,36 +1055,19 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
   }
   // runtime-os.c's errno answers, an `i32` in either number mode as
-  // `readStdin`'s is. `writeFileBytesSync` hands the runtime the array's
-  // header, whose `len` and `data` it reads.
+  // `readStdin`'s is.
   if (name === "renameSync") {
     return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_rename")}(${stringArgs(emitter, expr)})`)
   }
   if (name === "unlinkSync") {
     return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_unlink")}(${stringArgs(emitter, expr)})`)
   }
-  if (name === "writeFileBytesSync") {
-    emitter.declareType(ARRAY_TYPE)
-    const path = emitter.emitExpression(firstArgument(expr))
-    const bytes = emitter.emitExpression(expr.children[1].children[1])
-    return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_write_file_bytes")}(i8* ${path}, ${ARRAY_STRUCT}* ${bytes})`
-    )
-  }
-  // The mode is an `i32` beside the strings.
-  if (name === "writeFileSyncMode" || name === "createFileExclusiveSync" || name === "mkdirSyncMode") {
+  // The mode is an `i32` beside the path.
+  if (name === "mkdirSyncMode") {
     const args = expr.children[1].children
     const path = emitter.emitExpression(args[0])
-    if (name === "mkdirSyncMode") {
-      const mode = emitter.emitExpression(args[1])
-      return emitter.fn.emitValue(
-        `call i32 ${emitter.useRuntime("nish_mkdir_mode")}(i8* ${path}, i32 ${mode})`
-      )
-    }
-    const data = emitter.emitExpression(args[1])
-    const mode = emitter.emitExpression(args[2])
-    const fn = name === "writeFileSyncMode" ? "nish_write_file_mode" : "nish_create_file_exclusive"
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime(fn)}(i8* ${path}, i8* ${data}, i32 ${mode})`)
+    const mode = emitter.emitExpression(args[1])
+    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_mkdir_mode")}(i8* ${path}, i32 ${mode})`)
   }
 
   // WP14 D4: the two host calls a self-hosted driver needs to link its output.
@@ -1239,14 +1222,6 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   }
   if (name === "getenv") {
     return emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_getenv")}(${stringArgs(emitter, expr)})`)
-  }
-  // WP34 N2: the header comes back from the runtime with `len == cap` and the
-  // bytes behind it, or null, which is the language's `u8[] | null` as it is.
-  if (name === "readFileBytesSync") {
-    emitter.declareType(ARRAY_TYPE)
-    return emitter.fn.emitValue(
-      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_read_file_bytes")}(${stringArgs(emitter, expr)})`
-    )
   }
   // WP34 N3: runtime-host.c. `statMtimeSync` answers the runtime's double as
   // it is, NaN included; the fd and the signal number are `i32` in either
@@ -1503,8 +1478,8 @@ const errnoStatus = (emitter: Emitter, answer: string): string => {
 /**
  * `writeFileSync`'s three forms, by arity and by what the second argument is:
  * text through `nish_write_file`, which answers the status as it is; bytes
- * through `writeFileBytesSync`'s entry and a mode through
- * `writeFileSyncMode`'s, whose negative errno `errnoStatus` turns.
+ * through `nish_write_file_bytes` and a mode through `nish_write_file_mode`,
+ * whose negative errno `errnoStatus` turns.
  */
 const emitWriteFileSync = (emitter: Emitter, expr: Node): string => {
   const args = expr.children[1].children
@@ -1679,18 +1654,6 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_unlink")
     return out
   }
-  if (name === "writeFileBytesSync") {
-    out.push("nish_write_file_bytes")
-    return out
-  }
-  if (name === "writeFileSyncMode") {
-    out.push("nish_write_file_mode")
-    return out
-  }
-  if (name === "createFileExclusiveSync") {
-    out.push("nish_create_file_exclusive")
-    return out
-  }
   if (name === "mkdirSyncMode") {
     out.push("nish_mkdir_mode")
     return out
@@ -1788,10 +1751,6 @@ export const identifierBuiltinCalleesNamed = (
   }
   if (name === "realpathSync") {
     out.push("nish_realpath")
-    return out
-  }
-  if (name === "readFileBytesSync") {
-    out.push("nish_read_file_bytes")
     return out
   }
   if (name === "statMtimeSync") {

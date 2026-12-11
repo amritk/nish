@@ -9,7 +9,9 @@ export const main = (): number => {
   for (let i = 0; i < 256; i++) {
     bytes.push(toU8(i));
   }
-  writeFileBytesSync(path, bytes);
+  if (writeFileSync(path, bytes).isErr()) {
+    return 1;
+  }
   const window: u8[] = new Array<u8>(64);
   const fd = fileOpen(path);
   if (fd < 0) {

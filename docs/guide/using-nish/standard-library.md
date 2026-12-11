@@ -172,8 +172,8 @@ export const main = (): number => {
 ```
 
 The older `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and
-`createFileExclusiveSync` still compile but are deprecated: they answer
-`null` or a negative number where these answer a `Result`.
+`createFileExclusiveSync` are gone: the compiler refuses a call to one and
+names the form above that replaces it.
 
 A file too big to hold whole is read a window at a time. `fileOpen(path)`
 answers an `i32` descriptor for a regular file, or a negative errno (`-2`

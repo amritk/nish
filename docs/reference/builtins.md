@@ -60,12 +60,6 @@ How the connection of a `tcpConnect` went, asked once `fd` is writable.
 
 </scalar-card>
 
-<scalar-card title="create​File​Exclusive​Sync" icon="phosphor/regular/function" href="#createfileexclusivesync">
-
-`data` in a new file of exactly `mode` (set as for `writeFileSyncMode`), created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any name is, a dangling symbolic link included, which is never followed.
-
-</scalar-card>
-
 <scalar-card title="create​File​Sync" icon="phosphor/regular/function" href="#createfilesync">
 
 `data` in a new file of exactly `mode` (set as the mode form of `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT | O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link included, which is never followed, and the file there keeps its bytes.
@@ -393,12 +387,6 @@ The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte, a b
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's own: undefined behaviour unless `p` is a live C string, since nothing proves the bytes end (a dangling or freed pointer, or a buffer with no `NUL`).
-
-</scalar-card>
-
-<scalar-card title="read​File​Bytes​Sync" icon="phosphor/regular/function" href="#readfilebytessync">
-
-The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, a byte of 0x80 or above and an invalid sequence all come back unchanged, and `length` is the file's size — or `null` for exactly the paths `readFileSync` answers an `Err` for: missing, a directory, a parent that cannot be searched.
 
 </scalar-card>
 
@@ -786,21 +774,9 @@ Wait for stdin to be readable, or `timeoutMs` milliseconds to pass: the frame cl
 
 </scalar-card>
 
-<scalar-card title="write​File​Bytes​Sync" icon="phosphor/regular/function" href="#writefilebytessync">
-
-The file's contents replaced by `bytes`, created at 0644 when missing, the array's bytes written as they are: `readFileBytesSync`'s other half.
-
-</scalar-card>
-
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
 The file's contents replaced by `data`, created at 0644 when missing.
-
-</scalar-card>
-
-<scalar-card title="write​File​Sync​Mode" icon="phosphor/regular/function" href="#writefilesyncmode">
-
-`writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600` for a secret) before a byte of `data` is in it, whatever the umask or a file already there had.
 
 </scalar-card>
 
@@ -1222,50 +1198,6 @@ the connecting socket.
 
 0 when the connection is made, else its failure from `SO_ERROR`: -111 for a port
   nobody listens on, -110 for one that never answered.
-
-</scalar-field>
-
-### createFileExclusiveSync
-
-`data` in a new file of exactly `mode` (set as for `writeFileSyncMode`),
-created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any
-name is, a dangling symbolic link included, which is never followed. Of
-several processes racing for one path exactly one succeeds, so it takes a
-lock: create it, and `unlinkSync` it to release. A write that fails after the
-create removes the file, so a failed create never leaves a half-written lock
-behind. Never an exit and never a panic. A `wasm32` build refuses it, and a
-WASI build answers `-ENOSYS`. Capability: fs.write.
-
-```ts
-const createFileExclusiveSync: (
-  path: string,
-  data: string,
-  mode: i32,
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to create.
-
-</scalar-field>
-
-<scalar-field name="data" type="string" required>
-
-its contents.
-
-</scalar-field>
-
-<scalar-field name="mode" type="i32" required>
-
-the file's mode, 0..0o777.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-the byte count, or a negative errno as for `writeFileSyncMode`, `-17`
-  when something is already at `path`.
 
 </scalar-field>
 
@@ -3159,34 +3091,6 @@ the address a `declare function` handed back; `NULL` panics.
 <scalar-field name="returns" type="string">
 
 a copy of the bytes before the first `NUL`.
-
-</scalar-field>
-
-### readFileBytesSync
-
-The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
-a byte of 0x80 or above and an invalid sequence all come back unchanged, and
-`length` is the file's size — or `null` for exactly the paths
-`readFileSync` answers an `Err` for: missing, a directory, a parent that
-cannot be searched. The array is an ordinary arena
-`u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
-longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
-I/O and so no `readFileBytesSync`. Under Node the answer is
-`Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
-
-```ts
-const readFileBytesSync: (path: string) => u8[] | null
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to read.
-
-</scalar-field>
-
-<scalar-field name="returns" type="u8[] | null">
-
-its bytes, or `null`.
 
 </scalar-field>
 
@@ -5620,41 +5524,6 @@ the text written.
 
 </scalar-field>
 
-### writeFileBytesSync
-
-The file's contents replaced by `bytes`, created at 0644 when missing, the
-array's bytes written as they are: `readFileBytesSync`'s other half. A
-symbolic link as the last component is refused, as for `writeFileSync`.
-Never an exit and never a panic. A `wasm32` build refuses it.
-Capability: fs.write.
-
-```ts
-const writeFileBytesSync: (
-  path: string,
-  bytes: readonly u8[],
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to write.
-
-</scalar-field>
-
-<scalar-field name="bytes" type="readonly u8[]" required>
-
-its new contents.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
-  for a missing directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the
-  refused link, `-22` EINVAL for a NUL in `path`.
-
-</scalar-field>
-
 ### writeFileSync
 
 The file's contents replaced by `data`, created at 0644 when missing. A
@@ -5773,62 +5642,6 @@ the file's mode, 0..0o777.
   outside 0..0o777, the setuid, setgid and sticky bits included (they are
   refused, not applied), or a NUL in `path`; `2` (ENOENT) for a missing
   directory; `13` (EACCES); `40` (ELOOP) for the refused link.
-
-</scalar-field>
-
-### writeFileSyncMode
-
-`writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600`
-for a secret) before a byte of `data` is in it, whatever the umask or a file
-already there had. The open passes `mode` and an `fchmod(2)` sets it before
-the first byte is written, so the umask cannot widen it, a file that already
-existed at 0644 is narrowed before it holds the new contents, and no reader
-that opens it afterwards finds the secret under the old mode.
-
-A descriptor opened before, while the file was wider, is not revoked and
-still reads what is written. A symbolic link at the path is refused (-40),
-its target untouched. The file is truncated and written in place, so a crash
-or a failed write leaves it empty or partial, and a file this process may
-write but does not own is emptied before the mode change answers -1
-(`EPERM`).
-
-For a file that must be the old one or the new one, write a temporary name
-beside the target with this and move it over with `renameSync`. Never an exit
-and never a panic. A `wasm32` build refuses it, and a WASI build answers
-`-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
-
-```ts
-const writeFileSyncMode: (
-  path: string,
-  data: string,
-  mode: i32,
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to write.
-
-</scalar-field>
-
-<scalar-field name="data" type="string" required>
-
-its new contents.
-
-</scalar-field>
-
-<scalar-field name="mode" type="i32" required>
-
-the file's mode, 0..0o777.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-the byte count, or a negative errno: -22 for a mode outside
-  0..0o777, the setuid, setgid and sticky bits included (they are refused, not
-  applied), or a NUL in `path`; `-2` ENOENT for a missing directory; `-13`
-  EACCES; -40 for the refused link.
 
 </scalar-field>
 
@@ -6323,7 +6136,7 @@ interface StringConstructor
 
 | Member | |
 | --- | --- |
-| `fromBytes(bytes: readonly u8[], start: number, end: number): string` | The bytes of `bytes[start..end)` as one string, with one range check, one allocation and one copy. The range is `s.slice`'s, `0 <= start <= end <= bytes.length`, checked once after all three arguments are evaluated; anything else panics with `slice out of range: [start, end) of length len` and exits 1. `bytes` is a `u8[]` reached any way an array is, `readonly` or not; a wider element or a `u8[] \| null` is refused (NL2268). Both ends are required (NL2060) and are numbers (NL2058).<br><br>Nothing validates the bytes as UTF-8: a multi-byte character copied whole is that character, and a range that cuts one is bytes that are not a valid string. Natively the string's bytes are the array's, so `write` or `writeFileSync` sends any bytes back out unchanged; bytes that are not text go out through `writeBytes` and `writeFileBytesSync`, which agree on every host. Capability: none. |
+| `fromBytes(bytes: readonly u8[], start: number, end: number): string` | The bytes of `bytes[start..end)` as one string, with one range check, one allocation and one copy. The range is `s.slice`'s, `0 <= start <= end <= bytes.length`, checked once after all three arguments are evaluated; anything else panics with `slice out of range: [start, end) of length len` and exits 1. `bytes` is a `u8[]` reached any way an array is, `readonly` or not; a wider element or a `u8[] \| null` is refused (NL2268). Both ends are required (NL2060) and are numbers (NL2058).<br><br>Nothing validates the bytes as UTF-8: a multi-byte character copied whole is that character, and a range that cuts one is bytes that are not a valid string. Natively the string's bytes are the array's, so `write` or `writeFileSync` sends any bytes back out unchanged; bytes that are not text go out through `writeBytes` and `writeFileSync(path, bytes)`, which agree on every host. Capability: none. |
 | `fromCharCode(...codes: number[]): string` | The one-byte string of `c & 0xFF`, the inverse of `charCodeAt`. One argument. A value above 127 makes a byte that is not valid UTF-8 on its own; nothing validates it. Under Node it is one UTF-16 unit, so ASCII agrees and a byte above 127 does not. Capability: none. |
 
 ### SymbolConstructor

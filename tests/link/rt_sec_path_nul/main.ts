@@ -9,8 +9,8 @@ export const main = (): number => {
   console.log(`endsWith .txt: ${readme.endsWith(".txt")}`);
   const text = readFileSync(readme);
   console.log(`readFileSync: ${text.isErr() ? "err" : "read"}`);
-  const bytes = readFileBytesSync(readme);
-  console.log(`readFileBytesSync: ${bytes === null ? "null" : "read"}`);
+  const bytes = readBytesSync(readme);
+  console.log(`readBytesSync: ${bytes.isErr() ? "err" : "read"}`);
   const dir = withNul("tests", "x");
   console.log(`isDirectorySync: ${isDirectorySync(dir)}`);
   const listing = readdirSync(dir);

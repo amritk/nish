@@ -19,9 +19,9 @@ export const main = (): number => {
     console.log(`dd failed: ${made}`);
     return 2;
   }
-  const bytes = readFileBytesSync(path);
-  console.log(bytes === null ? "readFileBytesSync: null" : `readFileBytesSync: ${bytes.length} ${lastOf(bytes)}`);
-  // readFileSync answers the errno, EFBIG (27).
+  // Both reads answer the errno, EFBIG (27).
+  const bytes = readBytesSync(path);
+  console.log(bytes.isErr() ? `readBytesSync: errno ${bytes.error}` : `readBytesSync: ${bytes.value.length} ${lastOf(bytes.value)}`);
   const sure = readFileSync(path);
   console.log(sure.isErr() ? `readFileSync: errno ${sure.error}` : `readFileSync: ${sure.value.length}`);
   return 0;

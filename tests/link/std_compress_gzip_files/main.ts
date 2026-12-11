@@ -7,7 +7,7 @@
 // reference, past 64 KiB), a DER certificate, and this program's own binary,
 // so binary data past 64 KiB too. The "crc32 kernel" section of
 // `tests/run.js` runs it with `NISH_CRC32` unset and `=soft`.
-import { mkdirSync, readFileBytesSync } from "nish:fs"
+import { mkdirSync, readBytesSync } from "nish:fs"
 import { spawnSyncTo } from "nish:process"
 import { Crc32 } from "nish/compress/checksum"
 import { gzipDecompress } from "nish/compress/gzip"
@@ -30,18 +30,20 @@ const kinds = (src: u8[]): i32 => {
 
 /** Gzips `file` with `gzip -n` as `name`.gz and holds its trailer to `Crc32.update`: the file's kinds, or -1. */
 const held = (name: string, file: string): i32 => {
-  const src = readFileBytesSync(file)
-  if (src === null) {
+  const read = readBytesSync(file)
+  if (read.isErr()) {
     console.log(`${name}: cannot read ${file}`)
     return -1
   }
+  const src: u8[] = read.value
   const gz: string = `${DIR}/${name}.gz`
   const status: number = spawnSyncTo(["gzip", "-n", "-c", file], gz, `${DIR}/${name}.err`)
-  const packed = readFileBytesSync(gz)
-  if (status !== 0 || packed === null || packed.length < 18) {
+  const gzipped = readBytesSync(gz)
+  if (status !== 0 || gzipped.isErr() || gzipped.value.length < 18) {
     console.log(`${name}: gzip -n exited ${status}`)
     return -1
   }
+  const packed: u8[] = gzipped.value
   const n: i32 = toI32(src.length)
   const end: i32 = toI32(packed.length)
   const crc: u32 = le32(packed, end - 8)

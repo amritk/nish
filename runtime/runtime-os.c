@@ -129,7 +129,7 @@ static int32_t nish_read_into(const nish_str *path, nish_str **out) {
   off_t len = lseek(fd, 0, SEEK_END);
   /* A file longer than a length can say is refused before anything is
      allocated, as an unreadable one is: `EFBIG` here, which
-     `nish_read_file_bytes` turns into null.
+     `readFileSync` and `readBytesSync` answer as their `Err`.
      The bytes read below are never more than `len`, so a file that grows
      meanwhile cannot pass the limit either. */
   if (len < 0 || len > NISH_LENGTH_MAX) {
@@ -158,7 +158,7 @@ static int32_t nish_read_into(const nish_str *path, nish_str **out) {
 
 /* `readBytesSync(path)`: the same read, handed to the language as a `u8[]`
    through `*out` with 0, or a positive errno and a null `*out`, as
-   `nish_read_file` answers (WP34 N2 added it as `readFileBytesSync`). The
+   `nish_read_file` answers (WP34 N2 added the bytes read). The
    bytes are not copied a second time: `nish_read_into` has already put them
    in the arena behind their 8-byte length, 8-aligned, so the header points
    `data` there with `len == cap`, and the NUL written after them is simply
@@ -174,13 +174,6 @@ int32_t nish_read_bytes(const nish_str *path, nish_array **out) {
   *a = (nish_array){ s->len, s->len, s->data };
   *out = a;
   return 0;
-}
-
-/* `readFileBytesSync(path)`: `readBytesSync`'s bytes, or null for its errno. */
-nish_array *nish_read_file_bytes(const nish_str *path) {
-  nish_array *a;
-  nish_read_bytes(path, &a);
-  return a;
 }
 
 /* `readFileSync(path)`: 0 and the file in `*out`, or a positive errno and a
@@ -227,7 +220,7 @@ int32_t nish_write_file(const nish_str *path, const nish_str *data) { return nis
 int32_t nish_append_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, O_APPEND); }
 
 /* ---- Replacing and removing files: `renameSync`, `unlinkSync` and
-   `writeFileBytesSync`. Each answers 0
+   `writeFileSync(path, bytes)`. Each answers 0
    (or the bytes written) on success and a negative errno otherwise, so a
    program that writes a file beside its target and renames it over the
    target owns its own diagnostic. A path holding a NUL answers -EINVAL before
@@ -253,7 +246,7 @@ int32_t nish_unlink(const nish_str *path) {
   return unlink(p) == 0 ? 0 : -errno;
 }
 
-/* `writeFileBytesSync(path, bytes)`: every element of a `u8[]` to the file,
+/* `writeFileSync(path, bytes)`: every element of a `u8[]` to the file,
    opened as `writeFileSync` opens it (`O_NOFOLLOW`, `O_CLOEXEC`, `O_TRUNC`,
    0644 before the umask) and written through `nish_put_all`, a short write
    finished and `EINTR` retried. It answers the length written or the negative
@@ -366,7 +359,7 @@ int32_t nish_file_close(int32_t fd) {
 }
 
 /* ---- Files and directories with an explicit mode (docs/security/runtime.md,
-   RT-24 to RT-26): `writeFileSyncMode`, `createFileExclusiveSync` and
+   RT-24 to RT-26): `writeFileSync(path, data, mode)`, `createFileSync` and
    `mkdirSyncMode`. Each answers a value and never exits, as the writers just
    above do. A mode outside 0..0777 is -EINVAL before any system call: the
    setuid, setgid and sticky bits are refused, not applied, so the mode asked
@@ -402,14 +395,13 @@ static int32_t nish_put_file_mode(const nish_str *path, const nish_str *data, in
 #endif
 }
 
-/* `writeFileSyncMode(path, data, mode)`: `writeFileSync` with the mode given
-   and an answer instead of an exit. A link at the path is refused (-ELOOP on
+/* `writeFileSync(path, data, mode)`: the text form with the mode given. A link at the path is refused (-ELOOP on
    Linux) and the file it names is untouched (RT-25). */
 int32_t nish_write_file_mode(const nish_str *path, const nish_str *data, int32_t mode) {
   return nish_put_file_mode(path, data, O_TRUNC, mode);
 }
 
-/* `createFileExclusiveSync(path, data, mode)`: `O_EXCL`, so the path is
+/* `createFileSync(path, data, mode)`: `O_EXCL`, so the path is
    created by this call or the call answers -EEXIST, a link there included,
    dangling or not. Of N processes racing for one path exactly one wins, which
    is what a lock file needs; a winner whose write then fails removes the file

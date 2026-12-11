@@ -348,7 +348,7 @@ nish_str *nish_str_from_u64(uint64_t v);
  * kernel would read only the bytes before the NUL, which is a different path
  * from the one the program checked (docs/security/runtime.md, RT-3). A file
  * longer than 2^31 - 1 bytes is unreadable (`EFBIG`), as it is to
- * `nish_read_file_bytes` too, because no string or array may be longer
+ * `nish_read_bytes` too, because no string or array may be longer
  * (RT-1). The two writers refuse a symbolic link as the last component of the
  * path rather than follow it (RT-4). Everything from here
  * to the end of the clock section below is implemented in runtime-os.c, with
@@ -633,17 +633,11 @@ nish_array *nish_readdir(const nish_str *path);
  * failed (ENOSYS under WASI). `*out` is written on every
  * path; `nish_readdir` is this with the status dropped. */
 int32_t nish_readdir_list(const nish_str *path, nish_array **out);
-/* `readFileBytesSync(path)` (WP34 N2): the file's bytes as a `u8[]` with
- * `len == cap`, zero bytes and bytes of 0x80 and above kept as they are, or
- * NULL for every path `nish_read_file` answers an errno for. The header
- * and the bytes live in the arena, so copy what you keep before the next reset
- * or release. */
-nish_array *nish_read_file_bytes(const nish_str *path);
 /* `readBytesSync(path)`: 0, with the file's bytes in `*out` as a `u8[]` of
- * `len == cap`, or a positive errno (`nish_read_file`'s, ENOENT for a path
+ * `len == cap` (zero bytes and bytes of 0x80 and above kept as they are), or a positive errno (`nish_read_file`'s, ENOENT for a path
  * holding a NUL) with `*out` set to NULL, which the builtin makes its
  * `Result`'s `Err` and never reads. `*out` is written on every path. The
- * header and the bytes live in the arena, as `nish_read_file_bytes`'s do: the
+ * header and the bytes live in the arena: the
  * caller owns neither and copies what it keeps before the next reset or
  * release. */
 int32_t nish_read_bytes(const nish_str *path, nish_array **out);
@@ -664,7 +658,7 @@ int32_t nish_file_open(const nish_str *path);
 int32_t nish_file_read_at(int32_t fd, nish_array *buf, int64_t off, int64_t len, int64_t pos);
 int64_t nish_file_size(int32_t fd);
 int32_t nish_file_close(int32_t fd);
-/* `renameSync(from, to)`, `unlinkSync(path)` and `writeFileBytesSync(path,
+/* `renameSync(from, to)`, `unlinkSync(path)` and `writeFileSync(path,
  * bytes)`: rename(2), unlink(2), and every element of a `u8[]` written to a
  * file opened as `nish_write_file` opens it (`O_TRUNC`, 0644, a link refused).
  * None exits: each answers 0 (the write, the length written) or a negative
@@ -676,7 +670,7 @@ int32_t nish_file_close(int32_t fd);
 int32_t nish_rename(const nish_str *from, const nish_str *to);
 int32_t nish_unlink(const nish_str *path);
 int32_t nish_write_file_bytes(const nish_str *path, const nish_array *bytes);
-/* `writeFileSyncMode(path, data, mode)`, `createFileExclusiveSync(path, data,
+/* `writeFileSync(path, data, mode)`, `createFileSync(path, data,
  * mode)` and `mkdirSyncMode(path, mode)`: a file written, or created only if
  * nothing is at the path (`O_EXCL`), then `fchmod`ed to exactly `mode` before a
  * byte is written; a directory made with `mode & ~umask`. A link at a file's

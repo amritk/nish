@@ -3557,8 +3557,8 @@ function zlibDecompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit
   stackSites=1 stackLocals=0
   callee +0:3 ZlibDecompressor.decompress -> @nish.ZlibDecompressor.decompress
   callee +0:3 new ZlibDecompressor -> @nish.ZlibDecompressor.constructor
-import readFileBytesSync from "nish:fs" -> builtin readFileBytesSync
-import writeFileBytesSync from "nish:fs" -> builtin writeFileBytesSync
+import readBytesSync from "nish:fs" -> builtin readBytesSync
+import writeFileSync from "nish:fs" -> builtin writeFileSync
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 import DEFLATE_BEST from "nish/compress/deflate" -> const DEFLATE_BEST
 import DEFLATE_DEFAULT from "nish/compress/deflate" -> const DEFLATE_DEFAULT
@@ -3574,7 +3574,7 @@ function timeRow(label: string, level: i32, encoder: i32, index: i32, body: u8[]
   escaping: encoder level
   calls: nish.HttpCompressor.compressAnyway nish.HttpCompressor.constructor nish_monotonic_nanos nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_write nish_write_file_bytes
   pointer body: size=0 writesThrough=false captured=false passedTo=nish.HttpCompressor.compressAnyway#2 nish.HttpCompressor.compressAnyway#2
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=1
   local +0:9 n: i32 (const)
   local +1:9 enc: HttpCompressor (const)
   callee +1:15 new HttpCompressor -> @nish.HttpCompressor.constructor
@@ -3591,7 +3591,7 @@ function timeRow(label: string, level: i32, encoder: i32, index: i32, body: u8[]
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_parse_number nish_print nish_read_file_bytes nish_str_concat nish_write timeRow
+  calls: llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_panic_index nish_parse_number nish_print nish_read_bytes nish_str_concat nish_write timeRow
   stackSites=3 stackLocals=3
   local +0:9 args: string[] (const)
   local +5:9 calls: i32 (const)
@@ -3600,7 +3600,7 @@ function main(): i32 -> @nish_main [exported entry]
   local +8:9 levels: i32[] (const)
   local +9:9 encoders: i32[] (const)
   local +10:12 f: i32 (let)
-  local +11:11 read: u8[] | null (const)
+  local +11:11 read: Result<u8[], i32> (const)
   local +16:11 body: u8[] (const)
   local +18:11 r: i32 (let)
   callee +22:11 timeRow -> @timeRow

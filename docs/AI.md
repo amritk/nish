@@ -2990,8 +2990,8 @@ nanoseconds since the Unix epoch; the wall clock, which can step), and, for chec
 trusting it, `lstatOwnerModeSync(path)` (an `i64`: the owner's uid in the high
 32 bits, `st_mode` in the low 32, `-1` when it does not resolve; a symbolic
 link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
-(`boolean`). Do not write `readFileBytesSync`, `writeFileBytesSync`,
-`writeFileSyncMode` or `createFileExclusiveSync`: they are deprecated for
+(`boolean`). `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode`
+and `createFileExclusiveSync` are gone, and a call to one is refused: write
 `readBytesSync`, the byte and mode forms of `writeFileSync`, and
 `createFileSync`. `renameSyncResult(from, to)`, `unlinkSyncResult(path)`,
 `mkdirSyncResult(path)`, `mkdirSyncModeResult(path, mode)` (each

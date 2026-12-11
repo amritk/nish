@@ -2024,9 +2024,9 @@ function saveBreakSettings(path: string, s: BreakSettings): boolean -> @saveBrea
   escaping: path
   calls: dirname formatBreakSettings nish_arena_mark nish_arena_release nish_mkdir nish_rename nish_str_concat nish_str_eq nish_unlink nish_write_file_mode
   pointer s: size=20 writesThrough=false captured=false passedTo=formatBreakSettings#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 dir: string (const)
   callee +0:23 dirname -> @dirname
   callee +1:18 dirname -> @dirname
   local +4:9 temp: string (const)
-  callee +5:31 formatBreakSettings -> @formatBreakSettings
+  callee +5:27 formatBreakSettings -> @formatBreakSettings

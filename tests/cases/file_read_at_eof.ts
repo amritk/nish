@@ -5,7 +5,9 @@
 export const main = (): number => {
   const path = "build/test/file_read_at_eof.bin";
   const bytes: u8[] = [1, 2, 3, 4, 5];
-  writeFileBytesSync(path, bytes);
+  if (writeFileSync(path, bytes).isErr()) {
+    return 1;
+  }
   const fd = fileOpen(path);
   if (fd < 0) {
     console.log(`fileOpen ${fd}`);

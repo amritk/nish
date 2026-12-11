@@ -3,6 +3,7 @@
 entry: src/checker.ts src/overloads.ts src/context.ts src/diagnostics.ts std/cli.ts src/codes.ts src/strings.ts src/map.ts src/lexer.ts src/tokens.ts src/nodes.ts src/program.ts src/region.ts src/branding.ts src/std-modules.ts src/paths.ts src/nish-modules.ts src/packages.ts src/panics.ts src/attributes.ts src/emit-secret.ts src/emit.ts src/failure-seams.ts src/emit-classes.ts src/emit-builtins.ts src/builtins.ts src/annotations.ts src/secret.ts src/parallel.ts src/constants.ts src/async-check.ts src/expressions.ts src/defaults.ts src/parser.ts src/generics.ts src/c-symbols.ts src/json-typed.ts src/types.ts src/ice.ts src/simd.ts src/arrays.ts src/emit-util.ts src/symbols.ts src/members.ts src/temporal-global.ts src/result.ts src/structs.ts src/failure.ts src/declarations.ts src/host-module.ts src/escape.ts src/emit-arrays.ts src/bounds.ts src/caller-contract.ts src/options.ts src/emit-ops.ts src/emit-control.ts src/emit-parallel.ts src/handles.ts src/ir.ts src/emit-result.ts src/emit-strings.ts src/kernels.ts src/emit-map.ts src/validator.ts src/runtime.ts src/visibility.ts src/emit-root.ts src/tbaa.ts src/shm-window.ts src/fusion.ts src/fnrefs.ts src/parents.ts src/region-check.ts src/region-rules.ts src/module-storage.ts src/target.ts src/emit-region.ts src/emit-shm-window.ts src/emit-json.ts src/emit-async.ts src/capabilities.ts src/debug.ts src/emit-fnrefs.ts src/emit-accumulate.ts src/compat.ts src/fault-contract.ts src/fault-eval.ts src/files.ts src/window-contract.ts src/contract-violation.ts src/accumulate.ts src/assignment.ts src/simd-hints.ts src/script.ts src/hygiene.ts src/statements.ts src/loop-flow.ts
 import attachOverloads from "./overloads" -> function @attachOverloads
 import recordAccumulation from "./accumulate" -> function @recordAccumulation
+import removedFileTwin from "./builtins" -> function @removedFileTwin
 import checkExportedLayouts from "./annotations" -> function @checkExportedLayouts
 import aliasType from "./annotations" -> function @aliasType
 import builtinTypeName from "./annotations" -> function @builtinTypeName
@@ -1061,17 +1062,19 @@ function Checker.bindBuiltinImport(this: Checker, index: i32): void -> @Checker.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: index
-  calls: CheckContext.error CheckContext.errorAtSpecifier CheckedProgram.addBuiltinImport CheckedProgram.constant StringMap.get StringSet.has isNishModule nishExport nishModuleExports nishModuleNames nish_array_grow nish_panic_index nish_str_concat nish_str_eq unsafeModule
+  calls: CheckContext.error CheckContext.errorAtSpecifier CheckedProgram.addBuiltinImport CheckedProgram.constant StringMap.get StringSet.has isNishModule nishExport nishModuleExports nishModuleNames nish_array_grow nish_panic_index nish_str_concat nish_str_eq removedFileTwin unsafeModule
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -36:11 imp: ImportBinding (const)
-  callee -35:10 isNishModule -> @isNishModule
-  callee -34:7 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  callee -32:81 nishModuleNames -> @nishModuleNames
-  local -28:11 exported: BuiltinExport | null (const)
-  callee -28:22 nishExport -> @nishExport
-  callee -26:7 CheckContext.error -> @CheckContext.error
-  callee -24:90 nishModuleExports -> @nishModuleExports
+  local -38:11 imp: ImportBinding (const)
+  callee -37:10 isNishModule -> @isNishModule
+  callee -36:7 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee -34:81 nishModuleNames -> @nishModuleNames
+  local -30:11 exported: BuiltinExport | null (const)
+  callee -30:22 nishExport -> @nishExport
+  callee -28:7 CheckContext.error -> @CheckContext.error
+  callee -26:9 removedFileTwin -> @removedFileTwin
+  callee -25:99 removedFileTwin -> @removedFileTwin
+  callee -24:94 nishModuleExports -> @nishModuleExports
   callee -20:9 StringSet.has -> @StringSet.has
   callee -19:7 CheckContext.error -> @CheckContext.error
   callee -14:9 StringMap.get -> @StringMap.get

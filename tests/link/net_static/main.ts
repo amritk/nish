@@ -21,7 +21,7 @@
 //   5. HTTP/2 over TLS, h2c, HTTP/3 and the handler: a type, a range, a 304
 //      and a refused traversal on each.
 import { Secret, secret, wipe } from "nish:secret"
-import { mkdirSync, unlinkSync, writeFileBytesSync, writeFileSync } from "nish:fs"
+import { mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
 import { HANDLER_REFUSED } from "nish/net/handler"
@@ -81,7 +81,7 @@ const writeFixtures = (): boolean => {
     put(`${WWW}/sub/index.html`, "<p>sub</p>\n") &&
     put(`${WWW}/.secret`, "hidden\n") &&
     put(`${WWW}/../outside.txt`, "outside\n") &&
-    writeFileBytesSync(`${WWW}/big.bin`, bigBytes()) >= 0
+    writeFileSync(`${WWW}/big.bin`, bigBytes()).isOk()
   )
 }
 

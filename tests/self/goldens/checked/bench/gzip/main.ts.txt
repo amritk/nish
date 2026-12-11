@@ -2997,7 +2997,7 @@ function adler32Range(buf: u8[], off: i32, end: i32): i64 -> @nish.adler32Range 
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Walk#1
   stackSites=0 stackLocals=0
   callee +0:16 adler32Walk -> @nish.adler32Walk
-import readFileBytesSync from "nish:fs" -> builtin readFileBytesSync
+import readBytesSync from "nish:fs" -> builtin readBytesSync
 import monotonicNanos from "nish:process" -> builtin monotonicNanos
 import compressBound from "nish/compress/deflate" -> function @nish.compressBound
 import GzipCompressor from "nish/compress/gzip" -> struct GzipCompressor
@@ -3043,18 +3043,26 @@ function timeDecompress(body: u8[], level: i32, calls: i32, given: u8[] | null):
   local +11:12 i: i32 (let)
   callee +12:11 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
   local +14:9 ns: i64 (const)
+function readOrNull(path: string): u8[] | null -> @readOrNull
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_read_bytes
+  calls: nish_read_bytes
+  stackSites=0 stackLocals=0
+  local +0:9 read: Result<u8[], i32> (const)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_bytes
-  calls: llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_panic_index nish_parse_number nish_print nish_read_file_bytes nish_str_concat timeCompress timeDecompress
+  sharedWrite: via nish_read_bytes
+  calls: llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_panic_index nish_parse_number nish_print nish_read_bytes nish_str_concat readOrNull timeCompress timeDecompress
   stackSites=0 stackLocals=0
   local +0:9 path: string (const)
-  local +1:9 read: u8[] | null (const)
+  local +1:9 read: Result<u8[], i32> (const)
   local +6:9 body: u8[] (const)
   local +7:9 calls: i32 (const)
   callee +8:3 timeCompress -> @timeCompress
   callee +9:3 timeCompress -> @timeCompress
   local +10:9 gz1: u8[] | null (const)
+  callee +10:54 readOrNull -> @readOrNull
   local +11:9 gz6: u8[] | null (const)
+  callee +11:54 readOrNull -> @readOrNull
   callee +12:3 timeDecompress -> @timeDecompress
   callee +13:3 timeDecompress -> @timeDecompress

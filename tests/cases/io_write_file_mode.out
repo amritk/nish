@@ -1,7 +1,7 @@
-write: 6
+write: ok
 content: secret
-negative mode: -22
-setuid bit: -22
-mode past 0o7777: -22
+negative mode: errno 22
+setuid bit: errno 22
+mode past 0o7777: errno 22
 content kept: secret
-missing directory: -2
+missing directory: errno 2

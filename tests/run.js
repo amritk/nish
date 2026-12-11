@@ -21209,7 +21209,7 @@ if (dealtHere("arrayChecks")) {
       }
       // The element type of an array is not in `%struct.nish_array*`, so each element
       // type an array-answering builtin answers is tried in turn: `string[]` for the
-      // listings, `u8[]` for `readFileBytesSync` (WP34 N2). A probe that typechecks as
+      // listings, `u8[]` for a byte answer. A probe that typechecks as
       // none of them skips itself below rather than claiming anything.
       if (/%struct\.nish_array\*$/.test(ret)) {
         return [`string[]${orNull}`, `u8[]${orNull}`]
@@ -53376,7 +53376,7 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
   }
 }
 
-// RT-24 to RT-26 (`writeFileSyncMode`, `createFileExclusiveSync`,
+// RT-24 to RT-26 (`writeFileSync` with a mode, `createFileSync`,
 // `mkdirSyncMode`): every mode is read back here with Node's `fs.statSync`,
 // never taken from the builtin's answer, which says only that a call went
 // through. The probe is built natively and run under `runtime/nish.mjs`, and
@@ -53388,7 +53388,7 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
 // path turns into -17, and one whose write fails (`ulimit -f 0`, `SIGXFSZ`
 // ignored, so the write answers -EFBIG) removes the file it made. The lock
 // race is native only, as `spawn` is: eight children of the probe race
-// `createFileExclusiveSync` for one path, silently (`take`, which exits with
+// `createFileSync` for one path, silently (`take`, which exits with
 // the errno it lost to), and exactly one may exit 0, every other with 17.
 if (!only || "fs_mode".includes(only) || "mode excl".includes(only)) {
   const dir = path.join(buildDir, "fs_mode")
@@ -53425,11 +53425,14 @@ export const main = (): number => {
   }
   let r: i32 = -1;
   if (op === "write600") {
-    r = writeFileSyncMode(at, "secret\\n", 0o600);
+    const w = writeFileSync(at, "secret\\n", 0o600);
+    r = w.ok ? 0 : -w.error;
   } else if (op === "write644") {
-    r = writeFileSyncMode(at, "public\\n", 0o644);
+    const w = writeFileSync(at, "public\\n", 0o644);
+    r = w.ok ? 0 : -w.error;
   } else if (op === "excl" || op === "take") {
-    r = createFileExclusiveSync(at, "held\\n", 0o600);
+    const c = createFileSync(at, "held\\n", 0o600);
+    r = c.ok ? 0 : -c.error;
   } else if (op === "mkdir700") {
     r = mkdirSyncMode(at, 0o700);
   } else if (op === "result600") {
@@ -53498,16 +53501,16 @@ export const main = (): number => {
         got.push(`${label}: ${actual}`)
         want.push(`${label}: ${expected}`)
       }
-      row("new file", `${run("write600", at("new"))} mode ${modeOf(at("new"))}`, "exit 0 write600 7 mode 600")
+      row("new file", `${run("write600", at("new"))} mode ${modeOf(at("new"))}`, "exit 0 write600 0 mode 600")
       row("new file's bytes", JSON.stringify(fs.readFileSync(at("new"), "utf8")), JSON.stringify("secret\n"))
       fs.writeFileSync(at("old"), "an older and longer text\n", { mode: 0o644 })
       fs.chmodSync(at("old"), 0o644)
-      row("0644 file", `${run("write600", at("old"))} mode ${modeOf(at("old"))}`, "exit 0 write600 7 mode 600")
+      row("0644 file", `${run("write600", at("old"))} mode ${modeOf(at("old"))}`, "exit 0 write600 0 mode 600")
       row("0644 file's bytes", JSON.stringify(fs.readFileSync(at("old"), "utf8")), JSON.stringify("secret\n"))
       row(
         "0644 under umask 077",
         `${run("write644", at("wide"), "077")} mode ${modeOf(at("wide"))}`,
-        "exit 0 write644 7 mode 644"
+        "exit 0 write644 0 mode 644"
       )
       fs.writeFileSync(at("target"), "the target's own bytes\n", { mode: 0o644 })
       fs.chmodSync(at("target"), 0o644)
@@ -53520,7 +53523,7 @@ export const main = (): number => {
       row("directory", `${run("mkdir700", at("dir"))} mode ${modeOf(at("dir"))}`, "exit 0 mkdir700 0 mode 700")
       fs.chmodSync(at("dir"), 0o755)
       row("directory again", `${run("mkdir700", at("dir"))} mode ${modeOf(at("dir"))}`, "exit 1 mkdir700 -17 mode 755")
-      row("exclusive", `${run("excl", at("lock"))} mode ${modeOf(at("lock"))}`, "exit 0 excl 5 mode 600")
+      row("exclusive", `${run("excl", at("lock"))} mode ${modeOf(at("lock"))}`, "exit 0 excl 0 mode 600")
       row(
         "exclusive again",
         `${run("excl", at("lock"))} ${JSON.stringify(fs.readFileSync(at("lock"), "utf8"))}`,
@@ -53630,7 +53633,7 @@ export const main = (): number => {
     const raced = spawnSync(exe, ["race", lock, exe], { cwd: dir, encoding: "utf8" })
     const raceGot = `exit ${raced.status} ${raced.stdout.trim()} ${fs.existsSync(lock) ? `${modeOf(lock)} ${JSON.stringify(fs.readFileSync(lock, "utf8"))}` : "no lock"}`
     check(
-      "fs_mode: of eight children racing createFileExclusiveSync for one path exactly one wins, the other seven answer -17, and the lock is the winner's at 0600",
+      "fs_mode: of eight children racing createFileSync for one path exactly one wins, the other seven answer -17, and the lock is the winner's at 0600",
       raceGot === `exit 0 winners 1 eexist 7 600 ${JSON.stringify("held\n")}`,
       `${raceGot}\n${raced.stderr}`
     )
@@ -55373,7 +55376,7 @@ if (!only || "str_from_bytes".includes(only)) {
 // The byte round trip (`tests/cases/io_write_bytes.ts`): stdout and the files
 // it writes are compared with `io_write_bytes.bin`, all 256 byte values, byte
 // for byte, which a `.out` (read as UTF-8, trimmed) cannot do. Natively both
-// routes are exact: `writeBytes` and `writeFileBytesSync` from a `u8[]`, and
+// routes are exact: `writeBytes` and `writeFileSync` from a `u8[]`, and
 // `write` and `writeFileSync` of the `String.fromBytes` string, whose
 // `{len, bytes}` is written as it is. Under `runtime/nish.mjs` the `u8[]`
 // route is exact too, and the string route is the documented divergence: each
@@ -55401,7 +55404,7 @@ if (!only || "io_write_bytes".includes(only)) {
       `exit ${run.status}, ${run.stdout.length} bytes\nstderr: ${run.stderr}`
     )
     check(
-      "io_write_bytes: natively, writeFileBytesSync and writeFileSync(String.fromBytes) write the 256 bytes as they are",
+      "io_write_bytes: natively, writeFileSync of a u8[] and of String.fromBytes write the 256 bytes as they are",
       readOr(arrayFile).equals(bin) && readOr(stringFile).equals(bin),
       `array file ${readOr(arrayFile).length} bytes, string file ${readOr(stringFile).length} bytes`
     )
@@ -55418,7 +55421,7 @@ if (!only || "io_write_bytes".includes(only)) {
     `exit ${node.status}, ${node.stdout.length} bytes\nstderr: ${node.stderr}`
   )
   check(
-    "io_write_bytes: under Node, writeFileBytesSync writes the 256 bytes as they are and writeFileSync their UTF-8",
+    "io_write_bytes: under Node, writeFileSync of a u8[] writes the 256 bytes as they are and of the string their UTF-8",
     readOr(arrayFile).equals(bin) && readOr(stringFile).equals(units),
     `array file ${readOr(arrayFile).length} bytes, string file ${readOr(stringFile).length} bytes`
   )
@@ -55808,7 +55811,7 @@ if (!only || "std_temporal_zoned".includes(only)) {
     )
   }
   // The other half: a linked program that resolves a named zone reaches both,
-  // $TZDIR through getenv and the TZif file through readFileBytesSync, and
+  // $TZDIR through getenv and the TZif file through readBytesSync, and
   // nothing else (every other capability is denied, so one more fails the build).
   const zoned = spawnSync(
     NISH,
@@ -55994,7 +55997,7 @@ if (!only || "std_temporal_now".includes(only)) {
 
 // nish/temporal-tzif reads no file and no environment, so it builds for
 // wasm32 and a browser program can parse TZif bytes it fetched; the loader,
-// nish/temporal-tzif-load, holds getenv and readFileBytesSync. The module
+// nish/temporal-tzif-load, holds getenv and readBytesSync. The module
 // itself is the entry, so every export it has is built, not only those a probe
 // calls: a host call moved back into any of them (or a panic site one gains)
 // refuses the build, which has no `--allow-panics`.

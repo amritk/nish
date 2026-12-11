@@ -122,7 +122,7 @@ import {
   udpRecvFrom,
   udpSendTo,
 } from "nish:net";
-import { mkdirSync, writeFileBytesSync, writeFileSync } from "nish:fs";
+import { mkdirSync, writeFileSync } from "nish:fs";
 import { kill, platform, spawn, waitPid } from "nish:process";
 import { GzipFixedCompressor, gzipDecompress, gzipFixedBound } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
@@ -939,7 +939,9 @@ const writeStaticRoot = (t: Suite): void => {
   const room: i32 = gzipFixedBound(toI32(css.length));
   const packed: u8[] = new Array<u8>(room);
   const end: i32 = new GzipFixedCompressor().compress(css, ZERO, toI32(css.length), packed, ZERO, room);
-  writeFileBytesSync(`${STATIC_ROOT}/reset.css.gz`, packed.slice(0, end > 0 ? end : 0));
+  if (writeFileSync(`${STATIC_ROOT}/reset.css.gz`, packed.slice(0, end > 0 ? end : 0)).isErr()) {
+    t.ok(`${STATIC_ROOT}/reset.css.gz is written`, false);
+  }
   put(t, `${STATIC_ROOT}/reset.css.br`, RESET_BR);
   put(t, `${STATIC_ROOT}/app.js`, "console.log(1);\n");
   put(t, `${STATIC_ROOT}/manifest.json`, '{"name":"arena"}\n');

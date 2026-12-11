@@ -1,1 +1,1 @@
-`readFileBytesSync` expects exactly 1 argument, got 2
+`readBytesSync` expects exactly 1 argument, got 2

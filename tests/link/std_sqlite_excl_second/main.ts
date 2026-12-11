@@ -9,7 +9,7 @@
 // the main thread: a nish:threads task cannot hold a connection at all
 // (tests/link/std_sqlite_excl_thread).
 import { OPEN_CREATE, OPEN_READWRITE, OPEN_URI, openDatabase } from "nish/sqlite";
-import { readFileBytesSync } from "nish:fs";
+import { readBytesSync } from "nish:fs";
 import { spawnSync } from "nish:process";
 
 const PATH: string = "build/test/std_sqlite_excl_second.db";
@@ -61,8 +61,8 @@ const checkpointer = (rows: i32): i32 => {
 };
 
 const walBytes = (): i32 => {
-  const wal = readFileBytesSync(`${PATH}-wal`);
-  return wal === null ? -1 : toI32(wal.length);
+  const wal = readBytesSync(`${PATH}-wal`);
+  return wal.isErr() ? -1 : toI32(wal.value.length);
 };
 
 export const main = (): i32 => {
@@ -78,7 +78,7 @@ export const main = (): i32 => {
   console.log(`the log holds frames ${walBytes() > 0}`);
   console.log(`a second connection read and checkpointed: ${checkpointer(3)}`);
   console.log(`the log is truncated ${walBytes() === 0}`);
-  console.log(`no -shm ${readFileBytesSync(`${PATH}-shm`) === null}`);
+  console.log(`no -shm ${readBytesSync(`${PATH}-shm`).isErr()}`);
   console.log(`write again ${db.exec("INSERT INTO t VALUES (4)").isOk()}`);
   console.log(`close ${db.close().isOk()}`);
   remove();

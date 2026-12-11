@@ -1151,7 +1151,7 @@ static void test_poll(void) {
 int ftruncate(int, off_t);
 int symlink(const char *, const char *);
 
-nish_array *nish_read_file_bytes(const nish_str *);
+int32_t nish_read_bytes(const nish_str *, nish_array **);
 nish_array *nish_readdir(const nish_str *);
 _Bool nish_is_dir(const nish_str *);
 _Bool nish_mkdir(const nish_str *);
@@ -1522,15 +1522,18 @@ static void test_security(void) {
   mkdir(dir, 0777);
 
   /* RT-1: a file of 2^31 bytes (sparse, so it costs no disk) is unreadable:
-     null from readFileBytesSync, and EFBIG from readFileSync. Under i32 mode
+     EFBIG from readBytesSync and from readFileSync. Under i32 mode
      its length would read back as -2^31. */
   snprintf(path, sizeof path, "%s/big.bin", dir);
   int big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, 2147483648LL) == 0, "RT-1", "a sparse 2^31-byte file could not be made");
   close(big);
   pid_t child = fork();
-  if (child == 0) _exit(nish_read_file_bytes(lit(path)) == NULL ? 0 : 3);
-  sec_check(sec_status(child) == 0, "RT-1", "readFileBytesSync of a 2^31-byte file was not null");
+  if (child == 0) {
+    nish_array *bytes = NULL;
+    _exit(nish_read_bytes(lit(path), &bytes) == EFBIG && bytes == NULL ? 0 : 3);
+  }
+  sec_check(sec_status(child) == 0, "RT-1", "readBytesSync of a 2^31-byte file was not EFBIG");
   nish_str *unread = NULL;
   sec_check(nish_read_file(lit(path), &unread) == EFBIG, "RT-1", "readFileSync of a 2^31-byte file was not EFBIG");
   unlink(path);
@@ -1622,7 +1625,8 @@ static void test_security(void) {
   size_t n = strlen(path);
   memcpy(path + n, "\0.png", 6);
   nish_str *nul = nish_str_new(path, n + 5);
-  sec_check(nish_read_file_bytes(nul) == NULL, "RT-3", "readFileBytesSync read the file before the NUL");
+  nish_array *nul_bytes = NULL;
+  sec_check(nish_read_bytes(nul, &nul_bytes) != 0 && nul_bytes == NULL, "RT-3", "readBytesSync read the file before the NUL");
   sec_check(isnan(nish_stat_mtime(nul)), "RT-3", "statMtimeSync answered for the file before the NUL");
   nish_str *nul_dir = nish_str_new("build\0x", 7);
   sec_check(!nish_is_dir(nul_dir), "RT-3", "isDirectorySync answered for the directory before the NUL");

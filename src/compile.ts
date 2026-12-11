@@ -237,11 +237,11 @@ const makeScratchDirectory = (parent: string): string => {
 const makeScratchFile = (parent: string, suffix: string): string => {
   for (let attempt: i32 = 0; attempt < 16; attempt++) {
     const file = scratchName(parent, attempt, suffix)
-    const made = createFileExclusiveSync(file, "", 0o600)
-    if (made === 0) {
+    const made = createFileSync(file, "", 0o600)
+    if (made.isOk()) {
       return file
     }
-    if (made !== -17) {
+    if (made.error !== 17) {
       return ""
     }
   }
@@ -621,10 +621,11 @@ const pgoProblem = (
   if (kind !== 0) {
     return `--pgo-use: the type of \`${use}\` could not be checked, because \`/bin/sh\` did not answer; the profile is refused`
   }
-  const bytes = readFileBytesSync(real)
-  if (bytes === null) {
+  const read = readBytesSync(real)
+  if (read.isErr()) {
     return `--pgo-use: \`${use}\` cannot be read; check its permissions`
   }
+  const bytes = read.value
   if (startsWithMagic(bytes, RAW_PROFILE_MAGIC)) {
     return `--pgo-use: \`${use}\` is a raw profile a --pgo-generate binary wrote; merge it first: \`llvm-profdata merge -o <file>.profdata ${use}\``
   }
@@ -2767,7 +2768,7 @@ const cachedTool = (
   if (written.isErr() || written.value !== source) {
     // Beside it and renamed over it, so a run compiling it at the same time never reads half a file.
     const temp = `${file}.${wallClockNanos()}.tmp`
-    if (writeFileSyncMode(temp, source, 0o600) < 0 || renameSync(temp, file) < 0) {
+    if (writeFileSync(temp, source, 0o600).isErr() || renameSync(temp, file) < 0) {
       unlinkSync(temp)
       return toolFailed(tool, `${name}: cannot write ${file}`, json)
     }
