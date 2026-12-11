@@ -78,15 +78,8 @@ const NO_RING = { free: () => 0, push: () => {} };
 
 // The sizes std/gfx.ts draws with.
 const ATLAS_SIDE = 1024;
-// GFX_FRAMEBUFFER's frame texture: rows 4096 pixels wide, as std/gfx.ts's
-// GFX_FRAMEBUFFER_ROW lays them, and as many rows as the presented area
-// needs, up to std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_CAPACITY of 3840 by
-// 2160 pixels in 2025 rows. A presented side is bounded by the window, which
-// gfxPresent checks against GFX_FRAMEBUFFER_WINDOW before it writes it.
-const FRAME_WIDTH = 4096;
-const FRAME_CAPACITY = 3840 * 2160;
-const FRAME_FIRST_ROWS = Math.ceil((960 * 540) / FRAME_WIDTH);
-const FRAME_SIDE = 16384;
+const FRAME_WIDTH = 960;
+const FRAME_HEIGHT = 540;
 const FRAMEBUFFER_ENTRY = 256;
 const TABLE_WORDS = 1032;
 const MAX_SPRITES = 16384;
@@ -738,7 +731,7 @@ fn fs(i: V) -> @location(0) vec4<f32> {
   let at = i.entry.x + y * w + x;
   var t: vec4<f32>;
   if (i.which == 1u) {
-    t = vec4<f32>(textureLoad(frame, vec2<u32>(at % 4096u, at / 4096u), 0).rgb, 1.0);
+    t = vec4<f32>(textureLoad(frame, vec2<u32>(at % 960u, at / 960u), 0).rgb, 1.0);
   } else {
     t = textureLoad(atlas, vec2<u32>(at % 1024u, at / 1024u), 0);
   }
@@ -751,18 +744,17 @@ const side = (v, max) => (!(v >= 1) ? 0 : v > max ? max : Math.floor(v));
 
 /**
  * The sides of the frame GFX_FRAME slots 4 and 5 present, `[w, h]`: each
- * floored and held to 1 to 16384, and both 0 when either is not a side or
- * their area is past GFX_FRAMEBUFFER's capacity of 3840 by 2160 pixels.
- * gfxPresent has already held them to the window.
+ * floored and held to GFX_FRAMEBUFFER's 960 by 540, and both 0 when either
+ * is not a side. gfxPresent has already held them to the window too.
  *
  * @param {number} w the presented width
  * @param {number} h the presented height
  * @returns {number[]} the width and height to draw, or `[0, 0]`
  */
 export const framebufferSides = (w, h) => {
-  const fbw = side(w, FRAME_SIDE);
-  const fbh = side(h, FRAME_SIDE);
-  return fbw > 0 && fbh > 0 && fbw * fbh <= FRAME_CAPACITY ? [fbw, fbh] : [0, 0];
+  const fbw = side(w, FRAME_WIDTH);
+  const fbh = side(h, FRAME_HEIGHT);
+  return fbw > 0 && fbh > 0 ? [fbw, fbh] : [0, 0];
 };
 
 /**
@@ -1571,13 +1563,11 @@ export const createGfxRenderer = ({
     format: "rgba8unorm",
     usage: tex.TEXTURE_BINDING | tex.COPY_DST,
   });
-  const frameTexture = (rows) =>
-    device.createTexture({
-      size: [FRAME_WIDTH, rows],
-      format: "bgra8unorm",
-      usage: tex.TEXTURE_BINDING | tex.COPY_DST,
-    });
-  let frame = frameTexture(FRAME_FIRST_ROWS);
+  const frame = device.createTexture({
+    size: [FRAME_WIDTH, FRAME_HEIGHT],
+    format: "bgra8unorm",
+    usage: tex.TEXTURE_BINDING | tex.COPY_DST,
+  });
   const module = device.createShaderModule({ code: WGSL });
   const spritePipeline = (format) =>
     device.createRenderPipeline({
@@ -1632,12 +1622,12 @@ export const createGfxRenderer = ({
         { binding: 3, resource: { buffer: camera } },
       ],
     });
-  let group = spriteGroup(pipeline, overlayCamera);
+  const group = spriteGroup(pipeline, overlayCamera);
   // With passes, the sprites draw into the scene in its format, the
   // presented target is drawn over the window, and the overlay after it.
   const scenePipeline =
     passes === null ? null : spritePipeline(passes.sceneFormat);
-  let sceneGroup =
+  const sceneGroup =
     scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer);
   // A game with no passes and a render divisor draws its scene into
   // `divided`, the window's size, in the corner its camera squeezes it to,
@@ -1662,19 +1652,7 @@ export const createGfxRenderer = ({
   const dividedSampler = dividing
     ? device.createSampler({ magFilter: "nearest", minFilter: "nearest" })
     : null;
-  let dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
-  // Makes the frame texture `rows` tall when the presented area needs more
-  // rows than it has, and every bind group that samples it again.
-  const growFrame = (rows) => {
-    if (rows <= frame.height) {
-      return;
-    }
-    frame.destroy();
-    frame = frameTexture(rows);
-    group = spriteGroup(pipeline, overlayCamera);
-    sceneGroup = scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer);
-    dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
-  };
+  const dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
   let divided = null;
   let dividedUp = null;
   // Makes `divided` again when the window's sides moved.
@@ -1910,9 +1888,8 @@ export const createGfxRenderer = ({
       fbh = 0;
     }
     if (fbw > 0 && fbh > 0) {
-      // Laid out as the shader reads it: pixel i at (i % 4096, i / 4096).
+      // Laid out as the shader reads it: pixel i at (i % 960, i / 960).
       const rows = Math.ceil((fbw * fbh) / FRAME_WIDTH);
-      growFrame(rows);
       device.queue.writeTexture(
         { texture: frame },
         memory.buffer,
