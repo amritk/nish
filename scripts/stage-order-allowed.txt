@@ -1,0 +1,56 @@
+# Backward imports between src/ stage folders that predate scripts/stage-order.mjs:
+# a file importing from a later stage (RANKS in that script). The list only
+# shrinks: the script fails on an edge not listed here and on a line no edge
+# matches, so moving shared code to the earlier stage means taking its line out.
+# Most go through src/modules/compilation.ts, the pipeline driver that sits in
+# modules/; splitting it is what empties most of this list.
+src/analysis/attributes.ts -> src/emit/emit-arrays.ts
+src/analysis/attributes.ts -> src/emit/emit-builtins.ts
+src/analysis/attributes.ts -> src/emit/emit-map.ts
+src/analysis/attributes.ts -> src/emit/emit-result.ts
+src/analysis/attributes.ts -> src/emit/emit-secret.ts
+src/analysis/attributes.ts -> src/emit/emit-strings.ts
+src/analysis/attributes.ts -> src/emit/runtime.ts
+src/analysis/capability-report.ts -> src/cli/files.ts
+src/analysis/escape.ts -> src/emit/emit-arrays.ts
+src/analysis/escape.ts -> src/emit/emit-result.ts
+src/analysis/fault-eval.ts -> src/cli/files.ts
+src/analysis/tbaa.ts -> src/emit/emit.ts
+src/base/options.ts -> src/checker/context.ts
+src/checker/checker.ts -> src/analysis/bounds.ts
+src/checker/checker.ts -> src/analysis/simd-hints.ts
+src/checker/checker.ts -> src/emit/emit-result.ts
+src/checker/declarations.ts -> src/analysis/escape.ts
+src/checker/program.ts -> src/analysis/panics.ts
+src/checker/result.ts -> src/analysis/escape.ts
+src/checker/result.ts -> src/emit/emit-result.ts
+src/features/accumulate.ts -> src/analysis/escape.ts
+src/features/compact-rule.ts -> src/analysis/escape.ts
+src/features/parallel.ts -> src/analysis/attributes.ts
+src/features/parallel.ts -> src/analysis/escape.ts
+src/features/parallel.ts -> src/emit/emit-result.ts
+src/features/region-rules.ts -> src/analysis/attributes.ts
+src/features/region-rules.ts -> src/analysis/escape.ts
+src/features/secret.ts -> src/analysis/attributes.ts
+src/features/secret.ts -> src/emit/emit-result.ts
+src/features/secret.ts -> src/emit/runtime.ts
+src/features/simd.ts -> src/emit/emit-arrays.ts
+src/features/simd.ts -> src/emit/emit.ts
+src/features/simd.ts -> src/emit/runtime.ts
+src/modules/compilation.ts -> src/analysis/arena-report.ts
+src/modules/compilation.ts -> src/analysis/attributes.ts
+src/modules/compilation.ts -> src/analysis/bounds.ts
+src/modules/compilation.ts -> src/analysis/caller-contract.ts
+src/modules/compilation.ts -> src/analysis/capabilities.ts
+src/modules/compilation.ts -> src/analysis/capability-lock.ts
+src/modules/compilation.ts -> src/analysis/capability-report.ts
+src/modules/compilation.ts -> src/analysis/escape.ts
+src/modules/compilation.ts -> src/analysis/fault-contract.ts
+src/modules/compilation.ts -> src/analysis/panics.ts
+src/modules/compilation.ts -> src/analysis/ranges.ts
+src/modules/compilation.ts -> src/analysis/window-contract.ts
+src/modules/compilation.ts -> src/emit-ts/portability.ts
+src/modules/compilation.ts -> src/emit/emit-async.ts
+src/modules/compilation.ts -> src/emit/emit.ts
+src/modules/compilation.ts -> src/emit/runtime.ts
+src/modules/compilation.ts -> src/tools/c-import-model.ts

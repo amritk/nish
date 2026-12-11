@@ -173,6 +173,16 @@ for every program. What the rest forces:
 root. A module's basename is unique across the tree: the compiler names each
 module's IR file by it (`-o dir/` writes `dir/<basename>.ll`).
 
+The folders run in pipeline order, and a file imports only from its own
+folder's stage or an earlier one: `base/`, then `syntax/`, then `checker/`
+`features/` `modules/` (one stage, importing each other freely), `analysis/`,
+`emit/`, `emit-ts/` `interop/`, and last `cli/` `tools/` `dump/` `break/` and
+`compile.ts`. `scripts/stage-order.mjs` (in `npm run lint`) holds the ranks and
+fails on an import from a later stage; the backward imports that predate it are
+listed in `scripts/stage-order-allowed.txt`, which only shrinks. Code two stages
+share goes to the earlier one, as the tree queries went to
+`syntax/node-queries.ts` and `checker/tree-queries.ts`.
+
 | `src/` | holds |
 | --- | --- |
 | `base/` | what every stage reads: `strings.ts` `map.ts` `paths.ts` (the standard library the compiler needs and Nish-0 does not have), `diagnostics.ts` `codes.ts` (the diagnostic sink and the hand-kept code registry), `branding.ts` (the language name every diagnostic reads — the one source file that spells it), `ice.ts` (the exit-70 report a broken invariant prints, which the language's `panic` (exit 1) is not), `options.ts` |

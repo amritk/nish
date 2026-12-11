@@ -2116,7 +2116,7 @@ const DEALT_SECTIONS = {
   sizeBudgets: { name: "the wasm-size, runtime budget and runtime-parallel sections", selected: true, tail: true },
   pgo: { name: "the pgo section", selected: true, tail: true },
   licences: {
-    name: "the third-party-licence, attribution, hooks, spec, release, goldens, spread and arrow-spelling sections",
+    name: "the third-party-licence, attribution, hooks, spec, stage-order, release, goldens, spread and arrow-spelling sections",
     selected: true,
     tail: true,
   },
@@ -48420,6 +48420,86 @@ if (!only || "rfc-specs".includes(only)) {
       `exit ${noValue.status}, ${noStd.status}\n${noValue.stderr}${noStd.stderr}`
     )
   }
+}
+
+// ---- stage-order: no src/ file imports from a later compiler stage ----------------
+// `.claude/selfhost.md` → "The modules": scripts/stage-order.mjs (in `npm run lint`)
+// ranks the src/ folders in pipeline order and fails on an import from a later one
+// that scripts/stage-order-allowed.txt does not list, on a line of that list no import
+// matches or that repeats, and on an unranked folder. This runs it on the tree, then
+// on a copy of src/ and the list with each of those planted in turn: each must fail,
+// by the script's exit status and naming what it found, or the check is no guard.
+if (!only || "stage-order".includes(only)) {
+  const stageOrder = path.join(root, "scripts", "stage-order.mjs")
+  const allowedRel = path.join("scripts", "stage-order-allowed.txt")
+  const live = spawnSync(process.execPath, [stageOrder], { cwd: root, encoding: "utf8" })
+  // The live run lists src/ with git, which no copy exercises: its file count must be
+  // git's, and its backward count the list's, so an empty listing cannot pass the tree.
+  const tracked = spawnSync("git", ["ls-files", "--", "src/*.ts"], { cwd: root, encoding: "utf8" })
+    .stdout.split("\n")
+    .filter((f) => f.endsWith(".ts")).length
+  const listed = fs
+    .readFileSync(path.join(root, allowedRel), "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !line.startsWith("#")).length
+  check(
+    "stage-order: scripts/stage-order.mjs passes the tree, every backward import in src/ listed",
+    live.status === 0 && tracked > 0 && live.stdout.includes(`${tracked} src/ files,`) && live.stdout.includes(`${listed} backward,`),
+    shown(live)
+  )
+  const update = spawnSync(process.execPath, [stageOrder, "--update"], { cwd: root, encoding: "utf8" })
+  check("stage-order: scripts/stage-order.mjs has no --update to grow its list", update.status === 2, shown(update))
+
+  const dir = path.join(buildDir, "stage_order")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.cpSync(path.join(root, "src"), path.join(dir, "src"), { recursive: true })
+  fs.mkdirSync(path.join(dir, "scripts"))
+  fs.copyFileSync(path.join(root, allowedRel), path.join(dir, allowedRel))
+  const scanCopy = () => spawnSync(process.execPath, [stageOrder, "--root", dir], { cwd: root, encoding: "utf8" })
+  /** Runs the script on the copy with `text` appended to `file`, then puts the file back. */
+  const withAppended = (file, text) => {
+    const at = path.join(dir, file)
+    const before = fs.existsSync(at) ? fs.readFileSync(at) : undefined
+    fs.mkdirSync(path.dirname(at), { recursive: true })
+    fs.appendFileSync(at, text)
+    const run = scanCopy()
+    if (before === undefined) {
+      fs.rmSync(at)
+    } else {
+      fs.writeFileSync(at, before)
+    }
+    return run
+  }
+  const firstListed = fs
+    .readFileSync(path.join(root, allowedRel), "utf8")
+    .split("\n")
+    .find((line) => line.includes(" -> "))
+  const same = scanCopy()
+  const valueImport = withAppended("src/syntax/lexer.ts", '\nexport { emitProgram } from "../emit/emit"\n')
+  const typeImport = withAppended("src/base/strings.ts", '\nimport type { Program } from "../checker/program"\n')
+  const commented = withAppended(
+    "src/syntax/lexer.ts",
+    '\n// import { emitProgram } from "../emit/emit"\nconst plantedText = \'import { emitProgram } from "../emit/emit"\'\n'
+  )
+  const stale = withAppended(allowedRel, "src/base/strings.ts -> src/emit/emit.ts\n")
+  const twice = withAppended(allowedRel, `${firstListed}\n`)
+  const unranked = withAppended("src/planted-stage/planted.ts", 'import { join } from "../base/strings"\n')
+  check(
+    "stage-order: scripts/stage-order.mjs --root fails on a planted backward import (value or type), a stale or repeated list line and an unranked folder, and passes the unplanted copy and an import in a comment or string",
+    same.status === 0 &&
+      commented.status === 0 &&
+      valueImport.status === 1 &&
+      valueImport.stderr.includes("src/syntax/lexer.ts imports src/emit/emit.ts") &&
+      typeImport.status === 1 &&
+      typeImport.stderr.includes("src/base/strings.ts imports src/checker/program.ts") &&
+      stale.status === 1 &&
+      stale.stderr.includes("src/base/strings.ts -> src/emit/emit.ts is no longer a backward import") &&
+      twice.status === 1 &&
+      twice.stderr.includes("is listed twice") &&
+      unranked.status === 1 &&
+      unranked.stderr.includes("src/planted-stage/ has no rank"),
+    [same, commented, valueImport, typeImport, stale, twice, unranked].map(shown).join("\n")
+  )
 }
 
 // ---- The release train's version: the implied bump and the `Release-As:` trailer -----
