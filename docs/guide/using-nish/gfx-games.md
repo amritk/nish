@@ -156,10 +156,8 @@ size.
   `isDown(GFX_PAD_SOUTH)` and the other `GFX_PAD_*` buttons, and
   `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
 - `width` and `height`, the window's size in pixels, and `quit`, true once
-  the player closed it. In the browser they are set before the first frame;
-  in a native window they read 0 until the window is first resized, so a game
-  that needs its size before then uses the `app.width` and `app.height` it
-  asked for.
+  the player closed it. They are set before `setup` runs, in a browser, in a
+  native window and offscreen, and they follow each resize.
 
 `touch` and `pad` answer `null` for an index out of range, so a game reads
 them with no panic site.
@@ -448,6 +446,30 @@ another, from that one's end. The budget is 60 Hz's and `app.refreshHz` is
 0, and at most `framesInFlight` frames are drawing at once, so a slow adapter
 lowers the scale after its first few frames rather than queueing frames at
 full size.
+
+The game draws at its surface's device pixels, not its points. On a HiDPI
+display a native window asks for high pixel density, so a window of
+`app.width` by `app.height` points has a surface of twice those sides at a
+density of 2, and `width`, `height` and the mouse are in those pixels. In a
+browser the canvas is sized to its CSS box times `devicePixelRatio` and
+follows its device-pixel box as the page resizes or turns, with no restart.
+A canvas no stylesheet sizes keeps `app.width` by `app.height`.
+
+To draw fewer pixels and keep them sharp, call `setRenderDivisor(d)` from
+`nish/gfx/scale` before `runApp`. The scene is then drawn at
+`ceil(width / d)` by `ceil(height / d)` and stretched with nearest sampling,
+so each scene pixel is an exact `d` by `d` block with no blur at its edges.
+`d` is held to 1 to 4 (`GFX_RENDER_DIVISOR_MAX`), and `setRenderDivisor`
+answers the divisor it holds; `renderDivisor()` reads it back, 1 until set.
+With `dynamicResolution` the scale applies below the divided size. To keep a
+game at its full size however slow its frames, leave `dynamicResolution`
+false, or pin it with `app.minScale = app.maxScale = 1`.
+
+```ts
+import { setRenderDivisor } from "nish/gfx/scale";
+
+setRenderDivisor(2); // a 1920x1080 window draws a 960x540 scene, upscaled 2x
+```
 
 `bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
