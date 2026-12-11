@@ -228,7 +228,6 @@ std/net/tls/verify.ts RFC8446
 std/net/upstream.ts RFC9110
 std/net/upstream.ts RFC9112
 std/net/url.ts RFC3629
-std/net/url.ts RFC3986
 std/net/url.ts RFC4291
 std/net/url.ts RFC6335
 std/net/url.ts RFC9112
