@@ -46,7 +46,7 @@ export const saveBreakSettings = (path: string, s: BreakSettings): boolean => {
     return false
   }
   const temp: string = `${path}.tmp`
-  if (writeFileSyncMode(temp, formatBreakSettings(s), 0o644) < 0 || renameSync(temp, path) < 0) {
+  if (writeFileSync(temp, formatBreakSettings(s), 0o644).isErr() || renameSync(temp, path) < 0) {
     unlinkSync(temp)
     return false
   }
