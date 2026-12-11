@@ -14365,6 +14365,8 @@ const wideU64Diagnostics = () => [
 
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
+/** The await bounds fix's release-note words: the squash subject carries them verbatim. */
+const AWAIT_FORGETS = "forget array lengths at an await"
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
@@ -29403,6 +29405,18 @@ const DECLARED = [
     changelog: BYTES_F32,
     why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
   },
+  // The await bounds fix: an `await` is a call that may resize every array.
+  ...[
+    ["tests/link/async_bounds_await/main.ts", "main.ll"],
+    ["tests/link/async_poller_fail/main.ts", "main.ll"],
+    ["tests/link/net_http_server_h1_tls/main.ts", "net_serve_client.ll"],
+    ["tests/link/std_release_no_panics/main.ts", "fetch.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: AWAIT_FORGETS,
+    why: "an `await` now forgets what the bounds prover knew of an array's length and counts as resizing, so a loop or store across an `await` reloads the array's header and checks its index, and the async frame no longer carries the length it loaded before the `await`",
+  })),
 ]
 
 /**
