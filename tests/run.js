@@ -49399,6 +49399,7 @@ if (selects("ci-scope", "ci.yml")) {
     ["scripts/arrow-verify.mjs", '["ls-files", "-z"]', "copies the tree and compiles src/ in the copy"],
     ["scripts/check-filenames.mjs", '["ls-files", "-z"]', "reads names, and a new note's name runs the suite"],
     ["tests/run.js", 'walkSources("")', "keeps only source files, never .md"],
+    ["scripts/contributing-maps.mjs", '["ls-files", "-z"]', "reads names, and only docs/contributing/ pages"],
   ]
   const named = new Map()
   const listings = []
