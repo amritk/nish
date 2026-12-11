@@ -51,13 +51,13 @@ const wheel = step(win(7, 0, 0, 4, 4, 0, -256))
 console.log(\`wheel \${wheel.wheelX} \${wheel.wheelY}\`)
 const after = gfxReadInput()
 console.log(\`wheel next \${after.wheelX} \${after.wheelY}\`)
-console.log(\`wheel fixed \${gfxWheelFixed(0.0 / 0.0)} \${gfxWheelFixed(1e30)} \${gfxWheelFixed(-1e30)} \${gfxWheelFixed(1.5)}\`)
+console.log(\`wheel fixed \${gfxWheelFixed(0.0 / 0.0)} \${gfxWheelFixed(1.0 / 0.0)} \${gfxWheelFixed(1e30)} \${gfxWheelFixed(-1e30)} \${gfxWheelFixed(1.5)}\`)
 
-// A stick: pushed to its rim, then back inside its dead zone.
+// A stick: pushed past its rim, which holds its knob there, then back inside its dead zone.
 const stick = new GfxStick(0, 0, 100, 100, 50.0, 0.2)
 stick.update(step(win(9, 0, 1, 20, 20, 0, 0)))
-stick.update(step(win(11, 0, 1, 70, 20, 0, 0)))
-console.log(\`stick \${stick.x} \${stick.y} \${stick.held}\`)
+stick.update(step(win(11, 0, 1, 120, 20, 0, 0)))
+console.log(\`stick \${stick.x} \${stick.y} \${stick.held} \${stick.knobX}\`)
 stick.update(step(win(11, 0, 1, 25, 20, 0, 0)))
 console.log(\`stick dead \${stick.x} \${stick.held}\`)
 stick.update(step(win(10, 0, 1, 25, 20, 0, 0)))
@@ -163,8 +163,8 @@ console.log(\`focus back \${back.focused}\`)
 const NATIVE_LINES = [
   ["a native wheel sums its notches as 48 pixels each within the step", "wheel 24 96"],
   ["the wheel starts each step at zero", "wheel next 0 0"],
-  ["gfxWheelFixed drops a NaN and clamps a huge delta", "wheel fixed 0 16777216 -16777216 384"],
-  ["a GfxStick pushed to its rim reads 1", "stick 1 0 true"],
+  ["gfxWheelFixed drops a NaN and an infinity and clamps a huge delta", "wheel fixed 0 0 16777216 -16777216 384"],
+  ["a GfxStick pushed past its rim reads 1 with its knob on the rim", "stick 1 0 true 70"],
   ["a GfxStick inside its dead zone reads 0", "stick dead 0 true"],
   ["a GfxStick lets go when its finger lifts", "stick lifted 0 false"],
   ["a GfxStick ignores a touch outside its region", "stick outside false"],

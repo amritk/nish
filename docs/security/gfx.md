@@ -736,7 +736,7 @@ when its bound is removed.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
-| A native wheel delta that is not finite is dropped and one past 65536 pixels is held to it, so the fixed-point word cannot overflow | `gfxWheelFixed` (`std/gfx/input.ts`) | "gfx input: gfxWheelFixed drops a NaN and clamps a huge delta" |
+| A native wheel delta that is not finite is dropped and one past 65536 pixels is held to it, so the fixed-point word cannot overflow | `gfxWheelFixed` (`std/gfx/input.ts`) | "gfx input: gfxWheelFixed drops a NaN and an infinity and clamps a huge delta" |
 | A native wheel's notches are 48 pixels each, summed within the step and 0 on the next step with none | the wheel kind in `gfxPushWindowEvent`, `GfxInput`'s wheel sum (`std/gfx/input.ts`) | "gfx input: a native wheel sums its notches as 48 pixels each within the step" and "gfx input: the wheel starts each step at zero" |
 | A page wheel's delta in lines is 16 pixels a line and in pages the canvas height a page; one in pixels is recorded as is | the wheel listener (`runtime/page-gfx.mjs`) | "gfx input: a page wheel in lines records 16 pixels a line", "gfx input: a page wheel in pages records the canvas height a page" and "gfx input: a page wheel in pixels records its delta as is" |
 | A page wheel delta of NaN or infinity records no scroll, and one past 65536 pixels is held to it | the wheel listener (`runtime/page-gfx.mjs`) | "gfx input: a page wheel of NaN or infinity records no scroll" and "gfx input: a page wheel's huge delta clamps to 65536 pixels" |
@@ -744,7 +744,7 @@ when its bound is removed.
 | A rumble's strengths are held to 0..65535, NaN and a negative read as 0, and its time is held to `GFX_RUMBLE_MAX_MS` (10000) | `gfxRumbleLevel`, `gfxPadRumble` (`std/gfx/input.ts`) | "gfx input: gfxPadRumble clamps its levels and its time" and "gfx input: gfxPadRumble reads a NaN or negative level as 0" |
 | The page plays only a rumble asked since the last turn, once, and on the asked pad's own actuator; a pad with no `vibrationActuator` is a no-op, and a rumble table shorter than four pads plays nothing | `playRumble` (`runtime/page-gfx.mjs`) | "gfx input: a page rumble plays dual-rumble on the asked pad's vibrationActuator", "gfx input: a page rumble clears the ask it played", "gfx input: a cleared rumble ask plays nothing", "gfx input: a page rumble of fewer words than four pads plays nothing" and "gfx input: a page rumble on a pad with no motors is a no-op" |
 | A native window that loses the focus releases every key, mouse button and finger it held | `gfxNativeReleaseAll`, the focus kinds in `gfxPushWindowEvent` (`std/gfx/input.ts`) | "gfx input: a lost focus releases the held key, mouse button and finger" |
-| `GfxActionMap` refuses a bind to an action, pad or mouse button out of range, and a `GfxStick`'s vector is held to its rim | `GfxActionMap.bind` (`std/gfx/actions.ts`), `GfxStick.update` (`std/gfx/touch.ts`) | "gfx input: GfxActionMap refuses a bad mouse button, pad or action" and "gfx input: a GfxStick pushed to its rim reads 1" |
+| `GfxActionMap` refuses a bind to an action, pad or mouse button out of range, and a `GfxStick`'s vector is held to its rim | `GfxActionMap.bind` (`std/gfx/actions.ts`), `GfxStick.update` (`std/gfx/touch.ts`) | "gfx input: GfxActionMap refuses a bad mouse button, pad or action" and "gfx input: a GfxStick pushed past its rim reads 1 with its knob on the rim" |
 
 ## Findings
 
