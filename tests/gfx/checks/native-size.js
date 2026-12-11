@@ -5,15 +5,14 @@
 // natively with no GPU; tests/gfx/native-size-offscreen.ts reads an upscaled
 // frame back. runtime/page-gfx.mjs's settings, canvas sizing and loop are
 // checked over fakes in node. docs/security/gfx.md cites each check by name.
-import fs from "node:fs"
 import path from "node:path"
-import { spawnSync } from "node:child_process"
 import {
   canvasDeviceSize,
   createGfxLoop,
   observedDeviceSize,
   readSettings,
 } from "../../../runtime/page-gfx.mjs"
+import { demoKit } from "../demo-kit.js"
 import { fakeGame, gfxPrefix } from "./game.js"
 
 // GFX_APP's slots, as std/gfx/clock.ts and std/gfx/scale.ts number them.
@@ -59,30 +58,15 @@ const OFFSCREEN_LINES = [
   ],
 ]
 
-/** Links `name` (a tests/gfx program) into its own build directory and runs it. */
-const linkAndRun = ({ nish, root, buildDir }, name, env) => {
-  const dir = path.join(buildDir, `gfx-${name}`)
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
-  const exe = path.join(dir, name)
-  const linked = spawnSync(nish, [path.join("tests", "gfx", `${name}.ts`), "--link", exe], {
-    cwd: root,
-    encoding: "utf8",
-    env,
-  })
-  return linked.status === 0
-    ? { linked: true, run: spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) }
-    : { linked: false, run: linked }
-}
-
 /** tests/gfx/native-size.ts natively: the divisor's range and the pin, with no GPU. */
-const nativeChecks = (helpers) => {
+const nativeChecks = (helpers, kit) => {
   const { has, check, skip, shown } = helpers
   if (!has("clang")) {
     skip("gfx: clang is not on PATH, so tests/gfx/native-size.ts is not built")
     return
   }
-  const { run } = linkAndRun(helpers, "native-size", process.env)
+  const { exe, result } = kit.link(path.join("tests", "gfx", "native-size.ts"))
+  const run = exe === null ? result : kit.run(exe)
   check("gfx: tests/gfx/native-size.ts links and runs to 0", run.status === 0, shown(run))
   const lines = run.stdout.split("\n")
   for (const [rule, line] of NATIVE_LINES) {
@@ -91,7 +75,7 @@ const nativeChecks = (helpers) => {
 }
 
 /** tests/gfx/native-size-offscreen.ts natively: the pin and the nearest upscale, read back. */
-const offscreenChecks = (helpers) => {
+const offscreenChecks = (helpers, kit) => {
   const { check, skip, shown, root } = helpers
   const prefix = gfxPrefix(root)
   if (prefix === null) {
@@ -100,11 +84,11 @@ const offscreenChecks = (helpers) => {
     )
     return
   }
-  const { linked, run } = linkAndRun(helpers, "native-size-offscreen", {
-    ...process.env,
+  const { exe, result } = kit.link(path.join("tests", "gfx", "native-size-offscreen.ts"), {
     NISH_GFX_PREFIX: prefix,
   })
-  if (linked && run.status === 77) {
+  const run = exe === null ? result : kit.run(exe)
+  if (exe !== null && run.status === 77) {
     skip(`gfx: no GPU adapter answered (${run.stderr.trim()}), so the render divisor's upscale is not drawn`)
     return
   }
@@ -258,12 +242,69 @@ const loopChecks = (check) => {
   }
 }
 
+/** tests/gfx/demo-kit.js's own limits, with no link: each refusal fails a check of the file's. */
+const kitChecks = (helpers) => {
+  const p = "gfx: tests/gfx/demo-kit.js"
+  const failed = []
+  // Passes when what the kit answered is right and its own refusal was counted as a failed check.
+  const both = (name, [answered, counted, detail]) =>
+    helpers.check(name, answered && counted, JSON.stringify(detail))
+  const kit = demoKit({ ...helpers, check: (name, ok) => ok || failed.push(name) }, "kit.js", {
+    links: 0,
+    mutants: 1,
+  })
+  const over = kit.link(path.join("tests", "gfx", "native-size.ts"))
+  both(`${p}: a link past the file's limit is refused before it runs, as a failed check`, [
+    over.exe === null && over.result.status === null,
+    failed.includes("gfx: kit.js keeps to its 0 links"),
+    failed,
+  ])
+  const missed = kit.mutant("missed", {
+    from: path.join("tests", "gfx"),
+    program: "native-size.ts",
+    target: "native-size.ts",
+    edits: [["no such text in the program", ""]],
+  })
+  const refused = kit.mutant("refused", { from: "tests/gfx", program: "", target: "", edits: [] })
+  both(`${p}: a mutant whose edit is not found once is not linked, and one past the limit is refused`, [
+    missed.exe === null && missed.why.includes("exactly once") && refused.exe === null,
+    failed.includes("gfx: kit.js keeps to its 1 mutants"),
+    [missed.why, refused.why, failed],
+  ])
+  kit.frames(121)
+  kit.frames(600, { long: true })
+  both(`${p}: a run past 120 frames fails a check unless it is about a long run`, [
+    true,
+    failed.filter((f) => f.includes("frames")).length === 1,
+    failed,
+  ])
+  const [width, height] = kit.sizes.compare
+  const frame = new Array(width * height * 4).fill(0)
+  const off = frame.slice()
+  off[(height - 1) * width * 4 + 4] = 9
+  const near = kit.compare(frame, off, 8)
+  const again = kit.compare(frame, frame, 8)
+  both(`${p}: the browser-against-native compare names the worst pixel, and a second compare is refused`, [
+    near === "1 pixels differ; worst at 1,179 by 9" && again !== null,
+    failed.includes("gfx: kit.js keeps to its 1 compares"),
+    [near, again, failed],
+  ])
+  both(`${p}: a grid that is not 64x36 cells is refused before any golden is read`, [
+    kit.grid("none", "0,0,0 0,0,0\n", 0) === "a demo grid is 64x36 cells",
+    true,
+    "",
+  ])
+}
+
 /** WP101 S1: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   settingsChecks(helpers.check)
   canvasChecks(helpers.check)
   loopChecks(helpers.check)
-  nativeChecks(helpers)
-  offscreenChecks(helpers)
+  kitChecks(helpers)
+  const kit = demoKit(helpers, "native-size.js")
+  nativeChecks(helpers, kit)
+  offscreenChecks(helpers, kit)
+  kit.done()
 }
