@@ -3822,6 +3822,11 @@ struct CachedTool (class) size=32 align=8
   field binary: string index=1 offset=8 initialized
   field entry: string index=2 offset=16 initialized
   field status: i32 index=3 offset=24 initialized
+struct CrossLink (class) size=24 align=8
+  field triple: string index=0 offset=0
+  field sysroot: string index=1 offset=8
+  field problem: string index=2 offset=16
+  constructor -> @CrossLink.constructor
 struct CachedObjects (class) size=24 align=8
   field runtime: string index=0 offset=0
   field sqlite: string index=1 offset=8
@@ -4155,7 +4160,7 @@ function main(): i32 -> @nish_main [exported entry]
 function commandMain(): i32 -> @commandMain
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_realpath nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
+  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_realpath nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
   stackSites=13 stackLocals=9
   callee +0:19 usageText -> @usageText
   callee +9:12 playBreak -> @playBreak
@@ -4245,116 +4250,119 @@ function commandMain(): i32 -> @commandMain
   local +703:9 flag: string (let)
   local +720:9 flag: string (let)
   local +733:11 flag: string (const)
-  local +768:11 problem: string (const)
-  callee +768:21 missingToolchain -> @missingToolchain
-  callee +770:7 reportToolchainFailure -> @reportToolchainFailure
-  callee +780:9 programOnPath -> @programOnPath
-  callee +781:7 reportToolchainFailure -> @reportToolchainFailure
-  local +807:9 pkg: PackageSearch (const)
-  callee +807:15 findPackage -> @findPackage
-  callee +808:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
-  callee +809:5 reportToolchainFailure -> @reportToolchainFailure
-  callee +810:79 PackageSearch.where -> @PackageSearch.where
-  callee +817:12 runWatch -> @runWatch
-  callee +824:7 simulatedInternalError -> @simulatedInternalError
-  callee +825:12 internalErrorFor -> @internalErrorFor
-  local +832:11 outcome: FixOutcome (const)
-  callee +832:21 fixProgram -> @fixProgram
-  callee +834:7 reportLoadFailure -> @reportLoadFailure
-  callee +838:7 report -> @report
-  local +841:11 warningStyle: WarningStyle (const)
-  callee +841:26 new WarningStyle -> @WarningStyle.constructor
-  callee +842:5 reportDeprecations -> @reportDeprecations
-  callee +843:5 reportPerformance -> @reportPerformance
-  callee +844:5 reportPortability -> @reportPortability
-  local +848:9 compilation: Compilation (const)
-  callee +848:23 new Compilation -> @Compilation.constructor
-  local +852:9 loaded: boolean (const)
-  callee +852:18 loadRoots -> @loadRoots
-  callee +856:5 writeTextFile -> @writeTextFile
-  callee +856:35 watchState -> @watchState
-  callee +856:63 isCheckout -> @isCheckout
-  callee +859:5 reportLoadFailure -> @reportLoadFailure
-  local +875:16 unit: ModuleUnit (const)
-  callee +876:13 astText -> @astText
-  callee +880:8 Compilation.check -> @Compilation.check
-  callee +881:5 report -> @report
-  callee +886:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  local +890:9 warningStyle: WarningStyle (const)
-  callee +890:24 new WarningStyle -> @WarningStyle.constructor
-  callee +891:3 reportDeprecations -> @reportDeprecations
-  callee +892:3 reportPerformance -> @reportPerformance
-  local +895:9 ts: EmittedProgram (const)
-  callee +895:39 emitTypeScript -> @emitTypeScript
-  callee +895:69 new EmittedProgram -> @EmittedProgram.constructor
-  callee +896:3 reportPortability -> @reportPortability
-  callee +906:5 Compilation.entry -> @Compilation.entry
-  local +908:9 asker: string (let)
-  callee +915:37 Compilation.entry -> @Compilation.entry
-  callee +922:29 Compilation.entry -> @Compilation.entry
-  callee +924:92 Compilation.entry -> @Compilation.entry
-  callee +931:5 writeTextFile -> @writeTextFile
-  callee +938:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  callee +941:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
-  callee +947:19 capabilitySummary -> @capabilitySummary
-  callee +950:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +953:5 writeCapabilityReport -> @writeCapabilityReport
-  callee +962:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +965:5 writeTextFile -> @writeTextFile
-  callee +965:36 Compilation.panicsText -> @Compilation.panicsText
-  callee +971:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +974:5 writeTextFile -> @writeTextFile
-  callee +974:35 Compilation.arenaText -> @Compilation.arenaText
-  callee +980:11 checkedText -> @checkedText
-  callee +989:14 internalErrorFor -> @internalErrorFor
-  callee +996:7 report -> @report
-  local +1010:16 file: EmittedFile (const)
-  local +1011:13 target: string | null (const)
-  callee +1011:35 joinPath -> @joinPath
-  local +1015:18 unit: ModuleUnit (const)
-  local +1016:15 source: string | null (const)
-  local +1025:16 file: EmittedFile (const)
-  local +1026:13 path: string (const)
-  callee +1026:20 joinPath -> @joinPath
-  callee +1027:12 makeDirectoryFor -> @makeDirectoryFor
-  callee +1030:7 writeTextFile -> @writeTextFile
-  local +1038:9 anySidecar: boolean (const)
-  local +1043:9 fns: ExternalFunction[] (const)
-  callee +1043:48 externalFunctions -> @externalFunctions
-  callee +1044:22 acceptsSidecars -> @acceptsSidecars
-  callee +1044:56 cDeclared -> @cDeclared
-  callee +1045:5 report -> @report
-  local +1052:7 hostFlag: string (let)
-  callee +1058:31 refuseCompactSidecars -> @refuseCompactSidecars
-  callee +1059:5 report -> @report
-  local +1062:9 emitted: EmittedModule[] (const)
-  callee +1062:19 Compilation.emit -> @Compilation.emit
-  local +1063:9 arenaRange: boolean (const)
-  callee +1063:22 hasCompactClass -> @hasCompactClass
-  local +1064:9 links: LinkSet (const)
-  callee +1064:17 new LinkSet -> @LinkSet.constructor
-  callee +1065:18 anyCallsSqlite -> @anyCallsSqlite
-  callee +1069:8 readLinkSet -> @readLinkSet
-  callee +1070:5 report -> @report
-  local +1074:11 cached: CachedBinary (const)
-  callee +1074:20 cachedBinary -> @cachedBinary
-  callee +1077:7 basenameWithout -> @basenameWithout
-  callee +1088:7 writeTextFile -> @writeTextFile
-  callee +1088:37 watchState -> @watchState
-  callee +1088:76 isCheckout -> @isCheckout
-  callee +1093:12 runProgram -> @runProgram
-  callee +1096:7 basenameWithout -> @basenameWithout
-  local +1108:9 stems: string[] (const)
-  local +1109:9 paths: string[] (const)
-  local +1112:14 module: EmittedModule (const)
-  local +1116:9 outputs: string[] (const)
-  callee +1116:19 planOutputs -> @planOutputs
-  local +1121:7 i: i32 (let)
-  local +1123:11 file: string (const)
-  callee +1124:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +1127:5 writeTextFile -> @writeTextFile
-  callee +1133:22 writeSidecars -> @writeSidecars
-  callee +1139:10 linkProgram -> @linkProgram
+  local +765:9 cross: CrossLink (const)
+  callee +765:17 crossLinkFor -> @crossLinkFor
+  callee +767:5 reportRootFailure -> @reportRootFailure
+  local +778:11 problem: string (const)
+  callee +778:21 missingToolchain -> @missingToolchain
+  callee +780:7 reportToolchainFailure -> @reportToolchainFailure
+  callee +790:9 programOnPath -> @programOnPath
+  callee +791:7 reportToolchainFailure -> @reportToolchainFailure
+  local +817:9 pkg: PackageSearch (const)
+  callee +817:15 findPackage -> @findPackage
+  callee +818:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
+  callee +819:5 reportToolchainFailure -> @reportToolchainFailure
+  callee +820:79 PackageSearch.where -> @PackageSearch.where
+  callee +827:12 runWatch -> @runWatch
+  callee +834:7 simulatedInternalError -> @simulatedInternalError
+  callee +835:12 internalErrorFor -> @internalErrorFor
+  local +842:11 outcome: FixOutcome (const)
+  callee +842:21 fixProgram -> @fixProgram
+  callee +844:7 reportLoadFailure -> @reportLoadFailure
+  callee +848:7 report -> @report
+  local +851:11 warningStyle: WarningStyle (const)
+  callee +851:26 new WarningStyle -> @WarningStyle.constructor
+  callee +852:5 reportDeprecations -> @reportDeprecations
+  callee +853:5 reportPerformance -> @reportPerformance
+  callee +854:5 reportPortability -> @reportPortability
+  local +858:9 compilation: Compilation (const)
+  callee +858:23 new Compilation -> @Compilation.constructor
+  local +862:9 loaded: boolean (const)
+  callee +862:18 loadRoots -> @loadRoots
+  callee +866:5 writeTextFile -> @writeTextFile
+  callee +866:35 watchState -> @watchState
+  callee +866:63 isCheckout -> @isCheckout
+  callee +869:5 reportLoadFailure -> @reportLoadFailure
+  local +885:16 unit: ModuleUnit (const)
+  callee +886:13 astText -> @astText
+  callee +890:8 Compilation.check -> @Compilation.check
+  callee +891:5 report -> @report
+  callee +896:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  local +900:9 warningStyle: WarningStyle (const)
+  callee +900:24 new WarningStyle -> @WarningStyle.constructor
+  callee +901:3 reportDeprecations -> @reportDeprecations
+  callee +902:3 reportPerformance -> @reportPerformance
+  local +905:9 ts: EmittedProgram (const)
+  callee +905:39 emitTypeScript -> @emitTypeScript
+  callee +905:69 new EmittedProgram -> @EmittedProgram.constructor
+  callee +906:3 reportPortability -> @reportPortability
+  callee +916:5 Compilation.entry -> @Compilation.entry
+  local +918:9 asker: string (let)
+  callee +925:37 Compilation.entry -> @Compilation.entry
+  callee +932:29 Compilation.entry -> @Compilation.entry
+  callee +934:92 Compilation.entry -> @Compilation.entry
+  callee +941:5 writeTextFile -> @writeTextFile
+  callee +948:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  callee +951:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
+  callee +957:19 capabilitySummary -> @capabilitySummary
+  callee +960:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +963:5 writeCapabilityReport -> @writeCapabilityReport
+  callee +972:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +975:5 writeTextFile -> @writeTextFile
+  callee +975:36 Compilation.panicsText -> @Compilation.panicsText
+  callee +981:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +984:5 writeTextFile -> @writeTextFile
+  callee +984:35 Compilation.arenaText -> @Compilation.arenaText
+  callee +990:11 checkedText -> @checkedText
+  callee +999:14 internalErrorFor -> @internalErrorFor
+  callee +1006:7 report -> @report
+  local +1020:16 file: EmittedFile (const)
+  local +1021:13 target: string | null (const)
+  callee +1021:35 joinPath -> @joinPath
+  local +1025:18 unit: ModuleUnit (const)
+  local +1026:15 source: string | null (const)
+  local +1035:16 file: EmittedFile (const)
+  local +1036:13 path: string (const)
+  callee +1036:20 joinPath -> @joinPath
+  callee +1037:12 makeDirectoryFor -> @makeDirectoryFor
+  callee +1040:7 writeTextFile -> @writeTextFile
+  local +1048:9 anySidecar: boolean (const)
+  local +1053:9 fns: ExternalFunction[] (const)
+  callee +1053:48 externalFunctions -> @externalFunctions
+  callee +1054:22 acceptsSidecars -> @acceptsSidecars
+  callee +1054:56 cDeclared -> @cDeclared
+  callee +1055:5 report -> @report
+  local +1062:7 hostFlag: string (let)
+  callee +1068:31 refuseCompactSidecars -> @refuseCompactSidecars
+  callee +1069:5 report -> @report
+  local +1072:9 emitted: EmittedModule[] (const)
+  callee +1072:19 Compilation.emit -> @Compilation.emit
+  local +1073:9 arenaRange: boolean (const)
+  callee +1073:22 hasCompactClass -> @hasCompactClass
+  local +1074:9 links: LinkSet (const)
+  callee +1074:17 new LinkSet -> @LinkSet.constructor
+  callee +1075:18 anyCallsSqlite -> @anyCallsSqlite
+  callee +1079:8 readLinkSet -> @readLinkSet
+  callee +1080:5 report -> @report
+  local +1084:11 cached: CachedBinary (const)
+  callee +1084:20 cachedBinary -> @cachedBinary
+  callee +1087:7 basenameWithout -> @basenameWithout
+  callee +1098:7 writeTextFile -> @writeTextFile
+  callee +1098:37 watchState -> @watchState
+  callee +1098:76 isCheckout -> @isCheckout
+  callee +1103:12 runProgram -> @runProgram
+  callee +1106:7 basenameWithout -> @basenameWithout
+  local +1118:9 stems: string[] (const)
+  local +1119:9 paths: string[] (const)
+  local +1122:14 module: EmittedModule (const)
+  local +1126:9 outputs: string[] (const)
+  callee +1126:19 planOutputs -> @planOutputs
+  local +1131:7 i: i32 (let)
+  local +1133:11 file: string (const)
+  callee +1134:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +1137:5 writeTextFile -> @writeTextFile
+  callee +1143:22 writeSidecars -> @writeSidecars
+  callee +1149:10 linkProgram -> @linkProgram
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
@@ -4566,7 +4574,7 @@ function readLinkIncludes(links: LinkSet, root: string, cacheRoot: string, profi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: arenaRange cacheRoot cpu debugArena debugInfo profile threads
-  calls: LinkSet.addInclude makeRulePaths makeScratchFile nish_read_file nish_spawn nish_spawn_to nish_str_concat pushRecipeFlags
+  calls: LinkSet.addInclude makeRulePaths makeScratchFile nativeLink nish_read_file nish_spawn nish_spawn_to nish_str_concat pushRecipeFlags
   pointer links: size=32 writesThrough=true captured=false passedTo=LinkSet.addInclude#0
   stackSites=0 stackLocals=0
   local -15:14 source: string (const)
@@ -4575,6 +4583,7 @@ function readLinkIncludes(links: LinkSet, root: string, cacheRoot: string, profi
   local -13:9 paths: string[] | null (let)
   local -11:13 argv: string[] (const)
   callee -10:7 pushRecipeFlags -> @pushRecipeFlags
+  callee -10:87 nativeLink -> @nativeLink
   local -9:13 status: i32 (const)
   local -8:13 read: Result<string, i32> (const)
   callee -6:17 makeRulePaths -> @makeRulePaths
@@ -4711,10 +4720,10 @@ function buildIntoCache(emitted: EmittedModule[], pkg: PackageSearch, cacheRoot:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via missingToolchain
   escaping: arenaRange cacheEntry cacheRoot cpu debugArena debugInfo json keyFile profile sqliteLines threads
-  calls: linkProgram makePrivateRoot makeScratchDirectory missingToolchain nish_array_grow nish_spawn nish_str_concat nish_write reportToolchainFailure writeTextFile
+  calls: linkProgram makePrivateRoot makeScratchDirectory missingToolchain nativeLink nish_array_grow nish_spawn nish_str_concat nish_write reportToolchainFailure writeTextFile
   pointer emitted: size=0 writesThrough=false captured=false
   pointer pkg: size=32 writesThrough=false captured=false passedTo=linkProgram#2
-  pointer links: size=32 writesThrough=false captured=false passedTo=linkProgram#10
+  pointer links: size=32 writesThrough=false captured=false passedTo=linkProgram#11
   stackSites=3 stackLocals=2
   local +0:9 problem: string (const)
   callee +0:19 missingToolchain -> @missingToolchain
@@ -4730,11 +4739,12 @@ function buildIntoCache(emitted: EmittedModule[], pkg: PackageSearch, cacheRoot:
   local +21:9 built: string (const)
   local +22:7 status: i32 (let)
   callee +22:16 linkProgram -> @linkProgram
-  callee +40:5 writeTextFile -> @writeTextFile
-  local +41:11 move: string[] (const)
-  callee +43:7 reportToolchainFailure -> @reportToolchainFailure
-  local +47:9 clean: string[] (const)
-function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, links: LinkSet, sqliteLines: string, pgo: string[], json: boolean, quiet: boolean): i32 -> @linkProgram
+  callee +33:5 nativeLink -> @nativeLink
+  callee +41:5 writeTextFile -> @writeTextFile
+  local +42:11 move: string[] (const)
+  callee +44:7 reportToolchainFailure -> @reportToolchainFailure
+  local +48:9 clean: string[] (const)
+function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cross: CrossLink, links: LinkSet, sqliteLines: string, pgo: string[], json: boolean, quiet: boolean): i32 -> @linkProgram
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reportToolchainFailure
   escaping: arenaRange cpu debugArena debugInfo json link profile sqliteLines threads
@@ -4742,6 +4752,7 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   pointer outputs: size=0 writesThrough=true captured=false passedTo=cachedRuntime#1 stageModules#0
   pointer irs: size=0 writesThrough=true captured=false passedTo=stageModules#1
   pointer pkg: size=32 writesThrough=false captured=false passedTo=PackageSearch.where#0
+  pointer cross: size=24 writesThrough=false captured=false passedTo=cachedRuntime#8 pushRecipeFlags#7
   pointer links: size=32 writesThrough=false captured=false
   pointer pgo: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=0
@@ -4753,31 +4764,61 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   local +18:9 cached: CachedObjects | null (const)
   callee +20:9 new CachedObjects -> @CachedObjects.constructor
   callee +21:9 cachedRuntime -> @cachedRuntime
-  local +37:9 runtime: string (const)
-  local +41:9 argv: string[] (const)
-  local +48:14 file: string (const)
-  local +59:7 staged: StagedModules | null (let)
-  callee +61:14 stageModules -> @stageModules
-  local +74:14 name: string (const)
-  local +78:14 path: string (const)
-  callee +84:3 pushRecipeFlags -> @pushRecipeFlags
-  local +85:14 flag: string (const)
-  local +88:9 status: i32 (const)
-  local +90:11 why: string (const)
-  local +94:11 hint: string (const)
-  callee +98:5 reportToolchainFailure -> @reportToolchainFailure
-  callee +105:5 keepModules -> @keepModules
-  local +110:9 binary: Result<string, i32> (const)
+  local +38:9 runtime: string (const)
+  local +42:9 argv: string[] (const)
+  local +49:14 file: string (const)
+  local +60:7 staged: StagedModules | null (let)
+  callee +62:14 stageModules -> @stageModules
+  local +75:14 name: string (const)
+  local +79:14 path: string (const)
+  callee +85:3 pushRecipeFlags -> @pushRecipeFlags
+  local +86:14 flag: string (const)
+  local +89:9 status: i32 (const)
+  local +91:11 why: string (const)
+  local +95:11 hint: string (const)
+  callee +99:5 reportToolchainFailure -> @reportToolchainFailure
+  callee +106:5 keepModules -> @keepModules
+  local +111:9 binary: Result<string, i32> (const)
 function hasCompactClass(compilation: Compilation): boolean -> @hasCompactClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer compilation: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function pushRecipeFlags(argv: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean): void -> @pushRecipeFlags
+function CrossLink.constructor(this: CrossLink, triple: string, sysroot: string, problem: string): void -> @CrossLink.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: problem sysroot triple
+  pointer this: size=24 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nativeLink(): CrossLink -> @nativeLink
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  calls: CrossLink.constructor nish_alloc_struct
+  stackSites=0 stackLocals=0
+  callee +0:37 new CrossLink -> @CrossLink.constructor
+function crossLinkFor(link: string, profile: string, target: string): CrossLink -> @crossLinkFor
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish_getenv
+  escaping: target
+  calls: CrossLink.constructor nativeLink nish_alloc_struct nish_getenv nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from programOnPath resolveTarget
+  stackSites=0 stackLocals=0
+  local +0:9 host: Target | null (const)
+  callee +0:16 resolveTarget -> @resolveTarget
+  local +1:9 hostTriple: string (const)
+  callee +3:12 nativeLink -> @nativeLink
+  callee +6:12 nativeLink -> @nativeLink
+  callee +10:14 nativeLink -> @nativeLink
+  callee +12:12 new CrossLink -> @CrossLink.constructor
+  callee +19:12 new CrossLink -> @CrossLink.constructor
+  local +25:9 sysroot: string | null (const)
+  callee +27:12 new CrossLink -> @CrossLink.constructor
+  callee +33:7 programOnPath -> @programOnPath
+  callee +34:12 new CrossLink -> @CrossLink.constructor
+  callee +40:10 new CrossLink -> @CrossLink.constructor
+function pushRecipeFlags(argv: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cross: CrossLink): void -> @pushRecipeFlags
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: cpu profile
   calls: nish_array_grow
   pointer argv: size=0 writesThrough=true captured=false
+  pointer cross: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CachedObjects.constructor(this: CachedObjects, runtime: string, sqlite: string, key: string): void -> @CachedObjects.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
@@ -4790,12 +4831,13 @@ function sqliteCflags(): string -> @sqliteCflags
   calls: nish_getenv
   stackSites=0 stackLocals=0
   local +0:9 flags: string | null (const)
-function cachedRuntime(root: string, outputs: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, sqlite: boolean, sqliteLines: string, json: boolean): CachedObjects | null -> @cachedRuntime
+function cachedRuntime(root: string, outputs: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cross: CrossLink, sqlite: boolean, sqliteLines: string, json: boolean): CachedObjects | null -> @cachedRuntime
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via runtimeCacheRoot
   escaping: arenaRange cpu debugArena debugInfo json profile root sqliteLines threads
   calls: CachedObjects.constructor cCompiler cachedEntry distrustOf makeDirectory makeScratchFile nish_alloc_struct nish_read_file nish_realpath nish_spawn nish_spawn_to nish_str_concat nish_str_eq runtimeCacheKey runtimeCacheRoot runtimeUnits sqliteCacheKey sqliteCflags sqliteFingerprint sqliteUnits
   pointer outputs: size=0 writesThrough=false captured=false passedTo=cachedEntry#6 cachedEntry#6
+  pointer cross: size=24 writesThrough=false captured=false passedTo=cachedEntry#13 cachedEntry#13
   stackSites=2 stackLocals=2
   local +0:9 none: CachedObjects (const)
   callee +0:16 new CachedObjects -> @CachedObjects.constructor
@@ -4816,22 +4858,22 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   local +32:9 version: string (const)
   local +33:9 key: string (const)
   callee +33:15 runtimeCacheKey -> @runtimeCacheKey
-  local +45:9 recipe: string[] (const)
-  local +46:9 runtime: string | null (const)
-  callee +46:19 cachedEntry -> @cachedEntry
-  callee +51:5 runtimeUnits -> @runtimeUnits
-  callee +66:12 new CachedObjects -> @CachedObjects.constructor
-  local +68:9 sqliteDir: string | null (const)
-  callee +70:12 new CachedObjects -> @CachedObjects.constructor
-  local +72:9 sqliteKey: string (const)
-  callee +72:21 sqliteCacheKey -> @sqliteCacheKey
-  callee +81:44 sqliteFingerprint -> @sqliteFingerprint
-  callee +81:68 sqliteCflags -> @sqliteCflags
-  local +83:9 sqliteRecipe: string[] (const)
-  local +84:9 objects: string | null (const)
-  callee +84:19 cachedEntry -> @cachedEntry
-  callee +89:5 sqliteUnits -> @sqliteUnits
-  callee +101:36 new CachedObjects -> @CachedObjects.constructor
+  local +47:9 recipe: string[] (const)
+  local +48:9 runtime: string | null (const)
+  callee +48:19 cachedEntry -> @cachedEntry
+  callee +53:5 runtimeUnits -> @runtimeUnits
+  callee +69:12 new CachedObjects -> @CachedObjects.constructor
+  local +71:9 sqliteDir: string | null (const)
+  callee +73:12 new CachedObjects -> @CachedObjects.constructor
+  local +75:9 sqliteKey: string (const)
+  callee +75:21 sqliteCacheKey -> @sqliteCacheKey
+  callee +86:44 sqliteFingerprint -> @sqliteFingerprint
+  callee +86:68 sqliteCflags -> @sqliteCflags
+  local +88:9 sqliteRecipe: string[] (const)
+  local +89:9 objects: string | null (const)
+  callee +89:19 cachedEntry -> @cachedEntry
+  callee +94:5 sqliteUnits -> @sqliteUnits
+  callee +107:36 new CachedObjects -> @CachedObjects.constructor
 function StagedModules.constructor(this: StagedModules, dir: string): void -> @StagedModules.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: dir
@@ -4885,7 +4927,7 @@ function keepModules(staged: StagedModules): void -> @keepModules
   callee +9:10 makeDirectory -> @makeDirectory
   callee +12:5 writeTextFile -> @writeTextFile
   callee +22:5 writeTextFile -> @writeTextFile
-function cachedEntry(root: string, cacheRoot: string, key: string, recipe: string[], units: string[], what: string, outputs: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, json: boolean): string | null -> @cachedEntry
+function cachedEntry(root: string, cacheRoot: string, key: string, recipe: string[], units: string[], what: string, outputs: string[], profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cross: CrossLink, json: boolean): string | null -> @cachedEntry
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_read_file
   escaping: arenaRange cpu debugArena debugInfo json key profile threads
@@ -4893,6 +4935,7 @@ function cachedEntry(root: string, cacheRoot: string, key: string, recipe: strin
   pointer recipe: size=0 writesThrough=false captured=false
   pointer units: size=0 writesThrough=false captured=false
   pointer outputs: size=0 writesThrough=false captured=false
+  pointer cross: size=24 writesThrough=false captured=false passedTo=pushRecipeFlags#7
   stackSites=0 stackLocals=0
   local +0:9 cacheEntry: string (const)
   callee +0:38 sha256Hex -> @sha256Hex

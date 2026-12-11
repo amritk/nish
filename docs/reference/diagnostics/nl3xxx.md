@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 62 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 66 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -779,3 +779,63 @@ export const main = (): i32 => run();
 ```log
 `tests/wordings/nl3_twin/node_modules/pkg_twin/wasm.ts` is the wasm32 twin of `tests/wordings/nl3_twin/node_modules/pkg_twin/native.ts` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: `scale` is `export const scale = (x: i32): i32 =>` in `tests/wordings/nl3_twin/node_modules/pkg_twin/native.ts` and `export const scale = (x: f64): i32 =>` in `tests/wordings/nl3_twin/node_modules/pkg_twin/wasm.ts`
 ```
+
+## NL3064
+
+The message of an error contains:
+
+```log
+…: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+```
+
+[`nl3064_cross_darwin.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3064_cross_darwin.ts) (compiled with `--link build/test/wordings-cross/app --target aarch64-apple-darwin`):
+
+```ts
+// NL3064: a macOS binary is linked on macOS against its SDK, so `--link --target`
+// a darwin triple is refused on a Linux host.
+export const main = (): number => 0;
+```
+
+```log
+--link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+```
+
+## NL3065
+
+The message of an error contains:
+
+```log
+…: a Linux binary is not yet linked on this host; build it on Linux, or drop --link to write only the IR
+```
+
+**No program provokes it**: `--link --target` a Linux triple from a host that is not Linux; refused only on macOS, where `cross_link` checks it
+
+## NL3066
+
+The message of an error contains:
+
+```log
+… needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: `/` on Debian and Ubuntu with the target's libc6-dev cross package installed
+```
+
+[`nl3066_cross_no_sysroot.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3066_cross_no_sysroot.ts) (compiled with `--link build/test/wordings-cross/app --target aarch64-unknown-linux-gnu`):
+
+```ts
+// NL3066: a cross link for the other Linux architecture needs NISH_SYSROOT, the
+// directory holding that triple's glibc; the corpus runs with it unset.
+export const main = (): number => 0;
+```
+
+```log
+--link --target aarch64-unknown-linux-gnu needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: `/` on Debian and Ubuntu with the target's libc6-dev cross package installed
+```
+
+## NL3067
+
+The message of an error contains:
+
+```log
+… links with lld, and ld.lld is not on PATH; install lld
+```
+
+**No program provokes it**: a cross link with no ld.lld on PATH; `cross_link` provokes it with a PATH that holds clang and no lld
