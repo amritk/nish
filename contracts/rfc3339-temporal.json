@@ -10,7 +10,7 @@
     {
       "id": "rfc3339-temporal",
       "path": "../specs/rfc3339-temporal.xml",
-      "sha256": "abcb588881fc80db7c99315e2e186089314d06032151116e5748936278cc922e"
+      "sha256": "c544c3e689829d02f46803ba5344ed5b7e6dc7653c9fd986ade1dbc36728f2e9"
     },
     {
       "id": "rfc3339",
@@ -482,6 +482,60 @@
       "expect": {
         "str": "1996-12-19T16:39:57"
       }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "plainDateFrom",
+      "reason": "the same reader as plainDateFromOrNull answering a Result<PlainDate, string>, which no ts-interface type declares; plainDateFromOrNull answers null exactly where it answers Err"
+    },
+    {
+      "name": "plainTimeFrom",
+      "reason": "the same reader as plainTimeFromOrNull answering a Result<PlainTime, string>, which no ts-interface type declares; plainTimeFromOrNull answers null exactly where it answers Err"
+    },
+    {
+      "name": "plainDateTimeFrom",
+      "reason": "the same reader as plainDateTimeFromOrNull answering a Result<PlainDateTime, string>, which no ts-interface type declares; plainDateTimeFromOrNull answers null exactly where it answers Err"
+    },
+    {
+      "name": "plainYearMonthFromOrNull",
+      "reason": "a reader of a year and month, which RFC 3339 Section 5.6 has no production for"
+    },
+    {
+      "name": "plainYearMonthFrom",
+      "reason": "the same reader as plainYearMonthFromOrNull answering a Result, and a year and month, which RFC 3339 Section 5.6 has no production for"
+    },
+    {
+      "name": "plainMonthDayFromOrNull",
+      "reason": "a reader of a month and day, which RFC 3339 Section 5.6 has no production for"
+    },
+    {
+      "name": "plainMonthDayFrom",
+      "reason": "the same reader as plainMonthDayFromOrNull answering a Result, and a month and day, which RFC 3339 Section 5.6 has no production for"
+    },
+    {
+      "name": "instantFromOrNull",
+      "reason": "the reader of a date-time as a UTC instant, \"Z\" included; it answers an Instant, whose projection to text is a profile of its own, not this Plain one"
+    },
+    {
+      "name": "instantFrom",
+      "reason": "the same reader as instantFromOrNull answering a Result"
+    },
+    {
+      "name": "zonedDateTimeFromOrNull",
+      "reason": "the reader of RFC 9557's bracketed time zone, which needs a zone database; RFC 9557 is listed in scripts/rfc-unspecified.txt"
+    },
+    {
+      "name": "zonedDateTimeFrom",
+      "reason": "the same reader as zonedDateTimeFromOrNull answering a Result"
+    },
+    {
+      "name": "durationFromOrNull",
+      "reason": "the reader of an ISO 8601 duration, RFC 3339 Appendix A's informative grammar, not Section 5.6's"
+    },
+    {
+      "name": "durationFrom",
+      "reason": "the same reader as durationFromOrNull answering a Result"
     }
   ]
 }

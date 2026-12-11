@@ -53,12 +53,34 @@ ISO 8601 outside RFC 3339's profile (a basic-format date such as 19850412,
 an offset with no colon, a time with no seconds, a comma before the
 fraction). No row below reads them.
 
-The readers' refusals are not tested here. A vector of vector 0.8.0 reads a
-class result back through its projection and fails the clause when that
-result is null, so a row cannot expect null from these readers: the text
-Section 5.6's grammar refuses (a date and time with no T between them, a
-two-digit year, a 13th month, hour 24) and the "Z" offset are left to
-nish/temporal's own tests.
+The readers' refusals are not tested here: the Out of Scope section says why. Each reader's
+answer for the text it accepts is tested; its null answer is not.
+
+Out of scope: plainDateFrom, the same reader as plainDateFromOrNull answering a `Result<PlainDate, string>`, which no ts-interface type declares; plainDateFromOrNull answers null exactly where it answers `Err`
+
+Out of scope: plainTimeFrom, the same reader as plainTimeFromOrNull answering a `Result<PlainTime, string>`, which no ts-interface type declares; plainTimeFromOrNull answers null exactly where it answers `Err`
+
+Out of scope: plainDateTimeFrom, the same reader as plainDateTimeFromOrNull answering a `Result<PlainDateTime, string>`, which no ts-interface type declares; plainDateTimeFromOrNull answers null exactly where it answers `Err`
+
+Out of scope: plainYearMonthFromOrNull, a reader of a year and month, which RFC 3339 Section 5.6 has no production for
+
+Out of scope: plainYearMonthFrom, the same reader as plainYearMonthFromOrNull answering a `Result`, and a year and month, which RFC 3339 Section 5.6 has no production for
+
+Out of scope: plainMonthDayFromOrNull, a reader of a month and day, which RFC 3339 Section 5.6 has no production for
+
+Out of scope: plainMonthDayFrom, the same reader as plainMonthDayFromOrNull answering a `Result`, and a month and day, which RFC 3339 Section 5.6 has no production for
+
+Out of scope: instantFromOrNull, the reader of a date-time as a UTC instant, "Z" included; it answers an Instant, whose projection to text is a profile of its own, not this Plain one
+
+Out of scope: instantFrom, the same reader as instantFromOrNull answering a `Result`
+
+Out of scope: zonedDateTimeFromOrNull, the reader of RFC 9557's bracketed time zone, which needs a zone database; RFC 9557 is listed in scripts/rfc-unspecified.txt
+
+Out of scope: zonedDateTimeFrom, the same reader as zonedDateTimeFromOrNull answering a `Result`
+
+Out of scope: durationFromOrNull, the reader of an ISO 8601 duration, RFC 3339 Appendix A's informative grammar, not Section 5.6's
+
+Out of scope: durationFrom, the same reader as durationFromOrNull answering a `Result`
 
 # Interface
 
@@ -170,7 +192,11 @@ expected answer below is computed by `--run-sources` from the command in
 its Source cell: `specs/rfc3339-temporal.ref.py`, a reader of Section
 5.6's grammar and Section 5.7's limits written for this spec with
 Python's `re`, which uses the standard library only and shares no code
-with nish/temporal. Its first argument names the reader (date, time,
+with nish/temporal. It is not an independent reading of RFC 3339: where
+RFC 3339 leaves a choice to the reader (the "Z" offset, second 60, a
+full-date alone read as a date-time), it restates this profile's choice,
+so a row checks the module against the profile, and only the grammar's
+digits and ranges against RFC 3339 itself. Its first argument names the reader (date, time,
 datetime) and its second is the text.
 
 | Id | Call | Expected | Covers | Source | Title |
@@ -189,3 +215,20 @@ datetime) and its second is the text.
 | TIME-ONLY | `plainTimeFromOrNull("23:20:50.52")` | `"23:20:50.52"` | R-PARTIAL-TIME, R-SECFRAC, R-HOUR | `python3 -I ../specs/rfc3339-temporal.ref.py time 23:20:50.52` | Section 5.8's first time, a partial-time alone, at hour 23 |
 | TIME-MAX | `plainTimeFromOrNull("23:59:59.999999999")` | `"23:59:59.999999999"` | R-PARTIAL-TIME, R-HOUR, R-MINUTE, R-SECOND, R-SECFRAC | `python3 -I ../specs/rfc3339-temporal.ref.py time 23:59:59.999999999` | the last hour, minute and second, with nine fraction digits |
 | DT-LOWER-T | `plainDateTimeFromOrNull("1996-12-19t16:39:57-08:00")` | `"1996-12-19T16:39:57"` | R-LOWER | `python3 -I ../specs/rfc3339-temporal.ref.py datetime 1996-12-19t16:39:57-08:00` | Section 5.8's second example with a lower-case t |
+
+# Out of Scope
+
+The readers' refusals. Section 5.6's grammar refuses a date and time with
+no T or space between them, a two-digit year, a 13th month and hour 24,
+and this profile refuses the "Z" offset; each reader answers null for
+them. No row here expects that null. vector 0.8.0 reads a class result
+back through its `/* project */` method and refuses a null Expected for
+it: a row `plainDateFromOrNull("85-04-12")` expecting `null` is refused
+by `vector spec extract` with "Expected: plainDateFromOrNull returns
+string, not null". Nor can the refusal be written as an out-of-scope
+export, which extract refuses with "plainDateFromOrNull is a function
+under test, so it cannot be out of scope". The form a null row needs (a
+projected class result that may be null) is filed by VSPEC S7 (#2680);
+until it lands, nish/temporal's own tests hold the refusals, and the
+lines that only a refusal reaches are listed in
+contracts/rfc3339-temporal.survivors.json.

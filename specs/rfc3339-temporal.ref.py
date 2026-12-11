@@ -6,17 +6,18 @@ read back from it, or null when the grammar refuses it:
 
     python3 -I rfc3339-temporal.ref.py date|time|datetime TEXT
 
-It uses the standard library only and shares no code with nish/temporal.
-Two choices are Temporal's, not RFC 3339's, and are made here on purpose:
+It uses the standard library only and shares no code with nish/temporal,
+but it is not an independent reading of RFC 3339: it restates the choices
+of nish/temporal's Plain profile. Two choices are Temporal's, not RFC 3339's, and are made here on purpose:
 a Plain value names no instant, so a time-offset of "Z" (a UTC instant) is
 refused and a numeric offset is read past, and a Plain time has no second
-60, so a leap second reads as second 59.
+60, so a leap second reads as second 59. As the module does, it reads a
+full-date alone as a date-time at midnight.
 """
 
 import re
 import sys
 
-DIGITS = r"[0-9]"
 FULL_DATE = r"(?P<y>[0-9]{4})-(?P<mo>[0-9]{2})-(?P<d>[0-9]{2})"
 PARTIAL_TIME = r"(?P<h>[0-9]{2}):(?P<mi>[0-9]{2}):(?P<s>[0-9]{2})(?:\.(?P<f>[0-9]+))?"
 TIME_OFFSET = r"(?P<z>[Zz])|(?P<num>[+-](?P<oh>[0-9]{2}):(?P<om>[0-9]{2}))"
@@ -73,15 +74,16 @@ def read(kind, text):
         if kind == "time":
             return time_text(whole)
         return date_text(whole) + "T" + time_text(whole)
-    if kind == "date":
+    if kind in ("date", "datetime"):
         m = re.fullmatch(FULL_DATE, text)
-        return date_text(m) if m is not None and date_ok(m) else None
+        if m is None or not date_ok(m):
+            return None
+        return date_text(m) + ("" if kind == "date" else "T00:00:00")
     if kind == "time":
         m = re.fullmatch(PARTIAL_TIME, text) or re.fullmatch(FULL_TIME, text)
         if m is None or not time_ok(m) or m.groupdict().get("z"):
             return None
         return time_text(m)
-    return None
 
 
 def main():
