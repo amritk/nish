@@ -5357,7 +5357,7 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. `ben
 h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 kB holding. At the medians h2c idles 23,620 kB above none, about 23 bytes a slot, and holds 24,796 kB above it; before idled 887,688 kB above none. The 22 bytes a slot that remain are the six arrays the HTTP/2 side indexes by slot (`h2Grow` in `std/net/http-server.ts`), which every slot gets whether or not it sees a preface. `wrk`'s request rates on this box were noise and are not recorded.
 <!-- httparena-held-rss:end -->
 
-<!-- http1-lazy-slots:begin -->
+<!-- http-lazy-slots:begin -->
 ## Http1Server lazy slots: start-up RSS and throughput (WP39 H1, #744)
 
 Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/http.mjs --only startup --rounds 9` and `--only ping,query,body --rounds 7 --duration 5`, the harness at `b99633d8`, each side's `bench/http1-server.ts` built from its own tree with `--allow-panics --profile speed`, interleaved. Machine: four cores, Linux 6.18.44, node v22.23.5, wrk 4.1.0, the server pinned to CPU 0 and wrk to CPUs 1–3. Sides: base is `da92b6b3` (every slot built up front), lazy is #734's squash commit `4765ef2e`, `main` is `b99633d8`, quick-ack is `main` with this PR's `seenGen` change and no other, and each copy is its side's binary byte for byte.
@@ -5388,4 +5388,4 @@ Throughput, requests a second, median of seven rounds at keep-alive c=500 (again
 | quick-ack | 151,085 (+51.1%), 3 MB | 123,354 (+36.8%), 26 MB | 85,603 (+8.3%), 3 MB |
 
 Base against its copy, the same bytes, differs by up to 48.3% (`query`), and `main` against quick-ack, which differ only in how the quick-ack table is sized, by 43% on `body`. Every side's spread overlaps every other side's in every scenario (`body`: `main` 89,977–247,344, quick-ack 83,258–125,472), so the run resolves no difference between these sides, and `main`'s +90.1% on `body` is no more than the band allows. The 25 MB `query` peak is the parameter-read leak `bench/README.md` ("HTTP") describes, which this PR's squash commit removes.
-<!-- http1-lazy-slots:end -->
+<!-- http-lazy-slots:end -->
