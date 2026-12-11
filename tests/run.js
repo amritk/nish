@@ -48066,16 +48066,21 @@ if (!only || "rfc-specs".includes(only)) {
     }
   }
   const rfcSpec = (name, mod, ...rfcs) => rfcSpecOf(name, rfcContract(mod, ...rfcs))
-  // A contract of nish/crypto/other that declares `fresh` of nish/new; a
-  // property calls it, nested in its assert, only when `calls` is true.
-  const rfcCalling = (calls) =>
+  // A contract of nish/crypto/other, its own RFC 9997, citing RFC 9998 (R-A)
+  // and RFC 9999 (R-B), that declares `fresh` of nish/new; its one property
+  // asserts `assert` and covers `covers` (R-MAIN names no source).
+  const rfcCall = (name, ...args) => ({ call: name, args })
+  const rfcCalling = (assert, covers = ["R-A"]) =>
     JSON.stringify({
+      source: { rfc: 9997 },
       target: { module: "nish/crypto/other" },
-      sources: [{ id: "rfc9999", rfc: 9999 }],
-      functions: [{ name: "other" }, { name: "fresh", module: "nish/new" }],
-      clauses: [
-        { kind: "property", id: "P", assert: { op: "==", args: [{ call: calls ? "fresh" : "other", args: [] }, { int: 0 }] } },
+      sources: [
+        { id: "rfc9998", rfc: 9998 },
+        { id: "rfc9999", rfc: 9999 },
       ],
+      requirements: [{ id: "R-MAIN" }, { id: "R-A", source: "rfc9998" }, { id: "R-B", source: "rfc9999" }],
+      functions: [{ name: "other" }, { name: "fresh", module: "nish/new" }],
+      clauses: [{ kind: "property", id: "P", covers, assert }],
     })
   // The script's preRuleDigest: the pairs sorted, one per line.
   const rfcPin = (...keys) =>
@@ -48181,10 +48186,31 @@ if (!only || "rfc-specs".includes(only)) {
       has: ["std/crypto/new.ts:1: cites RFC9999"],
     },
     {
-      name: "accepts a citation a spec covers through a function of that module that a clause calls",
+      name: "accepts a citation a spec covers through a function of that module that a clause checks",
       files: {
-        "std/new.ts": "// RFC 9999\n",
-        ...rfcSpecOf("other", rfcCalling(true)),
+        "std/new.ts": "// RFC 9998\n",
+        ...rfcSpecOf("other", rfcCalling({ op: "==", args: [{ op: "len", args: [rfcCall("fresh")] }, { int: 0 }] })),
+      },
+      exit: 0,
+      has: ["1 covered by a spec"],
+    },
+    {
+      name: "accepts a citation a spec covers through a let binding of that module's function its assert checks",
+      files: {
+        "std/new.ts": "// RFC 9998\n",
+        ...rfcSpecOf(
+          "other",
+          rfcCalling({ let: [{ name: "e", value: rfcCall("fresh") }], in: { op: "notNull", args: [{ var: "e" }] } })
+        ),
+      },
+      exit: 0,
+      has: ["1 covered by a spec"],
+    },
+    {
+      name: "credits a requirement with no source with the contract's own RFC",
+      files: {
+        "std/new.ts": "// RFC 9997\n",
+        ...rfcSpecOf("other", rfcCalling({ op: "==", args: [rfcCall("fresh"), { int: 0 }] }, ["R-MAIN"])),
       },
       exit: 0,
       has: ["1 covered by a spec"],
@@ -48192,11 +48218,37 @@ if (!only || "rfc-specs".includes(only)) {
     {
       name: "refuses a citation a spec names a function of that module for, when no clause calls it",
       files: {
-        "std/new.ts": "// RFC 9999\n",
-        ...rfcSpecOf("other", rfcCalling(false)),
+        "std/new.ts": "// RFC 9998\n",
+        ...rfcSpecOf("other", rfcCalling({ op: "==", args: [rfcCall("other"), { int: 0 }] })),
       },
       exit: 1,
-      has: ["std/new.ts:1: cites RFC9999"],
+      has: ["std/new.ts:1: cites RFC9998"],
+    },
+    {
+      name: "refuses a citation a spec reaches only through that module's function on an expected side or a guard",
+      runs: [
+        { op: "==", args: [rfcCall("other"), rfcCall("fresh")] },
+        { op: "==", args: [rfcCall("other"), { op: "len", args: [rfcCall("fresh")] }] },
+        { op: "==", args: [rfcCall("other", rfcCall("fresh")), { int: 0 }] },
+        { op: "implies", args: [{ op: "notNull", args: [rfcCall("fresh")] }, { op: "==", args: [rfcCall("other"), { int: 0 }] }] },
+        {
+          let: [{ name: "e", value: rfcCall("fresh") }],
+          in: { op: "==", args: [rfcCall("other"), { var: "e" }] },
+        },
+      ].map((assert) => [[], { files: { "std/new.ts": "// RFC 9998\n", ...rfcSpecOf("other", rfcCalling(assert)) } }]),
+      exit: 1,
+      has: ["std/new.ts:1: cites RFC9998"],
+      lacks: ["1 covered by a spec"],
+    },
+    {
+      name: "credits that module's function only with the RFCs of the clause that checks it, not the contract's other sources",
+      files: {
+        "std/new.ts": "// RFC 9998\n// RFC 9999\n",
+        ...rfcSpecOf("other", rfcCalling({ op: "==", args: [rfcCall("fresh"), { int: 0 }] })),
+      },
+      exit: 1,
+      has: ["std/new.ts:2: cites RFC9999"],
+      lacks: ["cites RFC9998"],
     },
     {
       name: "refuses a contract no test was emitted from, which covers nothing",
@@ -48383,7 +48435,7 @@ if (!only || "rfc-specs".includes(only)) {
   for (const row of rfcRows) {
     const files = Object.fromEntries(Object.entries(row.files ?? {}).filter(([, v]) => v !== undefined))
     const runs = row.runs ?? [[row.flags ?? [], { links: row.links }]]
-    const results = runs.map(([flags, opts]) => rfcRun(files, flags, opts))
+    const results = runs.map(([flags, opts]) => rfcRun(opts?.files ?? files, flags, opts))
     const out = results.map((r) => r.stdout + r.stderr).join("\n")
     check(
       `spec: rfc-specs: ${row.name}`,

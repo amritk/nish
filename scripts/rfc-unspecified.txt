@@ -25,11 +25,14 @@ std/compress/zlib.ts RFC1950
 std/compress/zlib.ts RFC9110
 std/crypto/aes.ts RFC9001
 std/crypto/base64url.ts RFC5802
+std/crypto/base64url.ts RFC6455
 std/crypto/base64url.ts RFC7515
 std/crypto/chacha20poly1305.ts RFC9001
 std/crypto/hkdf.ts RFC8446
 std/crypto/hkdf.ts RFC9001
 std/crypto/hmac.ts RFC2104
+std/crypto/hmac.ts RFC5802
+std/crypto/hmac.ts RFC7677
 std/crypto/hmac.ts RFC8018
 std/crypto/jwt.ts RFC3629
 std/crypto/jwt.ts RFC7515
@@ -49,6 +52,7 @@ std/crypto/pki.ts RFC5758
 std/crypto/pki.ts RFC6125
 std/crypto/pki.ts RFC8017
 std/crypto/pki.ts RFC8032
+std/crypto/sha1.ts RFC6455
 std/crypto/x509.ts RFC1421
 std/crypto/x509.ts RFC3279
 std/crypto/x509.ts RFC3629

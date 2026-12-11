@@ -21,9 +21,11 @@
 // one: list it as `cites:`.
 //
 // A contract `contracts/<n>.json` covers the pair (std/<module>.ts, RFC r) for
-// its `target.module` `nish/<module>` and each `sources[].rfc` r, and the same
-// pairs for each `functions[]` entry with its own `module` that a clause calls
-// (base64Encode of nish/base64 in a nish/crypto/base64url contract), once its spec
+// its `target.module` `nish/<module>` and each `sources[].rfc` r. A
+// `functions[]` entry with its own `module` covers that module's pairs only
+// for the RFCs of a clause that checks it (base64Encode of nish/base64 in a
+// nish/crypto/base64url contract), never from an expected side (sha1 in the
+// websocket accept's oracle); checkedCalls has the rule. All once its spec
 // `specs/<n>.md` exists and its test `test/spec/<n>.ts` pins its SHA-256: the
 // test is what vector emits from the contract, so a contract no test was
 // emitted from covers nothing.
@@ -45,8 +47,8 @@ import fs from "node:fs"
 import path from "node:path"
 
 /** How many lines of scripts/rfc-unspecified.txt predate the rule, and their preRuleDigest. */
-const PRE_RULE_LINES = 224
-const PRE_RULE_SHA256 = "7f81f84faf457f0d9861b599d1ad5dc4d992409f1cbc4b30ed65d5c90589f4a6"
+const PRE_RULE_LINES = 228
+const PRE_RULE_SHA256 = "511d950b1cf37005004321bb5bbc18883638eaff0018d7dc6117b95837001e11"
 
 const usage = "the flags are --update-baseline, --grow-baseline, and --root D [--pin H]"
 const fail = (message) => {
@@ -178,16 +180,52 @@ for (const file of walk("std").sort()) {
   }
 }
 
-// The names a contract's clauses call, at any depth (a property's assert nests them).
-const callsIn = (v, out = new Set()) => {
-  if (v !== null && typeof v === "object") {
-    if (typeof v.call === "string") {
-      out.add(v.call)
+// The names a clause checks: a row's `call`, or in a property's assert each
+// call on its checked side. A comparison (`==`, `<`, ...) checks its first
+// argument against the rest, which are the expected side (an oracle such as
+// base64StdPadEncode); `implies` checks its consequent, not its guard; a
+// call's arguments are its inputs; a `let` binding is checked where its name
+// is used on the checked side. Every other op passes the side through.
+const COMPARISONS = new Set(["==", "!=", "<", "<=", ">", ">="])
+const checkedCalls = (clause) => {
+  const out = new Set()
+  if (typeof clause?.call === "string") {
+    out.add(clause.call)
+  }
+  const used = new Set()
+  const walk = (e, checked) => {
+    if (e === null || typeof e !== "object") {
+      return
     }
-    for (const x of Object.values(v)) {
-      callsIn(x, out)
+    if (Array.isArray(e)) {
+      for (const x of e) {
+        walk(x, checked)
+      }
+      return
+    }
+    const args = Array.isArray(e.args) ? e.args : []
+    if (typeof e.call === "string") {
+      if (checked) {
+        out.add(e.call)
+      }
+      walk(args, false)
+    } else if (typeof e.var === "string") {
+      if (checked) {
+        used.add(e.var)
+      }
+    } else if (Array.isArray(e.let)) {
+      walk(e.in, checked)
+      for (const b of [...e.let].reverse()) {
+        walk(b?.value, used.has(b?.name))
+      }
+    } else if (COMPARISONS.has(e.op) || e.op === "implies") {
+      const at = e.op === "implies" ? 1 : 0
+      args.forEach((x, i) => walk(x, checked && i === at))
+    } else {
+      walk(args, checked)
     }
   }
+  walk(clause?.assert, true)
   return out
 }
 
@@ -239,20 +277,36 @@ for (const name of contracts) {
     problems.push(`${rel}: ${testRel} was not emitted from it as it is now, so it covers nothing`)
     continue
   }
-  // A function with its own `module` credits that module's file too, but only
-  // when a clause calls it, so no file is credited that no test reaches.
-  const called = callsIn(contract.clauses)
-  const mods = new Set([mod])
-  for (const fn of Array.isArray(contract.functions) ? contract.functions : []) {
-    if (typeof fn?.module === "string" && fn.module.startsWith("nish/") && called.has(fn.name)) {
-      mods.add(fn.module)
+  const credit = (m, rfc) => covered.add(pairKey(`std/${m.slice("nish/".length)}.ts`, rfc))
+  for (const source of sources) {
+    if (source?.rfc !== undefined) {
+      credit(mod, source.rfc)
     }
   }
-  for (const m of mods) {
-    const file = `std/${m.slice("nish/".length)}.ts`
-    for (const source of sources) {
-      if (source?.rfc !== undefined) {
-        covered.add(pairKey(file, source.rfc))
+  // A function with its own `module` credits that module's file only from a
+  // clause that checks it, and only with the RFCs that clause covers: each
+  // `covers` id's requirement's `source`, or the contract's own RFC for a
+  // requirement with none. A function only an oracle calls credits nothing.
+  const own = new Map()
+  for (const fn of Array.isArray(contract.functions) ? contract.functions : []) {
+    if (typeof fn?.module === "string" && fn.module.startsWith("nish/")) {
+      own.set(fn.name, fn.module)
+    }
+  }
+  const rfcOf = new Map(sources.filter((x) => typeof x?.id === "string").map((x) => [x.id, x.rfc]))
+  const mainRfc = Number.isInteger(contract.source?.rfc) ? contract.source.rfc : rfcOf.get(contract.source?.main)
+  const reqRfc = new Map()
+  for (const r of Array.isArray(contract.requirements) ? contract.requirements : []) {
+    reqRfc.set(r?.id, r?.source === undefined ? mainRfc : rfcOf.get(r.source))
+  }
+  for (const clause of Array.isArray(contract.clauses) ? contract.clauses : []) {
+    const mods = [...checkedCalls(clause)].filter((n) => own.has(n)).map((n) => own.get(n))
+    for (const id of Array.isArray(clause?.covers) ? clause.covers : []) {
+      const rfc = reqRfc.get(id)
+      if (rfc !== undefined && rfc !== null) {
+        for (const m of mods) {
+          credit(m, rfc)
+        }
       }
     }
   }
