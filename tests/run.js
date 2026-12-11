@@ -17314,15 +17314,15 @@ if (dealtHere("netStartup")) {
   }
 
   // A source that fails while a server runs: `tests/link/net_http3_server/entropy.ts`
-  // sends one Initial to an `Http3Server` and files one stream in a
+  // sends one Initial to a one-slot `Http3Server` twice and files one stream in a
   // `WebTransportWaiting` room, then sends a WebTransport layer a stream for a
   // session not yet asked for, and prints `accepted starved busy filed waiting
-  // rejected`. A
+  // rejected`, then `accepted starved` as they stood after the first Initial. A
   // helper this check builds installs a seccomp filter that answers EPERM to
   // every `getrandom` but a 16-byte one (the Map hash seed the program draws
   // before `main`), then execs it: the connection's 104-byte draw and the
   // room's 4-byte salt fail, so the Initial is dropped and counted with no slot
-  // taken, the stream is refused, the layer stops its stream with
+  // taken, each time it is sent, the stream is refused, the layer stops its stream with
   // WT_BUFFERED_STREAM_REJECTED, and the program exits 0. Exit status and the
   // program's own stdout decide, never a tool's words.
   if (
@@ -17341,7 +17341,7 @@ if (dealtHere("netStartup")) {
       const run = spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
       check(
         "net_http3_server: with entropy, the Initial takes a slot and the room files the stream",
-        run.status === 0 && run.stdout === "1 0 1 true 1 false\n",
+        run.status === 0 && run.stdout === "1 0 1 true 1 false 1 0\n",
         shown(run)
       )
       const helper = noGetrandomHelper(dir, "net_http3_server", [16])
@@ -17349,7 +17349,15 @@ if (dealtHere("netStartup")) {
         const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
         check(
           "net_http3_server: with getrandom refused, the Initial is counted as starved with no slot taken and the room refuses the stream",
-          r.status === 0 && r.stdout === "0 1 0 false 0 true\n",
+          r.status === 0 && r.stdout === "0 2 0 false 0 true 0 1\n",
+          shown(r)
+        )
+        // A one-slot server: had the starved Initial taken the slot before its
+        // draw failed, the pool would be full and the same Initial sent again
+        // would be dropped uncounted, `starved` staying at 1.
+        check(
+          "net_http3_server: with getrandom refused, the same Initial sent again to a one-slot server finds the slot free and is starved again",
+          r.status === 0 && r.stdout.trim().split(" ")[1] === "2" && r.stdout.trim().split(" ")[7] === "1",
           shown(r)
         )
         check(
