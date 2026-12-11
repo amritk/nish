@@ -628,6 +628,9 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 
 ## IETF RFCs
 
+`rfcs/rfc1950.txt` and `rfcs/rfc1952.txt` carry their authors' own notice,
+not the IETF Trust's: see [RFC 1950 and RFC 1952](#rfc-1950-and-rfc-1952).
+
 `rfcs/rfc2046.txt`, `rfcs/rfc4231.txt`, `rfcs/rfc4648.txt`,
 `rfcs/rfc5802.txt`, `rfcs/rfc5869.txt`, `rfcs/rfc6234.txt`,
 `rfcs/rfc6455.txt`, `rfcs/rfc6979.txt`, `rfcs/rfc7578.txt`, `rfcs/rfc7677.txt`,
@@ -747,3 +750,30 @@ rely on §3.c.iii alone. These portions are derived from IETF RFC 3339;
 please reproduce this note if possible. `.refcache/reference.RFC.3339.xml`
 is its `<reference>` element from the IETF BibXML Service, kept unedited as
 the others are.
+
+## RFC 1950 and RFC 1952
+
+`rfcs/rfc1950.txt` and `rfcs/rfc1952.txt` are complete, unmodified copies of
+the RFC Editor's plain-text publications, byte-identical to
+<https://www.rfc-editor.org/rfc/rfc1950.txt> and
+<https://www.rfc-editor.org/rfc/rfc1952.txt>. Both are Informational RFCs from
+1996 whose authors kept the copyright, so they are redistributed under the
+permission each prints, with its copyright notice and that permission intact:
+
+| RFC | Title | Copyright |
+| --- | --- | --- |
+| 1950 | ZLIB Compressed Data Format Specification version 3.3 | © 1996 L. Peter Deutsch and Jean-Loup Gailly |
+| 1952 | GZIP file format specification version 4.3 | © 1996 L. Peter Deutsch |
+
+```
+Permission is granted to copy and distribute this document for any
+purpose and without charge, including translations into other
+languages and incorporation into compilations, provided that the
+copyright notice and this notice are preserved, and that any
+substantive changes or deletions from the original are clearly
+marked.
+```
+
+`contracts/rfc1950-adler32.json`, `contracts/rfc1952-crc32.json` and the tests
+vector emits from them quote short, unmodified sentences of these RFCs, each
+citing its RFC and section.
