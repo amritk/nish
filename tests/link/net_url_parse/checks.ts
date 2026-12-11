@@ -181,6 +181,10 @@ const refusedUrls = (): string[] => [
   "a host that is one decimal number", "http://2130706433/",
   "a host whose last label is hex", "http://0x7f.0.0.1/",
   "a reg-name whose last label is a number", "http://a.b.123/",
+  "a host whose last label is hex ending in a letter", "http://0xab/",
+  "a host whose last label is hex in capitals", "http://0XAB/",
+  "a host whose last label is a bare 0x", "http://a.0x/",
+  "a hex host with a trailing dot", "http://0xab./",
 ];
 
 /**
@@ -317,6 +321,8 @@ export const urlParseChecks = (): i32 => {
   t.ok("a reg-name ending in a dot", urlParse("http://a.b./") !== null);
   t.ok("a reg-name with unreserved punctuation", urlParse("http://a-b_c~d.e/") !== null);
   t.ok("a reg-name whose last label starts with 0x but is not hex", urlParse("http://a.0xg/") !== null);
+  t.ok("a reg-name whose last label ends in a hex letter but is not a number", urlParse("http://cafe/") !== null);
+  t.ok("a reg-name ending in x that is not 0x", urlParse("http://a.box/") !== null);
 
   for (let i: i32 = 0; i + 1 < toI32(refused.length); i += 2) {
     t.eqStr(`refused: ${refused[i]}`, parts(refused[i + 1]), "null");
