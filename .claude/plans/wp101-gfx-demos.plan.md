@@ -216,7 +216,7 @@ stages:
         content: Rewrite every docs/security/gfx.md row that cites an old demo check onto the new check that fails without its guard, or move it to open findings as untested, and update its docs/security/README.md row — see WP101 S8
         status: pending
       - id: s8-guide
-        content: Remove the old demo sections from docs/guide/using-nish/gfx-games.md, fix every anchor that pointed at them and update the comments in runtime/page-gfx.mjs and runtime/runtime-parallel.c, scripts/shard-costs.mjs and ci.yml that name old demos — see WP101 S8
+        content: Remove the old demo sections from docs/guide/using-nish/gfx-games.md, fix every anchor that pointed at them and update the comments in runtime/page-gfx.mjs and runtime/runtime-parallel.c that name old demos — see WP101 S8
         status: pending
       - id: s8-budget
         content: Measure the gfx section and the gfx-demos section against the budget and record the figures in the PR body — see WP101 S8
@@ -234,9 +234,9 @@ The gallery at [demos.nishlang.com](https://demos.nishlang.com/) shows eight dem
 
 **Why the current demos are blurry.** Nothing in them is blurred on purpose. The softness comes from how the pixels reach the screen:
 
-1. **The web backing store is capped.** [`web/gallery.mjs`](../../examples/gfx/demos/web/gallery.mjs) (lines 28–41) sizes the canvas from the CSS box times `min(devicePixelRatio, 2)`, then shrinks it to at most 1280×720 pixels. The canvas is styled `width: 100%; height: 100%` with no `image-rendering` rule, so the browser stretches it bilinearly to fill the screen.
+1. **The web backing store is capped.** [`web/gallery.mjs`](../../examples/gfx/demos/web/gallery.mjs) (lines 26–40) sizes the canvas from the CSS box times `min(devicePixelRatio, 2)`, then shrinks it to at most 1280×720 pixels. The canvas is styled `width: 100%; height: 100%` with no `image-rendering` rule, so the browser stretches it bilinearly to fill the screen.
 2. **The web canvas never resizes.** [`runtime/page-gfx.mjs`](../../runtime/page-gfx.mjs) sets `canvas.width/height` once from `App.width/height` (around line 2437). Its ResizeObserver (around line 2558) sends only CSS-pixel resize events, and the scene targets keep their first size. The gallery restarts a demo only when the aspect changes by more than 10%.
-3. **Dynamic resolution, upscaled bilinearly.** Raymarch, diorama and shrine set `dynamicResolution` with `minScale` 0.5. [`std/gfx/scale.ts`](../../std/gfx/scale.ts) scales on CPU time, and the upscale samples with the linear sampler: `UPSCALE_WGSL` in page-gfx.mjs, and `GFX_FILTER_LINEAR` natively ([`std/gfx.ts`](../../std/gfx.ts) around line 886).
+3. **Dynamic resolution, upscaled bilinearly.** Raymarch, diorama and shrine set `dynamicResolution` with `minScale` 0.5. [`std/gfx/scale.ts`](../../std/gfx/scale.ts) scales on CPU time, and the upscale samples with the linear sampler: `UPSCALE_WGSL` in page-gfx.mjs, and natively the linear sampler `createSampler(gpu, GPU_FILTER_LINEAR)` ([`std/gfx.ts`](../../std/gfx.ts) line 886).
 4. **Native windows are not HiDPI.** Every demo opens at 960×540. The SDL window has `SDL_WINDOW_RESIZABLE` but not `SDL_WINDOW_HIGH_PIXEL_DENSITY` ([`runtime/gfx/nish-gfx.c`](../../runtime/gfx/nish-gfx.c) around line 268), so a Retina display upscales the whole window. Fullscreen already uses real pixels.
 5. **Terrain's framebuffer is small and blocky.** `GFX_FRAMEBUFFER` is capped at 960×540 ([`std/gfx/framebuffer.ts`](../../std/gfx/framebuffer.ts)). Terrain renders it at a scale from 0.5 down to 0.125, then stretches it with nearest sampling.
 6. **No anti-aliasing, and linear-sampled sprites.** There is no MSAA. Sprites sample their atlas linearly, so a sprite drawn at a non-integer scale is soft.
@@ -289,6 +289,10 @@ The gallery deployment itself does not change: [`wrangler.jsonc`](../../wrangler
 
 ## WP101 S1 — native-size rendering, a canvas that tracks its device pixels and a sharp upscale
 
+**Owns:** `runtime/page-gfx.mjs`, `runtime/gfx/nish-gfx.c`, `std/gfx.ts`, `std/gfx/framebuffer.ts`, `std/gfx/scale.ts`, `examples/gfx/demos/web/gallery.mjs`, `examples/gfx/demos/web/index.html`, `tests/gfx/**` (new `checks/native-size.js`, new `demo-kit.js`, `checks/web.js`, any grid a size change moves), `tests/gfx-demos/check.mjs`, `tests/run.js` (gfx and gfx-demos sections), `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `src/c-symbols.ts` (only for a new libc call), `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`, `tests/nish-cmp.js`. Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 1, alone. Every other stage depends on it.
+
 Make a gfx program able to render at the size of the pixels it lands on.
 
 **Web.** In [`runtime/page-gfx.mjs`](../../runtime/page-gfx.mjs), observe the canvas with `ResizeObserver` and the `device-pixel-content-box` box. Where that is missing, use `contentRect` × `devicePixelRatio`, rounded. On each change:
@@ -326,6 +330,10 @@ The window-size bound is page-controlled (a resize sets it), so it gets a row in
 
 ## WP101 S2 — game input in std, exact wheel scroll, touch sticks and gestures, an action map and rumble
 
+**Owns:** `runtime/page-gfx.mjs`, `runtime/gfx/nish-gfx.c`, `std/gfx.ts`, `std/gfx/input.ts`, `std/gfx/touch.ts` (new), `std/gfx/actions.ts` (new), `tests/gfx/checks/input.js` (new), `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `src/c-symbols.ts` (only for a new libc call), plus `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`, `tests/nish-cmp.js` (append-only: this stage's own section or rows only). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 2, beside S5. Starts after S1 merges (same runtime files).
+
 std already reads gamepads (4 pads, 15 buttons, 6 axes; SDL natively, `navigator.getGamepads()` on the web) and up to 10 touches ([`std/gfx/input.ts`](../../std/gfx/input.ts)). What a game builds on top is missing, so each game would write it again.
 
 **Exact wheel scroll.** Today a wheel event becomes a `MOUSE_WHEEL_*` button: direction only. The event gains its delta in device pixels: SDL's float `wheel.x/y` natively, and in `page-gfx.mjs` `deltaX/deltaY` converted by `deltaMode` (pixel as is, line × 16, page × the canvas height). `GfxInput.wheelX/wheelY` sum a frame's deltas, so a trackpad zooms smoothly and a notched wheel in even steps. The delta is page-controlled: a non-finite value is dropped and a huge one clamped. The buttons stay, so no program breaks.
@@ -348,6 +356,10 @@ std already reads gamepads (4 pads, 15 buttons, 6 axes; SDL natively, `navigator
 
 ## WP101 S3 — game audio in std, nish/synth sounds played natively and on the web
 
+**Owns:** `runtime/page-gfx.mjs`, `runtime/gfx/nish-gfx.c`, `std/gfx.ts`, `std/gfx/audio.ts` (new), `tests/gfx/checks/audio.js` (new), `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `src/c-symbols.ts` (only for a new libc call), plus `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`, `tests/nish-cmp.js` (append-only: this stage's own section or rows only). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 3, beside S4 and S6. Starts after S2 merges (same runtime files).
+
 A gfx program has no sound today. [`nish/synth`](../../std/synth.ts) makes sounds from arithmetic, but only the wasm32 game host ([`runtime/page-game.mjs`](../../runtime/page-game.mjs)) plays them.
 
 **API** ([`std/gfx/audio.ts`](../../std/gfx/audio.ts), new):
@@ -365,6 +377,10 @@ A gfx program has no sound today. [`nish/synth`](../../std/synth.ts) makes sound
 **Ships with:** the audio section of the guide, `docs/security/gfx.md` rows for the sound and voice caps, the regenerated reference, `c-symbols` and the runtime budget row.
 
 ## WP101 S4 — the CPU ray tracer, glass and mirror spheres refined to a clean image in Nish threads
+
+**Owns:** `examples/gfx/demos/raytrace*.ts`, `examples/gfx/demos/web/raytrace.ts`, `examples/gfx/demos/web/shots/raytrace*`, `tests/gfx/checks/raytrace.js`, `tests/gfx/grids/raytrace*`, `bench/gfx-raytrace/**`, `bench/instructions.json` (its row, by `--update`), `bench/run.mjs` (its `GFX_COUNTED` entry), `scripts/build.sh` (only if `-msimd128` is missing from the gfx web build; then regenerate `examples/break-web/help.ts` and `docs/site/break/**`), plus `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md` and its `docs/security/README.md` row, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/build.mjs`, `examples/gfx/demos/shoot.mjs`, `tests/gfx-demos/check.mjs`, `tests/run.js` (the gfx-demos section and `GFX_DEMOS_CHECKS`), `tests/nish-cmp.js` (`DECLARED`) (append-only: this stage's own section or rows only). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 3, beside S3 and S6. Starts after S2 merges (GfxDrag, GfxPinch, wheel).
 
 **The scene** (owner's choice, "studio spheres"):
 
@@ -412,6 +428,10 @@ Its `bench/instructions.json` row (`node bench/run.mjs --instructions --update`)
 
 ## WP101 S5 — the GPU fluid, stable-fluids white smoke lit from its own density
 
+**Owns:** `examples/gfx/demos/fluid*.ts`, `examples/gfx/demos/web/fluid.ts`, `examples/gfx/demos/web/shots/fluid*`, `tests/gfx/checks/fluid.js`, `tests/gfx/grids/fluid*`, plus `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md` and its `docs/security/README.md` row, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/build.mjs`, `examples/gfx/demos/shoot.mjs`, `tests/gfx-demos/check.mjs`, `tests/run.js` (the gfx-demos section and `GFX_DEMOS_CHECKS`), `tests/nish-cmp.js` (`DECLARED`) (append-only: this stage's own section or rows only). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 2, beside S2. Starts after S1 merges; reads touches straight from `GfxInput.touches`.
+
 **The look** (owner's choice, "white smoke with lighting"): monochrome smoke on a dark ground, with fake self-shadowing from the density gradient, so it reads as a lit volume. The colour is smooth, with no speckle.
 
 **The solver.** Stable fluids on a grid of about 256 cells across, as WGSL computes over storage buffers ([`std/gfx/pass.ts`](../../std/gfx/pass.ts), `gfxStorage`/`gfxCompute`/`gfxDispatch`):
@@ -445,6 +465,10 @@ Every dispatch runs before the frame's first pass, and storage writes are visibl
 
 ## WP101 S6 — the SDF gothic nave, one fragment shader at native size
 
+**Owns:** `examples/gfx/demos/nave*.ts`, `examples/gfx/demos/web/nave.ts`, `examples/gfx/demos/web/shots/nave*`, `tests/gfx/checks/nave.js`, `tests/gfx/grids/nave*`, plus `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md` and its `docs/security/README.md` row, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/build.mjs`, `examples/gfx/demos/shoot.mjs`, `tests/gfx-demos/check.mjs`, `tests/run.js` (the gfx-demos section and `GFX_DEMOS_CHECKS`), `tests/nish-cmp.js` (`DECLARED`) (append-only: this stage's own section or rows only). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 3, beside S3 and S4. Starts after S2 merges (wheelY, GfxPinch, GfxDrag).
+
 **The scene** (owner's choice):
 
 - a gothic nave interior with repeated columns and pointed arches;
@@ -468,6 +492,10 @@ Every dispatch runs before the frame's first pass, and storage writes are visibl
 **Ships with:** the gallery card, web entry, shot, gfx-demos rows and the guide section.
 
 ## WP101 S7 — the neon arena shooter, crisp vector sprites, alpha lights and a HUD
+
+**Owns:** `examples/gfx/demos/arena*.ts` and its art atlas, `examples/gfx/demos/web/arena.ts`, `examples/gfx/demos/web/shots/arena*`, `tests/gfx/checks/arena.js`, `tests/gfx/grids/arena*`, `bench/gfx-arena/**`, `bench/instructions.json` (its row), `bench/run.mjs` (its `GFX_COUNTED` entry), plus `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md` and its `docs/security/README.md` row, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/build.mjs`, `examples/gfx/demos/shoot.mjs`, `tests/gfx-demos/check.mjs`, `tests/run.js` (the gfx-demos section and `GFX_DEMOS_CHECKS`), `tests/nish-cmp.js` (`DECLARED`) (append-only: this stage's own section or rows only). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 4, alone. Starts after S2 and S3 merge; merges after S4, S5 and S6.
 
 **The game** (owner's choice): a twin-stick shooter.
 
@@ -511,6 +539,10 @@ Every dispatch runs before the frame's first pass, and storage writes are visibl
 
 ## WP101 S8 — retire the eight old demos and move their coverage onto the new four
 
+**Owns:** `examples/gfx/**`, `tests/gfx/**`, `tests/gfx-demos/**`, `tests/run.js`, `bench/gfx-swarm/**`, `bench/gfx-terrain/**`, `bench/gfx-shrine/**`, `bench/instructions.json`, `bench/run.mjs`, `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`, `tests/nish-cmp.js`, and comments only in `runtime/page-gfx.mjs` and `runtime/runtime-parallel.c`. Not `.github/workflows/ci.yml` or `scripts/shard-costs.mjs`: their only mentions are of the gfx-demos section, which stays (checked 2026-12-11). Generated, regenerated never hand-merged: `docs/reference/**` and its `scalar.config.json` routes, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `tests/link/*/expected.*`, `tests/wordings/*.err`, `docs/site/demos/**`, `docs/IR_COOKBOOK.md`.
+
+**Run:** Wave 5, alone. Starts after S4–S7 merge.
+
 **Delete:**
 
 - the old demos: sprites, particles, raymarch, swarm, terrain, diorama, prism and shrine;
@@ -542,12 +574,55 @@ Then update its [`docs/security/README.md`](../../docs/security/README.md) row. 
 **Guide and comments.**
 
 - Remove the old sections of [`gfx-games.md`](../../docs/guide/using-nish/gfx-games.md) and run `node docs/check-links.mjs` for broken anchors.
-- Update the comments that cite old demos or `tests/gfx-demos` in `runtime/page-gfx.mjs` (around line 2162), `runtime/runtime-parallel.c` (around line 559), `scripts/shard-costs.mjs` and `.github/workflows/ci.yml`.
+- Update the comments that cite old demos in `runtime/page-gfx.mjs` (around line 2162) and `runtime/runtime-parallel.c` (around line 559) if they name one. `scripts/shard-costs.mjs` and `.github/workflows/ci.yml` name only the gfx-demos section, which stays, so they are left alone.
 - Leave historical text in `docs/wp89-gfx.md` and the changelogs as it is.
 
 **Budget.** Measure `"gfx checks"` and the gfx-demos section on the PR's CI run against the 6-minute and 200 s budgets, and put the figures in the PR body.
 
 **WP89.** Close #2775 (S19b) and #2573 (S20) as superseded by this package if they are still open, and note it on #2235.
+
+## Run (refined at approval, 2026-12-11)
+
+Refined when the plan was approved at pickup, against `main` at eab20ebb. The plan matched the code. Nothing from WP101 had landed, and no open PR touched gfx files.
+
+**Decided (owner):** the run goes in waves with a 24h deadline:
+
+| wave | stages | starts after |
+|---|---|---|
+| 1 | S1 | — |
+| 2 | S2 ∥ S5 | S1 merged |
+| 3 | S3 ∥ S4 ∥ S6 | S2 merged |
+| 4 | S7 | S2, S3 merged (merges after S4, S5, S6) |
+| 5 | S8 | S4–S7 merged |
+
+S1, S2 and S3 are serial, because all three edit `runtime/page-gfx.mjs` and `runtime/gfx/nish-gfx.c`.
+
+The demo stages share some files: `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md` and its README row, `gallery-list.mjs`, `build.mjs`, `shoot.mjs`, `tests/gfx-demos/check.mjs`, `GFX_DEMOS_CHECKS` in `tests/run.js`, `GFX_COUNTED` in `bench/run.mjs`, `bench/instructions.json` and `DECLARED` in `tests/nish-cmp.js`. They are **append-only**: each stage edits only its own section or rows. A stage that merges after a sibling took in `main` first. Generated files are regenerated, never merged by hand.
+
+No stage's `Owns` matches a sensitive path. No stage carries `Model: sonnet`: each one designs an interface or a demo.
+
+**Corrections to the filed plan:**
+
+- The native linear upscale is `createSampler(gpu, GPU_FILTER_LINEAR)` at `std/gfx.ts:886`, not a `GFX_FILTER_LINEAR` symbol.
+- `gallery.mjs`'s `PIXELS` and `DENSITY` are at lines 26–40.
+- S8 leaves `ci.yml` and `scripts/shard-costs.mjs` alone: they name only the gfx-demos section, which stays.
+
+### Acceptance criteria
+
+1. In Chromium at `deviceScaleFactor` 2, the gallery canvas's backing store is its CSS box × 2, with no 1280×720 cap. A resize re-renders at the new device-pixel size.
+2. Natively, a gfx program's first frame reports its window's device-pixel size in `GfxInput.width/height`, never 0.
+3. An `App` with render divisor 2 reads back as exact 2×2 blocks. A scale pinned at 1 never drops over a slow 120-frame run.
+4. `gfxPresentPixels` takes a caller-owned buffer up to the window's device-pixel size, and refuses one a pixel larger.
+5. A Nish program can read the wheel's exact distance (`wheelX/wheelY`), use touch sticks and pinch/drag gestures, bind actions, rumble a pad and see focus loss. Each piece is documented in the guide and checked by `tests/gfx/checks/input.js`.
+6. A Nish program can play `nish/synth` sounds through `std/gfx/audio.ts`, natively and on the web, checked by `tests/gfx/checks/audio.js`.
+7. The built gallery (`docs/site/demos`) lists exactly four demos: the ray tracer, the fluid, the nave and the arena. Each runs in Chromium and natively, and its browser frame matches its native frame at 320×180.
+8. The ray tracer shows integer-divisor blocks while the camera moves, never a smear, and refines to a clean native-size image when it stops. It runs on several threads in the isolated gallery and on one thread, correctly, without isolation.
+9. The arena plays with keyboard and mouse, with a gamepad (rumble included) and with touch, with sound that M mutes.
+10. The eight old demos, their checks, grids and the `gfx-swarm`, `gfx-terrain` and `gfx-shrine` benches are gone. Nothing outside historical docs (`docs/wp89-gfx.md`, changelogs) names them.
+11. On the CI gfx job, each new demo's checks finish within 75 s. After S8, `"gfx checks"` finishes within 6 minutes and gfx-demos within 200 s, as measured on the PRs' CI runs.
+12. After the last merge, CI on `main` is green and `node bench/run.mjs --instructions --check` passes.
+
+These were derived from the plan's goals, not given separately.
 
 ## Out of scope
 
