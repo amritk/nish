@@ -5,6 +5,7 @@ import isSortInstance from "./arrays" -> function @isSortInstance
 import HoistedHeader from "./attributes" -> struct HoistedHeader
 import isResizeCall from "./attributes" -> function @isResizeCall
 import NO_RECORD from "./bounds" -> const NO_RECORD
+import isAwait from "./bounds" -> function @isAwait
 import recordReaches from "./bounds" -> function @recordReaches
 import recordStoreType from "./bounds" -> function @recordStoreType
 import numericLiteralValue from "./constants" -> function @numericLiteralValue
@@ -549,11 +550,12 @@ function mayResize(emitter: Emitter, node: Node): boolean -> @mayResize
   callee +4:9 mayResize -> @mayResize
 function callMayResize(emitter: Emitter, node: Node): boolean -> @callMayResize
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: FactsTable.get isResizeCall nish_panic_index
+  calls: FactsTable.get isAwait isResizeCall nish_panic_index
   pointer emitter: size=448 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=false captured=false passedTo=isResizeCall#2
+  pointer node: size=40 writesThrough=false captured=false passedTo=isResizeCall#2 isAwait#0
   stackSites=0 stackLocals=0
   callee +0:7 isResizeCall -> @isResizeCall
+  callee +0:61 isAwait -> @isAwait
   local +6:11 callee: FunctionSig | null (const)
   local +8:13 facts: FunctionFacts | null (const)
   callee +8:21 FactsTable.get -> @FactsTable.get

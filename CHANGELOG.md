@@ -16,6 +16,27 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-11
+
+### Added
+
+- crypto: PQ S3 — ML-KEM-768 (FIPS 203) in std/crypto/mlkem ([#2992](https://github.com/amritk/nish/pull/2992))
+
+### Performance
+
+- runtime: H1 — lazy Http1Server slots, the RSS gap and the throughput run left open after the first change ([#3008](https://github.com/amritk/nish/pull/3008))
+- net: 2-tier rbuf cache (256/512B) and zero busy-path epoll/eventfd syscalls ([#3015](https://github.com/amritk/nish/pull/3015))
+
+### Documentation
+
+- Fix json.md's stale json-value cites and add six approved CLAUDE.md rules ([#3013](https://github.com/amritk/nish/pull/3013))
+- plan: File WP102, nish/host/socket for wasm32 games in the page ([#3022](https://github.com/amritk/nish/pull/3022))
+
+### CI
+
+- Skip the Release PR merge's main run when its own run tested the tree ([#3009](https://github.com/amritk/nish/pull/3009))
+
+
 ## [0.64.0] - 2026-12-11
 
 ### Added
@@ -3022,3 +3043,4 @@ file per release, and each release's notes and downloads are on the
 [0.62.2]: https://github.com/amritk/nish/releases/tag/v0.62.2
 [0.63.0]: https://github.com/amritk/nish/releases/tag/v0.63.0
 [0.64.0]: https://github.com/amritk/nish/releases/tag/v0.64.0
+[0.65.0]: https://github.com/amritk/nish/releases/tag/v0.65.0

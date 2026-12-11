@@ -153,7 +153,7 @@ import {
   RuntimeTable,
 } from "./runtime"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "./symbols"
-import { checksOverflow, isBuiltinConversion } from "./bounds"
+import { checksOverflow, isAwait, isBuiltinConversion } from "./bounds"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
 import { isResultConstructor, resultLayout } from "./result"
 import {
@@ -5883,11 +5883,12 @@ const collectRound = (
 }
 
 /**
- * Whether evaluating `node` can run a call or a constructor: a superset of
- * `mayResize` in `src/emit-arrays.ts`, which the fixpoint narrows.
+ * Whether evaluating `node` can run a call or a constructor, or suspend at an
+ * `await` while another task runs: a superset of `mayResize` in
+ * `src/emit-arrays.ts`, which the fixpoint narrows.
  */
 const callsAnything = (node: Node): boolean => {
-  if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
+  if (node.kind === NodeKind.Call || node.kind === NodeKind.New || isAwait(node)) {
     return true
   }
   for (const child of node.children) {

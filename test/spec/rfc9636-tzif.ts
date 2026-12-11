@@ -6,10 +6,10 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 76691b76d3f59d14d49f72d32d89bf24316fa0c3696e6b8716d78431439b8c37
+// vector-contract-sha256: 7291391eeffea089802a9fabf705433a0a1228975c603c83a91ff7d8dd415d70
 
 import { Suite } from "nish/testing";
-import { tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
+import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
@@ -63,6 +63,22 @@ const clause_B1_VALID = (t: Suite): boolean => t.eqBool("[B1-VALID] Appendix B.1
  *   is specified by time type 0.
  */
 const clause_B1_OFFSET = (t: Suite): boolean => t.eqI64("[B1-OFFSET] Appendix B.1 is UTC: offset 0 (R-EVAL-NONE)", tzifOffsetAt(unhex("545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000"), toI64(1700000000)), toI64(0));
+
+/**
+ * Appendix B.1 is UTC: offset 0, through the zone tzifParse answers
+ *
+ * R-EVAL-NONE — RFC 9636 §3.2, DEFINITION:
+ *   If there are no transitions, local time for all timestamps is specified
+ *   by the TZ string in the footer if present and non-empty; otherwise, it
+ *   is specified by time type 0.
+ */
+const clause_B1_OFFSET_ZONE = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000"));
+  if (proj_r === null) {
+    return t.fail("[B1-OFFSET-ZONE] Appendix B.1 is UTC: offset 0, through the zone tzifParse answers (R-EVAL-NONE)", "tzifParse returned null");
+  }
+  return t.eqI64("[B1-OFFSET-ZONE] Appendix B.1 is UTC: offset 0, through the zone tzifParse answers (R-EVAL-NONE)", proj_r.offsetAt(toI64(1700000000)), toI64(0));
+};
 
 /**
  * Appendix B.2, version 2 Pacific/Honolulu, is read
@@ -131,6 +147,22 @@ const clause_B2_1947_BEFORE = (t: Suite): boolean => t.eqI64("[B2-1947-BEFORE] H
  *   but not including, the next transition time.
  */
 const clause_B2_1947 = (t: Suite): boolean => t.eqI64("[B2-1947] Honolulu at its last transition is -10:00 (R-EVAL-RANGE)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"), toI64(-712150200)), toI64(-36000));
+
+/**
+ * Honolulu at its last transition is -10:00, through the zone tzifParse answers
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_B2_1947_ZONE = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"));
+  if (proj_r === null) {
+    return t.fail("[B2-1947-ZONE] Honolulu at its last transition is -10:00, through the zone tzifParse answers (R-EVAL-RANGE)", "tzifParse returned null");
+  }
+  return t.eqI64("[B2-1947-ZONE] Honolulu at its last transition is -10:00, through the zone tzifParse answers (R-EVAL-RANGE)", proj_r.offsetAt(toI64(-712150200)), toI64(-36000));
+};
 
 /**
  * Honolulu after its last transition follows the footer HST10
@@ -232,6 +264,22 @@ const clause_B4_NEXT = (t: Suite): boolean => t.eqI64("[B4-NEXT] B.4's footer IS
  *   values from 0 through 24.
  */
 const clause_B4_DST = (t: Suite): boolean => t.eqI64("[B4-DST] B.4 in daylight time under its footer (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"), (toI64(0) + 2190000000)), toI64(10800));
+
+/**
+ * B.4 in daylight time under its footer, through the zone tzifParse answers
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_B4_DST_ZONE = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"));
+  if (proj_r === null) {
+    return t.fail("[B4-DST-ZONE] B.4 in daylight time under its footer, through the zone tzifParse answers (R-EXT-HOURS)", "tzifParse returned null");
+  }
+  return t.eqI64("[B4-DST-ZONE] B.4 in daylight time under its footer, through the zone tzifParse answers (R-EXT-HOURS)", proj_r.offsetAt((toI64(0) + 2190000000)), toI64(10800));
+};
 
 /**
  * Appendix B.5, version 4 with a leap-second expiry, is read
@@ -1168,6 +1216,241 @@ const clause_FOOTER_COLON = (t: Suite): boolean => t.eqBool("[FOOTER-COLON] a TZ
 const clause_FOOTER_EMPTY = (t: Suite): boolean => t.eqBool("[FOOTER-EMPTY] an empty TZ string is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a0a")), true);
 
 /**
+ * a first magic byte of U is refused
+ *
+ * R-MAGIC — RFC 9636 §3.1, DEFINITION:
+ *   The four-octet ASCII [RFC20] sequence "TZif" (0x54 0x5A 0x69 0x66),
+ *   which identifies the file as utilizing the Time Zone Information Format.
+ */
+const clause_BAD_MAGIC_0 = (t: Suite): boolean => t.eqBool("[BAD-MAGIC-0] a first magic byte of U is refused (R-MAGIC)", tzifValid(unhex("555a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000003b9aca000000000077359400000100000e10000000001c200100414141000a4141412d310a")), false);
+
+/**
+ * a second magic byte of [ is refused
+ *
+ * R-MAGIC — RFC 9636 §3.1, DEFINITION:
+ *   The four-octet ASCII [RFC20] sequence "TZif" (0x54 0x5A 0x69 0x66),
+ *   which identifies the file as utilizing the Time Zone Information Format.
+ */
+const clause_BAD_MAGIC_1 = (t: Suite): boolean => t.eqBool("[BAD-MAGIC-1] a second magic byte of [ is refused (R-MAGIC)", tzifValid(unhex("545b69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000003b9aca000000000077359400000100000e10000000001c200100414141000a4141412d310a")), false);
+
+/**
+ * two transitions at one instant are refused
+ *
+ * R-TIMES — RFC 9636 §3.2, DEFINITION:
+ *   A series of four- or eight-octet UNIX leap time values sorted in
+ *   strictly ascending order.
+ */
+const clause_TIMES_EQUAL = (t: Suite): boolean => t.eqBool("[TIMES-EQUAL] two transitions at one instant are refused (R-TIMES)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000003b9aca00000000003b9aca00000100000e10000000001c200100414141000a4141412d310a")), false);
+
+/**
+ * a transition at -2^59 is read
+ *
+ * R-TIMES — RFC 9636 §3.2, DEFINITION:
+ *   A series of four- or eight-octet UNIX leap time values sorted in
+ *   strictly ascending order.
+ */
+const clause_TIME_AT_MIN = (t: Suite): boolean => t.eqBool("[TIME-AT-MIN] a transition at -2^59 is read (R-TIMES)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004f8000000000000000100000e10000000001c200100414141000a4141412d310a")), true);
+
+/**
+ * a first leap occurrence of 0 is read
+ *
+ * R-LEAP-FIRST — RFC 9636 §3.2, MUST:
+ *   The first value, if present, MUST be non-negative,
+ */
+const clause_LEAP_FIRST_AT_0 = (t: Suite): boolean => t.eqBool("[LEAP-FIRST-AT-0] a first leap occurrence of 0 is read (R-LEAP-FIRST)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000000000000000000010a4141412d310a")), true);
+
+/**
+ * a version 3 table truncated at the start, first correction 2, is refused
+ *
+ * R-V2-LEAP — RFC 9636 §3.1, MUST NOT:
+ *   The leap-second records MUST NOT be truncated at the start (Section 6.1)
+ *   and MUST NOT contain an expiration time.
+ *
+ * R-V3 — RFC 9636 §3.1, MUST:
+ *   The file MUST conform to all version 2 requirements, except that any TZ
+ *   string in the footer (Section 3.3)
+ */
+const clause_LEAP_FIRST_2_V3 = (t: Suite): boolean => t.eqBool("[LEAP-FIRST-2-V3] a version 3 table truncated at the start, first correction 2, is refused (R-V2-LEAP, R-V3)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800000000020a4141412d310a")), false);
+
+/**
+ * a first correction of -1 is read
+ *
+ * R-LEAP-FIRST — RFC 9636 §3.2, MUST:
+ *   The first value, if present, MUST be non-negative,
+ */
+const clause_LEAP_FIRST_NEG_1 = (t: Suite): boolean => t.eqBool("[LEAP-FIRST-NEG-1] a first correction of -1 is read (R-LEAP-FIRST)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800ffffffff0a4141412d310a")), true);
+
+/**
+ * a footer of one newline is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_ONE_NEWLINE = (t: Suite): boolean => t.eqBool("[FOOTER-ONE-NEWLINE] a footer of one newline is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a")), false);
+
+/**
+ * a footer that does not start with a newline is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NO_LEADING_NL = (t: Suite): boolean => t.eqBool("[FOOTER-NO-LEADING-NL] a footer that does not start with a newline is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e10000041414100414141412d310a")), false);
+
+/**
+ * a one-character TZ string is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_ONE_CHAR = (t: Suite): boolean => t.eqBool("[FOOTER-ONE-CHAR] a one-character TZ string is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a410a")), false);
+
+/**
+ * J60 is 1 March in 2101, the year after a century year
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_2101 = (t: Suite): boolean => t.eqI64("[RULE-J60-2101] J60 is 1 March in 2101, the year after a century year (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 4133980800)), (toI64(0) + 4139074800));
+
+/**
+ * the first Sunday of March 2101 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M3_FIRST_2101 = (t: Suite): boolean => t.eqI64("[RULE-M3-FIRST-2101] the first Sunday of March 2101 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a"), (toI64(0) + 4133980800)), (toI64(0) + 4139514000));
+
+/**
+ * J60 is 1 March in 2201, the year after a century year
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_2201 = (t: Suite): boolean => t.eqI64("[RULE-J60-2201] J60 is 1 March in 2201, the year after a century year (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 7289654400)), (toI64(0) + 7294748400));
+
+/**
+ * the first Sunday of March 2201 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M3_FIRST_2201 = (t: Suite): boolean => t.eqI64("[RULE-M3-FIRST-2201] the first Sunday of March 2201 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a"), (toI64(0) + 7289654400)), (toI64(0) + 7294755600));
+
+/**
+ * J60 is 1 March in 2301, the year after a century year
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_2301 = (t: Suite): boolean => t.eqI64("[RULE-J60-2301] J60 is 1 March in 2301, the year after a century year (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 10445328000)), (toI64(0) + 10450422000));
+
+/**
+ * the first Sunday of March 2301 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M3_FIRST_2301 = (t: Suite): boolean => t.eqI64("[RULE-M3-FIRST-2301] the first Sunday of March 2301 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a"), (toI64(0) + 10445328000)), (toI64(0) + 10450602000));
+
+/**
+ * the last Thursday of February 2024 is the 29th
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_THU_2024 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-THU-2024] the last Thursday of February 2024 is the 29th (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e342f302c4d31312e312e300a"), toI64(1704067200)), toI64(1709161200));
+
+/**
+ * the last Friday of February 2024 is the 23rd, not 1 March
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_FRI_2024 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-FRI-2024] the last Friday of February 2024 is the 23rd, not 1 March (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e352f302c4d31312e312e300a"), toI64(1704067200)), toI64(1708642800));
+
+/**
+ * a transition a second before -2^59 is refused
+ *
+ * R-TIMES — RFC 9636 §3.2, DEFINITION:
+ *   A series of four- or eight-octet UNIX leap time values sorted in
+ *   strictly ascending order.
+ */
+const clause_TIME_BELOW_MIN = (t: Suite): boolean => t.eqBool("[TIME-BELOW-MIN] a transition a second before -2^59 is refused (R-TIMES)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004f7ffffffffffffff0100000e10000000001c200100414141000a4141412d310a")), false);
+
+/**
  * a TZ string with no offset is refused
  *
  * R-V2-TZ — RFC 9636 §3.1, MUST:
@@ -1582,16 +1865,2648 @@ const clause_EXT_168 = (t: Suite): boolean => t.eqBool("[EXT-168] an hour of 168
  */
 const clause_EXT_167_NEXT = (t: Suite): boolean => t.eqI64("[EXT-167-NEXT] an hour of 167 starts daylight time a week less an hour after March's last Sunday (R-EXT-HOURS)", tzifNextTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f3136372c4d31302e352e300a"), toI64(1735689600)), toI64(1743904800));
 
+/**
+ * a version 1 file's zone, through tzifParse, answers its last type's +2:00 after its one transition
+ *
+ * R-V1 — RFC 9636 §3.1, MUST NOT:
+ *   Version 1 files MUST NOT contain a version 2+ header, data block, or
+ *   footer.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_V1_ZONE_OFFSET = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a6966000000000000000000000000000000000000000000000000000000000000000100000002000000083b9aca000100000e10000000001c2001044141410042424200"));
+  if (proj_r === null) {
+    return t.fail("[V1-ZONE-OFFSET] a version 1 file's zone, through tzifParse, answers its last type's +2:00 after its one transition (R-V1, R-EVAL-LAST)", "tzifParse returned null");
+  }
+  return t.eqI64("[V1-ZONE-OFFSET] a version 1 file's zone, through tzifParse, answers its last type's +2:00 after its one transition (R-V1, R-EVAL-LAST)", proj_r.offsetAt(toI64(1700000000)), toI64(7200));
+};
+
+/**
+ * the same version 1 zone a second before its transition answers type 0's +1:00
+ *
+ * R-V1 — RFC 9636 §3.1, MUST NOT:
+ *   Version 1 files MUST NOT contain a version 2+ header, data block, or
+ *   footer.
+ *
+ * R-EVAL-FIRST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps before the first transition is specified by
+ *   the first time type (time type 0).
+ */
+const clause_V1_ZONE_BEFORE = (t: Suite): boolean => {
+  const proj_r: TzifZone | null = tzifParse(unhex("545a6966000000000000000000000000000000000000000000000000000000000000000100000002000000083b9aca000100000e10000000001c2001044141410042424200"));
+  if (proj_r === null) {
+    return t.fail("[V1-ZONE-BEFORE] the same version 1 zone a second before its transition answers type 0's +1:00 (R-V1, R-EVAL-FIRST)", "tzifParse returned null");
+  }
+  return t.eqI64("[V1-ZONE-BEFORE] the same version 1 zone a second before its transition answers type 0's +1:00 (R-V1, R-EVAL-FIRST)", proj_r.offsetAt(toI64(999999999)), toI64(3600));
+};
+
+/**
+ * the last Sunday of February in 1600 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_1600 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-1600] the last Sunday of February in 1600 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + (-11676096000))), (toI64(0) + (-11671167600)));
+
+/**
+ * J60 is 1 March in 1600, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_1600 = (t: Suite): boolean => t.eqI64("[RULE-J60-1600] J60 is 1 March in 1600, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + (-11676096000))), (toI64(0) + (-11670915600)));
+
+/**
+ * the zero-based day 59 in 1600
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_1600 = (t: Suite): boolean => t.eqI64("[RULE-N59-1600] the zero-based day 59 in 1600 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + (-11676096000))), (toI64(0) + (-11671002000)));
+
+/**
+ * southern daylight time holds the second before 1 January 1600
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_1600 = (t: Suite): boolean => t.eqI64("[RULE-NYE-1600] southern daylight time holds the second before 1 January 1600 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + (-11676096001))), toI64(7200));
+
+/**
+ * the last Sunday of February in 1700 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_1700 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-1700] the last Sunday of February in 1700 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + (-8520336000))), (toI64(0) + (-8515321200)));
+
+/**
+ * J60 is 1 March in 1700, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_1700 = (t: Suite): boolean => t.eqI64("[RULE-J60-1700] J60 is 1 March in 1700, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + (-8520336000))), (toI64(0) + (-8515242000)));
+
+/**
+ * the zero-based day 59 in 1700
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_1700 = (t: Suite): boolean => t.eqI64("[RULE-N59-1700] the zero-based day 59 in 1700 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + (-8520336000))), (toI64(0) + (-8515242000)));
+
+/**
+ * southern daylight time holds the second before 1 January 1700
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_1700 = (t: Suite): boolean => t.eqI64("[RULE-NYE-1700] southern daylight time holds the second before 1 January 1700 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + (-8520336001))), toI64(7200));
+
+/**
+ * the last Sunday of February in 1900 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_1900 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-1900] the last Sunday of February in 1900 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + (-2208988800))), (toI64(0) + (-2204233200)));
+
+/**
+ * J60 is 1 March in 1900, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_1900 = (t: Suite): boolean => t.eqI64("[RULE-J60-1900] J60 is 1 March in 1900, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + (-2208988800))), (toI64(0) + (-2203894800)));
+
+/**
+ * the zero-based day 59 in 1900
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_1900 = (t: Suite): boolean => t.eqI64("[RULE-N59-1900] the zero-based day 59 in 1900 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + (-2208988800))), (toI64(0) + (-2203894800)));
+
+/**
+ * southern daylight time holds the second before 1 January 1900
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_1900 = (t: Suite): boolean => t.eqI64("[RULE-NYE-1900] southern daylight time holds the second before 1 January 1900 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + (-2208988801))), toI64(7200));
+
+/**
+ * the last Sunday of February in 2000 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_2000 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-2000] the last Sunday of February in 2000 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), toI64(946684800)), toI64(951613200));
+
+/**
+ * J60 is 1 March in 2000, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_2000 = (t: Suite): boolean => t.eqI64("[RULE-J60-2000] J60 is 1 March in 2000, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), toI64(946684800)), toI64(951865200));
+
+/**
+ * the zero-based day 59 in 2000
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_2000 = (t: Suite): boolean => t.eqI64("[RULE-N59-2000] the zero-based day 59 in 2000 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), toI64(946684800)), toI64(951778800));
+
+/**
+ * southern daylight time holds the second before 1 January 2000
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_2000 = (t: Suite): boolean => t.eqI64("[RULE-NYE-2000] southern daylight time holds the second before 1 January 2000 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), toI64(946684799)), toI64(7200));
+
+/**
+ * the last Sunday of February in 2096 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_2096 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-2096] the last Sunday of February in 2096 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + 3976214400)), (toI64(0) + 3981056400));
+
+/**
+ * J60 is 1 March in 2096, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_2096 = (t: Suite): boolean => t.eqI64("[RULE-J60-2096] J60 is 1 March in 2096, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 3976214400)), (toI64(0) + 3981394800));
+
+/**
+ * the zero-based day 59 in 2096
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_2096 = (t: Suite): boolean => t.eqI64("[RULE-N59-2096] the zero-based day 59 in 2096 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + 3976214400)), (toI64(0) + 3981308400));
+
+/**
+ * southern daylight time holds the second before 1 January 2096
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_2096 = (t: Suite): boolean => t.eqI64("[RULE-NYE-2096] southern daylight time holds the second before 1 January 2096 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + 3976214399)), toI64(7200));
+
+/**
+ * the last Sunday of February in 2100 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_2100 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-2100] the last Sunday of February in 2100 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + 4102444800)), (toI64(0) + 4107459600));
+
+/**
+ * J60 is 1 March in 2100, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_2100 = (t: Suite): boolean => t.eqI64("[RULE-J60-2100] J60 is 1 March in 2100, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 4102444800)), (toI64(0) + 4107538800));
+
+/**
+ * the zero-based day 59 in 2100
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_2100 = (t: Suite): boolean => t.eqI64("[RULE-N59-2100] the zero-based day 59 in 2100 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + 4102444800)), (toI64(0) + 4107538800));
+
+/**
+ * southern daylight time holds the second before 1 January 2100
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_2100 = (t: Suite): boolean => t.eqI64("[RULE-NYE-2100] southern daylight time holds the second before 1 January 2100 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + 4102444799)), toI64(7200));
+
+/**
+ * the last Sunday of February in 2400 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_2400 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-2400] the last Sunday of February in 2400 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + 13569465600)), (toI64(0) + 13574394000));
+
+/**
+ * J60 is 1 March in 2400, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_2400 = (t: Suite): boolean => t.eqI64("[RULE-J60-2400] J60 is 1 March in 2400, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 13569465600)), (toI64(0) + 13574646000));
+
+/**
+ * the zero-based day 59 in 2400
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_2400 = (t: Suite): boolean => t.eqI64("[RULE-N59-2400] the zero-based day 59 in 2400 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + 13569465600)), (toI64(0) + 13574559600));
+
+/**
+ * southern daylight time holds the second before 1 January 2400
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_2400 = (t: Suite): boolean => t.eqI64("[RULE-NYE-2400] southern daylight time holds the second before 1 January 2400 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + 13569465599)), toI64(7200));
+
+/**
+ * the last Sunday of February in 1 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_1 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-1] the last Sunday of February in 1 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + (-62135596800))), (toI64(0) + (-62130841200)));
+
+/**
+ * J60 is 1 March in 1, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_1 = (t: Suite): boolean => t.eqI64("[RULE-J60-1] J60 is 1 March in 1, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + (-62135596800))), (toI64(0) + (-62130502800)));
+
+/**
+ * the zero-based day 59 in 1
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_1 = (t: Suite): boolean => t.eqI64("[RULE-N59-1] the zero-based day 59 in 1 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + (-62135596800))), (toI64(0) + (-62130502800)));
+
+/**
+ * southern daylight time holds the second before 1 January 1
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_1 = (t: Suite): boolean => t.eqI64("[RULE-NYE-1] southern daylight time holds the second before 1 January 1 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + (-62135596801))), toI64(7200));
+
+/**
+ * the last Sunday of February in -399 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_M399 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-M399] the last Sunday of February in -399 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + (-74758377600))), (toI64(0) + (-74753622000)));
+
+/**
+ * J60 is 1 March in -399, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_M399 = (t: Suite): boolean => t.eqI64("[RULE-J60-M399] J60 is 1 March in -399, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + (-74758377600))), (toI64(0) + (-74753283600)));
+
+/**
+ * the zero-based day 59 in -399
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_M399 = (t: Suite): boolean => t.eqI64("[RULE-N59-M399] the zero-based day 59 in -399 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + (-74758377600))), (toI64(0) + (-74753283600)));
+
+/**
+ * southern daylight time holds the second before 1 January -399
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_M399 = (t: Suite): boolean => t.eqI64("[RULE-NYE-M399] southern daylight time holds the second before 1 January -399 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + (-74758377601))), toI64(7200));
+
+/**
+ * the last Sunday of February in -400 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_M400 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-M400] the last Sunday of February in -400 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + (-74790000000))), (toI64(0) + (-74785071600)));
+
+/**
+ * J60 is 1 March in -400, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_M400 = (t: Suite): boolean => t.eqI64("[RULE-J60-M400] J60 is 1 March in -400, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + (-74790000000))), (toI64(0) + (-74784819600)));
+
+/**
+ * the zero-based day 59 in -400
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_M400 = (t: Suite): boolean => t.eqI64("[RULE-N59-M400] the zero-based day 59 in -400 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + (-74790000000))), (toI64(0) + (-74784906000)));
+
+/**
+ * southern daylight time holds the second before 1 January -400
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_M400 = (t: Suite): boolean => t.eqI64("[RULE-NYE-M400] southern daylight time holds the second before 1 January -400 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + (-74790000001))), toI64(7200));
+
+/**
+ * the last Sunday of February in 9999 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_9999 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-9999] the last Sunday of February in 9999 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + 253370764800)), (toI64(0) + 253375779600));
+
+/**
+ * J60 is 1 March in 9999, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_9999 = (t: Suite): boolean => t.eqI64("[RULE-J60-9999] J60 is 1 March in 9999, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 253370764800)), (toI64(0) + 253375858800));
+
+/**
+ * the zero-based day 59 in 9999
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_9999 = (t: Suite): boolean => t.eqI64("[RULE-N59-9999] the zero-based day 59 in 9999 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + 253370764800)), (toI64(0) + 253375858800));
+
+/**
+ * southern daylight time holds the second before 1 January 9999
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_9999 = (t: Suite): boolean => t.eqI64("[RULE-NYE-9999] southern daylight time holds the second before 1 January 9999 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + 253370764799)), toI64(7200));
+
+/**
+ * the last Sunday of February in 100000 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_FEB_LAST_100000 = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-100000] the last Sunday of February in 100000 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e302c4d31312e312e300a"), (toI64(0) + 3093527980800)), (toI64(0) + 3093532909200));
+
+/**
+ * J60 is 1 March in 100000, a leap year or not
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_J60_100000 = (t: Suite): boolean => t.eqI64("[RULE-J60-100000] J60 is 1 March in 100000, a leap year or not (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"), (toI64(0) + 3093527980800)), (toI64(0) + 3093533161200));
+
+/**
+ * the zero-based day 59 in 100000
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_N59_100000 = (t: Suite): boolean => t.eqI64("[RULE-N59-100000] the zero-based day 59 in 100000 (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392f302c4d31312e312e300a"), (toI64(0) + 3093527980800)), (toI64(0) + 3093533074800));
+
+/**
+ * southern daylight time holds the second before 1 January 100000
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NYE_100000 = (t: Suite): boolean => t.eqI64("[RULE-NYE-100000] southern daylight time holds the second before 1 January 100000 (R-V2-TZ, R-EVAL-LAST)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e312e302c4d332e352e300a"), (toI64(0) + 3093527980799)), toI64(7200));
+
+/**
+ * the last Saturday of month 1 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M1_LAST = (t: Suite): boolean => t.eqI64("[RULE-M1-LAST] the last Saturday of month 1 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d312e352e362c4d322e312e300a"), toI64(1672531200)), toI64(1674867600));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 1
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M1_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M1-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 1 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d312e352e332c4d322e312e300a"), toI64(1735689600)), toI64(1707004800));
+
+/**
+ * the last Saturday of month 2 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M2_LAST = (t: Suite): boolean => t.eqI64("[RULE-M2-LAST] the last Saturday of month 2 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e362c4d332e312e300a"), toI64(1672531200)), toI64(1677286800));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 2
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M2_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M2-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 2 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e332c4d332e312e300a"), toI64(1735689600)), toI64(1709424000));
+
+/**
+ * the last Saturday of month 3 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M3_LAST = (t: Suite): boolean => t.eqI64("[RULE-M3-LAST] the last Saturday of month 3 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e362c4d342e312e300a"), toI64(1672531200)), toI64(1679706000));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 3
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M3_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M3-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 3 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e332c4d342e312e300a"), toI64(1735689600)), toI64(1712448000));
+
+/**
+ * the last Saturday of month 4 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M4_LAST = (t: Suite): boolean => t.eqI64("[RULE-M4-LAST] the last Saturday of month 4 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d342e352e362c4d352e312e300a"), toI64(1672531200)), toI64(1682730000));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 4
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M4_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M4-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 4 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d342e352e332c4d352e312e300a"), toI64(1735689600)), toI64(1714867200));
+
+/**
+ * the last Saturday of month 5 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M5_LAST = (t: Suite): boolean => t.eqI64("[RULE-M5-LAST] the last Saturday of month 5 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d352e352e362c4d362e312e300a"), toI64(1672531200)), toI64(1685149200));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 5
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M5_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M5-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 5 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d352e352e332c4d362e312e300a"), toI64(1735689600)), toI64(1717286400));
+
+/**
+ * the last Saturday of month 6 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M6_LAST = (t: Suite): boolean => t.eqI64("[RULE-M6-LAST] the last Saturday of month 6 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d362e352e362c4d372e312e300a"), toI64(1672531200)), toI64(1687568400));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 6
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M6_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M6-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 6 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d362e352e332c4d372e312e300a"), toI64(1735689600)), toI64(1720310400));
+
+/**
+ * the last Saturday of month 7 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M7_LAST = (t: Suite): boolean => t.eqI64("[RULE-M7-LAST] the last Saturday of month 7 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d372e352e362c4d382e312e300a"), toI64(1672531200)), toI64(1690592400));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 7
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M7_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M7-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 7 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d372e352e332c4d382e312e300a"), toI64(1735689600)), toI64(1722729600));
+
+/**
+ * the last Saturday of month 8 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M8_LAST = (t: Suite): boolean => t.eqI64("[RULE-M8-LAST] the last Saturday of month 8 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d382e352e362c4d392e312e300a"), toI64(1672531200)), toI64(1693011600));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 8
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M8_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M8-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 8 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d382e352e332c4d392e312e300a"), toI64(1735689600)), toI64(1725148800));
+
+/**
+ * the last Saturday of month 9 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M9_LAST = (t: Suite): boolean => t.eqI64("[RULE-M9-LAST] the last Saturday of month 9 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d392e352e362c4d31302e312e300a"), toI64(1672531200)), toI64(1696035600));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 9
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M9_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M9-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 9 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d392e352e332c4d31302e312e300a"), toI64(1735689600)), toI64(1728172800));
+
+/**
+ * the last Saturday of month 10 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M10_LAST = (t: Suite): boolean => t.eqI64("[RULE-M10-LAST] the last Saturday of month 10 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e352e362c4d31312e312e300a"), toI64(1672531200)), toI64(1698454800));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 10
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M10_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M10-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 10 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e352e332c4d31312e312e300a"), toI64(1735689600)), toI64(1730592000));
+
+/**
+ * the last Saturday of month 11 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M11_LAST = (t: Suite): boolean => t.eqI64("[RULE-M11-LAST] the last Saturday of month 11 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31312e352e362c4d31322e312e300a"), toI64(1672531200)), toI64(1700874000));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 11
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M11_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M11-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 11 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31312e352e332c4d31322e312e300a"), toI64(1735689600)), toI64(1733011200));
+
+/**
+ * the last Saturday of month 12 of 2023 starts daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M12_LAST = (t: Suite): boolean => t.eqI64("[RULE-M12-LAST] the last Saturday of month 12 of 2023 starts daylight time (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31322e352e362c4d312e312e300a"), toI64(1672531200)), toI64(1703898000));
+
+/**
+ * the last transition of 2024 under a rule starting on the last Wednesday of month 12
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_M12_LAST_2024 = (t: Suite): boolean => t.eqI64("[RULE-M12-LAST-2024] the last transition of 2024 under a rule starting on the last Wednesday of month 12 (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31322e352e332c4d312e312e300a"), toI64(1735689600)), toI64(1735088400));
+
+/**
+ * an at sign is not a letter, so the name is too short
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_AT = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-AT] an at sign is not a letter, so the name is too short (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141402d310a")), false);
+
+/**
+ * an open bracket is not a letter, so the name is too short
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_BRACKET = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-BRACKET] an open bracket is not a letter, so the name is too short (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41415b2d310a")), false);
+
+/**
+ * a backtick is not a letter, so the name is too short
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_BACKTICK = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-BACKTICK] a backtick is not a letter, so the name is too short (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141602d310a")), false);
+
+/**
+ * an open brace is not a letter, so the name is too short
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_BRACE = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-BRACE] an open brace is not a letter, so the name is too short (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41417b2d310a")), false);
+
+/**
+ * A, Z, a and z are letters
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_AZ = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-AZ] A, Z, a and z are letters (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a415a617a2d310a")), true);
+
+/**
+ * a footer of 255 characters is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_255 = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-255] a footer of 255 characters is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141412d310a")), true);
+
+/**
+ * a footer of 256 characters is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_256 = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-256] a footer of 256 characters is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141412d310a")), false);
+
+/**
+ * a quoted name of two characters is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_QUOTED_2 = (t: Suite): boolean => t.eqBool("[FOOTER-QUOTED-2] a quoted name of two characters is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3c41313e2d310a")), false);
+
+/**
+ * a quoted name of three characters is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_QUOTED_3 = (t: Suite): boolean => t.eqBool("[FOOTER-QUOTED-3] a quoted name of three characters is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3c2b30313e2d310a")), true);
+
+/**
+ * a quoted name may hold + and -
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_QUOTED_SIGNS = (t: Suite): boolean => t.eqBool("[FOOTER-QUOTED-SIGNS] a quoted name may hold + and - (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3c2d302b3e2d310a")), true);
+
+/**
+ * a quoted name with no > is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_QUOTED_OPEN = (t: Suite): boolean => t.eqBool("[FOOTER-QUOTED-OPEN] a quoted name with no > is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3c4141412d310a")), false);
+
+/**
+ * a name with no offset is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NAME_ONLY = (t: Suite): boolean => t.eqBool("[FOOTER-NAME-ONLY] a name with no offset is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141410a")), false);
+
+/**
+ * an offset of 24 hours is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_HOUR_24 = (t: Suite): boolean => t.eqBool("[FOOTER-HOUR-24] an offset of 24 hours is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d32340a")), true);
+
+/**
+ * an offset of 24:59:59 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_HOUR_24_59_59 = (t: Suite): boolean => t.eqBool("[FOOTER-HOUR-24-59-59] an offset of 24:59:59 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d32343a35393a35390a")), true);
+
+/**
+ * an offset of 25:00 is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_HOUR_25_0 = (t: Suite): boolean => t.eqBool("[FOOTER-HOUR-25-0] an offset of 25:00 is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d32353a30300a")), false);
+
+/**
+ * a three-digit offset hour is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_HOUR_3_DIGITS = (t: Suite): boolean => t.eqBool("[FOOTER-HOUR-3-DIGITS] a three-digit offset hour is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d3030310a")), false);
+
+/**
+ * an offset hour with a leading zero is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_HOUR_LEADING_0 = (t: Suite): boolean => t.eqBool("[FOOTER-HOUR-LEADING-0] an offset hour with a leading zero is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d30310a")), true);
+
+/**
+ * minutes of 59 are read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_MIN_59 = (t: Suite): boolean => t.eqBool("[FOOTER-MIN-59] minutes of 59 are read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a35390a")), true);
+
+/**
+ * a one-digit minute is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_MIN_1_DIGIT = (t: Suite): boolean => t.eqBool("[FOOTER-MIN-1-DIGIT] a one-digit minute is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a350a")), false);
+
+/**
+ * seconds of 59 are read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_SEC_59 = (t: Suite): boolean => t.eqBool("[FOOTER-SEC-59] seconds of 59 are read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a30303a35390a")), true);
+
+/**
+ * a one-digit second is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_SEC_1_DIGIT = (t: Suite): boolean => t.eqBool("[FOOTER-SEC-1-DIGIT] a one-digit second is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a30303a350a")), false);
+
+/**
+ * a colon with no minutes is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_COLON_END = (t: Suite): boolean => t.eqBool("[FOOTER-COLON-END] a colon with no minutes is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a0a")), false);
+
+/**
+ * a + offset is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_PLUS = (t: Suite): boolean => t.eqBool("[FOOTER-PLUS] a + offset is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412b310a")), true);
+
+/**
+ * a sign with no hours is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_SIGN_ONLY = (t: Suite): boolean => t.eqBool("[FOOTER-SIGN-ONLY] a sign with no hours is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d0a")), false);
+
+/**
+ * / is not a digit, so the offset is missing
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DIGIT_SLASH = (t: Suite): boolean => t.eqBool("[FOOTER-DIGIT-SLASH] / is not a digit, so the offset is missing (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412f310a")), false);
+
+/**
+ * a colon is not a digit, so the offset is missing
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DIGIT_COLON = (t: Suite): boolean => t.eqBool("[FOOTER-DIGIT-COLON] a colon is not a digit, so the offset is missing (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141413a310a")), false);
+
+/**
+ * 9 is a digit and an offset of 9 hours is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DIGIT_9 = (t: Suite): boolean => t.eqBool("[FOOTER-DIGIT-9] 9 is a digit and an offset of 9 hours is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141390a")), true);
+
+/**
+ * an offset of 9 hours west is -9:00
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_OFFSET_9 = (t: Suite): boolean => t.eqI64("[FOOTER-OFFSET-9] an offset of 9 hours west is -9:00 (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141390a"), toI64(1672531200)), toI64(-32400));
+
+/**
+ * an offset of -1:02:03 is +3723 seconds
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_OFFSET_HMS = (t: Suite): boolean => t.eqI64("[FOOTER-OFFSET-HMS] an offset of -1:02:03 is +3723 seconds (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a30323a30330a"), toI64(1672531200)), toI64(3723));
+
+/**
+ * an offset of +1:30 is -5400 seconds
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_OFFSET_PLUS = (t: Suite): boolean => t.eqI64("[FOOTER-OFFSET-PLUS] an offset of +1:30 is -5400 seconds (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412b313a33300a"), toI64(1672531200)), toI64(-5400));
+
+/**
+ * J1 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_J1 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-J1] J1 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a312c4d31312e312e300a")), true);
+
+/**
+ * J365 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_J365 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-J365] J365 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a3336352c4d31312e312e300a")), true);
+
+/**
+ * J366 is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_J366 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-J366] J366 is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a3336362c4d31312e312e300a")), false);
+
+/**
+ * M1 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_M1 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-M1] M1 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d312e312e302c4d31312e312e300a")), true);
+
+/**
+ * M0 is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_M0 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-M0] M0 is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d302e312e302c4d31312e312e300a")), false);
+
+/**
+ * M12.5.6 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_M12_5_6 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-M12-5-6] M12.5.6 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31322e352e362c4d31312e312e300a")), true);
+
+/**
+ * week 0 is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_W0 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-W0] week 0 is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e302e302c4d31312e312e300a")), false);
+
+/**
+ * week 5 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_W5 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-W5] week 5 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31312e312e300a")), true);
+
+/**
+ * day 6 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_D6 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-D6] day 6 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e362c4d31312e312e300a")), true);
+
+/**
+ * day 0 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_N0 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-N0] day 0 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c302c4d31312e312e300a")), true);
+
+/**
+ * day 365 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_N365_V = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-N365-V] day 365 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c3336352c4d31312e312e300a")), true);
+
+/**
+ * M3.1 with no day is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_M_NO_DAY = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-M-NO-DAY] M3.1 with no day is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312c4d31312e312e300a")), false);
+
+/**
+ * M3 with no week is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_M_NO_WEEK = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-M-NO-WEEK] M3 with no week is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332c4d31312e312e300a")), false);
+
+/**
+ * a rule time of 24 hours is read in version 2
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_TIME_24 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-TIME-24] a rule time of 24 hours is read in version 2 (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f32342c4d31312e312e300a")), true);
+
+/**
+ * a rule time of 25 hours is refused in version 2
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_TIME_25 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-TIME-25] a rule time of 25 hours is refused in version 2 (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f32352c4d31312e312e300a")), false);
+
+/**
+ * a negative rule time is refused in version 2
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_TIME_NEG_V2 = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-TIME-NEG-V2] a negative rule time is refused in version 2 (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f2d312c4d31312e312e300a")), false);
+
+/**
+ * a rule time of 2:30:15 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_TIME_HMS = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-TIME-HMS] a rule time of 2:30:15 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f323a33303a31352c4d31312e312e300a")), true);
+
+/**
+ * a rule time of 167 hours is read in version 3
+ *
+ * R-V3-EXT — RFC 9636 §3.1, MAY:
+ *   MAY use the TZ string extension described below (Section 3.3.2).
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_FOOTER_V3_TIME_167 = (t: Suite): boolean => t.eqBool("[FOOTER-V3-TIME-167] a rule time of 167 hours is read in version 3 (R-V3-EXT, R-EXT-HOURS)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f3136372c4d31312e312e300a")), true);
+
+/**
+ * a rule time of 168 hours is refused in version 3
+ *
+ * R-V3-EXT — RFC 9636 §3.1, MAY:
+ *   MAY use the TZ string extension described below (Section 3.3.2).
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_FOOTER_V3_TIME_168 = (t: Suite): boolean => t.eqBool("[FOOTER-V3-TIME-168] a rule time of 168 hours is refused in version 3 (R-V3-EXT, R-EXT-HOURS)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f3136382c4d31312e312e300a")), false);
+
+/**
+ * a rule time of -167 hours is read in version 3
+ *
+ * R-V3-EXT — RFC 9636 §3.1, MAY:
+ *   MAY use the TZ string extension described below (Section 3.3.2).
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_FOOTER_V3_TIME_M167 = (t: Suite): boolean => t.eqBool("[FOOTER-V3-TIME-M167] a rule time of -167 hours is read in version 3 (R-V3-EXT, R-EXT-HOURS)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f2d3136372c4d31312e312e300a")), true);
+
+/**
+ * a rule time of +5 is read in version 3
+ *
+ * R-V3-EXT — RFC 9636 §3.1, MAY:
+ *   MAY use the TZ string extension described below (Section 3.3.2).
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_FOOTER_V3_TIME_PLUS = (t: Suite): boolean => t.eqBool("[FOOTER-V3-TIME-PLUS] a rule time of +5 is read in version 3 (R-V3-EXT, R-EXT-HOURS)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f2b352c4d31312e312e300a")), true);
+
+/**
+ * a rule time of 100 hours is read in version 3
+ *
+ * R-V3-EXT — RFC 9636 §3.1, MAY:
+ *   MAY use the TZ string extension described below (Section 3.3.2).
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_FOOTER_V3_TIME_100 = (t: Suite): boolean => t.eqBool("[FOOTER-V3-TIME-100] a rule time of 100 hours is read in version 3 (R-V3-EXT, R-EXT-HOURS)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302f3130302c4d31312e312e300a")), true);
+
+/**
+ * a rule start after anything but a comma is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_STAR = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-STAR] a rule start after anything but a comma is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422a4d332e312e302c4d31312e312e300a")), false);
+
+/**
+ * a rule with no end date is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_ONE_DATE = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-ONE-DATE] a rule with no end date is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e300a")), false);
+
+/**
+ * a rule with trailing text is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_TRAILING = (t: Suite): boolean => t.eqBool("[FOOTER-RULE-TRAILING] a rule with trailing text is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e30580a")), false);
+
+/**
+ * an explicit daylight offset is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DST_OFFSET = (t: Suite): boolean => t.eqBool("[FOOTER-DST-OFFSET] an explicit daylight offset is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422d332c4d332e312e302c4d31312e312e300a")), true);
+
+/**
+ * a daylight offset of 26 hours is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DST_OFFSET_26 = (t: Suite): boolean => t.eqBool("[FOOTER-DST-OFFSET-26] a daylight offset of 26 hours is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422d32362c4d332e312e302c4d31312e312e300a")), false);
+
+/**
+ * a default daylight offset of 25:59:59 is inside the range and read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DST_HIGH = (t: Suite): boolean => t.eqBool("[FOOTER-DST-HIGH] a default daylight offset of 25:59:59 is inside the range and read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d32343a35393a35394242422c4d332e312e302c4d31312e312e300a")), true);
+
+/**
+ * a default daylight offset of -23:59:59 is read
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DST_LOW = (t: Suite): boolean => t.eqBool("[FOOTER-DST-LOW] a default daylight offset of -23:59:59 is read (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41414132343a35393a35394242422c4d332e312e302c4d31312e312e300a")), true);
+
+/**
+ * a daylight offset left out is one hour ahead of standard time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DST_DEFAULT = (t: Suite): boolean => t.eqI64("[FOOTER-DST-DEFAULT] a daylight offset left out is one hour ahead of standard time (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a"), toI64(1688083200)), toI64(7200));
+
+/**
+ * an explicit daylight offset of -3 is +3:00
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_DST_EXPLICIT = (t: Suite): boolean => t.eqI64("[FOOTER-DST-EXPLICIT] an explicit daylight offset of -3 is +3:00 (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422d332c4d332e312e302c4d31312e312e300a"), toI64(1688083200)), toI64(10800));
+
+/**
+ * a rule whose start and end meet keeps daylight time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_ALWAYS_STD = (t: Suite): boolean => t.eqI64("[FOOTER-ALWAYS-STD] a rule whose start and end meet keeps daylight time (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a312f302c4a312f300a"), toI64(1688083200)), toI64(7200));
+
+/**
+ * the next transition under a rule whose start and end meet
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_ALWAYS_STD_NEXT = (t: Suite): boolean => t.eqI64("[FOOTER-ALWAYS-STD-NEXT] the next transition under a rule whose start and end meet (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a312f302c4a312f300a"), toI64(1672531200)), toI64(1704060000));
+
+/**
+ * a footer with no daylight time has no next transition
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NO_DST_NEXT = (t: Suite): boolean => t.eqI64("[FOOTER-NO-DST-NEXT] a footer with no daylight time has no next transition (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d310a"), toI64(1672531200)), toI64(1672531200));
+
+/**
+ * a footer with no daylight time has no previous transition
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_NO_DST_PREV = (t: Suite): boolean => t.eqI64("[FOOTER-NO-DST-PREV] a footer with no daylight time has no previous transition (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d310a"), toI64(1672531200)), toI64(1672531200));
+
+/**
+ * the previous transition from the earliest instant is the instant itself
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_PREV_FAR = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-PREV-FAR] the previous transition from the earliest instant is the instant itself (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + (-8640000000000))), (toI64(0) + (-8640000000000)));
+
+/**
+ * the next transition from the latest instant is the instant itself
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_NEXT_FAR = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-NEXT-FAR] the next transition from the latest instant is the instant itself (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + 8640000000000)), (toI64(0) + 8640000000000));
+
+/**
+ * a rule's last transition before the latest instant
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_NEXT_NEAR_END = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-NEXT-NEAR-END] a rule's last transition before the latest instant (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + 8639982720000)), (toI64(0) + 8639985574800));
+
+/**
+ * a rule's first transition after the earliest instant
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_PREV_NEAR_START = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-PREV-NEAR-START] a rule's first transition after the earliest instant (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + (-8639982720000))), (toI64(0) + (-8639983238400)));
+
+/**
+ * an instant past the latest is clamped to it
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_NEXT_BEYOND = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-NEXT-BEYOND] an instant past the latest is clamped to it (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + 8640000001000)), (toI64(0) + 8640000000000));
+
+/**
+ * an instant before the earliest is clamped to it
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_PREV_BEYOND = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-PREV-BEYOND] an instant before the earliest is clamped to it (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + (-8640000001000))), (toI64(0) + (-8640000000000)));
+
+/**
+ * the offset past the latest instant is the latest instant's
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_OFFSET_FAR = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-OFFSET-FAR] the offset past the latest instant is the latest instant's (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + 8640000001000)), toI64(7200));
+
+/**
+ * the offset before the earliest instant is the earliest instant's
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_RULE_OFFSET_EARLY = (t: Suite): boolean => t.eqI64("[FOOTER-RULE-OFFSET-EARLY] the offset before the earliest instant is the earliest instant's (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), (toI64(0) + (-8640000001000))), toI64(7200));
+
+/**
+ * week 5 of Jan 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_JAN_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-JAN-LAST-DAY] week 5 of Jan 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d312e352e322c4d322e322e300a"), toI64(1672531200)), toI64(1675126800));
+
+/**
+ * week 5 of Jan 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_JAN_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-JAN-DAY-AFTER] week 5 of Jan 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d312e352e332c4d322e322e300a"), toI64(1672531200)), toI64(1674608400));
+
+/**
+ * week 5 of Feb 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_FEB_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-FEB-LAST-DAY] week 5 of Feb 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e322c4d332e322e300a"), toI64(1672531200)), toI64(1677546000));
+
+/**
+ * week 5 of Feb 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_FEB_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-FEB-DAY-AFTER] week 5 of Feb 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e332c4d332e322e300a"), toI64(1672531200)), toI64(1677027600));
+
+/**
+ * week 5 of Mar 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_MAR_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-MAR-LAST-DAY] week 5 of Mar 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e352c4d342e322e300a"), toI64(1672531200)), toI64(1680224400));
+
+/**
+ * week 5 of Mar 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_MAR_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-MAR-DAY-AFTER] week 5 of Mar 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e362c4d342e322e300a"), toI64(1672531200)), toI64(1679706000));
+
+/**
+ * week 5 of Apr 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_APR_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-APR-LAST-DAY] week 5 of Apr 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d342e352e302c4d352e322e300a"), toI64(1672531200)), toI64(1682816400));
+
+/**
+ * week 5 of Apr 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_APR_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-APR-DAY-AFTER] week 5 of Apr 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d342e352e312c4d352e322e300a"), toI64(1672531200)), toI64(1682298000));
+
+/**
+ * week 5 of May 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_MONTH5_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-MONTH5-LAST-DAY] week 5 of May 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d352e352e332c4d362e322e300a"), toI64(1672531200)), toI64(1685494800));
+
+/**
+ * week 5 of May 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_MONTH5_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-MONTH5-DAY-AFTER] week 5 of May 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d352e352e342c4d362e322e300a"), toI64(1672531200)), toI64(1684976400));
+
+/**
+ * week 5 of Jun 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_JUN_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-JUN-LAST-DAY] week 5 of Jun 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d362e352e352c4d372e322e300a"), toI64(1672531200)), toI64(1688086800));
+
+/**
+ * week 5 of Jun 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_JUN_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-JUN-DAY-AFTER] week 5 of Jun 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d362e352e362c4d372e322e300a"), toI64(1672531200)), toI64(1687568400));
+
+/**
+ * week 5 of Jul 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_JUL_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-JUL-LAST-DAY] week 5 of Jul 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d372e352e312c4d382e322e300a"), toI64(1672531200)), toI64(1690765200));
+
+/**
+ * week 5 of Jul 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_JUL_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-JUL-DAY-AFTER] week 5 of Jul 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d372e352e322c4d382e322e300a"), toI64(1672531200)), toI64(1690246800));
+
+/**
+ * week 5 of Aug 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_AUG_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-AUG-LAST-DAY] week 5 of Aug 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d382e352e342c4d392e322e300a"), toI64(1672531200)), toI64(1693443600));
+
+/**
+ * week 5 of Aug 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_AUG_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-AUG-DAY-AFTER] week 5 of Aug 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d382e352e352c4d392e322e300a"), toI64(1672531200)), toI64(1692925200));
+
+/**
+ * week 5 of Sep 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_SEP_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-SEP-LAST-DAY] week 5 of Sep 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d392e352e362c4d31302e322e300a"), toI64(1672531200)), toI64(1696035600));
+
+/**
+ * week 5 of Sep 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_SEP_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-SEP-DAY-AFTER] week 5 of Sep 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d392e352e302c4d31302e322e300a"), toI64(1672531200)), toI64(1695517200));
+
+/**
+ * week 5 of Oct 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_OCT_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-OCT-LAST-DAY] week 5 of Oct 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e352e322c4d31312e322e300a"), toI64(1672531200)), toI64(1698714000));
+
+/**
+ * week 5 of Oct 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_OCT_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-OCT-DAY-AFTER] week 5 of Oct 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31302e352e332c4d31312e322e300a"), toI64(1672531200)), toI64(1698195600));
+
+/**
+ * week 5 of Nov 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NOV_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-NOV-LAST-DAY] week 5 of Nov 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31312e352e342c4d31322e322e300a"), toI64(1672531200)), toI64(1701306000));
+
+/**
+ * week 5 of Nov 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NOV_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-NOV-DAY-AFTER] week 5 of Nov 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31312e352e352c4d31322e322e300a"), toI64(1672531200)), toI64(1700787600));
+
+/**
+ * week 5 of Dec 2023 on the weekday of its last day is that last day
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_DEC_LAST_DAY = (t: Suite): boolean => t.eqI64("[RULE-DEC-LAST-DAY] week 5 of Dec 2023 on the weekday of its last day is that last day (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31322e352e302c4d312e322e300a"), toI64(1704067200)), toI64(1703984400));
+
+/**
+ * week 5 of Dec 2023 on the weekday after its last day is a week before
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_DEC_DAY_AFTER = (t: Suite): boolean => t.eqI64("[RULE-DEC-DAY-AFTER] week 5 of Dec 2023 on the weekday after its last day is a week before (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31322e352e312c4d312e322e300a"), toI64(1704067200)), toI64(1703466000));
+
+/**
+ * 256 local time types are read
+ *
+ * R-TYPECNT — RFC 9636 §3.1, MUST NOT:
+ *   typecnt: A four-octet unsigned integer specifying the number of local
+ *   time type records contained in the data block -- MUST NOT be zero.
+ */
+const clause_TYPECNT_256 = (t: Suite): boolean => t.eqBool("[TYPECNT-256] 256 local time types are read (R-TYPECNT)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000001000000000400000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e100000414141000a0a")), true);
+
+/**
+ * 257 local time types are refused
+ *
+ * R-TYPECNT — RFC 9636 §3.1, MUST NOT:
+ *   typecnt: A four-octet unsigned integer specifying the number of local
+ *   time type records contained in the data block -- MUST NOT be zero.
+ */
+const clause_TYPECNT_257 = (t: Suite): boolean => t.eqBool("[TYPECNT-257] 257 local time types are refused (R-TYPECNT)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000001010000000400000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e10000000000e100000414141000a0a")), false);
+
+/**
+ * a standard/wall indicator of 2 in the second place is refused
+ *
+ * R-ISSTD — RFC 9636 §3.2, MUST:
+ *   Each value MUST be 0 or 1. A value of one (1) indicates standard time.
+ */
+const clause_ISSTD_SECOND_2 = (t: Suite): boolean => t.eqBool("[ISSTD-SECOND-2] a standard/wall indicator of 2 in the second place is refused (R-ISSTD)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000020000000000000000000000020000000400000e10000000001c2001004141410000020a0a")), false);
+
+/**
+ * a UT/local indicator of 2 in the second place is refused
+ *
+ * R-ISUT — RFC 9636 §3.2, MUST:
+ *   Each value MUST be 0 or 1. A value of one (1) indicates UT, and the
+ *   corresponding standard/wall indicator MUST also be set to one (1).
+ */
+const clause_ISUT_SECOND_2 = (t: Suite): boolean => t.eqBool("[ISUT-SECOND-2] a UT/local indicator of 2 in the second place is refused (R-ISUT)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000002000000020000000000000000000000020000000400000e10000000001c20010041414100010100020a0a")), false);
+
+/**
+ * a standard/wall indicator of 2 after a leap-second record is refused
+ *
+ * R-ISSTD — RFC 9636 §3.2, MUST:
+ *   Each value MUST be 0 or 1. A value of one (1) indicates standard time.
+ */
+const clause_LEAP_ISSTD_2 = (t: Suite): boolean => t.eqBool("[LEAP-ISSTD-2] a standard/wall indicator of 2 after a leap-second record is refused (R-ISSTD)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000010000000100000000000000010000000400000e10000041414100000000000000006400000001020a0a")), false);
+
+/**
+ * a standard/wall indicator of 1 after a leap-second record is read
+ *
+ * R-ISSTD — RFC 9636 §3.2, MUST:
+ *   Each value MUST be 0 or 1. A value of one (1) indicates standard time.
+ */
+const clause_LEAP_ISSTD_1 = (t: Suite): boolean => t.eqBool("[LEAP-ISSTD-1] a standard/wall indicator of 1 after a leap-second record is read (R-ISSTD)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000010000000100000000000000010000000400000e10000041414100000000000000006400000001010a0a")), true);
+
+/**
+ * two leap-second records at one instant are refused
+ *
+ * R-LEAP-SORTED — RFC 9636 §3.2, DEFINITION:
+ *   The records are sorted by the occurrence time in strictly ascending
+ *   order.
+ */
+const clause_LEAP_EQUAL_OCC = (t: Suite): boolean => t.eqBool("[LEAP-EQUAL-OCC] two leap-second records at one instant are refused (R-LEAP-SORTED)", tzifValid(unhex("545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663400000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000000000064000000010000000000000064000000020a0a")), false);
+
+/**
+ * candidate -1 is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_CAND_NEG_1 = (t: Suite): boolean => t.eqI64("[CAND-NEG-1] candidate -1 is refused (R-V2-TZ)", tzifCandidateAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1672531200), (-1)), (toI64(0) + (-1000000000000000)));
+
+/**
+ * candidate 0 of a plain local time
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_CAND_0 = (t: Suite): boolean => t.eqI64("[CAND-0] candidate 0 of a plain local time (R-V2-TZ)", tzifCandidateAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1672531200), 0), toI64(3600));
+
+/**
+ * a slash after a footer's hour is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_SLASH_AFTER_HOUR = (t: Suite): boolean => t.eqBool("[FOOTER-SLASH-AFTER-HOUR] a slash after a footer's hour is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141312f0a")), false);
+
+/**
+ * a colon with no minutes after a footer's hour is refused
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_COLON_NO_MINUTES = (t: Suite): boolean => t.eqBool("[FOOTER-COLON-NO-MINUTES] a colon with no minutes after a footer's hour is refused (R-V2-TZ)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141313a0a")), false);
+
+/**
+ * an offset of -1:00:00 is +3600 seconds
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_FOOTER_OFFSET_ZERO_SECONDS = (t: Suite): boolean => t.eqI64("[FOOTER-OFFSET-ZERO-SECONDS] an offset of -1:00:00 is +3600 seconds (R-V2-TZ)", tzifOffsetAt(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d313a30303a30300a"), toI64(1672531200)), toI64(3600));
+
+/**
+ * a version 3 rule time of 167:59:59 is read
+ *
+ * R-V3-EXT — RFC 9636 §3.1, MAY:
+ *   MAY use the TZ string extension described below (Section 3.3.2).
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_RULE_TIME_167_59_59 = (t: Suite): boolean => t.eqBool("[RULE-TIME-167-59-59] a version 3 rule time of 167:59:59 is read (R-V3-EXT, R-EXT-HOURS)", tzifValid(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302f3136373a35393a35392c4d31302e352e300a")), true);
+
+/**
+ * a daylight offset of 24:59:59 west is read
+ *
+ * R-UTOFF-RANGE — RFC 9636 §3.2, SHOULD:
+ *   and SHOULD be in the range [-89999, 93599] (i.e., its value SHOULD be
+ *   more than -25 hours and less than 26 hours).
+ */
+const clause_FOOTER_DST_OFFSET_MIN = (t: Suite): boolean => t.eqBool("[FOOTER-DST-OFFSET-MIN] a daylight offset of 24:59:59 west is read (R-UTOFF-RANGE)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141413042424232343a35393a35392c4d332e352e302c4d31302e352e300a")), true);
+
+/**
+ * J59 in 2024 is 28 February
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_J59_LEAP = (t: Suite): boolean => t.eqI64("[RULE-J59-LEAP] J59 in 2024 is 28 February (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a35392f302c4a3330300a"), toI64(1704067200)), toI64(1709074800));
+
+/**
+ * the next transition from a rule's start is its end
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NEXT_AT_START = (t: Suite): boolean => t.eqI64("[RULE-NEXT-AT-START] the next transition from a rule's start is its end (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1679792400)), toI64(1698537600));
+
+/**
+ * the next transition from a rule's end is the next year's start
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NEXT_AT_END = (t: Suite): boolean => t.eqI64("[RULE-NEXT-AT-END] the next transition from a rule's end is the next year's start (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1698537600)), toI64(1711846800));
+
+/**
+ * the previous transition at a rule's start is that start
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_AT_START = (t: Suite): boolean => t.eqI64("[RULE-PREV-AT-START] the previous transition at a rule's start is that start (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1679792400)), toI64(1679792400));
+
+/**
+ * the previous transition at a rule's end is that end
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_AT_END = (t: Suite): boolean => t.eqI64("[RULE-PREV-AT-END] the previous transition at a rule's end is that end (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1698537600)), toI64(1698537600));
+
+/**
+ * the previous transition a second before a rule's start is the last year's end
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_BEFORE_START = (t: Suite): boolean => t.eqI64("[RULE-PREV-BEFORE-START] the previous transition a second before a rule's start is the last year's end (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1679792399)), toI64(1667088000));
+
+/**
+ * the previous transition a second before a rule's end is its start
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_PREV_BEFORE_END = (t: Suite): boolean => t.eqI64("[RULE-PREV-BEFORE-END] the previous transition a second before a rule's end is its start (R-V2-TZ)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1698537599)), toI64(1679792400));
+
+/**
+ * a daylight time one second long ends a second after it starts
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_ONE_SECOND_DST = (t: Suite): boolean => t.eqI64("[RULE-ONE-SECOND-DST] a daylight time one second long ends a second after it starts (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a3130302f322c4a3130302f333a30303a30310a"), toI64(1681088400)), toI64(1681088401));
+
+/**
+ * two transitions a second apart are both found
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_NEXT_ONE_SECOND = (t: Suite): boolean => t.eqI64("[TABLE-NEXT-ONE-SECOND] two transitions a second apart are both found (R-EVAL-RANGE)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000002000000020000000400000000000000640000000000000065010000000e10000000001c200100414141000a0a"), toI64(100)), toI64(101));
+
+/**
+ * a transition to the same offset is passed over and the next one found
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_NEXT_SKIPS_SAME = (t: Suite): boolean => t.eqI64("[TABLE-NEXT-SKIPS-SAME] a transition to the same offset is passed over and the next one found (R-EVAL-RANGE)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000030000000200000004000000000000006400000000000000c8000000000000012c00010000000e10000000001c200100414141000a0a"), toI64(0)), toI64(200));
+
+/**
+ * a transition at the latest instant is found
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_NEXT_AT_LIMIT = (t: Suite): boolean => t.eqI64("[TABLE-NEXT-AT-LIMIT] a transition at the latest instant is found (R-EVAL-RANGE)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004000007dba82180000100000e10000000001c200100414141000a0a"), toI64(0)), (toI64(0) + 8640000000000));
+
+/**
+ * the previous transition between two is the first
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_PREV_FIRST = (t: Suite): boolean => t.eqI64("[TABLE-PREV-FIRST] the previous transition between two is the first (R-EVAL-RANGE)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000000000000006400000000000000c8010000000e10000000001c200100414141000a0a"), toI64(150)), toI64(100));
+
+/**
+ * transitions to the same offset are passed over going back
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_PREV_SKIPS_SAME = (t: Suite): boolean => t.eqI64("[TABLE-PREV-SKIPS-SAME] transitions to the same offset are passed over going back (R-EVAL-RANGE)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000030000000200000004000000000000006400000000000000c8000000000000012c00010100000e10000000001c200100414141000a0a"), toI64(350)), toI64(200));
+
+/**
+ * a time after a transition that changes nothing has no previous transition
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_TABLE_PREV_NO_CHANGE = (t: Suite): boolean => t.eqI64("[TABLE-PREV-NO-CHANGE] a time after a transition that changes nothing has no previous transition (R-EVAL-RANGE)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000001000000010000000400000000000000640000000e100000414141000a0a"), toI64(150)), toI64(150));
+
+/**
+ * the next transition before a table's one transition is that transition
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_AFTER_ONE_TRANSITION = (t: Suite): boolean => t.eqI64("[RULE-AFTER-ONE-TRANSITION] the next transition before a table's one transition is that transition (R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000064b879000000000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1672531200)), toI64(1689811200));
+
+/**
+ * the next transition before a table's two transitions to the same type is the last
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_AFTER_TWO_TRANSITIONS = (t: Suite): boolean => t.eqI64("[RULE-AFTER-TWO-TRANSITIONS] the next transition before a table's two transitions to the same type is the last (R-EVAL-LAST)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000200000001000000040000000063f2b8000000000064b87900000000000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1672531200)), toI64(1689811200));
+
+/**
+ * the previous transition after a table's last one, before the rule's next change, is that last one
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_PREV_BEFORE_LAST = (t: Suite): boolean => t.eqI64("[RULE-PREV-BEFORE-LAST] the previous transition after a table's last one, before the rule's next change, is that last one (R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000064b879000000000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e300a"), toI64(1694131200)), toI64(1689811200));
+
+/**
+ * a rule change at the latest instant is found
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ */
+const clause_RULE_NEXT_AT_LIMIT = (t: Suite): boolean => t.eqI64("[RULE-NEXT-AT-LIMIT] a rule change at the latest instant is found (R-V2-TZ)", tzifNextTransition(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a414141304242422d312c4a3235362f302c4a3336352f300a"), (toI64(0) + 8639999999000)), (toI64(0) + 8640000000000));
+
+/**
+ * a wall time whose instant is a transition has one candidate
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_CAND_AT_STRETCH_START = (t: Suite): boolean => t.eqI32("[CAND-AT-STRETCH-START] a wall time whose instant is a transition has one candidate (R-EVAL-RANGE)", tzifCandidateCount(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000002000000040000000063b0cd000100000e10000000001c200100414141000a0a"), toI64(1672538400)), 1);
+
+/**
+ * a wall time at the latest instant, after a change to UTC, has two candidates
+ *
+ * R-EVAL-RANGE — RFC 9636 §3.2, DEFINITION:
+ *   The type corresponding to a transition time specifies local time for
+ *   timestamps starting at the given transition time and continuing up to,
+ *   but not including, the next transition time.
+ */
+const clause_CAND_AT_LIMIT = (t: Suite): boolean => t.eqI32("[CAND-AT-LIMIT] a wall time at the latest instant, after a change to UTC, has two candidates (R-EVAL-RANGE)", tzifCandidateCount(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004000007dba82180000100000e100000000000000000414141000a0a"), (toI64(0) + 8640000000000)), 2);
+
+/**
+ * a version 1 time of -2147483648 sorts first
+ *
+ * R-TWOS — RFC 9636 §3, MUST:
+ *   Signed integer values MUST be represented using two's complement.
+ */
+const clause_V1_TIME_MIN_I32 = (t: Suite): boolean => t.eqBool("[V1-TIME-MIN-I32] a version 1 time of -2147483648 sorts first (R-TWOS)", tzifValid(unhex("545a6966000000000000000000000000000000000000000000000000000000000000000200000001000000048000000000000000000000000e10000041414100")), true);
+
+/**
+ * a version 1 time of -1 sorts before 0
+ *
+ * R-TWOS — RFC 9636 §3, MUST:
+ *   Signed integer values MUST be represented using two's complement.
+ */
+const clause_V1_TIME_MINUS_ONE = (t: Suite): boolean => t.eqBool("[V1-TIME-MINUS-ONE] a version 1 time of -1 sorts before 0 (R-TWOS)", tzifValid(unhex("545a696600000000000000000000000000000000000000000000000000000000000000020000000100000004ffffffff00000000000000000e10000041414100")), true);
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc9636-tzif");
   let ran: string = "";
   ran = `${ran}${clause_B1_VALID(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B1_OFFSET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_B1_OFFSET_ZONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_VALID(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_LMT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_1900(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_1947_BEFORE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_1947(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_B2_1947_ZONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_FOOTER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_PREV(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B2_NEXT_NONE(t) ? "1" : "0"}`;
@@ -1602,6 +4517,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_B4_2038(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B4_NEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B4_DST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_B4_DST_ZONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B5_VALID(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B5_NEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_B5_PREV(t) ? "1" : "0"}`;
@@ -1691,6 +4607,25 @@ export const main = (): i32 => {
   ran = `${ran}${clause_FOOTER_NUL_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_EMPTY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_BAD_MAGIC_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_BAD_MAGIC_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIMES_EQUAL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_AT_MIN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_FIRST_AT_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_FIRST_2_V3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_FIRST_NEG_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_ONE_NEWLINE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NO_LEADING_NL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_ONE_CHAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_2101(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M3_FIRST_2101(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_2201(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M3_FIRST_2201(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_2301(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M3_FIRST_2301(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_THU_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_FRI_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TIME_BELOW_MIN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_NO_OFFSET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_NON_ASCII(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FOOTER_SHORT_NAME(t) ? "1" : "0"}`;
@@ -1729,6 +4664,213 @@ export const main = (): i32 => {
   ran = `${ran}${clause_EXT_167(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_168(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_167_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V1_ZONE_OFFSET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V1_ZONE_BEFORE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_1600(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_1600(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_1600(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_1600(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_1700(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_1700(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_1700(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_1700(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_1900(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_1900(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_1900(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_1900(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_2000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_2000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_2000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_2000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_2096(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_2096(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_2096(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_2096(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_2100(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_2100(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_2100(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_2100(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_2400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_2400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_2400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_2400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_M399(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_M399(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_M399(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_M399(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_M400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_M400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_M400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_M400(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_9999(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_9999(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_9999(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_9999(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_100000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J60_100000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_N59_100000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NYE_100000(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M1_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M1_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M2_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M2_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M3_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M3_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M4_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M4_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M5_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M5_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M6_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M6_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M7_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M7_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M8_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M8_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M9_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M9_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M10_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M10_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M11_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M11_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M12_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_M12_LAST_2024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_AT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_BRACKET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_BACKTICK(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_BRACE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_AZ(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_255(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_QUOTED_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_QUOTED_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_QUOTED_SIGNS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_QUOTED_OPEN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NAME_ONLY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_HOUR_24(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_HOUR_24_59_59(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_HOUR_25_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_HOUR_3_DIGITS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_HOUR_LEADING_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_MIN_59(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_MIN_1_DIGIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_SEC_59(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_SEC_1_DIGIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_COLON_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_PLUS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_SIGN_ONLY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DIGIT_SLASH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DIGIT_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DIGIT_9(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_OFFSET_9(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_OFFSET_HMS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_OFFSET_PLUS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_J1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_J365(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_J366(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_M1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_M0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_M12_5_6(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_W0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_W5(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_D6(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_N0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_N365_V(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_M_NO_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_M_NO_WEEK(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_TIME_24(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_TIME_25(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_TIME_NEG_V2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_TIME_HMS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_V3_TIME_167(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_V3_TIME_168(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_V3_TIME_M167(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_V3_TIME_PLUS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_V3_TIME_100(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_STAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_ONE_DATE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_TRAILING(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_OFFSET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_OFFSET_26(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_HIGH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_LOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_DEFAULT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_EXPLICIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_ALWAYS_STD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_ALWAYS_STD_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NO_DST_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_NO_DST_PREV(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_PREV_FAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_NEXT_FAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_NEXT_NEAR_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_PREV_NEAR_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_NEXT_BEYOND(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_PREV_BEYOND(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_OFFSET_FAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_RULE_OFFSET_EARLY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_JAN_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_JAN_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_FEB_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_MAR_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_MAR_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_APR_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_APR_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_MONTH5_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_MONTH5_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_JUN_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_JUN_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_JUL_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_JUL_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_AUG_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_AUG_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_SEP_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_SEP_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_OCT_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_OCT_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NOV_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NOV_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_DEC_LAST_DAY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_DEC_DAY_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TYPECNT_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TYPECNT_257(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_ISSTD_SECOND_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_ISUT_SECOND_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_ISSTD_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_ISSTD_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LEAP_EQUAL_OCC(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CAND_NEG_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CAND_0(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_SLASH_AFTER_HOUR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_COLON_NO_MINUTES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_OFFSET_ZERO_SECONDS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_TIME_167_59_59(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FOOTER_DST_OFFSET_MIN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_J59_LEAP(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEXT_AT_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEXT_AT_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_AT_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_AT_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_BEFORE_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_BEFORE_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_ONE_SECOND_DST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_NEXT_ONE_SECOND(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_NEXT_SKIPS_SAME(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_NEXT_AT_LIMIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_PREV_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_PREV_SKIPS_SAME(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TABLE_PREV_NO_CHANGE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_AFTER_ONE_TRANSITION(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_AFTER_TWO_TRANSITIONS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_PREV_BEFORE_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEXT_AT_LIMIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CAND_AT_STRETCH_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CAND_AT_LIMIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V1_TIME_MIN_I32(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V1_TIME_MINUS_ONE(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

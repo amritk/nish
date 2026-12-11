@@ -2179,6 +2179,69 @@ const gfxFrameBenches = () =>
     why: "the bench imports nish/gfx, which the reference's standard library does not have, so the reference refuses it; a default run hides this behind the sidecar build both compilers refuse",
   }))
 
+/** The changelog words of WP101 S1, nish/gfx's native-size rendering. */
+const GFX_NATIVE_SIZE = "native-size rendering"
+/**
+ * Each corpus program WP101 S1 moves, from a `--no-sidecars` run against the
+ * same compiler over `main`'s `std/`: a default run reports them as refused by
+ * both for their sidecars.
+ */
+const gfxNativeSize = () => [
+  ...[
+    "bench/gfx-idle/main.ts",
+    "bench/gfx-shrine/main.ts",
+    "bench/gfx-sprites/main.ts",
+    "examples/game-starter/native.ts",
+    "examples/gfx/demos/diorama-run.ts",
+    "examples/gfx/demos/diorama.ts",
+    "examples/gfx/demos/harness.ts",
+    "examples/gfx/demos/hud.ts",
+    "examples/gfx/demos/particles-run.ts",
+    "examples/gfx/demos/particles.ts",
+    "examples/gfx/demos/prism.ts",
+    "examples/gfx/demos/raymarch.ts",
+    "examples/gfx/demos/shrine-run.ts",
+    "examples/gfx/demos/shrine.ts",
+    "examples/gfx/demos/sprites.ts",
+    "examples/gfx/demos/swarm-run.ts",
+    "examples/gfx/demos/swarm.ts",
+    "examples/gfx/demos/terrain-run.ts",
+    "examples/gfx/demos/terrain.ts",
+    "examples/gfx/demos/web/diorama.ts",
+    "examples/gfx/demos/web/particles.ts",
+    "examples/gfx/demos/web/raymarch.ts",
+    "examples/gfx/demos/web/shrine.ts",
+    "examples/gfx/demos/web/sprites.ts",
+    "examples/gfx/demos/web/swarm.ts",
+    "examples/gfx/demos/web/terrain.ts",
+    "examples/gfx/sprites.ts",
+    "tests/gfx/harness-stats.ts",
+    "tests/gfx/passes-caps.ts",
+    "tests/gfx/passes-compute.ts",
+    "tests/gfx/passes-full.ts",
+    "tests/gfx/passes-scale.ts",
+    "tests/gfx/passes-trail.ts",
+    "tests/gfx/passes.ts",
+    "tests/gfx/raymarch-page.ts",
+    "tests/gfx/scale-offscreen.ts",
+    "tests/gfx/scale-window.ts",
+    "tests/gfx/sprites-offscreen.ts",
+  ].flatMap((program) =>
+    ["gfx.ll", "scale.ll"].map((file) => ({
+      program,
+      file,
+      changelog: GFX_NATIVE_SIZE,
+      why: "nish/gfx renders at the window's device-pixel size and std/gfx/scale.ts gains the render divisor it reads from GFX_APP, so gfx.ll and scale.ll change",
+    }))
+  ),
+  ...["clock.ll", "std_gfx_scale.ll"].map((file) => ({
+    program: "tests/gfx/scale.ts",
+    file,
+    changelog: GFX_NATIVE_SIZE,
+    why: "std/gfx/scale.ts gains the render divisor, which it keeps in nish/gfx/clock's GFX_APP, so the scale module changes and the program reaches the clock module it did not",
+  })),
+]
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -14365,6 +14428,8 @@ const wideU64Diagnostics = () => [
 
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
+/** The await bounds fix's release-note words: the squash subject carries them verbatim. */
+const AWAIT_FORGETS = "forget array lengths at an await"
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
@@ -17555,6 +17620,7 @@ const DECLARED = [
   ...lentHandles(),
   ...gpuCore(),
   ...gfxFrameBenches(),
+  ...gfxNativeSize(),
   ...storageIndex(),
   ...arenaStrict(),
   ...constWidths(),
@@ -29428,6 +29494,18 @@ const DECLARED = [
     changelog: BYTES_F32,
     why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
   },
+  // The await bounds fix: an `await` is a call that may resize every array.
+  ...[
+    ["tests/link/async_bounds_await/main.ts", "main.ll"],
+    ["tests/link/async_poller_fail/main.ts", "main.ll"],
+    ["tests/link/net_http_server_h1_tls/main.ts", "net_serve_client.ll"],
+    ["tests/link/std_release_no_panics/main.ts", "fetch.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: AWAIT_FORGETS,
+    why: "an `await` now forgets what the bounds prover knew of an array's length and counts as resizing, so a loop or store across an `await` reloads the array's header and checks its index, and the async frame no longer carries the length it loaded before the `await`",
+  })),
 ]
 
 /**

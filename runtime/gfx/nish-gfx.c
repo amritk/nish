@@ -257,6 +257,8 @@ int32_t nishgfx_instance_error_next(NishGfxInstance *inst, void *msg, size_t cap
 
 /* ---- window and events ------------------------------------------------- */
 
+static void event_push(NishGfxWindow *w, const NishGfxEvent *e);
+
 NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t height) {
   if (width == 0 || height == 0 || width > INT32_MAX || height > INT32_MAX) return NULL;
   if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return NULL;
@@ -265,7 +267,9 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     return NULL;
   }
-  SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+  /* HIGH_PIXEL_DENSITY gives a HiDPI display's window a surface of its device
+   * pixels, not of its points scaled up. */
+  SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #ifdef __APPLE__
   /* Only cocoa makes Metal views: SDL refuses a METAL window under any other
    * driver (the offscreen one included) instead of ignoring the flag. */
@@ -295,6 +299,18 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
   }
   /* A machine with no gamepad support still gets its window. */
   w->gamepads = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+  /* The window's first size, in device pixels, is its first event: a HiDPI
+   * window's differs from the points it was asked for, and the game reads
+   * its size from the first frame. */
+  int pw = 0, ph = 0;
+  if (SDL_GetWindowSizeInPixels(w->window, &pw, &ph) && pw > 0 && ph > 0) {
+    NishGfxEvent first;
+    memset(&first, 0, sizeof first);
+    first.kind = NISHGFX_EVENT_RESIZED;
+    first.width = (uint32_t)pw;
+    first.height = (uint32_t)ph;
+    event_push(w, &first);
+  }
   return w;
 }
 
@@ -330,6 +346,10 @@ static void event_push(NishGfxWindow *w, const NishGfxEvent *e) {
  * shim reports; answers whether it was queued. */
 static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
   const SDL_Event ev = *evp;
+  /* SDL gives the mouse in the window's points; the game draws and reads
+   * its size in device pixels, so the mouse is scaled to them. */
+  float density = SDL_GetWindowPixelDensity(w->window);
+  if (!(density > 0.0f) || density > 16.0f) density = 1.0f;
   {
     NishGfxEvent e;
     memset(&e, 0, sizeof e);
@@ -347,22 +367,22 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       break;
     case SDL_EVENT_MOUSE_MOTION:
       e.kind = NISHGFX_EVENT_MOUSE_MOVE;
-      e.x = ev.motion.x;
-      e.y = ev.motion.y;
-      e.dx = ev.motion.xrel;
-      e.dy = ev.motion.yrel;
+      e.x = ev.motion.x * density;
+      e.y = ev.motion.y * density;
+      e.dx = ev.motion.xrel * density;
+      e.dy = ev.motion.yrel * density;
       break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
       e.kind = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? NISHGFX_EVENT_MOUSE_DOWN : NISHGFX_EVENT_MOUSE_UP;
       e.button = ev.button.button;
-      e.x = ev.button.x;
-      e.y = ev.button.y;
+      e.x = ev.button.x * density;
+      e.y = ev.button.y * density;
       break;
     case SDL_EVENT_MOUSE_WHEEL:
       e.kind = NISHGFX_EVENT_WHEEL;
-      e.x = ev.wheel.mouse_x;
-      e.y = ev.wheel.mouse_y;
+      e.x = ev.wheel.mouse_x * density;
+      e.y = ev.wheel.mouse_y * density;
       e.dx = ev.wheel.x;
       e.dy = ev.wheel.y;
       break;
