@@ -25,7 +25,7 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 69 programs executes
+//     --instructions    count the instructions each of the 73 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -691,9 +691,9 @@ const PINNED_CHECKSUM = { NISH_CRC32: "soft", NISH_ADLER32: "soft" }
  * bench/instructions.json names beside the count. One kernel stands for each
  * code path std/crypto has: AES-GCM, ChaCha20-Poly1305, SHA-256, SHA-512,
  * HMAC-SHA-256, an HKDF extract and expand, the three curves, a TLS 1.3
- * handshake and an X.509 parse; `crypto-jwt-verify` is bench/jwt-verify's
- * program (`main`), whose `size` is its token shape. `--only crypto` names
- * them all.
+ * handshake, an X.509 parse and an ML-KEM-768 decapsulation;
+ * `crypto-jwt-verify` is bench/jwt-verify's program (`main`), whose `size` is
+ * its token shape. `--only crypto` names them all.
  */
 const CRYPTO_COUNTED = [
   { name: "crypto-aes128gcm-seal", family: "aead", kernel: "aes128gcm-seal" },
@@ -707,6 +707,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-ed25519-sign", family: "curves", kernel: "ed25519-sign" },
   { name: "crypto-tls13", family: "handshake", kernel: "tls13" },
   { name: "crypto-x509-parse", family: "x509", kernel: "x509-parse" },
+  { name: "crypto-mlkem768-decaps", family: "kem", kernel: "mlkem768-decaps" },
   { name: "crypto-jwt-verify", family: "jwt-verify", kernel: "verify", main: "jwt-verify/main.ts" },
 ]
 

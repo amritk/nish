@@ -17635,6 +17635,88 @@ if (dealtHere("cryptoChecks")) {
     }
   }
 
+  // `std/crypto/sha3.ts` (SHA3-3 in docs/security/crypto-sha3.md): every sponge is
+  // wiped when it is done with, since ML-KEM hashes its seed and shared secret
+  // through it. The one-shot's sponge and a stream's `reset` must each still hold a
+  // volatile memset of the lanes and of the block after `opt -O2`; an ordinary
+  // zeroing of a sponge nothing reads again is the store the optimiser deletes.
+  if (!only || "crypto_sha3 sponge wipe survives -O2".includes(only)) {
+    if (!has("opt")) {
+      skip("crypto_sha3: no opt to show the sponge wipe survives -O2")
+    } else {
+      const spongeDir = path.join(buildDir, "sha3-wipe-o2")
+      fs.rmSync(spongeDir, { recursive: true, force: true })
+      fs.mkdirSync(spongeDir, { recursive: true })
+      const c = spawnNish(
+        ["--allow-panics", path.join(root, "tests/link/crypto_sha3/main.ts"), "-o", `${spongeDir}${path.sep}`],
+        { cwd: root, encoding: "utf8" }
+      )
+      const o =
+        c.status === 0
+          ? spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", path.join(spongeDir, "sha3.ll")], {
+              encoding: "utf8",
+            })
+          : { status: 1, stdout: "", stderr: c.stderr }
+      const bodyOf = (name) => {
+        const m = o.status === 0 ? o.stdout.match(new RegExp(`define[^\\n]*@nish\\.${name}\\([\\s\\S]*?\\n\\}`)) : null
+        return m === null ? "" : m[0]
+      }
+      const volatileSets = (text) => (text.match(/call void @llvm\.memset[^\n]*, i1 true\)/g) || []).length
+      const bodies = ["sha3OneShot", "Shake128\\.reset", "Shake256\\.reset"].map((name) => [name, bodyOf(name)])
+      check(
+        "crypto_sha3: the sponge wipe survives opt -O2 (a volatile memset of the lanes and of the block in sha3OneShot and in each stream's reset)",
+        bodies.every(([, text]) => volatileSets(text) === 2),
+        o.status === 0
+          ? bodies.map(([name, text]) => `${name}: ${volatileSets(text)} volatile memsets\n${text}`).join("\n")
+          : o.stderr || o.stdout
+      )
+    }
+  }
+
+  // `std/crypto/mlkem.ts` (docs/security/crypto-mlkem.md): every secret
+  // intermediate is wiped before its function returns. After `opt -O2` each
+  // function must still hold one volatile memset per array it wipes. `opt` may
+  // inline `mlkemDecrypt` into its one caller, so the two are counted together.
+  if (!only || "crypto_mlkem wipe survives -O2".includes(only)) {
+    if (!has("opt")) {
+      skip("crypto_mlkem: no opt to show the wipe survives -O2")
+    } else {
+      const mlkemDir = path.join(buildDir, "mlkem-wipe-o2")
+      fs.rmSync(mlkemDir, { recursive: true, force: true })
+      fs.mkdirSync(mlkemDir, { recursive: true })
+      const c = spawnNish(
+        ["--allow-panics", path.join(root, "tests/link/crypto_mlkem/main.ts"), "-o", `${mlkemDir}${path.sep}`],
+        { cwd: root, encoding: "utf8" }
+      )
+      const o =
+        c.status === 0
+          ? spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", path.join(mlkemDir, "mlkem.ll")], {
+              encoding: "utf8",
+            })
+          : { status: 1, stdout: "", stderr: c.stderr }
+      const setsIn = (name) => {
+        const m = o.status === 0 ? o.stdout.match(new RegExp(`define[^\\n]*@nish\\.${name}\\([\\s\\S]*?\\n\\}`)) : null
+        return m === null ? 0 : (m[0].match(/call void @llvm\.memset[^\n]*, i1 true\)/g) || []).length
+      }
+      const wipes = [
+        ["mlkemCbd", setsIn("mlkemCbd"), 2],
+        ["mlkemEncrypt", setsIn("mlkemEncrypt"), 6],
+        ["mlkemKeyGen", setsIn("mlkemKeyGen"), 6],
+        ["mlkemEncapsulationKeyExposed", setsIn("mlkemEncapsulationKeyExposed"), 1],
+        ["mlkemEncaps", setsIn("mlkemEncaps"), 2],
+        ["mlkemEncapsCiphertextExposed", setsIn("mlkemEncapsCiphertextExposed"), 1],
+        ["mlkemDecapsExposed and mlkemDecrypt", setsIn("mlkemDecapsExposed") + setsIn("mlkemDecrypt"), 8],
+      ]
+      check(
+        "crypto_mlkem: every wipe survives opt -O2 (a volatile memset per wiped array in mlkemCbd, mlkemEncrypt, mlkemKeyGen, mlkemEncaps, Decaps and the Exposed helpers)",
+        wipes.every(([, got, want]) => got === want),
+        o.status === 0
+          ? wipes.map(([name, got, want]) => `${name}: ${got} volatile memsets, want ${want}`).join("\n")
+          : o.stderr || o.stdout
+      )
+    }
+  }
+
   // `nish/crypto/bcrypt` against libxcrypt's `crypt_r` on random passwords (NULs,
   // 8-bit bytes and keys past 72 bytes among them) and salts at cost 4 to 6, both
   // ways: Nish makes crypt_r's `$2b$` hash, crypt_r accepts Nish's, and Nish
@@ -18715,6 +18797,54 @@ if (dealtHere("cryptoChecks")) {
         "ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts",
         x25519Drifted.length === 0,
         `differs from the module: ${x25519Drifted.join(", ")}`
+      )
+
+      // ct_asm_mlkem's copies keep std/crypto/mlkem.ts's names, text and
+      // comments, so only `export` differs. A one-line arrow function is its
+      // own line; a block runs to the first `}` at the start of a line, as for
+      // ct_asm_x25519. `mlkemSelectKeyBranching` is the fixture's seeded
+      // branching compare and has no twin in the module.
+      const mlkemSource = fs
+        .readFileSync(path.join(root, "std", "crypto", "mlkem.ts"), "utf8")
+        .replace(/\nexport const /g, "\nconst ")
+      const mlkemFixture = fs
+        .readFileSync(path.join(casesDir, "ct_asm_mlkem.ts"), "utf8")
+        .replace(/\nexport const /g, "\nconst ")
+      const mlkemDrifted = [
+        "mlkemCsub",
+        "mlkemReduce",
+        "mlkemMul",
+        "mlkemAdd",
+        "mlkemSub",
+        "mlkemCompress",
+        "mlkemDecompress",
+        "mlkemEncode",
+        "mlkemDecode",
+        "mlkemSelectKey",
+      ].filter((name) => {
+        const copy = x25519Body(mlkemFixture, name)
+        return copy === undefined || copy !== x25519Body(mlkemSource, name)
+      })
+      check(
+        "ct_asm: ct_asm_mlkem's copies match std/crypto/mlkem.ts",
+        mlkemDrifted.length === 0,
+        `differs from the module: ${mlkemDrifted.join(", ")}`
+      )
+
+      // ct_asm_mlkem_sha3's copies of std/crypto/sha3.ts, read the same way;
+      // `sha3XorBlockBranching` is its seeded branching absorb.
+      const sha3Source = fs.readFileSync(path.join(root, "std", "crypto", "sha3.ts"), "utf8")
+      const sha3Fixture = fs
+        .readFileSync(path.join(casesDir, "ct_asm_mlkem_sha3.ts"), "utf8")
+        .replace(/\nexport const /g, "\nconst ")
+      const sha3Drifted = ["sha3RoundConstant", "sha3Permute", "sha3XorBlock"].filter((name) => {
+        const copy = x25519Body(sha3Fixture, name)
+        return copy === undefined || copy !== x25519Body(sha3Source, name)
+      })
+      check(
+        "ct_asm: ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts",
+        sha3Drifted.length === 0,
+        `differs from the module: ${sha3Drifted.join(", ")}`
       )
     }
   }
@@ -23199,6 +23329,7 @@ if (dealtHere("runtimeChecks")) {
         ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
         ["batchcap", "pollWaitBatch fills one batch from at most 256 events (NISH_POLL_CHUNK): a wait for 320 with 300 ready and room for 350 answers 256 at once, not 300 at its maxWaitMs (NURING-67)"],
+        ["idlesleep", "a pollWait whose pump took bytes with nish_uring_poll, which reads no eventfd, and that then sleeps 300 ms idle in epoll, a pipe beside its slots, sleeps on little CPU and leaves nish_uring_fd unreadable after (NURING-54)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -30835,6 +30966,7 @@ export const main = (): i32 => {
       "std/crypto/hkdf.ts",
       "std/crypto/x25519.ts",
       "std/crypto/x509.ts",
+      "std/crypto/mlkem.ts",
     ]
     const callerFailures = []
     for (const caller of callers) {
