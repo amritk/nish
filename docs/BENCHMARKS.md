@@ -5360,22 +5360,22 @@ h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 
 <!-- http-lazy-slots:begin -->
 ## Http1Server lazy slots: start-up RSS and throughput (WP39 H1, #744)
 
-Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/http.mjs --only startup --rounds 9` and `--only ping,query,body --rounds 7 --duration 5`, the harness at `b99633d8`, each side's `bench/http1-server.ts` built from its own tree with `--allow-panics --profile speed`, all sides interleaved in one run on 2026-12-11. Machine: four cores, Intel(R) Xeon(R) Processor @ 2.30GHz, Linux 6.18.44, node v22.23.5, wrk 4.1.0, the server pinned to CPU 0 and wrk to CPUs 1–3. Sides: base is `da92b6b3` (every slot built up front), lazy is #734's squash commit `4765ef2e`, `main` is `b99633d8`, and "this PR" is this PR's squash commit, whose bench code its branch head built; each copy is its side's binary byte for byte. Quick-ack is an intermediate, `main` with this PR's `seenGen` change and not its parameter change, shown for the record; no conclusion below rests on it.
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/http.mjs --only startup --rounds 9` and `--only ping,query,body --rounds 7 --duration 5`, the harness at `b99633d8`, each side's `bench/http1-server.ts` built from its own tree with `--allow-panics --profile speed`, all sides interleaved in one run on 2026-12-11. Machine: four cores, Intel(R) Xeon(R) Processor @ 2.30GHz, Linux 6.18.44, node v22.23.5, wrk 4.1.0, the server pinned to CPU 0 and wrk to CPUs 1–3. Sides: base is `da92b6b3` (every slot built up front), lazy is #734's squash commit `4765ef2e`, `main` is `b99633d8`, and "this PR" is this PR's squash commit, whose bench code its branch head built; each copy is its side's binary byte for byte. The `RssAnon` figures are a separate run of seven starts a side. Each binary's size: lazy 142,896 bytes, `main` 339,784, this PR 338,952.
 
 Start-up, median time from spawn to the first answer and the RSS then, 36 starts a side (nine rounds of four):
 
-| slots | base | base's copy | lazy | `main` | `main`'s copy | this PR | its copy | quick-ack |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 16,384 | 23.9 ms, 65.3 MB | 23.9 ms, 65.3 MB | 3.0 ms, 2.6 MB | 3.1 ms, 2.5 MB | 3.5 ms, 2.5 MB | 3.1 ms, 2.5 MB | 3.9 ms, 2.5 MB | 3.0 ms, 2.5 MB |
-| 1,024 | 3.9 ms, 5.8 MB | 3.9 ms, 5.8 MB | 2.9 ms, 1.8 MB | 2.9 ms, 2.3 MB | 2.9 ms, 2.3 MB | 3.0 ms, 2.3 MB | 3.1 ms, 2.3 MB | 2.9 ms, 2.3 MB |
+| slots | base | base's copy | lazy | `main` | `main`'s copy | this PR | its copy |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16,384 | 23.9 ms, 65.3 MB | 23.9 ms, 65.3 MB | 3.0 ms, 2.6 MB | 3.1 ms, 2.5 MB | 3.5 ms, 2.5 MB | 3.1 ms, 2.5 MB | 3.9 ms, 2.5 MB |
+| 1,024 | 3.9 ms, 5.8 MB | 3.9 ms, 5.8 MB | 2.9 ms, 1.8 MB | 2.9 ms, 2.3 MB | 2.9 ms, 2.3 MB | 3.0 ms, 2.3 MB | 3.1 ms, 2.3 MB |
 
 Anonymous RSS (`RssAnon`, KB) at the first answer, median of seven starts, a separate run:
 
-| slots | lazy | `main` | this PR | quick-ack |
-| ---: | ---: | ---: | ---: | ---: |
-| 1,024 | 276 | 524 | 516 | 520 |
-| 16,384 | 1,016 | 804 | 740 | 736 |
-| 65,536 | 3,344 | 1,692 | 1,432 | 1,432 |
+| slots | lazy | `main` | this PR |
+| ---: | ---: | ---: | ---: |
+| 1,024 | 276 | 524 | 516 |
+| 16,384 | 1,016 | 804 | 740 |
+| 65,536 | 3,344 | 1,692 | 1,432 |
 
 Throughput, requests a second, median of seven rounds of five seconds at keep-alive c=500 (against base), the rounds' spread, and peak RSS:
 
@@ -5388,7 +5388,6 @@ Throughput, requests a second, median of seven rounds of five seconds at keep-al
 | `main`'s copy | 123,090 (+10.3%) [87,364–150,710], 3 MB | 93,609 (+11.7%) [74,194–186,208], 23 MB | 84,642 (+7.4%) [68,989–185,969], 3 MB |
 | this PR | 116,495 (+4.4%) [77,360–195,376], 3 MB | 158,747 (+89.4%) [84,160–230,029], 3 MB | 100,648 (+27.7%) [81,845–209,054], 3 MB |
 | this PR's copy | 95,017 (−14.8%) [82,832–196,987], 3 MB | 171,589 (+104.7%) [80,569–264,464], 3 MB | 136,088 (+72.6%) [94,193–179,596], 3 MB |
-| quick-ack | 134,990 (+21.0%) [77,879–188,262], 3 MB | 122,085 (+45.7%) [71,085–213,219], 25 MB | 74,303 (−5.8%) [70,875–208,580], 3 MB |
 
-The copy pairs are the noise band: `main`'s copy sits 40.7%, 41.2% and 41.1% below `main` on `ping`, `query` and `body`, this PR's copy 18.4% below this PR on `ping` and 8.1% and 35.2% above it on `query` and `body`, and base's copy within 11.8% of base. Every side's spread overlaps every other side's in every scenario, so the run resolves no throughput difference between any two sides. This PR's medians sit 43.9% below `main`'s on `ping`, 0.3% below on `query` and 30.0% below on `body`; on `ping` that is past the 40.7% `main`'s own copy sits below it, but this PR's spread (77,360–195,376) overlaps `main`'s (110,811–223,613), and this PR's median is 5.4% below that of `main`'s copy. Throughput did not move on this PR's squash commit. Its peak RSS on `query` did: 3 MB, against 30 MB for `main` and 23 MB for `main`'s copy, the parameter-read leak `bench/README.md` ("HTTP") describes.
+The copy pairs are the noise band: `main`'s copy sits 40.7%, 41.2% and 41.1% below `main` on `ping`, `query` and `body`, this PR's copy 18.4% below this PR on `ping` and 8.1% and 35.2% above it on `query` and `body`, and base's copy within 11.8% of base. Every side's spread overlaps every other side's in every scenario, so the run resolves no throughput difference between any two sides. This PR's medians sit 43.9% below `main`'s on `ping`, 0.3% below on `query` and 30.0% below on `body`; on `ping` that is past the 40.7% `main`'s own copy sits below it, but this PR's spread (77,360–195,376) overlaps `main`'s (110,811–223,613), and this PR's median is 5.4% below that of `main`'s copy. The run cannot resolve a throughput change on this PR's squash commit, in either direction. Its peak RSS on `query` did move: 3 MB, against 30 MB for `main` and 23 MB for `main`'s copy, the parameter-read leak `bench/README.md` ("HTTP") describes.
 <!-- http-lazy-slots:end -->

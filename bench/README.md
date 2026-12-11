@@ -1023,8 +1023,8 @@ code of the commit that adds this paragraph:
 | 1,024 | 3.9 ms, 5.8 MB | 2.9 ms, 1.8 MB | 2.9 ms, 2.3 MB | 2.9 ms, 2.3 MB | 3.0 ms, 2.3 MB | 3.1 ms, 2.3 MB |
 
 `main` and this commit at 1,024 slots are 0.5 MB above #734's build, about
-0.2 MB of it file-backed (1,800 KB against 1,612 KB): their binaries are
-338,952 bytes against 142,896.
+0.2 MB of it file-backed (1,800 KB against 1,612 KB): this commit's binary
+is 338,952 bytes and `main`'s 339,784, against #734's 142,896.
 
 The same run's throughput, seven rounds of five seconds of `ping`, `query`
 and `body`, resolved no difference between this commit and `main`, so nothing
