@@ -14437,9 +14437,25 @@ const PQ_HYBRID_CLIENT = "X25519MLKEM768 first on the TLS client"
  */
 const PQ_HYBRID_CLIENT_DECLARED = [
   ...[
-    ["mlkem.ll", "std/net/tls/client.ts builds and decapsulates an X25519MLKEM768 share through nish/crypto/mlkem, so every program that links the TLS client now writes that module"],
-    ["sha3.ll", "nish/crypto/mlkem hashes through nish/crypto/sha3, which the TLS client now reaches, so every program that links the client now writes that module"],
-  ].map(([file, why]) => ({ file, changelog: PQ_HYBRID_CLIENT, why })),
+    ["mlkem.ll", "std/net/tls/client.ts builds and decapsulates an X25519MLKEM768 share through nish/crypto/mlkem, and this program links the TLS client, so it now writes that module"],
+    ["sha3.ll", "nish/crypto/mlkem hashes through nish/crypto/sha3, which the TLS client now reaches, and this program links the client, so it now writes that module"],
+  ].flatMap(([file, why]) =>
+    [
+      // The corpus programs that link the TLS client, through std/net/fetch.ts
+      // or std/net/postgres-carrier.ts: the ones nish-cmp found writing the
+      // two modules.
+      "bench/http-app-carrier.ts",
+      "bench/http1-request/main.ts",
+      "bench/http1-server.ts",
+      "bench/httparena/main.ts",
+      "bench/pg-carrier.ts",
+      "examples/file-server.ts",
+      "examples/http-app/main.ts",
+      "examples/http-get-json.ts",
+      "examples/prefork-server.ts",
+      "examples/relay/main.ts",
+    ].map((program) => ({ program, file, changelog: PQ_HYBRID_CLIENT, why })),
+  ),
   ...[
     ["tests/link/net_tls_client_handshake/main.ts", "the program passes the 64-byte ML-KEM seed `new TlsClient` now takes, so the seed's four-argument constructor refuses it"],
     ["tests/link/net_tls_client_record/main.ts", "the program passes the 64-byte ML-KEM seed `new TlsClient` now takes, so the seed's four-argument constructor refuses it"],

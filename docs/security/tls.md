@@ -1069,13 +1069,19 @@ secp256r1 ("a retry from X25519MLKEM768 to P-256: the server's handshake
 secret") and after a retry from x25519 onto it ("a retry onto
 X25519MLKEM768: the server's handshake secret"). An x25519 ServerHello
 answering the hybrid share, before a retry or after one onto it, a hybrid
-share a byte short or of the client's 1,216 bytes, and one whose x25519 half
-is all zero are each `illegal_parameter` ("an x25519 share answering an
-X25519MLKEM768 share", "after a retry onto X25519MLKEM768, an x25519 share",
-"an X25519MLKEM768 share a byte short", "… with the client's own 1216
-bytes", "… with an all-zero x25519 half"); a `mlkemSeed` of 63 bytes fails
-the client at `start()` with `internal_error` and no hello ("an ML-KEM seed
-of 63 bytes"). `exchangeHybrid`'s arms for a null decapsulation key, x25519
+share's bytes named x25519, a hybrid share a byte short, a byte long or of
+the client's 1,216 bytes, and one whose x25519 half is all zero are each
+`illegal_parameter` ("an x25519 share answering an X25519MLKEM768 share",
+"after a retry onto X25519MLKEM768, an x25519 share", "an X25519MLKEM768
+share named x25519", "an X25519MLKEM768 share a byte short", "… a byte
+long", "… with the client's own 1216 bytes", "… with an all-zero x25519
+half"); a `mlkemSeed` of 63 bytes fails the client at `start()` with
+`internal_error` and no hello ("an ML-KEM seed of 63 bytes"). Each guard was
+reverted once against these cases: with the group comparison gone, "… named
+x25519" fails; with the share-length comparison loosened to `<`, "… a byte
+long" and "… the client's own 1216 bytes" fail; without the zero check, "…
+an all-zero x25519 half" fails; and with the seed-length comparison gone,
+"an ML-KEM seed of 63 bytes" fails. `exchangeHybrid`'s arms for a null decapsulation key, x25519
 secret or ML-KEM secret are not reached by any test and cannot be: those
 functions answer null only for arguments of the wrong length (or a key
 failing its check), and the client hands them its 64-byte seed, its 32-byte
@@ -1125,7 +1131,7 @@ before one is due"). `tlsClientIsIpLiteral`, which decides whether
 `server_name` is sent, is pinned on `127.0.0.1`, `::1`, `1234`, `localhost`,
 `a.b` and the empty name.
 
-**Every refusal is its RFC 8446 alert** (`net_tls_client_refusals`, 223 checks;
+**Every refusal is its RFC 8446 alert** (`net_tls_client_refusals`, 265 checks;
 each case checks the alert, that the client is `FAILED`, and that a later call
 answers the same alert):
 

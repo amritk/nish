@@ -15,6 +15,7 @@ import {
   TLS_ALERT_UNSUPPORTED_EXTENSION,
   TLS_GROUP_SECP256R1,
   TLS_GROUP_X25519,
+  TLS_GROUP_X25519MLKEM768,
   TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
 } from "nish/net/tls/codec";
 import {
@@ -34,7 +35,8 @@ import { tlsEarlySecret, tlsHandshakeSecretHeld } from "nish/net/tls/schedule";
 import { Secret, secret, wipe } from "nish:secret";
 import { p256Ecdh, p256VerifySha256 } from "nish/crypto/p256";
 import { x509DerSignatureRS } from "nish/crypto/x509";
-import { mlkem768EncapsulationKey } from "nish/crypto/mlkem";
+import { mlkem768EncapsCiphertext, mlkem768EncapsSharedSecret, mlkem768EncapsulationKey } from "nish/crypto/mlkem";
+import { x25519 } from "nish/crypto/x25519";
 import { p256PublicKeyPlain } from "../crypto_p256/plain";
 import { secretHex } from "../net_tls_common/secrets";
 import { x25519BasePlain } from "../crypto_x25519/plain";
@@ -385,6 +387,72 @@ const holds = (hay: u8[], needle: u8[]): boolean => {
   return false;
 };
 
+/** The ML-KEM-768 encapsulation key of the seed `started` gives every client. */
+const clientEk = (): u8[] => {
+  const seed: Secret<u8[]> = secret(counting(0x80, 64));
+  const ek: u8[] | null = mlkem768EncapsulationKey(seed);
+  wipe(seed);
+  return ek === null ? [] : ek;
+};
+
+/** The randomness the test's server encapsulates to the client's key with. */
+const encapsRandom = (): Secret<u8[]> => secret(counting(0xd0, 32));
+
+/**
+ * A server's X25519MLKEM768 share (draft-ietf-tls-ecdhe-mlkem §3): the
+ * ML-KEM-768 ciphertext to the client's encapsulation key, then `point`.
+ */
+const hybridServerShare = (point: u8[]): u8[] => {
+  const m: Secret<u8[]> = encapsRandom();
+  const ct: u8[] | null = mlkem768EncapsCiphertext(clientEk(), m);
+  wipe(m);
+  const out: u8[] = ct === null ? [] : ct;
+  append(out, point);
+  return out;
+};
+
+/** A client offering X25519MLKEM768 and `then`, its share X25519MLKEM768, or `then` with `shareThen`. */
+const hybridClient = (then: i32, shareThen: boolean): TlsClient => {
+  const config = new TlsClientConfig("localhost", ["h2"]);
+  config.groups = [TLS_GROUP_X25519MLKEM768, then];
+  config.shareGroup = shareThen ? then : TLS_GROUP_X25519MLKEM768;
+  return started(config);
+};
+
+/**
+ * The handshake secret a server computes over SHA-256 with its own
+ * X25519MLKEM768 half: the ML-KEM secret it encapsulated, then the x25519
+ * secret of its key and the client's, 64 bytes, as the ECDHE input.
+ */
+const hybridHandshakeHex = (): string => {
+  const m: Secret<u8[]> = encapsRandom();
+  const quantum: Secret<u8[]> | null = mlkem768EncapsSharedSecret(clientEk(), m);
+  wipe(m);
+  const key: Secret<u8[]> = secret(serverPrivate());
+  const classical: Secret<u8[]> | null = x25519(key, clientX25519Public());
+  wipe(key);
+  if (quantum === null || classical === null) {
+    if (quantum !== null) {
+      wipe(quantum);
+    }
+    if (classical !== null) {
+      wipe(classical);
+    }
+    return "no shared secret";
+  }
+  const shared: Secret<u8[]> = secret(fromHex(secretHex(quantum) + secretHex(classical)));
+  wipe(quantum);
+  wipe(classical);
+  const early: Secret<u8[]> = tlsEarlySecret(32);
+  const handshake: Secret<u8[]> = secret(new Array<u8>(32));
+  const derived: boolean = tlsHandshakeSecretHeld(32, early, shared, handshake);
+  const hex: string = derived ? secretHex(handshake) : "tlsHandshakeSecretHeld refused";
+  wipe(early);
+  wipe(shared);
+  wipe(handshake);
+  return hex;
+};
+
 export const main = (): i32 => {
   const t = new Suite("tls client refusals");
 
@@ -492,6 +560,50 @@ export const main = (): i32 => {
   t.eqI32("a retry to P-256: the ServerHello is taken", feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_SECP256R1, leafPublic()), versions()]))), ZERO);
   t.eqStr("a retry to P-256: the server's handshake secret", secretHex(c.secrets().handshake), p256HandshakeHex());
 
+  // X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem §3): the server's share is an
+  // ML-KEM-768 ciphertext to the client's encapsulation key, then its x25519
+  // key; the test encapsulates as a server would and derives the secret too.
+  c = hybridClient(TLS_GROUP_X25519, false);
+  t.eqI32("an X25519MLKEM768 share is taken", feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_X25519MLKEM768, hybridServerShare(serverPublic())), versions()]))), ZERO);
+  t.eqI32("an X25519MLKEM768 share: waits on EncryptedExtensions", c.state, TLS_CLIENT_STATE_WAIT_ENCRYPTED_EXTENSIONS);
+  t.eqStr("an X25519MLKEM768 share: the server's handshake secret", secretHex(c.secrets().handshake), hybridHandshakeHex());
+  c = hybridClient(TLS_GROUP_X25519, false);
+  refused(t, "an x25519 share answering an X25519MLKEM768 share", c, feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, goodExts())), TLS_ALERT_ILLEGAL_PARAMETER);
+  // The share's length alone would pass: only its group refuses it.
+  c = hybridClient(TLS_GROUP_X25519, false);
+  refused(t, "an X25519MLKEM768 share named x25519", c, feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_X25519, hybridServerShare(serverPublic())), versions()]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  c = hybridClient(TLS_GROUP_X25519, false);
+  const shortHybrid: u8[] = hybridServerShare(serverPublic());
+  shortHybrid.pop();
+  refused(t, "an X25519MLKEM768 share a byte short", c, feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_X25519MLKEM768, shortHybrid), versions()]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  c = hybridClient(TLS_GROUP_X25519, false);
+  const longHybrid: u8[] = hybridServerShare(serverPublic());
+  longHybrid.push(0);
+  refused(t, "an X25519MLKEM768 share a byte long", c, feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_X25519MLKEM768, longHybrid), versions()]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  c = hybridClient(TLS_GROUP_X25519, false);
+  refused(t, "an X25519MLKEM768 share with the client's own 1216 bytes", c, feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_X25519MLKEM768, join([clientEk(), serverPublic()])), versions()]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  c = hybridClient(TLS_GROUP_X25519, false);
+  refused(t, "an X25519MLKEM768 share with an all-zero x25519 half", c, feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_X25519MLKEM768, hybridServerShare(new Array<u8>(32))), versions()]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  // An ML-KEM seed of the wrong length fails the client before its first hello.
+  const shortSeed = new TlsClient(new TlsClientConfig("localhost", ["h2"]), counting(1, 32), counting(0x40, 32), counting(0x60, 32), counting(0x80, 63));
+  refused(t, "an ML-KEM seed of 63 bytes", shortSeed, shortSeed.start(), TLS_ALERT_INTERNAL_ERROR);
+  t.eqI32("an ML-KEM seed of 63 bytes: no hello", toI32(shortSeed.takeOutput(TLS_LEVEL_INITIAL).length), ZERO);
+  // A HelloRetryRequest from X25519MLKEM768 to secp256r1, and from x25519 onto X25519MLKEM768.
+  c = hybridClient(TLS_GROUP_SECP256R1, false);
+  t.eqI32("a retry from X25519MLKEM768 to P-256", feed(c, TLS_LEVEL_INITIAL, hello(retryRandom(), c, AES_128, join([retryShare(TLS_GROUP_SECP256R1), versions()]))), ZERO);
+  t.eqI32("a retry from X25519MLKEM768 to P-256: the share's group", c.shareGroup, TLS_GROUP_SECP256R1);
+  t.ok("a retry from X25519MLKEM768 to P-256: the second hello carries the P-256 share", holds(c.takeOutput(TLS_LEVEL_INITIAL), clientP256Public()));
+  t.eqI32("a retry from X25519MLKEM768 to P-256: the ServerHello is taken", feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_SECP256R1, leafPublic()), versions()]))), ZERO);
+  t.eqStr("a retry from X25519MLKEM768 to P-256: the server's handshake secret", secretHex(c.secrets().handshake), p256HandshakeHex());
+  c = hybridClient(TLS_GROUP_X25519, true);
+  t.eqI32("a retry onto X25519MLKEM768", feed(c, TLS_LEVEL_INITIAL, hello(retryRandom(), c, AES_128, join([retryShare(TLS_GROUP_X25519MLKEM768), versions()]))), ZERO);
+  t.eqI32("a retry onto X25519MLKEM768: the share's group", c.shareGroup, TLS_GROUP_X25519MLKEM768);
+  t.ok("a retry onto X25519MLKEM768: the second hello carries the hybrid share", holds(c.takeOutput(TLS_LEVEL_INITIAL), join([clientEk(), clientX25519Public()])));
+  t.eqI32("a retry onto X25519MLKEM768: the ServerHello is taken", feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, join([share(TLS_GROUP_X25519MLKEM768, hybridServerShare(serverPublic())), versions()]))), ZERO);
+  t.eqStr("a retry onto X25519MLKEM768: the server's handshake secret", secretHex(c.secrets().handshake), hybridHandshakeHex());
+  c = hybridClient(TLS_GROUP_X25519, true);
+  feed(c, TLS_LEVEL_INITIAL, hello(retryRandom(), c, AES_128, join([retryShare(TLS_GROUP_X25519MLKEM768), versions()])));
+  refused(t, "after a retry onto X25519MLKEM768, an x25519 share", c, feed(c, TLS_LEVEL_INITIAL, hello(randomOf(0xa0), c, AES_128, goodExts())), TLS_ALERT_ILLEGAL_PARAMETER);
   // EncryptedExtensions.
   c = afterHello();
   refused(t, "unoffered ALPN", c, feed(c, TLS_LEVEL_HANDSHAKE, encryptedExtensions(alpnOf("spdy/3"))), TLS_ALERT_ILLEGAL_PARAMETER);
@@ -536,10 +648,7 @@ export const main = (): i32 => {
   // key (draft-ietf-tls-ecdhe-mlkem §3).
   const hybrid: u8[] = firstHello(new TlsClientConfig("localhost", ["h2"]));
   t.eqStr("ClientHello by default: supported_groups", helloExtHex(hybrid, 0x000a), "000611ec001d0017");
-  const mlkemSeed = secret(counting(0x80, 64));
-  const ek: u8[] | null = mlkem768EncapsulationKey(mlkemSeed);
-  wipe(mlkemSeed);
-  t.eqStr("ClientHello by default: one X25519MLKEM768 share", helloExtHex(hybrid, KEY_SHARE), "04c411ec04c0" + (ek === null ? "no key" : toHex(ek)) + toHex(clientX25519Public()));
+  t.eqStr("ClientHello by default: one X25519MLKEM768 share", helloExtHex(hybrid, KEY_SHARE), "04c411ec04c0" + toHex(clientEk()) + toHex(clientX25519Public()));
   const both = x25519Config("localhost", ["h2", "http/1.1"]);
   both.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1];
   both.shareGroup = TLS_GROUP_SECP256R1;
