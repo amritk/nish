@@ -235,7 +235,8 @@ const contractsDir = path.join(root, "contracts")
 const contracts = fs.existsSync(contractsDir)
   ? fs
       .readdirSync(contractsDir)
-      .filter((n) => n.endsWith(".json"))
+      // `<n>.survivors.json` is vector's mutate sidecar for `<n>.json`, not a contract.
+      .filter((n) => n.endsWith(".json") && !n.endsWith(".survivors.json"))
       .sort()
   : []
 for (const name of contracts) {

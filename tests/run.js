@@ -48174,6 +48174,16 @@ if (!only || "rfc-specs".includes(only)) {
       has: ["1 covered by a spec"],
     },
     {
+      name: "reads a contract's mutate sidecar as no contract",
+      files: {
+        "std/crypto/new.ts": "// RFC 9999\n",
+        ...rfcSpec("new", "nish/crypto/new", 9999),
+        "contracts/new.survivors.json": '{"allowSurvivors":[]}\n',
+      },
+      exit: 0,
+      has: ["1 covered by a spec"],
+    },
+    {
       name: "refuses a citation a spec of another module covers",
       files: { "std/crypto/new.ts": "// RFC 9999\n", ...rfcSpec("other", "nish/crypto/other", 9999) },
       exit: 1,

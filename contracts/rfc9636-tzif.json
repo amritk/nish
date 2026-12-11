@@ -10,7 +10,7 @@
     {
       "id": "rfc9636-tzif",
       "path": "../specs/rfc9636-tzif.xml",
-      "sha256": "6de1abdef183eb3146f723b8cb5f38b07ca7ef4689c058d038485a3bd3878ab6"
+      "sha256": "84d899db35217ee66af5f1c52e320d077ca81897b82467afafe4233bcf205327"
     },
     {
       "id": "rfc9636",
@@ -3082,6 +3082,210 @@
       "args": [
         {
           "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a410a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-J60-2101",
+      "title": "J60 is 1 March in 2101, the year after a century year",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a 4133980800"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"
+        },
+        {
+          "int": 4133980800
+        }
+      ],
+      "expect": {
+        "int": 4139074800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-M3-FIRST-2101",
+      "title": "the first Sunday of March 2101 starts daylight time",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a 4133980800"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a"
+        },
+        {
+          "int": 4133980800
+        }
+      ],
+      "expect": {
+        "int": 4139514000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-J60-2201",
+      "title": "J60 is 1 March in 2201, the year after a century year",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a 7289654400"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"
+        },
+        {
+          "int": 7289654400
+        }
+      ],
+      "expect": {
+        "int": 7294748400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-M3-FIRST-2201",
+      "title": "the first Sunday of March 2201 starts daylight time",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a 7289654400"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a"
+        },
+        {
+          "int": 7289654400
+        }
+      ],
+      "expect": {
+        "int": 7294755600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-J60-2301",
+      "title": "J60 is 1 March in 2301, the year after a century year",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a 10445328000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302f302c4d31312e312e300a"
+        },
+        {
+          "int": 10445328000
+        }
+      ],
+      "expect": {
+        "int": 10450422000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-M3-FIRST-2301",
+      "title": "the first Sunday of March 2301 starts daylight time",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a 10445328000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e312e302c4d31312e312e300a"
+        },
+        {
+          "int": 10445328000
+        }
+      ],
+      "expect": {
+        "int": 10450602000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-FEB-LAST-THU-2024",
+      "title": "the last Thursday of February 2024 is the 29th",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e342f302c4d31312e312e300a 1704067200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e342f302c4d31312e312e300a"
+        },
+        {
+          "int": 1704067200
+        }
+      ],
+      "expect": {
+        "int": 1709161200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "RULE-FEB-LAST-FRI-2024",
+      "title": "the last Friday of February 2024 is the 23rd, not 1 March",
+      "covers": ["R-V2-TZ", "R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e352f302c4d31312e312e300a 1704067200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d322e352e352f302c4d31312e312e300a"
+        },
+        {
+          "int": 1704067200
+        }
+      ],
+      "expect": {
+        "int": 1708642800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIME-BELOW-MIN",
+      "title": "a transition a second before -2^59 is refused",
+      "covers": ["R-TIMES"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004f7ffffffffffffff0100000e10000000001c200100414141000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000004f7ffffffffffffff0100000e10000000001c200100414141000a4141412d310a"
         }
       ],
       "expect": {
@@ -8478,6 +8682,808 @@
     {
       "name": "TZIF_REFUSED",
       "reason": "an i64 constant a vector cannot call; the BAD-MAGIC vectors pin its value"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 44,
+      "reason": "Unreachable: the mutant differs only for a file over TZIF_MAX_BYTES (1 MiB) or a count of 2^20, which a spec row cannot hold, or for an empty or negative length the header's 44-byte test already refuses."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 54,
+      "reason": "Equivalent: candidates' window is one second wider, but an offset is within -89999..93599, so every instant `local - o` it can accept already lies inside the 93600-second window."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 66,
+      "reason": "Equivalent: tzifAdd and tzifSub's fast-path test; every operand is within ±4 x 10^15 (comment at lines 56-60), so both halves are always true and `||` takes the same branch."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 74,
+      "reason": "Equivalent: tzifAdd and tzifSub's fast-path test; every operand is within ±4 x 10^15 (comment at lines 56-60), so both halves are always true and `||` takes the same branch."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 81,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 85,
+      "reason": "Equivalent: tzifClamp's `<=` against `<` (and `>=` against `>`) only changes the branch for an instant equal to the limit, which it returns unchanged either way."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 88,
+      "reason": "Equivalent: tzifClamp's `<=` against `<` (and `>=` against `>`) only changes the branch for an instant equal to the limit, which it returns unchanged either way."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 105,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 106,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 107,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 112,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 113,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 115,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 119,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 120,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 121,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 122,
+      "reason": "Equivalent: with `mm <= 3`, March of shifted year y reads tzifDayCore(y - 1, 12), clamped to month 0: March of the year before. Every M3 rule date then lands one year early, but the five-year scan takes the same date from the next year, so the set of starts and ends it compares, and its `>=` tie to a start, is unchanged (RULE-M3-FIRST-2101 and its neighbours pass under it)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 126,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 127,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 130,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 131,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 132,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 133,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 134,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 135,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 136,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 138,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 142,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 143,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 144,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 148,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 150,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 151,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 153,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 154,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 158,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 206,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 208,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 209,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 212,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 214,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 218,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 222,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 223,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 224,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 225,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 228,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 231,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 232,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 234,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 244,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 245,
+      "reason": "Equivalent: tzifRuleTime's guard; the parser already keeps the day, the time (at most 167 hours) and the offset in range, so the guard's tests and its fallback are never reached."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 246,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 249,
+      "reason": "Equivalent: tzifRuleTime's guard; the parser already keeps the day, the time (at most 167 hours) and the offset in range, so the guard's tests and its fallback are never reached."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 250,
+      "reason": "Equivalent: tzifRuleTime's guard; the parser already keeps the day, the time (at most 167 hours) and the offset in range, so the guard's tests and its fallback are never reached."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 303,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 306,
+      "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 307,
+      "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 308,
+      "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 314,
+      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 315,
+      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 353,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 355,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 361,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 370,
+      "reason": "Equivalent: tzifIsDigit admitting '/' (47) only matters where a digit run is read, and tzifReadNumber tests 48..57 itself; '/' after a name is the time separator either way."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 374,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 376,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 405,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 407,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 413,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 415,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 419,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 429,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 430,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 431,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 437,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 439,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 445,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 447,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 474,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 475,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 476,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 484,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 485,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 486,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 491,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 497,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 498,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 503,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 508,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 509,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 513,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 514,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 527,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 528,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 546,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 549,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 578,
+      "reason": "Equivalent: a TZ string parser limit or error code where a later check, or the grammar's next token, refuses the same input: a wider digit count still overflows the range test after it, an error value of -2 against -1 is only tested for being negative, and a bound one past the range is refused by the range test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 585,
+      "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 586,
+      "reason": "Equivalent: tzifYearOfDay and tzifDayOfInstant only pick the middle year `ys` of the five-year scans in tzifRuleIsDst and the rule transition search (lines 303 and 586); a year off by one still puts the instant's own year and its neighbours in the scan, so the candidates, and the answer, are the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 589,
+      "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 590,
+      "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 591,
+      "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 593,
+      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 594,
+      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 596,
+      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 597,
+      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 606,
+      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 659,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 685,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 701,
+      "reason": "Equivalent: a transition-table edge (a guard on an empty or one-entry table, or a binary search's split point) where the other branch, or the other split, gives the same transition for every table the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 702,
+      "reason": "Equivalent: a transition-table edge (a guard on an empty or one-entry table, or a binary search's split point) where the other branch, or the other split, gives the same transition for every table the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 716,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 718,
+      "reason": "Equivalent: a transition-table edge (a guard on an empty or one-entry table, or a binary search's split point) where the other branch, or the other split, gives the same transition for every table the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 719,
+      "reason": "Equivalent: a transition-table edge (a guard on an empty or one-entry table, or a binary search's split point) where the other branch, or the other split, gives the same transition for every table the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 722,
+      "reason": "Equivalent: a transition-table edge (a guard on an empty or one-entry table, or a binary search's split point) where the other branch, or the other split, gives the same transition for every table the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 726,
+      "reason": "Equivalent: a transition-table edge (a guard on an empty or one-entry table, or a binary search's split point) where the other branch, or the other split, gives the same transition for every table the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 766,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 768,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 772,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 773,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 774,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 777,
+      "reason": "Equivalent: a transition-table edge (a guard on an empty or one-entry table, or a binary search's split point) where the other branch, or the other split, gives the same transition for every table the parser accepts."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 780,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 782,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 789,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 793,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 810,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 875,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 877,
+      "reason": "Unreachable: the mutant differs only for a file over TZIF_MAX_BYTES (1 MiB) or a count of 2^20, which a spec row cannot hold, or for an empty or negative length the header's 44-byte test already refuses."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 887,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 888,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 889,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 890,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 891,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 892,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 894,
+      "reason": "Equivalent: tzifCountAt already refuses a negative count, so a header count is never below 0 here and the duplicate test's bound changes nothing."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 897,
+      "reason": "Equivalent: tzifCountAt already refuses a negative count, so a header count is never below 0 here and the duplicate test's bound changes nothing."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 914,
+      "reason": "Unreachable: the mutant differs only for a file over TZIF_MAX_BYTES (1 MiB) or a count of 2^20, which a spec row cannot hold, or for an empty or negative length the header's 44-byte test already refuses."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 915,
+      "reason": "Unreachable: the mutant differs only for a file over TZIF_MAX_BYTES (1 MiB) or a count of 2^20, which a spec row cannot hold, or for an empty or negative length the header's 44-byte test already refuses."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 917,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 922,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 924,
+      "reason": "Unreachable: the mutant differs only for a file over TZIF_MAX_BYTES (1 MiB) or a count of 2^20, which a spec row cannot hold, or for an empty or negative length the header's 44-byte test already refuses."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 925,
+      "reason": "Unreachable: the mutant differs only for a file over TZIF_MAX_BYTES (1 MiB) or a count of 2^20, which a spec row cannot hold, or for an empty or negative length the header's 44-byte test already refuses."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 928,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 938,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 951,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 952,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 953,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 954,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 955,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 956,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 957,
+      "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 965,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 988,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 989,
+      "reason": "Equivalent: an initial value overwritten before it is read (a counter reset at the loop's head, a rule date the parser fills, or a previous-value sentinel the first entry replaces)."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 1038,
+      "reason": "Unreachable: the mutant differs only for a file over TZIF_MAX_BYTES (1 MiB) or a count of 2^20, which a spec row cannot hold, or for an empty or negative length the header's 44-byte test already refuses."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 1051,
+      "reason": "Equivalent: tzifReadData reads its version only as below 4 or at least 4 (lines 995 and 1000), so a version 1 file read as 0 or 2 is read the same."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 1059,
+      "reason": "Equivalent: `f` is the footer's start, at least 44, so `f <= 0` is never true, and with `n - 2` a missing footer still fails the newline-byte test that follows."
+    },
+    {
+      "file": "std/temporal-tzif.ts",
+      "line": 1068,
+      "reason": "Equivalent: the footer's byte test; tzifParseRule, which reads the same bytes next, refuses a newline, NUL or other control byte itself."
     }
   ]
 }
