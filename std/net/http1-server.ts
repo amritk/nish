@@ -228,28 +228,6 @@ const H1_FREE: i32 = -1
 const H1_ADDRESS_SIZE: i32 = 18
 
 /**
- * How many `i64` words of `Http1Server`'s hot block one slot takes: its
- * `lastActive`, its accept serial, its connection and descriptor, and its
- * MSS and armed interest, 32 bytes a request reads together.
- */
-const H1_SLOT_WORDS: i32 = 4
-
-/** The most slots a pool holds: past it a slot's last word is past an `i32` index. */
-const H1_SLOT_CAP: i32 = 536870910
-
-/** The low 32 bits of an `i64`. */
-const H1_LOW_BITS: i64 = 4294967295
-
-/** Two `i32`s as one hot-block word, `high` in its upper half. */
-const http1ServerPack = (high: i32, low: i32): i64 => (toI64(high) << toI64(32)) | (toI64(low) & H1_LOW_BITS)
-
-/** The upper `i32` of a word `http1ServerPack` made. */
-const http1ServerHigh = (word: i64): i32 => toI32(word >> toI64(32))
-
-/** The lower `i32` of a word `http1ServerPack` made. */
-const http1ServerLow = (word: i64): i32 => toI32(word & H1_LOW_BITS)
-
-/**
  * Output kept free of response bytes and frames, so that what the connection
  * writes on its own — an error response, a pong, a close frame — always fits.
  */
@@ -2909,22 +2887,19 @@ export class Http1Server {
   private config: Http1Config
   /**
    * The connections built so far, as many as were ever busy at once: each is
-   * a slot's (`hot`) or spare.
+   * a slot's (`at`) or spare.
    */
   connections: Http1Connection[]
-  /**
-   * Every used slot's hot fields, `H1_SLOT_WORDS` words a slot, so a request
-   * reads one slot's 32 bytes rather than a line of each of five arrays:
-   * word 0 is a resting slot's `lastActive` (`monotonicNanos`), which its
-   * connection carried; word 1 the slot's accept serial, which keys the kept
-   * head of a connection lent to it (H1-7); word 2 packs the slot's
-   * connection, an index into `connections` or -1 while it rests, above its
-   * descriptor, -1 while it is free; word 3 packs a resting slot's
-   * `socketMss` above the interest the loop last armed it for.
-   */
-  private hot: i64[]
+  /** Each used slot's connection, an index into `connections`, or -1 while the slot rests. */
+  private at: i32[]
   /** The indices in `connections` of the connections no slot holds, a stack. */
   private spare: i32[]
+  /** Each resting slot's `lastActive` (`monotonicNanos`), which its connection carried. */
+  private rested: i64[]
+  /** Each resting slot's `socketMss`, which its connection carried. */
+  private restedMss: i32[]
+  /** Each used slot's accept serial, which keys the kept head of a connection lent to it (H1-7). */
+  private owner: i64[]
   /** How many connections `accept` has taken: the next one's serial. */
   private accepts: i64 = 0
   /**
@@ -2936,10 +2911,11 @@ export class Http1Server {
   /**
    * Each slot's descriptor, or -1 while it is free, for the slots accepted
    * into so far: its length is the high-water mark, and a slot past it has
-   * never been used. The hot block keeps the same descriptors, which the
-   * per-request paths read.
+   * never been used.
    */
   fds: i32[]
+  /** Each used slot's interest as the loop last armed it, for `rearm`. */
+  private armed: i32[]
   /** The output buffers the slots borrow while they write. */
   outputs: Http1OutputPool
   /** The input and head buffers resting slots lend, with `Http1Config.idleInput`. */
@@ -2989,11 +2965,15 @@ export class Http1Server {
     this.config = http1ConfigCopy(config)
     this.listener = listener
     this.connections = []
-    this.hot = []
+    this.at = []
     this.spare = []
+    this.rested = []
+    this.restedMss = []
+    this.owner = []
     this.fds = []
+    this.armed = []
     this.free = []
-    this.slots = size < 1 ? 1 : size > H1_SLOT_CAP ? H1_SLOT_CAP : size
+    this.slots = size < 1 ? 1 : size
     this.outputs = new Http1OutputPool(config.outputSize)
     this.inputs = new Http1OutputPool(HTTP1_FIRST_INPUT)
     this.heads = new Http1OutputPool(HTTP1_FIRST_HEAD)
@@ -3057,12 +3037,7 @@ export class Http1Server {
    * @returns true when the slot is in range and accepted into, not closed
    */
   holds(slot: i32): boolean {
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
-      return false
-    }
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    return b + 2 < toI32(hot.length) && http1ServerLow(hot[b + 2]) >= 0
+    return slot >= 0 && slot < toI32(this.fds.length) && this.fds[slot] >= 0
   }
 
   /**
@@ -3127,16 +3102,8 @@ export class Http1Server {
    * @returns true when the slot is accepted into and resting; false when it is free, out of range or busy
    */
   resting(slot: i32): boolean {
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
-      return false
-    }
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    if (b + 2 >= toI32(hot.length)) {
-      return false
-    }
-    const word: i64 = hot[b + 2]
-    return http1ServerLow(word) >= 0 && http1ServerHigh(word) < 0
+    const at: i32[] = this.at
+    return this.holds(slot) && slot >= 0 && slot < toI32(at.length) && at[slot] < 0
   }
 
   /**
@@ -3153,19 +3120,12 @@ export class Http1Server {
    * for a resting slot, and for one that is free or out of range.
    */
   private lent(slot: i32): Http1Connection | null {
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
+    const fds: i32[] = this.fds
+    const at: i32[] = this.at
+    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(at.length) || fds[slot] < 0) {
       return null
     }
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    if (b + 2 >= toI32(hot.length)) {
-      return null
-    }
-    const word: i64 = hot[b + 2]
-    if (http1ServerLow(word) < 0) {
-      return null
-    }
-    const k: i32 = http1ServerHigh(word)
+    const k: i32 = at[slot]
     const connections: Http1Connection[] = this.connections
     return k >= 0 && k < toI32(connections.length) ? connections[k] : null
   }
@@ -3176,26 +3136,31 @@ export class Http1Server {
    * a caller that checked neither answers it as closed.
    */
   private attach(slot: i32): Http1Connection | null {
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
-      return null
-    }
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    if (b + 3 >= toI32(hot.length)) {
-      return null
-    }
-    const word: i64 = hot[b + 2]
-    const fd: i32 = http1ServerLow(word)
-    if (fd < 0) {
+    const fds: i32[] = this.fds
+    const at: i32[] = this.at
+    const rested: i64[] = this.rested
+    const restedMss: i32[] = this.restedMss
+    const owner: i64[] = this.owner
+    // `accept` grows the five together, so a slot it answered is in range of each.
+    if (
+      slot < 0 ||
+      slot >= toI32(fds.length) ||
+      slot >= toI32(at.length) ||
+      slot >= toI32(rested.length) ||
+      slot >= toI32(restedMss.length) ||
+      slot >= toI32(owner.length) ||
+      fds[slot] < 0
+    ) {
       return null
     }
     const held: Http1Connection | null = this.lent(slot)
     if (held !== null) {
       return held
     }
-    const lastActive: i64 = hot[b]
-    const serial: i64 = hot[b + 1]
-    const mss: i32 = http1ServerHigh(hot[b + 3])
+    const fd: i32 = fds[slot]
+    const lastActive: i64 = rested[slot]
+    const mss: i32 = restedMss[slot]
+    const serial: i64 = owner[slot]
     const spare: i32[] = this.spare
     const connections: Http1Connection[] = this.connections
     const top: i32 = toI32(spare.length) - 1
@@ -3214,9 +3179,9 @@ export class Http1Server {
     if (taken === null) {
       k = toI32(this.connections.length) - 1
     }
-    const lent: i64[] = this.hot
-    if (b + 2 < toI32(lent.length)) {
-      lent[b + 2] = http1ServerPack(k, fd)
+    const lent: i32[] = this.at
+    if (slot < toI32(lent.length)) {
+      lent[slot] = k
     }
     conn.fd = fd
     conn.lastActive = lastActive
@@ -3227,16 +3192,18 @@ export class Http1Server {
 
   /** Gives back `slot`'s connection when it rests, keeping what the slot needs of it. */
   private rest(slot: i32): void {
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
+    const at: i32[] = this.at
+    const rested: i64[] = this.rested
+    const restedMss: i32[] = this.restedMss
+    if (
+      slot < 0 ||
+      slot >= toI32(at.length) ||
+      slot >= toI32(rested.length) ||
+      slot >= toI32(restedMss.length)
+    ) {
       return
     }
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    if (b + 3 >= toI32(hot.length)) {
-      return
-    }
-    const word: i64 = hot[b + 2]
-    const k: i32 = http1ServerHigh(word)
+    const k: i32 = at[slot]
     const connections: Http1Connection[] = this.connections
     if (k < 0 || k >= toI32(connections.length)) {
       return
@@ -3245,15 +3212,17 @@ export class Http1Server {
     if (!conn.rests()) {
       return
     }
-    const fresh: i64[] = this.hot
-    if (b + 3 >= toI32(fresh.length)) {
+    const fresh: i32[] = this.at
+    const freshRested: i64[] = this.rested
+    const freshMss: i32[] = this.restedMss
+    if (slot >= toI32(fresh.length) || slot >= toI32(freshRested.length) || slot >= toI32(freshMss.length)) {
       return
     }
-    fresh[b] = conn.lastActive
-    fresh[b + 2] = http1ServerPack(-1, http1ServerLow(word))
-    fresh[b + 3] = http1ServerPack(conn.socketMss, http1ServerLow(fresh[b + 3]))
+    freshRested[slot] = conn.lastActive
+    freshMss[slot] = conn.socketMss
     conn.fd = -1
     conn.socketMss = 0
+    fresh[slot] = -1
     this.spare.push(k)
   }
 
@@ -3282,35 +3251,37 @@ export class Http1Server {
     } else if (toI32(this.fds.length) < this.slots) {
       k = toI32(this.fds.length)
       this.fds.push(H1_FREE)
-      const hot: i64[] = this.hot
-      hot.push(toI64(0))
-      hot.push(toI64(0))
-      hot.push(http1ServerPack(-1, H1_FREE))
-      hot.push(http1ServerPack(0, H1_WANT_READ))
+      this.armed.push(H1_WANT_READ)
+      this.at.push(toI32(-1))
+      this.rested.push(toI64(0))
+      this.restedMss.push(toI32(0))
+      this.owner.push(toI64(0))
     }
-    const hot: i64[] = this.hot
-    const fds: i32[] = this.fds
-    if (k < 0 || k >= H1_SLOT_CAP || k >= toI32(fds.length)) {
+    if (
+      k < 0 ||
+      k >= toI32(this.fds.length) ||
+      k >= toI32(this.armed.length) ||
+      k >= toI32(this.at.length) ||
+      k >= toI32(this.rested.length) ||
+      k >= toI32(this.restedMss.length) ||
+      k >= toI32(this.owner.length)
+    ) {
       netClose(fd)
       return H1_POOL_FULL
     }
-    const b: i32 = k * H1_SLOT_WORDS
-    if (b + 3 >= toI32(hot.length)) {
-      netClose(fd)
-      return H1_POOL_FULL
-    }
-    // Once a connection, not a request, so a keep-alive request costs no
-    // syscall: a path whose MSS moves after the handshake is not followed.
-    const mss: i32 = netMss(fd)
-    fds[k] = fd
+    this.fds[k] = fd
+    this.armed[k] = H1_WANT_READ
     // The slot starts resting: it is given a connection when it first reads.
-    hot[b] = this.clock()
-    hot[b + 1] = this.accepts
-    hot[b + 2] = http1ServerPack(-1, fd)
-    hot[b + 3] = http1ServerPack(mss > 0 ? mss : 0, H1_WANT_READ)
+    this.at[k] = -1
+    this.rested[k] = this.clock()
+    this.owner[k] = this.accepts
     // A serial only keys a kept head to its peer. It is held at 2^63 - 1
     // rather than overflowing, after more accepts than a server ever sees.
     this.accepts = http1ServerSum64(this.accepts, 1)
+    // Once a connection, not a request, so a keep-alive request costs no
+    // syscall: a path whose MSS moves after the handshake is not followed.
+    const mss: i32 = netMss(fd)
+    this.restedMss[k] = mss > 0 ? mss : 0
     return k
   }
 
@@ -3581,19 +3552,11 @@ export class Http1Server {
     if (!this.holds(slot)) {
       return false
     }
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
+    const armed: i32[] = this.armed
+    if (slot < 0 || slot >= toI32(armed.length) || armed[slot] === interest) {
       return false
     }
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    if (b + 3 >= toI32(hot.length)) {
-      return false
-    }
-    const word: i64 = hot[b + 3]
-    if (http1ServerLow(word) === interest) {
-      return false
-    }
-    hot[b + 3] = http1ServerPack(http1ServerHigh(word), interest)
+    armed[slot] = interest
     return true
   }
 
@@ -3607,22 +3570,13 @@ export class Http1Server {
    * @returns the slot's socket, now the caller's to close; -1 for a free or unknown slot, or one that has read
    */
   release(slot: i32): i32 {
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
-      return -1
-    }
     const fds: i32[] = this.fds
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    if (slot >= toI32(fds.length) || b + 2 >= toI32(hot.length)) {
+    const at: i32[] = this.at
+    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(at.length) || fds[slot] < 0 || at[slot] >= 0) {
       return -1
     }
-    const word: i64 = hot[b + 2]
-    const fd: i32 = http1ServerLow(word)
-    if (fd < 0 || http1ServerHigh(word) >= 0) {
-      return -1
-    }
+    const fd: i32 = fds[slot]
     fds[slot] = H1_FREE
-    hot[b + 2] = http1ServerPack(-1, H1_FREE)
     this.free.push(slot)
     return fd
   }
@@ -3634,23 +3588,15 @@ export class Http1Server {
    * @param slot the slot to close; a free or unknown one is ignored
    */
   close(slot: i32): void {
-    if (slot < 0 || slot >= H1_SLOT_CAP) {
-      return
-    }
     const fds: i32[] = this.fds
-    const hot: i64[] = this.hot
-    const b: i32 = slot * H1_SLOT_WORDS
-    if (slot >= toI32(fds.length) || b + 2 >= toI32(hot.length)) {
+    const at: i32[] = this.at
+    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(at.length) || fds[slot] < 0) {
       return
     }
-    const word: i64 = hot[b + 2]
-    const fd: i32 = http1ServerLow(word)
-    if (fd < 0) {
-      return
-    }
-    const k: i32 = http1ServerHigh(word)
+    const fd: i32 = fds[slot]
+    const k: i32 = at[slot]
     fds[slot] = H1_FREE
-    hot[b + 2] = http1ServerPack(-1, H1_FREE)
+    at[slot] = -1
     netClose(fd)
     this.free.push(slot)
     const connections: Http1Connection[] = this.connections
@@ -3682,11 +3628,11 @@ export class Http1Server {
     const idle: i32 = this.config.idleTimeout
     const head: i64 = http1ServerAfter(now, this.config.headTimeout)
     // `close` changes neither array's length, but each pass checks `k` again.
-    for (let k: i32 = 0; k >= 0 && k < toI32(this.fds.length) && k < H1_SLOT_CAP; k++) {
-      const hot: i64[] = this.hot
-      const b: i32 = k * H1_SLOT_WORDS
-      if (b + 2 < toI32(hot.length) && http1ServerLow(hot[b + 2]) >= 0) {
-        const since: i64 = hot[b]
+    for (let k: i32 = 0; k >= 0 && k < toI32(this.fds.length) && k < toI32(this.rested.length); k++) {
+      const fds: i32[] = this.fds
+      const rested: i64[] = this.rested
+      if (k < toI32(fds.length) && k < toI32(rested.length) && fds[k] >= 0) {
+        const since: i64 = rested[k]
         const conn: Http1Connection | null = this.lent(k)
         if (conn === null) {
           // A resting slot is idle past `idleTimeout`, and a head that

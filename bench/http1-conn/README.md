@@ -622,7 +622,8 @@ miss. `direct` gives the same totals. In `idle-dram` LL read misses fall by
 33,856,519 on both builds. The stages profile agrees: `recv` goes from 4.50
 read misses and 0 write misses to 3.13 and 1.38, every other stage the same.
 
-**A slot-indexed hot block: not built, not measured.** `Http1Server` on `main` already keeps a
+**A slot-indexed hot block: not built, not measured** (superseded by
+"Measured: a slot-indexed hot block on `Http1Server`, no gain" below). `Http1Server` on `main` already keeps a
 resting slot as five slot-indexed arrays, `fds`, `at`, `rested`,
 `restedMss` and `owner`, and hands its `Http1Connection` back to a LIFO stack
 of spare connections at `flush`; `attach` lends the next readable slot the
@@ -640,3 +641,73 @@ connection.
 
 The bench code is `main`'s at `3a5bbbaf`; this section adds
 `parked-flag.patch` and no change to `main.ts` or `run.mjs`.
+
+## Measured: a slot-indexed hot block on `Http1Server`, no gain (2026-12-11)
+
+This supersedes "A slot-indexed hot block: not built, not measured" above.
+Issue #2650 asked for the block to be built and timed against `main`. It was
+built and gives no gain outside the noise band, so it is not adopted.
+`soa-hot-block.patch` holds it (apply it to `f94cd24a` with
+`git apply bench/http1-conn/soa-hot-block.patch`). It is not merged.
+
+**The block.** The patch replaces `Http1Server`'s private slot-indexed arrays
+`at`, `rested`, `restedMss`, `owner` and `armed` with one `i64[]`, four words
+a slot: when the slot rested, its accept serial, its lent connection's index
+packed with its descriptor, and its rested segment size packed with its armed
+state. The public `fds` stays as it was, and so does the
+public API. An idle connection still costs 1,105 B (below).
+
+**A new shape reaches it.** No earlier shape called `Http1Server`. The pools
+in `main.ts` copy its shape without its sockets, so they cannot time a change
+to it. The new `server` shape serves the shipped `Http1Server` over loopback
+TCP. Each request is the client's `netWrite`, `readable`, `next` until the
+request ends, `respond`, `write`, `end`, `flush`, `rearm` and the client's
+`netRead`, round-robin over every accepted slot. Two descriptors a connection
+are open, and this machine's `ulimit -n` is 20,000 and cannot be raised, so
+`run.mjs` caps the shape at 9,950 connections, not the 10,000 the other
+shapes use.
+
+`node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base f94cd24a`
+with the patch in the working tree and `build/nish` built from this branch's
+`src/` (`npm run build`). Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a
+shared cloud VM (L1d 48 KiB and L2 2 MiB a core, L3 504 MiB), Linux
+6.18.44-fc-v1523, Node v22.23.5, pinned to core 1. ns per request, median
+(min–max) over 15 rounds, ratio of medians to `old`:
+
+| shape | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| hot | 230.2 (221.6–240.2) | 231.5 (221.7–237.0) 1.006 | 233.0 (223.8–237.2) 1.012 |
+| cold | 242.3 (234.6–308.6) | 247.7 (232.3–311.1) 1.022 | 243.6 (233.5–318.0) 1.005 |
+| idle | 338.4 (321.1–345.5) | 331.1 (321.2–369.1) 0.979 | 321.0 (311.7–337.9) 0.949 |
+| direct | 321.8 (312.7–343.4) | 321.5 (312.8–379.5) 0.999 | 316.2 (303.0–327.8) 0.983 |
+| idle-dram | 549.9 (532.3–620.5) | 543.0 (529.7–652.2) 0.988 | 526.4 (504.9–607.1) 0.957 |
+| direct-dram | 530.1 (509.9–591.5) | 525.2 (514.5–604.8) 0.991 | 529.5 (506.6–590.5) 0.999 |
+| server | 4705.9 (4403.9–5518.2) | 4764.8 (4516.8–5952.1) 1.013 | 4769.0 (4266.9–5652.0) 1.013 |
+| peak RSS per idle connection (idleInput, 1 request), bytes | 1105 (1104–1105) | 1105 (1105–1106) | 1105 (1105–1106) |
+
+`old′` is the same binary as `old` timed again, so each shape's band is its
+own `old′` ratio. `server` is the only shape that runs the changed code. Its
+band is ±1.3%, and `new` is +1.3% against `old` and +0.1% against `old′`:
+no gain. The other shapes build the same code on both sides, and cachegrind
+gives them identical totals on both builds (below). Their ratios are noise:
+`idle` reads 0.949 against `old′`'s 0.979, and `idle-dram` 0.957 against
+0.988, on code that did not change.
+
+`bash bench/http1-conn/misses.sh` on the same two builds: `server` runs
+20,000 requests less 0 over 9,950 connections. A request reads data 1,610
+times on `main` and 1,534 with the block, and writes 619 and 615 times. It
+misses D1 on reads 0.56 times on both builds: 11,276 and 11,263 misses in
+all. The misses move and are not saved. On `main`, 7,514 fall in `Http1Server.attach`, 1,253
+in `lent`'s read of `at[slot]` and 1,253 in `Http1Server` code inlined into
+the bench's `serve`: 10,020. With the block, 10,003 fall in `attach`'s read of
+the slot's third word. A slot is 32 bytes, two to a line, so one request in
+two takes that line cold on 9,950 slots served in turn. The rest of the
+request is the kernel's: it takes about 4.7 µs, and the `stages` shape's
+profile has under 13 D1 misses for the whole request. `idle`,
+`direct` and `idle-dram` give identical totals on both builds (in `idle`,
+156,096,409 data reads and 1,204,558 D1 read misses), and so does the
+`stages` profile, because none of them calls `Http1Server`.
+
+The bench code is the commit that lands this section on `main`: it adds the
+`server` shape to `main.ts`, `run.mjs` and `misses.sh`, and
+`soa-hot-block.patch`.

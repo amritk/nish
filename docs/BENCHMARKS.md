@@ -3734,6 +3734,35 @@ ns per request, median (min–max) and ratio of medians to `old`; the RSS row is
 Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
 <!-- http-conn-hot-block:end -->
 
+<!-- http-conn-soa:begin -->
+## Http1Server with a slot-indexed struct-of-arrays hot block
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Issue #2650 built the second idea from issue #1225: `Http1Server`'s private slot arrays (`at`, `rested`, `restedMss`, `owner`, `armed`) become one `i64[]` of four words a slot. It was measured with `bench/http1-conn` against `main` and gives no gain, so it is not adopted. [bench/http1-conn/README.md](https://github.com/amritk/nish/blob/main/bench/http1-conn/README.md), "Measured: a slot-indexed hot block on `Http1Server`, no gain", has the misses per function. No earlier shape called `Http1Server`, so this record adds a `server` shape, which serves the shipped `Http1Server` over loopback TCP. The machine's `ulimit -n` is 20,000 and cannot be raised, so that shape runs 9,950 connections, not 10,000.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| nish | `main` at f94cd24a (`old`) against f94cd24a with `bench/http1-conn/soa-hot-block.patch` applied (`new`; the patch lands with this record), both built by `build/nish` at `--profile speed`; the bench code is the commit that lands this record on `main` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM (L1d 48 KiB and L2 2 MiB a core, L3 504 MiB), Linux 6.18.44-fc-v1523, Node v22.23.5, pinned to core 1 |
+| Runs | 15 interleaved rounds, each the fastest of 5 batches; 200,000 requests a batch, 20,000 in the `-dram` shapes, which sweep a 1 GiB eviction ring between requests, and 50,000 in `server`; cold, idle and direct over 10,000 connections, `server` over 9,950 |
+| Command | `git apply bench/http1-conn/soa-hot-block.patch`, `node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base f94cd24a`, then `bash bench/http1-conn/misses.sh` |
+
+| shape | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| hot | 230.2 (221.6–240.2) | 231.5 (221.7–237.0) 1.006 | 233.0 (223.8–237.2) 1.012 |
+| cold | 242.3 (234.6–308.6) | 247.7 (232.3–311.1) 1.022 | 243.6 (233.5–318.0) 1.005 |
+| idle | 338.4 (321.1–345.5) | 331.1 (321.2–369.1) 0.979 | 321.0 (311.7–337.9) 0.949 |
+| direct | 321.8 (312.7–343.4) | 321.5 (312.8–379.5) 0.999 | 316.2 (303.0–327.8) 0.983 |
+| idle-dram | 549.9 (532.3–620.5) | 543.0 (529.7–652.2) 0.988 | 526.4 (504.9–607.1) 0.957 |
+| direct-dram | 530.1 (509.9–591.5) | 525.2 (514.5–604.8) 0.991 | 529.5 (506.6–590.5) 0.999 |
+| server | 4705.9 (4403.9–5518.2) | 4764.8 (4516.8–5952.1) 1.013 | 4769.0 (4266.9–5652.0) 1.013 |
+| peak RSS per idle connection, bytes | 1105 (1104–1105) | 1105 (1105–1106) | 1105 (1105–1106) |
+
+The table gives ns per request as median (min–max), with the ratio of medians to `old`. The RSS row is the median (min–max) of 5 runs of 10,000 connections less 0, each after 1 request with `idleInput` on, so an idle connection is about 1.1 KiB on all three builds. `old′` is the same binary as `old`, so each shape's `old′` ratio is its band. Only `server` runs the changed code. Its band is ±1.3%, and `new` is +1.3% against `old`: no gain. The other shapes call no `Http1Server` code, and cachegrind gives them identical totals on both builds. Their moves are noise: `idle` reads 0.949 and `idle-dram` 0.957 on unchanged code.
+
+Under cachegrind, `server` runs 20,000 requests less 0 over 9,950 connections. A request reads data 1,610 times on `main` and 1,534 with the block, and writes 619 and 615 times. It misses D1 on reads 0.56 times on both builds (11,276 and 11,263 in all). The misses move and are not saved. On `main`, 10,020 fall in `Http1Server` code: `attach`, `lent`'s read of `at[slot]` and the code inlined into the bench's `serve`. With the block, 10,003 fall in `attach`'s read of the slot's third word, one request in two, since two 32-byte slots share a line. A request takes about 4.7 µs, nearly all of it in the kernel. `idle`, `direct` and `idle-dram` give identical totals on both builds: `idle` has 1,204,558 D1 read misses, and `idle-dram` 33,768,885 LL misses.
+<!-- http-conn-soa:end -->
+
 <!-- http-idle-bytes:begin -->
 ## What an idle keep-alive connection costs Http1Server
 
