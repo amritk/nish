@@ -422,12 +422,17 @@ jobs:
       # aarch64 glibc sysroot and emulator the `cross_link` section links
       # `nish --link --target aarch64-unknown-linux-gnu` against and runs the
       # result under; without them its cross checks are counted skips.
+      # gcc-mingw-w64-x86-64 and mingw-w64-x86-64-dev are the mingw-w64
+      # sysroot (/usr) the `windows` section links `nish --link --target
+      # x86_64-w64-windows-gnu` against, and wine with wine64 runs each .exe;
+      # without them its checks are one counted skip. wine is named on its own
+      # because the install takes no recommends, and wine64 only recommends it.
       - name: Install LLVM 18 + lld (Ubuntu)
         if: runner.os == 'Linux' && steps.suite.outputs.suite != 'false'
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
+          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross gcc-mingw-w64-x86-64 mingw-w64-x86-64-dev wine wine64
 
       # Debian ships versioned binaries (clang-18, llc-18, ...). Expose the
       # plain names through a private bin dir placed ahead of /usr/bin so the
