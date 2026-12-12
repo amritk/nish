@@ -2042,7 +2042,7 @@ int32_t nishgfx_audio_play(int32_t voice, int32_t sound, double volume, double p
   SDL_AudioStream *stream = audio_streams[voice];
   if (muted != 0 || audio_device == 0 || stream == NULL) return 0;
   float vol = volume > 0.0 ? (volume < 1.0 ? (float)volume : 1.0f) : 0.0f;
-  float p = pan > -1.0 ? (pan < 1.0 ? (float)pan : 1.0f) : -1.0f;
+  float p = pan != pan ? 0.0f : pan > -1.0 ? (pan < 1.0 ? (float)pan : 1.0f) : -1.0f;
   float left = vol * (p > 0.0f ? 1.0f - p : 1.0f);
   float right = vol * (p < 0.0f ? 1.0f + p : 1.0f);
   const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, s->rate};

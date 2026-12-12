@@ -4394,6 +4394,8 @@ const gfxPlayAudio = (): void => {
     }
   }
   GFX_AUDIO[6] = sounds
+  GFX_AUDIO[4] = GFX_AUDIO[4] + GFX_AUDIO[7]
+  GFX_AUDIO[7] = 0.0
   for (let voice: i32 = 0; voice < GFX_VOICES; voice++) {
     const at: i32 = GFX_VOICE_WORDS * voice
     if (at + 7 < toI32(GFX_VOICE_TABLE.length)) {
@@ -4431,7 +4433,6 @@ const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
   if (stopped && GFX_VOICE_TABLE[at + 7] !== play) {
     GFX_VOICE_TABLE[at + 7] = play
     nishgfx_audio_stop(voice)
-    GFX_AUDIO[4] = GFX_AUDIO[4] + 1.0
   }
   if (!stopped && GFX_VOICE_TABLE[at + 5] !== 0.0 && nishgfx_audio_busy(voice) === 0) {
     GFX_VOICE_TABLE[at + 5] = 0.0

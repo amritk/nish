@@ -2166,7 +2166,8 @@ export const createGfxRenderer = ({
 // std/gfx/audio.ts's tables: a sound's record is [start, length, rate] in
 // GFX_SOUND_POOL; a voice's is [play, sound, volume, pan, stopped, busy,
 // played, ended]; GFX_AUDIO is [sounds, samples, muted, plays, stops,
-// silent, loaded, spare].
+// silent, loaded, asked], `asked` the stops gfxStopSound made since the last
+// turn.
 const AUDIO_VOICES = 16;
 const AUDIO_SOUND_WORDS = 3;
 const AUDIO_VOICE_WORDS = 8;
@@ -2176,6 +2177,7 @@ const AUDIO_PLAYS = 3;
 const AUDIO_STOPS = 4;
 const AUDIO_SILENT = 5;
 const AUDIO_LOADED = 6;
+const AUDIO_ASKED = 7;
 
 /**
  * Plays std/gfx/audio.ts's voices with WebAudio, as std/gfx.ts's runner
@@ -2303,6 +2305,8 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       master.gain.value = muted ? 0 : 1;
     }
     audio[AUDIO_LOADED] = audio[AUDIO_SOUNDS];
+    audio[AUDIO_STOPS] += audio[AUDIO_ASKED];
+    audio[AUDIO_ASKED] = 0;
     for (let voice = 0; voice < AUDIO_VOICES; voice++) {
       const at = voice * AUDIO_VOICE_WORDS;
       if (at + 7 >= table.length) {
@@ -2326,7 +2330,6 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       if (stopped && table[at + 7] !== seq) {
         table[at + 7] = seq;
         halt(voice);
-        audio[AUDIO_STOPS] += 1;
       }
       if (!stopped && table[at + 5] !== 0 && !(ends[voice] > now())) {
         table[at + 5] = 0;

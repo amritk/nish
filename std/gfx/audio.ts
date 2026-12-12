@@ -55,10 +55,11 @@ export const GFX_VOICE_WORDS: i32 = 8
 
 /**
  * The words of `GFX_AUDIO`: [sounds, samples, muted, plays, stops, silent,
- * loaded, spare]. The first three are the module's: the sounds added, the
- * samples they hold and the mute switch. The rest are the runner's: the
- * plays it started, the plays it stopped, the plays nobody heard (muted, no
- * device, or no gesture yet), and the sounds it has taken in.
+ * loaded, asked]. `sounds`, `samples`, `muted` and `asked` are the module's:
+ * the sounds added, the samples they hold, the mute switch and the stops
+ * `gfxStopSound` made since the runner's last turn. The rest are the
+ * runner's: the plays it started, the stops it carried out, the plays nobody
+ * heard (muted, no device, or no gesture yet), and the sounds it has taken in.
  */
 export const GFX_AUDIO_WORDS: i32 = 8
 
@@ -96,12 +97,7 @@ export const gfxAddSound = (samples: readonly f64[], rate: i32): i32 => {
   const id: i32 = toI32(GFX_AUDIO[0])
   const start: i32 = toI32(GFX_AUDIO[1])
   const length: i32 = toI32(samples.length)
-  if (
-    length < 1 ||
-    length > GFX_SOUND_SAMPLES_MAX ||
-    rate < GFX_SOUND_RATE_MIN ||
-    rate > GFX_SOUND_RATE_MAX
-  ) {
+  if (length < 1 || rate < GFX_SOUND_RATE_MIN || rate > GFX_SOUND_RATE_MAX) {
     return GFX_NO_SOUND
   }
   if (
@@ -179,6 +175,7 @@ export const gfxStopSound = (voice: i32): boolean => {
   }
   GFX_VOICE_TABLE[at + 4] = GFX_VOICE_TABLE[at]
   GFX_VOICE_TABLE[at + 5] = 0.0
+  GFX_AUDIO[7] = GFX_AUDIO[7] + 1.0
   return true
 }
 
@@ -208,9 +205,10 @@ export const gfxMuted = (): boolean => GFX_AUDIO[2] !== 0.0
 export const gfxSoundsPlayed = (): i32 => toI32(GFX_AUDIO[3])
 
 /**
- * How many plays the runner has stopped for `gfxStopSound`.
+ * How many `gfxStopSound` calls that freed a voice the runner has carried
+ * out, a stop followed by a play on the same voice in one step included.
  *
- * @returns the plays stopped since the run began
+ * @returns the stops carried out since the run began
  */
 export const gfxSoundsStopped = (): i32 => toI32(GFX_AUDIO[4])
 
