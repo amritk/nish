@@ -127,6 +127,7 @@ import {
 import { cancelled, readable, readableWithin, sleep, writable, writableWithin } from "nish:async"
 import { wrappingAdd } from "nish:unsafe"
 import { getenv, monotonicNanos, wallClockNanos } from "nish:process"
+import { MLKEM768_SEED_SIZE } from "nish/crypto/mlkem"
 import { PkiRoots, pkiLoadRoots, pkiLoadSystemRoots } from "nish/crypto/pki-roots"
 import { TlsClient, TlsClientConfig, tlsClientIsIpLiteral } from "nish/net/tls/client"
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client"
@@ -1949,19 +1950,22 @@ const httpClientTlsStart = (host: string, early: u8[], fault: HttpClientFault): 
   const random: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
   const x25519: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
   const p256: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
+  const mlkem: u8[] = new Array<u8>(MLKEM768_SEED_SIZE)
   if (
     crypto.getRandomValues(random).isErr() ||
     crypto.getRandomValues(x25519).isErr() ||
-    crypto.getRandomValues(p256).isErr()
+    crypto.getRandomValues(p256).isErr() ||
+    crypto.getRandomValues(mlkem).isErr()
   ) {
     secureZero(x25519)
     secureZero(p256)
+    secureZero(mlkem)
     fault.fail(HTTP_E_TLS, "the operating system gave no randomness for the TLS handshake")
     return null
   }
-  // `TlsClient` copies both keys and zeroes these arrays.
+  // `TlsClient` copies the keys and the seed and zeroes these arrays.
   const conn: TlsRecordClient = new TlsRecordClient(
-    new TlsClient(new TlsClientConfig(host, ["http/1.1"]), random, x25519, p256)
+    new TlsClient(new TlsClientConfig(host, ["http/1.1"]), random, x25519, p256, mlkem)
   )
   if (toI32(early.length) > 0) {
     conn.receive(early, HTTP_CLIENT_ZERO, toI32(early.length))

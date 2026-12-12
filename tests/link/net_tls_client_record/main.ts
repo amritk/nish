@@ -44,6 +44,15 @@ const bytes = (start: i32): u8[] => {
   return out;
 };
 
+/** The 64-byte ML-KEM seed `TlsClient` takes after its two keys: `start`, `start + 1`, ... */
+const mlkemSeed = (start: i32): u8[] => {
+  const out: u8[] = [];
+  for (let k: i32 = 0; k < 64; k++) {
+    out.push(toU8(start + k));
+  }
+  return out;
+};
+
 const text = (data: u8[]): string => {
   const out: string[] = [];
   for (const b of data) {
@@ -65,7 +74,7 @@ class Pair {
   constructor(config: TlsClientConfig, alpn: string[]) {
     this.tlsServer = newServer(tcpConfig(alpn));
     this.server = new TlsRecordServer(this.tlsServer);
-    this.client = new TlsRecordClient(new TlsClient(config, bytes(1), bytes(0x40), bytes(0x60)));
+    this.client = new TlsRecordClient(new TlsClient(config, bytes(1), bytes(0x40), bytes(0x60), mlkemSeed(0x80)));
     this.key = secret(leafPrivate());
   }
 
@@ -245,7 +254,7 @@ export const main = (): i32 => {
   serverFirst.wipe();
 
   // close_notify before the server is authenticated is an error, not an end of stream.
-  const early = new TlsRecordClient(new TlsClient(new TlsClientConfig("localhost", ["h2"]), bytes(1), bytes(0x40), bytes(0x60)));
+  const early = new TlsRecordClient(new TlsClient(new TlsClientConfig("localhost", ["h2"]), bytes(1), bytes(0x40), bytes(0x60), mlkemSeed(0x80)));
   const closeNotify: u8[] = [0x15, 0x03, 0x03, 0x00, 0x02, 0x01, 0x00];
   early.receive(closeNotify, ZERO, toI32(closeNotify.length));
   t.eqI32("early close: failed", early.state, TLS_RECORD_STATE_FAILED);
@@ -256,11 +265,11 @@ export const main = (): i32 => {
   // A ChangeCipherSpec is dropped only between handshake messages, before the
   // server's Finished, and only as the one byte 1 (RFC 8446 §5).
   const ccs: u8[] = [0x14, 0x03, 0x03, 0x00, 0x01, 0x01];
-  const first = new TlsRecordClient(new TlsClient(new TlsClientConfig("localhost", ["h2"]), bytes(1), bytes(0x40), bytes(0x60)));
+  const first = new TlsRecordClient(new TlsClient(new TlsClientConfig("localhost", ["h2"]), bytes(1), bytes(0x40), bytes(0x60), mlkemSeed(0x80)));
   first.receive(ccs, ZERO, toI32(ccs.length));
   t.eqI32("ccs before any handshake: failed", first.state, TLS_RECORD_STATE_FAILED);
   t.eqI32("ccs before any handshake: its alert", first.failure(), TLS_ALERT_UNEXPECTED_MESSAGE);
-  const split = new TlsRecordClient(new TlsClient(new TlsClientConfig("localhost", ["h2"]), bytes(1), bytes(0x40), bytes(0x60)));
+  const split = new TlsRecordClient(new TlsClient(new TlsClientConfig("localhost", ["h2"]), bytes(1), bytes(0x40), bytes(0x60), mlkemSeed(0x80)));
   const partial: u8[] = [0x16, 0x03, 0x03, 0x00, 0x04, 0x02, 0x00, 0x00, 0x50];
   split.receive(partial, ZERO, toI32(partial.length));
   t.ok("ccs mid-message: a partial message waits", split.state !== TLS_RECORD_STATE_FAILED);
