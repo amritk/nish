@@ -2246,9 +2246,9 @@ function QuicConnection.establish(this: QuicConnection): void -> @nish.QuicConne
   callee +50:40 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
   local +54:13 made: TlsServer (const)
   callee +54:31 new TlsServer -> @nish.TlsServer.constructor
-  callee +55:7 exposeWith<u8[], Secret<u8[]>, i32, tlsHeldCopyOver> -> @nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.20.nish.tlsHeldCopyOver
-  callee +56:7 exposeWith<u8[], Secret<u8[]>, i32, tlsHeldCopyTailOver> -> @nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.24.nish.tlsHeldCopyTailOver
-  callee +60:5 exposeWith<u8[], i32, i32, quicConnZeroHeld> -> @nish.exposeWith$arr.u8$i32$i32$fn.21.nish.quicConnZeroHeld
+  callee +59:7 exposeWith<u8[], Secret<u8[]>, i32, tlsHeldCopyOver> -> @nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.20.nish.tlsHeldCopyOver
+  callee +60:7 exposeWith<u8[], Secret<u8[]>, i32, tlsHeldCopyTailOver> -> @nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.24.nish.tlsHeldCopyTailOver
+  callee +64:5 exposeWith<u8[], i32, i32, quicConnZeroHeld> -> @nish.exposeWith$arr.u8$i32$i32$fn.21.nish.quicConnZeroHeld
 function QuicConnection.receivePacket(this: QuicConnection, buf: u8[], header: QuicHeader): boolean -> @nish.QuicConnection.receivePacket [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicConnection.start
@@ -13522,7 +13522,7 @@ function tlsHeldCopyTailOver(from: u8[], to: Secret<u8[]>): i32 -> @nish.tlsHeld
   pointer from: size=0 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$i32$fn.20.nish.tlsHeldCopyTail#1
   pointer to: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$i32$fn.20.nish.tlsHeldCopyTail#0
   stackSites=0 stackLocals=0
-  callee +0:75 exposeWith<u8[], u8[], i32, tlsHeldCopyTail> -> @nish.exposeWith$arr.u8$arr.u8$i32$fn.20.nish.tlsHeldCopyTail
+  callee +0:3 exposeWith<u8[], u8[], i32, tlsHeldCopyTail> -> @nish.exposeWith$arr.u8$arr.u8$i32$fn.20.nish.tlsHeldCopyTail
 function tlsHeldClone(held: u8[]): u8[] -> @nish.tlsHeldClone [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -13625,20 +13625,22 @@ function tlsExchange(w: TlsExchangeWords): i32 -> @nish.tlsExchange
   calls: nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.29.nish.tlsHandshakeFromEcdhe256 nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.29.nish.tlsHandshakeFromEcdhe384 nish.p256Ecdh nish.p256PublicKey nish.secret$arr.u8 nish.tlsHybridHandshake nish.tlsWordAt nish.tlsWordInto nish.wipe$$Secret$arr.u8 nish.x25519 nish.x25519Base nish_arena_mark nish_arena_release nish_wipe
   pointer w: size=312 writesThrough=true captured=false passedTo=nish.tlsHybridHandshake#2
   stackSites=0 stackLocals=0
-  local -53:9 salt: u8[] (const)
+  local -55:9 salt: u8[] (const)
+  callee -54:3 tlsWordInto -> @nish.tlsWordInto
+  callee -53:3 tlsWordInto -> @nish.tlsWordInto
   callee -52:3 tlsWordInto -> @nish.tlsWordInto
   callee -51:3 tlsWordInto -> @nish.tlsWordInto
   callee -50:3 tlsWordInto -> @nish.tlsWordInto
   callee -49:3 tlsWordInto -> @nish.tlsWordInto
-  callee -48:3 tlsWordInto -> @nish.tlsWordInto
-  callee -47:3 tlsWordInto -> @nish.tlsWordInto
-  local -46:9 p256: boolean (const)
-  local -45:9 raw: u8[] (const)
+  local -48:9 p256: boolean (const)
+  local -47:9 raw: u8[] (const)
+  callee -46:3 tlsWordInto -> @nish.tlsWordInto
+  callee -45:3 tlsWordInto -> @nish.tlsWordInto
   callee -44:3 tlsWordInto -> @nish.tlsWordInto
   callee -43:3 tlsWordInto -> @nish.tlsWordInto
-  callee -42:3 tlsWordInto -> @nish.tlsWordInto
-  callee -41:3 tlsWordInto -> @nish.tlsWordInto
-  local -35:9 share: u8[] (const)
+  local -37:9 share: u8[] (const)
+  callee -36:3 tlsWordInto -> @nish.tlsWordInto
+  callee -35:3 tlsWordInto -> @nish.tlsWordInto
   callee -34:3 tlsWordInto -> @nish.tlsWordInto
   callee -33:3 tlsWordInto -> @nish.tlsWordInto
   callee -32:3 tlsWordInto -> @nish.tlsWordInto
@@ -13646,23 +13648,21 @@ function tlsExchange(w: TlsExchangeWords): i32 -> @nish.tlsExchange
   callee -30:3 tlsWordInto -> @nish.tlsWordInto
   callee -29:3 tlsWordInto -> @nish.tlsWordInto
   callee -28:3 tlsWordInto -> @nish.tlsWordInto
-  callee -27:3 tlsWordInto -> @nish.tlsWordInto
-  callee -26:3 tlsWordInto -> @nish.tlsWordInto
-  local -25:9 key: Secret<u8[]> (const)
-  callee -25:29 secret<u8[]> -> @nish.secret$arr.u8
-  local -24:9 serverPublic: u8[] | null (const)
-  callee -24:44 p256PublicKey -> @nish.p256PublicKey
-  callee -24:65 x25519Base -> @nish.x25519Base
-  local -23:9 shared: Secret<u8[]> | null (const)
-  callee -23:46 p256Ecdh -> @nish.p256Ecdh
-  callee -23:69 x25519 -> @nish.x25519
-  callee -22:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local -21:7 alert: i32 (let)
-  callee -9:25 expose<u8[], boolean, tlsIsZeroSecret> -> @nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret
-  local -6:13 handshake: u8[] (const)
-  callee -4:13 tlsHybridHandshake -> @nish.tlsHybridHandshake
-  callee -2:15 exposeWith<u8[], u8[], u8[], tlsHandshakeFromEcdhe384> -> @nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.29.nish.tlsHandshakeFromEcdhe384
-  callee -1:15 exposeWith<u8[], u8[], u8[], tlsHandshakeFromEcdhe256> -> @nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.29.nish.tlsHandshakeFromEcdhe256
+  local -27:9 key: Secret<u8[]> (const)
+  callee -27:29 secret<u8[]> -> @nish.secret$arr.u8
+  local -26:9 serverPublic: u8[] | null (const)
+  callee -26:44 p256PublicKey -> @nish.p256PublicKey
+  callee -26:65 x25519Base -> @nish.x25519Base
+  local -25:9 shared: Secret<u8[]> | null (const)
+  callee -25:46 p256Ecdh -> @nish.p256Ecdh
+  callee -25:69 x25519 -> @nish.x25519
+  callee -24:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local -23:7 alert: i32 (let)
+  callee -11:25 expose<u8[], boolean, tlsIsZeroSecret> -> @nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret
+  local -8:11 handshake: u8[] (let)
+  callee -6:21 tlsHybridHandshake -> @nish.tlsHybridHandshake
+  callee -4:21 exposeWith<u8[], u8[], u8[], tlsHandshakeFromEcdhe384> -> @nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.29.nish.tlsHandshakeFromEcdhe384
+  callee -2:21 exposeWith<u8[], u8[], u8[], tlsHandshakeFromEcdhe256> -> @nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.29.nish.tlsHandshakeFromEcdhe256
   callee +0:19 tlsWordAt -> @nish.tlsWordAt
   callee +1:19 tlsWordAt -> @nish.tlsWordAt
   callee +2:19 tlsWordAt -> @nish.tlsWordAt
@@ -14008,45 +14008,45 @@ function TlsServer.handleClientHello(this: TlsServer, length: i32): i32 -> @nish
   local +30:11 offersTicket: boolean (const)
   local +43:11 offersHybrid: boolean (const)
   callee +43:35 tlsWindowHasU16 -> @nish.tlsWindowHasU16
-  local +44:11 offersX25519: boolean (const)
-  callee +44:35 tlsWindowHasU16 -> @nish.tlsWindowHasU16
-  local +45:11 offersP256: boolean (const)
-  callee +45:33 tlsWindowHasU16 -> @nish.tlsWindowHasU16
-  callee +51:8 tlsWindowHasU16 -> @nish.tlsWindowHasU16
-  callee +57:25 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
-  callee +58:7 TlsTranscript.reset -> @nish.TlsTranscript.reset
-  local +63:13 prefix: i32 (const)
-  callee +64:7 TlsTranscript.update -> @nish.TlsTranscript.update
-  callee +65:7 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  callee +68:7 TlsTranscript.update -> @nish.TlsTranscript.update
-  callee +71:7 TlsTranscript.update -> @nish.TlsTranscript.update
-  callee +71:46 tlsSum -> @nish.tlsSum
-  local +80:11 preferred: i32 (const)
-  local +85:11 group: i32 (const)
-  local +86:11 p256Group: boolean (const)
-  local +87:11 hybridGroup: boolean (const)
-  local +88:11 hasShare: boolean (const)
-  local +99:13 none: u8[] (const)
-  callee +100:7 TlsServer.reserveOutput -> @nish.TlsServer.reserveOutput
-  callee +102:9 tlsWriteHelloRetryRequest -> @nish.tlsWriteHelloRetryRequest
-  local +112:13 _scope: i64 (const)
-  callee +113:7 TlsTranscript.restartWithMessageHash -> @nish.TlsTranscript.restartWithMessageHash
-  local +114:13 at: i32 (const)
-  local +115:13 end: i32 (const)
-  callee +115:24 tlsWriteHelloRetryRequest -> @nish.tlsWriteHelloRetryRequest
-  callee +124:7 TlsServer.sent -> @nish.TlsServer.sent
-  local +128:11 shareLength: i32 (const)
-  local +133:11 shareSize: i32 (const)
-  local +141:11 alpnAlert: i32 (const)
-  callee +141:28 TlsServer.chooseAlpn -> @nish.TlsServer.chooseAlpn
-  callee +145:5 TlsServer.takeServerName -> @nish.TlsServer.takeServerName
-  local +151:11 name: u8[] (const)
-  local +152:11 nameLength: i32 (const)
-  local +154:9 j: i32 (let)
-  local +155:14 k: i32 (let)
-  local +162:13 parameters: u8[] (const)
-  local +168:16 k: i32 (let)
-  callee +179:12 TlsServer.answerHello -> @nish.TlsServer.answerHello
+  local +49:11 offersX25519: boolean (const)
+  callee +49:35 tlsWindowHasU16 -> @nish.tlsWindowHasU16
+  local +50:11 offersP256: boolean (const)
+  callee +50:33 tlsWindowHasU16 -> @nish.tlsWindowHasU16
+  callee +56:8 tlsWindowHasU16 -> @nish.tlsWindowHasU16
+  callee +62:25 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
+  callee +63:7 TlsTranscript.reset -> @nish.TlsTranscript.reset
+  local +68:13 prefix: i32 (const)
+  callee +69:7 TlsTranscript.update -> @nish.TlsTranscript.update
+  callee +70:7 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  callee +73:7 TlsTranscript.update -> @nish.TlsTranscript.update
+  callee +76:7 TlsTranscript.update -> @nish.TlsTranscript.update
+  callee +76:46 tlsSum -> @nish.tlsSum
+  local +85:9 preferred: i32 (let)
+  local +91:11 group: i32 (const)
+  local +92:11 p256Group: boolean (const)
+  local +93:11 hybridGroup: boolean (const)
+  local +94:9 hasShare: boolean (let)
+  local +106:13 none: u8[] (const)
+  callee +107:7 TlsServer.reserveOutput -> @nish.TlsServer.reserveOutput
+  callee +109:9 tlsWriteHelloRetryRequest -> @nish.tlsWriteHelloRetryRequest
+  local +119:13 _scope: i64 (const)
+  callee +120:7 TlsTranscript.restartWithMessageHash -> @nish.TlsTranscript.restartWithMessageHash
+  local +121:13 at: i32 (const)
+  local +122:13 end: i32 (const)
+  callee +122:24 tlsWriteHelloRetryRequest -> @nish.tlsWriteHelloRetryRequest
+  callee +131:7 TlsServer.sent -> @nish.TlsServer.sent
+  local +135:9 shareLength: i32 (let)
+  local +136:9 shareSize: i32 (let)
+  local +147:11 alpnAlert: i32 (const)
+  callee +147:28 TlsServer.chooseAlpn -> @nish.TlsServer.chooseAlpn
+  callee +151:5 TlsServer.takeServerName -> @nish.TlsServer.takeServerName
+  local +157:11 name: u8[] (const)
+  local +158:11 nameLength: i32 (const)
+  local +160:9 j: i32 (let)
+  local +161:14 k: i32 (let)
+  local +168:13 parameters: u8[] (const)
+  local +174:16 k: i32 (let)
+  callee +185:12 TlsServer.answerHello -> @nish.TlsServer.answerHello
 function TlsServer.answerHello(this: TlsServer, index: i32): i32 -> @nish.TlsServer.answerHello [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsHexInto
@@ -14228,12 +14228,12 @@ function TlsServer.exchangeKeys(this: TlsServer): i32 -> @nish.TlsServer.exchang
   calls: nish.TlsServer.encapsulate nish.TlsServer.secrets nish.exposeWith$arr.u8$$TlsExchangeWords$i32$fn.26.nish.tlsHandshakeFromWords nish.exposeWith$arr.u8$i32$u64$fn.14.nish.tlsWordAt nish.tlsExchange nish.tlsSum nish.tlsWordAfter nish.tlsWordAt nish.tlsWordInto nish.wipe$$TlsExchangeWords nish_wipe
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.TlsServer.encapsulate#0 nish.TlsServer.secrets#0 nish.TlsServer.secrets#0
   stackSites=0 stackLocals=0
-  local -11:11 w: TlsExchangeWords (const)
-  local -10:11 share: u8[] (const)
-  local -9:11 p256: boolean (const)
-  local -8:11 hybrid: boolean (const)
-  local -7:11 at: i32 (const)
-  callee -4:11 tlsSum -> @nish.tlsSum
+  local -12:11 w: TlsExchangeWords (const)
+  local -11:11 share: u8[] (const)
+  local -10:11 p256: boolean (const)
+  local -9:11 hybrid: boolean (const)
+  local -8:9 at: i32 (let)
+  callee -4:12 tlsSum -> @nish.tlsSum
   callee +1:14 exposeWith<u8[], i32, u64, tlsWordAt> -> @nish.exposeWith$arr.u8$i32$u64$fn.14.nish.tlsWordAt
   callee +2:14 exposeWith<u8[], i32, u64, tlsWordAt> -> @nish.exposeWith$arr.u8$i32$u64$fn.14.nish.tlsWordAt
   callee +3:14 exposeWith<u8[], i32, u64, tlsWordAt> -> @nish.exposeWith$arr.u8$i32$u64$fn.14.nish.tlsWordAt
@@ -20388,8 +20388,8 @@ function mlkem768EncapsInto(ek: u8[], m: Secret<u8[]>, ct: u8[], key: Secret<u8[
   pointer ct: size=0 writesThrough=true captured=false
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.24.nish.mlkemEncapsIntoHeld#0
   stackSites=0 stackLocals=0
-  local -22:9 m32: u8[] (const)
-  callee -22:21 expose<u8[], u8[], mlkemHeldCopy> -> @nish.expose$arr.u8$arr.u8$fn.18.nish.mlkemHeldCopy
+  local -26:9 m32: u8[] (const)
+  callee -26:21 expose<u8[], u8[], mlkemHeldCopy> -> @nish.expose$arr.u8$arr.u8$fn.18.nish.mlkemHeldCopy
   callee -20:5 wipe<u8[]> -> @nish.wipe$arr.u8
   local -17:9 io: u8[] (const)
   local -16:12 k: i32 (let)
@@ -21543,7 +21543,7 @@ function tlsPutServerHello(out: u8[], at: i32, random: u8[], sessionId: u8[], se
   local +16:9 share: i32 (const)
   callee +16:22 tlsAdvance -> @nish.tlsAdvance
   local +17:9 shareLength: i32 (const)
-  local +18:9 group: i32 (const)
+  local +18:7 group: i32 (let)
   callee +24:7 tlsPutU16 -> @nish.tlsPutU16
   local +25:9 key: i32 (const)
   callee +25:20 tlsAdvance -> @nish.tlsAdvance

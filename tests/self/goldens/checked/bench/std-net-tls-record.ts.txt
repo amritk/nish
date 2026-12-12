@@ -2548,7 +2548,7 @@ function tlsPutServerHello(out: u8[], at: i32, random: u8[], sessionId: u8[], se
   local +16:9 share: i32 (const)
   callee +16:22 tlsAdvance -> @nish.tlsAdvance
   local +17:9 shareLength: i32 (const)
-  local +18:9 group: i32 (const)
+  local +18:7 group: i32 (let)
   callee +24:7 tlsPutU16 -> @nish.tlsPutU16
   local +25:9 key: i32 (const)
   callee +25:20 tlsAdvance -> @nish.tlsAdvance
