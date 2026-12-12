@@ -397,6 +397,8 @@ const drive = (): void => {
     const w: f64 = demoWidth()
     const h: f64 = demoHeight()
     const r: f64 = h * 0.12
+    // A stick floats: its ring sits where the touch lands, so each touch
+    // lands on the stick's home and pushes from there on the next step.
     const action: i32 = t === 0.0 ? ACTION_PRESS : ACTION_MOVE
     const lx: i32 = toI32(Math.round(w * 0.15))
     const ly: i32 = toI32(Math.round(h * 0.75))
@@ -406,8 +408,8 @@ const drive = (): void => {
       0,
       0,
       action,
-      toI32(Math.round(toF64(lx) + mx * r)),
-      toI32(Math.round(toF64(ly) + my * r))
+      t === 0.0 ? lx : toI32(Math.round(toF64(lx) + mx * r)),
+      t === 0.0 ? ly : toI32(Math.round(toF64(ly) + my * r))
     )
     const rx: i32 = toI32(Math.round(w * 0.85))
     const ry: i32 = toI32(Math.round(h * 0.75))
@@ -419,8 +421,8 @@ const drive = (): void => {
       0,
       0,
       action,
-      toI32(Math.round(toF64(rx) + ux * r)),
-      toI32(Math.round(toF64(ry) + uy * r))
+      t === 0.0 ? rx : toI32(Math.round(toF64(rx) + ux * r)),
+      t === 0.0 ? ry : toI32(Math.round(toF64(ry) + uy * r))
     )
   }
 }
