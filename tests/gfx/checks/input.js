@@ -783,7 +783,7 @@ const nativeMutants = (helpers) => {
   for (const m of NATIVE_MUTANTS) {
     const edits = m.edits.map((e, i) => [
       e.was,
-      m.picked ? e.to.replaceAll("PICKED", `(getenv("NISH_GFX_MUTANT") === "${i}")`) : e.to,
+      m.picked ? e.to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === "${i}")`) : e.to,
     ])
     const { exe, why } = kit.mutant(m.name, { from, program: "main.ts", target: m.target, edits })
     if (m.refused !== undefined) {
