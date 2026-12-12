@@ -517,9 +517,6 @@ const hybridChecks = (t: Suite): void => {
   const flight: i32 = toI32(s.datagrams.length);
   qcExchange(split, s, qcInitial(s, qcCrypto(n64(0), helloPart(hello, n32(0), half)), n32(1200)));
   t.ok("then the first half completes it, and the client accepts the flight", qcReadFlight(s, flight, n32(0)));
-  // Header 4, version 2, random 32, an empty session id 1, suite 2,
-  // compression 1, the extensions' length 2; key_share 4 + 2 + 2 + 1120;
-  // supported_versions 6.
   // Header 4, version 2, random 32, session ID 1, suite 2, compression 1,
   // extensions 2, supported_versions 6, key_share 4 + 4 + 1120.
   const helloLength: i32 = n32(1178);

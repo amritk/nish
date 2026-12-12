@@ -460,6 +460,12 @@ export class TlsClientHelloView {
    * when it parses the extension. It must equal the suite's hash length.
    */
   pskBinderLength: i32 = 0
+  /**
+   * The client's `record_size_limit`, at least `TLS_RECORD_SIZE_LIMIT_MIN`
+   * and at most `TLS_RECORD_SIZE_LIMIT_MAX`, a larger value lowered to it;
+   * 0 when the hello carried none.
+   */
+  recordSizeLimit: i32 = 0
   /** Whether `ke_modes` lists `psk_dhe_ke`, the one mode the server resumes in. */
   pskDheKe: boolean = false
   /** Whether `legacy_compression_methods` is the single null method TLS 1.3 requires (§4.1.2). */
@@ -486,12 +492,6 @@ export class TlsClientHelloView {
   hasQuicTransportParameters: boolean = false
   /** Whether the hello carried `record_size_limit` (RFC 8449). */
   hasRecordSizeLimit: boolean = false
-  /**
-   * The client's `record_size_limit`, at least `TLS_RECORD_SIZE_LIMIT_MIN`
-   * and at most `TLS_RECORD_SIZE_LIMIT_MAX`, a larger value lowered to it;
-   * 0 when the hello carried none.
-   */
-  recordSizeLimit: i32 = 0
   /** Whether the hello carried `pre_shared_key`, which must be its last extension (§4.2.11). */
   hasPreSharedKey: boolean = false
   /** Whether the hello carried `psk_key_exchange_modes`, without which a server must not resume (§4.2.9). */

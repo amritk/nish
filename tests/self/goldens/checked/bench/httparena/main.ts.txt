@@ -25997,7 +25997,7 @@ function TlsServer.chooseSuite(this: TlsServer, hello: TlsClientHelloView): i32 
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.tlsSuiteHashLength
   pointer this: size=320 writesThrough=false captured=false
-  pointer hello: size=232 writesThrough=false captured=false
+  pointer hello: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 data: u8[] (const)
   local +1:11 end: i64 (const)
@@ -26013,7 +26013,7 @@ function TlsServer.chooseAlpn(this: TlsServer, hello: TlsClientHelloView): i32 -
   sharedWrite: +0:5
   calls: nish.tlsBytesSpell nish.tlsSum
   pointer this: size=320 writesThrough=true captured=false
-  pointer hello: size=232 writesThrough=false captured=false
+  pointer hello: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +2:13 data: u8[] (const)
   local +3:13 end: i64 (const)
@@ -26028,7 +26028,7 @@ function TlsServer.takeServerName(this: TlsServer, hello: TlsClientHelloView): v
   sharedWrite: +0:7
   calls: nish.tlsBytesSpell nish.tlsWindowString
   pointer this: size=320 writesThrough=true captured=false
-  pointer hello: size=232 writesThrough=false captured=false
+  pointer hello: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +3:10 tlsBytesSpell -> @nish.tlsBytesSpell
   callee +4:29 tlsWindowString -> @nish.tlsWindowString
@@ -28522,7 +28522,7 @@ struct TlsReader (class) size=24 align=8
   field end: i32 index=2 offset=12
   field failed: boolean index=3 offset=16 initialized
   constructor -> @nish.TlsReader.constructor
-struct TlsClientHelloView (class) size=232 align=8 exported
+struct TlsClientHelloView (class) size=224 align=8 exported
   field data: u8[] index=0 offset=0
   field extensionSeen: u32[] index=1 offset=8
   field shareSeen: u32[] index=2 offset=16
@@ -28570,22 +28570,22 @@ struct TlsClientHelloView (class) size=232 align=8 exported
   field pskTicketAge: u32 index=44 offset=192 initialized
   field pskBinderAt: i32 index=45 offset=196 initialized
   field pskBinderLength: i32 index=46 offset=200 initialized
-  field pskDheKe: boolean index=47 offset=204 initialized
-  field nullCompressionOnly: boolean index=48 offset=205 initialized
-  field hasSupportedVersions: boolean index=49 offset=206 initialized
-  field hasSupportedGroups: boolean index=50 offset=207 initialized
-  field hasKeyShare: boolean index=51 offset=208 initialized
-  field hasX25519Share: boolean index=52 offset=209 initialized
-  field hasP256Share: boolean index=53 offset=210 initialized
-  field hasHybridShare: boolean index=54 offset=211 initialized
-  field hasSignatureAlgorithms: boolean index=55 offset=212 initialized
-  field hasServerName: boolean index=56 offset=213 initialized
-  field hasAlpn: boolean index=57 offset=214 initialized
-  field hasQuicTransportParameters: boolean index=58 offset=215 initialized
-  field hasRecordSizeLimit: boolean index=59 offset=216 initialized
-  field recordSizeLimit: i32 index=60 offset=220 initialized
-  field hasPreSharedKey: boolean index=61 offset=224 initialized
-  field hasPskModes: boolean index=62 offset=225 initialized
+  field recordSizeLimit: i32 index=47 offset=204 initialized
+  field pskDheKe: boolean index=48 offset=208 initialized
+  field nullCompressionOnly: boolean index=49 offset=209 initialized
+  field hasSupportedVersions: boolean index=50 offset=210 initialized
+  field hasSupportedGroups: boolean index=51 offset=211 initialized
+  field hasKeyShare: boolean index=52 offset=212 initialized
+  field hasX25519Share: boolean index=53 offset=213 initialized
+  field hasP256Share: boolean index=54 offset=214 initialized
+  field hasHybridShare: boolean index=55 offset=215 initialized
+  field hasSignatureAlgorithms: boolean index=56 offset=216 initialized
+  field hasServerName: boolean index=57 offset=217 initialized
+  field hasAlpn: boolean index=58 offset=218 initialized
+  field hasQuicTransportParameters: boolean index=59 offset=219 initialized
+  field hasRecordSizeLimit: boolean index=60 offset=220 initialized
+  field hasPreSharedKey: boolean index=61 offset=221 initialized
+  field hasPskModes: boolean index=62 offset=222 initialized
   constructor -> @nish.TlsClientHelloView.constructor
   method clear -> @nish.TlsClientHelloView.clear
 struct TlsClientHello (class) size=160 align=8 exported
@@ -28720,13 +28720,13 @@ function tlsReadSkipTo(r: TlsReader, to: i32): void -> @nish.tlsReadSkipTo
 function TlsClientHelloView.constructor(this: TlsClientHelloView): void -> @nish.TlsClientHelloView.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.TlsReader.constructor nish_alloc_struct
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:19 new TlsReader -> @nish.TlsReader.constructor
 function TlsClientHelloView.clear(this: TlsClientHelloView): void -> @nish.TlsClientHelloView.clear [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +59:14 k: i32 (let)
   local +62:14 k: i32 (let)
@@ -28742,7 +28742,7 @@ function tlsHelloRefuse(hello: TlsClientHelloView, alert: i32): void -> @nish.tl
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: alert
-  pointer hello: size=232 writesThrough=true captured=false
+  pointer hello: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function tlsReadU16Vector(r: TlsReader, width: i32, min: i32, max: i32): i32 -> @nish.tlsReadU16Vector
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -28771,7 +28771,7 @@ function tlsReadServerName(r: TlsReader, hello: TlsClientHelloView): void -> @ni
   sharedWrite: +0:7
   calls: nish.tlsHelloRefuse nish.tlsReadList nish.tlsReadSkipTo nish.tlsReadSpan nish.tlsReadU8 nish.tlsReadVector
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadVector#0 nish.tlsReadList#0 nish.tlsReadU8#0 nish.tlsReadVector#0 nish.tlsReadSpan#0 nish.tlsReadU8#0 nish.tlsReadSkipTo#0
-  pointer hello: size=232 writesThrough=true captured=false passedTo=nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0
+  pointer hello: size=224 writesThrough=true captured=false passedTo=nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0
   stackSites=0 stackLocals=0
   local -10:9 listEnd: i32 (const)
   callee -10:24 tlsReadVector -> @nish.tlsReadVector
@@ -28792,7 +28792,7 @@ function tlsReadKeyShare(r: TlsReader, hello: TlsClientHelloView): void -> @nish
   sharedWrite: +0:3
   calls: nish.tlsHelloRefuse nish.tlsMarkSeen nish.tlsReadList nish.tlsReadSkipTo nish.tlsReadSpan nish.tlsReadU16 nish.tlsReadVector
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadVector#0 nish.tlsReadSpan#0 nish.tlsReadList#0 nish.tlsReadU16#0 nish.tlsReadVector#0 nish.tlsReadSpan#0 nish.tlsReadSpan#0 nish.tlsReadSpan#0 nish.tlsReadSkipTo#0
-  pointer hello: size=232 writesThrough=true captured=false passedTo=nish.tlsHelloRefuse#0
+  pointer hello: size=224 writesThrough=true captured=false passedTo=nish.tlsHelloRefuse#0
   stackSites=0 stackLocals=0
   local +1:9 listEnd: i32 (const)
   callee +1:24 tlsReadVector -> @nish.tlsReadVector
@@ -28814,7 +28814,7 @@ function tlsReadAlpn(r: TlsReader, hello: TlsClientHelloView): void -> @nish.tls
   sharedWrite: +0:3
   calls: nish.tlsReadList nish.tlsReadSkipTo nish.tlsReadSpan nish.tlsReadVector
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadVector#0 nish.tlsReadSpan#0 nish.tlsReadList#0 nish.tlsReadVector#0 nish.tlsReadSkipTo#0
-  pointer hello: size=232 writesThrough=true captured=false
+  pointer hello: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:9 listEnd: i32 (const)
   callee +1:24 tlsReadVector -> @nish.tlsReadVector
@@ -28829,7 +28829,7 @@ function tlsReadPreSharedKey(r: TlsReader, hello: TlsClientHelloView): void -> @
   sharedWrite: +0:3
   calls: nish.tlsReadAhead nish.tlsReadList nish.tlsReadSkipTo nish.tlsReadSpan nish.tlsReadVector
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadVector#0 nish.tlsReadSpan#0 nish.tlsReadList#0 nish.tlsReadVector#0 nish.tlsReadSkipTo#0 nish.tlsReadSkipTo#0 nish.tlsReadAhead#0 nish.tlsReadVector#0 nish.tlsReadSpan#0 nish.tlsReadList#0 nish.tlsReadVector#0 nish.tlsReadSkipTo#0
-  pointer hello: size=232 writesThrough=true captured=false
+  pointer hello: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:9 identitiesEnd: i32 (const)
   callee +1:30 tlsReadVector -> @nish.tlsReadVector
@@ -28855,7 +28855,7 @@ function tlsReadPskModes(r: TlsReader, hello: TlsClientHelloView): void -> @nish
   sharedWrite: +0:3
   calls: nish.tlsReadSpan nish.tlsReadU8 nish.tlsReadVector
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadVector#0 nish.tlsReadSpan#0 nish.tlsReadU8#0
-  pointer hello: size=232 writesThrough=true captured=false
+  pointer hello: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:9 modesEnd: i32 (const)
   callee +1:25 tlsReadVector -> @nish.tlsReadVector
@@ -28867,7 +28867,7 @@ function tlsReadRecordSizeLimit(r: TlsReader, end: i32, hello: TlsClientHelloVie
   escaping: end
   calls: nish.tlsHelloRefuse nish.tlsReadSpan nish.tlsReadU16
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadSpan#0 nish.tlsReadU16#0
-  pointer hello: size=232 writesThrough=true captured=false passedTo=nish.tlsHelloRefuse#0
+  pointer hello: size=224 writesThrough=true captured=false passedTo=nish.tlsHelloRefuse#0
   stackSites=0 stackLocals=0
   callee -1:7 tlsReadSpan -> @nish.tlsReadSpan
   local +3:9 limit: i32 (const)
@@ -28879,7 +28879,7 @@ function tlsReadExtension(r: TlsReader, type: i32, end: i32, hello: TlsClientHel
   escaping: end type
   calls: nish.tlsReadAhead nish.tlsReadAlpn nish.tlsReadKeyShare nish.tlsReadPreSharedKey nish.tlsReadPskModes nish.tlsReadRecordSizeLimit nish.tlsReadServerName nish.tlsReadSkipTo nish.tlsReadSpan nish.tlsReadU16Vector nish.tlsWindowLength
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadServerName#0 nish.tlsReadAhead#0 nish.tlsReadU16Vector#0 nish.tlsReadAhead#0 nish.tlsReadU16Vector#0 nish.tlsReadAlpn#0 nish.tlsReadAhead#0 nish.tlsReadU16Vector#0 nish.tlsReadKeyShare#0 nish.tlsReadPreSharedKey#0 nish.tlsReadPskModes#0 nish.tlsReadSpan#0 nish.tlsReadSkipTo#0 nish.tlsReadRecordSizeLimit#0 nish.tlsReadSkipTo#0
-  pointer hello: size=232 writesThrough=true captured=false passedTo=nish.tlsReadServerName#1 nish.tlsReadAlpn#1 nish.tlsReadKeyShare#1 nish.tlsReadPreSharedKey#1 nish.tlsReadPskModes#1 nish.tlsReadRecordSizeLimit#2
+  pointer hello: size=224 writesThrough=true captured=false passedTo=nish.tlsReadServerName#1 nish.tlsReadAlpn#1 nish.tlsReadKeyShare#1 nish.tlsReadPreSharedKey#1 nish.tlsReadPskModes#1 nish.tlsReadRecordSizeLimit#2
   stackSites=0 stackLocals=0
   callee -3:7 tlsReadServerName -> @nish.tlsReadServerName
   callee +1:24 tlsReadAhead -> @nish.tlsReadAhead
@@ -28904,7 +28904,7 @@ function tlsReadClientHello(hello: TlsClientHelloView, data: u8[], off: i32, len
   sharedWrite: +0:3
   escaping: data off
   calls: nish.TlsClientHelloView.clear nish.tlsHelloRefuse nish.tlsMarkSeen nish.tlsReadAhead nish.tlsReadExtension nish.tlsReadList nish.tlsReadSkipTo nish.tlsReadSpan nish.tlsReadU16 nish.tlsReadU16Vector nish.tlsReadU8 nish.tlsReadVector nish.tlsWindowLength
-  pointer hello: size=232 writesThrough=true captured=false passedTo=nish.TlsClientHelloView.clear#0 nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0 nish.tlsReadExtension#3 nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0
+  pointer hello: size=224 writesThrough=true captured=false passedTo=nish.TlsClientHelloView.clear#0 nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0 nish.tlsReadExtension#3 nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0 nish.tlsHelloRefuse#0
   pointer data: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:3 TlsClientHelloView.clear -> @nish.TlsClientHelloView.clear
@@ -28947,7 +28947,7 @@ function tlsSelectPskIdentity(hello: TlsClientHelloView, index: i32): boolean ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.tlsWindowU16 nish.tlsWindowU32
-  pointer hello: size=232 writesThrough=true captured=false
+  pointer hello: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +8:9 data: u8[] (const)
   local +13:7 at: i32 (let)

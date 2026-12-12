@@ -618,3 +618,30 @@ stage's head and moved with it: `QuicConnection.updateWriteKeys` 20 to 24,
 `quicKeys` 13 to 22 and `quicKeysUpdate` 13 to 15. A connection's `keysFrom`
 goes from 13 to 22 and `nextKeys` from 8 to 10; the comments above those pins
 derive each root from them.
+
+## Addendum: X25519MLKEM768 on the server (PQ S5, #2713)
+
+The server now answers a client that lists X25519MLKEM768 on that group
+(the choice and its refusals are in [tls.md](tls.md)), so a QUIC
+connection draws `QUIC_CONN_ENTROPY_SIZE` = 136 random bytes, where it
+drew 104: 32 for the TLS server random, 64 for the TLS server's handshake
+entropy (the x25519 key, then the 32 bytes of ML-KEM-768 randomness an
+X25519MLKEM768 answer encapsulates with), 8 for the first connection ID
+and 32 for the connection-ID seed. `begin` copies the 64 into the
+connection's `ephemeral` `Secret` and zeroes the caller's array, as it did
+the 32; a slot's first handshake copies them over a new `TlsServer`'s
+`ephemeral` and `mlkemRandom`, and a restart hands them on as before.
+Each HTTP/3 slot grows by those 32 bytes
+([http3.md](http3.md), H3-1: 111,528 bytes a slot).
+
+A hybrid ClientHello carries a 1216-byte key share and does not fit one
+1,200-byte Initial, so a client sends it in two. The server buffers the
+CRYPTO data until the ClientHello is whole, in either arrival order, and
+the amplification limit still holds over the larger flight
+(`net_quic_conn`, `data.ts`: "a hybrid ClientHello does not fit one
+1200-byte Initial", "its second half, first, waits for the first", "then
+the first half completes it, and the client accepts the flight", "the
+ServerHello carries a 1120-byte X25519MLKEM768 share", "the server sends no
+more than three times the client's 2400 bytes (RFC 9000 §8.1)"). The test
+client shares X25519MLKEM768 (`client.ts`: "client shares
+X25519MLKEM768").
