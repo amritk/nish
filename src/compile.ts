@@ -101,7 +101,7 @@ import {
   simulatedStatelessInstance,
   simulatedUnlabelledBuiltin,
 } from "./ice"
-import { resolveTarget, supportedTargets } from "./target"
+import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./target"
 import { cImport } from "./c-import"
 import { protoCommand } from "./proto-cli"
 import { RELEASE_HELPER_SOURCE, planUpgrade, runUpgrade, startNoticeCheck, updateNotice } from "./upgrade"
@@ -3216,6 +3216,9 @@ class CrossLink {
   }
 }
 
+/** Where Debian's and Ubuntu's mingw-w64 keeps its headers, under the `/usr` root. */
+const MINGW_HEADERS: string = "/usr/x86_64-w64-mingw32/include"
+
 /** A link for this machine: no triple, no sysroot, nothing refused. */
 const nativeLink = (): CrossLink => new CrossLink("", "", "")
 
@@ -3229,11 +3232,6 @@ const nativeLink = (): CrossLink => new CrossLink("", "", "")
  * Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
  * names another root (WP79 S2).
  */
-/** The Windows triple (WP79 S2), which links with mingw-w64. */
-const WINDOWS_TRIPLE: string = "x86_64-w64-windows-gnu"
-/** Where Debian's and Ubuntu's mingw-w64 keeps its headers, under the `/usr` root. */
-const MINGW_HEADERS: string = "/usr/x86_64-w64-mingw32/include"
-
 const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {
   const host = resolveTarget("host")
   const hostTriple = host === null ? "" : host.triple
