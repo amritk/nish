@@ -16947,35 +16947,31 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // The prefix is made once, before the cases run side by side in it.
     // A name in a variable: knip reads a literal one as a binary to list.
     const wineboot = "wineboot"
-    // One wineserver for the whole section, kept alive (`-p`) and killed after
-    // the cases. Without it each program starts a server and Wine's services,
-    // which inherit the program's stdout and hold the pipe open until that
-    // server lingers out: 2.4 s a run instead of 0.06 s, about 1000 runs, past
-    // the CI shard's 25-minute limit. `-p` needs a made prefix and no server
-    // running, so wineboot makes the prefix, its server is waited out, and a
-    // second wineboot starts the services under the kept one, all on
-    // /dev/null, not a pipe the services would hold the same way.
-    const wineserver = "wineserver"
+    // One wineserver for the whole section, kept alive by a `cmd.exe` that
+    // waits on its stdin until the cases are done. Without it each program
+    // starts a server and Wine's services, which inherit the program's stdout
+    // and hold the pipe open until that server lingers out: 2.4 s a run
+    // instead of 0.06 s, about 1000 runs, past the CI shard's 25-minute limit.
+    // Everything that starts the server or the services is on /dev/null, not
+    // a pipe they would hold the same way. (`wineserver -p` kept the server
+    // here but exited on a signal on CI's runner, so it is not used.)
     const boot = spawnSync(wineboot, ["--init"], { env: winEnv, stdio: "ignore" })
-    // `wineserver -p` binds the prefix's socket, forks the kept server and
-    // exits 0; it exits non-zero when a server still holds the prefix, so
-    // the boot's own is waited out first.
-    spawnSync(wineserver, ["-w"], { env: winEnv, stdio: "ignore" })
-    const kept = spawn(wineserver, ["-p"], { env: winEnv, stdio: "ignore", detached: true })
-    const keptStatus = await new Promise((resolve) => {
-      kept.once("error", () => resolve(null))
-      kept.once("exit", resolve)
+    const kept = spawn("wine", ["cmd.exe"], { env: winEnv, stdio: ["pipe", "ignore", "ignore"] })
+    kept.stdin.on("error", () => {})
+    const keptExit = new Promise((resolve) => {
+      kept.once("error", resolve)
+      kept.once("close", resolve)
     })
-    spawnSync(wineboot, [], { env: winEnv, stdio: "ignore" })
     const probeRun = await runNative(probe, "wine", [probeExe], { env: winEnv })
     check(
       `windows: ${probe}.exe runs under Wine and prints its .out`,
       boot.status === 0 &&
-        keptStatus === 0 &&
+        kept.exitCode === null &&
+        kept.signalCode === null &&
         probeRun.death === null &&
         probeRun.status === 0 &&
         winStdout(probeRun) === untrail(fs.readFileSync(path.join(casesDir, `${probe}.out`), "utf8")),
-      `wineboot: status ${boot.status}\nwineserver -p: status ${keptStatus}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
+      `wineboot: status ${boot.status}\nkept cmd.exe: ${kept.exitCode ?? kept.signalCode ?? "running"}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
     )
 
     // What the Windows runtime does not have yet is refused before anything
@@ -17030,7 +17026,11 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         }
       })
     } finally {
-      spawnSync(wineserver, ["-k"], { env: winEnv, stdio: "ignore" })
+      // cmd.exe exits at the end of its stdin; one that does not is killed.
+      kept.stdin.end()
+      const stuck = setTimeout(() => kept.kill("SIGKILL"), 10_000)
+      await keptExit
+      clearTimeout(stuck)
     }
     const refused = results.filter((r) => r.refused).map((r) => r.name)
     const ran = results.filter((r) => !r.refused)
