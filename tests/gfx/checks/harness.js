@@ -88,6 +88,8 @@ const systemLibs = () =>
           "Carbon",
           "Metal",
           "QuartzCore",
+          "CoreAudio",
+          "AudioToolbox",
         ].flatMap((f) => ["-framework", f]),
         "-weak_framework",
         "UniformTypeIdentifiers",

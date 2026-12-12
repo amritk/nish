@@ -10,10 +10,13 @@
 // drives runtime/page-gfx.mjs's createGfxAudio over a stubbed AudioContext
 // and clock: the same plays started from their sound's own samples with their
 // gain and pan, silent before the first gesture, before the context runs and
-// while muted, a buffer made once a sound, a stop reaching its source, and a
-// voice freed when its sound ends; then startGfx over stand-ins, where a key,
-// a pointer press, a pointer release and a pad press each unlock the audio.
-// Each guard has a mutant that drops it: NATIVE_MUTANTS relinks PROGRAM
+// while muted, a buffer made once a sound, a stop reaching its source, a
+// voice freed when its sound ends, an unknown sound or a refused buffer
+// starting nothing, one context resumed once, and a close stopping what
+// sounds; then startGfx over stand-ins, where a key, a pointer press, a
+// pointer release and a pad press each unlock the audio. Each guard a check
+// reaches has a mutant that drops it (docs/security/gfx.md's GFX-29 names the
+// page guards none reaches): NATIVE_MUTANTS relinks PROGRAM
 // against one edited copy of std/gfx/audio.ts, the edit picked at run time,
 // and checks the run still ends at 0 but lacks its line; PAGE_MUTANTS and
 // GESTURE_MUTANTS write an edited page-gfx.mjs and check, in a process of its
@@ -429,6 +432,9 @@ const stubContext = (log) =>
       return node
     }
     createBuffer(channels, length, rate) {
+      if (log.refuse) {
+        throw new Error("NotSupportedError")
+      }
       const buffer = {
         channels,
         length,
@@ -502,6 +508,7 @@ const pageRun = (create, check) => {
     buffers: [],
     sources: [],
     edges: [],
+    refuse: false,
   }
   const s = tables()
   let clock = 1000
@@ -522,6 +529,11 @@ const pageRun = (create, check) => {
     "gfx audio: a page play before the first gesture is counted, silent, and makes no context",
     same(counts(), [1, 0, 1]) && log.contexts === 0 && log.sources.length === 0,
     shown()
+  )
+  check(
+    "gfx audio: a page play records every added sound as loaded",
+    s.GFX_AUDIO[6] === 2,
+    JSON.stringify([...s.GFX_AUDIO])
   )
   audio.unlock()
   playOn(s, 1, 1, 0.75, 0.5)
@@ -608,6 +620,39 @@ const pageRun = (create, check) => {
     same(counts(), [6, 3, 3]) && log.sources.length === 3 && third?.stopped === 1,
     shown()
   )
+  // Sound -1 and sound 2 with two sounds held, then sound 64 with the count
+  // past the 64-row table.
+  playOn(s, 4, -1, 1, 0)
+  playOn(s, 5, 2, 1, 0)
+  audio.play()
+  s.GFX_AUDIO[0] = 65
+  playOn(s, 6, 64, 1, 0)
+  audio.play()
+  s.GFX_AUDIO[0] = 2
+  check(
+    "gfx audio: a page play of sound -1, of a sound past the count, or of one past the sound table is counted, silent, and starts nothing",
+    same(counts(), [9, 3, 6]) && log.sources.length === 3 && log.buffers.length === 2,
+    shown()
+  )
+  // A third sound whose buffer the browser refuses to make.
+  s.GFX_SOUND_TABLE.set([0, 4000, 8000], 6)
+  s.GFX_AUDIO[0] = 3
+  log.refuse = true
+  playOn(s, 7, 2, 1, 0)
+  audio.play()
+  log.refuse = false
+  s.GFX_AUDIO[0] = 2
+  check(
+    "gfx audio: a page play whose buffer the browser refuses is counted, silent, and starts nothing",
+    same(counts(), [10, 3, 7]) && log.sources.length === 3,
+    shown()
+  )
+  audio.unlock()
+  check(
+    "gfx audio: a page gesture after the context runs makes no new context and asks no resume",
+    log.contexts === 1 && log.resumes === 1,
+    shown()
+  )
   // Voice 0's 1 s sound was played at 1000 ms: it ends at 2001.
   clock = 1999
   audio.play()
@@ -619,11 +664,25 @@ const pageRun = (create, check) => {
     busyBefore === 1 && s.GFX_VOICE_TABLE[0 * 8 + 5] === 0,
     JSON.stringify({ busyBefore, after: s.GFX_VOICE_TABLE[5] })
   )
+  playOn(s, 8, 1, 1, 0)
+  audio.play()
+  const sounding = log.sources[3]
+  audio.close()
+  audio.unlock()
+  check(
+    "gfx audio: closing the page audio stops every sounding source, and a later gesture makes a new context",
+    sounding?.started === 1 && sounding.stopped === 1 && log.contexts === 2,
+    shown()
+  )
   audio.close()
 }
 
 // The page mutants: runtime/page-gfx.mjs with one guard dropped, and the page
 // check each must answer false.
+const UNKNOWN_SOUNDS =
+  "gfx audio: a page play of sound -1, of a sound past the count, or of one past the sound table is counted, silent, and starts nothing"
+const CLOSED =
+  "gfx audio: closing the page audio stops every sounding source, and a later gesture makes a new context"
 const PAGE_MUTANTS = [
   {
     guard: "the page play's mute test",
@@ -693,6 +752,60 @@ const PAGE_MUTANTS = [
     to: "          table[at + 7] = seq;\n",
     fails:
       "gfx audio: a page play and stop of one voice in one turn starts nothing, silences what the voice played, and counts both stops",
+  },
+  {
+    guard: "the page's one context",
+    was: "if (context === null) {",
+    to: "if (true) {",
+    fails: "gfx audio: a page gesture after the context runs makes no new context and asks no resume",
+  },
+  {
+    guard: "the page's resume only of a context that is not running",
+    was: 'if (context.state !== "running") {',
+    to: "if (true) {",
+    fails: "gfx audio: a page gesture after the context runs makes no new context and asks no resume",
+  },
+  {
+    guard: "the page play's test for a negative sound id",
+    was: "if (!(id >= 0 && id < s.GFX_AUDIO[AUDIO_SOUNDS] && at + 2 < s.GFX_SOUND_TABLE.length)) {",
+    to: "if (!(id < s.GFX_AUDIO[AUDIO_SOUNDS] && at + 2 < s.GFX_SOUND_TABLE.length)) {",
+    fails: UNKNOWN_SOUNDS,
+  },
+  {
+    guard: "the page play's test against the sound count",
+    was: "if (!(id >= 0 && id < s.GFX_AUDIO[AUDIO_SOUNDS] && at + 2 < s.GFX_SOUND_TABLE.length)) {",
+    to: "if (!(id >= 0 && at + 2 < s.GFX_SOUND_TABLE.length)) {",
+    fails: UNKNOWN_SOUNDS,
+  },
+  {
+    guard: "the page play's test against the sound table's length",
+    was: "if (!(id >= 0 && id < s.GFX_AUDIO[AUDIO_SOUNDS] && at + 2 < s.GFX_SOUND_TABLE.length)) {",
+    to: "if (!(id >= 0 && id < s.GFX_AUDIO[AUDIO_SOUNDS])) {",
+    fails: UNKNOWN_SOUNDS,
+  },
+  {
+    guard: "the page play's test for a refused buffer",
+    was: "if (buffer === null) {",
+    to: "if (false) {",
+    fails: "gfx audio: a page play whose buffer the browser refuses is counted, silent, and starts nothing",
+  },
+  {
+    guard: "the page's record of the sounds loaded",
+    was: "audio[AUDIO_LOADED] = audio[AUDIO_SOUNDS];",
+    to: "",
+    fails: "gfx audio: a page play records every added sound as loaded",
+  },
+  {
+    guard: "the page close's stop of every voice",
+    was: "    for (let voice = 0; voice < AUDIO_VOICES; voice++) {\n      halt(voice);\n    }\n    Promise.resolve(context?.close?.())",
+    to: "    Promise.resolve(context?.close?.())",
+    fails: CLOSED,
+  },
+  {
+    guard: "the page close's drop of the context",
+    was: "    context = null;\n    master = null;\n  };\n  return { unlock, play, close };",
+    to: "  };\n  return { unlock, play, close };",
+    fails: CLOSED,
   },
 ]
 
@@ -928,7 +1041,7 @@ const pageChecks = ({ check, buildDir }) => {
   const names = Object.keys(baseline.got ?? {})
   check(
     "gfx audio: the page run over an unedited copy of page-gfx.mjs, in a process of its own, answers every check true",
-    baseline.got !== null && names.length === 9 && names.every((n) => baseline.got[n] === true),
+    baseline.got !== null && names.length === 14 && names.every((n) => baseline.got[n] === true),
     baseline.got === null ? baseline.why : JSON.stringify(baseline.got)
   )
   PAGE_MUTANTS.forEach((m, i) => {
