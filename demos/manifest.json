@@ -19,6 +19,12 @@
       "gzipSha256": "a41621d49d373f7fe6c95cd3ae5bc64d18af1fe40f0c46d35f01078c6b4ba642"
     },
     {
+      "name": "fluid",
+      "raw": 100779,
+      "gzip": 45133,
+      "gzipSha256": "c64ce474a7249d8214c94c55e2de30dd8efc6b9d346cd188f6d6514bce171d7a"
+    },
+    {
       "name": "shrine",
       "raw": 130105,
       "gzip": 54476,
@@ -48,7 +54,9 @@
     "examples/gfx/demos/build.mjs": "0b1f09239a379b781c2fa81dc22c88814f0574d5fd047db2c5dbffdececbcd6a",
     "examples/gfx/demos/diorama-run.ts": "bf0f925f3a6603d8501e52f60ab04464c86855f146ae580c595b35cd00591094",
     "examples/gfx/demos/diorama-scene.ts": "761923374187fe0276cf179d398cea58b5c98740c506f7260621468296e5a23c",
-    "examples/gfx/demos/gallery-list.mjs": "437a3580a7150578099b28bc408590ac03b99ce6a073a9ed49961b38b45292a6",
+    "examples/gfx/demos/fluid-kernel.ts": "742b43336e90c34205f685b4a180c201476eb879bf24ed5600e25c9467657f07",
+    "examples/gfx/demos/fluid-run.ts": "a6fe83aad7a3a6f45bf234b4932f16792173866effc7c7a5f49684120339c798",
+    "examples/gfx/demos/gallery-list.mjs": "209851a1c3efa496464771a42b654e49b5bb4e76783972f227560944dbd7edd7",
     "examples/gfx/demos/harness.ts": "86b97d4fe6136d354ac1d1596a869fa6e21ee0ca8c408e159319a49fa8d7bb2a",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
     "examples/gfx/demos/particles-kernel.ts": "d90c6b002f18447b50a32bd6029398808f8b3a089c242f29e4cc311f9aacfbfc",
@@ -63,11 +71,13 @@
     "examples/gfx/demos/web/_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "examples/gfx/demos/web/diorama.ts": "12257cf2a0620d372e6a1f214df956c48d805a67e283ffbd45d6e06499f3ec98",
+    "examples/gfx/demos/web/fluid.ts": "f3ae8e4c0f709fdecee4427669e4e0a3e46da26ba8a80cde07d2f11445f754e3",
     "examples/gfx/demos/web/gallery.mjs": "2d6cc0c88dab02bab75b2d4eb0b9e7722d3041d08a799d11cd4d0b5ed54b050a",
     "examples/gfx/demos/web/index.html": "1acc56fad89f979b0b02053e83e300dbfa8d324b01d7b5e60663625d50f2cb5a",
     "examples/gfx/demos/web/particles.ts": "47b0bf8d30ffa4a772ea3ea86882e94a04613f8e1b27c476071401fdec3333f3",
     "examples/gfx/demos/web/raymarch.ts": "59a355aee87da251dd8fa267944959ae2c9c327f9a2ecae43729ce7ac9afdf52",
     "examples/gfx/demos/web/shots/diorama.jpg": "1fdee64ea97a814f506d572151b484cbc5aa2b3f39f33dd89e2ef5f99937a029",
+    "examples/gfx/demos/web/shots/fluid.jpg": "442168d84449768a75f2e50d5d3f33140b6e38be97b099d43c9cff18eb2a557b",
     "examples/gfx/demos/web/shots/particles.jpg": "69da7802c958eddfce50d32323e0d181ed963d5709d202ca54a4460a5ed9712e",
     "examples/gfx/demos/web/shots/raymarch.jpg": "d6c362060c1b8bd8f00d6fc96dd2d0275fc4682ea8f75355dc653bc92252d342",
     "examples/gfx/demos/web/shots/shrine.jpg": "969782ad305bf54833ee882e3aab39e92d61c3e9c7290b1ea0d99fbb83f6555f",
@@ -109,7 +119,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "1434a9bbc3bef70a6deb1c2eebc9a71d92bbfe8bad322b79c1c83a398daf6a84",
+    "index.html": "4be33a56e144abd392ba00764dbac8c424978193445f115b9da64d35a3a22a9e",
     "gallery.mjs": "967ea19df218037e7bef62bbe6e8e4b429e7e02c91e611e0562e6ecbb4172867",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
@@ -117,6 +127,7 @@
     "shots/raymarch.jpg": "d6c362060c1b8bd8f00d6fc96dd2d0275fc4682ea8f75355dc653bc92252d342",
     "shots/diorama.jpg": "1fdee64ea97a814f506d572151b484cbc5aa2b3f39f33dd89e2ef5f99937a029",
     "shots/particles.jpg": "69da7802c958eddfce50d32323e0d181ed963d5709d202ca54a4460a5ed9712e",
+    "shots/fluid.jpg": "442168d84449768a75f2e50d5d3f33140b6e38be97b099d43c9cff18eb2a557b",
     "shots/shrine.jpg": "969782ad305bf54833ee882e3aab39e92d61c3e9c7290b1ea0d99fbb83f6555f",
     "shots/sprites.jpg": "33695af46a62ac7896eebc5395a71cc51ef289e9c1b7e5a8d957ba04a5220cc4",
     "shots/swarm.jpg": "c26a54950ba103c7ccc7ae8533aa3a7d4c85c3a95f2ed2420fb5971a73c5ec2f",
@@ -129,6 +140,8 @@
     "diorama.mjs": "839ba5025947c1c6efba86150c6d9b1aada9ea5c3d3eb81a459ae984092c4e15",
     "particles.wasm": "275b2cbfd24ca9ee7e58adff5ca328903487b75a8d0cb6bc6f5cdb1ac3e85303",
     "particles.mjs": "f575287730a2b10e5bc0e947f8d2ecd26f6ad0ebc47e573e2487d6fcec01d90c",
+    "fluid.wasm": "01d3c7326f41298d2e05ac883e1d3c6ab3e1c0f21ab17435e6d1afc5d7f57fbe",
+    "fluid.mjs": "bb87107f607409c673e5c2b1f45dcd38d672b80b91a0217226b9c8d20435c180",
     "shrine.wasm": "dd8c2819d9d47f465154ba6b848b6657b5e45961774beff3f70c9c4ccb70e4c8",
     "shrine.mjs": "6545a181abec9150f782322120a4ed394d04aaaa2c57ac7e19ef5f40ae549ce2",
     "sprites.wasm": "7954a2a34431a9a1cd16099f65a20de02c3f7b1681551f36d68cea0de6d093f2",
