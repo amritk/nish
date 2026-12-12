@@ -3608,7 +3608,9 @@ suite.
   the first two, the GPU's time left out, the arena bytes a frame leaves
   behind, and the most sprites a frame drew and how many the batch dropped.
   It needs SDL3 and wgpu-native and exits 77 when no GPU adapter answers.
-  MEASURED_ARENA
+  Measured on a 4-core container under lavapipe, one run: median 0.029 ms,
+  p90 0.049 ms, 0 bytes a frame, at most 130 sprites a frame and none
+  dropped (the run takes about seven seconds).
   It is not pinned by a budget and is not part of the instruction suite.
 
 ## Other files
