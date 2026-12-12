@@ -19,6 +19,8 @@
 //                  the lowest scale one drew at, the quality and the pose
 //   --grid         after the run, print the last frame as a 64 by 36 grid
 //                  of each cell's mean `r,g,b`, a row a line (offscreen only)
+//   --rgba         after the run, print the last frame's RGBA bytes as one
+//                  line of hex, `rgba ` first (offscreen only)
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/nave.ts --link build/nave
 //   ./build/nave --windowed
@@ -90,6 +92,17 @@ const gridOf = (pixels: u8[], width: f64, height: f64): string => {
   return lines.join("\n")
 }
 
+const HEX: string = "0123456789abcdef"
+/** `pixels` as `rgba ` and two hex digits a byte, one line. */
+const rgbaOf = (pixels: u8[]): string => {
+  const parts: string[] = ["rgba "]
+  for (let i: i32 = 0; i < pixels.length; i++) {
+    const byte: i32 = toI32(pixels[i])
+    parts.push(`${HEX.substring(byte >> 4, (byte >> 4) + 1)}${HEX.substring(byte & 15, (byte & 15) + 1)}`)
+  }
+  return parts.join("")
+}
+
 /** Runs the nave on the harness: its flags and this demo's, the loop, then the --bench line, the --held line and, with --grid, the grid. */
 export const main = (): i32 => {
   const args = argv
@@ -99,6 +112,7 @@ export const main = (): i32 => {
     return 2
   }
   let grid: boolean = false
+  let rgba: boolean = false
   let held: boolean = false
   let driving: boolean = false
   let value: boolean = false
@@ -108,6 +122,8 @@ export const main = (): i32 => {
       value = false
     } else if (flag === "--grid") {
       grid = true
+    } else if (flag === "--rgba") {
+      rgba = true
     } else if (flag === "--held") {
       held = true
     } else if (flag === "--drive") {
@@ -156,6 +172,9 @@ export const main = (): i32 => {
   }
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
+  }
+  if (rgba && app.offscreen) {
+    console.log(rgbaOf(app.pixels))
   }
   return 0
 }

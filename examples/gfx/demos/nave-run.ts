@@ -6,7 +6,7 @@
 // finger's drag turn the orbit by the pixels they moved, the
 // wheel backs away or closes in by its pixels, and two fingers' pinch by
 // how far apart they moved. The camera then steps by the
-// frame's measured time, clamped to NAVE_DT_MAX, or by DT_FIXED under
+// frame's measured time, clamped to NAVE_DT_MAX, or by NAVE_DT_FIXED under
 // --time and --drive, so a run is the same on every device.
 // The scene is one draw of nave-scene.ts's shader at the target's own size:
 // the App pins its scale to 1, and what a slow device gives up is the
@@ -45,10 +45,10 @@ import { NAVE_QUALITY_MAX, NAVE_QUALITY_MIN, naveDraw, naveSetup, naveUniforms }
 /** The quality a run starts at, and keeps under --time and --drive. */
 export const NAVE_QUALITY: i32 = 3
 
-// The step under --time and --drive.
-const DT_FIXED: f64 = 1.0 / 60.0
-// The half-height of the view, as the tangent of half its angle: 60 degrees.
-const LENS: f64 = 0.5773502691896257
+/** The step under --time and --drive, in seconds. */
+export const NAVE_DT_FIXED: f64 = 1.0 / 60.0
+/** The half-height of the view, as the tangent of half its angle: 60 degrees. */
+export const NAVE_LENS: f64 = 0.5773502691896257
 // How far a wheel's pixel moves the distance: a notch of 48 pixels, about 13%.
 const WHEEL: f64 = 0.0025
 // The seconds of frames the quality judges at once.
@@ -215,7 +215,7 @@ export const naveRunDrive = (): void => {
   STATE[DRIVE] = 1.0
 }
 
-/** Whether the run steps by DT_FIXED: under --time or --drive. */
+/** Whether the run steps by NAVE_DT_FIXED: under --time or --drive. */
 const fixedStep = (): boolean => demoTime() >= 0.0 || STATE[DRIVE] !== 0.0
 
 // --drive's script: DRIVE_ROUND frames a round. A mouse drag to the right
@@ -304,7 +304,7 @@ export const naveRunUpdate = (seconds: f64): void => {
   if (STATE[DRIVE] !== 0.0) {
     drive()
   }
-  const dt: f64 = fixedStep() ? DT_FIXED : seconds
+  const dt: f64 = fixedStep() ? NAVE_DT_FIXED : seconds
   const input = gfxReadInput()
   demoInput(input)
   hudInput(input)
@@ -359,12 +359,12 @@ export const naveRunScene = (alpha: f64): void => {
   if (STATE[SCENES] === 1.0 && demoTime() >= 0.0) {
     STATE[CLOCK] = demoTime()
   }
-  const dt: f64 = fixedStep() ? DT_FIXED : Math.min(Math.max(frameTimeMs() / 1000.0, 0.0), 0.25)
+  const dt: f64 = fixedStep() ? NAVE_DT_FIXED : Math.min(Math.max(frameTimeMs() / 1000.0, 0.0), 0.25)
   STATE[CLOCK] = STATE[CLOCK] + dt
   const scale: f64 = gfxPassScale()
   STATE[SCALE_LOW] = STATE[SCALE_LOW] < 0.0 ? scale : Math.min(STATE[SCALE_LOW], scale)
   naveCameraEye(EYE, AT)
-  naveUniforms(EYE, AT, STATE[CLOCK], LENS, qualityNow())
+  naveUniforms(EYE, AT, STATE[CLOCK], NAVE_LENS, qualityNow())
   naveDraw()
 }
 
