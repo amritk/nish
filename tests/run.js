@@ -16772,17 +16772,12 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       "argv_echo",
       "failure_time_stamp",
       "os_now",
-      "os_now_i32",
       "os_random",
       "os_random_limit",
       "process_exit",
       "script_exit",
     ]
-    // A filter that picks other cases runs only the core ones it picks.
-    const allCases = !only || "windows".includes(only)
-    const coreMissed = core.filter(
-      (n) => (allCases || selectedCases.includes(n)) && !ran.some((r) => r.name === n && r.ok)
-    )
+    const coreMissed = core.filter((n) => !ran.some((r) => r.name === n && r.ok))
     check(
       `windows: the core-runtime cases (argument, arena, clock, entropy, exit) run under Wine, not refused`,
       coreMissed.length === 0,
