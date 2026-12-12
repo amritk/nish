@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 07b8c8ee52861c4ccaa8da1187b8d91bc2fb65559133a9c1eb25b0b445116a3b
+// vector-contract-sha256: e94863a98eec494dfa0ed48ba56070cd03ceb8bba3a819a99160706fc564d970
 
 import { Suite } from "nish/testing";
 import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
@@ -1864,6 +1864,70 @@ const clause_EXT_END_SPILL = (t: Suite): boolean => t.eqI64("[EXT-END-SPILL] XXX
  *   values from 0 through 24.
  */
 const clause_EXT_TIE_START = (t: Suite): boolean => t.eqI64("[EXT-TIE-START] XXX3EDT2,J365/47,J1/24 in June 2025: 2024's start and 2025's end are one instant, 2 January 2025 02:00 UTC, and the start wins (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454322c4a3336352f34372c4a312f32340a"), toI64(1748736000)), toI64(-7200));
+
+/**
+ * AEST-10AEDT,M2.5.0,M2.4.0/3 from 2010: daylight time next starts in 2032, the next February of five Sundays
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_DECADES_NEXT = (t: Suite): boolean => t.eqI64("[RULE-DECADES-NEXT] AEST-10AEDT,M2.5.0,M2.4.0/3 from 2010: daylight time next starts in 2032, the next February of five Sundays (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d322e352e302c4d322e342e302f330a"), toI64(1262304000)), toI64(1961596800));
+
+/**
+ * the same rule from 2030: the last change is 2005's end, where its dates meet
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_DECADES_PREV = (t: Suite): boolean => t.eqI64("[RULE-DECADES-PREV] the same rule from 2030: the last change is 2005's end, where its dates meet (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d322e352e302c4d322e342e302f330a"), toI64(1893456000)), toI64(1109433600));
+
+/**
+ * the same rule from 2090: 2100 is no leap year, so the next February of five Sundays is 2128's, 38 years on
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_CENTURY_NEXT = (t: Suite): boolean => t.eqI64("[RULE-CENTURY-NEXT] the same rule from 2090: 2100 is no leap year, so the next February of five Sundays is 2128's, 38 years on (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d322e352e302c4d322e342e302f330a"), (toI64(0) + 3786825600)), (toI64(0) + 4991040000));
+
+/**
+ * XXX3EDT,J60/2,J60/3 starts and ends daylight time at one instant every year, so it never changes
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NEVER_NEXT = (t: Suite): boolean => t.eqI64("[RULE-NEVER-NEXT] XXX3EDT,J60/2,J60/3 starts and ends daylight time at one instant every year, so it never changes (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a585858334544542c4a36302f322c4a36302f330a"), toI64(1262304000)), toI64(1262304000));
 
 /**
  * an hour of 167 is read
@@ -4694,6 +4758,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_EQUAL_YEAR_STD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_END_SPILL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_TIE_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_DECADES_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_DECADES_PREV(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_CENTURY_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEVER_NEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_167(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_168(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_167_NEXT(t) ? "1" : "0"}`;

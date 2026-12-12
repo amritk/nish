@@ -401,11 +401,14 @@ def prev_transition(zone, t):
         if found:
             return found[-1]
         times = zone[0]
+        # The rule holds before `lo` too while no transition stands between.
+        if zone[3] is not None and zone[3][2] is not None and (not times or lo > times[-1]):
+            hi = lo - 1
+            continue
         earlier = [w for w in times if w < lo]
         if not earlier:
             return t
-        rule_spans = zone[3] is not None and zone[3][2] is not None and lo > times[-1]
-        hi = lo - 1 if rule_spans else earlier[-1]
+        hi = earlier[-1]
     return t
 
 

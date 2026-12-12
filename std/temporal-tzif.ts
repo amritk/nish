@@ -579,10 +579,10 @@ const tzifRuleChange = (rule: TzifRule, t: i64, forward: boolean): i64 => {
     return t
   }
   let at: i64 = t
-  // A start or end can leave the offset as it was (a year whose dates meet,
-  // or daylight time all year); sixteen events, eight years, pass any run of
-  // those a rule can make, and bound the loop.
-  for (let step: i32 = 0; step < 16; step += 1) {
+  // Events can leave the offset as it was for decades (`M2.5.0` meets `M2.4.0`
+  // but in a February of five Sundays); any three years' leap days and weekdays
+  // come back within 40, so 100 events, two a year, reach a change if any.
+  for (let step: i32 = 0; step < 100; step += 1) {
     const ys: integer<0, 800000> = tzifYearOfDay(tzifDayOfInstant(at))
     let best: i64 = at
     // The same five years as `tzifRuleIsDst`'s.
