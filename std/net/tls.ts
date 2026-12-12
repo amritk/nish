@@ -5,10 +5,10 @@
  *
  *     import { TlsServer, TLS_LEVEL_INITIAL } from "nish/net/tls";
  *
- *     const server = new TlsServer(config, serverRandom, x25519Private);
+ *     const server = new TlsServer(config, serverRandom, ephemeral64);
  *     const alert: i32 = server.receive(TLS_LEVEL_INITIAL, bytes, 0, n);
  *     // …and for the slot's next connection:
- *     server.restart(nextRandom, nextPrivate);
+ *     server.restart(nextRandom, nextEphemeral64);
  *     // send server.takeOutput(TLS_LEVEL_INITIAL), install the handshake
  *     // secrets, sign server.signatureInput(), call server.sign(signature), …
  *
@@ -107,6 +107,7 @@ import {
 import { RsaSignScratch, rsaPrivateKeyBits, rsaSignPssSha256Into } from "nish/crypto/rsa-sign"
 import { timingSafeEqual, timingSafeEqualAt } from "nish/crypto/ct"
 import { X25519_SIZE, x25519, x25519Base } from "nish/crypto/x25519"
+import { MLKEM768_CT_SIZE, MLKEM768_EK_SIZE, MLKEM768_SS_SIZE, mlkem768EncapsInto } from "nish/crypto/mlkem"
 import {
   TLS_ALERT_DECODE_ERROR,
   TLS_ALERT_DECRYPT_ERROR,
@@ -119,6 +120,7 @@ import {
   TLS_ALERT_UNEXPECTED_MESSAGE,
   TLS_GROUP_SECP256R1,
   TLS_GROUP_X25519,
+  TLS_GROUP_X25519MLKEM768,
   TLS_HANDSHAKE_CLIENT_HELLO,
   TLS_HANDSHAKE_FINISHED,
   TLS_EXT_RECORD_SIZE_LIMIT,
@@ -129,6 +131,8 @@ import {
   TLS_VERSION_13,
   TLS_P256_SHARE_SIZE,
   TLS_X25519_SHARE_SIZE,
+  TLS_X25519MLKEM768_CLIENT_SHARE_SIZE,
+  TLS_X25519MLKEM768_SERVER_SHARE_SIZE,
   TlsClientHelloView,
   tlsHexInto,
   tlsReadClientHello,
@@ -201,6 +205,14 @@ export const TLS_STATE_WAIT_TICKET: i32 = 5
  * make the server hold.
  */
 export const TLS_MAX_HANDSHAKE_MESSAGE: i32 = 65536
+
+/**
+ * The bytes of fresh entropy a `TlsServer` takes per connection, in its
+ * constructor and `restart`: a 32-byte ephemeral private key for x25519 or
+ * secp256r1, then the 32 bytes of randomness an X25519MLKEM768 share is
+ * encapsulated with.
+ */
+export const TLS_SERVER_EPHEMERAL_SIZE: i32 = 64
 
 /** SSL 3.0's version number; a ClientHello whose `legacy_version` is this or below is refused (RFC 8446 §D.5). */
 const TLS_SSL3_VERSION: i32 = 0x0300
@@ -667,6 +679,35 @@ export const tlsHeldCopyIn = (held: u8[], from: u8[]): i32 => {
 }
 
 /**
+ * Overwrites the bytes a `Secret` holds with those of `from` after its first
+ * 32, for `exposeWith` to run on the destination: the ML-KEM-768 randomness
+ * that follows the ephemeral key in a server's entropy. Only as many bytes as
+ * both hold are copied.
+ *
+ * @param held The destination's exposed bytes, written in place.
+ * @param from The entropy, read from index 32.
+ * @returns 0.
+ */
+const tlsHeldCopyTail = (held: u8[], from: u8[]): i32 => {
+  for (let k: i32 = 0; k < toI32(held.length) && k < toI32(from.length) - X25519_SIZE; k++) {
+    held[k] = from[X25519_SIZE + k]
+  }
+  return 0
+}
+
+/**
+ * Copies the ML-KEM-768 randomness a server's entropy holds after its
+ * ephemeral key, `from[32 ..)`, over another `Secret`, for `exposeWith` to
+ * run on the source with the destination as its argument: no plain copy is
+ * made on the way. Answers 0.
+ *
+ * @param from The source's exposed `TLS_SERVER_EPHEMERAL_SIZE` bytes.
+ * @param to The destination secret, borrowed; as many bytes as it holds, or the source has past the key, are overwritten.
+ * @returns 0.
+ */
+export const tlsHeldCopyTailOver = (from: u8[], to: Secret<u8[]>): i32 => exposeWith(to, from, tlsHeldCopyTail)
+
+/**
  * A plain copy of a held secret, for a derivation that runs on its bytes
  * inside a `using arena()` block: the copy dies with the block, and its
  * caller `secureZero`s it before the block ends.
@@ -694,6 +735,43 @@ export const tlsHeldClone = (held: u8[]): u8[] => {
  * @returns 0.
  */
 export const tlsHeldCopyOver = (from: u8[], to: Secret<u8[]>): i32 => exposeWith(to, from, tlsHeldCopyIn)
+
+/**
+ * The input keying material of X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem
+ * §3): the ML-KEM-768 shared secret, from the exchange's `kem` words, then
+ * the x25519 shared secret, 64 bytes, for `exposeWith` to run on the x25519
+ * secret. The caller wraps the answer in a `Secret` at once and wipes it.
+ */
+const tlsHybridIkm = (x25519Shared: u8[], w: TlsExchangeWords): u8[] => {
+  const ikm: u8[] = tlsZeros(MLKEM768_SS_SIZE + X25519_SIZE)
+  tlsWordInto(ikm, 0, w.kem0)
+  tlsWordInto(ikm, 8, w.kem1)
+  tlsWordInto(ikm, 16, w.kem2)
+  tlsWordInto(ikm, 24, w.kem3)
+  for (let k: i32 = 0; k < X25519_SIZE && k < toI32(x25519Shared.length); k++) {
+    const i: i32 = MLKEM768_SS_SIZE + k
+    if (i < toI32(ikm.length)) {
+      ikm[i] = x25519Shared[k]
+    }
+  }
+  return ikm
+}
+
+/**
+ * The handshake secret of an X25519MLKEM768 exchange: HKDF-Extract under
+ * `salt` of the ML-KEM-768 secret followed by the x25519 one
+ * (`tlsHybridIkm`), whose 64-byte copy is a `Secret` wiped before this
+ * returns. The caller zeroes the answer once it is words.
+ */
+const tlsHybridHandshake = (x25519Shared: Secret<u8[]>, salt: u8[], w: TlsExchangeWords): u8[] => {
+  const ikm: Secret<u8[]> = secret(exposeWith(x25519Shared, w, tlsHybridIkm))
+  const handshake: u8[] =
+    w.hashLength === SHA384_SIZE
+      ? exposeWith(ikm, salt, tlsHandshakeFromEcdhe384)
+      : exposeWith(ikm, salt, tlsHandshakeFromEcdhe256)
+  wipe(ikm)
+  return handshake
+}
 
 // ---- The exchange, in a scope of its own --------------------------------------
 
@@ -750,6 +828,20 @@ class TlsExchangeWords {
   secret4: u64 = 0
   secret5: u64 = 0
   /**
+   * The ML-KEM-768 shared secret of an X25519MLKEM768 exchange, which
+   * `TlsServer.encapsulate` runs before `tlsExchange` and `tlsHybridIkm` puts
+   * ahead of the x25519 secret; zero for the other groups.
+   *
+   * @internal Read by the free functions of this module; `TlsServer.encapsulate` writes it.
+   */
+  kem0: u64 = 0
+  /** @internal Read by the free functions of this module; `TlsServer.encapsulate` writes it. */
+  kem1: u64 = 0
+  /** @internal Read by the free functions of this module; `TlsServer.encapsulate` writes it. */
+  kem2: u64 = 0
+  /** @internal Read by the free functions of this module; `TlsServer.encapsulate` writes it. */
+  kem3: u64 = 0
+  /**
    * The salt the handshake secret is extracted under, `hashLength` bytes of
    * it: the `TLS_DERIVED_SALT_*` constant on a full handshake, the salt
    * derived from the PSK early secret on a resumed one.
@@ -767,7 +859,7 @@ class TlsExchangeWords {
   salt4: u64 = 0
   /** @internal Read by the free functions of this module; `TlsServer.exchangeKeys` writes it. */
   salt5: u64 = 0
-  /** `TLS_GROUP_X25519` or `TLS_GROUP_SECP256R1`: which exchange to run. */
+  /** `TLS_GROUP_X25519`, `TLS_GROUP_SECP256R1` or `TLS_GROUP_X25519MLKEM768`, whose x25519 half runs here: which exchange to run. */
   group: i32 = 0
   /** 32 or 48: which handshake secret to extract. */
   hashLength: i32 = 0
@@ -851,12 +943,16 @@ const tlsHandshakeFromWords = (held: u8[], w: TlsExchangeWords): i32 => {
  * key and the handshake secret from the ephemeral key and the client's share,
  * both written back as words; the caller wipes the words. Answers 0;
  * `illegal_parameter` for an x25519 share whose shared secret is all zeros
- * (§7.4.2, RFC 7748 §6.1) or a secp256r1 share that is not a point on the
+ * (§7.4.2, RFC 7748 §6.1), the x25519 half of an X25519MLKEM768 share
+ * included, or a secp256r1 share that is not a point on the
  * curve (§4.2.8.2, which `p256Ecdh` checks); or `internal_error` when the
  * server's own public key cannot be made. A secp256r1 key is the same 32
  * bytes with the top bit cleared, so the scalar is below the group order. The
  * copy of the key and the ECDHE secret are `Secret`s wiped on every path, and
- * the handshake secret's bytes with `secureZero` once they are words. The
+ * the handshake secret's bytes with `secureZero` once they are words. For
+ * X25519MLKEM768 the share is its x25519 half and the secret extracted is
+ * the ML-KEM-768 secret, from the `kem` words, followed by the x25519 one
+ * (`tlsHybridHandshake`). The
  * compiler brackets this function with an arena scope of its own (see
  * `TlsExchangeWords`), so what x25519 and HKDF allocate is gone when it
  * returns.
@@ -910,9 +1006,11 @@ const tlsExchange = (w: TlsExchangeWords): i32 => {
       alert = TLS_ALERT_ILLEGAL_PARAMETER
     } else {
       const handshake: u8[] =
-        w.hashLength === SHA384_SIZE
-          ? exposeWith(shared, salt, tlsHandshakeFromEcdhe384)
-          : exposeWith(shared, salt, tlsHandshakeFromEcdhe256)
+        w.group === TLS_GROUP_X25519MLKEM768
+          ? tlsHybridHandshake(shared, salt, w)
+          : w.hashLength === SHA384_SIZE
+            ? exposeWith(shared, salt, tlsHandshakeFromEcdhe384)
+            : exposeWith(shared, salt, tlsHandshakeFromEcdhe256)
       w.public0 = tlsWordAt(serverPublic, 0)
       w.public1 = tlsWordAt(serverPublic, 8)
       w.public2 = tlsWordAt(serverPublic, 16)
@@ -942,8 +1040,12 @@ const tlsExchange = (w: TlsExchangeWords): i32 => {
 
 /** The first input buffer: room for the ClientHello of every common client. It grows only for a longer one. */
 const TLS_INPUT_START: i32 = 2048
-/** The Initial output: a HelloRetryRequest and a ServerHello with a 32-byte session id, a 65-byte secp256r1 share and a PSK, about 250 bytes; it grows for more. */
-const TLS_INITIAL_OUTPUT_SIZE: i32 = 256
+/**
+ * The Initial output: a HelloRetryRequest (88 bytes with a 32-byte session
+ * id) and a ServerHello with a 32-byte session id, a 1120-byte
+ * X25519MLKEM768 share and a PSK (1216 bytes); it grows for more.
+ */
+const TLS_INITIAL_OUTPUT_SIZE: i32 = 1304
 /** The longest DER ECDSA P-256 signature, what the flight is first sized for: two 33-byte integers and their headers. */
 const TLS_ECDSA_SIGNATURE_MAX: i32 = 72
 /**
@@ -1234,6 +1336,10 @@ export class TlsServer {
   private serverRandom: u8[]
   /** The connection's 32-byte ephemeral private key (x25519, or the secp256r1 scalar with its top bit cleared), copied in by `restart` and wiped by the record layer once the ServerHello is written. */
   readonly ephemeral: Secret<u8[]>
+  /** The connection's 32 bytes of ML-KEM-768 encapsulation randomness (FIPS 203's m), copied in by `restart` and wiped once an X25519MLKEM768 share is encapsulated to, or with `ephemeral`. */
+  readonly mlkemRandom: Secret<u8[]>
+  /** The ML-KEM-768 shared secret between `encapsulate` and the exchange's words, 32 bytes, zeroed as soon as it is words. */
+  readonly mlkemShared: Secret<u8[]>
   /** The client's `host_name`, or empty. */
   serverName: string = ""
   /** The ALPN protocol chosen, one of the configuration's, or empty. */
@@ -1280,6 +1386,8 @@ export class TlsServer {
   private publicX25519: u8[]
   /** Room for a secp256r1 public key, a 65-byte uncompressed point, made once. */
   private publicP256: u8[]
+  /** Room for an X25519MLKEM768 share, an ML-KEM-768 ciphertext and an x25519 public key, 1120 bytes, made once. */
+  private publicHybrid: u8[]
   /** A transcript hash on its way into the schedule: HashLen bytes of it. */
   private hashes: u8[]
   /**
@@ -1375,13 +1483,16 @@ export class TlsServer {
    * @param config What the server offers and answers with; held, not copied, and checked by `tlsConfigFits`.
    * @param serverRandom The 32 random bytes of the ServerHello's `random`; the array itself is kept, so the
    *   caller hands over a fresh one.
-   * @param ephemeralPrivate The 32-byte ephemeral private key, for x25519 or secp256r1; copied into the server's `Secret` and then zeroed
-   *   in the caller's array, as `restart` does.
+   * @param ephemeralPrivate `TLS_SERVER_EPHEMERAL_SIZE` (64) fresh random bytes: the ephemeral private key, for x25519 or secp256r1,
+   *   then the m an X25519MLKEM768 share is encapsulated with (FIPS 203 §6.2); copied into the server's `Secret`s and then zeroed in
+   *   the caller's array, as `restart` does.
    */
   constructor(config: TlsServerConfig, serverRandom: u8[], ephemeralPrivate: u8[]) {
     this.config = config
     this.serverRandom = serverRandom
     this.ephemeral = secret(new Array<u8>(X25519_SIZE))
+    this.mlkemRandom = secret(new Array<u8>(MLKEM768_SS_SIZE))
+    this.mlkemShared = secret(new Array<u8>(MLKEM768_SS_SIZE))
     this.none = []
     this.clientTransportParameters = this.none
     this.clientParameters = []
@@ -1398,6 +1509,7 @@ export class TlsServer {
     this.exchange = new TlsExchangeWords()
     this.publicX25519 = new Array<u8>(X25519_SIZE)
     this.publicP256 = new Array<u8>(TLS_P256_SHARE_SIZE)
+    this.publicHybrid = new Array<u8>(toU16(TLS_X25519MLKEM768_SERVER_SHARE_SIZE))
     this.serverPublic = this.publicX25519
     this.hashes = new Array<u8>(SHA384_SIZE)
     this.salt = new Array<u8>(SHA384_SIZE)
@@ -1414,22 +1526,26 @@ export class TlsServer {
 
   /**
    * Starts the next connection in this server's buffers, with its own
-   * 32-byte random and ephemeral private key, as a fresh `TlsServer` would:
+   * 32-byte random, ephemeral private key and ML-KEM-768 encapsulation
+   * randomness, as a fresh `TlsServer` would:
    * every secret the last connection left is wiped (`wipe`) and none is
    * held. The random is kept, as the constructor keeps it; the key is copied
-   * into `ephemeral` and the caller's array zeroed with `secureZero`, so the
-   * only copy left is the one the server wipes. A random or key of another
-   * length, or a configuration `tlsConfigFits` refused, leaves the server
+   * into `ephemeral` and the encapsulation randomness after it into
+   * `mlkemRandom`, and the caller's array zeroed with `secureZero`, so the
+   * only copies left are the ones the server wipes. A random or entropy of
+   * another length, or a configuration `tlsConfigFits` refused, leaves the server
    * failed with `internal_error`.
    *
    * @param serverRandom The next connection's 32 random bytes; the array itself is kept.
-   * @param ephemeralPrivate The next connection's 32-byte ephemeral private key; zeroed once copied in.
+   * @param ephemeralPrivate The next connection's `TLS_SERVER_EPHEMERAL_SIZE` (64) bytes of entropy: the 32-byte ephemeral private
+   *   key, then 32 bytes of ML-KEM-768 encapsulation randomness; zeroed once copied in.
    */
   restart(serverRandom: u8[], ephemeralPrivate: u8[]): void {
     const keyLength: i32 = toI32(ephemeralPrivate.length)
     this.wipe()
     this.held = 0
     exposeWith(this.ephemeral, ephemeralPrivate, tlsHeldCopyIn)
+    exposeWith(this.mlkemRandom, ephemeralPrivate, tlsHeldCopyTail)
     secureZero(ephemeralPrivate)
     this.serverRandom = serverRandom
     this.state = TLS_STATE_WAIT_CLIENT_HELLO
@@ -1452,7 +1568,11 @@ export class TlsServer {
     secureZero(this.salt)
     secureZero(this.opened.psk)
     secureZero(this.issuing.psk)
-    if (toI32(serverRandom.length) !== TLS_RANDOM_SIZE || keyLength !== X25519_SIZE || !this.configFits) {
+    if (
+      toI32(serverRandom.length) !== TLS_RANDOM_SIZE ||
+      keyLength !== TLS_SERVER_EPHEMERAL_SIZE ||
+      !this.configFits
+    ) {
       this.state = TLS_STATE_FAILED
       this.alert = TLS_ALERT_INTERNAL_ERROR
     }
@@ -1546,15 +1666,18 @@ export class TlsServer {
   }
 
   /**
-   * Zeroes the ephemeral key, which the record layer does once the ServerHello is written: not while a hello that offers a ticket waits for `resume`, whose exchange still needs it.
+   * Zeroes the ephemeral key and the encapsulation randomness, which the record layer does once the ServerHello is written: not while a hello that offers a ticket waits for `resume`, whose exchange still needs them.
    */
   wipeEphemeral(): void {
     exposeWith(this.ephemeral, TLS_FROM, tlsZeroHeld)
+    exposeWith(this.mlkemRandom, TLS_FROM, tlsZeroHeld)
   }
 
-  /** Wipes every secret the server holds: the ephemeral key and both pools. `restart` calls it, and the carriers when a connection ends. */
+  /** Wipes every secret the server holds: the ephemeral key, the encapsulation randomness and both pools. `restart` calls it, and the carriers when a connection ends. */
   wipe(): void {
     wipe(this.ephemeral)
+    wipe(this.mlkemRandom)
+    wipe(this.mlkemShared)
     this.secrets256.wipe()
     this.secrets384.wipe()
   }
@@ -1855,11 +1978,12 @@ export class TlsServer {
     if (this.config.quic && !hello.hasQuicTransportParameters) {
       return TLS_ALERT_MISSING_EXTENSION
     }
-    // x25519 first, then secp256r1: a client that lists neither shares no
-    // group with this server (§4.1.1).
+    // X25519MLKEM768 first, then x25519, then secp256r1: a client that lists
+    // none of the three shares no group with this server (§4.1.1).
+    const offersHybrid: boolean = tlsWindowHasU16(data, hello.groupsAt, hello.groupsLength, TLS_GROUP_X25519MLKEM768)
     const offersX25519: boolean = tlsWindowHasU16(data, hello.groupsAt, hello.groupsLength, TLS_GROUP_X25519)
     const offersP256: boolean = tlsWindowHasU16(data, hello.groupsAt, hello.groupsLength, TLS_GROUP_SECP256R1)
-    if (!offersX25519 && !offersP256) {
+    if (!offersHybrid && !offersX25519 && !offersP256) {
       return TLS_ALERT_HANDSHAKE_FAILURE
     }
     if (
@@ -1886,17 +2010,26 @@ export class TlsServer {
       // `length` is three bytes and inside the message.
       this.transcript.update(data, TLS_FROM, tlsSum(4, length))
     }
-    // The group is the server's choice, not the client's: x25519 whenever the
-    // client lists it, secp256r1 only for a client that does not. A hello
-    // without a share of that group gets one HelloRetryRequest asking for it
-    // (§4.1.4), and the second hello must carry that share or is
-    // `illegal_parameter`; after a retry `group` is fixed already.
-    const preferred: i32 = offersX25519 ? TLS_GROUP_X25519 : TLS_GROUP_SECP256R1
+    // The group is the server's choice, not the client's: X25519MLKEM768
+    // whenever the client lists it, x25519 for a client that does not, and
+    // secp256r1 only for a client that lists neither. A hello without a share
+    // of that group gets one HelloRetryRequest asking for it (§4.1.4), even
+    // when it carries a share of another group the server takes, and the
+    // second hello must carry that share or is `illegal_parameter`; after a
+    // retry `group` is fixed already.
+    const preferred: i32 = offersHybrid
+      ? TLS_GROUP_X25519MLKEM768
+      : offersX25519
+        ? TLS_GROUP_X25519
+        : TLS_GROUP_SECP256R1
     const group: i32 = this.retried ? this.group : preferred
     const p256Group: boolean = group === TLS_GROUP_SECP256R1
+    const hybridGroup: boolean = group === TLS_GROUP_X25519MLKEM768
     const hasShare: boolean = p256Group
       ? offersP256 && hello.hasP256Share
-      : offersX25519 && hello.hasX25519Share
+      : hybridGroup
+        ? offersHybrid && hello.hasHybridShare
+        : offersX25519 && hello.hasX25519Share
     if (!hasShare) {
       if (this.retried) {
         return TLS_ALERT_ILLEGAL_PARAMETER
@@ -1932,8 +2065,17 @@ export class TlsServer {
       return 0
     }
     this.group = group
-    const shareLength: i32 = p256Group ? hello.p256ShareLength : hello.x25519ShareLength
-    if (shareLength !== (p256Group ? TLS_P256_SHARE_SIZE : TLS_X25519_SHARE_SIZE)) {
+    const shareLength: i32 = p256Group
+      ? hello.p256ShareLength
+      : hybridGroup
+        ? hello.hybridShareLength
+        : hello.x25519ShareLength
+    const shareSize: i32 = p256Group
+      ? TLS_P256_SHARE_SIZE
+      : hybridGroup
+        ? TLS_X25519MLKEM768_CLIENT_SHARE_SIZE
+        : TLS_X25519_SHARE_SIZE
+    if (shareLength !== shareSize) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
     const alpnAlert: i32 = this.chooseAlpn(hello)
@@ -2285,13 +2427,20 @@ export class TlsServer {
    * that a refused exchange leaves them zero too and `opt` has one wipe to
    * keep rather than two to merge. The ephemeral key is read out of its
    * `Secret` field a word at a time; the record layer wipes it once the
-   * ServerHello is written (TLS-1).
+   * ServerHello is written (TLS-1). For X25519MLKEM768 the client's
+   * encapsulation key is encapsulated to first (`encapsulate`) and the x25519
+   * exchange runs on the share's last 32 bytes.
    */
   private exchangeKeys(): i32 {
     const w: TlsExchangeWords = this.exchange
     const share: u8[] = this.input
     const p256: boolean = this.group === TLS_GROUP_SECP256R1
-    const at: i32 = p256 ? this.hello.p256ShareAt : this.hello.x25519ShareAt
+    const hybrid: boolean = this.group === TLS_GROUP_X25519MLKEM768
+    const at: i32 = p256
+      ? this.hello.p256ShareAt
+      : hybrid
+        ? tlsSum(this.hello.hybridShareAt, MLKEM768_EK_SIZE)
+        : this.hello.x25519ShareAt
     // A 65-byte secp256r1 point fills nine words, an x25519 share four; the
     // rest stay zero from the last `wipe`.
     w.group = this.group
@@ -2318,8 +2467,17 @@ export class TlsServer {
     w.salt4 = tlsWordAt(this.salt, 32)
     w.salt5 = tlsWordAt(this.salt, 40)
     secureZero(this.salt)
-    const alert: i32 = tlsExchange(w)
-    if (alert === 0) {
+    const alert: i32 = hybrid && !this.encapsulate(w) ? TLS_ALERT_ILLEGAL_PARAMETER : tlsExchange(w)
+    if (alert === 0 && hybrid) {
+      const pub: u8[] = this.publicHybrid
+      tlsWordInto(pub, MLKEM768_CT_SIZE, w.public0)
+      tlsWordInto(pub, MLKEM768_CT_SIZE + 8, w.public1)
+      tlsWordInto(pub, MLKEM768_CT_SIZE + 16, w.public2)
+      tlsWordInto(pub, MLKEM768_CT_SIZE + 24, w.public3)
+      this.serverPublic = pub
+      exposeWith(this.secrets().handshake, w, tlsHandshakeFromWords)
+      this.held = this.held | (1 << TLS_SECRET_HANDSHAKE)
+    } else if (alert === 0) {
       const pub: u8[] = p256 ? this.publicP256 : this.publicX25519
       tlsWordInto(pub, 0, w.public0)
       tlsWordInto(pub, 8, w.public1)
@@ -2336,6 +2494,41 @@ export class TlsServer {
     }
     wipe(w)
     return alert
+  }
+
+  /**
+   * The ML-KEM-768 half of an X25519MLKEM768 exchange (FIPS 203 Algorithm
+   * 17): encapsulates to the encapsulation key that opens the client's share
+   * with the connection's `mlkemRandom`, writes the ciphertext into the
+   * first 1088 bytes of `publicHybrid`, and moves K into the exchange's `kem`
+   * words. The randomness and K's `Secret` are zeroed before it returns; the
+   * encapsulation key's and ciphertext's copies are public bytes. False, the
+   * handshake's `illegal_parameter`, for a key whose t-hat holds a value of q
+   * or more (§7.2).
+   */
+  private encapsulate(w: TlsExchangeWords): boolean {
+    const at: i32 = this.hello.hybridShareAt
+    const ek: u8[] = tlsZeros(MLKEM768_EK_SIZE)
+    for (let k: i32 = 0; k < MLKEM768_EK_SIZE && k < toI32(ek.length); k++) {
+      const i: i32 = tlsSum(at, k)
+      if (i >= 0 && i < toI32(this.input.length)) {
+        ek[k] = this.input[i]
+      }
+    }
+    const ct: u8[] = tlsZeros(MLKEM768_CT_SIZE)
+    const ok: boolean = mlkem768EncapsInto(ek, this.mlkemRandom, ct, this.mlkemShared)
+    for (let k: i32 = 0; ok && k < MLKEM768_CT_SIZE && k < toI32(ct.length); k++) {
+      if (k < toI32(this.publicHybrid.length)) {
+        this.publicHybrid[k] = ct[k]
+      }
+    }
+    exposeWith(this.mlkemRandom, TLS_FROM, tlsZeroHeld)
+    w.kem0 = exposeWith(this.mlkemShared, TLS_FROM, tlsWordAt)
+    w.kem1 = exposeWith(this.mlkemShared, TLS_FROM + 8, tlsWordAt)
+    w.kem2 = exposeWith(this.mlkemShared, TLS_FROM + 16, tlsWordAt)
+    w.kem3 = exposeWith(this.mlkemShared, TLS_FROM + 24, tlsWordAt)
+    exposeWith(this.mlkemShared, TLS_FROM, tlsZeroHeld)
+    return ok
   }
 
   /**

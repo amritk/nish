@@ -25,7 +25,7 @@ import {
 } from "nish/net/tls/record-server";
 import { TlsTicketStrikes } from "nish/net/tls/ticket";
 import { secretCopy } from "../net_tls_common/secrets";
-import { leafPrivate, quicConfig, serverPrivate, serverRandom, tcpConfig } from "../net_tls_common/server";
+import { leafPrivate, quicConfig, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { ZERO, allZero, drain, feed, filled, join, openOne, protectionFor, range, sealOne } from "../net_tls_record_common/bytes";
 import { clearRecord, splitRecords } from "../net_tls_record_common/client";
 import {
@@ -52,7 +52,7 @@ import { tcpChecks } from "./tcp";
 
 /** A fresh connection with tickets on. */
 const newConn = (): TlsRecordServer => {
-  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()));
+  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   conn.tls.enableTickets();
   return conn;
 };
@@ -414,7 +414,7 @@ const edges = (t: Suite): void => {
   const lowRun: Run = runAt(lowConn, ring, low, START);
   t.ok("a resumed hello with a low-order share fails", !lowRun.open && lowConn.state === TLS_RECORD_STATE_FAILED);
   t.ok("wipe: and leaves the salt, PSK, early secret, binder key and opened PSK zero", resumeWiped(lowConn));
-  const quic = new TlsServer(quicConfig([], [toU8(1), toU8(0)]), serverRandom(), serverPrivate());
+  const quic = new TlsServer(quicConfig([], [toU8(1), toU8(0)]), serverRandom(), serverEphemeral());
   quic.enableTickets();
   t.ok("QUIC: enableTickets leaves tickets off", !quic.tickets);
   ring.wipe();
@@ -452,8 +452,8 @@ const slot = (t: Suite): void => {
   }
   ring.strikes = new TlsTicketStrikes(256);
   const random: u8[] = serverRandom();
-  const key: u8[] = serverPrivate();
-  const slotKey: u8[] = serverPrivate();
+  const key: u8[] = serverEphemeral();
+  const slotKey: u8[] = serverEphemeral();
   const tls = new TlsServer(tcpConfig([]), random, slotKey);
   tls.enableTickets();
   const conn = new TlsRecordServer(tls);

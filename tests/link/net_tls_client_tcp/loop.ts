@@ -16,7 +16,7 @@ import { TlsClientConfig } from "nish/net/tls/client";
 import { TLS_RECORD_DATA, TLS_RECORD_DONE, TLS_RECORD_SIGN, TlsRecordServer } from "nish/net/tls/record-server";
 import { TlsClientTrust } from "nish/net/tls/verify";
 import { TlsTcpClient, TlsTcpServer } from "nish/net/tls-tcp";
-import { leafPrivate, serverPrivate, serverRandom } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server";
 
 const LISTENER: i32 = 1000;
 const CLIENT: i32 = 2000;
@@ -167,7 +167,7 @@ export class Loop {
 
   /** Accepts the waiting connection into the pool's one slot. */
   accept(): void {
-    const slot: i32 = this.server.accept(serverRandom(), serverPrivate());
+    const slot: i32 = this.server.accept(serverRandom(), serverEphemeral());
     if (slot >= 0) {
       this.slot = slot;
       pollAdd(this.loop, this.server.fd(slot), 1, slot);

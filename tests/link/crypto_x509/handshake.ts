@@ -12,7 +12,7 @@ import { TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 } from "nish/net/tls/codec"
 import { TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule"
 import { TLS_LEVEL_HANDSHAKE, TLS_LEVEL_INITIAL, TLS_STATE_CONNECTED, TlsServer, TlsServerConfig } from "nish/net/tls"
 import { ClientView, bytesFrom, clientFinish, clientHello, sendHandshake, sendHello, splitMessages, standardExtensions } from "../net_tls_common/client"
-import { leafPrivate, serverPrivate, serverRandom, signWithLeaf } from "../net_tls_common/server"
+import { leafPrivate, serverEphemeral, serverRandom, signWithLeaf } from "../net_tls_common/server"
 import { x509MintSelfSignedPlain } from "./plain"
 import { toHex } from "./hex"
 
@@ -48,7 +48,7 @@ export const handshakeSuite = (): i32 => {
     signatureScheme: TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
     quic: false,
   }
-  const server = new TlsServer(config, serverRandom(), serverPrivate())
+  const server = new TlsServer(config, serverRandom(), serverEphemeral())
   const hello: u8[] = clientHello([TLS_AES_128_GCM_SHA256], standardExtensions())
   t.eqI32("the server takes the ClientHello", sendHello(server, hello), zero)
   t.eqI32("and signs with the minted certificate's key", signWithLeaf(server), zero)

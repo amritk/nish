@@ -405,6 +405,10 @@ export class TlsClientHelloView {
   p256ShareAt: i32 = 0
   /** The secp256r1 share's length in bytes as sent, 0 when none was offered; a usable share is 65. */
   p256ShareLength: i32 = 0
+  /** The X25519MLKEM768 share's key_exchange, as sent; its length is the server's to check. */
+  hybridShareAt: i32 = 0
+  /** The X25519MLKEM768 share's length in bytes as sent, 0 when none was offered; a usable share is 1216. */
+  hybridShareLength: i32 = 0
   /** The `host_name` of `server_name`, or empty. */
   serverNameAt: i32 = 0
   /** The `host_name`'s length in bytes, 0 when `server_name` was absent. */
@@ -470,6 +474,8 @@ export class TlsClientHelloView {
   hasX25519Share: boolean = false
   /** Whether `key_share` offered a secp256r1 share, so `p256ShareAt` names one. */
   hasP256Share: boolean = false
+  /** Whether `key_share` offered an X25519MLKEM768 share, so `hybridShareAt` names one. */
+  hasHybridShare: boolean = false
   /** Whether the hello carried `signature_algorithms`. */
   hasSignatureAlgorithms: boolean = false
   /** Whether the hello carried `server_name` with a `host_name` in it. */
@@ -527,6 +533,8 @@ export class TlsClientHelloView {
     this.x25519ShareLength = 0
     this.p256ShareAt = 0
     this.p256ShareLength = 0
+    this.hybridShareAt = 0
+    this.hybridShareLength = 0
     this.serverNameAt = 0
     this.serverNameLength = 0
     this.alpnAt = 0
@@ -556,6 +564,7 @@ export class TlsClientHelloView {
     this.hasKeyShare = false
     this.hasX25519Share = false
     this.hasP256Share = false
+    this.hasHybridShare = false
     this.hasSignatureAlgorithms = false
     this.hasServerName = false
     this.hasAlpn = false
@@ -702,6 +711,11 @@ const tlsReadKeyShare = (r: TlsReader, hello: TlsClientHelloView): void => {
       hello.hasP256Share = true
       hello.p256ShareAt = r.at
       hello.p256ShareLength = tlsReadSpan(r, shareEnd)
+    }
+    if (group === TLS_GROUP_X25519MLKEM768 && !r.failed) {
+      hello.hasHybridShare = true
+      hello.hybridShareAt = r.at
+      hello.hybridShareLength = tlsReadSpan(r, shareEnd)
     }
     tlsReadSkipTo(r, shareEnd)
   }
@@ -1513,7 +1527,13 @@ const tlsPutServerHello = (
   }
   p = tlsPutU16(out, p, TLS_EXT_KEY_SHARE)
   const share: i32 = tlsAdvance(p, 2)
-  const group: i32 = toI32(publicKey.length) === TLS_P256_SHARE_SIZE ? TLS_GROUP_SECP256R1 : TLS_GROUP_X25519
+  const shareLength: i32 = toI32(publicKey.length)
+  const group: i32 =
+    shareLength === TLS_X25519MLKEM768_SERVER_SHARE_SIZE
+      ? TLS_GROUP_X25519MLKEM768
+      : shareLength === TLS_P256_SHARE_SIZE
+        ? TLS_GROUP_SECP256R1
+        : TLS_GROUP_X25519
   p = tlsPutU16(out, share, group)
   const key: i32 = tlsAdvance(p, 2)
   p = tlsPutBytes(out, key, publicKey)
@@ -1539,8 +1559,9 @@ const tlsPutServerHello = (
  * @param sessionIdOff Where the session id starts in `sessionId`.
  * @param sessionIdLength How many bytes the session id is, 0 to 32.
  * @param suite The cipher suite the server chose, such as `nish/net/tls/schedule`'s `TLS_AES_128_GCM_SHA256`.
- * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, or a
- *   65-byte uncompressed secp256r1 point.
+ * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, a
+ *   65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+ *   ciphertext, then 32 bytes of x25519).
  * @returns Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
  *   negative, a window is outside its buffer, the end would pass 2^30 - 1, or a vector is longer
  *   than its length field holds (`tlsPutLength`): the session id past 255 bytes, or the key share
@@ -1571,8 +1592,9 @@ export const tlsWriteServerHello = (
  * @param sessionIdOff Where the session id starts in `sessionId`.
  * @param sessionIdLength How many bytes the session id is, 0 to 32.
  * @param suite The cipher suite the server chose.
- * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, or a
- *   65-byte uncompressed secp256r1 point.
+ * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, a
+ *   65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+ *   ciphertext, then 32 bytes of x25519).
  * @param selectedIdentity The index, from 0, of the client's PSK identity the server accepts; only its low
  *   16 bits are written.
  * @returns Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
@@ -1873,8 +1895,9 @@ const tlsBytesString = (name: u8[]): string => tlsWindowString(name, TLS_CODEC_F
  * @param random The server's 32-byte `random` (§4.1.3), written as it is.
  * @param sessionId The client's whole `legacy_session_id`, 0 to 32 bytes, echoed.
  * @param suite The cipher suite the server chose.
- * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, or a
- *   65-byte uncompressed secp256r1 point.
+ * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, a
+ *   65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+ *   ciphertext, then 32 bytes of x25519).
  * @returns The whole message, handshake header included; empty for one past 2^30 - 1 bytes, or for
  *   a vector longer than its length field holds (`tlsPutLength`): the session id past 255 bytes, or
  *   the key share or the extensions past 65,535.
@@ -1914,8 +1937,9 @@ export const tlsEncodeServerHello = (random: u8[], sessionId: u8[], suite: i32, 
  * @param random The server's 32-byte `random` (§4.1.3), written as it is.
  * @param sessionId The client's whole `legacy_session_id`, 0 to 32 bytes, echoed.
  * @param suite The cipher suite the server chose.
- * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, or a
- *   65-byte uncompressed secp256r1 point.
+ * @param serverShare The server's key share, its `key_exchange`: 32 bytes of x25519, a
+ *   65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+ *   ciphertext, then 32 bytes of x25519).
  * @param selectedIdentity The index, from 0, of the client's PSK identity the server accepts; only its low
  *   16 bits are written.
  * @returns The whole message, handshake header included; empty for one past 2^30 - 1 bytes, or for

@@ -134,7 +134,7 @@ import {
   Router,
   routerDecode,
 } from "nish/net/router"
-import { TlsServerConfig } from "nish/net/tls"
+import { TLS_SERVER_EPHEMERAL_SIZE, TlsServerConfig } from "nish/net/tls"
 import { TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/record-server"
 import { TLS_TCP_POOL_FULL } from "nish/net/tls-tcp"
 import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, percentDecode } from "nish/net/url"
@@ -1344,7 +1344,7 @@ export class HttpServer {
     this.h2Table = []
     this.h2Free = []
     this.rnd = new Array<u8>(32)
-    this.keyBuf = new Array<u8>(32)
+    this.keyBuf = new Array<u8>(TLS_SERVER_EPHEMERAL_SIZE)
     this.h3Gen = []
     this.h3Streams = []
     this.h3Reqs = []
@@ -2012,8 +2012,8 @@ export class HttpServer {
   }
 
   /**
-   * Draws the next handshake's server random and key share into `rnd` and
-   * `keyBuf`. False when the operating system gave no randomness, with the
+   * Draws the next handshake's server random into `rnd`, and its key share
+   * and ML-KEM-768 randomness (`TLS_SERVER_EPHEMERAL_SIZE`) into `keyBuf`. False when the operating system gave no randomness, with the
    * key buffer zeroed: no handshake may start on what was not drawn.
    */
   private drawHandshake(): boolean {

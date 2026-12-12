@@ -46,7 +46,7 @@ import {
 import { TlsServerConfig } from "nish/net/tls";
 import { TLS_RECORD_SIGN } from "nish/net/tls/record-server";
 import { TLS_TCP_POOL_FULL } from "nish/net/tls-tcp";
-import { leafPrivate, serverPrivate } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral } from "../net_tls_common/server";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
 import { Peer } from "../net_tls_record_tcp/harness";
 
@@ -281,7 +281,7 @@ export class H1Loop {
     this.ready = new Array<i32>(64);
     this.peers = [];
     this.buf = new Array<u8>(65536);
-    this.keyBuffer = new Array<u8>(32);
+    this.keyBuffer = new Array<u8>(64);
     this.randomBuffer = new Array<u8>(32);
     this.app = new App(poolSize);
     this.loop = pollCreate();
@@ -435,9 +435,11 @@ export class H1Loop {
   /** Accepts every waiting TLS connection. */
   acceptTls(): void {
     while (true) {
-      const key: u8[] = serverPrivate();
-      for (let k: i32 = 0; k < 32 && k < toI32(key.length); k++) {
+      const key: u8[] = serverEphemeral();
+      for (let k: i32 = 0; k < toI32(this.keyBuffer.length) && k < toI32(key.length); k++) {
         this.keyBuffer[k] = key[k];
+      }
+      for (let k: i32 = 0; k < toI32(this.randomBuffer.length); k++) {
         this.randomBuffer[k] = toU8(0x40 + this.accepted);
       }
       if (this.serving) {

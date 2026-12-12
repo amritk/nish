@@ -47,7 +47,7 @@ import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp";
 import { netAddress, netClose, netLocalPort, pollAdd, pollCreate, pollWait, tcpConnect, tcpListen } from "nish:net";
 import { toHex } from "../crypto_x509/hex";
 import { rfc8448Config } from "../net_tls_rfc8448/checks";
-import { rfc8448ServerApplicationTraffic, rfc8448ServerPrivate, rfc8448ServerRandom } from "../net_tls_rfc8448/trace";
+import { rfc8448ServerApplicationTraffic, rfc8448ServerEphemeral, rfc8448ServerRandom } from "../net_tls_rfc8448/trace";
 import { leafPublic, tcpConfig } from "../net_tls_common/server";
 import { clientFinish } from "../net_tls_common/client";
 import {
@@ -266,7 +266,7 @@ export const tcpChecks = (): i32 => {
 
   // --- 1. RFC 8448 §3 over a socket ---------------------------------------------
   const trace = new Loopback(rfc8448Config(), 2, SIGN_TRACE);
-  t.eqI32("accept with no connection waiting answers -11", trace.server.accept(rfc8448ServerRandom(), rfc8448ServerPrivate()), toI32(-11));
+  t.eqI32("accept with no connection waiting answers -11", trace.server.accept(rfc8448ServerRandom(), rfc8448ServerEphemeral()), toI32(-11));
   const a: i32 = trace.connect();
   t.eqI32("a Nish client connects through the loop", a, ZERO);
   trace.send(a, rfc8448ClientHelloRecord());

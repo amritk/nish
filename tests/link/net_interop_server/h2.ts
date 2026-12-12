@@ -107,7 +107,7 @@ export class InteropH2 {
     this.fileValues = [httpFieldBytes(files.type), httpFieldBytes("nish")];
     this.notFound = httpFieldBytes("not found\n");
     this.randomBuffer = new Array<u8>(32);
-    this.keyBuffer = new Array<u8>(32);
+    this.keyBuffer = new Array<u8>(64);
     this.currentInfo = new TlsTicketKeyInfo();
     this.previousInfo = new TlsTicketKeyInfo();
     this.told = [];

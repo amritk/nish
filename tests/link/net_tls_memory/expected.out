@@ -26,7 +26,7 @@ PASS  and restart zeroes every array of secrets256
 PASS  an AES-256-GCM-SHA384 handshake holds its secrets in secrets384
 PASS  and restart zeroes every array of secrets384
 PASS  a restart with a random that is not 32 bytes fails the server with internal_error
-PASS  and so does one with a key that is not 32 bytes
+PASS  and so does one with a key that is not 64 bytes
 PASS  tlsTrafficKeysInto refuses a suite it does not negotiate
 PASS  a secret that is not the suite's hash length
 PASS  and a key array of the wrong length

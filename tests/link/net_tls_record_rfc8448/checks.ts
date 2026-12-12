@@ -49,7 +49,7 @@ import {
   rfc8448ServerHandshakeKey,
   rfc8448ServerHandshakeTraffic,
   rfc8448ServerHello,
-  rfc8448ServerPrivate,
+  rfc8448ServerEphemeral,
   rfc8448ServerRandom,
 } from "../net_tls_rfc8448/trace";
 import {
@@ -149,7 +149,7 @@ class Replay {
 
 /** Feeds `stream` to a fresh trace server in the pieces `cuts` gives, signing when it asks, and records what happened. */
 const replay = (stream: u8[], cuts: i32[]): Replay => {
-  const conn = new TlsRecordServer(traceServer(rfc8448ServerPrivate()));
+  const conn = new TlsRecordServer(traceServer(rfc8448ServerEphemeral()));
   const result = new Replay();
   let at: i32 = 0;
   let piece: i32 = 0;
@@ -315,13 +315,13 @@ export const rfc8448RecordChecks = (): i32 => {
   t.ok("the same four records under 64 seeded random cuttings, pieces of 1 to 40 bytes", sameAtRandomCuts);
 
   // --- 3. The server's side, replayed through TlsRecordServer ----------------
-  const key: u8[] = rfc8448ServerPrivate();
+  const key: u8[] = rfc8448ServerEphemeral();
   const conn = new TlsRecordServer(traceServer(key));
   const tls: TlsServer = conn.tls;
   t.eqI32("the ClientHello record is taken whole", feed(conn, rfc8448ClientHelloRecord()), toI32(rfc8448ClientHelloRecord().length));
   t.ok("the server asks for its signature, with the ServerHello to send", conn.interest() === (TLS_RECORD_SIGN | TLS_RECORD_WANT_WRITE | 1));
   t.eqStr("it writes the trace's ServerHello record, and nothing else yet", toHex(drain(conn)), toHex(rfc8448ServerHelloRecord()));
-  t.ok("the ephemeral key it was handed is wiped once the ServerHello is written", toI32(key.length) === 32 && allZero(key));
+  t.ok("the ephemeral key it was handed is wiped once the ServerHello is written", toI32(key.length) === 64 && allZero(key));
   t.eqI32("the trace's signature is taken", conn.sign(rfc8448RsaPssSignature()), ZERO);
   t.eqStr("its flight is the trace's one 679-byte record", toHex(drain(conn)), toHex(rfc8448ServerFlightRecord()));
   t.eqI32("still in the handshake until the client's Finished", conn.state, TLS_RECORD_STATE_HANDSHAKE);

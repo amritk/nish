@@ -81,7 +81,7 @@ import {
   vec8,
 } from "../net_tls_common/client";
 import { bytesOf, fromHex, toHex } from "../crypto_x509/hex";
-import { leafPublic, newServer, quicConfig, serverPrivate, serverRandom, signWithLeaf, tcpConfig } from "../net_tls_common/server";
+import { leafPublic, newServer, quicConfig, serverEphemeral, serverRandom, signWithLeaf, tcpConfig } from "../net_tls_common/server";
 
 const SUITE: i32 = TLS_AES_128_GCM_SHA256;
 
@@ -149,11 +149,11 @@ export const refusalChecks = (): i32 => {
 
   // --- The configuration and the randomness ---------------------------------
   const config: TlsServerConfig = tcpConfig(none);
-  const shortRandom = new TlsServer(config, cut(serverRandom(), one), serverPrivate());
+  const shortRandom = new TlsServer(config, cut(serverRandom(), one), serverEphemeral());
   t.eqI32("a 31-byte server random fails the server at once", shortRandom.state, TLS_STATE_FAILED);
   t.eqI32("with internal_error", shortRandom.alert, TLS_ALERT_INTERNAL_ERROR);
   t.eqI32("and every receive answers it", sendHello(shortRandom, good), TLS_ALERT_INTERNAL_ERROR);
-  const shortKey = new TlsServer(config, serverRandom(), cut(serverPrivate(), one));
+  const shortKey = new TlsServer(config, serverRandom(), cut(serverEphemeral(), one));
   t.eqI32("a 31-byte x25519 key is internal_error", shortKey.alert, TLS_ALERT_INTERNAL_ERROR);
   const chain: u8[][] = [];
   const noCertificate = new TlsServer(
@@ -166,7 +166,7 @@ export const refusalChecks = (): i32 => {
       quic: false,
     },
     serverRandom(),
-    serverPrivate()
+    serverEphemeral()
   );
   t.eqI32("an empty certificate chain is internal_error", noCertificate.alert, TLS_ALERT_INTERNAL_ERROR);
   const longName: string[] = [];
@@ -197,7 +197,7 @@ export const refusalChecks = (): i32 => {
         quic: false,
       },
       serverRandom(),
-      serverPrivate()
+      serverEphemeral()
     ).alert,
     TLS_ALERT_INTERNAL_ERROR
   );

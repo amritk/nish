@@ -350,6 +350,7 @@ import {
   TLS_SECRET_CLIENT_HANDSHAKE,
   TLS_SECRET_SERVER_APPLICATION,
   TLS_SECRET_SERVER_HANDSHAKE,
+  TLS_SERVER_EPHEMERAL_SIZE,
   TLS_STATE_CONNECTED,
   TLS_STATE_WAIT_CLIENT_HELLO,
   TLS_STATE_WAIT_SIGNATURE,
@@ -359,6 +360,7 @@ import {
   tlsHeldClone,
   tlsHeldCopyIn,
   tlsHeldCopyOver,
+  tlsHeldCopyTailOver,
 } from "nish/net/tls"
 import { TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 } from "nish/net/tls/schedule"
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
@@ -389,10 +391,12 @@ export const QUIC_CONN_DATAGRAM_SIZE: i32 = 1200
 export const QUIC_CONN_DATAGRAM_MAX: i32 = 1452
 /**
  * How many random bytes the constructor and `reset` take: 32 for the TLS
- * server random, 32 for the x25519 key, 8 for the first connection ID and
- * 32 for the seed the later IDs and their reset tokens are derived from.
+ * server random, 64 for the TLS server's handshake entropy (its x25519 key,
+ * then the ML-KEM-768 randomness an X25519MLKEM768 answer encapsulates
+ * with), 8 for the first connection ID and 32 for the seed the later IDs
+ * and their reset tokens are derived from.
  */
-export const QUIC_CONN_ENTROPY_SIZE: i32 = 104
+export const QUIC_CONN_ENTROPY_SIZE: i32 = 136
 /**
  * How far ahead of what it has handed TLS the server buffers CRYPTO data.
  * RFC 9000 §7.5 asks for at least 4096 bytes; a frame past this is
@@ -1603,9 +1607,9 @@ const quicConnZeroHeld = (held: u8[], answer: i32): i32 => {
   return answer
 }
 
-/** Copies the x25519 private key, `entropy[32 .. 64)`, into the held key, for `exposeWith`; answers 0. */
+/** Copies the TLS server's entropy, `entropy[32 .. 96)` (its x25519 key, then its ML-KEM-768 randomness), into the held bytes, for `exposeWith`; answers 0. */
 const quicConnEphemeralIn = (held: u8[], entropy: u8[]): i32 => {
-  quicCidCopy(held, entropy, 32, 32)
+  quicCidCopy(held, entropy, 32, TLS_SERVER_EPHEMERAL_SIZE)
   return 0
 }
 
@@ -1682,7 +1686,7 @@ export class QuicConnection {
   /** For a transport error: the type of the frame that caused it, or 0. */
   private errorFrameType: i64 = 0
   private serverRandom: u8[]
-  /** The x25519 private key `begin` takes from the entropy, until the handshake hands it to `TlsServer`. */
+  /** The TLS server's entropy `begin` takes (the x25519 key, then the ML-KEM-768 randomness), until the handshake hands it to `TlsServer`. */
   readonly ephemeral: Secret<u8[]>
   /** The 32-byte HMAC key, taken from the entropy, that each new local connection ID is derived from; `release` wipes it. */
   cidSeed: u8[]
@@ -2025,13 +2029,13 @@ export class QuicConnection {
    *
    * @param config The server's limits and keys. The connection keeps a reference and reads it for
    *   its whole life, `reset`s included, so do not change it under a live connection.
-   * @param entropy `QUIC_CONN_ENTROPY_SIZE` (104) random bytes for this connection's first peer;
+   * @param entropy `QUIC_CONN_ENTROPY_SIZE` (136) random bytes for this connection's first peer;
    *   zeroed in place once copied.
    */
   constructor(config: QuicServerConfig, entropy: u8[]) {
     this.config = config
     this.serverRandom = new Array<u8>(32)
-    this.ephemeral = secret(new Array<u8>(32))
+    this.ephemeral = secret(new Array<u8>(TLS_SERVER_EPHEMERAL_SIZE))
     this.localScid = new Array<u8>(QUIC_CONN_CID_LENGTH)
     this.cidSeed = new Array<u8>(32)
     this.originalDcid = new Array<u8>(QUIC_MAX_CID_LENGTH)
@@ -2116,7 +2120,7 @@ export class QuicConnection {
    * nothing, and neither does the next handshake (QUIC-3 in
    * `docs/security/quic.md`).
    *
-   * @param entropy `QUIC_CONN_ENTROPY_SIZE` (104) fresh random bytes for the next peer, never ones
+   * @param entropy `QUIC_CONN_ENTROPY_SIZE` (136) fresh random bytes for the next peer, never ones
    *   used before; zeroed in place once copied.
    */
   reset(entropy: u8[]): void {
@@ -2198,9 +2202,9 @@ export class QuicConnection {
   private begin(entropy: u8[]): void {
     quicCidCopy(this.serverRandom, entropy, 0, 32)
     exposeWith(this.ephemeral, entropy, quicConnEphemeralIn)
-    quicCidCopy(this.localScid, entropy, 64, QUIC_CONN_CID_LENGTH)
+    quicCidCopy(this.localScid, entropy, 96, QUIC_CONN_CID_LENGTH)
     quicWorkerMark(this.config, this.localScid)
-    quicCidCopy(this.cidSeed, entropy, 72, 32)
+    quicCidCopy(this.cidSeed, entropy, 104, 32)
     const fits: boolean = toI32(entropy.length) === QUIC_CONN_ENTROPY_SIZE && quicConnConfigFits(this.config)
     secureZero(entropy)
     if (!fits) {
@@ -2579,9 +2583,10 @@ export class QuicConnection {
     quicEncodeTransportParametersInto(params, this.localEncoded)
     // One `TlsServer` a slot, made by its first handshake (so its flight is
     // sized for these parameters) and restarted, wiped, by each after it.
-    // The ephemeral key goes from the connection's `Secret` to the
-    // server's: a restart takes a plain copy, which it zeroes, made in an
-    // arena block; a new server takes a zero key that ours is copied over.
+    // The handshake entropy (the ephemeral key, then the ML-KEM-768
+    // randomness) goes from the connection's `Secret` to the server's: a
+    // restart takes a plain copy, which it zeroes, made in an arena block;
+    // a new server takes zero entropy that ours is copied over.
     // Either way ours is zeroed once it is handed on.
     const tls: TlsServer | null = this.tlsSlot
     if (tls !== null) {
@@ -2591,8 +2596,9 @@ export class QuicConnection {
       }
       this.tls = tls
     } else {
-      const made: TlsServer = new TlsServer(this.tlsConfig, this.serverRandom, new Array<u8>(32))
+      const made: TlsServer = new TlsServer(this.tlsConfig, this.serverRandom, new Array<u8>(TLS_SERVER_EPHEMERAL_SIZE))
       exposeWith(this.ephemeral, made.ephemeral, tlsHeldCopyOver)
+      exposeWith(this.ephemeral, made.mlkemRandom, tlsHeldCopyTailOver)
       this.tlsSlot = made
       this.tls = made
     }
