@@ -245,6 +245,8 @@ import {
   GFX_FRAMEBUFFER_WINDOW,
 } from "nish/gfx/framebuffer"
 import {
+  GFX_PAD_RUMBLE,
+  GFX_PADS,
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
@@ -1733,6 +1735,7 @@ class GfxNative {
         break
       }
     }
+    gfxPlayRumble()
     return quit
   }
 
@@ -4301,6 +4304,24 @@ class GfxFrameLend {
     const k = this.lend
     if (k !== null) {
       nishgfx_frame_unbind(k)
+    }
+  }
+}
+
+/**
+ * nish-gfx.c's: rumbles the gamepad in `slot` of the window polled last, its
+ * motors at 0 to 65535. Answers -1 for a slot or value out of range, 0 for no pad.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i32
+
+/** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
+const gfxPlayRumble = (): void => {
+  for (let slot: i32 = 0; slot < GFX_PADS; slot++) {
+    const base: i32 = 4 * slot
+    if (base >= 0 && base + 3 < toI32(GFX_PAD_RUMBLE.length) && GFX_PAD_RUMBLE[base] !== 0) {
+      GFX_PAD_RUMBLE[base] = 0
+      nishgfx_pad_rumble(slot, GFX_PAD_RUMBLE[base + 1], GFX_PAD_RUMBLE[base + 2], GFX_PAD_RUMBLE[base + 3])
     }
   }
 }

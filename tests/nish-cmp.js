@@ -2274,6 +2274,28 @@ const gfxPresentLend = () => [
   })),
 ]
 
+/** The changelog words of WP101 S2, game input in nish/gfx. */
+const GFX_GAME_INPUT = "an action map"
+/**
+ * Each corpus file WP101 S2 moves, from a `--no-sidecars` run: `GfxInput`
+ * gains the step's wheel deltas and a focus flag, and `GFX_INPUT_STATE` a
+ * word, so std/gfx/input.ts and every module naming `GfxInput` change. A
+ * default run reports these programs as refused by both for their sidecars.
+ */
+const gfxGameInput = () =>
+  Object.entries({
+    "bench/gfx-idle/main.ts": ["main.ll", "std_gfx_input.ll"],
+    "bench/gfx-shrine/main.ts": ["harness.ll", "hud.ll", "shrine-run.ll", "shrine-scene.ll", "std_gfx_input.ll"],
+    "bench/gfx-sprites/main.ts": ["std_gfx_input.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: GFX_GAME_INPUT,
+      why: "GfxInput gains wheelX, wheelY and a lost-focus flag, and GFX_INPUT_STATE a word, so std/gfx/input.ts's IR and the struct and dereferenceable size every module naming GfxInput declares move",
+    }))
+  )
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -17653,6 +17675,7 @@ const DECLARED = [
   ...gpuCore(),
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
+  ...gfxGameInput(),
   ...gfxPresentLend(),
   ...storageIndex(),
   ...arenaStrict(),

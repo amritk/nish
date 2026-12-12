@@ -16,6 +16,7 @@ import {
   GFX_EVENT_PAD_AXIS,
   GFX_EVENT_PAD_CONNECTED,
   GFX_EVENT_TOUCH,
+  GFX_EVENT_WHEEL,
   GFX_EVENT_WORDS,
   GFX_HELD_KEYS,
   GFX_INPUT,
@@ -36,24 +37,40 @@ import {
   GFX_PAD_NORTH,
   GFX_PAD_RIGHT_SHOULDER,
   GFX_PAD_RIGHT_STICK,
+  GFX_PAD_RUMBLE,
   GFX_PAD_SOUTH,
   GFX_PAD_START,
   GFX_PAD_WEST,
+  GFX_RUMBLE_MAX_MS,
   GFX_TOUCHES,
+  GFX_WHEEL_FIXED,
+  GFX_WHEEL_LINE_PX,
+  GFX_WHEEL_MAX_PX,
+  GFX_WHEEL_NOTCH_PX,
   GFX_WINDOW_EVENT_WORDS,
+  GFX_WINDOW_FOCUS_GAINED,
+  GFX_WINDOW_FOCUS_LOST,
   GFX_WINDOW_PUSHED,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
   GfxInput,
   GfxPad,
   GfxTouch,
+  gfxPadRumble,
   gfxPushInput,
   gfxPushWindowEvent,
   gfxReadInput,
+  gfxWheelFixed,
 } from "nish/gfx/input";
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="gfx​Pad​Rumble" icon="phosphor/regular/function" href="#gfxpadrumble">
+
+Asks a gamepad to rumble, from the end of this step.
+
+</scalar-card>
 
 <scalar-card title="gfx​Push​Input" icon="phosphor/regular/function" href="#gfxpushinput">
 
@@ -70,6 +87,12 @@ Pushes one native window event onto `GFX_INPUT` as its record: what `runApp` doe
 <scalar-card title="gfx​Read​Input" icon="phosphor/regular/function" href="#gfxreadinput">
 
 Reads this step's input: drains `GFX_INPUT` and answers what it leaves.
+
+</scalar-card>
+
+<scalar-card title="gfx​Wheel​Fixed" icon="phosphor/regular/function" href="#gfxwheelfixed">
+
+A wheel delta in device pixels as a wheel record's word: in 1/`GFX_WHEEL_FIXED` parts, clamped to `GFX_WHEEL_MAX_PX` either way.
 
 </scalar-card>
 
@@ -113,6 +136,7 @@ pushes them from DOM events. A record is `GFX_EVENT_WORDS` words,
 | `GFX_EVENT_PAD` | the pad, 0 to `GFX_PADS - 1` | a `GFX_PAD_` button | press or release | 0 |
 | `GFX_EVENT_PAD_AXIS` | the pad | a `GFX_AXIS_` axis | 0 | the value, -32767 to 32767 |
 | `GFX_EVENT_PAD_CONNECTED` | the pad | 0 | press on connect, release on disconnect | 0 |
+| `GFX_EVENT_WHEEL` | 0 | 0 | 0 | the delta in 1/`GFX_WHEEL_FIXED` device pixels |
 
 `gfxReadInput` drains the ring once a step and answers a `GfxInput`. A
 module constant cannot hold an object, so what lasts from step to step
@@ -123,6 +147,51 @@ out of range, is dropped, and so is a trailing part-record. The module is
 pure: no capability, no I/O, no clock.
 
 ## Functions
+
+### gfxPadRumble
+
+Asks a gamepad to rumble, from the end of this step. A later ask for the
+same pad replaces this one, and a rumble of 0 ms or 0 strength stops one
+that plays. A pad with no motors, or none connected, does nothing.
+
+```ts
+const gfxPadRumble: (
+  pad: i32,
+  low: f64,
+  high: f64,
+  ms: i32,
+) => boolean
+```
+
+<scalar-field name="pad" type="i32" required>
+
+the pad's index, 0 to `GFX_PADS - 1`
+
+</scalar-field>
+
+<scalar-field name="low" type="f64" required>
+
+the low-frequency (heavy) motor's strength, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="high" type="f64" required>
+
+the high-frequency (light) motor's strength, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="ms" type="i32" required>
+
+how long it rumbles, up to `GFX_RUMBLE_MAX_MS`
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false for a pad index out of range, which asks nothing
+
+</scalar-field>
 
 ### gfxPushInput
 
@@ -196,7 +265,12 @@ Pushes one native window event onto `GFX_INPUT` as its record: what
 key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
 keycode and a gamepad's button and axis SDL's, which `GFX_PAD_` and
 `GFX_AXIS_` number alike. A key press with a nonzero button word is
-SDL's key repeat, which it records as `ACTION_REPEAT`.
+SDL's key repeat, which it records as `ACTION_REPEAT`. A wheel's dx and
+dy are SDL's notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
+`GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
+`MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
+button and touch still down, as the page does on a blur, then records the
+loss; `GFX_WINDOW_FOCUS_GAINED` records the gain.
 
 A close request and a resize go straight to what `gfxReadInput` answers,
 so a full ring cannot lose them. A release (key, mouse button, touch or
@@ -242,6 +316,27 @@ the step's input, a snapshot of what lasts between steps
 
 </scalar-field>
 
+### gfxWheelFixed
+
+A wheel delta in device pixels as a wheel record's word: in
+1/`GFX_WHEEL_FIXED` parts, clamped to `GFX_WHEEL_MAX_PX` either way.
+
+```ts
+const gfxWheelFixed: (px: f64) => i32
+```
+
+<scalar-field name="px" type="f64" required>
+
+the delta in device pixels
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the word, or 0 for a delta that is not finite
+
+</scalar-field>
+
 ## Classes
 
 ### GfxInput
@@ -255,6 +350,7 @@ class GfxInput
 | Member | |
 | --- | --- |
 | `new GfxInput()` | An input with nothing down. |
+| `focused: boolean` | Whether the window has the keyboard's focus: false from a loss of focus, which releases what was held, until it comes back. |
 | `height: i32` | The window's height in pixels, after the last resize; 0 until one. |
 | `mouseX: i32` | The pointer's last pixel. |
 | `mouseY: i32` | The pointer's last pixel. |
@@ -262,6 +358,8 @@ class GfxInput
 | `quit: boolean` | Whether the window was asked to close. |
 | `readonly step: StepInput` | The key and mouse events since the last step, and the keys held, as `nish/input`'s. |
 | `readonly touches: GfxTouch[]` | The touches, `GFX_TOUCHES` slots; a slot whose `down` is false is free. |
+| `wheelX: f64` | The wheel's horizontal motion since the last step, in device pixels, positive to the right. |
+| `wheelY: f64` | The wheel's vertical motion since the last step, in device pixels, positive toward the user (scrolling down). |
 | `width: i32` | The window's width in pixels, after the last resize; 0 until one. |
 | `isDown(key: i32, code: i32): boolean` | Whether a key is down. |
 | `pad(index: i32): GfxPad \| null` | A gamepad, by index: the form a program held to no panic reads. |
@@ -300,6 +398,28 @@ class GfxTouch
 | `id: i32` | The runner's id for it, stable from press to release. |
 | `x: i32` | Its pixel's x. |
 | `y: i32` | Its pixel's y. |
+
+## Limits
+
+<scalar-grid cols="2">
+
+<scalar-card title="10,000" icon="phosphor/regular/hash">
+
+`GFX_RUMBLE_MAX_MS: i32`
+
+The longest rumble `gfxPadRumble` asks for, in milliseconds; a longer one is cut to it.
+
+</scalar-card>
+
+<scalar-card title="65,536" icon="phosphor/regular/hash">
+
+`GFX_WHEEL_MAX_PX: i32`
+
+The most device pixels one wheel record moves on an axis; a larger delta is clamped to it.
+
+</scalar-card>
+
+</scalar-grid>
 
 ## Constants
 
@@ -382,6 +502,16 @@ A record's type: a gamepad was connected or disconnected.
 `GFX_EVENT_TOUCH: i32`
 
 A record's type: a touch went down, moved or lifted.
+
+</scalar-card>
+
+<scalar-card title="20" icon="phosphor/regular/hash">
+
+`GFX_EVENT_WHEEL: i32`
+
+A record's type: the wheel turned. Its x and y words are the delta in
+1/`GFX_WHEEL_FIXED` device pixels, y positive toward the user (the page
+scrolling down), as a DOM `WheelEvent`'s `deltaY`.
 
 </scalar-card>
 
@@ -545,6 +675,17 @@ The right stick, pressed.
 
 </scalar-card>
 
+<scalar-card title="GFX_​PAD_​RUMBLE" icon="phosphor/regular/hash">
+
+`GFX_PAD_RUMBLE: Int32Array<ArrayBuffer>`
+
+The rumbles asked for and not yet played: each pad's [asked, low, high,
+ms], the strengths 0 to 65535. The runner plays and clears them after
+each step: natively through SDL, on a page through the pad's
+`vibrationActuator`.
+
+</scalar-card>
+
 <scalar-card title="0" icon="phosphor/regular/hash">
 
 `GFX_PAD_SOUTH: i32`
@@ -577,11 +718,51 @@ The touches `GfxInput` follows at once; a further one is not followed.
 
 </scalar-card>
 
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`GFX_WHEEL_FIXED: i32`
+
+The parts of a device pixel a wheel record's delta counts.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`GFX_WHEEL_LINE_PX: i32`
+
+The device pixels one line of a wheel delta counts (a DOM `deltaMode` of 1).
+
+</scalar-card>
+
+<scalar-card title="48" icon="phosphor/regular/hash">
+
+`GFX_WHEEL_NOTCH_PX: i32`
+
+The device pixels one notch of a native wheel counts: three lines.
+
+</scalar-card>
+
 <scalar-card title="10" icon="phosphor/regular/hash">
 
 `GFX_WINDOW_EVENT_WORDS: i32`
 
 The words of a window event `gfxPushWindowEvent` reads, as `nishgfx_event_read` writes them.
+
+</scalar-card>
+
+<scalar-card title="18" icon="phosphor/regular/hash">
+
+`GFX_WINDOW_FOCUS_GAINED: i32`
+
+The window event kind `nishgfx_event_read` gives when the window gained the keyboard's focus.
+
+</scalar-card>
+
+<scalar-card title="17" icon="phosphor/regular/hash">
+
+`GFX_WINDOW_FOCUS_LOST: i32`
+
+The window event kind `nishgfx_event_read` gives when the window lost the keyboard's focus.
 
 </scalar-card>
 

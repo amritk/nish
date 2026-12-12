@@ -165,6 +165,91 @@ them with no panic site.
 An input event the game does not read before the queue fills
 (`GFX_INPUT_EVENTS`, 256) is dropped, never written past it.
 
+### The wheel and the window's focus
+
+`wheelX` and `wheelY` are the step's scroll in pixels, summed over its wheel
+events and 0 on a step with none; `wheelY` is positive scrolling down. A
+native window counts each notch of a wheel as 48 pixels and a trackpad by its
+own fraction of one. A browser gives a delta in pixels as is, one in lines as
+16 pixels a line and one in pages as the canvas height a page. A delta that
+is not a number is dropped, and one past 65536 pixels is held to it. The
+`MOUSE_WHEEL_UP` and `MOUSE_WHEEL_DOWN` buttons in `step` still fire, one a
+wheel event.
+
+`focused` is false while the window or tab has lost the keyboard focus. A
+native window that loses it releases every key, mouse button and finger it
+held, as a browser tab does, so a game never sees a key stuck down after the
+player switched away.
+
+### Touch sticks and gestures
+
+`nish/gfx/touch` turns the step's touches into controls. Each is an object
+the game keeps and calls `update` on once a step, after `gfxReadInput`:
+
+- `new GfxStick(left, top, width, height, radius, deadZone)`, a floating
+  stick: a touch that lands in its region anchors the ring there. `x` and
+  `y` run from -1 to 1, 0 inside the dead zone (a fraction of the radius)
+  and 1 at the rim. The touch that took it keeps it until it lifts.
+- `new GfxPinch()`: while two fingers are down, `scale` is the change in
+  their spread since the last step (above 1 spreading) and `dx`, `dy` the
+  motion of their midpoint.
+- `new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
+  it has gone past `slop` pixels. `tapped` is true for one step when it
+  lifts inside the slop before `longPressMs`, and `longPressed` for one step
+  once it has stayed that long. A second finger ends the drag with no tap:
+  from then on `dx` and `dy` read 0 and `moved` keeps its value, and no
+  finger starts a new one until every finger has lifted, so a pinch never
+  ends in a tap. A finger that lifts in the same step another lands, with a
+  third resting, never takes the count to 0, so the drag stays ended. Its
+  `update` takes the step's milliseconds.
+
+```ts
+import { GfxStick } from "nish/gfx/touch"
+
+const stick = new GfxStick(0, 0, 400, 600, 60.0, 0.15)
+// in step:
+stick.update(input)
+player.x += stick.x * speed
+```
+
+### An action map
+
+`nish/gfx/actions` names what the player does and binds it to each device,
+so the game reads one action whatever the player used:
+
+```ts
+import { GfxActionMap } from "nish/gfx/actions"
+
+const map = new GfxActionMap()
+const move = map.addAxes("move")
+const jump = map.addButton("jump")
+map.bindKey(move, KEY_LEFT, 0, -1.0, 0.0)
+map.bindKey(move, KEY_RIGHT, 0, 1.0, 0.0)
+map.bindPadStick(move, -1, GFX_AXIS_LEFT_X, GFX_AXIS_LEFT_Y, 0.2)
+map.bindStick(move, stick)
+map.bindKey(jump, KEY_SPACE, 0, 0.0, 0.0)
+map.bindPadButton(jump, -1, GFX_PAD_SOUTH, 0.0, 0.0)
+// in step, after any touch stick's update:
+map.update(input)
+if (map.pressed(jump)) { /* ... */ }
+player.x += map.x(move) * speed
+```
+
+`down`, `pressed` and `released` answer a button action, and `x` and `y` a
+two-axis one, held to -1..1. `bindMouse`, `bindPadAxis` and the pad `-1`
+for any connected pad cover the rest. `lastDevice` is the `GFX_DEVICE_` the
+player used last, for showing the right prompts. A bind answers `false` for
+an action, pad or mouse button out of range.
+
+### Rumble
+
+`gfxPadRumble(pad, low, high, ms)` asks pad `pad` to rumble from the end of
+the step: `low` and `high` are the heavy and light motors' strengths, 0 to
+1, and `ms` is held to `GFX_RUMBLE_MAX_MS` (10 seconds). A later ask
+replaces it, and 0 stops it. A pad with no motors, or none connected, does
+nothing; a pad index out of range answers `false`. In a browser it plays
+through the pad's `vibrationActuator`, where the browser has one.
+
 ## A frame of pixels
 
 `nish/gfx/framebuffer` is for a game that paints its own pixels, with
@@ -860,6 +945,68 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/shrine.ts --
 Every number a frame reads lives in `examples/gfx/demos/shrine-scene.ts`'s
 typed arrays, and the cards' positions are worked out in the shaders from
 the uniforms, so the step and scene hooks hold no arena bytes at their end.
+
+### Smoke from stable fluids
+
+`examples/gfx/demos/fluid.ts` solves stable fluids on the GPU with
+[compute shaders](#compute-on-the-gpu) and draws the result as white smoke
+on a dark ground. The grid is 256 by 144 cells. It lives in seven storages:
+two for the velocity, two for the pressure, one for the divergence and two
+for the density. Each frame runs these dispatches, in order:
+
+1. One splat for each stir, at most eight. A splat adds the stir's push to
+   the velocity and its smoke to the density, along the whole segment the
+   pointer moved since the last frame.
+2. One advect, which traces the velocity back along itself and adds the
+   smoke's lift.
+3. One divergence of that velocity.
+4. Thirty Jacobi steps, which solve for the pressure. Each step reads one
+   pressure storage and writes the other.
+5. One project, which subtracts the pressure's gradient so the velocity
+   has no divergence.
+6. One advect of the smoke along the new velocity.
+
+A frame with one stir records 35 dispatches, and one with eight records 42.
+Then one full-screen draw reads the density. The draw smooths it and takes
+its gradient. That gradient tilts a normal for the light, so thick smoke
+facing away from the light shades darker. Every kernel only gathers: it
+reads other cells and writes only its own, so no order of the GPU's
+invocations changes the answer.
+
+To stir the smoke, drag with the left button, or touch with any number of
+fingers. Each finger stirs on its own. A fast stroke leaves one continuous
+trail, not a row of dots, because each stir covers the segment from the
+pointer's last position to its new one. Leave it alone for a second and a
+half and a stir of its own fades in over three quarters of a second and
+wanders along the bottom. When you stir again, it fades out over the same
+time. The solver steps by the frame's measured time, at most 1/30 of a
+second. Its fade is set by the second, not by the frame, so the smoke
+thins the same at 60 and at 120 frames a second; a test checks that. The
+idle stir's push and smoke, and a drag's push and smoke, are rates by the
+second too, scaled by the time they cover. The pointer is read 60
+times a second whatever the display's rate: a press puffs smoke once where
+it lands, a drag pushes in proportion to its speed, up to a cap, and a
+release finishes the stroke at the point where the button came up.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing, not a whole number or out of range exits 2. |
+| `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
+| `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, the storages' bytes and the largest, and the storages and computes the frame declared. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/fluid.ts --link fluid
+./fluid --windowed
+./fluid --offscreen --size 320x180 --cells 64x36 --time 0 --frames 60 --drive --grid
+```
+
+The gfx tests compare the kernels with `fluid-reference.ts`, the same
+solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
+the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
+and the two must agree within 0.001.
 
 ## In a browser
 
