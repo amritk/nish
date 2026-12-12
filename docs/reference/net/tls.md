@@ -22,6 +22,7 @@ import {
   TLS_SECRET_SERVER_APPLICATION,
   TLS_SECRET_SERVER_HANDSHAKE,
   TLS_SECRET_TO_BE_SIGNED,
+  TLS_SERVER_EPHEMERAL_SIZE,
   TLS_STATE_CONNECTED,
   TLS_STATE_FAILED,
   TLS_STATE_WAIT_CLIENT_HELLO,
@@ -38,6 +39,7 @@ import {
   tlsHeldClone,
   tlsHeldCopyIn,
   tlsHeldCopyOver,
+  tlsHeldCopyTailOver,
   tlsIsZeroSecret,
   tlsSignEcdsaP256,
   tlsZeroHeld,
@@ -49,10 +51,10 @@ import {
 ```ts example.ts
 import { TlsServer, TLS_LEVEL_INITIAL } from "nish/net/tls";
 
-const server = new TlsServer(config, serverRandom, x25519Private);
+const server = new TlsServer(config, serverRandom, ephemeral64);
 const alert: i32 = server.receive(TLS_LEVEL_INITIAL, bytes, 0, n);
 // …and for the slot's next connection:
-server.restart(nextRandom, nextPrivate);
+server.restart(nextRandom, nextEphemeral64);
 // send server.takeOutput(TLS_LEVEL_INITIAL), install the handshake
 // secrets, sign server.signatureInput(), call server.sign(signature), …
 ```
@@ -82,6 +84,12 @@ Overwrites the bytes a `Secret` holds with `from`'s, for `exposeWith` to run on 
 <scalar-card title="tls​Held​Copy​Over" icon="phosphor/regular/function" href="#tlsheldcopyover">
 
 Copies the bytes one `Secret` holds over another's, for `exposeWith` to run on the source with the destination as its argument: no plain copy is made on the way.
+
+</scalar-card>
+
+<scalar-card title="tls​Held​Copy​Tail​Over" icon="phosphor/regular/function" href="#tlsheldcopytailover">
+
+Copies the ML-KEM-768 randomness a server's entropy holds after its ephemeral key, `from[32 ..)`, over another `Secret`, for `exposeWith` to run on the source with the destination as its argument: no plain copy is made on the way.
 
 </scalar-card>
 
@@ -174,7 +182,7 @@ replayed with its own signature.
 
 TLS 1.3 only. The suites `TLS_AES_128_GCM_SHA256`,
 `TLS_CHACHA20_POLY1305_SHA256` and `TLS_AES_256_GCM_SHA384`, the first of
-them the client lists; the group x25519 whenever the client lists it, and
+them the client lists; X25519MLKEM768 when listed, else x25519, and
 secp256r1 for a client that lists only that; the configuration's one
 signature scheme. A client that lists the chosen group in `supported_groups`
 without a share for it gets one HelloRetryRequest (§4.1.4), and a second
@@ -340,6 +348,38 @@ The source's exposed bytes.
 <scalar-field name="to" type="Secret&lt;u8[]&gt;" required>
 
 The destination secret, borrowed; as many bytes as the shorter of the two holds are overwritten.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0.
+
+</scalar-field>
+
+### tlsHeldCopyTailOver
+
+Copies the ML-KEM-768 randomness a server's entropy holds after its
+ephemeral key, `from[32 ..)`, over another `Secret`, for `exposeWith` to
+run on the source with the destination as its argument: no plain copy is
+made on the way. Answers 0.
+
+```ts
+const tlsHeldCopyTailOver: (
+  from: u8[],
+  to: Secret<u8[]>,
+) => i32
+```
+
+<scalar-field name="from" type="u8[]" required>
+
+The source's exposed `TLS_SERVER_EPHEMERAL_SIZE` bytes.
+
+</scalar-field>
+
+<scalar-field name="to" type="Secret&lt;u8[]&gt;" required>
+
+The destination secret, borrowed; as many bytes as it holds, or the source has past the key, are overwritten.
 
 </scalar-field>
 
@@ -533,8 +573,8 @@ The fields are readable: `state` and `alert`, the negotiated `suite`,
 
 **What it allocates.** Everything it keeps is allocated by the constructor
 and reused by `restart`: the input and output buffers, the transcript's
-hashers, the HKDF scratch, the ephemeral key's 32 bytes, and HashLen bytes
-for every secret under each hash, which each derivation writes over in place
+hashers, the HKDF scratch, 64 bytes of ephemeral key and ML-KEM m, HashLen
+bytes per secret under each hash, which each derivation writes over in place
 and `wipe` zeroes before the next connection starts. `receive` and `sign` do
 their work inside `using a = arena()` blocks, so the compiler has proved that
 what they allocate on the way dies before they return.
@@ -564,6 +604,8 @@ class TlsServer
 | `held: i32` | Which of the negotiated pool's secrets the handshake has derived: bit `1 << TLS_SECRET_*` for each. A secret wiped by `wipeSecret` keeps its bit, since its place is still the one it was derived into. |
 | `input: u8[]` | The bytes received at the current level and not yet a whole message: `input[0 .. inputLength)`. |
 | `issuing: TlsTicketState` | What `issue` seals; its PSK is zeroed once sealed. |
+| `readonly mlkemRandom: Secret<u8[]>` | The connection's 32 bytes of ML-KEM-768 encapsulation randomness (FIPS 203's m), copied in by `restart` and wiped once an X25519MLKEM768 share is encapsulated to, or with `ephemeral`. |
+| `readonly mlkemShared: Secret<u8[]>` | The ML-KEM-768 shared secret between `encapsulate` and the exchange's words, 32 bytes, zeroed as soon as it is words. |
 | `opened: TlsTicketState` | What the ticket `resume` is reading opened to; its PSK is zeroed once read. |
 | `peerRecordSizeLimit: i32` | The client's `record_size_limit` (RFC 8449): the most plaintext, content type and padding included, a protected record to it may carry, from `TLS_RECORD_SIZE_LIMIT_MIN` to `TLS_RECORD_SIZE_LIMIT_MAX`. 0 when the client sent none, and always over QUIC, which has no TLS records. |
 | `resumed: boolean` | Whether this connection resumed a ticket (row 1 of the record's table). |
@@ -580,14 +622,14 @@ class TlsServer
 | `known(index: i32): boolean` | Whether the handshake has derived secret `index` (`TLS_SECRET_*`) for this connection. |
 | `readKnown(level: i32): boolean` | Whether the secret the server *reads* `level` under — the client's traffic secret, `clientHandshake` or `clientApplication` of `secrets()` — is known yet. The Initial level has none: it is cleartext in TLS, and QUIC derives its own from the connection id. |
 | `receive(level: i32, data: u8[], off: i32, len: i32): i32` | Takes the handshake bytes `data[off .. off + len)` the client sent at `level`, a whole message, part of one or several, and handles every message they complete. Answers 0, or the alert the server fails with.<br><br>A level other than the one the state expects is `unexpected_message`, as is a byte left over once a message ends the client's flight: each of the three messages a client sends here (two ClientHellos and a Finished) is the last of its flight, and RFC 8446 §5.1 forbids a message to straddle a key change. A window outside `data` is `internal_error`, the caller's fault and not the peer's. Once the handshake is done, any further bytes are `unexpected_message` too: the post-handshake messages a client may send (KeyUpdate) belong to the record layer, which handles them itself. |
-| `restart(serverRandom: u8[], ephemeralPrivate: u8[]): void` | Starts the next connection in this server's buffers, with its own 32-byte random and ephemeral private key, as a fresh `TlsServer` would: every secret the last connection left is wiped (`wipe`) and none is held. The random is kept, as the constructor keeps it; the key is copied into `ephemeral` and the caller's array zeroed with `secureZero`, so the only copy left is the one the server wipes. A random or key of another length, or a configuration `tlsConfigFits` refused, leaves the server failed with `internal_error`. |
+| `restart(serverRandom: u8[], ephemeralPrivate: u8[]): void` | Starts the next connection in this server's buffers, with its own 32-byte random, ephemeral private key and ML-KEM-768 encapsulation randomness, as a fresh `TlsServer` would: every secret the last connection left is wiped (`wipe`) and none is held. The random is kept, as the constructor keeps it; the key is copied into `ephemeral` and the encapsulation randomness after it into `mlkemRandom`, and the caller's array zeroed with `secureZero`, so the only copies left are the ones the server wipes. A random or entropy of another length, or a configuration `tlsConfigFits` refused, leaves the server failed with `internal_error`. |
 | `resume(current: Secret<u8[]>, currentInfo: TlsTicketKeyInfo, previous: Secret<u8[]>, previousInfo: TlsTicketKeyInfo, strikes: TlsTicketStrikes, now: i64): i32` | In `TLS_STATE_WAIT_TICKET`: reads the hello's tickets under the keys the carrier lends, `current` and `previous` with what each `info` says of them (a program with one key passes it as both), records the one it resumes in `strikes`, and answers the hello, resumed or in full, as the table of "Resumption" in `docs/security/tls.md` says. A selected ticket whose binder fails is `decrypt_error`, with nothing recorded (row 9). Answers 0, or the alert the server fails with. |
 | `secrets(): TlsSecretPool` | The pool of the negotiated hash: SHA-384's for a SHA-384 suite, SHA-256's otherwise. |
 | `sign(signature: u8[]): i32` | Takes the signature over `signatureInput()`, as it goes on the wire (DER for ECDSA), and writes CertificateVerify and the server's Finished, after which the application secrets are known. Answers 0, or `internal_error` when called in another state or with an empty or over-long signature. The signature is not checked here: a wrong one is the caller's bug, and the client's verification is what catches it. |
 | `signatureInput(): u8[] \| null` | What CertificateVerify signs (RFC 8446 §4.4.3), while the state is `TLS_STATE_WAIT_SIGNATURE`; `null` at any other time. |
 | `takeOutput(level: i32): u8[]` | The handshake bytes written at `level` since the last call, in a fresh array, and forgets them. Bytes are only ever written at a level whose secrets are already known, so a carrier that installs keys as they appear can always protect what this answers. A carrier that reads the output buffers in place (the record server and QUIC, inside the standard library) forgets them with `clearOutput` instead, and allocates nothing. |
-| `wipe(): void` | Wipes every secret the server holds: the ephemeral key and both pools. `restart` calls it, and the carriers when a connection ends. |
-| `wipeEphemeral(): void` | Zeroes the ephemeral key, which the record layer does once the ServerHello is written: not while a hello that offers a ticket waits for `resume`, whose exchange still needs it. |
+| `wipe(): void` | Wipes every secret the server holds: the ephemeral key, the encapsulation randomness and both pools. `restart` calls it, and the carriers when a connection ends. |
+| `wipeEphemeral(): void` | Zeroes the ephemeral key and the encapsulation randomness, which the record layer does once the ServerHello is written: not while a hello that offers a ticket waits for `resume`, whose exchange still needs them. |
 | `wipeResumption(): void` | Wipes the resumption master secret, which `sign` derives ahead of the client's Finished. `issue` calls it once the ticket is sealed, and the carrier when a connection ends, closed or failed, without one (TLS-1). |
 | `wipeSecret(index: i32): void` | Zeroes secret `index` of `secrets()` once a carrier has taken what it needs from it; it stays known. |
 | `writeKnown(level: i32): boolean` | Whether the secret the server *writes* `level` under — `serverHandshake` or `serverApplication` — is known yet. |
@@ -748,6 +790,17 @@ The PSK a ticket opened to, held from the binder's check to the early secret's e
 `TLS_SECRET_TO_BE_SIGNED: i32`
 
 The CertificateVerify input sits beside them: 98 bytes and the transcript hash.
+
+</scalar-card>
+
+<scalar-card title="64" icon="phosphor/regular/hash">
+
+`TLS_SERVER_EPHEMERAL_SIZE: i32`
+
+The bytes of fresh entropy a `TlsServer` takes per connection, in its
+constructor and `restart`: a 32-byte ephemeral private key for x25519 or
+secp256r1, then the 32 bytes of randomness an X25519MLKEM768 share is
+encapsulated with.
 
 </scalar-card>
 

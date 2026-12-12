@@ -15,11 +15,23 @@ import { textOf } from "../crypto_x509/hex";
 /** The ALPN protocol the echo speaks; `aioquic-client.py` offers it. */
 export const ECHO_ALPN: string = "nish-echo";
 
-/** The entropy every recorded connection is made with: 0x40, 0x41, … */
+/**
+ * The entropy every recorded connection is made with: 0x40, 0x41, … through
+ * the server random and the X25519 key (bytes 0..64), then 0x80, 0x81, …
+ * through the connection ID and seed (bytes 96..136), the bytes those fields
+ * held when the recording was made. aioquic offers only x25519, so the ML-KEM
+ * draw between them (bytes 64..96, here 0xc0, 0xc1, …) is never read.
+ */
 export const fixedEntropy = (): u8[] => {
   const out: u8[] = [];
   for (let k: i32 = 0; k < QUIC_CONN_ENTROPY_SIZE; k++) {
-    out.push(toU8(0x40 + k));
+    if (k < 64) {
+      out.push(toU8(0x40 + k));
+    } else if (k < 96) {
+      out.push(toU8(0xc0 + k - 64));
+    } else {
+      out.push(toU8(0x80 + k - 96));
+    }
   }
   return out;
 };

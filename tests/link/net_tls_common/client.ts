@@ -9,6 +9,7 @@
 // whose every step `tests/link/net_tls_rfc8448` pins against RFC 8448.
 import { p256VerifySha256 } from "nish/crypto/p256";
 import { RSA_HASH_SHA256, RsaPublicKey, rsaParsePublicKey, rsaVerifyPss } from "nish/crypto/rsa";
+import { MLKEM768_CT_SIZE, mlkem768Decaps, mlkem768DecapsulationKey, mlkem768EncapsulationKey } from "nish/crypto/mlkem";
 import { sha256 } from "nish/crypto/sha256";
 import { sha384 } from "nish/crypto/sha512";
 import { x25519BasePlain, x25519Plain } from "../crypto_x25519/plain";
@@ -22,6 +23,7 @@ import {
   TLS_EXT_SUPPORTED_GROUPS,
   TLS_EXT_SUPPORTED_VERSIONS,
   TLS_GROUP_X25519,
+  TLS_GROUP_X25519MLKEM768,
   TLS_LEGACY_VERSION,
   TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
@@ -160,6 +162,23 @@ export const clientShare = (): u8[] => {
   return share;
 };
 
+/** The seed of the client's ML-KEM-768 key pair in every test: the bytes 0x80 to 0xbf. */
+const clientMlkemSeed = (): Secret<u8[]> => {
+  const seed: u8[] = [];
+  for (let k: i32 = 0; k < 64; k++) {
+    seed.push(toU8(0x80 + k));
+  }
+  return secret(seed);
+};
+
+/** The client's X25519MLKEM768 share: its ML-KEM-768 encapsulation key (1184 bytes), then its x25519 share (32). */
+export const clientHybridShare = (): u8[] => {
+  const seed: Secret<u8[]> = clientMlkemSeed();
+  const ek: u8[] | null = mlkem768EncapsulationKey(seed);
+  wipe(seed);
+  return cat([plainOrEmpty(ek), clientShare()]);
+};
+
 /**
  * The extensions a plain TLS 1.3 client sends: TLS 1.3, x25519 with its
  * share, and both signature schemes the tests use.
@@ -212,19 +231,67 @@ export const bytesFrom = (message: u8[], from: i32): u8[] => {
  * the header, version, random, session id, suite, compression, the extensions'
  * length and the extension's type, length, group and key length.
  */
-export const serverShareOf = (serverHello: u8[]): u8[] => {
+export const serverShareOf = (serverHello: u8[]): u8[] => bytesAt(serverHello, shareAt(serverHello), X25519_SIZE);
+
+/** An x25519 share's length. */
+const X25519_SIZE: i32 = 32;
+
+/** A named group's length on the wire. */
+const GROUP_SIZE: i32 = 2;
+
+/** Where the key of a ServerHello's `key_share` starts (see `serverShareOf`). */
+const shareAt = (serverHello: u8[]): i32 => {
   const sessionLength: i32 = toI32(serverHello[38]);
   // Header 4, version 2, random 32, the session id's length 1; then suite 2,
   // compression 1, the extensions' length 2, and type, length, group and key
   // length, 2 each.
   const beforeSession: i32 = 39;
   const afterSession: i32 = 13;
-  const keyAt: i32 = beforeSession + sessionLength + afterSession;
+  return beforeSession + sessionLength + afterSession;
+};
+
+/** The `length` bytes of `bytes` from `at`, fewer where it ends first. */
+const bytesAt = (bytes: u8[], at: i32, length: i32): u8[] => {
   const out: u8[] = [];
-  for (let k: i32 = keyAt; k < keyAt + 32 && k < toI32(serverHello.length); k++) {
-    out.push(serverHello[k]);
+  for (let k: i32 = at; k < at + length && k < toI32(bytes.length); k++) {
+    if (k >= 0) {
+      out.push(bytes[k]);
+    }
   }
   return out;
+};
+
+/**
+ * The client's key-exchange output for `serverHello`: the x25519 shared
+ * secret, or, when the server chose X25519MLKEM768, the ML-KEM-768 shared
+ * secret of its ciphertext (decapsulated with the key `clientHybridShare`
+ * sent) followed by the x25519 one. Empty when either step refuses.
+ */
+export const clientSharedOf = (serverHello: u8[]): u8[] => {
+  const keyAt: i32 = shareAt(serverHello);
+  const group: u8[] = bytesAt(serverHello, keyAt - 4, GROUP_SIZE);
+  const none: u8[] = [];
+  if (toI32(group.length) !== 2 || (toI32(group[0]) << 8) + toI32(group[1]) !== TLS_GROUP_X25519MLKEM768) {
+    return copyOf(plainOrEmpty(x25519Plain(clientPrivate(), serverShareOf(serverHello))));
+  }
+  const seed: Secret<u8[]> = clientMlkemSeed();
+  const dk: Secret<u8[]> | null = mlkem768DecapsulationKey(seed);
+  wipe(seed);
+  if (dk === null) {
+    return none;
+  }
+  const key: Secret<u8[]> | null = mlkem768Decaps(dk, bytesAt(serverHello, keyAt, MLKEM768_CT_SIZE));
+  wipe(dk);
+  if (key === null) {
+    return none;
+  }
+  const mlkemShared: u8[] = secretCopy(key);
+  wipe(key);
+  const ecdh: u8[] | null = x25519Plain(clientPrivate(), bytesAt(serverHello, keyAt + MLKEM768_CT_SIZE, X25519_SIZE));
+  if (ecdh === null) {
+    return none;
+  }
+  return cat([mlkemShared, ecdh]);
 };
 
 /** The transcript hash of `transcript` under the hash `hashLength` names. */
@@ -274,9 +341,7 @@ export const clientFinish = (
 ): ClientView => {
   const view = new ClientView();
   const serverHello: u8[] = initial;
-  const shared: u8[] | null = x25519Plain(clientPrivate(), serverShareOf(serverHello));
-  const none: u8[] = [];
-  const ecdhe: Secret<u8[]> = secret(copyOf(shared === null ? none : shared));
+  const ecdhe: Secret<u8[]> = secret(clientSharedOf(serverHello));
   const early: Secret<u8[]> = tlsEarlySecret(hashLength);
   const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(hashLength, early, ecdhe);
   wipe(early);

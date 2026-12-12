@@ -32,6 +32,7 @@ import QuicTransportParameters from "nish/net/quic-conn-params" -> struct QuicTr
 import QuicConnection from "nish/net/quic" -> struct QuicConnection
 import tlsSignEcdsaP256 from "nish/net/tls" -> function @nish.tlsSignEcdsaP256
 import TLS_GROUP_X25519 from "nish/net/tls/codec" -> const TLS_GROUP_X25519
+import TLS_GROUP_X25519MLKEM768 from "nish/net/tls/codec" -> const TLS_GROUP_X25519MLKEM768
 import TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 from "nish/net/tls/codec" -> const TLS_SIGNATURE_ECDSA_SECP256R1_SHA256
 import TLS_VERSION_13 from "nish/net/tls/codec" -> const TLS_VERSION_13
 import TLS_AES_256_GCM_SHA384 from "nish/net/tls/schedule" -> const TLS_AES_256_GCM_SHA384
@@ -45,18 +46,16 @@ import ClientView from "../net_tls_common/client" -> struct ClientView
 import cat from "../net_tls_common/client" -> function @cat
 import clientFinish from "../net_tls_common/client" -> function @clientFinish
 import clientHello from "../net_tls_common/client" -> function @clientHello
-import clientPrivate from "../net_tls_common/client" -> function @clientPrivate
+import clientHybridShare from "../net_tls_common/client" -> function @clientHybridShare
+import clientSharedOf from "../net_tls_common/client" -> function @clientSharedOf
 import extAlpn from "../net_tls_common/client" -> function @extAlpn
 import extKeyShare from "../net_tls_common/client" -> function @extKeyShare
 import extQuic from "../net_tls_common/client" -> function @extQuic
 import extSignatureAlgorithms from "../net_tls_common/client" -> function @extSignatureAlgorithms
 import extSupportedGroups from "../net_tls_common/client" -> function @extSupportedGroups
 import extSupportedVersions from "../net_tls_common/client" -> function @extSupportedVersions
-import serverShareOf from "../net_tls_common/client" -> function @serverShareOf
 import standardWith from "../net_tls_common/client" -> function @standardWith
 import transcriptHash from "../net_tls_common/client" -> function @transcriptHash
-import copyOf from "../crypto_x25519/plain" -> function @copyOf
-import x25519Plain from "../crypto_x25519/plain" -> function @x25519Plain
 import secretCopy from "../net_tls_common/secrets" -> function @secretCopy
 import leafPrivate from "../net_tls_common/server" -> function @leafPrivate
 import leafPublic from "../net_tls_common/server" -> function @leafPublic
@@ -140,6 +139,21 @@ function qcHello(suites: i32[], alpn: string, params: u8[]): u8[] -> @qcHello [e
   callee +2:15 extAlpn -> @extAlpn
   callee +4:10 clientHello -> @clientHello
   callee +4:30 standardWith -> @standardWith
+function qcHybridHello(suites: i32[], params: u8[]): u8[] -> @qcHybridHello [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via clientHybridShare
+  calls: clientHello clientHybridShare extAlpn extKeyShare extQuic extSignatureAlgorithms extSupportedGroups extSupportedVersions
+  pointer suites: size=0 writesThrough=false captured=false passedTo=clientHello#0
+  pointer params: size=0 writesThrough=true captured=true passedTo=extQuic#0
+  stackSites=7 stackLocals=0
+  callee +0:3 clientHello -> @clientHello
+  callee +1:5 extSupportedVersions -> @extSupportedVersions
+  callee +2:5 extSupportedGroups -> @extSupportedGroups
+  callee +3:5 extSignatureAlgorithms -> @extSignatureAlgorithms
+  callee +4:5 extKeyShare -> @extKeyShare
+  callee +4:46 clientHybridShare -> @clientHybridShare
+  callee +5:5 extAlpn -> @extAlpn
+  callee +6:5 extQuic -> @extQuic
 function qcHelloWithoutShare(suites: i32[], params: u8[]): u8[] -> @qcHelloWithoutShare [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: clientHello extAlpn extKeyShare extQuic extSignatureAlgorithms extSupportedGroups extSupportedVersions
@@ -379,48 +393,43 @@ function qcFinish(c: QcClient, serverHello: u8[]): void -> @qcFinish [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: serverHello
-  calls: cat clientFinish clientPrivate copyOf leafPublic nish.secret$arr.u8 nish.tlsDeriveSecret nish.tlsEarlySecret nish.tlsHandshakeSecret nish.tlsMasterSecret nish.wipe$$Secret$arr.u8 qcAead quicKeysOf secretCopy serverShareOf transcriptHash x25519Plain
+  calls: cat clientFinish clientSharedOf leafPublic nish.secret$arr.u8 nish.tlsDeriveSecret nish.tlsEarlySecret nish.tlsHandshakeSecret nish.tlsMasterSecret nish.wipe$$Secret$arr.u8 qcAead quicKeysOf secretCopy transcriptHash
   pointer c: size=232 writesThrough=true captured=false
-  pointer serverHello: size=0 writesThrough=true captured=true passedTo=clientFinish#2 serverShareOf#0
-  stackSites=2 stackLocals=1
+  pointer serverHello: size=0 writesThrough=true captured=true passedTo=clientFinish#2 clientSharedOf#0
+  stackSites=1 stackLocals=0
   local -1:9 h: i32 (const)
   callee +0:12 clientFinish -> @clientFinish
   callee +0:70 leafPublic -> @leafPublic
-  local +1:9 shared: u8[] | null (const)
-  callee +1:31 x25519Plain -> @x25519Plain
-  callee +1:43 clientPrivate -> @clientPrivate
-  callee +1:60 serverShareOf -> @serverShareOf
-  local +2:9 none: u8[] (const)
-  local +3:9 early: Secret<u8[]> (const)
-  callee +3:31 tlsEarlySecret -> @nish.tlsEarlySecret
-  local +4:9 ecdhe: Secret<u8[]> (const)
-  callee +4:31 secret<u8[]> -> @nish.secret$arr.u8
-  callee +4:38 copyOf -> @copyOf
-  local +5:9 handshakeSecret: Secret<u8[]> | null (const)
-  callee +5:48 tlsHandshakeSecret -> @nish.tlsHandshakeSecret
-  callee +6:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +7:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +12:9 master: Secret<u8[]> | null (const)
-  callee +12:39 tlsMasterSecret -> @nish.tlsMasterSecret
-  callee +13:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +17:9 th: u8[] (const)
-  callee +17:20 transcriptHash -> @transcriptHash
-  callee +17:38 cat -> @cat
-  local +18:9 appWrite: Secret<u8[]> | null (const)
-  callee +18:41 tlsDeriveSecret -> @nish.tlsDeriveSecret
-  callee +20:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +23:9 appRead: Secret<u8[]> | null (const)
-  callee +23:40 tlsDeriveSecret -> @nish.tlsDeriveSecret
-  callee +24:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +26:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +29:22 secretCopy -> @secretCopy
-  callee +30:21 secretCopy -> @secretCopy
-  callee +31:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +32:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +33:16 quicKeysOf -> @quicKeysOf
-  callee +33:27 qcAead -> @qcAead
-  callee +34:15 quicKeysOf -> @quicKeysOf
-  callee +34:26 qcAead -> @qcAead
+  local +1:9 early: Secret<u8[]> (const)
+  callee +1:31 tlsEarlySecret -> @nish.tlsEarlySecret
+  local +2:9 ecdhe: Secret<u8[]> (const)
+  callee +2:31 secret<u8[]> -> @nish.secret$arr.u8
+  callee +2:38 clientSharedOf -> @clientSharedOf
+  local +3:9 handshakeSecret: Secret<u8[]> | null (const)
+  callee +3:48 tlsHandshakeSecret -> @nish.tlsHandshakeSecret
+  callee +4:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +5:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +10:9 master: Secret<u8[]> | null (const)
+  callee +10:39 tlsMasterSecret -> @nish.tlsMasterSecret
+  callee +11:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +15:9 th: u8[] (const)
+  callee +15:20 transcriptHash -> @transcriptHash
+  callee +15:38 cat -> @cat
+  local +16:9 appWrite: Secret<u8[]> | null (const)
+  callee +16:41 tlsDeriveSecret -> @nish.tlsDeriveSecret
+  callee +18:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +21:9 appRead: Secret<u8[]> | null (const)
+  callee +21:40 tlsDeriveSecret -> @nish.tlsDeriveSecret
+  callee +22:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +24:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +27:22 secretCopy -> @secretCopy
+  callee +28:21 secretCopy -> @secretCopy
+  callee +29:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +30:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +31:16 quicKeysOf -> @quicKeysOf
+  callee +31:27 qcAead -> @qcAead
+  callee +32:15 quicKeysOf -> @quicKeysOf
+  callee +32:26 qcAead -> @qcAead
 function qcFinishedPacket(c: QcClient): u8[] -> @qcFinishedPacket [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via qcHandshake

@@ -40,7 +40,7 @@ PASS  and both are closed when their clients hang up
 PASS  with every connection ended the record pools have lent nothing: lent() is 0
 PASS  over every connection of the run, two slots made two output, scratch and reader buffers and one plain one: the pools only grow to what is borrowed at once
 PASS  a random of 31 bytes is refused with -22 before any connection is taken, and both arrays are left as they were
-PASS  so is a key of 33 bytes, which stays unwiped
+PASS  so is a key of 65 bytes, which stays unwiped
 PASS  a slot that holds nothing: done to every call, -22 to reads, writes and key updates, no descriptor
 PASS  and signing on one answers done
 PASS  closing it does nothing; a slot out of range names the first

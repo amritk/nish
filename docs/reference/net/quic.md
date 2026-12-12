@@ -626,7 +626,7 @@ class QuicConnection
 | `earlyProbeAcked: i64` | The Application Data space's largest acknowledged packet number when the last early probe was asked for (`earlyProbeAt`), so one goes per acknowledgment that moves it; -2 before any. |
 | `earlyResends: i32` | Handshake data sent again early, against `QUIC_CONN_EARLY_RESENDS` (RFC 9002 §6.2.3). |
 | `ecnMarking: boolean` | Whether the carrier sends with the ECN bits of `datagramEcn`; the carrier sets it, and `reset` keeps it. |
-| `readonly ephemeral: Secret<u8[]>` | The x25519 private key `begin` takes from the entropy, until the handshake hands it to `TlsServer`. |
+| `readonly ephemeral: Secret<u8[]>` | The TLS server's entropy `begin` takes (the x25519 key, then the ML-KEM-768 randomness), until the handshake hands it to `TlsServer`. |
 | `error: i64` | The error code the connection closed with: a transport error, `0x100 + alert`, or the application's code. |
 | `errorIsApplication: boolean` | Whether `error` is an application code (CONNECTION_CLOSE 0x1d) rather than a transport error. |
 | `handshake: QuicConnSpace` | The Handshake packet number space. |
@@ -962,13 +962,15 @@ than this many packets that way, whatever it sends.
 
 </scalar-card>
 
-<scalar-card title="104" icon="phosphor/regular/hash">
+<scalar-card title="136" icon="phosphor/regular/hash">
 
 `QUIC_CONN_ENTROPY_SIZE: i32`
 
 How many random bytes the constructor and `reset` take: 32 for the TLS
-server random, 32 for the x25519 key, 8 for the first connection ID and
-32 for the seed the later IDs and their reset tokens are derived from.
+server random, 64 for the TLS server's handshake entropy (its x25519 key,
+then the ML-KEM-768 randomness an X25519MLKEM768 answer encapsulates
+with), 8 for the first connection ID and 32 for the seed the later IDs
+and their reset tokens are derived from.
 
 </scalar-card>
 

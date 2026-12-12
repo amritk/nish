@@ -457,10 +457,11 @@ const neverBuilt = (t: Suite): void => {
 /** `server`'s next accept, as `acceptWaiting` waits for `Http1Server`'s, with an all-zero random and key: no handshake is run. */
 const tlsAcceptWaiting = (server: Http1TlsServer, loop: i32, ready: i32[]): i32 => {
   const zeros: u8[] = new Array<u8>(32);
-  let slot: i32 = server.accept(zeros, zeros);
+  const key: u8[] = new Array<u8>(64);
+  let slot: i32 = server.accept(zeros, key);
   for (let k: i32 = 0; k < 10 && slot === -11; k++) {
     pollWait(loop, ready, toI32(100));
-    slot = server.accept(zeros, zeros);
+    slot = server.accept(zeros, key);
   }
   return slot;
 };
@@ -577,9 +578,10 @@ const tlsNeverBuilt = (t: Suite): void => {
   );
   server.close(last);
   const zeros: u8[] = new Array<u8>(32);
+  const key: u8[] = new Array<u8>(64);
   t.ok(
     "TLS: closing it, expiring the pool and an accept with no listener build nothing",
-    server.expire(monotonicNanos()) === 0 && server.accept(zeros, zeros) < 0 && toI32(server.connections.length) === 0 && toI32(server.tls.connections.length) === 0
+    server.expire(monotonicNanos()) === 0 && server.accept(zeros, key) < 0 && toI32(server.connections.length) === 0 && toI32(server.tls.connections.length) === 0
   );
   const vacant: Http1Connection = server.connection(last);
   t.ok(

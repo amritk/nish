@@ -14783,6 +14783,105 @@ const PQ_HYBRID_CLIENT_DECLARED = [
   ].map(([program, file, why]) => ({ program, file, changelog: PQ_HYBRID_CLIENT, why })),
 ]
 
+/** PQ S5's release-note words, as in its subject. */
+const PQ_HYBRID_SERVER = "X25519MLKEM768 on the TLS server and QUIC"
+
+/**
+ * PQ S5's IR moves: nish/crypto/mlkem gains mlkem768EncapsInto and the held
+ * randomness copy the TLS server encapsulates with, so every program that
+ * writes mlkem.ll moves; the QUIC server now reaches ML-KEM, so its programs
+ * write mlkem.ll and sha3.ll; TlsServer gains the hybrid ephemeral and the
+ * ML-KEM randomness, so the modules that lay it out move; and the seed has no
+ * mlkem768EncapsInto, so the programs that test it compile only here.
+ */
+const PQ_HYBRID_SERVER_DECLARED = [
+  ...[
+    "bench/quic-goodput.ts",
+    ...[
+      "crypto_mlkem",
+      "crypto_mlkem_f64",
+      "crypto_mlkem_proven",
+      "crypto_x509",
+      "httparena_entry",
+      "net_quic_conn",
+      "net_quic_conn_f64",
+      "net_quic_datagram",
+      "net_quic_datagram_f64",
+      "net_quic_ecn",
+      "net_quic_ecn_f64",
+      "net_quic_lifecycle",
+      "net_quic_lifecycle_f64",
+      "net_quic_lifecycle_replay",
+      "net_quic_lifecycle_replay_f64",
+      "net_quic_listener",
+      "net_quic_listener_bad_window",
+      "net_quic_listener_f64",
+      "net_quic_memory",
+      "net_quic_memory_f64",
+      "net_quic_path",
+      "net_quic_path_f64",
+      "net_quic_recovery",
+      "net_quic_recovery_f64",
+      "net_quic_stream",
+      "net_quic_stream_f64",
+      "net_quic_wipes",
+      "net_quic_wipes_f64",
+      "net_tls_client_handshake",
+      "net_tls_client_record",
+      "net_tls_client_refusals",
+      "net_tls_client_tcp",
+      "net_tls_ecdsa",
+      "net_tls_ecdsa_f64",
+      "net_tls_ext_alpn",
+      "net_tls_ext_quic",
+      "net_tls_ext_refusals",
+      "net_tls_ext_sni",
+      "net_tls_p256",
+      "net_tls_psk_wire",
+      "net_tls_psk_wire_f64",
+      "net_tls_record_f64",
+      "net_tls_record_refusals",
+      "net_tls_record_rfc8448",
+      "net_tls_record_size_limit",
+      "net_tls_record_size_limit_f64",
+      "net_tls_resume_bench",
+      "net_tls_rfc8448",
+      "net_tls_rfc8448_f64",
+      "net_tls_rsa_server",
+    ].map((name) => `tests/link/${name}/main.ts`),
+  ].map((program) => ({
+    program,
+    file: "mlkem.ll",
+    changelog: PQ_HYBRID_SERVER,
+    why: "nish/crypto/mlkem gains mlkem768EncapsInto and the held-randomness copy the TLS server encapsulates its X25519MLKEM768 share with, so the module this program writes gains those functions and renumbers what follows",
+  })),
+  ...["net_quic_conn_replay", "net_quic_conn_replay_f64", "net_quic_reset_token_window"].flatMap((name) =>
+    [
+      ["mlkem.ll", "the TLS server under QUIC now encapsulates an X25519MLKEM768 share through nish/crypto/mlkem, and this program links only the server side, so it now writes that module"],
+      ["sha3.ll", "nish/crypto/mlkem hashes through nish/crypto/sha3, which the TLS server now reaches, and this program links only the server side, so it now writes that module"],
+    ].map(([file, why]) => ({ program: `tests/link/${name}/main.ts`, file, changelog: PQ_HYBRID_SERVER, why }))
+  ),
+  ...[
+    ["tests/link/net_tls_ext_f64/main.ts", "the program checks mlkem768EncapsInto, which this change adds, so the seed's nish/crypto/mlkem has no such export and refuses it"],
+    ["tests/link/net_tls_ext_hrr/main.ts", "the program checks mlkem768EncapsInto, which this change adds, so the seed's nish/crypto/mlkem has no such export and refuses it"],
+  ].map(([program, why]) => ({ program, file: "exit", changelog: PQ_HYBRID_SERVER, why })),
+  ...[
+    ["tests/link/crypto_sha512_tls_refusals/main.ts", "main.h", "the TLS server's ClientHello reader gains the offset of the hybrid share, so the header's struct gains that field and renumbers what follows"],
+    ["tests/link/net_tls_transcript_refused/main.ts", "main.h", "the TLS server's ClientHello reader gains the offset of the hybrid share, so the header's struct gains that field and renumbers what follows"],
+    ["tests/link/net_quic_reset_token_window/main.ts", "main.h", "the QUIC server now reaches the ML-KEM and SHA-3 modules, so the header gains their structs, and TlsServer gains the hybrid ephemeral and ML-KEM randomness fields"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "http2-tls.ll", "the TLS server's accept draws 32 more bytes of entropy for the ML-KEM randomness and TlsServer gains two Secret fields, so the module that constructs it moves"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "net_tls_common_client.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields and TlsExchangeWords gains words, so this module, which lays both out, renumbers"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "net_tls_common_server.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields, so this module, which lays it out, renumbers"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "net_tls_record_common_bytes.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields and TlsExchangeWords gains words, so this module, which lays both out, renumbers"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "peer.ll", "the QUIC peer holds a TlsServer, which gains the hybrid ephemeral and ML-KEM randomness fields, and draws the larger entropy, so the module moves"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "tls.ll", "the TLS server selects and answers an X25519MLKEM768 share, so TlsServer, TlsExchangeWords and the handshake functions move"],
+    ["tests/link/web_frameworks_entry/main.ts", "http2-tls.ll", "the TLS server's accept draws 32 more bytes of entropy for the ML-KEM randomness and TlsServer gains two Secret fields, so the module that constructs it moves"],
+    ["tests/link/web_frameworks_entry/main.ts", "net_tls_record_common_bytes.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields and TlsExchangeWords gains words, so this module, which lays both out, renumbers"],
+    ["tests/link/web_frameworks_entry/main.ts", "tls.ll", "the TLS server selects and answers an X25519MLKEM768 share, so TlsServer, TlsExchangeWords and the handshake functions move"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "tls.ll", "the TLS server selects and answers an X25519MLKEM768 share, so TlsExchangeWords gains words and the shared handshake functions move"],
+  ].map(([program, file, why]) => ({ program, file, changelog: PQ_HYBRID_SERVER, why })),
+]
+
 const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 /** The await bounds fix's release-note words: the squash subject carries them verbatim. */
@@ -14808,6 +14907,7 @@ const DECLARED = [
   ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...PQ_HYBRID_CLIENT_DECLARED,
+  ...PQ_HYBRID_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
   // #2595: the std panics that are input or environment errors answer an

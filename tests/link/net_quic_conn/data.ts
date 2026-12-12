@@ -61,7 +61,9 @@ import {
 } from "nish/net/quic-stream";
 import { TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule";
 import { TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 } from "nish/net/tls/codec";
-import { cat, transcriptHash } from "../net_tls_common/client";
+import { cat, clientHybridShare, transcriptHash } from "../net_tls_common/client";
+import { MLKEM768_CT_SIZE, MLKEM768_EK_SIZE, MLKEM768_SS_SIZE, mlkem768EncapsCiphertext } from "nish/crypto/mlkem";
+import { Secret, secret, wipe } from "nish:secret";
 import { leafCertificate } from "../net_tls_common/server";
 import { bytesOf, fromHex, textOf, toHex } from "../crypto_x509/hex";
 import { n32, n64 } from "../net_quic_frame/typed";
@@ -77,6 +79,7 @@ import {
   qcHandshake,
   qcHello,
   qcHelloWithoutShare,
+  qcHybridHello,
   qcInitial,
   qcParams,
   qcReadFlight,
@@ -468,7 +471,95 @@ const shapeChecks = (t: Suite): void => {
   t.eqI32("and the handshake completes", split.state, QUIC_STATE_CONNECTED);
 
   // A chain with a 4000-byte second certificate makes a flight of four datagrams.
-  const big: u8[] = new Array<u8>(4000);
+  const amp = new QuicConnection(bigChainConfig(n32(4000)), fixedEntropy());
+  const a = new QcClient(TLS_AES_128_GCM_SHA256, scid);
+  const ampFrom: i32 = qcSendHello(amp, a, hello, n64(0), hello);
+  t.eqI32("an unvalidated client's 1200 bytes buy three datagrams (RFC 9000 §8.1)", toI32(a.datagrams.length) - ampFrom, n32(3));
+  t.eqI64("3600 bytes, three times what was received", amp.bytesSent, n64(3600));
+  const ackOnly: u8[] = [];
+  quicPushAck(ackOnly, [n64(0), n64(0)], n32(1), n64(0));
+  qcExchange(amp, a, qcInitial(a, ackOnly, n32(1200)));
+  t.eqStr("another 1200 bytes from the client release the rest", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "5 datagrams, 4867 bytes, validated false");
+  t.ok("which the client accepts", qcReadFlight(a, ampFrom, n32(0)));
+  qcExchange(amp, a, qcFinishedPacket(a));
+  t.ok("and the handshake completes, validating the address", amp.state === QUIC_STATE_CONNECTED && amp.addressValidated);
+  t.eqStr("then HANDSHAKE_DONE and the client's three new IDs", qcFrameTypes(lastApp(a)), "30 24 24 24");
+};
+
+/** `hello`'s bytes from `from` up to `to`. */
+const helloPart = (hello: u8[], from: i32, to: i32): u8[] => {
+  const out: u8[] = [];
+  for (let k: i32 = from; k < to && k < toI32(hello.length); k++) {
+    if (k >= 0) {
+      out.push(hello[k]);
+    }
+  }
+  return out;
+};
+
+/**
+ * X25519MLKEM768: a ClientHello with its 1216-byte share outgrows one
+ * Initial, so it comes in two, the second half first; the server answers
+ * with its 1120-byte share and the handshake completes, and an
+ * unvalidated client's two datagrams still buy no more than three times
+ * their bytes.
+ */
+const hybridChecks = (t: Suite): void => {
+  const scid: u8[] = fromHex(CLIENT_SCID);
+  const params: u8[] = quicEncodeTransportParameters(qcParams(scid, n64(65536)));
+  const hello: u8[] = qcHybridHello([TLS_AES_128_GCM_SHA256], params);
+  const half: i32 = toI32(hello.length) / 2;
+  t.ok("a hybrid ClientHello does not fit one 1200-byte Initial", toI32(hello.length) > 1200);
+
+  const split: QuicConnection = qcServer(qcDefaultConfig());
+  const s = new QcClient(TLS_AES_128_GCM_SHA256, scid);
+  s.before = hello;
+  qcExchange(split, s, qcInitial(s, qcCrypto(toI64(half), helloPart(hello, half, toI32(hello.length))), n32(1200)));
+  t.ok("its second half, first, waits for the first", split.state === QUIC_STATE_HANDSHAKE && split.signatureInput() === null);
+  const flight: i32 = toI32(s.datagrams.length);
+  qcExchange(split, s, qcInitial(s, qcCrypto(n64(0), helloPart(hello, n32(0), half)), n32(1200)));
+  t.ok("then the first half completes it, and the client accepts the flight", qcReadFlight(s, flight, n32(0)));
+  // Header 4, version 2, random 32, session ID 1, suite 2, compression 1,
+  // extensions 2, supported_versions 6, key_share 4 + 4 + 1120.
+  const helloLength: i32 = n32(1178);
+  t.eqI32("the ServerHello carries a 1120-byte X25519MLKEM768 share", toI32(s.cryptoInitial.length), helloLength);
+  // The share's ciphertext, after the ServerHello's 44-byte head and
+  // key_share's type, length, group and share length, is the one the
+  // entropy's ML-KEM bytes [64, 96) determine, not the one all-zero
+  // randomness would give.
+  const shareAt: i32 = n32(52);
+  const ek: u8[] = helloPart(clientHybridShare(), n32(0), MLKEM768_EK_SIZE);
+  const sent: string = toHex(helloPart(s.cryptoInitial, shareAt, shareAt + MLKEM768_CT_SIZE));
+  const drawn: Secret<u8[]> = secret(helloPart(fixedEntropy(), n32(64), n32(96)));
+  t.eqStr("its ML-KEM ciphertext is encapsulated with the entropy's bytes 64 to 96", sent, toHex(mlkem768EncapsCiphertext(ek, drawn)));
+  wipe(drawn);
+  const zeros: Secret<u8[]> = secret(new Array<u8>(MLKEM768_SS_SIZE));
+  t.ok("not with all-zero randomness", sent !== toHex(mlkem768EncapsCiphertext(ek, zeros)));
+  wipe(zeros);
+  qcExchange(split, s, qcFinishedPacket(s));
+  t.eqI32("and the handshake completes", split.state, QUIC_STATE_CONNECTED);
+
+  // A 6000-byte second certificate makes the flight outgrow three times the 2400 bytes received.
+  const amp = new QuicConnection(bigChainConfig(n32(6000)), fixedEntropy());
+  const a = new QcClient(TLS_AES_128_GCM_SHA256, scid);
+  a.before = hello;
+  qcExchange(amp, a, qcInitial(a, qcCrypto(toI64(half), helloPart(hello, half, toI32(hello.length))), n32(1200)));
+  const ampFrom: i32 = toI32(a.datagrams.length);
+  qcExchange(amp, a, qcInitial(a, qcCrypto(n64(0), helloPart(hello, n32(0), half)), n32(1200)));
+  t.ok("the server sends no more than three times the client's 2400 bytes (RFC 9000 §8.1)", amp.bytesSent <= n64(7200));
+  t.eqStr("whole datagrams, before the address is validated", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "5 datagrams, 6048 bytes, validated false");
+  const ackOnly: u8[] = [];
+  quicPushAck(ackOnly, [n64(0), n64(0)], n32(1), n64(0));
+  qcExchange(amp, a, qcInitial(a, ackOnly, n32(1200)));
+  t.eqStr("another 1200 bytes release the rest", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "7 datagrams, 8099 bytes, validated false");
+  t.ok("which the client accepts", qcReadFlight(a, ampFrom, n32(0)));
+  qcExchange(amp, a, qcFinishedPacket(a));
+  t.ok("and the handshake completes, validating the address", amp.state === QUIC_STATE_CONNECTED && amp.addressValidated);
+};
+
+/** The default server, with a second certificate of `size` zero bytes after the leaf. */
+const bigChainConfig = (size: i32): QuicServerConfig => {
+  const big: u8[] = new Array<u8>(size);
   const chain: u8[][] = [leafCertificate(), big];
   const config: QuicServerConfig = {
     certificateChain: chain,
@@ -491,19 +582,7 @@ const shapeChecks = (t: Suite): void => {
     retry: false,
     retryTokenLifetime: n64(10000),
   };
-  const amp = new QuicConnection(config, fixedEntropy());
-  const a = new QcClient(TLS_AES_128_GCM_SHA256, scid);
-  const ampFrom: i32 = qcSendHello(amp, a, hello, n64(0), hello);
-  t.eqI32("an unvalidated client's 1200 bytes buy three datagrams (RFC 9000 §8.1)", toI32(a.datagrams.length) - ampFrom, n32(3));
-  t.eqI64("3600 bytes, three times what was received", amp.bytesSent, n64(3600));
-  const ackOnly: u8[] = [];
-  quicPushAck(ackOnly, [n64(0), n64(0)], n32(1), n64(0));
-  qcExchange(amp, a, qcInitial(a, ackOnly, n32(1200)));
-  t.eqStr("another 1200 bytes from the client release the rest", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "5 datagrams, 4867 bytes, validated false");
-  t.ok("which the client accepts", qcReadFlight(a, ampFrom, n32(0)));
-  qcExchange(amp, a, qcFinishedPacket(a));
-  t.ok("and the handshake completes, validating the address", amp.state === QUIC_STATE_CONNECTED && amp.addressValidated);
-  t.eqStr("then HANDSHAKE_DONE and the client's three new IDs", qcFrameTypes(lastApp(a)), "30 24 24 24");
+  return config;
 };
 
 /** The constructor's refusals. */
@@ -587,6 +666,7 @@ export const quicConnDataChecks = (t: Suite): void => {
   closeChecks(t);
   dropChecks(t);
   shapeChecks(t);
+  hybridChecks(t);
   constructorChecks(t);
   issuedCapChecks(t);
 };
