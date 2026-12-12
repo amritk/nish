@@ -158,7 +158,7 @@ The weekly `fuzz.yml` campaign picks the target up from
 
 CI's `fuzz-smoke` job later found a crash in the target, not in the reader:
 `tests/fuzz/regressions/tzif/last-transition-near-i64-max.tzif` is a version 2
-file whose last transition is 9,223,372,036,838,965,504 seconds, 15,810,303
+file whose last transition is 9,223,372,036,838,850,816 seconds, 15,924,991
 below i64's maximum. RFC 9636 §3.2 bounds a transition time only from below
 (-2^59) and `tzifParse` accepts it, clamping every lookup into Temporal's
 range. The target's `probeRule` added whole years to that last transition
