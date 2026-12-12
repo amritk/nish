@@ -16957,28 +16957,25 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // /dev/null, not a pipe the services would hold the same way.
     const wineserver = "wineserver"
     const boot = spawnSync(wineboot, ["--init"], { env: winEnv, stdio: "ignore" })
-    // A wineboot that reaches the prefix before the kept server listens
-    // starts a server of its own, and `-p` then exits: so that is retried.
-    for (let attempt = 0; attempt < 5; attempt++) {
-      spawnSync(wineserver, ["-w"], { env: winEnv, stdio: "ignore" })
-      const kept = spawn(wineserver, ["-p"], { env: winEnv, stdio: "ignore", detached: true })
-      await new Promise((resolve) => kept.once("spawn", resolve))
-      spawnSync(wineboot, [], { env: winEnv, stdio: "ignore" })
-      kept.unref()
-      // The sync wineboot held the event loop: a turn lets `kept`'s exit land.
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      if (kept.exitCode === null && kept.signalCode === null) {
-        break
-      }
-    }
+    // `wineserver -p` binds the prefix's socket, forks the kept server and
+    // exits 0; it exits non-zero when a server still holds the prefix, so
+    // the boot's own is waited out first.
+    spawnSync(wineserver, ["-w"], { env: winEnv, stdio: "ignore" })
+    const kept = spawn(wineserver, ["-p"], { env: winEnv, stdio: "ignore", detached: true })
+    const keptStatus = await new Promise((resolve) => {
+      kept.once("error", () => resolve(null))
+      kept.once("exit", resolve)
+    })
+    spawnSync(wineboot, [], { env: winEnv, stdio: "ignore" })
     const probeRun = await runNative(probe, "wine", [probeExe], { env: winEnv })
     check(
       `windows: ${probe}.exe runs under Wine and prints its .out`,
       boot.status === 0 &&
+        keptStatus === 0 &&
         probeRun.death === null &&
         probeRun.status === 0 &&
         winStdout(probeRun) === untrail(fs.readFileSync(path.join(casesDir, `${probe}.out`), "utf8")),
-      `wineboot: status ${boot.status}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
+      `wineboot: status ${boot.status}\nwineserver -p: status ${keptStatus}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
     )
 
     // What the Windows runtime does not have yet is refused before anything
