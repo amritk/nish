@@ -212,7 +212,7 @@ function exportsOf(instance, state) {
     VIEW: { at: raw["nish_storage_10_VIEW.data"].value, length: 3, stride: 8 },
     GFX_TEXELS: { at: raw["nish_storage_11_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
     GFX_TEXTURES: { at: raw["nish_storage_11_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
-    STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 18, stride: 8 },
+    STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 19, stride: 8 },
     EYE: { at: raw["nish_storage_12_EYE.data"].value, length: 3, stride: 8 },
     AT: { at: raw["nish_storage_12_AT.data"].value, length: 3, stride: 8 },
     FINGER_X: { at: raw["nish_storage_12_FINGER_X.data"].value, length: 10, stride: 8 },
@@ -278,7 +278,7 @@ function exportsOf(instance, state) {
         VIEW: new Float64Array(buffer, layout.VIEW.at, 3),
         GFX_TEXELS: new Int32Array(buffer, layout.GFX_TEXELS.at, 1048576),
         GFX_TEXTURES: new Int32Array(buffer, layout.GFX_TEXTURES.at, 1025),
-        STATE: new Float64Array(buffer, layout.STATE.at, 18),
+        STATE: new Float64Array(buffer, layout.STATE.at, 19),
         EYE: new Float64Array(buffer, layout.EYE.at, 3),
         AT: new Float64Array(buffer, layout.AT.at, 3),
         FINGER_X: new Float64Array(buffer, layout.FINGER_X.at, 10),
@@ -381,6 +381,8 @@ function exportsOf(instance, state) {
     naveRunSetup: () => guarded(() => raw.naveRunSetup()),
     /** examples/gfx/demos/nave-run.ts: naveRunDrive(): void */
     naveRunDrive: () => guarded(() => raw.naveRunDrive()),
+    /** examples/gfx/demos/nave-run.ts: naveRunFrameMs(ms: number): boolean */
+    naveRunFrameMs: (ms) => guarded(() => raw.naveRunFrameMs(typedIn(ms, "number", "naveRunFrameMs: argument 1 (ms)"))),
     /** examples/gfx/demos/nave-run.ts: naveRunUpdate(seconds: number): void */
     naveRunUpdate: (seconds) => guarded(() => raw.naveRunUpdate(typedIn(seconds, "number", "naveRunUpdate: argument 1 (seconds)"))),
     /** examples/gfx/demos/nave-run.ts: naveRunScene(alpha: number): void */

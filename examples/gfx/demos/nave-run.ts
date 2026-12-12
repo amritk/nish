@@ -65,8 +65,9 @@ const FRAME_MS: f64 = 1000.0 / 60.0
 // [7] and [8] its last pixel, [9] the lowest scale a scene drew at,
 // [10] the seconds of frames judged, [11] their milliseconds, [12] the
 // frames judged, [13] the quality's changes, [14] the drags' pixels,
-// [15] the zooms, [16] 1 once setup made the shader, [17] the updates.
-const STATE = new Float64Array(18)
+// [15] the zooms, [16] 1 once setup made the shader, [17] the updates,
+// [18] the frame time --frame-ms gives in milliseconds, or 0 for the clock's.
+const STATE = new Float64Array(19)
 const QUALITY: i32 = 0
 const FIXED: i32 = 1
 const DRIVE: i32 = 2
@@ -85,6 +86,7 @@ const DRAGGED: i32 = 14
 const ZOOMS: i32 = 15
 const READY: i32 = 16
 const UPDATES: i32 = 17
+const FRAME_MS_SET: i32 = 18
 
 // The eye and the point it looks at, written each scene.
 const EYE = new Float64Array(3)
@@ -262,6 +264,21 @@ const drive = (): void => {
 }
 
 /**
+ * Reads every frame as taking `ms` (`--frame-ms`), for the quality's judge
+ * only: the camera and the clock keep the measured time.
+ *
+ * @param ms the frame's time in milliseconds, more than 0 up to 1000
+ * @returns false, and nothing set, when it is out of range
+ */
+export const naveRunFrameMs = (ms: f64): boolean => {
+  if (!(ms > 0.0 && ms <= 1000.0)) {
+    return false
+  }
+  STATE[FRAME_MS_SET] = ms
+  return true
+}
+
+/**
  * Steps the quality by the frames' time: once JUDGE seconds of frames are
  * in, a mean over SLOW display frames steps it down and one under FAST
  * steps it up, a level at a time.
@@ -346,7 +363,7 @@ export const naveRunUpdate = (seconds: f64): void => {
   STATE[DRAGGED] = STATE[DRAGGED] + Math.abs(dx) + Math.abs(dy)
   const held: boolean = STATE[MOUSE_DOWN] !== 0.0 || touching
   naveCameraStep(dt, held, dx, dy, zoom, any)
-  judge(seconds)
+  judge(STATE[FRAME_MS_SET] > 0.0 ? STATE[FRAME_MS_SET] / 1000.0 : seconds)
 }
 
 /**

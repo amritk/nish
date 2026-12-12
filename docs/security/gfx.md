@@ -793,24 +793,27 @@ is its mutant.
 `examples/gfx/demos/nave.ts` is a program on the S15a API. It adds no new
 attack surface: it brings no shim, page or `std/` code. Its WGSL is the
 demo's own (`nave-scene.ts`). The only input it reads is the harness's
-flags, its own `--quality`, and the window's pointer, wheel and touches.
+flags, its own `--quality` and `--frame-ms`, and the window's pointer, wheel and touches.
 Its own bounds are below. Each row's check failed against the mutant it
 names, which was run in a scratch copy of `examples/gfx/demos/`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
 | `--quality` takes one digit from 1 to 4; a value out of that range, not a single digit, or missing exits 2 before the GPU opens | `naveRunQuality` (`examples/gfx/demos/nave-run.ts`) and the flag loop (`examples/gfx/demos/nave.ts`) | "gfx: nave.ts refuses --quality X with status 2 before the GPU opens", once each for `5`, `0`, `x`, `2.5` and "with no value". With `naveRunQuality`'s range test removed, `--quality 5` and `--quality 0` both ran and exited 0 |
+| `--frame-ms` takes milliseconds, more than 0 up to 1000; a value out of that range, not a number, or missing exits 2 before the GPU opens. It moves only the quality's judge, never the camera's step or the clock | `naveRunFrameMs` and `naveRunUpdate` (`examples/gfx/demos/nave-run.ts`) and the flag loop (`examples/gfx/demos/nave.ts`) | "gfx: nave.ts refuses --frame-ms X with status 2 before the GPU opens", once each for `0`, `-5`, `1001`, `x` and "with no value". With `naveRunFrameMs`'s range test removed, all four values ran and exited 0. "gfx: nave.ts with its frames read as 40 ms steps its quality down from 3 to 1 in 60 frames and draws every frame at scale 1" holds the judge to the synthetic time: with `naveRunUpdate` passing the measured seconds instead, the run kept quality 3 with no change |
 | A frame moves the camera no further than `1 - exp(-9·dt)` of its gap, with `dt` the frame's measured time clamped to 1/20 of a second, so a hitch moves it as one frame of 1/20 does | `naveStepOf` and `naveCameraStep` (`examples/gfx/demos/nave-camera.ts`) | "gfx: the nave's camera under a scripted drag, wheel step, pinch and hitch moves no frame further than its eased share allows, at 60 and at 120 frames a second". `nave-motion.ts` clamps its own bound rather than calling `naveStepOf`. With `naveStepOf`'s clamp removed, the 0.3-second hitch moved the camera 2.57 times its share at 120 frames a second. "gfx: a nave camera that eases by a fifth a frame, not by the second, moves a frame past its eased share at 120 frames a second" is the per-frame mutant |
 
 Two guards are read from the code and are untested:
 
 - **The scale.** The App pins `minScale` and `maxScale` to 1, so the
   frame keeps the target's size and the quality pays for a slow device.
-  "gfx: nave.ts on measured time at 1280x720 lowers its quality and draws
-  every frame at scale 1" reads scale 1 from the `--held` line. But no
-  mutant fails it. `std/gfx/scale.ts`'s controller reads only the CPU's
-  frame time, and this demo's cost is on the GPU. A build with
-  `minScale` 0.5 still drew every frame of that run at scale 1.
+  "gfx: nave.ts with its frames read as 40 ms steps its quality down from
+  3 to 1 in 60 frames and draws every frame at scale 1" reads scale 1 from
+  the `--held` line. But no mutant fails it. `std/gfx/scale.ts`'s
+  controller reads only the CPU's measured frame time, which `--frame-ms`
+  does not change, and this demo's cost is on the GPU. On 433147d0, before
+  `--frame-ms`, a build with `minScale` 0.5 still drew every frame of a
+  60-frame run at 1280x720 at scale 1.
 - **The uniforms.** A frame writes 16 floats (64 bytes) of uniforms and
   draws one triangle of three vertices: `naveDraw`'s loop stops at 16.
   `naveUniforms` also clamps a quality outside 1 to 4 to the nearest
@@ -821,11 +824,14 @@ Two guards are read from the code and are untested:
 The frame itself is checked, not trusted. "gfx: nave.ts's frame at 320x180
 from the camera's first pose matches tests/gfx/grids/nave.txt on a 64x36
 grid" holds it, and both mutants of "gfx: a nave.ts with X draws a frame
-whose grid misses the demo's by more than 6" (the fog and the ambient
-occlusion) must miss it. "gfx: the nave drawn in Chromium by nish/page/gfx
+whose grid misses the demo's by more than 8" (the fog and the ambient
+occlusion) must miss the demo's own frame from the same run. The tolerance
+of 8 covers Metal, which drew one cell 7 from lavapipe's golden; on
+lavapipe the fog mutant missed by 171 and the ambient occlusion's by 14. "gfx: the nave drawn in Chromium by nish/page/gfx
 matches nave.ts's native frame at 320x180: every byte within 96, 1.5 apart
 on average and under 1% of pixels more than 12 apart" holds the browser's
-frame to the native one.
+frame to the native one; its mean is over the r, g and b bytes only, and was
+0.55 on lavapipe.
 
 ## Game input (WP101 S2)
 

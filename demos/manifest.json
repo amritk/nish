@@ -50,9 +50,9 @@
     },
     {
       "name": "nave",
-      "raw": 106868,
-      "gzip": 47525,
-      "gzipSha256": "e62e70a2abdd4e62194267e42fff4d015f547fe05d307b4074a9ecd248cdda93"
+      "raw": 106984,
+      "gzip": 47496,
+      "gzipSha256": "f2e062ed6785da4508b39735422d1c0200656b2af51bee19eeae358550870d47"
     }
   ],
   "inputs": {
@@ -66,7 +66,7 @@
     "examples/gfx/demos/harness.ts": "86b97d4fe6136d354ac1d1596a869fa6e21ee0ca8c408e159319a49fa8d7bb2a",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
     "examples/gfx/demos/nave-camera.ts": "02f4f29d0a02b09e5064e0a56e4388ffcb25cd3c6675e67682d16770149c1c94",
-    "examples/gfx/demos/nave-run.ts": "f9d297d5d2779a8174836477c174e3a503063d2520592a14ea5b864df2dc8a86",
+    "examples/gfx/demos/nave-run.ts": "3ab31ad70cb2548277e8d78ce1f77be3b3cb574be0bd4b166adc662dc5f4335a",
     "examples/gfx/demos/nave-scene.ts": "7a067cf07852cfcbfa417f03112b71d7259560b734edc773103a021372587c94",
     "examples/gfx/demos/particles-kernel.ts": "d90c6b002f18447b50a32bd6029398808f8b3a089c242f29e4cc311f9aacfbfc",
     "examples/gfx/demos/particles-run.ts": "4e884a3ba2c62af6f5dd016be782c869738dfb2dcf6866faedf34f7d8b896de6",
@@ -131,7 +131,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "5f485b82a5ddb69a41b6f15b3253744960b811964424c8e63b5f7078ec6f116c",
+    "index.html": "08bba23c2cae974e1abb9e140c7aa9dd655114cbaf60b5408da21ff0a306c2b7",
     "gallery.mjs": "967ea19df218037e7bef62bbe6e8e4b429e7e02c91e611e0562e6ecbb4172867",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
@@ -163,7 +163,7 @@
     "swarm.mjs": "a4ba601bf1e98fb561c4b07393e87c1ae9a2f0a0de763c67ec5054b6bea04be8",
     "terrain.wasm": "817671ee60d3736c8c4082ac0f501dccd54889fab146978e70c0788d91cbdf02",
     "terrain.mjs": "d58be5e868e0d053c2b8e75110e37eeec8529334222c9c21964253baf12a6abc",
-    "nave.wasm": "b48d2e1abb91ca23ea44689325af0748b35cc0863d22845bfbf51627db482ef9",
-    "nave.mjs": "0107dba253d333535909d5ee56efa56957be5d89c7cdd1ada4acbd64a5eb7693"
+    "nave.wasm": "d6dd09d7e482764282d3f3d12d245c6cc1d93614a3b1f50e0ad262d9d9a2790e",
+    "nave.mjs": "55ec9b041b87882f230ac0ee805f8ea5cb2acc40b7d5bd779a609246ea191c6b"
   }
 }

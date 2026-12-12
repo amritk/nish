@@ -13,6 +13,8 @@
 //
 //   --quality N    hold the quality at N, 1 to 4, instead of letting the
 //                  frame's time pick it (default 3 under --time and --drive)
+//   --frame-ms MS  for tests, judge the quality as if every frame took MS
+//                  milliseconds, more than 0 up to 1000, whatever the device
 //   --drive        each frame, push the next of a 150-frame script into the
 //                  input: a mouse drag, the wheel, a finger's drag, a pinch
 //   --held         after the --bench line, print a JSON line of the scenes,
@@ -44,6 +46,7 @@ import { NAVE_QUALITY_MAX, NAVE_QUALITY_MIN } from "./nave-scene.ts"
 import {
   naveRunDrive,
   naveRunFrame,
+  naveRunFrameMs,
   naveRunHeldLine,
   naveRunQuality,
   naveRunScene,
@@ -137,6 +140,17 @@ export const main = (): i32 => {
       const digit: i32 = text.length === 1 ? text.charCodeAt(0) - 48 : -1
       if (!naveRunQuality(digit)) {
         console.error(`--quality wants a whole ${NAVE_QUALITY_MIN} to ${NAVE_QUALITY_MAX}, not ${text}`)
+        return 2
+      }
+      value = true
+    } else if (flag === "--frame-ms") {
+      if (i + 1 >= args.length) {
+        console.error(`${flag} needs a value`)
+        return 2
+      }
+      const text = args[i + 1]
+      if (!naveRunFrameMs(Number(text))) {
+        console.error(`--frame-ms takes milliseconds, more than 0 up to 1000, not ${text}`)
         return 2
       }
       value = true

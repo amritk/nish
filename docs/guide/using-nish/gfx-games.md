@@ -1051,6 +1051,7 @@ Besides the harness's flags, the demo takes these:
 | Flag | What |
 | --- | --- |
 | `--quality N` | Holds the quality at N, 1 to 4, instead of letting the frame's time pick it. A value that is missing or not a single digit from 1 to 4 exits 2. |
+| `--frame-ms MS` | For tests: judges the quality as if every frame took MS milliseconds, more than 0 up to 1000, whatever the device. The camera keeps the measured time. A bad value exits 2. |
 | `--drive` | Plays a scripted mouse drag, wheel steps, a finger's drag and a pinch, one step a frame. |
 | `--held` | Prints the scenes drawn, the lowest scale one drew at, the quality and its changes, and the camera's pose. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
@@ -1063,9 +1064,9 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/nave.ts --li
 ```
 
 The gfx tests hold a 64 by 36 grid of the first frame, and a build with
-its fog or its ambient occlusion changed must miss that grid. A run on
-measured time at 1280 by 720 must lower the quality and keep the scale at
-1. The browser's frame, drawn by `nish/page/gfx`, must match the native
+its fog or its ambient occlusion changed must miss the demo's frame. A run
+whose frames `--frame-ms` reads as taking 40 ms must lower the quality from
+3 to 1 and keep the scale at 1, on a fast device as on a slow one. The browser's frame, drawn by `nish/page/gfx`, must match the native
 one. `nave-motion.ts` steps the camera through a scripted drag, wheel
 step, pinch and a 0.3-second hitch at 60 and at 120 frames a second. It
 checks that no frame moves the camera further than its eased share, and

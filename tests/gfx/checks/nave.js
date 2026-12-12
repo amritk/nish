@@ -1,9 +1,9 @@
 // WP101 S6's checks: examples/gfx/demos/nave.ts, a gothic nave raymarched
 // in one fragment shader at the target's own size. A bad --quality is
-// refused with status 2 before the GPU opens. The demo runs 120 frames at
-// 16x9 under its drive script, which must drag and zoom the camera; a run
-// whose frames take their measured time at 1280x720 must lower the quality
-// and never the scale. One frame at 320x180 is read back: its 64x36 grid is
+// refused with status 2 before the GPU opens, and so is a bad --frame-ms. The
+// demo runs 120 frames at 16x9 under its drive script, which must drag and
+// zoom the camera; a run whose frames --frame-ms reads as taking 40 ms must
+// lower the quality and never the scale, on a fast device as on a slow one. One frame at 320x180 is read back: its 64x36 grid is
 // matched against tests/gfx/grids/nave.txt, a build with the fog or the
 // ambient occlusion changed must draw a grid that misses the demo's own
 // frame, and its RGBA bytes are compared with
@@ -33,10 +33,15 @@ const POSE = { yaw: 2.55, pitch: 0.12, dist: 9 }
 // Each refused before the GPU opens: past the top, under the bottom, not a
 // number, a fraction, and no value at all.
 const BAD_QUALITY = [["5"], ["0"], ["x"], ["2.5"], []]
+// Each refused the same way: none, a negative, past 1000, not a number, and
+// no value at all.
+const BAD_FRAME_MS = [["0"], ["-5"], ["1001"], ["x"], []]
 
 // The frame read back: one fixed step from the camera's first pose, on the
 // quality --time keeps. Its 64x36 grid of 5 by 5 pixel cells moves by less
-// than GRID_TOLERANCE across devices' rounding.
+// than GRID_TOLERANCE across devices' rounding: Metal drew one cell 7 from
+// lavapipe's golden. The mutants below miss the demo's own frame by more:
+// on lavapipe the fog's by 171, the ambient occlusion's by 14 in 53 cells.
 const FRAME = [
   "--offscreen",
   "--size",
@@ -49,7 +54,7 @@ const FRAME = [
   "--grid",
   "--rgba",
 ]
-const GRID_TOLERANCE = 6
+const GRID_TOLERANCE = 8
 // How far one byte of the browser's frame may sit from the native one's. Two
 // devices round a march of up to 96 steps differently, and where a ray
 // grazes the far tracery one hits stone that the other misses: a few dozen
@@ -61,9 +66,11 @@ const MEAN_MOST = 1.5
 const NEAR = 12
 const FAR_SHARE = 0.01
 
-// The run on measured time: big enough that a software device misses the
-// display's frame for the second the quality judges, so it must step down.
-const SLOW = ["--offscreen", "--size", "1280x720", "--held", "--frames", "60"]
+// The slow run: every frame read as taking 40 ms, past the display's 16.7 ms
+// on any device, so each second of 25 frames the quality judges steps it
+// down a level: 3 to 2 to 1 in 60 frames.
+const SLOW_MS = 40
+const SLOW_FRAMES = 60
 
 // nave-motion.ts's bounds: the worst share of a frame's eased step, and how
 // far the pose one second in may sit between 60 and 120 frames a second.
@@ -103,7 +110,7 @@ const rgbaOf = (ran) => {
   return line ? [...Buffer.from(line.slice(5), "hex")] : []
 }
 
-/** How far two RGBA frames of one size sit apart: the mean byte distance, and the share of pixels with a channel more than NEAR apart. */
+/** How far two RGBA frames of one size sit apart: the mean distance of their r, g and b bytes (alpha is left out, both frames being opaque), and the share of pixels with a color channel more than NEAR apart. */
 const distance = (a, b) => {
   if (a.length !== b.length || a.length === 0) {
     return { mean: Number.POSITIVE_INFINITY, far: 1 }
@@ -112,7 +119,7 @@ const distance = (a, b) => {
   let far = 0
   for (let i = 0; i < a.length; i += 4) {
     let most = 0
-    for (let c = 0; c < 4; c++) {
+    for (let c = 0; c < 3; c++) {
       const d = Math.abs(a[i + c] - b[i + c])
       sum += d
       most = Math.max(most, d)
@@ -121,7 +128,7 @@ const distance = (a, b) => {
       far++
     }
   }
-  return { mean: sum / a.length, far: far / (a.length / 4) }
+  return { mean: sum / ((a.length / 4) * 3), far: far / (a.length / 4) }
 }
 
 /** The grid lines a run printed: every line of `r,g,b` cells. */
@@ -230,6 +237,15 @@ const demoChecks = (helpers, kit, env) => {
     )
   }
 
+  for (const ms of BAD_FRAME_MS) {
+    const ran = kit.run(exe, ["--offscreen", "--frame-ms", ...ms])
+    check(
+      `gfx: nave.ts refuses --frame-ms ${ms.join(" ") || "with no value"} with status 2 before the GPU opens`,
+      ran.status === 2 && ran.stdout === "" && ran.stderr.includes("--frame-ms"),
+      shown(ran)
+    )
+  }
+
   const frames = kit.frames(120)
   const [w, h] = kit.sizes.behaviour
   const driven = kit.run(exe, [
@@ -263,16 +279,26 @@ const demoChecks = (helpers, kit, env) => {
     shown(driven)
   )
 
-  const slow = kit.run(exe, SLOW)
+  const slowFrames = kit.frames(SLOW_FRAMES)
+  const slow = kit.run(exe, [
+    "--offscreen",
+    "--size",
+    `${w}x${h}`,
+    "--frame-ms",
+    `${SLOW_MS}`,
+    "--frames",
+    `${slowFrames}`,
+    "--held",
+  ])
   const s = lineOf(slow, '{"ready"')
   check(
-    "gfx: nave.ts on measured time at 1280x720 lowers its quality and draws every frame at scale 1",
+    `gfx: nave.ts with its frames read as ${SLOW_MS} ms steps its quality down from 3 to 1 in ${SLOW_FRAMES} frames and draws every frame at scale 1`,
     slow.status === 0 &&
       s !== null &&
-      s.scenes === 60 &&
+      s.scenes === slowFrames &&
       s.scaleLow === 1 &&
-      s.qualityChanges > 0 &&
-      s.quality < 3,
+      s.qualityChanges === 2 &&
+      s.quality === 1,
     shown(slow)
   )
 
@@ -288,7 +314,9 @@ const demoChecks = (helpers, kit, env) => {
     const mutant = kit.mutant(name, { from: DEMOS, program: "nave.ts", target, edits }, env)
     const ran = mutant.exe === null ? null : kit.run(mutant.exe, FRAME)
     const missed =
-      ran?.status === 0 && miss === null ? gridDifference(gridOf(frame), gridOf(ran), GRID_TOLERANCE) : null
+      ran?.status === 0 && frame.status === 0
+        ? gridDifference(gridOf(frame), gridOf(ran), GRID_TOLERANCE)
+        : null
     check(
       `gfx: a nave.ts with ${what} draws a frame whose grid misses the demo's by more than ${GRID_TOLERANCE}`,
       typeof missed === "string" && missed !== "",

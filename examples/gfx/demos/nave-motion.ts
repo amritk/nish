@@ -1,9 +1,9 @@
 // smoke: skip — a check program for tests/gfx/checks/nave.js, run with its flags
 //
-// The nave's camera (nave-camera.ts) stepped with no GPU under one scripted
-// second and a half of input: a mouse drag across for a quarter second, a
-// wheel step at half a second, a two-finger pinch from 0.7 to 0.9 seconds,
-// then nothing, so the drag's momentum decays and the idle orbit fades in.
+// The nave's camera (nave-camera.ts) stepped with no GPU for six seconds
+// under scripted input: a mouse drag across for a quarter second, a wheel
+// step at half a second, a two-finger pinch from 0.7 to 0.9 seconds, then
+// nothing to the end, so the drag's momentum decays and the idle orbit fades in.
 // The script is written in seconds, never in frames, so a run at 60 frames a
 // second and one at 120 see the same input. One frame at 1.2 seconds takes
 // 300 ms, a hitch the camera's step clamps to NAVE_DT_MAX.
