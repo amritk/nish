@@ -430,3 +430,79 @@ export const builtinCapability = (name: string): i32 => {
   }
   return CAP_UNLABELLED
 }
+
+/**
+ * WP79 S2: what `name` reaches that `x86_64-w64-windows-gnu` does not have,
+ * or `""` when Windows has it (`docs/wp79-windows-target.md` §3.2). Each of
+ * these is refused for good, not waiting on a later stage: the compile says so
+ * at the call (`Compilation.refuseWindowsBuiltins`) rather than leaving the
+ * link to fail on a runtime symbol the Windows runtime never defines.
+ */
+export const windowsRefusal = (name: string): string => {
+  if (name === "signalFd" || name === "readSignal") {
+    return "POSIX signals"
+  }
+  if (name === "lstatOwnerModeSync" || name === "lstatOwnerModeSyncResult" || name === "geteuid") {
+    return "POSIX user ids and mode bits"
+  }
+  if (name === "spawnWithFds") {
+    return "handing a child the descriptors the program holds"
+  }
+  if (name === "sendFd" || name === "recvFd" || name === "peerCredentials" || name === "unixListenMode") {
+    return "passing descriptors and peer credentials over a Unix socket"
+  }
+  return ""
+}
+
+/**
+ * WP79 S2: the stage that ports `name` to `x86_64-w64-windows-gnu`, or `""`
+ * when this one has (`docs/wp79-windows-target.md` §3.1). Keyed by the
+ * capability the builtin carries, so a builtin added to `builtinCapability`
+ * lands on a stage without a row here: only the ones S2's runtime answers for
+ * are ported, and every other label waits on S3 or S4. The `nish:async`
+ * calls carry no label and wait on S4 with the network.
+ */
+export const windowsPortStage = (name: string): string => {
+  if (name.startsWith("async.")) {
+    return "S4"
+  }
+  const label = builtinCapability(name)
+  if (label === CAP_NET) {
+    return "S4"
+  }
+  if (label === CAP_CLOCK) {
+    return name === "statMtimeSync" || name === "statMtimeSyncResult" ? "S3" : ""
+  }
+  if (
+    label === CAP_NONE ||
+    label === CAP_UNLABELLED ||
+    label === CAP_UNSAFE ||
+    label === CAP_ENTROPY ||
+    label === CAP_EXIT ||
+    label === CAP_FFI
+  ) {
+    return ""
+  }
+  return "S3"
+}
+
+/**
+ * WP79 S2: what a `std/` module reaches that `x86_64-w64-windows-gnu` does
+ * not have, by its name under `std/`, or `""`. An import of one is refused at
+ * the import (`Compilation.refuseWindowsBuiltins`): the two `sync` modules
+ * are built on `runtime-shm.c`, which the Windows link leaves out; prefork
+ * re-executes itself per worker on `SO_REUSEPORT`; and the HTTP/3 server's
+ * batched UDP path is GSO's, which the plan leaves out.
+ */
+export const windowsRefusedModule = (name: string): string => {
+  if (name === "std/sync/shm.ts" || name === "std/sync/ring.ts") {
+    return "POSIX shared memory"
+  }
+  if (name === "std/net/prefork.ts") {
+    return "a worker process per core sharing one port"
+  }
+  if (name === "std/net/http3-server.ts") {
+    return "batched UDP sends"
+  }
+  return ""
+}
