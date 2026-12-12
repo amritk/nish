@@ -16947,7 +16947,30 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // The prefix is made once, before the cases run side by side in it.
     // A name in a variable: knip reads a literal one as a binary to list.
     const wineboot = "wineboot"
-    const boot = spawnSync(wineboot, ["--init"], { env: winEnv, encoding: "utf8" })
+    // One wineserver for the whole section, kept alive (`-p`) and killed after
+    // the cases. Without it each program starts a server and Wine's services,
+    // which inherit the program's stdout and hold the pipe open until that
+    // server lingers out: 2.4 s a run instead of 0.06 s, about 1000 runs, past
+    // the CI shard's 25-minute limit. `-p` needs a made prefix and no server
+    // running, so wineboot makes the prefix, its server is waited out, and a
+    // second wineboot starts the services under the kept one, all on
+    // /dev/null, not a pipe the services would hold the same way.
+    const wineserver = "wineserver"
+    const boot = spawnSync(wineboot, ["--init"], { env: winEnv, stdio: "ignore" })
+    // A wineboot that reaches the prefix before the kept server listens
+    // starts a server of its own, and `-p` then exits: so that is retried.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      spawnSync(wineserver, ["-w"], { env: winEnv, stdio: "ignore" })
+      const kept = spawn(wineserver, ["-p"], { env: winEnv, stdio: "ignore", detached: true })
+      await new Promise((resolve) => kept.once("spawn", resolve))
+      spawnSync(wineboot, [], { env: winEnv, stdio: "ignore" })
+      kept.unref()
+      // The sync wineboot held the event loop: a turn lets `kept`'s exit land.
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      if (kept.exitCode === null && kept.signalCode === null) {
+        break
+      }
+    }
     const probeRun = await runNative(probe, "wine", [probeExe], { env: winEnv })
     check(
       `windows: ${probe}.exe runs under Wine and prints its .out`,
@@ -16955,7 +16978,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         probeRun.death === null &&
         probeRun.status === 0 &&
         winStdout(probeRun) === untrail(fs.readFileSync(path.join(casesDir, `${probe}.out`), "utf8")),
-      `wineboot: ${detail(boot)}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
+      `wineboot: status ${boot.status}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
     )
 
     // What the Windows runtime does not have yet is refused before anything
@@ -16979,34 +17002,39 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       )
     }
 
-    const results = await pool(eligible, defaultJobs(), async (name) => {
-      const exe = path.join(winDir, `${name}.exe`)
-      const linked = await linkCase(name, exe)
-      // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
-      // `scripts/build.sh` refuses a module that calls a runtime unit with no
-      // Windows port (the async executor) with "not yet ported" on stderr,
-      // which nish passes on as a failed link, status 3.
-      const checkerRefused = linked.status === 1 && /"code":"NL286[12]"/.test(linked.stdout)
-      const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
-      if (checkerRefused || unitRefused) {
-        return { name, refused: true }
-      }
-      if (linked.status !== 0) {
-        return { name, ok: false, label: `windows: ${name}: links for ${WINDOWS}`, detail: detail(linked) }
-      }
-      const argvFile = path.join(casesDir, `${name}.argv`)
-      const argv = fs.existsSync(argvFile) ? fs.readFileSync(argvFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
-      const run = await inNativeLane(() => runNative(name, "wine", [exe, ...argv], { env: winEnv }))
-      const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
-      fs.rmSync(exe, { force: true })
-      fs.rmSync(path.join(winDir, `${name}-ir`), { recursive: true, force: true })
-      return {
-        name,
-        ok: run.death === null && run.status === 0 && winStdout(run) === want,
-        label: `windows: ${name}: the .exe under Wine matches .out`,
-        detail: `${run.death ?? ""}\n--- expected\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
-      }
-    })
+    let results
+    try {
+      results = await pool(eligible, defaultJobs(), async (name) => {
+        const exe = path.join(winDir, `${name}.exe`)
+        const linked = await linkCase(name, exe)
+        // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
+        // `scripts/build.sh` refuses a module that calls a runtime unit with no
+        // Windows port (the async executor) with "not yet ported" on stderr,
+        // which nish passes on as a failed link, status 3.
+        const checkerRefused = linked.status === 1 && /"code":"NL286[12]"/.test(linked.stdout)
+        const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
+        if (checkerRefused || unitRefused) {
+          return { name, refused: true }
+        }
+        if (linked.status !== 0) {
+          return { name, ok: false, label: `windows: ${name}: links for ${WINDOWS}`, detail: detail(linked) }
+        }
+        const argvFile = path.join(casesDir, `${name}.argv`)
+        const argv = fs.existsSync(argvFile) ? fs.readFileSync(argvFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+        const run = await inNativeLane(() => runNative(name, "wine", [exe, ...argv], { env: winEnv }))
+        const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
+        fs.rmSync(exe, { force: true })
+        fs.rmSync(path.join(winDir, `${name}-ir`), { recursive: true, force: true })
+        return {
+          name,
+          ok: run.death === null && run.status === 0 && winStdout(run) === want,
+          label: `windows: ${name}: the .exe under Wine matches .out`,
+          detail: `${run.death ?? ""}\n--- expected\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
+        }
+      })
+    } finally {
+      spawnSync(wineserver, ["-k"], { env: winEnv, stdio: "ignore" })
+    }
     const refused = results.filter((r) => r.refused).map((r) => r.name)
     const ran = results.filter((r) => !r.refused)
     for (const r of ran) {
