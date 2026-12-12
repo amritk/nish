@@ -351,6 +351,14 @@ export const arenaDropped = (): f64 => DRAW[D_DROPPED]
 /** The lights the last frame drew. */
 export const arenaLights = (): f64 => DRAW[D_LIGHTS]
 
+/** The world x under window pixel x `px` of a window `width` wide, on the last frame's camera; the ship's x before a frame. */
+export const arenaWorldX = (px: f64, width: f64): f64 =>
+  DRAW[D_ZOOM] > 0.0 ? DRAW[D_CAM_X] + (px - width * 0.5) / DRAW[D_ZOOM] : SHIP[SHIP_X]
+
+/** The world y under window pixel y `py` of a window `height` high, as arenaWorldX. */
+export const arenaWorldY = (py: f64, height: f64): f64 =>
+  DRAW[D_ZOOM] > 0.0 ? DRAW[D_CAM_Y] + (py - height * 0.5) / DRAW[D_ZOOM] : SHIP[SHIP_Y]
+
 /** Adds a light, or nothing past LIGHT_MAX. */
 const light = (x: f64, y: f64, r: f64, g: f64, b: f64, radius: f64, strength: f64): void => {
   const n: i32 = toI32(DRAW[D_LIGHTS])
