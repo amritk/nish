@@ -506,7 +506,7 @@ const PLACE_TOP: i32 = 1
 const PLACE_UNIT: i32 = 2
 
 /** Draws byte `code` with its top left at window pixel (px, py), `unit` pixels a font pixel; returns the next glyph's x. */
-const glyph = (batch: SpriteBatch, s: Sprite, code: i32, px: f64, py: f64, unit: f64): f64 => {
+const drawGlyph = (batch: SpriteBatch, s: Sprite, code: i32, px: f64, py: f64, unit: f64): f64 => {
   let g: i32 = code >= 97 && code <= 122 ? code - 32 : code
   if (g < FONT_FIRST || g > FONT_LAST) {
     g = FONT_UNKNOWN
@@ -527,16 +527,16 @@ const glyph = (batch: SpriteBatch, s: Sprite, code: i32, px: f64, py: f64, unit:
 }
 
 /** Draws `text` from window pixel (px, py); returns the x after it. */
-const text = (batch: SpriteBatch, s: Sprite, words: string, px: f64, py: f64, unit: f64): f64 => {
+const drawText = (batch: SpriteBatch, s: Sprite, words: string, px: f64, py: f64, unit: f64): f64 => {
   let x: f64 = Math.floor(px)
   for (let i: i32 = 0; i < words.length; i++) {
-    x = glyph(batch, s, toI32(words.charCodeAt(i)), x, Math.floor(py), unit)
+    x = drawGlyph(batch, s, toI32(words.charCodeAt(i)), x, Math.floor(py), unit)
   }
   return x
 }
 
 /** Draws a whole number from window pixel (px, py), digit by digit; returns the x after it. */
-const number = (batch: SpriteBatch, s: Sprite, value: f64, px: f64, py: f64, unit: f64): f64 => {
+const drawNumber = (batch: SpriteBatch, s: Sprite, value: f64, px: f64, py: f64, unit: f64): f64 => {
   const whole: f64 = Math.min(Math.max(Math.floor(value), 0.0), 999999999.0)
   let place: f64 = 1.0
   while (place * 10.0 <= whole) {
@@ -544,14 +544,14 @@ const number = (batch: SpriteBatch, s: Sprite, value: f64, px: f64, py: f64, uni
   }
   let x: f64 = Math.floor(px)
   while (place >= 1.0) {
-    x = glyph(batch, s, toI32(48.0 + (Math.floor(whole / place) % 10.0)), x, Math.floor(py), unit)
+    x = drawGlyph(batch, s, toI32(48.0 + (Math.floor(whole / place) % 10.0)), x, Math.floor(py), unit)
     place = place / 10.0
   }
   return x
 }
 
 /** A box at window pixels (px, py), `w` by `h`. */
-const box = (batch: SpriteBatch, px: f64, py: f64, w: f64, h: f64, r: f64, g: f64, b: f64, a: f64): void => {
+const drawBox = (batch: SpriteBatch, px: f64, py: f64, w: f64, h: f64, r: f64, g: f64, b: f64, a: f64): void => {
   const u: f64 = PLACE[PLACE_UNIT]
   batch.rect(PLACE[PLACE_LEFT] + px * u, PLACE[PLACE_TOP] + py * u, w * u, h * u, r, g, b, a)
 }
@@ -598,12 +598,12 @@ const hud = (batch: SpriteBatch, font: Sprite, atlas: Sprite): void => {
   font.r = 0.6
   font.g = 1.0
   font.b = 1.0
-  let x: f64 = text(batch, font, "SCORE ", margin, margin, unit)
-  number(batch, font, RUN[RUN_SCORE], x, margin, unit)
-  x = text(batch, font, "WAVE ", margin, margin + line, unit)
-  number(batch, font, RUN[RUN_WAVE], x, margin + line, unit)
-  x = text(batch, font, "BEST ", margin, margin + line * 2.0, unit)
-  number(batch, font, RUN[RUN_BEST], x, margin + line * 2.0, unit)
+  let x: f64 = drawText(batch, font, "SCORE ", margin, margin, unit)
+  drawNumber(batch, font, RUN[RUN_SCORE], x, margin, unit)
+  x = drawText(batch, font, "WAVE ", margin, margin + line, unit)
+  drawNumber(batch, font, RUN[RUN_WAVE], x, margin + line, unit)
+  x = drawText(batch, font, "BEST ", margin, margin + line * 2.0, unit)
+  drawNumber(batch, font, RUN[RUN_BEST], x, margin + line * 2.0, unit)
   // The lives: a ship a life, left of the speaker box.
   const muteLeft: f64 = arenaMuteLeft(w, h)
   const lives: i32 = toI32(Math.max(RUN[RUN_LIVES], 0.0))
@@ -625,26 +625,26 @@ const hud = (batch: SpriteBatch, font: Sprite, atlas: Sprite): void => {
   }
   // The speaker box: a tap in it mutes; crossed while muted.
   const side: f64 = MUTE_BOX * unit
-  box(batch, muteLeft, margin, side, side, 0.4, 0.9, 1.0, 0.25)
-  box(batch, muteLeft + 3.0 * unit, margin + 4.0 * unit, 3.0 * unit, 4.0 * unit, 0.6, 1.0, 1.0, 1.0)
-  box(batch, muteLeft + 6.0 * unit, margin + 2.0 * unit, 2.0 * unit, 8.0 * unit, 0.6, 1.0, 1.0, 1.0)
+  drawBox(batch, muteLeft, margin, side, side, 0.4, 0.9, 1.0, 0.25)
+  drawBox(batch, muteLeft + 3.0 * unit, margin + 4.0 * unit, 3.0 * unit, 4.0 * unit, 0.6, 1.0, 1.0, 1.0)
+  drawBox(batch, muteLeft + 6.0 * unit, margin + 2.0 * unit, 2.0 * unit, 8.0 * unit, 0.6, 1.0, 1.0, 1.0)
   if (ARENA_HUD[HUD_MUTED] !== 0.0) {
-    box(batch, muteLeft, margin + side / 2.0 - unit, side, 2.0 * unit, 1.0, 0.3, 0.4, 1.0)
+    drawBox(batch, muteLeft, margin + side / 2.0 - unit, side, 2.0 * unit, 1.0, 0.3, 0.4, 1.0)
   }
   font.r = 0.5
   font.g = 0.6
   font.b = 0.9
-  text(batch, font, prompt(), margin, h - margin - FONT_CELL_H * unit, unit)
+  drawText(batch, font, prompt(), margin, h - margin - FONT_CELL_H * unit, unit)
   font.r = 1.0
   font.g = 1.0
   font.b = 0.5
   const middleY: f64 = Math.floor(h / 2.0 - FONT_CELL_H * unit)
   if (ARENA_HUD[HUD_PAUSED] !== 0.0) {
-    text(batch, font, "PAUSED", Math.floor(w / 2.0 - 3.0 * FONT_CELL_W * unit * 2.0), middleY, unit * 2.0)
+    drawText(batch, font, "PAUSED", Math.floor(w / 2.0 - 3.0 * FONT_CELL_W * unit * 2.0), middleY, unit * 2.0)
   } else if (RUN[RUN_OVER] !== 0.0) {
-    text(batch, font, "GAME OVER", Math.floor(w / 2.0 - 4.5 * FONT_CELL_W * unit * 2.0), middleY, unit * 2.0)
+    drawText(batch, font, "GAME OVER", Math.floor(w / 2.0 - 4.5 * FONT_CELL_W * unit * 2.0), middleY, unit * 2.0)
   } else if (ARENA_HUD[HUD_BOT] !== 0.0) {
-    text(batch, font, "DEMO - PRESS ANY KEY", Math.floor(w / 2.0 - 10.0 * FONT_CELL_W * unit), middleY, unit)
+    drawText(batch, font, "DEMO - PRESS ANY KEY", Math.floor(w / 2.0 - 10.0 * FONT_CELL_W * unit), middleY, unit)
   }
   stick(batch, atlas, HUD_LEFT)
   stick(batch, atlas, HUD_RIGHT)
