@@ -77,7 +77,8 @@
     "temporal-tzif": { "n": 18, "instructions": 151347539, "commit": "99a3ae28a", "valgrind": "valgrind-3.22.0" },
     "json-feed": { "n": 26500, "instructions": 300774693, "commit": "a70427e6", "valgrind": "valgrind-3.22.0" },
     "gfx-swarm": { "n": 10000, "instructions": 11477924, "commit": "0079343097", "valgrind": "valgrind-3.22.0" },
-    "gfx-terrain": { "n": 128, "instructions": 1942865835, "commit": "3ac938010", "valgrind": "valgrind-3.22.0" }
+    "gfx-terrain": { "n": 128, "instructions": 1942865835, "commit": "3ac938010", "valgrind": "valgrind-3.22.0" },
+    "gfx-raytrace": { "n": 4, "instructions": 28573162, "commit": "c229527b", "valgrind": "valgrind-3.22.0" }
   },
   "raises": [
     { "row": "std-compress-gzip", "from": 162136060, "to": 162303005, "why": "re-measured (WP84 S6): the window tests are not the cost. inflateAll and window run once per decode (87 calls of Inflater.step in the program) and Crc32.ofRange is 3,958 fewer than Crc32.update was. Moving inflate's loop into the private step changes LLVM's register allocation and layout there: the 16-byte match-copy loop gains a spill reload and an alignment nop on each entry (+152,472 on its line), the bit refill +89,148, the length decode -76,872, so step runs 9,993,501 against the old inflate's 9,833,745 (+159,756). Callgrind on -g builds of std/compress at 1537abdd^ and 1537abdd with one compiler, valgrind-3.22.0: 164,212,600 to 164,379,806 (+167,206), matching CI's +166,945. No proof can take this back: the copy and refill instructions are the same, only their registers moved", "pr": 2460 },

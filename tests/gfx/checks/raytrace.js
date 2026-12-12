@@ -1,0 +1,403 @@
+// WP101 S4's checks: examples/gfx/demos/raytrace.ts, glass, mirror and matte
+// spheres on a checker floor traced on the CPU (raytrace-kernel.ts) in bands
+// of rows on every core, four pixels at a time with simd, and refined to a
+// clean image. With no GPU first: bench/gfx-raytrace/main.ts, which calls the
+// demo's kernel, answers one hash with simd and without, on one thread and on
+// three, and its C twin bench/gfx-raytrace/frame.c, built as
+// bench/gfx-raytrace/run.mjs builds it, answers the same hash.
+// Then the demo: a still 320x180 frame refined for 16 samples matches
+// tests/gfx/grids/raytrace.txt on a 64x36 grid, and builds with the glass's
+// refraction turned inside out, the matte spheres casting no shadow, or the
+// bands starting a row apart miss this run's grid. A 1920x1080 run whose
+// moving frames cost 200 ms drops to half size in GFX_FRAMEBUFFER and has no
+// present refused, and a build that draws its half-size frames at full size
+// into GFX_FRAMEBUFFER has them refused. Under the drive script (a mouse
+// drag, the wheel, a pinch, a touch drag and keys) no frame moves the camera
+// further than the ease allows, the pose a second after the script matches
+// at 60 and at 120 frames a second, and the divisor never flips. The page's
+// frame (demos/raytrace.wasm on three workers) matches the native one at
+// 320x180. Each check reads the program's printed lines and exit status,
+// never a tool's message. docs/security/gfx.md cites each check by its exact
+// name.
+import fs from "node:fs"
+import path from "node:path"
+import { spawnSync } from "node:child_process"
+import { pathToFileURL } from "node:url"
+import { demoKit } from "../demo-kit.js"
+import { gridDifference } from "../grid.js"
+import { gfxPrefix } from "./game.js"
+
+const DEMOS = path.join("examples", "gfx", "demos")
+const DEMO = path.join(DEMOS, "raytrace.ts")
+const BENCH = path.join("bench", "gfx-raytrace")
+
+// The hash runs: two samples a pixel of a 64x36 frame.
+const HASH_RUN = ["--size", "64x36", "--samples", "2"]
+
+// bench/gfx-raytrace/run.mjs's flags for frame.c, threaded.
+const C_FLAGS = ["-O3", "-ffp-contract=off", "-DRAYTRACE_PTHREADS", "-pthread"]
+
+// The grid run: the camera held at the orbit's start, 16 frames refining it.
+const GRID = ["--offscreen", "--size", "320x180", "--time", "0", "--grid"]
+// Each cell averages 5 by 5 pixels of a frame traced the same way on every
+// host, so a host's libm moves a cell's mean by less.
+const TOLERANCE = 3
+
+// Each kernel mutant, by what it changes, and its edit to raytrace-kernel.ts.
+const KERNEL_MUTANTS = [
+  [
+    "glass",
+    "its glass refracting inside out",
+    [
+      "const eta: f32 = outside ? 1.0 / GLASS_ETA : GLASS_ETA",
+      "const eta: f32 = outside ? GLASS_ETA : 1.0 / GLASS_ETA",
+    ],
+  ],
+  [
+    "shadow",
+    "its matte and mirror spheres casting no shadow",
+    ["return k === GLASS ? GLASS_SHADOW : 0.0", "return k === GLASS ? GLASS_SHADOW : 1.0"],
+  ],
+  [
+    "band",
+    "its bands of rows starting a row apart, not two",
+    ["const y0: i32 = band * BAND_ROWS", "const y0: i32 = band * (BAND_ROWS - 1)"],
+  ],
+]
+
+// A run whose moving frames cost 200 ms at full size: three misses drop the
+// divisor to 2, so the rest draw at half size into GFX_FRAMEBUFFER.
+const BOUND_RUN = ["--offscreen", "--size", "1920x1080", "--drive", "--frame-cost", "200", "--frames", "12"]
+// The mutant: the half-size frame drawn at the full 1920x1080 into the
+// 960x540 GFX_FRAMEBUFFER.
+const UNHALVED = [
+  [
+    "const hw: i32 = toI32(Math.min(Math.ceil(toF64(nw) / 2.0), toF64(GFX_FRAMEBUFFER_MAX_WIDTH)))",
+    "const hw: i32 = nw",
+  ],
+  [
+    "const hh: i32 = toI32(Math.min(Math.ceil(toF64(nh) / 2.0), toF64(GFX_FRAMEBUFFER_MAX_HEIGHT)))",
+    "const hh: i32 = nh",
+  ],
+]
+
+// The drive runs: the script's input lands in its first 3 s, so 4 s is a
+// second after it, at 60 and at 120 frames a second.
+const DRIVE = ["--offscreen", "--size", "16x9", "--drive", "--trace"]
+const RATES = [
+  { fps: 60, ms: `${1000 / 60}`, frames: 240 },
+  { fps: 120, ms: `${1000 / 120}`, frames: 480 },
+]
+// The ease: the camera closes `1 - exp(-EASE dt)` of its gap to the aim a frame.
+const EASE = 12
+// How far the two rates' poses may part a second after the script: the
+// spin's decay is exact per frame, so only the ease's sampling differs.
+const POSE_APART = 0.002
+
+// Each refused with status 2 before a window opens.
+const BAD_FLAGS = [
+  ["--frame-ms", "0"],
+  ["--frame-ms", "1001"],
+  ["--frame-ms", "NaN"],
+  ["--frame-ms"],
+  ["--frame-cost", "0"],
+  ["--frame-cost", "1001"],
+  ["--frame-cost"],
+]
+
+// The compare: 8 still frames at the window's 960x540, natively and in the
+// page on three workers, each averaged over 3 by 3 pixels to 320x180.
+const COMPARE_FRAMES = 8
+const COMPARE_RUN = ["--offscreen", "--size", "960x540", "--time", "0", "--pixels"]
+const COMPARE_TOLERANCE = 2
+
+/** The directory demoKit(helpers, "raytrace.js") writes into. */
+const kitDir = (helpers) => path.join(helpers.buildDir, "demo-kit-raytrace")
+
+/** The `key value` pairs of the report line a run printed: `pose`, `samples`, ... as numbers. */
+const reportOf = (ran) => {
+  const line = (ran.stdout ?? "").split("\n").find((l) => l.startsWith("pose "))
+  if (!line) {
+    return null
+  }
+  const out = {}
+  for (const part of line.split(", ")) {
+    const [key, ...values] = part.split(" ")
+    out[key] = values.map(Number)
+  }
+  return out
+}
+
+/** The hash a bench or C run printed, or null. */
+const hashOf = (ran) => /\bhash (\d+)\b/.exec(ran.stdout ?? "")?.[1] ?? null
+
+/** The `trace` lines a run printed, each its nine numbers. */
+const traceOf = (ran) =>
+  (ran.stdout ?? "")
+    .split("\n")
+    .filter((l) => l.startsWith("trace "))
+    .map((l) => l.split(" ").slice(1).map(Number))
+
+/** The first frame whose pose moved past the ease's share of its gap to the aim, or null. */
+const overEased = (trace) => {
+  for (let f = 1; f < trace.length; f++) {
+    const [dt] = trace[f]
+    const by = 1 - Math.exp(-EASE * dt)
+    for (let k = 1; k <= 3; k++) {
+      const moved = Math.abs(trace[f][k] - trace[f - 1][k])
+      const gap = Math.abs(trace[f][k + 3] - trace[f - 1][k])
+      // Within SNAP of its aim the camera lands on it: the whole gap.
+      const allowed = trace[f][k] === trace[f][k + 3] ? gap : by * gap
+      if (moved > allowed + 1e-9) {
+        return `frame ${f} field ${k} moved ${moved}, the ease allows ${allowed}`
+      }
+    }
+  }
+  return null
+}
+
+/** An RGBA frame 960x540, averaged over 3 by 3 pixels to 320x180. */
+const downsampled = (pixels) => {
+  const sums = new Float64Array(320 * 180 * 4)
+  for (let y = 0; y < 540; y++) {
+    for (let x = 0; x < 960; x++) {
+      const to = (Math.floor(y / 3) * 320 + Math.floor(x / 3)) * 4
+      for (let c = 0; c < 4; c++) {
+        sums[to + c] += pixels[(y * 960 + x) * 4 + c]
+      }
+    }
+  }
+  return Uint8Array.from(sums, (v) => Math.round(v / 9))
+}
+
+/** The bench's and the C twin's hashes. */
+const benchChecks = (helpers, kit, env) => {
+  const { check, skip, shown } = helpers
+  const { exe, result } = kit.link(path.join(BENCH, "main.ts"), env)
+  check("gfx: bench/gfx-raytrace/main.ts links natively", exe !== null, shown(result))
+  if (exe === null) {
+    return
+  }
+  const run = (args, threads) =>
+    spawnSync(exe, args, {
+      encoding: "utf8",
+      timeout: 120000,
+      env: { ...process.env, NISH_NUM_THREADS: `${threads}` },
+    })
+  const simd = run(HASH_RUN, 3)
+  const scalar = run([...HASH_RUN, "--scalar"], 3)
+  check(
+    "gfx: raytrace: the scalar and simd paths hash alike",
+    simd.status === 0 &&
+      scalar.status === 0 &&
+      simd.stdout.includes(" simd 1 ") &&
+      scalar.stdout.includes(" simd 0 ") &&
+      hashOf(simd) !== null &&
+      hashOf(simd) === hashOf(scalar),
+    `${shown(simd)}\n${shown(scalar)}`
+  )
+  const one = run(HASH_RUN, 1)
+  check(
+    "gfx: raytrace: one thread and three hash alike",
+    one.status === 0 && hashOf(one) !== null && hashOf(one) === hashOf(simd),
+    `${shown(one)}\n${shown(simd)}`
+  )
+
+  const cc = process.env.CC || "clang"
+  if (spawnSync(cc, ["--version"], { encoding: "utf8" }).status !== 0) {
+    skip(`gfx: no C compiler (${cc}), so bench/gfx-raytrace/frame.c is not checked`)
+    return
+  }
+  const twin = path.join(kitDir(helpers), "frame-pthreads")
+  const built = spawnSync(cc, [...C_FLAGS, path.join(BENCH, "frame.c"), "-o", twin, "-lm"], {
+    encoding: "utf8",
+  })
+  const c =
+    built.status === 0 ? spawnSync(twin, [...HASH_RUN, "--threads", "3"], { encoding: "utf8" }) : built
+  check(
+    "gfx: raytrace: bench/gfx-raytrace/frame.c on three pthreads hashes as main.ts does",
+    c.status === 0 && hashOf(c) !== null && hashOf(c) === hashOf(simd),
+    `${shown(c)}\n${shown(simd)}`
+  )
+}
+
+/** The page's frame against the native one, both averaged to 320x180. */
+const compareCheck = (helpers, kit, exe) => {
+  const { check, skip, shown, root } = helpers
+  const wasm = path.join(root, "demos", "raytrace.wasm")
+  const mjs = path.join(root, "demos", "raytrace.mjs")
+  if (!fs.existsSync(wasm) || !fs.existsSync(mjs)) {
+    check(
+      "gfx: raytrace: demos/raytrace.wasm and .mjs are built",
+      false,
+      "run node examples/gfx/demos/build.mjs"
+    )
+    return
+  }
+  const page = path.join(kitDir(helpers), "page")
+  fs.mkdirSync(page, { recursive: true })
+  fs.copyFileSync(wasm, path.join(page, "main.wasm"))
+  fs.copyFileSync(mjs, path.join(page, "main.mjs"))
+  const out = path.join(kitDir(helpers), "page.rgba")
+  const chromium = pathToFileURL(path.join(root, "tests", "gfx", "chromium.js")).href
+  const script = [
+    "import fs from 'node:fs'",
+    `import { readCanvas } from ${JSON.stringify(chromium)}`,
+    `const a = await readCanvas({ dir: ${JSON.stringify(page)}, page: "gfx", frames: ${COMPARE_FRAMES}, frameMs: 800, isolated: true, workers: 3 })`,
+    `if (a.pixels) fs.writeFileSync(${JSON.stringify(out)}, Buffer.from(a.pixels))`,
+    "console.log(JSON.stringify({ skip: a.skip, adapter: a.adapter, width: a.width, height: a.height, errors: a.errors, failures: a.failures }))",
+  ].join("\n")
+  const read = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  let got = null
+  try {
+    got = JSON.parse(read.stdout.trim().split("\n").pop())
+  } catch {
+    got = null
+  }
+  if (got?.skip) {
+    skip(`gfx: ${got.skip}, so raytrace's page frame is not compared`)
+    return
+  }
+  if (got?.adapter === false) {
+    skip("gfx: the page found no GPU adapter, so raytrace's page frame is not compared")
+    return
+  }
+  // Not kit.run: the frame's hex is 4 MB, past spawnSync's default buffer.
+  const native = spawnSync(exe, [...COMPARE_RUN, "--frames", `${kit.frames(COMPARE_FRAMES)}`], {
+    encoding: "utf8",
+    timeout: 120000,
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  const hex = native.status === 0 ? native.stdout.trim().split("\n").join("") : ""
+  const ok = got !== null && got.width === 960 && got.height === 540 && fs.existsSync(out) && hex.length > 0
+  const miss = ok
+    ? kit.compare(downsampled(fs.readFileSync(out)), downsampled(Buffer.from(hex, "hex")), COMPARE_TOLERANCE)
+    : "no frame to compare"
+  check(
+    "gfx: raytrace: the page's frame on three workers matches the native frame at 320x180",
+    miss === null && (got?.errors ?? []).length === 0,
+    miss === null ? JSON.stringify(got) : `${miss}\n${shown(read)}\n${shown(native)}`
+  )
+}
+
+/** The demo's flags, its grid and mutants, the framebuffer bound, the drive runs and the compare. */
+const demoChecks = (helpers, kit, env) => {
+  const { check, skip, shown } = helpers
+  const { exe, result } = kit.link(DEMO, env)
+  check("gfx: examples/gfx/demos/raytrace.ts links natively", exe !== null, shown(result))
+  if (exe === null) {
+    return
+  }
+  for (const flag of BAD_FLAGS) {
+    const ran = kit.run(exe, ["--offscreen", ...flag])
+    check(
+      `gfx: raytrace.ts refuses ${flag.join(" ")}${flag.length === 1 ? " with no value" : ""} with status 2 before a window opens`,
+      ran.status === 2 && ran.stdout === "" && ran.stderr.includes(flag[0]),
+      shown(ran)
+    )
+  }
+
+  const gridArgs = [...GRID, "--frames", `${kit.frames(16)}`]
+  const gridRun = kit.run(exe, gridArgs)
+  if (gridRun.status === 77) {
+    skip(
+      `gfx: no GPU adapter answered (${gridRun.stdout.trim()}), so examples/gfx/demos/raytrace.ts is not run`
+    )
+    return
+  }
+  const miss = gridRun.status === 0 ? kit.grid("raytrace", gridRun.stdout, TOLERANCE) : "the run failed"
+  check(
+    "gfx: raytrace: a still 320x180 frame refined for 16 samples matches tests/gfx/grids/raytrace.txt",
+    miss === null,
+    miss === null ? "" : `${miss}\n${shown(gridRun)}`
+  )
+  for (const [name, what, edit] of KERNEL_MUTANTS) {
+    const mutant = kit.mutant(
+      name,
+      { from: DEMOS, program: "raytrace.ts", target: "raytrace-kernel.ts", edits: [edit] },
+      env
+    )
+    const ran = mutant.exe === null ? null : kit.run(mutant.exe, gridArgs)
+    check(
+      `gfx: raytrace: a kernel with ${what} misses the grid`,
+      ran !== null &&
+        ran.status === 0 &&
+        gridRun.status === 0 &&
+        gridDifference(gridRun.stdout, ran.stdout, TOLERANCE) !== null,
+      ran === null ? mutant.why : shown(ran)
+    )
+  }
+
+  const bound = kit.run(exe, BOUND_RUN)
+  const b = reportOf(bound)
+  check(
+    "gfx: raytrace: a 1920x1080 run whose frames miss their budget draws at half size into GFX_FRAMEBUFFER with no present refused",
+    bound.status === 0 && b !== null && b.divisor?.[0] === 2 && b.refused?.[0] === 0,
+    shown(bound)
+  )
+  const unhalved = kit.mutant(
+    "unhalved",
+    { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits: UNHALVED },
+    env
+  )
+  const over = unhalved.exe === null ? null : kit.run(unhalved.exe, BOUND_RUN)
+  const o = over === null ? null : reportOf(over)
+  check(
+    "gfx: raytrace: presenting past the framebuffer bounds is refused",
+    over !== null && over.status === 0 && o !== null && o.divisor?.[0] === 2 && o.refused?.[0] > 0,
+    over === null ? unhalved.why : shown(over)
+  )
+
+  const poses = []
+  for (const { fps, ms, frames } of RATES) {
+    const ran = kit.run(exe, [
+      ...DRIVE,
+      "--frame-ms",
+      ms,
+      "--frames",
+      `${kit.frames(frames, { long: true })}`,
+    ])
+    const r = reportOf(ran)
+    const trace = traceOf(ran)
+    const eased = ran.status === 0 && trace.length === frames ? overEased(trace) : "the run failed"
+    check(
+      `gfx: raytrace: at ${fps} frames a second no driven frame moves the camera further than the ease allows`,
+      eased === null && r !== null && r.moving?.[0] > 0,
+      eased === null ? shown(ran) : `${eased}\n${(ran.stderr ?? "").slice(0, 2000)}`
+    )
+    check(
+      `gfx: raytrace: at ${fps} frames a second the driven divisor never flips`,
+      r !== null && r.flips?.[0] === 0 && r.refused?.[0] === 0,
+      shown(ran)
+    )
+    poses.push(r?.pose ?? null)
+  }
+  const [p60, p120] = poses
+  check(
+    "gfx: raytrace: the pose a second after the drive script matches at 60 and at 120 frames a second",
+    p60 !== null && p120 !== null && p60.every((v, i) => Math.abs(v - p120[i]) <= POSE_APART),
+    `${JSON.stringify(p60)} at 60, ${JSON.stringify(p120)} at 120`
+  )
+
+  compareCheck(helpers, kit, exe)
+}
+
+/** WP101 S4: `runGfxChecks` calls this with tests/run.js's helpers. */
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  const prefix = gfxPrefix(helpers.root)
+  if (!prefix) {
+    helpers.skip(
+      "gfx: SDL3 and wgpu-native are not installed, so examples/gfx/demos/raytrace.ts is not run: run scripts/fetch-gfx.sh"
+    )
+    return
+  }
+  const kit = demoKit(helpers, "raytrace.js")
+  const env = { NISH_GFX_PREFIX: prefix }
+  benchChecks(helpers, kit, env)
+  demoChecks(helpers, kit, env)
+  kit.done()
+}

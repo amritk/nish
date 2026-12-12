@@ -438,13 +438,13 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-three programs: the
+`bench/instructions.json` holds one count for each of the seventy-four programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, thirteen crypto kernels (the ten of
 `bench/crypto/`'s families, `kem/`'s ML-KEM-768 decapsulation among them, with
 HMAC-SHA-256 and HKDF-SHA-256, and
-`bench/jwt-verify`'s HS256 `verify`), two `nish/gfx` programs counted with nothing drawn (`gfx-swarm` and
-`gfx-terrain`) and thirty-six programs that drive the
+`bench/jwt-verify`'s HS256 `verify`), three `nish/gfx` programs counted with nothing drawn (`gfx-swarm`,
+`gfx-terrain` and `gfx-raytrace`) and thirty-six programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
@@ -3588,6 +3588,29 @@ suite.
   frames of it: its `n` is the frames, so the frames are about 73% of the
   count (the map about 538 million instructions, a frame about 11 million)
   and a change to the renderer moves the row.
+- `gfx-raytrace/`: the ray tracer demo's samples (WP101 S4,
+  `examples/gfx/demos/raytrace-kernel.ts`) traced into the bench's own
+  accumulator with nothing presented, so no GPU is needed, at 640x360,
+  1280x720 and 1920x1080 on 1, 2, 4 and every core (a count past the host's
+  cores is dropped)
+  (`node bench/gfx-raytrace/run.mjs [--runs N] [--samples N] [--sizes WxH,...] [--threads N,...] [--compiler path]`):
+  the Nish tracer, its thread count set by `NISH_NUM_THREADS`; the same with
+  its f32x4 sphere test off (`--scalar`, at every core only); and `frame.c`,
+  a port this bench wrote as its C twin, built with clang at
+  `-O3 -ffp-contract=off -DRAYTRACE_PTHREADS -pthread` (`--threads`). The
+  table is each way's median megapixel-samples a second, and the samples a
+  second it adds to the still image, over `--samples` samples a pixel
+  (default 16). **The figures are the samples alone: they exclude the tone
+  map and the present.** Every way must print the same hash at a size, or
+  the run exits 1, and `tests/gfx/checks/raytrace.js` holds the paths to one
+  another with no GPU ("gfx: raytrace: the scalar and simd paths hash
+  alike", "gfx: raytrace: one thread and three hash alike" and "gfx:
+  raytrace: bench/gfx-raytrace/frame.c on three pthreads hashes as main.ts
+  does", each at 64x36 and 2 samples). The C twin traces one pixel at a time
+  in plain C: it is not a like-for-like ceiling for the f32x4 path. It is
+  not pinned by a budget. The instruction suite's `gfx-raytrace` row
+  (`bench/instructions.json`) counts 4 samples of a 160x90 frame: its `n` is
+  the samples, so a change to the tracer moves the row.
 - `gfx-shrine/`: the shrine demo's frame (`examples/gfx/demos/shrine-run.ts`,
   `docs/wp89-gfx.md` section 22) offscreen at 960x540 and a scale of 1 for
   300 frames, with the clock running and no input: the ranking compute, the

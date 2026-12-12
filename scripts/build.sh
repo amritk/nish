@@ -1186,7 +1186,10 @@ case "$profile" in
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown -Oz -nostdlib -mbulk-memory -ffp-contract=off)
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
-    if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -DNISH_WASM_THREADS); fi
+    # A threaded page also traces with simd (WP101 S4): -msimd128 lowers a nish:simd
+    # vector to wasm's 128-bit lanes instead of one lane at a time. Every browser
+    # with shared-memory threads runs simd128 too.
+    if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -msimd128 -DNISH_WASM_THREADS); fi
     if [ "$profile" = wasm ]; then
       "$CC" "${wasm_compile[@]}" \
         ${tls[@]+"${tls[@]}"} \
@@ -1356,7 +1359,7 @@ case "$profile" in
             "${host_inputs[@]}" -o "$out"
           if command -v wasm-opt >/dev/null 2>&1; then
             if [ "$wasm_threads" = 1 ]; then
-              wasm-opt -Oz --enable-bulk-memory --enable-threads --strip-target-features "$out" -o "$out"
+              wasm-opt -Oz --enable-bulk-memory --enable-threads --enable-simd --strip-target-features "$out" -o "$out"
             else
               wasm-opt -Oz --enable-bulk-memory --strip-target-features "$out" -o "$out"
             fi
