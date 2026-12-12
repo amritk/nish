@@ -16644,11 +16644,14 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       )
     const detail = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
     /**
-     * A run's stdout, trimmed as `.out` is. A `\r\n` is not read as `\n`: the
-     * runtime puts the standard descriptors in binary mode, so a program's
-     * bytes reach the pipe as they do on Linux, and this compare pins it.
+     * Text with its trailing newlines dropped, and nothing else: a `\r` stays,
+     * so a `\r\n` is not read as `\n`. The runtime puts the standard
+     * descriptors in binary mode, so a program's bytes reach the pipe as they
+     * do on Linux, and this compare pins it, on a one-line output too.
      */
-    const winStdout = (run) => String(run.stdout).trim()
+    const untrail = (text) => String(text).replace(/\n+$/, "")
+    /** A run's stdout, with its trailing newlines dropped as `.out`'s are. */
+    const winStdout = (run) => untrail(run.stdout)
 
     // The runtime cache: build.sh writes only the units it links for Windows,
     // and the entry must keep just those, or the move fails, the entry gets no
@@ -16695,7 +16698,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       boot.status === 0 &&
         probeRun.death === null &&
         probeRun.status === 0 &&
-        winStdout(probeRun) === fs.readFileSync(path.join(casesDir, `${probe}.out`), "utf8").trim(),
+        winStdout(probeRun) === untrail(fs.readFileSync(path.join(casesDir, `${probe}.out`), "utf8")),
       `wineboot: ${detail(boot)}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
     )
 
@@ -16738,7 +16741,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       const argvFile = path.join(casesDir, `${name}.argv`)
       const argv = fs.existsSync(argvFile) ? fs.readFileSync(argvFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
       const run = await inNativeLane(() => runNative(name, "wine", [exe, ...argv], { env: winEnv }))
-      const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8").trim()
+      const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
       fs.rmSync(exe, { force: true })
       fs.rmSync(path.join(winDir, `${name}-ir`), { recursive: true, force: true })
       return {
@@ -16760,6 +16763,30 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       `windows: ${passed} of the ${ran.length} cases linked for ${WINDOWS} run under Wine and match .out`,
       passed === ran.length && passed > 0,
       `${ran.length - passed} failed above`
+    )
+    // The core runtime's own cases: a refusal is not a failure above, so a
+    // checker or build.sh change that refused these would leave that check
+    // green with the argument, arena, clock, entropy and exit paths untested.
+    const core = [
+      "acc_arena",
+      "argv_echo",
+      "failure_time_stamp",
+      "os_now",
+      "os_now_i32",
+      "os_random",
+      "os_random_limit",
+      "process_exit",
+      "script_exit",
+    ]
+    // A filter that picks other cases runs only the core ones it picks.
+    const allCases = !only || "windows".includes(only)
+    const coreMissed = core.filter(
+      (n) => (allCases || selectedCases.includes(n)) && !ran.some((r) => r.name === n && r.ok)
+    )
+    check(
+      `windows: the core-runtime cases (argument, arena, clock, entropy, exit) run under Wine, not refused`,
+      coreMissed.length === 0,
+      `not run and matched: ${coreMissed.join(" ")}${coreMissed.some((n) => refused.includes(n)) ? " (refused)" : ""}`
     )
     console.log(`      windows: ${refused.length} cases refused for ${WINDOWS} (NL2861, NL2862, an unported unit): ${refused.join(" ")}`)
     console.log(
@@ -24246,7 +24273,7 @@ int main(void) {
         continue
       }
       const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120_000, env: caseEnv(path.join(casesDir, `${name}.env`)) })
-      const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8").trim()
+      const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
       if (ran.status !== 0 || ran.stdout.trim() !== want) {
         failed.push(`${name}: exit ${ran.status} ${ran.signal ?? ""}\n${ran.stdout}${ran.stderr}`)
       }

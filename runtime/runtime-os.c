@@ -44,9 +44,10 @@
 
 void nish_exit(int32_t code) { exit(code); }
 
-/* The CPUs this process may use, capped by a positive `NISH_NUM_THREADS` as
-   on the other hosts, and at least 1. Every processor group is counted, so a
-   machine with more than 64 logical CPUs is not cut to its first group. */
+/* Every active logical CPU on the machine, in every processor group, capped
+   by a positive `NISH_NUM_THREADS` as on the other hosts, and at least 1. The
+   process's affinity mask is not read: a process confined to fewer CPUs still
+   sees the machine's count. */
 int64_t nish_cpu_online(void) {
   int64_t n = (int64_t)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
   if (n < 1) n = 1;
