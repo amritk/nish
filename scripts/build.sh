@@ -842,7 +842,7 @@ gfx_unit_names() {
 # LTO to see through. The libraries are static archives; what else each needs
 # is the system's: on Linux, pthreads and dlopen (SDL opens its Wayland and
 # X11 client libraries at run time) and libm; on macOS, the frameworks SDL's
-# Cocoa driver and wgpu-native's Metal backend call. Nothing is added for a
+# Cocoa and CoreAudio drivers and wgpu-native's Metal backend call. Nothing is added for a
 # module that does not call runtime/gfx/.
 gfx_libs=()
 gfx_objects() {
@@ -863,7 +863,7 @@ gfx_objects() {
   gfx_libs=(-L"$gfx_prefix/lib" -lSDL3 -lwgpu_native)
   case "$(uname -s)" in
     Darwin)
-      for flag in Cocoa CoreFoundation CoreVideo Foundation IOKit Carbon Metal QuartzCore; do
+      for flag in Cocoa CoreFoundation CoreVideo Foundation IOKit Carbon Metal QuartzCore CoreAudio AudioToolbox; do
         gfx_libs+=(-framework "$flag")
       done
       gfx_libs+=(-weak_framework UniformTypeIdentifiers) ;;

@@ -4417,7 +4417,10 @@ const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
   if (GFX_VOICE_TABLE[at + 6] !== play) {
     GFX_VOICE_TABLE[at + 6] = play
     if (stopped) {
+      // Played and stopped in one turn: nothing new starts, but a sound an
+      // earlier stop freed the voice from may still be sounding on it.
       GFX_VOICE_TABLE[at + 7] = play
+      nishgfx_audio_stop(voice)
     } else {
       const sound: i32 = toI32(GFX_VOICE_TABLE[at + 1])
       const heard = nishgfx_audio_play(voice, sound, GFX_VOICE_TABLE[at + 2], GFX_VOICE_TABLE[at + 3], muted)

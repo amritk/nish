@@ -2313,7 +2313,10 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       if (table[at + 6] !== seq) {
         table[at + 6] = seq;
         if (stopped) {
+          // Played and stopped in one turn: nothing new starts, but a sound
+          // an earlier stop freed the voice from may still be sounding.
           table[at + 7] = seq;
+          halt(voice);
         } else {
           const heard = start(s, voice, table[at + 1], table[at + 2], table[at + 3], muted);
           audio[AUDIO_PLAYS] += 1;
