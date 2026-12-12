@@ -1008,6 +1008,61 @@ solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
 the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
 and the two must agree within 0.001.
 
+### A ray tracer
+
+`examples/gfx/demos/raytrace.ts` traces glass, mirror and matte spheres on
+a checker floor under an area light on the CPU, with no GPU kernel at all.
+A frame is one sample a pixel, traced in bands of rows on every core with
+`parallelMapInto` and four pixels at a time with f32x4 simd, and added to
+an f32 accumulator; a tone map turns the accumulator's mean into the frame,
+which the runner presents with `gfxPresentPixels`.
+
+While the camera moves, each frame is one fresh sample, sharp and noisy, at
+the window's size. When three moving frames in a row miss their budget (the
+display's refresh, 60 Hz when it reports none), the moving frames draw at
+half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
+in a row would fit at full size again. Once the camera stops, every frame
+adds a sample at the window's size, so the noise falls away within about a
+second; past 64 samples the image stops refining.
+
+Dragging with the left button or one finger orbits the camera, the wheel
+and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`
+dolly it. Input moves an aim, and the camera eases toward it by
+`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time
+clamped to 1/20 s, so the motion is the same at 60 and at 120 frames a
+second. A released drag keeps spinning and slows. After two seconds without
+input the camera orbits by itself, turning for eight seconds and resting for
+four, so the image refines between turns.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive` | Plays scripted input in the first 3 s: a mouse drag, two wheel notches, a pinch, a touch drag and two keys. |
+| `--frame-ms MS` | Times every frame as `MS` milliseconds, more than 0 up to 1000. A value that is missing or out of range exits 2. |
+| `--frame-cost MS` | Prices a moving frame at `MS` milliseconds at full size and a quarter of that at half size, for the half-size switch. Same range and exit as `--frame-ms`. |
+| `--scalar` | Traces one pixel at a time instead of four with simd. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--trace` | Prints a `trace` line a frame: its `dt`, the pose, the aim, the divisor and 1 when the camera moved. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes in hex, a row of pixels a line. |
+
+Without `--grid` or `--pixels`, a run ends with `pose Y P D, samples S,
+divisor D, flips F, moving M, still T, refused R`, where `R` counts the
+frames whose tone map or present was refused. Under `--time T` the pose is
+fixed and every frame refines it.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raytrace.ts --link raytrace --profile speed
+./raytrace --windowed
+./raytrace --offscreen --size 320x180 --time 0 --frames 16 --grid
+```
+
+`node bench/gfx-raytrace/run.mjs` measures the samples alone, with no GPU
+and no tone map or present, on 1, 2, 4 and every core, against a C twin on
+pthreads; `bench/README.md` has its flags. The gfx tests hold the simd and
+scalar paths, one thread and three, and the C twin to the same hash, and
+compare the page's frame on three workers with the native frame.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

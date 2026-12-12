@@ -788,6 +788,30 @@ least half its peak" checks it, and "gfx: a fluid kernel with its splat at
 the stroke's end only, not along its segment misses the continuous trail"
 is its mutant.
 
+## The ray tracer demo (WP101 S4)
+
+`examples/gfx/demos/raytrace.ts` traces its frames on the CPU
+(`raytrace-kernel.ts`) and hands them to `nish/gfx` with
+`gfxPresentPixels`, or at half size through `GFX_FRAMEBUFFER` and
+`gfxPresent`. It adds no new attack surface: no shim, page or `std/` code
+and no WGSL. The only input it reads is the harness's flags, its own
+`--frame-ms` and `--frame-cost`, and the window's pointer, wheel, touches
+and keys, which only move the camera's aim within the pitch and distance
+bounds `raytrace-run.ts` clamps to. Its own bounds are below.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A `--frame-ms` or `--frame-cost` not more than 0 and up to 1000, or with no value, exits 2 before a window opens | the flag loop in `examples/gfx/demos/raytrace.ts` | "gfx: raytrace.ts refuses --frame-ms 0 with status 2 before a window opens", and the same for `--frame-ms 1001`, `--frame-ms NaN`, "--frame-ms with no value", `--frame-cost 0`, `--frame-cost 1001` and "--frame-cost with no value" |
+| A half-size frame is at most `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT` (960 by 540), so a 1920x1080 window's moving frames fit `GFX_FRAMEBUFFER` and none is refused | the half size in `raytrace-run.ts` (`hw`, `hh`) | "gfx: raytrace: a 1920x1080 run whose frames miss their budget draws at half size into GFX_FRAMEBUFFER with no present refused" |
+| A frame past the framebuffer's bounds is refused by the tone map or the present: it presents nothing and is counted, and nothing is written past `GFX_FRAMEBUFFER` | the tone map's target check and `gfxPresent`, and the `refused` count in `raytrace-run.ts` | "gfx: raytrace: presenting past the framebuffer bounds is refused", which draws the half-size frame at the full 1920x1080 and expects the report's `refused` above 0 |
+| Each band of rows starts two rows after the last (`BAND_ROWS`), so the bands threads fill tile the frame once, and the threads' answers join into the accumulator as one thread's would | `traceBand` and the join in `raytraceSample` (`raytrace-kernel.ts`) | "gfx: raytrace: a kernel with its bands of rows starting a row apart, not two misses the grid"; "gfx: raytrace: one thread and three hash alike" |
+
+Two guards are read from the code and are untested. `raytraceSample` and
+`traceBand` refuse a frame of 0, or past 1920 by 1080, on a side, and a
+band past 1080: no run reaches them, because `raytrace-run.ts` scales the window's
+size to fit the same bounds first. The join's loop also stops at the accumulator's
+length, which the compiler's no-panic proof needs.
+
 ## Game input (WP101 S2)
 
 WP101 S2 adds the wheel's deltas in pixels, touch controls
