@@ -594,10 +594,11 @@ if (adapter) {
   )
   // The arena card hears a gamepad and rumbles it: the page's
   // navigator.getGamepads gives one connected pad and its vibrationActuator
-  // records what it is asked to play. The demo's own bot is hit while the pad
-  // idles, and that hit rumbles the pad; then the pad's right trigger goes down
-  // and its right stick turns, and the HUD's prompt line, read as which of its
-  // columns hold lit text, turns from the mouse's words to the pad's.
+  // records what it is asked to play. The demo's own bot plays the first 180
+  // frames while the pad idles and asks for no rumble; then the pad's right
+  // trigger goes down and its right stick turns, the HUD's prompt line, read
+  // as which of its columns hold lit text, turns from the mouse's words to the
+  // pad's, and the pad's own play hits and rumbles the pad.
   const PAD = `const rumbles = [];
   let down = false;
   const button = (on) => ({ pressed: on, touched: on, value: on ? 1 : 0 });
@@ -623,12 +624,14 @@ if (adapter) {
     }
     return columns.join("");
   };
-  await wait(() => rumbles.length > 0 || document.body.dataset.state === "error", 30000);
+  await presented(150);
   const idle = prompt(await read());
+  const botRumbles = rumbles.length;
   down = true;
   await presented(30);
   const played = prompt(await read());
-  extra = { rumbles: rumbles.slice(0, 4), lit: idle.split("1").length - 1, moved: [...idle].filter((c, i) => c !== played[i]).length };`
+  await wait(() => rumbles.length > botRumbles || document.body.dataset.state === "error", 30000);
+  extra = { botRumbles, rumbles: rumbles.slice(botRumbles, botRumbles + 4), lit: idle.split("1").length - 1, moved: [...idle].filter((c, i) => c !== played[i]).length };`
   const padded = await inChromium({
     route,
     expression: starts("arena", { before: PAD, after: PROMPT }),
@@ -637,9 +640,10 @@ if (adapter) {
   })
   const rumbled = padded.value?.extra?.rumbles ?? []
   check(
-    "gfx-demos: the page's arena card rumbles a connected gamepad through its vibrationActuator when the ship is hit",
+    "gfx-demos: the page's arena card asks a connected gamepad for no rumble in the bot's first 180 frames, and rumbles it through its vibrationActuator when the pad's own play hits",
     padded.error === undefined &&
       padded.value?.state === "running" &&
+      padded.value?.extra?.botRumbles === 0 &&
       rumbled.length > 0 &&
       rumbled.every(
         (r) =>
