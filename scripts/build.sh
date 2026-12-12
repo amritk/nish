@@ -124,9 +124,10 @@
 # stops with SIGILL on a CPU without AVX2. `nish --link --cpu x86-64-v3`
 # passes it through.
 #
-# Cross linking (WP78 S1): `--target <triple> --sysroot <dir>` builds for the
-# other Linux architecture from a Linux host: x86_64-unknown-linux-gnu or
-# aarch64-unknown-linux-gnu, nothing else. Every compile and the link take
+# Cross linking (WP78 S1, WP79 S2): `--target <triple> --sysroot <dir>` builds
+# from a Linux host for the other Linux architecture (x86_64-unknown-linux-gnu
+# or aarch64-unknown-linux-gnu) or for Windows x86-64 (x86_64-w64-windows-gnu,
+# whose sysroot is mingw-w64's; see the windows notes below), nothing else. Every compile and the link take
 # --target=<triple> and --sysroot=<dir>, so the module, the runtime, SQLite and
 # a package's own C are all that triple's code, and the link is lld's
 # (-fuse-ld=lld), which links every triple; GNU ld links only its own, so no
@@ -156,7 +157,8 @@
 #
 # The runtime compiled once (the debug, speed and size profiles only; `nish
 # --link` and `nish run` use these through their runtime cache, src/compile.ts):
-#   --runtime-objects <dir>  compile the runtime.c input, its seventeen halves and runtime-async.c,
+#   --runtime-objects <dir>  compile the runtime.c input, its halves and runtime-async.c (seventeen and
+#                            the executor; twelve and no executor for x86_64-w64-windows-gnu),
 #                            one $CC -c each and all at once, into
 #                            <dir>/<unit>.o with the profile's compile flags,
 #                            and link nothing. speed and size store LTO bitcode,
@@ -1015,7 +1017,7 @@ if [ -n "$objects_to" ]; then
   # the first link that compiled it was run in.
   runtime_dir=$(dirname -- "$runtime")
   # Windows has no async executor yet, so its cache holds none.
-  async_unit=runtime-async.c
+  async_unit="runtime-async.c"
   if [ "$windows" = 1 ]; then async_unit=""; fi
   for unit in runtime.c $halves $async_unit; do
     (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &

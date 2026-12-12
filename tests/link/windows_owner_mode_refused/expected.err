@@ -1,0 +1,1 @@
+`geteuid` reaches POSIX user ids and mode bits, which `x86_64-w64-windows-gnu` does not have

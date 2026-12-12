@@ -1,0 +1,1 @@
+`spawnWithFds` reaches handing a child the descriptors the program holds, which `x86_64-w64-windows-gnu` does not have

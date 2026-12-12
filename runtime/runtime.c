@@ -1291,7 +1291,9 @@ void nish_panic_div(_Bool by_zero) { nish_panic_overflow(4 + by_zero); }
    1252 on most installs) would show anything past ASCII as other characters,
    and virtual-terminal processing, so an escape sequence is acted on rather
    than shown. The code pages belong to the console, not this process, so the
-   old ones are put back at exit and on a panic's `_exit`. */
+   old ones are put back at a normal exit and on a panic's `_exit`, but not
+   when Ctrl-C ends the process, which runs no `atexit` handler
+   (docs/security/runtime.md). */
 static UINT nish_win_old_out, nish_win_old_in;
 static DWORD nish_win_old_mode;
 static HANDLE nish_win_console;

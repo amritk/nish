@@ -2059,9 +2059,13 @@ const DEALT_SECTIONS = {
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
+  // Pinned so that ci.yml installs mingw-w64 and Wine, whose closure is too
+  // large for every shard to download, in the one shard the windows section
+  // runs in.
   sqliteLink: {
     name: "the SQLite link section and, after it, the cross_link and windows sections",
     selected: selects("sqlite-link", "cross_link", "windows"),
+    pinned: 3,
   },
   fileServer: { name: "the file-server example's flat-memory check and the server examples' malformed-request check", selected: selects("file-server", "prefork-server") },
   unboundedPass: {
@@ -10566,6 +10570,12 @@ const runLinkProgram = async (name) => {
   const wasmRun =
     targetAt >= 0 && String(args[targetAt + 1]).startsWith("wasm32") && !fs.existsSync(side("expected.err"))
   const linkArgs = wasmRun ? args.filter((_, i) => i !== targetAt && i !== targetAt + 1) : args
+  // A refusal for x86_64-w64-windows-gnu is made by the compile, and a `--link`
+  // for that triple first asks for mingw-w64, which only the windows section's
+  // CI shard installs: such a case compiles to IR alone, so every shard and
+  // macOS reach the compile's refusal rather than the missing sysroot.
+  const windowsRefusal =
+    targetAt >= 0 && args[targetAt + 1] === "x86_64-w64-windows-gnu" && fs.existsSync(side("expected.err"))
   const outDir = path.join(buildDir, "link", name) + path.sep
   const exe = path.join(outDir, "app")
   // This program's own directory: no other program in flight names it.
@@ -10583,7 +10593,15 @@ const runLinkProgram = async (name) => {
   // safely (CLI-5; see above).
   const r = await spawnAsync(
     NISH,
-    panicScope([side("main.ts"), "-o", outDir, "--link", exe, ...linkArgs, ...linkProfile(name, linkArgs), ...capsArgs]),
+    panicScope([
+      side("main.ts"),
+      "-o",
+      outDir,
+      ...(windowsRefusal ? [] : ["--link", exe]),
+      ...linkArgs,
+      ...linkProfile(name, linkArgs),
+      ...capsArgs,
+    ]),
     { cwd: root }
   )
   const stderr = String(r.stderr)
@@ -11873,6 +11891,25 @@ if (dealtHere("selfHosting")) {
     simdSteps.length > 0 && strayed.length === 0,
     strayed.map((step) => step.split("\n")[0]).join("\n")
   )
+
+  // The step that installs mingw-w64 and Wine runs in the shard the
+  // `sqliteLink` group (and so the windows section) is pinned to, or that
+  // section is a counted skip in every shard and nothing goes red.
+  {
+    const windowsShard = DEALT_SECTIONS.sqliteLink.pinned
+    const wineSteps = ciJob(ciYmlText, "test")
+      .split(/\n(?= {6}- name: )/)
+      .filter((step) => /packages: .*\bwine64\b/.test(step))
+    check(
+      `ci.yml: the \`test\` job installs Wine in one step, in the windows section's shard, ${windowsShard}`,
+      windowsShard !== undefined &&
+        wineSteps.length === 1 &&
+        wineSteps[0].includes(
+          `if: runner.os == 'Linux' && matrix.shard == ${windowsShard} && steps.suite.outputs.suite != 'false'\n`
+        ),
+      wineSteps.map((step) => step.split("\n")[0]).join("\n") || "no step installs wine64"
+    )
+  }
 
   // `--delegate-ir-checks` (DELEGATE_IR_CHECKS) hands a link program's compile
   // checks to the `test` job, which is honest only while that job runs every
@@ -16886,6 +16923,16 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       `windows: --link --target ${WINDOWS} with no NISH_SYSROOT links a PE executable (MZ) through /usr's mingw-w64`,
       first.status === 0 && magic === "MZ",
       detail(first)
+    )
+    // docs/guide/using-nish/cross-compiling.md names these five as the DLLs
+    // the executable imports, every one of them on every Windows install.
+    const readobj = "llvm-readobj"
+    const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8" })
+    const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+    check(
+      `windows: ${probe}.exe imports only advapi32, bcrypt, kernel32, msvcrt and shell32`,
+      imports.status === 0 && dlls.join(" ") === "advapi32.dll bcrypt.dll kernel32.dll msvcrt.dll shell32.dll",
+      `${detail(imports)}\nimports: ${dlls.join(" ")}`
     )
     const second = await linkCase(probe, path.join(winDir, "probe-again.exe"))
     check(
@@ -24477,7 +24524,7 @@ int main(void) {
         continue
       }
       const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120_000, env: caseEnv(path.join(casesDir, `${name}.env`)) })
-      const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
+      const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8").trim()
       if (ran.status !== 0 || ran.stdout.trim() !== want) {
         failed.push(`${name}: exit ${ran.status} ${ran.signal ?? ""}\n${ran.stdout}${ran.stderr}`)
       }

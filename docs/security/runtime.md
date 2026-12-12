@@ -638,7 +638,12 @@ Read from the code, not yet under a failing check (open findings):
 - **The console's code page.** On a console, startup switches output and
   input to UTF-8 and turns on virtual-terminal processing; `atexit` and the
   panic path's `nish_fatal_exit` put the old values back, once, under an
-  atomic guard. Wine's tests run on pipes, where none of this happens.
+  atomic guard. Recorded open: none of the five console calls is checked, so
+  a switch the console refuses is left as it was and the restore writes back
+  what was read; and a process ended by Ctrl-C (or Ctrl-Break, or the console
+  closing) runs no `atexit` handler, so it leaves the console in UTF-8 with
+  virtual-terminal processing on. Wine's tests run on pipes, where none of
+  this happens.
 - **Arguments that fail to convert.** An argument `WideCharToMultiByte`
   cannot convert becomes the empty string; no test passes one.
 - **`writeBytes`.** `nish_write_bytes` writes through msvcrt's `_write` in
