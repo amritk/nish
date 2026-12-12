@@ -1,6 +1,7 @@
 # SQLite's unix-excl VFS under `nish/sqlite`
 
-`nish/sqlite` opens a file database on SQLite's default `unix` VFS. In WAL
+`nish/sqlite` opens a file database on SQLite's default `unix` VFS (on Linux
+through `nish-wal`, a wrapper over it; see [the default on Linux](#the-default-on-linux)). In WAL
 mode that VFS keeps the log's index (the wal-index) in a `-shm` file that every
 process sharing the database maps, and it takes and drops a POSIX record lock
 (`fcntl`) around each transaction so those processes can see each other.
@@ -31,8 +32,8 @@ with only `SQLITE_OPEN_EXRESCODE` added, and `vfs` as its VFS name
 const db = openDatabase("app.db", OPEN_READWRITE | OPEN_CREATE, "unix-excl");
 ```
 
-`vfs` takes `""` or `unix` (both the default), `unix-excl`, `unix-dotfile` or
-`unix-none`: the four VFSes SQLite's `os_unix.c` registers on every Unix
+`vfs` takes `""` (the default), `unix`, `unix-excl`, `unix-dotfile` or
+`unix-none`: the default and the four VFSes SQLite's `os_unix.c` registers on every Unix
 build. The adapter refuses any other name with `SQLITE_MISUSE` and "openDatabase
 takes unix, unix-excl, unix-dotfile or unix-none, not <name>" before it calls
 SQLite, whether SQLite knows the name (`memdb`, Darwin's other locking styles,
@@ -53,6 +54,20 @@ with `SQLITE_ERROR` and "no such vfs: <name>" (`tests/link/std_sqlite_vfs_wasi`)
 
 A new open flag was considered and not added: a flag would carry one VFS, where
 the parameter names any of the four.
+
+### The default on Linux
+
+On Linux, `""` (and a URI with no `vfs=`) opens through `nish-wal`, which
+`nishsqlite_open` registers on first use. It is SQLite's `unix` VFS with the
+methods of the WAL and main-database files replaced: a WAL frame write that
+follows the last one is copied into a per-thread 124 KiB buffer, written with
+one `pwrite` when it is flushed. It flushes before `xShmBarrier`, a
+wal-index lock release, `xSync`, `xRead`, `xTruncate`, `xFileSize` and
+`xClose`, and after a commit frame's page, so a write that fails a commit
+fails it, as on `unix` (`sqlite_wal_full` in `tests/run.js` fills the file
+with `ulimit -f` and checks every commit that answered OK is in it). Naming
+`unix` opens SQLite's own VFS with none of this. On other systems `""` is
+`unix`.
 
 ### The other two names
 

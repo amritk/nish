@@ -25,7 +25,9 @@
  * Nothing here allocates except a table growing (`slot_take`), a cursor
  * opening (`nishsqlite_cursor_open`, one block for the cursor and its key),
  * a cursor's row buffer growing for a record that spills onto overflow pages
- * (`row_of`), and SQLite itself. Each adapter is a table load and the SQLite call. This file
+ * (`row_of`), the WAL write buffer a thread's first WAL frame write takes
+ * (`nw_wal_write`, 124 KiB, kept for the thread's life and not freed when it
+ * exits), and SQLite itself. Each adapter is a table load and the SQLite call. This file
  * includes the amalgamation, sqlite3.c, and is the one unit of
  * runtime/sqlite/ (scripts/build.sh, `sqlite_units`): the cursor adapter
  * below calls SQLite's B-tree and record functions, which are static there
@@ -402,7 +404,7 @@ static const char *const nishsqlite_vfs_names[] = {"unix", "unix-excl", "unix-do
  * `nishsqlite_open_errmsg`. The flags are SQLite's, less those this build
  * has no use for, and must hold READONLY, READWRITE or READWRITE|CREATE:
  * anything else is SQLITE_MISUSE, where SQLite leaves it undefined. `vfs` is
- * NULL or "" for SQLite's default VFS, or one of `nishsqlite_vfs_names`; any
+ * NULL or "" for SQLite's default VFS (`nish-wal` over it on Linux), or one of `nishsqlite_vfs_names`; any
  * other name is SQLITE_MISUSE before SQLite looks it up, so the option never
  * reaches a VFS that is not SQLite's. A `vfs=` in a URI path still wins over
  * it, as SQLite has it. */
@@ -412,7 +414,8 @@ static const char *const nishsqlite_vfs_names[] = {"unix", "unix-excl", "unix-do
  * and exact iVersion). Sequential 24-byte WAL frame header + 4 KiB page writes
  * are coalesced into a per-thread 124 KiB buffer (within unixWrite's 0x1FFFF
  * ceiling) and flushed before xShmBarrier, xShmLock unlock, xSync, xRead,
- * xTruncate, xFileSize, or xClose so durability and visibility match "unix". */
+ * xTruncate, xFileSize, or xClose, and after a commit frame's page
+ * (`nw_commit`), so durability and visibility match "unix". */
 #define NISH_WALBUF_CAP 126976
 static sqlite3_vfs *nw_base_vfs = NULL;
 static sqlite3_vfs nw_vfs;
@@ -428,6 +431,14 @@ static NISH_TLS uint8_t *nw_buf = NULL;
 static NISH_TLS sqlite3_int64 nw_off = 0;
 static NISH_TLS int nw_len = 0;
 static NISH_TLS int nw_err = SQLITE_OK;
+/* Set by a commit frame's 24-byte header (a non-zero nTruncate at bytes 4..7):
+ * the write that follows it, the frame's page, is flushed before xWrite
+ * returns. Under SQLITE_DEFAULT_WAL_SYNCHRONOUS=1 a commit does not xSync the
+ * WAL, and the next flush would be xShmBarrier's, inside walIndexWriteHdr,
+ * which cannot fail the commit: a write error there would publish mxFrame
+ * over frames the file does not hold. Flushed here, the error fails
+ * walWriteOneFrame and the commit, as it does on "unix". */
+static NISH_TLS int nw_commit = 0;
 
 static int nw_flush(void) {
   if (nw_len <= 0 || !nw_wal_cur || !nw_wal_base_m) {
@@ -450,6 +461,9 @@ static int nw_wal_write(sqlite3_file *f, const void *zBuf, int iAmt, sqlite3_int
     nw_len = 0;
     return e;
   }
+  const uint8_t *hdr = zBuf;
+  int commit = nw_commit;
+  nw_commit = iAmt == 24 && (hdr[4] | hdr[5] | hdr[6] | hdr[7]) != 0;
   if (!nw_buf) {
     nw_buf = malloc(NISH_WALBUF_CAP);
     if (!nw_buf) return nw_wal_base_m->xWrite(f, zBuf, iAmt, iOfst);
@@ -457,7 +471,7 @@ static int nw_wal_write(sqlite3_file *f, const void *zBuf, int iAmt, sqlite3_int
   if (f == nw_wal_cur && nw_len > 0 && iOfst == nw_off + nw_len && nw_len + iAmt <= NISH_WALBUF_CAP) {
     memcpy(nw_buf + nw_len, zBuf, (size_t)iAmt);
     nw_len += iAmt;
-    return SQLITE_OK;
+    return commit ? nw_flush() : SQLITE_OK;
   }
   int rc = nw_flush();
   if (rc != SQLITE_OK) return rc;
@@ -466,7 +480,7 @@ static int nw_wal_write(sqlite3_file *f, const void *zBuf, int iAmt, sqlite3_int
     memcpy(nw_buf, zBuf, (size_t)iAmt);
     nw_off = iOfst;
     nw_len = iAmt;
-    return SQLITE_OK;
+    return commit ? nw_flush() : SQLITE_OK;
   }
   return nw_wal_base_m->xWrite(f, zBuf, iAmt, iOfst);
 }
