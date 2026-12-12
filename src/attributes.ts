@@ -142,6 +142,7 @@ import {
   MAP_GET_OR_INSERT,
   PAR_MAP,
   ROLE_CONSTRUCTOR,
+  ROLE_FUNCTION,
   StructInfo,
 } from "./program"
 import {
@@ -481,9 +482,10 @@ export class MemPath {
 
 /**
  * What a stored value may be (`FactCollector.valueOf`): memory of the
- * parameters in `params`, of the objects in `owns`, anything (`unknown`), or
- * objects made by the constructors in `ctors`. With all four empty it is a
- * number, a string, `null` or a fresh allocation of such values: clean.
+ * parameters in `params`, of the objects in `owns`, anything (`unknown`),
+ * objects made by the constructors in `ctors`, or what the functions in
+ * `fresh` answer. With all five empty it is a number, a string, `null` or a
+ * fresh allocation of such values: clean.
  */
 export class ValueDesc {
   params: string[]
@@ -491,6 +493,14 @@ export class ValueDesc {
   ctors: string[]
   /** `ctors` resolved in the table being propagated, `null` for one not in it (`FactGraph`). */
   ctorFacts: (FunctionFacts | null)[]
+  /**
+   * The functions whose answer the value is, each called with plain arguments
+   * only: clean while the function answers only memory it allocated
+   * (`FunctionFacts.returnsForeign`), anything once it may not.
+   */
+  fresh: string[]
+  /** `fresh` resolved, as `ctorFacts` is. */
+  freshFacts: (FunctionFacts | null)[]
   unknown: boolean
 
   constructor() {
@@ -498,6 +508,8 @@ export class ValueDesc {
     this.owns = []
     this.ctors = []
     this.ctorFacts = []
+    this.fresh = []
+    this.freshFacts = []
     this.unknown = false
   }
 }
@@ -507,6 +519,42 @@ const DIRT_STORE: i32 = 0 // a value stored into the slot: active while the valu
 const DIRT_INIT: i32 = 1 // `const o = new C(...)`: active when `C` keeps an argument that is not clean
 const DIRT_ESCAPE: i32 = 2 // the object used as a value the analysis does not follow: active from the start
 const DIRT_CALL: i32 = 3 // the object handed to a call: active once the callee writes what it is handed
+
+/**
+ * How many classes without a constructor `noteImplicitInit` follows through
+ * their `new` initializers before it gives up and leaves the object unknown.
+ */
+const IMPLICIT_INIT_DEPTH: i32 = 8
+
+/** How deep `FactCollector.isFreshAnswer` reads a returned expression before it gives up. */
+const FRESH_ANSWER_DEPTH: i32 = 16
+
+/**
+ * The constructors that `new C()` of `info`, a class with no constructor,
+ * runs through its field initializers, into `out`, following a made class
+ * that has none either (`FactCollector.noteImplicitInit`); false past
+ * `IMPLICIT_INIT_DEPTH` classes.
+ */
+const implicitCtors = (info: StructInfo, out: string[], depth: i32): boolean => {
+  if (depth >= IMPLICIT_INIT_DEPTH) {
+    return false
+  }
+  for (const field of info.fields) {
+    const made = field.initNew
+    if (made === null) {
+      continue
+    }
+    const ctor = made.ctor
+    if (ctor === null) {
+      if (!implicitCtors(made, out, depth + 1)) {
+        return false
+      }
+    } else {
+      out.push(ctor.name)
+    }
+  }
+  return true
+}
 
 /**
  * Memory below an object of this call's own (`ROOT_OWN`) that may be memory
@@ -754,6 +802,26 @@ export class FunctionFacts {
    * stored into it (fixpoint). A `new` of the class then may hold anything.
    */
   keepsUnknown: boolean
+  /**
+   * The function may answer memory it did not allocate during the call
+   * (fixpoint, rising). It starts true, and only `noteReturnsFresh` clears
+   * it, for a plain function every `return` of which is a fresh value: so a
+   * function whose facts no walk built is never taken for fresh. It rises
+   * again when the function writes shared memory, which is how a fresh value
+   * could also be kept somewhere older, or when a function it returns the
+   * answer of (`freshCalls`) may, or a constructor it returns a `new` of
+   * (`freshCtors`) keeps something unknown. A call of a function that stays
+   * clear, with plain arguments, is a clean value (`ValueDesc.fresh`).
+   */
+  returnsForeign: boolean
+  /** The functions whose answer this one returns as its own (`returnsForeign`). */
+  freshCalls: string[]
+  /** `freshCalls` resolved (`FactGraph`). */
+  freshCallFacts: (FunctionFacts | null)[]
+  /** The constructors of the objects this one returns a `new` of (`returnsForeign`). */
+  freshCtors: string[]
+  /** `freshCtors` resolved (`FactGraph`). */
+  freshCtorFacts: (FunctionFacts | null)[]
   /**
    * The user callees reached other than through a call whose arguments are
    * composed: a fused lookup, a walk's methods, a routed map instance. Their
@@ -1039,6 +1107,11 @@ export class FunctionFacts {
     this.dirt = []
     this.paramStores = []
     this.keepsUnknown = false
+    this.returnsForeign = true
+    this.freshCalls = []
+    this.freshCallFacts = []
+    this.freshCtors = []
+    this.freshCtorFacts = []
     this.wholeCallees = new StringSet()
     this.routed = false
     this.privateArrays = []
@@ -2942,7 +3015,14 @@ class FactCollector {
     if (type < 0 || !this.table.isStruct(type)) {
       return // `new Array(n)`: nothing but zeros and nulls
     }
-    const ctor = constructorOf(program, this.table, intrinsicType(program, init))
+    const made = intrinsicType(program, init)
+    const ctor = constructorOf(program, this.table, made)
+    if (ctor === null) {
+      const info = program.struct(this.table.nameOf(made))
+      if (info !== null && this.noteImplicitInit(key, info)) {
+        return
+      }
+    }
     const mark = new DirtMark(DIRT_INIT, key, "", true)
     mark.ctor = ctor === null ? "" : ctor.name
     for (const arg of init.children[2].children) {
@@ -2953,6 +3033,187 @@ class FactCollector {
       }
     }
     this.facts.dirt.push(mark)
+  }
+
+  /**
+   * The name of the function `v` calls when `v` is a call of a plain function
+   * (not a method, not foreign) whose every argument is a plain value, so the
+   * answer can reach nothing the caller holds unless the function returns
+   * something it did not allocate (`returnsForeign`); "" otherwise.
+   */
+  freshCallee(v: Node): string {
+    if (v.kind !== NodeKind.Call) {
+      return ""
+    }
+    const program = this.unit.program
+    const callee = program.nodeCallees[v.id]
+    if (callee === null) {
+      return ""
+    }
+    if (callee.owner !== null || callee.foreign() || callee.role !== ROLE_FUNCTION) {
+      return ""
+    }
+    for (const arg of v.children[1].children) {
+      const type = program.nodeTypes[unwrapParens(arg).id]
+      if (type < 0 || !this.isPlainValue(type)) {
+        return ""
+      }
+    }
+    return callee.name
+  }
+
+  /**
+   * Clear `returnsForeign` for a plain function every `return` of which, in
+   * `body`, is a fresh value (`isFreshAnswer`), and record what it returns
+   * the answers or the constructions of for the fixpoint.
+   */
+  noteReturnsFresh(body: Node): void {
+    const sig = this.sig
+    if (sig.owner !== null || sig.foreign() || sig.role !== ROLE_FUNCTION) {
+      return
+    }
+    const returned: Node[] = []
+    const bound: string[] = []
+    if (body.kind === NodeKind.Block) {
+      returnsAndBindings(body, returned, bound)
+    } else {
+      returned.push(body)
+    }
+    const calls: string[] = []
+    const ctors: string[] = []
+    for (const r of returned) {
+      if (!this.isFreshAnswer(body, r, calls, ctors, 0)) {
+        return
+      }
+    }
+    this.facts.returnsForeign = false
+    this.facts.freshCalls = calls
+    this.facts.freshCtors = ctors
+  }
+
+  /**
+   * Whether `e`, returned from `body`, is a value only this call allocated,
+   * built of plain values and other such values: no value at all (a bare
+   * `return`), a plain value, `null`, `new Array`, a `new`, array or
+   * object literal of such parts, a `const` array of plain elements bound to
+   * an array literal or `new Array`, or the answer of a function call, whose
+   * own answer the fixpoint judges (`freshCalls`). A `new` records the
+   * constructor that runs (`freshCtors`), or for a class with none the
+   * constructors its initializers run (`implicitCtors`).
+   */
+  isFreshAnswer(body: Node, e: Node, calls: string[], ctors: string[], depth: i32): boolean {
+    if (depth >= FRESH_ANSWER_DEPTH) {
+      return false
+    }
+    const program = this.unit.program
+    const table = this.table
+    const v = unwrapParens(e)
+    if (v.kind === NodeKind.Empty || v.kind === NodeKind.Null) {
+      return true
+    }
+    const type = program.nodeTypes[v.id]
+    if (type < 0) {
+      return false
+    }
+    if (this.isPlainValue(type)) {
+      return true
+    }
+    if (v.kind === NodeKind.New && table.isArray(type)) {
+      return true
+    }
+    if (v.kind === NodeKind.New && table.isStruct(type)) {
+      const made = intrinsicType(program, v)
+      const ctor = constructorOf(program, table, made)
+      if (ctor !== null) {
+        ctors.push(ctor.name)
+      } else {
+        const info = program.struct(table.nameOf(made))
+        if (info === null || !implicitCtors(info, ctors, 0)) {
+          return false
+        }
+      }
+      return this.areFreshAnswers(body, v.children[2].children, calls, ctors, depth)
+    }
+    if (v.kind === NodeKind.Array) {
+      return this.areFreshAnswers(body, v.children, calls, ctors, depth)
+    }
+    if (v.kind === NodeKind.Object) {
+      for (const property of v.children) {
+        if (property.kind !== NodeKind.Property || property.children.length === 0) {
+          return false
+        }
+        if (!this.isFreshAnswer(body, property.children[0], calls, ctors, depth + 1)) {
+          return false
+        }
+      }
+      return true
+    }
+    if (v.kind === NodeKind.Conditional) {
+      return (
+        this.isFreshAnswer(body, v.children[1], calls, ctors, depth + 1) &&
+        this.isFreshAnswer(body, v.children[2], calls, ctors, depth + 1)
+      )
+    }
+    if (v.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[v.id]
+      if (
+        local === null ||
+        local.mutable ||
+        !table.isArray(local.type) ||
+        !this.isPlainValue(table.refOf(local.type))
+      ) {
+        return false
+      }
+      return isFreshArrayLocal(table, local, this.declarationOf(body, local))
+    }
+    if (v.kind === NodeKind.Call) {
+      const callee = program.nodeCallees[v.id]
+      if (callee === null) {
+        return false
+      }
+      if (callee.owner !== null || callee.foreign() || callee.role !== ROLE_FUNCTION) {
+        return false
+      }
+      calls.push(callee.name)
+      return this.areFreshAnswers(body, v.children[1].children, calls, ctors, depth)
+    }
+    return false
+  }
+
+  /** Whether every one of `parts` is a fresh answer (`isFreshAnswer`). */
+  areFreshAnswers(body: Node, parts: Node[], calls: string[], ctors: string[], depth: i32): boolean {
+    for (const part of parts) {
+      if (!this.isFreshAnswer(body, part, calls, ctors, depth + 1)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /**
+   * What `new C()` of `info`, a class with no constructor, puts in the object
+   * `key`: what its field initializers store, which is all that runs. An
+   * initializer is a constant, an array literal of constants, or a `new` with
+   * constant arguments (`FieldInfo.initNew`, `initArgs`), so none can name a
+   * parameter or anything a caller holds, and the only way one may put
+   * foreign memory in the object is through the constructor of a class it
+   * makes: a `DIRT_INIT` with no arguments for each such constructor, which
+   * `settleDirt` activates only when it keeps something unknown, and the same
+   * walk again for a made class that has no constructor either
+   * (`implicitCtors`). Answers false, leaving the caller's unknown mark, past
+   * `IMPLICIT_INIT_DEPTH` classes.
+   */
+  noteImplicitInit(key: string, info: StructInfo): boolean {
+    const ctors: string[] = []
+    if (!implicitCtors(info, ctors, 0)) {
+      return false
+    }
+    for (const name of ctors) {
+      const mark = new DirtMark(DIRT_INIT, key, "", true)
+      mark.ctor = name
+      this.facts.dirt.push(mark)
+    }
+    return true
   }
 
   /**
@@ -2969,7 +3230,13 @@ class FactCollector {
       return
     }
     const desc = this.valueOf(value)
-    if (desc.params.length > 0 || desc.owns.length > 0 || desc.ctors.length > 0 || desc.unknown) {
+    if (
+      desc.params.length > 0 ||
+      desc.owns.length > 0 ||
+      desc.ctors.length > 0 ||
+      desc.fresh.length > 0 ||
+      desc.unknown
+    ) {
       this.facts.paramStores.push(new ParamStore(slot.kind === ROOT_PARAM ? slot.name : "", desc))
     }
   }
@@ -2977,7 +3244,13 @@ class FactCollector {
   /** `value` stored into the slot `steps` of the object `key`: a `DIRT_STORE` unless it is plainly clean. */
   noteStore(key: string, steps: string, value: Node): void {
     const desc = this.valueOf(value)
-    if (desc.params.length === 0 && desc.owns.length === 0 && desc.ctors.length === 0 && !desc.unknown) {
+    if (
+      desc.params.length === 0 &&
+      desc.owns.length === 0 &&
+      desc.ctors.length === 0 &&
+      desc.fresh.length === 0 &&
+      !desc.unknown
+    ) {
       return
     }
     const mark = new DirtMark(DIRT_STORE, key, steps, false)
@@ -3064,6 +3337,13 @@ class FactCollector {
           desc.unknown = true
         }
       }
+      return
+    }
+    // The answer of a plain function handed only plain values is what it
+    // allocated, while it answers only that (`returnsForeign`).
+    const fresh = this.freshCallee(v)
+    if (fresh.length > 0) {
+      desc.fresh.push(fresh)
       return
     }
     const path = this.pathOf(v)
@@ -4891,6 +5171,7 @@ const collectStatedFacts = (
   if (body !== null) {
     collector.findPrivateArrays(body)
     collector.visit(body)
+    collector.noteReturnsFresh(body)
   }
   // A constructor's prologue stores the field initialisers, a variant's tag
   // among them, into `this` before the body runs (`emitConstructorPrologue`),
@@ -6058,11 +6339,15 @@ class GraphReads {
     return this.facts.list[g]
   }
 
-  /** `value.ctors` resolved into `value.ctorFacts`. */
+  /** `value.ctors` resolved into `value.ctorFacts`, and `value.fresh` into `value.freshFacts`. */
   resolveValue(value: ValueDesc): void {
     value.ctorFacts = []
     for (const name of value.ctors) {
       value.ctorFacts.push(this.resolve(name))
+    }
+    value.freshFacts = []
+    for (const name of value.fresh) {
+      value.freshFacts.push(this.resolve(name))
     }
   }
 }
@@ -6115,6 +6400,14 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     }
     for (const store of f.paramStores) {
       reads.resolveValue(store.value)
+    }
+    f.freshCallFacts = []
+    for (const name of f.freshCalls) {
+      f.freshCallFacts.push(reads.resolve(name))
+    }
+    f.freshCtorFacts = []
+    for (const name of f.freshCtors) {
+      f.freshCtorFacts.push(reads.resolve(name))
     }
     fi = fi + 1
   }
@@ -6365,6 +6658,9 @@ const differsFrom = (f: FunctionFacts, g: FunctionFacts): string => {
   if (f.leaksItself !== g.leaksItself) {
     return "leaksItself"
   }
+  if (f.returnsForeign !== g.returnsForeign) {
+    return "returnsForeign"
+  }
   return ""
 }
 
@@ -6388,6 +6684,13 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
     changed = true
   }
   if (settleKeeps(f)) {
+    changed = true
+  }
+  if (
+    !f.returnsForeign &&
+    (f.sharedWrite || answersForeign(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))
+  ) {
+    f.returnsForeign = true
     changed = true
   }
   // A pointer-returning callee that allocates makes its result an allocation of this function.
@@ -7045,9 +7348,19 @@ const keepsAnything = (ctors: (FunctionFacts | null)[]): boolean => {
   return false
 }
 
+/** Whether a function in `fresh` (`ValueDesc.freshFacts`) may answer memory it did not allocate, or is unknown. */
+const answersForeign = (fresh: (FunctionFacts | null)[]): boolean => {
+  for (const g of fresh) {
+    if (g === null || g.returnsForeign) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Whether `value`, as `f` sees it now, may be memory of unknown origin: an object of `f`'s own that is dirty, or a constructor that keeps anything. */
 const valueUnknown = (f: FunctionFacts, value: ValueDesc): boolean => {
-  if (value.unknown || keepsAnything(value.ctorFacts)) {
+  if (value.unknown || keepsAnything(value.ctorFacts) || answersForeign(value.freshFacts)) {
     return true
   }
   for (const key of value.owns) {

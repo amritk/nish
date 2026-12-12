@@ -17,8 +17,6 @@
 
 std/bytes.ts RFC3629
 std/bytes.ts RFC8259
-std/compress/checksum.ts RFC1950
-std/compress/checksum.ts RFC1952
 std/compress/deflate.ts RFC1951
 std/compress/gzip.ts RFC1952
 std/compress/zlib.ts RFC1950
@@ -230,7 +228,6 @@ std/net/tls/verify.ts RFC8446
 std/net/upstream.ts RFC9110
 std/net/upstream.ts RFC9112
 std/net/url.ts RFC3629
-std/net/url.ts RFC3986
 std/net/url.ts RFC4291
 std/net/url.ts RFC6335
 std/net/url.ts RFC9112
@@ -239,7 +236,6 @@ std/net/websocket.ts RFC9110
 std/net/webtransport.ts RFC8441
 std/net/webtransport.ts RFC9220
 std/net/webtransport.ts RFC9297
-std/temporal.ts RFC3339
 std/temporal.ts RFC9557
 std/term-pixels.ts RFC4648
 std/yaml-json.ts RFC8259

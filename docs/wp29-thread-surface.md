@@ -220,7 +220,11 @@ The task forms change two of these:
   whatever they may hold, so once the caller's memory is inside the object
   (stored, pushed, kept by a constructor) it is refused as any shared write
   is. That is what lets a body or a task step a generator of its own
-  (`nish/random`).
+  (`nish/random`). What the object allocated for itself is its own too: a
+  field its constructor or its field initializers fill with `new` or a
+  literal, or with the answer of a helper handed no pointer that answers
+  only what it allocated (`returnsForeign`, `noteImplicitInit`), so a body
+  may build a reader that owns its stack and step it.
 
 P3 changes three of these (§4.3, §4.4):
 
@@ -530,6 +534,19 @@ the same shape as WP15 §2a's `NL2290`/`NL2291` interior-pointer rule. Hence:
   `Channel<string>`'s elements, `send` to receive. A deep copy, for an array of
   strings or an object, is not attempted: it would follow every element.
 
+**What an element allocates is released after it, and a data-parallel body
+that writes nothing its caller can see may store those allocations anywhere it
+likes.** The release is unsound only if memory older than the element comes to
+hold a pointer into it. A body without a shared write stores only into memory
+allocated during the same element, so nothing older can, and what it made is
+reachable afterwards only through its result, which crosses by copy
+(`elementContained`, `src/parallel.ts`). Bodies cannot capture a lock, a guard,
+a channel or a scope, so no guarded store or `send` slips past the shared-write
+rule. The general `contained` fact is unchanged: a callee's arena scope is
+still proved by the escape analysis alone, because a callee's caller may hold
+an older object the callee stores into (`tests/cases/mem_callee_scope_nested`),
+which in a body would be a shared write.
+
 The plan's original rule was "a worker may write through a pointer the parent
 lent it". It was not needed: P2 runs tasks only while the parent waits (§4.2),
 and P1's intrinsic does every store itself.
@@ -736,6 +753,11 @@ file at commit `c3529665`.
 
 ## 11. Open
 
+- **Whether an object that holds its caller's memory in one field may write
+  its own memory in another.** It may not yet: a mark covers the whole object,
+  so a reader that keeps the bytes it reads beside a stack it built writes
+  "the caller's memory" when it pushes. Field-sensitive marks would admit it,
+  and with it a `JsonTokenizer` per element.
 - **Whether the partitioner belongs in the runtime or in emitted IR.** A
   partition loop is code the optimiser would like to see, and nobody has costed
   the move.
