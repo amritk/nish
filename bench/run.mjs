@@ -844,6 +844,12 @@ const GFX_COUNTED = [
     // frames are about 73% of the count and a renderer change moves the row.
     args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
   },
+  {
+    name: "gfx-raytrace",
+    entry: "bench/gfx-raytrace/main.ts",
+    what: "tracing n samples a pixel of a 160x90 ray tracer frame",
+    args: (n) => ["--size", "160x90", "--samples", String(n)],
+  },
 ]
 
 /**

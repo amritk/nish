@@ -161,8 +161,8 @@ export const raytraceCamera = (yaw: f64, pitch: f64, distance: f64, width: i32, 
     return
   }
   sceneInit()
-  const p: f64 = pitch < 0.05 ? 0.05 : pitch > 1.45 ? 1.45 : pitch
-  const r: f64 = distance < 2.0 ? 2.0 : distance > 30.0 ? 30.0 : distance
+  const p: f64 = Math.min(Math.max(pitch, 0.05), 1.45)
+  const r: f64 = Math.min(Math.max(distance, 2.0), 30.0)
   const ex: f64 = AIM_X + r * Math.cos(p) * Math.sin(yaw)
   const ey: f64 = AIM_Y + r * Math.sin(p)
   const ez: f64 = AIM_Z + r * Math.cos(p) * Math.cos(yaw)
@@ -394,7 +394,14 @@ const traceBand = (band: i32): f32[] => {
   const height: i32 = STATE[S_HEIGHT]
   const sample: i32 = STATE[S_SAMPLES]
   const simd: boolean = STATE[S_SIMD] === 1
-  if (width < 1 || width > RAYTRACE_WIDTH_MAX || height < 1 || height > RAYTRACE_HEIGHT_MAX || band < 0 || band > RAYTRACE_HEIGHT_MAX) {
+  if (
+    width < 1 ||
+    width > RAYTRACE_WIDTH_MAX ||
+    height < 1 ||
+    height > RAYTRACE_HEIGHT_MAX ||
+    band < 0 ||
+    band > RAYTRACE_HEIGHT_MAX
+  ) {
     return []
   }
   const y0: i32 = band * BAND_ROWS
