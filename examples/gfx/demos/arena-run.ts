@@ -639,7 +639,7 @@ export const arenaRunScene = (alpha: f64): void => {
   arenaScene(alpha)
 }
 
-/** A step: --drive's input, the harness's and HUD's, the map's, then the game a step on unless paused or frozen, and its sounds and rumble. */
+/** A step: --drive's input, the harness's and HUD's, then, unless frozen, the map's and the game a step on unless paused, and its sounds and rumble. */
 export const arenaRunTick = (): void => {
   if (STATE[S_DRIVE] !== 0.0) {
     drive()
@@ -647,11 +647,13 @@ export const arenaRunTick = (): void => {
   const input = gfxReadInput()
   demoInput(input)
   hudInput(input)
-  control(input)
   HELD[H_STEPS] = HELD[H_STEPS] + 1.0
+  // A fixed clock's frame reads no play: a focus lost while a page is
+  // drawn in the background would otherwise pause it and show the overlay.
   if (STATE[S_FROZEN] !== 0.0) {
     return
   }
+  control(input)
   if (STATE[S_PAUSED] !== 0.0) {
     HELD[H_PAUSED_STEPS] = HELD[H_PAUSED_STEPS] + 1.0
     return

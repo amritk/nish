@@ -15,6 +15,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { demoKit } from "../demo-kit.js"
+import { gridDifference, parseGrid, readGrid } from "../grid.js"
 import { gfxPrefix } from "./game.js"
 
 const DEMOS = path.join("examples", "gfx", "demos")
@@ -111,6 +112,12 @@ const gridOf = (ran) => {
 const pixelsOf = (ran) => {
   const lines = (ran.stdout ?? "").trim().split("\n")
   return [...Buffer.from(lines[lines.length - 1] ?? "", "base64")]
+}
+
+/** Whether a grid's text is 64x36 cells, so a miss is its colours and not its shape. */
+const whole = (text) => {
+  const rows = parseGrid(text)
+  return rows.length === 36 && rows.every((row) => row.length === 64)
 }
 
 /** Whether the ship left the arena's middle. */
@@ -215,11 +222,16 @@ const frameChecks = ({ check, shown }, kit, exe, env) => {
       env
     )
     const missed = mutant.exe === null ? null : kit.run(mutant.exe, FRAME)
+    // Read against the golden, never through kit.grid: under
+    // UPDATE_GFX_GRIDS=1 that would write the mutant's frame as the golden.
+    const golden = readGrid("arena")
     const differs =
-      missed !== null && missed.status === 0 ? kit.grid("arena", gridOf(missed), TOLERANCE) : null
+      missed !== null && missed.status === 0 && golden !== null && whole(gridOf(missed))
+        ? gridDifference(golden, gridOf(missed), TOLERANCE)
+        : null
     check(
       `gfx: an arena.ts whose floor lights blend by ${blend} for GFX_BLEND_ALPHA misses tests/gfx/grids/arena.txt`,
-      differs !== null && differs !== "a demo grid is 64x36 cells",
+      differs !== null,
       missed === null ? mutant.why : `${differs}\n${shown(missed)}`
     )
   }
