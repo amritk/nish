@@ -22,6 +22,47 @@
 #if defined(__wasi__) || defined(__wasm__)
 /* ISO C wants at least one declaration in a translation unit. */
 typedef int nish_host_unused;
+#elif defined(_WIN32)
+/* Windows (WP79 S2): the wall clock and entropy, the two a program that only
+   prints and computes reaches. `GetSystemTimePreciseAsFileTime` counts 100 ns
+   ticks from 1601, so the Unix epoch is 11,644,473,600 seconds in, and
+   `BCryptGenRandom` with the system-preferred RNG is the kernel's CSPRNG with
+   no algorithm handle to open or leak. The rest of this file (a file's
+   modification time, its owner and mode, the effective user and the signal
+   descriptor) is refused at compile time on this target (src/capabilities.ts)
+   and is not defined here. */
+#include <windows.h>
+#include <bcrypt.h>
+#include <errno.h>
+#include <stdint.h>
+
+#include "nish.h"
+
+/* 100 ns ticks between 1601-01-01 and 1970-01-01. */
+#define NISH_FILETIME_UNIX 116444736000000000LL
+
+/* `Date.now()`: whole milliseconds since the Unix epoch, floored as
+   JavaScript floors them. */
+double nish_date_now(void) {
+  FILETIME ft;
+  GetSystemTimePreciseAsFileTime(&ft);
+  int64_t t = (int64_t)(((uint64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime) - NISH_FILETIME_UNIX;
+  int64_t ms = t / 10000;
+  if (t % 10000 < 0) ms -= 1;
+  return (double)ms;
+}
+
+/* `crypto.getRandomValues(bytes)`: the contract runtime-host.c states for the
+   POSIX branch below, with `EIO` when `BCryptGenRandom` fails, since it
+   answers an NTSTATUS rather than an errno. One call fills the whole
+   request: the 65,536-byte limit is far below the ULONG it takes. */
+int32_t nish_random_fill(nish_array *bytes) {
+  uint64_t n = bytes->len;
+  if (n > 65536) return EINVAL;
+  if (n == 0) return 0;
+  NTSTATUS st = BCryptGenRandom(NULL, (PUCHAR)bytes->data, (ULONG)n, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+  return st == 0 ? 0 : EIO;
+}
 #else
 #if defined(__linux__)
 /* glibc declares `clock_gettime`, `sigaction` and `pipe2` under `-std=c11`
