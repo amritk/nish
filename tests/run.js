@@ -14348,7 +14348,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 64
+  const EXEMPT_LINES = 65
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -17489,12 +17489,12 @@ if (dealtHere("gfxDemos")) {
     encoding: "utf8",
   })
   // The count is pinned, as break-web's is: a check that goes missing is
-  // caught. A skip leaves the browser's checks unrun; the sixteen before them,
+  // caught. A skip leaves the browser's checks unrun; the seventeen before them,
   // and the worker-stack pin, the two left-out links (a lock's wait, a
   // channel), the _headers rules and their twin, the service worker's and the
   // reload guard's after them, never need one.
-  const GFX_DEMOS_CHECKS = 55
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 24
+  const GFX_DEMOS_CHECKS = 65
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 26
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))

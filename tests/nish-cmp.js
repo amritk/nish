@@ -2296,6 +2296,29 @@ const gfxGameInput = () =>
     }))
   )
 
+/** The changelog words of WP101 S3, game audio in nish/gfx. */
+const GFX_GAME_AUDIO = "game audio in std"
+/**
+ * Each corpus file WP101 S3 moves, from a `--no-sidecars` run: nish/gfx
+ * imports std/gfx/audio.ts, so every program that draws writes an audio.ll
+ * the reference never did, and gfx.ll gains the step's voice pass.
+ */
+const gfxGameAudio = () =>
+  ["bench/gfx-idle/main.ts", "bench/gfx-shrine/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "audio.ll",
+      changelog: GFX_GAME_AUDIO,
+      why: "nish/gfx imports the new std/gfx/audio.ts for its sound and voice tables, so a program that draws writes its module",
+    },
+    {
+      program,
+      file: "gfx.ll",
+      changelog: GFX_GAME_AUDIO,
+      why: "the frame step hands each voice's play and stop to the native shim and gfxMute's flag to the device gain, so gfx.ll gains the voice pass and its nishgfx_audio declarations",
+    },
+  ])
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -18080,6 +18103,7 @@ const DECLARED = [
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
   ...gfxGameInput(),
+  ...gfxGameAudio(),
   ...gfxPresentLend(),
   ...storageIndex(),
   ...arenaStrict(),
@@ -29989,6 +30013,27 @@ const DECLARED = [
     file,
     changelog: AWAIT_FORGETS,
     why: "an `await` now forgets what the bounds prover knew of an array's length and counts as resizing, so a loop or store across an `await` reloads the array's header and checks its index, and the async frame no longer carries the length it loaded before the `await`",
+  })),
+  // TZ-5: `tzifRuleIsDst` counts a rule year whose start and end are one
+  // instant as an end, where it skipped the year.
+  ...[
+    "bench/temporal-tzif.ts",
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    "tests/link/caps_temporal_now/main.ts",
+    "tests/link/caps_temporal_zone/main.ts",
+    "tests/link/std_temporal_of_errs/main.ts",
+    "tests/link/std_temporal_tzdata_embedded/main.ts",
+    "tests/link/std_temporal_tzif/main.ts",
+    "tests/link/std_temporal_zoned/main.ts",
+    "tests/link/temporal_global/main.ts",
+    "tests/link/temporal_global_shadow/main.ts",
+    "tests/link/temporal_global_until_options/main.ts",
+  ].map((program) => ({
+    program,
+    file: program === "bench/temporal-tzif.ts" ? "std_temporal-tzif.ll" : "temporal-tzif.ll",
+    changelog: "a TZif rule year whose start and end meet",
+    why: "`tzifRuleIsDst` in `std/temporal-tzif.ts` no longer skips a rule year whose start and end are one instant: it counts the year's end, so the rule search's branches change in the module's IR",
   })),
 ]
 

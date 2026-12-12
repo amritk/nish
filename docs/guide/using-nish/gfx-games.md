@@ -1008,6 +1008,125 @@ solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
 the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
 and the two must agree within 0.001.
 
+### A ray tracer
+
+`examples/gfx/demos/raytrace.ts` traces glass, mirror and matte spheres on
+a checker floor under an area light on the CPU, with no GPU kernel at all.
+A frame is one sample a pixel, traced in bands of rows on every core with
+`parallelMapInto` and four pixels at a time with f32x4 simd, and added to
+an f32 accumulator; a tone map turns the accumulator's mean into the frame,
+which the runner presents with `gfxPresentPixels`.
+
+While the camera moves, each frame is one fresh sample, sharp and noisy, at
+the window's size. When three moving frames in a row miss their budget (the
+display's refresh, 60 Hz when it reports none), the moving frames draw at
+half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
+in a row would fit at full size again. Once the camera stops, every frame
+adds a sample at the window's size, so the noise falls away within about a
+second; past 64 samples the image stops refining.
+
+Dragging with the left button or one finger orbits the camera, the wheel
+and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`
+dolly it. Input moves an aim, and the camera eases toward it by
+`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time
+clamped to 1/20 s, so the motion is the same at 60 and at 120 frames a
+second. A released drag keeps spinning and slows. After two seconds without
+input the camera orbits by itself, turning for eight seconds and resting for
+four, so the image refines between turns.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive` | Plays scripted input in the first 3 s: a mouse drag, two wheel notches, a pinch, a touch drag and two keys. |
+| `--frame-ms MS` | Times every frame as `MS` milliseconds, more than 0 up to 1000. A value that is missing or out of range exits 2. |
+| `--frame-cost MS` | Prices a moving frame at `MS` milliseconds at full size and a quarter of that at half size, for the half-size switch. Same range and exit as `--frame-ms`. |
+| `--scalar` | Traces one pixel at a time instead of four with simd. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--trace` | Prints a `trace` line a frame: its `dt`, the pose, the aim, the divisor and 1 when the camera moved. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes in hex, a row of pixels a line. |
+
+Without `--grid` or `--pixels`, a run ends with `pose Y P D, samples S,
+divisor D, flips F, moving M, still T, refused R`, where `R` counts the
+frames whose tone map or present was refused. Under `--time T` the pose is
+fixed and every frame refines it.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raytrace.ts --link raytrace --profile speed
+./raytrace --windowed
+./raytrace --offscreen --size 320x180 --time 0 --frames 16 --grid
+```
+
+`node bench/gfx-raytrace/run.mjs` measures the samples alone, with no GPU
+and no tone map or present, on 1, 2, 4 and every core, against a C twin on
+pthreads; `bench/README.md` has its flags. The gfx tests hold the simd and
+scalar paths, one thread and three, and the C twin to the same hash, and
+compare the page's frame on three workers with the native frame.
+
+### A gothic nave in one fragment shader
+
+`examples/gfx/demos/nave.ts` raymarches a gothic nave in a single
+full-screen fragment shader (`nave-scene.ts`). The scene is built from
+signed distance functions. Rows of piers carry pointed arches under a
+pointed vault, and tall windows in the aisles' outer walls let the sun in.
+The light lays shafts through the haze and bright patches on a polished
+marble floor. The floor reflects the nave with one bounce. Soft shadows
+and ambient occlusion are marched in the same shader.
+
+The demo draws at the target's own size: its App pins `minScale` and
+`maxScale` to 1. A slow device keeps every pixel and gets fewer march
+steps and fewer shadow and occlusion samples instead. The quality runs
+from 1 to 4 and starts at 3:
+
+| Quality | March steps | AO samples | Shadow steps |
+| --- | --- | --- | --- |
+| 1 | 64 | 2 | 8 |
+| 2 | 96 | 3 | 16 |
+| 3 | 140 | 4 | 24 |
+| 4 | 200 | 5 | 40 |
+
+The quality judges a second of frames at a time. It steps down when their
+mean is over 1.15 times a 60 Hz frame and steps up when it is under 0.6
+times one. Everything the shader reads fits in 16 floats of uniforms: the
+target's size, the time, the lens, the eye, the point it looks at, and the
+quality's counts.
+
+To look around, drag with the left button or a finger. The camera keeps
+turning after you let go, and slows to a stop. The wheel and a two-finger
+pinch move it in and out, between 2 and 12 units from the point it looks at.
+Left alone for three seconds, the camera starts to orbit slowly by
+itself, and the orbit fades in. Every motion eases toward its goal by
+`1 - exp(-k·dt)` of the gap, with `dt` the frame's measured time, at most
+1/20 of a second. A hitch moves the camera no further than one frame of
+1/20 does. The camera reaches the same pose at 60 and at 120 frames a
+second; a test checks that.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--quality N` | Holds the quality at N, 1 to 4, instead of letting the frame's time pick it. A value that is missing or not a single digit from 1 to 4 exits 2. |
+| `--frame-ms MS` | For tests: judges the quality as if every frame took MS milliseconds, more than 0 up to 1000, whatever the device. The camera keeps the measured time. A bad value exits 2. |
+| `--drive` | Plays a scripted mouse drag, wheel steps, a finger's drag and a pinch, one step a frame. |
+| `--held` | Prints the scenes drawn, the lowest scale one drew at, the quality and its changes, and the camera's pose. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--rgba` | Prints the last offscreen frame's RGBA bytes as one line of hex. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/nave.ts --link nave
+./nave --windowed
+./nave --offscreen --size 320x180 --time 0 --frames 1 --grid
+```
+
+The gfx tests hold a 64 by 36 grid of the first frame, and a build with
+its fog or its ambient occlusion changed must miss the demo's frame. A run
+whose frames `--frame-ms` reads as taking 40 ms must lower the quality from
+3 to 1 and keep the scale at 1, on a fast device as on a slow one. The browser's frame, drawn by `nish/page/gfx`, must match the native
+one. `nave-motion.ts` steps the camera through a scripted drag, wheel
+step, pinch and a 0.3-second hitch at 60 and at 120 frames a second. It
+checks that no frame moves the camera further than its eased share, and
+that both rates reach the same pose.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
@@ -1078,3 +1197,48 @@ the gallery's
 does when it is served without them. A piece runs on a worker, which has no page: it may not call a GPU
 or other page function, and one that does throws. A panic on a worker is
 raised on the page's thread, at the end of the range that ran it.
+
+## Sound
+
+`nish/gfx/audio` plays a game's sounds. Make each one once, at start-up, with
+[`nish/synth`](../../reference/synth.md) or from any samples between -1
+and 1, add it with `gfxAddSound`, and keep the id it answers. A play names
+that id, a volume from 0 to 1 and a pan from -1 (left) to 1 (right), and
+answers the voice it took:
+
+```ts
+import { gfxAddSound, gfxPlaySound, gfxStopSound, GFX_NO_VOICE } from "nish/gfx/audio"
+import { SYNTH_SQUARE, synthSilence, synthTone } from "nish/synth"
+
+const coin = synthSilence(0.15, 44100)
+synthTone(coin, 44100, 0.0, 0.15, 988.0, 1319.0, SYNTH_SQUARE, 0.4, 12.0)
+const COIN = gfxAddSound(coin, 44100) // -1 if refused
+
+// In the step hook:
+const voice = gfxPlaySound(COIN, 0.8, -0.5)
+if (voice !== GFX_NO_VOICE) {
+  // gfxStopSound(voice) cuts it short.
+}
+```
+
+The limits are fixed, and a sound past one is refused with `GFX_NO_SOUND`
+(-1): at most 64 sounds, 1048576 samples between them (about 22 s at 48
+kHz), at a rate from 8000 to 96000 Hz. Sixteen voices play at once; a play
+with all of them busy answers `GFX_NO_VOICE` (-1) and is dropped, as is a
+play of an id `gfxAddSound` never gave. A volume past 0 to 1 and a pan past
+-1 to 1 are held to the nearest end, and a NaN is held to 0. A voice is busy
+until its sound ends or `gfxStopSound` frees it.
+
+`gfxMute(true)` silences every sound, playing or to come, without changing
+what plays: a voice a muted play takes stays busy for the sound's length.
+`gfxSoundsPlayed`, `gfxSoundsStopped` and `gfxSoundsSilent` count what the
+runner did, a play no one heard counted silent.
+
+Natively the runner plays through an SDL audio device, one stream per voice,
+after each window turn. A machine with no audio device runs the same game in
+silence, every play counted silent; `SDL_AUDIO_DRIVER=dummy` does the same on
+purpose. On a page a browser lets audio start only after the player touches
+it, so `startGfx` starts WebAudio on the first key, pointer or touch on the
+canvas, and every play before that is silent. `startGfx(canvas, url, {
+AudioContext })` takes another context class, for a test or a page that
+routes sound its own way.
