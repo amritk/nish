@@ -527,6 +527,8 @@ export class Compilation {
   hostIdentities: StringSet
   /** The identity `nish/gfx/page` resolves to once a library module imports it, and empty before. */
   pageIdentity: string
+  /** The library's `std/` identity with a trailing `/`, once `isLibraryFile` first asks, and empty before. */
+  stdPrefix: string
   /**
    * The whole-program attribute fixpoint, once it has been computed.
    * `analyze()` memoises it here for the reason stage0's `src/compilation.ts` memoises
@@ -653,6 +655,7 @@ export class Compilation {
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
     this.pageIdentity = ""
+    this.stdPrefix = ""
     this.hostRefused = false
     this.tzdataWaiting = []
     this.tzdataWaitingSpecifiers = []
@@ -761,12 +764,16 @@ export class Compilation {
   }
 
   /**
-   * Whether the file at `path` lies under the library's `std/`, both sides
-   * taken through `identityOf`, so a compiler run by its absolute path (whose
-   * library root is absolute) and an entry spelled relative still agree.
+   * Whether the module whose identity is `identity` lies under the library's
+   * `std/`, taken through `identityOf` too, so a compiler run by its absolute
+   * path (whose library root is absolute) and an entry spelled relative still
+   * agree. The prefix is built once and kept, so a call allocates nothing.
    */
-  isLibraryFile(path: string): boolean {
-    return this.identityOf(path).startsWith(`${this.identityOf(joinPath([this.libraryRoot(), STD_DIR]))}/`)
+  isLibraryFile(identity: string): boolean {
+    if (this.stdPrefix.length === 0) {
+      this.stdPrefix = `${this.identityOf(joinPath([this.libraryRoot(), STD_DIR]))}/`
+    }
+    return identity.startsWith(this.stdPrefix)
   }
 
   /**
@@ -1172,7 +1179,7 @@ export class Compilation {
       // A library file is the library's wherever the compile starts, so one
       // compiled as the entry (the performance gate's) keeps the import.
       const pageImport = imp.specifier === PAGE_GFX_SPECIFIER
-      if (pageImport && unit.packageName !== CLI && !this.isLibraryFile(unit.path)) {
+      if (pageImport && unit.packageName !== CLI && !this.isLibraryFile(identity)) {
         checker.ctx.errorAtSpecifier(imp.decl, PAGE_MODULE_REFUSAL)
         checker.ctx.errored = false
         failedDecl = imp.decl
