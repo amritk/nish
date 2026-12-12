@@ -63,7 +63,7 @@ optimise the link with a merged profile
 
 <scalar-field name="--target" type="&lt;triple&gt;|host">
 
-the IR's data layout; with --link, a cross link
+the IR's data layout; --link cross-links
 
 </scalar-field>
 
