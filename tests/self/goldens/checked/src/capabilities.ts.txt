@@ -87,3 +87,18 @@ function builtinCapability(name: string): i32 -> @builtinCapability [exported]
   callee +11:7 isUnsafeExport -> @isUnsafeExport
   callee +85:7 isNetExport -> @isNetExport
   callee +116:7 isTermExport -> @isTermExport
+function windowsRefusal(name: string): string -> @windowsRefusal [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function windowsPortStage(name: string): string -> @windowsPortStage [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: builtinCapability nish_str_at nish_str_eq
+  stackSites=0 stackLocals=0
+  local +0:9 label: i32 (const)
+  callee +0:17 builtinCapability -> @builtinCapability
+function windowsRefusedModule(name: string): string -> @windowsRefusedModule [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0

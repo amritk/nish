@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 852 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 854 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16246,4 +16246,20 @@ export const main = (): i32 => {
 
 ```log
 `Math.popcount32` expects an i32 or a u32, got i64 (convert with toI32 or toU32)
+```
+
+## NL2861
+
+The message of an error contains:
+
+```log
+…, which `x86_64-w64-windows-gnu` does not have
+```
+
+## NL2862
+
+The message of an error contains:
+
+```log
+` is not yet ported to `x86_64-w64-windows-gnu` (WP79 …
 ```
