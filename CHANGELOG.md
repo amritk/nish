@@ -16,6 +16,17 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-12
+
+### Added
+
+- cli: Cross-link Nish programs for the other Linux architecture with --target and a sysroot ([#3056](https://github.com/amritk/nish/pull/3056))
+
+### Tests
+
+- fuzz: Clamp the tzif target's rule probes so a far last transition cannot overflow ([#3078](https://github.com/amritk/nish/pull/3078))
+
+
 ## [0.66.0] - 2026-12-12
 
 ### Breaking changes
@@ -3082,3 +3093,4 @@ file per release, and each release's notes and downloads are on the
 [0.64.0]: https://github.com/amritk/nish/releases/tag/v0.64.0
 [0.65.0]: https://github.com/amritk/nish/releases/tag/v0.65.0
 [0.66.0]: https://github.com/amritk/nish/releases/tag/v0.66.0
+[0.67.0]: https://github.com/amritk/nish/releases/tag/v0.67.0
