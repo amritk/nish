@@ -289,6 +289,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cli" }]
                 }
               },
+              "/cross-compiling": {
+                "type": "page",
+                "title": "Cross-compiling",
+                "filepath": "docs/guide/using-nish/cross-compiling.md",
+                "head": {
+                  "title": "Cross-compiling · Nish",
+                  "meta": [{ "property": "og:title", "content": "Cross-compiling" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cross-compiling" }]
+                }
+              },
               "/agent-skills": {
                 "type": "page",
                 "title": "Agent skills",

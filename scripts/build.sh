@@ -124,6 +124,20 @@
 # stops with SIGILL on a CPU without AVX2. `nish --link --cpu x86-64-v3`
 # passes it through.
 #
+# Cross linking (WP78 S1): `--target <triple> --sysroot <dir>` builds for the
+# other Linux architecture from a Linux host: x86_64-unknown-linux-gnu or
+# aarch64-unknown-linux-gnu, nothing else. Every compile and the link take
+# --target=<triple> and --sysroot=<dir>, so the module, the runtime, SQLite and
+# a package's own C are all that triple's code, and the link is lld's
+# (-fuse-ld=lld), which links every triple; GNU ld links only its own, so no
+# ld.lld on PATH is refused with exit 2. The sysroot is the target's glibc and
+# its headers: `/` on Debian and Ubuntu with libc6-dev-arm64-cross (or
+# libc6-dev-amd64-cross) installed, whose libraries name themselves by absolute
+# paths under /usr/<triple>/, or the root of a whole system of that
+# architecture. Only the debug, speed and size profiles take it, never
+# --pgo-*, and --cpu x86-64-v3 only for x86_64. `nish --link --target` passes
+# it with the sysroot from NISH_SYSROOT (docs/guide/using-nish/cross-compiling.md).
+#
 # SQLite: an input .ll that declares an `sqlite3_*` or `nishsqlite_*` function
 # also compiles and links runtime/sqlite/nish-sqlite.c, the adapter, which
 # includes sqlite3.c, the vendored amalgamation (runtime/sqlite/README.md), so
@@ -203,6 +217,8 @@ inline_to=""                           # --inline <file.mjs>: wasm-host's bytes 
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
 link_sources=()                        # --link-source <file.c>: a package's own C, compiled into the link
 link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
+cross_target=""                        # --target <triple>: the other Linux architecture (WP78 S1)
+cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
@@ -214,6 +230,12 @@ while [ $# -gt 0 ]; do
     --cpu)
       [ -n "${2-}" ] || { echo "error: --cpu needs a level; the one taken is x86-64-v3" >&2; exit 2; }
       cpu="$2"; shift 2 ;;
+    --target)
+      [ -n "${2-}" ] || { echo "error: --target needs a triple" >&2; exit 2; }
+      cross_target="$2"; shift 2 ;;
+    --sysroot)
+      [ -n "${2-}" ] || { echo "error: --sysroot needs a directory" >&2; exit 2; }
+      cross_sysroot="$2"; shift 2 ;;
     --runtime-objects) objects_to="$2"; shift 2 ;;
     --runtime-from) objects_from="$2"; shift 2 ;;
     --sqlite-objects) sqlite_to="$2"; shift 2 ;;
@@ -255,6 +277,26 @@ if [ -n "$cpu" ]; then
   case "$profile" in
     wasm|wasm-host|wasi) echo "error: --cpu x86-64-v3 is an x86-64 level, so the $profile profile does not take it" >&2; exit 2 ;;
   esac
+fi
+if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
+  [ -n "$cross_target" ] || { echo "error: --sysroot takes --target" >&2; exit 2; }
+  case "$cross_target" in
+    x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) ;;
+    *) echo "error: --target takes x86_64-unknown-linux-gnu or aarch64-unknown-linux-gnu, not '$cross_target'" >&2; exit 2 ;;
+  esac
+  [ "$(uname -s)" = Linux ] || { echo "error: --target $cross_target links on a Linux host, not $(uname -s)" >&2; exit 2; }
+  case "$profile" in
+    debug|speed|size) ;;
+    *) echo "error: --target takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+  esac
+  [ ${#pgo[@]} -eq 0 ] || { echo "error: --target does not take --pgo-*: the instrumented binary would run on another machine" >&2; exit 2; }
+  [ -z "$cpu" ] || [ "$cross_target" = x86_64-unknown-linux-gnu ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
+  [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
+  [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
+  # The runtime and SQLite compile from inside runtime/, so a relative sysroot
+  # is made absolute here, before any cd.
+  cross_sysroot="$(cd "$cross_sysroot" && pwd)"
+  command -v ld.lld >/dev/null 2>&1 || { echo "error: --target $cross_target links with lld, and ld.lld is not on PATH; install lld" >&2; exit 2; }
 fi
 if [ "$debug_arena" = 1 ]; then
   case "$profile" in
@@ -534,6 +576,9 @@ case "$(uname -s)" in
     # GNU ld needs the gold plugin for LTO; prefer lld when clang can find it.
     if command -v ld.lld >/dev/null 2>&1; then common+=(-fuse-ld=lld); lld=1; fi ;;
 esac
+# --target: every compile and the link are the other triple's, against its
+# sysroot; ld.lld was required above, so the link is lld's.
+if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cross_sysroot"); fi
 
 # -g: compile everything with debug info and never strip, whatever the profile,
 # so the line table nish emitted survives into the binary.
@@ -588,7 +633,7 @@ if [ -n "$cpu" ]; then common+=(-march=x86-64-v3); fi
 # so one flag list serves the one-command link too. FORTIFY wants an optimiser
 # and is left out of debug, where it would only warn. -U first, because a
 # distribution clang may already define it at another level.
-case "$("$CC" -dumpmachine 2>/dev/null)" in
+case "${cross_target:-$("$CC" -dumpmachine 2>/dev/null)}" in
   x86_64*|amd64*) common+=(-fcf-protection=full); landing=1 ;;
   aarch64*|arm64*) common+=(-mbranch-protection=standard); landing=1 ;;
   *) landing=0 ;;
