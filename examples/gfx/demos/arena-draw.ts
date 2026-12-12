@@ -657,7 +657,7 @@ const hud = (batch: SpriteBatch, font: Sprite, atlas: Sprite): void => {
  *
  * @param batch the frame's batch, its camera's view the window's size
  * @param alpha the step fraction to blend the last two steps by
- * @param fixed whether the clock is fixed (`--time`): the camera snaps, so a frame is the same each run
+ * @param fixed whether the clock is fixed (`--time`): the camera snaps and the held step is drawn whole, so a frame is the same each run and on each runner
  */
 export const arenaFrame = (batch: SpriteBatch, alpha: f64, fixed: boolean): void => {
   const cam = batch.camera
@@ -672,7 +672,8 @@ export const arenaFrame = (batch: SpriteBatch, alpha: f64, fixed: boolean): void
   DRAW[D_CAM_X] = cam.x
   DRAW[D_CAM_Y] = cam.y
   DRAW[D_LIGHTS] = 0.0
-  const a: f64 = Math.min(Math.max(alpha, 0.0), 1.0)
+  // A fixed clock draws the held step itself, so a frame is the same on any runner.
+  const a: f64 = fixed ? 1.0 : Math.min(Math.max(alpha, 0.0), 1.0)
   const s = new Sprite(toI32(DRAW[D_ATLAS]), 1.0, 1.0)
   // The ship: its light, its glow and its shape, blinking while safe.
   const sx: f64 = SHIP[SHIP_PX] + (SHIP[SHIP_X] - SHIP[SHIP_PX]) * a
