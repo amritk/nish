@@ -131,6 +131,12 @@ NL3023  NL3022 inside a package, preempted by NL3028 or NL3013 the same way (#19
 # list ever starts growing.
 NL2295  the per-module cap (4,096 instantiations); provokable only by a program this corpus will not carry
 
+# --- Host-bound: provoked by `tests/run.js`'s `cross_link` section, not here. --
+# The corpus compiles on Linux with lld on PATH, so a refusal that needs another
+# host or a missing tool never fires in it. Each is provoked where it can be.
+NL3065  `--link --target` a Linux triple from a host that is not Linux; refused only on macOS, where `cross_link` checks it
+NL3067  a cross link with no ld.lld on PATH; `cross_link` provokes it with a PATH that holds clang and no lld
+
 # --- Structurally unreachable. -----------------------------------------------
 NL2211  no import syntax produces a clause with neither a name nor named bindings
 NL2216  an internal invariant: the array method table is only reached for an array receiver

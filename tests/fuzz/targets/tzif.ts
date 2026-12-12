@@ -106,9 +106,13 @@ const windowTransitions = (z: TzifZone, lo: i64, hi: i64): i64 => {
 /**
  * Probes the instants the footer rule decides: whole years after `last`, the
  * last transition (or the epoch in a file with none), and the rule's first two
- * changes after it, with the second either side of each.
+ * changes after it, with the second either side of each. A file's transition
+ * may lie anywhere from -2^59 to i64's maximum, so `last` is first clamped to
+ * within 2^42 seconds of the epoch, where the years after it cannot overflow
+ * and `probe` still looks.
  */
-const probeRule = (z: TzifZone, last: i64): void => {
+const probeRule = (z: TzifZone, lastTime: i64): void => {
+  const last: i64 = lastTime < -4398046511104 ? -4398046511104 : lastTime > 4398046511104 ? 4398046511104 : lastTime
   for (let k: i64 = 1; k <= 50; k *= 3) {
     probe(z, last + k * 31556952)
   }

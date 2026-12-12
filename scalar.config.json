@@ -289,6 +289,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cli" }]
                 }
               },
+              "/cross-compiling": {
+                "type": "page",
+                "title": "Cross-compiling",
+                "filepath": "docs/guide/using-nish/cross-compiling.md",
+                "head": {
+                  "title": "Cross-compiling · Nish",
+                  "meta": [{ "property": "og:title", "content": "Cross-compiling" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cross-compiling" }]
+                }
+              },
               "/agent-skills": {
                 "type": "page",
                 "title": "Agent skills",
@@ -1592,6 +1602,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/actions"
+                                }
+                              ]
+                            }
+                          },
+                          "/audio": {
+                            "type": "page",
+                            "title": "audio",
+                            "filepath": "docs/reference/gfx/audio.md",
+                            "head": {
+                              "title": "audio · Nish",
+                              "meta": [{ "property": "og:title", "content": "audio" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/audio"
                                 }
                               ]
                             }

@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1048
+export const RULE_COUNT: i32 = 1052
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -381,6 +381,8 @@ const diagnosticRules = (): string[] => [
   "NL2523",
   "`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`",
   "NL2846",
+  " needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: `/` on Debian and Ubuntu with the target's libc6-dev cross package installed",
+  "NL3066",
   ", and the only arrays a declared C function takes are of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, whose elements have one layout on every target",
   "NL2551",
   "` is not supported: a promise is never a value — `await` each call where it is made, or `awaitAll(f(x), g(y))` from `nish:async` to wait on several together",
@@ -721,6 +723,8 @@ const diagnosticRules = (): string[] => [
   "NL2336",
   " is a fixed-length array embedded in its object, which a spread cannot copy, so set each element by index",
   "NL2815",
+  ": a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR",
+  "NL3068",
   "` cannot be built for wasm: a task is resumed by the native event loop, which a wasm module does not have",
   "NL2652",
   "` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`",
@@ -735,6 +739,8 @@ const diagnosticRules = (): string[] => [
   "NL2718",
   ", which the root package's `compat` does not allow: a program is compiled in its root package's dialect",
   "NL3057",
+  ": a Linux binary is not yet linked on this host; build it on Linux, or drop --link to write only the IR",
+  "NL3065",
   "` has no initializer: every member of an enum whose members are strings is given its own string literal",
   "NL1064",
   "` is not a `declare function`: a handle is closed by the C function its dispose names, and nothing else",
@@ -1281,6 +1287,8 @@ const diagnosticRules = (): string[] => [
   "NL2229",
   " = ...`) is not supported: a type argument is inferred ",
   "NL2292",
+  " links with lld, and ld.lld is not on PATH; install lld",
+  "NL3067",
   ", and a C struct is only lent to C by pointer: take a `",
   "NL2742",
   "` is a generic function, and a generic function cannot ",

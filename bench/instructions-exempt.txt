@@ -16,6 +16,7 @@ std/crypto/x509-random.ts: draws its key and serial from the operating system's 
 std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime/gfx binding, which needs a GPU device to run
 std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32 and driven by nish/page/gfx's WebGPU, which a native counted run cannot load
 std/gfx/actions.ts: pure action bindings over a std/gfx runner's input; no counted program reads a window's input
+std/gfx/audio.ts: pure sound and voice tables a std/gfx runner plays; no counted program plays a sound
 std/gfx/clock.ts: pure frame clock and step accumulator; no counted program runs a game loop, and tests/gfx/clock.ts pins its rules under tests/gfx.js
 std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
 std/gfx/input.ts: pure window, key, touch and gamepad event queues a std/gfx runner fills; no counted program reads a window's input

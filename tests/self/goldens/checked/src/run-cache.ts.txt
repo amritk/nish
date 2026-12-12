@@ -335,6 +335,10 @@ function profileLine(profile: string, cpu: string, debugInfo: boolean, threads: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
+function crossLine(triple: string, sysroot: string): string -> @crossLine
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
 function runCacheKey(modules: EmittedModule[], name: string, root: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cc: string, sqlite: string, link: string): string -> @runCacheKey [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addRecipeFingerprints
@@ -359,11 +363,11 @@ function runCacheKey(modules: EmittedModule[], name: string, root: string, profi
   callee +12:5 StringBuilder.add -> @StringBuilder.add
   callee +13:5 StringBuilder.add -> @StringBuilder.add
   callee +15:10 StringBuilder.toText -> @StringBuilder.toText
-function runtimeCacheKey(root: string, runtimeDir: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cc: string, ccVersion: string): string -> @runtimeCacheKey [exported]
+function runtimeCacheKey(root: string, runtimeDir: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, crossTriple: string, crossSysroot: string, cc: string, ccVersion: string): string -> @runtimeCacheKey [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addRecipeFingerprints
-  escaping: arenaRange ccVersion cpu debugArena debugInfo profile root threads
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText addRecipeFingerprints nish_str_concat nish_str_from_i32 profileLine
+  escaping: arenaRange ccVersion cpu crossSysroot crossTriple debugArena debugInfo profile root threads
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText addRecipeFingerprints crossLine nish_str_concat nish_str_from_i32 profileLine
   stackSites=1 stackLocals=1
   local +0:9 key: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
@@ -372,28 +376,32 @@ function runtimeCacheKey(root: string, runtimeDir: string, profile: string, cpu:
   callee +3:3 StringBuilder.add -> @StringBuilder.add
   callee +3:11 profileLine -> @profileLine
   callee +4:3 StringBuilder.add -> @StringBuilder.add
-  callee +5:3 StringBuilder.add -> @StringBuilder.add
-  callee +6:3 StringBuilder.add -> @StringBuilder.add
-  callee +7:3 StringBuilder.add -> @StringBuilder.add
-  callee +8:3 addRecipeFingerprints -> @addRecipeFingerprints
-  callee +9:10 StringBuilder.toText -> @StringBuilder.toText
-function sqliteCacheKey(root: string, sqliteDir: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, cc: string, ccVersion: string, sqlite: string): string -> @sqliteCacheKey [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via fileFingerprint
-  escaping: ccVersion cpu debugInfo profile sqlite threads
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText fileFingerprint nish_str_concat nish_str_from_i32 profileLine
-  stackSites=1 stackLocals=1
-  local +0:9 key: StringBuilder (const)
-  callee +0:15 new StringBuilder -> @StringBuilder.constructor
-  callee +1:3 StringBuilder.add -> @StringBuilder.add
-  callee +2:3 StringBuilder.add -> @StringBuilder.add
-  callee +3:3 StringBuilder.add -> @StringBuilder.add
-  callee +3:11 profileLine -> @profileLine
-  callee +4:3 StringBuilder.add -> @StringBuilder.add
+  callee +4:11 crossLine -> @crossLine
   callee +5:3 StringBuilder.add -> @StringBuilder.add
   callee +6:3 StringBuilder.add -> @StringBuilder.add
   callee +7:3 StringBuilder.add -> @StringBuilder.add
   callee +8:3 StringBuilder.add -> @StringBuilder.add
-  callee +8:23 fileFingerprint -> @fileFingerprint
-  callee +9:3 StringBuilder.add -> @StringBuilder.add
+  callee +9:3 addRecipeFingerprints -> @addRecipeFingerprints
   callee +10:10 StringBuilder.toText -> @StringBuilder.toText
+function sqliteCacheKey(root: string, sqliteDir: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, crossTriple: string, crossSysroot: string, cc: string, ccVersion: string, sqlite: string): string -> @sqliteCacheKey [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fileFingerprint
+  escaping: ccVersion cpu crossSysroot crossTriple debugInfo profile sqlite threads
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText crossLine fileFingerprint nish_str_concat nish_str_from_i32 profileLine
+  stackSites=1 stackLocals=1
+  local +0:9 key: StringBuilder (const)
+  callee +0:15 new StringBuilder -> @StringBuilder.constructor
+  callee +1:3 StringBuilder.add -> @StringBuilder.add
+  callee +2:3 StringBuilder.add -> @StringBuilder.add
+  callee +3:3 StringBuilder.add -> @StringBuilder.add
+  callee +3:11 profileLine -> @profileLine
+  callee +4:3 StringBuilder.add -> @StringBuilder.add
+  callee +4:11 crossLine -> @crossLine
+  callee +5:3 StringBuilder.add -> @StringBuilder.add
+  callee +6:3 StringBuilder.add -> @StringBuilder.add
+  callee +7:3 StringBuilder.add -> @StringBuilder.add
+  callee +8:3 StringBuilder.add -> @StringBuilder.add
+  callee +9:3 StringBuilder.add -> @StringBuilder.add
+  callee +9:23 fileFingerprint -> @fileFingerprint
+  callee +10:3 StringBuilder.add -> @StringBuilder.add
+  callee +11:10 StringBuilder.toText -> @StringBuilder.toText

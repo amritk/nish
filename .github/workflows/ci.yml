@@ -418,12 +418,16 @@ jobs:
       # with no corpus is still replayed here. gdb and
       # lldb-18 are the debuggers the `fnref` section asks what `-g` says of a
       # function reference; without them those checks are counted skips.
+      # qemu-user, libc6-dev-arm64-cross and libgcc-13-dev-arm64-cross are the
+      # aarch64 glibc sysroot and emulator the `cross_link` section links
+      # `nish --link --target aarch64-unknown-linux-gnu` against and runs the
+      # result under; without them its cross checks are counted skips.
       - name: Install LLVM 18 + lld (Ubuntu)
         if: runner.os == 'Linux' && steps.suite.outputs.suite != 'false'
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18
+          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
 
       # Debian ships versioned binaries (clang-18, llc-18, ...). Expose the
       # plain names through a private bin dir placed ahead of /usr/bin so the

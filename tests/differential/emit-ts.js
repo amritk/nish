@@ -197,6 +197,18 @@ const DUMPS = ["--emit-ast", "--emit-checked"]
 /** Native-only build flags `--emit-ts` refuses: they confine the process and change nothing it prints. */
 const NATIVE_ONLY = ["--sandbox", "--sandbox=best-effort"]
 
+/**
+ * A case's flags for the native half's `--link`, with a `--target` that names
+ * a native triple dropped. Such a `--target` pins the IR the case stamps
+ * (`compact_darwin`, `mul_high_aarch64`); under `--link` it would ask for a
+ * cross link, refused without that triple's toolchain, so the native half
+ * builds for the host. A `wasm32` target is the build itself and stays.
+ */
+const hostLinkArgs = (args) => {
+  const nativeTarget = (i) => args[i] === "--target" && !(args[i + 1] ?? "").startsWith("wasm32")
+  return args.filter((_, i) => !nativeTarget(i) && !(i > 0 && nativeTarget(i - 1)))
+}
+
 /** Two lines that print the same floats but for their last digits: the libm row. */
 const ulpApart = (a, b) => {
   const fa = (a ?? "").match(/-?\d+\.\d+(e[-+]?\d+)?/g)
@@ -357,7 +369,7 @@ export const compare = async (prog, compiler, workRoot = WORK) => {
       `${path.join(work, "ir")}${path.sep}`,
       "--link",
       exe,
-      ...prog.args,
+      ...hostLinkArgs(prog.args),
     ])
   )
   const out = path.join(work, "ts")
