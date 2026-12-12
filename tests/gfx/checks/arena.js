@@ -32,11 +32,17 @@ const DEVICE = { keys: 1, mouse: 2, pad: 3, touch: 4 }
 
 // What the keys drive scores in 120 steps, and the pad drive, whose pad is
 // unplugged at step 90 and so pauses the last 30.
-const KEYS_SCORE = 50
+const KEYS_SCORE = 150
 const PAD_SCORE = 150
 const PAD_PAUSED = 30
 // The focus drive loses the focus at step 40, so 80 of 120 steps pause.
 const FOCUS_PAUSED = 80
+const FOCUS_LOST = 40
+
+// The step arena-run.ts skips while paused, and that step with its return
+// cut, so a paused step runs the game on.
+const PAUSE_RETURN = "HELD[H_PAUSED_STEPS] = HELD[H_PAUSED_STEPS] + 1.0\n    return\n"
+const PAUSE_NO_RETURN = "HELD[H_PAUSED_STEPS] = HELD[H_PAUSED_STEPS] + 1.0\n"
 
 // The bot's pinned round: 3600 steps (a minute at 60 a second) with no
 // window, its score and wave, and every life kept.
@@ -121,11 +127,11 @@ const whole = (text) => {
   return rows.length === 36 && rows.every((row) => row.length === 64)
 }
 
-/** Whether the ship left the arena's middle. */
+/** Whether the ship left the arena's middle, by more than 10 pixels. */
 const moved = (h) => h !== null && Math.hypot(h.shipX - HOME.x, h.shipY - HOME.y) > 10
 
-/** The four drives, the bot's round and its long run. Answers whether a GPU answered. */
-const behaviourChecks = ({ check, skip, shown }, kit, exe) => {
+/** The four drives, the pause's mutant, the bot's round and its long run. Answers whether a GPU answered. */
+const behaviourChecks = ({ check, skip, shown }, kit, exe, env) => {
   const frames = kit.frames(120)
   const run = (drive) => {
     const ran = kit.run(exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive", drive])
@@ -146,18 +152,22 @@ const behaviourChecks = ({ check, skip, shown }, kit, exe) => {
       kh.steps === frames &&
       kh.device === DEVICE.keys &&
       moved(kh) &&
+      kh.shipX > HOME.x &&
+      kh.shipY > HOME.y &&
       kh.score === KEYS_SCORE,
     shown(k)
   )
   const { ran: p, h: ph } = run("pad")
   check(
-    `gfx: arena.ts driven by pad 0's sticks moves the ship through the action map and scores ${PAD_SCORE}, each kill asking the pad to rumble and playing its sound, and the pad unplugged pauses the last ${PAD_PAUSED} steps`,
+    `gfx: arena.ts driven by pad 0's sticks moves the ship through the action map and scores ${PAD_SCORE}, each kill asking the pad to rumble and asking its explosion sound, and the pad unplugged pauses the last ${PAD_PAUSED} steps`,
     p.status === 0 &&
       ph !== null &&
       ph.device === DEVICE.pad &&
       moved(ph) &&
+      ph.shipX > HOME.x &&
       ph.score === PAD_SCORE &&
       ph.rumbles === PAD_SCORE / 50 &&
+      ph.killSounds === PAD_SCORE / 50 &&
       ph.soundsPlayed > 0 &&
       ph.pauses === 1 &&
       ph.pausedSteps === PAD_PAUSED,
@@ -166,7 +176,12 @@ const behaviourChecks = ({ check, skip, shown }, kit, exe) => {
   const { ran: t, h: th } = run("touch")
   check(
     "gfx: arena.ts driven by the two on-screen touch sticks moves the ship through the action map",
-    t.status === 0 && th !== null && th.device === DEVICE.touch && moved(th) && th.botSteps === 0,
+    t.status === 0 &&
+      th !== null &&
+      th.device === DEVICE.touch &&
+      moved(th) &&
+      th.shipY > HOME.y &&
+      th.botSteps === 0,
     shown(t)
   )
   const { ran: f, h: fh } = run("focus")
@@ -175,7 +190,47 @@ const behaviourChecks = ({ check, skip, shown }, kit, exe) => {
     f.status === 0 && fh !== null && fh.pauses === 1 && fh.paused === 1 && fh.pausedSteps === FOCUS_PAUSED,
     shown(f)
   )
+  // The same drive stopped where the focus goes: a paused step that ran the
+  // game on would leave the 120-step run elsewhere than this one.
+  const before = kit.run(exe, [...BEHAVIOUR, "--frames", `${FOCUS_LOST}`, "--drive", "focus"])
+  const bh = heldOf(before)
+  check(
+    `gfx: arena.ts paused by the lost focus leaves the game as it was at step ${FOCUS_LOST}: the score, the ship's place and the game's ${FOCUS_LOST} steps`,
+    before.status === 0 &&
+      bh !== null &&
+      fh !== null &&
+      bh.pauses === 0 &&
+      bh.gameSteps === FOCUS_LOST &&
+      fh.gameSteps === FOCUS_LOST &&
+      fh.score === bh.score &&
+      fh.shipX === bh.shipX &&
+      fh.shipY === bh.shipY,
+    `${shown(before)}\n${shown(f)}`
+  )
+  const unpaused = kit.mutant(
+    "pause-steps",
+    { from: DEMOS, program: "arena.ts", target: "arena-run.ts", edits: [[PAUSE_RETURN, PAUSE_NO_RETURN]] },
+    env
+  )
+  const ranOn =
+    unpaused.exe === null
+      ? null
+      : kit.run(unpaused.exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive", "focus"])
+  const rh = ranOn === null ? null : heldOf(ranOn)
+  check(
+    `gfx: an arena.ts whose paused step does not return runs the game past step ${FOCUS_LOST} with the focus lost`,
+    ranOn !== null && ranOn.status === 0 && rh !== null && rh.pauses === 1 && rh.gameSteps > FOCUS_LOST,
+    ranOn === null ? unpaused.why : shown(ranOn)
+  )
 
+  // The bot's play with pad 0 plugged in: its kills shake no one's hands.
+  const botPad = kit.run(exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive", "pad", "--bot"])
+  const bp = heldOf(botPad)
+  check(
+    "gfx: arena.ts's bot playing with pad 0 connected kills and asks the pad for no rumble",
+    botPad.status === 0 && bp !== null && bp.botSteps > 0 && bp.killSounds > 0 && bp.rumbles === 0,
+    shown(botPad)
+  )
   const bot = kit.run(exe, ["--steps", `${BOT_STEPS}`, "--bot"])
   const b = heldOf(bot)
   check(
@@ -372,7 +427,7 @@ export default (helpers) => {
   const env = { NISH_GFX_PREFIX: prefix }
   const { exe, result } = kit.link(DEMO, env)
   helpers.check("gfx: examples/gfx/demos/arena.ts links natively", exe !== null, helpers.shown(result))
-  if (exe !== null && behaviourChecks(helpers, kit, exe)) {
+  if (exe !== null && behaviourChecks(helpers, kit, exe, env)) {
     const native = frameChecks(helpers, kit, exe, env)
     if (native !== null) {
       browserChecks(helpers, kit, native)

@@ -82,7 +82,7 @@ const RUN_WORDS: i32 = 15
 /** The round's state; RUN_ names each word. */
 export const RUN = new Float64Array(15)
 
-// SHIP: [x, y, previous x, previous y, aim x, aim y, previous aim x, previous aim y].
+// SHIP: [x, y, previous x, previous y, facing x, facing y].
 /** The ship's place now. */
 export const SHIP_X: i32 = 0
 /** The ship's place now. */
@@ -395,7 +395,8 @@ const fire = (): void => {
   if (RUN[RUN_COOLDOWN] > 0.0) {
     RUN[RUN_COOLDOWN] = RUN[RUN_COOLDOWN] - 1.0
   }
-  if (CTRL[CTRL_FIRE] === 0.0 || RUN[RUN_COOLDOWN] > 0.0) {
+  // Fire is held only at a number above 0, so a NaN or a negative holds nothing.
+  if (!(CTRL[CTRL_FIRE] > 0.0) || RUN[RUN_COOLDOWN] > 0.0) {
     return
   }
   for (let i: i32 = 0; i < SHOT_MAX; i++) {
@@ -592,6 +593,13 @@ const loseLife = (): void => {
   }
 }
 
+/** Raises the best score to the score, which a shot still flying after the round ends can raise too. */
+const keepBest = (): void => {
+  if (RUN[RUN_SCORE] > RUN[RUN_BEST]) {
+    RUN[RUN_BEST] = RUN[RUN_SCORE]
+  }
+}
+
 /**
  * Runs one step from CTRL: the ship moves and fires, the shots, enemies and
  * sparks move, the hits land, and a cleared arena starts the next wave. A
@@ -609,6 +617,7 @@ export const arenaStep = (): void => {
     moveShots()
     moveEnemies()
     moveSparks()
+    keepBest()
     RUN[RUN_WAIT] = RUN[RUN_WAIT] - 1.0
     if (RUN[RUN_WAIT] <= 0.0) {
       startRound()
@@ -622,9 +631,7 @@ export const arenaStep = (): void => {
   moveEnemies()
   moveSparks()
   hitShip()
-  if (RUN[RUN_SCORE] > RUN[RUN_BEST]) {
-    RUN[RUN_BEST] = RUN[RUN_SCORE]
-  }
+  keepBest()
   if (RUN[RUN_OVER] === 0.0 && arenaEnemies() === 0) {
     if (RUN[RUN_WAIT] <= 0.0) {
       RUN[RUN_WAIT] = WAVE_GAP

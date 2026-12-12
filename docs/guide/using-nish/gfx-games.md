@@ -1133,8 +1133,9 @@ that both rates reach the same pose.
 waves of diamonds, squares and darts in a walled arena. The shapes are
 drawn once at start-up into an atlas, each texel averaged from 4 samples of
 the shape's distance, and sprites show them at scale 1 or less, so their
-edges stay sharp at the window's own size. Shots and the sparks they throw are also lights: each frame
-gathers up to 40 of them and draws them over the floor as soft sprites with
+edges stay sharp at the window's own size: the camera never zooms past it.
+Shots and the sparks they throw are also lights: each frame gathers up to
+40 of them and draws them over the floor as soft sprites with
 `GFX_BLEND_ALPHA`, so the floor glows where the fight is. Synth sounds pan
 with the action, and a HUD shows the score, the wave, the best score and
 the lives.
@@ -1149,11 +1150,15 @@ Every device reaches the game through one [action map](#an-action-map):
 
 On a touch screen the two [sticks](#touch-sticks-and-gestures) float: a
 stick's ring appears where your finger lands, and the HUD draws it. Aiming
-with a stick, a pad's or a touch one, also fires. A hit
-asks every connected pad to [rumble](#rumble). M, or a tap or click in the
-speaker box at the top right, mutes. Losing the window's focus or
-unplugging the pad pauses the game, and any play resumes it. The HUD's
-bottom line names the controls of the device you used last.
+with a stick, a pad's or a touch one, also fires once it is pushed past half
+its throw; nearer the middle it only turns the ship. A hit, a kill, a blow
+to the ship or a death asks every connected pad to [rumble](#rumble), but
+the bot's play asks for none. M, or a tap or click in the speaker box at
+the top right, mutes, and that click does not fire. The HUD grows by whole
+steps with the window, as far as both its width and its height allow.
+Losing the window's focus or unplugging the pad pauses the game, and any
+play resumes it. The HUD's bottom line names the controls of the device
+you used last.
 
 A bot plays from the start, and again after ten seconds with no input. The
 first move, aim or fire you make takes over and starts a fresh round.
@@ -1165,7 +1170,7 @@ Besides the harness's flags, the demo takes these:
 | `--drive D` | The bot pushes its play into the input ring as device D would: `keys`, `pad` (unplugged at step 90), `touch` or `focus` (keys, with the focus lost at step 40). Any other value exits 2. |
 | `--bot` | The bot plays whatever the input. |
 | `--steps N` | Runs N steps, 1 to 36000, with no window or GPU, and prints the `--held` line. A value that is missing, not a whole number or out of range exits 2. |
-| `--held` | Prints the score, round, wave and lives, the most sprites a frame drew and those dropped, the lights, the sounds asked and played, the rumbles, the pauses and the steps. |
+| `--held` | Prints the score, round, wave and lives, the most sprites a frame drew and those dropped, the lights and those dropped, the sounds asked and played and the kill sounds, the rumbles, the pauses, and the steps: all, the bot's, the paused and the game's. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
 | `--pixels` | Prints the last offscreen frame's RGBA bytes as base64. |
 

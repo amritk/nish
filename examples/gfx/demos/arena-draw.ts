@@ -15,6 +15,7 @@
 // the grid: a shot's light is its colour with a falloff as alpha. LIGHT_MAX
 // keeps the frame's draws under GFX_MAX_DRAWS.
 import { frameTimeMs } from "nish/gfx"
+import { GFX_DEVICE_PAD, GFX_DEVICE_TOUCH } from "nish/gfx/actions"
 import {
   GFX_BLEND_ALPHA,
   GFX_FORMAT_SCENE,
@@ -64,6 +65,14 @@ export const LIGHT_MAX: i32 = 40
 
 // The atlas: COLUMNS by ROWS cells of CELL texels.
 const CELL: i32 = 64
+
+// The widest outlined world shape's radius, the square enemy's, and the most
+// window pixels a world unit covers: that shape's 2 * 12 units then span at
+// most CELL pixels, so the world's outlines draw at scale 1 or less at any
+// window size. The glows, soft by design, and the HUD's sticks, sized in
+// window pixels, are not held to it.
+const SHAPE_RADIUS_MOST: f64 = 12.0
+const ZOOM_MOST: f64 = toF64(CELL) / (2.0 * SHAPE_RADIUS_MOST)
 const ATLAS_W: i32 = 256
 const ATLAS_H: i32 = 192
 // The cells, row by row.
@@ -98,8 +107,9 @@ const FONT_UNKNOWN: i32 = 63
 
 // [ATLAS] the atlas's texture, [FONT] the font's, [FLOOR] and [LIGHT] the
 // shaders, -1 before setup; the camera's place and zoom, the eased shake, the
-// seconds drawn, and the last frame's sprites, drops and lights.
-const DRAW = new Float64Array(14)
+// seconds drawn, the last frame's sprites, drops and lights, the zoom, the most
+// sprites a frame drew and the lights the last frame dropped past LIGHT_MAX.
+const DRAW = new Float64Array(15)
 const D_ATLAS: i32 = 0
 const D_FONT: i32 = 1
 const D_FLOOR: i32 = 2
@@ -114,6 +124,7 @@ const D_DROPPED: i32 = 10
 const D_LIGHTS: i32 = 11
 const D_ZOOM: i32 = 12
 const D_SPRITES_MOST: i32 = 13
+const D_LIGHTS_DROPPED: i32 = 14
 
 // The frame's lights, LIGHT_WORDS each: x, y, r, g, b, radius, strength.
 const LIGHT_WORDS: i32 = 7
@@ -137,12 +148,17 @@ export const HUD_RIGHT: i32 = 10
 /** The speaker box's side in window pixels at a font scale of 1; a tap in it mutes. */
 export const MUTE_BOX: f64 = 12.0
 
-/** The window pixels a font pixel covers at a window height: whole, at least 1. */
-export const arenaHudUnit = (height: f64): f64 => Math.max(Math.floor(height / 180.0), 1.0)
+/**
+ * The window pixels a font pixel covers in a window this size: whole, at
+ * least 1, and no more than a 320 by 180 HUD fits, so a portrait window's
+ * prompt line stays inside its width.
+ */
+export const arenaHudUnit = (width: f64, height: f64): f64 =>
+  Math.max(Math.floor(Math.min(width / 320.0, height / 180.0)), 1.0)
 
 /** The speaker box's left edge in window pixels, at the top right of a window this wide. */
 export const arenaMuteLeft = (width: f64, height: f64): f64 => {
-  const unit: f64 = arenaHudUnit(height)
+  const unit: f64 = arenaHudUnit(width, height)
   return Math.floor(width - (MUTE_BOX + 4.0) * unit)
 }
 
@@ -337,10 +353,8 @@ export const arenaDrawReset = (): void => {
   DRAW[D_SHAKE] = 0.0
   DRAW[D_TIME] = 0.0
   DRAW[D_SPRITES_MOST] = 0.0
+  DRAW[D_LIGHTS_DROPPED] = 0.0
 }
-
-/** The sprites the last frame drew. */
-export const arenaSprites = (): f64 => DRAW[D_SPRITES]
 
 /** The most sprites any frame drew since the reset. */
 export const arenaSpritesMost = (): f64 => DRAW[D_SPRITES_MOST]
@@ -351,6 +365,9 @@ export const arenaDropped = (): f64 => DRAW[D_DROPPED]
 /** The lights the last frame drew. */
 export const arenaLights = (): f64 => DRAW[D_LIGHTS]
 
+/** The lights the last frame asked for past LIGHT_MAX, which it did not draw. */
+export const arenaLightsDropped = (): f64 => DRAW[D_LIGHTS_DROPPED]
+
 /** The world x under window pixel x `px` of a window `width` wide, on the last frame's camera; the ship's x before a frame. */
 export const arenaWorldX = (px: f64, width: f64): f64 =>
   DRAW[D_ZOOM] > 0.0 ? DRAW[D_CAM_X] + (px - width * 0.5) / DRAW[D_ZOOM] : SHIP[SHIP_X]
@@ -359,10 +376,11 @@ export const arenaWorldX = (px: f64, width: f64): f64 =>
 export const arenaWorldY = (py: f64, height: f64): f64 =>
   DRAW[D_ZOOM] > 0.0 ? DRAW[D_CAM_Y] + (py - height * 0.5) / DRAW[D_ZOOM] : SHIP[SHIP_Y]
 
-/** Adds a light, or nothing past LIGHT_MAX. */
+/** Adds a light, or past LIGHT_MAX counts it as dropped. */
 const light = (x: f64, y: f64, r: f64, g: f64, b: f64, radius: f64, strength: f64): void => {
   const n: i32 = toI32(DRAW[D_LIGHTS])
   if (n < 0 || n >= LIGHT_MAX) {
+    DRAW[D_LIGHTS_DROPPED] = DRAW[D_LIGHTS_DROPPED] + 1.0
     return
   }
   const at: i32 = n * LIGHT_WORDS
@@ -584,10 +602,10 @@ const stick = (batch: SpriteBatch, s: Sprite, at: i32): void => {
 /** The prompt line for the last device used. */
 const prompt = (): string => {
   const device: f64 = ARENA_HUD[HUD_DEVICE]
-  if (device === 3.0) {
+  if (device === toF64(GFX_DEVICE_PAD)) {
     return "L STICK MOVE  R STICK AIM  RT FIRE  START PAUSE"
   }
-  if (device === 4.0) {
+  if (device === toF64(GFX_DEVICE_TOUCH)) {
     return "DRAG LEFT MOVE  DRAG RIGHT AIM + FIRE"
   }
   return "WASD MOVE  MOUSE AIM  CLICK FIRE  P PAUSE  M MUTE"
@@ -602,7 +620,7 @@ const hud = (batch: SpriteBatch, font: Sprite, atlas: Sprite): void => {
   PLACE[PLACE_LEFT] = cam.x - w / (2.0 * cam.zoom)
   PLACE[PLACE_TOP] = cam.y - h / (2.0 * cam.zoom)
   PLACE[PLACE_UNIT] = 1.0 / cam.zoom
-  const unit: f64 = arenaHudUnit(h)
+  const unit: f64 = arenaHudUnit(w, h)
   const line: f64 = (FONT_CELL_H + 2.0) * unit
   const margin: f64 = 4.0 * unit
   font.r = 0.6
@@ -690,12 +708,12 @@ export const arenaFrame = (batch: SpriteBatch, alpha: f64, fixed: boolean): void
   VIEW[VIEW_H] = cam.viewHeight
   const dt: f64 = fixed ? 0.0 : Math.min(Math.max(frameTimeMs(), 0.0) / 1000.0, 0.05)
   DRAW[D_TIME] = DRAW[D_TIME] + dt
-  const zoom: f64 = Math.min(cam.viewWidth / ARENA_W, cam.viewHeight / ARENA_H) * 1.15
+  const zoom: f64 = Math.min(Math.min(cam.viewWidth / ARENA_W, cam.viewHeight / ARENA_H) * 1.15, ZOOM_MOST)
+  // follow eases DRAW's camera and shakes only the batch's, so the shake never feeds the easing.
   follow(cam, zoom > 0.0 ? zoom : 1.0, dt, fixed)
   DRAW[D_ZOOM] = cam.zoom
-  DRAW[D_CAM_X] = cam.x
-  DRAW[D_CAM_Y] = cam.y
   DRAW[D_LIGHTS] = 0.0
+  DRAW[D_LIGHTS_DROPPED] = 0.0
   // A fixed clock draws the held step itself, so a frame is the same on any runner.
   const a: f64 = fixed ? 1.0 : Math.min(Math.max(alpha, 0.0), 1.0)
   const s = new Sprite(toI32(DRAW[D_ATLAS]), 1.0, 1.0)

@@ -941,7 +941,7 @@ than 8").
 | --- | --- | --- |
 | The floor's lights blend with `GFX_BLEND_ALPHA`: each light is its colour with a falloff as alpha, so overlapping lights mix toward the nearer colour rather than add past white | the light shader's `gfxShaderBlend` in `arenaDrawSetup` (`examples/gfx/demos/arena-draw.ts`) | "gfx: arena.ts's frame of 2 held seconds at 320x180, its floor lit through GFX_BLEND_ALPHA lights, matches tests/gfx/grids/arena.txt as a 64x36 grid", against "gfx: an arena.ts whose floor lights blend by GFX_BLEND_NONE for GFX_BLEND_ALPHA misses tests/gfx/grids/arena.txt" and "gfx: an arena.ts whose floor lights blend by GFX_BLEND_ADD for GFX_BLEND_ALPHA misses tests/gfx/grids/arena.txt" |
 | Every frame draws fewer than `GFX_MAX_SPRITES` (16384) sprites in its one `SpriteBatch`, so the batch drops none. The check asserts only the bound and a drop count of 0; the recorded run's most in a frame, which no check asserts, was 191, over 3600 frames of the bot to wave 11 | `arenaFrame` (`examples/gfx/demos/arena-draw.ts`) | "gfx: over 3600 frames of the bot, every arena.ts frame draws fewer than GFX_MAX_SPRITES (16384) sprites and drops none" |
-| Losing the window's focus, or the pad that plays being unplugged, pauses play: no step moves the game until play resumes | `arenaRunTick` (`examples/gfx/demos/arena-run.ts`) | "gfx: arena.ts losing the focus at step 40 pauses, and skips the last 80 of 120 steps" and "gfx: arena.ts driven by pad 0's sticks moves the ship through the action map and scores 150, each kill asking the pad to rumble and playing its sound, and the pad unplugged pauses the last 30 steps" |
+| Losing the window's focus, or the pad that plays being unplugged, pauses play: no step moves the game until play resumes | `arenaRunTick` (`examples/gfx/demos/arena-run.ts`) | "gfx: arena.ts losing the focus at step 40 pauses, and skips the last 80 of 120 steps", "gfx: arena.ts paused by the lost focus leaves the game as it was at step 40: the score, the ship's place and the game's 40 steps", "gfx: an arena.ts whose paused step does not return runs the game past step 40 with the focus lost" and "gfx: arena.ts driven by pad 0's sticks moves the ship through the action map and scores 150, each kill asking the pad to rumble and asking its explosion sound, and the pad unplugged pauses the last 30 steps" |
 
 Four guards are read from the code and are untested. The game's pools hold
 at most 48 enemies, 32 shots and 96 sparks (`ENEMY_MAX`, `SHOT_MAX` and
@@ -951,9 +951,13 @@ sprites far under the batch's, but no check fills a pool, so removing one
 leaves the section green. `--steps` refuses a value that is not a whole
 number from 1 to 36000, and `--drive` one that is not `keys`, `pad`,
 `touch` or `focus`, each with exit 2; no check passes a bad value. The
-rumble a kill asks for goes to the pad that played through
-`gfxPadRumble`, whose slot bound is S2's (GFX-26); natively no pad is
-attached, so the check counts the asks, not a motor.
+rumble a hit, a kill, a blow to the ship or a death asks for goes to every connected
+pad through `gfxPadRumble`, whose slot bound is S2's (GFX-26); natively no
+pad is attached, so the check counts the asks, not a motor. The bot's own
+play asks for none ("gfx: arena.ts's bot playing with pad 0 connected kills
+and asks the pad for no rumble"). The draw counts the lights `light` drops
+past `LIGHT_MAX` in the `--held` line's `lightsDropped`, but no check
+reaches the cap.
 
 ## Findings
 

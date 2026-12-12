@@ -47,12 +47,14 @@ import {
   ARENA_HUD,
   arenaDrawSetup,
   arenaFrame,
+  arenaDrawReset,
   arenaHudUnit,
   arenaMuteLeft,
   arenaScene,
   arenaSpritesMost,
   arenaDropped,
   arenaLights,
+  arenaLightsDropped,
   arenaWorldX,
   arenaWorldY,
   HUD_BOT,
@@ -86,12 +88,13 @@ import {
   RUN_LIVES,
   RUN_ROUNDS,
   RUN_SCORE,
+  RUN_STEPS,
   RUN_WAVE,
   SHIP,
   SHIP_X,
   SHIP_Y,
 } from "./arena-game.ts"
-import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
+import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 
 // The actions, in the order mapOf adds them.
@@ -100,14 +103,13 @@ const AIM: i32 = 1
 const FIRE: i32 = 2
 const PAUSE: i32 = 3
 const MUTE: i32 = 4
-const ACTIONS: i32 = 5
 
 // The steps with no action down before the bot takes over: ten seconds.
 const BOT_AFTER: f64 = 600.0
 
 // The step's state the map and sticks lose, as each step builds them anew:
 // a GfxActionMap is a class, which no module-level table may hold.
-const ACT_DOWN = new Float64Array(5) // ACTIONS
+const ACT_DOWN = new Float64Array(5) // one an action
 const BIND_WAS = new Float64Array(32)
 // Each stick's ring x and y, its touch's id and 1 while held.
 const STICKS = new Float64Array(8)
@@ -143,19 +145,20 @@ export const DRIVE_FOCUS: i32 = 4
 const DRIVE_UNPLUG: f64 = 90.0
 const DRIVE_BLUR: f64 = 40.0
 
-// [0] the clock in steps; [1] the steps a second.
-const CLOCK = new Float64Array(2)
+// How far an aim stick is pushed, of its whole throw, before it fires.
+const AIM_FIRE: f64 = 0.5
 
 // What --held reports: [0] the rumbles asked, [1] the times play paused,
 // [2] the steps run, [3] the steps the bot played, [4] the steps skipped
-// paused, [5] the sounds asked for.
-const HELD = new Float64Array(6)
+// paused, [5] the sounds asked for, [6] the kill sounds asked for.
+const HELD = new Float64Array(7)
 const H_RUMBLES: i32 = 0
 const H_PAUSES: i32 = 1
 const H_STEPS: i32 = 2
 const H_BOT_STEPS: i32 = 3
 const H_PAUSED_STEPS: i32 = 4
 const H_SOUNDS: i32 = 5
+const H_KILL_SOUNDS: i32 = 6
 
 // The sounds' ids: shot, hit, explosion, wave.
 const SOUNDS = new Float64Array(4)
@@ -254,22 +257,27 @@ const keep = (map: GfxActionMap): void => {
 
 /** Whether a window pixel is in the speaker box. */
 const inMute = (x: f64, y: f64): boolean => {
-  const unit: f64 = arenaHudUnit(demoHeight())
+  const unit: f64 = arenaHudUnit(demoWidth(), demoHeight())
   const left: f64 = arenaMuteLeft(demoWidth(), demoHeight())
   return x >= left && x < left + MUTE_BOX * unit && y >= 4.0 * unit && y < (4.0 + MUTE_BOX) * unit
 }
 
-/** Plays sound `slot` at world x `x`, panned by where it is across the arena. */
-const play = (slot: i32, x: f64, volume: f64): void => {
+/** Plays sound `slot` at world x `x`, panned by where it is across the arena; whether it was asked for. */
+const play = (slot: i32, x: f64, volume: f64): boolean => {
   if (slot >= 0 && slot < SOUNDS.length) {
     const pan: f64 = Math.min(Math.max((x / ARENA_W) * 2.0 - 1.0, -1.0), 1.0)
     gfxPlaySound(toI32(SOUNDS[slot]), volume, pan)
     HELD[H_SOUNDS] = HELD[H_SOUNDS] + 1.0
+    return true
   }
+  return false
 }
 
-/** Asks every connected pad to rumble, counting each ask. */
+/** Asks every connected pad to rumble, counting each ask; the bot's attract play shakes no one's hands. */
 const rumble = (input: GfxInput, low: f64, high: f64, ms: i32): void => {
+  if (STATE[S_BOT] !== 0.0) {
+    return
+  }
   for (let p: i32 = 0; p < toI32(input.pads.length); p++) {
     if (input.pads[p].connected && gfxPadRumble(p, low, high, ms)) {
       HELD[H_RUMBLES] = HELD[H_RUMBLES] + 1.0
@@ -294,7 +302,9 @@ const answer = (input: GfxInput): void => {
         play(1, x, 0.9)
         rumble(input, 0.4, 0.6, 150)
       } else if (kind === EV_EXPLODE) {
-        play(2, x, 0.6)
+        if (play(2, x, 0.6)) {
+          HELD[H_KILL_SOUNDS] = HELD[H_KILL_SOUNDS] + 1.0
+        }
         rumble(input, 0.2, 0.5, 90)
       } else if (kind === EV_DEATH) {
         play(2, x, 1.0)
@@ -375,7 +385,10 @@ const drive = (): void => {
     const y: i32 = toI32(pixelY(SHIP[SHIP_Y] + ay))
     gfxPushInput(EVENT_MOUSE, 0, 0, 0, ACTION_MOVE, x, y)
     if (t === 0.0) {
-      gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, x, y)
+      // The press holds fire, so it lands above the speaker box, which
+      // covers most of a window as small as --size 16x9; the next step's
+      // move aims again.
+      gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, x, inMute(toF64(x), toF64(y)) ? 0 : y)
     }
     if (mode === DRIVE_FOCUS && t === DRIVE_BLUR) {
       gfxPushInput(EVENT_FOCUS, 0, 0, 0, 0, 0, 0)
@@ -463,9 +476,12 @@ const control = (input: GfxInput): void => {
     const e = input.step.events[i]
     if (e.type === EVENT_MOUSE) {
       if (e.button === MOUSE_LEFT && e.action === ACTION_PRESS) {
-        STATE[S_MOUSE_HELD] = 1.0
+        // A press in the speaker box mutes and is not held for the next
+        // step's map, so keeping the button down there fires no shots.
         if (inMute(toF64(e.x), toF64(e.y))) {
           muteClick = true
+        } else {
+          STATE[S_MOUSE_HELD] = 1.0
         }
       } else if (e.button === MOUSE_LEFT && e.action === ACTION_RELEASE) {
         STATE[S_MOUSE_HELD] = 0.0
@@ -493,14 +509,15 @@ const control = (input: GfxInput): void => {
     gfxMute(!gfxMuted())
   }
   // Pause: the pause action, a lost focus or an unplugged pad; any play resumes.
-  let mask: f64 = 0.0
+  let mask: i32 = 0
   for (let p: i32 = 0; p < toI32(input.pads.length) && p < 4; p++) {
     if (input.pads[p].connected) {
-      mask = mask + toF64(1 << p)
+      mask = mask | (1 << p)
     }
   }
-  const unplugged: boolean = STATE[S_PAD_MASK] > mask
-  STATE[S_PAD_MASK] = mask
+  // Any pad the last step had and this one lacks, even as another plugs in.
+  const unplugged: boolean = (toI32(STATE[S_PAD_MASK]) & ~mask) !== 0
+  STATE[S_PAD_MASK] = toF64(mask)
   const blurred: boolean = STATE[S_FOCUSED] !== 0.0 && !input.focused
   STATE[S_FOCUSED] = input.focused ? 1.0 : 0.0
   const playing: boolean = (map.pressed(FIRE) && !muteClick) || map.pressed(MOVE) || map.pressed(AIM)
@@ -536,6 +553,8 @@ const control = (input: GfxInput): void => {
     let ax: f64 = map.x(AIM)
     let ay: f64 = map.y(AIM)
     const aiming: boolean = ax !== 0.0 || ay !== 0.0
+    // A stick pushed past AIM_FIRE fires; nearer the middle it only turns the ship.
+    const firing: boolean = ax * ax + ay * ay > AIM_FIRE * AIM_FIRE
     if (!aiming && STATE[S_MOUSE_AIM] !== 0.0) {
       ax = arenaWorldX(toF64(input.mouseX), w) - SHIP[SHIP_X]
       ay = arenaWorldY(toF64(input.mouseY), h) - SHIP[SHIP_Y]
@@ -545,7 +564,7 @@ const control = (input: GfxInput): void => {
     }
     CTRL[CTRL_AX] = ax
     CTRL[CTRL_AY] = ay
-    CTRL[CTRL_FIRE] = (map.down(FIRE) && !muteClick) || aiming ? 1.0 : 0.0
+    CTRL[CTRL_FIRE] = (map.down(FIRE) && !muteClick) || firing ? 1.0 : 0.0
   }
   // The HUD.
   ARENA_HUD[HUD_DEVICE] = toF64(device)
@@ -615,6 +634,7 @@ const clear = (table: Float64Array): void => {
 /** Starts the run over: the game at round `seed`, the bot playing, focus held and nothing held, paused or counted. */
 export const arenaRunReset = (seed: f64): void => {
   arenaReset(seed)
+  arenaDrawReset()
   const forced: f64 = STATE[S_BOT_FORCED]
   const driving: f64 = STATE[S_DRIVE]
   clear(ACT_DOWN)
@@ -663,9 +683,6 @@ export const arenaRunTick = (): void => {
   }
   arenaStep()
   answer(input)
-  if (demoTime() < 0.0) {
-    CLOCK[0] = CLOCK[0] + 1.0
-  }
 }
 
 /**
@@ -722,10 +739,9 @@ export const arenaRunBot = (): void => {
  * @param time `--time`'s seconds, or less than 0 for a running clock
  */
 export const arenaRunClock = (stepsPerSecond: f64, time: f64): void => {
-  CLOCK[1] = stepsPerSecond
   if (time >= 0.0) {
-    CLOCK[0] = Math.floor(time * stepsPerSecond)
-    for (let i: f64 = 0.0; i < CLOCK[0]; i = i + 1.0) {
+    const steps: f64 = Math.floor(time * stepsPerSecond)
+    for (let i: f64 = 0.0; i < steps; i = i + 1.0) {
       arenaBot()
       arenaStep()
     }
@@ -736,7 +752,7 @@ export const arenaRunClock = (stepsPerSecond: f64, time: f64): void => {
 /**
  * `--held`'s JSON line.
  *
- * @returns the score, round, wave and lives; the most sprites a frame drew, those the batch dropped and the lights; the sounds asked for and those the runner played, the rumbles asked; the pauses; the steps run, played by the bot and skipped paused; the ship's place; and the device the map last read
+ * @returns the score, round, wave and lives; the most sprites a frame drew, those the batch dropped, the lights and those dropped past LIGHT_MAX; the sounds asked for and those the runner played, the rumbles asked; the pauses; the steps run, played by the bot and skipped paused, and the game's steps since its last reset; the kill sounds asked for; the ship's place; and the device the map last read
  */
 export const arenaRunHeldLine = (): string =>
-  `{"score":${RUN[RUN_SCORE]},"rounds":${RUN[RUN_ROUNDS]},"wave":${RUN[RUN_WAVE]},"lives":${RUN[RUN_LIVES]},"spritesMost":${arenaSpritesMost()},"dropped":${arenaDropped()},"lights":${arenaLights()},"soundsAsked":${HELD[H_SOUNDS]},"soundsPlayed":${gfxSoundsPlayed()},"rumbles":${HELD[H_RUMBLES]},"pauses":${HELD[H_PAUSES]},"paused":${STATE[S_PAUSED]},"muted":${gfxMuted() ? 1 : 0},"steps":${HELD[H_STEPS]},"botSteps":${HELD[H_BOT_STEPS]},"pausedSteps":${HELD[H_PAUSED_STEPS]},"shipX":${SHIP[SHIP_X]},"shipY":${SHIP[SHIP_Y]},"device":${STATE[S_DEVICE]}}`
+  `{"score":${RUN[RUN_SCORE]},"rounds":${RUN[RUN_ROUNDS]},"wave":${RUN[RUN_WAVE]},"lives":${RUN[RUN_LIVES]},"spritesMost":${arenaSpritesMost()},"dropped":${arenaDropped()},"lights":${arenaLights()},"lightsDropped":${arenaLightsDropped()},"soundsAsked":${HELD[H_SOUNDS]},"soundsPlayed":${gfxSoundsPlayed()},"rumbles":${HELD[H_RUMBLES]},"pauses":${HELD[H_PAUSES]},"paused":${STATE[S_PAUSED]},"muted":${gfxMuted() ? 1 : 0},"steps":${HELD[H_STEPS]},"botSteps":${HELD[H_BOT_STEPS]},"pausedSteps":${HELD[H_PAUSED_STEPS]},"gameSteps":${RUN[RUN_STEPS]},"killSounds":${HELD[H_KILL_SOUNDS]},"shipX":${SHIP[SHIP_X]},"shipY":${SHIP[SHIP_Y]},"device":${STATE[S_DEVICE]}}`
