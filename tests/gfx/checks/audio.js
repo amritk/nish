@@ -237,11 +237,12 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 // NISH_GFX_MUTANT names its entry's index, so one link covers every guard.
 // An entry's edits all act under its one index: gfxAddSound's two tests of
 // the room left in the pool are dropped together, as either alone is backed
-// by the other. Their entry also caps a sound's length at the pool's in every
-// run of the mutant, so the checker still proves start + length fits i32
-// with them gone; the past-total sound is under that cap. Two guards have none: gfxAddSound's count of sounds and
-// gfxStopSound's voice range, each backed by the table bound after it, so
-// dropping one changes no answer.
+// by the other. The cap of a sound's length at the pool's stays, so the
+// checker still proves start + length fits i32 with them gone; the
+// past-total sound is under that cap, so only the dropped tests refuse it.
+// The cap, gfxAddSound's count of sounds and gfxStopSound's voice range have
+// no mutant: each is backed by a bound after it, so dropping one changes no
+// answer.
 const NATIVE_MUTANTS = [
   {
     guard: "gfxAddSound's test for no samples",
@@ -261,7 +262,6 @@ const NATIVE_MUTANTS = [
   {
     guard: "gfxAddSound's two tests of the room left in the pool",
     edits: [
-      ["    start > GFX_SOUND_SAMPLES_MAX ||\n", "    start > GFX_SOUND_SAMPLES_MAX ||\n    length > GFX_SOUND_SAMPLES_MAX ||\n"],
       ["    length > GFX_SOUND_SAMPLES_MAX - start\n", "    (!PICKED && length > GFX_SOUND_SAMPLES_MAX - start)\n"],
       [
         "|| length > toI32(GFX_SOUND_POOL.length) - start) {",

@@ -105,6 +105,7 @@ export const gfxAddSound = (samples: readonly f64[], rate: i32): i32 => {
     id >= GFX_SOUND_MAX ||
     start < 0 ||
     start > GFX_SOUND_SAMPLES_MAX ||
+    length > GFX_SOUND_SAMPLES_MAX ||
     length > GFX_SOUND_SAMPLES_MAX - start
   ) {
     return GFX_NO_SOUND
