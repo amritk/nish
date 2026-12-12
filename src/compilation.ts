@@ -2940,7 +2940,11 @@ export class Compilation {
     let site: Node = call
     let callee = name
     let at = q
-    while (at >= 0) {
+    // `order`, `via` and `viaSite` are one entry per function, so this bound
+    // never cuts the chain short: it is the test the prover discharges.
+    while (at >= 0 && at < order.length && at < via.length && at < viaSite.length) {
+      const next = via[at]
+      const nextSite = viaSite[at]
       const sig = index.sigs[order[at]]
       const hop: Node = at === q ? call : site
       const origin = sig.origin
@@ -2950,11 +2954,8 @@ export class Compilation {
         source = origin
       }
       callee = sig.sourceName
-      site = viaSite[at]
-      if (via[at] < 0) {
-        site = hop
-      }
-      at = via[at]
+      site = next < 0 ? hop : nextSite
+      at = next
     }
     if (source === null) {
       return
@@ -2965,7 +2966,9 @@ export class Compilation {
         : `\`${name}\` is not yet ported to \`x86_64-w64-windows-gnu\` (WP79 ${stage} ports it)`
     const chain: string[] = []
     for (let h = hops.length - 1; h >= 0; h--) {
-      chain.push(hops[h])
+      if (h < hops.length) {
+        chain.push(hops[h])
+      }
     }
     this.sink.report(source, site.start, site.end, `${what} — the chain that reaches it: ${chain.join(", ")}`)
   }

@@ -1594,16 +1594,18 @@ function Compilation.reportWindows(this: Compilation, index: FunctionIndex, orde
   local +2:9 site: Node (let)
   local +3:9 callee: string (let)
   local +4:9 at: i32 (let)
-  local +6:13 sig: FunctionSig (const)
-  local +7:13 hop: Node (const)
-  local +8:13 origin: SourceFile | null (const)
-  local +10:15 path: string (const)
-  callee +11:30 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +11:58 SourceFile.columnOf -> @SourceFile.columnOf
-  local +24:11 what: string (const)
-  local +28:11 chain: string[] (const)
-  local +29:14 h: i32 (let)
-  callee +32:5 DiagnosticSink.report -> @DiagnosticSink.report
+  local +8:13 next: i32 (const)
+  local +9:13 nextSite: Node (const)
+  local +10:13 sig: FunctionSig (const)
+  local +11:13 hop: Node (const)
+  local +12:13 origin: SourceFile | null (const)
+  local +14:15 path: string (const)
+  callee +15:30 SourceFile.lineOf -> @SourceFile.lineOf
+  callee +15:58 SourceFile.columnOf -> @SourceFile.columnOf
+  local +25:11 what: string (const)
+  local +29:11 chain: string[] (const)
+  local +30:14 h: i32 (let)
+  callee +35:5 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.reportHostless(this: Compilation, source: SourceFile, site: Node, chain: WitnessHop[]): void -> @Compilation.reportHostless [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseHostTzdata
