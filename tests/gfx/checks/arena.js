@@ -72,13 +72,14 @@ const BLEND_MUTANTS = [
   ["add", "GFX_BLEND_ADD", "GFX_FORMAT_SCENE, 2))"],
 ]
 
-// The browser against the native frame. Sparks are 2.5 world units, under
-// a pixel at 320x180, and SwiftShader and a native adapter cover and
-// filter them differently, so one channel of a spark or a glow's edge may
-// differ by up to COMPARE_TOLERANCE; past that is a different frame. A frame
-// a step apart, or drawn at the wrong view, moves thousands of pixels by
-// more than 8, so at most NEAR_MOST may.
-const COMPARE_TOLERANCE = 96
+// The browser against the native frame. Sparks are 2.5 world units and a
+// shot's core a pixel or two at 320x180, and SwiftShader and a native adapter
+// cover and filter them differently, so one channel of a spark, a shot's core
+// or a glow's edge may differ by up to COMPARE_TOLERANCE (a shot's core 99
+// apart, measured); past that is a different frame. A frame a step apart, or
+// drawn at the wrong view, moves thousands of pixels by more than 8 (3056,
+// measured, against 33 for the same step), so at most NEAR_MOST may.
+const COMPARE_TOLERANCE = 128
 const NEAR = 8
 const NEAR_MOST = 64
 

@@ -685,7 +685,8 @@ export const arenaRunTickOnce = (_seconds: f64): void => {
 export const arenaRunFrame = (alpha: f64): void => {
   demoFrame()
   const batch = new SpriteBatch(new Camera2D(demoWidth(), demoHeight()))
-  arenaFrame(batch, alpha, demoTime() >= 0.0)
+  // The clock's own hold, not --time: a page fixes its clock with no flag.
+  arenaFrame(batch, alpha, STATE[S_FROZEN] !== 0.0)
   hudDraw(batch)
   batch.end()
   demoFrameEnd()
