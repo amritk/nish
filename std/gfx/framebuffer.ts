@@ -20,6 +20,8 @@
  */
 
 import { GFX_FRAME } from "nish/gfx/sprite"
+// @ts-expect-error `nish/gfx/page` is the page's own module, whose text the compiler holds (src/page-modules.ts): no file for tsc.
+import { nishPageGfxPresent } from "nish/gfx/page"
 
 /** The widest framebuffer, in pixels: `GFX_FRAMEBUFFER`'s width. */
 export const GFX_FRAMEBUFFER_MAX_WIDTH: i32 = 960
@@ -46,6 +48,23 @@ export const GFX_FRAMEBUFFER_WINDOW = new Int32Array(2)
 export const GFX_FRAMEBUFFER_RESIZE = new Int32Array(2)
 
 /**
+ * The most pixels a lent frame holds (`gfxPresentPixels`): 960 to a row of
+ * the runner's frame texture, by the 8192 rows a WebGPU texture is
+ * guaranteed, so a frame of up to 7680 by 1024 or 3840 by 2048.
+ */
+export const GFX_FRAMEBUFFER_MAX_LENT: i32 = 960 * 8192
+
+/**
+ * 1 while this frame's pixels are the caller's own, lent by
+ * `gfxPresentPixels` to the runner, and 0 while they are
+ * `GFX_FRAMEBUFFER`'s: the runner then uploads no copy of its own.
+ */
+export const GFX_FRAMEBUFFER_LENT = new Int32Array(1)
+
+/** The longest side of a lent frame: a texture's widest guaranteed side, twice over. */
+const GFX_LENT_SIDE: i32 = 16384
+
+/**
  * Presents the first `width * height` pixels of `GFX_FRAMEBUFFER` this
  * frame, `width` to a row. A side of 0 or below, a size past
  * `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`, or a side past
@@ -57,6 +76,7 @@ export const GFX_FRAMEBUFFER_RESIZE = new Int32Array(2)
  * @returns false when the size was out of range and nothing is presented
  */
 export const gfxPresent = (width: i32, height: i32): boolean => {
+  GFX_FRAMEBUFFER_LENT[0] = 0
   if (!gfxFrameFits(width, height)) {
     GFX_FRAME[4] = 0.0
     GFX_FRAME[5] = 0.0
@@ -68,11 +88,14 @@ export const gfxPresent = (width: i32, height: i32): boolean => {
 }
 
 /**
- * Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents
- * them this frame: for a game that paints into a buffer of its own. A
- * size `gfxPresent` refuses, past `GFX_FRAMEBUFFER_MAX_WIDTH` by
- * `GFX_FRAMEBUFFER_MAX_HEIGHT` or one pixel wider or taller than the
- * window, is refused here too.
+ * Presents `pixels`, `width` to a row, this frame: for a game that paints
+ * into a buffer of its own. Where the runner takes the buffer, under
+ * `nish/gfx`'s loop natively and on a `nish/page/gfx` page, it reads the
+ * pixels straight from `pixels` during this call, with no copy into
+ * `GFX_FRAMEBUFFER`, at any size up to the window's device pixels and
+ * `GFX_FRAMEBUFFER_MAX_LENT`. Elsewhere it copies them into
+ * `GFX_FRAMEBUFFER`, and a size `gfxPresent` refuses is refused. A side
+ * below 1 or one pixel wider or taller than the window is refused either way.
  *
  * @param pixels the pixels, `0xRRGGBB`, at least `width * height` of them
  * @param width the frame's width in pixels
@@ -81,11 +104,20 @@ export const gfxPresent = (width: i32, height: i32): boolean => {
  * `pixels` too short, and nothing is presented
  */
 export const gfxPresentPixels = (pixels: Int32Array, width: i32, height: i32): boolean => {
-  if (!gfxFrameFits(width, height)) {
+  if (width < 1 || height < 1 || width > GFX_LENT_SIDE || height > GFX_LENT_SIDE) {
     return gfxPresent(0, 0)
   }
   const n: i32 = width * height
-  if (toI32(pixels.length) < n) {
+  if (n > GFX_FRAMEBUFFER_MAX_LENT || !gfxWindowFits(width, height) || toI32(pixels.length) < n) {
+    return gfxPresent(0, 0)
+  }
+  if (nishPageGfxPresent(pixels, 0, toU32(pixels.length), width, height) === 1) {
+    GFX_FRAMEBUFFER_LENT[0] = 1
+    GFX_FRAME[4] = toF64(width)
+    GFX_FRAME[5] = toF64(height)
+    return true
+  }
+  if (!gfxFrameFits(width, height)) {
     return gfxPresent(0, 0)
   }
   gfxCopyPixels(pixels, GFX_FRAMEBUFFER, n)
@@ -100,6 +132,11 @@ const gfxFrameFits = (width: i32, height: i32): boolean => {
   if (width < 1 || height < 1 || width > GFX_FRAMEBUFFER_MAX_WIDTH || height > GFX_FRAMEBUFFER_MAX_HEIGHT) {
     return false
   }
+  return gfxWindowFits(width, height)
+}
+
+/** Whether no side of a `width` by `height` frame is past the window, once a runner has written it. */
+const gfxWindowFits = (width: i32, height: i32): boolean => {
   const windowWidth: i32 = GFX_FRAMEBUFFER_WINDOW[0]
   const windowHeight: i32 = GFX_FRAMEBUFFER_WINDOW[1]
   return !((windowWidth > 0 && width > windowWidth) || (windowHeight > 0 && height > windowHeight))

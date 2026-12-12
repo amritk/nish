@@ -29,6 +29,12 @@ export const DEMOS = [
     line: "Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.",
   },
   {
+    name: "fluid",
+    title: "Fluid",
+    hue: "#3a3f47",
+    line: "Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 30 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.",
+  },
+  {
     name: "shrine",
     title: "Shrine",
     hue: "#3a4a2a",

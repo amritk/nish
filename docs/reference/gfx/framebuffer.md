@@ -7,7 +7,9 @@ A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the ga
 ```ts
 import {
   GFX_FRAMEBUFFER,
+  GFX_FRAMEBUFFER_LENT,
   GFX_FRAMEBUFFER_MAX_HEIGHT,
+  GFX_FRAMEBUFFER_MAX_LENT,
   GFX_FRAMEBUFFER_MAX_WIDTH,
   GFX_FRAMEBUFFER_RESIZE,
   GFX_FRAMEBUFFER_WINDOW,
@@ -40,7 +42,7 @@ Presents the first `width * height` pixels of `GFX_FRAMEBUFFER` this frame, `wid
 
 <scalar-card title="gfx​Present​Pixels" icon="phosphor/regular/function" href="#gfxpresentpixels">
 
-Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents them this frame: for a game that paints into a buffer of its own.
+Presents `pixels`, `width` to a row, this frame: for a game that paints into a buffer of its own.
 
 </scalar-card>
 
@@ -91,11 +93,14 @@ false when the size was out of range and nothing is presented
 
 ### gfxPresentPixels
 
-Copies `pixels`, `width` to a row, into `GFX_FRAMEBUFFER` and presents
-them this frame: for a game that paints into a buffer of its own. A
-size `gfxPresent` refuses, past `GFX_FRAMEBUFFER_MAX_WIDTH` by
-`GFX_FRAMEBUFFER_MAX_HEIGHT` or one pixel wider or taller than the
-window, is refused here too.
+Presents `pixels`, `width` to a row, this frame: for a game that paints
+into a buffer of its own. Where the runner takes the buffer, under
+`nish/gfx`'s loop natively and on a `nish/page/gfx` page, it reads the
+pixels straight from `pixels` during this call, with no copy into
+`GFX_FRAMEBUFFER`, at any size up to the window's device pixels and
+`GFX_FRAMEBUFFER_MAX_LENT`. Elsewhere it copies them into
+`GFX_FRAMEBUFFER`, and a size `gfxPresent` refuses is refused. A side
+below 1 or one pixel wider or taller than the window is refused either way.
 
 ```ts
 const gfxPresentPixels: (
@@ -130,6 +135,18 @@ false when the size was out of range, past the window, or
 
 </scalar-field>
 
+## Limits
+
+<scalar-card title="GFX_​FRAMEBUFFER_​MAX_​LENT" icon="phosphor/regular/hash">
+
+`GFX_FRAMEBUFFER_MAX_LENT: i32`
+
+The most pixels a lent frame holds (`gfxPresentPixels`): 960 to a row of
+the runner's frame texture, by the 8192 rows a WebGPU texture is
+guaranteed, so a frame of up to 7680 by 1024 or 3840 by 2048.
+
+</scalar-card>
+
 ## Constants
 
 <scalar-grid cols="2">
@@ -139,6 +156,16 @@ false when the size was out of range, past the window, or
 `GFX_FRAMEBUFFER: Int32Array<ArrayBuffer>`
 
 The framebuffer's pixels, `0xRRGGBB`, row by row; the frame uses the first `width * height`.
+
+</scalar-card>
+
+<scalar-card title="GFX_​FRAMEBUFFER_​LENT" icon="phosphor/regular/hash">
+
+`GFX_FRAMEBUFFER_LENT: Int32Array<ArrayBuffer>`
+
+1 while this frame's pixels are the caller's own, lent by
+`gfxPresentPixels` to the runner, and 0 while they are
+`GFX_FRAMEBUFFER`'s: the runner then uploads no copy of its own.
 
 </scalar-card>
 

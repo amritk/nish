@@ -80,6 +80,8 @@ const NO_RING = { free: () => 0, push: () => {} };
 const ATLAS_SIDE = 1024;
 const FRAME_WIDTH = 960;
 const FRAME_HEIGHT = 540;
+// std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_MAX_LENT: the most pixels a lent frame holds.
+const FRAME_LENT_PIXELS = FRAME_WIDTH * 8192;
 const FRAMEBUFFER_ENTRY = 256;
 const TABLE_WORDS = 1032;
 const MAX_SPRITES = 16384;
@@ -174,6 +176,13 @@ const EVENT_TOUCH = 16;
 const EVENT_PAD = 17;
 const EVENT_PAD_AXIS = 18;
 const EVENT_PAD_CONNECTED = 19;
+const EVENT_WHEEL = 20;
+// std/gfx/input.ts's wheel record: pixels in 1/WHEEL_FIXED parts, at most
+// WHEEL_MAX_PX a record, a DOM line WHEEL_LINE_PX pixels.
+const WHEEL_FIXED = 256;
+const WHEEL_MAX_PX = 65536;
+const WHEEL_LINE_PX = 16;
+const RUMBLE_FULL = 65535;
 const ACTION_PRESS = 1;
 const ACTION_REPEAT = 2;
 const ACTION_RELEASE = 3;
@@ -1612,13 +1621,13 @@ export const createGfxRenderer = ({
       primitive: { topology: "triangle-list" },
     });
   const pipeline = spritePipeline(format);
-  const spriteGroup = (p, camera) =>
+  const spriteGroup = (p, camera, texture = frame) =>
     device.createBindGroup({
       layout: p.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: table } },
         { binding: 1, resource: atlas.createView() },
-        { binding: 2, resource: frame.createView() },
+        { binding: 2, resource: texture.createView() },
         { binding: 3, resource: { buffer: camera } },
       ],
     });
@@ -1653,6 +1662,79 @@ export const createGfxRenderer = ({
     ? device.createSampler({ magFilter: "nearest", minFilter: "nearest" })
     : null;
   const dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
+  // The groups a frame of GFX_FRAMEBUFFER's draws with.
+  const framed = { group, sceneGroup, dividedGroup };
+  // gfxPresentPixels's lent frame: a texture as tall as the largest buffer
+  // lent yet, and its groups; `lentSides` is the last buffer's sides.
+  let lent = null;
+  let lentSides = [0, 0];
+  /**
+   * std/gfx/framebuffer.ts's nishPageGfxPresent: writes the `width` by
+   * `height` pixels at element `at` of the i32 array at `ptr` straight from
+   * memory to the lent frame, laid out as the shader reads it. It answers 0,
+   * writing nothing, for a side below 1, more pixels than the `n` the array
+   * holds or than GFX_FRAMEBUFFER_MAX_LENT, or a range past memory's end, and
+   * 1 once the pixels are written. gfxPresentPixels holds the sides to the
+   * window before it calls.
+   */
+  const lend = (ptr, at, n, width, height) => {
+    const w = width | 0;
+    const h = height | 0;
+    if (w < 1 || h < 1) {
+      return 0;
+    }
+    const pixels = w * h;
+    const offset = (ptr >>> 0) + (at >>> 0) * 4;
+    if (pixels > n >>> 0 || pixels > FRAME_LENT_PIXELS || offset % 4 !== 0 || offset + pixels * 4 > memory.buffer.byteLength) {
+      return 0;
+    }
+    const rows = Math.ceil(pixels / FRAME_WIDTH);
+    if (lent === null || lent.rows < rows) {
+      // A texture a submitted frame still reads is destroyed safely.
+      lent?.texture.destroy();
+      const texture = device.createTexture({
+        size: [FRAME_WIDTH, Math.max(rows, FRAME_HEIGHT)],
+        format: "bgra8unorm",
+        usage: tex.TEXTURE_BINDING | tex.COPY_DST,
+      });
+      lent = {
+        texture,
+        rows: Math.max(rows, FRAME_HEIGHT),
+        group: spriteGroup(pipeline, overlayCamera, texture),
+        sceneGroup: scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer, texture),
+        dividedGroup: dividing ? spriteGroup(pipeline, cameraBuffer, texture) : null,
+      };
+    }
+    // Whole rows, then the last row's pixels: nothing past the array is read.
+    const whole = Math.floor(pixels / FRAME_WIDTH);
+    const rest = pixels % FRAME_WIDTH;
+    if (whole > 0) {
+      device.queue.writeTexture(
+        { texture: lent.texture },
+        memory.buffer,
+        { offset, bytesPerRow: FRAME_WIDTH * 4, rowsPerImage: whole },
+        [FRAME_WIDTH, whole],
+      );
+    }
+    if (rest > 0) {
+      device.queue.writeTexture(
+        { texture: lent.texture, origin: [0, whole] },
+        memory.buffer,
+        { offset: offset + whole * FRAME_WIDTH * 4 },
+        [rest, 1],
+      );
+    }
+    lentSides = [w, h];
+    return 1;
+  };
+  /** Whether GFX_FRAMEBUFFER_LENT says the frame presented is the lent one. */
+  const lentNow = () => {
+    const field = layout.GFX_FRAMEBUFFER_LENT;
+    if (lent === null || !Number.isInteger(field?.at) || field.at < 0 || field.at % 4 !== 0) {
+      return false;
+    }
+    return new Int32Array(memory.buffer, field.at, 1)[0] === 1;
+  };
   let divided = null;
   let dividedUp = null;
   // Makes `divided` again when the window's sides moved.
@@ -1887,7 +1969,13 @@ export const createGfxRenderer = ({
       fbw = 0;
       fbh = 0;
     }
-    if (fbw > 0 && fbh > 0) {
+    // A lent frame is on the GPU already, at the sides it was lent at.
+    const lending = fbw > 0 && fbh > 0 && lentNow();
+    const groups = lending ? lent : framed;
+    if (lending) {
+      [fbw, fbh] = lentSides;
+    }
+    if (fbw > 0 && fbh > 0 && !lending) {
       // Laid out as the shader reads it: pixel i at (i % 960, i / 960).
       const rows = Math.ceil((fbw * fbh) / FRAME_WIDTH);
       device.queue.writeTexture(
@@ -1971,7 +2059,7 @@ export const createGfxRenderer = ({
         divided.createView(),
         "clear",
         pipeline,
-        dividedGroup,
+        groups.dividedGroup,
       );
       for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
         scenePass.draw(6, n, 0, first);
@@ -1991,14 +2079,14 @@ export const createGfxRenderer = ({
       screen.setBindGroup(0, dividedUp);
       screen.draw(6);
       screen.setPipeline(pipeline);
-      screen.setBindGroup(0, group);
+      screen.setBindGroup(0, groups.group);
       screen.setVertexBuffer(0, instances, offset, PART_BYTES);
       for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
         screen.draw(6, n, 0, first);
       }
       screen.end();
     } else if (passes === null) {
-      const pass = sprites(out.createView(), "clear", pipeline, group);
+      const pass = sprites(out.createView(), "clear", pipeline, groups.group);
       for (const [, first, n] of runs) {
         pass.draw(6, n, 0, first);
       }
@@ -2026,7 +2114,7 @@ export const createGfxRenderer = ({
         sceneView,
         keep ? "load" : "clear",
         scenePipeline,
-        sceneGroup,
+        groups.sceneGroup,
       );
       for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
         scenePass.draw(6, n, 0, first);
@@ -2052,7 +2140,7 @@ export const createGfxRenderer = ({
       );
       screen.draw(6);
       screen.setPipeline(pipeline);
-      screen.setBindGroup(0, group);
+      screen.setBindGroup(0, groups.group);
       screen.setVertexBuffer(0, instances, offset, PART_BYTES);
       for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
         screen.draw(6, n, 0, first);
@@ -2068,10 +2156,11 @@ export const createGfxRenderer = ({
     overlayCamera.destroy();
     atlas.destroy();
     frame.destroy();
+    lent?.texture.destroy();
     divided?.destroy();
     passes?.destroy();
   };
-  return { render, destroy };
+  return { render, destroy, lend };
 };
 
 const keyName = (key) =>
@@ -2102,7 +2191,7 @@ const modifiers = (e) =>
  * record, before the next frame; a pad change is read again at the next
  * poll. So the game sees every press released and the canvas's last size.
  */
-export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
+export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEvent = () => {} }) => {
   const held = new Map();
   // Records a full ring refused, by what they release: "k:" a key, "m:" a
   // mouse button, "t:" a touch id, and "resize". Sent in insertion order.
@@ -2263,6 +2352,19 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     const [x, y] = point(e);
     const dx = Number(e.deltaX) || 0;
     const dy = Number(e.deltaY) || 0;
+    // deltaMode 1 counts lines and 2 pages, which become pixels here so the
+    // game reads one unit. A non-finite delta moves nothing; a huge one is
+    // clamped, so the fixed-point word cannot overflow.
+    const unit = e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? Number(size()[1]) || 0 : 1;
+    const fixed = (d) =>
+      Number.isFinite(d * unit)
+        ? Math.round(Math.max(-WHEEL_MAX_PX, Math.min(WHEEL_MAX_PX, d * unit)) * WHEEL_FIXED)
+        : 0;
+    const px = fixed(dx);
+    const py = fixed(dy);
+    if (px !== 0 || py !== 0) {
+      push(EVENT_WHEEL, 0, 0, modifiers(e), 0, px, py);
+    }
     if (dy !== 0) {
       push(EVENT_MOUSE, dy < 0 ? MOUSE_WHEEL_UP : MOUSE_WHEEL_DOWN, 0, modifiers(e), ACTION_PRESS, x, y);
     }
@@ -2330,6 +2432,36 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       }
     }
   };
+  /**
+   * Plays the rumbles the game asked for through each pad's
+   * `vibrationActuator`, and clears every ask: a pad with no motors, or
+   * none in the slot, drops it, as SDL does natively. `rumble()` gives
+   * GFX_PAD_RUMBLE's words, four a pad: asked, low, high and milliseconds.
+   */
+  const playRumble = () => {
+    const words = rumble();
+    if (words === null || words.length < PADS * 4) {
+      return;
+    }
+    const list = globalThis.navigator?.getGamepads?.() ?? [];
+    for (let p = 0; p < PADS; p++) {
+      const at = p * 4;
+      if (words[at] === 0) {
+        continue;
+      }
+      words[at] = 0;
+      const actuator = list[p]?.vibrationActuator;
+      if (typeof actuator?.playEffect === "function") {
+        actuator
+          .playEffect("dual-rumble", {
+            duration: words[at + 3],
+            strongMagnitude: words[at + 1] / RUMBLE_FULL,
+            weakMagnitude: words[at + 2] / RUMBLE_FULL,
+          })
+          ?.catch?.(() => {});
+      }
+    }
+  };
   const anyPad = () => pads.some((p) => p !== null && p !== undefined);
   return {
     keyDown,
@@ -2345,6 +2477,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     focus,
     resize,
     pollPads,
+    playRumble,
     anyPad,
   };
 };
@@ -2625,6 +2758,22 @@ export const writeWindowSize = (memory, field, width, height) => {
   words[1] = height;
 };
 
+// The `count` words of a module's Int32Array field, or null when the
+// layout names none or one past the memory. Made again after a memory.grow
+// detaches the old view.
+const fieldWords = (memory, field, count) => {
+  if (!Number.isInteger(field?.at) || field.at < 0 || field.at % 4 !== 0 || !(field.length >= count)) {
+    return null;
+  }
+  let words = null;
+  return () => {
+    if (words === null || words.buffer !== memory.buffer) {
+      words = field.at + count * 4 <= memory.buffer.byteLength ? new Int32Array(memory.buffer, field.at, count) : null;
+    }
+    return words;
+  };
+};
+
 /**
  * Follows one resize of a game's canvas. The native loop remakes its scene
  * and targets at a new window size; here the canvas's backing store, its
@@ -2692,10 +2841,19 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     throw new TypeError("nish/page/gfx: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
   }
   const threading = await threadsOf(compiled, url.href, options);
-  const imports =
+  const shared =
     threading.memory === null
       ? options.imports
       : { ...options.imports, env: { ...options.imports?.env, memory: threading.memory } };
+  // std/gfx/framebuffer.ts's host import: gfxPresentPixels lends its array
+  // to the renderer, which answers 0 until it exists.
+  const lending = { present: () => 0 };
+  const imports = {
+    ...shared,
+    "nish/page/gfx": {
+      nishPageGfxPresent: (ptr, at, n, width, height) => lending.present(ptr, at, n, width, height),
+    },
+  };
   const game = await loader.load(threading.module, imports);
   for (const name of ["start", "draw"]) {
     if (typeof game[name] !== "function") {
@@ -2784,6 +2942,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     ending();
     throw e;
   }
+  lending.present = renderer.lend;
 
   let loop = null;
   // Set once the listeners are on; stop() may run before then.
@@ -2796,6 +2955,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     ring: game.layout.GFX_INPUT === undefined ? NO_RING : ringOver(game.memory, game.layout.GFX_INPUT),
     canvas,
     size: () => [canvas.width, canvas.height],
+    rumble: fieldWords(game.memory, game.layout?.GFX_PAD_RUMBLE, PADS * 4) ?? (() => null),
     onEvent: () => loop?.request(),
   });
   const listeners = [];
@@ -2843,6 +3003,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     poll: () => {
       input.flush();
       input.pollPads();
+      input.playRumble();
     },
     keepPolling: input.anyPad,
     onError: fail,

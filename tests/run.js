@@ -14061,7 +14061,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 62
+  const EXEMPT_LINES = 64
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -16324,7 +16324,7 @@ export const rowid = (cur: Cursor): Result<i64, i32> => {
 // program prints, reads a file and keeps its lines in SQLite, so the runtime,
 // the C library and runtime/sqlite/ must all be built for the target. The
 // refusals (src/compile.ts `crossLinkFor`) are checked here too: NL3066 and
-// NL3064 also have tests/wordings cases, and NL3067 and NL3065 are provoked
+// NL3068 also have tests/wordings cases, and NL3067 and NL3065 are provoked
 // only here (tests/wordings/unreachable.txt). It is dealt with the SQLite link
 // section and runs after it, so that section's first check still starts it.
 if (dealtHere("sqliteLink") && selects("cross_link")) {
@@ -16401,8 +16401,8 @@ export const main = (): i32 => {
   } else {
     const mac = link("mac", ["--target", "aarch64-apple-darwin"], { NISH_SYSROOT: "/" })
     check(
-      "cross_link: --link --target a macOS triple on Linux is refused, NL3064, exit 2, and writes nothing",
-      refused(mac, "mac", "NL3064", "a macOS binary is linked on macOS"),
+      "cross_link: --link --target a macOS triple on Linux is refused, NL3068, exit 2, and writes nothing",
+      refused(mac, "mac", "NL3068", "a macOS binary is linked on macOS"),
       detail(mac)
     )
     const noSysroot = link("no-sysroot", ["--target", other], { NISH_SYSROOT: "" })
@@ -17202,12 +17202,12 @@ if (dealtHere("gfxDemos")) {
     encoding: "utf8",
   })
   // The count is pinned, as break-web's is: a check that goes missing is
-  // caught. A skip leaves the browser's checks unrun; the fifteen before them,
+  // caught. A skip leaves the browser's checks unrun; the sixteen before them,
   // and the worker-stack pin, the two left-out links (a lock's wait, a
   // channel), the _headers rules and their twin, the service worker's and the
   // reload guard's after them, never need one.
-  const GFX_DEMOS_CHECKS = 52
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 23
+  const GFX_DEMOS_CHECKS = 55
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 24
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))

@@ -196,6 +196,7 @@ import {
   isCollectionsModule,
   isStdModule,
   isStdModuleName,
+  STD_DIR,
   SECRET_STD_SPECIFIER,
   stdModuleName,
   stdModuleNames,
@@ -203,6 +204,13 @@ import {
   wasmTwinOf,
 } from "./std-modules"
 import { twinMismatch } from "./module-twins"
+import {
+  HOST_IMPORT_MODULE,
+  PAGE_GFX_IMPORT_MODULE,
+  PAGE_GFX_SPECIFIER,
+  PAGE_GFX_TEXT,
+  PAGE_MODULE_REFUSAL,
+} from "./page-modules"
 import {
   TZDATA_EMBEDDED_MODULE,
   TZDATA_EMBEDDED_SPECIFIER,
@@ -517,6 +525,10 @@ export class Compilation {
    * `hostModuleText` rather than as Nish.
    */
   hostIdentities: StringSet
+  /** The identity `nish/gfx/page` resolves to once a library module imports it, and empty before. */
+  pageIdentity: string
+  /** The library's `std/` identity with a trailing `/`, once `isLibraryFile` first asks, and empty before. */
+  stdPrefix: string
   /**
    * The whole-program attribute fixpoint, once it has been computed.
    * `analyze()` memoises it here for the reason stage0's `src/compilation.ts` memoises
@@ -642,6 +654,8 @@ export class Compilation {
     this.workingDir = cwd === null ? "" : cwd
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
+    this.pageIdentity = ""
+    this.stdPrefix = ""
     this.hostRefused = false
     this.tzdataWaiting = []
     this.tzdataWaitingSpecifiers = []
@@ -747,6 +761,19 @@ export class Compilation {
   identityOf(path: string): string {
     const real = realpathSync(path)
     return real === null ? resolvePath(this.workingDir, path) : real
+  }
+
+  /**
+   * Whether the module whose identity is `identity` lies under the library's
+   * `std/`, taken through `identityOf` too, so a compiler run by its absolute
+   * path (whose library root is absolute) and an entry spelled relative still
+   * agree. The prefix is built once and kept, so a call allocates nothing.
+   */
+  isLibraryFile(identity: string): boolean {
+    if (this.stdPrefix.length === 0) {
+      this.stdPrefix = `${this.identityOf(joinPath([this.libraryRoot(), STD_DIR]))}/`
+    }
+    return identity.startsWith(this.stdPrefix)
   }
 
   /**
@@ -958,16 +985,20 @@ export class Compilation {
     if (at >= 0) {
       return true
     }
-    const loaded = readFileSync(path)
-    if (loaded.isErr()) {
-      // A root has no importer to point at, so this is not a diagnostic with a
-      // span. Record it and let the driver report it in whichever shape was
-      // asked for; an *import* that cannot be read is reported below, against
-      // the specifier that named it.
-      this.unreadableRoot = path
-      return false
+    const page = identity === this.pageIdentity
+    let text = PAGE_GFX_TEXT
+    if (!page) {
+      const loaded = readFileSync(path)
+      if (loaded.isErr()) {
+        // A root has no importer to point at, so this is not a diagnostic with a
+        // span. Record it and let the driver report it in whichever shape was
+        // asked for; an *import* that cannot be read is reported below, against
+        // the specifier that named it.
+        this.unreadableRoot = path
+        return false
+      }
+      text = loaded.value
     }
-    const text = loaded.value
     const host = this.hostIdentities.has(identity)
     const read: HostText | null = host ? hostModuleText(text) : null
     const source = new SourceFile(name, read === null ? this.tzdataText(name, path, text) : read.text)
@@ -1014,6 +1045,7 @@ export class Compilation {
     let refusals: HostRefusal[] = []
     if (read !== null) {
       source.host = true
+      source.importModule = page ? PAGE_GFX_IMPORT_MODULE : HOST_IMPORT_MODULE
       refusals = read.refusals
       for (const refusal of hostSignatureProblems(file, parser)) {
         refusals.push(refusal)
@@ -1142,7 +1174,18 @@ export class Compilation {
       if (failedDecl !== null && failedDecl === imp.decl) {
         continue
       }
-      const found = this.resolveSpecifier(dir, imp.specifier)
+      // WP101 S1b: the gfx page's own module is the library's to import, and
+      // it has no file: `discover` reads its text from `src/page-modules.ts`.
+      // A library file is the library's wherever the compile starts, so one
+      // compiled as the entry (the performance gate's) keeps the import.
+      const pageImport = imp.specifier === PAGE_GFX_SPECIFIER
+      if (pageImport && unit.packageName !== CLI && !this.isLibraryFile(identity)) {
+        checker.ctx.errorAtSpecifier(imp.decl, PAGE_MODULE_REFUSAL)
+        checker.ctx.errored = false
+        failedDecl = imp.decl
+        continue
+      }
+      const found = pageImport ? this.pageModule() : this.resolveSpecifier(dir, imp.specifier)
       if (found.error.length > 0) {
         // At the module specifier, where stage0 points
         // (`imp.node.moduleSpecifier` in stage0's `src/compilation.ts`).
@@ -1161,7 +1204,7 @@ export class Compilation {
       }
       const target = found.path
       let missing = false
-      {
+      if (!pageImport) {
         // The file's text is read only to see that it is there; the pass drops it.
         using _a = arena()
         missing = readFileSync(target).isErr()
@@ -1180,6 +1223,7 @@ export class Compilation {
       if (
         !buildsPageModule(this.opts) &&
         this.opts.emitTs.length === 0 &&
+        !pageImport &&
         this.hostIdentities.has(this.identityOf(target))
       ) {
         checker.ctx.errorAtSpecifier(
@@ -1218,6 +1262,17 @@ export class Compilation {
       }
     }
     return ok
+  }
+
+  /**
+   * `nish/gfx/page` (WP101 S1b): a library module with no file, which the
+   * import loop's host-module refusal holds to a page build like any other.
+   */
+  pageModule(): ResolvedModule {
+    const path = stdModulePath(this.libraryRoot(), PAGE_GFX_SPECIFIER)
+    this.pageIdentity = this.identityOf(path)
+    this.hostIdentities.add(this.pageIdentity)
+    return { path, name: stdModuleName(PAGE_GFX_SPECIFIER), packageName: CLI, error: "" }
   }
 
   /**

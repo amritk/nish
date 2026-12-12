@@ -770,10 +770,11 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
       // §8b), and `string | null` passes `NULL`. Unlike a `CPtr`'s, this null
       // is the program's to give: it names no address, so there is no
       // provenance for C to be wrong about.
-    } else if (layoutClass(ctx.program, ctx.table, bare) !== null) {
+    } else if (layoutClass(ctx.program, ctx.table, bare) !== null || ctx.table.isOpaque(bare)) {
       // S4.1: a C struct, lent by pointer for the call (`docs/wp27-ffi.md`
       // §9d); `Name | null` passes `NULL`, held at the call to the literal or a
-      // narrowed value as a `CPtr | null` is.
+      // narrowed value as a `CPtr | null` is. An opaque class is C's pointer
+      // whichever module declares it, so `std/gfx.ts` takes `nish/gpu/sys`'s.
     } else if (ctx.table.isRanged(sig.paramTypes[i])) {
       refuseForeignRange(ctx, decl, name, `takes \`${sig.paramNames[i]}\` as`, sig.paramTypes[i])
     } else if (bare >= 0 && ctx.table.kindOf(bare) === K_ARRAY) {
