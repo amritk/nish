@@ -16603,8 +16603,20 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     ]
     // `windows` as the filter names this section, so it runs every case; any
     // other filter that selects it runs the cases that filter names.
+    // Cases whose own `declare function` reaches a POSIX libc function that
+    // mingw-w64's msvcrt does not export: they test the FFI, not the runtime,
+    // and fail at the link with that symbol undefined, so they are not run.
+    const posixFfi = new Map([
+      ["ffi_owned_string", "realpath"],
+      ["ffi_buffer_late_load", "pwrite"],
+      ["ffi_string_return", "setenv"],
+      ["ffi_struct_param", "getrlimit, setrlimit"],
+    ])
     const eligible = (only && "windows".includes(only) ? cases : selectedCases).filter((name) => {
       const side = (ext) => path.join(casesDir, `${name}.${ext}`)
+      if (posixFfi.has(name)) {
+        return false
+      }
       if (!fs.existsSync(side("out")) || fs.existsSync(side("c")) || fs.existsSync(side("env"))) {
         return false
       }
@@ -16713,9 +16725,10 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       const linked = await linkCase(name, exe)
       // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
       // `scripts/build.sh` refuses a module that calls a runtime unit with no
-      // Windows port (the async executor) with status 2 and "not yet ported".
+      // Windows port (the async executor) with "not yet ported" on stderr,
+      // which nish passes on as a failed link, status 3.
       const checkerRefused = linked.status === 1 && /"code":"NL286[12]"/.test(linked.stdout)
-      const unitRefused = linked.status === 2 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
+      const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
       if (checkerRefused || unitRefused) {
         return { name, refused: true }
       }
@@ -16749,6 +16762,14 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       `${ran.length - passed} failed above`
     )
     console.log(`      windows: ${refused.length} cases refused for ${WINDOWS} (NL2861, NL2862, an unported unit): ${refused.join(" ")}`)
+    console.log(
+      `      windows: ${posixFfi.size} cases not run, their FFI declares POSIX libc functions mingw-w64 lacks: ${[...posixFfi].map(([n, fns]) => `${n} (${fns})`).join(" ")}`
+    )
+    check(
+      `windows: every case the POSIX-FFI list names exists`,
+      [...posixFfi.keys()].every((n) => cases.includes(n)),
+      [...posixFfi.keys()].filter((n) => !cases.includes(n)).join(" ")
+    )
   }
 }
 

@@ -27,13 +27,15 @@
  */
 #ifdef _WIN32
 /* Windows (WP79 S2): the part of this file a program that only prints and
-   computes reaches -- the exit, the two clocks, the CPU and memory counts,
-   and which machine this is. Files, directories, subprocesses, the
-   environment, priorities and paths are later stages of WP79
+   computes reaches -- the exit, `writeBytes` to stdout, the two clocks, the
+   CPU and memory counts, and which machine this is. Files, directories,
+   subprocesses, the environment, priorities and paths are later stages of WP79
    (docs/wp79-windows-target.md); until then the checker refuses each of
    their builtins on this target (src/capabilities.ts), so nothing here has
    to answer for them and none is defined. */
 #include <windows.h>
+#include <errno.h>
+#include <io.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,6 +84,24 @@ int64_t nish_wall_clock_nanos(void) {
   GetSystemTimePreciseAsFileTime(&ft);
   int64_t t = (int64_t)(((uint64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
   return (t - 116444736000000000LL) * 100;
+}
+
+/* `writeBytes(bytes, off, len)` (nish:io): the bytes `[off, off + len)` on
+   stdout, which the runtime has put in binary mode, through msvcrt's `_write`
+   in chunks its `unsigned` count holds, finishing a short write. It answers
+   `len`, or the negative errno of the write that failed (`-EIO` for one that
+   wrote nothing), as on the other hosts. */
+int32_t nish_write_bytes(const nish_array *bytes, int64_t off, int64_t len) {
+  if (len == 0) return 0;
+  const char *p = bytes->data + off;
+  int64_t done = 0;
+  while (done < len) {
+    int64_t left = len - done;
+    int k = _write(1, p + done, (unsigned)(left < (1 << 30) ? left : (1 << 30)));
+    if (k <= 0) return k < 0 && errno > 0 ? -errno : -EIO;
+    done += k;
+  }
+  return (int32_t)len;
 }
 
 /* `process.platform` and `process.arch`: Node's spellings for this target. */

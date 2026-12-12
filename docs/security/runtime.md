@@ -621,6 +621,7 @@ time on it (`src/capabilities.ts`).
 | A program's stdout reaches a pipe byte for byte, with no `\r` added before `\n` | `nish_win_startup` sets descriptors 0 to 2 to `_O_BINARY` before `main` | `tests/run.js`: "windows: N of the M cases ... run under Wine and match .out" compares stdout with no newline folding |
 | A builtin with no Windows port is refused, never linked against a missing symbol | the checker refuses it on this target (NL2861, NL2862) | `tests/link/windows_fs_unported`, `windows_shm_refused`, `windows_signal_refused` |
 | `--threads`, `--debug-arena` and `--sandbox` write no `.exe` for this target | `nish --link` refuses them with status 2 before anything compiles (`src/compile.ts`), and `scripts/build.sh` refuses `--threads` for this target; `runtime.c` stops a hand build with `NISH_ARENA_DEBUG` under `_WIN32` with an `#error` | `tests/run.js`: "windows: --threads / --debug-arena / --sandbox with --target x86_64-w64-windows-gnu is refused with status 2 and writes no .exe" |
+| A non-ASCII argument reaches `process.argv` as UTF-8 | `process.argv` is read from `CommandLineToArgvW` and converted with `WideCharToMultiByte` to UTF-8, not from the ANSI `argv` | `tests/run.js`: "windows: N of the M cases ... run under Wine and match .out", through `tests/cases/argv_echo` (its `.argv` passes `héllo`; a failure is reported as "windows: argv_echo: the .exe under Wine matches .out") |
 | A Windows link keeps a runtime cache entry with only its own units | `runtimeEntryUnits` drops the POSIX-only units from the entry's key list | `tests/run.js`: "windows: the x86_64-w64-windows-gnu runtime cache entry is kept, with its objects and no POSIX-only one, and a second link adds none" |
 
 Read from the code, not yet under a failing check (open findings):
@@ -638,10 +639,12 @@ Read from the code, not yet under a failing check (open findings):
   input to UTF-8 and turns on virtual-terminal processing; `atexit` and the
   panic path's `nish_fatal_exit` put the old values back, once, under an
   atomic guard. Wine's tests run on pipes, where none of this happens.
-- **Arguments.** `process.argv` is read from `CommandLineToArgvW` and
-  converted to UTF-8, so a character outside the ANSI code page survives; an
-  argument that fails to convert becomes the empty string. No test passes a
-  non-ASCII argument.
+- **Arguments that fail to convert.** An argument `WideCharToMultiByte`
+  cannot convert becomes the empty string; no test passes one.
+- **`writeBytes`.** `nish_write_bytes` writes through msvcrt's `_write` in
+  chunks of at most 1 GiB, finishes a short write, and answers the negative
+  errno of a failed one (`-EIO` for a write of nothing). No test makes a
+  write fail or come back short.
 - **Index panics.** msvcrt has no `dprintf`; the two index panics format
   into a 128-byte buffer and truncate past it. Their messages are two
   numbers and fit, but nothing pins that.

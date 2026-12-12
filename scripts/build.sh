@@ -832,6 +832,25 @@ make_work() {
 # A CC named by a relative path is named from here, not from a unit's directory.
 case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
 
+# Windows (WP79 S2) probes a large frame its own way, by calling mingw-w64's
+# ___chkstk_ms, and x86-64's COFF backend reads a function's `probe-stack`
+# attribute as the name of the function to call instead: left in, every frame
+# past a page calls a symbol named `inline-asm` and the link fails. A module's
+# copy without the attribute is linked in its place, under its own name so a
+# --modules-at object keeps its key.
+if [ "$windows" = 1 ] && [ ${#lls[@]} -gt 0 ]; then
+  make_work
+  for n in "${!inputs[@]}"; do
+    case "${inputs[$n]}" in
+      *.ll)
+        mkdir -p -- "$work/coff/$n"
+        unprobed="$work/coff/$n/${inputs[$n]##*/}"
+        sed 's/ "probe-stack"="inline-asm"//g' -- "${inputs[$n]}" > "$unprobed"
+        inputs[$n]=$unprobed ;;
+    esac
+  done
+fi
+
 # SQLite's compile-time options (https://sqlite.org/compile.html): the set the
 # SQLite project recommends for a program that needs none of the legacy
 # behaviours, less two of it. SQLITE_OMIT_DECLTYPE is left out because it
