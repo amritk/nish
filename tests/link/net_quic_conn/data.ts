@@ -61,7 +61,9 @@ import {
 } from "nish/net/quic-stream";
 import { TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule";
 import { TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 } from "nish/net/tls/codec";
-import { cat, transcriptHash } from "../net_tls_common/client";
+import { cat, clientHybridShare, transcriptHash } from "../net_tls_common/client";
+import { MLKEM768_CT_SIZE, MLKEM768_EK_SIZE, MLKEM768_SS_SIZE, mlkem768EncapsCiphertext } from "nish/crypto/mlkem";
+import { Secret, secret, wipe } from "nish:secret";
 import { leafCertificate } from "../net_tls_common/server";
 import { bytesOf, fromHex, textOf, toHex } from "../crypto_x509/hex";
 import { n32, n64 } from "../net_quic_frame/typed";
@@ -521,6 +523,19 @@ const hybridChecks = (t: Suite): void => {
   // extensions 2, supported_versions 6, key_share 4 + 4 + 1120.
   const helloLength: i32 = n32(1178);
   t.eqI32("the ServerHello carries a 1120-byte X25519MLKEM768 share", toI32(s.cryptoInitial.length), helloLength);
+  // The share's ciphertext, after the ServerHello's 44-byte head and
+  // key_share's type, length, group and share length, is the one the
+  // entropy's ML-KEM bytes [64, 96) determine, not the one all-zero
+  // randomness would give.
+  const shareAt: i32 = n32(52);
+  const ek: u8[] = helloPart(clientHybridShare(), n32(0), MLKEM768_EK_SIZE);
+  const sent: string = toHex(helloPart(s.cryptoInitial, shareAt, shareAt + MLKEM768_CT_SIZE));
+  const drawn: Secret<u8[]> = secret(helloPart(fixedEntropy(), n32(64), n32(96)));
+  t.eqStr("its ML-KEM ciphertext is encapsulated with the entropy's bytes 64 to 96", sent, toHex(mlkem768EncapsCiphertext(ek, drawn)));
+  wipe(drawn);
+  const zeros: Secret<u8[]> = secret(new Array<u8>(MLKEM768_SS_SIZE));
+  t.ok("not with all-zero randomness", sent !== toHex(mlkem768EncapsCiphertext(ek, zeros)));
+  wipe(zeros);
   qcExchange(split, s, qcFinishedPacket(s));
   t.eqI32("and the handshake completes", split.state, QUIC_STATE_CONNECTED);
 

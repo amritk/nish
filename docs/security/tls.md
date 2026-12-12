@@ -354,7 +354,17 @@ ClientHello still without the X25519MLKEM768 share is illegal_parameter,
 though it has an x25519 one"), an X25519MLKEM768 share that is not 1,216
 bytes is `illegal_parameter` with no HelloRetryRequest ("an X25519MLKEM768
 share one byte short is illegal_parameter", "without a HelloRetryRequest"),
-and one listing none of the three groups is
+an X25519MLKEM768 share whose encapsulation key fails FIPS 203's modulus
+check (a coefficient of 4095) is `illegal_parameter` and leaves the server
+failed with no ServerHello ("an X25519MLKEM768 share whose key fails the
+modulus check is illegal_parameter", "and the server has failed", "without a
+ServerHello"; they fail with `encapsulate`'s refusal branch, or with the
+modulus guard in `mlkemEncaps` loosened to 4096), `mlkem768EncapsInto` refuses each
+wrong size of ek, m, ciphertext and key and an ek failing the modulus check
+with K left unwritten, and on ACVP's ML-KEM-768 encapsulation vector (tcId
+26) gives the published c and K, the same as `mlkem768EncapsCiphertext` and
+`mlkem768EncapsSharedSecret` (`net_tls_ext_hrr`, `encaps.ts`), and one
+listing none of the three groups is
 `handshake_failure`. The server's ephemeral entropy is `TLS_SERVER_EPHEMERAL_SIZE`
 (64) bytes: the first 32 are the x25519 key, or the secp256r1 scalar with
 its top bit cleared, below the group order, in the same `Secret` the x25519

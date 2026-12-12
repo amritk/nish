@@ -33,5 +33,25 @@ PASS  a second ClientHello still without the X25519MLKEM768 share is illegal_par
 PASS  and the server has failed
 PASS  an X25519MLKEM768 share one byte short is illegal_parameter
 PASS  without a HelloRetryRequest
+PASS  an X25519MLKEM768 share whose key fails the modulus check is illegal_parameter
+PASS  and the server has failed
+PASS  without a ServerHello
+PASS  mlkem768EncapsInto encapsulates ACVP tcId 26
+PASS  its c is the published one
+PASS  its K is the published one
+PASS  c is mlkem768EncapsCiphertext's
+PASS  K is mlkem768EncapsSharedSecret's
+PASS  m is left as it was
+PASS  mlkem768EncapsInto refuses an ek one byte short
+PASS  and leaves K unwritten
+PASS  mlkem768EncapsInto refuses an ek failing the modulus check
+PASS  and leaves K unwritten
+PASS  mlkem768EncapsInto refuses an m of 31 bytes
+PASS  and leaves K unwritten
+PASS  mlkem768EncapsInto refuses a ct of 1087 bytes
+PASS  and leaves K unwritten
+PASS  mlkem768EncapsInto refuses a key of 31 bytes
+PASS  and leaves K unwritten
+PASS  the ek the modulus case alters is 1184 bytes
 PASS  the HelloRetryRequest's random is SHA-256 of "HelloRetryRequest"
-tls hello retry: 36 passed, 0 failed, 0 skipped
+tls hello retry: 56 passed, 0 failed, 0 skipped

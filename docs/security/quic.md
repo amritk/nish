@@ -631,6 +631,11 @@ and 32 for the connection-ID seed. `begin` copies the 64 into the
 connection's `ephemeral` `Secret` and zeroes the caller's array, as it did
 the 32; a slot's first handshake copies them over a new `TlsServer`'s
 `ephemeral` and `mlkemRandom`, and a restart hands them on as before.
+That copy is pinned: the hybrid ServerHello's ciphertext is the one
+ML-KEM-768 gives for the entropy's bytes 64 to 96, not for an all-zero m
+(`net_quic_conn`, `data.ts`: "its ML-KEM ciphertext is encapsulated with
+the entropy's bytes 64 to 96", "not with all-zero randomness"); both fail
+with the `exposeWith` copy in `establish` removed.
 Each HTTP/3 slot grows by those 32 bytes
 ([http3.md](http3.md), H3-1: 111,528 bytes a slot).
 
@@ -643,5 +648,6 @@ the amplification limit still holds over the larger flight
 the first half completes it, and the client accepts the flight", "the
 ServerHello carries a 1120-byte X25519MLKEM768 share", "the server sends no
 more than three times the client's 2400 bytes (RFC 9000 §8.1)"). The test
-client shares X25519MLKEM768 (`client.ts`: "client shares
-X25519MLKEM768").
+client's hybrid share is pinned in
+`tests/link/net_tls_client_handshake/main.ts`: "client shares
+X25519MLKEM768".

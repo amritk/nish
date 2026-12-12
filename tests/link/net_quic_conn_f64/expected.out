@@ -131,6 +131,8 @@ PASS  a hybrid ClientHello does not fit one 1200-byte Initial
 PASS  its second half, first, waits for the first
 PASS  then the first half completes it, and the client accepts the flight
 PASS  the ServerHello carries a 1120-byte X25519MLKEM768 share
+PASS  its ML-KEM ciphertext is encapsulated with the entropy's bytes 64 to 96
+PASS  not with all-zero randomness
 PASS  and the handshake completes
 PASS  the server sends no more than three times the client's 2400 bytes (RFC 9000 §8.1)
 PASS  whole datagrams, before the address is validated
@@ -216,4 +218,4 @@ PASS  closed in an Initial and a Handshake packet
 PASS  each naming the frame
 PASS  while TLS waits for the signature nothing is sent
 PASS  an empty signature fails TLS with internal_error
-quic connection: 218 passed, 0 failed, 0 skipped
+quic connection: 220 passed, 0 failed, 0 skipped

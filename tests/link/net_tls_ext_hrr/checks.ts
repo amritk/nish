@@ -19,8 +19,10 @@
 //
 // Last, X25519MLKEM768: a client that lists it but sends only an x25519
 // share is asked for the hybrid one, which it then gets and is answered with
-// a 1120-byte share; a second ClientHello still lacking it, and a hybrid
-// share of the wrong length, are illegal_parameter.
+// a 1120-byte share; a second ClientHello still lacking it, a hybrid share
+// of the wrong length, and one whose encapsulation key fails FIPS 203's
+// modulus check, are illegal_parameter. Then mlkem768EncapsInto itself
+// (encaps.ts).
 import { Suite } from "nish/testing";
 import {
   TLS_ALERT_ILLEGAL_PARAMETER,
@@ -41,6 +43,7 @@ import {
 } from "nish/net/tls/schedule";
 import { Secret, secret, wipe } from "nish:secret";
 import { mlkem768EncapsulationKey } from "nish/crypto/mlkem";
+import { encapsIntoChecks, modulusBrokenEk } from "./encaps";
 import { secretHex } from "../net_tls_common/secrets";
 import { readCopy, writeCopy } from "../net_tls_common/held";
 import {
@@ -129,6 +132,11 @@ const hybridHello = (shareGroups: i32[], cut: i32): u8[] => {
   for (const group of shareGroups) {
     keys.push(group === TLS_GROUP_X25519MLKEM768 ? hybridShare(cut) : clientShare());
   }
+  return hybridHelloOf(shareGroups, keys);
+};
+
+/** A ClientHello that lists X25519MLKEM768 first, then x25519, with `keys` for `shareGroups`. */
+const hybridHelloOf = (shareGroups: i32[], keys: u8[][]): u8[] => {
   return clientHello([TLS_AES_128_GCM_SHA256], [
     extSupportedVersions([TLS_VERSION_13]),
     extSupportedGroups([TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519]),
@@ -319,6 +327,19 @@ export const retryChecks = (): i32 => {
     TLS_ALERT_ILLEGAL_PARAMETER
   );
   t.eqStr("without a HelloRetryRequest", toHex(short.takeOutput(TLS_LEVEL_INITIAL)), "");
+
+  // A full-length share whose encapsulation key holds a t-hat coefficient of
+  // 4095: parsing passes, and the encapsulation refuses it.
+  const unreduced: TlsServer = newServer(tcpConfig(alpn));
+  t.eqI32(
+    "an X25519MLKEM768 share whose key fails the modulus check is illegal_parameter",
+    sendHello(unreduced, hybridHelloOf([TLS_GROUP_X25519MLKEM768], [cat([modulusBrokenEk(), clientShare()])])),
+    TLS_ALERT_ILLEGAL_PARAMETER
+  );
+  t.eqI32("and the server has failed", unreduced.state, TLS_STATE_FAILED);
+  t.eqStr("without a ServerHello", toHex(unreduced.takeOutput(TLS_LEVEL_INITIAL)), "");
+
+  encapsIntoChecks(t);
 
   // §4.1.3: the HelloRetryRequest random is SHA-256 of "HelloRetryRequest".
   const random: u8[] = [];
