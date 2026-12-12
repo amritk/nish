@@ -26,7 +26,7 @@ import { RSA_HASH_SHA256, RsaPublicKey, rsaParsePublicKey, rsaVerifyPss } from "
 import { RSA_PSS_SHA256_SALT_SIZE, rsaPrivateKeyBits, rsaPrivateKeyModulus } from "nish/crypto/rsa-sign";
 import { x509ParseRsaPrivateKey } from "nish/crypto/x509";
 import { TLS_LEVEL_HANDSHAKE, TLS_LEVEL_INITIAL, TLS_STATE_CONNECTED, TlsKeySigner, TlsServer, TlsServerConfig } from "nish/net/tls";
-import { TLS_ALERT_HANDSHAKE_FAILURE, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 } from "nish/net/tls/codec";
+import { TLS_ALERT_HANDSHAKE_FAILURE, TLS_GROUP_X25519, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 } from "nish/net/tls/codec";
 import { TLS_CLIENT_STATE_CONNECTED, TlsClient, TlsClientConfig } from "nish/net/tls/client";
 import { TLS_RECORD_SIGN } from "nish/net/tls/record-server";
 import { H1_DONE, H1_ERROR, H1_NEED_MORE, H1_REQUEST, Http1Connection, Http1TlsServer } from "nish/net/http1-server";
@@ -127,7 +127,11 @@ const handshakeChecks = (t: Suite, key: Secret<u8[]>): void => {
   const zero: i32 = 0;
   const server: TlsServer = newServer(rsaConfig(tcpConfig(["h2"])));
   const seed: u8[] = new Array<u8>(32);
-  const client = new TlsClient(new TlsClientConfig("localhost", ["h2"]), seed, serverPrivate(), serverPrivate());
+  // `TlsServer` does not take X25519MLKEM768, so the client offers x25519 alone.
+  const config = new TlsClientConfig("localhost", ["h2"]);
+  config.groups = [TLS_GROUP_X25519];
+  config.shareGroup = TLS_GROUP_X25519;
+  const client = new TlsClient(config, seed, serverPrivate(), serverPrivate(), new Array<u8>(64));
   t.eqI32("start", client.start(), zero);
   const ch: u8[] = client.takeOutput(TLS_LEVEL_INITIAL);
   t.eqI32("the server reads the ClientHello", server.receive(TLS_LEVEL_INITIAL, ch, zero, toI32(ch.length)), zero);

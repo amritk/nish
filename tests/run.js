@@ -6077,21 +6077,28 @@ if (dealtHere("tlsClient")) {
     // client closes first: s_server is let run to its own exit, and its DONE
     // is its read of the client's close_notify, where a TCP close with none
     // is an unexpected EOF and an ERROR, which fails the check even beside a
-    // DONE. The X25519 case has the client offer X25519 alone.
+    // DONE. The X25519 case has the client offer X25519 alone. A row where
+    // the client offers its default groups ends on X25519MLKEM768 (4588)
+    // where this s_server has it and X25519 (29) where it does not: `hybrid`
+    // is whether s_server, told to take X25519MLKEM768 alone, listens at all
+    // (OpenSSL 3.0 refuses the flag and exits before it does), never what
+    // either side prints about it.
+    const hybrid = (await handshake("p256", ["-tls1_3", "-groups", "X25519MLKEM768"], "connect", ["localhost", "-", "-"])).status !== -1
+    const dflt = hybrid ? 4588 : 29
     const rev = (...flags) => ["-tls1_3", "-rev", ...flags]
     const talks = [
       ["TLS_AES_128_GCM_SHA256", rev("-ciphersuites", "TLS_AES_128_GCM_SHA256"), "-", "gnip", "CLOSE", [],
-        "open suite 4865 group 29 wrote 5 read gnip end 0"],
+        `open suite 4865 group ${dflt} wrote 5 read gnip end 0`],
       ["TLS_AES_256_GCM_SHA384", rev("-ciphersuites", "TLS_AES_256_GCM_SHA384"), "-", "gnip", "CLOSE", [],
-        "open suite 4866 group 29 wrote 5 read gnip end 0"],
+        `open suite 4866 group ${dflt} wrote 5 read gnip end 0`],
       ["TLS_CHACHA20_POLY1305_SHA256", rev("-ciphersuites", "TLS_CHACHA20_POLY1305_SHA256"), "-", "gnip", "CLOSE", [],
-        "open suite 4867 group 29 wrote 5 read gnip end 0"],
+        `open suite 4867 group ${dflt} wrote 5 read gnip end 0`],
       ["an X25519 share", rev("-groups", "X25519"), "x25519", "gnip", "CLOSE", [],
         "open suite 4865 group 29 wrote 5 read gnip end 0"],
       ["a P-256 share", rev("-groups", "P-256"), "p256", "gnip", "CLOSE", [],
         "open suite 4865 group 23 wrote 5 read gnip end 0"],
       ["the client's close_notify", ["-tls1_3"], "-", "pong", "-", [[/ping\n/, "pong\n"]],
-        "open suite 4865 group 29 wrote 5 read pong end -"],
+        `open suite 4865 group ${dflt} wrote 5 read pong end -`],
     ]
     for (const [what, server, groups, reply, last, steps, want] of talks) {
       const clientCloses = last === "-"
@@ -6101,6 +6108,208 @@ if (dealtHere("tlsClient")) {
         `net_tls_client_tcp: openssl s_server, data and a close, ${what}`,
         got.status === 0 && got.stdout === `${want}\n` && got.stepped === steps.length && done,
         `exit ${got.status}, ${got.stepped} of ${steps.length} steps\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}\nserver: ${got.server}`
+      )
+    }
+    // OpenSSL's own default groups against the client's: where s_server has
+    // X25519MLKEM768, the client's first ClientHello shares it and the
+    // handshake ends on it with no HelloRetryRequest. A client whose default
+    // went back to X25519 and P-256 ends on 29 here, so this fails.
+    if (hybrid) {
+      const want = "open suite 4865 group 4588 retried false scheme 1027 alpn -"
+      const got = await handshake("p256", ["-tls1_3"], "connect", ["localhost", "-", "-"])
+      check(
+        "net_tls_client_tcp: openssl s_server, its default groups and the client's: X25519MLKEM768 in the first ClientHello",
+        got.status === 0 && got.stdout === `${want}\n`,
+        `exit ${got.status}\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}`
+      )
+    } else {
+      skip("net_tls_client_tcp: openssl s_server, its default groups and the client's: this OpenSSL has no X25519MLKEM768")
+    }
+  }
+}
+
+// ---- `nish/net/tls-tcp`'s client, X25519MLKEM768 against Go's crypto/tls (PQ S4) ----
+//
+// No server in this repository speaks X25519MLKEM768, so a handshake on it
+// is proved against one somebody else wrote: `tests/interop/go-tls-mlkem`,
+// a crypto/tls server whose `CurvePreferences` is X25519MLKEM768 alone. It
+// is built as the crypto bench's Go twins are, with `GOTOOLCHAIN=local`, and
+// exits 0 only once one handshake completes. The client is
+// `tests/link/net_tls_client_tcp` in `connect` mode, built by the openssl
+// block above: with the default groups it shares X25519MLKEM768 in its first
+// ClientHello; with "retry" it offers X25519MLKEM768 and X25519 and shares
+// X25519, so the server's HelloRetryRequest moves it onto the hybrid group;
+// with "both" it offers X25519 and P-256 alone, and the server, finding no
+// group in common, refuses it with handshake_failure (40). Each case reads
+// both programs' exit statuses: the server's 0 is its own word that the
+// handshake completed, and the refused case's non-zero one that the
+// server takes nothing but the hybrid group. 4588 is 0x11EC. Without Go on
+// PATH this is a counted skip; CI's test job installs it.
+if (dealtHere("tlsClient")) {
+  const dir = path.join(buildDir, "net-tls-client")
+  const exe = path.join(dir, "app")
+  const goDir = path.join(root, "tests", "interop", "go-tls-mlkem")
+  const server = path.join(dir, "go-tls-mlkem")
+  const goTool = "go"
+  // crypto/tls speaks X25519MLKEM768 from Go 1.24, which go.mod names.
+  const goVersion = has(goTool)
+    ? /^go(\d+)\.(\d+)/.exec(String(spawnSync(goTool, ["env", "GOVERSION"], { encoding: "utf8" }).stdout).trim())
+    : null
+  if (!has(goTool)) {
+    skip("net_tls_client_tcp: Go crypto/tls, X25519MLKEM768: no `go` on PATH")
+  } else if (goVersion === null || Number(goVersion[1]) * 1000 + Number(goVersion[2]) < 1024) {
+    skip("net_tls_client_tcp: Go crypto/tls, X25519MLKEM768: the `go` on PATH is older than 1.24")
+  } else {
+    const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
+    // strict: `go build` builds the Go test server, not a Nish program
+    const built = spawnSync(goTool, ["build", "-o", server, "."], { cwd: goDir, env: goEnv, encoding: "utf8" })
+    if (
+      check("net_tls_client_tcp: the Go crypto/tls server builds", built.status === 0, String(built.stderr)) &&
+      check("net_tls_client_tcp: the client was linked for the Go server", fs.existsSync(exe), exe)
+    ) {
+      const goHandshake = async (groups) => {
+        const ca = path.join(dir, `go-ca-${groups === "-" ? "default" : groups}.pem`)
+        const s = spawn(server, [ca], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] })
+        const killer = setTimeout(() => s.kill("SIGKILL"), 30000)
+        let out = ""
+        let err = ""
+        s.stderr.on("data", (chunk) => {
+          err += chunk
+        })
+        const ended = new Promise((resolve) => s.on("close", (status) => resolve(status)))
+        const port = await new Promise((resolve) => {
+          s.stdout.on("data", (chunk) => {
+            out += chunk
+            const m = /^port (\d+)\n/.exec(out)
+            if (m !== null) {
+              resolve(Number(m[1]))
+            }
+          })
+          s.on("close", () => resolve(0))
+        })
+        const client =
+          port === 0
+            ? { status: -1, stdout: "", stderr: `the Go server did not listen: ${err}` }
+            : spawnSync(exe, ["connect", String(port), "localhost", "-", groups], {
+                cwd: dir,
+                env: { ...process.env, SSL_CERT_FILE: ca },
+                encoding: "utf8",
+                timeout: 30000,
+              })
+        const serverStatus = await ended
+        clearTimeout(killer)
+        return { ...client, serverStatus, serverErr: err }
+      }
+      const goCases = [
+        ["the default groups share X25519MLKEM768 first", "-", 0,
+          "open suite 4865 group 4588 retried false scheme 1027 alpn -"],
+        ["an X25519 share retried onto X25519MLKEM768", "retry", 0,
+          "open suite 4865 group 4588 retried true scheme 1027 alpn -"],
+        ["a client that does not offer X25519MLKEM768 is refused", "both", 1,
+          "failed 40 suite 0 group 29 retried false scheme 0 alpn -"],
+      ]
+      for (const [what, groups, serverWant, want] of goCases) {
+        const got = await goHandshake(groups)
+        check(
+          `net_tls_client_tcp: Go crypto/tls, ${what}`,
+          got.status === 0 && got.serverStatus === serverWant && got.stdout === `${want}\n`,
+          `client exit ${got.status}, server exit ${got.serverStatus} (want ${serverWant})\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}\nserver: ${got.serverErr}`
+        )
+      }
+    }
+  }
+}
+
+// ---- Every `std/` TLS client offers X25519MLKEM768 first (PQ S4) -------------------
+//
+// `nish/net/tls-tcp`, `nish/net/fetch` and `nish/net/postgres-carrier` each
+// build their own `TlsClientConfig`; a module that narrows its groups (as the
+// carrier did before this stage, to X25519 alone) drops the post-quantum
+// share without a word. `tests/link/net_tls_client_groups/probe.ts` (tcp,
+// fetch) and `probe-pg.ts` make one connection attempt through each to
+// a listener here, which answers the
+// carrier's SSLRequest with `S`, keeps the first TLS record and closes. The
+// check reads the bytes that record holds, not the source: the ClientHello's
+// supported_groups (10) must list 0x11EC first and its key_share (51) must
+// share 0x11EC first, 1216 bytes long. The probe exits 0 once its attempt
+// has ended, so a probe that sent nothing fails on the missing record.
+if (dealtHere("tlsClient")) {
+  const dir = path.join(buildDir, "tls-client-groups")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  // Two programs: `nish/net/fetch` and `nish/net/postgres-carrier` cannot
+  // share one (each reaches a module declaring `HttpRequest`).
+  const exe = path.join(dir, "app")
+  const pgExe = path.join(dir, "app-pg")
+  const builds = [
+    ["probe.ts", exe],
+    ["probe-pg.ts", pgExe],
+  ].map(([file, out]) => spawnNish([path.join(root, "tests", "link", "net_tls_client_groups", file), "-o", dir + path.sep, "--link", out, "--profile", "debug"], { cwd: root, encoding: "utf8" }))
+  const built = builds.every((b) => b.status === 0)
+  if (check("tls-client-groups: the probes build", built, builds.map((b) => String(b.stderr)).join("\n"))) {
+    /** The groups of supported_groups and the first key_share entry of the ClientHello in `record`, or a reason it has none. */
+    const helloGroups = (record) => {
+      if (record.length < 9 || record[0] !== 22 || record[5] !== 1) {
+        return { error: `not a ClientHello record: ${record.subarray(0, 9).toString("hex")}` }
+      }
+      let at = 5 + 4 + 2 + 32
+      at += 1 + record[at]
+      at += 2 + record.readUInt16BE(at)
+      at += 1 + record[at]
+      const end = at + 2 + record.readUInt16BE(at)
+      at += 2
+      const got = { groups: null, share: null, shareLength: -1 }
+      while (at + 4 <= end && end <= record.length) {
+        const type = record.readUInt16BE(at)
+        const len = record.readUInt16BE(at + 2)
+        const body = record.subarray(at + 4, at + 4 + len)
+        if (type === 10) {
+          got.groups = []
+          for (let k = 2; k + 2 <= body.length; k += 2) got.groups.push(body.readUInt16BE(k))
+        } else if (type === 51 && body.length >= 6) {
+          got.share = body.readUInt16BE(2)
+          got.shareLength = body.readUInt16BE(4)
+        }
+        at += 4 + len
+      }
+      return got
+    }
+    /** The first TLS record `mode`'s probe sends, after the SSLRequest for postgres. */
+    const firstRecord = async (mode) => {
+      let record = null
+      const listener = net.createServer((sock) => {
+        let buf = Buffer.alloc(0)
+        let sslRequest = mode === "postgres"
+        sock.on("error", () => {})
+        sock.on("data", (chunk) => {
+          buf = Buffer.concat([buf, chunk])
+          if (sslRequest && buf.length >= 8) {
+            sslRequest = false
+            buf = buf.subarray(8)
+            sock.write("S")
+          }
+          if (!sslRequest && record === null && buf.length >= 5 && buf.length >= 5 + buf.readUInt16BE(3)) {
+            record = buf.subarray(0, 5 + buf.readUInt16BE(3))
+            sock.destroy()
+          }
+        })
+      })
+      await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve))
+      const args = [String(listener.address().port)]
+      const probe = spawn(mode === "postgres" ? pgExe : exe, mode === "postgres" ? args : [mode, ...args], { cwd: dir, env: { ...process.env, HTTPS_PROXY: "", https_proxy: "" }, stdio: "ignore" })
+      const killer = setTimeout(() => probe.kill("SIGKILL"), 30000)
+      const status = await new Promise((resolve) => probe.on("close", (code) => resolve(code)))
+      clearTimeout(killer)
+      await new Promise((resolve) => listener.close(resolve))
+      return { status, record }
+    }
+    for (const mode of ["tcp", "fetch", "postgres"]) {
+      const { status, record } = await firstRecord(mode)
+      const got = record === null ? { error: "no TLS record arrived" } : helloGroups(record)
+      check(
+        `tls-client-groups: ${mode}'s ClientHello offers and shares X25519MLKEM768 first`,
+        status === 0 && got.error === undefined && got.groups !== null && got.groups[0] === 0x11ec && got.share === 0x11ec && got.shareLength === 1216,
+        `probe exit ${status}, ${JSON.stringify(got)}`
       )
     }
   }
