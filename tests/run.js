@@ -17400,7 +17400,8 @@ if (dealtHere("breakWeb")) {
 // demo's module 120 frames in headless Chromium through nish/page/gfx and
 // reads a frame that must not be blank, runs each threaded demo (§21) on a
 // worker pool on an isolated page and on one thread on a page that is not,
-// starts a demo from the page's own card, loads the page with no WebGPU,
+// starts a demo from the page's own card, plays the arena's card with a
+// stubbed gamepad (its rumble too) and two touches, loads the page with no WebGPU,
 // checks that demos/_headers isolates the page on its first load (and a page
 // served bare is not), and runs the page's service worker, printing a line
 // per check and one
@@ -17411,12 +17412,12 @@ if (dealtHere("gfxDemos")) {
     encoding: "utf8",
   })
   // The count is pinned, as break-web's is: a check that goes missing is
-  // caught. A skip leaves the browser's checks unrun; the sixteen before them,
+  // caught. A skip leaves the browser's checks unrun; the eighteen before them,
   // and the worker-stack pin, the two left-out links (a lock's wait, a
   // channel), the _headers rules and their twin, the service worker's and the
   // reload guard's after them, never need one.
-  const GFX_DEMOS_CHECKS = 55
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 24
+  const GFX_DEMOS_CHECKS = 60
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 25
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))

@@ -634,7 +634,9 @@ if (adapter) {
   )
   // Two fingers held on the arena's canvas, one on each half, bring up the
   // touch sticks: each knob is drawn under its finger, where the frame before
-  // the touch had none.
+  // the touch had none. A stick floats, its ring set where the finger lands,
+  // and the arena takes touch as its device once a stick is pushed past its
+  // dead zone, so each finger lands and then moves before the frame is read.
   const TOUCH = `const box = canvas.getBoundingClientRect();
   const at = (fx, fy) => ({ clientX: box.left + box.width * fx, clientY: box.top + box.height * fy,
     px: Math.floor(canvas.width * fx), py: Math.floor(canvas.height * fy) });
@@ -650,11 +652,14 @@ if (adapter) {
   };
   const touch = (type, id, p) => canvas.dispatchEvent(new PointerEvent(type, {
     pointerId: id, pointerType: "touch", isPrimary: id === 11, bubbles: true, cancelable: true, clientX: p.clientX, clientY: p.clientY }));
-  const left = at(0.3, 0.55);
-  const right = at(0.7, 0.55);
+  const left = at(0.33, 0.55);
+  const right = at(0.67, 0.55);
   const untouched = await read();
-  touch("pointerdown", 11, left);
-  touch("pointerdown", 12, right);
+  touch("pointerdown", 11, at(0.3, 0.55));
+  touch("pointerdown", 12, at(0.7, 0.55));
+  await presented(3);
+  touch("pointermove", 11, left);
+  touch("pointermove", 12, right);
   await presented(20);
   const held = await read();
   touch("pointerup", 11, left);
@@ -663,7 +668,7 @@ if (adapter) {
   const touched = await inChromium({ route, expression: starts("arena", { after: TOUCH }), timeoutMs: 120000, chromium })
   const knobs = touched.value?.extra ?? {}
   check(
-    "gfx-demos: two touches held on the page's arena canvas draw a stick's knob under each, where the frame before had none",
+    "gfx-demos: two touches pushed on the page's arena canvas draw a stick's knob under each, where the frame before had none",
     touched.error === undefined &&
       touched.value?.state === "running" &&
       knobs.held?.every((n) => n >= 20) === true &&
