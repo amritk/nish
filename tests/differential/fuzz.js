@@ -1054,8 +1054,9 @@ const onlyDropsHullChecks = (reference, candidate) => {
   const STORE = /^ {2}store i\d+ (\S+), i\d+\* (%[\w.]+),/
   const LOAD = /^load i\d+, i\d+\* (%[\w.]+),/
   // Per load, the stores to its slot that reach it, by index in `ref`, with
-  // -1 for a path from the entry that stores nothing. A slot carries the hull
-  // only when its address is only loaded and stored through and no store to
+  // -1 for a path from the entry that stores nothing. A slot is an `alloca` of
+  // its function (a pointer parameter's target is written outside it), and it
+  // carries the hull only when its address is only loaded and stored through and no store to
   // it sits in a loop: a slot a loop stores again holds a value carried round
   // the loop, not the join's.
   const reaching = new Map()
@@ -1065,11 +1066,14 @@ const onlyDropsHullChecks = (reference, candidate) => {
     const end = n + 1 < starts.length ? starts[n + 1] : lines.length
     const looped = new Set(loopBlocks(lines, s + 1, end).flatMap((loop) => [...loop]))
     const slots = new Map()
+    const allocas = new Set(
+      lines.slice(s + 1, end).flatMap((line) => /^ {2}(%[\w.]+) = alloca /.exec(line)?.[1] ?? [])
+    )
     for (let i = s + 1; i < end; i++) {
       const store = STORE.exec(lines[i])
       const load = /^ {2}%[\w.]+ = (.*)$/.exec(lines[i])
       const slot = store?.[2] ?? LOAD.exec(load?.[1] ?? "")?.[1]
-      if (slot !== undefined) {
+      if (slot !== undefined && allocas.has(slot)) {
         slots.set(slot, (slots.get(slot) ?? true) && !(store && looped.has(ref[i].from.slice(1))))
       }
     }
@@ -1142,12 +1146,19 @@ const onlyDropsHullChecks = (reference, candidate) => {
       rets.get(names.get(e.fn))?.push(`${e.fn} ${ret[1]}`)
     }
   }
-  // Values no slot, call or join reaches: a def that reads only these and
-  // literals, which the prover holds to one value, the way it holds a literal.
+  // Values no slot, call or join reaches: an integer op, cast, compare or
+  // select that reads only these and literals, which the prover holds to one
+  // value, the way it holds a literal. Any other opcode (a `tail call`, an
+  // `atomicrmw`) is not held to one.
   const konst = new Set()
   for (const e of ref) {
     const def = /^ {2}(%\d+) = (.*)$/.exec(e.line)
-    if (def && !/^(?:phi|load|call|alloca) /.test(def[2])) {
+    if (
+      def &&
+      /^(?:add|sub|mul|sdiv|udiv|srem|urem|and|or|xor|shl|lshr|ashr|icmp|select|zext|sext|trunc) /.test(
+        def[2]
+      )
+    ) {
       if ((def[2].match(/%[\w.$]+/g) ?? []).every((v) => konst.has(`${e.fn} ${v}`))) {
         konst.add(`${e.fn} ${def[1]}`)
       }
@@ -1812,8 +1823,10 @@ const stepChecksFailure = () => {
  * it was stored into (over a constant, or beside a constant stored on one
  * path) or a `@g` that returns one, is explained. Not explained: a dropped op
  * on a slot no join fills or only a constant fills, a slot a later store of
- * another value overwrites on every path or on one, a slot whose address is
- * passed to a call, a `@g` that returns a constant, a join and a constant, or
+ * another value overwrites on every path or on one, a slot a loop stores a
+ * constant or the join back into, a pointer parameter rather than an
+ * `alloca`, a slot whose address is passed to a call, a sum with a `tail
+ * call` or `atomicrmw` that reads no local, a `@g` that returns a constant, a join and a constant, or
  * the join passed to it as an argument, a sum with a local or an op on one, a
  * `phi` in a block not named `cond.end` or not opening its block, no drop, an
  * added check, and the last check going with its `ovf.fail` block. A program
@@ -1824,7 +1837,17 @@ const stepChecksFailure = () => {
 const hullChecksFailure = () => {
   const fn = (
     ops,
-    { join = "cond.end", late = false, g = "join", loop = false, before = "", after = null } = {}
+    {
+      join = "cond.end",
+      late = false,
+      g = "join",
+      loop = false,
+      back = null,
+      param = false,
+      fixed = "sub nsw i32 0, -1",
+      before = "",
+      after = null,
+    } = {}
   ) => {
     let n = 2
     let ok = 0
@@ -1845,7 +1868,7 @@ const hullChecksFailure = () => {
         operand = `%${n + 1}`
         body += {
           sum: `  %${n} = load i32, i32* %v.addr, align 4\n`,
-          fixed: `  %${n} = sub nsw i32 0, -1\n`,
+          fixed: `  %${n} = ${fixed}\n`,
           stepped: `  %${n + 2} = load i32, i32* %v.addr, align 4\n  %${n} = add nsw i32 %${n + 2}, 1\n`,
         }[on]
         body += `  ${operand} = add nsw i32 %1, %${n}\n`
@@ -1876,7 +1899,9 @@ const hullChecksFailure = () => {
       }
     }
     const pre = late ? "  %0 = load i1, i1* %c.addr, align 1\n" : ""
-    let code = `define internal i32 @f() {\nentry:\n${before}  %0 = load i1, i1* %c.addr, align 1\n`
+    const allocas = `${param ? "" : "  %s.addr = alloca i32, align 4\n"}  %v.addr = alloca i32, align 4\n`
+    let code = `define internal i32 @f(${param ? "i32* %s.addr" : ""}) {\nentry:\n${allocas}${before}`
+    code += "  %0 = load i1, i1* %c.addr, align 1\n"
     code += "  br i1 %0, label %cond.true, label %cond.false\n\ncond.true:\n"
     code += `  br label %${join}\n\ncond.false:\n  br label %${join}\n\n${join}:\n${pre}`
     code += "  %1 = phi i32 [ 5, %cond.true ], [ 7, %cond.false ]\n  store i32 %1, i32* %s.addr, align 4\n"
@@ -1887,7 +1912,7 @@ const hullChecksFailure = () => {
         "  br i1 %cc, label %while.body, label %while.end\n\nwhile.body:\n"
       : ""
     const tail = loop
-      ? `  store i32 ${last}, i32* %s.addr, align 4\n  br label %while.cond\n\nwhile.end:\n`
+      ? `  store i32 ${back ?? last}, i32* %s.addr, align 4\n  br label %while.cond\n\nwhile.end:\n`
       : ""
     code += `${head}${body}${tail}  ret i32 0\n`
     if (edges.length > 0) {
@@ -1992,6 +2017,15 @@ const hullChecksFailure = () => {
       false,
       "a dropped add on a slot only loop-carried from the join (`let i = c ? 0 : n; while (...) { i = i + k }`)",
     ],
+    ...[
+      ["3", "a constant"],
+      ["%1", "the join"],
+    ].map(([back, what]) => [
+      fn([keep, { checked: true, on: "s" }], { loop: true, back }),
+      fn([keep, { checked: false, on: "s" }], { loop: true, back }),
+      false,
+      `a dropped add on a slot a loop stores ${what} back into`,
+    ]),
     [
       fn([keep, { checked: true }], { loop: true }),
       fn([keep, { checked: false }], { loop: true }),
@@ -2075,6 +2109,18 @@ const hullChecksFailure = () => {
       fn([keep, { checked: false, on: "fixed" }]),
       true,
       "a dropped add on a sum of the join and a value held to one (`0 - -1`)",
+    ],
+    ...["tail call i32 @u()", "atomicrmw add i32* @gg, i32 1 seq_cst"].map((op) => [
+      fn([keep, { checked: true, on: "fixed" }], { fixed: op }),
+      fn([keep, { checked: false, on: "fixed" }], { fixed: op }),
+      false,
+      `a dropped add on a sum of the join and a \`${op.startsWith("tail") ? "tail call" : "atomicrmw"}\` with no local operand`,
+    ]),
+    [
+      fn([keep, { checked: true, on: "s" }], { param: true }),
+      fn([keep, { checked: false, on: "s" }], { param: true }),
+      false,
+      "a dropped add on a pointer parameter the join was stored through",
     ],
     [
       fn([keep, { checked: true, on: "stepped" }]),
