@@ -391,7 +391,7 @@ function hud(batch: SpriteBatch, font: Sprite, atlas: Sprite): void -> @hud
   callee +62:5 drawText -> @drawText
   callee +71:3 stick -> @stick
   callee +72:3 stick -> @stick
-function arenaFrame(batch: SpriteBatch, alpha: f64, fixed: boolean): void -> @arenaFrame [exported]
+function arenaFrame(batch: SpriteBatch, alpha: f64, fixed: boolean, driven: boolean): void -> @arenaFrame [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: fixed
@@ -399,70 +399,70 @@ function arenaFrame(batch: SpriteBatch, alpha: f64, fixed: boolean): void -> @ar
   pointer batch: size=24 writesThrough=true captured=false passedTo=shape#0 shape#0 shape#0 shape#0 shape#0 shape#0 shape#0 hud#0
   stackSites=2 stackLocals=2
   local -1:9 cam: Camera2D (const)
-  local +3:9 dt: f64 (const)
-  callee +3:51 frameTimeMs -> @nish.frameTimeMs
-  local +5:9 zoom: f64 (const)
-  callee +7:3 follow -> @follow
-  local +12:9 a: f64 (const)
-  local +13:9 s: Sprite (const)
-  callee +13:13 new Sprite -> @nish.Sprite.constructor
-  local +15:9 sx: f64 (const)
-  local +16:9 sy: f64 (const)
-  local +17:9 shown: boolean (const)
-  callee +20:5 light -> @light
-  local +23:12 i: i32 (let)
-  local +24:11 at: i32 (const)
-  local +26:13 x: f64 (const)
-  local +27:13 y: f64 (const)
-  callee +28:7 light -> @light
-  callee +29:7 shape -> @shape
-  local +32:12 i: i32 (let)
-  local +33:11 at: i32 (const)
-  local +35:13 kind: i32 (const)
-  local +36:13 x: f64 (const)
-  local +37:13 y: f64 (const)
-  local +38:13 r: f64 (const)
-  callee +38:22 enemyColour -> @enemyColour
-  local +39:13 g: f64 (const)
-  callee +39:22 enemyColour -> @enemyColour
-  local +40:13 b: f64 (const)
-  callee +40:22 enemyColour -> @enemyColour
-  callee +41:7 light -> @light
-  callee +42:7 shape -> @shape
-  callee +42:40 enemyRadius -> @enemyRadius
-  callee +46:5 shape -> @shape
-  local +48:12 i: i32 (let)
-  local +49:11 at: i32 (const)
-  local +51:13 kind: i32 (const)
-  local +52:13 x: f64 (const)
-  local +53:13 y: f64 (const)
-  local +54:13 fade: f64 (const)
-  local +55:13 ship: boolean (const)
-  callee +56:7 shape -> @shape
-  callee +64:22 enemyColour -> @enemyColour
-  callee +65:22 enemyColour -> @enemyColour
-  callee +66:22 enemyColour -> @enemyColour
-  local +71:12 i: i32 (let)
-  local +72:11 at: i32 (const)
-  local +74:13 kind: i32 (const)
-  local +75:13 x: f64 (const)
-  local +76:13 y: f64 (const)
-  local +77:13 turn: f64 (const)
-  callee +77:46 atan2F64 -> @nish.atan2F64
-  local +79:13 cell: i32 (const)
-  callee +80:7 shape -> @shape
-  callee +86:9 enemyRadius -> @enemyRadius
-  callee +88:9 enemyColour -> @enemyColour
-  callee +89:9 enemyColour -> @enemyColour
-  callee +90:9 enemyColour -> @enemyColour
-  local +95:12 i: i32 (let)
-  local +96:11 at: i32 (const)
-  local +98:13 x: f64 (const)
-  local +99:13 y: f64 (const)
-  callee +100:7 shape -> @shape
-  callee +100:45 atan2F64 -> @nish.atan2F64
-  callee +104:5 shape -> @shape
-  callee +104:46 atan2F64 -> @nish.atan2F64
-  local +106:9 font: Sprite (const)
-  callee +106:16 new Sprite -> @nish.Sprite.constructor
-  callee +109:3 hud -> @hud
+  local +4:7 dt: f64 (let)
+  callee +4:57 frameTimeMs -> @nish.frameTimeMs
+  local +9:9 zoom: f64 (const)
+  callee +11:3 follow -> @follow
+  local +16:9 a: f64 (const)
+  local +17:9 s: Sprite (const)
+  callee +17:13 new Sprite -> @nish.Sprite.constructor
+  local +19:9 sx: f64 (const)
+  local +20:9 sy: f64 (const)
+  local +21:9 shown: boolean (const)
+  callee +24:5 light -> @light
+  local +27:12 i: i32 (let)
+  local +28:11 at: i32 (const)
+  local +30:13 x: f64 (const)
+  local +31:13 y: f64 (const)
+  callee +32:7 light -> @light
+  callee +33:7 shape -> @shape
+  local +36:12 i: i32 (let)
+  local +37:11 at: i32 (const)
+  local +39:13 kind: i32 (const)
+  local +40:13 x: f64 (const)
+  local +41:13 y: f64 (const)
+  local +42:13 r: f64 (const)
+  callee +42:22 enemyColour -> @enemyColour
+  local +43:13 g: f64 (const)
+  callee +43:22 enemyColour -> @enemyColour
+  local +44:13 b: f64 (const)
+  callee +44:22 enemyColour -> @enemyColour
+  callee +45:7 light -> @light
+  callee +46:7 shape -> @shape
+  callee +46:40 enemyRadius -> @enemyRadius
+  callee +50:5 shape -> @shape
+  local +52:12 i: i32 (let)
+  local +53:11 at: i32 (const)
+  local +55:13 kind: i32 (const)
+  local +56:13 x: f64 (const)
+  local +57:13 y: f64 (const)
+  local +58:13 fade: f64 (const)
+  local +59:13 ship: boolean (const)
+  callee +60:7 shape -> @shape
+  callee +68:22 enemyColour -> @enemyColour
+  callee +69:22 enemyColour -> @enemyColour
+  callee +70:22 enemyColour -> @enemyColour
+  local +75:12 i: i32 (let)
+  local +76:11 at: i32 (const)
+  local +78:13 kind: i32 (const)
+  local +79:13 x: f64 (const)
+  local +80:13 y: f64 (const)
+  local +81:13 turn: f64 (const)
+  callee +81:46 atan2F64 -> @nish.atan2F64
+  local +83:13 cell: i32 (const)
+  callee +84:7 shape -> @shape
+  callee +90:9 enemyRadius -> @enemyRadius
+  callee +92:9 enemyColour -> @enemyColour
+  callee +93:9 enemyColour -> @enemyColour
+  callee +94:9 enemyColour -> @enemyColour
+  local +99:12 i: i32 (let)
+  local +100:11 at: i32 (const)
+  local +102:13 x: f64 (const)
+  local +103:13 y: f64 (const)
+  callee +104:7 shape -> @shape
+  callee +104:45 atan2F64 -> @nish.atan2F64
+  callee +108:5 shape -> @shape
+  callee +108:46 atan2F64 -> @nish.atan2F64
+  local +110:9 font: Sprite (const)
+  callee +110:16 new Sprite -> @nish.Sprite.constructor
+  callee +113:3 hud -> @hud

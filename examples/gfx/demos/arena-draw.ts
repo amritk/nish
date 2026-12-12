@@ -700,13 +700,18 @@ const hud = (batch: SpriteBatch, font: Sprite, atlas: Sprite): void => {
  * @param batch the frame's batch, its camera's view the window's size
  * @param alpha the step fraction to blend the last two steps by
  * @param fixed whether the clock is fixed (`--time`): the camera snaps and the held step is drawn whole, so a frame is the same each run and on each runner
+ * @param driven whether `--drive` steps once a frame: the camera eases a 60th of a second a frame, not the frame's own time, since the drive aims the mouse through it
  */
-export const arenaFrame = (batch: SpriteBatch, alpha: f64, fixed: boolean): void => {
+export const arenaFrame = (batch: SpriteBatch, alpha: f64, fixed: boolean, driven: boolean): void => {
   const cam = batch.camera
   batch.sortByTexture = false
   VIEW[VIEW_W] = cam.viewWidth
   VIEW[VIEW_H] = cam.viewHeight
-  const dt: f64 = fixed ? 0.0 : Math.min(Math.max(frameTimeMs(), 0.0) / 1000.0, 0.05)
+  // A driven run's mouse goes through this camera, so it eases by the step, never the wall clock.
+  let dt: f64 = driven ? 1.0 / 60.0 : Math.min(Math.max(frameTimeMs(), 0.0) / 1000.0, 0.05)
+  if (fixed) {
+    dt = 0.0
+  }
   DRAW[D_TIME] = DRAW[D_TIME] + dt
   const zoom: f64 = Math.min(Math.min(cam.viewWidth / ARENA_W, cam.viewHeight / ARENA_H) * 1.15, ZOOM_MOST)
   // follow eases DRAW's camera and shakes only the batch's, so the shake never feeds the easing.

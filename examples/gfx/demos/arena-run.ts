@@ -129,9 +129,6 @@ const S_DEVICE: i32 = 9
 const S_MOUSE_AIM: i32 = 10
 const S_TOUCH_MUTE: i32 = 11
 const S_DRIVE_STEP: i32 = 12
-// The keys --drive keys held last step, as a move: -1, 0 or 1 on each axis.
-const S_KEYS_X: i32 = 13
-const S_KEYS_Y: i32 = 14
 
 // --drive's scripts.
 /** --drive keys: the bot's play through WASD and a held mouse button aimed at its target. */
@@ -336,7 +333,7 @@ const pixelY = (wy: f64): f64 => {
   return b !== 0.0 ? (wy - a) / b : h * 0.5
 }
 
-/** A key held while `on`, let go when not: a press on the step it turns on, a release on the step it turns off. */
+/** A key held while `on`, let go when not: a press when it is up and wanted, a release when it is down and not. */
 const hold = (special: i32, code: i32, was: boolean, on: boolean): void => {
   if (on && !was) {
     gfxPushInput(EVENT_KEY, special, code, 0, ACTION_PRESS, 0, 0)
@@ -357,6 +354,16 @@ const drive = (): void => {
   const t: f64 = STATE[S_DRIVE_STEP]
   STATE[S_DRIVE_STEP] = t + 1.0
   const mode: i32 = toI32(STATE[S_DRIVE])
+  // What the platform sent since the last step: a real window's focus
+  // changes, mouse and keys, at frames no run can fix. The drive reads them
+  // here so the step never does, and pushes back below the whole state it
+  // wants (the keys down and the focus) against what they left, so two runs
+  // agree whatever the window did.
+  const was = gfxReadInput()
+  const blurred: boolean = mode === DRIVE_FOCUS && t >= DRIVE_BLUR
+  if (!was.focused && !blurred) {
+    gfxPushInput(EVENT_FOCUS, 1, 0, 0, 0, 0, 0)
+  }
   arenaBot()
   const mx: f64 = CTRL[CTRL_MX]
   const my: f64 = CTRL[CTRL_MY]
@@ -364,9 +371,6 @@ const drive = (): void => {
   const ay: f64 = CTRL[CTRL_AY]
   const al: f64 = Math.sqrt(ax * ax + ay * ay)
   if (mode === DRIVE_KEYS || mode === DRIVE_FOCUS) {
-    // The keys the last step held, from the move it pushed.
-    const px: f64 = STATE[S_KEYS_X]
-    const py: f64 = STATE[S_KEYS_Y]
     let nx: f64 = 0.0
     if (mx > 0.3) {
       nx = 1.0
@@ -379,12 +383,14 @@ const drive = (): void => {
     } else if (my < -0.3) {
       ny = -1.0
     }
-    hold(KEY_CHAR, 100, px > 0.0, nx > 0.0)
-    hold(KEY_CHAR, 97, px < 0.0, nx < 0.0)
-    hold(KEY_CHAR, 115, py > 0.0, ny > 0.0)
-    hold(KEY_CHAR, 119, py < 0.0, ny < 0.0)
-    STATE[S_KEYS_X] = nx
-    STATE[S_KEYS_Y] = ny
+    // Once focus mode blurs, a press would resume play, so the keys stay as
+    // the lost focus left them: all up.
+    if (!blurred) {
+      hold(KEY_CHAR, 100, was.isDown(KEY_CHAR, 100), nx > 0.0)
+      hold(KEY_CHAR, 97, was.isDown(KEY_CHAR, 97), nx < 0.0)
+      hold(KEY_CHAR, 115, was.isDown(KEY_CHAR, 115), ny > 0.0)
+      hold(KEY_CHAR, 119, was.isDown(KEY_CHAR, 119), ny < 0.0)
+    }
     const x: i32 = toI32(pixelX(SHIP[SHIP_X] + ax))
     const y: i32 = toI32(pixelY(SHIP[SHIP_Y] + ay))
     gfxPushInput(EVENT_MOUSE, 0, 0, 0, ACTION_MOVE, x, y)
@@ -712,7 +718,7 @@ export const arenaRunFrame = (alpha: f64): void => {
   demoFrame()
   const batch = new SpriteBatch(new Camera2D(demoWidth(), demoHeight()))
   // The clock's own hold, not --time: a page fixes its clock with no flag.
-  arenaFrame(batch, alpha, STATE[S_FROZEN] !== 0.0)
+  arenaFrame(batch, alpha, STATE[S_FROZEN] !== 0.0, STATE[S_DRIVE] !== 0.0)
   hudDraw(batch)
   batch.end()
   demoFrameEnd()

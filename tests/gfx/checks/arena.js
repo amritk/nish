@@ -39,6 +39,17 @@ const PAD_PAUSED = 30
 const FOCUS_PAUSED = 80
 const FOCUS_LOST = 40
 
+// Where arena-run.ts's drive reads what the platform sent, and that read with
+// a window's focus lost and found again pushed first at step 20, as a real
+// window may at any frame: it lets go of the keys and the mouse button.
+const DRIVE_READ = "  const was = gfxReadInput()\n"
+const DRIVE_READ_BLINK =
+  "  if (t === 20.0) {\n" +
+  "    gfxPushInput(EVENT_FOCUS, 0, 0, 0, 0, 0, 0)\n" +
+  "    gfxPushInput(EVENT_FOCUS, 1, 0, 0, 0, 0, 0)\n" +
+  "  }\n" +
+  DRIVE_READ
+
 // The step arena-run.ts skips while paused, and that step with its return
 // cut, so a paused step runs the game on.
 const PAUSE_RETURN = "HELD[H_PAUSED_STEPS] = HELD[H_PAUSED_STEPS] + 1.0\n    return\n"
@@ -127,6 +138,13 @@ const whole = (text) => {
   return rows.length === 36 && rows.every((row) => row.length === 64)
 }
 
+/**
+ * The fields of two --held lines that differ, but soundsPlayed: the mixer's
+ * count of what reached the audio device, which no step reads.
+ */
+const heldDiffers = (a, b) =>
+  a === null || b === null ? ["--held"] : Object.keys(a).filter((k) => k !== "soundsPlayed" && a[k] !== b[k])
+
 /** Whether the ship left the arena's middle, by more than 10 pixels. */
 const moved = (h) => h !== null && Math.hypot(h.shipX - HOME.x, h.shipY - HOME.y) > 10
 
@@ -156,6 +174,29 @@ const behaviourChecks = ({ check, skip, shown }, kit, exe, env) => {
       kh.shipY > HOME.y &&
       kh.score === KEYS_SCORE,
     shown(k)
+  )
+  // A second keys run, and one whose window blinks its focus at step 20,
+  // must agree with the first field for field: the drive fixes every input
+  // the step reads, whatever the platform sends.
+  const { ran: k2, h: kh2 } = run("keys")
+  const again = heldDiffers(kh, kh2)
+  check(
+    "gfx: arena.ts driven by keys twice gives the same --held line, but the sounds the device played",
+    k2.status === 0 && again.length === 0,
+    `differs in ${again.join(", ")}\n${shown(k2)}`
+  )
+  const blink = kit.mutant(
+    "focus-blink",
+    { from: DEMOS, program: "arena.ts", target: "arena-run.ts", edits: [[DRIVE_READ, DRIVE_READ_BLINK]] },
+    env
+  )
+  const blinked =
+    blink.exe === null ? null : kit.run(blink.exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive", "keys"])
+  const blinkDiffers = blinked === null ? ["--held"] : heldDiffers(kh, heldOf(blinked))
+  check(
+    "gfx: arena.ts driven by keys gives the same --held line when the window loses and regains its focus at step 20",
+    blinked !== null && blinked.status === 0 && blinkDiffers.length === 0,
+    blinked === null ? blink.why : `differs in ${blinkDiffers.join(", ")}\n${shown(blinked)}`
   )
   const { ran: p, h: ph } = run("pad")
   check(

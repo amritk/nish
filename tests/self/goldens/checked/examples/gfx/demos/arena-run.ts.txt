@@ -125,8 +125,6 @@ const S_DEVICE: i32 = 9
 const S_MOUSE_AIM: i32 = 10
 const S_TOUCH_MUTE: i32 = 11
 const S_DRIVE_STEP: i32 = 12
-const S_KEYS_X: i32 = 13
-const S_KEYS_Y: i32 = 14
 const DRIVE_KEYS: i32 = 1 [exported]
 const DRIVE_PAD: i32 = 2 [exported]
 const DRIVE_TOUCH: i32 = 3 [exported]
@@ -302,59 +300,65 @@ function raw(v: f64): i32 -> @raw
   calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.minimum.f64 nish_floor
   stackSites=0 stackLocals=0
 function drive(): void -> @drive
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: arenaBot demoHeight demoWidth hold inMute llvm.copysign.f64 llvm.fptosi.sat.i32.f64 llvm.sqrt.f64 nish.gfxPushInput nish_floor pixelX pixelY raw
+  calls: arenaBot demoHeight demoWidth hold inMute llvm.copysign.f64 llvm.fptosi.sat.i32.f64 llvm.sqrt.f64 nish.GfxInput.isDown nish.gfxPushInput nish.gfxReadInput nish_arena_mark nish_arena_release nish_floor pixelX pixelY raw
   stackSites=0 stackLocals=0
   local -1:9 t: f64 (const)
   local +1:9 mode: i32 (const)
-  callee +2:3 arenaBot -> @arenaBot
-  local +3:9 mx: f64 (const)
-  local +4:9 my: f64 (const)
-  local +5:9 ax: f64 (const)
-  local +6:9 ay: f64 (const)
-  local +7:9 al: f64 (const)
-  local +10:11 px: f64 (const)
-  local +11:11 py: f64 (const)
-  local +12:9 nx: f64 (let)
-  local +18:9 ny: f64 (let)
-  callee +24:5 hold -> @hold
-  callee +25:5 hold -> @hold
-  callee +26:5 hold -> @hold
-  callee +27:5 hold -> @hold
-  local +30:11 x: i32 (const)
-  callee +30:26 pixelX -> @pixelX
-  local +31:11 y: i32 (const)
-  callee +31:26 pixelY -> @pixelY
-  callee +32:5 gfxPushInput -> @nish.gfxPushInput
-  callee +37:7 gfxPushInput -> @nish.gfxPushInput
-  callee +37:68 inMute -> @inMute
-  callee +40:7 gfxPushInput -> @nish.gfxPushInput
-  callee +44:7 gfxPushInput -> @nish.gfxPushInput
-  callee +47:7 gfxPushInput -> @nish.gfxPushInput
+  local +7:9 was: GfxInput (const)
+  callee +7:15 gfxReadInput -> @nish.gfxReadInput
+  local +8:9 blurred: boolean (const)
+  callee +10:5 gfxPushInput -> @nish.gfxPushInput
+  callee +12:3 arenaBot -> @arenaBot
+  local +13:9 mx: f64 (const)
+  local +14:9 my: f64 (const)
+  local +15:9 ax: f64 (const)
+  local +16:9 ay: f64 (const)
+  local +17:9 al: f64 (const)
+  local +19:9 nx: f64 (let)
+  local +25:9 ny: f64 (let)
+  callee +34:7 hold -> @hold
+  callee +34:27 GfxInput.isDown -> @nish.GfxInput.isDown
+  callee +35:7 hold -> @hold
+  callee +35:26 GfxInput.isDown -> @nish.GfxInput.isDown
+  callee +36:7 hold -> @hold
+  callee +36:27 GfxInput.isDown -> @nish.GfxInput.isDown
+  callee +37:7 hold -> @hold
+  callee +37:27 GfxInput.isDown -> @nish.GfxInput.isDown
+  local +39:11 x: i32 (const)
+  callee +39:26 pixelX -> @pixelX
+  local +40:11 y: i32 (const)
+  callee +40:26 pixelY -> @pixelY
+  callee +41:5 gfxPushInput -> @nish.gfxPushInput
+  callee +46:7 gfxPushInput -> @nish.gfxPushInput
+  callee +46:68 inMute -> @inMute
   callee +49:7 gfxPushInput -> @nish.gfxPushInput
-  callee +49:66 raw -> @raw
-  callee +50:7 gfxPushInput -> @nish.gfxPushInput
-  callee +50:66 raw -> @raw
-  callee +51:7 gfxPushInput -> @nish.gfxPushInput
-  callee +51:67 raw -> @raw
-  callee +52:7 gfxPushInput -> @nish.gfxPushInput
-  callee +52:67 raw -> @raw
   callee +53:7 gfxPushInput -> @nish.gfxPushInput
-  local +56:11 w: f64 (const)
-  callee +56:20 demoWidth -> @demoWidth
-  local +57:11 h: f64 (const)
-  callee +57:20 demoHeight -> @demoHeight
-  local +58:11 r: f64 (const)
-  local +61:11 action: i32 (const)
-  local +62:11 lx: i32 (const)
-  local +63:11 ly: i32 (const)
-  callee +64:5 gfxPushInput -> @nish.gfxPushInput
-  local +73:11 rx: i32 (const)
-  local +74:11 ry: i32 (const)
-  local +75:11 ux: f64 (const)
-  local +76:11 uy: f64 (const)
-  callee +77:5 gfxPushInput -> @nish.gfxPushInput
+  callee +56:7 gfxPushInput -> @nish.gfxPushInput
+  callee +58:7 gfxPushInput -> @nish.gfxPushInput
+  callee +58:66 raw -> @raw
+  callee +59:7 gfxPushInput -> @nish.gfxPushInput
+  callee +59:66 raw -> @raw
+  callee +60:7 gfxPushInput -> @nish.gfxPushInput
+  callee +60:67 raw -> @raw
+  callee +61:7 gfxPushInput -> @nish.gfxPushInput
+  callee +61:67 raw -> @raw
+  callee +62:7 gfxPushInput -> @nish.gfxPushInput
+  local +65:11 w: f64 (const)
+  callee +65:20 demoWidth -> @demoWidth
+  local +66:11 h: f64 (const)
+  callee +66:20 demoHeight -> @demoHeight
+  local +67:11 r: f64 (const)
+  local +70:11 action: i32 (const)
+  local +71:11 lx: i32 (const)
+  local +72:11 ly: i32 (const)
+  callee +73:5 gfxPushInput -> @nish.gfxPushInput
+  local +82:11 rx: i32 (const)
+  local +83:11 ry: i32 (const)
+  local +84:11 ux: f64 (const)
+  local +85:11 uy: f64 (const)
+  callee +86:5 gfxPushInput -> @nish.gfxPushInput
 function hudStick(at: i32, s: GfxStick, shown: boolean, homeX: f64): void -> @hudStick
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
