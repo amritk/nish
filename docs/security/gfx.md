@@ -723,6 +723,70 @@ write. Each row names the check that fails when its bound is removed.
 | A canvas's size is its device-pixel box: the CSS box times `devicePixelRatio`, and a canvas no stylesheet sizes keeps the app's size | `canvasDeviceSize` (`runtime/page-gfx.mjs`) | "gfx: nish/page/gfx's canvas sizing: a 160x90 CSS box at devicePixelRatio 2 sizes the canvas to its 320x180 device pixels" and "gfx: nish/page/gfx's canvas sizing: a canvas with no CSS box keeps the app's 960x540" |
 | A resize takes the browser's device-pixel content box first, the CSS box times `devicePixelRatio` rounded without one, and an empty box is 0x0, which the resize skips rather than making a target of side 0 | `observedDeviceSize` (`runtime/page-gfx.mjs`) | "gfx: nish/page/gfx's canvas sizing: a resize reports the browser's device-pixel content box before the CSS box", "gfx: nish/page/gfx's canvas sizing: without a device-pixel box a resize's CSS box is scaled by devicePixelRatio and rounded" and "gfx: nish/page/gfx's canvas sizing: an empty box reports 0x0, which the resize skips" |
 
+## The fluid demo (WP101 S5)
+
+`examples/gfx/demos/fluid.ts` is a program on the S15a API. It adds no new
+attack surface: no shim, page or `std/` code. Its WGSL is the demo's own
+(`fluid-kernel.ts`). The only input it reads is the harness's flags, its
+own `--cells`, and the window's pointer and touches. Its own bounds are
+below. The grid's side is held twice, by `sideOf` in `fluid.ts` and again
+by `fluidRunCells`: with both upper bounds removed, `--cells 16x513` ran
+and exited 0, and "gfx: fluid.ts refuses --cells 16x513 with status 2
+before the GPU opens" failed. With either one removed, the other still
+refused it. The lower bounds are held the same two ways: with both
+removed, `--cells 7x9` exited 1, not 2. With `sideOf`'s digit test
+removed, `--cells 8.5x9` exited 1; `-8x9` still exited 2, because the
+range refuses it too. The "with no value" guard cannot be removed: without
+it the compiler's no-panic proof refuses `args[i + 1]`. The third row's
+check failed against the mutant it names.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| The grid is 8 to 512 cells a side; a `--cells` value out of that range, not a whole number, or missing exits 2 before the GPU opens | `fluidRunCells` (`examples/gfx/demos/fluid-run.ts`), `sideOf` and the flag loop (`examples/gfx/demos/fluid.ts`) | "gfx: fluid.ts refuses --cells X with status 2 before the GPU opens", once each for `7x9`, `16x513`, `64`, `-8x9`, `8.5x9` and "with no value" |
+| A storage holds at most 512 by 512 cells: 2,097,152 bytes for a velocity (8 bytes a cell) and 1,048,576 for a pressure, divergence or density (4 bytes a cell), 9,437,184 bytes for the seven together, far under `gfxStorage`'s 134,217,728-byte cap. The default 256 by 144 grid holds 1,327,104, and a 16 by 9 grid 5,184. The figures are the sizes `fluidRunSetup` hands `gfxStorage`, summed by the demo as it asks (`storage` in `fluid-run.ts`) and printed on its `--held` line | `fluidRunSetup` (`fluid-run.ts`), sized by the grid row above | "gfx: fluid.ts at 512x512 asks gfxStorage for 9437184 bytes, the largest storage 2097152", "gfx: fluid.ts at the default 256x144 asks gfxStorage for 1327104 bytes, the largest storage 294912" and "gfx: fluid.ts at 16x9 asks gfxStorage for 5184 bytes, the largest storage 1152"; a `fluidRunSetup` that sizes a velocity at 4 bytes a cell failed all three. The 512 cap itself: "gfx: fluid.ts refuses --cells 16x513 with status 2 before the GPU opens" |
+| A frame declares 7 storages and 6 computes, within WP101's 8 of each, and a frame with one stir dispatches 35, which with the smoke's one draw is within the 64 a frame takes. The storages and computes are read from the recording's own `GFX_PASS_STATE`, not from the demo's constants. The dispatches are the demo's own count: `dispatch` in `fluid-run.ts` adds one each time it calls `gfxDispatch`, and `fluidRunScene` keeps the most a frame made. `GFX_PASS_STATE` counts a dispatch only among all the frame's commands, with no dispatch counter of its own, so the row uses the demo's counter | `fluidRunSetup`, `fluidRunScene` (`fluid-run.ts`) | "gfx: every fluid.ts frame declares 7 storages and 6 computes in GFX_PASS_STATE and dispatches 35 at most, within WP101's 8 storages, 8 computes and 64 draws and dispatches"; a `fluid-run.ts` that declares its Jacobi compute a second time reads one more, "gfx: a fluid.ts that declares its Jacobi compute twice reports one compute more on its --held line" |
+
+Three guards are read from the code and are untested. `queue` drops a
+stir once eight are queued and counts it as dropped, and the scene's
+splat loop stops at `STIR_MAX` (8). So a frame dispatches at most 42: 8
+splats, then 34 for the solver. With the one draw, that is 43 of the 64
+slots. No run queues more than one stir in a frame: the drive script's
+mouse and finger take turns, so no check reaches 42 or a dropped stir.
+`fluidRunSetup` and `dispatch` also refuse a side past 512 themselves. The
+compiler's no-panic proof needs that, but no run reaches it, because the
+flag row refuses such a grid first.
+
+The kernels' arithmetic is checked against a Nish reference
+(`fluid-reference.ts`), not trusted. "gfx: the fluid kernels' splat,
+advect, divergence, 30 Jacobi steps, project and dye advect over 12 frames
+of 30x17 on the GPU match the Nish reference within 0.001" runs the whole
+frame. "gfx: the fluid's project step on the GPU leaves under half the
+velocity's divergence" checks what the projection is for. Each of four
+mutants must miss the reference:
+
+- "gfx: a fluid kernel with its advect tracing forward instead of back
+  misses the Nish reference"
+- "gfx: a fluid kernel with its project leaving the pressure's gradient in
+  misses the Nish reference"
+- "gfx: a fluid kernel with its Jacobi steps reading the same pressure
+  storage every step misses the Nish reference"
+- "gfx: a fluid kernel with its velocity and density faded by the frame,
+  not by the second misses the Nish reference"
+
+The fade is by the second, not by the frame, so the smoke thins at the
+same rate at 60 and 120 frames a second: the reference frames alternate
+1/30 and 1/120 of a second, and "gfx: the fluid reference left to itself
+for one second holds the same dye within 2% at 60 and at 120 steps a
+second" fails when the reference's fade is made per frame (18.92 against
+13.22).
+
+A stir splats along the segment from the pointer's last position to its
+new one, so a fast stroke is one trail. "gfx: a fast stroke of 23 cells in
+one frame splats one continuous trail on the GPU, every cell along it at
+least half its peak" checks it, and "gfx: a fluid kernel with its splat at
+the stroke's end only, not along its segment misses the continuous trail"
+is its mutant.
+
 ## Game input (WP101 S2)
 
 WP101 S2 adds the wheel's deltas in pixels, touch controls
