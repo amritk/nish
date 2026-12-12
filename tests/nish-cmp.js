@@ -2296,6 +2296,29 @@ const gfxGameInput = () =>
     }))
   )
 
+/** The changelog words of WP101 S3, game audio in nish/gfx. */
+const GFX_GAME_AUDIO = "game audio in std"
+/**
+ * Each corpus file WP101 S3 moves, from a `--no-sidecars` run: nish/gfx
+ * imports std/gfx/audio.ts, so every program that draws writes an audio.ll
+ * the reference never did, and gfx.ll gains the step's voice pass.
+ */
+const gfxGameAudio = () =>
+  ["bench/gfx-idle/main.ts", "bench/gfx-shrine/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "audio.ll",
+      changelog: GFX_GAME_AUDIO,
+      why: "nish/gfx imports the new std/gfx/audio.ts for its sound and voice tables, so a program that draws writes its module",
+    },
+    {
+      program,
+      file: "gfx.ll",
+      changelog: GFX_GAME_AUDIO,
+      why: "the frame step hands each voice's play and stop to the native shim and gfxMute's flag to the device gain, so gfx.ll gains the voice pass and its nishgfx_audio declarations",
+    },
+  ])
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -17980,6 +18003,7 @@ const DECLARED = [
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
   ...gfxGameInput(),
+  ...gfxGameAudio(),
   ...gfxPresentLend(),
   ...storageIndex(),
   ...arenaStrict(),
