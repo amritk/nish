@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7291391eeffea089802a9fabf705433a0a1228975c603c83a91ff7d8dd415d70
+// vector-contract-sha256: 07b8c8ee52861c4ccaa8da1187b8d91bc2fb65559133a9c1eb25b0b445116a3b
 
 import { Suite } from "nish/testing";
 import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
@@ -1834,6 +1834,36 @@ const clause_EXT_DST = (t: Suite): boolean => t.eqI64("[EXT-DST] daylight time i
  *   before October's last Sunday.
  */
 const clause_EXT_STD = (t: Suite): boolean => t.eqI64("[EXT-STD] standard time is -03 (R-EXT-EXAMPLE)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"), toI64(1764547200)), toI64(-10800));
+
+/**
+ * AEST-10AEDT,M1.5.0,M1.4.0/3 in June 2025: 2024 and 2025 have four January Sundays, so daylight time ends where it starts
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_EQUAL_YEAR_STD = (t: Suite): boolean => t.eqI64("[EQUAL-YEAR-STD] AEST-10AEDT,M1.5.0,M1.4.0/3 in June 2025: 2024 and 2025 have four January Sundays, so daylight time ends where it starts (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d312e352e302c4d312e342e302f330a"), toI64(1748736000)), toI64(36000));
+
+/**
+ * XXX3EDT4,0/0,J365/48 in June 2025: 2024's end, 2 January 2025, is after 2025's start
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_EXT_END_SPILL = (t: Suite): boolean => t.eqI64("[EXT-END-SPILL] XXX3EDT4,0/0,J365/48 in June 2025: 2024's end, 2 January 2025, is after 2025's start (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f34380a"), toI64(1748736000)), toI64(-10800));
+
+/**
+ * XXX3EDT2,J365/47,J1/24 in June 2025: 2024's start and 2025's end are one instant, 2 January 2025 02:00 UTC, and the start wins
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_EXT_TIE_START = (t: Suite): boolean => t.eqI64("[EXT-TIE-START] XXX3EDT2,J365/47,J1/24 in June 2025: 2024's start and 2025's end are one instant, 2 January 2025 02:00 UTC, and the start wins (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454322c4a3336352f34372c4a312f32340a"), toI64(1748736000)), toI64(-7200));
 
 /**
  * an hour of 167 is read
@@ -4661,6 +4691,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_EXT_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_DST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_STD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_EQUAL_YEAR_STD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_EXT_END_SPILL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_EXT_TIE_START(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_167(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_168(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_167_NEXT(t) ? "1" : "0"}`;

@@ -306,15 +306,15 @@ const tzifRuleIsDst = (rule: TzifRule, t: i64): boolean => {
   for (let k: i32 = 0; k < 5; k += 1) {
     const s: i64 = tzifRuleStart(rule, ys + k - 2)
     const e: i64 = tzifRuleEnd(rule, ys + k - 2)
-    if (s !== e) {
-      if (s <= t && s >= best) {
-        best = s
-        dst = true
-      }
-      if (e <= t && e > best) {
-        best = e
-        dst = false
-      }
+    // A year whose two are one instant ends daylight time there, so each year
+    // has an event and the window's answer never hangs on its width.
+    if (s !== e && s <= t && s >= best) {
+      best = s
+      dst = true
+    }
+    if (e <= t && e > best) {
+      best = e
+      dst = false
     }
   }
   return dst

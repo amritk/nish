@@ -29890,6 +29890,27 @@ const DECLARED = [
     changelog: AWAIT_FORGETS,
     why: "an `await` now forgets what the bounds prover knew of an array's length and counts as resizing, so a loop or store across an `await` reloads the array's header and checks its index, and the async frame no longer carries the length it loaded before the `await`",
   })),
+  // TZ-5: `tzifRuleIsDst` counts a rule year whose start and end are one
+  // instant as an end, where it skipped the year.
+  ...[
+    "bench/temporal-tzif.ts",
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    "tests/link/caps_temporal_now/main.ts",
+    "tests/link/caps_temporal_zone/main.ts",
+    "tests/link/std_temporal_of_errs/main.ts",
+    "tests/link/std_temporal_tzdata_embedded/main.ts",
+    "tests/link/std_temporal_tzif/main.ts",
+    "tests/link/std_temporal_zoned/main.ts",
+    "tests/link/temporal_global/main.ts",
+    "tests/link/temporal_global_shadow/main.ts",
+    "tests/link/temporal_global_until_options/main.ts",
+  ].map((program) => ({
+    program,
+    file: program === "bench/temporal-tzif.ts" ? "std_temporal-tzif.ll" : "temporal-tzif.ll",
+    changelog: "a TZif rule year whose start and end meet",
+    why: "`tzifRuleIsDst` in `std/temporal-tzif.ts` no longer skips a rule year whose start and end are one instant: it counts the year's end, so the rule search's branches change in the module's IR",
+  })),
 ]
 
 /**

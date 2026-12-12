@@ -297,16 +297,6 @@
     },
     {
       "file": "std/temporal-tzif.ts",
-      "line": 314,
-      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
-    },
-    {
-      "file": "std/temporal-tzif.ts",
-      "line": 315,
-      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
-    },
-    {
-      "file": "std/temporal-tzif.ts",
       "line": 353,
       "reason": "Equivalent: a range annotation or a never-false clamp; the value it narrows is already inside the bounds by the arithmetic before it (the comment at lines 56-60 and 109-110), so moving a bound by one or flipping its test changes no value a caller can see; the narrowing only feeds the bounds prover."
     },
