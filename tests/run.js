@@ -16555,9 +16555,10 @@ exec clang "$@"
 // that leave it the same program is linked for Windows and run under Wine: its
 // stdout, byte for byte, and its exit status must be the `.out`
 // and the 0 the native run gives. A case the checker refuses for Windows
-// (NL2861, NL2862: what has no Windows port yet) is counted and named, not
-// failed; any other refusal or link failure is a FAIL. Dealt with the SQLite
-// link section, after cross_link, the other cross link.
+// (NL2861, NL2862: what has no Windows port yet), or that calls a runtime
+// unit `scripts/build.sh` has not ported, is counted and named, not failed;
+// any other refusal or link failure is a FAIL. Dealt with the SQLite link
+// section, after cross_link, the other cross link.
 if (dealtHere("sqliteLink") && selects("windows")) {
   const winDir = path.join(buildDir, "windows")
   const mingwLib = "/usr/x86_64-w64-mingw32/lib/libkernel32.a"
@@ -16574,8 +16575,11 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     fs.mkdirSync(winDir, { recursive: true })
     // Wine keeps its prefix under WINEPREFIX. TMPDIR is left out: Wine maps it
     // into the prefix, and one it cannot map stops every program starting.
+    // Wine decodes the Unix command line by the host's locale, so a UTF-8 one
+    // is set: under C it drops the high bit of every non-ASCII argument byte.
     const winEnv = {
       ...process.env,
+      LC_ALL: "C.UTF-8",
       XDG_CACHE_HOME: path.join(winDir, "cache"),
       WINEPREFIX: path.join(winDir, "prefix"),
       WINEDEBUG: "-all",
@@ -16707,7 +16711,12 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     const results = await pool(eligible, defaultJobs(), async (name) => {
       const exe = path.join(winDir, `${name}.exe`)
       const linked = await linkCase(name, exe)
-      if (linked.status === 2 && /"code":"NL286[12]"/.test(linked.stdout)) {
+      // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
+      // `scripts/build.sh` refuses a module that calls a runtime unit with no
+      // Windows port (the async executor) with status 2 and "not yet ported".
+      const checkerRefused = linked.status === 1 && /"code":"NL286[12]"/.test(linked.stdout)
+      const unitRefused = linked.status === 2 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
+      if (checkerRefused || unitRefused) {
         return { name, refused: true }
       }
       if (linked.status !== 0) {
@@ -16739,7 +16748,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       passed === ran.length && passed > 0,
       `${ran.length - passed} failed above`
     )
-    console.log(`      windows: ${refused.length} cases refused for ${WINDOWS} (NL2861, NL2862): ${refused.join(" ")}`)
+    console.log(`      windows: ${refused.length} cases refused for ${WINDOWS} (NL2861, NL2862, an unported unit): ${refused.join(" ")}`)
   }
 }
 
