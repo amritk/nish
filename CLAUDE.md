@@ -25,8 +25,10 @@ call `walk.missType()`, never take the "not bound" branch.
 ## Definition of done
 
 Locally, before pushing: `npm run check`, `npm run lint`, and
-`node tests/run.js <filter>` for every section or program the change touches
-(plus the `src/` runs below). **The full-suite gate is CI**: every
+`node tests/run.js <filter>` for every section or program the change touches;
+a change to `src/` adds `node tests/run.js performance` and
+`WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
+fails on any new index `src/bounds.ts` cannot prove (#3056, #3076). **The full-suite gate is CI**: every
 `test (…, shard N/9)` row green on the current head, each shard's summary read
 for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). Run
 the whole `npm test` locally only when the change is to the suite itself
