@@ -31,6 +31,7 @@ import {
   TLS_EXT_SUPPORTED_VERSIONS,
   TLS_GROUP_SECP256R1,
   TLS_GROUP_X25519,
+  TLS_GROUP_X25519MLKEM768,
   TLS_HANDSHAKE_CERTIFICATE,
   TLS_HANDSHAKE_CERTIFICATE_VERIFY,
   TLS_HANDSHAKE_CLIENT_HELLO,
@@ -52,6 +53,8 @@ import {
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA384,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA512,
   TLS_VERSION_13,
+  TLS_X25519MLKEM768_CLIENT_SHARE_SIZE,
+  TLS_X25519MLKEM768_SERVER_SHARE_SIZE,
   TLS_X25519_SHARE_SIZE,
   TlsClientHello,
   TlsClientHelloView,
@@ -2536,6 +2539,15 @@ x25519 (§4.2.7), the group `nish/net/tls` prefers.
 
 </scalar-card>
 
+<scalar-card title="0x11ec" icon="phosphor/regular/hash">
+
+`TLS_GROUP_X25519MLKEM768: i32`
+
+X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem §3), the hybrid group the client
+offers first: an ML-KEM-768 share, then an x25519 share, in each key_share.
+
+</scalar-card>
+
 <scalar-card title="11" icon="phosphor/regular/hash">
 
 `TLS_HANDSHAKE_CERTIFICATE: i32`
@@ -2686,6 +2698,22 @@ The size of a hello's `random` (§4.1.2).
 `TLS_VERSION_13: i32`
 
 TLS 1.3 in `supported_versions` (§4.2.1).
+
+</scalar-card>
+
+<scalar-card title="1,216" icon="phosphor/regular/hash">
+
+`TLS_X25519MLKEM768_CLIENT_SHARE_SIZE: i32`
+
+The length of the client's X25519MLKEM768 share: an ML-KEM-768 encapsulation key (1184) then an x25519 key (32).
+
+</scalar-card>
+
+<scalar-card title="1,120" icon="phosphor/regular/hash">
+
+`TLS_X25519MLKEM768_SERVER_SHARE_SIZE: i32`
+
+The length of the server's X25519MLKEM768 share: an ML-KEM-768 ciphertext (1088) then an x25519 key (32).
 
 </scalar-card>
 

@@ -122,6 +122,7 @@ import {
 } from "nish:net"
 import { monotonicNanos, wallClockNanos } from "nish:process"
 import { TlsKeySigner, TlsServer, TlsServerConfig } from "nish/net/tls"
+import { MLKEM768_SEED_SIZE } from "nish/crypto/mlkem"
 import { TlsClient, TlsClientConfig } from "nish/net/tls/client"
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client"
 import { TlsClientTrust, tlsClientAuthenticate, tlsClientSystemTrust } from "nish/net/tls/verify"
@@ -1118,12 +1119,14 @@ export class TlsTcpClient {
     const random: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const x25519: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const p256: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
+    const mlkem: u8[] = new Array<u8>(MLKEM768_SEED_SIZE)
     const drawn: boolean =
       crypto.getRandomValues(random).isOk() &&
       crypto.getRandomValues(x25519).isOk() &&
-      crypto.getRandomValues(p256).isOk()
-    // `TlsClient` copies both keys and zeroes these arrays, drawn or not.
-    this.conn = new TlsRecordClient(new TlsClient(config, random, x25519, p256))
+      crypto.getRandomValues(p256).isOk() &&
+      crypto.getRandomValues(mlkem).isOk()
+    // `TlsClient` copies the keys and the seed and zeroes these arrays, drawn or not.
+    this.conn = new TlsRecordClient(new TlsClient(config, random, x25519, p256, mlkem))
     this.trust = trust
     this.scratch = new Array<u8>(TLS_MAX_RECORD)
     // Keys the source did not give are never used: the client fails undialled.

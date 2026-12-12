@@ -1591,6 +1591,21 @@
                               ]
                             }
                           },
+                          "/actions": {
+                            "type": "page",
+                            "title": "actions",
+                            "filepath": "docs/reference/gfx/actions.md",
+                            "head": {
+                              "title": "actions · Nish",
+                              "meta": [{ "property": "og:title", "content": "actions" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/actions"
+                                }
+                              ]
+                            }
+                          },
                           "/clock": {
                             "type": "page",
                             "title": "clock",
@@ -1692,6 +1707,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/texture"
+                                }
+                              ]
+                            }
+                          },
+                          "/touch": {
+                            "type": "page",
+                            "title": "touch",
+                            "filepath": "docs/reference/gfx/touch.md",
+                            "head": {
+                              "title": "touch · Nish",
+                              "meta": [{ "property": "og:title", "content": "touch" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/touch"
                                 }
                               ]
                             }

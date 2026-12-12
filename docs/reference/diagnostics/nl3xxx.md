@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 66 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 67 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -785,19 +785,7 @@ export const main = (): i32 => run();
 The message of an error contains:
 
 ```log
-…: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
-```
-
-[`nl3064_cross_darwin.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3064_cross_darwin.ts) (compiled with `--link build/test/wordings-cross/app --target aarch64-apple-darwin`):
-
-```ts
-// NL3064: a macOS binary is linked on macOS against its SDK, so `--link --target`
-// a darwin triple is refused on a Linux host.
-export const main = (): number => 0;
-```
-
-```log
---link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`
 ```
 
 ## NL3065
@@ -841,3 +829,23 @@ The message of an error contains:
 ```
 
 **No program provokes it**: a cross link with no ld.lld on PATH; `cross_link` provokes it with a PATH that holds clang and no lld
+
+## NL3068
+
+The message of an error contains:
+
+```log
+…: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+```
+
+[`nl3068_cross_darwin.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3068_cross_darwin.ts) (compiled with `--link build/test/wordings-cross/app --target aarch64-apple-darwin`):
+
+```ts
+// NL3068: a macOS binary is linked on macOS against its SDK, so `--link --target`
+// a darwin triple is refused on a Linux host.
+export const main = (): number => 0;
+```
+
+```log
+--link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+```

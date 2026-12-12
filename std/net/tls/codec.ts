@@ -150,6 +150,15 @@ export const TLS_SIGNATURE_RSA_PSS_RSAE_SHA512: i32 = 0x0806
 export const TLS_GROUP_SECP256R1: i32 = 0x0017
 /** The length of a secp256r1 key share: an uncompressed point, 0x04 then X and Y (§4.2.8.2). */
 export const TLS_P256_SHARE_SIZE: i32 = 65
+/**
+ * X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem §3), the hybrid group the client
+ * offers first: an ML-KEM-768 share, then an x25519 share, in each key_share.
+ */
+export const TLS_GROUP_X25519MLKEM768: i32 = 0x11ec
+/** The length of the client's X25519MLKEM768 share: an ML-KEM-768 encapsulation key (1184) then an x25519 key (32). */
+export const TLS_X25519MLKEM768_CLIENT_SHARE_SIZE: i32 = 1216
+/** The length of the server's X25519MLKEM768 share: an ML-KEM-768 ciphertext (1088) then an x25519 key (32). */
+export const TLS_X25519MLKEM768_SERVER_SHARE_SIZE: i32 = 1120
 
 // ---- Alert descriptions (RFC 8446 §6) --------------------------------------
 

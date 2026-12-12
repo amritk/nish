@@ -1301,8 +1301,13 @@ export const SQLITE_BUILD_DEFINES = [
  * back and where the lend hides the tables (87), and an index cursor's rowid is read in
  * place from its record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid`
  * and `previousRowid` read through too. Raised to the next 256-byte boundary.
+ * Measured **13,460 bytes** on 2026-12-12 (567,699 for the unit), 11,936 on `main` before
+ * it, with `nish-wal`, the Linux VFS over SQLite's `unix` that coalesces sequential WAL
+ * frame writes into a per-thread buffer and flushes it at a barrier, an unlock, a sync, a
+ * read, a truncate, a size query, a close and a commit frame's page (docs/sqlite-vfs.md).
+ * Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 12032
+const RUNTIME_SQLITE_TEXT_BUDGET = 13568
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

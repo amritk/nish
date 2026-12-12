@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1053
+export const RULE_COUNT: i32 = 1054
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -509,6 +509,8 @@ const diagnosticRules = (): string[] => [
   "NL2474",
   "` has a type parameter's type, so a default cannot be one value: the type is the caller's, and TypeScript refuses a constant for it too",
   "NL2596",
+  "`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`",
+  "NL3064",
   ": a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record",
   "NL2685",
   "` is not supported: a constraint must be a declared class or interface, because the members a type parameter has are its constraint's",
@@ -722,7 +724,7 @@ const diagnosticRules = (): string[] => [
   " is a fixed-length array embedded in its object, which a spread cannot copy, so set each element by index",
   "NL2815",
   ": a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR",
-  "NL3064",
+  "NL3068",
   "` cannot be built for wasm: a task is resumed by the native event loop, which a wasm module does not have",
   "NL2652",
   "` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`",
