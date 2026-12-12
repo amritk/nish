@@ -16956,7 +16956,8 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // a pipe they would hold the same way. (`wineserver -p` kept the server
     // here but exited on a signal on CI's runner, so it is not used.)
     const boot = spawnSync(wineboot, ["--init"], { env: winEnv, stdio: "ignore" })
-    const kept = spawn("wine", ["cmd.exe"], { env: winEnv, stdio: ["pipe", "ignore", "ignore"] })
+    const wine = "wine"
+    const kept = spawn(wine, ["cmd.exe"], { env: winEnv, stdio: ["pipe", "ignore", "ignore"] })
     kept.stdin.on("error", () => {})
     const keptExit = new Promise((resolve) => {
       kept.once("error", resolve)
