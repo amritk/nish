@@ -535,11 +535,11 @@ const hybridChecks = (t: Suite): void => {
   const ampFrom: i32 = toI32(a.datagrams.length);
   qcExchange(amp, a, qcInitial(a, qcCrypto(n64(0), helloPart(hello, n32(0), half)), n32(1200)));
   t.ok("the server sends no more than three times the client's 2400 bytes (RFC 9000 §8.1)", amp.bytesSent <= n64(7200));
-  t.eqStr("whole datagrams, before the address is validated", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "?");
+  t.eqStr("whole datagrams, before the address is validated", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "5 datagrams, 6048 bytes, validated false");
   const ackOnly: u8[] = [];
   quicPushAck(ackOnly, [n64(0), n64(0)], n32(1), n64(0));
   qcExchange(amp, a, qcInitial(a, ackOnly, n32(1200)));
-  t.eqStr("another 1200 bytes release the rest", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "?");
+  t.eqStr("another 1200 bytes release the rest", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "7 datagrams, 8099 bytes, validated false");
   t.ok("which the client accepts", qcReadFlight(a, ampFrom, n32(0)));
   qcExchange(amp, a, qcFinishedPacket(a));
   t.ok("and the handshake completes, validating the address", amp.state === QUIC_STATE_CONNECTED && amp.addressValidated);
