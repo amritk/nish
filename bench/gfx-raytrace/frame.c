@@ -470,9 +470,15 @@ int main(int argc, char **argv) {
   BANDS = bands;
   atomic_store(&NEXT_BAND, 0);
   pthread_t pool[256];
-  for (int t = 1; t < threads; t++) pthread_create(&pool[t], NULL, worker, NULL);
+  // A thread that does not start leaves its bands to the others, so the
+  // frame is whole; only the threads that started are joined and counted.
+  int started = 1;
+  for (int t = 1; t < threads; t++) {
+    if (pthread_create(&pool[started], NULL, worker, NULL) == 0) started++;
+  }
   worker(NULL);
-  for (int t = 1; t < threads; t++) pthread_join(pool[t], NULL);
+  for (int t = 1; t < started; t++) pthread_join(pool[t], NULL);
+  threads = started;
   mode = "pthreads";
 #else
   for (int band = 0; band < bands; band++) band_run(band);

@@ -401,6 +401,8 @@ export const raytraceRunUpdate = (seconds: f64): void => {
         dragged = true
       }
     } else if (e.type === EVENT_KEY && (e.action === ACTION_PRESS || e.action === ACTION_REPEAT)) {
+      // A key the camera ignores leaves `touched` as the frame's earlier events set it.
+      const before: boolean = touched
       touched = true
       if (e.key === KEY_LEFT) {
         STATE[AIM_YAW] = STATE[AIM_YAW] + KEY_TURN
@@ -415,7 +417,7 @@ export const raytraceRunUpdate = (seconds: f64): void => {
       } else if (e.key === KEY_CHAR && e.code === 45) {
         dolly(STATE[AIM_DIST] / KEY_DOLLY)
       } else {
-        touched = false
+        touched = before
       }
     }
   }
@@ -585,6 +587,10 @@ export const raytraceRunFrame = (_alpha: f64): void => {
     const hz: f64 = !synthetic && frameRefreshHz() > 0.0 ? frameRefreshHz() : HZ_DEFAULT
     const ms: f64 = STATE[FRAME_COST] > 0.0 ? STATE[FRAME_COST] / (last * last) : frameCpuMs()
     divide(ms, last, 1000.0 / hz)
+  } else if (last === 0.0) {
+    // A still frame breaks the run: misses or meets either side of it are not in a row.
+    STATE[MISSES] = 0.0
+    STATE[MEETS] = 0.0
   }
   const moved: boolean =
     STATE[DRAWN_DIST] === 0.0 ||

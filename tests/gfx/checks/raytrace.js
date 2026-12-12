@@ -65,6 +65,14 @@ const KERNEL_MUTANTS = [
   ],
 ]
 
+// A channel never differs by more than this, so a grid within it of the
+// golden has the golden's shape: rows, cells and three channels a cell.
+const ANY_COLOUR = 255
+
+// The simd path's mutant: its nearest hit never the fourth sphere. The
+// scalar path keeps it, so the grid misses only where simd draws.
+const SIMD_MUTANT = ["const t3: f32 = extract(t, 3)", "const t3: f32 = FAR"]
+
 // A run whose moving frames cost 200 ms at full size: three misses drop the
 // divisor to 2, so the rest draw at half size into GFX_FRAMEBUFFER.
 const BOUND_RUN = ["--offscreen", "--size", "1920x1080", "--drive", "--frame-cost", "200", "--frames", "12"]
@@ -321,15 +329,38 @@ const demoChecks = (helpers, kit, env) => {
       env
     )
     const ran = mutant.exe === null ? null : kit.run(mutant.exe, gridArgs)
+    // A grid of another shape, or none, is a broken run, not a caught mutant.
     check(
       `gfx: raytrace: a kernel with ${what} misses the grid`,
       ran !== null &&
         ran.status === 0 &&
         gridRun.status === 0 &&
+        gridDifference(gridRun.stdout, ran.stdout, ANY_COLOUR) === null &&
         gridDifference(gridRun.stdout, ran.stdout, TOLERANCE) !== null,
       ran === null ? mutant.why : shown(ran)
     )
   }
+  // The scalar and simd hash check holds the paths to one another; this one
+  // holds that the default run draws through the simd path at all.
+  const simdMutant = kit.mutant(
+    "simd",
+    { from: DEMOS, program: "raytrace.ts", target: "raytrace-kernel.ts", edits: [SIMD_MUTANT] },
+    env
+  )
+  const simdRan = simdMutant.exe === null ? null : kit.run(simdMutant.exe, gridArgs)
+  const scalarRan = simdMutant.exe === null ? null : kit.run(simdMutant.exe, [...gridArgs, "--scalar"])
+  check(
+    "gfx: raytrace: a kernel whose simd path never hits the fourth sphere misses the grid, and matches it under --scalar",
+    simdRan !== null &&
+      scalarRan !== null &&
+      simdRan.status === 0 &&
+      scalarRan.status === 0 &&
+      gridRun.status === 0 &&
+      gridDifference(gridRun.stdout, simdRan.stdout, ANY_COLOUR) === null &&
+      gridDifference(gridRun.stdout, simdRan.stdout, TOLERANCE) !== null &&
+      gridDifference(gridRun.stdout, scalarRan.stdout, TOLERANCE) === null,
+    simdRan === null || scalarRan === null ? simdMutant.why : `${shown(simdRan)}\n${shown(scalarRan)}`
+  )
 
   const bound = kit.run(exe, BOUND_RUN)
   const b = reportOf(bound)
