@@ -12626,14 +12626,13 @@ function HmacSha256Scratch.wipe(this: HmacSha256Scratch): void -> @nish.HmacSha2
   callee +0:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +1:5 hmacWipeSha256 -> @nish.hmacWipeSha256
 function HmacSha384Scratch.constructor(this: HmacSha384Scratch): void -> @nish.HmacSha384Scratch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Sha384.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -6:18 new Sha384 -> @nish.Sha384.constructor
-  callee -5:18 new Sha384 -> @nish.Sha384.constructor
-  callee -4:18 new Sha384 -> @nish.Sha384.constructor
+  callee +0:18 new Sha384 -> @nish.Sha384.constructor
+  callee +1:18 new Sha384 -> @nish.Sha384.constructor
+  callee +2:18 new Sha384 -> @nish.Sha384.constructor
 function HmacSha384Scratch.begin(this: HmacSha384Scratch, key: u8[], off: i32, len: i32): boolean -> @nish.HmacSha384Scratch.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -13962,8 +13961,7 @@ function Sha512.tryUpdate(this: Sha512, data: u8[], off: i32, len: i32): boolean
   stackSites=0 stackLocals=0
   callee +0:12 Sha512Engine.absorb -> @nish.Sha512Engine.absorb
 function Sha512.copy(this: Sha512): Sha512 -> @nish.Sha512.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Sha512Engine.copyInto
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   calls: nish.Sha512.constructor nish.Sha512Engine.copyInto nish_alloc_struct
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -14004,8 +14002,7 @@ function Sha384.tryUpdate(this: Sha384, data: u8[], off: i32, len: i32): boolean
   stackSites=0 stackLocals=0
   callee +0:12 Sha512Engine.absorb -> @nish.Sha512Engine.absorb
 function Sha384.copy(this: Sha384): Sha384 -> @nish.Sha384.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Sha512Engine.copyInto
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   calls: nish.Sha384.constructor nish.Sha512Engine.copyInto nish_alloc_struct
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -14022,7 +14019,7 @@ function Sha384.digest(this: Sha384): u8[] -> @nish.Sha384.digest [exported meth
   callee +1:5 Sha512Engine.finish -> @nish.Sha512Engine.finish
 function sha512(data: u8[]): u8[] -> @nish.sha512 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha512Engine.absorbWhole
+  sharedWrite: via nish.Sha512.digest
   calls: nish.Sha512.constructor nish.Sha512.digest nish.Sha512Engine.absorbWhole
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1
   stackSites=1 stackLocals=1
@@ -14032,7 +14029,7 @@ function sha512(data: u8[]): u8[] -> @nish.sha512 [exported]
   callee +2:10 Sha512.digest -> @nish.Sha512.digest
 function sha384(data: u8[]): u8[] -> @nish.sha384 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha512Engine.absorbWhole
+  sharedWrite: via nish.Sha384.digest
   calls: nish.Sha384.constructor nish.Sha384.digest nish.Sha512Engine.absorbWhole
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1
   stackSites=1 stackLocals=1
@@ -16917,8 +16914,7 @@ function p256FieldInvert(out: u32[], a: u32[]): void -> @nish.p256FieldInvert
   callee +1:3 p256FiatMul -> @nish.p256FiatMul
   callee +1:25 p256FieldR3 -> @nish.p256FieldR3
 function P256ProjectivePoint.constructor(this: P256ProjectivePoint): void -> @nish.P256ProjectivePoint.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.p256FiatSetOne
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.p256FiatSetOne nish.p256Limbs
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -16928,7 +16924,7 @@ function P256ProjectivePoint.constructor(this: P256ProjectivePoint): void -> @ni
   callee +3:5 p256FiatSetOne -> @nish.p256FiatSetOne
 function P256PointScratch.constructor(this: P256PointScratch): void -> @nish.P256PointScratch.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256CurveB
   calls: nish.P256ProjectivePoint.constructor nish.p256CurveB nish.p256Limbs nish_alloc_struct
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -17160,7 +17156,7 @@ function p256TableSelect(out: P256ProjectivePoint, table: u32[], digit: u32): vo
   callee +7:5 p256TableMove -> @nish.p256TableMove
 function p256ScalarMult(out: P256ProjectivePoint, k: u8[], p: P256ProjectivePoint, s: P256PointScratch): boolean -> @nish.p256ScalarMult
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256TableBuild
   calls: nish.P256ProjectivePoint.constructor nish.p256PointAdd nish.p256PointCopy nish.p256PointDouble nish.p256SetIdentity nish.p256TableBuild nish.p256TableSelect nish.p256WipePoint nish.wipe$arr.u32
   pointer out: size=24 writesThrough=false captured=false passedTo=nish.p256PointCopy#0
   pointer k: size=0 writesThrough=false captured=false
@@ -17189,7 +17185,7 @@ function p256ScalarMult(out: P256ProjectivePoint, k: u8[], p: P256ProjectivePoin
   callee +20:3 p256WipePoint -> @nish.p256WipePoint
 function p256Generator(): P256ProjectivePoint -> @nish.p256Generator
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256FieldR2
   calls: nish.P256ProjectivePoint.constructor nish.p256FiatMul nish.p256FiatSetOne nish.p256FieldR2 nish.p256SetLimbs nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 g: P256ProjectivePoint (const)
@@ -17738,7 +17734,7 @@ function p256WnafAdd(acc: P256ProjectivePoint, table: P256ProjectivePoint[], dig
   callee +13:3 p256PointAdd -> @nish.p256PointAdd
 function p256DoubleMultPublic(out: P256ProjectivePoint, a: u8[], b: u8[], q: P256ProjectivePoint, s: P256PointScratch): boolean -> @nish.p256DoubleMultPublic
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256OddMultiples
   calls: nish.P256ProjectivePoint.constructor nish.p256Generator nish.p256OddMultiples nish.p256PointDouble nish.p256SetIdentity nish.p256Wnaf nish.p256WnafAdd nish_alloc_struct
   pointer out: size=24 writesThrough=false captured=false passedTo=nish.p256SetIdentity#0 nish.p256PointDouble#0 nish.p256PointDouble#1 nish.p256WnafAdd#0 nish.p256WnafAdd#0
   pointer a: size=0 writesThrough=false captured=false passedTo=nish.p256Wnaf#1
@@ -34470,8 +34466,7 @@ function p384ScalarInvert(out: u32[], a: u32[]): void -> @nish.p384ScalarInvert
   callee +9:7 p384FiatScalarMul -> @nish.p384FiatScalarMul
   callee +12:3 p384Copy -> @nish.p384Copy
 function P384ProjectivePoint.constructor(this: P384ProjectivePoint): void -> @nish.P384ProjectivePoint.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.p384FiatSetOne
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.p384FiatSetOne nish.p384Limbs
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -34480,8 +34475,7 @@ function P384ProjectivePoint.constructor(this: P384ProjectivePoint): void -> @ni
   callee +2:14 p384Limbs -> @nish.p384Limbs
   callee +3:5 p384FiatSetOne -> @nish.p384FiatSetOne
 function P384PointScratch.constructor(this: P384PointScratch): void -> @nish.P384PointScratch.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.P384ProjectivePoint.constructor
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.P384ProjectivePoint.constructor nish.p384CurveB nish.p384Limbs nish_alloc_struct
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -34615,7 +34609,7 @@ function p384PointDouble(out: P384ProjectivePoint, p: P384ProjectivePoint, s: P3
   callee +41:3 p384PointCopy -> @nish.p384PointCopy
 function p384Generator(): P384ProjectivePoint -> @nish.p384Generator
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
-  sharedWrite: via nish.P384ProjectivePoint.constructor
+  sharedWrite: via nish.p384FiatMul
   calls: nish.P384ProjectivePoint.constructor nish.p384FiatMul nish.p384FiatSetOne nish.p384FieldR2 nish_alloc_struct
   stackSites=2 stackLocals=2
   local +0:9 g: P384ProjectivePoint (const)
@@ -34629,7 +34623,7 @@ function p384Generator(): P384ProjectivePoint -> @nish.p384Generator
   callee +12:3 p384FiatSetOne -> @nish.p384FiatSetOne
 function p384DoubleMult(out: P384ProjectivePoint, u1: u32[], g: P384ProjectivePoint, u2: u32[], q: P384ProjectivePoint, s: P384PointScratch): void -> @nish.p384DoubleMult
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.P384ProjectivePoint.constructor
+  sharedWrite: via nish.p384PointAdd
   calls: nish.P384ProjectivePoint.constructor nish.p384Bit nish.p384PointAdd nish.p384PointCopy nish.p384PointDouble
   pointer out: size=24 writesThrough=false captured=false passedTo=nish.p384PointCopy#0
   pointer u1: size=0 writesThrough=false captured=false passedTo=nish.p384Bit#0
@@ -34655,7 +34649,7 @@ function p384DoubleMult(out: P384ProjectivePoint, u1: u32[], g: P384ProjectivePo
   callee +15:3 p384PointCopy -> @nish.p384PointCopy
 function p384DecodePoint(bytes: u8[]): P384ProjectivePoint | null -> @nish.p384DecodePoint
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.P384ProjectivePoint.constructor
+  sharedWrite: via nish.p384Below
   calls: nish.P384ProjectivePoint.constructor nish.p384Below nish.p384CurveB nish.p384FiatAdd nish.p384FiatMul nish.p384FiatNonzero nish.p384FiatSetOne nish.p384FiatSub nish.p384FieldR2 nish.p384Limbs nish.p384LimbsFromBytes nish.p384Prime nish_alloc_struct
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.p384LimbsFromBytes#1 nish.p384LimbsFromBytes#1
   stackSites=0 stackLocals=0
@@ -35989,7 +35983,7 @@ function ed25519Expand(seed: u8[]): u8[] -> @nish.ed25519Expand
   callee -5:3 ed25519WipeHasher -> @nish.ed25519WipeHasher
 function ed25519Challenge(r: u8[], pub: u8[], msg: u8[]): u8[] -> @nish.ed25519Challenge
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha512Engine.absorbWhole
+  sharedWrite: via nish.Sha512.digest
   calls: nish.Sha512.constructor nish.Sha512.digest nish.Sha512Engine.absorbWhole nish.ed25519Reduce
   pointer r: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1
   pointer pub: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1

@@ -1333,6 +1333,9 @@ const putDecimal = byFinding(PUT_DECIMAL)
 const BYTES_F32 = "f32 accessors in nish/bytes"
 const bytesF32 = byFinding(BYTES_F32)
 
+/** The changelog line of the change that lets a parallel body or a task own what its objects allocate. */
+const OWNED_MEMORY = "a parallel body own memory it stores into an object of its own"
+
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
 const pgTls = (why, filesByProgram) =>
@@ -29516,6 +29519,30 @@ const DECLARED = [
     file: "exit",
     changelog: BYTES_F32,
     why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/par_owned_ctor/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a parallel body that reads its caller's bytes stores what it allocates into objects of its own, which the seed counts as an escape (NL2352)",
+  },
+  {
+    program: "tests/link/par_owned_helper/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a constructor stores what a helper handed only numbers allocated, which the seed counts as memory of unknown origin, so the body's write through it is a shared write",
+  },
+  {
+    program: "tests/link/par_owned_init/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a class with no constructor owns what its field initializers allocate, which the seed counts as memory of unknown origin, so the body's write through it is a shared write",
+  },
+  {
+    program: "tests/link/thread_task_owned/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a task writes through fields its objects' initializers and a helper allocated, which the seed counts as memory the other tasks can see",
   },
   // The await bounds fix: an `await` is a call that may resize every array.
   ...[

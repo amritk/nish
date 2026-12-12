@@ -3293,6 +3293,24 @@ from the whole-program facts, and each rule is reported there:
   `reject_par_private_object_field_rng`, `_array_rng`, `_for_of`, `_held`,
   `_kept`). Freshness is not followed through a call: an object a helper made
   and returned is not one this call made.
+- **What an object this call made allocated for itself is its own too.** A
+  field its constructor fills with `new`, an array literal or `new Array`, a
+  field a class with no constructor initializes (`seen: i32[] = []`,
+  `hits: Counter = new Counter()`), and a field filled with the answer of a
+  helper handed only numbers, booleans and strings whose every `return` is
+  memory it allocated (`new`, a literal, a `const` array it filled, or such a
+  helper's answer) hold nothing the caller can see, so a body may write
+  through them: `const r = new Reader(4); r.read(x)` where `Reader` holds a
+  `Stack` it built (`tests/link/par_owned_ctor`, `par_owned_init`,
+  `par_owned_helper`, `thread_task_owned`). A helper handed a pointer, one
+  `return` that answers a parameter, a method that puts the caller's memory in
+  the field, or a constructor that hands `this` to the caller leaves the write
+  shared, and refused
+  (`tests/cases/reject_par_owned_helper_of_capture`, `_helper_returns_param`,
+  `_repoint`, `_this_out`, `reject_thread_task_owned_helper_of_capture`).
+  An object that holds the caller's memory in one field is still the caller's
+  in all of them: a write through its own array beside a held `src` is
+  refused.
 - **What the function allocates dies with its element.** A function may build
   strings, arrays and objects on the way to its result. They are given back
   after every element: the function gets an arena scope of its own, so each
@@ -3317,9 +3335,14 @@ from the whole-program facts, and each rule is reported there:
   NL9012, because every element pays for the allocation and the release:
   `` the body of this `parallelMapInto` allocates per element: `label` answers `i32` but allocates on every call, so each thread marks and releases its arena around every element. Compute the answer without building a string, an array or an object to save both ``.
   Two things make that release unsound, and each is refused. An allocation
-  stored into memory, which the escape analysis stops following, is
-  `` `width` allocates at main.ts:21:21 and stores the allocation into memory, and `parallelMapInto` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored ``
-  (`tests/cases/reject_par_alloc_escapes`). And a function that reads or moves
+  stored into memory the caller can see would outlive its element. A body
+  that writes no such memory stores its allocations only into memory it
+  allocated during the same element, so nothing older can come to hold them
+  and the release is sound whatever it stores where
+  (`tests/link/par_owned_ctor`). A body that does write the caller's memory
+  is refused for the write, and for the allocation it may have left there:
+  `` `(r) => ...` allocates at main.ts:18:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there ``
+  (`tests/wordings/nl2352_field_store`). And a function that reads or moves
   the arena would see the arena of whichever thread ran the element:
   `` `used` reads or moves the arena, and `parallelMapInto` runs it on several threads that each have an arena of their own: a parallel body may not call `Arena.mark` or `Arena.used`, nor open a `using a = arena()` block, nor call `region`, `regionWith`, `child`, `childWith`, `enter`, `enterWith` or `free` (`nish:region`) ``
   (`tests/cases/reject_par_arena`).
@@ -3982,7 +4005,14 @@ element's arena, which a task does not share, and each rule is reported at the
   (`reject_thread_task_own_declarator_binds_arg`). A helper's fresh answer
   that holds the caller's memory, `[ys]` or `new H(ys)`, is the task's at its
   top level only, so a write below it is refused
-  (`reject_thread_task_own_fresh_holds_array`, `_new`, `_object`). That
+  (`reject_thread_task_own_fresh_holds_array`, `_new`, `_object`). An object
+  the task makes owns what it allocated for itself, as in a
+  [parallel body](#data-parallelism-nishthreads): a field a class with no
+  constructor initializes, and a field its constructor fills with the answer
+  of a helper handed no pointer that answers only memory it allocated
+  (`tests/link/thread_task_owned`); handed the argument, the helper's answer
+  may hold it, and a write below it is refused
+  (`reject_thread_task_owned_helper_of_capture`). That
   refusal starts with what to write: `` make scratch only this task uses inside it, because an object handed in as the argument is shared memory even when the `spawn` made it, since where an argument was made is not tracked. Write memory the tasks share only through the guard of a `Mutex`; hand a value the parent needs back as the task's answer, or run it on the thread that called it, `out[0] = bump(c)` ``.
   A task inside a task, or
   inside a data-parallel body, is refused by this rule, because a scope's join
