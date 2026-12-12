@@ -295,7 +295,7 @@ export const qcShortWith = (c: QcClient, keys: QuicKeys | null, keyPhase: boolea
 /** A 1-RTT packet of `payload` to the server's first ID. */
 export const qcShort = (c: QcClient, payload: u8[]): u8[] => qcShortTo(c, c.serverScid, payload, n32(0));
 
-/** Appends the CRYPTO frames of a payload to the level's stream; the server sends them in order. */
+/** Appends the CRYPTO frames of a payload to the level's stream: those that reach past its end, in order. */
 const qcTakeCrypto = (stream: u8[], payload: u8[]): void => {
   const frame = new QuicFrame();
   let at: i32 = 0;
@@ -303,8 +303,11 @@ const qcTakeCrypto = (stream: u8[], payload: u8[]): void => {
     if (quicParseFrame(frame, payload, at, toI32(payload.length)) !== n64(0) || frame.end <= at) {
       return;
     }
-    if (frame.type === QUIC_FRAME_CRYPTO && frame.offset === toI64(toI32(stream.length))) {
-      for (let k: i32 = frame.dataStart; k < frame.dataStart + frame.dataLength && k < toI32(payload.length); k++) {
+    const have: i64 = toI64(toI32(stream.length));
+    if (frame.type === QUIC_FRAME_CRYPTO && frame.offset <= have && frame.offset + toI64(frame.dataLength) > have) {
+      // A resend can start before what the stream has: only its new bytes are taken.
+      const skip: i32 = toI32(have - frame.offset);
+      for (let k: i32 = frame.dataStart + skip; k < frame.dataStart + frame.dataLength && k < toI32(payload.length); k++) {
         if (k >= 0) {
           stream.push(payload[k]);
         }
