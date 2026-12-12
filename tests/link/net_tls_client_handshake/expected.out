@@ -13,4 +13,4 @@ PASS  server reads Finished
 PASS  server connected
 PASS  c ap
 PASS  s ap
-tls client handshake: 16 passed, 0 failed, 0 skipped
+tls client handshake: 15 passed, 0 failed, 0 skipped

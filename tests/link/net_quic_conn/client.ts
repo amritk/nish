@@ -40,7 +40,7 @@ import {
 import { QuicTransportParameters } from "nish/net/quic-conn-params";
 import { QuicConnection } from "nish/net/quic";
 import { tlsSignEcdsaP256 } from "nish/net/tls";
-import { TLS_GROUP_X25519, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_VERSION_13 } from "nish/net/tls/codec";
+import { TLS_GROUP_X25519, TLS_GROUP_X25519MLKEM768, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_VERSION_13 } from "nish/net/tls/codec";
 import {
   TLS_AES_256_GCM_SHA384,
   TLS_CHACHA20_POLY1305_SHA256,
@@ -55,18 +55,17 @@ import {
   cat,
   clientFinish,
   clientHello,
-  clientPrivate,
+  clientHybridShare,
+  clientSharedOf,
   extAlpn,
   extKeyShare,
   extQuic,
   extSignatureAlgorithms,
   extSupportedGroups,
   extSupportedVersions,
-  serverShareOf,
   standardWith,
   transcriptHash,
 } from "../net_tls_common/client";
-import { copyOf, x25519Plain } from "../crypto_x25519/plain";
 import { secretCopy } from "../net_tls_common/secrets";
 import { leafPrivate, leafPublic } from "../net_tls_common/server";
 import { fromHex } from "../crypto_x509/hex";
@@ -184,6 +183,20 @@ export const qcHello = (suites: i32[], alpn: string, params: u8[]): u8[] => {
   }
   return clientHello(suites, standardWith(more));
 };
+
+/**
+ * A ClientHello listing X25519MLKEM768 then x25519, with a share for the
+ * first only: 1216 bytes of key share, so the hello outgrows one Initial.
+ */
+export const qcHybridHello = (suites: i32[], params: u8[]): u8[] =>
+  clientHello(suites, [
+    extSupportedVersions([TLS_VERSION_13]),
+    extSupportedGroups([TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519]),
+    extSignatureAlgorithms([TLS_SIGNATURE_ECDSA_SECP256R1_SHA256]),
+    extKeyShare([TLS_GROUP_X25519MLKEM768], [clientHybridShare()]),
+    extAlpn(["nish-echo"]),
+    extQuic(params),
+  ]);
 
 /** A ClientHello that offers x25519 without a share, which the server answers with a HelloRetryRequest. */
 export const qcHelloWithoutShare = (suites: i32[], params: u8[]): u8[] => {
@@ -464,10 +477,8 @@ export const qcHandshakeKeys = (c: QcClient, serverHello: u8[]): void => {
 export const qcFinish = (c: QcClient, serverHello: u8[]): void => {
   const h: i32 = c.hashLength;
   c.view = clientFinish(h, c.before, serverHello, c.cryptoHandshake, leafPublic());
-  const shared: u8[] | null = x25519Plain(clientPrivate(), serverShareOf(serverHello));
-  const none: u8[] = [];
   const early: Secret<u8[]> = tlsEarlySecret(h);
-  const ecdhe: Secret<u8[]> = secret(copyOf(shared === null ? none : shared));
+  const ecdhe: Secret<u8[]> = secret(clientSharedOf(serverHello));
   const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(h, early, ecdhe);
   wipe(early);
   wipe(ecdhe);
