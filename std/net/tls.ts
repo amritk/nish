@@ -689,8 +689,10 @@ export const tlsHeldCopyIn = (held: u8[], from: u8[]): i32 => {
  * @returns 0.
  */
 const tlsHeldCopyTail = (held: u8[], from: u8[]): i32 => {
-  for (let k: i32 = 0; k < toI32(held.length) && k < toI32(from.length) - X25519_SIZE; k++) {
-    held[k] = from[X25519_SIZE + k]
+  let k: i32 = 0
+  for (let j: i32 = X25519_SIZE; j < toI32(from.length) && k < toI32(held.length); j++) {
+    held[k] = from[j]
+    k++
   }
   return 0
 }
