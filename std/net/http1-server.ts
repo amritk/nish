@@ -3842,12 +3842,12 @@ export class Http1TlsServer {
 
   /**
    * Accepts the next waiting connection as `TlsTcpServer.accept` does, with
-   * the caller's 32-byte server random and x25519 key, and gives it a fresh
+   * the caller's 32-byte server random and 64 bytes of handshake entropy, and gives it a fresh
    * connection, building the slot's on its first accept. Answers the slot, or
    * what `TlsTcpServer.accept` answers.
    *
    * @param serverRandom 32 fresh random bytes for the ServerHello
-   * @param ephemeralPrivate a fresh x25519 private key for this handshake alone
+   * @param ephemeralPrivate 64 fresh random bytes for this handshake alone: its key share's private key, then its ML-KEM-768 randomness
    * @returns the new connection's slot, or the negative code `TlsTcpServer.accept` answers
    */
   accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32 {

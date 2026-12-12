@@ -20,6 +20,7 @@
  *       return new Http2TlsServer(tlsConfig, new Http2Config(), listener, 64);
  *     };
  *     // When the listener's token comes back:
+ *     // `random` is 32 bytes and `key` 64 (`TLS_SERVER_EPHEMERAL_SIZE`).
  *     const admit = (loop: i32, server: Http2TlsServer, random: u8[], key: u8[]): void => {
  *       if (crypto.getRandomValues(random).isErr()) { return; } // no entropy: leave it queued
  *       if (crypto.getRandomValues(key).isErr()) { return; }
@@ -251,11 +252,11 @@ export class Http2TlsServer {
    * or what `TlsTcpServer.accept` answers.
    *
    * @param serverRandom 32 fresh random bytes for the ServerHello's random; copied, not kept.
-   * @param ephemeralPrivate 32 fresh random bytes for this handshake's key share; when a slot is answered it
-   *   has been copied into the slot and this array wiped.
+   * @param ephemeralPrivate 64 fresh random bytes for this handshake (`TLS_SERVER_EPHEMERAL_SIZE`): its key share's private key, then
+   *   its ML-KEM-768 randomness; when a slot is answered it has been copied into the slot and this array wiped.
    * @returns The slot, 0 or more, that now holds the connection; or, taking none, -11 when no connection is
    *   waiting, `TLS_TCP_POOL_FULL` when every slot is busy (the connection is closed), `tcpAccept`'s own
-   *   failure, or `TLS_RECORD_INVALID` (-22) for a random or key that is not 32 bytes.
+   *   failure, or `TLS_RECORD_INVALID` (-22) for a random that is not 32 bytes or entropy that is not 64.
    */
   accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32 {
     const slot: i32 = this.tls.accept(serverRandom, ephemeralPrivate)

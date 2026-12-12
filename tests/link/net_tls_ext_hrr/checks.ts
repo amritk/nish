@@ -14,12 +14,20 @@
 // the server's secrets come out of its own `restartWithMessageHash`, the
 // model's out of the concatenation §4.4.1 describes.
 //
-// Last, the two ways a retry fails: a second ClientHello still without the
+// Then the two ways a retry fails: a second ClientHello still without the
 // share, and one whose suites no longer allow the suite the retry chose.
+//
+// Last, X25519MLKEM768: a client that lists it but sends only an x25519
+// share is asked for the hybrid one, which it then gets and is answered with
+// a 1120-byte share; a second ClientHello still lacking it, a hybrid share
+// of the wrong length, and one whose encapsulation key fails FIPS 203's
+// modulus check, are illegal_parameter. Then mlkem768EncapsInto itself
+// (encaps.ts).
 import { Suite } from "nish/testing";
 import {
   TLS_ALERT_ILLEGAL_PARAMETER,
   TLS_GROUP_X25519,
+  TLS_GROUP_X25519MLKEM768,
   TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
   TLS_VERSION_13,
@@ -34,6 +42,8 @@ import {
   tlsHandshakeSecret,
 } from "nish/net/tls/schedule";
 import { Secret, secret, wipe } from "nish:secret";
+import { mlkem768EncapsulationKey } from "nish/crypto/mlkem";
+import { encapsIntoChecks, modulusBrokenEk } from "./encaps";
 import { secretHex } from "../net_tls_common/secrets";
 import { readCopy, writeCopy } from "../net_tls_common/held";
 import {
@@ -91,6 +101,45 @@ const retryHello = (suites: i32[], shareGroups: i32[]): u8[] => {
   return clientHello(suites, [
     extSupportedVersions([TLS_VERSION_13]),
     extSupportedGroups([GROUP_SECP256R1, TLS_GROUP_X25519]),
+    extSignatureAlgorithms([TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_SIGNATURE_RSA_PSS_RSAE_SHA256]),
+    extKeyShare(shareGroups, keys),
+  ]);
+};
+
+/** An X25519MLKEM768 share: the encapsulation key of a fixed seed, then the x25519 share; `cut` bytes short. */
+const hybridShare = (cut: i32): u8[] => {
+  const seed: u8[] = [];
+  for (let k: i32 = 0; k < 64; k++) {
+    seed.push(toU8(0x80 + k));
+  }
+  const held: Secret<u8[]> = secret(seed);
+  const ek: u8[] | null = mlkem768EncapsulationKey(held);
+  wipe(held);
+  const whole: u8[] = cat([ek === null ? [] : ek, clientShare()]);
+  const out: u8[] = [];
+  for (let k: i32 = 0; k + cut < toI32(whole.length); k++) {
+    out.push(whole[k]);
+  }
+  return out;
+};
+
+/**
+ * A ClientHello that lists X25519MLKEM768 first, then x25519, and sends shares
+ * for `shareGroups` only, the hybrid one `cut` bytes short.
+ */
+const hybridHello = (shareGroups: i32[], cut: i32): u8[] => {
+  const keys: u8[][] = [];
+  for (const group of shareGroups) {
+    keys.push(group === TLS_GROUP_X25519MLKEM768 ? hybridShare(cut) : clientShare());
+  }
+  return hybridHelloOf(shareGroups, keys);
+};
+
+/** A ClientHello that lists X25519MLKEM768 first, then x25519, with `keys` for `shareGroups`. */
+const hybridHelloOf = (shareGroups: i32[], keys: u8[][]): u8[] => {
+  return clientHello([TLS_AES_128_GCM_SHA256], [
+    extSupportedVersions([TLS_VERSION_13]),
+    extSupportedGroups([TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519]),
     extSignatureAlgorithms([TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_SIGNATURE_RSA_PSS_RSAE_SHA256]),
     extKeyShare(shareGroups, keys),
   ]);
@@ -233,6 +282,64 @@ export const retryChecks = (): i32 => {
     sendHello(moved, retryHello([TLS_AES_256_GCM_SHA384], [TLS_GROUP_X25519])),
     TLS_ALERT_ILLEGAL_PARAMETER
   );
+
+  // --- X25519MLKEM768 listed: an x25519 share is not enough ----------------
+  const hybrid: TlsServer = newServer(tcpConfig(alpn));
+  t.eqI32(
+    "a ClientHello listing X25519MLKEM768 with only an x25519 share is answered, not refused",
+    sendHello(hybrid, hybridHello([TLS_GROUP_X25519], zero)),
+    zero
+  );
+  t.eqI32("the server waits for a second ClientHello", hybrid.state, TLS_STATE_WAIT_CLIENT_HELLO);
+  const none2: u8[] = [];
+  t.eqStr(
+    "with a HelloRetryRequest whose key_share names X25519MLKEM768",
+    toHex(hybrid.takeOutput(TLS_LEVEL_INITIAL)),
+    toHex(tlsEncodeHelloRetryRequest(none2, TLS_AES_128_GCM_SHA256, TLS_GROUP_X25519MLKEM768))
+  );
+  t.eqI32(
+    "the second ClientHello, with the hybrid share, is accepted",
+    sendHello(hybrid, hybridHello([TLS_GROUP_X25519, TLS_GROUP_X25519MLKEM768], zero)),
+    zero
+  );
+  t.eqI32("and signed", signWithLeaf(hybrid), zero);
+  const hybridHelloOut: u8[] = hybrid.takeOutput(TLS_LEVEL_INITIAL);
+  // Header 4, version 2, random 32, session ID 1, suite 2, compression 1,
+  // extensions 2, supported_versions 6, key_share 4 + 4 + 1120.
+  const hybridHelloLength: i32 = 1178;
+  t.eqI32("its ServerHello carries the 1120-byte hybrid share", toI32(hybridHelloOut.length), hybridHelloLength);
+
+  const stubborn: TlsServer = newServer(tcpConfig(alpn));
+  sendHello(stubborn, hybridHello([TLS_GROUP_X25519], zero));
+  stubborn.takeOutput(TLS_LEVEL_INITIAL);
+  t.eqI32(
+    "a second ClientHello still without the X25519MLKEM768 share is illegal_parameter, though it has an x25519 one",
+    sendHello(stubborn, hybridHello([TLS_GROUP_X25519], zero)),
+    TLS_ALERT_ILLEGAL_PARAMETER
+  );
+  t.eqI32("and the server has failed", stubborn.state, TLS_STATE_FAILED);
+
+  const one: i32 = 1;
+  const short: TlsServer = newServer(tcpConfig(alpn));
+  t.eqI32(
+    "an X25519MLKEM768 share one byte short is illegal_parameter",
+    sendHello(short, hybridHello([TLS_GROUP_X25519MLKEM768], one)),
+    TLS_ALERT_ILLEGAL_PARAMETER
+  );
+  t.eqStr("without a HelloRetryRequest", toHex(short.takeOutput(TLS_LEVEL_INITIAL)), "");
+
+  // A full-length share whose encapsulation key holds a t-hat coefficient of
+  // 4095: parsing passes, and the encapsulation refuses it.
+  const unreduced: TlsServer = newServer(tcpConfig(alpn));
+  t.eqI32(
+    "an X25519MLKEM768 share whose key fails the modulus check is illegal_parameter",
+    sendHello(unreduced, hybridHelloOf([TLS_GROUP_X25519MLKEM768], [cat([modulusBrokenEk(), clientShare()])])),
+    TLS_ALERT_ILLEGAL_PARAMETER
+  );
+  t.eqI32("and the server has failed", unreduced.state, TLS_STATE_FAILED);
+  t.eqStr("without a ServerHello", toHex(unreduced.takeOutput(TLS_LEVEL_INITIAL)), "");
+
+  encapsIntoChecks(t);
 
   // §4.1.3: the HelloRetryRequest random is SHA-256 of "HelloRetryRequest".
   const random: u8[] = [];

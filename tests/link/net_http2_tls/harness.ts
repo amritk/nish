@@ -14,7 +14,7 @@ import { TLS_TCP_POOL_FULL } from "nish/net/tls-tcp";
 import { httpFieldBytes, httpFieldIs } from "nish/net/http-fields";
 import { H2_DATA, H2_ERROR, H2_NEED_MORE, H2_REQUEST, Http2Config, Http2Connection } from "nish/net/http2";
 import { Http2TlsServer } from "nish/net/http2-tls";
-import { leafPrivate, serverPrivate } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral } from "../net_tls_common/server";
 import { ZERO } from "../net_tls_record_common/bytes";
 import { CLIENTS, LISTENER, Peer } from "../net_tls_record_tcp/harness";
 
@@ -55,7 +55,7 @@ export class H2Loop {
     this.ready = new Array<i32>(32);
     this.peers = [];
     this.buf = new Array<u8>(20000);
-    this.keyBuffer = new Array<u8>(32);
+    this.keyBuffer = new Array<u8>(64);
     this.randomBuffer = new Array<u8>(32);
     this.names = [httpFieldBytes("content-type")];
     this.values = [httpFieldBytes("text/plain")];
@@ -152,9 +152,11 @@ export class H2Loop {
   /** Accepts every waiting connection. */
   acceptAll(): void {
     while (true) {
-      const key: u8[] = serverPrivate();
-      for (let k: i32 = 0; k < 32 && k < toI32(key.length); k++) {
+      const key: u8[] = serverEphemeral();
+      for (let k: i32 = 0; k < toI32(this.keyBuffer.length) && k < toI32(key.length); k++) {
         this.keyBuffer[k] = key[k];
+      }
+      for (let k: i32 = 0; k < toI32(this.randomBuffer.length); k++) {
         this.randomBuffer[k] = toU8(0x40 + this.accepted);
       }
       if (this.serving) {

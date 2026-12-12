@@ -46,6 +46,18 @@ export const serverRandom = (): u8[] => {
 /** The server's ephemeral x25519 private key: RFC 7748 §6.1's Bob. */
 export const serverPrivate = (): u8[] => fromHex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb");
 
+/**
+ * The server's ephemeral entropy, as `TlsServer` takes it: `serverPrivate`,
+ * then 32 bytes of ML-KEM randomness, 0xc0, 0xc1, … 0xdf.
+ */
+export const serverEphemeral = (): u8[] => {
+  const out: u8[] = serverPrivate();
+  for (let k: i32 = 0; k < 32; k++) {
+    out.push(toU8(0xc0 + k));
+  }
+  return out;
+};
+
 /** A configuration signing with the P-256 leaf, offering `alpn`, over QUIC with `params` or over TCP. */
 const configWith = (alpn: string[], params: u8[], quic: boolean): TlsServerConfig => {
   const chain: u8[][] = [leafCertificate()];
@@ -70,7 +82,7 @@ export const tcpConfig = (alpn: string[]): TlsServerConfig => {
 export const quicConfig = (alpn: string[], params: u8[]): TlsServerConfig => configWith(alpn, params, true);
 
 /** A server under `config` with the injected randomness. */
-export const newServer = (config: TlsServerConfig): TlsServer => new TlsServer(config, serverRandom(), serverPrivate());
+export const newServer = (config: TlsServerConfig): TlsServer => new TlsServer(config, serverRandom(), serverEphemeral());
 
 /** Signs what the server is waiting on with the leaf key and hands it over; answers the alert. */
 export const signWithLeaf = (server: TlsServer): i32 => {

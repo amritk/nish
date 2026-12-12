@@ -870,8 +870,9 @@ The cipher suite the server chose.
 
 <scalar-field name="serverShare" type="u8[]" required>
 
-The server's key share, its `key_exchange`: 32 bytes of x25519, or a
-  65-byte uncompressed secp256r1 point.
+The server's key share, its `key_exchange`: 32 bytes of x25519, a
+  65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+  ciphertext, then 32 bytes of x25519).
 
 </scalar-field>
 
@@ -918,8 +919,9 @@ The cipher suite the server chose.
 
 <scalar-field name="serverShare" type="u8[]" required>
 
-The server's key share, its `key_exchange`: 32 bytes of x25519, or a
-  65-byte uncompressed secp256r1 point.
+The server's key share, its `key_exchange`: 32 bytes of x25519, a
+  65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+  ciphertext, then 32 bytes of x25519).
 
 </scalar-field>
 
@@ -2031,8 +2033,9 @@ The cipher suite the server chose, such as `nish/net/tls/schedule`'s `TLS_AES_12
 
 <scalar-field name="serverShare" type="u8[]" required>
 
-The server's key share, its `key_exchange`: 32 bytes of x25519, or a
-  65-byte uncompressed secp256r1 point.
+The server's key share, its `key_exchange`: 32 bytes of x25519, a
+  65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+  ciphertext, then 32 bytes of x25519).
 
 </scalar-field>
 
@@ -2111,8 +2114,9 @@ The cipher suite the server chose.
 
 <scalar-field name="serverShare" type="u8[]" required>
 
-The server's key share, its `key_exchange`: 32 bytes of x25519, or a
-  65-byte uncompressed secp256r1 point.
+The server's key share, its `key_exchange`: 32 bytes of x25519, a
+  65-byte uncompressed secp256r1 point, or the 1120-byte X25519MLKEM768 share (an ML-KEM-768
+  ciphertext, then 32 bytes of x25519).
 
 </scalar-field>
 
@@ -2208,6 +2212,7 @@ class TlsClientHelloView
 | `groupsAt: i32` | `supported_groups`, 16-bit values. |
 | `groupsLength: i32` | The `supported_groups` window's length in bytes, two a group; 0 when the extension was absent. |
 | `hasAlpn: boolean` | Whether the hello carried ALPN. |
+| `hasHybridShare: boolean` | Whether `key_share` offered an X25519MLKEM768 share, so `hybridShareAt` names one. |
 | `hasKeyShare: boolean` | Whether the hello carried `key_share`, even an empty one. |
 | `hasP256Share: boolean` | Whether `key_share` offered a secp256r1 share, so `p256ShareAt` names one. |
 | `hasPreSharedKey: boolean` | Whether the hello carried `pre_shared_key`, which must be its last extension (§4.2.11). |
@@ -2219,6 +2224,8 @@ class TlsClientHelloView
 | `hasSupportedGroups: boolean` | Whether the hello carried `supported_groups`. |
 | `hasSupportedVersions: boolean` | Whether the hello carried `supported_versions`: without it the client does not offer TLS 1.3 (§4.2.1). |
 | `hasX25519Share: boolean` | Whether `key_share` offered an x25519 share, so `x25519ShareAt` names one. |
+| `hybridShareAt: i32` | The X25519MLKEM768 share's key_exchange, as sent; its length is the server's to check. |
+| `hybridShareLength: i32` | The X25519MLKEM768 share's length in bytes as sent, 0 when none was offered; a usable share is 1216. |
 | `legacyVersion: i32` | `legacy_version` as sent; TLS 1.3 fixes it at 0x0303 and negotiates the real version in `supported_versions` (§4.1.2). |
 | `nullCompressionOnly: boolean` | Whether `legacy_compression_methods` is the single null method TLS 1.3 requires (§4.1.2). |
 | `p256ShareAt: i32` | The secp256r1 share's key_exchange, as sent; its length is the server's to check. |

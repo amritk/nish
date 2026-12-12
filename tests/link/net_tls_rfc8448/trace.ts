@@ -25,6 +25,18 @@ export const rfc8448ClientHello = (): u8[] =>
 /** The server's ephemeral x25519 private key, injected. */
 export const rfc8448ServerPrivate = (): u8[] => fromHex("b1580eeadf6dd589b8ef4f2d5652578cc810e9980191ec8d058308cea216a21e");
 
+/**
+ * The server's ephemeral entropy, as `TlsServer` takes it: the trace's x25519
+ * private key, then 32 bytes of ML-KEM randomness the trace never draws on.
+ */
+export const rfc8448ServerEphemeral = (): u8[] => {
+  const out: u8[] = rfc8448ServerPrivate();
+  for (let k: i32 = 0; k < 32; k++) {
+    out.push(toU8(0xc0 + k));
+  }
+  return out;
+};
+
 /** The server's x25519 share. */
 export const rfc8448ServerPublic = (): u8[] => fromHex("c9828876112095fe66762bdbf7c672e156d6cc253b833df1dd69b1b04e751f0f");
 

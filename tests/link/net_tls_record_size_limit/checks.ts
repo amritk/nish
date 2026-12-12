@@ -13,7 +13,7 @@ import { TLS_CONTENT_APPLICATION_DATA, TLS_CONTENT_HANDSHAKE, TLS_RECORD_HEADER_
 import { TLS_RECORD_STATE_FAILED, TLS_RECORD_STATE_OPEN, TlsRecordServer } from "nish/net/tls/record-server";
 import { toHex } from "../crypto_x509/hex";
 import { clientHelloRaw, clientShare, extKeyShare, extSignatureAlgorithms, extSupportedGroups, extSupportedVersions, extension, splitMessages } from "../net_tls_common/client";
-import { leafPrivate, serverPrivate, serverRandom, tcpConfig } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { ClientKeys, clearRecord, clientKeysFor, splitRecords } from "../net_tls_record_common/client";
 import { Opened, ZERO, drain, feed, join, openOne, protectionFor, range, sealOne } from "../net_tls_record_common/bytes";
 import { TlsRecordProtection } from "nish/net/tls/record";
@@ -85,7 +85,7 @@ class Run {
 
 /** A server padding each protected record with `padding` zeros, taken through a handshake with `hello`. */
 const handshake = (hello: u8[], padding: i32): Run => {
-  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()));
+  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   conn.padding = padding;
   feed(conn, clearRecord(hello));
   const helloOut: u8[] = drain(conn);
@@ -201,7 +201,7 @@ const capped = (t: Suite, limit: i32, padding: i32, n: i32): void => {
 
 /** A ClientHello whose record_size_limit is refused: the alert, and what went on the wire. */
 const refused = (t: Suite, label: string, extension: u8[], alert: i32, wire: string): void => {
-  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()));
+  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   feed(conn, clearRecord(helloWith([extension])));
   t.eqI32(`${label}: the alert`, conn.alert, alert);
   t.eqStr(`${label}: sent as a fatal alert in the clear`, toHex(drain(conn)), wire);
