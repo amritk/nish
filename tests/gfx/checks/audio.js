@@ -61,11 +61,11 @@ const step = (): void => {
     STATE[0] = 3.0
   } else if (phase === 3.0 && gfxSoundsPlayed() >= 18) {
     gfxMute(false)
-    let stopped: i32 = 0
+    let stopped: f64 = 0.0
     for (let v: i32 = 0; v < 16; v++) {
-      stopped = gfxStopSound(v) ? stopped + 1 : stopped
+      stopped = gfxStopSound(v) ? stopped + 1.0 : stopped
     }
-    STATE[4] = toF64(stopped)
+    STATE[4] = stopped
     STATE[0] = 4.0
   } else if (phase === 4.0 && gfxSoundsStopped() >= 18) {
     STATE[5] = toF64(gfxPlaySound(0, 0.5, 0.0))
@@ -85,7 +85,8 @@ export const main = (): i32 => {
   const long = synthSilence(10.0, 8000)
   synthTone(long, 8000, 0.0, 10.0, 440.0, 440.0, SYNTH_SQUARE, 0.2, 0.0)
   console.log(\`sound long \${gfxAddSound(long, 8000)} \${long.length}\`)
-  const past = new Array<f64>(1048576 - long.length + 1)
+  // One sample past the pool's room after the long sound's 80000.
+  const past = new Array<f64>(968577)
   past.fill(0.0)
   console.log(\`sound past total \${gfxAddSound(past, 8000)}\`)
   let last: i32 = 0
