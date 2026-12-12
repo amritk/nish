@@ -9,7 +9,9 @@
 // dispatched run selects every lane and the `runner` job, as the tag's own run
 // would. ci.yml's other reads of the ref or event (its concurrency group,
 // `cancel-in-progress` and the dispatch's commit status) pick no job or test
-// (tests/run.js pins the list). The seed both runs build with is the newest
+// (tests/run.js pins the list); ci-scope.mjs, which reads GITHUB_REF and the
+// pushed commit's subject itself, turns jobs off only on a push to `main`,
+// which neither run is. The seed both runs build with is the newest
 // release, and only this tag's own release can ship between them. So a run
 // of that kind whose commit has the tag commit's tree tested the same bytes. Matching trees rather than commits is what lets a squash merge
 // through: its commit is new, but its tree is the head's when `release/next`
@@ -17,6 +19,10 @@
 //
 // The rule is fail-closed: any run that is not exactly that kind is passed
 // over, and any error writes `tested=`, so the full CI runs.
+//
+// ci-scope.mjs asks the same question (`findTestedRun`) for the push to
+// `main` that merging the Release PR makes, and skips that run's suite and
+// lanes on the same answer.
 //
 //   node scripts/ci-verdict.mjs   # in the `verdict` job (env below)
 //
@@ -97,29 +103,49 @@ const getJson = async (url, token) => {
   return res.json()
 }
 
+/**
+ * The green dispatched ci.yml run on `release/next` whose commit has `sha`'s
+ * tree, or null when there is none. Throws on a malformed input or a failed
+ * request, so each caller decides what an error means (both run CI).
+ *
+ * @param {object} input
+ * @param {string} input.repo `owner/name`
+ * @param {string} input.sha the commit whose tree is looked for
+ * @param {string} input.token a token that can read the repository's actions
+ * @param {string} [input.api] the API's base URL
+ * @param {(url: string, token: string) => Promise<any>} [input.get] reads one JSON document (tests pass a fake)
+ * @returns {Promise<{run: Record<string, any> | null, tree: string}>} the run, or null, and the tree
+ */
+export const findTestedRun = async ({ repo, sha, token, api = "https://api.github.com", get = getJson }) => {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[0-9a-f]{40}$/.test(sha) || token === "") {
+    throw new Error("the repository, the commit or the token is missing")
+  }
+  const treeOf = async (commit) => {
+    const body = await get(`${api}/repos/${repo}/git/commits/${commit}`, token)
+    return typeof body?.tree?.sha === "string" ? body.tree.sha : ""
+  }
+  const tree = await treeOf(sha)
+  const branch = encodeURIComponent(RELEASE_BRANCH)
+  const listed = await get(
+    `${api}/repos/${repo}/actions/workflows/ci.yml/runs?branch=${branch}&event=workflow_dispatch&status=success&per_page=${RUNS_PER_PAGE}`,
+    token
+  )
+  const runs = Array.isArray(listed?.workflow_runs) ? listed.workflow_runs : []
+  const run = await pickRun({ runs, repo, tree, treeOf })
+  return { run: run !== null && Number.isSafeInteger(run.id) && run.id > 0 ? run : null, tree }
+}
+
 const main = async () => {
-  const repo = process.env.GITHUB_REPOSITORY ?? ""
-  const sha = process.env.GITHUB_SHA ?? ""
-  const token = process.env.GITHUB_TOKEN ?? ""
-  const api = process.env.GITHUB_API_URL || "https://api.github.com"
   const out = process.env.GITHUB_OUTPUT
   let found = null
   try {
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[0-9a-f]{40}$/.test(sha) || token === "") {
-      throw new Error("GITHUB_REPOSITORY, GITHUB_SHA or GITHUB_TOKEN is missing")
-    }
-    const treeOf = async (commit) => {
-      const body = await getJson(`${api}/repos/${repo}/git/commits/${commit}`, token)
-      return typeof body?.tree?.sha === "string" ? body.tree.sha : ""
-    }
-    const tree = await treeOf(sha)
-    const branch = encodeURIComponent(RELEASE_BRANCH)
-    const listed = await getJson(
-      `${api}/repos/${repo}/actions/workflows/ci.yml/runs?branch=${branch}&event=workflow_dispatch&status=success&per_page=${RUNS_PER_PAGE}`,
-      token
-    )
-    const runs = Array.isArray(listed?.workflow_runs) ? listed.workflow_runs : []
-    found = await pickRun({ runs, repo, tree, treeOf })
+    const { run, tree } = await findTestedRun({
+      repo: process.env.GITHUB_REPOSITORY ?? "",
+      sha: process.env.GITHUB_SHA ?? "",
+      token: process.env.GITHUB_TOKEN ?? "",
+      api: process.env.GITHUB_API_URL || undefined,
+    })
+    found = run
     if (found === null) {
       console.log(`ci-verdict: no green dispatched ci.yml run on ${RELEASE_BRANCH} has tree ${tree}; CI runs`)
     } else {
@@ -129,9 +155,8 @@ const main = async () => {
     console.log(`ci-verdict: ${err.message}; CI runs`)
     found = null
   }
-  const id = found !== null && Number.isSafeInteger(found.id) && found.id > 0 ? String(found.id) : ""
   if (out) {
-    fs.appendFileSync(out, `tested=${id}\n`)
+    fs.appendFileSync(out, `tested=${found === null ? "" : String(found.id)}\n`)
   }
 }
 

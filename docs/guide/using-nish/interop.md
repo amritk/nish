@@ -395,6 +395,16 @@ the loader, and the page passes nothing:
 export default { plugins: [nish({ entries: ["src/draw.ts"], host: ["web/host.ts"] })] };
 ```
 
+The standard library has one host module of its own, `nish/gfx/page`, which a
+`nish/gfx` program never imports: `gfxPresentPixels` calls it to lend your
+pixel array to the page, and `runtime/page-gfx.mjs` supplies it, so a gfx
+page passes nothing extra: the module's functions are wasm imports from
+`nish/page/gfx`, the same name as the page's runtime module. A native build links `runtime/gfx/nish-gfx.c`'s
+definition, and any other build gets one that answers 0, so the frame is
+copied as before. Calling it is not an `ffi` call, so a `--deterministic`
+build that presents pixels still compiles. Importing it yourself is refused
+(NL3064): present pixels through `nish/gfx`.
+
 **Cross the boundary once per batch, not once per element.** A call into a
 `.node` addon costs about 30 ns and a call into wasm about 2 ns before any work
 is done, so pass whole buffers and let the loop run on the Nish side.

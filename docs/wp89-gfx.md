@@ -1540,12 +1540,13 @@ Open items:
 ## 20. The gallery (S19)
 
 `examples/gfx/demos/build.mjs` builds the demos for the page into
-`docs/site/demos/`, which the docs site serves at
-[nishlang.com/demos/](https://nishlang.com/demos/). Each demo is compiled
+`demos/`, which a Cloudflare Worker serves at
+[demos.nishlang.com](https://demos.nishlang.com/) (§23; S19 built it into
+`docs/site/demos/`, served at nishlang.com/demos/). Each demo is compiled
 `--target wasm32 --deterministic` and linked `--profile wasm-host`, beside
 its generated loader; the page is `web/index.html` with a card per demo, and
 `web/gallery.mjs`, which starts the chosen demo full-window through
-`nish/page/gfx`'s `startGfx` with the HUD on. `manifest.json` records each
+`nish/page/gfx`'s `startGfx` with the HUD hidden until F1 (below). `manifest.json` records each
 module's size raw and gzipped and a hash of every
 input and served file, but not the compiler's version: the release bump
 moves the version without rebuilding the gallery, so a version in the
@@ -1572,11 +1573,41 @@ retargeted to the files the code moved to.
 
 | Page | What it drops, against the native entry |
 | --- | --- |
-| raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at 960 by 540 with dynamic resolution down to a quarter, and at that floor steps the preset by frame time as well (below). Keys 1 to 4, a drag and a touch work as natively. |
-| diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. Space, the arrows, a drag and a tap work as natively. |
-| shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at 960 by 540 with dynamic resolution down to a quarter. WASD, Space, a click and the cursor work as natively. |
-| particles | the flags: the count is automatic, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
-| sprites | `--time`, which only tests fix the clock with. |
+| raymarch | `--scale`, `--preset`, `--grid`, `--held`, `--drive` and the harness flags (`--size`, `--bench` and the rest, which no page entry reads); it draws at the gallery's size (below) with dynamic resolution down to a half, and at that floor steps the preset by frame time as well (below). Keys 1 to 4, a drag and a touch work as natively. |
+| diorama | `--view`, `--scale`, `--ranks`, `--grid`, `--held` and `--drive`; it draws at the gallery's size with dynamic resolution down to a half. Space, the arrows, a drag and a tap work as natively. |
+| shrine | `--view`, `--scale`, `--grid`, `--held` and `--drive`; it draws at the gallery's size with dynamic resolution down to a quarter. WASD, Space, a click and the cursor work as natively. |
+| particles | the flags: the count is automatic, down to 65,536 particles, not 1,024, the mode attract and the draw the splat; M, D, `+` and `-` still change them. |
+| sprites | `--time`, which only tests fix the clock with. Its 64 by 64 world fits the frame's shorter side, centred. |
+
+**The frame on a phone.** S19 drew every page at 960 by 540 (sprites at 512
+by 512), which CSS stretched over the window: on a phone held upright the
+frame's shapes were squeezed to a third of their width, its 540 rows
+were stretched over about 2,000 device pixels, and the HUD sat over it. Now `web/gallery.mjs` picks
+the backing from the canvas's CSS box at the screen's `devicePixelRatio`
+(at most 2), its shape kept within 1280 by 720 pixels of area, and hands it
+to the module's exported `pageSize` before `startGfx` calls `start`, by
+wrapping the generated loader's `load`; `harness.ts`'s `demoStart` takes
+that size over the entry's own and under `--size`, which no page reads. A
+3D scene whose target is taller than wide (shrine's and the diorama's
+projection rows, raymarch's lens) widens its view by the aspect, so the
+frame's width sees what a wide frame's height sees, and more above and
+below; swarm covers and particles fits as before. Turning the screen, a
+resize that changes the shape by more than a tenth, restarts the demo at the
+new shape. On Playwright's iPhone 13 (390 by 664 CSS pixels at 3x) every
+page now draws at 736 by 1253, and at 1280 by 720 in a 1280 by 720 desktop
+window. The HUD starts hidden on every page, and the page floor of dynamic
+resolution is half the size, not a quarter, but for shrine. Shrine marches
+every pixel and keeps the quarter: at a half, the lavapipe job drew 104 of
+its 120 frames inside the 380 s deadline. Its backing is already at the
+screen's density, so a quarter of it is still half a CSS pixel on a 2x
+phone. With the HUD gone, the particles' frame shows only the particles. On
+a slow adapter the automatic count fell to 1,024 dots, and the lavapipe
+job's frame 120 lit 1,941 of its 518,400 pixels; the HUD's panel had made up
+the hundredth the blank-frame check asks for. The page now floors the count
+at 65,536. On one contended core of this container, frame 120 lit 997 pixels
+at the old floor and 30,109 at the new one. The terrain still presents
+through the 960 by 540 framebuffer cap (§19's open item), so an upright
+phone renders it at most 317 by 540 and stretches that.
 
 The gzip figures are node:zlib's at level 9. The manifest records a hash
 of each gzip stream, and where a module's bytes are the ones it records and
@@ -1614,7 +1645,7 @@ The sizes the build prints, under Linux Node 22's zlib at level 9:
 - that the committed build is current, and its twin, that a build with one
   module byte changed and a stray file is refused naming both, and the
   section and offset of the byte;
-- that no file in `docs/site/demos` holds the compiler's version, and that
+- that no file in `demos/` holds the compiler's version, and that
   `--check` with a compiler answering `--version` with another version
   still finds the build current (it fails with the version back in the
   manifest);
@@ -1637,8 +1668,9 @@ SwiftShader loses the device on a real canvas context in a container
 (`tests/gfx/chromium.js`), so the page check gives the page's canvases a
 context that presents into a texture it reads back; the rest is the served
 page's own code. Under SwiftShader the diorama's first frames at 960 by 540
-take about 2 s each; the controller drops to the 0.25 floor after its eight
-slow frames, and 120 frames end about 24 s after the start.
+(the check calls no `pageSize`) take about 2 s each; the controller drops to
+the page's floor after its eight slow frames, and with S19's 0.25 floor 120
+frames ended about 24 s after the start.
 
 **Left off: swarm and terrain.** Both run their simulation through
 `nish:parallel`, which `--profile wasm-host` does not link. The swarm's page
@@ -1838,22 +1870,23 @@ unshared memory are valid, and with no worker no thread waits).
 threaded card says what its last run had: "wasm threads: 3 (the page and
 2 workers)", or "wasm threads: 1 (not cross-origin isolated)".
 
-The gallery is served from `docs/site/` by a host this repository sets no
+S19b served the gallery from `docs/site/`, a host this repository set no
 headers on, so the gallery isolates itself with a service worker,
-`docs/site/demos/coi-sw.js`: it re-serves each same-origin response with
+`coi-sw.js`: it re-serves each same-origin response with
 COOP, COEP and CORP, and leaves a cross-origin one alone; the gallery
-registers it in `isolate()` (`docs/site/demos/gallery.mjs`, the shim's
-scope is `/demos/`) and reloads once a session when the page is not yet
+registers it in `isolate()` (`gallery.mjs`; the shim's scope is the
+gallery's directory) and reloads once a session when the page is not yet
 isolated, behind a `sessionStorage` flag, so a browser that takes the
 worker and still does not isolate the page runs on one thread rather than
 reloading forever. A host that sends COOP and COEP itself replaces the
-shim: the page is isolated on its first load and `isolate()` does nothing.
+shim: the page is isolated on its first load and `isolate()` does nothing,
+which is how the gallery runs on Cloudflare since S21 (§23).
 A browser without service workers, or one that blocks them, or an insecure
 origin, gets the one-thread fallback.
 
 `require-corp` blocks a cross-origin subresource that does not opt in. The
 gallery loads none: its pages, scripts, modules, `.wasm` files and styles
-are all served from `/demos/`, and its one cross-origin reference is the
+are all served from the gallery's own origin, and its one cross-origin reference is the
 `https://nishlang.com/` link in `index.html`, a navigation, which COEP
 does not govern. A cross-origin font, image or script added later would
 fail to load on the isolated page; `coi-sw.js` adds no CORP to it.
@@ -1995,6 +2028,77 @@ turns on dynamic resolution down to a quarter.
 page's module at 128,296 B, 53,670 B gzipped. Its bench is
 `bench/gfx-shrine`.
 
+## 23. The gallery on Cloudflare (S21)
+
+The gallery moves out of the docs site to `demos/` at the repository root,
+which the Cloudflare Worker `nish` serves as static assets at
+[demos.nishlang.com](https://demos.nishlang.com/). Workers static assets
+read a `_headers` file beside the page, as Pages does, so the host sends
+the isolation headers and the threaded demos run on workers on the first
+load, with no service worker and no reload.
+
+**The headers.** `examples/gfx/demos/web/_headers`, copied into `demos/` by
+`build.mjs`, has one rule on `/*` sending `Cross-Origin-Opener-Policy:
+same-origin`, `Cross-Origin-Embedder-Policy: require-corp`,
+`Cross-Origin-Resource-Policy: same-origin`, `X-Content-Type-Options:
+nosniff` and a `Referrer-Policy`, and `Cache-Control` rules: `no-cache` on
+the page and `manifest.json`, an hour with a day's `stale-while-revalidate`
+on the `.wasm` and `.mjs` files and the shots. A splat matches
+slashes too and a path takes the headers of every rule it matches, joining
+a repeated name, so no path may match two `Cache-Control` rules.
+`examples/gfx/demos/headers.mjs` parses the file the way Cloudflare applies it
+(one splat per path, exact paths otherwise) and is shared by the check and
+by `shoot.mjs`, so the test page is served with the headers the host sends.
+
+**The deploy.** The Worker `nish` is connected to the repository with
+Workers Builds, which on a push to `main` runs its default deploy command,
+`npx wrangler deploy`, at the repository root. That reads
+`wrangler.jsonc`: the Worker's name, which must match the dashboard's, and
+`assets.directory` `./demos`, with no script, so the Worker is assets only.
+The built gallery stays committed: the deploy uploads what `--check`
+already proved current, and builds nothing. No repository secret is
+involved; Workers Builds holds its own token. A run of
+`wrangler 4.172.1 dev` on this configuration answered `/`, `manifest.json`,
+`nish/page-gfx.mjs`, `swarm.wasm` and `shots/swarm.jpg` each with the
+`_headers` rules above and `_headers` itself with 404.
+
+**The old address.** `docs/site/demos/index.html` is a stub that sends
+`/demos/` and any path under it, with its query and fragment, to the same
+path on demos.nishlang.com, with a meta refresh and a link for a page
+without scripts, and is not indexed.
+
+**The cards.** Each card shows a screenshot of its demo, a JPEG in
+`web/shots/` made by `examples/gfx/demos/shoot.mjs`: it serves the gallery
+with its headers in Chromium, starts each demo, waits for its frames to
+settle with the HUD off, and writes the shot. The shots are inputs to the
+build, hashed in the manifest, and are made again by hand when a demo's look
+changes. The page links back to the docs site's guide, the gfx page and the
+repository.
+
+**The owner's setup.** The Worker `nish` connected to this repository in
+Workers Builds, with the production branch `main`, the root directory `/`
+and the default deploy command, and the custom domain `demos.nishlang.com`
+on the Worker. Build watch paths of `demos/*` and `wrangler.jsonc` keep a
+push that does not touch the gallery from redeploying it.
+
+**The defaults taken.** The issue's questions had no answer when S21 was
+built, so it took the plan's defaults: its own project on a subdomain
+rather than a path on the docs site, a deploy on a push to `main`
+(narrowed to the gallery by the build watch paths) rather than per release, and the built gallery committed
+rather than built in the workflow.
+
+`tests/gfx-demos/check.mjs` serves `demos/` at `/` with the headers
+`_headers` gives each path, and checks:
+
+- that every served path gets exactly one COOP `same-origin`, one COEP
+  `require-corp` and at most one `Cache-Control`, and the page `no-cache`;
+  its twin, a `_headers` with COEP dropped and a second `Cache-Control`
+  rule on `/nish/*`, is refused naming `/` and `/nish/page-gfx.mjs`;
+- in Chromium, that the page served with those headers is cross-origin
+  isolated with `SharedArrayBuffer` on its first load, registers no
+  service worker and never requests `coi-sw.js`; its twin, served with no
+  headers, is not isolated and requests it.
+
 ## Stages
 
 | Stage | What |
@@ -2021,3 +2125,4 @@ page's module at 128,296 B, 53,670 B gzipped. Its bench is
 | S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
 | S19 | `examples/gfx/demos/build.mjs` and the gallery in `docs/site/demos/`: each demo that links for `--profile wasm-host` in the page, full-window through `nish/page/gfx`, with its size (§20). |
 | S19b | The swarm and the terrain in the gallery on wasm threads: a shared, imported memory, a Web Worker pool the page loader spawns, and one thread on a page that is not cross-origin isolated (§21). |
+| S21 | The gallery in `demos/` on the Cloudflare Worker `nish` at demos.nishlang.com: `_headers` for the isolation headers, `wrangler.jsonc` deployed by Workers Builds, the redirect stub at `docs/site/demos/`, screenshot cards (§23). |

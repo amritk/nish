@@ -1,0 +1,34 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 52,
+      "reason": "Equivalent at 5551: a shorter block reduces the sums sooner and never overflows, so every answer is the same. The 5553 mutant is killed by Z4169-FF-16659."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 333,
+      "reason": "Equivalent for adler32: it always starts the walk from 1, whose s2 half is 0 under any shift of 15 to 17. A running value with a nonzero s2 comes only through adler32Update, which this contract declares out of scope."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 339,
+      "reason": "Equivalent: when reach equals end, both arms of the ternary give end."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 340,
+      "reason": "Equivalent: the unrolled loop's guard only moves bytes between it and the one-byte loop that follows, which adds the same sums. The 2147483643 bound holds for every array below 2 GiB, so changing its comparison never changes a path the contract can reach."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 376,
+      "reason": "Unreachable through the contract: adler32's window parameter is a /* window */ form, so the emitted test always passes offset 3 and the bytes' own length, a valid window. The -1 answer for a bad window has no row, because no row can pass one."
+    },
+    {
+      "file": "std/compress/checksum.ts",
+      "line": 377,
+      "reason": "Unreachable through the contract: this is the -1 answer for a window outside buf, and the /* window */ form always passes a valid window (see line 376)."
+    }
+  ]
+}

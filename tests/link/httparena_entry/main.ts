@@ -36,9 +36,10 @@
 //      operand, a 10-byte varint, sums to a negative reply.
 //   9. connections-1m's addresses: GET /baseline11?a=13&b=42 answers 55 on
 //      127.0.0.2, on 127.0.0.32 (the last of the 32 its load generator
-//      spreads over) and on 127.0.0.160 (validate.sh's). A host whose
-//      loopback does not hold an address (no UDP socket binds it) records a
-//      skip for it.
+//      spreads over) and on 127.0.0.160 (validate.sh's); connections-1m-tls's:
+//      over TLS 1.3 on the TLS port, the same GET answers 55 on 127.0.0.2 and
+//      on 127.0.0.32, the two validate.sh asks. A host whose loopback does not
+//      hold an address (no UDP socket binds it) records a skip for it.
 //  10. Held connections: 200 keep-alive connections, each answered once, are
 //      held idle for 6 s, past the 5 s no idle close may fall under, and each
 //      is answered again; `arenaSlots` sizes a worker's HTTP/1.1 slots at its
@@ -84,9 +85,9 @@
 //      8 answers 426 naming 13; and a GET /ws with no upgrade answers 400 on
 //      a connection that then answers the next request.
 //  14. SIGTERM stops the server and it exits 0, and the server, started with
-//      `slots` 0 as the CMD starts it and TLS on, had 1048576 slots less the
-//      16384 for TLS for HTTP/1.1, 16384 for h2c, 16384 for TLS, 16384 for
-//      HTTP/2 over TLS and 256 for HTTP/3.
+//      `slots` 0 as the CMD starts it and TLS on, had half of 1048576 slots
+//      for HTTP/1.1 and half for TLS (its fleet share, clamped to half),
+//      16384 for h2c, 16384 for HTTP/2 over TLS and 256 for HTTP/3.
 //  15. Without the certificate and key, as HttpArena starts it for every
 //      profile that is not a TLS one, the entry still starts, opens neither
 //      TLS port, answers /baseline11 with no `alt-svc`, keeps all 1048576
@@ -126,7 +127,16 @@ import { kill, platform, spawn, waitPid } from "nish:process";
 import { GzipFixedCompressor, gzipDecompress, gzipFixedBound } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
-import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
+import {
+  ARENA_FLEET,
+  ArenaServer,
+  arenaH1Slots,
+  arenaSlotSplit,
+  arenaH2TlsSlots,
+  arenaMain,
+  arenaSlots,
+  arenaTlsSlots,
+} from "../../../bench/httparena/server";
 import { http1Chunk, http1LastChunk } from "nish/net/http1-codec";
 import { HPACK_OK, HpackDecoder, HpackHuffman, hpackHuffmanEncode } from "nish/net/hpack";
 import { WS_OP_BINARY, WS_OP_CLOSE, WS_OP_CONTINUATION, WS_OP_TEXT } from "nish/net/websocket";
@@ -970,6 +980,9 @@ const tell = (port: i32, text: string): void => {
   netClose(fd);
 };
 
+/** The four counts of an `arenaSlotSplit`, space-separated. */
+const splitText = (s: i32[]): string => `${s[0]} ${s[1]} ${s[2]} ${s[3]}`;
+
 /** The next UDP message on `fd` within `ms` milliseconds, split on spaces; empty when none comes. */
 const message = (fd: i32, loop: i32, ms: i32): string[] => {
   const buf: u8[] = new Array<u8>(64);
@@ -1285,6 +1298,22 @@ export const main = (): i32 => {
     t.eqStr(`GET /baseline11 on ${host} answers 55`, c.response().text(), "55");
     c.close();
   }
+  for (const host of ["127.0.0.2", "127.0.0.32"]) {
+    const name = `GET /baseline11 over TLS 1.3 on ${host} answers 55`;
+    const probe: i32 = udpBind(host, ZERO, ZERO);
+    if (probe < 0) {
+      t.skip(`the TLS 1.3 handshake on ${host} completes`, `this host's loopback does not hold ${host}`);
+      t.skip(name, `this host's loopback does not hold ${host}`);
+      continue;
+    }
+    netClose(probe);
+    const c = new Conn(tlsPort, host);
+    const pipe: TlsPipe = c.secure(toI32(5));
+    t.ok(`the TLS 1.3 handshake on ${host} completes`, pipe.open() && pipe.suite() >= SUITE_FIRST && pipe.suite() <= SUITE_LAST);
+    c.send(get("/baseline11?a=13&b=42"));
+    t.eqStr(name, c.response().text(), "55");
+    c.close();
+  }
 
   // --- 10. Held connections ---------------------------------------------------------------------
   const held: Conn[] = [];
@@ -1319,6 +1348,29 @@ export const main = (): i32 => {
   t.eqI32("244 workers' share is above the fewest", arenaSlots(ZERO, toI32(244)), toI32(16394));
   t.eqI32("245 workers' is raised to it", arenaSlots(ZERO, toI32(245)), toI32(16384));
   t.eqI32("and slots above 0 are as given", arenaSlots(toI32(256), toI32(64)), toI32(256));
+  t.eqI32("one worker's TLS slots are half the most", arenaTlsSlots(ZERO, toI32(1)), toI32(524288));
+  t.eqI32("and its cleartext ones the other half", arenaH1Slots(ZERO, toI32(1), toI32(524288)), toI32(524288));
+  t.eqI32("4 workers' TLS slots are half the most too", arenaTlsSlots(ZERO, toI32(4)), toI32(524288));
+  t.eqI32("and their cleartext ones the rest", arenaH1Slots(ZERO, toI32(4), toI32(524288)), toI32(524288));
+  t.eqI32("64 workers' TLS slots are their arenaSlots count", arenaTlsSlots(ZERO, toI32(64)), toI32(62500));
+  t.eqI32("and so are their cleartext ones", arenaH1Slots(ZERO, toI32(64), toI32(62500)), toI32(62500));
+  t.eqI32("256 workers' TLS slots are the fewest", arenaTlsSlots(ZERO, toI32(256)), toI32(16384));
+  t.eqI32("and so are their cleartext ones", arenaH1Slots(ZERO, toI32(256), toI32(16384)), toI32(16384));
+  t.eqI32("with no TLS, cleartext keeps the most", arenaH1Slots(ZERO, toI32(1), ZERO), toI32(1048576));
+  t.eqI32("slots 1000 gives TLS 1000", arenaTlsSlots(toI32(1000), toI32(64)), toI32(1000));
+  t.eqI32("and cleartext 1000", arenaH1Slots(toI32(1000), toI32(64), toI32(1000)), toI32(1000));
+  t.eqI32("slots 700000 gives TLS half the most", arenaTlsSlots(toI32(700000), toI32(1)), toI32(524288));
+  t.eqI32("and cleartext the rest", arenaH1Slots(toI32(700000), toI32(1), toI32(524288)), toI32(524288));
+  t.eqI32("HTTP/2 over TLS keeps 16384 with slots 0", arenaH2TlsSlots(ZERO), toI32(16384));
+  t.eqI32("the slots asked below half the most", arenaH2TlsSlots(toI32(1000)), toI32(1000));
+  t.eqI32("and half the most above it", arenaH2TlsSlots(toI32(700000)), toI32(524288));
+  t.eqStr("arenaMain's split for one worker is cleartext, h2c, TLS, HTTP/2 over TLS", splitText(arenaSlotSplit(ZERO, toI32(1), true)), "524288 16384 524288 16384");
+  t.eqStr("for 4 workers", splitText(arenaSlotSplit(ZERO, toI32(4), true)), "524288 16384 524288 16384");
+  t.eqStr("for 64 workers", splitText(arenaSlotSplit(ZERO, toI32(64), true)), "62500 16384 62500 16384");
+  t.eqStr("for 256 workers", splitText(arenaSlotSplit(ZERO, toI32(256), true)), "16384 16384 16384 16384");
+  t.eqStr("with no TLS port, cleartext keeps the most", splitText(arenaSlotSplit(ZERO, toI32(1), false)), "1048576 16384 0 16384");
+  t.eqStr("with slots 1000", splitText(arenaSlotSplit(toI32(1000), toI32(64), true)), "1000 1000 1000 1000");
+  t.eqStr("with slots 700000", splitText(arenaSlotSplit(toI32(700000), toI32(1), true)), "524288 700000 524288 524288");
 
   // --- 11. json-tls and 8gbit --------------------------------------------------------------------
   const s = new Conn(tlsPort);
@@ -1524,12 +1576,12 @@ export const main = (): i32 => {
   const counted: boolean = done.length === 7;
   t.ok("SIGTERM stops the server", counted && done[0] === "done" && parseInt(done[1]) > 0);
   t.eqI32(
-    "slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1",
+    "slots 0 gave its one worker half the most slots for HTTP/1.1",
     counted ? parseInt(done[2]) : ZERO,
-    toI32(1048576 - 16384)
+    toI32(524288)
   );
   t.eqI32("and h2c 16384", counted ? parseInt(done[3]) : ZERO, toI32(16384));
-  t.eqI32("and TLS 16384", counted ? parseInt(done[4]) : ZERO, toI32(16384));
+  t.eqI32("and TLS the other half, 524288", counted ? parseInt(done[4]) : ZERO, toI32(524288));
   t.eqI32("and HTTP/2 over TLS 16384", counted ? parseInt(done[5]) : ZERO, toI32(16384));
   t.eqI32("and HTTP/3 256", counted ? parseInt(done[6]) : ZERO, toI32(256));
   t.eqI32("and it exits 0", exitStatus(sup, 5000), ZERO);

@@ -29,6 +29,12 @@ export const DEMOS = [
     line: "Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.",
   },
   {
+    name: "fluid",
+    title: "Fluid",
+    hue: "#3a3f47",
+    line: "Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 30 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.",
+  },
+  {
     name: "shrine",
     title: "Shrine",
     hue: "#3a4a2a",
@@ -54,7 +60,23 @@ export const DEMOS = [
     line: "A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.",
     threads: true,
   },
+  {
+    name: "raytrace",
+    title: "Ray tracer",
+    hue: "#5c2a3a",
+    line: "Glass, mirror and matte spheres traced on the CPU in bands of rows across wasm threads by nish:parallel, four pixels at a time with simd, and refined to a clean image while the camera rests. Drag to orbit, scroll or pinch to dolly. Add ?workers=N to pick the pool's size.",
+    threads: true,
+  },
+  {
+    name: "nave",
+    title: "Nave",
+    hue: "#4a3a5c",
+    line: "A gothic nave raymarched in one fragment shader at the page's own size: repeated columns and pointed arches, a marble floor that reflects them, light shafts through tall windows, soft shadows and ambient occlusion. Drag or touch to orbit, the wheel or a pinch to zoom; let go and the camera glides on, then slowly orbits by itself. Slow frames lower the step counts, never the resolution.",
+  },
 ]
+
+/** The size of a demo's screenshot (shoot.mjs), which its card's image keeps the shape of. */
+export const SHOT = { width: 640, height: 360 }
 
 /** `n` with a comma between each group of three digits, the same in every locale. */
 export const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",")

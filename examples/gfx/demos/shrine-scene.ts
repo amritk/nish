@@ -81,6 +81,12 @@ const DIST: f64 = 30.0
 /** Half the view's height in world units. */
 const ORTHO_HALF: f64 = 4.6
 const ORTHO_HALF_INV: f64 = 1.0 / ORTHO_HALF
+/**
+ * How much a target `aspect` wide per unit high shrinks the view: 1 for a
+ * wide one, its aspect for a tall one, so a phone held upright sees across
+ * what a wide window sees from top to bottom, and more above and below.
+ */
+const portraitFit = (aspect: f64): f64 => (aspect > 0.0 && aspect < 1.0 ? aspect : 1.0)
 /** How far the camera leads toward the cursor at most. */
 const LEAD: f64 = 3.0
 /** The lead spring's angular frequency, per second. */
@@ -934,8 +940,9 @@ const cursorGround = (): void => {
   }
   const nx: f64 = (2.0 * CAM[9]) / CAM[7] - 1.0
   const ny: f64 = -((2.0 * CAM[10]) / CAM[8]) + 1.0
-  const a: f64 = nx * ORTHO_HALF * (CAM[7] / CAM[8])
-  const b: f64 = ny * ORTHO_HALF
+  const fit: f64 = portraitFit(CAM[7] / CAM[8])
+  const a: f64 = (nx * ORTHO_HALF * (CAM[7] / CAM[8])) / fit
+  const b: f64 = (ny * ORTHO_HALF) / fit
   const ox: f64 = AXES[3] * a + AXES[6] * b
   const oy: f64 = AXES[7] * b + 0.65
   const oz: f64 = AXES[5] * a + AXES[8] * b
@@ -1076,8 +1083,9 @@ const rows = (aspect: f64): void => {
   const ex: f64 = tx - DIST * AXES[0]
   const ey: f64 = -(DIST * AXES[1]) + 0.65
   const ez: f64 = tz - DIST * AXES[2]
-  const a: f64 = ORTHO_HALF_INV / aspect
-  const b: f64 = ORTHO_HALF_INV
+  const fit: f64 = portraitFit(aspect)
+  const a: f64 = (ORTHO_HALF_INV * fit) / aspect
+  const b: f64 = ORTHO_HALF_INV * fit
   for (let i: i32 = 0; i < 4; i++) {
     const r: f64 = i < 3 ? AXES[3 + i] : -(ex * AXES[3] + ey * AXES[4] + ez * AXES[5])
     const up: f64 = i < 3 ? AXES[6 + i] : -(ex * AXES[6] + ey * AXES[7] + ez * AXES[8])

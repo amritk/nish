@@ -88,6 +88,7 @@ import {
   NishGfxBuffer,
   NishGfxComputePass,
   NishGfxComputePipeline,
+  NishGfxDevice,
   NishGfxEncoder,
   NishGfxOffscreen,
   NishGfxPipeline,
@@ -100,6 +101,7 @@ import {
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
+  NISHGFX_EVENT_RESIZED,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
@@ -158,7 +160,7 @@ import {
   nishgfx_texture_write,
   nishgfx_window_set_fullscreen,
 } from "nish/gpu/sys"
-import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz } from "nish/gfx/scale"
+import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz, renderDivisor } from "nish/gfx/scale"
 import {
   FrameScheduler,
   GFX_APP,
@@ -234,8 +236,27 @@ import {
   gfxPassShaderBuilt,
   gfxPassShaderSource,
 } from "nish/gfx/pass"
-import { GFX_FRAMEBUFFER, GFX_FRAMEBUFFER_MAX_HEIGHT, GFX_FRAMEBUFFER_MAX_WIDTH } from "nish/gfx/framebuffer"
 import {
+  GFX_FRAMEBUFFER,
+  GFX_FRAMEBUFFER_LENT,
+  GFX_FRAMEBUFFER_MAX_HEIGHT,
+  GFX_FRAMEBUFFER_MAX_WIDTH,
+  GFX_FRAMEBUFFER_RESIZE,
+  GFX_FRAMEBUFFER_WINDOW,
+} from "nish/gfx/framebuffer"
+import {
+  GFX_AUDIO,
+  GFX_SOUND_MAX,
+  GFX_SOUND_POOL,
+  GFX_SOUND_TABLE,
+  GFX_SOUND_WORDS,
+  GFX_VOICE_TABLE,
+  GFX_VOICE_WORDS,
+  GFX_VOICES,
+} from "nish/gfx/audio"
+import {
+  GFX_PAD_RUMBLE,
+  GFX_PADS,
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
@@ -822,7 +843,7 @@ const gfxRun = (app: App): Result<i32, GpuError> => {
   if (app.fullscreen) {
     native.fullscreen(gpu)
   }
-  return gfxLoop(gpu, native, app, width, height)
+  return gfxLoop(gpu, native, app)
 }
 
 /** The loop's clock: the real one, or turn times `fakeFrameMs`. */
@@ -833,14 +854,36 @@ const gfxNow = (app: App, turn: i32): f64 => {
   return toF64(monotonicNanos()) / 1000000.0
 }
 
+/**
+ * Records the surface's size, in device pixels, as the size `GfxInput`
+ * reads from the first frame, offscreen as well as windowed.
+ */
+const gfxTakeFirstSize = (event: i32[], width: i32, height: i32): void => {
+  const last: i32 = 9
+  if (last >= toI32(event.length)) {
+    return
+  }
+  for (let i: i32 = 0; i < toI32(event.length); i++) {
+    event[i] = 0
+  }
+  event[0] = NISHGFX_EVENT_RESIZED
+  event[last - 1] = width
+  event[last] = height
+  gfxPushWindowEvent(event)
+}
+
+/**
+ * The pixels of a side `side` long that a render divisor `divisor` draws:
+ * `ceil(side / divisor)`, `side` itself for a divisor below 2.
+ *
+ * @param side the side in pixels
+ * @param divisor the render divisor, 1 to 4
+ * @returns the side it draws
+ */
+const gfxDivided = (side: f64, divisor: i32): f64 => (divisor > 1 ? Math.ceil(side / toF64(divisor)) : side)
+
 /** Opens what a frame draws with and turns the loop until it ends. */
-const gfxLoop = (
-  gpu: GpuContext,
-  native: GfxNative,
-  app: App,
-  width: i32,
-  height: i32
-): Result<i32, GpuError> => {
+const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuError> => {
   const inFlight: i32 = gfxFramesInFlight(app)
   if (inFlight < 1 || inFlight > GFX_MAX_FRAMES_IN_FLIGHT) {
     return Ok(toI32(1))
@@ -866,12 +909,14 @@ const gfxLoop = (
   group.bindTexture(toI32(1), atlas).orReturn()
   group.bindTexture(toI32(2), frame).orReturn()
   group.bindBuffer(toI32(3), cameraBuffer).orReturn()
-  using target = createRenderTarget(gpu).orReturn()
   // A game that draws its own passes (`nish/gfx/pass`) draws the sprites
   // into a scene target too, as dynamic resolution does, so that its passes
   // can read them.
   const hooks: boolean = app.scene !== null || app.post !== null
-  const useOff: boolean = dynamic || hooks
+  // A render divisor above 1 draws into the scene target's top-left
+  // `1 / divisor` of each side, which the upscale stretches back nearest.
+  const divisor: i32 = renderDivisor()
+  const useOff: boolean = dynamic || hooks || divisor > 1
   // The scene target's own pipelines: the sprites' into the scene target,
   // in the window's encoding, and the upscale's into the window. Without
   // one the sprites' is not built; the upscale's is, and stays unused.
@@ -884,6 +929,9 @@ const gfxLoop = (
   upLayout.blend = GPU_BLEND_NONE
   using upPipeline = createRenderPipeline(gpu, upShader, upLayout).orReturn()
   using sampler = createSampler(gpu, GPU_FILTER_LINEAR).orReturn()
+  // The upscale's sampler: nearest under a divisor, so each scene pixel
+  // covers a sharp divisor-by-divisor block of the window.
+  using upSampler = createSampler(gpu, divisor > 1 ? GPU_FILTER_NEAREST : GPU_FILTER_LINEAR).orReturn()
   // The passes' lifetime resources, made only for a game with a hook: the
   // texture a binding no target fills reads, binding 5's sampler, and one
   // uniform slot a draw.
@@ -922,6 +970,12 @@ const gfxLoop = (
       .orReturn()
   }
   const event = new Array<i32>(GFX_WINDOW_EVENT_WORDS)
+  const sched = appScheduler(app)
+  // The window's first event is its size in device pixels, which a HiDPI
+  // display makes larger than the points it was opened at: taken before the
+  // setup, so the targets it declares and the first frame see that size.
+  let running = !native.drain(gpu, sched, event)
+  gfxTakeFirstSize(event, toI32(gpu.width), toI32(gpu.height))
   const chunk = new Array<f32>(GFX_CHUNK_FLOATS)
   // The device's error messages are drained into this, made once.
   const message = new Array<u8>(GFX_MESSAGE_BYTES)
@@ -966,15 +1020,21 @@ const gfxLoop = (
   if (GFX_FRAME[0] === 0.0 && GFX_FRAME[1] === 0.0 && GFX_FRAME[2] === 0.0 && GFX_FRAME[3] === 0.0) {
     GFX_FRAME[3] = 1.0
   }
-  const sched = appScheduler(app)
   let turn: i32 = 0
-  let running = true
   let scenes: i32 = 0
+  // Whether the groups read the lent frame rather than `frame`.
+  let lentBound = false
   while (running && (app.frames <= 0 || turn < app.frames)) {
     // One scene target a window size: a resize ends the inner loop, and
     // the next turn of this one makes the target again at the new size.
     const sceneWidth = gpu.width
     const sceneHeight = gpu.height
+    // gfxPresentPixels refuses a buffer past the window's device pixels.
+    GFX_FRAMEBUFFER_WINDOW[0] = toI32(sceneWidth)
+    GFX_FRAMEBUFFER_WINDOW[1] = toI32(sceneHeight)
+    // Offscreen, the target is the size of this turn's frame, read back
+    // into app.pixels when the turn ends.
+    using target = createRenderTarget(gpu).orReturn()
     using scene = new GfxScene(gpu, scenePipeline, sceneFormat, useOff)
     gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
     gfxPassForgetGroups()
@@ -983,8 +1043,19 @@ const gfxLoop = (
     // presents another.
     let presented: i32 = GFX_TARGET_SCENE
     scene.bind(table, atlas, frame, cameraBuffer)
+    // The texture gfxPresentPixels lends a caller's buffer to, as tall as
+    // this turn's window needs: bound in the shim until the turn ends.
+    using lentFrame = createTexture(
+      gpu,
+      GFX_FRAMEBUFFER_MAX_WIDTH,
+      gfxLentRows(sceneWidth, sceneHeight)
+    ).orReturn()
+    using lending = new GfxFrameLend(gpu, lentFrame)
+    if (lentBound) {
+      gfxBindFrame(group, overlayGroup, scene, table, atlas, lentFrame, cameraBuffer).orReturn()
+    }
     using upGroup = createBindGroup(gpu, upPipeline, 0).orReturn()
-    upGroup.bindSampler(toI32(0), sampler).orReturn()
+    upGroup.bindSampler(toI32(0), upSampler).orReturn()
     scene.bindInto(upGroup)
     upGroup.bindBuffer(toI32(2), cameraBuffer).orReturn()
     // A window the scene target cannot match (a side past
@@ -992,7 +1063,7 @@ const gfxLoop = (
     // take the direct path rather than an upscale with nothing bound.
     const scaled: boolean = useOff && scene.drawable()
     const resizing: boolean = dynamic && scaled
-    if (scenes > 0 && scenes < GFX_MAX_COUNT) {
+    if (useOff && scenes > 0 && scenes < GFX_MAX_COUNT) {
       const resizes: i32 = app.sceneResizes
       if (resizes >= 0 && resizes < GFX_MAX_COUNT) {
         app.sceneResizes = resizes + 1
@@ -1004,9 +1075,15 @@ const gfxLoop = (
     while (
       running &&
       (app.frames <= 0 || turn < app.frames) &&
-      (!useOff || (gpu.width === sceneWidth && gpu.height === sceneHeight))
+      gpu.width === sceneWidth &&
+      gpu.height === sceneHeight
     ) {
       native.poll(gpu)
+      if (!gpu.windowed && GFX_FRAMEBUFFER_RESIZE[0] > 0 && GFX_FRAMEBUFFER_RESIZE[1] > 0) {
+        gpu.resize(GFX_FRAMEBUFFER_RESIZE[0], GFX_FRAMEBUFFER_RESIZE[1]).orReturn()
+        GFX_FRAMEBUFFER_RESIZE[0] = 0
+        GFX_FRAMEBUFFER_RESIZE[1] = 0
+      }
       if (gfxTakeRedraw()) {
         sched.request()
       }
@@ -1016,9 +1093,9 @@ const gfxLoop = (
       if (native.takeDisplayChanged()) {
         gfxTakeRefresh(app, controller, native.refreshMillihz(gpu))
       }
-      // A resize drained just now leaves the scene target at the old size:
-      // the frame waits, still due, for the next outer turn to remake it.
-      const stale: boolean = useOff && (gpu.width !== sceneWidth || gpu.height !== sceneHeight)
+      // A resize drained just now leaves the targets at the old size: the
+      // frame waits, still due, for the next outer turn to remake them.
+      const stale: boolean = gpu.width !== sceneWidth || gpu.height !== sceneHeight
       if (running && !stale && sched.due()) {
         const began = monotonicNanos()
         runFrame(app, sched, gfxNow(app, turn))
@@ -1031,9 +1108,19 @@ const gfxLoop = (
             return Err(failed)
           }
         }
-        const fbw = gfxFramebufferSide(GFX_FRAME[4], GFX_FRAMEBUFFER_MAX_WIDTH)
-        const fbh = gfxFramebufferSide(GFX_FRAME[5], GFX_FRAMEBUFFER_MAX_HEIGHT)
-        if (gfxFramebufferBytes(frameBytes, fbw, fbh)) {
+        // A lent frame is already on the GPU, up to the window's sides.
+        const lent: boolean = GFX_FRAMEBUFFER_LENT[0] === 1 && lending.bound()
+        if (lent !== lentBound) {
+          if (lent) {
+            gfxBindFrame(group, overlayGroup, scene, table, atlas, lentFrame, cameraBuffer).orReturn()
+          } else {
+            gfxBindFrame(group, overlayGroup, scene, table, atlas, frame, cameraBuffer).orReturn()
+          }
+          lentBound = lent
+        }
+        const fbw = gfxFramebufferSide(GFX_FRAME[4], lent ? toI32(sceneWidth) : GFX_FRAMEBUFFER_MAX_WIDTH)
+        const fbh = gfxFramebufferSide(GFX_FRAME[5], lent ? toI32(sceneHeight) : GFX_FRAMEBUFFER_MAX_HEIGHT)
+        if (!lent && gfxFramebufferBytes(frameBytes, fbw, fbh)) {
           const failed = native.writeTexture(gpu, frame, frameBytes)
           if (failed !== null) {
             return Err(failed)
@@ -1046,13 +1133,16 @@ const gfxLoop = (
         }
         const fullWidth: i32 = toI32(sceneWidth)
         const fullHeight: i32 = toI32(sceneHeight)
-        const sx: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
-        const sy: f64 =
-          resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
         // The scene's sides the frame draws, which a pass into the scene or
-        // a scaled target covers.
-        const aw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
-        const ah: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        // a scaled target covers: the controller's side, then a divisor's
+        // share of it, rounded up. The camera shrinks by the divisor only
+        // when the frame draws to the scene target the upscale stretches.
+        const dw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
+        const dh: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        const aw: f64 = gfxDivided(dw, divisor)
+        const ah: f64 = gfxDivided(dh, divisor)
+        const sx: f64 = fullWidth > 0 ? dw / toF64(fullWidth) / (scaled ? toF64(divisor) : 1.0) : 1.0
+        const sy: f64 = fullHeight > 0 ? dh / toF64(fullHeight) / (scaled ? toF64(divisor) : 1.0) : 1.0
         app.scale = resizing ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         // The hooks record the frame's passes, after draw staged its sprites.
@@ -1232,13 +1322,15 @@ const gfxLoop = (
         running = false
       }
     }
-  }
-  if (target.readable() && width >= 1 && height >= 1) {
-    if (width <= GFX_MAX_WINDOW_SIDE && height <= GFX_MAX_WINDOW_SIDE) {
-      const size: i32 = width * height * 4
-      const pixels = new Array<u8>(size)
-      target.read(pixels).orReturn()
-      app.pixels = pixels
+    const readWidth: i32 = toI32(sceneWidth)
+    const readHeight: i32 = toI32(sceneHeight)
+    if (target.readable() && readWidth >= 1 && readHeight >= 1) {
+      if (readWidth <= GFX_MAX_WINDOW_SIDE && readHeight <= GFX_MAX_WINDOW_SIDE) {
+        const size: i32 = readWidth * readHeight * 4
+        const pixels = new Array<u8>(size)
+        target.read(pixels).orReturn()
+        app.pixels = pixels
+      }
     }
   }
   return Ok(toI32(0))
@@ -1618,6 +1710,7 @@ class GfxNative {
   drain(gpu: GpuContext, sched: FrameScheduler, event: i32[]): boolean {
     const w = gpu.window
     if (w === null) {
+      gfxPlayAudio()
       return false
     }
     // The event's last two words, a resize's new width and height.
@@ -1653,6 +1746,8 @@ class GfxNative {
         break
       }
     }
+    gfxPlayRumble()
+    gfxPlayAudio()
     return quit
   }
 
@@ -4124,5 +4219,222 @@ const gfxReplay = (
         }
       }
     }
+  }
+}
+
+/**
+ * Makes the shim's frame texture: the one `nishPageGfxPresent` writes a lent
+ * buffer to, row-major, `GFX_FRAMEBUFFER_MAX_WIDTH` pixels a texture row.
+ *
+ * @param device the device whose queue writes it
+ * @param texture the texture, `GFX_FRAMEBUFFER_MAX_WIDTH` texels wide
+ * @returns the lend, which `nishgfx_frame_unbind` closes
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_frame_bind(device: NishGfxDevice, texture: NishGfxTexture): CPtr | null
+
+/**
+ * Unmakes the shim's frame texture, so that a lent present answers 0.
+ *
+ * @param lend what `nishgfx_frame_bind` answered
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_frame_unbind(lend: CPtr): void
+
+/**
+ * The texture rows a window of `width` by `height` pixels lends: enough for
+ * its pixels at `GFX_FRAMEBUFFER_MAX_WIDTH` a row, from
+ * `GFX_FRAMEBUFFER_MAX_HEIGHT` to `GFX_FRAMEBUFFER_MAX_LENT`'s rows.
+ */
+const gfxLentRows = (width: u32, height: u32): i32 => {
+  const most: i32 = 8192
+  if (width > toU32(GFX_MAX_WINDOW_SIDE) || height > toU32(GFX_MAX_WINDOW_SIDE)) {
+    return GFX_FRAMEBUFFER_MAX_HEIGHT
+  }
+  const w: i32 = toI32(width)
+  const h: i32 = toI32(height)
+  if (w < 1 || h < 1 || w > GFX_MAX_WINDOW_SIDE || h > GFX_MAX_WINDOW_SIDE) {
+    return GFX_FRAMEBUFFER_MAX_HEIGHT
+  }
+  const pixels: i32 = w * h
+  const rows: i32 = (pixels + 959) / 960
+  if (rows < GFX_FRAMEBUFFER_MAX_HEIGHT) {
+    return GFX_FRAMEBUFFER_MAX_HEIGHT
+  }
+  return rows > most ? most : rows
+}
+
+/** Binds `frame` as the framebuffer texture of the window's, the overlay's and the scene's groups. */
+const gfxBindFrame = (
+  group: BindGroup,
+  overlay: BindGroup,
+  scene: GfxScene,
+  table: Buffer,
+  atlas: Texture,
+  frame: Texture,
+  camera: Buffer
+): Result<boolean, GpuError> => {
+  group.bindTexture(toI32(2), frame).orReturn()
+  overlay.bindTexture(toI32(2), frame).orReturn()
+  scene.bind(table, atlas, frame, camera)
+  return Ok(true)
+}
+
+/**
+ * Lends a frame texture to the shim for one outer turn, so that
+ * `gfxPresentPixels` writes a caller's buffer straight to it, and takes it
+ * back when the turn's `using` ends, before the texture is released.
+ */
+class GfxFrameLend {
+  /** The shim's lend, or null when it holds no texture. */
+  private readonly lend: CPtr | null
+
+  /**
+   * Lends `frame` on `gpu`'s device.
+   *
+   * @param gpu the context
+   * @param frame the texture, `GFX_FRAMEBUFFER_MAX_WIDTH` texels wide
+   */
+  constructor(gpu: GpuContext, frame: Texture) {
+    const d = gpu.device
+    const t = frame.texture
+    this.lend = d !== null && t !== null ? nishgfx_frame_bind(d, t) : null
+  }
+
+  /**
+   * Whether the shim holds the texture.
+   *
+   * @returns true once lent
+   */
+  bound(): boolean {
+    const k = this.lend
+    return k !== null
+  }
+
+  /** Takes the texture back from the shim. */
+  [Symbol.dispose](): void {
+    const k = this.lend
+    if (k !== null) {
+      nishgfx_frame_unbind(k)
+    }
+  }
+}
+
+/**
+ * nish-gfx.c's: rumbles the gamepad in `slot` of the window polled last, its
+ * motors at 0 to 65535. Answers -1 for a slot or value out of range, 0 for no pad.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i32
+
+/** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
+const gfxPlayRumble = (): void => {
+  for (let slot: i32 = 0; slot < GFX_PADS; slot++) {
+    const base: i32 = 4 * slot
+    if (base >= 0 && base + 3 < toI32(GFX_PAD_RUMBLE.length) && GFX_PAD_RUMBLE[base] !== 0) {
+      GFX_PAD_RUMBLE[base] = 0
+      nishgfx_pad_rumble(slot, GFX_PAD_RUMBLE[base + 1], GFX_PAD_RUMBLE[base + 2], GFX_PAD_RUMBLE[base + 3])
+    }
+  }
+}
+
+/**
+ * nish-gfx.c's: takes sound `id`, `length` samples of `pool` (`n` samples
+ * long) from `start` at `rate` Hz, opening the audio device on the first.
+ * Answers 0, or -1 for an id, range or rate it refuses.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_audio_sound(
+  id: i32,
+  pool: Float32Array,
+  n: u64,
+  start: i32,
+  length: i32,
+  rate: i32
+): i32
+
+/**
+ * nish-gfx.c's: plays sound `sound` on `voice` at `volume` 0 to 1 and `pan`
+ * -1 to 1, silent when `muted`. Answers 1 for a play heard, 0 for one counted
+ * and not heard (muted, no device, or a sound it never took).
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_audio_play(voice: i32, sound: i32, volume: f64, pan: f64, muted: i32): i32
+
+/** nish-gfx.c's: stops what `voice` plays. */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_audio_stop(voice: i32): void
+
+/** nish-gfx.c's: mutes (`on` 1) or unmutes every voice. */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_audio_mute(on: i32): void
+
+/** nish-gfx.c's: 1 while `voice`'s last play has time left to sound, else 0. */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_audio_busy(voice: i32): i32
+
+/**
+ * Hands the runtime each sound `gfxAddSound` (nish/gfx/audio) added since the
+ * last call, then starts and stops what `gfxPlaySound` and `gfxStopSound`
+ * asked, and frees each voice whose sound has ended. A window's turn calls it;
+ * an offscreen run's turn calls it too. With no audio device, or muted, a play
+ * is counted and not heard.
+ */
+const gfxPlayAudio = (): void => {
+  const muted: i32 = GFX_AUDIO[2] !== 0.0 ? 1 : 0
+  nishgfx_audio_mute(muted)
+  const loaded: f64 = GFX_AUDIO[6]
+  const sounds: f64 = GFX_AUDIO[0]
+  for (let id: i32 = 0; id < GFX_SOUND_MAX; id++) {
+    const at: i32 = GFX_SOUND_WORDS * id
+    if (toF64(id) >= loaded && toF64(id) < sounds && at + 2 < toI32(GFX_SOUND_TABLE.length)) {
+      const start: i32 = toI32(GFX_SOUND_TABLE[at])
+      const length: i32 = toI32(GFX_SOUND_TABLE[at + 1])
+      gfxLoadSound(id, GFX_SOUND_POOL, start, length, toI32(GFX_SOUND_TABLE[at + 2]))
+    }
+  }
+  GFX_AUDIO[6] = sounds
+  GFX_AUDIO[4] = GFX_AUDIO[4] + GFX_AUDIO[7]
+  GFX_AUDIO[7] = 0.0
+  for (let voice: i32 = 0; voice < GFX_VOICES; voice++) {
+    const at: i32 = GFX_VOICE_WORDS * voice
+    if (at + 7 < toI32(GFX_VOICE_TABLE.length)) {
+      gfxPlayVoice(voice, at, muted)
+    }
+  }
+}
+
+/** Hands sound `id`, `length` samples of `pool` from `start` at `rate` Hz, to nish-gfx.c. */
+const gfxLoadSound = (id: i32, pool: Float32Array, start: i32, length: i32, rate: i32): void => {
+  nishgfx_audio_sound(id, pool, toU64(pool.length), start, length, rate)
+}
+
+/** Plays, stops or frees `voice`, whose record starts at word `at`, by what changed since the last turn. */
+const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
+  if (at < 0 || at + 7 >= toI32(GFX_VOICE_TABLE.length)) {
+    return
+  }
+  const play: f64 = GFX_VOICE_TABLE[at]
+  const stopped: boolean = GFX_VOICE_TABLE[at + 4] === play
+  if (GFX_VOICE_TABLE[at + 6] !== play) {
+    GFX_VOICE_TABLE[at + 6] = play
+    if (stopped) {
+      // Played and stopped in one turn: nothing new starts, but a sound an
+      // earlier stop freed the voice from may still be sounding on it.
+      GFX_VOICE_TABLE[at + 7] = play
+      nishgfx_audio_stop(voice)
+    } else {
+      const sound: i32 = toI32(GFX_VOICE_TABLE[at + 1])
+      const heard = nishgfx_audio_play(voice, sound, GFX_VOICE_TABLE[at + 2], GFX_VOICE_TABLE[at + 3], muted)
+      GFX_AUDIO[3] = GFX_AUDIO[3] + 1.0
+      GFX_AUDIO[5] = heard === 1 ? GFX_AUDIO[5] : GFX_AUDIO[5] + 1.0
+    }
+  }
+  if (stopped && GFX_VOICE_TABLE[at + 7] !== play) {
+    GFX_VOICE_TABLE[at + 7] = play
+    nishgfx_audio_stop(voice)
+  }
+  if (!stopped && GFX_VOICE_TABLE[at + 5] !== 0.0 && nishgfx_audio_busy(voice) === 0) {
+    GFX_VOICE_TABLE[at + 5] = 0.0
   }
 }

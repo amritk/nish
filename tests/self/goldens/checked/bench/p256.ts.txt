@@ -2857,8 +2857,7 @@ function p256FieldInvert(out: u32[], a: u32[]): void -> @nish.p256FieldInvert
   callee +1:3 p256FiatMul -> @nish.p256FiatMul
   callee +1:25 p256FieldR3 -> @nish.p256FieldR3
 function P256ProjectivePoint.constructor(this: P256ProjectivePoint): void -> @nish.P256ProjectivePoint.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.p256FiatSetOne
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.p256FiatSetOne nish.p256Limbs
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -2868,7 +2867,7 @@ function P256ProjectivePoint.constructor(this: P256ProjectivePoint): void -> @ni
   callee +3:5 p256FiatSetOne -> @nish.p256FiatSetOne
 function P256PointScratch.constructor(this: P256PointScratch): void -> @nish.P256PointScratch.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256CurveB
   calls: nish.P256ProjectivePoint.constructor nish.p256CurveB nish.p256Limbs nish_alloc_struct
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3100,7 +3099,7 @@ function p256TableSelect(out: P256ProjectivePoint, table: u32[], digit: u32): vo
   callee +7:5 p256TableMove -> @nish.p256TableMove
 function p256ScalarMult(out: P256ProjectivePoint, k: u8[], p: P256ProjectivePoint, s: P256PointScratch): boolean -> @nish.p256ScalarMult
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256TableBuild
   calls: nish.P256ProjectivePoint.constructor nish.p256PointAdd nish.p256PointCopy nish.p256PointDouble nish.p256SetIdentity nish.p256TableBuild nish.p256TableSelect nish.p256WipePoint nish.wipe$arr.u32
   pointer out: size=24 writesThrough=false captured=false passedTo=nish.p256PointCopy#0
   pointer k: size=0 writesThrough=false captured=false
@@ -3129,7 +3128,7 @@ function p256ScalarMult(out: P256ProjectivePoint, k: u8[], p: P256ProjectivePoin
   callee +20:3 p256WipePoint -> @nish.p256WipePoint
 function p256Generator(): P256ProjectivePoint -> @nish.p256Generator
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256FieldR2
   calls: nish.P256ProjectivePoint.constructor nish.p256FiatMul nish.p256FiatSetOne nish.p256FieldR2 nish.p256SetLimbs nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 g: P256ProjectivePoint (const)
@@ -3678,7 +3677,7 @@ function p256WnafAdd(acc: P256ProjectivePoint, table: P256ProjectivePoint[], dig
   callee +13:3 p256PointAdd -> @nish.p256PointAdd
 function p256DoubleMultPublic(out: P256ProjectivePoint, a: u8[], b: u8[], q: P256ProjectivePoint, s: P256PointScratch): boolean -> @nish.p256DoubleMultPublic
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.P256ProjectivePoint.constructor
+  sharedWrite: via nish.p256OddMultiples
   calls: nish.P256ProjectivePoint.constructor nish.p256Generator nish.p256OddMultiples nish.p256PointDouble nish.p256SetIdentity nish.p256Wnaf nish.p256WnafAdd nish_alloc_struct
   pointer out: size=24 writesThrough=false captured=false passedTo=nish.p256SetIdentity#0 nish.p256PointDouble#0 nish.p256PointDouble#1 nish.p256WnafAdd#0 nish.p256WnafAdd#0
   pointer a: size=0 writesThrough=false captured=false passedTo=nish.p256Wnaf#1

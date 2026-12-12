@@ -7,7 +7,7 @@ import normalizePath from "./paths" -> function @normalizePath
 import splitByte from "./strings" -> function @splitByte
 const SLASH: i32 = 47
 const DOT: i32 = 46
-const STD_DIR: string = "std"
+const STD_DIR: string = "std" [exported]
 const WASM_TWIN_EXTENSION: string = ".wasm32.ts"
 const COLLECTIONS_SPECIFIER: string = "nish/collections" [exported]
 const FAILURE_SPECIFIER: string = "nish/failure" [exported]

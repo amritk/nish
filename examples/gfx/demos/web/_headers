@@ -1,0 +1,39 @@
+# Cloudflare static-asset response headers for the gfx demos gallery at
+# demos.nishlang.com (docs/wp89-gfx.md, WP89 S21). examples/gfx/demos/build.mjs
+# copies this file into demos/ beside the page.
+#
+# COOP and COEP make every page cross-origin isolated, so the threaded demos
+# (swarm, terrain) get a SharedArrayBuffer and run on a pool of workers on the
+# first load, with no service worker and no reload. CORP lets the page's own
+# modules load under COEP.
+#
+# The page and its manifest change with every rebuild and are revalidated; a
+# module, a script (nish/*.mjs too: a splat matches slashes) and a screenshot
+# are cached for an hour and served stale while they revalidate, since their
+# names carry no hash. A path matching two rules gets both rules' headers, so
+# no path may match two Cache-Control rules (tests/gfx-demos/check.mjs).
+
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/manifest.json
+  Cache-Control: no-cache
+
+/*.wasm
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/*.mjs
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/shots/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

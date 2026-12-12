@@ -5344,7 +5344,7 @@ The message of an error contains:
 ` runs it on threads whose arenas are freed when they exit: a parallel body may not allocate (a string, an array, an object or a `Result`)
 ```
 
-**Retired**: the first parallel loops' strict rule that a parallel body may not allocate at all; a body's allocations are recycled per element since, and what is refused instead is NL2351 (the arena) and NL2352 (an allocation that escapes), pinned by tests/cases/reject_par_arena and reject_par_alloc_escapes
+**Retired**: the first parallel loops' strict rule that a parallel body may not allocate at all; a body's allocations are recycled per element since, and what is refused instead is NL2351 (the arena) and NL2352 (an allocation that escapes), pinned by tests/cases/reject_par_arena and tests/wordings/nl2352_field_store
 
 ## NL2347
 
@@ -5491,7 +5491,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored…
+…` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there…
 ```
 
 [`nl2352_field_store.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2352_field_store.ts):
@@ -5524,7 +5524,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`(r) => ...` allocates at tests/wordings/nl2352_field_store.ts:18:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const r of rows) { r.label = `row ${r.n}`; ys.push(r.n) } ``
+`(r) => ...` allocates at tests/wordings/nl2352_field_store.ts:18:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const r of rows) { r.label = `row ${r.n}`; ys.push(r.n) } ``
 ```
 
 [`nl2352_push_captured.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2352_push_captured.ts):
@@ -5548,7 +5548,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`(x) => ...` allocates at tests/wordings/nl2352_push_captured.ts:9:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const x of xs) { seen.push(`${x}`); ys.push(x * 2) } ``
+`(x) => ...` allocates at tests/wordings/nl2352_push_captured.ts:9:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const x of xs) { seen.push(`${x}`); ys.push(x * 2) } ``
 ```
 
 ## NL2353

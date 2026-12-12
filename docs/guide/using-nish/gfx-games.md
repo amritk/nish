@@ -25,7 +25,7 @@ is a whole game that uses the sprites, and
 runs a [`nish/page/game`](browser-games.md) game in a window with a frame of
 pixels.
 
-The [gfx demos gallery](https://nishlang.com/demos/) runs the `examples/gfx`
+The [gfx demos gallery](https://demos.nishlang.com/) runs the `examples/gfx`
 demos in the browser, each with its WebAssembly size on its card.
 
 ## The loop
@@ -156,16 +156,99 @@ size.
   `isDown(GFX_PAD_SOUTH)` and the other `GFX_PAD_*` buttons, and
   `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
 - `width` and `height`, the window's size in pixels, and `quit`, true once
-  the player closed it. In the browser they are set before the first frame;
-  in a native window they read 0 until the window is first resized, so a game
-  that needs its size before then uses the `app.width` and `app.height` it
-  asked for.
+  the player closed it. They are set before `setup` runs, in a browser, in a
+  native window and offscreen, and they follow each resize.
 
 `touch` and `pad` answer `null` for an index out of range, so a game reads
 them with no panic site.
 
 An input event the game does not read before the queue fills
 (`GFX_INPUT_EVENTS`, 256) is dropped, never written past it.
+
+### The wheel and the window's focus
+
+`wheelX` and `wheelY` are the step's scroll in pixels, summed over its wheel
+events and 0 on a step with none; `wheelY` is positive scrolling down. A
+native window counts each notch of a wheel as 48 pixels and a trackpad by its
+own fraction of one. A browser gives a delta in pixels as is, one in lines as
+16 pixels a line and one in pages as the canvas height a page. A delta that
+is not a number is dropped, and one past 65536 pixels is held to it. The
+`MOUSE_WHEEL_UP` and `MOUSE_WHEEL_DOWN` buttons in `step` still fire, one a
+wheel event.
+
+`focused` is false while the window or tab has lost the keyboard focus. A
+native window that loses it releases every key, mouse button and finger it
+held, as a browser tab does, so a game never sees a key stuck down after the
+player switched away.
+
+### Touch sticks and gestures
+
+`nish/gfx/touch` turns the step's touches into controls. Each is an object
+the game keeps and calls `update` on once a step, after `gfxReadInput`:
+
+- `new GfxStick(left, top, width, height, radius, deadZone)`, a floating
+  stick: a touch that lands in its region anchors the ring there. `x` and
+  `y` run from -1 to 1, 0 inside the dead zone (a fraction of the radius)
+  and 1 at the rim. The touch that took it keeps it until it lifts.
+- `new GfxPinch()`: while two fingers are down, `scale` is the change in
+  their spread since the last step (above 1 spreading) and `dx`, `dy` the
+  motion of their midpoint.
+- `new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
+  it has gone past `slop` pixels. `tapped` is true for one step when it
+  lifts inside the slop before `longPressMs`, and `longPressed` for one step
+  once it has stayed that long. A second finger ends the drag with no tap:
+  from then on `dx` and `dy` read 0 and `moved` keeps its value, and no
+  finger starts a new one until every finger has lifted, so a pinch never
+  ends in a tap. A finger that lifts in the same step another lands, with a
+  third resting, never takes the count to 0, so the drag stays ended. Its
+  `update` takes the step's milliseconds.
+
+```ts
+import { GfxStick } from "nish/gfx/touch"
+
+const stick = new GfxStick(0, 0, 400, 600, 60.0, 0.15)
+// in step:
+stick.update(input)
+player.x += stick.x * speed
+```
+
+### An action map
+
+`nish/gfx/actions` names what the player does and binds it to each device,
+so the game reads one action whatever the player used:
+
+```ts
+import { GfxActionMap } from "nish/gfx/actions"
+
+const map = new GfxActionMap()
+const move = map.addAxes("move")
+const jump = map.addButton("jump")
+map.bindKey(move, KEY_LEFT, 0, -1.0, 0.0)
+map.bindKey(move, KEY_RIGHT, 0, 1.0, 0.0)
+map.bindPadStick(move, -1, GFX_AXIS_LEFT_X, GFX_AXIS_LEFT_Y, 0.2)
+map.bindStick(move, stick)
+map.bindKey(jump, KEY_SPACE, 0, 0.0, 0.0)
+map.bindPadButton(jump, -1, GFX_PAD_SOUTH, 0.0, 0.0)
+// in step, after any touch stick's update:
+map.update(input)
+if (map.pressed(jump)) { /* ... */ }
+player.x += map.x(move) * speed
+```
+
+`down`, `pressed` and `released` answer a button action, and `x` and `y` a
+two-axis one, held to -1..1. `bindMouse`, `bindPadAxis` and the pad `-1`
+for any connected pad cover the rest. `lastDevice` is the `GFX_DEVICE_` the
+player used last, for showing the right prompts. A bind answers `false` for
+an action, pad or mouse button out of range.
+
+### Rumble
+
+`gfxPadRumble(pad, low, high, ms)` asks pad `pad` to rumble from the end of
+the step: `low` and `high` are the heavy and light motors' strengths, 0 to
+1, and `ms` is held to `GFX_RUMBLE_MAX_MS` (10 seconds). A later ask
+replaces it, and 0 stops it. A pad with no motors, or none connected, does
+nothing; a pad index out of range answers `false`. In a browser it plays
+through the pad's `vibrationActuator`, where the browser has one.
 
 ## A frame of pixels
 
@@ -175,8 +258,24 @@ An input event the game does not read before the queue fills
 `GFX_FRAMEBUFFER` (`0xRRGGBB` each, a row at a time from the top), stretched
 over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
 height)` copies a frame of your own there first. Both answer `false`, and
-draw nothing, for a size larger than 960 by 540 or a buffer shorter than the
-size.
+draw nothing, for a side of 0, wider than 960 or taller than 540, wider or
+taller than the window's device pixels, or a buffer shorter than the size.
+`GFX_FRAMEBUFFER` holds 960 by 540 pixels whatever the window: a smaller
+window takes a frame its own size, and a larger one stretches a 960 by 540
+frame over it.
+
+`gfxPresentPixels` lends your buffer, never copying it into
+`GFX_FRAMEBUFFER`, wherever the runner can take it: natively under `runApp`,
+and on a page that `nish/page/gfx` runs. There the frame may be as large as
+the window's device pixels, past 960 by 540 (a 2560 by 1440 window takes a
+2560 by 1440 frame), and its pixels go to the GPU during the call: natively
+in bands of 16 rows through a small staging buffer, on a page straight from
+your buffer's memory. So you may paint the next frame into the same buffer as
+soon as it returns. A frame one pixel wider or taller than the window is
+refused, and so is one past 960 by 8192 pixels in all, the most a GPU texture
+is sure to hold: a 3840 by 2048 frame fits, a 3840 by 2160 one does not.
+Anywhere else, a `wasm32-wasi` build for one, it copies into
+`GFX_FRAMEBUFFER` as before and keeps its 960 by 540 limit.
 
 ## Your own shaders
 
@@ -449,6 +548,31 @@ another, from that one's end. The budget is 60 Hz's and `app.refreshHz` is
 lowers the scale after its first few frames rather than queueing frames at
 full size.
 
+The game draws at its surface's device pixels, not its points. On a HiDPI
+display a native window asks for high pixel density (every window the
+runtime opens does, a `nish/gpu` one too), so a window of
+`app.width` by `app.height` points has a surface of twice those sides at a
+density of 2, and `width`, `height` and the mouse are in those pixels. In a
+browser the canvas is sized to its CSS box times `devicePixelRatio` and
+follows its device-pixel box as the page resizes or turns, with no restart.
+A canvas no stylesheet sizes keeps `app.width` by `app.height`.
+
+To draw fewer pixels and keep them sharp, call `setRenderDivisor(d)` from
+`nish/gfx/scale` before `runApp`. The scene is then drawn at
+`ceil(width / d)` by `ceil(height / d)` and stretched with nearest sampling,
+so each scene pixel is an exact `d` by `d` block with no blur at its edges.
+`d` is held to 1 to 4 (`GFX_RENDER_DIVISOR_MAX`), and `setRenderDivisor`
+answers the divisor it holds; `renderDivisor()` reads it back, 1 until set.
+With `dynamicResolution` the scale applies below the divided size. To keep a
+game at its full size however slow its frames, leave `dynamicResolution`
+false, or pin it with `app.minScale = app.maxScale = 1`.
+
+```ts
+import { setRenderDivisor } from "nish/gfx/scale";
+
+setRenderDivisor(2); // a 1920x1080 window draws a 960x540 scene, upscaled 2x
+```
+
 `bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
 their figures.
@@ -678,7 +802,8 @@ stretched over it. With no `--scale` the scale is automatic: it starts at
 from the median of each quarter second's frame work (the CPU time, not the
 wait for the display, so under `--vsync` it still sees a fast machine), so a
 few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
-automatic scale off. The framebuffer is at most 960 by 540, so on a larger
+automatic scale off. The demo keeps its frame to at most 960 by 540
+(`GFX_FRAMEBUFFER_MAX_WIDTH` and `GFX_FRAMEBUFFER_MAX_HEIGHT`), so on a larger
 window the frame renders at most that size, and the automatic scale stops at
 that share.
 
@@ -695,7 +820,7 @@ work. Four more flags time frames for a test instead of measuring them:
 `--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
 apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
 frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
-times the share it draws squared (the scale, or less where the framebuffer's
+times the share it draws squared (the scale, or less where the demo's
 960 by 540 cap is reached first), LATER from frame AT on. A bad value
 of any of these flags prints one line to stderr and exits 2. After a
 `--bench` run the demo prints `scale S, least L, moves M`: the scale it ended
@@ -821,6 +946,187 @@ Every number a frame reads lives in `examples/gfx/demos/shrine-scene.ts`'s
 typed arrays, and the cards' positions are worked out in the shaders from
 the uniforms, so the step and scene hooks hold no arena bytes at their end.
 
+### Smoke from stable fluids
+
+`examples/gfx/demos/fluid.ts` solves stable fluids on the GPU with
+[compute shaders](#compute-on-the-gpu) and draws the result as white smoke
+on a dark ground. The grid is 256 by 144 cells. It lives in seven storages:
+two for the velocity, two for the pressure, one for the divergence and two
+for the density. Each frame runs these dispatches, in order:
+
+1. One splat for each stir, at most eight. A splat adds the stir's push to
+   the velocity and its smoke to the density, along the whole segment the
+   pointer moved since the last frame.
+2. One advect, which traces the velocity back along itself and adds the
+   smoke's lift.
+3. One divergence of that velocity.
+4. Thirty Jacobi steps, which solve for the pressure. Each step reads one
+   pressure storage and writes the other.
+5. One project, which subtracts the pressure's gradient so the velocity
+   has no divergence.
+6. One advect of the smoke along the new velocity.
+
+A frame with one stir records 35 dispatches, and one with eight records 42.
+Then one full-screen draw reads the density. The draw smooths it and takes
+its gradient. That gradient tilts a normal for the light, so thick smoke
+facing away from the light shades darker. Every kernel only gathers: it
+reads other cells and writes only its own, so no order of the GPU's
+invocations changes the answer.
+
+To stir the smoke, drag with the left button, or touch with any number of
+fingers. Each finger stirs on its own. A fast stroke leaves one continuous
+trail, not a row of dots, because each stir covers the segment from the
+pointer's last position to its new one. Leave it alone for a second and a
+half and a stir of its own fades in over three quarters of a second and
+wanders along the bottom. When you stir again, it fades out over the same
+time. The solver steps by the frame's measured time, at most 1/30 of a
+second. Its fade is set by the second, not by the frame, so the smoke
+thins the same at 60 and at 120 frames a second; a test checks that. The
+idle stir's push and smoke, and a drag's push and smoke, are rates by the
+second too, scaled by the time they cover. The pointer is read 60
+times a second whatever the display's rate: a press puffs smoke once where
+it lands, a drag pushes in proportion to its speed, up to a cap, and a
+release finishes the stroke at the point where the button came up.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing, not a whole number or out of range exits 2. |
+| `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
+| `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, the storages' bytes and the largest, and the storages and computes the frame declared. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/fluid.ts --link fluid
+./fluid --windowed
+./fluid --offscreen --size 320x180 --cells 64x36 --time 0 --frames 60 --drive --grid
+```
+
+The gfx tests compare the kernels with `fluid-reference.ts`, the same
+solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
+the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
+and the two must agree within 0.001.
+
+### A ray tracer
+
+`examples/gfx/demos/raytrace.ts` traces glass, mirror and matte spheres on
+a checker floor under an area light on the CPU, with no GPU kernel at all.
+A frame is one sample a pixel, traced in bands of rows on every core with
+`parallelMapInto` and four pixels at a time with f32x4 simd, and added to
+an f32 accumulator; a tone map turns the accumulator's mean into the frame,
+which the runner presents with `gfxPresentPixels`.
+
+While the camera moves, each frame is one fresh sample, sharp and noisy, at
+the window's size. When three moving frames in a row miss their budget (the
+display's refresh, 60 Hz when it reports none), the moving frames draw at
+half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
+in a row would fit at full size again. Once the camera stops, every frame
+adds a sample at the window's size, so the noise falls away within about a
+second; past 64 samples the image stops refining.
+
+Dragging with the left button or one finger orbits the camera, the wheel
+and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`
+dolly it. Input moves an aim, and the camera eases toward it by
+`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time
+clamped to 1/20 s, so the motion is the same at 60 and at 120 frames a
+second. A released drag keeps spinning and slows. After two seconds without
+input the camera orbits by itself, turning for eight seconds and resting for
+four, so the image refines between turns.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive` | Plays scripted input in the first 3 s: a mouse drag, two wheel notches, a pinch, a touch drag and two keys. |
+| `--frame-ms MS` | Times every frame as `MS` milliseconds, more than 0 up to 1000. A value that is missing or out of range exits 2. |
+| `--frame-cost MS` | Prices a moving frame at `MS` milliseconds at full size and a quarter of that at half size, for the half-size switch. Same range and exit as `--frame-ms`. |
+| `--scalar` | Traces one pixel at a time instead of four with simd. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--trace` | Prints a `trace` line a frame: its `dt`, the pose, the aim, the divisor and 1 when the camera moved. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes in hex, a row of pixels a line. |
+
+Without `--grid` or `--pixels`, a run ends with `pose Y P D, samples S,
+divisor D, flips F, moving M, still T, refused R`, where `R` counts the
+frames whose tone map or present was refused. Under `--time T` the pose is
+fixed and every frame refines it.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raytrace.ts --link raytrace --profile speed
+./raytrace --windowed
+./raytrace --offscreen --size 320x180 --time 0 --frames 16 --grid
+```
+
+`node bench/gfx-raytrace/run.mjs` measures the samples alone, with no GPU
+and no tone map or present, on 1, 2, 4 and every core, against a C twin on
+pthreads; `bench/README.md` has its flags. The gfx tests hold the simd and
+scalar paths, one thread and three, and the C twin to the same hash, and
+compare the page's frame on three workers with the native frame.
+
+### A gothic nave in one fragment shader
+
+`examples/gfx/demos/nave.ts` raymarches a gothic nave in a single
+full-screen fragment shader (`nave-scene.ts`). The scene is built from
+signed distance functions. Rows of piers carry pointed arches under a
+pointed vault, and tall windows in the aisles' outer walls let the sun in.
+The light lays shafts through the haze and bright patches on a polished
+marble floor. The floor reflects the nave with one bounce. Soft shadows
+and ambient occlusion are marched in the same shader.
+
+The demo draws at the target's own size: its App pins `minScale` and
+`maxScale` to 1. A slow device keeps every pixel and gets fewer march
+steps and fewer shadow and occlusion samples instead. The quality runs
+from 1 to 4 and starts at 3:
+
+| Quality | March steps | AO samples | Shadow steps |
+| --- | --- | --- | --- |
+| 1 | 64 | 2 | 8 |
+| 2 | 96 | 3 | 16 |
+| 3 | 140 | 4 | 24 |
+| 4 | 200 | 5 | 40 |
+
+The quality judges a second of frames at a time. It steps down when their
+mean is over 1.15 times a 60 Hz frame and steps up when it is under 0.6
+times one. Everything the shader reads fits in 16 floats of uniforms: the
+target's size, the time, the lens, the eye, the point it looks at, and the
+quality's counts.
+
+To look around, drag with the left button or a finger. The camera keeps
+turning after you let go, and slows to a stop. The wheel and a two-finger
+pinch move it in and out, between 2 and 12 units from the point it looks at.
+Left alone for three seconds, the camera starts to orbit slowly by
+itself, and the orbit fades in. Every motion eases toward its goal by
+`1 - exp(-k·dt)` of the gap, with `dt` the frame's measured time, at most
+1/20 of a second. A hitch moves the camera no further than one frame of
+1/20 does. The camera reaches the same pose at 60 and at 120 frames a
+second; a test checks that.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--quality N` | Holds the quality at N, 1 to 4, instead of letting the frame's time pick it. A value that is missing or not a single digit from 1 to 4 exits 2. |
+| `--frame-ms MS` | For tests: judges the quality as if every frame took MS milliseconds, more than 0 up to 1000, whatever the device. The camera keeps the measured time. A bad value exits 2. |
+| `--drive` | Plays a scripted mouse drag, wheel steps, a finger's drag and a pinch, one step a frame. |
+| `--held` | Prints the scenes drawn, the lowest scale one drew at, the quality and its changes, and the camera's pose. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--rgba` | Prints the last offscreen frame's RGBA bytes as one line of hex. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/nave.ts --link nave
+./nave --windowed
+./nave --offscreen --size 320x180 --time 0 --frames 1 --grid
+```
+
+The gfx tests hold a 64 by 36 grid of the first frame, and a build with
+its fog or its ambient occlusion changed must miss the demo's frame. A run
+whose frames `--frame-ms` reads as taking 40 ms must lower the quality from
+3 to 1 and keep the scale at 1, on a fast device as on a slow one. The browser's frame, drawn by `nish/page/gfx`, must match the native
+one. `nave-motion.ts` steps the camera through a scripted drag, wheel
+step, pinch and a 0.3-second hitch at 60 and at 120 frames a second. It
+checks that no frame moves the camera further than its eased share, and
+that both rates reach the same pose.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
@@ -874,9 +1180,65 @@ const game = await startGfx(canvas, "game.wasm");
 console.log(game.threads.count, game.threads.reason); // 8 "" or 1 "not cross-origin isolated"
 ```
 
-A host that cannot set those headers can use a service worker that adds
-them, as the gallery's
+On Cloudflare (Workers static assets or Pages), Netlify and other hosts that read a `_headers` file
+beside the page, one rule on `/*` sends them with every path, as the gallery's
+[`_headers`](https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/_headers)
+does:
+
+```text
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+```
+
+A host that cannot set headers can use a service worker that adds them, as
+the gallery's
 [`coi-sw.js`](https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/coi-sw.js)
-does. A piece runs on a worker, which has no page: it may not call a GPU
+does when it is served without them. A piece runs on a worker, which has no page: it may not call a GPU
 or other page function, and one that does throws. A panic on a worker is
 raised on the page's thread, at the end of the range that ran it.
+
+## Sound
+
+`nish/gfx/audio` plays a game's sounds. Make each one once, at start-up, with
+[`nish/synth`](../../reference/synth.md) or from any samples between -1
+and 1, add it with `gfxAddSound`, and keep the id it answers. A play names
+that id, a volume from 0 to 1 and a pan from -1 (left) to 1 (right), and
+answers the voice it took:
+
+```ts
+import { gfxAddSound, gfxPlaySound, gfxStopSound, GFX_NO_VOICE } from "nish/gfx/audio"
+import { SYNTH_SQUARE, synthSilence, synthTone } from "nish/synth"
+
+const coin = synthSilence(0.15, 44100)
+synthTone(coin, 44100, 0.0, 0.15, 988.0, 1319.0, SYNTH_SQUARE, 0.4, 12.0)
+const COIN = gfxAddSound(coin, 44100) // -1 if refused
+
+// In the step hook:
+const voice = gfxPlaySound(COIN, 0.8, -0.5)
+if (voice !== GFX_NO_VOICE) {
+  // gfxStopSound(voice) cuts it short.
+}
+```
+
+The limits are fixed, and a sound past one is refused with `GFX_NO_SOUND`
+(-1): at most 64 sounds, 1048576 samples between them (about 22 s at 48
+kHz), at a rate from 8000 to 96000 Hz. Sixteen voices play at once; a play
+with all of them busy answers `GFX_NO_VOICE` (-1) and is dropped, as is a
+play of an id `gfxAddSound` never gave. A volume past 0 to 1 and a pan past
+-1 to 1 are held to the nearest end, and a NaN is held to 0. A voice is busy
+until its sound ends or `gfxStopSound` frees it.
+
+`gfxMute(true)` silences every sound, playing or to come, without changing
+what plays: a voice a muted play takes stays busy for the sound's length.
+`gfxSoundsPlayed`, `gfxSoundsStopped` and `gfxSoundsSilent` count what the
+runner did, a play no one heard counted silent.
+
+Natively the runner plays through an SDL audio device, one stream per voice,
+after each window turn. A machine with no audio device runs the same game in
+silence, every play counted silent; `SDL_AUDIO_DRIVER=dummy` does the same on
+purpose. On a page a browser lets audio start only after the player touches
+it, so `startGfx` starts WebAudio on the first key, pointer or touch on the
+canvas, and every play before that is silent. `startGfx(canvas, url, {
+AudioContext })` takes another context class, for a test or a page that
+routes sound its own way.

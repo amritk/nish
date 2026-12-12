@@ -222,7 +222,11 @@ likely to add to it:
   thing in both modes. [`--compat`](compat.md) implies it.
 - **`--target <triple>` or `--target host`** — stamps the IR with a target's
   data layout, for cross-compiling or for reading optimised IR by hand.
-  `--link` does not need it.
+  `--link` does not need it for the machine you are on. With `--link` and the
+  other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
+  `x86_64-unknown-linux-gnu` on ARM64), it links a binary for that machine,
+  given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
+  [Cross-compiling](cross-compiling.md).
 - **`--host <file.ts>`** — makes that file a host module: a TypeScript file
   of the page's whose exported functions a `--target wasm32` build imports
   from the page. Repeat it for each one; a root `package.json`'s

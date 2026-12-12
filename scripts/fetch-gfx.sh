@@ -11,9 +11,12 @@
 # binary, and its macOS asset is a dynamic framework, so SDL3 is built here
 # from the source tarball with SDL's own CMake and ninja, as a static
 # libSDL3.a with the Wayland, X11 and offscreen video drivers on Linux and the
-# Cocoa and offscreen ones on macOS. The Wayland and X11 client libraries are
-# opened at run time, not linked, so a binary that draws offscreen needs
-# neither (SDL's default for both).
+# Cocoa and offscreen ones on macOS, and with audio: the PipeWire, PulseAudio
+# and ALSA backends on Linux, Core Audio on macOS, and SDL's dummy driver on
+# both. The Wayland, X11, PipeWire, PulseAudio and ALSA client libraries are
+# opened at run time, not linked, so a binary that draws offscreen and plays
+# no sound needs none of them (SDL's default for each); a backend whose
+# headers the build machine lacks is left out, and the dummy driver remains.
 #
 # The result is build/gfx/<platform>/{include,lib}, the layout
 # scripts/build.sh reads. NISH_GFX_PREFIX names an install made another way
@@ -69,7 +72,7 @@ esac
 
 dest="build/gfx/$platform"
 stamp="$dest/.fetched"
-want="wgpu-native $wgpu_version, SDL $sdl_version"
+want="wgpu-native $wgpu_version, SDL $sdl_version with audio"
 # An install is there when its stamp names these versions and every file
 # scripts/build.sh requires under a prefix is present; anything less is fetched
 # again.
@@ -132,18 +135,20 @@ cp "$work/wgpu/lib/libwgpu_native.a" "$stage/lib/"
 
 tar -xzf "$work/sdl.tar.gz" -C "$work"
 case "$platform" in
-  linux-*) drivers="-DSDL_WAYLAND=ON -DSDL_X11=ON -DSDL_OFFSCREEN=ON" ;;
+  linux-*) drivers="-DSDL_WAYLAND=ON -DSDL_X11=ON -DSDL_OFFSCREEN=ON -DSDL_PIPEWIRE=ON -DSDL_PULSEAUDIO=ON -DSDL_ALSA=ON -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_OSS=OFF" ;;
   macos-*) drivers="-DSDL_COCOA=ON -DSDL_OFFSCREEN=ON" ;;
 esac
-# Only video and events are used: audio, camera, haptics, joysticks, sensors,
+# Only video, events and audio are used: camera, haptics, joysticks, sensors,
 # SDL's own GPU API and its tests are left out, so the library is smaller and
-# opens no device the shim never asked for. $drivers is split on purpose.
+# opens no device the shim never asked for. Audio keeps the dummy driver
+# (SDL_AUDIO_DRIVER=dummy) and leaves out the disk writer, which writes a file.
+# $drivers is split on purpose.
 # shellcheck disable=SC2086
 cmake -S "$work/SDL3-$sdl_version" -B "$work/sdl-build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$stage" \
   -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
   -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
-  -DSDL_AUDIO=OFF -DSDL_CAMERA=OFF -DSDL_HAPTIC=OFF -DSDL_JOYSTICK=OFF -DSDL_HIDAPI=OFF \
+  -DSDL_AUDIO=ON -DSDL_DUMMYAUDIO=ON -DSDL_DISKAUDIO=OFF -DSDL_CAMERA=OFF -DSDL_HAPTIC=OFF -DSDL_JOYSTICK=OFF -DSDL_HIDAPI=OFF \
   -DSDL_SENSOR=OFF -DSDL_POWER=OFF -DSDL_GPU=OFF -DSDL_RENDER=OFF -DSDL_DIALOG=OFF \
   $drivers >"$work/cmake.log" 2>&1 || { cat "$work/cmake.log" >&2; exit 1; }
 cmake --build "$work/sdl-build" >"$work/build.log" 2>&1 || { cat "$work/build.log" >&2; exit 1; }

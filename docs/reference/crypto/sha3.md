@@ -99,6 +99,11 @@ a hash does not keep secret. Each read's index is proven in range by the
 condition the loop or block it sits in runs under, so the permutation and
 the block loads run with no bounds check.
 
+Every sponge is wiped when it is done with: a one-shot wipes its own before
+it returns, and a stream's `reset` wipes it, with the volatile stores of
+`nish:secret` that no optimizer may drop, so a secret a caller hashes (ML-KEM's
+seed and shared secret) is not left in the state.
+
 Written from the specification, not ported from another implementation.
 
 ## Functions
@@ -228,7 +233,7 @@ class Shake128
 | --- | --- |
 | `new Shake128()` | An empty SHAKE128 stream, absorbing. |
 | `absorb(data: u8[]): boolean` | Absorbs all of `data` as the next part of the message. Once squeezing has begun the message is padded and closed, so this answers `false` and absorbs nothing; `reset` starts a new message. |
-| `reset(): void` | Starts a new, empty message: the state is cleared, not securely wiped, and the stream absorbs again. |
+| `reset(): void` | Starts a new, empty message: the state is wiped with volatile stores, and the stream absorbs again. |
 | `squeezeInto(out: u8[], at: i32, length: i32): boolean` | Writes the next `length` bytes of the output stream at `out[at .. at + length)`. The first call ends the message. A window outside `out` answers `false`, writes nothing and leaves the stream where it was, rather than writing the part that fits. |
 
 ### Shake256
@@ -246,7 +251,7 @@ class Shake256
 | --- | --- |
 | `new Shake256()` | An empty SHAKE256 stream, absorbing. |
 | `absorb(data: u8[]): boolean` | Absorbs all of `data` as the next part of the message. Once squeezing has begun the message is padded and closed, so this answers `false` and absorbs nothing; `reset` starts a new message. |
-| `reset(): void` | Starts a new, empty message: the state is cleared, not securely wiped, and the stream absorbs again. |
+| `reset(): void` | Starts a new, empty message: the state is wiped with volatile stores, and the stream absorbs again. |
 | `squeezeInto(out: u8[], at: i32, length: i32): boolean` | Writes the next `length` bytes of the output stream at `out[at .. at + length)`. The first call ends the message. A window outside `out` answers `false`, writes nothing and leaves the stream where it was, rather than writing the part that fits. |
 
 ## Constants

@@ -2945,7 +2945,7 @@ the most milliseconds to wait; negative: forever (-1).
 
 <scalar-field name="returns" type="i32">
 
-how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready for
+how many pairs, at most `ready.length / 2` and at most 256 (the rest stay ready for
   the next wait), 0 on a timeout, or a negative errno.
 
 </scalar-field>
@@ -3012,7 +3012,7 @@ the most milliseconds the batch waits after the first event.
 
 <scalar-field name="returns" type="i32">
 
-how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
   negative errno.
 
 </scalar-field>
@@ -3084,7 +3084,7 @@ the most microseconds the batch waits after the first event.
 
 <scalar-field name="returns" type="i32">
 
-how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
   negative errno.
 
 </scalar-field>

@@ -28,3 +28,4 @@ a.out
 tests/link/no_main/main.ll
 bench/json-compare/cache/
 bench/yaml-compare/cache/
+.wrangler/

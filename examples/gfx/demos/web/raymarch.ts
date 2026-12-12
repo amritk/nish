@@ -1,13 +1,13 @@
 // examples/gfx/demos/raymarch.ts in a page (WP89 S19): raymarch-scene.ts's
-// courtyard on its spline, presented as drawn, with the HUD on, for the gallery (examples/gfx/demos/build.mjs). The native
+// courtyard on its spline, presented as drawn, with the HUD hidden until F1, for the gallery (examples/gfx/demos/build.mjs). The native
 // entry reads its flags through cli.ts, whose argv and printing do not link
 // for --profile wasm-host, so this entry wires the same shared modules to the
 // hooks nish/page/gfx calls by name. Keys 1 to 4, a mouse drag and a touch
 // reach raymarchInput as they do natively.
 //
 // The page scales the scene by frame time as the native entry does
-// (dynamicResolution, docs/wp89-gfx.md §6), from 960 by 540 down to
-// PAGE_MIN_SCALE of it, and the gallery stretches the frame to the window.
+// (dynamicResolution, docs/wp89-gfx.md §6), from the size the gallery picks down to
+// PAGE_MIN_SCALE of it; the gallery picks the canvas's own shape and density.
 // Once the scale is at that floor and frames still run slow, this entry
 // steps the preset as well: every WINDOW frames at the floor it lowers the
 // preset while the window's median frame misses SLOW_MS and raises it, never
@@ -21,6 +21,7 @@ import {
   demoFrameEnd,
   demoHeight,
   demoInput,
+  demoPageSize,
   demoReset,
   demoStart,
   demoWidth,
@@ -41,7 +42,7 @@ import {
 // least scale it drops to: 240 by 135, a sixteenth of the pixels.
 const PAGE_WIDTH: i32 = 960
 const PAGE_HEIGHT: i32 = 540
-const PAGE_MIN_SCALE: f64 = 0.25
+const PAGE_MIN_SCALE: f64 = 0.5
 
 // The automatic preset: the frames a window holds, the median frame that
 // lowers the preset (a 60 Hz frame and a quarter) and the one that raises it.
@@ -154,13 +155,24 @@ export const draw = (alpha: f64): void => {
 }
 
 /**
+ * Takes the backing size the gallery picked for the canvas, its shape and
+ * pixel density, before it calls `start`.
+ *
+ * @param width the backing's width in pixels
+ * @param height the backing's height in pixels
+ */
+export const pageSize = (width: i32, height: i32): void => {
+  demoPageSize(width, height)
+}
+
+/**
  * Starts the demo in the page, which draws the frames itself.
  *
  * @returns what `runApp` answers
  */
 export const start = (): i32 => {
   demoReset()
-  hudSetup(true)
+  hudSetup(false)
   AUTO[AUTO_FILL] = 0.0
   AUTO[AUTO_CEILING] = 4.0
   AUTO[AUTO_OFF] = 0.0

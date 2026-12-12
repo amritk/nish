@@ -1,0 +1,47 @@
+{
+  "version": "0.63.0",
+  "date": "2026-12-10",
+  "tag": "v0.63.0",
+  "range": {
+    "from": "v0.62.2",
+    "to": "5a9dec802"
+  },
+  "entries": [
+    {
+      "id": "avoid-8x-slicing-sub-ms-batch-waits-and",
+      "type": "perf",
+      "scope": "net",
+      "breaking": false,
+      "title": "avoid 8x slicing sub-ms batch waits and reap CQEs after ur_flush",
+      "body": "Sub-millisecond pollWaitBatch windows now wait in one slice on ring 0 instead of eight 32 us slices that pump every ring, and ur_service reaps the completions ur_flush's GETEVENTS enter produced before deciding on a second io_uring_enter. Multi-millisecond windows keep the 1/8 slice.",
+      "metrics": [
+        "20.38 -> 18.93 us/req (-7.1% app CPU, -3.3% sys), mean of 2 alternating reps (-4.2%, -10.0%), 250K connections, 4 io_uring rings"
+      ],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "092c566"
+      ],
+      "pr": 2966,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-10"
+    },
+    {
+      "id": "wp90-s2-bench-web-frameworks-the-scenario-v2",
+      "type": "feat",
+      "scope": "bench",
+      "breaking": false,
+      "title": "WP90 S2 — bench/web-frameworks/, the scenario v2 entry on nish/net/http-server, checked by tests/link",
+      "body": "`bench/web-frameworks/` is a Nish entry, `nish/http-server`, for\nthe-benchmarker/web-frameworks, implementing the scenario v2 rules at\nupstream commit 84788f2e. It serves the v2 routes on `nish/net/http-server`\nwith one `nish/net/prefork` worker per core, in upstream's layout (its\n`config.yaml` files and a Dockerfile), and its README covers copying the\nentry into an upstream checkout, running upstream's spec suite, and a\n\"Submitting upstream\" kit.\n\n`tests/link/web_frameworks_entry` builds the same server and drives every\naccepted and refused case upstream's v2 feature tables list, over one\nkeep-alive connection, each body both with Content-Length and chunked,\nwith requests split across writes (468 checks). `docs/BENCHMARKS.md`\nrecords the entry with no figures, since none were measured.\n\n`scripts/check-filenames.mjs` now gives its `git ls-files` call a buffer\nthe tracked-file list fits in: main's list had reached 1,048,475 bytes,\n101 under Node's 1 MiB default, so lint died with ENOBUFS on any PR that\nadded a couple of file paths.\n\nFixes #2345\nRefs #2346\nTests: tests/link/web_frameworks_entry\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5a9dec8"
+      ],
+      "pr": 2964,
+      "author": "Redis Stasa",
+      "date": "2026-12-10"
+    }
+  ]
+}

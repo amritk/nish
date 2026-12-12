@@ -5,7 +5,7 @@
  * bytes to send come out, and once the handshake is done application data
  * flows both ways. The mirror of `nish/net/tls/record-server`.
  *
- *     const conn = new TlsRecordClient(new TlsClient(config, random, x25519Key, p256Key));
+ *     const conn = new TlsRecordClient(new TlsClient(config, random, x25519Key, p256Key, mlkemSeed));
  *     // send conn.output[conn.outputStart .. conn.outputEnd), then conn.consume(sent)
  *     conn.receive(bytes, 0, n);                 // what the socket read
  *     if ((conn.interest() & TLS_RECORD_AUTH) !== 0) {

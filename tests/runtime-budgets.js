@@ -720,8 +720,29 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * before its first system call and building the kernel's records for up to 64 messages
  * on the stack; nothing else moved. Raised to 17,152, the next 256-byte boundary,
  * leaving 73.
+ *
+ * **17,221 bytes** on 2026-12-09 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
+ * once a pollWait that finds events after a direct wait returns them without another pump,
+ * and one about to sleep in epoll first asks each set whether its eventfds were left unread
+ * (`nish_uring_fd_arm`) and pumps once more if so (#2957): `nr_poll_wait` 939 → 1,081;
+ * nothing else moved. Raised to 17,408, the next 256-byte boundary, leaving 187.
+ *
+ * **17,079 bytes** on 2026-12-10 with clang 18.1.3 on linux-x64, 17,221 on `main` before,
+ * once both of #2957's early returns are reverted (#2961): `nr_poll_wait` 1,081 → 939, its
+ * return after a direct wait and its arm before an epoll sleep gone; nothing else moved.
+ * Lowered back to 17,152, leaving 73.
+ *
+ * **17,417 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
+ * once a slot's first queue is 256 bytes with a second cache of 512-byte queues, the pump
+ * polls the rings without reading their eventfds and a pollWait reads them before it sleeps
+ * in epoll (#3015): `nr_rbuf_take_sz` 100 in place of `nr_rbuf_take` 40; `nr_rbuf_give`
+ * 114 → 192, the second cache; `nish_net_close` 897 → 952, `nr_close_listener` inlined and
+ * freeing it; `nr_pump` 1,738 → 1,736, `nish_uring_poll` in place of the eventfd reads;
+ * `nr_poll_wait` 939 → 1,088, the return with slots ready and nothing to watch, the read of
+ * the eventfds and the bound asked again after it; `nr_views_spill` -6, `nish_poll_wait` +2,
+ * `nr_poll_wait_batch` +2. Raised to 17,664, the next 256-byte boundary, leaving 247.
  */
-const NET_TEXT_BUDGET = 17152
+const NET_TEXT_BUDGET = 17664
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1110,8 +1131,28 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * the stale mark; `ur_service` +106, the mark set, cleared and counted; `ur_due` 63 and
  * `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out of line;
  * `nish_uring_wait` -10. Raised to 12,288, the next 256-byte boundary, leaving 111.
+ *
+ * **12,317 bytes** on 2026-12-09 with clang 18.1.3 on linux-x64, 12,177 on `main` before,
+ * once a wait of 0 after a direct wait skips the eventfds when no ring is flagged and
+ * `nish_uring_fd_arm` asks the caller for the one wait of 0 that reads them before it sleeps
+ * on `nish_uring_fd` (#2957): `nish_uring_wait` 1,143 → 1,233, the skip and the stale mark
+ * cleared; `nish_uring_wait_direct` 609 → 636, the mark set; `nish_uring_fd_arm` 23, new.
+ * Raised to 12,544, the next 256-byte boundary, leaving 227.
+ *
+ * **12,177 bytes** on 2026-12-10 with clang 18.1.3 on linux-x64, 12,261 on `main` before,
+ * once the stale mark and `nish_uring_fd_arm` are reverted and every wait of 0 that finds
+ * nothing reads the eventfds again (#2961): `nish_uring_wait` 1,177 → 1,143;
+ * `nish_uring_wait_direct` 636 → 609; `nish_uring_fd_arm` gone (23). Lowered back to
+ * 12,288, leaving 111.
+ *
+ * **12,416 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 12,177 on `main` before,
+ * once `nish_uring_poll` services the rings with work without reading their eventfds and
+ * `nish_uring_drain_efd` reads them for a caller about to sleep on `nish_uring_fd` (#3015):
+ * `nish_uring_poll` 825, the first pass of a wait out of line; `nish_uring_wait` 1,143 →
+ * 423, which calls it; `nish_uring_drain_efd` 119; `ur_top_up` +17, `ur_service` -2.
+ * Raised to 12,544, the next 256-byte boundary, leaving 128.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12288
+const RUNTIME_URING_TEXT_BUDGET = 12544
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
@@ -1260,8 +1301,13 @@ export const SQLITE_BUILD_DEFINES = [
  * back and where the lend hides the tables (87), and an index cursor's rowid is read in
  * place from its record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid`
  * and `previousRowid` read through too. Raised to the next 256-byte boundary.
+ * Measured **13,460 bytes** on 2026-12-12 (567,699 for the unit), 11,936 on `main` before
+ * it, with `nish-wal`, the Linux VFS over SQLite's `unix` that coalesces sequential WAL
+ * frame writes into a per-thread buffer and flushes it at a barrier, an unlock, a sync, a
+ * read, a truncate, a size query, a close and a commit frame's page (docs/sqlite-vfs.md).
+ * Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 12032
+const RUNTIME_SQLITE_TEXT_BUDGET = 13568
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
@@ -1442,8 +1488,12 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * Moved to **111,496 bytes** (+8) by relay's panic-free std (examples-strict
  * S8c): an `Http3Connection` keeps `fault`, the string naming the rule a
  * configuration breaks, where it panicked in the constructor.
+ *
+ * Moved to **111,528 bytes** (+32) by X25519MLKEM768 on the server (PQ S5): a
+ * `QuicConnection`'s ephemeral key holds the ML-KEM draw after the x25519
+ * scalar, `TLS_SERVER_EPHEMERAL_SIZE` (64) bytes where it held 32.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 111496
+export const HTTP3_SERVER_SLOT_BYTES = 111528
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from

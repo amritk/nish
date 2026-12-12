@@ -458,8 +458,11 @@ in `i32` and are widened.
 - **Finding a stream's request.** Each slot has a fixed table of (stream
   id, request index) pairs. Its size is the slot's stream cap
   (`Http2Config.maxStreams`, and QUIC's bidirectional stream limit for h3).
-  The table is made at listen time and searched linearly; at 100 entries a
-  linear search beats a hash.
+  It is searched linearly; at 100 entries a linear search beats a hash. An
+  HTTP/2 slot takes its table when its connection opens (`h2Opened`: from a
+  free list of returned tables, else `perConnection` new entries) and gives
+  it back when the connection closes (`h2Forget`), so an idle slot, and an
+  h2c-by-preface slot still reading HTTP/1.1, holds none (HTTPSRV-33).
 - **When the pool is full.** One connection holds at most
   `perConnection = max(1, min(maxStreams, requests / 4))` requests (§9.2),
   computed once at listen time; `/` is integer division, so without the
@@ -671,7 +674,13 @@ connection, and the façade decides each one before HTTP/1.1 reads a byte.
    (`Http1Server.release`), and the h2c carrier takes it with the 24 bytes
    (`Http2CleartextServer.adopt`), which feeds them to `Http2Connection` as
    §4.1 step 3 does. The slot is served at once, so the server's SETTINGS go
-   out in the same turn.
+   out in the same turn. Only here does the h2c slot take its HTTP/2 stream
+   table (§3.3, "Finding a stream's request"): until all 24 bytes match it
+   holds its HTTP/1.1 state and the 24 bytes, no stream table, and the table
+   goes back to a free list when the connection closes (HTTPSRV-33). The 24
+   bytes are made by the slot's first accept and kept, so a slot never
+   accepted into holds neither, and a port of held HTTP/1.1 connections
+   idles at about what it costs with no h2c carrier.
 4. A peer that sends part of the preface and then nothing holds its slot and
    24 bytes until `prefaceTimeout` after accept, when `expireAll` closes it;
    one that sends nothing at all holds it until `idleTimeout`, as on a

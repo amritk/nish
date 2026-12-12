@@ -1,8 +1,12 @@
 // The gallery's page side (examples/gfx/demos/build.mjs serves it as
-// docs/site/demos/gallery.mjs, with this import pointed at the copy of
+// demos/gallery.mjs, with this import pointed at the copy of
 // nish/page/gfx beside it). A card's button starts its demo full-window on a
-// fresh canvas, which CSS stretches over the backing size the demo asks for;
-// Close, Escape or the demo's own quit ends it. With no WebGPU adapter the
+// fresh canvas, drawn at every device pixel of its box: the gallery calls the
+// module's `pageSize` with that size before `start`, so a phone held upright
+// gets a tall, sharp frame rather than a wide one stretched. A resize or a
+// turned screen reaches the running demo as its resize event, in device
+// pixels, and the demo goes on at its new shape. Close, Escape or the demo's
+// own quit ends it. With no WebGPU adapter the
 // page says so and starts nothing: the adapter is asked before any module is
 // fetched.
 //
@@ -18,6 +22,16 @@ const body = document.body
 const stage = document.getElementById("stage")
 const notice = document.getElementById("notice")
 const cards = [...document.querySelectorAll(".card")]
+
+/** The backing for `canvas`: its CSS box in device pixels, as nish/page/gfx sizes it. */
+const backing = (canvas) => {
+  const box = canvas.getBoundingClientRect()
+  const density = globalThis.devicePixelRatio > 0 ? globalThis.devicePixelRatio : 1
+  return {
+    width: Math.max(Math.round(box.width * density), 1),
+    height: Math.max(Math.round(box.height * density), 1),
+  }
+}
 
 /** The running demo, or null. */
 let game = null
@@ -95,8 +109,19 @@ const run = async (name) => {
   stage.prepend(canvas)
   body.dataset.state = "running"
   body.dataset.demo = name
+  const size = backing(canvas)
+  // The module's own loader, its load wrapped to hand the backing over before
+  // startGfx calls `start`, which reads it.
+  const loading = import(new URL(`${name}.mjs`, document.baseURI).href).then((module) => ({
+    load: async (source, imports) => {
+      const exports = await module.load(source, imports)
+      exports.pageSize?.(size.width, size.height)
+      return exports
+    },
+  }))
   try {
     const started = await startGfx(canvas, `${name}.wasm`, {
+      loader: await loading,
       onError: (e) => {
         end()
         say("error", `The ${name} demo stopped: ${e?.message ?? e}`)

@@ -325,6 +325,8 @@ int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap);
+void nish_uring_drain_efd(struct nish_uring_set *s);
 int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
                                int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
@@ -359,9 +361,10 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
 /* What a held slot's queue may still take from the kernel before the cancel
    lands; past it the connection ends with -105 (ENOBUFS). */
 #define NR_RECV_MAX (16 * 1024 * 1024)
-/* A slot's first receive queue, doubled as it fills: small enough for
-   glibc's thread cache, and freed once drained (NURING-38). */
-#define NR_RECV_FIRST 1024
+/* A slot's first receive queue, doubled as it fills: sized for typical small
+   HTTP/text requests so a backlog across hundreds of thousands of connections
+   does not inflate heap RSS, and freed once drained (NURING-38). */
+#define NR_RECV_FIRST 256
 /* The most slots per ring: a table is the kernel's memory, sized up front,
    and so is the set's record of each slot. NET_LISTEN_RING_WIDE asks for
    the larger. */
@@ -447,6 +450,8 @@ struct nr_set {
   int64_t windows, window_waits; /* batch windows, and the ring waits inside them, for the stats line */
   uint8_t **rcache; /* first-size receive queues given back, reused last in, first out */
   uint32_t nrcache;
+  uint8_t **rcache2; /* second-size (NR_RECV_SECOND) queues given back, the same way */
+  uint32_t nrcache2;
   struct nr_view *views; /* NR_VIEWS of them, made at the first view */
   uint16_t vfree;        /* the first free view, plus 1 */
   uint32_t nviews;       /* views in use */
@@ -458,18 +463,38 @@ struct nr_set {
    kept here they come back hot and cost no allocator call. */
 #define NR_RCACHE 4096
 
-/* A queue of NR_RECV_FIRST bytes: a kept one, else malloc's. */
-static uint8_t *nr_rbuf_take(struct nr_set *S) {
-  if (S->nrcache > 0) return S->rcache[--S->nrcache];
-  return malloc(NR_RECV_FIRST);
+/* The queue a first doubling makes, and how many of them a set keeps: a
+   request a little over NR_RECV_FIRST takes one from the cache rather than
+   malloc's, at most NR_RCACHE2 * NR_RECV_SECOND bytes, 512 KiB (NURING-53). */
+#define NR_RECV_SECOND (NR_RECV_FIRST * 2)
+#define NR_RCACHE2 1024
+
+/* A slot's first queue, of `nc` bytes: a kept one of that size, else malloc's. */
+static uint8_t *nr_rbuf_take_sz(struct nr_set *S, uint32_t nc) {
+  if (nc == NR_RECV_FIRST) {
+    if (S->nrcache > 0) return S->rcache[--S->nrcache];
+    return malloc(NR_RECV_FIRST);
+  }
+  if (nc == NR_RECV_SECOND) {
+    if (S->nrcache2 > 0) return S->rcache2[--S->nrcache2];
+    return malloc(NR_RECV_SECOND);
+  }
+  return malloc(nc);
 }
 
-/* `c`'s queue given back: kept when it is first-size and there is room. */
+/* `c`'s queue given back: kept when it is first- or second-size and there is room. */
 static void nr_rbuf_give(struct nr_set *S, struct nr_conn *c) {
   if (c->rbuf && c->rcap == NR_RECV_FIRST) {
     if (!S->rcache) S->rcache = malloc(NR_RCACHE * sizeof *S->rcache);
     if (S->rcache && S->nrcache < NR_RCACHE) {
       S->rcache[S->nrcache++] = c->rbuf;
+      c->rbuf = NULL;
+      return;
+    }
+  } else if (c->rbuf && c->rcap == NR_RECV_SECOND) {
+    if (!S->rcache2) S->rcache2 = malloc(NR_RCACHE2 * sizeof *S->rcache2);
+    if (S->rcache2 && S->nrcache2 < NR_RCACHE2) {
+      S->rcache2[S->nrcache2++] = c->rbuf;
       c->rbuf = NULL;
       return;
     }
@@ -550,7 +575,7 @@ static int32_t nr_views_spill(struct nr_set *S, struct nr_conn *c) {
   if (n > c->rcap) {
     uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
     while (nc < n) nc *= 2;
-    uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
+    uint8_t *p = c->rcap == 0 ? nr_rbuf_take_sz(S, nc) : realloc(c->rbuf, nc);
     if (!p) return -12;
     c->rbuf = p;
     c->rcap = nc;
@@ -779,7 +804,7 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
       if (c->rlen + n > c->rcap) {
         uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
         while (nc < c->rlen + n) nc *= 2;
-        uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
+        uint8_t *p = c->rcap == 0 ? nr_rbuf_take_sz(S, nc) : realloc(c->rbuf, nc);
         if (!p) goto failed;
         c->rbuf = p;
         c->rcap = nc;
@@ -815,9 +840,14 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
 static void nr_pump(struct nr_set *S) {
   struct nish_uring_event ev[NR_EVENTS];
   for (int round = 0; round < 64; round++) {
-    int n = nish_uring_wait(S->u, 0, ev, NR_EVENTS);
+    int n = nish_uring_poll(S->u, ev, NR_EVENTS);
     if (n <= 0) break;
     for (int i = 0; i < n; i++) nr_dispatch(S, &ev[i]);
+    /* No break on a short pass: the pass that answers 0 is the one whose
+       catch-up gives back what the last lent. Left lent, they are work
+       `nish_uring_sleep_ms` answers 0 for, so a batch window's ring wait
+       answers at once and the window sleeps a whole-millisecond poll(2)
+       slice instead. With no ring holding work that pass makes no syscall. */
   }
   int full = S->npend > 0 && nish_uring_full(S->u);
   uint32_t keep = 0;
@@ -1030,6 +1060,10 @@ static int32_t nr_close_listener(struct nr_set *S) {
   free(S->rcache);
   S->rcache = NULL;
   S->nrcache = 0;
+  for (uint32_t i = 0; i < S->nrcache2; i++) free(S->rcache2[i]);
+  free(S->rcache2);
+  S->rcache2 = NULL;
+  S->nrcache2 = 0;
   free(S->views);
   S->views = NULL;
   S->dead = 1;
@@ -1395,6 +1429,9 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
        reads its epoll set only once the ring's poll says the signal
        descriptor is ready; that read takes the place of NURING-18's share. */
     struct nr_set *D = room > 0 ? nr_direct(loop, &watch) : NULL;
+    /* With slots ready and no descriptor to watch, a direct wait of 0 would
+       enter the ring for nothing the pump has not just taken. */
+    if (D && n > 0 && watch < 0) return n;
     if (D) {
       int rc = nish_uring_wait_direct(D->u, watch, 1, t < 0 ? -1 : (int64_t)t * 1000, 0);
       if (rc != -EOPNOTSUPP) {
@@ -1407,7 +1444,20 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
         k = watch >= 0 && nish_uring_poll_events(D->u, 1) ? epoll_wait(loop, e, room, 0) : 0;
       }
     }
-    if (k == -2) k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
+    if (k == -2) {
+      /* The pump's polls leave each eventfd's count unread, which would wake
+         this sleep at once with nothing to do: read them first. A wake the
+         read takes leaves its ring's TASKRUN flag up, so the bound is asked
+         again after the read, and sleeps no longer than it allows for that
+         ring (`nish_uring_drain_efd`, NURING-54). */
+      if (room > 0 && t != 0) {
+        for (int32_t i = 0; i < nr_nsets; i++)
+          if (!nr_sets[i]->dead) nish_uring_drain_efd(nr_sets[i]->u);
+        for (int32_t i = 0; i < nr_nsets; i++)
+          if (!nr_sets[i]->dead) t = nish_uring_sleep_ms(nr_sets[i]->u, t);
+      }
+      k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
+    }
     /* io_uring's task work interrupts the wait with no signal behind it, so
        EINTR is a wake to pump for, not an answer of 0 before the timeout. */
     if (k < 0 && errno != EINTR) return nish_net_fail();
@@ -2322,7 +2372,7 @@ int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t
    given. Nothing allocates: the kernel's records for one wait are on the
    stack, at most `NISH_POLL_CHUNK` of them, and whatever did not fit is still
    ready at the next wait. */
-#define NISH_POLL_CHUNK 64
+#define NISH_POLL_CHUNK 256
 #if defined(__linux__)
 #define NISH_POLL_ADD EPOLL_CTL_ADD
 #define NISH_POLL_MODIFY EPOLL_CTL_MOD

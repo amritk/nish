@@ -259,7 +259,9 @@ const compile = async (compiler, program) => {
   const result = await run(
     compiler.cmd,
     seedArgs(compiler, [named, "--json", "-o", `${out}${path.sep}`, ...program.args]),
-    { cwd: root, encoding: "utf8" }
+    // NISH_SYSROOT cleared: the NL3066 wordings case asks for a cross link
+    // without one, and a sysroot in the caller's environment would answer it.
+    { cwd: root, encoding: "utf8", env: { ...process.env, NISH_SYSROOT: "" } }
   )
   const objects = []
   for (const line of result.stdout.split("\n")) {

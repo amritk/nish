@@ -37,7 +37,7 @@ import { TLS_TCP_POOL_FULL, TlsTcpClient, TlsTcpServer } from "nish/net/tls-tcp"
 import { H1_ALPN, H1_DONE, H1_ERROR, H1_NEED_MORE, Http1Config, Http1Connection, Http1Server, Http1TlsServer } from "nish/net/http1-server";
 import { H2_ALPN, Http2TlsServer } from "nish/net/http2-tls";
 import { H2_ERROR, H2_NEED_MORE, Http2Config } from "nish/net/http2";
-import { leafPrivate, serverPrivate, tcpConfig } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, tcpConfig } from "../net_tls_common/server";
 import { ZERO } from "../net_tls_record_common/bytes";
 import { CLIENTS, LISTENER, Peer } from "../net_tls_record_tcp/harness";
 import { chainConfig, goodLeaf, loopbackRoot } from "../net_tls_client_tcp/chain";
@@ -113,9 +113,9 @@ export class TcpLoop {
     this.peers = [];
     this.clientGot = [];
     this.buf = new Array<u8>(65536);
-    this.keyBuffer = new Array<u8>(32);
+    this.keyBuffer = new Array<u8>(64);
     this.randomBuffer = new Array<u8>(32);
-    this.serverKey = serverPrivate();
+    this.serverKey = serverEphemeral();
     this.leafKey = leafPrivate();
     this.loop = pollCreate();
     this.listener = tcpListen("127.0.0.1", ZERO, toI32(16));
@@ -343,8 +343,10 @@ export class TcpLoop {
   /** Accepts every waiting connection into the carrier's pool, with the test randomness. */
   acceptAll(): void {
     while (true) {
-      for (let k: i32 = 0; k < 32; k++) {
+      for (let k: i32 = 0; k < 64; k++) {
         this.keyBuffer[k] = this.serverKey[k];
+      }
+      for (let k: i32 = 0; k < 32; k++) {
         this.randomBuffer[k] = toU8(0x40 + this.accepted);
       }
       lbBegin(this.meter);

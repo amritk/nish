@@ -1,0 +1,15 @@
+// The Worker `nish` that serves the gfx demos gallery at demos.nishlang.com
+// (docs/wp89-gfx.md §23). Workers Builds deploys it with `npx wrangler deploy`
+// on every push to main, reading this file; its name must stay the dashboard
+// Worker's. It is assets only, with no script: demos/ is committed, rebuilt
+// and checked byte for byte by examples/gfx/demos/build.mjs --check, so the
+// deploy uploads it and builds nothing. demos/_headers sends COOP and COEP
+// with every path, which isolates the page so the threaded demos run on
+// workers on the first load.
+{
+  "name": "nish",
+  "compatibility_date": "2026-12-09",
+  "assets": {
+    "directory": "./demos",
+  },
+}

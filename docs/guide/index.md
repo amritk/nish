@@ -137,7 +137,7 @@ and the language specification.
 
 </scalar-grid>
 
-To see Nish draw, the [gfx demos](https://nishlang.com/demos/) run Nish
+To see Nish draw, the [gfx demos](https://demos.nishlang.com/) run Nish
 programs compiled to WebAssembly in the browser, on WebGPU.
 
 ## Every page

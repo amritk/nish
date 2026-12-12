@@ -680,14 +680,14 @@ the first key that repeats an earlier one, unless the program sets
 read from the code only, since no input reaches them: `storeString`,
 `storeSource` and `storeSourceRanged` answer `-1` when the store's end would pass
 2^31 − 1 (`std/json-value.ts:1060`, `:1080`, `:1112`; `parse` and `parseRanged`
-fail on it at `:507`, `:511`, `:627` and `:631`). A parse decodes no more bytes
+fail on it at `:506`, `:510`, `:626` and `:630`). A parse decodes no more bytes
 than it reads, so that end stays under the text's `i32` length. `close` and
 `closeRanged` fail when a run of slots or pending members would pass 2^31 − 1
 (`:747` and `:764`; `:797` and `:816` in `closeRanged`), and a document never
 uses that many: a container's slots, the ones its moves leave behind included
 (JSON-9), come to at most four per member plus four, so the 2^22 values a
 document holds use at most 2^25 slots. The same holds for `append`'s count guard
-(`after < 0`, `:1956`): a container's count rises past 2^31 − 1 only if it
+(`after < 0`, `:1983`): a container's count rises past 2^31 − 1 only if it
 holds more values than a document can. The builders' guards on the same limits
 are tested: see "The builders' limits" below.
 
@@ -756,7 +756,7 @@ lines. Each fails with its guard removed: `storeText`'s end check
 `keys` answers an object's keys in member order and none for any other
 value or no value ("keys: in member order, decoded" through "keys: a new key
 comes last, a replaced one keeps its place"). "keys: an array has none" and
-"keys: a string has none" fail without its kind check (`keys`, `:1283`).
+"keys: a string has none" fail without its kind check (`keys`, `:1310`).
 
 **Depth and termination.** The parse keeps its own stack of open containers,
 so the tokenizer's depth limit bounds the work and nothing recurses

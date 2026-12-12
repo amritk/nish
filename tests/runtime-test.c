@@ -1062,6 +1062,7 @@ static void test_udp_steer(void) {
 }
 
 #include <signal.h>
+#include <sys/resource.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -1071,29 +1072,36 @@ static void poll_interrupt(int sig) { (void)sig; }
 /* The readiness loop of runtime-net.c: what `net_loop_calls` and the
    Node-driven `net_loop_two` cannot reach. The loop descriptor is
    close-on-exec; a negative token comes back as it went in; one wait reports
-   at most 64 descriptors however long `ready` is, and the rest stay ready for
-   the next; a `ready` shorter than 2 is -22; and a signal that interrupts a
+   at most 256 descriptors (NISH_POLL_CHUNK) however long `ready` is, and the
+   rest stay ready for the next; a `ready` shorter than 2 is -22; and a signal that interrupts a
    wait answers 0 at once rather than waiting out the timeout. */
 static void test_poll(void) {
   int32_t loop = nish_poll_create();
   assert(loop >= 0);
   assert((fcntl(loop, F_GETFD) & FD_CLOEXEC) != 0);
   const nish_str *loopback = nish_str_new("127.0.0.1", 9);
-  enum { MANY = 70 };
+  enum { MANY = 270, CHUNK = 256 };
+  /* MANY sockets past a runner's soft descriptor limit (256 on macOS) would
+     fail to open, not test the cap: lift the soft limit toward the hard one. */
+  struct rlimit nofile;
+  if (getrlimit(RLIMIT_NOFILE, &nofile) == 0 && nofile.rlim_cur < MANY + 64) {
+    nofile.rlim_cur = nofile.rlim_max < MANY + 64 ? nofile.rlim_max : MANY + 64;
+    setrlimit(RLIMIT_NOFILE, &nofile);
+  }
   int32_t fds[MANY];
   for (int i = 0; i < MANY; i++) {
     fds[i] = nish_udp_bind(loopback, 0, 0);
     assert(fds[i] >= 0);
     expect_i64(nish_poll_add(loop, fds[i], 2, -1000 - i), 0, "a writable socket watched");
   }
-  static int32_t pairs[200];
-  nish_array ready = {200, 200, (char *)pairs};
-  expect_i64(nish_poll_wait(loop, &ready, 0), 64, "one wait reports at most 64");
-  for (int i = 0; i < 64; i++) {
+  static int32_t pairs[600];
+  nish_array ready = {600, 600, (char *)pairs};
+  expect_i64(nish_poll_wait(loop, &ready, 0), CHUNK, "one wait reports at most 256");
+  for (int i = 0; i < CHUNK; i++) {
     int32_t token = pairs[2 * i];
     assert(token <= -1000 && token > -1000 - MANY && pairs[2 * i + 1] == 2);
   }
-  expect_i64(nish_poll_wait(loop, &ready, 0), 64, "and they are still ready at the next");
+  expect_i64(nish_poll_wait(loop, &ready, 0), CHUNK, "and they are still ready at the next");
   nish_array one = {1, 1, (char *)pairs};
   expect_i64(nish_poll_wait(loop, &one, 0), -22, "a ready array of one number");
   for (int i = 0; i < MANY; i++) {

@@ -64,7 +64,7 @@ const serve = (index: i32, port: i32): i32 => {
   while (true) {
     const n: i32 = pollWait(loop, ready, -1)
     // Event `j / 2` is the pair at `ready[j]`: its token, then its readiness.
-    // `pollWait` reports at most 64 pairs and no more than `ready` holds, so
+    // `pollWait` reports no more pairs than `ready` holds (64 here), so
     // the bounds on `j` end no loop that `n` would not.
     for (let j: i32 = 0; j / 2 < n && j < 128 && j + 1 < toI32(ready.length); j += 2) {
       const slot: i32 = ready[j]

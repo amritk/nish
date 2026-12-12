@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1047
+export const RULE_COUNT: i32 = 1052
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -203,6 +203,8 @@ const diagnosticRules = (): string[] => [
   "NL2429",
   " and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`: give it a default with `??` first, or bind it to a `const` and use it where `!== undefined` has narrowed it",
   "NL2367",
+  "` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there",
+  "NL2352",
   "`, and only its `[Symbol.dispose]` may call it on the pointer the object owns: the `using` block closes it at every exit, so a close written here would be followed by a use after close and a second close",
   "NL2572",
   "`, which implements `Compact`: an N-API addon runs in Node's process, which Nish does not own, so nothing keeps free the range its links count from; an export to Node takes and returns no compact object",
@@ -253,8 +255,6 @@ const diagnosticRules = (): string[] => [
   "NL2338",
   "`new Failure(...)` is not how a `Failure` is built: write `Failure.internal(code, message)`, `Failure.public(code, message)` or `Failure.from(e, code, message)`, which record the call site",
   "NL2832",
-  "` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored",
-  "NL2352",
   "`, which is not a tagged union: `jsonDecodeUnion` picks a variant by the object's tag and answers it, so its value is a union of classes; a class is decoded into with `jsonDecode(d, out)`",
   "NL2723",
   ": a presence field is a `boolean` that is not `readonly` and records whether one other field's key was given; it is off the wire, so no option renames it, makes it optional or records it",
@@ -381,6 +381,8 @@ const diagnosticRules = (): string[] => [
   "NL2523",
   "`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`",
   "NL2846",
+  " needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: `/` on Debian and Ubuntu with the target's libc6-dev cross package installed",
+  "NL3066",
   ", and the only arrays a declared C function takes are of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, whose elements have one layout on every target",
   "NL2551",
   "` is not supported: a promise is never a value — `await` each call where it is made, or `awaitAll(f(x), g(y))` from `nish:async` to wait on several together",
@@ -507,6 +509,8 @@ const diagnosticRules = (): string[] => [
   "NL2474",
   "` has a type parameter's type, so a default cannot be one value: the type is the caller's, and TypeScript refuses a constant for it too",
   "NL2596",
+  "`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`",
+  "NL3064",
   ": a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record",
   "NL2685",
   "` is not supported: a constraint must be a declared class or interface, because the members a type parameter has are its constraint's",
@@ -719,6 +723,8 @@ const diagnosticRules = (): string[] => [
   "NL2336",
   " is a fixed-length array embedded in its object, which a spread cannot copy, so set each element by index",
   "NL2815",
+  ": a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR",
+  "NL3068",
   "` cannot be built for wasm: a task is resumed by the native event loop, which a wasm module does not have",
   "NL2652",
   "` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`",
@@ -733,6 +739,8 @@ const diagnosticRules = (): string[] => [
   "NL2718",
   ", which the root package's `compat` does not allow: a program is compiled in its root package's dialect",
   "NL3057",
+  ": a Linux binary is not yet linked on this host; build it on Linux, or drop --link to write only the IR",
+  "NL3065",
   "` has no initializer: every member of an enum whose members are strings is given its own string literal",
   "NL1064",
   "` is not a `declare function`: a handle is closed by the C function its dispose names, and nothing else",
@@ -1279,6 +1287,8 @@ const diagnosticRules = (): string[] => [
   "NL2229",
   " = ...`) is not supported: a type argument is inferred ",
   "NL2292",
+  " links with lld, and ld.lld is not on PATH; install lld",
+  "NL3067",
   ", and a C struct is only lent to C by pointer: take a `",
   "NL2742",
   "` is a generic function, and a generic function cannot ",

@@ -1,0 +1,231 @@
+{
+  "version": "0.62.0",
+  "date": "2026-12-09",
+  "tag": "v0.62.0",
+  "range": {
+    "from": "v0.61.0",
+    "to": "e75725c8b"
+  },
+  "entries": [
+    {
+      "id": "result-shaped-bridges-for-the-descriptor-and-stat",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "Result-shaped bridges for the descriptor and stat file builtins",
+      "body": "Six deprecated Result bridges for the descriptor and stat file builtins:\nfileOpenResult, fileReadAtResult, fileSizeResult, fileCloseResult,\nlstatOwnerModeSyncResult and statMtimeSyncResult. Each answers Ok where its\ntwin succeeds and Err of the positive errno where the twin answered a\nnegative number, -1 or NaN, and the result must be handled. The descriptor\nbridges call their twins' own runtime functions and work natively, under\nNode and under --profile wasi (Linux's errno numbers on every target); the\nstat bridges call new _into forms of their twins' runtime functions and are\nrefused on every wasm32 build, as their twins are.\n\nRefs: docs/security/runtime.md (RT-62)\nTests: tests/cases/io_fd_bridges, tests/cases/file_fd_bridges, tests/cases/reject_fd_bridge_wasm, tests/cases/reject_stat_bridge_wasi\n\nFixes #2889",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2d582c5"
+      ],
+      "pr": 2929,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "add-a-connection-burst-case-to-bench-http",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "add a connection-burst case to bench/http-server-ring",
+      "body": "Adds bench/http-server-ring/burst.sh and a perf-windowed loadgen, which measure what a ring listener pays per event while connections arrive fast, against epoll and the steady state, and records the runs in docs/BENCHMARKS.md. The extra cost is in the kernel: no runtime change.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "bc152a6"
+      ],
+      "pr": 2932,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "read-u64-literals-at-or-above-2-63",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "read u64 literals at or above 2^63 as unsigned in the shift-count and duplicate case-label diagnostics",
+      "body": "The shift-count warning now warns on a u64 literal count at or above 2^63, quoting it by its unsigned value, and the duplicate case-label error quotes a u64 label such as 0xffffffffffffffff as 18446744073709551615 instead of -1.\n\nFixes #2931",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/cases/perf_shift_u64",
+        "tests/link/reject_switch_duplicate_u64_wide"
+      ],
+      "commits": [
+        "9477d08"
+      ],
+      "pr": 2933,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "drop-the-gfx-demos-art-styles-so-every",
+      "type": "refactor",
+      "scope": "interop",
+      "breaking": false,
+      "title": "drop the gfx demos' art styles so every demo draws crisp",
+      "body": "The demos' post-processing style chains drew into a scene target at a\nfraction of the window and upscaled it, which left every demo grainy. They\nare gone, with the styles demo, the --style and --cycle flags and the HUD's\nstyle line: every demo now presents its own scene at the window's\nresolution, still scaled down only when the frame budget asks for it.\n\nThe gallery at docs/site/demos is rebuilt without the styles card, and the\ngolden frames that showed a style are recorded again unstyled.",
+      "metrics": [],
+      "refs": [
+        "docs/wp89-gfx.md#13-the-demo-style-chains-s13"
+      ],
+      "tests": [
+        "tests/gfx/checks/swarm.js",
+        "tests/gfx/checks/terrain.js",
+        "tests/gfx-demos/check.mjs"
+      ],
+      "commits": [
+        "f86d3de"
+      ],
+      "pr": 2937,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "add-wp89-s21-the-demos-on-cloudflare-pages",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add WP89 S21, the demos on Cloudflare Pages and in the docs sidebar",
+      "body": "The gallery moves from the Scalar docs site, which sends no response\nheaders, to its own Cloudflare Pages project at demos.nishlang.com with\nCOOP and COEP in _headers. The old nishlang.com/demos/ address forwards\nthere, and the docs sidebar links to it. Filed as #2938 under #2235.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "94e5f0a"
+      ],
+      "pr": 2939,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "the-shrine-demo-an-isometric-action-rpg-in",
+      "type": "feat",
+      "scope": "gfx",
+      "breaking": false,
+      "title": "the shrine demo, an isometric action-RPG in a dusk cliff shrine",
+      "body": "A new gfx demo, shrine: an isometric 2.5D action-RPG scene on an overgrown\ncliff shrine at dusk, all original art. An angled orthographic camera follows\na hooded wanderer with a lantern staff and eases toward the cursor; WASD or\nclick moves it, Space dashes, and ash golems wander the arena. The arena is\nan SDF march with height steps, pillars and braziers, soft shadows, rim light,\na cool moonlit grade with warm flickering brazier pools, and billboards\ndepth-sorted against the floor. It draws at full resolution with no\nlow-resolution post style.\n\nIt ships with a native entry, a web entry in the demos gallery\n(docs/site/demos), bench/gfx-shrine, grid goldens at 320x180 with mutants\nthat must miss them, --drive/--held arena checks at 0 bytes a frame, its\ndocs/security/gfx.md rows, a docs/wp89-gfx.md section and a section of the\ngfx games guide page.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/gfx/checks/shrine.js",
+        "tests/gfx-demos/check.mjs"
+      ],
+      "commits": [
+        "abd7a70"
+      ],
+      "pr": 2940,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "bound-the-server-image-s-apt-step-and",
+      "type": "fix",
+      "scope": "interop",
+      "breaking": false,
+      "title": "bound the server image's apt step and retry past a stalled mirror",
+      "body": "Interop's `build the server image` timed out on main (runs 47782466528 and\n48004098618). apt-get update had given up on mirrors.edge.kernel.org,\nfetched InRelease from archive.ubuntu.com, and then got nothing more until\nthe step's 10 minutes ran out. Acquire::http::Timeout ends only an idle\nconnection, so a mirror that keeps trickling bytes never trips it.\n\nEach apt-get call in tests/interop/server.dockerfile now runs under\n`timeout -k 5 60`. The update and the package download are each tried\nthree times. Every retry rotates the mirror list past the host apt\nfetched from last, and the list now also includes mirrors.ocf.berkeley.edu\nand mirrors.mit.edu. The install then runs with --no-download, so it reads\nno network. APT::Update::Error-Mode=any is kept, so a build that no mirror\ncan serve still fails. docs/wp10-ci.md states the bound and its worst case.\n\nVerified: pr-adversary 1 round, CI green (Interop build the server image 3m16s)\nPart of #2941",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "91a6453"
+      ],
+      "pr": 2942,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-08"
+    },
+    {
+      "id": "pin-the-interop-image-s-bounded-apt-get",
+      "type": "test",
+      "scope": "ci",
+      "breaking": false,
+      "title": "pin the interop image's bounded apt-get",
+      "body": "* test(ci): pin the interop image's bounded apt-get\n\nA ci-scope check reads tests/interop/server.dockerfile's apt RUN step and\ninterop.yml's build step, and holds every guard #2942 added: each apt-get\nruns through bounded, which runs it under `timeout -k K T`; retried loops a\nfixed number of times and then fails; the update keeps\nAPT::Update::Error-Mode=any; the install after the --download-only one runs\nwith --no-download; and the worst case, every call cut, plus the measured\nrest of the build fits the step's timeout-minutes, with the dockerfile's\ncomment stating that same sum. One mutant per guard, an edit of the real\ntext, is refused for that guard.\n\nTests: node tests/run.js ci-scope\nFixes #2943\n\n* test(ci): count every bounded and retried call in the apt worst case\n\nA call the chain does not hold as a whole command, in a loop or a group,\nwould raise the step's cost without moving the sum, so the check now\nrefuses one. Mutants for it and for an install that drops bounded.\n\n* test(ci): reuse stepsOf for the interop build step in the apt-bound check\n\nRead the build step through the section's stepsOf helper, keep the failed\nguards in an array, and reuse the bounded and retried definitions already\nextracted.\n\n* test(ci): close the apt-bound check's nested-loop, zero-timeout and RUN-form gaps\n\nThe check now finds apt on every non-comment line of the dockerfile, so a\nheredoc, lowercase or indented RUN is seen; leaves an echo string unblanked\nwhen it substitutes a command; refuses a zero T or K in bounded's timeout;\nrequires retried's attempt loop as written, with nothing wrapped round the\nbounded call and only the failure after it; and takes the build job's\ntimeout-minutes where it is lower than the step's. Each fix has a mutant.\n\n* test(ci): catch path-qualified and repository apt front-ends in the apt-bound check\n\nThe apt-bound check now counts a word as an apt call when its last path\ncomponent is an apt front end, so /usr/bin/apt-get, the exec form,\napt-add-repository and add-apt-repository are refused outside bounded. A\npiped echo no longer counts as a print, retried refuses FUNCNAME\nrecursion, and the sum is checked against the build step's limit, which\nthe job's must exceed.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6023537"
+      ],
+      "pr": 2946,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-08"
+    },
+    {
+      "id": "add-wp100-std-fsm-a-table-driven-state",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add WP100, std/fsm, a table-driven state machine for protocol code",
+      "body": "* docs(plan): add WP100, std/fsm, a table-driven state machine for protocol code\n\n* docs(plan): file WP100 as #2947 and its stages, at priority 320",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "15eae73"
+      ],
+      "pr": 2953,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-08"
+    },
+    {
+      "id": "serve-the-gfx-demos-gallery-from-cloudflare-pages",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "serve the gfx demos gallery from Cloudflare Pages with screenshot cards",
+      "body": "* feat(interop): serve the gfx demos gallery from Cloudflare Pages with screenshot cards\n\nThe gallery moves from docs/site/demos/ to demos/, which a new workflow,\n.github/workflows/demos.yml, deploys with a pinned wrangler to the Pages\nproject nish-demos at demos.nishlang.com on a push to main that changes it.\nA _headers file sends COOP same-origin and COEP require-corp with every\npath, so the threaded swarm and terrain run on workers from the first load\nwith no service worker and no reload; coi-sw.js stays for a host that sends\nneither. docs/site/demos/index.html forwards the old address, path, query\nand hash kept, and the docs sidebar links the gallery.\n\nThe page is redesigned: a card per demo with a screenshot made by\nexamples/gfx/demos/shoot.mjs in Chromium, its size and controls, and links\nback to the guide, the gfx page and the repository.\n\nexamples/gfx/demos/headers.mjs reads _headers the way Pages applies it (a\nsplat matches slashes, a path takes every rule it matches), and the check\nholds every served path to one COOP, one COEP and at most one\nCache-Control, and loads the page in Chromium with those headers to see it\nisolated without coi-sw.js, each with its twin.\n\nRefs: docs/wp89-gfx.md#23-the-gallery-on-cloudflare-pages-s21\nTests: tests/gfx-demos/check.mjs\n\nFixes #2938\n\n* build(interop): let the gallery's _headers keep the name Cloudflare Pages reads\n\nscripts/check-filenames.mjs failed the lint job on demos/_headers and examples/gfx/demos/web/_headers: Pages reads response headers only from a file of that name, so it joins the names a tool looks for, as a file this time (TOOL_FILES).\n\n* build(interop): deploy the gfx demos gallery with Workers Builds to the Worker nish\n\nThe gallery at demos.nishlang.com is now served by the Cloudflare Worker\n`nish` as static assets only. Workers Builds runs `npx wrangler deploy` on a\npush to main and reads the new wrangler.jsonc, which points the Worker at the\ncommitted demos/ directory; demos/_headers still sends COOP and COEP on every\npath. The Pages direct-upload workflow and its repository secrets are gone:\nWorkers Builds holds its own token and builds nothing.\n\nRefs: docs/wp89-gfx.md\n\n* fix(interop): fit the gfx demos gallery to phones and touch screens\n\nOn a phone the docs links now scroll sideways in one row under the name,\nso the sticky bar stays two lines tall, and the page's padding tightens.\nHover lifts apply only where a pointer hovers, so a tap no longer leaves\na card lifted, and on a touch screen every card shows its play badge.\nA running demo's canvas takes every drag and pinch (touch-action: none)\ninstead of scrolling or zooming the page, and its Close button clears\nthe notch (viewport-fit=cover and the safe-area insets).\n\nRefs: docs/wp89-gfx.md",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ad77d44"
+      ],
+      "pr": 2956,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-08"
+    },
+    {
+      "id": "skip-redundant-syscalls-on-zero-timeout-and-direct",
+      "type": "perf",
+      "scope": "net",
+      "breaking": false,
+      "title": "skip redundant syscalls on zero-timeout and direct ring polls, halve send chunk size",
+      "body": "* perf(net): skip redundant syscalls on zero-timeout and direct ring polls, halve send chunk size\n\n* fix(runtime): read the ring eventfds before a pollWait sleeps in epoll\n\nA wait of 0 that finds nothing no longer reads the rings' eventfds, which\nkeeps the pump's idle rounds free of system calls, but only while nothing\nsleeps on `nish_uring_fd`: a direct wait marks the set, and until it is\narmed a wait of 0 with no ring flagged returns at once. `nish_uring_fd_arm`\nanswers whether the caller must wait with 0 once more, which reads the\neventfds, before it sleeps on the descriptor; `nr_poll_wait` asks every set\nbefore an epoll sleep and pumps again when one says so. Without that, an\nidle server whose pollWait fell back to epoll (a pipe beside its slots)\nwoke at once on counts for completions it had already reaped, and spun.\n\nThe pool-cap pins, the net-uring record and the uring.c comment now state\nthe 8 KiB buffer and the cap of 512 this PR set.\n\nTests: uring idlefd (fails with the early return unconditional, with the\ndirect wait's mark removed, and with nr_poll_wait's arm removed)",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ab4d2c1"
+      ],
+      "pr": 2957,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-09"
+    },
+    {
+      "id": "fit-the-gfx-demos-gallery-to-the-phone",
+      "type": "fix",
+      "scope": "interop",
+      "breaking": false,
+      "title": "fit the gfx demos gallery to the phone's shape and density, HUD hidden",
+      "body": "On a phone, each demo in the gallery now draws at the phone's own shape and pixel density. The backing size is the canvas's CSS box times the device pixel ratio, at most 2, and its area is capped at that of 1280x720. A module's exported pageSize sets the size before the demo starts, and a turn of the screen resizes it. The 3D scenes widen their field of view in portrait, so the subject stays in frame. The in-canvas info panel is hidden by default.\n\nThe particles page's automatic count no longer goes below 65,536 particles. Before, a slow adapter thinned it to 1,024 and the frame went near-black. The shrine page's dynamic resolution can again drop to a quarter of the backing, so a software adapter draws its 120 frames in time.",
+      "metrics": [],
+      "refs": [
+        "docs/wp89-gfx.md"
+      ],
+      "tests": [
+        "tests/gfx-demos"
+      ],
+      "commits": [
+        "e75725c"
+      ],
+      "pr": 2958,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-09"
+    }
+  ]
+}

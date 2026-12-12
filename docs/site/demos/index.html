@@ -1,144 +1,24 @@
 <!doctype html>
-<!-- The gallery's template: examples/gfx/demos/build.mjs writes the cards and
-     their sizes into CARDS and serves the page as docs/site/demos/index.html. -->
+<!--
+  The gfx demos gallery moved to its own host, demos.nishlang.com, which sends
+  the headers its threaded demos need (docs/wp89-gfx.md §23). This page keeps
+  nishlang.com/demos/ links working: it forwards to the same path, query and
+  fragment there.
+-->
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nish gfx demos</title>
-<!-- The docs host serves this page at /demos as well as /demos/, and from
-     /demos every relative path below (gallery.mjs, the modules) resolves
-     against the site root and gets the host's HTML fallback. -->
-<script>if (!location.pathname.endsWith("/")) { location.replace(`${location.pathname}/${location.search}${location.hash}`) }</script>
-<meta name="description" content="Nish programs on nish/gfx, compiled to WebAssembly and drawn with WebGPU in the page.">
-<link rel="icon" href="../favicon-32.png">
-<style>
-:root {
-  --bg: #0b0d12;
-  --card: #151924;
-  --edge: #262c3a;
-  --ink: #e8ebf2;
-  --dim: #98a0b3;
-  --accent: #7cc4ff;
-  --warn: #ffb86b;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: radial-gradient(1200px 600px at 20% -10%, #1b2340 0%, var(--bg) 60%) fixed, var(--bg);
-  color: var(--ink);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-main { max-width: 1080px; margin: 0 auto; padding: 48px 16px 64px; }
-header a { color: var(--dim); text-decoration: none; font-size: 14px; }
-header a:hover { color: var(--ink); }
-h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 16px 0 8px; letter-spacing: -0.02em; }
-.lede { color: var(--dim); max-width: 680px; margin: 0 0 32px; }
-code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
-#notice {
-  display: none;
-  border: 1px solid var(--warn);
-  border-radius: 10px;
-  padding: 12px 16px;
-  margin: 0 0 24px;
-  color: var(--warn);
-}
-body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display: block; }
-.cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: linear-gradient(160deg, var(--hue, #2a3350) 0%, var(--card) 55%);
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  padding: 20px;
-  cursor: pointer;
-  transition: transform 120ms ease, border-color 120ms ease;
-}
-.card:hover, .card:focus-visible { transform: translateY(-2px); border-color: var(--accent); outline: none; }
-.card:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
-.card h2 { margin: 0; font-size: 20px; }
-.card p { margin: 0; color: var(--dim); font-size: 15px; flex: 1; }
-.size, .threads { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
-.threads { color: var(--dim); }
-.foot { color: var(--dim); font-size: 14px; margin-top: 32px; }
-#stage { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
-#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-#close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 11;
-  font: 14px system-ui, sans-serif;
-  color: var(--ink);
-  background: rgba(11, 13, 18, 0.7);
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
-}
-body[data-state="running"] #stage { display: block; }
-body[data-state="running"] { overflow: hidden; }
-</style>
-</head>
-<body data-state="idle">
-<main>
-<header><a href="https://nishlang.com/">← Nish</a></header>
-<h1>gfx demos</h1>
-<p class="lede">Each demo is a Nish program on <code>nish/gfx</code>, compiled to WebAssembly and drawn with
-WebGPU in this page by <code>nish/page/gfx</code>. The size on each card is the whole module, raw and gzipped.
-Pick one to run it full-window; Escape or Close ends it. The heads-up display shows the frame time.</p>
-<p id="notice" role="status"></p>
-<div class="cards">
-<button class="card" type="button" data-demo="raymarch" style="--hue: #3a2a5c">
-<h2>Raymarch</h2>
-<p>A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. The resolution drops on its own when frames run slow.</p>
-<span class="size" data-raw="101224" data-gzip="45294">101,224 B · 45,294 B gzipped</span>
-</button>
-<button class="card" type="button" data-demo="diorama" style="--hue: #5c3a2a">
-<h2>Diorama</h2>
-<p>A paper theatre of layered cards, lit and blurred with depth of field. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. The resolution drops on its own when frames run slow.</p>
-<span class="size" data-raw="119347" data-gzip="50303">119,347 B · 50,303 B gzipped</span>
-</button>
-<button class="card" type="button" data-demo="particles" style="--hue: #1f4a5c">
-<h2>Particles</h2>
-<p>Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.</p>
-<span class="size" data-raw="100199" data-gzip="43842">100,199 B · 43,842 B gzipped</span>
-</button>
-<button class="card" type="button" data-demo="shrine" style="--hue: #3a4a2a">
-<h2>Shrine</h2>
-<p>An overgrown cliff shrine at dusk, seen from a fixed isometric camera that leads toward the cursor. The set is a distance field lit by a cool moon, warm braziers and a staff-lantern; the wanderer, its dash trail, the golems and the flames are cards ranked on the GPU and depth tested against it. WASD or a click walks, Space dashes. The resolution drops on its own when frames run slow.</p>
-<span class="size" data-raw="128296" data-gzip="53670">128,296 B · 53,670 B gzipped</span>
-</button>
-<button class="card" type="button" data-demo="sprites" style="--hue: #2a5c3a">
-<h2>Sprites</h2>
-<p>A small sprite game: an atlas, a camera and a fixed-step clock, the building blocks of nish/gfx/sprite.</p>
-<span class="size" data-raw="72155" data-gzip="34064">72,155 B · 34,064 B gzipped</span>
-</button>
-<button class="card" type="button" data-demo="swarm" style="--hue: #5c4a1f">
-<h2>Swarm</h2>
-<p>A flock of boids stepped in bands across wasm threads by nish:parallel, each band on a worker of the page's pool, and drawn as one instanced batch. Add ?workers=N to pick the pool's size.</p>
-<span class="size" data-raw="97034" data-gzip="44151">97,034 B · 44,151 B gzipped</span>
-<span class="threads" data-threads="">wasm threads: shown when it runs</span>
-</button>
-<button class="card" type="button" data-demo="terrain" style="--hue: #2a4a5c">
-<h2>Terrain</h2>
-<p>A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.</p>
-<span class="size" data-raw="103263" data-gzip="46596">103,263 B · 46,596 B gzipped</span>
-<span class="threads" data-threads="">wasm threads: shown when it runs</span>
-</button>
-</div>
-<p class="foot">Swarm and terrain run their simulation on WebAssembly threads (<code>nish:parallel</code>):
-a pool of workers on a shared memory, one fewer than the machine's cores unless <code>?workers=N</code> says
-otherwise. Threads need a cross-origin isolated page; a small service worker makes this one so, and where it
-cannot, those demos run on one thread and their cards say so.</p>
-</main>
-<div id="stage"><button id="close" type="button">Close</button></div>
-<script type="module" src="gallery.mjs"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://demos.nishlang.com/" />
+    <meta http-equiv="refresh" content="0; url=https://demos.nishlang.com/" />
+    <title>Demos · Nish</title>
+    <script>
+      const rest = location.pathname.replace(/^.*?\/demos\/?/, "")
+      location.replace(`https://demos.nishlang.com/${rest}${location.search}${location.hash}`)
+    </script>
+  </head>
+  <body>
+    <p>The Nish demos are at <a href="https://demos.nishlang.com/">demos.nishlang.com</a>.</p>
+  </body>
 </html>

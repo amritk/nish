@@ -29,8 +29,8 @@ import {
   TlsRecordServer,
 } from "nish/net/tls/record-server";
 import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp";
-import { rfc8448RsaPssSignature, rfc8448ServerPrivate, rfc8448ServerRandom } from "../net_tls_rfc8448/trace";
-import { leafPrivate, serverPrivate } from "../net_tls_common/server";
+import { rfc8448RsaPssSignature, rfc8448ServerEphemeral, rfc8448ServerRandom } from "../net_tls_rfc8448/trace";
+import { leafPrivate, serverEphemeral } from "../net_tls_common/server";
 import { ZERO, allZero, range } from "../net_tls_record_common/bytes";
 
 const WOULD_BLOCK: i32 = -11;
@@ -114,7 +114,7 @@ export class Loopback {
     this.pending = [];
     this.requests = [];
     this.buf = new Array<u8>(4096);
-    this.keyBuffer = new Array<u8>(32);
+    this.keyBuffer = new Array<u8>(64);
     this.randomBuffer = new Array<u8>(32);
     this.loop = pollCreate();
     this.listener = tcpListen("127.0.0.1", 0, 16);
@@ -221,7 +221,7 @@ export class Loopback {
   acceptAll(): void {
     let more: boolean = true;
     while (more) {
-      const key: u8[] = this.signing === SIGN_TRACE ? rfc8448ServerPrivate() : serverPrivate();
+      const key: u8[] = this.signing === SIGN_TRACE ? rfc8448ServerEphemeral() : serverEphemeral();
       const traceRandom: u8[] = rfc8448ServerRandom();
       for (let k: i32 = 0; k < toI32(this.keyBuffer.length) && k < toI32(key.length); k++) {
         this.keyBuffer[k] = key[k];

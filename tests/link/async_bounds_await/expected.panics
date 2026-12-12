@@ -1,0 +1,9 @@
+{"functions":[
+{"name":"fill","symbol":"fill","module":"tests/link/async_bounds_await/main.ts","line":11,"panics":[{"kind":"oom","line":13,"column":5,"allowed":true}]},
+{"name":"sum","symbol":"sum.resume","module":"tests/link/async_bounds_await/main.ts","line":17,"panics":[{"kind":"overflow","line":20,"column":34,"proven":true},{"kind":"overflow","line":21,"column":9,"proven":false},{"kind":"index","line":21,"column":13,"proven":true}]},
+{"name":"store","symbol":"store.resume","module":"tests/link/async_bounds_await/main.ts","line":29,"panics":[{"kind":"index","line":33,"column":5,"proven":false}]},
+{"name":"add","symbol":"add.resume","module":"tests/link/async_bounds_await/main.ts","line":38,"panics":[{"kind":"overflow","line":43,"column":5,"proven":false},{"kind":"index","line":43,"column":5,"proven":false}]},
+{"name":"main","symbol":"nish_main.resume","module":"tests/link/async_bounds_await/main.ts","line":48,"panics":[{"kind":"oom","line":49,"column":13,"allowed":true},{"kind":"call","line":51,"column":36,"callee":"sum","via":"overflow"},{"kind":"call","line":51,"column":44,"callee":"popTo","via":"pop"},{"kind":"oom","line":52,"column":15,"allowed":true},{"kind":"call","line":55,"column":11,"callee":"store","via":"index"},{"kind":"call","line":57,"column":40,"callee":"add","via":"index"},{"kind":"call","line":57,"column":48,"callee":"popTo","via":"pop"},{"kind":"oom","line":58,"column":15,"allowed":true}]},
+{"name":"nine","symbol":"nine.resume","module":"tests/link/async_bounds_await/lib.ts","line":9,"panics":[]},
+{"name":"popTo","symbol":"popTo","module":"tests/link/async_bounds_await/lib.ts","line":14,"panics":[{"kind":"pop","line":16,"column":5,"proven":false}]}
+]}

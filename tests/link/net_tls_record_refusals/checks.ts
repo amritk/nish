@@ -55,10 +55,10 @@ import {
   rfc8448ClientHello,
   rfc8448RsaPssSignature,
   rfc8448ServerApplicationTraffic,
-  rfc8448ServerPrivate,
+  rfc8448ServerEphemeral,
   rfc8448ServerRandom,
 } from "../net_tls_rfc8448/trace";
-import { leafCertificate, leafPrivate, serverPrivate, serverRandom, tcpConfig } from "../net_tls_common/server";
+import { leafCertificate, leafPrivate, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { cat, splitMessages } from "../net_tls_common/client";
 import {
   rfc8448ClientFinishedRecord,
@@ -119,7 +119,7 @@ const alertIn = (p: TlsRecordProtection, bytes: u8[]): string => {
 
 /** A connection to the RFC 8448 trace server, `key` the ephemeral key array it is handed. */
 const traceConnection = (): TlsRecordServer =>
-  new TlsRecordServer(new TlsServer(rfc8448Config(), rfc8448ServerRandom(), rfc8448ServerPrivate()));
+  new TlsRecordServer(new TlsServer(rfc8448Config(), rfc8448ServerRandom(), rfc8448ServerEphemeral()));
 
 /** A trace connection that has read the ClientHello and signed: it waits for the client's Finished. */
 const traceAwaitingFinished = (): TlsRecordServer => {
@@ -344,7 +344,7 @@ export const refusalChecks = (): i32 => {
   t.ok("user_canceled is passed over", canceled.state === TLS_RECORD_STATE_HANDSHAKE && canceled.peerAlert === -1);
   feed(canceled, rawRecord(21, [toU8(1), toU8(0)]));
   t.ok("and the close_notify after it ends the client's stream", canceled.peerClosed && (canceled.interest() & TLS_RECORD_DATA) !== 0);
-  const unusedKey: u8[] = rfc8448ServerPrivate();
+  const unusedKey: u8[] = rfc8448ServerEphemeral();
   const failedEarly = new TlsRecordServer(new TlsServer(rfc8448Config(), rfc8448ServerRandom(), unusedKey));
   feed(failedEarly, clearRecord(range(rfc8448ClientHello(), ZERO, 60)));
   feed(failedEarly, rawRecord(21, [toU8(2), toU8(40), toU8(0)]));
@@ -380,7 +380,7 @@ export const refusalChecks = (): i32 => {
   );
 
   // The caller's mistakes.
-  const badRandom = new TlsRecordServer(new TlsServer(rfc8448Config(), none, rfc8448ServerPrivate()));
+  const badRandom = new TlsRecordServer(new TlsServer(rfc8448Config(), none, rfc8448ServerEphemeral()));
   t.ok("a TlsServer that refused its randomness fails the connection at once", badRandom.state === TLS_RECORD_STATE_FAILED);
   t.eqStr("with internal_error in the clear", toHex(drain(badRandom)), "15030300020250");
   const unsigned = traceConnection();
@@ -777,7 +777,7 @@ export const refusalChecks = (): i32 => {
 
   // --- Middlebox compatibility, HelloRetryRequest, a flight bigger than the buffer ---
   const ccsRecord: string = "140303000101";
-  const compat = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()));
+  const compat = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   const compatHello: u8[] = recordHello([TLS_AES_128_GCM_SHA256], true, false);
   feed(compat, clearRecord(compatHello));
   const compatOut: u8[][] = splitRecords(drain(compat));
@@ -794,7 +794,7 @@ export const refusalChecks = (): i32 => {
   feed(compat, join([rawRecord(20, [toU8(1)]), sealOne(protectionFor(SUITE, compatKeys.clientHandshake), TLS_CONTENT_HANDSHAKE, compatKeys.finished, ZERO)]));
   t.eqI32("and its change_cipher_spec and Finished open the connection", compat.state, TLS_RECORD_STATE_OPEN);
 
-  const retry = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()));
+  const retry = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   const retryHello1: u8[] = recordHello([TLS_AES_128_GCM_SHA256], true, true);
   feed(retry, clearRecord(retryHello1));
   const retryOut: u8[][] = splitRecords(drain(retry));
@@ -808,7 +808,7 @@ export const refusalChecks = (): i32 => {
   t.ok("the second ServerHello comes alone: one change_cipher_spec per connection", toI32(retryOut2.length) === 1 && toI32(retryOut2[0][0]) === 22);
   t.ok("and the server waits for its signature", retry.signatureInput() !== null);
 
-  const large = new TlsRecordServer(new TlsServer(bigConfig(50000), serverRandom(), serverPrivate()));
+  const large = new TlsRecordServer(new TlsServer(bigConfig(50000), serverRandom(), serverEphemeral()));
   const largeHello: u8[] = recordHello([TLS_AES_128_GCM_SHA256], false, false);
   feed(large, clearRecord(largeHello));
   const largeHelloOut: u8[] = drain(large);

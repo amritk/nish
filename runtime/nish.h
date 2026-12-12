@@ -964,7 +964,7 @@ bool nish_is_executable(const nish_str *path);
  * timeout_ms)` waits at most `timeout_ms` (a negative one forever) and writes
  * into `ready` (element type `int32_t`) a token and its events, 4 added for a
  * hang-up or an error, per ready descriptor: at most `ready->len / 2` pairs
- * and at most 64 in one call. It answers the count, 0 on a timeout or an
+ * and at most 256 in one call. It answers the count, 0 on a timeout or an
  * interrupting signal, and -22 for a `ready` shorter than 2.
  *
  * Unix-domain sockets. A `path` names a socket file, or with a leading `@`

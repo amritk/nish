@@ -658,6 +658,24 @@ review.
   subtract-with-borrow pairs, and `p256FiatCmovznzU64`, with `ct-check` lines
   marking `p256FiatMulxU64Hi`'s operands and `p256FiatCmovznzU64`'s condition
   and choices secret.) `p256Verify` handles only public data.
+- **`std/crypto/mlkem.ts`**: `mlkemNtt`, `mlkemInvNtt`, `mlkemMulAcc`,
+  `mlkemCbd`, `mlkemCopy`, `mlkemEncrypt`, `mlkemDecrypt`, `mlkemKeyGen`,
+  `mlkemEncapsulationKeyExposed`, `mlkemEncaps`,
+  `mlkemEncapsCiphertextExposed`, `mlkemEncapsSharedSecretExposed`,
+  `mlkemDecapsExposed` and the five exports, whose loops run for constant
+  counts (MLKEM-4 in [crypto-mlkem.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mlkem.md)). (`mlkemCsub`,
+  `mlkemReduce`, `mlkemMul`, `mlkemAdd`, `mlkemSub`, `mlkemCompress`,
+  `mlkemDecompress`, `mlkemEncode`, `mlkemDecode` and `mlkemSelectKey` are
+  read as copies in `ct_asm_mlkem`, held to the module's text by "ct_asm:
+  ct_asm_mlkem's copies match std/crypto/mlkem.ts".) `mlkemSampleNtt` reads
+  only the public seed ρ.
+- **`std/crypto/sha3.ts`**: `sha3Absorb`, `sha3AbsorbWhole`, `sha3Extract`,
+  `sha3Finish`, `sha3Squeeze`, `sha3Clear`, `sha3OneShot`, `sha3_256`,
+  `sha3_512` and the `Shake128` and `Shake256` classes, which hold secrets
+  when ML-KEM hashes its seed, its keys and its message. (`sha3Permute`,
+  `sha3XorBlock` and `sha3RoundConstant` are read as copies in
+  `ct_asm_mlkem_sha3`, held to the module's text by "ct_asm:
+  ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts".)
 
 `std/crypto/x509.ts` handles public data and is not constant-time code.
 
@@ -788,7 +806,7 @@ register, and clear the ones they use before they return, which tests/run.js's
 | Each gap in CT-2 to CT-10, CT-17, CT-18 and CT-20 is refused, and the shapes beside it still pass | `AUDIT_CORNERS` (37 rows: 19 for CT-2 to CT-10, 5 for CT-17, 7 for CT-18, 4 for CT-20, and 2 for the carry flag `dec` leaves, a `sete` that must pass and a `setb` that must be refused), checked when the module loads |
 | A loop is read whole: a secret carried round the back edge, a loop that stops on a secret and a secret table index on any pass are refused, a loop on a public counter passes, and a `loops` spec that reaches no back edge, in it or a callee, is refused (`noloop`) | `ct_asm: ${name} ${spec.name} on ${at}: ${spec.promise}` for every `loops` and `branches` spec in `ct_asm_chacha20poly1305`, `ct_asm_aes` and `ct_asm_x25519`, those written to fail among them; the `loops` rows of `STACK_CORNERS` (a public and a secret bounds-check panic, an unconditional panic ahead of a loop, an unrolled body with only a bounds check, a public counter loop, a secret carried round the back edge through the stack and through a register, the same unrolled body under `branches`, and `nish_abort` still refused as `call`) |
 | `set<cc>` writes one byte, and a narrow read at an unplaceable stack index is an element, not the frame's pointer | `STACK_CORNERS` in `tests/ct-asm.js`, each rule with a row that passes and one that is refused, checked when the module loads |
-| The ChaCha20, AES and X25519 fixtures read with labels are the module's text | `ct_asm: ct_asm_chacha20poly1305's loop copies match std/crypto/chacha20poly1305.ts`, `ct_asm: ct_asm_aes's loop copies match std/crypto/aes.ts`, `ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts` |
+| The ChaCha20, AES, X25519, ML-KEM and SHA-3 fixtures read with labels are the module's text | `ct_asm: ct_asm_chacha20poly1305's loop copies match std/crypto/chacha20poly1305.ts`, `ct_asm: ct_asm_aes's loop copies match std/crypto/aes.ts`, `ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts`, `ct_asm: ct_asm_mlkem's copies match std/crypto/mlkem.ts`, `ct_asm: ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts` |
 | A spec that makes nothing secret is refused | `seedMisses` in `tests/ct-asm.js` |
 | No existing fixture leaks by the stricter rules | every `ct_asm: … no branch, call, secret-indexed access or secret-dependent latency` check |
 | Each refusal check is named for the kind it expects (CT-14) | `EXPECT_KINDS` and each spec's `promise` in `tests/ct-asm.js` |

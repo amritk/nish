@@ -1,8 +1,11 @@
 // `new Http3Server` refuses an `idleTimeout` below one millisecond when the
-// server is made, before any peer's Initial reaches a slot, so a remote peer
-// cannot choose when the process stops. A server of one-millisecond timeouts
-// is made, and one of `idleTimeout` 0 panics in its constructor, on stderr,
-// with
+// server is made, before any peer's Initial reaches a slot. It checks only the
+// slot count and the two timeouts there: the other rules `Http3Connection`
+// checks are still met at a slot's first Initial, which fails that connection
+// with H3_INTERNAL_ERROR (H3-12), and `openHttp3Server` answers every one of
+// them as an `Err` before it builds the server. A server of one-millisecond
+// timeouts is made, and one of `idleTimeout` 0 panics in its constructor, on
+// stderr, with
 //
 //     Http3Server: idleTimeout of 0, outside 1 to 2147483647
 //
