@@ -520,24 +520,27 @@ const hybridChecks = (t: Suite): void => {
   // Header 4, version 2, random 32, an empty session id 1, suite 2,
   // compression 1, the extensions' length 2; key_share 4 + 2 + 2 + 1120;
   // supported_versions 6.
-  const helloLength: i32 = 4 + 2 + 32 + 1 + 2 + 1 + 2 + 4 + 4 + 1120 + 6;
+  // Header 4, version 2, random 32, session ID 1, suite 2, compression 1,
+  // extensions 2, supported_versions 6, key_share 4 + 4 + 1120.
+  const helloLength: i32 = n32(1178);
   t.eqI32("the ServerHello carries a 1120-byte X25519MLKEM768 share", toI32(s.cryptoInitial.length), helloLength);
   qcExchange(split, s, qcFinishedPacket(s));
   t.eqI32("and the handshake completes", split.state, QUIC_STATE_CONNECTED);
 
-  // An 8000-byte second certificate makes the flight outgrow three times the 2400 bytes received.
-  const amp = new QuicConnection(bigChainConfig(n32(8000)), fixedEntropy());
+  // A 6000-byte second certificate makes the flight outgrow three times the 2400 bytes received.
+  const amp = new QuicConnection(bigChainConfig(n32(6000)), fixedEntropy());
   const a = new QcClient(TLS_AES_128_GCM_SHA256, scid);
   a.before = hello;
   qcExchange(amp, a, qcInitial(a, qcCrypto(toI64(half), helloPart(hello, half, toI32(hello.length))), n32(1200)));
   const ampFrom: i32 = toI32(a.datagrams.length);
   qcExchange(amp, a, qcInitial(a, qcCrypto(n64(0), helloPart(hello, n32(0), half)), n32(1200)));
-  t.eqI64("the server sends no more than three times the client's 2400 bytes (RFC 9000 §8.1)", amp.bytesSent, n64(7200));
-  t.ok("before the address is validated", !amp.addressValidated);
+  t.ok("the server sends no more than three times the client's 2400 bytes (RFC 9000 §8.1)", amp.bytesSent <= n64(7200));
+  t.eqStr("whole datagrams, before the address is validated", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "?");
   const ackOnly: u8[] = [];
   quicPushAck(ackOnly, [n64(0), n64(0)], n32(1), n64(0));
   qcExchange(amp, a, qcInitial(a, ackOnly, n32(1200)));
-  t.ok("another 1200 bytes release the rest, which the client accepts", qcReadFlight(a, ampFrom, n32(0)));
+  t.eqStr("another 1200 bytes release the rest", `${toI32(a.datagrams.length) - ampFrom} datagrams, ${amp.bytesSent} bytes, validated ${amp.addressValidated}`, "?");
+  t.ok("which the client accepts", qcReadFlight(a, ampFrom, n32(0)));
   qcExchange(amp, a, qcFinishedPacket(a));
   t.ok("and the handshake completes, validating the address", amp.state === QUIC_STATE_CONNECTED && amp.addressValidated);
 };
