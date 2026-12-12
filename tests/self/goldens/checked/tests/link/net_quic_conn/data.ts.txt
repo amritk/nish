@@ -72,6 +72,7 @@ import qcFinishedPacket from "./client" -> function @qcFinishedPacket
 import qcHandshake from "./client" -> function @qcHandshake
 import qcHello from "./client" -> function @qcHello
 import qcHelloWithoutShare from "./client" -> function @qcHelloWithoutShare
+import qcHybridHello from "./client" -> function @qcHybridHello
 import qcInitial from "./client" -> function @qcInitial
 import qcParams from "./client" -> function @qcParams
 import qcReadFlight from "./client" -> function @qcReadFlight
@@ -722,7 +723,7 @@ function dropChecks(t: Suite): void -> @dropChecks
 function shapeChecks(t: Suite): void -> @shapeChecks
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via qcServer
-  calls: QcClient.constructor cat fixedEntropy fromHex lastApp leafCertificate n32 n64 nish.QuicConnection.constructor nish.QuicConnection.receive nish.QuicConnection.signatureInput nish.Suite.eqI32 nish.Suite.eqI64 nish.Suite.eqStr nish.Suite.ok nish.quicEncodeTransportParameters nish.quicPushAck nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_from_i64 qcCrypto qcDefaultConfig qcExchange qcFinishedPacket qcFrameTypes qcHandshake qcHello qcHelloWithoutShare qcInitial qcParams qcReadFlight qcSendHello qcServer resetKey tokenKey transcriptHash
+  calls: QcClient.constructor bigChainConfig cat fixedEntropy fromHex lastApp n32 n64 nish.QuicConnection.constructor nish.QuicConnection.receive nish.QuicConnection.signatureInput nish.Suite.eqI32 nish.Suite.eqI64 nish.Suite.eqStr nish.Suite.ok nish.quicEncodeTransportParameters nish.quicPushAck nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_from_i64 qcCrypto qcDefaultConfig qcExchange qcFinishedPacket qcFrameTypes qcHandshake qcHello qcHelloWithoutShare qcInitial qcParams qcReadFlight qcSendHello qcServer transcriptHash
   pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqI32#0 nish.Suite.ok#0 nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.ok#0 nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.eqI64#0 nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqStr#0
   stackSites=13 stackLocals=6
   local +0:9 scid: u8[] (const)
@@ -795,52 +796,151 @@ function shapeChecks(t: Suite): void -> @shapeChecks
   callee +44:3 qcExchange -> @qcExchange
   callee +44:24 qcFinishedPacket -> @qcFinishedPacket
   callee +45:3 Suite.eqI32 -> @nish.Suite.eqI32
-  local +48:9 big: u8[] (const)
-  local +49:9 chain: u8[][] (const)
-  callee +49:26 leafCertificate -> @leafCertificate
-  local +50:9 config: QuicServerConfig (const)
-  callee +54:14 n64 -> @n64
-  callee +55:20 n64 -> @n64
-  callee +56:21 n64 -> @n64
-  callee +57:20 n64 -> @n64
-  callee +58:19 n64 -> @n64
-  callee +59:27 n64 -> @n64
-  callee +60:21 n64 -> @n64
-  callee +61:30 n64 -> @n64
-  callee +62:24 resetKey -> @resetKey
-  callee +63:20 tokenKey -> @tokenKey
-  callee +69:25 n64 -> @n64
-  local +71:9 amp: QuicConnection (const)
-  callee +71:15 new QuicConnection -> @nish.QuicConnection.constructor
-  callee +71:42 fixedEntropy -> @fixedEntropy
-  local +72:9 a: QcClient (const)
-  callee +72:13 new QcClient -> @QcClient.constructor
-  local +73:9 ampFrom: i32 (const)
-  callee +73:24 qcSendHello -> @qcSendHello
-  callee +73:51 n64 -> @n64
-  callee +74:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +74:122 n32 -> @n32
-  callee +75:3 Suite.eqI64 -> @nish.Suite.eqI64
-  callee +75:71 n64 -> @n64
-  local +76:9 ackOnly: u8[] (const)
-  callee +77:3 quicPushAck -> @nish.quicPushAck
-  callee +77:25 n64 -> @n64
-  callee +77:33 n64 -> @n64
-  callee +77:42 n32 -> @n32
-  callee +77:50 n64 -> @n64
-  callee +78:3 qcExchange -> @qcExchange
-  callee +78:22 qcInitial -> @qcInitial
-  callee +78:44 n32 -> @n32
-  callee +79:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +80:3 Suite.ok -> @nish.Suite.ok
-  callee +80:36 qcReadFlight -> @qcReadFlight
-  callee +80:61 n32 -> @n32
-  callee +81:3 qcExchange -> @qcExchange
-  callee +81:22 qcFinishedPacket -> @qcFinishedPacket
-  callee +82:3 Suite.ok -> @nish.Suite.ok
-  callee +83:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +83:65 qcFrameTypes -> @qcFrameTypes
-  callee +83:78 lastApp -> @lastApp
+  local +48:9 amp: QuicConnection (const)
+  callee +48:15 new QuicConnection -> @nish.QuicConnection.constructor
+  callee +48:34 bigChainConfig -> @bigChainConfig
+  callee +48:49 n32 -> @n32
+  callee +48:61 fixedEntropy -> @fixedEntropy
+  local +49:9 a: QcClient (const)
+  callee +49:13 new QcClient -> @QcClient.constructor
+  local +50:9 ampFrom: i32 (const)
+  callee +50:24 qcSendHello -> @qcSendHello
+  callee +50:51 n64 -> @n64
+  callee +51:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +51:122 n32 -> @n32
+  callee +52:3 Suite.eqI64 -> @nish.Suite.eqI64
+  callee +52:71 n64 -> @n64
+  local +53:9 ackOnly: u8[] (const)
+  callee +54:3 quicPushAck -> @nish.quicPushAck
+  callee +54:25 n64 -> @n64
+  callee +54:33 n64 -> @n64
+  callee +54:42 n32 -> @n32
+  callee +54:50 n64 -> @n64
+  callee +55:3 qcExchange -> @qcExchange
+  callee +55:22 qcInitial -> @qcInitial
+  callee +55:44 n32 -> @n32
+  callee +56:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +57:3 Suite.ok -> @nish.Suite.ok
+  callee +57:36 qcReadFlight -> @qcReadFlight
+  callee +57:61 n32 -> @n32
+  callee +58:3 qcExchange -> @qcExchange
+  callee +58:22 qcFinishedPacket -> @qcFinishedPacket
+  callee +59:3 Suite.ok -> @nish.Suite.ok
+  callee +60:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +60:65 qcFrameTypes -> @qcFrameTypes
+  callee +60:78 lastApp -> @lastApp
+function helloPart(hello: u8[], from: i32, to: i32): u8[] -> @helloPart
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish_array_grow
+  pointer hello: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: u8[] (const)
+  local +1:12 k: i32 (let)
+function hybridChecks(t: Suite): void -> @hybridChecks
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via qcHybridHello
+  calls: QcClient.constructor bigChainConfig fixedEntropy fromHex helloPart n32 n64 nish.QuicConnection.constructor nish.QuicConnection.signatureInput nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.quicEncodeTransportParameters nish.quicPushAck nish_str_concat nish_str_from_i32 nish_str_from_i64 qcCrypto qcDefaultConfig qcExchange qcFinishedPacket qcHybridHello qcInitial qcParams qcReadFlight qcServer
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.ok#0
+  stackSites=5 stackLocals=3
+  local +0:9 scid: u8[] (const)
+  callee +0:22 fromHex -> @fromHex
+  local +1:9 params: u8[] (const)
+  callee +1:24 quicEncodeTransportParameters -> @nish.quicEncodeTransportParameters
+  callee +1:54 qcParams -> @qcParams
+  callee +1:69 n64 -> @n64
+  local +2:9 hello: u8[] (const)
+  callee +2:23 qcHybridHello -> @qcHybridHello
+  local +3:9 half: i32 (const)
+  callee +4:3 Suite.ok -> @nish.Suite.ok
+  local +6:9 split: QuicConnection (const)
+  callee +6:33 qcServer -> @qcServer
+  callee +6:42 qcDefaultConfig -> @qcDefaultConfig
+  local +7:9 s: QcClient (const)
+  callee +7:13 new QcClient -> @QcClient.constructor
+  callee +9:3 qcExchange -> @qcExchange
+  callee +9:24 qcInitial -> @qcInitial
+  callee +9:37 qcCrypto -> @qcCrypto
+  callee +9:59 helloPart -> @helloPart
+  callee +9:105 n32 -> @n32
+  callee +10:3 Suite.ok -> @nish.Suite.ok
+  callee +10:95 QuicConnection.signatureInput -> @nish.QuicConnection.signatureInput
+  local +11:9 flight: i32 (const)
+  callee +12:3 qcExchange -> @qcExchange
+  callee +12:24 qcInitial -> @qcInitial
+  callee +12:37 qcCrypto -> @qcCrypto
+  callee +12:46 n64 -> @n64
+  callee +12:54 helloPart -> @helloPart
+  callee +12:71 n32 -> @n32
+  callee +12:87 n32 -> @n32
+  callee +13:3 Suite.ok -> @nish.Suite.ok
+  callee +13:79 qcReadFlight -> @qcReadFlight
+  callee +13:103 n32 -> @n32
+  local +19:9 helloLength: i32 (const)
+  callee +19:28 n32 -> @n32
+  callee +20:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +21:3 qcExchange -> @qcExchange
+  callee +21:24 qcFinishedPacket -> @qcFinishedPacket
+  callee +22:3 Suite.eqI32 -> @nish.Suite.eqI32
+  local +25:9 amp: QuicConnection (const)
+  callee +25:15 new QuicConnection -> @nish.QuicConnection.constructor
+  callee +25:34 bigChainConfig -> @bigChainConfig
+  callee +25:49 n32 -> @n32
+  callee +25:61 fixedEntropy -> @fixedEntropy
+  local +26:9 a: QcClient (const)
+  callee +26:13 new QcClient -> @QcClient.constructor
+  callee +28:3 qcExchange -> @qcExchange
+  callee +28:22 qcInitial -> @qcInitial
+  callee +28:35 qcCrypto -> @qcCrypto
+  callee +28:57 helloPart -> @helloPart
+  callee +28:103 n32 -> @n32
+  local +29:9 ampFrom: i32 (const)
+  callee +30:3 qcExchange -> @qcExchange
+  callee +30:22 qcInitial -> @qcInitial
+  callee +30:35 qcCrypto -> @qcCrypto
+  callee +30:44 n64 -> @n64
+  callee +30:52 helloPart -> @helloPart
+  callee +30:69 n32 -> @n32
+  callee +30:85 n32 -> @n32
+  callee +31:3 Suite.ok -> @nish.Suite.ok
+  callee +31:110 n64 -> @n64
+  callee +32:3 Suite.eqStr -> @nish.Suite.eqStr
+  local +33:9 ackOnly: u8[] (const)
+  callee +34:3 quicPushAck -> @nish.quicPushAck
+  callee +34:25 n64 -> @n64
+  callee +34:33 n64 -> @n64
+  callee +34:42 n32 -> @n32
+  callee +34:50 n64 -> @n64
+  callee +35:3 qcExchange -> @qcExchange
+  callee +35:22 qcInitial -> @qcInitial
+  callee +35:44 n32 -> @n32
+  callee +36:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +37:3 Suite.ok -> @nish.Suite.ok
+  callee +37:36 qcReadFlight -> @qcReadFlight
+  callee +37:61 n32 -> @n32
+  callee +38:3 qcExchange -> @qcExchange
+  callee +38:22 qcFinishedPacket -> @qcFinishedPacket
+  callee +39:3 Suite.ok -> @nish.Suite.ok
+function bigChainConfig(size: i32): QuicServerConfig -> @bigChainConfig
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=128
+  escaping: size
+  calls: leafCertificate n64 nish_alloc_struct nish_panic resetKey tokenKey
+  stackSites=0 stackLocals=0
+  local +0:9 big: u8[] (const)
+  local +1:9 chain: u8[][] (const)
+  callee +1:26 leafCertificate -> @leafCertificate
+  local +2:9 config: QuicServerConfig (const)
+  callee +6:14 n64 -> @n64
+  callee +7:20 n64 -> @n64
+  callee +8:21 n64 -> @n64
+  callee +9:20 n64 -> @n64
+  callee +10:19 n64 -> @n64
+  callee +11:27 n64 -> @n64
+  callee +12:21 n64 -> @n64
+  callee +13:30 n64 -> @n64
+  callee +14:24 resetKey -> @resetKey
+  callee +15:20 tokenKey -> @tokenKey
+  callee +21:25 n64 -> @n64
 function constructorChecks(t: Suite): void -> @constructorChecks
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -978,8 +1078,8 @@ function issuedCapChecks(t: Suite): void -> @issuedCapChecks
 function quicConnDataChecks(t: Suite): void -> @quicConnDataChecks [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via streamChecks
-  calls: closeChecks constructorChecks creditChecks dropChecks idChecks issuedCapChecks shapeChecks streamChecks
-  pointer t: size=32 writesThrough=true captured=false passedTo=streamChecks#0 creditChecks#0 idChecks#0 closeChecks#0 dropChecks#0 shapeChecks#0 constructorChecks#0 issuedCapChecks#0
+  calls: closeChecks constructorChecks creditChecks dropChecks hybridChecks idChecks issuedCapChecks shapeChecks streamChecks
+  pointer t: size=32 writesThrough=true captured=false passedTo=streamChecks#0 creditChecks#0 idChecks#0 closeChecks#0 dropChecks#0 shapeChecks#0 hybridChecks#0 constructorChecks#0 issuedCapChecks#0
   stackSites=0 stackLocals=0
   callee +0:3 streamChecks -> @streamChecks
   callee +1:3 creditChecks -> @creditChecks
@@ -987,5 +1087,6 @@ function quicConnDataChecks(t: Suite): void -> @quicConnDataChecks [exported]
   callee +3:3 closeChecks -> @closeChecks
   callee +4:3 dropChecks -> @dropChecks
   callee +5:3 shapeChecks -> @shapeChecks
-  callee +6:3 constructorChecks -> @constructorChecks
-  callee +7:3 issuedCapChecks -> @issuedCapChecks
+  callee +6:3 hybridChecks -> @hybridChecks
+  callee +7:3 constructorChecks -> @constructorChecks
+  callee +8:3 issuedCapChecks -> @issuedCapChecks

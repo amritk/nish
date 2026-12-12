@@ -549,7 +549,7 @@ class Http1TlsServer
 | `expireScans: i32` | How many calls of `expire` walked every slot. |
 | `outputs: Http1OutputPool` | The output buffers the slots borrow while they write. |
 | `tls: TlsTcpServer` | The TLS 1.3 pool underneath, one slot beside each connection; read it for a slot's TLS connection. |
-| `accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32` | Accepts the next waiting connection as `TlsTcpServer.accept` does, with the caller's 32-byte server random and x25519 key, and gives it a fresh connection, building the slot's on its first accept. Answers the slot, or what `TlsTcpServer.accept` answers. |
+| `accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32` | Accepts the next waiting connection as `TlsTcpServer.accept` does, with the caller's 32-byte server random and 64 bytes of handshake entropy, and gives it a fresh connection, building the slot's on its first accept. Answers the slot, or what `TlsTcpServer.accept` answers. |
 | `alpn(slot: i32): string` | The ALPN protocol `slot`'s handshake chose, or empty. |
 | `busy(): i32` | How many slots hold a connection. |
 | `close(slot: i32): void` | Ends `slot`'s connection and frees the slot at once, as `TlsTcpServer.close` does. |

@@ -704,8 +704,10 @@ const mlkemEncapsIntoHeld = (key: u8[], io: u8[]): u8[] | null => {
   for (let k: i32 = 0; k < toI32(ek.length) && k < toI32(io.length); k++) {
     ek[k] = io[k]
   }
-  for (let k: i32 = 0; k < toI32(m.length) && MLKEM768_EK_SIZE + k < toI32(io.length); k++) {
-    m[k] = io[MLKEM768_EK_SIZE + k]
+  let at: i32 = MLKEM768_EK_SIZE
+  for (let k: i32 = 0; k < toI32(m.length) && at < toI32(io.length); k++) {
+    m[k] = io[at]
+    at++
   }
   const ct: u8[] = new Array<u8>(MLKEM768_CT_SIZE)
   const ok: boolean = toI32(key.length) === MLKEM768_SS_SIZE && mlkemEncaps(ek, m, ct, key)
@@ -739,16 +741,25 @@ export const mlkem768EncapsInto = (ek: u8[], m: Secret<u8[]>, ct: u8[], key: Sec
     return false
   }
   const io: u8[] = new Array<u8>(MLKEM768_EK_SIZE + MLKEM768_SS_SIZE)
-  io.set(ek, 0)
-  io.set(m32, MLKEM768_EK_SIZE)
+  for (let k: i32 = 0; k < toI32(ek.length) && k < toI32(io.length); k++) {
+    io[k] = ek[k]
+  }
+  let at: i32 = MLKEM768_EK_SIZE
+  for (let k: i32 = 0; k < toI32(m32.length) && at < toI32(io.length); k++) {
+    io[at] = m32[k]
+    at++
+  }
   wipe(m32)
   const c: u8[] | null = exposeWith(key, io, mlkemEncapsIntoHeld)
   wipe(io)
-  const ok: boolean = c !== null
-  for (let k: i32 = 0; c !== null && k < toI32(c.length) && k < toI32(ct.length); k++) {
-    ct[k] = c[k]
+  if (c === null) {
+    return false
   }
-  return ok
+  const cv: u8[] = c
+  for (let k: i32 = 0; k < toI32(cv.length) && k < toI32(ct.length); k++) {
+    ct[k] = cv[k]
+  }
+  return true
 }
 
 /**
