@@ -314,8 +314,13 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
   return w;
 }
 
+/* The window whose events were polled last: nishgfx_pad_rumble rumbles its
+ * pads, since std/gfx.ts plays a rumble right after that window's turn. */
+static NishGfxWindow *rumble_window = NULL;
+
 void nishgfx_window_release(NishGfxWindow *w) {
   if (w == NULL) return;
+  if (rumble_window == w) rumble_window = NULL;
   for (int i = 0; i < NISHGFX_PADS; i++) {
     if (w->pads[i] != NULL) SDL_CloseGamepad(w->pads[i]);
   }
@@ -324,6 +329,17 @@ void nishgfx_window_release(NishGfxWindow *w) {
   free(w);
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
+
+/* The window lost or gained the keyboard's focus: std/gfx/input.ts's
+ * GFX_WINDOW_FOCUS_LOST and GFX_WINDOW_FOCUS_GAINED. */
+#ifndef NISHGFX_EVENT_FOCUS_LOST
+#define NISHGFX_EVENT_FOCUS_LOST 17
+#endif
+#ifndef NISHGFX_EVENT_FOCUS_GAINED
+#define NISHGFX_EVENT_FOCUS_GAINED 18
+#endif
+
+int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms);
 
 /* The slot a gamepad's joystick id is open in, or -1. */
 static int pad_slot(const NishGfxWindow *w, SDL_JoystickID id) {
@@ -383,8 +399,14 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.kind = NISHGFX_EVENT_WHEEL;
       e.x = ev.wheel.mouse_x * density;
       e.y = ev.wheel.mouse_y * density;
-      e.dx = ev.wheel.x;
-      e.dy = ev.wheel.y;
+      /* In 1/256 notches, so a precise wheel's fraction of a notch reaches
+       * std/gfx/input.ts, which scales a notch to GFX_WHEEL_NOTCH_PX. */
+      e.dx = ev.wheel.x * 256.0f;
+      e.dy = ev.wheel.y * 256.0f;
+      break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+      e.kind = ev.type == SDL_EVENT_WINDOW_FOCUS_LOST ? NISHGFX_EVENT_FOCUS_LOST : NISHGFX_EVENT_FOCUS_GAINED;
       break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
       e.kind = NISHGFX_EVENT_RESIZED;
@@ -461,6 +483,7 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
 
 uint32_t nishgfx_events_poll(NishGfxWindow *w) {
   if (w == NULL) return 0;
+  rumble_window = w;
   uint32_t queued = 0;
   SDL_Event ev;
   /* An event SDL still holds waits there, not dropped, until the ring has room. */
@@ -1845,4 +1868,17 @@ int32_t nishgfx_adapter_name(NishGfxAdapter *a, void *out, size_t cap) {
   ((char *)out)[len] = '\0';
   wgpuAdapterInfoFreeMembers(info);
   return (int32_t)len;
+}
+
+/* Rumbles the gamepad in `slot` of the window polled last for `ms`
+ * milliseconds, its low and high frequency motors at 0 to 65535; 0 for both,
+ * or 0 ms, stops it. Answers -1 for a slot outside 0 to NISHGFX_PADS - 1 or a
+ * value out of range, 0 when no window has polled, no pad is open there or it
+ * has no motors, and 1 when SDL took the rumble. */
+int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms) {
+  if (slot < 0 || slot >= NISHGFX_PADS) return -1;
+  if (low < 0 || low > 65535 || high < 0 || high > 65535 || ms < 0) return -1;
+  NishGfxWindow *w = rumble_window;
+  if (w == NULL || w->pads[slot] == NULL) return 0;
+  return SDL_RumbleGamepad(w->pads[slot], (Uint16)low, (Uint16)high, (Uint32)ms) ? 1 : 0;
 }

@@ -189,6 +189,8 @@ import GFX_FRAMEBUFFER_MAX_HEIGHT from "nish/gfx/framebuffer" -> const GFX_FRAME
 import GFX_FRAMEBUFFER_MAX_WIDTH from "nish/gfx/framebuffer" -> const GFX_FRAMEBUFFER_MAX_WIDTH
 import GFX_FRAMEBUFFER_RESIZE from "nish/gfx/framebuffer" -> const GFX_FRAMEBUFFER_RESIZE
 import GFX_FRAMEBUFFER_WINDOW from "nish/gfx/framebuffer" -> const GFX_FRAMEBUFFER_WINDOW
+import GFX_PAD_RUMBLE from "nish/gfx/input" -> const GFX_PAD_RUMBLE
+import GFX_PADS from "nish/gfx/input" -> const GFX_PADS
 import GFX_WINDOW_EVENT_WORDS from "nish/gfx/input" -> const GFX_WINDOW_EVENT_WORDS
 import GFX_WINDOW_QUIT from "nish/gfx/input" -> const GFX_WINDOW_QUIT
 import GFX_WINDOW_RESIZED from "nish/gfx/input" -> const GFX_WINDOW_RESIZED
@@ -1004,7 +1006,7 @@ function GfxNative.wait(this: GfxNative, gpu: GpuContext): void -> @nish.GfxNati
 function GfxNative.drain(this: GfxNative, gpu: GpuContext, sched: FrameScheduler, event: i32[]): boolean -> @nish.GfxNative.drain [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:14
-  calls: nish.FrameScheduler.request nish.GpuContext.resize nish.gfxPushWindowEvent nishgfx_event_read nishgfx_events_poll
+  calls: nish.FrameScheduler.request nish.GpuContext.resize nish.gfxPlayRumble nish.gfxPushWindowEvent nishgfx_event_read nishgfx_events_poll
   pointer this: size=8 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=true captured=false passedTo=nish.GpuContext.resize#0
   pointer sched: size=16 writesThrough=true captured=false passedTo=nish.FrameScheduler.request#0
@@ -1023,6 +1025,7 @@ function GfxNative.drain(this: GfxNative, gpu: GpuContext, sched: FrameScheduler
   callee +14:42 GpuContext.resize -> @nish.GpuContext.resize
   callee +18:9 FrameScheduler.request -> @nish.FrameScheduler.request
   callee +20:26 nishgfx_events_poll -> @nishgfx_events_poll
+  callee +24:5 gfxPlayRumble -> @nish.gfxPlayRumble
 function GfxNative.writeF32(this: GfxNative, gpu: GpuContext, buffer: Buffer, offset: i32, data: f32[]): GpuError | null -> @nish.GfxNative.writeF32 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2045,6 +2048,18 @@ function gfxReplay(gpu: GpuContext, from: i32, to: i32, shaders: GfxPassShaders,
   local +14:11 more: boolean (let)
   local +16:15 dat: i32 (const)
   callee +24:11 gfxReplayDraw -> @nish.gfxReplayDraw
+function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i32 -> @nishgfx_pad_rumble
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function gfxPlayRumble(): void -> @nish.gfxPlayRumble
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nishgfx_pad_rumble
+  stackSites=0 stackLocals=0
+  local -3:12 slot: i32 (let)
+  local -2:11 base: i32 (const)
+  callee +1:7 nishgfx_pad_rumble -> @nishgfx_pad_rumble
 function $ref.1.fr0.void.0($t: i32): void -> @$ref.1.fr0.void.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via step
@@ -4784,6 +4799,11 @@ const GFX_EVENT_TOUCH: i32 = 16 [exported]
 const GFX_EVENT_PAD: i32 = 17 [exported]
 const GFX_EVENT_PAD_AXIS: i32 = 18 [exported]
 const GFX_EVENT_PAD_CONNECTED: i32 = 19 [exported]
+const GFX_EVENT_WHEEL: i32 = 20 [exported]
+const GFX_WHEEL_FIXED: i32 = 256 [exported]
+const GFX_WHEEL_MAX_PX: i32 = 65536 [exported]
+const GFX_WHEEL_LINE_PX: i32 = 16 [exported]
+const GFX_WHEEL_NOTCH_PX: i32 = 48 [exported]
 const GFX_TOUCHES: i32 = 10 [exported]
 const GFX_PADS: i32 = 4 [exported]
 const GFX_PAD_BUTTONS: i32 = 15 [exported]
@@ -4819,7 +4839,8 @@ const GFX_STATE_QUIT: i32 = 4
 const GFX_STATE_HELD: i32 = 5
 const GFX_STATE_TOUCHES: i32 = 38
 const GFX_STATE_PADS: i32 = 78
-const GFX_INPUT_STATE: i32[] = new Array<i32>(110) [exported]
+const GFX_STATE_BLURRED: i32 = 110
+const GFX_INPUT_STATE: i32[] = new Array<i32>(111) [exported]
 const GFX_PAD_RAW: i32[] = new Array<i32>(32)
 const GFX_UNRELEASED_MAX: i32 = 64
 const GFX_UNRELEASED: i32[] = new Array<i32>(449)
@@ -4828,6 +4849,12 @@ const GFX_WINDOW_PUSHED: i32 = 1 [exported]
 const GFX_WINDOW_QUIT: i32 = 2 [exported]
 const GFX_WINDOW_RESIZED: i32 = 3 [exported]
 const SDLK_SCANCODE: i32 = 1073741824
+const GFX_WINDOW_FOCUS_LOST: i32 = 17 [exported]
+const GFX_WINDOW_FOCUS_GAINED: i32 = 18 [exported]
+const GFX_NATIVE_MOUSE: i32[] = new Array<i32>(64)
+const GFX_NATIVE_TOUCH: i32[] = new Array<i32>(64)
+const GFX_RUMBLE_MAX_MS: i32 = 10000 [exported]
+const GFX_PAD_RUMBLE: i32[] = new Array<i32>(16) [exported]
 struct GfxTouch (class) size=16 align=4 exported
   field id: i32 index=0 offset=0
   field down: boolean index=1 offset=4
@@ -4841,15 +4868,18 @@ struct GfxPad (class) size=16 align=8 exported
   constructor -> @nish.GfxPad.constructor
   method isDown -> @nish.GfxPad.isDown
   method axis -> @nish.GfxPad.axis
-struct GfxInput (class) size=48 align=8 exported
+struct GfxInput (class) size=64 align=8 exported
   field step: StepInput index=0 offset=0 readonly
   field touches: GfxTouch[] index=1 offset=8 readonly
   field pads: GfxPad[] index=2 offset=16 readonly
-  field mouseX: i32 index=3 offset=24
-  field mouseY: i32 index=4 offset=28
-  field width: i32 index=5 offset=32
-  field height: i32 index=6 offset=36
-  field quit: boolean index=7 offset=40
+  field wheelX: f64 index=3 offset=24
+  field wheelY: f64 index=4 offset=32
+  field mouseX: i32 index=5 offset=40
+  field mouseY: i32 index=6 offset=44
+  field width: i32 index=7 offset=48
+  field height: i32 index=8 offset=52
+  field quit: boolean index=9 offset=56
+  field focused: boolean index=10 offset=57
   constructor -> @nish.GfxInput.constructor
   method isDown -> @nish.GfxInput.isDown
   method pad -> @nish.GfxInput.pad
@@ -4875,7 +4905,7 @@ function GfxPad.axis(this: GfxPad, axis: i32): f64 -> @nish.GfxPad.axis [exporte
 function GfxInput.constructor(this: GfxInput): void -> @nish.GfxInput.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.GfxPad.constructor nish.GfxTouch.constructor nish.KeyState.constructor nish.StepInput.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=48 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:17 new StepInput -> @nish.StepInput.constructor
   callee +0:31 new KeyState -> @nish.KeyState.constructor
@@ -4887,22 +4917,22 @@ function GfxInput.isDown(this: GfxInput, key: i32, code: i32): boolean -> @nish.
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code key
   calls: nish.StepInput.isDown
-  pointer this: size=48 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 StepInput.isDown -> @nish.StepInput.isDown
 function GfxInput.pad(this: GfxInput, index: i32): GfxPad | null -> @nish.GfxInput.pad [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
-  pointer this: size=48 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function GfxInput.touch(this: GfxInput, index: i32): GfxTouch | null -> @nish.GfxInput.touch [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
-  pointer this: size=48 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function GfxInput.touchCount(this: GfxInput): i32 -> @nish.GfxInput.touchCount [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=48 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (let)
   local +1:14 i: i32 (let)
@@ -4960,7 +4990,7 @@ function gfxTouch(input: GfxInput, id: i32, action: i32, x: i32, y: i32): void -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: id x y
-  pointer input: size=48 writesThrough=false captured=false
+  pointer input: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:7 free: i32 (let)
   local -4:12 i: i32 (let)
@@ -4968,6 +4998,7 @@ function gfxTouch(input: GfxInput, id: i32, action: i32, x: i32, y: i32): void -
   local +11:11 t: GfxTouch (const)
 function gfxAxisOf(raw: i32): f64 -> @nish.gfxAxisOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.minimum.f64
   stackSites=0 stackLocals=0
   local +0:9 v: f64 (const)
 function gfxPad(input: GfxInput, type: i32, pad: i32, code: i32, action: i32, x: i32): void -> @nish.gfxPad
@@ -4975,7 +5006,7 @@ function gfxPad(input: GfxInput, type: i32, pad: i32, code: i32, action: i32, x:
   sharedWrite: +0:5
   escaping: code pad x
   calls: nish.gfxAxisOf
-  pointer input: size=48 writesThrough=false captured=false
+  pointer input: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:9 base: i32 (const)
   local -2:9 p: GfxPad (const)
@@ -4983,12 +5014,12 @@ function gfxPad(input: GfxInput, type: i32, pad: i32, code: i32, action: i32, x:
   local +5:14 a: i32 (let)
   callee +18:20 gfxAxisOf -> @nish.gfxAxisOf
 function gfxLoadInput(): GfxInput -> @nish.gfxLoadInput
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
   sharedWrite: +0:5
   calls: nish.GfxInput.constructor nish.KeyState.apply nish.TermEvent.constructor nish.gfxAxisOf nish_alloc_struct nish_array_grow
   stackSites=1 stackLocals=1
-  local -30:9 input: GfxInput (const)
-  callee -30:17 new GfxInput -> @nish.GfxInput.constructor
+  local -31:9 input: GfxInput (const)
+  callee -31:17 new GfxInput -> @nish.GfxInput.constructor
   local -24:9 keys: KeyState (const)
   local -20:9 held: i32 (const)
   local -19:9 presses: TermEvent[] (const)
@@ -5009,22 +5040,22 @@ function gfxLoadInput(): GfxInput -> @nish.gfxLoadInput
 function gfxSaveInput(input: GfxInput): void -> @nish.gfxSaveInput
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  pointer input: size=48 writesThrough=false captured=false
+  pointer input: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +5:9 down: i32[] (const)
-  local +6:7 n: i32 (let)
-  local +7:12 i: i32 (let)
-  local +12:12 i: i32 (let)
-  local +13:11 t: GfxTouch (const)
-  local +14:11 at: i32 (const)
-  local +20:12 i: i32 (let)
-  local +21:11 p: GfxPad (const)
-  local +22:11 at: i32 (const)
-  local +26:12 i: i32 (let)
-  local +27:14 a: i32 (let)
-  local +28:13 k: i32 (const)
+  local +6:9 down: i32[] (const)
+  local +7:7 n: i32 (let)
+  local +8:12 i: i32 (let)
+  local +13:12 i: i32 (let)
+  local +14:11 t: GfxTouch (const)
+  local +15:11 at: i32 (const)
+  local +21:12 i: i32 (let)
+  local +22:11 p: GfxPad (const)
+  local +23:11 at: i32 (const)
+  local +27:12 i: i32 (let)
+  local +28:14 a: i32 (let)
+  local +29:13 k: i32 (const)
 function gfxReadInput(): GfxInput -> @nish.gfxReadInput [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=64
   sharedWrite: +0:7
   calls: nish.KeyState.apply nish.TermEvent.constructor nish.gfxLoadInput nish.gfxPad nish.gfxPushHeldReleases nish.gfxSaveInput nish.gfxTouch nish.ringClear nish.ringShift nish.ringSize nish_alloc_struct nish_array_grow
   stackSites=1 stackLocals=1
@@ -5052,13 +5083,13 @@ function gfxReadInput(): GfxInput -> @nish.gfxReadInput [exported]
   callee -8:17 new TermEvent -> @nish.TermEvent.constructor
   local +4:13 e: TermEvent (const)
   callee +4:17 new TermEvent -> @nish.TermEvent.constructor
-  callee +13:7 gfxTouch -> @nish.gfxTouch
-  callee +15:7 gfxPad -> @nish.gfxPad
-  callee +18:7 ringSize -> @nish.ringSize
-  callee +19:5 ringClear -> @nish.ringClear
-  callee +21:3 gfxPushHeldReleases -> @nish.gfxPushHeldReleases
-  callee +22:23 KeyState.apply -> @nish.KeyState.apply
-  callee +23:3 gfxSaveInput -> @nish.gfxSaveInput
+  callee +17:7 gfxTouch -> @nish.gfxTouch
+  callee +19:7 gfxPad -> @nish.gfxPad
+  callee +22:7 ringSize -> @nish.ringSize
+  callee +23:5 ringClear -> @nish.ringClear
+  callee +25:3 gfxPushHeldReleases -> @nish.gfxPushHeldReleases
+  callee +26:23 KeyState.apply -> @nish.KeyState.apply
+  callee +27:3 gfxSaveInput -> @nish.gfxSaveInput
 function gfxSdlKey(key: i32): i32 -> @nish.gfxSdlKey
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -5075,10 +5106,56 @@ function gfxSdlChar(key: i32, mods: i32): i32 -> @nish.gfxSdlChar
 function gfxWheel(dx: i32, dy: i32): i32 -> @nish.gfxWheel
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function gfxWheelFixed(px: f64): i32 -> @nish.gfxWheelFixed [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 llvm.maximum.f64 llvm.minimum.f64 nish_floor
+  stackSites=0 stackLocals=0
+  local +0:9 max: f64 (const)
+  local +1:9 v: f64 (const)
+function gfxNativeHold(slots: i32[], what: i32, x: i32, y: i32): void -> @nish.gfxNativeHold
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: what x y
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -13:7 at: i32 (let)
+  local -12:12 base: i32 (let)
+function gfxNativeDrop(slots: i32[], what: i32): void -> @nish.gfxNativeDrop
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:12 base: i32 (let)
+function gfxNativeRelease(slots: i32[], type: i32): boolean -> @nish.gfxNativeRelease
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: type
+  calls: nish.gfxPushRelease
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -3:7 pushed: boolean (let)
+  local -2:12 base: i32 (let)
+  callee +1:16 gfxPushRelease -> @nish.gfxPushRelease
+function gfxNativeReleaseAll(): boolean -> @nish.gfxNativeReleaseAll
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxNativeRelease
+  calls: nish.gfxNativeRelease
+  stackSites=0 stackLocals=0
+  local +0:9 mouse: boolean (const)
+  callee +0:17 gfxNativeRelease -> @nish.gfxNativeRelease
+  callee +1:10 gfxNativeRelease -> @nish.gfxNativeRelease
+function gfxPushFocus(gained: i32): boolean -> @nish.gfxPushFocus
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPushInput
+  escaping: gained
+  calls: nish.gfxHoldRecord nish.gfxPushInput
+  stackSites=0 stackLocals=0
+  callee +0:3 gfxPushInput -> @nish.gfxPushInput
+  callee +0:55 gfxHoldRecord -> @nish.gfxHoldRecord
 function gfxPushWindowEvent(event: i32[]): i32 -> @nish.gfxPushWindowEvent [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.gfxHoldRecord nish.gfxPushInput nish.gfxPushRelease nish.gfxSdlChar nish.gfxSdlKey nish.gfxSdlMods nish.gfxWheel
+  calls: nish.gfxHoldRecord nish.gfxNativeDrop nish.gfxNativeHold nish.gfxNativeReleaseAll nish.gfxPushFocus nish.gfxPushInput nish.gfxPushRelease nish.gfxSdlChar nish.gfxSdlKey nish.gfxSdlMods nish.gfxWheel nish.gfxWheelFixed
   pointer event: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -10:9 kind: i32 (const)
@@ -5100,20 +5177,48 @@ function gfxPushWindowEvent(event: i32[]): i32 -> @nish.gfxPushWindowEvent [expo
   callee +9:43 gfxSdlChar -> @nish.gfxSdlChar
   callee +10:14 gfxPushRelease -> @nish.gfxPushRelease
   callee +12:14 gfxPushInput -> @nish.gfxPushInput
-  callee +14:14 gfxPushInput -> @nish.gfxPushInput
-  callee +16:14 gfxPushRelease -> @nish.gfxPushRelease
-  local +18:11 wheel: i32 (const)
-  callee +18:19 gfxWheel -> @nish.gfxWheel
-  callee +19:38 gfxPushInput -> @nish.gfxPushInput
-  callee +25:14 gfxPushInput -> @nish.gfxPushInput
-  callee +27:14 gfxPushRelease -> @nish.gfxPushRelease
-  callee +29:14 gfxPushInput -> @nish.gfxPushInput
-  callee +33:11 gfxPushInput -> @nish.gfxPushInput
-  callee +34:11 gfxPushRelease -> @nish.gfxPushRelease
-  callee +36:14 gfxPushInput -> @nish.gfxPushInput
-  callee +40:11 gfxPushInput -> @nish.gfxPushInput
-  callee +41:11 gfxHoldRecord -> @nish.gfxHoldRecord
-  callee +42:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +14:5 gfxNativeHold -> @nish.gfxNativeHold
+  callee +15:14 gfxPushInput -> @nish.gfxPushInput
+  callee +17:5 gfxNativeDrop -> @nish.gfxNativeDrop
+  callee +18:14 gfxPushRelease -> @nish.gfxPushRelease
+  local +22:11 notch: f64 (const)
+  local +23:11 dx: i32 (const)
+  callee +23:16 gfxWheelFixed -> @nish.gfxWheelFixed
+  local +24:11 dy: i32 (const)
+  callee +24:16 gfxWheelFixed -> @nish.gfxWheelFixed
+  local +25:11 moved: boolean (const)
+  callee +25:45 gfxPushInput -> @nish.gfxPushInput
+  local +26:11 wheel: i32 (const)
+  callee +26:19 gfxWheel -> @nish.gfxWheel
+  callee +27:39 gfxPushInput -> @nish.gfxPushInput
+  callee +33:5 gfxNativeHold -> @nish.gfxNativeHold
+  callee +34:14 gfxPushInput -> @nish.gfxPushInput
+  callee +36:5 gfxNativeDrop -> @nish.gfxNativeDrop
+  callee +37:14 gfxPushRelease -> @nish.gfxPushRelease
+  callee +39:5 gfxNativeHold -> @nish.gfxNativeHold
+  callee +40:14 gfxPushInput -> @nish.gfxPushInput
+  callee +44:11 gfxPushInput -> @nish.gfxPushInput
+  callee +45:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +47:14 gfxPushInput -> @nish.gfxPushInput
+  callee +51:11 gfxPushInput -> @nish.gfxPushInput
+  callee +52:11 gfxHoldRecord -> @nish.gfxHoldRecord
+  callee +53:11 gfxPushRelease -> @nish.gfxPushRelease
+  callee +55:14 gfxNativeReleaseAll -> @nish.gfxNativeReleaseAll
+  callee +56:14 gfxPushFocus -> @nish.gfxPushFocus
+  callee +58:14 gfxPushFocus -> @nish.gfxPushFocus
+function gfxRumbleLevel(v: f64): i32 -> @nish.gfxRumbleLevel
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish_floor
+  stackSites=0 stackLocals=0
+function gfxPadRumble(pad: i32, low: f64, high: f64, ms: i32): boolean -> @nish.gfxPadRumble [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: high low
+  calls: llvm.smax.i32 llvm.smin.i32 nish.gfxRumbleLevel
+  stackSites=0 stackLocals=0
+  local -4:9 base: i32 (const)
+  callee +1:30 gfxRumbleLevel -> @nish.gfxRumbleLevel
+  callee +2:30 gfxRumbleLevel -> @nish.gfxRumbleLevel
 module std/host/ring.ts [package nish]
 function ringSlots(ring: i32[]): integer<0, 1073741823> -> @nish.ringSlots
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false

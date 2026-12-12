@@ -2,51 +2,45 @@
   "demos": [
     {
       "name": "raymarch",
-      "raw": 101467,
-      "gzip": 45354,
-      "gzipSha256": "1775df8ac09bcbd80223335f21fa107f983c85c819faf2e43c016fe8a8f020eb"
+      "raw": 103013,
+      "gzip": 45755,
+      "gzipSha256": "c65fabfc704004f0b57cc58480c59ac8bfab6da870cb522644d34ceb834a0127"
     },
     {
       "name": "diorama",
-      "raw": 119604,
-      "gzip": 50188,
-      "gzipSha256": "7bcdc05105d6bda815845f638f5a1fe3afbbb7fe4ed68b0357a17eb798082a20"
+      "raw": 121142,
+      "gzip": 50960,
+      "gzipSha256": "9a75c7f09202f5558fa5d48b4f3426f3d0990204d92e19b18cf716dec49e75a6"
     },
     {
       "name": "particles",
-      "raw": 100451,
-      "gzip": 43905,
-      "gzipSha256": "73f2d21e8abd9e504cd1fff9add431d5392da771f08845c76ac18f9157bb3a8d"
-    },
-    {
-      "name": "fluid",
-      "raw": 99241,
-      "gzip": 43423,
-      "gzipSha256": "a578cf34dfc5fc6faa764d1348216051d0f9975f904af79ae7e74f0bb58bb19b"
+      "raw": 102005,
+      "gzip": 44482,
+      "gzipSha256": "a41621d49d373f7fe6c95cd3ae5bc64d18af1fe40f0c46d35f01078c6b4ba642"
     },
     {
       "name": "shrine",
-      "raw": 128562,
-      "gzip": 54668,
-      "gzipSha256": "58e84502f54b8e48aefddb61d46660302eb52c88e48937bfe63e4fb7ce056751"
+      "raw": 130105,
+      "gzip": 54476,
+      "gzipSha256": "709045ec28d9c34f9b8f013a65aa1bab31d3b5a26eb61ea45fb3326aebe771e9"
     },
     {
       "name": "sprites",
-      "raw": 72433,
-      "gzip": 34176,
-      "gzipSha256": "72699deb116e3a916207c751eaabc2e428c49e95563e69552262ea5ef486c6aa"
+      "raw": 73969,
+      "gzip": 35105,
+      "gzipSha256": "74d3330829474ff5f976208f4adbf117cf79f615c09ae03ae630d0d2c44af3db"
     },
     {
       "name": "swarm",
-      "raw": 97240,
-      "gzip": 44177,
-      "gzipSha256": "eda2328092457a55f636930cdc5d6d816f7469f7a088b01f2f7985b7a863fa07"
+      "raw": 98776,
+      "gzip": 44992,
+      "gzipSha256": "f49579df99997a00d9db8d979fe918dbdf57e4c616580f8e812e7c07849f1623"
     },
     {
       "name": "terrain",
-      "raw": 103629,
-      "gzip": 46699,
-      "gzipSha256": "38550f1144224eed895bf5c4e5c37d6bf7df793aa929ee3a02f59d3727a1a6d6"
+      "raw": 105159,
+      "gzip": 47528,
+      "gzipSha256": "9372302c4124db687daced9a040a30b373df7d53764610b89ff6a7177a0c5ffa"
     }
   ],
   "inputs": {
@@ -54,9 +48,7 @@
     "examples/gfx/demos/build.mjs": "0b1f09239a379b781c2fa81dc22c88814f0574d5fd047db2c5dbffdececbcd6a",
     "examples/gfx/demos/diorama-run.ts": "bf0f925f3a6603d8501e52f60ab04464c86855f146ae580c595b35cd00591094",
     "examples/gfx/demos/diorama-scene.ts": "761923374187fe0276cf179d398cea58b5c98740c506f7260621468296e5a23c",
-    "examples/gfx/demos/fluid-kernel.ts": "742b43336e90c34205f685b4a180c201476eb879bf24ed5600e25c9467657f07",
-    "examples/gfx/demos/fluid-run.ts": "a6fe83aad7a3a6f45bf234b4932f16792173866effc7c7a5f49684120339c798",
-    "examples/gfx/demos/gallery-list.mjs": "209851a1c3efa496464771a42b654e49b5bb4e76783972f227560944dbd7edd7",
+    "examples/gfx/demos/gallery-list.mjs": "437a3580a7150578099b28bc408590ac03b99ce6a073a9ed49961b38b45292a6",
     "examples/gfx/demos/harness.ts": "86b97d4fe6136d354ac1d1596a869fa6e21ee0ca8c408e159319a49fa8d7bb2a",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
     "examples/gfx/demos/particles-kernel.ts": "d90c6b002f18447b50a32bd6029398808f8b3a089c242f29e4cc311f9aacfbfc",
@@ -71,13 +63,11 @@
     "examples/gfx/demos/web/_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "examples/gfx/demos/web/diorama.ts": "12257cf2a0620d372e6a1f214df956c48d805a67e283ffbd45d6e06499f3ec98",
-    "examples/gfx/demos/web/fluid.ts": "f3ae8e4c0f709fdecee4427669e4e0a3e46da26ba8a80cde07d2f11445f754e3",
     "examples/gfx/demos/web/gallery.mjs": "2d6cc0c88dab02bab75b2d4eb0b9e7722d3041d08a799d11cd4d0b5ed54b050a",
     "examples/gfx/demos/web/index.html": "1acc56fad89f979b0b02053e83e300dbfa8d324b01d7b5e60663625d50f2cb5a",
     "examples/gfx/demos/web/particles.ts": "47b0bf8d30ffa4a772ea3ea86882e94a04613f8e1b27c476071401fdec3333f3",
     "examples/gfx/demos/web/raymarch.ts": "59a355aee87da251dd8fa267944959ae2c9c327f9a2ecae43729ce7ac9afdf52",
     "examples/gfx/demos/web/shots/diorama.jpg": "1fdee64ea97a814f506d572151b484cbc5aa2b3f39f33dd89e2ef5f99937a029",
-    "examples/gfx/demos/web/shots/fluid.jpg": "442168d84449768a75f2e50d5d3f33140b6e38be97b099d43c9cff18eb2a557b",
     "examples/gfx/demos/web/shots/particles.jpg": "69da7802c958eddfce50d32323e0d181ed963d5709d202ca54a4460a5ed9712e",
     "examples/gfx/demos/web/shots/raymarch.jpg": "d6c362060c1b8bd8f00d6fc96dd2d0275fc4682ea8f75355dc653bc92252d342",
     "examples/gfx/demos/web/shots/shrine.jpg": "969782ad305bf54833ee882e3aab39e92d61c3e9c7290b1ea0d99fbb83f6555f",
@@ -90,17 +80,17 @@
     "examples/gfx/demos/web/terrain.ts": "d638dba937e0463bbd25d5c85605c3c50fd9a87a23d4751ff9ffe2042d46fc09",
     "examples/gfx/sprites-game.ts": "de9ce1d93364a60a7c362c10ca1fa2faea0c6a592b27b6244e705bd79d4b1483",
     "runtime/nish.h": "6fd5267583e524a74e749d4ac24c866253df254356ca827d0cd5a4c529a556fa",
-    "runtime/page-gfx.mjs": "f619565574fcfe827de7cbf244c4b4ba1b88bbddaacbe0e43753d624824b4842",
+    "runtime/page-gfx.mjs": "28762c6682a03b50255a4b3e6c1b9cefe55d800ed5d7961a8f98f6335c434372",
     "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
     "runtime/runtime-parallel.c": "3e6a1b1ba1d1d399d011d52af22f8c55edfbb4d94ce57429b871d6b40a2fa9cb",
     "runtime/runtime-wasm.c": "63328fd84438c1254e5eec66b9f2bb2048639c87471837a860f3c21f9144183e",
     "scripts/build.sh": "efb3024f5ad8182ae8918dd28eaa5eac7f87485c3821b7e9087a8ac7f4b807ca",
     "std/base64.ts": "7489f127207ef1ebeef2d208c09a1f756a5f44271f5cd81f998a13feefec3efe",
-    "std/gfx.ts": "f0d550b881fc731f259f1d9210019b7cb8506ed499dbd690eb307fd710afa895",
+    "std/gfx.ts": "f5d8f7dc4f95a60e348cae3b031ce0bb38782b905ebf92b2a5ac56aa48aed84d",
     "std/gfx/clock.ts": "0282edeec7a5e05a61c1ce007c41205d386a2ad5bf3061e3d25f534494580306",
     "std/gfx/framebuffer.ts": "4a99cee052089e96b9588a2309e54366f73ce49b9d1ff9de5c23b63f8616a753",
-    "std/gfx/input.ts": "dd20331015ad2b93081c7f61c58ee0d9835f17440ddbd438cab675d6c742455f",
+    "std/gfx/input.ts": "1673f8b81b5fd8b78eaf49c82512f26dca40a4735fa62b5bcee8ad377154eff3",
     "std/gfx/pass.ts": "d669c8eaaa48866788f24e200db541fe8a881a9fc9eae34b70e6e1c775e438cb",
     "std/gfx/scale.ts": "ca14a22f6a9ecea8ce08cc1bbff35f72d10797faf2315297ee2b5664bb26524a",
     "std/gfx/sprite.ts": "5d048e2c6aed580801d2c138b1f16182b1fb692a5292d9f75f22771f8a114117",
@@ -119,7 +109,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "bd7e0505e4090814aaf17eea13c1677b9bfc4f128e6df0b1d43bba68f359e572",
+    "index.html": "1434a9bbc3bef70a6deb1c2eebc9a71d92bbfe8bad322b79c1c83a398daf6a84",
     "gallery.mjs": "967ea19df218037e7bef62bbe6e8e4b429e7e02c91e611e0562e6ecbb4172867",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
@@ -127,28 +117,25 @@
     "shots/raymarch.jpg": "d6c362060c1b8bd8f00d6fc96dd2d0275fc4682ea8f75355dc653bc92252d342",
     "shots/diorama.jpg": "1fdee64ea97a814f506d572151b484cbc5aa2b3f39f33dd89e2ef5f99937a029",
     "shots/particles.jpg": "69da7802c958eddfce50d32323e0d181ed963d5709d202ca54a4460a5ed9712e",
-    "shots/fluid.jpg": "442168d84449768a75f2e50d5d3f33140b6e38be97b099d43c9cff18eb2a557b",
     "shots/shrine.jpg": "969782ad305bf54833ee882e3aab39e92d61c3e9c7290b1ea0d99fbb83f6555f",
     "shots/sprites.jpg": "33695af46a62ac7896eebc5395a71cc51ef289e9c1b7e5a8d957ba04a5220cc4",
     "shots/swarm.jpg": "c26a54950ba103c7ccc7ae8533aa3a7d4c85c3a95f2ed2420fb5971a73c5ec2f",
     "shots/terrain.jpg": "071425da8574c268ea98f19f97b05582988459ad085a03afaf7ec5aaa2521720",
-    "nish/page-gfx.mjs": "f619565574fcfe827de7cbf244c4b4ba1b88bbddaacbe0e43753d624824b4842",
+    "nish/page-gfx.mjs": "28762c6682a03b50255a4b3e6c1b9cefe55d800ed5d7961a8f98f6335c434372",
     "nish/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
-    "raymarch.wasm": "f0cbe3292247e71d6defa9b8b99dd6cc225ddc0a1ece8c355d6de7e2fe5a291e",
-    "raymarch.mjs": "08fd9a8218664f71341f2ee7f314729534fc56bd87fa2197f035f45477259bbd",
-    "diorama.wasm": "f57d1642eae57c036c9bac60b568aa78783f94f98a9b885f714ac05bbf697f46",
-    "diorama.mjs": "5c3bededa54b3920a48a684b1d0e95707561ef0723af9a4f707c8bd5f178b1ea",
-    "particles.wasm": "35be7111cfb7e57c1135266ae19bf1ce067322a8546c5f54f7e326cf291b08e1",
-    "particles.mjs": "a643f3bc1f4156618cb47abd728f6ca5e6e84838266f9c74dc03f59db50b406e",
-    "fluid.wasm": "08b826d3804b4d2c57d155f894e892d10bb04ddfd94ea57e4efaec0a6c8b4560",
-    "fluid.mjs": "96e95743746b1d48d522cbbff6a777accb6b615ab6ad87f8e59e05b571396035",
-    "shrine.wasm": "4fc57b6aef0684b401a7ea406c8bc431d4c924ef444c947d3a49520bab664c25",
-    "shrine.mjs": "1b6ccaaef2b14bb0e2d5a124f587ad780dc1a3f21691fb3aca561a353b02aa12",
-    "sprites.wasm": "94df77b6e982a818cd9137c45159c14f8e02edcc94e55e966bfcd0f14417c206",
-    "sprites.mjs": "76779d97732b4178c06de749d069834fafd7b5a09be1db49e7f442487d524f4d",
-    "swarm.wasm": "f8834fcb40586163bb936a1285e56f2b47165cd0c78ffc35f9939ba60a0d7644",
-    "swarm.mjs": "8533516e58d347554dccc47e4a48e7356e1cbab533c3dadf7e3548828ce12576",
-    "terrain.wasm": "90ae36014f28bc4302e8660dbc35e1d751f9ed271b947bffb975d5f54061c87d",
-    "terrain.mjs": "6d8d1c0bc6c0355edd12fe31974570b2e20268138516184498f6efd60060f949"
+    "raymarch.wasm": "79186597c3553e43bfd718507e332f497b67c23cd49f9dbb0c344592c7f0391a",
+    "raymarch.mjs": "5b06f31c44ec044393954f9404c8133acb795aeae0254ca991e15697676af414",
+    "diorama.wasm": "fe58dff6b3363e1ccbaa5382347e6c84818d5c7c71a9aa572031e86b5f125447",
+    "diorama.mjs": "839ba5025947c1c6efba86150c6d9b1aada9ea5c3d3eb81a459ae984092c4e15",
+    "particles.wasm": "275b2cbfd24ca9ee7e58adff5ca328903487b75a8d0cb6bc6f5cdb1ac3e85303",
+    "particles.mjs": "f575287730a2b10e5bc0e947f8d2ecd26f6ad0ebc47e573e2487d6fcec01d90c",
+    "shrine.wasm": "dd8c2819d9d47f465154ba6b848b6657b5e45961774beff3f70c9c4ccb70e4c8",
+    "shrine.mjs": "6545a181abec9150f782322120a4ed394d04aaaa2c57ac7e19ef5f40ae549ce2",
+    "sprites.wasm": "7954a2a34431a9a1cd16099f65a20de02c3f7b1681551f36d68cea0de6d093f2",
+    "sprites.mjs": "6f3c9c3072d569b76af2ce85369bd9749b85ffc1b061b21e0f3955f3010eaf36",
+    "swarm.wasm": "1d9ff065c8fcaa8e4230db5b8d6c062897a8901531bb8884c3b270da432c35f6",
+    "swarm.mjs": "a4ba601bf1e98fb561c4b07393e87c1ae9a2f0a0de763c67ec5054b6bea04be8",
+    "terrain.wasm": "b6dc4d70195a9dcdb7d388636d93303048bab590d83d21d673b7cc6e01b06639",
+    "terrain.mjs": "cd1d990152433f4c43dcc6b68babe673f56fc4df078eb146caa9e0f2868518bc"
   }
 }

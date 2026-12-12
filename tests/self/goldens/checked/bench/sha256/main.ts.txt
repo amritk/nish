@@ -838,14 +838,13 @@ function HmacSha256Scratch.wipe(this: HmacSha256Scratch): void -> @nish.HmacSha2
   callee +0:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +1:5 hmacWipeSha256 -> @nish.hmacWipeSha256
 function HmacSha384Scratch.constructor(this: HmacSha384Scratch): void -> @nish.HmacSha384Scratch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Sha384.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -6:18 new Sha384 -> @nish.Sha384.constructor
-  callee -5:18 new Sha384 -> @nish.Sha384.constructor
-  callee -4:18 new Sha384 -> @nish.Sha384.constructor
+  callee +0:18 new Sha384 -> @nish.Sha384.constructor
+  callee +1:18 new Sha384 -> @nish.Sha384.constructor
+  callee +2:18 new Sha384 -> @nish.Sha384.constructor
 function HmacSha384Scratch.begin(this: HmacSha384Scratch, key: u8[], off: i32, len: i32): boolean -> @nish.HmacSha384Scratch.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -2174,8 +2173,7 @@ function Sha512.tryUpdate(this: Sha512, data: u8[], off: i32, len: i32): boolean
   stackSites=0 stackLocals=0
   callee +0:12 Sha512Engine.absorb -> @nish.Sha512Engine.absorb
 function Sha512.copy(this: Sha512): Sha512 -> @nish.Sha512.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Sha512Engine.copyInto
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   calls: nish.Sha512.constructor nish.Sha512Engine.copyInto nish_alloc_struct
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2216,8 +2214,7 @@ function Sha384.tryUpdate(this: Sha384, data: u8[], off: i32, len: i32): boolean
   stackSites=0 stackLocals=0
   callee +0:12 Sha512Engine.absorb -> @nish.Sha512Engine.absorb
 function Sha384.copy(this: Sha384): Sha384 -> @nish.Sha384.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Sha512Engine.copyInto
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   calls: nish.Sha384.constructor nish.Sha512Engine.copyInto nish_alloc_struct
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2234,7 +2231,7 @@ function Sha384.digest(this: Sha384): u8[] -> @nish.Sha384.digest [exported meth
   callee +1:5 Sha512Engine.finish -> @nish.Sha512Engine.finish
 function sha512(data: u8[]): u8[] -> @nish.sha512 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha512Engine.absorbWhole
+  sharedWrite: via nish.Sha512.digest
   calls: nish.Sha512.constructor nish.Sha512.digest nish.Sha512Engine.absorbWhole
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1
   stackSites=1 stackLocals=1
@@ -2244,7 +2241,7 @@ function sha512(data: u8[]): u8[] -> @nish.sha512 [exported]
   callee +2:10 Sha512.digest -> @nish.Sha512.digest
 function sha384(data: u8[]): u8[] -> @nish.sha384 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha512Engine.absorbWhole
+  sharedWrite: via nish.Sha384.digest
   calls: nish.Sha384.constructor nish.Sha384.digest nish.Sha512Engine.absorbWhole
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1
   stackSites=1 stackLocals=1
