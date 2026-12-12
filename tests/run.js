@@ -6223,6 +6223,84 @@ if (dealtHere("tlsClient")) {
   }
 }
 
+// ---- `nish/net/tls-tcp`'s server, X25519MLKEM768 for Go's crypto/tls (PQ S5) ----
+//
+// The server half of the block above: `tests/interop/go-tls-mlkem-client`, a
+// crypto/tls client built the same way (`GOTOOLCHAIN=local`), against the
+// `net_tls_tcp` block's server in `serve` mode. With "hybrid" the client
+// offers X25519MLKEM768 alone, so a server without the group refuses it and
+// the client exits 1; with "both" it shares X25519MLKEM768 and X25519 in one
+// ClientHello, and the server must take the hybrid group although an X25519
+// share is there. The client reads the group, whether a HelloRetryRequest came
+// first and the share's length from the server's plaintext ServerHello, sends
+// a line and exits 0 once it comes back: the check reads both programs' exit
+// statuses and that line, 4588 being 0x11EC and 1120 the ML-KEM ciphertext
+// and the X25519 key. Without Go 1.24 on PATH this is a counted skip.
+if (dealtHere("netTlsTcp")) {
+  const dir = path.join(buildDir, "net-tls")
+  const exe = path.join(dir, "app")
+  const goDir = path.join(root, "tests", "interop", "go-tls-mlkem-client")
+  const client = path.join(dir, "go-tls-mlkem-client")
+  const goTool = "go"
+  const goVersion = has(goTool)
+    ? /^go(\d+)\.(\d+)/.exec(String(spawnSync(goTool, ["env", "GOVERSION"], { encoding: "utf8" }).stdout).trim())
+    : null
+  if (!has(goTool)) {
+    skip("net_tls_tcp: Go crypto/tls client, X25519MLKEM768: no `go` on PATH")
+  } else if (goVersion === null || Number(goVersion[1]) * 1000 + Number(goVersion[2]) < 1024) {
+    skip("net_tls_tcp: Go crypto/tls client, X25519MLKEM768: the `go` on PATH is older than 1.24")
+  } else {
+    const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
+    // strict: `go build` builds the Go test client, not a Nish program
+    const built = spawnSync(goTool, ["build", "-o", client, "."], { cwd: goDir, env: goEnv, encoding: "utf8" })
+    if (
+      check("net_tls_tcp: the Go crypto/tls client builds", built.status === 0, String(built.stderr)) &&
+      check("net_tls_tcp: the server was linked for the Go client", fs.existsSync(exe), exe)
+    ) {
+      const goCases = [
+        ["hybrid", "a client offering X25519MLKEM768 alone handshakes on it"],
+        ["both", "a client sharing X25519MLKEM768 and X25519 is answered on X25519MLKEM768"],
+      ]
+      const server = spawn(exe, ["serve", String(goCases.length)], { cwd: root, stdio: ["ignore", "pipe", "pipe"] })
+      const killer = setTimeout(() => server.kill("SIGKILL"), 60000)
+      let served = ""
+      let serverErr = ""
+      server.stderr.on("data", (chunk) => {
+        serverErr += chunk
+      })
+      const ended = new Promise((resolve) => server.on("close", (status) => resolve(status)))
+      const port = await new Promise((resolve) => {
+        server.stdout.on("data", (chunk) => {
+          served += chunk
+          const m = /^port (\d+)\n/.exec(served)
+          if (m !== null) {
+            resolve(Number(m[1]))
+          }
+        })
+        server.on("close", () => resolve(0))
+      })
+      const want = "open group 4588 retried false share 1120 echo ok\n"
+      for (const [groups, what] of goCases) {
+        const got =
+          port === 0
+            ? { status: -1, stdout: "", stderr: `the server did not listen: ${serverErr}` }
+            : spawnSync(client, [String(port), groups], { cwd: dir, encoding: "utf8", timeout: 30000 })
+        check(
+          `net_tls_tcp: Go crypto/tls client, ${what}`,
+          got.status === 0 && got.stdout === want,
+          `client exit ${got.status}\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(want)}\nstderr: ${got.stderr}\nserver: ${served}${serverErr}`
+        )
+      }
+      if (port === 0) {
+        server.kill("SIGKILL")
+      }
+      const serverStatus = await ended
+      clearTimeout(killer)
+      check("net_tls_tcp: the server serves both Go clients and exits 0", serverStatus === 0, `exit ${serverStatus}\n${served}${serverErr}`)
+    }
+  }
+}
+
 // ---- Every `std/` TLS client offers X25519MLKEM768 first (PQ S4) -------------------
 //
 // `nish/net/tls-tcp`, `nish/net/fetch` and `nish/net/postgres-carrier` each
