@@ -204,8 +204,7 @@ function exportsOf(instance, state) {
     BIND_WAS: { at: raw["nish_storage_6_BIND_WAS.data"].value, length: 32, stride: 8 },
     STICKS: { at: raw["nish_storage_6_STICKS.data"].value, length: 8, stride: 8 },
     STATE: { at: raw["nish_storage_6_STATE.data"].value, length: 16, stride: 8 },
-    CLOCK: { at: raw["nish_storage_6_CLOCK.data"].value, length: 2, stride: 8 },
-    HELD: { at: raw["nish_storage_6_HELD.data"].value, length: 6, stride: 8 },
+    HELD: { at: raw["nish_storage_6_HELD.data"].value, length: 7, stride: 8 },
     SOUNDS: { at: raw["nish_storage_6_SOUNDS.data"].value, length: 4, stride: 8 },
     GFX_INPUT: { at: raw["nish_storage_9_GFX_INPUT.data"].value, length: 1794, stride: 4 },
     GFX_INPUT_STATE: { at: raw["nish_storage_9_GFX_INPUT_STATE.data"].value, length: 111, stride: 4 },
@@ -220,7 +219,7 @@ function exportsOf(instance, state) {
     GFX_AUDIO: { at: raw["nish_storage_13_GFX_AUDIO.data"].value, length: 8, stride: 8 },
     GFX_TEXELS: { at: raw["nish_storage_14_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
     GFX_TEXTURES: { at: raw["nish_storage_14_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
-    DRAW: { at: raw["nish_storage_16_DRAW.data"].value, length: 14, stride: 8 },
+    DRAW: { at: raw["nish_storage_16_DRAW.data"].value, length: 15, stride: 8 },
     LIGHTS: { at: raw["nish_storage_16_LIGHTS.data"].value, length: 280, stride: 8 },
     ARENA_HUD: { at: raw["nish_storage_16_ARENA_HUD.data"].value, length: 16, stride: 8 },
     VIEW: { at: raw["nish_storage_16_VIEW.data"].value, length: 2, stride: 8 },
@@ -283,8 +282,7 @@ function exportsOf(instance, state) {
         BIND_WAS: new Float64Array(buffer, layout.BIND_WAS.at, 32),
         STICKS: new Float64Array(buffer, layout.STICKS.at, 8),
         STATE: new Float64Array(buffer, layout.STATE.at, 16),
-        CLOCK: new Float64Array(buffer, layout.CLOCK.at, 2),
-        HELD: new Float64Array(buffer, layout.HELD.at, 6),
+        HELD: new Float64Array(buffer, layout.HELD.at, 7),
         SOUNDS: new Float64Array(buffer, layout.SOUNDS.at, 4),
         GFX_INPUT: new Int32Array(buffer, layout.GFX_INPUT.at, 1794),
         GFX_INPUT_STATE: new Int32Array(buffer, layout.GFX_INPUT_STATE.at, 111),
@@ -299,7 +297,7 @@ function exportsOf(instance, state) {
         GFX_AUDIO: new Float64Array(buffer, layout.GFX_AUDIO.at, 8),
         GFX_TEXELS: new Int32Array(buffer, layout.GFX_TEXELS.at, 1048576),
         GFX_TEXTURES: new Int32Array(buffer, layout.GFX_TEXTURES.at, 1025),
-        DRAW: new Float64Array(buffer, layout.DRAW.at, 14),
+        DRAW: new Float64Array(buffer, layout.DRAW.at, 15),
         LIGHTS: new Float64Array(buffer, layout.LIGHTS.at, 280),
         ARENA_HUD: new Float64Array(buffer, layout.ARENA_HUD.at, 16),
         VIEW: new Float64Array(buffer, layout.VIEW.at, 2),
@@ -390,22 +388,22 @@ function exportsOf(instance, state) {
     arenaRunHeldLine: () => guarded(() => {
       return stringOut(raw.arenaRunHeldLine());
     }),
-    /** examples/gfx/demos/arena-draw.ts: arenaHudUnit(height: number): number */
-    arenaHudUnit: (height) => guarded(() => raw.arenaHudUnit(typedIn(height, "number", "arenaHudUnit: argument 1 (height)"))),
+    /** examples/gfx/demos/arena-draw.ts: arenaHudUnit(width: number, height: number): number */
+    arenaHudUnit: (width, height) => guarded(() => raw.arenaHudUnit(typedIn(width, "number", "arenaHudUnit: argument 1 (width)"), typedIn(height, "number", "arenaHudUnit: argument 2 (height)"))),
     /** examples/gfx/demos/arena-draw.ts: arenaMuteLeft(width: number, height: number): number */
     arenaMuteLeft: (width, height) => guarded(() => raw.arenaMuteLeft(typedIn(width, "number", "arenaMuteLeft: argument 1 (width)"), typedIn(height, "number", "arenaMuteLeft: argument 2 (height)"))),
     /** examples/gfx/demos/arena-draw.ts: arenaDrawSetup(font: number): void */
     arenaDrawSetup: (font) => guarded(() => raw.arenaDrawSetup(typedIn(font, "number", "arenaDrawSetup: argument 1 (font)"))),
     /** examples/gfx/demos/arena-draw.ts: arenaDrawReset(): void */
     arenaDrawReset: () => guarded(() => raw.arenaDrawReset()),
-    /** examples/gfx/demos/arena-draw.ts: arenaSprites(): number */
-    arenaSprites: () => guarded(() => raw.arenaSprites()),
     /** examples/gfx/demos/arena-draw.ts: arenaSpritesMost(): number */
     arenaSpritesMost: () => guarded(() => raw.arenaSpritesMost()),
     /** examples/gfx/demos/arena-draw.ts: arenaDropped(): number */
     arenaDropped: () => guarded(() => raw.arenaDropped()),
     /** examples/gfx/demos/arena-draw.ts: arenaLights(): number */
     arenaLights: () => guarded(() => raw.arenaLights()),
+    /** examples/gfx/demos/arena-draw.ts: arenaLightsDropped(): number */
+    arenaLightsDropped: () => guarded(() => raw.arenaLightsDropped()),
     /** examples/gfx/demos/arena-draw.ts: arenaWorldX(px: number, width: number): number */
     arenaWorldX: (px, width) => guarded(() => raw.arenaWorldX(typedIn(px, "number", "arenaWorldX: argument 1 (px)"), typedIn(width, "number", "arenaWorldX: argument 2 (width)"))),
     /** examples/gfx/demos/arena-draw.ts: arenaWorldY(py: number, height: number): number */

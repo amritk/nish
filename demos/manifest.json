@@ -62,16 +62,16 @@
     },
     {
       "name": "arena",
-      "raw": 132618,
-      "gzip": 55893,
-      "gzipSha256": "b1b5ec8b5a6ee529883c1632e71c8ff9304366e7066fc0425ade16e7fb7f23f9"
+      "raw": 133007,
+      "gzip": 55234,
+      "gzipSha256": "143468d8f8c3c17d95c4214b0a9380acf542b0d68a140608cf82f62e2af6a5d8"
     }
   ],
   "inputs": {
     "docs/site/mark.svg": "879fe1c530d9c69caa2274955832081d99c76bcb38bf0070fae4f1ac8feb89c5",
-    "examples/gfx/demos/arena-draw.ts": "fa88d0beafc8a4ff22b83bde3a925d92d6afe6f46bc195fb603a1469e0ee23c7",
-    "examples/gfx/demos/arena-game.ts": "8f99a941c9f3ddb1195e315a68e9583c8035c0d806f58231a979e2c606b59b0c",
-    "examples/gfx/demos/arena-run.ts": "3f091ef8253f764205d24f18bb3def1362c924030feb01ee9960fa631fffdc8e",
+    "examples/gfx/demos/arena-draw.ts": "90b9dbe745288f4702ab6dfdc8ed0b6323c8ab86df9b73deaa07e50d4e541015",
+    "examples/gfx/demos/arena-game.ts": "27a06bb23146362a32f6c3c22a0c9a8b1a776844eaa12e69103d3e2dca35e33e",
+    "examples/gfx/demos/arena-run.ts": "5df7276ea012e1b3ceaac0a06d74d6ba8d4717998ea17e401beae8d415d90b84",
     "examples/gfx/demos/build.mjs": "cdf3e84b8da2aeb41a2a8fd212bd0438cecba2635b16c22a6f3739c775554533",
     "examples/gfx/demos/diorama-run.ts": "bf0f925f3a6603d8501e52f60ab04464c86855f146ae580c595b35cd00591094",
     "examples/gfx/demos/diorama-scene.ts": "761923374187fe0276cf179d398cea58b5c98740c506f7260621468296e5a23c",
@@ -156,7 +156,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "b15870238a7b0361b2bd9037493e82dac16ae6cddc0717f3c7a4edca4802b43a",
+    "index.html": "b5972796370853438d418056d7b5a749de8f94505d1edd311ba09deea3d93996",
     "gallery.mjs": "967ea19df218037e7bef62bbe6e8e4b429e7e02c91e611e0562e6ecbb4172867",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
@@ -194,7 +194,7 @@
     "raytrace.mjs": "ede79b3b33bee55c1abf936dfa12420232195b27a424107c3f4f2ed21370c469",
     "nave.wasm": "d6dd09d7e482764282d3f3d12d245c6cc1d93614a3b1f50e0ad262d9d9a2790e",
     "nave.mjs": "55ec9b041b87882f230ac0ee805f8ea5cb2acc40b7d5bd779a609246ea191c6b",
-    "arena.wasm": "6502e25d2e7f8ada508b9a67db92a501de4464be60612c6713155e07e025a06e",
-    "arena.mjs": "647bca7a0de37f7918438b118edc482b59c4027b5c4ef82e033492af9d2ba0a0"
+    "arena.wasm": "0125394c9704f624ef44ea70408df63a138d93b43a05ebbab073fa63b8921991",
+    "arena.mjs": "7205e6ffb9dc7d21d93db7114de23f8791687d49500b9df9b90c19c8134fa1b1"
   }
 }

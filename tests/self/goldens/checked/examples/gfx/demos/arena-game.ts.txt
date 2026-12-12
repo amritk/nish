@@ -188,11 +188,11 @@ function fire(): void -> @fire
   sharedWrite: +0:5
   calls: emit
   stackSites=0 stackLocals=0
-  local +5:12 i: i32 (let)
-  local +6:11 at: i32 (const)
-  local +8:13 x: f64 (const)
-  local +9:13 y: f64 (const)
-  callee +19:7 emit -> @emit
+  local +6:12 i: i32 (let)
+  local +7:11 at: i32 (const)
+  local +9:13 x: f64 (const)
+  local +10:13 y: f64 (const)
+  callee +20:7 emit -> @emit
 function moveEnemies(): void -> @moveEnemies
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -276,23 +276,29 @@ function loseLife(): void -> @loseLife
   callee +14:3 burst -> @burst
   callee +20:5 emit -> @emit
   callee +22:5 emit -> @emit
+function keepBest(): void -> @keepBest
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  stackSites=0 stackLocals=0
 function arenaStep(): void -> @arenaStep [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: arenaEnemies fire hitShip llvm.maximum.f64 moveEnemies moveShip moveShots moveSparks spawnWave startRound
+  calls: arenaEnemies fire hitShip keepBest llvm.maximum.f64 moveEnemies moveShip moveShots moveSparks spawnWave startRound
   stackSites=0 stackLocals=0
   callee +7:5 moveShots -> @moveShots
   callee +8:5 moveEnemies -> @moveEnemies
   callee +9:5 moveSparks -> @moveSparks
-  callee +12:7 startRound -> @startRound
-  callee +17:3 moveShip -> @moveShip
-  callee +18:3 fire -> @fire
-  callee +19:3 moveShots -> @moveShots
-  callee +20:3 moveEnemies -> @moveEnemies
-  callee +21:3 moveSparks -> @moveSparks
-  callee +22:3 hitShip -> @hitShip
-  callee +26:32 arenaEnemies -> @arenaEnemies
-  callee +33:7 spawnWave -> @spawnWave
+  callee +10:5 keepBest -> @keepBest
+  callee +13:7 startRound -> @startRound
+  callee +18:3 moveShip -> @moveShip
+  callee +19:3 fire -> @fire
+  callee +20:3 moveShots -> @moveShots
+  callee +21:3 moveEnemies -> @moveEnemies
+  callee +22:3 moveSparks -> @moveSparks
+  callee +23:3 hitShip -> @hitShip
+  callee +24:3 keepBest -> @keepBest
+  callee +25:32 arenaEnemies -> @arenaEnemies
+  callee +32:7 spawnWave -> @spawnWave
 function arenaBot(): void -> @arenaBot [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

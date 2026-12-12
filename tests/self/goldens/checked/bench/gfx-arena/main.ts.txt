@@ -6896,6 +6896,436 @@ function termDecodeEvents(d: KeyDecoder, bytes: u8[], last: boolean, events: Ter
   local +38:13 used: i32 (const)
   local +39:11 at: i32 (let)
   local +40:16 k: i32 (let)
+module std/gfx/actions.ts [package nish]
+import ACTION_PRESS from "nish/term" -> const ACTION_PRESS
+import ACTION_RELEASE from "nish/term" -> const ACTION_RELEASE
+import EVENT_FOCUS from "nish/term" -> const EVENT_FOCUS
+import EVENT_MOUSE from "nish/term" -> const EVENT_MOUSE
+import GFX_PADS from "nish/gfx/input" -> const GFX_PADS
+import GfxInput from "nish/gfx/input" -> struct GfxInput
+import GfxPad from "nish/gfx/input" -> struct GfxPad
+import GfxStick from "nish/gfx/touch" -> struct GfxStick
+const GFX_DEVICE_NONE: i32 = 0 [exported]
+const GFX_DEVICE_KEYBOARD: i32 = 1 [exported]
+const GFX_DEVICE_MOUSE: i32 = 2 [exported]
+const GFX_DEVICE_PAD: i32 = 3 [exported]
+const GFX_DEVICE_TOUCH: i32 = 4 [exported]
+const GFX_BIND_KEY: i32 = 1
+const GFX_BIND_MOUSE: i32 = 2
+const GFX_BIND_PAD_BUTTON: i32 = 3
+const GFX_BIND_PAD_AXIS: i32 = 4
+const GFX_BIND_PAD_STICK: i32 = 5
+const GFX_BIND_STICK: i32 = 6
+const GFX_ACTION_MOUSE_BUTTONS: i32 = 3
+struct GfxBinding (class) size=56 align=8 exported
+  field dirX: f64 index=0 offset=0
+  field dirY: f64 index=1 offset=8
+  field deadZone: f64 index=2 offset=16
+  field stick: GfxStick | null index=3 offset=24
+  field kind: i32 index=4 offset=32
+  field pad: i32 index=5 offset=36
+  field first: i32 index=6 offset=40
+  field second: i32 index=7 offset=44
+  field was: boolean index=8 offset=48
+  constructor -> @nish.GfxBinding.constructor
+struct GfxAction (class) size=40 align=8 exported
+  field x: f64 index=0 offset=0
+  field y: f64 index=1 offset=8
+  field name: string index=2 offset=16 readonly
+  field bindings: GfxBinding[] index=3 offset=24 readonly
+  field twoAxis: boolean index=4 offset=32 readonly
+  field down: boolean index=5 offset=33
+  field pressed: boolean index=6 offset=34
+  field released: boolean index=7 offset=35
+  constructor -> @nish.GfxAction.constructor
+struct GfxActionMap (class) size=16 align=8 exported
+  field actions: GfxAction[] index=0 offset=0 readonly
+  field lastDevice: i32 index=1 offset=8
+  field mouseHeld: i32 index=2 offset=12
+  constructor -> @nish.GfxActionMap.constructor
+  method addButton -> @nish.GfxActionMap.addButton
+  method addAxes -> @nish.GfxActionMap.addAxes
+  method find -> @nish.GfxActionMap.find
+  method action -> @nish.GfxActionMap.action
+  method bindKey -> @nish.GfxActionMap.bindKey
+  method bindMouse -> @nish.GfxActionMap.bindMouse
+  method bindPadButton -> @nish.GfxActionMap.bindPadButton
+  method bindPadAxis -> @nish.GfxActionMap.bindPadAxis
+  method bindPadStick -> @nish.GfxActionMap.bindPadStick
+  method bindStick -> @nish.GfxActionMap.bindStick
+  method update -> @nish.GfxActionMap.update
+  method down -> @nish.GfxActionMap.down
+  method pressed -> @nish.GfxActionMap.pressed
+  method released -> @nish.GfxActionMap.released
+  method x -> @nish.GfxActionMap.x
+  method y -> @nish.GfxActionMap.y
+  method bind -> @nish.GfxActionMap.bind
+  method readX -> @nish.GfxActionMap.readX
+  method readY -> @nish.GfxActionMap.readY
+  method level -> @nish.GfxActionMap.level
+function gfxMouseBit(button: i32): i32 -> @nish.gfxMouseBit
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: button
+  stackSites=0 stackLocals=0
+function gfxDeadZone(d: f64): f64 -> @nish.gfxDeadZone
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.minimum.f64
+  stackSites=0 stackLocals=0
+function GfxBinding.constructor(this: GfxBinding): void -> @nish.GfxBinding.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GfxAction.constructor(this: GfxAction, name: string, twoAxis: boolean): void -> @nish.GfxAction.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: name twoAxis
+  pointer this: size=40 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GfxActionMap.constructor(this: GfxActionMap): void -> @nish.GfxActionMap.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GfxActionMap.addButton(this: GfxActionMap, name: string): i32 -> @nish.GfxActionMap.addButton [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: name
+  calls: nish.GfxAction.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:23 new GfxAction -> @nish.GfxAction.constructor
+function GfxActionMap.addAxes(this: GfxActionMap, name: string): i32 -> @nish.GfxActionMap.addAxes [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: name
+  calls: nish.GfxAction.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:23 new GfxAction -> @nish.GfxAction.constructor
+function GfxActionMap.find(this: GfxActionMap, name: string): i32 -> @nish.GfxActionMap.find [exported method]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 i: i32 (let)
+function GfxActionMap.action(this: GfxActionMap, action: i32): GfxAction | null -> @nish.GfxActionMap.action [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: action
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function GfxActionMap.bindKey(this: GfxActionMap, action: i32, key: i32, code: i32, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindKey [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.GfxActionMap.bind
+  escaping: action code dirX dirY key
+  calls: nish.GfxActionMap.bind
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
+  stackSites=0 stackLocals=0
+  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
+function GfxActionMap.bindMouse(this: GfxActionMap, action: i32, button: i32, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindMouse [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.GfxActionMap.bind
+  escaping: action button dirX dirY
+  calls: nish.GfxActionMap.bind
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
+  stackSites=0 stackLocals=0
+  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
+function GfxActionMap.bindPadButton(this: GfxActionMap, action: i32, pad: i32, button: i32, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindPadButton [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.GfxActionMap.bind
+  escaping: action button dirX dirY pad
+  calls: nish.GfxActionMap.bind
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
+  stackSites=0 stackLocals=0
+  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
+function GfxActionMap.bindPadAxis(this: GfxActionMap, action: i32, pad: i32, axis: i32, side: i32, deadZone: f64, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindPadAxis [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.GfxActionMap.bind
+  escaping: action axis deadZone dirX dirY pad
+  calls: nish.GfxActionMap.bind
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
+  stackSites=0 stackLocals=0
+  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
+function GfxActionMap.bindPadStick(this: GfxActionMap, action: i32, pad: i32, axisX: i32, axisY: i32, deadZone: f64): boolean -> @nish.GfxActionMap.bindPadStick [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.GfxActionMap.bind
+  escaping: action axisX axisY deadZone pad
+  calls: nish.GfxActionMap.bind
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
+  stackSites=0 stackLocals=0
+  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
+function GfxActionMap.bindStick(this: GfxActionMap, action: i32, stick: GfxStick): boolean -> @nish.GfxActionMap.bindStick [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.GfxActionMap.bind
+  escaping: action
+  calls: nish.GfxActionMap.bind
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
+  pointer stick: size=88 writesThrough=true captured=true passedTo=nish.GfxActionMap.bind#9
+  stackSites=0 stackLocals=0
+  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
+function GfxActionMap.update(this: GfxActionMap, input: GfxInput): void -> @nish.GfxActionMap.update [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: llvm.sqrt.f64 nish.GfxActionMap.readX nish.GfxActionMap.readY nish.gfxBindingDevice nish.gfxMouseBit
+  pointer this: size=16 writesThrough=true captured=false passedTo=nish.GfxActionMap.readX#0 nish.GfxActionMap.readY#0
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxActionMap.readX#1 nish.GfxActionMap.readY#1
+  stackSites=0 stackLocals=0
+  local -5:14 i: i32 (let)
+  local -4:13 e: TermEvent (const)
+  local -2:15 bit: i32 (const)
+  callee -2:21 gfxMouseBit -> @nish.gfxMouseBit
+  local +8:14 i: i32 (let)
+  local +9:13 a: GfxAction (const)
+  local +10:11 x: f64 (let)
+  local +11:11 y: f64 (let)
+  local +12:11 down: boolean (let)
+  local +13:16 j: i32 (let)
+  local +14:15 b: GfxBinding (const)
+  local +15:15 vx: f64 (const)
+  callee +15:20 GfxActionMap.readX -> @nish.GfxActionMap.readX
+  local +16:15 vy: f64 (const)
+  callee +16:20 GfxActionMap.readY -> @nish.GfxActionMap.readY
+  local +17:15 active: boolean (const)
+  callee +23:31 gfxBindingDevice -> @nish.gfxBindingDevice
+  local +29:15 len: f64 (const)
+function GfxActionMap.down(this: GfxActionMap, action: i32): boolean -> @nish.GfxActionMap.down [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: action
+  calls: nish.GfxActionMap.action
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
+  stackSites=0 stackLocals=0
+  local +0:11 a: GfxAction | null (const)
+  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
+function GfxActionMap.pressed(this: GfxActionMap, action: i32): boolean -> @nish.GfxActionMap.pressed [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: action
+  calls: nish.GfxActionMap.action
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
+  stackSites=0 stackLocals=0
+  local +0:11 a: GfxAction | null (const)
+  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
+function GfxActionMap.released(this: GfxActionMap, action: i32): boolean -> @nish.GfxActionMap.released [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: action
+  calls: nish.GfxActionMap.action
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
+  stackSites=0 stackLocals=0
+  local +0:11 a: GfxAction | null (const)
+  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
+function GfxActionMap.x(this: GfxActionMap, action: i32): f64 -> @nish.GfxActionMap.x [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: action
+  calls: nish.GfxActionMap.action
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
+  stackSites=0 stackLocals=0
+  local +0:11 a: GfxAction | null (const)
+  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
+function GfxActionMap.y(this: GfxActionMap, action: i32): f64 -> @nish.GfxActionMap.y [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: action
+  calls: nish.GfxActionMap.action
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
+  stackSites=0 stackLocals=0
+  local +0:11 a: GfxAction | null (const)
+  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
+function GfxActionMap.bind(this: GfxActionMap, action: i32, kind: i32, pad: i32, first: i32, second: i32, dirX: f64, dirY: f64, deadZone: f64, stick: GfxStick | null): boolean -> @nish.GfxActionMap.bind [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: action deadZone dirX dirY first kind pad second stick
+  calls: nish.GfxActionMap.action nish.GfxBinding.constructor nish.gfxDeadZone nish_alloc_struct nish_array_grow
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
+  pointer stick: size=88 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -13:11 a: GfxAction | null (const)
+  callee -13:15 GfxActionMap.action -> @nish.GfxActionMap.action
+  local -9:11 b: GfxBinding (const)
+  callee -9:15 new GfxBinding -> @nish.GfxBinding.constructor
+  callee -2:18 gfxDeadZone -> @nish.gfxDeadZone
+function GfxActionMap.readX(this: GfxActionMap, input: GfxInput, b: GfxBinding): f64 -> @nish.GfxActionMap.readX [exported method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.GfxActionMap.level nish.gfxPadStick
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.level#0
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxPadStick#0 nish.GfxActionMap.level#1
+  pointer b: size=56 writesThrough=false captured=false passedTo=nish.gfxPadStick#1 nish.GfxActionMap.level#2
+  stackSites=0 stackLocals=0
+  callee +0:14 gfxPadStick -> @nish.gfxPadStick
+  local +3:13 s: GfxStick | null (const)
+  callee +6:12 GfxActionMap.level -> @nish.GfxActionMap.level
+function GfxActionMap.readY(this: GfxActionMap, input: GfxInput, b: GfxBinding): f64 -> @nish.GfxActionMap.readY [exported method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.GfxActionMap.level nish.gfxPadStick
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.level#0
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxPadStick#0 nish.GfxActionMap.level#1
+  pointer b: size=56 writesThrough=false captured=false passedTo=nish.gfxPadStick#1 nish.GfxActionMap.level#2
+  stackSites=0 stackLocals=0
+  callee +0:14 gfxPadStick -> @nish.gfxPadStick
+  local +3:13 s: GfxStick | null (const)
+  callee +6:12 GfxActionMap.level -> @nish.GfxActionMap.level
+function GfxActionMap.level(this: GfxActionMap, input: GfxInput, b: GfxBinding): f64 -> @nish.GfxActionMap.level [exported method]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.GfxInput.isDown nish.GfxPad.axis nish.GfxPad.isDown nish.gfxMouseBit
+  pointer this: size=16 writesThrough=false captured=false
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxInput.isDown#0
+  pointer b: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:14 GfxInput.isDown -> @nish.GfxInput.isDown
+  callee +3:32 gfxMouseBit -> @nish.gfxMouseBit
+  local +5:9 best: f64 (let)
+  local +6:14 p: i32 (let)
+  local +7:13 pad: GfxPad (const)
+  local +9:13 v: f64 (let)
+  callee +11:15 GfxPad.isDown -> @nish.GfxPad.isDown
+  local +13:17 push: f64 (const)
+  callee +13:24 GfxPad.axis -> @nish.GfxPad.axis
+function gfxBindingDevice(kind: i32): i32 -> @nish.gfxBindingDevice
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function gfxPadStick(input: GfxInput, b: GfxBinding, wantX: boolean): f64 -> @nish.gfxPadStick
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.minimum.f64 llvm.sqrt.f64 nish.GfxPad.axis
+  pointer input: size=64 writesThrough=false captured=false
+  pointer b: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:12 p: i32 (let)
+  local +1:11 pad: GfxPad (const)
+  local +3:13 ax: f64 (const)
+  callee +3:18 GfxPad.axis -> @nish.GfxPad.axis
+  local +4:13 ay: f64 (const)
+  callee +4:18 GfxPad.axis -> @nish.GfxPad.axis
+  local +5:13 len: f64 (const)
+  local +7:15 reach: f64 (const)
+  local +8:15 live: f64 (const)
+module std/gfx/touch.ts [package nish]
+import GfxInput from "nish/gfx/input" -> struct GfxInput
+import GfxTouch from "nish/gfx/input" -> struct GfxTouch
+struct GfxStick (class) size=88 align=8 exported
+  field x: f64 index=0 offset=0
+  field y: f64 index=1 offset=8
+  field ringX: f64 index=2 offset=16
+  field ringY: f64 index=3 offset=24
+  field knobX: f64 index=4 offset=32
+  field knobY: f64 index=5 offset=40
+  field radius: f64 index=6 offset=48
+  field deadZone: f64 index=7 offset=56
+  field left: i32 index=8 offset=64
+  field top: i32 index=9 offset=68
+  field width: i32 index=10 offset=72
+  field height: i32 index=11 offset=76
+  field touchId: i32 index=12 offset=80
+  field held: boolean index=13 offset=84
+  constructor -> @nish.GfxStick.constructor
+  method update -> @nish.GfxStick.update
+  method contains -> @nish.GfxStick.contains
+struct GfxPinch (class) size=64 align=8 exported
+  field scale: f64 index=0 offset=0
+  field dx: f64 index=1 offset=8
+  field dy: f64 index=2 offset=16
+  field centreX: f64 index=3 offset=24
+  field centreY: f64 index=4 offset=32
+  field distance: f64 index=5 offset=40
+  field firstId: i32 index=6 offset=48
+  field secondId: i32 index=7 offset=52
+  field active: boolean index=8 offset=56
+  constructor -> @nish.GfxPinch.constructor
+  method update -> @nish.GfxPinch.update
+struct GfxDrag (class) size=72 align=8 exported
+  field dx: f64 index=0 offset=0
+  field dy: f64 index=1 offset=8
+  field heldMs: f64 index=2 offset=16
+  field slop: f64 index=3 offset=24
+  field longPressMs: f64 index=4 offset=32
+  field startX: i32 index=5 offset=40
+  field startY: i32 index=6 offset=44
+  field x: i32 index=7 offset=48
+  field y: i32 index=8 offset=52
+  field touchId: i32 index=9 offset=56
+  field down: boolean index=10 offset=60
+  field moved: boolean index=11 offset=61
+  field tapped: boolean index=12 offset=62
+  field longPressed: boolean index=13 offset=63
+  field spent: boolean index=14 offset=64
+  field waitLift: boolean index=15 offset=65
+  constructor -> @nish.GfxDrag.constructor
+  method update -> @nish.GfxDrag.update
+function gfxTouchById(input: GfxInput, id: i32): GfxTouch | null -> @nish.gfxTouchById
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer input: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:12 i: i32 (let)
+  local +1:11 t: GfxTouch (const)
+function GfxStick.constructor(this: GfxStick, left: i32, top: i32, width: i32, height: i32, radius: f64, deadZone: f64): void -> @nish.GfxStick.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: height left radius top width
+  calls: llvm.minimum.f64
+  pointer this: size=88 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GfxStick.update(this: GfxStick, input: GfxInput): void -> @nish.GfxStick.update [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: llvm.minimum.f64 llvm.sqrt.f64 nish.GfxStick.contains nish.gfxTouchById
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.GfxStick.contains#0
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxTouchById#0
+  stackSites=0 stackLocals=0
+  local -2:9 t: GfxTouch | null (let)
+  callee -2:42 gfxTouchById -> @nish.gfxTouchById
+  local +1:16 i: i32 (let)
+  local +2:15 c: GfxTouch (const)
+  callee +3:23 GfxStick.contains -> @nish.GfxStick.contains
+  local +21:11 dx: f64 (const)
+  local +22:11 dy: f64 (const)
+  local +23:11 len: f64 (const)
+  local +24:11 reach: f64 (const)
+  local +25:11 ux: f64 (const)
+  local +26:11 uy: f64 (const)
+  local +29:11 push: f64 (const)
+  local +30:11 live: f64 (const)
+function GfxStick.contains(this: GfxStick, px: i32, py: i32): boolean -> @nish.GfxStick.contains [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function GfxPinch.constructor(this: GfxPinch): void -> @nish.GfxPinch.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GfxPinch.update(this: GfxPinch, input: GfxInput): void -> @nish.GfxPinch.update [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: llvm.sqrt.f64 nish.gfxTouchById
+  pointer this: size=64 writesThrough=true captured=false
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxTouchById#0 nish.gfxTouchById#0
+  stackSites=0 stackLocals=0
+  local -17:9 a: GfxTouch | null (let)
+  callee -17:44 gfxTouchById -> @nish.gfxTouchById
+  local -16:9 b: GfxTouch | null (let)
+  callee -16:44 gfxTouchById -> @nish.gfxTouchById
+  local -15:11 kept: boolean (const)
+  local -11:16 i: i32 (let)
+  local -10:15 c: GfxTouch (const)
+  local +7:11 ax: f64 (const)
+  local +8:11 ay: f64 (const)
+  local +9:11 bx: f64 (const)
+  local +10:11 by: f64 (const)
+  local +11:11 cx: f64 (const)
+  local +12:11 cy: f64 (const)
+  local +13:11 d: f64 (const)
+function GfxDrag.constructor(this: GfxDrag, slop: f64, longPressMs: f64): void -> @nish.GfxDrag.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: longPressMs slop
+  pointer this: size=72 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GfxDrag.update(this: GfxDrag, input: GfxInput, stepMs: f64): void -> @nish.GfxDrag.update [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: stepMs
+  calls: nish.gfxTouchById
+  pointer this: size=72 writesThrough=true captured=false
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxTouchById#0
+  stackSites=0 stackLocals=0
+  local +4:9 count: i32 (let)
+  local +5:9 first: GfxTouch | null (let)
+  local +6:14 i: i32 (let)
+  local +7:13 c: GfxTouch (const)
+  local +20:11 t: GfxTouch | null (const)
+  callee +20:44 gfxTouchById -> @nish.gfxTouchById
+  local +50:11 ox: f64 (const)
+  local +51:11 oy: f64 (const)
 module std/math.ts [package nish]
 function hiWord(x: f64): i32 -> @nish.hiWord
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -7509,436 +7939,6 @@ function parseFloatExact(s: string): f64 -> @nish.parseFloatExact [exported]
   callee +6:20 hexEnd -> @nish.hexEnd
   local +7:9 v: f64 (const)
   callee +7:36 hexValue -> @nish.hexValue
-module std/gfx/actions.ts [package nish]
-import ACTION_PRESS from "nish/term" -> const ACTION_PRESS
-import ACTION_RELEASE from "nish/term" -> const ACTION_RELEASE
-import EVENT_FOCUS from "nish/term" -> const EVENT_FOCUS
-import EVENT_MOUSE from "nish/term" -> const EVENT_MOUSE
-import GFX_PADS from "nish/gfx/input" -> const GFX_PADS
-import GfxInput from "nish/gfx/input" -> struct GfxInput
-import GfxPad from "nish/gfx/input" -> struct GfxPad
-import GfxStick from "nish/gfx/touch" -> struct GfxStick
-const GFX_DEVICE_NONE: i32 = 0 [exported]
-const GFX_DEVICE_KEYBOARD: i32 = 1 [exported]
-const GFX_DEVICE_MOUSE: i32 = 2 [exported]
-const GFX_DEVICE_PAD: i32 = 3 [exported]
-const GFX_DEVICE_TOUCH: i32 = 4 [exported]
-const GFX_BIND_KEY: i32 = 1
-const GFX_BIND_MOUSE: i32 = 2
-const GFX_BIND_PAD_BUTTON: i32 = 3
-const GFX_BIND_PAD_AXIS: i32 = 4
-const GFX_BIND_PAD_STICK: i32 = 5
-const GFX_BIND_STICK: i32 = 6
-const GFX_ACTION_MOUSE_BUTTONS: i32 = 3
-struct GfxBinding (class) size=56 align=8 exported
-  field dirX: f64 index=0 offset=0
-  field dirY: f64 index=1 offset=8
-  field deadZone: f64 index=2 offset=16
-  field stick: GfxStick | null index=3 offset=24
-  field kind: i32 index=4 offset=32
-  field pad: i32 index=5 offset=36
-  field first: i32 index=6 offset=40
-  field second: i32 index=7 offset=44
-  field was: boolean index=8 offset=48
-  constructor -> @nish.GfxBinding.constructor
-struct GfxAction (class) size=40 align=8 exported
-  field x: f64 index=0 offset=0
-  field y: f64 index=1 offset=8
-  field name: string index=2 offset=16 readonly
-  field bindings: GfxBinding[] index=3 offset=24 readonly
-  field twoAxis: boolean index=4 offset=32 readonly
-  field down: boolean index=5 offset=33
-  field pressed: boolean index=6 offset=34
-  field released: boolean index=7 offset=35
-  constructor -> @nish.GfxAction.constructor
-struct GfxActionMap (class) size=16 align=8 exported
-  field actions: GfxAction[] index=0 offset=0 readonly
-  field lastDevice: i32 index=1 offset=8
-  field mouseHeld: i32 index=2 offset=12
-  constructor -> @nish.GfxActionMap.constructor
-  method addButton -> @nish.GfxActionMap.addButton
-  method addAxes -> @nish.GfxActionMap.addAxes
-  method find -> @nish.GfxActionMap.find
-  method action -> @nish.GfxActionMap.action
-  method bindKey -> @nish.GfxActionMap.bindKey
-  method bindMouse -> @nish.GfxActionMap.bindMouse
-  method bindPadButton -> @nish.GfxActionMap.bindPadButton
-  method bindPadAxis -> @nish.GfxActionMap.bindPadAxis
-  method bindPadStick -> @nish.GfxActionMap.bindPadStick
-  method bindStick -> @nish.GfxActionMap.bindStick
-  method update -> @nish.GfxActionMap.update
-  method down -> @nish.GfxActionMap.down
-  method pressed -> @nish.GfxActionMap.pressed
-  method released -> @nish.GfxActionMap.released
-  method x -> @nish.GfxActionMap.x
-  method y -> @nish.GfxActionMap.y
-  method bind -> @nish.GfxActionMap.bind
-  method readX -> @nish.GfxActionMap.readX
-  method readY -> @nish.GfxActionMap.readY
-  method level -> @nish.GfxActionMap.level
-function gfxMouseBit(button: i32): i32 -> @nish.gfxMouseBit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: button
-  stackSites=0 stackLocals=0
-function gfxDeadZone(d: f64): f64 -> @nish.gfxDeadZone
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.minimum.f64
-  stackSites=0 stackLocals=0
-function GfxBinding.constructor(this: GfxBinding): void -> @nish.GfxBinding.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=56 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function GfxAction.constructor(this: GfxAction, name: string, twoAxis: boolean): void -> @nish.GfxAction.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  escaping: name twoAxis
-  pointer this: size=40 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function GfxActionMap.constructor(this: GfxActionMap): void -> @nish.GfxActionMap.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=16 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function GfxActionMap.addButton(this: GfxActionMap, name: string): i32 -> @nish.GfxActionMap.addButton [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: name
-  calls: nish.GfxAction.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=16 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:23 new GfxAction -> @nish.GfxAction.constructor
-function GfxActionMap.addAxes(this: GfxActionMap, name: string): i32 -> @nish.GfxActionMap.addAxes [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: name
-  calls: nish.GfxAction.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=16 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:23 new GfxAction -> @nish.GfxAction.constructor
-function GfxActionMap.find(this: GfxActionMap, name: string): i32 -> @nish.GfxActionMap.find [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  pointer this: size=16 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
-function GfxActionMap.action(this: GfxActionMap, action: i32): GfxAction | null -> @nish.GfxActionMap.action [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: action
-  pointer this: size=16 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function GfxActionMap.bindKey(this: GfxActionMap, action: i32, key: i32, code: i32, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindKey [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxActionMap.bind
-  escaping: action code dirX dirY key
-  calls: nish.GfxActionMap.bind
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
-  stackSites=0 stackLocals=0
-  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
-function GfxActionMap.bindMouse(this: GfxActionMap, action: i32, button: i32, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindMouse [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxActionMap.bind
-  escaping: action button dirX dirY
-  calls: nish.GfxActionMap.bind
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
-  stackSites=0 stackLocals=0
-  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
-function GfxActionMap.bindPadButton(this: GfxActionMap, action: i32, pad: i32, button: i32, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindPadButton [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxActionMap.bind
-  escaping: action button dirX dirY pad
-  calls: nish.GfxActionMap.bind
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
-  stackSites=0 stackLocals=0
-  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
-function GfxActionMap.bindPadAxis(this: GfxActionMap, action: i32, pad: i32, axis: i32, side: i32, deadZone: f64, dirX: f64, dirY: f64): boolean -> @nish.GfxActionMap.bindPadAxis [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxActionMap.bind
-  escaping: action axis deadZone dirX dirY pad
-  calls: nish.GfxActionMap.bind
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
-  stackSites=0 stackLocals=0
-  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
-function GfxActionMap.bindPadStick(this: GfxActionMap, action: i32, pad: i32, axisX: i32, axisY: i32, deadZone: f64): boolean -> @nish.GfxActionMap.bindPadStick [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxActionMap.bind
-  escaping: action axisX axisY deadZone pad
-  calls: nish.GfxActionMap.bind
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
-  stackSites=0 stackLocals=0
-  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
-function GfxActionMap.bindStick(this: GfxActionMap, action: i32, stick: GfxStick): boolean -> @nish.GfxActionMap.bindStick [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxActionMap.bind
-  escaping: action
-  calls: nish.GfxActionMap.bind
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.bind#0
-  pointer stick: size=88 writesThrough=true captured=true passedTo=nish.GfxActionMap.bind#9
-  stackSites=0 stackLocals=0
-  callee +0:12 GfxActionMap.bind -> @nish.GfxActionMap.bind
-function GfxActionMap.update(this: GfxActionMap, input: GfxInput): void -> @nish.GfxActionMap.update [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
-  calls: llvm.sqrt.f64 nish.GfxActionMap.readX nish.GfxActionMap.readY nish.gfxBindingDevice nish.gfxMouseBit
-  pointer this: size=16 writesThrough=true captured=false passedTo=nish.GfxActionMap.readX#0 nish.GfxActionMap.readY#0
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxActionMap.readX#1 nish.GfxActionMap.readY#1
-  stackSites=0 stackLocals=0
-  local -5:14 i: i32 (let)
-  local -4:13 e: TermEvent (const)
-  local -2:15 bit: i32 (const)
-  callee -2:21 gfxMouseBit -> @nish.gfxMouseBit
-  local +8:14 i: i32 (let)
-  local +9:13 a: GfxAction (const)
-  local +10:11 x: f64 (let)
-  local +11:11 y: f64 (let)
-  local +12:11 down: boolean (let)
-  local +13:16 j: i32 (let)
-  local +14:15 b: GfxBinding (const)
-  local +15:15 vx: f64 (const)
-  callee +15:20 GfxActionMap.readX -> @nish.GfxActionMap.readX
-  local +16:15 vy: f64 (const)
-  callee +16:20 GfxActionMap.readY -> @nish.GfxActionMap.readY
-  local +17:15 active: boolean (const)
-  callee +23:31 gfxBindingDevice -> @nish.gfxBindingDevice
-  local +29:15 len: f64 (const)
-function GfxActionMap.down(this: GfxActionMap, action: i32): boolean -> @nish.GfxActionMap.down [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: action
-  calls: nish.GfxActionMap.action
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
-  stackSites=0 stackLocals=0
-  local +0:11 a: GfxAction | null (const)
-  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
-function GfxActionMap.pressed(this: GfxActionMap, action: i32): boolean -> @nish.GfxActionMap.pressed [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: action
-  calls: nish.GfxActionMap.action
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
-  stackSites=0 stackLocals=0
-  local +0:11 a: GfxAction | null (const)
-  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
-function GfxActionMap.released(this: GfxActionMap, action: i32): boolean -> @nish.GfxActionMap.released [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: action
-  calls: nish.GfxActionMap.action
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
-  stackSites=0 stackLocals=0
-  local +0:11 a: GfxAction | null (const)
-  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
-function GfxActionMap.x(this: GfxActionMap, action: i32): f64 -> @nish.GfxActionMap.x [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: action
-  calls: nish.GfxActionMap.action
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
-  stackSites=0 stackLocals=0
-  local +0:11 a: GfxAction | null (const)
-  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
-function GfxActionMap.y(this: GfxActionMap, action: i32): f64 -> @nish.GfxActionMap.y [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: action
-  calls: nish.GfxActionMap.action
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
-  stackSites=0 stackLocals=0
-  local +0:11 a: GfxAction | null (const)
-  callee +0:15 GfxActionMap.action -> @nish.GfxActionMap.action
-function GfxActionMap.bind(this: GfxActionMap, action: i32, kind: i32, pad: i32, first: i32, second: i32, dirX: f64, dirY: f64, deadZone: f64, stick: GfxStick | null): boolean -> @nish.GfxActionMap.bind [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: action deadZone dirX dirY first kind pad second stick
-  calls: nish.GfxActionMap.action nish.GfxBinding.constructor nish.gfxDeadZone nish_alloc_struct nish_array_grow
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.action#0
-  pointer stick: size=88 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
-  local -13:11 a: GfxAction | null (const)
-  callee -13:15 GfxActionMap.action -> @nish.GfxActionMap.action
-  local -9:11 b: GfxBinding (const)
-  callee -9:15 new GfxBinding -> @nish.GfxBinding.constructor
-  callee -2:18 gfxDeadZone -> @nish.gfxDeadZone
-function GfxActionMap.readX(this: GfxActionMap, input: GfxInput, b: GfxBinding): f64 -> @nish.GfxActionMap.readX [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.GfxActionMap.level nish.gfxPadStick
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.level#0
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxPadStick#0 nish.GfxActionMap.level#1
-  pointer b: size=56 writesThrough=false captured=false passedTo=nish.gfxPadStick#1 nish.GfxActionMap.level#2
-  stackSites=0 stackLocals=0
-  callee +0:14 gfxPadStick -> @nish.gfxPadStick
-  local +3:13 s: GfxStick | null (const)
-  callee +6:12 GfxActionMap.level -> @nish.GfxActionMap.level
-function GfxActionMap.readY(this: GfxActionMap, input: GfxInput, b: GfxBinding): f64 -> @nish.GfxActionMap.readY [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.GfxActionMap.level nish.gfxPadStick
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.GfxActionMap.level#0
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxPadStick#0 nish.GfxActionMap.level#1
-  pointer b: size=56 writesThrough=false captured=false passedTo=nish.gfxPadStick#1 nish.GfxActionMap.level#2
-  stackSites=0 stackLocals=0
-  callee +0:14 gfxPadStick -> @nish.gfxPadStick
-  local +3:13 s: GfxStick | null (const)
-  callee +6:12 GfxActionMap.level -> @nish.GfxActionMap.level
-function GfxActionMap.level(this: GfxActionMap, input: GfxInput, b: GfxBinding): f64 -> @nish.GfxActionMap.level [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.GfxInput.isDown nish.GfxPad.axis nish.GfxPad.isDown nish.gfxMouseBit
-  pointer this: size=16 writesThrough=false captured=false
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxInput.isDown#0
-  pointer b: size=56 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:14 GfxInput.isDown -> @nish.GfxInput.isDown
-  callee +3:32 gfxMouseBit -> @nish.gfxMouseBit
-  local +5:9 best: f64 (let)
-  local +6:14 p: i32 (let)
-  local +7:13 pad: GfxPad (const)
-  local +9:13 v: f64 (let)
-  callee +11:15 GfxPad.isDown -> @nish.GfxPad.isDown
-  local +13:17 push: f64 (const)
-  callee +13:24 GfxPad.axis -> @nish.GfxPad.axis
-function gfxBindingDevice(kind: i32): i32 -> @nish.gfxBindingDevice
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
-function gfxPadStick(input: GfxInput, b: GfxBinding, wantX: boolean): f64 -> @nish.gfxPadStick
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.minimum.f64 llvm.sqrt.f64 nish.GfxPad.axis
-  pointer input: size=64 writesThrough=false captured=false
-  pointer b: size=56 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:12 p: i32 (let)
-  local +1:11 pad: GfxPad (const)
-  local +3:13 ax: f64 (const)
-  callee +3:18 GfxPad.axis -> @nish.GfxPad.axis
-  local +4:13 ay: f64 (const)
-  callee +4:18 GfxPad.axis -> @nish.GfxPad.axis
-  local +5:13 len: f64 (const)
-  local +7:15 reach: f64 (const)
-  local +8:15 live: f64 (const)
-module std/gfx/touch.ts [package nish]
-import GfxInput from "nish/gfx/input" -> struct GfxInput
-import GfxTouch from "nish/gfx/input" -> struct GfxTouch
-struct GfxStick (class) size=88 align=8 exported
-  field x: f64 index=0 offset=0
-  field y: f64 index=1 offset=8
-  field ringX: f64 index=2 offset=16
-  field ringY: f64 index=3 offset=24
-  field knobX: f64 index=4 offset=32
-  field knobY: f64 index=5 offset=40
-  field radius: f64 index=6 offset=48
-  field deadZone: f64 index=7 offset=56
-  field left: i32 index=8 offset=64
-  field top: i32 index=9 offset=68
-  field width: i32 index=10 offset=72
-  field height: i32 index=11 offset=76
-  field touchId: i32 index=12 offset=80
-  field held: boolean index=13 offset=84
-  constructor -> @nish.GfxStick.constructor
-  method update -> @nish.GfxStick.update
-  method contains -> @nish.GfxStick.contains
-struct GfxPinch (class) size=64 align=8 exported
-  field scale: f64 index=0 offset=0
-  field dx: f64 index=1 offset=8
-  field dy: f64 index=2 offset=16
-  field centreX: f64 index=3 offset=24
-  field centreY: f64 index=4 offset=32
-  field distance: f64 index=5 offset=40
-  field firstId: i32 index=6 offset=48
-  field secondId: i32 index=7 offset=52
-  field active: boolean index=8 offset=56
-  constructor -> @nish.GfxPinch.constructor
-  method update -> @nish.GfxPinch.update
-struct GfxDrag (class) size=72 align=8 exported
-  field dx: f64 index=0 offset=0
-  field dy: f64 index=1 offset=8
-  field heldMs: f64 index=2 offset=16
-  field slop: f64 index=3 offset=24
-  field longPressMs: f64 index=4 offset=32
-  field startX: i32 index=5 offset=40
-  field startY: i32 index=6 offset=44
-  field x: i32 index=7 offset=48
-  field y: i32 index=8 offset=52
-  field touchId: i32 index=9 offset=56
-  field down: boolean index=10 offset=60
-  field moved: boolean index=11 offset=61
-  field tapped: boolean index=12 offset=62
-  field longPressed: boolean index=13 offset=63
-  field spent: boolean index=14 offset=64
-  field waitLift: boolean index=15 offset=65
-  constructor -> @nish.GfxDrag.constructor
-  method update -> @nish.GfxDrag.update
-function gfxTouchById(input: GfxInput, id: i32): GfxTouch | null -> @nish.gfxTouchById
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer input: size=64 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:12 i: i32 (let)
-  local +1:11 t: GfxTouch (const)
-function GfxStick.constructor(this: GfxStick, left: i32, top: i32, width: i32, height: i32, radius: f64, deadZone: f64): void -> @nish.GfxStick.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: height left radius top width
-  calls: llvm.minimum.f64
-  pointer this: size=88 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function GfxStick.update(this: GfxStick, input: GfxInput): void -> @nish.GfxStick.update [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: llvm.minimum.f64 llvm.sqrt.f64 nish.GfxStick.contains nish.gfxTouchById
-  pointer this: size=88 writesThrough=true captured=false passedTo=nish.GfxStick.contains#0
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxTouchById#0
-  stackSites=0 stackLocals=0
-  local -2:9 t: GfxTouch | null (let)
-  callee -2:42 gfxTouchById -> @nish.gfxTouchById
-  local +1:16 i: i32 (let)
-  local +2:15 c: GfxTouch (const)
-  callee +3:23 GfxStick.contains -> @nish.GfxStick.contains
-  local +21:11 dx: f64 (const)
-  local +22:11 dy: f64 (const)
-  local +23:11 len: f64 (const)
-  local +24:11 reach: f64 (const)
-  local +25:11 ux: f64 (const)
-  local +26:11 uy: f64 (const)
-  local +29:11 push: f64 (const)
-  local +30:11 live: f64 (const)
-function GfxStick.contains(this: GfxStick, px: i32, py: i32): boolean -> @nish.GfxStick.contains [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=88 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function GfxPinch.constructor(this: GfxPinch): void -> @nish.GfxPinch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=64 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function GfxPinch.update(this: GfxPinch, input: GfxInput): void -> @nish.GfxPinch.update [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: llvm.sqrt.f64 nish.gfxTouchById
-  pointer this: size=64 writesThrough=true captured=false
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxTouchById#0 nish.gfxTouchById#0
-  stackSites=0 stackLocals=0
-  local -17:9 a: GfxTouch | null (let)
-  callee -17:44 gfxTouchById -> @nish.gfxTouchById
-  local -16:9 b: GfxTouch | null (let)
-  callee -16:44 gfxTouchById -> @nish.gfxTouchById
-  local -15:11 kept: boolean (const)
-  local -11:16 i: i32 (let)
-  local -10:15 c: GfxTouch (const)
-  local +7:11 ax: f64 (const)
-  local +8:11 ay: f64 (const)
-  local +9:11 bx: f64 (const)
-  local +10:11 by: f64 (const)
-  local +11:11 cx: f64 (const)
-  local +12:11 cy: f64 (const)
-  local +13:11 d: f64 (const)
-function GfxDrag.constructor(this: GfxDrag, slop: f64, longPressMs: f64): void -> @nish.GfxDrag.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: longPressMs slop
-  pointer this: size=72 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function GfxDrag.update(this: GfxDrag, input: GfxInput, stepMs: f64): void -> @nish.GfxDrag.update [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: stepMs
-  calls: nish.gfxTouchById
-  pointer this: size=72 writesThrough=true captured=false
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.gfxTouchById#0
-  stackSites=0 stackLocals=0
-  local +4:9 count: i32 (let)
-  local +5:9 first: GfxTouch | null (let)
-  local +6:14 i: i32 (let)
-  local +7:13 c: GfxTouch (const)
-  local +20:11 t: GfxTouch | null (const)
-  callee +20:44 gfxTouchById -> @nish.gfxTouchById
-  local +50:11 ox: f64 (const)
-  local +51:11 oy: f64 (const)
 module std/synth.ts [package nish]
 const SYNTH_SQUARE: i32 = 0 [exported]
 const SYNTH_TRIANGLE: i32 = 1 [exported]
