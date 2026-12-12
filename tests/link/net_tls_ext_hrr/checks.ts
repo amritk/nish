@@ -296,7 +296,10 @@ export const retryChecks = (): i32 => {
   );
   t.eqI32("and signed", signWithLeaf(hybrid), zero);
   const hybridHelloOut: u8[] = hybrid.takeOutput(TLS_LEVEL_INITIAL);
-  t.eqI32("its ServerHello carries the 1120-byte hybrid share", toI32(hybridHelloOut.length), 4 + 2 + 32 + 1 + 2 + 1 + 2 + 4 + 4 + 1120 + 6);
+  // Header 4, version 2, random 32, session ID 1, suite 2, compression 1,
+  // extensions 2, supported_versions 6, key_share 4 + 4 + 1120.
+  const hybridHelloLength: i32 = 1178;
+  t.eqI32("its ServerHello carries the 1120-byte hybrid share", toI32(hybridHelloOut.length), hybridHelloLength);
 
   const stubborn: TlsServer = newServer(tcpConfig(alpn));
   sendHello(stubborn, hybridHello([TLS_GROUP_X25519], zero));
