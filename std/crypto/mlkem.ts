@@ -681,7 +681,11 @@ export const mlkem768EncapsSharedSecret = (ek: u8[], m: Secret<u8[]>): Secret<u8
 
 /** A plain copy of the held randomness, for `expose`, or an empty array when it is not 32 bytes; the caller wipes it. */
 const mlkemHeldCopy = (held: u8[]): u8[] => {
-  const copy: u8[] = new Array<u8>(toI32(held.length) === MLKEM768_SS_SIZE ? MLKEM768_SS_SIZE : 0)
+  let size: i32 = 0
+  if (toI32(held.length) === MLKEM768_SS_SIZE) {
+    size = MLKEM768_SS_SIZE
+  }
+  const copy: u8[] = new Array<u8>(size)
   for (let k: i32 = 0; k < toI32(copy.length) && k < toI32(held.length); k++) {
     copy[k] = held[k]
   }
@@ -714,8 +718,8 @@ const mlkemEncapsIntoHeld = (key: u8[], io: u8[]): u8[] | null => {
  * ciphertext c of ML-KEM.Encaps_internal(ek, m) into `ct` and the shared
  * secret K into `key`, so a caller that needs both runs the encryption once
  * rather than through `mlkem768EncapsCiphertext` and
- * `mlkem768EncapsSharedSecret`. It returns no `Secret`, so it may run inside a
- * `using arena()` block with `key` held outside it. Refuses, as §7.2
+ * `mlkem768EncapsSharedSecret`. It allocates the ciphertext and copies of
+ * `ek` and `m`, so it may not run inside a `using arena()` block. Refuses, as §7.2
  * requires, an encapsulation key whose encoded t-hat holds a value of q or
  * more.
  *

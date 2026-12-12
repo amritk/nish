@@ -1,8 +1,6 @@
 PASS  start
+PASS  client shares X25519MLKEM768
 PASS  server reads CH
-PASS  client reads HRR
-PASS  retried onto x25519
-PASS  server reads CH2
 PASS  sign
 PASS  client reads SH
 PASS  client reads flight
@@ -15,4 +13,4 @@ PASS  server reads Finished
 PASS  server connected
 PASS  c ap
 PASS  s ap
-tls client handshake: 17 passed, 0 failed, 0 skipped
+tls client handshake: 16 passed, 0 failed, 0 skipped

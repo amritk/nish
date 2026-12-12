@@ -154,7 +154,9 @@ export const refusalChecks = (): i32 => {
   t.eqI32("with internal_error", shortRandom.alert, TLS_ALERT_INTERNAL_ERROR);
   t.eqI32("and every receive answers it", sendHello(shortRandom, good), TLS_ALERT_INTERNAL_ERROR);
   const shortKey = new TlsServer(config, serverRandom(), cut(serverEphemeral(), one));
-  t.eqI32("a 31-byte x25519 key is internal_error", shortKey.alert, TLS_ALERT_INTERNAL_ERROR);
+  t.eqI32("a 63-byte ephemeral is internal_error", shortKey.alert, TLS_ALERT_INTERNAL_ERROR);
+  const x25519Only = new TlsServer(config, serverRandom(), cut(serverEphemeral(), toI32(32)));
+  t.eqI32("so is a 32-byte x25519 key with no ML-KEM randomness", x25519Only.alert, TLS_ALERT_INTERNAL_ERROR);
   const chain: u8[][] = [];
   const noCertificate = new TlsServer(
     {

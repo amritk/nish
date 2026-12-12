@@ -17818,7 +17818,7 @@ if (dealtHere("netStartup")) {
   // rejected`, then `accepted starved` as they stood after the first Initial. A
   // helper this check builds installs a seccomp filter that answers EPERM to
   // every `getrandom` but a 16-byte one (the Map hash seed the program draws
-  // before `main`), then execs it: the connection's 104-byte draw and the
+  // before `main`), then execs it: the connection's 136-byte draw and the
   // room's 4-byte salt fail, so the Initial is dropped and counted with no slot
   // taken, each time it is sent, the stream is refused, the layer stops its stream with
   // WT_BUFFERED_STREAM_REJECTED, and the program exits 0. Exit status and the

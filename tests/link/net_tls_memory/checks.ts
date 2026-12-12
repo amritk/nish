@@ -264,7 +264,7 @@ class Wire {
     this.buf = new Array<u8>(4096);
     this.serverBuf = new Array<u8>(4096);
     this.random = new Array<u8>(32);
-    this.key = new Array<u8>(32);
+    this.key = new Array<u8>(64);
     pollAdd(this.loop, this.listener, 1, LISTENER);
   }
 }

@@ -23,5 +23,15 @@ PASS  a second ClientHello still without the x25519 share is illegal_parameter
 PASS  and the server has failed
 PASS  without writing a second HelloRetryRequest
 PASS  a second ClientHello whose suites no longer allow the chosen one is illegal_parameter
+PASS  a ClientHello listing X25519MLKEM768 with only an x25519 share is answered, not refused
+PASS  the server waits for a second ClientHello
+PASS  with a HelloRetryRequest whose key_share names X25519MLKEM768
+PASS  the second ClientHello, with the hybrid share, is accepted
+PASS  and signed
+PASS  its ServerHello carries the 1120-byte hybrid share
+PASS  a second ClientHello still without the X25519MLKEM768 share is illegal_parameter, though it has an x25519 one
+PASS  and the server has failed
+PASS  an X25519MLKEM768 share one byte short is illegal_parameter
+PASS  without a HelloRetryRequest
 PASS  the HelloRetryRequest's random is SHA-256 of "HelloRetryRequest"
-tls hello retry: 26 passed, 0 failed, 0 skipped
+tls hello retry: 36 passed, 0 failed, 0 skipped
