@@ -88,6 +88,7 @@ import {
   NishGfxBuffer,
   NishGfxComputePass,
   NishGfxComputePipeline,
+  NishGfxDevice,
   NishGfxEncoder,
   NishGfxOffscreen,
   NishGfxPipeline,
@@ -237,6 +238,7 @@ import {
 } from "nish/gfx/pass"
 import {
   GFX_FRAMEBUFFER,
+  GFX_FRAMEBUFFER_LENT,
   GFX_FRAMEBUFFER_MAX_HEIGHT,
   GFX_FRAMEBUFFER_MAX_WIDTH,
   GFX_FRAMEBUFFER_RESIZE,
@@ -1010,6 +1012,8 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   }
   let turn: i32 = 0
   let scenes: i32 = 0
+  // Whether the groups read the lent frame rather than `frame`.
+  let lentBound = false
   while (running && (app.frames <= 0 || turn < app.frames)) {
     // One scene target a window size: a resize ends the inner loop, and
     // the next turn of this one makes the target again at the new size.
@@ -1029,6 +1033,17 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
     // presents another.
     let presented: i32 = GFX_TARGET_SCENE
     scene.bind(table, atlas, frame, cameraBuffer)
+    // The texture gfxPresentPixels lends a caller's buffer to, as tall as
+    // this turn's window needs: bound in the shim until the turn ends.
+    using lentFrame = createTexture(
+      gpu,
+      GFX_FRAMEBUFFER_MAX_WIDTH,
+      gfxLentRows(sceneWidth, sceneHeight)
+    ).orReturn()
+    using lending = new GfxFrameLend(gpu, lentFrame)
+    if (lentBound) {
+      gfxBindFrame(group, overlayGroup, scene, table, atlas, lentFrame, cameraBuffer).orReturn()
+    }
     using upGroup = createBindGroup(gpu, upPipeline, 0).orReturn()
     upGroup.bindSampler(toI32(0), upSampler).orReturn()
     scene.bindInto(upGroup)
@@ -1083,9 +1098,19 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             return Err(failed)
           }
         }
-        const fbw = gfxFramebufferSide(GFX_FRAME[4], GFX_FRAMEBUFFER_MAX_WIDTH)
-        const fbh = gfxFramebufferSide(GFX_FRAME[5], GFX_FRAMEBUFFER_MAX_HEIGHT)
-        if (gfxFramebufferBytes(frameBytes, fbw, fbh)) {
+        // A lent frame is already on the GPU, up to the window's sides.
+        const lent: boolean = GFX_FRAMEBUFFER_LENT[0] === 1 && lending.bound()
+        if (lent !== lentBound) {
+          if (lent) {
+            gfxBindFrame(group, overlayGroup, scene, table, atlas, lentFrame, cameraBuffer).orReturn()
+          } else {
+            gfxBindFrame(group, overlayGroup, scene, table, atlas, frame, cameraBuffer).orReturn()
+          }
+          lentBound = lent
+        }
+        const fbw = gfxFramebufferSide(GFX_FRAME[4], lent ? toI32(sceneWidth) : GFX_FRAMEBUFFER_MAX_WIDTH)
+        const fbh = gfxFramebufferSide(GFX_FRAME[5], lent ? toI32(sceneHeight) : GFX_FRAMEBUFFER_MAX_HEIGHT)
+        if (!lent && gfxFramebufferBytes(frameBytes, fbw, fbh)) {
           const failed = native.writeTexture(gpu, frame, frameBytes)
           if (failed !== null) {
             return Err(failed)
@@ -4181,6 +4206,104 @@ const gfxReplay = (
           c = c + 1
         }
       }
+    }
+  }
+}
+
+/**
+ * Makes the shim's frame texture: the one `nishPageGfxPresent` writes a lent
+ * buffer to, row-major, `GFX_FRAMEBUFFER_MAX_WIDTH` pixels a texture row.
+ *
+ * @param device the device whose queue writes it
+ * @param texture the texture, `GFX_FRAMEBUFFER_MAX_WIDTH` texels wide
+ * @returns the lend, which `nishgfx_frame_unbind` closes
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_frame_bind(device: NishGfxDevice, texture: NishGfxTexture): CPtr | null
+
+/**
+ * Unmakes the shim's frame texture, so that a lent present answers 0.
+ *
+ * @param lend what `nishgfx_frame_bind` answered
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_frame_unbind(lend: CPtr): void
+
+/**
+ * The texture rows a window of `width` by `height` pixels lends: enough for
+ * its pixels at `GFX_FRAMEBUFFER_MAX_WIDTH` a row, from
+ * `GFX_FRAMEBUFFER_MAX_HEIGHT` to `GFX_FRAMEBUFFER_MAX_LENT`'s rows.
+ */
+const gfxLentRows = (width: u32, height: u32): i32 => {
+  const most: i32 = 8192
+  if (width > toU32(GFX_MAX_WINDOW_SIDE) || height > toU32(GFX_MAX_WINDOW_SIDE)) {
+    return GFX_FRAMEBUFFER_MAX_HEIGHT
+  }
+  const w: i32 = toI32(width)
+  const h: i32 = toI32(height)
+  if (w < 1 || h < 1 || w > GFX_MAX_WINDOW_SIDE || h > GFX_MAX_WINDOW_SIDE) {
+    return GFX_FRAMEBUFFER_MAX_HEIGHT
+  }
+  const pixels: i32 = w * h
+  const rows: i32 = (pixels + 959) / 960
+  if (rows < GFX_FRAMEBUFFER_MAX_HEIGHT) {
+    return GFX_FRAMEBUFFER_MAX_HEIGHT
+  }
+  return rows > most ? most : rows
+}
+
+/** Binds `frame` as the framebuffer texture of the window's, the overlay's and the scene's groups. */
+const gfxBindFrame = (
+  group: BindGroup,
+  overlay: BindGroup,
+  scene: GfxScene,
+  table: Buffer,
+  atlas: Texture,
+  frame: Texture,
+  camera: Buffer
+): Result<boolean, GpuError> => {
+  group.bindTexture(toI32(2), frame).orReturn()
+  overlay.bindTexture(toI32(2), frame).orReturn()
+  scene.bind(table, atlas, frame, camera)
+  return Ok(true)
+}
+
+/**
+ * Lends a frame texture to the shim for one outer turn, so that
+ * `gfxPresentPixels` writes a caller's buffer straight to it, and takes it
+ * back when the turn's `using` ends, before the texture is released.
+ */
+class GfxFrameLend {
+  /** The shim's lend, or null when it holds no texture. */
+  private readonly lend: CPtr | null
+
+  /**
+   * Lends `frame` on `gpu`'s device.
+   *
+   * @param gpu the context
+   * @param frame the texture, `GFX_FRAMEBUFFER_MAX_WIDTH` texels wide
+   */
+  constructor(gpu: GpuContext, frame: Texture) {
+    const d = gpu.device
+    const t = frame.texture
+    this.lend = d !== null && t !== null ? nishgfx_frame_bind(d, t) : null
+  }
+
+  /**
+   * Whether the shim holds the texture.
+   *
+   * @returns true once lent
+   */
+  bound(): boolean {
+    const k = this.lend
+    return k !== null
+  }
+
+  /** Takes the texture back from the shim. */
+  [Symbol.dispose](): void {
+    const k = this.lend
+    if (k !== null) {
+      nishgfx_frame_unbind(k)
     }
   }
 }

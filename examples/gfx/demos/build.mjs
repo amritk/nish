@@ -161,6 +161,15 @@ const gzipOf = (name, bytes) => {
  * modules are the compiler's own and move with its version.
  */
 const sources = () => {
+  // WP101 S1b: the gfx page's own module has no std/ file: the compiler
+  // holds its text in src/page-modules.ts, so that file is its source.
+  const pageModules = path.join(root, "src", "page-modules.ts")
+  const pageSpecifier = fs
+    .readFileSync(pageModules, "utf8")
+    .match(/export const PAGE_GFX_SPECIFIER: string = "([^"]+)"/)?.[1]
+  if (pageSpecifier === undefined) {
+    fail(`${key(pageModules)} names no PAGE_GFX_SPECIFIER`)
+  }
   const seen = new Set()
   const visit = (file) => {
     if (seen.has(file)) {
@@ -173,7 +182,9 @@ const sources = () => {
     const text = fs.readFileSync(file, "utf8")
     // `from "…"`, a side-effect `import "…"` and `import("…")`, in either quote.
     for (const [, , spec] of text.matchAll(/\b(?:from|import)\s*\(?\s*(["'])([^"']+)\1/g)) {
-      if (spec.startsWith("nish/")) {
+      if (spec === pageSpecifier) {
+        visit(pageModules)
+      } else if (spec.startsWith("nish/")) {
         visit(path.join(root, "std", `${spec.slice("nish/".length)}.ts`))
       } else if (spec.startsWith(".")) {
         visit(path.resolve(path.dirname(file), spec.endsWith(".ts") ? spec : `${spec}.ts`))

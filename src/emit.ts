@@ -265,7 +265,8 @@ import {
   T_VOID,
   TypeTable,
 } from "./types"
-import { isWasmBuild } from "./visibility"
+import { PAGE_GFX_IMPORT_MODULE } from "./page-modules"
+import { buildsPageModule, isWasmBuild } from "./visibility"
 
 /**
  * Branch targets of an enclosing loop, for `break` and `continue`. A `switch`
@@ -1212,7 +1213,35 @@ export class Emitter {
     const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), true)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
-    return origin !== null && origin.host ? this.hostDeclarationFor(sig) : declared
+    if (
+      origin !== null &&
+      origin.host &&
+      origin.importModule === PAGE_GFX_IMPORT_MODULE &&
+      !buildsPageModule(this.opts)
+    ) {
+      return this.pageDefaultFor(sig)
+    }
+    return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
+  }
+
+  /**
+   * A page module's function in a build no page instantiates (WP101 S1b): a
+   * weak definition that answers zero, "not done", so the library's caller
+   * takes its own path. A unit linked beside the module may define the name
+   * itself, and the linker takes that one: `runtime/gfx/nish-gfx.c` defines
+   * `nishPageGfxPresent`, linked only into a program that calls the gfx shim.
+   */
+  pageDefaultFor(sig: FunctionSig): string {
+    const params = this.hostParams(sig)
+    const named: string[] = []
+    let i = 0
+    while (i < params.length) {
+      named.push(`${params[i]} %p${i}`)
+      i = i + 1
+    }
+    const result = this.llvmAbi(sig.returnType, ABI_HOST)
+    const body = result === "void" ? "  ret void" : `  ret ${result} zeroinitializer`
+    return `define weak ${result} @${sig.name}(${named.join(", ")}) {\nentry:\n${body}\n}`
   }
 
   /**
@@ -1245,12 +1274,24 @@ export class Emitter {
 
   /**
    * A host module's export (WP50 S2, `docs/wp50-wasm-host.md` §4): the same
-   * empty-attribute declaration, imported from the page's `host` namespace by
-   * its own name, so `wasm-ld` leaves it an import and needs no
+   * empty-attribute declaration, imported from the page's `host` namespace (or
+   * from a page module's own, `module`, WP101 S1b) by its own name, so `wasm-ld` leaves it an import and needs no
    * `--allow-undefined`. A value narrower than i32 is `zeroext`: wasm passes it
    * as an i32, and the page reads and writes the whole word.
    */
-  hostDeclarationFor(sig: FunctionSig): string {
+  hostDeclarationFor(sig: FunctionSig, module: string): string {
+    const params = this.hostParams(sig)
+    const group = this.module.attrGroupFor([
+      `"wasm-import-module"="${module}"`,
+      `"wasm-import-name"="${sig.name}"`,
+    ])
+    const result = this.llvmAbi(sig.returnType, ABI_HOST)
+    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    return `declare ${extended} @${sig.name}(${params.join(", ")}) ${group}`
+  }
+
+  /** The LLVM parameters of host function `sig`, as the page's loader reads them. */
+  hostParams(sig: FunctionSig): string[] {
     const params: string[] = []
     let i = 0
     while (i < sig.paramNames.length) {
@@ -1265,13 +1306,7 @@ export class Emitter {
       }
       i = i + 1
     }
-    const group = this.module.attrGroupFor([
-      `"wasm-import-module"="host"`,
-      `"wasm-import-name"="${sig.name}"`,
-    ])
-    const result = this.llvmAbi(sig.returnType, ABI_HOST)
-    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
-    return `declare ${extended} @${sig.name}(${params.join(", ")}) ${group}`
+    return params
   }
 
   hostAbi(type: i32): string {

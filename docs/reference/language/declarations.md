@@ -6821,6 +6821,33 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   the TypeScript reading calls the same functions.
 - **A call to a host function is an `ffi` call**: `--deny ffi` refuses it and
   `--emit-capabilities` names it.
+- **The standard library has page modules of its own** (WP101 S1b). A
+  `std/` module imports `nish/gfx/page`, a host module with no file whose
+  text the compiler holds (`src/page-modules.ts`), and the page's runtime
+  supplies it: its functions are wasm imports from module `nish/page/gfx`,
+  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
+  `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
+  is a buffer window as below, so `gfxPresentPixels` lends the caller's array
+  to the page with no copy. In a build no page instantiates, a native one or
+  `--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
+  linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
+  does. A call to it is no `ffi` call: it only takes the caller's pixels for
+  the frame, so `--deny ffi` and `--deterministic` let a program that presents
+  a buffer build (`tests/gfx/checks/present.js`). A program outside `std/`
+  that imports it is refused (NL3064,
+  `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
+  `tests/link/reject_page_module_user`).
+
+  ```llvm
+  ; --target wasm32
+  declare i32 @nishPageGfxPresent(i8*, i32, i32, i32, i32) #3
+  attributes #3 = { "wasm-import-module"="nish/page/gfx" "wasm-import-name"="nishPageGfxPresent" }
+  ; natively
+  define weak i32 @nishPageGfxPresent(i8* %p0, i32 %p1, i32 %p2, i32 %p3, i32 %p4) {
+  entry:
+    ret i32 zeroinitializer
+  }
+  ```
 
 **An array crosses as a buffer window: the array, then `at: u32, n: u32`**
 (`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The host lends the page

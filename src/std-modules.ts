@@ -15,7 +15,7 @@ const SLASH: i32 = 47
 const DOT: i32 = 46
 
 /** The directory the library lives in, relative to the package root. */
-const STD_DIR: string = "std"
+export const STD_DIR: string = "std"
 
 /**
  * `nish/text` -> `std/text.ts`: the name a standard-library module carries in
