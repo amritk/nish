@@ -60,6 +60,12 @@ export const DEMOS = [
     line: "A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.",
     threads: true,
   },
+  {
+    name: "nave",
+    title: "Nave",
+    hue: "#4a3a5c",
+    line: "A gothic nave raymarched in one fragment shader at the page's own size: repeated columns and pointed arches, a marble floor that reflects them, light shafts through tall windows, soft shadows and ambient occlusion. Drag or touch to orbit, the wheel or a pinch to zoom; let go and the camera glides on, then slowly orbits by itself. Slow frames lower the step counts, never the resolution.",
+  },
 ]
 
 /** The size of a demo's screenshot (shoot.mjs), which its card's image keeps the shape of. */
