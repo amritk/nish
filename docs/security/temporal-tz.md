@@ -142,7 +142,7 @@ The target ran for 120 seconds (`build/fuzz/bin/tzif -timeout=1
 -rss_limit_mb=2048 -max_total_time=120 -seed=7 -print_final_stats=1` over a
 scratch copy of its corpus and regressions, one libFuzzer process in the
 session that wrote this record) from its 41-file seed corpus in
-`tests/fuzz/corpus/tzif/` and its regression, built by `bash scripts/fuzz.sh
+`tests/fuzz/corpus/tzif/` and its first regression, built by `bash scripts/fuzz.sh
 --build tzif` with `-fsanitize=fuzzer,address,undefined`. The corpus has a
 seed cut inside each field of the version 1 and version 2 headers, a count
 past the file's end, a transition type index past `typecnt`, a 64 KiB footer,
@@ -155,6 +155,23 @@ without the rule probes and the `candidates` bound made 11,328,025. This run
 found **no** crash, sanitizer report, timeout or OOM.
 The weekly `fuzz.yml` campaign picks the target up from
 `tests/fuzz/targets/`; it has not run on it yet.
+
+CI's `fuzz-smoke` job later found a crash in the target, not in the reader:
+`tests/fuzz/regressions/tzif/last-transition-near-i64-max.tzif` is a version 2
+file whose last transition is 9,223,372,036,838,965,504 seconds, 15,810,303
+below i64's maximum. RFC 9636 §3.2 bounds a transition time only from below
+(-2^59) and `tzifParse` accepts it, clamping every lookup into Temporal's
+range. The target's `probeRule` added whole years to that last transition
+unclamped and panicked with "attempt to add with overflow". It now clamps the
+transition to within 2^42 seconds of the epoch first, where `probe` looks.
+Before: "fuzz: tzif builds and replays its corpus and regressions without a
+crash" failed on the input. After: the same check replays it clean, so the
+reader's methods answer that zone without a panic. The reader's own sums were
+checked for the same overflow: a footer offset is refused outside
+[-89,999, 93,599] before `stdOff + 3600`, and every instant sum is first
+narrowed by a test against literal bounds (`tzifClamp`, `tzifAdd` and
+`tzifSub`, and the range tests in `tzifDayOfInstant` and `tzifRuleInstant`),
+which the compiler proves keep it from overflowing. None needed a change.
 
 ## Open findings
 
