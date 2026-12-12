@@ -16969,7 +16969,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       const ir = path.join(winDir, "refused-ir") + "/"
       const r = spawnSync(
         NISH,
-        [path.join(casesDir, `${probe}.ts`), flag, "-o", ir, "--link", exe, "--target", WINDOWS],
+        withAllowPanics(NISH, [path.join(casesDir, `${probe}.ts`), flag, "-o", ir, "--link", exe, "--target", WINDOWS]),
         { cwd: root, encoding: "utf8", env: winEnv }
       )
       check(
