@@ -246,6 +246,7 @@ import {
 } from "nish/gfx/framebuffer"
 import {
   GFX_AUDIO,
+  GFX_SOUND_MAX,
   GFX_SOUND_POOL,
   GFX_SOUND_TABLE,
   GFX_SOUND_WORDS,
@@ -4382,54 +4383,54 @@ declare function nishgfx_audio_busy(voice: i32): i32
 const gfxPlayAudio = (): void => {
   const muted: i32 = GFX_AUDIO[2] !== 0.0 ? 1 : 0
   nishgfx_audio_mute(muted)
-  for (let id: i32 = toI32(GFX_AUDIO[6]); id < toI32(GFX_AUDIO[0]); id++) {
-    const at: i32 = id * GFX_SOUND_WORDS
-    if (at < 0 || at + 2 >= toI32(GFX_SOUND_TABLE.length)) {
-      break
+  const loaded: f64 = GFX_AUDIO[6]
+  const sounds: f64 = GFX_AUDIO[0]
+  for (let id: i32 = 0; id < GFX_SOUND_MAX; id++) {
+    const at: i32 = GFX_SOUND_WORDS * id
+    if (toF64(id) >= loaded && toF64(id) < sounds && at + 2 < toI32(GFX_SOUND_TABLE.length)) {
+      const start: i32 = toI32(GFX_SOUND_TABLE[at])
+      const length: i32 = toI32(GFX_SOUND_TABLE[at + 1])
+      gfxLoadSound(id, GFX_SOUND_POOL, start, length, toI32(GFX_SOUND_TABLE[at + 2]))
     }
-    const start: i32 = toI32(GFX_SOUND_TABLE[at])
-    const length: i32 = toI32(GFX_SOUND_TABLE[at + 1])
-    nishgfx_audio_sound(
-      id,
-      GFX_SOUND_POOL,
-      toU64(GFX_SOUND_POOL.length),
-      start,
-      length,
-      toI32(GFX_SOUND_TABLE[at + 2])
-    )
-    GFX_AUDIO[6] = toF64(id + 1)
   }
+  GFX_AUDIO[6] = sounds
   for (let voice: i32 = 0; voice < GFX_VOICES; voice++) {
-    const at: i32 = voice * GFX_VOICE_WORDS
-    if (at < 0 || at + 7 >= toI32(GFX_VOICE_TABLE.length)) {
-      return
+    const at: i32 = GFX_VOICE_WORDS * voice
+    if (at + 7 < toI32(GFX_VOICE_TABLE.length)) {
+      gfxPlayVoice(voice, at, muted)
     }
-    const play: f64 = GFX_VOICE_TABLE[at]
-    const stopped: boolean = GFX_VOICE_TABLE[at + 4] === play
-    if (GFX_VOICE_TABLE[at + 6] !== play) {
-      GFX_VOICE_TABLE[at + 6] = play
-      if (stopped) {
-        GFX_VOICE_TABLE[at + 7] = play
-      } else {
-        const sound: i32 = toI32(GFX_VOICE_TABLE[at + 1])
-        const heard = nishgfx_audio_play(
-          voice,
-          sound,
-          GFX_VOICE_TABLE[at + 2],
-          GFX_VOICE_TABLE[at + 3],
-          muted
-        )
-        GFX_AUDIO[3] = GFX_AUDIO[3] + 1.0
-        GFX_AUDIO[5] = heard === 1 ? GFX_AUDIO[5] : GFX_AUDIO[5] + 1.0
-      }
-    }
-    if (stopped && GFX_VOICE_TABLE[at + 7] !== play) {
+  }
+}
+
+/** Hands sound `id`, `length` samples of `pool` from `start` at `rate` Hz, to nish-gfx.c. */
+const gfxLoadSound = (id: i32, pool: Float32Array, start: i32, length: i32, rate: i32): void => {
+  nishgfx_audio_sound(id, pool, toU64(pool.length), start, length, rate)
+}
+
+/** Plays, stops or frees `voice`, whose record starts at word `at`, by what changed since the last turn. */
+const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
+  if (at < 0 || at + 7 >= toI32(GFX_VOICE_TABLE.length)) {
+    return
+  }
+  const play: f64 = GFX_VOICE_TABLE[at]
+  const stopped: boolean = GFX_VOICE_TABLE[at + 4] === play
+  if (GFX_VOICE_TABLE[at + 6] !== play) {
+    GFX_VOICE_TABLE[at + 6] = play
+    if (stopped) {
       GFX_VOICE_TABLE[at + 7] = play
-      nishgfx_audio_stop(voice)
-      GFX_AUDIO[4] = GFX_AUDIO[4] + 1.0
+    } else {
+      const sound: i32 = toI32(GFX_VOICE_TABLE[at + 1])
+      const heard = nishgfx_audio_play(voice, sound, GFX_VOICE_TABLE[at + 2], GFX_VOICE_TABLE[at + 3], muted)
+      GFX_AUDIO[3] = GFX_AUDIO[3] + 1.0
+      GFX_AUDIO[5] = heard === 1 ? GFX_AUDIO[5] : GFX_AUDIO[5] + 1.0
     }
-    if (!stopped && GFX_VOICE_TABLE[at + 5] !== 0.0 && nishgfx_audio_busy(voice) === 0) {
-      GFX_VOICE_TABLE[at + 5] = 0.0
-    }
+  }
+  if (stopped && GFX_VOICE_TABLE[at + 7] !== play) {
+    GFX_VOICE_TABLE[at + 7] = play
+    nishgfx_audio_stop(voice)
+    GFX_AUDIO[4] = GFX_AUDIO[4] + 1.0
+  }
+  if (!stopped && GFX_VOICE_TABLE[at + 5] !== 0.0 && nishgfx_audio_busy(voice) === 0) {
+    GFX_VOICE_TABLE[at + 5] = 0.0
   }
 }
