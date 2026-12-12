@@ -10,7 +10,7 @@
     {
       "id": "rfc9636-tzif",
       "path": "../specs/rfc9636-tzif.xml",
-      "sha256": "84d899db35217ee66af5f1c52e320d077ca81897b82467afafe4233bcf205327"
+      "sha256": "90b269192d59ffcb8ec13b6996b7b1ed17e4e290e33db90162d734159cfcf2a4"
     },
     {
       "id": "rfc9636",
@@ -4044,6 +4044,75 @@
       ],
       "expect": {
         "int": -10800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EQUAL-YEAR-STD",
+      "title": "AEST-10AEDT,M1.5.0,M1.4.0/3 in June 2025: 2024 and 2025 have four January Sundays, so daylight time ends where it starts",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d312e352e302c4d312e342e302f330a 1748736000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d312e352e302c4d312e342e302f330a"
+        },
+        {
+          "int": 1748736000
+        }
+      ],
+      "expect": {
+        "int": 36000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-END-SPILL",
+      "title": "XXX3EDT4,0/0,J365/48 in June 2025: 2024's end, 2 January 2025, is after 2025's start",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f34380a 1748736000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f34380a"
+        },
+        {
+          "int": 1748736000
+        }
+      ],
+      "expect": {
+        "int": -10800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-TIE-START",
+      "title": "XXX3EDT2,J365/47,J1/24 in June 2025: 2024's start and 2025's end are one instant, 2 January 2025 02:00 UTC, and the start wins",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454322c4a3336352f34372c4a312f32340a 1748736000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454322c4a3336352f34372c4a312f32340a"
+        },
+        {
+          "int": 1748736000
+        }
+      ],
+      "expect": {
+        "int": -7200
       }
     },
     {
@@ -8979,16 +9048,6 @@
       "file": "std/temporal-tzif.ts",
       "line": 308,
       "reason": "Equivalent: the scan is wider than it needs to be; four of its five years, or years shifted by one, or one step fewer of the sixteen, still hold the last start or end at or before the instant and the first after it for every rule the parser accepts."
-    },
-    {
-      "file": "std/temporal-tzif.ts",
-      "line": 314,
-      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
-    },
-    {
-      "file": "std/temporal-tzif.ts",
-      "line": 315,
-      "reason": "Equivalent: a tie in the rule search; a start and an end at one instant only occur in a year the `s !== e` test drops, and a candidate equal to `best` is the same instant, so `>=` against `>`, or dropping the redundant assignment, picks the same answer."
     },
     {
       "file": "std/temporal-tzif.ts",

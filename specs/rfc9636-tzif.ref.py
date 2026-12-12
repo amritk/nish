@@ -224,7 +224,9 @@ def rule_events(rule, y):
     s = date_day(start, y) * 86400 + start[4] - std
     e = date_day(end, y) * 86400 + end[4] - dst
     if s == e:
-        return []
+        # A year whose start and end are one instant has no daylight time: it
+        # ends there, so every year has an event however wide the window.
+        return [(e, False)]
     return [(s, True), (e, False)]
 
 
