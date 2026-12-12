@@ -1488,8 +1488,12 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * Moved to **111,496 bytes** (+8) by relay's panic-free std (examples-strict
  * S8c): an `Http3Connection` keeps `fault`, the string naming the rule a
  * configuration breaks, where it panicked in the constructor.
+ *
+ * Moved to **111,528 bytes** (+32) by X25519MLKEM768 on the server (PQ S5): a
+ * `QuicConnection`'s ephemeral key holds the ML-KEM draw after the x25519
+ * scalar, `TLS_SERVER_EPHEMERAL_SIZE` (64) bytes where it held 32.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 111496
+export const HTTP3_SERVER_SLOT_BYTES = 111528
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from

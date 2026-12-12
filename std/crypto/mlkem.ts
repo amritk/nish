@@ -679,6 +679,93 @@ export const mlkem768EncapsSharedSecret = (ek: u8[], m: Secret<u8[]>): Secret<u8
   return secret(key)
 }
 
+/** A plain copy of the held randomness, for `expose`, or an empty array when it is not 32 bytes; the caller wipes it. */
+const mlkemHeldCopy = (held: u8[]): u8[] => {
+  let size: i32 = 0
+  if (toI32(held.length) === MLKEM768_SS_SIZE) {
+    size = MLKEM768_SS_SIZE
+  }
+  const copy: u8[] = new Array<u8>(size)
+  for (let k: i32 = 0; k < toI32(copy.length) && k < toI32(held.length); k++) {
+    copy[k] = held[k]
+  }
+  return copy
+}
+
+/**
+ * `mlkemEncaps` on `io` (ek, then m), writing K into the exposed key, for
+ * `exposeWith` to run on the key's `Secret`.
+ *
+ * @returns The ciphertext, or `null` for an ek the modulus check refuses or a key that is not 32 bytes.
+ */
+const mlkemEncapsIntoHeld = (key: u8[], io: u8[]): u8[] | null => {
+  const ek: u8[] = new Array<u8>(MLKEM768_EK_SIZE)
+  const m: u8[] = new Array<u8>(MLKEM768_SS_SIZE)
+  for (let k: i32 = 0; k < toI32(ek.length) && k < toI32(io.length); k++) {
+    ek[k] = io[k]
+  }
+  let at: i32 = MLKEM768_EK_SIZE
+  for (let k: i32 = 0; k < toI32(m.length) && at < toI32(io.length); k++) {
+    m[k] = io[at]
+    at++
+  }
+  const ct: u8[] = new Array<u8>(MLKEM768_CT_SIZE)
+  const ok: boolean = toI32(key.length) === MLKEM768_SS_SIZE && mlkemEncaps(ek, m, ct, key)
+  wipe(m)
+  return ok ? ct : null
+}
+
+/**
+ * ML-KEM-768 encapsulation in one pass (FIPS 203 Algorithm 17): writes the
+ * ciphertext c of ML-KEM.Encaps_internal(ek, m) into `ct` and the shared
+ * secret K into `key`, so a caller that needs both runs the encryption once
+ * rather than through `mlkem768EncapsCiphertext` and
+ * `mlkem768EncapsSharedSecret`. It allocates the ciphertext and copies of
+ * `ek` and `m`, so it may not run inside a `using arena()` block. Refuses, as §7.2
+ * requires, an encapsulation key whose encoded t-hat holds a value of q or
+ * more.
+ *
+ * @param ek The peer's encapsulation key, 1184 bytes.
+ * @param m 32 bytes of fresh randomness (FIPS 203 §3.3), borrowed and left as it was; the plain
+ *   copies taken of it are wiped before this returns.
+ * @param ct The buffer the ciphertext is written into, 1088 bytes.
+ * @param key The 32-byte secret K is written into.
+ * @returns `true` once both are written; `false`, with `key` unwritten, for an
+ *   `ek` that is not 1184 bytes or fails the modulus check, an `m` or `key`
+ *   that is not 32 bytes, or a `ct` that is not 1088 bytes.
+ */
+export const mlkem768EncapsInto = (ek: u8[], m: Secret<u8[]>, ct: u8[], key: Secret<u8[]>): boolean => {
+  const m32: u8[] = expose(m, mlkemHeldCopy)
+  if (
+    toI32(ek.length) !== MLKEM768_EK_SIZE ||
+    toI32(ct.length) !== MLKEM768_CT_SIZE ||
+    toI32(m32.length) !== MLKEM768_SS_SIZE
+  ) {
+    wipe(m32)
+    return false
+  }
+  const io: u8[] = new Array<u8>(MLKEM768_EK_SIZE + MLKEM768_SS_SIZE)
+  for (let k: i32 = 0; k < toI32(ek.length) && k < toI32(io.length); k++) {
+    io[k] = ek[k]
+  }
+  let at: i32 = MLKEM768_EK_SIZE
+  for (let k: i32 = 0; k < toI32(m32.length) && at < toI32(io.length); k++) {
+    io[at] = m32[k]
+    at++
+  }
+  wipe(m32)
+  const c: u8[] | null = exposeWith(key, io, mlkemEncapsIntoHeld)
+  wipe(io)
+  if (c === null) {
+    return false
+  }
+  const cv: u8[] = c
+  for (let k: i32 = 0; k < toI32(cv.length) && k < toI32(ct.length); k++) {
+    ct[k] = cv[k]
+  }
+  return true
+}
+
 /**
  * K' or K-bar into `out[0 .. 32)` (FIPS 203 Algorithm 18, lines 9 to 11): the
  * first 32 bytes of `kr` when `again` equals `ct` in all 1088 bytes, else

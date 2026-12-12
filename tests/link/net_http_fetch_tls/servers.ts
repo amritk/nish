@@ -13,7 +13,7 @@ import { TlsServerConfig } from "nish/net/tls";
 import { TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 } from "nish/net/tls/codec";
 import { TLS_RECORD_DATA, TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/record-server";
 import { TlsTcpServer } from "nish/net/tls-tcp";
-import { leafPrivate, serverPrivate, serverRandom } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server";
 import { expiredLeaf, goodLeaf, strangerLeaf, strangerRoot, wrongHostLeaf } from "./certs";
 
 export const selfPath = (): string => {
@@ -116,13 +116,13 @@ export class Servers {
 
   accept(index: i32): void {
     const site: Site = this.sites[index];
-    let slot: i32 = site.server.accept(serverRandom(), serverPrivate());
+    let slot: i32 = site.server.accept(serverRandom(), serverEphemeral());
     while (slot >= 0 && slot < SLOTS) {
       this.connections += 1;
       site.got[slot] = "";
       site.ids[slot] = this.connections;
       pollAdd(this.loop, site.server.fd(slot), 1, SLOT_TOKEN + index * 100 + slot);
-      slot = site.server.accept(serverRandom(), serverPrivate());
+      slot = site.server.accept(serverRandom(), serverEphemeral());
     }
   }
 

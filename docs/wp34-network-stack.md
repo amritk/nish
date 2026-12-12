@@ -390,8 +390,8 @@ fixed-base-table path. This is that profile, taken before anything is built:
 (#628).
 
 **What a server handshake asks of P-256.** One signature: CertificateVerify,
-`TlsP256Signer.sign` (`std/net/tls.ts`). The key share is X25519 only (T1's
-Left cell) and there is no client authentication, so the server never
+`TlsP256Signer.sign` (`std/net/tls.ts`). The key share was X25519 only (T1's
+Left cell; PQ S5 added X25519MLKEM768, whose ML-KEM half is no P-256 work either) and there is no client authentication, so the server never
 verifies and never does ECDH. Signing multiplies only the base point, `k·G`
 for RFC 6979's nonce.
 
