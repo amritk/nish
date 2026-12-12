@@ -1934,7 +1934,9 @@ declare function waitPid(pid: i32, flags: i32): i32[];
  * it. A program asks it to decide how many workers to start; it reads the count
  * again on each call. Under Node it is `os.availableParallelism()` lowered by
  * `NISH_NUM_THREADS`, and since Node reads no cgroup quota, inside a container
- * with one the two can differ. A `wasm32` build refuses it (NL2404). It writes
+ * with one the two can differ. On `x86_64-w64-windows-gnu` it is every active
+ * CPU in every processor group, lowered by `NISH_NUM_THREADS`: no affinity mask
+ * is read. A `wasm32` build refuses it (NL2404). It writes
  * nothing and may be called in a task. Also exported by `nish:process`.
  * Capability: none.
  *

@@ -25,6 +25,92 @@
  * compiling against the header a C host sees is what keeps a definition here
  * from drifting from the contract it is published under.
  */
+#ifdef _WIN32
+/* Windows (WP79 S2): the part of this file a program that only prints and
+   computes reaches -- the exit, `writeBytes` to stdout, the two clocks, the
+   CPU and memory counts, and which machine this is. Files, directories,
+   subprocesses, the environment, priorities and paths are later stages of WP79
+   (docs/wp79-windows-target.md); until then the checker refuses each of
+   their builtins on this target (src/capabilities.ts), so nothing here has
+   to answer for them and none is defined. */
+#include <windows.h>
+#include <errno.h>
+#include <io.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "nish.h"
+
+void nish_exit(int32_t code) { exit(code); }
+
+/* Every active logical CPU on the machine, in every processor group, capped
+   by a positive `NISH_NUM_THREADS` as on the other hosts, and at least 1. The
+   process's affinity mask is not read: a process confined to fewer CPUs still
+   sees the machine's count. */
+int64_t nish_cpu_online(void) {
+  int64_t n = (int64_t)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+  if (n < 1) n = 1;
+  const char *env = getenv("NISH_NUM_THREADS");
+  if (env) {
+    char *end;
+    long long want = strtoll(env, &end, 10);
+    if (end != env && *end == 0 && want > 0 && want < n) n = (int64_t)want;
+  }
+  return n;
+}
+
+/* `totalMemory()`: the machine's physical memory, or -1 when it does not say. */
+int64_t nish_total_memory(void) {
+  MEMORYSTATUSEX m;
+  m.dwLength = sizeof m;
+  return GlobalMemoryStatusEx(&m) ? (int64_t)m.ullTotalPhys : -1;
+}
+
+/* `monotonicNanos()`: the performance counter in nanoseconds. The counter's
+   frequency is fixed at boot, and the split into whole seconds and a
+   remainder keeps the multiply inside an i64 for any uptime. */
+int64_t nish_monotonic_nanos(void) {
+  LARGE_INTEGER c, f;
+  QueryPerformanceCounter(&c);
+  QueryPerformanceFrequency(&f);
+  int64_t s = c.QuadPart / f.QuadPart, r = c.QuadPart % f.QuadPart;
+  return s * 1000000000 + r * 1000000000 / f.QuadPart;
+}
+
+/* `wallClockNanos()`: nanoseconds since the Unix epoch, from the 100 ns ticks
+   since 1601 that `GetSystemTimePreciseAsFileTime` answers. */
+int64_t nish_wall_clock_nanos(void) {
+  FILETIME ft;
+  GetSystemTimePreciseAsFileTime(&ft);
+  int64_t t = (int64_t)(((uint64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
+  return (t - 116444736000000000LL) * 100;
+}
+
+/* `writeBytes(bytes, off, len)` (nish:io): the bytes `[off, off + len)` on
+   stdout, which the runtime has put in binary mode, through msvcrt's `_write`
+   in chunks its `unsigned` count holds, finishing a short write. It answers
+   `len`, or the negative errno of the write that failed (`-EIO` for one that
+   wrote nothing), as on the other hosts. */
+int32_t nish_write_bytes(const nish_array *bytes, int64_t off, int64_t len) {
+  if (len == 0) return 0;
+  const char *p = bytes->data + off;
+  int64_t done = 0;
+  while (done < len) {
+    int64_t left = len - done;
+    int k = _write(1, p + done, (unsigned)(left < (1 << 30) ? left : (1 << 30)));
+    if (k <= 0) return k < 0 && errno > 0 ? -errno : -EIO;
+    done += k;
+  }
+  return (int32_t)len;
+}
+
+/* `process.platform` and `process.arch`: Node's spellings for this target. */
+static const struct { uint64_t len; char data[6]; } nish_platform_text = { 5, "win32" };
+static const struct { uint64_t len; char data[4]; } nish_arch_text = { 3, "x64" };
+const nish_str *nish_platform(void) { return (const nish_str *)&nish_platform_text; }
+const nish_str *nish_arch(void) { return (const nish_str *)&nish_arch_text; }
+#else
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE /* `sched_getaffinity`, `sched_setaffinity` and `CPU_COUNT`, for
                        `nish_cpu_online` and `nish_set_cpu_affinity` */
@@ -1280,3 +1366,4 @@ NISH_TEXT(nish_arch_text, "unknown");
 
 const nish_str *nish_platform(void) { return (const nish_str *)&nish_platform_text; }
 const nish_str *nish_arch(void) { return (const nish_str *)&nish_arch_text; }
+#endif /* _WIN32 */

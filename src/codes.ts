@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1052
+export const RULE_COUNT: i32 = 1054
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1313,6 +1313,8 @@ const diagnosticRules = (): string[] => [
   "NL2067",
   "` in itself: a C struct cannot contain itself by value",
   "NL2749",
+  "` is not yet ported to `x86_64-w64-windows-gnu` (WP79 ",
+  "NL2862",
   "` requires two operands of the same integer type, got ",
   "NL2101",
   "` requires two operands of the same numeric type, got ",
@@ -1434,6 +1436,8 @@ const diagnosticRules = (): string[] => [
   "NL2022",
   ", and a declared C function takes scalars only",
   "NL2305",
+  ", which `x86_64-w64-windows-gnu` does not have",
+  "NL2861",
   "` has more than one constructor (no overloads)",
   "NL2063",
   "` is a builtin function and can only be called",

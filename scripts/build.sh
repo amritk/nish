@@ -124,9 +124,10 @@
 # stops with SIGILL on a CPU without AVX2. `nish --link --cpu x86-64-v3`
 # passes it through.
 #
-# Cross linking (WP78 S1): `--target <triple> --sysroot <dir>` builds for the
-# other Linux architecture from a Linux host: x86_64-unknown-linux-gnu or
-# aarch64-unknown-linux-gnu, nothing else. Every compile and the link take
+# Cross linking (WP78 S1, WP79 S2): `--target <triple> --sysroot <dir>` builds
+# from a Linux host for the other Linux architecture (x86_64-unknown-linux-gnu
+# or aarch64-unknown-linux-gnu) or for Windows x86-64 (x86_64-w64-windows-gnu,
+# whose sysroot is mingw-w64's; see the windows notes below), nothing else. Every compile and the link take
 # --target=<triple> and --sysroot=<dir>, so the module, the runtime, SQLite and
 # a package's own C are all that triple's code, and the link is lld's
 # (-fuse-ld=lld), which links every triple; GNU ld links only its own, so no
@@ -156,7 +157,8 @@
 #
 # The runtime compiled once (the debug, speed and size profiles only; `nish
 # --link` and `nish run` use these through their runtime cache, src/compile.ts):
-#   --runtime-objects <dir>  compile the runtime.c input, its seventeen halves and runtime-async.c,
+#   --runtime-objects <dir>  compile the runtime.c input, its halves and runtime-async.c (seventeen and
+#                            the executor; twelve and no executor for x86_64-w64-windows-gnu),
 #                            one $CC -c each and all at once, into
 #                            <dir>/<unit>.o with the profile's compile flags,
 #                            and link nothing. speed and size store LTO bitcode,
@@ -219,6 +221,7 @@ link_sources=()                        # --link-source <file.c>: a package's own
 link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
 cross_target=""                        # --target <triple>: the other Linux architecture (WP78 S1)
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
+windows=0                              # 1 for --target x86_64-w64-windows-gnu (WP79 S2)
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
@@ -282,7 +285,8 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
   [ -n "$cross_target" ] || { echo "error: --sysroot takes --target" >&2; exit 2; }
   case "$cross_target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) ;;
-    *) echo "error: --target takes x86_64-unknown-linux-gnu or aarch64-unknown-linux-gnu, not '$cross_target'" >&2; exit 2 ;;
+    x86_64-w64-windows-gnu) windows=1 ;;
+    *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu or x86_64-w64-windows-gnu, not '$cross_target'" >&2; exit 2 ;;
   esac
   [ "$(uname -s)" = Linux ] || { echo "error: --target $cross_target links on a Linux host, not $(uname -s)" >&2; exit 2; }
   case "$profile" in
@@ -290,7 +294,17 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
     *) echo "error: --target takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
   [ ${#pgo[@]} -eq 0 ] || { echo "error: --target does not take --pgo-*: the instrumented binary would run on another machine" >&2; exit 2; }
-  [ -z "$cpu" ] || [ "$cross_target" = x86_64-unknown-linux-gnu ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
+  [ -z "$cpu" ] || [ "$cross_target" != aarch64-unknown-linux-gnu ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
+  if [ "$windows" = 1 ]; then
+    # Windows (WP79 S2): the sysroot is mingw-w64's, `/usr` on Debian and
+    # Ubuntu with gcc-mingw-w64-x86-64 installed (its headers and import
+    # libraries under /usr/x86_64-w64-mingw32, libgcc under /usr/lib/gcc),
+    # which is the layout clang's mingw driver searches from that root. What
+    # the Windows runtime does not have yet is refused here, before a compile.
+    [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, mingw-w64's root (/usr with gcc-mingw-w64-x86-64 installed)" >&2; exit 2; }
+    [ "$threads" = 0 ] || { echo "error: --threads is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2; exit 2; }
+    [ "$debug_arena" = 0 ] || { echo "error: --debug-arena is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2; exit 2; }
+  fi
   [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
   [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
   # The runtime and SQLite compile from inside runtime/, so a relative sysroot
@@ -397,6 +411,13 @@ fi
 # name from the outside. A caller that names one itself is left alone, because
 # naming one object twice is a duplicate-symbol error.
 halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-net.c runtime-uring.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-term.c runtime-bytes.c runtime-sandbox.c runtime-shm.c runtime-region.c"
+# Windows (WP79 S2) links the halves its runtime has. The network, io_uring,
+# terminal, sandbox and shared-memory halves are POSIX through and through,
+# and the compiler refuses every builtin that reaches them on that triple
+# (src/capabilities.ts), so no Windows module calls into one.
+if [ "$windows" = 1 ]; then
+  halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-bytes.c runtime-region.c"
+fi
 for i in ${inputs[@]+"${inputs[@]}"}; do
   case "$i" in
     */runtime.c|runtime.c)
@@ -485,6 +506,18 @@ gfx_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishgfx_' "${lls[@]}"; then
   gfx_wanted=1
 fi
+# The async executor, SQLite and the graphics shim are not yet ported to
+# Windows (docs/wp79-windows-target.md), so a module that needs one is refused
+# by name rather than failing at the link on an undefined symbol.
+if [ "$windows" = 1 ]; then
+  for unit in "async:$async_wanted:the async executor (runtime-async.c)" "sqlite:$sqlite_wanted:SQLite (runtime/sqlite/)" "gfx:$gfx_wanted:the graphics shim (runtime/gfx/)"; do
+    rest="${unit#*:}"
+    if [ "${rest%%:*}" = 1 ]; then
+      echo "error: the module calls ${rest#*:}, which is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2
+      exit 2
+    fi
+  done
+fi
 gfx_dir=""
 gfx_prefix=""
 if [ "$gfx_wanted" = 1 ]; then
@@ -536,6 +569,7 @@ common=(-Wno-override-module)          # our IR is target-neutral; clang fills t
 # Nish's own IR asks for no contraction, so the flag changes only the C units.
 common+=(-ffp-contract=off)
 elf=()                                 # flags that only make sense for ELF targets
+syslibs=(-lm)                          # the system libraries every native link names last
 lld=0                                  # 1 when the link goes through ld.lld
 
 # Platform-specific dead-stripping, symbol stripping and LTO linker selection.
@@ -579,6 +613,24 @@ esac
 # --target: every compile and the link are the other triple's, against its
 # sysroot; ld.lld was required above, so the link is lld's.
 if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cross_sysroot"); fi
+# Windows links a PE through lld's mingw driver: --gc-sections and -s are all
+# it shares with the ELF line above (no --as-needed, -O2, -fno-plt or build-id
+# note, which are ELF's). The runtime's entropy comes from bcrypt.dll, whose
+# import library mingw-w64 ships; clang's mingw driver names shell32 (argv)
+# and kernel32 on every link already.
+if [ "$windows" = 1 ]; then
+  # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+  gc=(-Wl,--gc-sections); strip_flag=(-s); elf=()
+  kept=()
+  for flag in "${common[@]}"; do
+    if [ "$flag" != -Wl,--build-id=sha1 ]; then kept+=("$flag"); fi
+  done
+  # -static: -fstack-protector-strong makes the mingw driver add -lssp, which
+  # otherwise resolves to libssp-0.dll, a DLL no Windows install carries; the
+  # .exe takes libssp and libgcc in, and imports only system DLLs.
+  common=("${kept[@]}" -static)
+  syslibs=(-lbcrypt -lm)
+fi
 
 # -g: compile everything with debug info and never strip, whatever the profile,
 # so the line table nish emitted survives into the binary.
@@ -640,8 +692,13 @@ case "${cross_target:-$("$CC" -dumpmachine 2>/dev/null)}" in
 esac
 common+=(-fstack-protector-strong)
 if [ "$profile" != debug ]; then common+=(-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3); fi
-case "$(uname -s)" in
-  Darwin) ;;
+case "$(uname -s)-$windows" in
+  Darwin-*) ;;
+  # The PE linker has no relro, now or noexecstack (a PE's sections say what
+  # they are), there is no sandbox to spawn threads for, and mingw-w64 has no
+  # stack-clash probe to give: its stack grows through a guard page that
+  # ___chkstk_ms touches page by page, which clang emits on its own.
+  *-1) ;;
   *)
     common+=(-fstack-clash-protection)
     # runtime-sandbox.c runs each spawn under an exec allowlist on threads of
@@ -776,6 +833,25 @@ make_work() {
 }
 # A CC named by a relative path is named from here, not from a unit's directory.
 case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
+
+# Windows (WP79 S2) probes a large frame its own way, by calling mingw-w64's
+# ___chkstk_ms, and x86-64's COFF backend reads a function's `probe-stack`
+# attribute as the name of the function to call instead: left in, every frame
+# past a page calls a symbol named `inline-asm` and the link fails. A module's
+# copy without the attribute is linked in its place, under its own name so a
+# --modules-at object keeps its key.
+if [ "$windows" = 1 ] && [ ${#lls[@]} -gt 0 ]; then
+  make_work
+  for n in "${!inputs[@]}"; do
+    case "${inputs[$n]}" in
+      *.ll)
+        mkdir -p -- "$work/coff/$n"
+        unprobed="$work/coff/$n/${inputs[$n]##*/}"
+        sed 's/ "probe-stack"="inline-asm"//g' -- "${inputs[$n]}" > "$unprobed"
+        inputs[$n]=$unprobed ;;
+    esac
+  done
+fi
 
 # SQLite's compile-time options (https://sqlite.org/compile.html): the set the
 # SQLite project recommends for a program that needs none of the legacy
@@ -940,7 +1016,10 @@ if [ -n "$objects_to" ]; then
   # the file `runtime.c` in the runtime's own directory, whichever directory
   # the first link that compiled it was run in.
   runtime_dir=$(dirname -- "$runtime")
-  for unit in runtime.c $halves runtime-async.c; do
+  # Windows has no async executor yet, so its cache holds none.
+  async_unit="runtime-async.c"
+  if [ "$windows" = 1 ]; then async_unit=""; fi
+  for unit in runtime.c $halves $async_unit; do
     (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
     pids+=("$!")
   done
@@ -1007,10 +1086,10 @@ if [ ${#link_libs[@]} -gt 0 ] || [ ${#link_sources[@]} -gt 0 ]; then
 fi
 case "$profile" in
   debug)
-    "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} -lm -o "$out" ;;
+    "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
   speed|size)
     "$CC" "${common[@]}" "${optimise[@]}" ${lto_parts[@]+"${lto_parts[@]}"} \
-      "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} -lm -o "$out" ;;
+      "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
   wasm|wasm-host)
     # A region's chunks come from malloc, and the freestanding wasm runtime
     # (runtime-wasm.c) has none, so IR that makes or enters one is refused here

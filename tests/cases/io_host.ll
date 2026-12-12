@@ -7,11 +7,13 @@
 @.str.6 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"-unknown-linux-gnu\00" }, align 8
 @.str.7 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"darwin\00" }, align 8
 @.str.8 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"-apple-darwin\00" }, align 8
-@.str.9 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"platform: \00" }, align 8
-@.str.10 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
-@.str.11 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
-@.str.12 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"arch: \00" }, align 8
-@.str.13 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"triple: \00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"win32\00" }, align 8
+@.str.10 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"-w64-windows-gnu\00" }, align 8
+@.str.11 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"platform: \00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"arch: \00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"triple: \00" }, align 8
 
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
@@ -75,6 +77,24 @@ if.then.4:
   ret i8* %12
 
 if.end.4:
+  %13 = call zeroext i1 @nish_str_eq(i8* %platform, i8* bitcast ({ i64, [6 x i8] }* @.str.9 to i8*))
+  br i1 %13, label %land.rhs, label %land.end
+
+land.rhs:
+  %14 = load i8*, i8** %cpu.addr, align 8
+  %15 = call zeroext i1 @nish_str_eq(i8* %14, i8* bitcast ({ i64, [7 x i8] }* @.str.2 to i8*))
+  br label %land.end
+
+land.end:
+  %16 = phi i1 [ false, %if.end.4 ], [ %15, %land.rhs ]
+  br i1 %16, label %if.then.5, label %if.end.5
+
+if.then.5:
+  %17 = load i8*, i8** %cpu.addr, align 8
+  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [17 x i8] }* @.str.10 to i8*))
+  ret i8* %18
+
+if.end.5:
   ret i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*)
 }
 
@@ -102,8 +122,8 @@ land.rhs:
 
 land.end:
   %10 = phi i1 [ false, %entry ], [ %9, %land.rhs ]
-  %11 = select i1 %10, i8* bitcast ({ i64, [5 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*)
-  %12 = call i8* @nish_str_concat(i8* bitcast ({ i64, [11 x i8] }* @.str.9 to i8*), i8* %11)
+  %11 = select i1 %10, i8* bitcast ({ i64, [5 x i8] }* @.str.12 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.13 to i8*)
+  %12 = call i8* @nish_str_concat(i8* bitcast ({ i64, [11 x i8] }* @.str.11 to i8*), i8* %11)
   call void @nish_print(i8* %12)
   %13 = load i8*, i8** %arch.addr, align 8
   %14 = bitcast i8* %13 to i64*
@@ -120,8 +140,8 @@ land.rhs.1:
 
 land.end.1:
   %21 = phi i1 [ false, %land.end ], [ %20, %land.rhs.1 ]
-  %22 = select i1 %21, i8* bitcast ({ i64, [5 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*)
-  %23 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.12 to i8*), i8* %22)
+  %22 = select i1 %21, i8* bitcast ({ i64, [5 x i8] }* @.str.12 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.13 to i8*)
+  %23 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.14 to i8*), i8* %22)
   call void @nish_print(i8* %23)
   %24 = load i8*, i8** %platform.addr, align 8
   %25 = load i8*, i8** %arch.addr, align 8
@@ -132,8 +152,8 @@ land.end.1:
   %30 = load i64, i64* %29, align 8
   %31 = trunc i64 %30 to i32
   %32 = icmp sgt i32 %31, 0
-  %33 = select i1 %32, i8* bitcast ({ i64, [5 x i8] }* @.str.10 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*)
-  %34 = call i8* @nish_str_concat(i8* bitcast ({ i64, [9 x i8] }* @.str.13 to i8*), i8* %33)
+  %33 = select i1 %32, i8* bitcast ({ i64, [5 x i8] }* @.str.12 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.13 to i8*)
+  %34 = call i8* @nish_str_concat(i8* bitcast ({ i64, [9 x i8] }* @.str.15 to i8*), i8* %33)
   call void @nish_print(i8* %34)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0

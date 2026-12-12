@@ -85,6 +85,8 @@ import {
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
+import { builtinNameOf, dottedName, isTemporalStaticCall, receiverIsValue } from "./emit-util"
+import { WINDOWS_TRIPLE } from "./target"
 import { Options } from "./options"
 import { layoutInlineArrays } from "./inline-arrays"
 import { proveCallSiteRanges } from "./ranges"
@@ -106,6 +108,9 @@ import {
   hostlessOnFreestandingWasm,
   everyCapabilityName,
   optInCapabilities,
+  windowsPortStage,
+  windowsRefusal,
+  windowsRefusedModule,
 } from "./capabilities"
 import {
   DependencyReach,
@@ -113,6 +118,7 @@ import {
   dependencyPackages,
   dependencyWitness,
   findProgram,
+  FunctionIndex,
   functionIndex,
   gatedCapabilities,
   LiteralReach,
@@ -2005,6 +2011,7 @@ export class Compilation {
     this.refuseDependencyCapabilities()
     this.refuseNarrowGrants()
     this.refuseHostlessBuiltins()
+    this.refuseWindowsBuiltins()
     if (this.sink.hasErrors()) {
       return false
     }
@@ -2782,6 +2789,31 @@ export class Compilation {
     }
     const facts = this.analyze()
     const index = functionIndex(this, facts)
+    const judged = this.hostEntries()
+    const hostless = hostlessOnFreestandingWasm()
+    let c = 0
+    while (c < CAPABILITY_COUNT) {
+      if ((hostless & (1 << c)) !== 0) {
+        for (const sig of judged) {
+          const chain = witnessChain(index, facts, sig, c)
+          const source: SourceFile | null = chain.length > 0 ? chain[0].source : null
+          const site: Node | null = chain.length > 0 ? chain[0].site : null
+          if (source !== null && site !== null) {
+            this.reportHostless(source, site, chain)
+            break
+          }
+        }
+      }
+      c = c + 1
+    }
+  }
+
+  /**
+   * What a host can call, the functions `refuseHostlessBuiltins` and
+   * `refuseWindowsBuiltins` judge: `main`, and each exported function of the
+   * root package's own modules.
+   */
+  hostEntries(): FunctionSig[] {
     const judged: FunctionSig[] = []
     const main = this.entry().checker.program.entryMain
     let mainName = ""
@@ -2799,22 +2831,143 @@ export class Compilation {
         }
       }
     }
-    const hostless = hostlessOnFreestandingWasm()
-    let c = 0
-    while (c < CAPABILITY_COUNT) {
-      if ((hostless & (1 << c)) !== 0) {
-        for (const sig of judged) {
-          const chain = witnessChain(index, facts, sig, c)
-          const source: SourceFile | null = chain.length > 0 ? chain[0].source : null
-          const site: Node | null = chain.length > 0 ? chain[0].site : null
-          if (source !== null && site !== null) {
-            this.reportHostless(source, site, chain)
-            break
-          }
+    return judged
+  }
+
+  /**
+   * WP79 S2: refuse an `x86_64-w64-windows-gnu` build whose program reaches
+   * a builtin Windows does not have (`windowsRefusal`) or one a later stage
+   * ports (`windowsPortStage`), and each import of a `std/` module Windows
+   * does not have (`windowsRefusedModule`). Judged as `refuseHostlessBuiltins`
+   * judges a wasm32 build, from what the host can call, so a program is
+   * refused for the calls it can make and never for the ones the library
+   * keeps beside them. Unlike that one, it reports by builtin rather than by
+   * capability: a capability Windows has (the clock) holds a builtin it does
+   * not yet (`statMtimeSync`). One error per builtin, at the first call of
+   * the shortest chain that reaches it.
+   */
+  refuseWindowsBuiltins(): void {
+    if (this.opts.target !== WINDOWS_TRIPLE || this.modules.length === 0) {
+      return
+    }
+    for (const unit of this.modules) {
+      if (isStdModule(this.libraryRoot(), unit.name, unit.path)) {
+        continue
+      }
+      for (const imp of unit.checker.program.imports) {
+        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
+        const what = at < 0 ? "" : windowsRefusedModule(this.modules[at].name)
+        if (what.length > 0) {
+          this.sink.report(
+            unit.source,
+            imp.node.start,
+            imp.node.end,
+            `\`${imp.specifier}\` reaches ${what}, which \`x86_64-w64-windows-gnu\` does not have`
+          )
         }
       }
-      c = c + 1
     }
+    const facts = this.analyze()
+    const index = functionIndex(this, facts)
+    // Breadth first from the entries, so each function is first reached by
+    // the shortest chain; `via` and `viaSite` are the call that reached it.
+    const order: i32[] = []
+    const via: i32[] = []
+    const viaSite: Node[] = []
+    const seen = new StringMap()
+    for (const sig of this.hostEntries()) {
+      const i = index.bySymbol.get(sig.name, -1)
+      if (i >= 0 && seen.get(sig.name, -1) < 0) {
+        seen.set(sig.name, order.length)
+        order.push(i)
+        via.push(-1)
+        viaSite.push(sig.decl)
+      }
+    }
+    let q = 0
+    while (q < order.length) {
+      const f = facts.get(index.sigs[order[q]].name)
+      if (f !== null) {
+        let e = 0
+        while (e < f.capCallees.length && e < f.capSites.length) {
+          const callee = f.capCallees[e]
+          const i = index.bySymbol.get(callee, -1)
+          if (i >= 0 && seen.get(callee, -1) < 0) {
+            seen.set(callee, order.length)
+            order.push(i)
+            via.push(q)
+            viaSite.push(f.capSites[e])
+          }
+          e = e + 1
+        }
+      }
+      q = q + 1
+    }
+    const reported = new StringMap()
+    q = 0
+    while (q < order.length) {
+      const sig = index.sigs[order[q]]
+      const unit = this.modules[index.sigModules[order[q]]]
+      const calls: Node[] = []
+      windowsCallSites(unit.checker.program, sig.decl, calls)
+      for (const call of calls) {
+        const name = windowsBuiltinName(unit.checker.program, call)
+        const refused = windowsRefusal(name)
+        const stage = refused.length > 0 ? "" : windowsPortStage(name)
+        if ((refused.length > 0 || stage.length > 0) && reported.get(name, -1) < 0) {
+          reported.set(name, 1)
+          this.reportWindows(index, order, via, viaSite, q, call, name, refused, stage)
+        }
+      }
+      q = q + 1
+    }
+  }
+
+  /** The refusal `refuseWindowsBuiltins` reports for `name`, called at `call` in the function `order[q]`, with the chain that reaches it. */
+  reportWindows(
+    index: FunctionIndex,
+    order: i32[],
+    via: i32[],
+    viaSite: Node[],
+    q: i32,
+    call: Node,
+    name: string,
+    refused: string,
+    stage: string
+  ): void {
+    const hops: string[] = []
+    let source: SourceFile | null = null
+    let site: Node = call
+    let callee = name
+    let at = q
+    while (at >= 0) {
+      const sig = index.sigs[order[at]]
+      const hop: Node = at === q ? call : site
+      const origin = sig.origin
+      if (origin !== null) {
+        const path = index.paths[index.sigModules[order[at]]]
+        hops.push(`${path}:${origin.lineOf(hop.start)}:${origin.columnOf(hop.start)} calls ${callee}`)
+        source = origin
+      }
+      callee = sig.sourceName
+      site = viaSite[at]
+      if (via[at] < 0) {
+        site = hop
+      }
+      at = via[at]
+    }
+    if (source === null) {
+      return
+    }
+    const what =
+      refused.length > 0
+        ? `\`${name}\` reaches ${refused}, which \`x86_64-w64-windows-gnu\` does not have`
+        : `\`${name}\` is not yet ported to \`x86_64-w64-windows-gnu\` (WP79 ${stage} ports it)`
+    const chain: string[] = []
+    for (let h = hops.length - 1; h >= 0; h--) {
+      chain.push(hops[h])
+    }
+    this.sink.report(source, site.start, site.end, `${what} — the chain that reaches it: ${chain.join(", ")}`)
   }
 
   /** The refusal `refuseHostlessBuiltins` reports for `chain`, a method of its own for the reason `reportRefusal` is. */
@@ -5496,3 +5649,33 @@ const exportsAllOf = (specifier: string, imports: ImportBinding[], decl: Node): 
 
 /** A `"` or a `'`, the two quotes a module specifier is written in. */
 const isQuote = (byte: i32): boolean => byte === 34 || byte === 39
+
+/** Every call `node` holds, itself included, in source order: what `refuseWindowsBuiltins` names a builtin from. */
+const windowsCallSites = (program: CheckedProgram, node: Node, out: Node[]): void => {
+  if (node.kind === NodeKind.Call && node.id >= 0 && node.id < program.nodeCallees.length) {
+    out.push(node)
+  }
+  for (const child of node.children) {
+    windowsCallSites(program, child, out)
+  }
+}
+
+/**
+ * The builtin `call` reaches, named as `attributes.ts` names it (`Date.now`,
+ * `readFileSync`, `async.sleep`), or "" for a call of a function or a value.
+ * A plain identifier names a builtin only where the checker bound it to none
+ * of the program's functions.
+ */
+const windowsBuiltinName = (program: CheckedProgram, call: Node): string => {
+  const callee = call.children[0]
+  if (callee.kind === NodeKind.Member) {
+    if (!receiverIsValue(program, callee.children[0]) && !isTemporalStaticCall(program, call)) {
+      return dottedName(callee)
+    }
+    return ""
+  }
+  if (callee.kind === NodeKind.Ident && program.nodeCallees[call.id] === null) {
+    return builtinNameOf(program, call)
+  }
+  return ""
+}

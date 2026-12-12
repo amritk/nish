@@ -2059,9 +2059,13 @@ const DEALT_SECTIONS = {
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
+  // Pinned so that ci.yml installs mingw-w64 and Wine, whose closure is too
+  // large for every shard to download, in the one shard the windows section
+  // runs in.
   sqliteLink: {
-    name: "the SQLite link section and, after it, the cross_link section",
-    selected: selects("sqlite-link", "cross_link"),
+    name: "the SQLite link section and, after it, the cross_link and windows sections",
+    selected: selects("sqlite-link", "cross_link", "windows"),
+    pinned: 3,
   },
   fileServer: { name: "the file-server example's flat-memory check and the server examples' malformed-request check", selected: selects("file-server", "prefork-server") },
   unboundedPass: {
@@ -10566,6 +10570,12 @@ const runLinkProgram = async (name) => {
   const wasmRun =
     targetAt >= 0 && String(args[targetAt + 1]).startsWith("wasm32") && !fs.existsSync(side("expected.err"))
   const linkArgs = wasmRun ? args.filter((_, i) => i !== targetAt && i !== targetAt + 1) : args
+  // A refusal for x86_64-w64-windows-gnu is made by the compile, and a `--link`
+  // for that triple first asks for mingw-w64, which only the windows section's
+  // CI shard installs: such a case compiles to IR alone, so every shard and
+  // macOS reach the compile's refusal rather than the missing sysroot.
+  const windowsRefusal =
+    targetAt >= 0 && args[targetAt + 1] === "x86_64-w64-windows-gnu" && fs.existsSync(side("expected.err"))
   const outDir = path.join(buildDir, "link", name) + path.sep
   const exe = path.join(outDir, "app")
   // This program's own directory: no other program in flight names it.
@@ -10583,7 +10593,15 @@ const runLinkProgram = async (name) => {
   // safely (CLI-5; see above).
   const r = await spawnAsync(
     NISH,
-    panicScope([side("main.ts"), "-o", outDir, "--link", exe, ...linkArgs, ...linkProfile(name, linkArgs), ...capsArgs]),
+    panicScope([
+      side("main.ts"),
+      "-o",
+      outDir,
+      ...(windowsRefusal ? [] : ["--link", exe]),
+      ...linkArgs,
+      ...linkProfile(name, linkArgs),
+      ...capsArgs,
+    ]),
     { cwd: root }
   )
   const stderr = String(r.stderr)
@@ -11873,6 +11891,25 @@ if (dealtHere("selfHosting")) {
     simdSteps.length > 0 && strayed.length === 0,
     strayed.map((step) => step.split("\n")[0]).join("\n")
   )
+
+  // The step that installs mingw-w64 and Wine runs in the shard the
+  // `sqliteLink` group (and so the windows section) is pinned to, or that
+  // section is a counted skip in every shard and nothing goes red.
+  {
+    const windowsShard = DEALT_SECTIONS.sqliteLink.pinned
+    const wineSteps = ciJob(ciYmlText, "test")
+      .split(/\n(?= {6}- name: )/)
+      .filter((step) => /packages: .*\bwine64\b/.test(step))
+    check(
+      `ci.yml: the \`test\` job installs Wine in one step, in the windows section's shard, ${windowsShard}`,
+      windowsShard !== undefined &&
+        wineSteps.length === 1 &&
+        wineSteps[0].includes(
+          `if: runner.os == 'Linux' && matrix.shard == ${windowsShard} && steps.suite.outputs.suite != 'false'\n`
+        ),
+      wineSteps.map((step) => step.split("\n")[0]).join("\n") || "no step installs wine64"
+    )
+  }
 
   // `--delegate-ir-checks` (DELEGATE_IR_CHECKS) hands a link program's compile
   // checks to the `test` job, which is honest only while that job runs every
@@ -16753,6 +16790,264 @@ exec clang "$@"
         `status ${sh.status}\n${sh.stdout}${sh.stderr}\n${shRun === null ? "" : `run: ${shRun.status}\n${shRun.stdout}${shRun.stderr}`}`
       )
     }
+  }
+}
+
+// ---- WP79: x86_64-w64-windows-gnu, cross linked with mingw-w64 and run under Wine
+//
+// `nish --link --target x86_64-w64-windows-gnu` (WP79 S2) links a .exe against
+// mingw-w64's import libraries, with NISH_SYSROOT defaulting to /usr. Every
+// golden case that is a whole program, prints a `.out` and takes only flags
+// that leave it the same program is linked for Windows and run under Wine: its
+// stdout, byte for byte, and its exit status must be the `.out`
+// and the 0 the native run gives. A case the checker refuses for Windows
+// (NL2861, NL2862: what has no Windows port yet), or that calls a runtime
+// unit `scripts/build.sh` has not ported, is counted and named, not failed;
+// any other refusal or link failure is a FAIL. Dealt with the SQLite link
+// section, after cross_link, the other cross link.
+if (dealtHere("sqliteLink") && selects("windows")) {
+  const winDir = path.join(buildDir, "windows")
+  const mingwLib = "/usr/x86_64-w64-mingw32/lib/libkernel32.a"
+  const missing = [
+    ...["clang", "ld.lld", "wine", "wineboot"].filter((tool) => !has(tool)),
+    ...(fs.existsSync(mingwLib) ? [] : [`mingw-w64 (${mingwLib})`]),
+  ]
+  if (process.platform !== "linux") {
+    skip(`windows: ${process.platform} is not a host the Windows cross link is run on`)
+  } else if (missing.length > 0) {
+    skip(`windows: needs ${missing.join(", ")} (apt install gcc-mingw-w64-x86-64 wine)`)
+  } else {
+    fs.rmSync(winDir, { recursive: true, force: true })
+    fs.mkdirSync(winDir, { recursive: true })
+    // Wine keeps its prefix under WINEPREFIX. TMPDIR is left out: Wine maps it
+    // into the prefix, and one it cannot map stops every program starting.
+    // Wine decodes the Unix command line by the host's locale, so a UTF-8 one
+    // is set: under C it drops the high bit of every non-ASCII argument byte.
+    const winEnv = {
+      ...process.env,
+      LC_ALL: "C.UTF-8",
+      XDG_CACHE_HOME: path.join(winDir, "cache"),
+      WINEPREFIX: path.join(winDir, "prefix"),
+      WINEDEBUG: "-all",
+    }
+    delete winEnv.TMPDIR
+    delete winEnv.NISH_SYSROOT
+    const WINDOWS = "x86_64-w64-windows-gnu"
+    /** The `.args` flags that leave a case the same program on Windows. */
+    const sameProgram = [
+      "--number-mode",
+      "f64",
+      "i32",
+      "--deny-panics",
+      "-g",
+      "--compat",
+      "--no-strict-exports",
+      "--deterministic",
+      "--allow-panics",
+      "--no-stack-alloc",
+      "--deny-retention",
+    ]
+    // `windows` as the filter names this section, so it runs every case; any
+    // other filter that selects it runs the cases that filter names.
+    // Cases whose own `declare function` reaches a POSIX libc function that
+    // mingw-w64's msvcrt does not export: they test the FFI, not the runtime,
+    // and fail at the link with that symbol undefined, so they are not run.
+    const posixFfi = new Map([
+      ["ffi_owned_string", "realpath"],
+      ["ffi_buffer_late_load", "pwrite"],
+      ["ffi_string_return", "setenv"],
+      ["ffi_struct_param", "getrlimit, setrlimit"],
+    ])
+    const eligible = (only && "windows".includes(only) ? cases : selectedCases).filter((name) => {
+      const side = (ext) => path.join(casesDir, `${name}.${ext}`)
+      if (posixFfi.has(name)) {
+        return false
+      }
+      if (!fs.existsSync(side("out")) || fs.existsSync(side("c")) || fs.existsSync(side("env"))) {
+        return false
+      }
+      const src = fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8")
+      const hasEntry =
+        name.startsWith("script_") || /\bexport\s+(?:(?:async\s+)?function\s+main\b|const\s+main\s*=)/.test(src)
+      return hasEntry && caseArgs(name).every((arg) => sameProgram.includes(arg))
+    })
+    /** `nish <case> <.args> -o <dir>/ --link <exe> --target x86_64-w64-windows-gnu --json`. */
+    const linkCase = (name, exe) =>
+      spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [
+          path.join(casesDir, `${name}.ts`),
+          ...caseArgs(name),
+          "-o",
+          path.join(winDir, `${name}-ir`) + "/",
+          "--link",
+          exe,
+          "--target",
+          WINDOWS,
+          "--json",
+        ]),
+        { cwd: root, encoding: "utf8", env: winEnv }
+      )
+    const detail = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
+    /**
+     * Text with its trailing newlines dropped, and nothing else: a `\r` stays,
+     * so a `\r\n` is not read as `\n`. The runtime puts the standard
+     * descriptors in binary mode, so a program's bytes reach the pipe as they
+     * do on Linux, and this compare pins it, on a one-line output too.
+     */
+    const untrail = (text) => String(text).replace(/\n+$/, "")
+    /** A run's stdout, with its trailing newlines dropped as `.out`'s are. */
+    const winStdout = (run) => untrail(run.stdout)
+
+    // The runtime cache: build.sh writes only the units it links for Windows,
+    // and the entry must keep just those, or the move fails, the entry gets no
+    // key, and every link compiles the whole runtime again.
+    const cacheRoot = path.join(winDir, "cache", "nish", "runtime")
+    /** The runtime cache entries holding a key, which only a kept entry does. */
+    const keptEntries = () =>
+      fs.existsSync(cacheRoot)
+        ? fs
+            .readdirSync(cacheRoot)
+            .filter((e) => {
+              const key = path.join(cacheRoot, e, "key")
+              return fs.existsSync(key) && fs.statSync(key).size > 0
+            })
+            .sort()
+        : []
+    const probe = "acc_arena"
+    const probeExe = path.join(winDir, "probe.exe")
+    const first = await linkCase(probe, probeExe)
+    const afterFirst = keptEntries()
+    const magic = fs.existsSync(probeExe) ? fs.readFileSync(probeExe).subarray(0, 2).toString("latin1") : ""
+    check(
+      `windows: --link --target ${WINDOWS} with no NISH_SYSROOT links a PE executable (MZ) through /usr's mingw-w64`,
+      first.status === 0 && magic === "MZ",
+      detail(first)
+    )
+    // docs/guide/using-nish/cross-compiling.md names these five as the DLLs
+    // the executable imports, every one of them on every Windows install.
+    const readobj = "llvm-readobj"
+    const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8" })
+    const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+    check(
+      `windows: ${probe}.exe imports only advapi32, bcrypt, kernel32, msvcrt and shell32`,
+      imports.status === 0 && dlls.join(" ") === "advapi32.dll bcrypt.dll kernel32.dll msvcrt.dll shell32.dll",
+      `${detail(imports)}\nimports: ${dlls.join(" ")}`
+    )
+    const second = await linkCase(probe, path.join(winDir, "probe-again.exe"))
+    check(
+      `windows: the ${WINDOWS} runtime cache entry is kept, with its objects and no POSIX-only one, and a second link adds none`,
+      afterFirst.length === 1 &&
+        fs.existsSync(path.join(cacheRoot, afterFirst[0], "runtime-os.o")) &&
+        !fs.existsSync(path.join(cacheRoot, afterFirst[0], "runtime-net.o")) &&
+        second.status === 0 &&
+        keptEntries().join(" ") === afterFirst.join(" "),
+      `${detail(second)}\nkept after the first link: ${afterFirst.join(" ")}\nafter the second: ${keptEntries().join(" ")}`
+    )
+    // The prefix is made once, before the cases run side by side in it.
+    // A name in a variable: knip reads a literal one as a binary to list.
+    const wineboot = "wineboot"
+    const boot = spawnSync(wineboot, ["--init"], { env: winEnv, encoding: "utf8" })
+    const probeRun = await runNative(probe, "wine", [probeExe], { env: winEnv })
+    check(
+      `windows: ${probe}.exe runs under Wine and prints its .out`,
+      boot.status === 0 &&
+        probeRun.death === null &&
+        probeRun.status === 0 &&
+        winStdout(probeRun) === untrail(fs.readFileSync(path.join(casesDir, `${probe}.out`), "utf8")),
+      `wineboot: ${detail(boot)}\nrun: ${probeRun.death ?? ""} ${detail(probeRun)}`
+    )
+
+    // What the Windows runtime does not have yet is refused before anything
+    // compiles, with status 2 and the flag named.
+    for (const [flag, says] of [
+      ["--threads", `--link --target ${WINDOWS}: --threads is not yet ported to Windows`],
+      ["--debug-arena", `--link --target ${WINDOWS}: --debug-arena is not yet ported to Windows`],
+      ["--sandbox", `--sandbox confines a Linux process; ${WINDOWS} has no Landlock and no seccomp`],
+    ]) {
+      const exe = path.join(winDir, "refused.exe")
+      const ir = path.join(winDir, "refused-ir") + "/"
+      const r = spawnSync(
+        NISH,
+        withAllowPanics(NISH, [path.join(casesDir, `${probe}.ts`), flag, "-o", ir, "--link", exe, "--target", WINDOWS]),
+        { cwd: root, encoding: "utf8", env: winEnv }
+      )
+      check(
+        `windows: ${flag} with --target ${WINDOWS} is refused with status 2 and writes no .exe`,
+        r.status === 2 && r.stderr.includes(says) && !fs.existsSync(exe),
+        detail(r)
+      )
+    }
+
+    const results = await pool(eligible, defaultJobs(), async (name) => {
+      const exe = path.join(winDir, `${name}.exe`)
+      const linked = await linkCase(name, exe)
+      // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
+      // `scripts/build.sh` refuses a module that calls a runtime unit with no
+      // Windows port (the async executor) with "not yet ported" on stderr,
+      // which nish passes on as a failed link, status 3.
+      const checkerRefused = linked.status === 1 && /"code":"NL286[12]"/.test(linked.stdout)
+      const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
+      if (checkerRefused || unitRefused) {
+        return { name, refused: true }
+      }
+      if (linked.status !== 0) {
+        return { name, ok: false, label: `windows: ${name}: links for ${WINDOWS}`, detail: detail(linked) }
+      }
+      const argvFile = path.join(casesDir, `${name}.argv`)
+      const argv = fs.existsSync(argvFile) ? fs.readFileSync(argvFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+      const run = await inNativeLane(() => runNative(name, "wine", [exe, ...argv], { env: winEnv }))
+      const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
+      fs.rmSync(exe, { force: true })
+      fs.rmSync(path.join(winDir, `${name}-ir`), { recursive: true, force: true })
+      return {
+        name,
+        ok: run.death === null && run.status === 0 && winStdout(run) === want,
+        label: `windows: ${name}: the .exe under Wine matches .out`,
+        detail: `${run.death ?? ""}\n--- expected\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
+      }
+    })
+    const refused = results.filter((r) => r.refused).map((r) => r.name)
+    const ran = results.filter((r) => !r.refused)
+    for (const r of ran) {
+      if (!r.ok) {
+        check(r.label, false, r.detail)
+      }
+    }
+    const passed = ran.filter((r) => r.ok).length
+    check(
+      `windows: ${passed} of the ${ran.length} cases linked for ${WINDOWS} run under Wine and match .out`,
+      passed === ran.length && passed > 0,
+      `${ran.length - passed} failed above`
+    )
+    // The core runtime's own cases: a refusal is not a failure above, so a
+    // checker or build.sh change that refused these would leave that check
+    // green with the argument, arena, clock, entropy and exit paths untested.
+    const core = [
+      "acc_arena",
+      "argv_echo",
+      "failure_time_stamp",
+      "os_now",
+      "os_random",
+      "os_random_limit",
+      "process_exit",
+      "script_exit",
+    ]
+    const coreMissed = core.filter((n) => !ran.some((r) => r.name === n && r.ok))
+    check(
+      `windows: the core-runtime cases (argument, arena, clock, entropy, exit) run under Wine, not refused`,
+      coreMissed.length === 0,
+      `not run and matched: ${coreMissed.join(" ")}${coreMissed.some((n) => refused.includes(n)) ? " (refused)" : ""}`
+    )
+    console.log(`      windows: ${refused.length} cases refused for ${WINDOWS} (NL2861, NL2862, an unported unit): ${refused.join(" ")}`)
+    console.log(
+      `      windows: ${posixFfi.size} cases not run, their FFI declares POSIX libc functions mingw-w64 lacks: ${[...posixFfi].map(([n, fns]) => `${n} (${fns})`).join(" ")}`
+    )
+    check(
+      `windows: every case the POSIX-FFI list names exists`,
+      [...posixFfi.keys()].every((n) => cases.includes(n)),
+      [...posixFfi.keys()].filter((n) => !cases.includes(n)).join(" ")
+    )
   }
 }
 
