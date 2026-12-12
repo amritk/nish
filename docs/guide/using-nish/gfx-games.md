@@ -1078,3 +1078,48 @@ the gallery's
 does when it is served without them. A piece runs on a worker, which has no page: it may not call a GPU
 or other page function, and one that does throws. A panic on a worker is
 raised on the page's thread, at the end of the range that ran it.
+
+## Sound
+
+`nish/gfx/audio` plays a game's sounds. Make each one once, at start-up, with
+[`nish/synth`](../../reference/synth.md) or from any samples between -1
+and 1, add it with `gfxAddSound`, and keep the id it answers. A play names
+that id, a volume from 0 to 1 and a pan from -1 (left) to 1 (right), and
+answers the voice it took:
+
+```ts
+import { gfxAddSound, gfxPlaySound, gfxStopSound, GFX_NO_VOICE } from "nish/gfx/audio"
+import { SYNTH_SQUARE, synthSilence, synthTone } from "nish/synth"
+
+const coin = synthSilence(0.15, 44100)
+synthTone(coin, 44100, 0.0, 0.15, 988.0, 1319.0, SYNTH_SQUARE, 0.4, 12.0)
+const COIN = gfxAddSound(coin, 44100) // -1 if refused
+
+// In the step hook:
+const voice = gfxPlaySound(COIN, 0.8, -0.5)
+if (voice !== GFX_NO_VOICE) {
+  // gfxStopSound(voice) cuts it short.
+}
+```
+
+The limits are fixed, and a sound past one is refused with `GFX_NO_SOUND`
+(-1): at most 64 sounds, 1048576 samples between them (about 22 s at 48
+kHz), at a rate from 8000 to 96000 Hz. Sixteen voices play at once; a play
+with all of them busy answers `GFX_NO_VOICE` (-1) and is dropped, as is a
+play of an id `gfxAddSound` never gave. A volume past 0 to 1 and a pan past
+-1 to 1 are held to the nearest end, and a NaN is held to 0. A voice is busy
+until its sound ends or `gfxStopSound` frees it.
+
+`gfxMute(true)` silences every sound, playing or to come, without changing
+what plays: a voice a muted play takes stays busy for the sound's length.
+`gfxSoundsPlayed`, `gfxSoundsStopped` and `gfxSoundsSilent` count what the
+runner did, a play no one heard counted silent.
+
+Natively the runner plays through an SDL audio device, one stream per voice,
+after each window turn. A machine with no audio device runs the same game in
+silence, every play counted silent; `SDL_AUDIO_DRIVER=dummy` does the same on
+purpose. On a page a browser lets audio start only after the player touches
+it, so `startGfx` starts WebAudio on the first key, pointer or touch on the
+canvas, and every play before that is silent. `startGfx(canvas, url, {
+AudioContext })` takes another context class, for a test or a page that
+routes sound its own way.
