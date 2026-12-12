@@ -60,6 +60,12 @@ export const DEMOS = [
     line: "A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.",
     threads: true,
   },
+  {
+    name: "arena",
+    title: "Arena",
+    hue: "#4a1f5c",
+    line: "A neon twin-stick shooter: a vector ship, enemies and shots drawn crisp at the canvas's size, glows that light the floor through alpha-blended light sprites, synth sound and a score and lives HUD. WASD and the mouse, a gamepad (which rumbles on a hit) or two on-screen touch sticks play it; left alone, a bot plays until you do.",
+  },
 ]
 
 /** The size of a demo's screenshot (shoot.mjs), which its card's image keeps the shape of. */

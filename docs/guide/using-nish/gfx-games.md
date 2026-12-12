@@ -1008,6 +1008,62 @@ solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
 the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
 and the two must agree within 0.001.
 
+### A neon arena
+
+`examples/gfx/demos/arena.ts` is a twin-stick shooter. A vector ship fights
+waves of diamonds, squares and darts in a walled arena. The shapes are
+drawn once at start-up into an atlas, each texel averaged from 4 samples of
+the shape's distance, and sprites show them at scale 1 or less, so their
+edges stay sharp at the window's own size. Shots and the sparks they throw are also lights: each frame
+gathers up to 40 of them and draws them over the floor as soft sprites with
+`GFX_BLEND_ALPHA`, so the floor glows where the fight is. Synth sounds pan
+with the action, and a HUD shows the score, the wave, the best score and
+the lives.
+
+Every device reaches the game through one [action map](#an-action-map):
+
+| Device | Move | Aim | Fire | Pause |
+| --- | --- | --- | --- | --- |
+| Keyboard and mouse | WASD or the arrows | the mouse | the left button or Space | P or Escape |
+| Gamepad | the left stick | the right stick | the right trigger or shoulder | Start |
+| Touch | drag on the left half | drag on the right half | — | — |
+
+On a touch screen the two [sticks](#touch-sticks-and-gestures) float: a
+stick's ring appears where your finger lands, and the HUD draws it. Aiming
+with a stick, a pad's or a touch one, also fires. A hit
+asks every connected pad to [rumble](#rumble). M, or a tap or click in the
+speaker box at the top right, mutes. Losing the window's focus or
+unplugging the pad pauses the game, and any play resumes it. The HUD's
+bottom line names the controls of the device you used last.
+
+A bot plays from the start, and again after ten seconds with no input. The
+first move, aim or fire you make takes over and starts a fresh round.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive D` | The bot pushes its play into the input ring as device D would: `keys`, `pad` (unplugged at step 90), `touch` or `focus` (keys, with the focus lost at step 40). Any other value exits 2. |
+| `--bot` | The bot plays whatever the input. |
+| `--steps N` | Runs N steps, 1 to 36000, with no window or GPU, and prints the `--held` line. A value that is missing, not a whole number or out of range exits 2. |
+| `--held` | Prints the score, round, wave and lives, the most sprites a frame drew and those dropped, the lights, the sounds asked and played, the rumbles, the pauses and the steps. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes as base64. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/arena.ts --link arena
+./arena --windowed
+./arena --steps 600 --drive pad
+./arena --offscreen --size 16x9 --held --frames 3600 --drive keys --bot
+```
+
+The gfx tests drive the game by keys and the mouse, by the pad, by the
+touch sticks and through a lost focus. They check that the bot reaches
+wave 11 and 12500 points in 3600 steps without losing a life. They pin a
+frame of the lit floor as a grid, and fail when the lights blend by
+`GFX_BLEND_NONE` or `GFX_BLEND_ADD` instead. A browser build on a fixed
+clock must draw the same frame as the native one.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
