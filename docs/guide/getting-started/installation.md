@@ -14,7 +14,9 @@ ARM64, and macOS on Intel and on Apple Silicon.
 
 Windows is not supported natively. Install
 [WSL](https://learn.microsoft.com/windows/wsl/install) with Ubuntu and follow
-the Linux steps inside it. musl-based Linux (Alpine), FreeBSD and 32-bit
+the Linux steps inside it. The compiler on Linux can also build a Windows
+executable: see [Cross-compiling](../using-nish/cross-compiling.md#windows).
+musl-based Linux (Alpine), FreeBSD and 32-bit
 systems have no prebuilt compiler either; INSTALL.md describes what you can do
 on them.
 

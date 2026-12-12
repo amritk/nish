@@ -1,7 +1,8 @@
-# Cross-compiling for the other Linux architecture
+# Cross-compiling
 
-On a Linux machine, `nish --link --target` builds a binary for the other
-64-bit Linux architecture: an ARM64 (`aarch64`) binary on an x86-64 machine,
+On a Linux machine, `nish --link --target` builds a binary for another
+machine: for [Windows on x86-64](#windows), or for the other 64-bit Linux
+architecture: an ARM64 (`aarch64`) binary on an x86-64 machine,
 or an x86-64 one on an ARM64 machine. The binary carries your program, the
 Nish runtime and SQLite (when your program uses it), all compiled for the
 target, so you can copy it to that machine and run it there.
@@ -11,6 +12,7 @@ target, so you can copy it to that machine and run it there.
 | an ARM64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target aarch64-unknown-linux-gnu` |
 | an x86-64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target x86_64-unknown-linux-gnu` |
 | to try it on this machine | `qemu-aarch64 -L /usr/aarch64-linux-gnu ./app` |
+| a Windows x86-64 executable | `nish app.ts --link app.exe --target x86_64-w64-windows-gnu` |
 
 The flags are described on [the CLI page](cli.md#compiling-ir-and-binaries).
 
@@ -104,9 +106,65 @@ A program that imports `nish:gfx` does not cross-link yet: its link reads the
 host's SDL3 and wgpu libraries, which are the wrong architecture, so it fails
 at the link with the linker's error.
 
+## Windows
+
+On Linux, `--target x86_64-w64-windows-gnu` builds a Windows executable
+(`x86_64-pc-windows-gnu` and `x86_64-w64-mingw32` name the same target). It
+links against mingw-w64, the GNU toolchain's Windows C library, with lld:
+
+```sh
+sudo apt-get install gcc-mingw-w64-x86-64 lld
+nish app.ts --link app.exe --target x86_64-w64-windows-gnu
+```
+
+On Debian and Ubuntu that package puts mingw-w64 under
+`/usr/x86_64-w64-mingw32/`, so `NISH_SYSROOT` defaults to `/usr` and needs no
+setting. Elsewhere, set it to the directory holding `x86_64-w64-mingw32/`.
+The executable imports only DLLs every Windows install has (`KERNEL32`,
+`ADVAPI32`, `SHELL32`, `bcrypt` and `msvcrt`).
+
+To run it on the Linux machine that built it, install Wine:
+
+```sh
+sudo apt-get install wine
+wine ./app.exe
+```
+
+### What a Windows build has yet
+
+This first port carries the core runtime: memory, strings, `console` output,
+`process.exit`, the clock (`Date.now`, `monotonicNanos`, `wallClockNanos`)
+and randomness (`crypto.getRandomValues`, `Math.random`). A program that reaches anything else is refused when
+it compiles, with exit status 2 and the chain of calls that reaches it:
+
+- **Files, the environment, the terminal and child processes** are not yet
+  ported, nor is a file's modification time:
+
+  ```log
+  `readFileSync` is not yet ported to `x86_64-w64-windows-gnu` (WP79 S3 ports it)
+  ```
+
+- **The network and `nish:async`** are not yet ported either (WP79 S4).
+- **What Windows does not have** is refused for good: POSIX signals, user ids
+  and mode bits, handing a child the program's descriptors, and passing
+  descriptors over a Unix socket. So is an import of `nish/sync/shm`,
+  `nish/sync/ring` (shared memory), `nish/net/prefork` or the HTTP/3 server:
+
+  ```log
+  `signalFd` reaches POSIX signals, which `x86_64-w64-windows-gnu` does not have — the chain that reaches it: main.ts:9:18 calls watch, main.ts:6:26 calls signalFd
+  ```
+
+- **`--threads`, `--debug-arena` and `--sandbox`** are refused before anything
+  compiles: the Windows runtime has the one arena, and `--sandbox` confines a
+  Linux process.
+
+The same refusals hold without `--link`, so writing the IR for this target
+checks a program for them too.
+
 ## The build cache
 
 A cross link keeps its compiled runtime and SQLite in the
 [build cache](cli.md#running-a-program-nish-run) beside the native ones, keyed by the
-target and the sysroot, so a second cross link compiles only your program,
+target and the sysroot (a Windows link keeps only the runtime units Windows
+has), so a second cross link compiles only your program,
 and switching between the native and the cross build rebuilds neither.
