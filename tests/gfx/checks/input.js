@@ -570,9 +570,11 @@ const pageRun = (create, check) => {
 // The native mutants: each relinks PROGRAM against copies of nish/gfx's input
 // modules with one or more guards dropped, and each dropped guard loses a
 // line of NATIVE_LINES no other edit of its mutant loses. `refused` marks a
-// mutant the compiler's no-panic rule refuses to link at all. `each` builds
-// one mutant per edit, for guards on shared state (GfxDrag's `moved`,
-// `spent` and `waitLift`) where one edit could hide what another drops.
+// mutant the compiler's no-panic rule refuses to link at all. A `picked`
+// mutant's edits share state (GfxDrag's `moved`, `spent` and `waitLift`), so
+// one could hide what another drops: each `to` keeps the guard unless its
+// PICKED holds, the binary runs once per edit with NISH_GFX_MUTANT naming
+// that edit alone, and once with none, where it must print every line.
 const NATIVE_MUTANTS = [
   {
     name: "input",
@@ -673,85 +675,85 @@ const NATIVE_MUTANTS = [
   {
     name: "touch",
     target: "touch.ts",
-    each: true,
+    picked: true,
     edits: [
       {
         guard: "GfxDrag's wait for every finger to lift after a second one",
         was: "if (first === null || this.waitLift) {",
-        to: "if (first === null) {",
+        to: "if (first === null || (!PICKED && this.waitLift)) {",
         line: "drag pinch lift down false",
       },
       {
         guard: "GfxDrag's stop on a second finger",
         was: "    if (this.waitLift) {\n      // A second finger joined",
-        to: "    if (false) {\n      // A second finger joined",
+        to: "    if (!PICKED && this.waitLift) {\n      // A second finger joined",
         line: "drag joined 0 0 false",
       },
       {
         guard: "GfxDrag spending a drag a second finger joins",
         was: "      this.spent = true\n      return\n    }\n    this.dx",
-        to: "      return\n    }\n    this.dx",
+        to: "      this.spent = this.spent || !PICKED\n      return\n    }\n    this.dx",
         line: "drag joined lift tap false",
       },
       {
         guard: "GfxDrag's slop",
         was: "if (ox * ox + oy * oy > this.slop * this.slop) {",
-        to: "if (ox * ox + oy * oy > 1e18) {",
+        to: "if (ox * ox + oy * oy > (PICKED ? 1e18 : this.slop * this.slop)) {",
         line: "drag move true 30 0",
       },
       {
+        guard: "GfxDrag's no long press after a move",
+        was: "if (!this.moved && !this.spent && this.heldMs",
+        to: "if ((PICKED || !this.moved) && !this.spent && this.heldMs",
+        line: "drag move hold 0",
+      },
+      {
         guard: "GfxDrag's one long press per drag",
-        was: "if (!this.moved && !this.spent && this.heldMs >= this.longPressMs) {",
-        to: "if (!this.moved && this.heldMs >= this.longPressMs) {",
+        was: "&& !this.spent && this.heldMs >= this.longPressMs) {",
+        to: "&& (PICKED || !this.spent) && this.heldMs >= this.longPressMs) {",
         line: "drag long 1 false",
       },
       {
-        guard: "GfxDrag's no long press after a move",
-        was: "if (!this.moved && !this.spent && this.heldMs >= this.longPressMs) {",
-        to: "if (!this.spent && this.heldMs >= this.longPressMs) {",
-        line: "drag move hold 0",
+        guard: "GfxDrag's no tap after a move",
+        was: "if (this.down && !this.moved && !this.spent) {",
+        to: "if (this.down && (PICKED || !this.moved) && !this.spent) {",
+        line: "drag move tap false",
       },
       {
         guard: "GfxStick's dead zone",
         was: "push > this.deadZone ?",
-        to: "push > -1.0 ?",
+        to: "push > (PICKED ? -1.0 : this.deadZone) ?",
         line: "stick dead 0 true",
       },
       {
         guard: "GfxStick's region test",
         was: "      px >= this.left &&\n",
-        to: "",
+        to: "      (PICKED || px >= this.left) &&\n",
         line: "stick outside false",
       },
       {
         guard: "GfxStick's re-anchoring",
         was: "        this.ringX = toF64(t.x)\n",
-        to: "",
+        to: "        this.ringX = PICKED ? this.ringX : toF64(t.x)\n",
         line: "stick anchor move 0 -1",
-      },
-      {
-        guard: "GfxPinch's scale 1 for a new pair",
-        was: "    if (kept) {",
-        to: "    if (true) {",
-        line: "pinch third repick 1 0 0 true",
       },
       {
         guard: "GfxStick's rim",
         was: "const reach = Math.min(len, this.radius)",
-        to: "const reach = len",
+        to: "const reach = PICKED ? len : Math.min(len, this.radius)",
         line: "stick 1 0 true 70",
+      },
+      {
+        guard: "GfxPinch's scale 1 for a new pair",
+        was: "    if (kept) {",
+        to: "    if (PICKED || kept) {",
+        line: "pinch third repick 1 0 0 true",
       },
       {
         guard: "GfxPinch's keeping of its pair",
         was: "const kept = a !== null && b !== null",
-        to: "const kept = false",
+        to: "const kept = !PICKED && a !== null && b !== null",
         line: "pinch third spread 2 -50 0",
-      },
-      {
-        guard: "GfxDrag's no tap after a move",
-        was: "if (this.down && !this.moved && !this.spent) {",
-        to: "if (this.down && !this.spent) {",
-        line: "drag move tap false",
       },
     ],
   },
@@ -778,11 +780,11 @@ const nativeMutants = (helpers) => {
     fs.writeFileSync(path.join(from, `${f}.ts`), localImports(text))
   }
   const kit = demoKit(helpers, "input.js")
-  const built = NATIVE_MUTANTS.flatMap((m) =>
-    m.each ? m.edits.map((e, i) => ({ ...m, name: `${m.name}-${i}`, edits: [e] })) : [m]
-  )
-  for (const m of built) {
-    const edits = m.edits.map((e) => [e.was, e.to])
+  for (const m of NATIVE_MUTANTS) {
+    const edits = m.edits.map((e, i) => [
+      e.was,
+      m.picked ? e.to.replaceAll("PICKED", `(getenv("NISH_GFX_MUTANT") === "${i}")`) : e.to,
+    ])
     const { exe, why } = kit.mutant(m.name, { from, program: "main.ts", target: m.target, edits })
     if (m.refused !== undefined) {
       check(
@@ -790,6 +792,32 @@ const nativeMutants = (helpers) => {
         exe === null && why.includes(m.refused),
         why
       )
+      continue
+    }
+    if (m.picked) {
+      const pick = (which) =>
+        exe === null
+          ? null
+          : spawnSync(exe, [], {
+              encoding: "utf8",
+              timeout: 120000,
+              env: { ...process.env, NISH_GFX_MUTANT: which },
+            })
+      const none = (pick("none")?.stdout ?? "").split("\n")
+      const missing = NATIVE_LINES.filter(([, line]) => !none.includes(line)).map(([, line]) => line)
+      check(
+        `gfx input: the ${m.name} mutant with no edit picked prints every line`,
+        exe !== null && missing.length === 0,
+        exe === null ? why : `missing: ${missing.join(" | ")}`
+      )
+      m.edits.forEach((e, i) => {
+        const lines = (pick(String(i))?.stdout ?? "").split("\n")
+        check(
+          `gfx input: a mutant that drops ${e.guard} loses "${e.line}"`,
+          exe !== null && lines.length > 1 && !lines.includes(e.line),
+          exe === null ? why : `got: ${lines.join(" | ")}`
+        )
+      })
       continue
     }
     const ran = exe === null ? null : kit.run(exe)
