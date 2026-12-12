@@ -1606,6 +1606,21 @@
                               ]
                             }
                           },
+                          "/audio": {
+                            "type": "page",
+                            "title": "audio",
+                            "filepath": "docs/reference/gfx/audio.md",
+                            "head": {
+                              "title": "audio · Nish",
+                              "meta": [{ "property": "og:title", "content": "audio" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/audio"
+                                }
+                              ]
+                            }
+                          },
                           "/clock": {
                             "type": "page",
                             "title": "clock",
