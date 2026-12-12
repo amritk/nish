@@ -377,7 +377,12 @@ const pageRun = (create, check) => {
   const log = { contexts: 0, gains: [], panners: [], buffers: [], sources: [] }
   const s = tables()
   let clock = 1000
-  const audio = create({ storage: () => s, Context: stubContext(log), now: () => clock })
+  const audio = create({
+    storage: () => s,
+    // biome-ignore lint/style/useNamingConvention: createGfxAudio's own option, a constructor
+    Context: stubContext(log),
+    now: () => clock,
+  })
   const counts = () => [...s.GFX_AUDIO.slice(3, 6)]
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 

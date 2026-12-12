@@ -2190,11 +2190,12 @@ function gfxPlayVoice(voice: i32, at: i32, muted: i32): void -> @nish.gfxPlayVoi
   stackSites=0 stackLocals=0
   local -3:9 play: f64 (const)
   local -2:9 stopped: boolean (const)
-  local +4:13 sound: i32 (const)
-  local +5:13 heard: i32 (const)
-  callee +5:21 nishgfx_audio_play -> @nishgfx_audio_play
-  callee +12:5 nishgfx_audio_stop -> @nishgfx_audio_stop
-  callee +15:54 nishgfx_audio_busy -> @nishgfx_audio_busy
+  callee +5:7 nishgfx_audio_stop -> @nishgfx_audio_stop
+  local +7:13 sound: i32 (const)
+  local +8:13 heard: i32 (const)
+  callee +8:21 nishgfx_audio_play -> @nishgfx_audio_play
+  callee +15:5 nishgfx_audio_stop -> @nishgfx_audio_stop
+  callee +18:54 nishgfx_audio_busy -> @nishgfx_audio_busy
 function $ref.1.fr0.void.0($t: i32): void -> @$ref.1.fr0.void.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=true callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
