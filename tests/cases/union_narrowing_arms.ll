@@ -6,17 +6,17 @@
 
 @nish_arena = external global %struct.nish_arena, align 8
 
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
-declare extern_weak void @nish_panic_overflow(i32 noundef) #5
+declare extern_weak void @nish_panic_overflow(i32 noundef) #6
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #3
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #6 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #7 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -296,7 +296,7 @@ if.end:
   ret i32 0
 }
 
-define internal noundef i32 @stored(i32 noundef %n) #2 {
+define internal noundef i32 @stored(i32 noundef %n) #4 {
 entry:
   %k.addr = alloca i32, align 4
   %total.addr = alloca i32, align 4
@@ -342,20 +342,15 @@ while.body:
 
 if.then.1:
   %10 = load i32, i32* %total.addr, align 4
-  %11 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %10, i32 10)
-  %12 = extractvalue { i32, i1 } %11, 0
-  %13 = extractvalue { i32, i1 } %11, 1
-  br i1 %13, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %12, i32* %total.addr, align 4
+  %11 = add nsw i32 %10, 10
+  store i32 %11, i32* %total.addr, align 4
   br label %if.end.1
 
 if.end.1:
   store i32 1, i32* %k.addr, align 4
-  %14 = load i32, i32* %i.addr, align 4
-  %15 = add nsw i32 %14, 1
-  store i32 %15, i32* %i.addr, align 4
+  %12 = load i32, i32* %i.addr, align 4
+  %13 = add nsw i32 %12, 1
+  store i32 %13, i32* %i.addr, align 4
   br label %while.cond
 
 while.end:
@@ -372,10 +367,10 @@ sw.default:
   br label %sw.end
 
 sw.end:
-  %16 = load i32, i32* %total.addr, align 4
-  %17 = load i32, i32* %k.addr, align 4
-  %18 = icmp eq i32 %17, 0
-  br i1 %18, label %cond.true.1, label %cond.false.1
+  %14 = load i32, i32* %total.addr, align 4
+  %15 = load i32, i32* %k.addr, align 4
+  %16 = icmp eq i32 %15, 0
+  br i1 %16, label %cond.true.1, label %cond.false.1
 
 cond.true.1:
   br label %cond.end.1
@@ -384,18 +379,9 @@ cond.false.1:
   br label %cond.end.1
 
 cond.end.1:
-  %19 = phi i32 [ 100, %cond.true.1 ], [ 200, %cond.false.1 ]
-  %20 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %16, i32 %19)
-  %21 = extractvalue { i32, i1 } %20, 0
-  %22 = extractvalue { i32, i1 } %20, 1
-  br i1 %22, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  ret i32 %21
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %17 = phi i32 [ 100, %cond.true.1 ], [ 200, %cond.false.1 ]
+  %18 = add nsw i32 %14, %17
+  ret i32 %18
 }
 
 define internal noundef i32 @inBlock(%union.tagged* noundef %s) #1 {
@@ -570,9 +556,10 @@ attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
 attributes #2 = { nounwind "probe-stack"="inline-asm" }
 attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
-attributes #4 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #5 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #4 = { nounwind readnone "probe-stack"="inline-asm" }
+attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #6 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!9, !10, !11, !12, !13}
 !0 = !{!"nish TBAA"}

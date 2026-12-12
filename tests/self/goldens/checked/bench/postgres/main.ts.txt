@@ -7056,16 +7056,15 @@ function Bench.constructor(this: Bench, pool: PgPool, address: u8[], socket: str
   stackSites=0 stackLocals=0
   callee +0:17 new Fold -> @Fold.constructor
 function Bench.id(this: Bench): i64 -> @Bench.id [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish_panic_overflow
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:9 x: u32 (let)
 function Bench.bind(this: Bench, conn: PgConnection, mode: i32, i: i32): void -> @Bench.bind [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.bindStart
-  calls: Bench.id nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.paramInt nish_panic_div nish_panic_overflow
+  calls: Bench.id nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.paramInt nish_panic_div
   pointer this: size=72 writesThrough=true captured=false passedTo=Bench.id#0 Bench.id#0 Bench.id#0
   pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.paramInt#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.bindEnd#0
   stackSites=0 stackLocals=0

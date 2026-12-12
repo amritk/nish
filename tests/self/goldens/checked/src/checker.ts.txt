@@ -2373,7 +2373,7 @@ function checkWideningConversion(walk: PerfWalk, call: Node): void -> @checkWide
 function checkShiftCount(walk: PerfWalk, expr: Node): void -> @checkShiftCount
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
-  calls: CheckContext.performance intBits nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 perfConstantInt wideU64Count
+  calls: CheckContext.performance intBits nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 perfConstantInt wideU64Count
   pointer walk: size=80 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0

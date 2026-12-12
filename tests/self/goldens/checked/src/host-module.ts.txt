@@ -158,7 +158,7 @@ function hostModuleText(page: string): HostText -> @hostModuleText [exported]
 function closing(tokens: Tokens, i: i32): i32 -> @closing
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
-  calls: closes nish_panic_index nish_panic_overflow opens
+  calls: closes nish_panic_overflow opens
   pointer tokens: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 depth: i32 (let)

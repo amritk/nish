@@ -670,7 +670,7 @@ function finishRet(instr: string, out: string[]): void -> @finishRet
   callee -1:18 typeAt -> @typeAt
 function leadingNumber(text: string): i32 -> @leadingNumber
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isDigit nish_panic_index nish_panic_overflow
+  calls: isDigit nish_panic_overflow
   stackSites=0 stackLocals=0
   callee +0:29 isDigit -> @isDigit
   local +3:7 value: i32 (let)
@@ -954,7 +954,7 @@ function Demoter.run(this: Demoter): void -> @Demoter.run [method]
 function Demoter.defName(this: Demoter, instr: string): string -> @Demoter.defName [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: instr
-  calls: irNameEnd nish_panic_index nish_panic_overflow nish_str_eq nish_str_new
+  calls: irNameEnd nish_panic_overflow nish_str_eq nish_str_new
   pointer this: size=136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 end: i32 (const)

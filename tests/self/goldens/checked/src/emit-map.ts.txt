@@ -1228,7 +1228,7 @@ function emitMapRoute(emitter: Emitter, sig: FunctionSig, values: string[]): str
   callee +41:10 IRFunction.emitValue -> @IRFunction.emitValue
 function routeOwnerOf(table: TypeTable, sig: FunctionSig): StructInfo | null -> @routeOwnerOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf nish_panic_index
+  calls: CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.nameOf#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0

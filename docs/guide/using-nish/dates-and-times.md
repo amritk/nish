@@ -42,13 +42,7 @@ Every value is immutable: `add` answers a new date rather than changing the one
 it was called on. The calendar is ISO 8601, the proleptic Gregorian one that
 `toString` writes.
 
-Most examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/temporal`'s
-arithmetic keeps overflow sites no proof removes yet, so a call that reaches
-one is refused by default.
-
-<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 const run = (): Result<void, string> => {
   const due: Temporal.PlainDate = Temporal.PlainDate.from("2024-01-31").orReturn();
@@ -101,8 +95,7 @@ A string that Temporal refuses is an `Err` whose text is the `RangeError`
 Temporal would throw, as in
 `RangeError: PlainDate: cannot parse "2024-13-45"`. When the reason does not
 matter, import the `...OrNull` twin, which answers `null`
-instead. Reading a string reaches no panic site, so this example builds
-without the flag:
+instead:
 
 <!-- nish:ok -->
 ```ts
@@ -125,8 +118,7 @@ When the reason matters, read the `Err`. `plainDateFrom` reads a string,
 `plainDateOf` checks the fields, and a date's `add` refuses a sum that leaves
 Temporal's range, which runs from -271821-04-19 to +275760-09-13:
 
-<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Duration, PlainDate, durationOf, plainDateFrom, plainDateOf } from "nish/temporal";
 
@@ -168,8 +160,7 @@ Here is what `add` and `subtract` do to each type:
 gives: days for a date or a date-time, hours for a time, and seconds for an
 instant.
 
-<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 const run = (): Result<void, string> => {
   const start = Temporal.PlainDateTime.from("2024-01-15T09:00").orReturn();
@@ -208,8 +199,7 @@ Two more types hold part of a date. `PlainYearMonth` is a month of a year,
 with no year, `12-25`, for a birthday or a holiday. Import both from
 `nish/temporal`; the global `Temporal` does not have them yet.
 
-<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { PlainMonthDay, PlainYearMonth, durationOf, plainMonthDayFrom, plainYearMonthFrom } from "nish/temporal";
 
@@ -267,8 +257,7 @@ text. A
 which this module does not have yet, so its `round` and `total` work in days
 and smaller.
 
-<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 const run = (): Result<void, string> => {
   const start = Temporal.PlainDate.from("2024-01-15").orReturn();
@@ -306,8 +295,7 @@ clock there shows, its offset, and the zone's id. Import it from
 `PlainDate.toZonedDateTime`, `PlainDateTime.toZonedDateTime` and
 `Instant.toZonedDateTimeISO` place a value in a zone:
 
-<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { ZonedDateTime, durationOf, zonedDateTimeFrom } from "nish/temporal";
 
@@ -379,8 +367,7 @@ or with `""`, the Now functions use that local zone. They answer a `Result`,
 because a zone they are given may not be one: `"Nowhere/Zone"` is an `Err`,
 as it is in a `ZonedDateTime` string:
 
-<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { nowPlainDateISO, nowTimeZoneId, nowZonedDateTimeISO } from "nish/temporal";
 

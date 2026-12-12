@@ -270,7 +270,7 @@ function instanceSymbol(table: TypeTable, base: string, args: i32[]): string -> 
 function qualifiesClashing(peers: CheckContext[], home: CheckContext, name: string, exported: boolean): boolean -> @qualifiesClashing [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
-  calls: CheckContext.signature CheckContext.template FunctionSig.definedIn FunctionSig.foreign nish_panic_index nish_panic_overflow nish_str_eq
+  calls: CheckContext.signature CheckContext.template FunctionSig.definedIn FunctionSig.foreign nish_panic_overflow nish_str_eq
   pointer peers: size=0 writesThrough=false captured=false
   pointer home: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
