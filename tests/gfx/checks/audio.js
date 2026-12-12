@@ -716,6 +716,13 @@ const PAGE_MUTANTS = [
     fails: "gfx audio: a page replay of a sound reuses the buffer made for it",
   },
   {
+    guard: "the page play's test for a stereo panner",
+    was: 'if (typeof context.createStereoPanner === "function") {',
+    to: "if (false) {",
+    fails:
+      "gfx audio: once the context runs, a page play starts its own sound's samples with its gain and pan through the master gain",
+  },
+  {
     guard: "the page buffer's start in the pool",
     was: "buffer.copyToChannel(s.GFX_SOUND_POOL.subarray(start, start + length), 0);",
     to: "buffer.copyToChannel(s.GFX_SOUND_POOL.subarray(0, length), 0);",
