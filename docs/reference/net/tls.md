@@ -182,7 +182,7 @@ replayed with its own signature.
 
 TLS 1.3 only. The suites `TLS_AES_128_GCM_SHA256`,
 `TLS_CHACHA20_POLY1305_SHA256` and `TLS_AES_256_GCM_SHA384`, the first of
-them the client lists; the group x25519 whenever the client lists it, and
+them the client lists; X25519MLKEM768 when listed, else x25519, and
 secp256r1 for a client that lists only that; the configuration's one
 signature scheme. A client that lists the chosen group in `supported_groups`
 without a share for it gets one HelloRetryRequest (§4.1.4), and a second
@@ -573,8 +573,8 @@ The fields are readable: `state` and `alert`, the negotiated `suite`,
 
 **What it allocates.** Everything it keeps is allocated by the constructor
 and reused by `restart`: the input and output buffers, the transcript's
-hashers, the HKDF scratch, the ephemeral key's 32 bytes, and HashLen bytes
-for every secret under each hash, which each derivation writes over in place
+hashers, the HKDF scratch, 64 bytes of ephemeral key and ML-KEM m, HashLen
+bytes per secret under each hash, which each derivation writes over in place
 and `wipe` zeroes before the next connection starts. `receive` and `sign` do
 their work inside `using a = arena()` blocks, so the compiler has proved that
 what they allocate on the way dies before they return.

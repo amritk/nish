@@ -51,7 +51,15 @@ import QUIC_STREAM_OK from "nish/net/quic-stream" -> const QUIC_STREAM_OK
 import TLS_AES_128_GCM_SHA256 from "nish/net/tls/schedule" -> const TLS_AES_128_GCM_SHA256
 import TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 from "nish/net/tls/codec" -> const TLS_SIGNATURE_ECDSA_SECP256R1_SHA256
 import cat from "../net_tls_common/client" -> function @cat
+import clientHybridShare from "../net_tls_common/client" -> function @clientHybridShare
 import transcriptHash from "../net_tls_common/client" -> function @transcriptHash
+import MLKEM768_CT_SIZE from "nish/crypto/mlkem" -> const MLKEM768_CT_SIZE
+import MLKEM768_EK_SIZE from "nish/crypto/mlkem" -> const MLKEM768_EK_SIZE
+import MLKEM768_SS_SIZE from "nish/crypto/mlkem" -> const MLKEM768_SS_SIZE
+import mlkem768EncapsCiphertext from "nish/crypto/mlkem" -> function @nish.mlkem768EncapsCiphertext
+import Secret from "nish:secret" -> generic class Secret
+import secret from "nish:secret" -> generic function secret
+import wipe from "nish:secret" -> generic function wipe
 import leafCertificate from "../net_tls_common/server" -> function @leafCertificate
 import bytesOf from "../crypto_x509/hex" -> function @bytesOf
 import fromHex from "../crypto_x509/hex" -> function @fromHex
@@ -840,8 +848,8 @@ function helloPart(hello: u8[], from: i32, to: i32): u8[] -> @helloPart
 function hybridChecks(t: Suite): void -> @hybridChecks
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via qcHybridHello
-  calls: QcClient.constructor bigChainConfig fixedEntropy fromHex helloPart n32 n64 nish.QuicConnection.constructor nish.QuicConnection.signatureInput nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.quicEncodeTransportParameters nish.quicPushAck nish_str_concat nish_str_from_i32 nish_str_from_i64 qcCrypto qcDefaultConfig qcExchange qcFinishedPacket qcHybridHello qcInitial qcParams qcReadFlight qcServer
-  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.ok#0
+  calls: QcClient.constructor bigChainConfig clientHybridShare fixedEntropy fromHex helloPart n32 n64 nish.QuicConnection.constructor nish.QuicConnection.signatureInput nish.Suite.eqI32 nish.Suite.eqStr nish.Suite.ok nish.mlkem768EncapsCiphertext nish.quicEncodeTransportParameters nish.quicPushAck nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 qcCrypto qcDefaultConfig qcExchange qcFinishedPacket qcHybridHello qcInitial qcParams qcReadFlight qcServer toHex
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.eqI32#0 nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.eqI32#0 nish.Suite.ok#0 nish.Suite.eqStr#0 nish.Suite.eqStr#0 nish.Suite.ok#0 nish.Suite.ok#0
   stackSites=5 stackLocals=3
   local +0:9 scid: u8[] (const)
   callee +0:22 fromHex -> @fromHex
@@ -876,51 +884,76 @@ function hybridChecks(t: Suite): void -> @hybridChecks
   callee +13:3 Suite.ok -> @nish.Suite.ok
   callee +13:79 qcReadFlight -> @qcReadFlight
   callee +13:103 n32 -> @n32
-  local +19:9 helloLength: i32 (const)
-  callee +19:28 n32 -> @n32
-  callee +20:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +21:3 qcExchange -> @qcExchange
-  callee +21:24 qcFinishedPacket -> @qcFinishedPacket
-  callee +22:3 Suite.eqI32 -> @nish.Suite.eqI32
-  local +25:9 amp: QuicConnection (const)
-  callee +25:15 new QuicConnection -> @nish.QuicConnection.constructor
-  callee +25:34 bigChainConfig -> @bigChainConfig
-  callee +25:49 n32 -> @n32
-  callee +25:61 fixedEntropy -> @fixedEntropy
-  local +26:9 a: QcClient (const)
-  callee +26:13 new QcClient -> @QcClient.constructor
-  callee +28:3 qcExchange -> @qcExchange
-  callee +28:22 qcInitial -> @qcInitial
-  callee +28:35 qcCrypto -> @qcCrypto
-  callee +28:57 helloPart -> @helloPart
-  callee +28:103 n32 -> @n32
-  local +29:9 ampFrom: i32 (const)
-  callee +30:3 qcExchange -> @qcExchange
-  callee +30:22 qcInitial -> @qcInitial
-  callee +30:35 qcCrypto -> @qcCrypto
-  callee +30:44 n64 -> @n64
-  callee +30:52 helloPart -> @helloPart
-  callee +30:69 n32 -> @n32
-  callee +30:85 n32 -> @n32
-  callee +31:3 Suite.ok -> @nish.Suite.ok
-  callee +31:110 n64 -> @n64
-  callee +32:3 Suite.eqStr -> @nish.Suite.eqStr
-  local +33:9 ackOnly: u8[] (const)
-  callee +34:3 quicPushAck -> @nish.quicPushAck
-  callee +34:25 n64 -> @n64
-  callee +34:33 n64 -> @n64
-  callee +34:42 n32 -> @n32
-  callee +34:50 n64 -> @n64
-  callee +35:3 qcExchange -> @qcExchange
-  callee +35:22 qcInitial -> @qcInitial
-  callee +35:44 n32 -> @n32
-  callee +36:3 Suite.eqStr -> @nish.Suite.eqStr
-  callee +37:3 Suite.ok -> @nish.Suite.ok
-  callee +37:36 qcReadFlight -> @qcReadFlight
-  callee +37:61 n32 -> @n32
+  local +16:9 helloLength: i32 (const)
+  callee +16:28 n32 -> @n32
+  callee +17:3 Suite.eqI32 -> @nish.Suite.eqI32
+  local +22:9 shareAt: i32 (const)
+  callee +22:24 n32 -> @n32
+  local +23:9 ek: u8[] (const)
+  callee +23:20 helloPart -> @helloPart
+  callee +23:30 clientHybridShare -> @clientHybridShare
+  callee +23:51 n32 -> @n32
+  local +24:9 sent: string (const)
+  callee +24:24 toHex -> @toHex
+  callee +24:30 helloPart -> @helloPart
+  local +25:9 drawn: Secret<u8[]> (const)
+  callee +25:31 secret<u8[]> -> @nish.secret$arr.u8
+  callee +25:38 helloPart -> @helloPart
+  callee +25:48 fixedEntropy -> @fixedEntropy
+  callee +25:64 n32 -> @n32
+  callee +25:73 n32 -> @n32
+  callee +26:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +26:92 toHex -> @toHex
+  callee +26:98 mlkem768EncapsCiphertext -> @nish.mlkem768EncapsCiphertext
+  callee +27:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +28:9 zeros: Secret<u8[]> (const)
+  callee +28:31 secret<u8[]> -> @nish.secret$arr.u8
+  callee +29:3 Suite.ok -> @nish.Suite.ok
+  callee +29:49 toHex -> @toHex
+  callee +29:55 mlkem768EncapsCiphertext -> @nish.mlkem768EncapsCiphertext
+  callee +30:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +31:3 qcExchange -> @qcExchange
+  callee +31:24 qcFinishedPacket -> @qcFinishedPacket
+  callee +32:3 Suite.eqI32 -> @nish.Suite.eqI32
+  local +35:9 amp: QuicConnection (const)
+  callee +35:15 new QuicConnection -> @nish.QuicConnection.constructor
+  callee +35:34 bigChainConfig -> @bigChainConfig
+  callee +35:49 n32 -> @n32
+  callee +35:61 fixedEntropy -> @fixedEntropy
+  local +36:9 a: QcClient (const)
+  callee +36:13 new QcClient -> @QcClient.constructor
   callee +38:3 qcExchange -> @qcExchange
-  callee +38:22 qcFinishedPacket -> @qcFinishedPacket
-  callee +39:3 Suite.ok -> @nish.Suite.ok
+  callee +38:22 qcInitial -> @qcInitial
+  callee +38:35 qcCrypto -> @qcCrypto
+  callee +38:57 helloPart -> @helloPart
+  callee +38:103 n32 -> @n32
+  local +39:9 ampFrom: i32 (const)
+  callee +40:3 qcExchange -> @qcExchange
+  callee +40:22 qcInitial -> @qcInitial
+  callee +40:35 qcCrypto -> @qcCrypto
+  callee +40:44 n64 -> @n64
+  callee +40:52 helloPart -> @helloPart
+  callee +40:69 n32 -> @n32
+  callee +40:85 n32 -> @n32
+  callee +41:3 Suite.ok -> @nish.Suite.ok
+  callee +41:110 n64 -> @n64
+  callee +42:3 Suite.eqStr -> @nish.Suite.eqStr
+  local +43:9 ackOnly: u8[] (const)
+  callee +44:3 quicPushAck -> @nish.quicPushAck
+  callee +44:25 n64 -> @n64
+  callee +44:33 n64 -> @n64
+  callee +44:42 n32 -> @n32
+  callee +44:50 n64 -> @n64
+  callee +45:3 qcExchange -> @qcExchange
+  callee +45:22 qcInitial -> @qcInitial
+  callee +45:44 n32 -> @n32
+  callee +46:3 Suite.eqStr -> @nish.Suite.eqStr
+  callee +47:3 Suite.ok -> @nish.Suite.ok
+  callee +47:36 qcReadFlight -> @qcReadFlight
+  callee +47:61 n32 -> @n32
+  callee +48:3 qcExchange -> @qcExchange
+  callee +48:22 qcFinishedPacket -> @qcFinishedPacket
+  callee +49:3 Suite.ok -> @nish.Suite.ok
 function bigChainConfig(size: i32): QuicServerConfig -> @bigChainConfig
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=128
   escaping: size
