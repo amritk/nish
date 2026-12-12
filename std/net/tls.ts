@@ -705,7 +705,8 @@ const tlsHeldCopyTail = (held: u8[], from: u8[]): i32 => {
  * @param to The destination secret, borrowed; as many bytes as it holds, or the source has past the key, are overwritten.
  * @returns 0.
  */
-export const tlsHeldCopyTailOver = (from: u8[], to: Secret<u8[]>): i32 => exposeWith(to, from, tlsHeldCopyTail)
+export const tlsHeldCopyTailOver = (from: u8[], to: Secret<u8[]>): i32 =>
+  exposeWith(to, from, tlsHeldCopyTail)
 
 /**
  * A plain copy of a held secret, for a derivation that runs on its bytes
@@ -1005,12 +1006,14 @@ const tlsExchange = (w: TlsExchangeWords): i32 => {
     } else if (!p256 && expose(shared, tlsIsZeroSecret)) {
       alert = TLS_ALERT_ILLEGAL_PARAMETER
     } else {
-      const handshake: u8[] =
-        w.group === TLS_GROUP_X25519MLKEM768
-          ? tlsHybridHandshake(shared, salt, w)
-          : w.hashLength === SHA384_SIZE
-            ? exposeWith(shared, salt, tlsHandshakeFromEcdhe384)
-            : exposeWith(shared, salt, tlsHandshakeFromEcdhe256)
+      let handshake: u8[] = []
+      if (w.group === TLS_GROUP_X25519MLKEM768) {
+        handshake = tlsHybridHandshake(shared, salt, w)
+      } else if (w.hashLength === SHA384_SIZE) {
+        handshake = exposeWith(shared, salt, tlsHandshakeFromEcdhe384)
+      } else {
+        handshake = exposeWith(shared, salt, tlsHandshakeFromEcdhe256)
+      }
       w.public0 = tlsWordAt(serverPublic, 0)
       w.public1 = tlsWordAt(serverPublic, 8)
       w.public2 = tlsWordAt(serverPublic, 16)
@@ -1980,7 +1983,12 @@ export class TlsServer {
     }
     // X25519MLKEM768 first, then x25519, then secp256r1: a client that lists
     // none of the three shares no group with this server (§4.1.1).
-    const offersHybrid: boolean = tlsWindowHasU16(data, hello.groupsAt, hello.groupsLength, TLS_GROUP_X25519MLKEM768)
+    const offersHybrid: boolean = tlsWindowHasU16(
+      data,
+      hello.groupsAt,
+      hello.groupsLength,
+      TLS_GROUP_X25519MLKEM768
+    )
     const offersX25519: boolean = tlsWindowHasU16(data, hello.groupsAt, hello.groupsLength, TLS_GROUP_X25519)
     const offersP256: boolean = tlsWindowHasU16(data, hello.groupsAt, hello.groupsLength, TLS_GROUP_SECP256R1)
     if (!offersHybrid && !offersX25519 && !offersP256) {
@@ -2017,19 +2025,21 @@ export class TlsServer {
     // when it carries a share of another group the server takes, and the
     // second hello must carry that share or is `illegal_parameter`; after a
     // retry `group` is fixed already.
-    const preferred: i32 = offersHybrid
-      ? TLS_GROUP_X25519MLKEM768
-      : offersX25519
-        ? TLS_GROUP_X25519
-        : TLS_GROUP_SECP256R1
+    let preferred: i32 = TLS_GROUP_SECP256R1
+    if (offersHybrid) {
+      preferred = TLS_GROUP_X25519MLKEM768
+    } else if (offersX25519) {
+      preferred = TLS_GROUP_X25519
+    }
     const group: i32 = this.retried ? this.group : preferred
     const p256Group: boolean = group === TLS_GROUP_SECP256R1
     const hybridGroup: boolean = group === TLS_GROUP_X25519MLKEM768
-    const hasShare: boolean = p256Group
-      ? offersP256 && hello.hasP256Share
-      : hybridGroup
-        ? offersHybrid && hello.hasHybridShare
-        : offersX25519 && hello.hasX25519Share
+    let hasShare: boolean = offersX25519 && hello.hasX25519Share
+    if (p256Group) {
+      hasShare = offersP256 && hello.hasP256Share
+    } else if (hybridGroup) {
+      hasShare = offersHybrid && hello.hasHybridShare
+    }
     if (!hasShare) {
       if (this.retried) {
         return TLS_ALERT_ILLEGAL_PARAMETER
@@ -2065,16 +2075,15 @@ export class TlsServer {
       return 0
     }
     this.group = group
-    const shareLength: i32 = p256Group
-      ? hello.p256ShareLength
-      : hybridGroup
-        ? hello.hybridShareLength
-        : hello.x25519ShareLength
-    const shareSize: i32 = p256Group
-      ? TLS_P256_SHARE_SIZE
-      : hybridGroup
-        ? TLS_X25519MLKEM768_CLIENT_SHARE_SIZE
-        : TLS_X25519_SHARE_SIZE
+    let shareLength: i32 = hello.x25519ShareLength
+    let shareSize: i32 = TLS_X25519_SHARE_SIZE
+    if (p256Group) {
+      shareLength = hello.p256ShareLength
+      shareSize = TLS_P256_SHARE_SIZE
+    } else if (hybridGroup) {
+      shareLength = hello.hybridShareLength
+      shareSize = TLS_X25519MLKEM768_CLIENT_SHARE_SIZE
+    }
     if (shareLength !== shareSize) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
@@ -2436,11 +2445,12 @@ export class TlsServer {
     const share: u8[] = this.input
     const p256: boolean = this.group === TLS_GROUP_SECP256R1
     const hybrid: boolean = this.group === TLS_GROUP_X25519MLKEM768
-    const at: i32 = p256
-      ? this.hello.p256ShareAt
-      : hybrid
-        ? tlsSum(this.hello.hybridShareAt, MLKEM768_EK_SIZE)
-        : this.hello.x25519ShareAt
+    let at: i32 = this.hello.x25519ShareAt
+    if (p256) {
+      at = this.hello.p256ShareAt
+    } else if (hybrid) {
+      at = tlsSum(this.hello.hybridShareAt, MLKEM768_EK_SIZE)
+    }
     // A 65-byte secp256r1 point fills nine words, an x25519 share four; the
     // rest stay zero from the last `wipe`.
     w.group = this.group

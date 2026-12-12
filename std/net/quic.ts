@@ -2596,7 +2596,11 @@ export class QuicConnection {
       }
       this.tls = tls
     } else {
-      const made: TlsServer = new TlsServer(this.tlsConfig, this.serverRandom, new Array<u8>(TLS_SERVER_EPHEMERAL_SIZE))
+      const made: TlsServer = new TlsServer(
+        this.tlsConfig,
+        this.serverRandom,
+        new Array<u8>(TLS_SERVER_EPHEMERAL_SIZE)
+      )
       exposeWith(this.ephemeral, made.ephemeral, tlsHeldCopyOver)
       exposeWith(this.ephemeral, made.mlkemRandom, tlsHeldCopyTailOver)
       this.tlsSlot = made

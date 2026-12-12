@@ -736,7 +736,11 @@ const mlkemEncapsIntoHeld = (key: u8[], io: u8[]): u8[] | null => {
  */
 export const mlkem768EncapsInto = (ek: u8[], m: Secret<u8[]>, ct: u8[], key: Secret<u8[]>): boolean => {
   const m32: u8[] = expose(m, mlkemHeldCopy)
-  if (toI32(ek.length) !== MLKEM768_EK_SIZE || toI32(ct.length) !== MLKEM768_CT_SIZE || toI32(m32.length) !== MLKEM768_SS_SIZE) {
+  if (
+    toI32(ek.length) !== MLKEM768_EK_SIZE ||
+    toI32(ct.length) !== MLKEM768_CT_SIZE ||
+    toI32(m32.length) !== MLKEM768_SS_SIZE
+  ) {
     wipe(m32)
     return false
   }

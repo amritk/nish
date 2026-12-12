@@ -1528,12 +1528,12 @@ const tlsPutServerHello = (
   p = tlsPutU16(out, p, TLS_EXT_KEY_SHARE)
   const share: i32 = tlsAdvance(p, 2)
   const shareLength: i32 = toI32(publicKey.length)
-  const group: i32 =
-    shareLength === TLS_X25519MLKEM768_SERVER_SHARE_SIZE
-      ? TLS_GROUP_X25519MLKEM768
-      : shareLength === TLS_P256_SHARE_SIZE
-        ? TLS_GROUP_SECP256R1
-        : TLS_GROUP_X25519
+  let group: i32 = TLS_GROUP_X25519
+  if (shareLength === TLS_X25519MLKEM768_SERVER_SHARE_SIZE) {
+    group = TLS_GROUP_X25519MLKEM768
+  } else if (shareLength === TLS_P256_SHARE_SIZE) {
+    group = TLS_GROUP_SECP256R1
+  }
   p = tlsPutU16(out, share, group)
   const key: i32 = tlsAdvance(p, 2)
   p = tlsPutBytes(out, key, publicKey)
