@@ -593,31 +593,51 @@ if (adapter) {
     JSON.stringify({ ...swarm, value: { ...ran, pixels: ran.pixels?.length } })
   )
   // The arena card hears a gamepad and rumbles it: the page's
-  // navigator.getGamepads gives one connected pad, its right trigger held and
-  // its right stick turning, so the ship fires all round, and the pad's
-  // vibrationActuator records what it is asked to play.
+  // navigator.getGamepads gives one connected pad and its vibrationActuator
+  // records what it is asked to play. The demo's own bot is hit while the pad
+  // idles, and that hit rumbles the pad; then the pad's right trigger goes down
+  // and its right stick turns, and the HUD's prompt line, read as which of its
+  // columns hold lit text, turns from the mouse's words to the pad's.
   const PAD = `const rumbles = [];
-  const button = (down) => ({ pressed: down, touched: down, value: down ? 1 : 0 });
+  let down = false;
+  const button = (on) => ({ pressed: on, touched: on, value: on ? 1 : 0 });
   const pad = (t) => ({
     connected: true, index: 0, id: "a stub pad", mapping: "standard", timestamp: t,
-    buttons: Array.from({ length: 17 }, (_, i) => button(i === 7)),
-    axes: [0, 0, Math.cos(t / 300), Math.sin(t / 300)],
+    buttons: Array.from({ length: 17 }, (_, i) => button(down && i === 7)),
+    axes: down ? [0, 0, Math.cos(t / 300), Math.sin(t / 300)] : [0, 0, 0, 0],
     vibrationActuator: { type: "dual-rumble", playEffect(kind, o) { rumbles.push({ kind, ...o }); return Promise.resolve("complete"); } },
   });
   navigator.getGamepads = () => [pad(performance.now()), null, null, null];`
+  const PROMPT = `const prompt = (pixels) => {
+    const w = canvas.width;
+    const unit = Math.max(Math.floor(canvas.height / 180), 1);
+    const top = canvas.height - 12 * unit;
+    const columns = [];
+    for (let x = 4 * unit; x < Math.min(4 * unit + 300 * unit, w); x++) {
+      let lit = 0;
+      for (let y = top; y < top + 8 * unit; y++) {
+        const i = (y * w + x) * 4;
+        if (pixels[i + 2] > 170 && pixels[i + 2] > pixels[i] + 50 && pixels[i + 1] > pixels[i] + 10) lit = 1;
+      }
+      columns.push(lit);
+    }
+    return columns.join("");
+  };
+  await wait(() => rumbles.length > 0 || document.body.dataset.state === "error", 30000);
+  const idle = prompt(await read());
+  down = true;
+  await presented(30);
+  const played = prompt(await read());
+  extra = { rumbles: rumbles.slice(0, 4), lit: idle.split("1").length - 1, moved: [...idle].filter((c, i) => c !== played[i]).length };`
   const padded = await inChromium({
     route,
-    expression: starts("arena", {
-      before: PAD,
-      after: `await wait(() => rumbles.length > 0 || document.body.dataset.state === "error", 30000);
-  extra = { rumbles: rumbles.slice(0, 4) };`,
-    }),
+    expression: starts("arena", { before: PAD, after: PROMPT }),
     timeoutMs: 120000,
     chromium,
   })
   const rumbled = padded.value?.extra?.rumbles ?? []
   check(
-    "gfx-demos: the page's arena card plays a gamepad's trigger and right stick, and a hit rumbles the pad through its vibrationActuator",
+    "gfx-demos: the page's arena card rumbles a connected gamepad through its vibrationActuator when the ship is hit",
     padded.error === undefined &&
       padded.value?.state === "running" &&
       rumbled.length > 0 &&
@@ -631,6 +651,14 @@ if (adapter) {
           r.weakMagnitude <= 1
       ),
     JSON.stringify({ ...padded, value: { ...padded.value, pixels: padded.value?.pixels?.length } })
+  )
+  // An idle pad leaves the prompt's columns as they were (none move); the
+  // pad's prompt is shorter and starts with other letters, and moved 214 of
+  // them in a run at 780x437.
+  check(
+    "gfx-demos: a gamepad's trigger and right stick take the arena from its demo, and the HUD's prompt turns to the pad's",
+    padded.error === undefined && (padded.value?.extra?.lit ?? 0) > 100 && (padded.value?.extra?.moved ?? 0) > 100,
+    JSON.stringify(padded.value?.extra ?? padded.error)
   )
   // Two fingers held on the arena's canvas, one on each half, bring up the
   // touch sticks: each knob is drawn under its finger, where the frame before
