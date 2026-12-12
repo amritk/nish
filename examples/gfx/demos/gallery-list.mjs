@@ -61,6 +61,13 @@ export const DEMOS = [
     threads: true,
   },
   {
+    name: "raytrace",
+    title: "Ray tracer",
+    hue: "#5c2a3a",
+    line: "Glass, mirror and matte spheres traced on the CPU in bands of rows across wasm threads by nish:parallel, four pixels at a time with simd, and refined to a clean image while the camera rests. Drag to orbit, scroll or pinch to dolly. Add ?workers=N to pick the pool's size.",
+    threads: true,
+  },
+  {
     name: "nave",
     title: "Nave",
     hue: "#4a3a5c",

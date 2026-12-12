@@ -17415,8 +17415,8 @@ if (dealtHere("gfxDemos")) {
   // and the worker-stack pin, the two left-out links (a lock's wait, a
   // channel), the _headers rules and their twin, the service worker's and the
   // reload guard's after them, never need one.
-  const GFX_DEMOS_CHECKS = 58
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 25
+  const GFX_DEMOS_CHECKS = 65
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 26
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))
