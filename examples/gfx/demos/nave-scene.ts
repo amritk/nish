@@ -339,12 +339,12 @@ const FOG: f64 = 0.045
 const SHAFTS: f64 = 9.0
 // The march steps, occlusion samples and shadow steps of each quality
 // level, NAVE_QUALITY_MIN first.
-const STEPS: f64[] = [64.0, 96.0, 140.0, 200.0]
-const SAMPLES: f64[] = [2.0, 3.0, 4.0, 5.0]
-const SHADOWS: f64[] = [8.0, 16.0, 24.0, 40.0]
+const STEPS: readonly f64[] = [64.0, 96.0, 140.0, 200.0]
+const SAMPLES: readonly f64[] = [2.0, 3.0, 4.0, 5.0]
+const SHADOWS: readonly f64[] = [8.0, 16.0, 24.0, 40.0]
 
 /** The `i`th of `levels`, the last for one past it, the first below 0. */
-const levelOf = (levels: f64[], i: i32): f64 => {
+const levelOf = (levels: readonly f64[], i: i32): f64 => {
   const at: i32 = Math.max(0, Math.min(i, levels.length - 1))
   return at >= 0 && at < levels.length ? levels[at] : 0.0
 }
@@ -377,7 +377,14 @@ export const naveUniforms = (
   lens: f64,
   quality: i32
 ): void => {
-  const level: i32 = Math.max(NAVE_QUALITY_MIN, Math.min(quality, NAVE_QUALITY_MAX)) - NAVE_QUALITY_MIN
+  let held: i32 = quality
+  if (held < NAVE_QUALITY_MIN) {
+    held = NAVE_QUALITY_MIN
+  }
+  if (held > NAVE_QUALITY_MAX) {
+    held = NAVE_QUALITY_MAX
+  }
+  const level: i32 = held - NAVE_QUALITY_MIN
   UNIFORMS[2] = seconds
   UNIFORMS[3] = lens
   for (let k: i32 = 0; k < 3; k++) {
@@ -388,7 +395,7 @@ export const naveUniforms = (
   UNIFORMS[11] = levelOf(SAMPLES, level)
   UNIFORMS[12] = FOG
   UNIFORMS[13] = levelOf(SHADOWS, level)
-  UNIFORMS[14] = toF64(level + NAVE_QUALITY_MIN)
+  UNIFORMS[14] = toF64(held)
   UNIFORMS[15] = SHAFTS
 }
 

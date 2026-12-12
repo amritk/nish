@@ -3,9 +3,9 @@
 // --drive's script, the quality the frame's time picks, and the --held line.
 //
 // `update`, once a frame, reads the input: the left button's drag and one
-// finger's drag (GfxDrag) turn the orbit by the pixels they moved, the
+// finger's drag turn the orbit by the pixels they moved, the
 // wheel backs away or closes in by its pixels, and two fingers' pinch by
-// how far apart they moved (GfxPinch). The camera then steps by the
+// how far apart they moved. The camera then steps by the
 // frame's measured time, clamped to NAVE_DT_MAX, or by DT_FIXED under
 // --time and --drive, so a run is the same on every device.
 // The scene is one draw of nave-scene.ts's shader at the target's own size:
@@ -20,6 +20,7 @@ import { frameTimeMs } from "nish/gfx"
 import {
   GFX_EVENT_TOUCH,
   GFX_EVENT_WHEEL,
+  GFX_TOUCHES,
   GFX_WHEEL_FIXED,
   GfxInput,
   gfxPushInput,
@@ -27,7 +28,6 @@ import {
 } from "nish/gfx/input"
 import { gfxPassScale } from "nish/gfx/pass"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
-import { GfxDrag, GfxPinch } from "nish/gfx/touch"
 import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_MOUSE, MOUSE_LEFT } from "nish/term"
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
@@ -90,8 +90,100 @@ const UPDATES: i32 = 17
 const EYE = new Float64Array(3)
 const AT = new Float64Array(3)
 
-const DRAG: GfxDrag = new GfxDrag(4.0, 500.0)
-const PINCH: GfxPinch = new GfxPinch()
+// The fingers, by touch slot: the last x and y, and 1 while it is down. The
+// module holds no objects, so the drag and the pinch are read from these.
+const FINGER_X = new Float64Array(GFX_TOUCHES)
+const FINGER_Y = new Float64Array(GFX_TOUCHES)
+const FINGER_DOWN = new Float64Array(GFX_TOUCHES)
+// What the fingers did this step: the one finger's move x and y, the pinch's
+// spread (the distance now over the distance at the last step), and 1 while
+// a finger is down.
+const FELT = new Float64Array(4)
+
+/** The distance between the fingers in slots `a` and `b`; 0 for a slot out of range. */
+const apart = (a: i32, b: i32): f64 => {
+  if (
+    a < 0 ||
+    b < 0 ||
+    a >= FINGER_X.length ||
+    b >= FINGER_X.length ||
+    a >= FINGER_Y.length ||
+    b >= FINGER_Y.length
+  ) {
+    return 0.0
+  }
+  return Math.hypot(FINGER_X[a] - FINGER_X[b], FINGER_Y[a] - FINGER_Y[b])
+}
+
+/**
+ * Reads the fingers into FELT: one finger down drags by its move, two pinch
+ * by how their distance changed. A finger's first step moves nothing, and a
+ * pinch's first step spreads by 1.
+ */
+const fingers = (input: GfxInput): void => {
+  FELT[0] = 0.0
+  FELT[1] = 0.0
+  FELT[2] = 1.0
+  FELT[3] = 0.0
+  const list = input.touches
+  let first: i32 = -1
+  let second: i32 = -1
+  let held: i32 = 0
+  // Which slots were held at the last step, and the pair's distance then.
+  let wasFirst: i32 = -1
+  let wasSecond: i32 = -1
+  for (let i: i32 = 0; i < FINGER_DOWN.length; i++) {
+    if (FINGER_DOWN[i] !== 0.0) {
+      if (wasFirst < 0) {
+        wasFirst = i
+      } else if (wasSecond < 0) {
+        wasSecond = i
+      }
+    }
+  }
+  const before: f64 = wasSecond >= 0 ? apart(wasFirst, wasSecond) : 0.0
+  for (
+    let i: i32 = 0;
+    i < list.length && i < FINGER_DOWN.length && i < FINGER_X.length && i < FINGER_Y.length;
+    i++
+  ) {
+    const t = list[i]
+    if (!t.down) {
+      FINGER_DOWN[i] = 0.0
+    } else {
+      const x: f64 = toF64(t.x)
+      const y: f64 = toF64(t.y)
+      if (FINGER_DOWN[i] !== 0.0) {
+        FELT[0] = FELT[0] + x - FINGER_X[i]
+        FELT[1] = FELT[1] + y - FINGER_Y[i]
+      }
+      FINGER_X[i] = x
+      FINGER_Y[i] = y
+      FINGER_DOWN[i] = 1.0
+      if (held < 2) {
+        held = held + 1
+      }
+      if (first < 0) {
+        first = i
+      } else if (second < 0) {
+        second = i
+      }
+    }
+  }
+  if (held > 0) {
+    FELT[3] = 1.0
+  }
+  if (held !== 1) {
+    FELT[0] = 0.0
+    FELT[1] = 0.0
+  }
+  if (held >= 2 && first === wasFirst && second === wasSecond && before > 0.0) {
+    const now: f64 = apart(first, second)
+    if (now > 0.0) {
+      FELT[2] = now / before
+    }
+  }
+}
 
 /**
  * Fixes the quality, before the run, so the frame's time never moves it.
@@ -109,7 +201,7 @@ export const naveRunQuality = (quality: i32): boolean => {
 }
 
 /** The quality this frame draws at. */
-const quality = (): i32 => (STATE[QUALITY] > 0.0 ? toI32(STATE[QUALITY]) : NAVE_QUALITY)
+const qualityNow = (): i32 => (STATE[QUALITY] > 0.0 ? toI32(STATE[QUALITY]) : NAVE_QUALITY)
 
 /** Makes the shader and puts the camera at its first pose, before the first frame. */
 export const naveRunSetup = (): void => {
@@ -185,7 +277,7 @@ const judge = (seconds: f64): void => {
     return
   }
   const mean: f64 = STATE[JUDGED_MS] / Math.max(STATE[JUDGED_FRAMES], 1.0)
-  const q: i32 = quality()
+  const q: i32 = qualityNow()
   let next: i32 = q
   if (mean > FRAME_MS * SLOW && q > NAVE_QUALITY_MIN) {
     next = q - 1
@@ -240,25 +332,19 @@ export const naveRunUpdate = (seconds: f64): void => {
     STATE[MOUSE_X] = toF64(input.mouseX)
     STATE[MOUSE_Y] = toF64(input.mouseY)
   }
-  DRAG.update(input, dt * 1000.0)
-  if (DRAG.down) {
-    dx = dx + DRAG.dx
-    dy = dy + DRAG.dy
+  fingers(input)
+  const touching: boolean = FELT[3] !== 0.0
+  if (touching) {
+    dx = dx + FELT[0]
+    dy = dy + FELT[1]
     any = true
   }
-  PINCH.update(input)
-  let zoom: f64 = Math.exp(input.wheelY * WHEEL)
-  if (PINCH.active) {
-    any = true
-    if (PINCH.scale > 0.0) {
-      zoom = zoom / PINCH.scale
-    }
-  }
+  const zoom: f64 = Math.exp(input.wheelY * WHEEL) / FELT[2]
   if (zoom !== 1.0) {
     STATE[ZOOMS] = STATE[ZOOMS] + 1.0
   }
   STATE[DRAGGED] = STATE[DRAGGED] + Math.abs(dx) + Math.abs(dy)
-  const held: boolean = STATE[MOUSE_DOWN] !== 0.0 || DRAG.down
+  const held: boolean = STATE[MOUSE_DOWN] !== 0.0 || touching
   naveCameraStep(dt, held, dx, dy, zoom, any)
   judge(seconds)
 }
@@ -278,7 +364,7 @@ export const naveRunScene = (alpha: f64): void => {
   const scale: f64 = gfxPassScale()
   STATE[SCALE_LOW] = STATE[SCALE_LOW] < 0.0 ? scale : Math.min(STATE[SCALE_LOW], scale)
   naveCameraEye(EYE, AT)
-  naveUniforms(EYE, AT, STATE[CLOCK], LENS, quality())
+  naveUniforms(EYE, AT, STATE[CLOCK], LENS, qualityNow())
   naveDraw()
 }
 
@@ -303,4 +389,4 @@ export const naveRunFrame = (alpha: f64): void => {
  * @returns one line of JSON
  */
 export const naveRunHeldLine = (): string =>
-  `{"ready":${STATE[READY]},"scenes":${STATE[SCENES]},"updates":${STATE[UPDATES]},"scaleLow":${STATE[SCALE_LOW]},"quality":${quality()},"qualityChanges":${STATE[CHANGES]},"driveSteps":${STATE[DRIVE_STEP]},"dragged":${STATE[DRAGGED]},"zooms":${STATE[ZOOMS]},"yaw":${NAVE_CAMERA[NAVE_YAW]},"pitch":${NAVE_CAMERA[NAVE_PITCH]},"dist":${NAVE_CAMERA[NAVE_DIST]}}`
+  `{"ready":${STATE[READY]},"scenes":${STATE[SCENES]},"updates":${STATE[UPDATES]},"scaleLow":${STATE[SCALE_LOW]},"quality":${qualityNow()},"qualityChanges":${STATE[CHANGES]},"driveSteps":${STATE[DRIVE_STEP]},"dragged":${STATE[DRAGGED]},"zooms":${STATE[ZOOMS]},"yaw":${NAVE_CAMERA[NAVE_YAW]},"pitch":${NAVE_CAMERA[NAVE_PITCH]},"dist":${NAVE_CAMERA[NAVE_DIST]}}`

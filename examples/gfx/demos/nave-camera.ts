@@ -84,7 +84,9 @@ export const naveStepOf = (seconds: f64): f64 => clamp(seconds, 0.0, NAVE_DT_MAX
 
 /** Puts the camera at its first pose, at rest, with no idle orbit. */
 export const naveCameraReset = (): void => {
-  NAVE_CAMERA.fill(0.0)
+  for (let i: i32 = 0; i < NAVE_CAMERA.length; i++) {
+    NAVE_CAMERA[i] = 0.0
+  }
   NAVE_CAMERA[NAVE_YAW] = 2.55
   NAVE_CAMERA[NAVE_PITCH] = 0.12
   NAVE_CAMERA[NAVE_DIST] = 9.0
@@ -93,11 +95,20 @@ export const naveCameraReset = (): void => {
   NAVE_CAMERA[NAVE_DIST_GOAL] = NAVE_CAMERA[NAVE_DIST]
 }
 
+/** The arcsine of `x`, for x in -1 to 1. */
+const asin = (x: f64): f64 => Math.atan2(x, Math.sqrt(Math.max(1.0 - x * x, 0.0)))
+
+/** The hyperbolic tangent of `x`: x near 0, and toward 1 or -1 far from it. */
+const tanh = (x: f64): f64 => {
+  const e: f64 = Math.exp(-2.0 * Math.abs(x))
+  return (Math.sign(x) * (1.0 - e)) / (1.0 + e)
+}
+
 /** The pitch's goal held where an eye `dist` from the point stays above LOW and below HIGH. */
 const pitchHeld = (pitch: f64, dist: f64): f64 => {
   const d: f64 = Math.max(dist, NAVE_NEAR)
-  const lo: f64 = -Math.asin(Math.min((AT_Y - LOW) / d, 0.95))
-  const hi: f64 = Math.asin(Math.min((HIGH - AT_Y) / d, 0.95))
+  const lo: f64 = -asin(Math.min((AT_Y - LOW) / d, 0.95))
+  const hi: f64 = asin(Math.min((HIGH - AT_Y) / d, 0.95))
   return clamp(pitch, lo, hi)
 }
 
@@ -120,49 +131,52 @@ export const naveCameraStep = (
   input: boolean
 ): void => {
   const dt: f64 = naveStepOf(seconds)
-  const c = NAVE_CAMERA
   if (input || held) {
-    c[NAVE_QUIET] = 0.0
+    NAVE_CAMERA[NAVE_QUIET] = 0.0
   } else {
-    c[NAVE_QUIET] = c[NAVE_QUIET] + dt
+    NAVE_CAMERA[NAVE_QUIET] = NAVE_CAMERA[NAVE_QUIET] + dt
   }
   const turnX: f64 = -dx * NAVE_TURN
   const turnY: f64 = dy * NAVE_TURN
   if (held) {
-    c[NAVE_YAW_GOAL] = c[NAVE_YAW_GOAL] + turnX
-    c[NAVE_PITCH_GOAL] = c[NAVE_PITCH_GOAL] + turnY
+    NAVE_CAMERA[NAVE_YAW_GOAL] = NAVE_CAMERA[NAVE_YAW_GOAL] + turnX
+    NAVE_CAMERA[NAVE_PITCH_GOAL] = NAVE_CAMERA[NAVE_PITCH_GOAL] + turnY
     if (dt > 0.0) {
       const follow: f64 = naveEaseShare(FOLLOW, dt)
       const sx: f64 = clamp(turnX / dt, -SPIN_MAX, SPIN_MAX)
       const sy: f64 = clamp(turnY / dt, -SPIN_MAX, SPIN_MAX)
-      c[NAVE_YAW_SPEED] = c[NAVE_YAW_SPEED] + (sx - c[NAVE_YAW_SPEED]) * follow
-      c[NAVE_PITCH_SPEED] = c[NAVE_PITCH_SPEED] + (sy - c[NAVE_PITCH_SPEED]) * follow
+      NAVE_CAMERA[NAVE_YAW_SPEED] = NAVE_CAMERA[NAVE_YAW_SPEED] + (sx - NAVE_CAMERA[NAVE_YAW_SPEED]) * follow
+      NAVE_CAMERA[NAVE_PITCH_SPEED] =
+        NAVE_CAMERA[NAVE_PITCH_SPEED] + (sy - NAVE_CAMERA[NAVE_PITCH_SPEED]) * follow
     }
   } else {
     // The coast: the speed decays as exp(-COAST t), so the goal moves by its
     // integral over the step, whatever the step's length.
     const kept: f64 = Math.exp(-COAST * dt)
     const moved: f64 = (1.0 - kept) / COAST
-    c[NAVE_YAW_GOAL] = c[NAVE_YAW_GOAL] + c[NAVE_YAW_SPEED] * moved
-    c[NAVE_PITCH_GOAL] = c[NAVE_PITCH_GOAL] + c[NAVE_PITCH_SPEED] * moved
-    c[NAVE_YAW_SPEED] = c[NAVE_YAW_SPEED] * kept
-    c[NAVE_PITCH_SPEED] = c[NAVE_PITCH_SPEED] * kept
+    NAVE_CAMERA[NAVE_YAW_GOAL] = NAVE_CAMERA[NAVE_YAW_GOAL] + NAVE_CAMERA[NAVE_YAW_SPEED] * moved
+    NAVE_CAMERA[NAVE_PITCH_GOAL] = NAVE_CAMERA[NAVE_PITCH_GOAL] + NAVE_CAMERA[NAVE_PITCH_SPEED] * moved
+    NAVE_CAMERA[NAVE_YAW_SPEED] = NAVE_CAMERA[NAVE_YAW_SPEED] * kept
+    NAVE_CAMERA[NAVE_PITCH_SPEED] = NAVE_CAMERA[NAVE_PITCH_SPEED] * kept
   }
   if (zoom > 0.0) {
-    c[NAVE_DIST_GOAL] = clamp(c[NAVE_DIST_GOAL] * zoom, NAVE_NEAR, NAVE_FAR)
+    NAVE_CAMERA[NAVE_DIST_GOAL] = clamp(NAVE_CAMERA[NAVE_DIST_GOAL] * zoom, NAVE_NEAR, NAVE_FAR)
   }
-  const toward: f64 = c[NAVE_QUIET] > IDLE_SECONDS ? 1.0 : 0.0
-  c[NAVE_FADE] = c[NAVE_FADE] + (toward - c[NAVE_FADE]) * naveEaseShare(FADE_RATE, dt)
-  c[NAVE_YAW_GOAL] = c[NAVE_YAW_GOAL] + ORBIT * c[NAVE_FADE] * dt
-  const held2: f64 = pitchHeld(c[NAVE_PITCH_GOAL], c[NAVE_DIST_GOAL])
-  if (held2 !== c[NAVE_PITCH_GOAL]) {
-    c[NAVE_PITCH_GOAL] = held2
-    c[NAVE_PITCH_SPEED] = 0.0
+  const toward: f64 = NAVE_CAMERA[NAVE_QUIET] > IDLE_SECONDS ? 1.0 : 0.0
+  NAVE_CAMERA[NAVE_FADE] =
+    NAVE_CAMERA[NAVE_FADE] + (toward - NAVE_CAMERA[NAVE_FADE]) * naveEaseShare(FADE_RATE, dt)
+  NAVE_CAMERA[NAVE_YAW_GOAL] = NAVE_CAMERA[NAVE_YAW_GOAL] + ORBIT * NAVE_CAMERA[NAVE_FADE] * dt
+  const held2: f64 = pitchHeld(NAVE_CAMERA[NAVE_PITCH_GOAL], NAVE_CAMERA[NAVE_DIST_GOAL])
+  if (held2 !== NAVE_CAMERA[NAVE_PITCH_GOAL]) {
+    NAVE_CAMERA[NAVE_PITCH_GOAL] = held2
+    NAVE_CAMERA[NAVE_PITCH_SPEED] = 0.0
   }
   const share: f64 = naveEaseShare(NAVE_EASE, dt)
-  c[NAVE_YAW] = c[NAVE_YAW] + (c[NAVE_YAW_GOAL] - c[NAVE_YAW]) * share
-  c[NAVE_PITCH] = c[NAVE_PITCH] + (c[NAVE_PITCH_GOAL] - c[NAVE_PITCH]) * share
-  c[NAVE_DIST] = c[NAVE_DIST] + (c[NAVE_DIST_GOAL] - c[NAVE_DIST]) * share
+  NAVE_CAMERA[NAVE_YAW] = NAVE_CAMERA[NAVE_YAW] + (NAVE_CAMERA[NAVE_YAW_GOAL] - NAVE_CAMERA[NAVE_YAW]) * share
+  NAVE_CAMERA[NAVE_PITCH] =
+    NAVE_CAMERA[NAVE_PITCH] + (NAVE_CAMERA[NAVE_PITCH_GOAL] - NAVE_CAMERA[NAVE_PITCH]) * share
+  NAVE_CAMERA[NAVE_DIST] =
+    NAVE_CAMERA[NAVE_DIST] + (NAVE_CAMERA[NAVE_DIST_GOAL] - NAVE_CAMERA[NAVE_DIST]) * share
 }
 
 /**
@@ -175,13 +189,12 @@ export const naveCameraEye = (eye: Float64Array, at: Float64Array): void => {
   if (eye.length < 3 || at.length < 3) {
     return
   }
-  const c = NAVE_CAMERA
-  const flat: f64 = c[NAVE_DIST] * Math.cos(c[NAVE_PITCH])
-  const side: f64 = flat * Math.sin(c[NAVE_YAW])
+  const flat: f64 = NAVE_CAMERA[NAVE_DIST] * Math.cos(NAVE_CAMERA[NAVE_PITCH])
+  const side: f64 = flat * Math.sin(NAVE_CAMERA[NAVE_YAW])
   at[0] = 0.0
   at[1] = AT_Y
   at[2] = 0.0
-  eye[0] = SIDE * Math.tanh(side / SIDE)
-  eye[1] = clamp(AT_Y + c[NAVE_DIST] * Math.sin(c[NAVE_PITCH]), LOW, HIGH)
-  eye[2] = flat * Math.cos(c[NAVE_YAW])
+  eye[0] = SIDE * tanh(side / SIDE)
+  eye[1] = clamp(AT_Y + NAVE_CAMERA[NAVE_DIST] * Math.sin(NAVE_CAMERA[NAVE_PITCH]), LOW, HIGH)
+  eye[2] = flat * Math.cos(NAVE_CAMERA[NAVE_YAW])
 }

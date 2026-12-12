@@ -48,6 +48,8 @@ const HITCH_AT: f64 = 1.2
 const HITCH: f64 = 0.3
 const POSE_AT: f64 = 1.0
 const END: f64 = 6.0
+// More frames than END seconds at 1000 a second, so the count fits i32.
+const MAX_FRAMES: i32 = 10000
 
 const EYE = new Float64Array(3)
 const AT = new Float64Array(3)
@@ -83,46 +85,47 @@ const motion = (fps: f64): void => {
   let posed: boolean = false
   let hitched: boolean = false
   naveCameraEye(WAS, AT)
-  while (t < END) {
+  while (t < END && frames < MAX_FRAMES) {
     let dt: f64 = frame
     if (!hitched && t + frame > HITCH_AT) {
       dt = HITCH
       hitched = true
     }
-    const held: boolean = t < DRAG_END
-    const dx: f64 = held ? DRAG_SPEED * Math.min(dt, DRAG_END - t) : 0.0
+    const held: boolean = t < DRAG_END - 1e-9
+    const dx: f64 = held ? DRAG_SPEED * dt : 0.0
     let zoom: f64 = pinchAt(t) / pinchAt(t + dt)
     if (t < WHEEL_AT && t + dt >= WHEEL_AT) {
       zoom = zoom * WHEEL_ZOOM
     }
     const input: boolean = held || zoom !== 1.0
-    const c = NAVE_CAMERA
-    const yaw: f64 = c[NAVE_YAW]
-    const pitch: f64 = c[NAVE_PITCH]
-    const dist: f64 = c[NAVE_DIST]
+    const yaw: f64 = NAVE_CAMERA[NAVE_YAW]
+    const pitch: f64 = NAVE_CAMERA[NAVE_PITCH]
+    const dist: f64 = NAVE_CAMERA[NAVE_DIST]
     naveCameraStep(dt, held, dx, 0.0, zoom, input)
     // The goals are moved before the pose eases toward them, so each share
     // is read against the goal this frame set.
     const bound: f64 = naveEaseShare(NAVE_EASE, naveStepOf(dt))
     const share: f64 = Math.max(
-      closed(yaw, c[NAVE_YAW], c[NAVE_YAW_GOAL]),
+      closed(yaw, NAVE_CAMERA[NAVE_YAW], NAVE_CAMERA[NAVE_YAW_GOAL]),
       Math.max(
-        closed(pitch, c[NAVE_PITCH], c[NAVE_PITCH_GOAL]),
-        closed(dist, c[NAVE_DIST], c[NAVE_DIST_GOAL])
+        closed(pitch, NAVE_CAMERA[NAVE_PITCH], NAVE_CAMERA[NAVE_PITCH_GOAL]),
+        closed(dist, NAVE_CAMERA[NAVE_DIST], NAVE_CAMERA[NAVE_DIST_GOAL])
       )
     )
     worst = Math.max(worst, share / bound)
     naveCameraEye(EYE, AT)
     const moved: f64 = Math.hypot(EYE[0] - WAS[0], Math.hypot(EYE[1] - WAS[1], EYE[2] - WAS[2]))
     farthest = Math.max(farthest, moved)
-    WAS.set(EYE)
+    WAS[0] = EYE[0]
+    WAS[1] = EYE[1]
+    WAS[2] = EYE[2]
     t = t + dt
     frames++
     if (!posed && t >= POSE_AT - 1e-9) {
       posed = true
-      yaw1 = c[NAVE_YAW]
-      pitch1 = c[NAVE_PITCH]
-      dist1 = c[NAVE_DIST]
+      yaw1 = NAVE_CAMERA[NAVE_YAW]
+      pitch1 = NAVE_CAMERA[NAVE_PITCH]
+      dist1 = NAVE_CAMERA[NAVE_DIST]
     }
   }
   const fade: f64 = NAVE_CAMERA[NAVE_FADE]
@@ -139,8 +142,11 @@ const motion = (fps: f64): void => {
 export const main = (): i32 => {
   const args: string[] = argv
   let fps: f64 = 60.0
+  let skip: boolean = false
   for (let i: i32 = 1; i < args.length; i++) {
-    if (args[i] === "--fps") {
+    if (skip) {
+      skip = false
+    } else if (args[i] === "--fps") {
       const value: string = i + 1 < args.length ? args[i + 1] : ""
       const n: f64 = Number(value)
       if (!(n >= 1.0 && n <= 1000.0) || Math.floor(n) !== n) {
@@ -148,7 +154,7 @@ export const main = (): i32 => {
         return 2
       }
       fps = n
-      i++
+      skip = true
     }
   }
   motion(fps)
