@@ -551,7 +551,17 @@ const drawNumber = (batch: SpriteBatch, s: Sprite, value: f64, px: f64, py: f64,
 }
 
 /** A box at window pixels (px, py), `w` by `h`. */
-const drawBox = (batch: SpriteBatch, px: f64, py: f64, w: f64, h: f64, r: f64, g: f64, b: f64, a: f64): void => {
+const drawBox = (
+  batch: SpriteBatch,
+  px: f64,
+  py: f64,
+  w: f64,
+  h: f64,
+  r: f64,
+  g: f64,
+  b: f64,
+  a: f64
+): void => {
   const u: f64 = PLACE[PLACE_UNIT]
   batch.rect(PLACE[PLACE_LEFT] + px * u, PLACE[PLACE_TOP] + py * u, w * u, h * u, r, g, b, a)
 }
@@ -642,9 +652,23 @@ const hud = (batch: SpriteBatch, font: Sprite, atlas: Sprite): void => {
   if (ARENA_HUD[HUD_PAUSED] !== 0.0) {
     drawText(batch, font, "PAUSED", Math.floor(w / 2.0 - 3.0 * FONT_CELL_W * unit * 2.0), middleY, unit * 2.0)
   } else if (RUN[RUN_OVER] !== 0.0) {
-    drawText(batch, font, "GAME OVER", Math.floor(w / 2.0 - 4.5 * FONT_CELL_W * unit * 2.0), middleY, unit * 2.0)
+    drawText(
+      batch,
+      font,
+      "GAME OVER",
+      Math.floor(w / 2.0 - 4.5 * FONT_CELL_W * unit * 2.0),
+      middleY,
+      unit * 2.0
+    )
   } else if (ARENA_HUD[HUD_BOT] !== 0.0) {
-    drawText(batch, font, "DEMO - PRESS ANY KEY", Math.floor(w / 2.0 - 10.0 * FONT_CELL_W * unit), middleY, unit)
+    drawText(
+      batch,
+      font,
+      "DEMO - PRESS ANY KEY",
+      Math.floor(w / 2.0 - 10.0 * FONT_CELL_W * unit),
+      middleY,
+      unit
+    )
   }
   stick(batch, atlas, HUD_LEFT)
   stick(batch, atlas, HUD_RIGHT)

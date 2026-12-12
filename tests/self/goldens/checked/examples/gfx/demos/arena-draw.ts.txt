@@ -383,9 +383,9 @@ function hud(batch: SpriteBatch, font: Sprite, atlas: Sprite): void -> @hud
   local +49:9 middleY: f64 (const)
   callee +51:5 drawText -> @drawText
   callee +53:5 drawText -> @drawText
-  callee +55:5 drawText -> @drawText
-  callee +57:3 stick -> @stick
-  callee +58:3 stick -> @stick
+  callee +62:5 drawText -> @drawText
+  callee +71:3 stick -> @stick
+  callee +72:3 stick -> @stick
 function arenaFrame(batch: SpriteBatch, alpha: f64, fixed: boolean): void -> @arenaFrame [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

@@ -57,7 +57,7 @@
   ],
   "inputs": {
     "docs/site/mark.svg": "879fe1c530d9c69caa2274955832081d99c76bcb38bf0070fae4f1ac8feb89c5",
-    "examples/gfx/demos/arena-draw.ts": "ff69ddb7adec4d6681df2ee4a39755ae4b70644f803f2d5a598169386b776e71",
+    "examples/gfx/demos/arena-draw.ts": "fa88d0beafc8a4ff22b83bde3a925d92d6afe6f46bc195fb603a1469e0ee23c7",
     "examples/gfx/demos/arena-game.ts": "8f99a941c9f3ddb1195e315a68e9583c8035c0d806f58231a979e2c606b59b0c",
     "examples/gfx/demos/arena-run.ts": "3f091ef8253f764205d24f18bb3def1362c924030feb01ee9960fa631fffdc8e",
     "examples/gfx/demos/build.mjs": "cdf3e84b8da2aeb41a2a8fd212bd0438cecba2635b16c22a6f3739c775554533",
