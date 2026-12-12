@@ -80,6 +80,8 @@ const NO_RING = { free: () => 0, push: () => {} };
 const ATLAS_SIDE = 1024;
 const FRAME_WIDTH = 960;
 const FRAME_HEIGHT = 540;
+// std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_MAX_LENT: the most pixels a lent frame holds.
+const FRAME_LENT_PIXELS = FRAME_WIDTH * 8192;
 const FRAMEBUFFER_ENTRY = 256;
 const TABLE_WORDS = 1032;
 const MAX_SPRITES = 16384;
@@ -1612,13 +1614,13 @@ export const createGfxRenderer = ({
       primitive: { topology: "triangle-list" },
     });
   const pipeline = spritePipeline(format);
-  const spriteGroup = (p, camera) =>
+  const spriteGroup = (p, camera, texture = frame) =>
     device.createBindGroup({
       layout: p.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: table } },
         { binding: 1, resource: atlas.createView() },
-        { binding: 2, resource: frame.createView() },
+        { binding: 2, resource: texture.createView() },
         { binding: 3, resource: { buffer: camera } },
       ],
     });
@@ -1653,6 +1655,79 @@ export const createGfxRenderer = ({
     ? device.createSampler({ magFilter: "nearest", minFilter: "nearest" })
     : null;
   const dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
+  // The groups a frame of GFX_FRAMEBUFFER's draws with.
+  const framed = { group, sceneGroup, dividedGroup };
+  // gfxPresentPixels's lent frame: a texture as tall as the largest buffer
+  // lent yet, and its groups; `lentSides` is the last buffer's sides.
+  let lent = null;
+  let lentSides = [0, 0];
+  /**
+   * std/gfx/framebuffer.ts's nishPageGfxPresent: writes the `width` by
+   * `height` pixels at element `at` of the i32 array at `ptr` straight from
+   * memory to the lent frame, laid out as the shader reads it. It answers 0,
+   * writing nothing, for a side below 1, more pixels than the `n` the array
+   * holds or than GFX_FRAMEBUFFER_MAX_LENT, or a range past memory's end, and
+   * 1 once the pixels are written. gfxPresentPixels holds the sides to the
+   * window before it calls.
+   */
+  const lend = (ptr, at, n, width, height) => {
+    const w = width | 0;
+    const h = height | 0;
+    if (w < 1 || h < 1) {
+      return 0;
+    }
+    const pixels = w * h;
+    const offset = (ptr >>> 0) + (at >>> 0) * 4;
+    if (pixels > n >>> 0 || pixels > FRAME_LENT_PIXELS || offset % 4 !== 0 || offset + pixels * 4 > memory.buffer.byteLength) {
+      return 0;
+    }
+    const rows = Math.ceil(pixels / FRAME_WIDTH);
+    if (lent === null || lent.rows < rows) {
+      // A texture a submitted frame still reads is destroyed safely.
+      lent?.texture.destroy();
+      const texture = device.createTexture({
+        size: [FRAME_WIDTH, Math.max(rows, FRAME_HEIGHT)],
+        format: "bgra8unorm",
+        usage: tex.TEXTURE_BINDING | tex.COPY_DST,
+      });
+      lent = {
+        texture,
+        rows: Math.max(rows, FRAME_HEIGHT),
+        group: spriteGroup(pipeline, overlayCamera, texture),
+        sceneGroup: scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer, texture),
+        dividedGroup: dividing ? spriteGroup(pipeline, cameraBuffer, texture) : null,
+      };
+    }
+    // Whole rows, then the last row's pixels: nothing past the array is read.
+    const whole = Math.floor(pixels / FRAME_WIDTH);
+    const rest = pixels % FRAME_WIDTH;
+    if (whole > 0) {
+      device.queue.writeTexture(
+        { texture: lent.texture },
+        memory.buffer,
+        { offset, bytesPerRow: FRAME_WIDTH * 4, rowsPerImage: whole },
+        [FRAME_WIDTH, whole],
+      );
+    }
+    if (rest > 0) {
+      device.queue.writeTexture(
+        { texture: lent.texture, origin: [0, whole] },
+        memory.buffer,
+        { offset: offset + whole * FRAME_WIDTH * 4 },
+        [rest, 1],
+      );
+    }
+    lentSides = [w, h];
+    return 1;
+  };
+  /** Whether GFX_FRAMEBUFFER_LENT says the frame presented is the lent one. */
+  const lentNow = () => {
+    const field = layout.GFX_FRAMEBUFFER_LENT;
+    if (lent === null || !Number.isInteger(field?.at) || field.at < 0 || field.at % 4 !== 0) {
+      return false;
+    }
+    return new Int32Array(memory.buffer, field.at, 1)[0] === 1;
+  };
   let divided = null;
   let dividedUp = null;
   // Makes `divided` again when the window's sides moved.
@@ -1887,7 +1962,13 @@ export const createGfxRenderer = ({
       fbw = 0;
       fbh = 0;
     }
-    if (fbw > 0 && fbh > 0) {
+    // A lent frame is on the GPU already, at the sides it was lent at.
+    const lending = fbw > 0 && fbh > 0 && lentNow();
+    const groups = lending ? lent : framed;
+    if (lending) {
+      [fbw, fbh] = lentSides;
+    }
+    if (fbw > 0 && fbh > 0 && !lending) {
       // Laid out as the shader reads it: pixel i at (i % 960, i / 960).
       const rows = Math.ceil((fbw * fbh) / FRAME_WIDTH);
       device.queue.writeTexture(
@@ -1971,7 +2052,7 @@ export const createGfxRenderer = ({
         divided.createView(),
         "clear",
         pipeline,
-        dividedGroup,
+        groups.dividedGroup,
       );
       for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
         scenePass.draw(6, n, 0, first);
@@ -1991,14 +2072,14 @@ export const createGfxRenderer = ({
       screen.setBindGroup(0, dividedUp);
       screen.draw(6);
       screen.setPipeline(pipeline);
-      screen.setBindGroup(0, group);
+      screen.setBindGroup(0, groups.group);
       screen.setVertexBuffer(0, instances, offset, PART_BYTES);
       for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
         screen.draw(6, n, 0, first);
       }
       screen.end();
     } else if (passes === null) {
-      const pass = sprites(out.createView(), "clear", pipeline, group);
+      const pass = sprites(out.createView(), "clear", pipeline, groups.group);
       for (const [, first, n] of runs) {
         pass.draw(6, n, 0, first);
       }
@@ -2026,7 +2107,7 @@ export const createGfxRenderer = ({
         sceneView,
         keep ? "load" : "clear",
         scenePipeline,
-        sceneGroup,
+        groups.sceneGroup,
       );
       for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
         scenePass.draw(6, n, 0, first);
@@ -2052,7 +2133,7 @@ export const createGfxRenderer = ({
       );
       screen.draw(6);
       screen.setPipeline(pipeline);
-      screen.setBindGroup(0, group);
+      screen.setBindGroup(0, groups.group);
       screen.setVertexBuffer(0, instances, offset, PART_BYTES);
       for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
         screen.draw(6, n, 0, first);
@@ -2068,10 +2149,11 @@ export const createGfxRenderer = ({
     overlayCamera.destroy();
     atlas.destroy();
     frame.destroy();
+    lent?.texture.destroy();
     divided?.destroy();
     passes?.destroy();
   };
-  return { render, destroy };
+  return { render, destroy, lend };
 };
 
 const keyName = (key) =>
@@ -2692,10 +2774,19 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     throw new TypeError("nish/page/gfx: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
   }
   const threading = await threadsOf(compiled, url.href, options);
-  const imports =
+  const shared =
     threading.memory === null
       ? options.imports
       : { ...options.imports, env: { ...options.imports?.env, memory: threading.memory } };
+  // std/gfx/framebuffer.ts's host import: gfxPresentPixels lends its array
+  // to the renderer, which answers 0 until it exists.
+  const lending = { present: () => 0 };
+  const imports = {
+    ...shared,
+    "nish/page/gfx": {
+      nishPageGfxPresent: (ptr, at, n, width, height) => lending.present(ptr, at, n, width, height),
+    },
+  };
   const game = await loader.load(threading.module, imports);
   for (const name of ["start", "draw"]) {
     if (typeof game[name] !== "function") {
@@ -2784,6 +2875,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     ending();
     throw e;
   }
+  lending.present = renderer.lend;
 
   let loop = null;
   // Set once the listeners are on; stop() may run before then.

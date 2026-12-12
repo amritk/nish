@@ -53,6 +53,7 @@ import {
   panicTailCallees,
 } from "./emit-builtins"
 import { isBuiltinFunction } from "./builtins"
+import { PAGE_GFX_IMPORT_MODULE } from "./page-modules"
 import { isExecutorCall, netOption } from "./nish-modules"
 import { numericLiteralValue } from "./constants"
 import { builtinCapability, CAP_FFI, CAP_NONE, CAP_UNLABELLED, CAPABILITY_COUNT } from "./capabilities"
@@ -3872,7 +3873,10 @@ class FactCollector {
     }
     this.facts.callees.add(callee.name)
     this.facts.wholeCallees.add(callee.name)
-    if (this.known !== null) {
+    // WP101 S1b: the page's own module (`nish/gfx/page`) is std's, and only
+    // takes the caller's pixels for the frame: it is no `ffi`, so a
+    // `--deterministic` page that presents a buffer still builds.
+    if (this.known !== null && !pageModuleFunction(callee)) {
       this.facts.offerCapability(CAP_FFI, callee.sourceName, call, 0)
     }
     // WP27 S3.1: a string that may hold a NUL is searched for one before C
@@ -7593,6 +7597,12 @@ const bodyMayExtend = (
 export const hostFunction = (sig: FunctionSig): boolean => {
   const origin = sig.origin
   return origin !== null && origin.host
+}
+
+/** Whether foreign `sig` is a function of the page's own module (`src/page-modules.ts`), which std imports. */
+const pageModuleFunction = (sig: FunctionSig): boolean => {
+  const origin = sig.origin
+  return origin !== null && origin.host && origin.importModule === PAGE_GFX_IMPORT_MODULE
 }
 
 /**

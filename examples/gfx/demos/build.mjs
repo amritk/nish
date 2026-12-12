@@ -173,7 +173,8 @@ const sources = () => {
     const text = fs.readFileSync(file, "utf8")
     // `from "…"`, a side-effect `import "…"` and `import("…")`, in either quote.
     for (const [, , spec] of text.matchAll(/\b(?:from|import)\s*\(?\s*(["'])([^"']+)\1/g)) {
-      if (spec.startsWith("nish/")) {
+      if (spec === "nish/gfx/page") {
+      } else if (spec.startsWith("nish/")) {
         visit(path.join(root, "std", `${spec.slice("nish/".length)}.ts`))
       } else if (spec.startsWith(".")) {
         visit(path.resolve(path.dirname(file), spec.endsWith(".ts") ? spec : `${spec}.ts`))
