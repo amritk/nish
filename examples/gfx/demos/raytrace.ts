@@ -27,13 +27,16 @@
 //   --frame-cost MS  price a moving frame at MS milliseconds at full size and
 //                    a quarter of that at half size, for the divisor
 //   --scalar         trace one pixel at a time instead of four with simd
-//   --grid           after the run, print the last frame as a 16 by 9 grid of
+//   --grid           after the run, print the last frame as a 64 by 36 grid of
 //                    each cell's mean `r,g,b`, a row a line (offscreen only)
 //   --trace          after the run, print a `trace` line a frame: its dt, the
 //                    pose, the aim, the divisor and 1 when it moved
+//   --pixels         after the run, print the last frame's RGBA bytes in hex,
+//                    a row of pixels a line (offscreen only)
 //
-// After a run without `--grid` it prints `pose Y P D, samples S, divisor D,
-// flips F, moving M, still T`. Under `--time T` the pose is fixed at the
+// After a run without `--grid` or `--pixels` it prints `pose Y P D, samples S,
+// divisor D, flips F, moving M, still T, refused R`, R the frames whose tone
+// map or present was refused. Under `--time T` the pose is fixed at the
 // orbit's yaw for T seconds and every frame refines it.
 //
 // In a page (web/raytrace.ts, built with `--threads` for `--profile
@@ -75,8 +78,8 @@ import {
 
 const WIDTH: i32 = 960
 const HEIGHT: i32 = 540
-const COLUMNS: i32 = 16
-const ROWS: i32 = 9
+const COLUMNS: i32 = 64
+const ROWS: i32 = 36
 
 /** `pixels`, an RGBA frame `width` by `height`, as COLUMNS by ROWS cells of each one's mean `r,g,b`. */
 const gridOf = (pixels: u8[], width: f64, height: f64): string => {
@@ -111,13 +114,42 @@ const gridOf = (pixels: u8[], width: f64, height: f64): string => {
   return lines.join("\n")
 }
 
+/** Each byte 0 to 255 as its two lower-case hex digits. */
+const hexBytes = (): string[] => {
+  const digits: string[] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+  const out: string[] = []
+  for (const hi of digits) {
+    for (const lo of digits) {
+      out.push(`${hi}${lo}`)
+    }
+  }
+  return out
+}
+
+/** `pixels`, an RGBA frame `width` pixels wide, as hex: a row of pixels a line. */
+const hexOf = (pixels: u8[], width: i32): string => {
+  const table = hexBytes()
+  const row: i32 = (width & 4095) * 4
+  const lines: string[] = []
+  let parts: string[] = []
+  for (let i: i32 = 0; i < pixels.length; i++) {
+    const v: i32 = toI32(pixels[i])
+    parts.push(v < table.length ? table[v] : "00")
+    if (parts.length >= row) {
+      lines.push(parts.join(""))
+      parts = []
+    }
+  }
+  return lines.join("\n")
+}
+
 /** The milliseconds after flag `at` in `args`, more than 0 up to 1000, or -1 when they are not. */
 const msAfter = (args: string[], at: i32): f64 => {
   const v: f64 = at + 1 < args.length ? numberOf(args[at + 1]) : -1.0
   return v > 0.0 && v <= 1000.0 ? v : -1.0
 }
 
-/** Runs the ray tracer on the harness: its flags, the loop, then the --bench line and the grid, trace or report. */
+/** Runs the ray tracer on the harness: its flags, the loop, then the --bench line and the pixels, grid, trace or report. */
 export const main = (): i32 => {
   const args = argv
   const bad = demoArgs(args)
@@ -127,10 +159,13 @@ export const main = (): i32 => {
   }
   let grid: boolean = false
   let tracing: boolean = false
+  let hex: boolean = false
   for (let i: i32 = 1; i < args.length; i++) {
     const flag = args[i]
     if (flag === "--grid") {
       grid = true
+    } else if (flag === "--pixels") {
+      hex = true
     } else if (flag === "--trace") {
       tracing = true
     } else if (flag === "--drive") {
@@ -180,9 +215,12 @@ export const main = (): i32 => {
       console.log(fields.join(" "))
     }
   }
+  if (hex && app.offscreen) {
+    console.log(hexOf(app.pixels, app.width))
+  }
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
-  } else if (!grid) {
+  } else if (!grid && !hex) {
     console.log(raytraceRunReport())
   }
   return 0

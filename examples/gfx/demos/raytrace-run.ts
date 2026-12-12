@@ -69,8 +69,10 @@ const FRICTION: f64 = 4.0
 const SPIN_FOLLOW: f64 = 20.0
 /** A spin under this, in radians a second, stops. */
 const SPIN_STOP: f64 = 0.001
-/** The seconds without input before the camera orbits by itself. */
+/** The seconds without input, counted from when the still image is clean, before the camera orbits by itself. */
 const IDLE_AFTER: f64 = 2.0
+/** The samples a still image takes before it stops refining: past them, a frame shows the image it holds. */
+const STILL_SAMPLES: i32 = 64
 /** The seconds the orbit takes to reach its speed and to stop again. */
 const AUTO_FADE: f64 = 1.5
 /** The seconds the orbit takes to give way to input. */
@@ -124,7 +126,8 @@ export const TRACE_MOVED: i32 = 8
 // [FRAME_COST] `--frame-cost` (0 without), [DRIVE] 1 under `--drive`,
 // [DRIVE_CLOCK] the drive script's seconds, [DT] this frame's dt,
 // [TRACE] 1 under `--trace`, [TRACED] the frames traced, [MOVING] frames
-// drawn moving, [STILL] frames drawn still.
+// drawn moving, [STILL] frames drawn still, [REFUSED] frames the tone map
+// or the present refused.
 const STATE = new Float64Array(32)
 const YAW: i32 = 0
 const PITCH: i32 = 1
@@ -156,6 +159,7 @@ const TRACE: i32 = 26
 const TRACED: i32 = 27
 const MOVING: i32 = 28
 const STILL: i32 = 29
+const REFUSED: i32 = 30
 
 /** The frames' poses under `--trace`, RAYTRACE_TRACE_FIELDS to a frame. */
 const TRACE_LOG = new Float64Array(RAYTRACE_TRACE_FRAMES * RAYTRACE_TRACE_FIELDS)
@@ -193,8 +197,12 @@ const dolly = (distance: f64): void => {
   STATE[AIM_DIST] = clamp(distance, DIST_MIN, DIST_MAX)
 }
 
-/** True once the drive clock has passed `at` seconds this frame. */
-const crossed = (before: f64, now: f64, at: f64): boolean => before < at && at <= now
+/**
+ * True once the drive clock has passed `at` seconds this frame. A frame that
+ * ends within a microsecond of `at` counts, so a clock summed from 1/60 or
+ * 1/120 second steps meets each event on the frame that ends at it.
+ */
+const crossed = (before: f64, now: f64, at: f64): boolean => before < at - 1e-6 && at - 1e-6 <= now
 
 /** `a` to `b` as the drive clock goes from `t0` to `t1` seconds, held at the ends. */
 const along = (now: f64, t0: f64, t1: f64, a: f64, b: f64): i32 =>
@@ -216,12 +224,12 @@ const drive = (before: f64, now: f64): void => {
       0,
       0,
       ACTION_MOVE,
-      along(now, 0.1, 0.5, 300.0, 500.0),
-      along(now, 0.1, 0.5, 200.0, 240.0)
+      along(now, 0.1, 0.4, 300.0, 516.0),
+      along(now, 0.1, 0.4, 200.0, 236.0)
     )
   }
   if (crossed(before, now, 0.5)) {
-    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, 500, 240)
+    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, 516, 236)
   }
   if (crossed(before, now, 0.8) || crossed(before, now, 1.0)) {
     gfxPushInput(GFX_EVENT_WHEEL, 0, 0, 0, 0, 0, GFX_WHEEL_NOTCH_PX * GFX_WHEEL_FIXED)
@@ -230,7 +238,7 @@ const drive = (before: f64, now: f64): void => {
     gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_PRESS, 400, 250)
     gfxPushInput(GFX_EVENT_TOUCH, 2, 0, 0, ACTION_PRESS, 500, 250)
   } else if (now > 1.3 && before < 1.7) {
-    gfxPushInput(GFX_EVENT_TOUCH, 2, 0, 0, ACTION_MOVE, along(now, 1.3, 1.7, 500.0, 600.0), 250)
+    gfxPushInput(GFX_EVENT_TOUCH, 2, 0, 0, ACTION_MOVE, along(now, 1.3, 1.6, 500.0, 600.0), 250)
   }
   if (crossed(before, now, 1.7)) {
     gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_RELEASE, 400, 250)
@@ -239,10 +247,10 @@ const drive = (before: f64, now: f64): void => {
   if (crossed(before, now, 2.0)) {
     gfxPushInput(GFX_EVENT_TOUCH, 3, 0, 0, ACTION_PRESS, 500, 300)
   } else if (now > 2.0 && before < 2.4) {
-    gfxPushInput(GFX_EVENT_TOUCH, 3, 0, 0, ACTION_MOVE, along(now, 2.0, 2.4, 500.0, 350.0), 300)
+    gfxPushInput(GFX_EVENT_TOUCH, 3, 0, 0, ACTION_MOVE, along(now, 2.0, 2.3, 500.0, 356.0), 300)
   }
   if (crossed(before, now, 2.4)) {
-    gfxPushInput(GFX_EVENT_TOUCH, 3, 0, 0, ACTION_RELEASE, 350, 300)
+    gfxPushInput(GFX_EVENT_TOUCH, 3, 0, 0, ACTION_RELEASE, 356, 300)
   }
   if (crossed(before, now, 2.8)) {
     gfxPushInput(EVENT_KEY, KEY_LEFT, 0, 0, ACTION_PRESS, 0, 0)
@@ -290,6 +298,7 @@ const follow = (input: GfxInput, pinching: boolean, dt: f64): boolean => {
   let down: i32 = 0
   let first: i32 = -1
   let held: i32 = -1
+  let lifted: i32 = -1
   for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
     const t = input.touches[i]
     if (t.down) {
@@ -300,12 +309,22 @@ const follow = (input: GfxInput, pinching: boolean, dt: f64): boolean => {
       if (toF64(t.id) === TOUCH[TOUCH_ID]) {
         held = i
       }
+    } else if (toF64(t.id) === TOUCH[TOUCH_ID]) {
+      lifted = i
     }
   }
   if (down === 0) {
+    // The lift's own frame still turns by its motion and measures its spin,
+    // as a mouse release does.
+    let lift: boolean = false
+    if (TOUCH[TOUCH_WAIT] === 0.0 && lifted >= 0 && lifted < toI32(input.touches.length)) {
+      const t = input.touches[lifted]
+      steer(-(toF64(t.x) - TOUCH[TOUCH_X]) * TURN, (toF64(t.y) - TOUCH[TOUCH_Y]) * TURN, dt)
+      lift = true
+    }
     TOUCH[TOUCH_WAIT] = 0.0
     TOUCH[TOUCH_ID] = -1.0
-    return false
+    return lift
   }
   if (down > 1 || pinching) {
     TOUCH[TOUCH_WAIT] = 1.0
@@ -372,8 +391,14 @@ export const raytraceRunUpdate = (seconds: f64): void => {
         STATE[SPIN_PITCH] = 0.0
         touched = true
       } else if (e.action === ACTION_RELEASE) {
+        // The release's own frame still turns by its motion and measures its
+        // spin, so a drag held for the same time spins the same at any rate.
+        if (STATE[HELD] !== 0.0) {
+          steer(-(toF64(e.x) - STATE[LAST_X]) * TURN, (toF64(e.y) - STATE[LAST_Y]) * TURN, dt)
+        }
         STATE[HELD] = 0.0
         touched = true
+        dragged = true
       }
     } else if (e.type === EVENT_KEY && (e.action === ACTION_PRESS || e.action === ACTION_REPEAT)) {
       touched = true
@@ -441,12 +466,17 @@ export const raytraceRunUpdate = (seconds: f64): void => {
   }
   if (!dragged) {
     const fade: f64 = Math.exp(-FRICTION * dt)
+    // The spin decays as exp(-FRICTION t), so its exact turn over the frame
+    // is its spin at the frame's start times (1 - fade) / FRICTION: the same at any frame rate.
+    const glide: f64 = (1.0 - fade) / FRICTION
+    STATE[AIM_YAW] = STATE[AIM_YAW] + STATE[SPIN_YAW] * glide
+    STATE[AIM_PITCH] = clamp(STATE[AIM_PITCH] + STATE[SPIN_PITCH] * glide, PITCH_MIN, PITCH_MAX)
     STATE[SPIN_YAW] = Math.abs(STATE[SPIN_YAW]) < SPIN_STOP ? 0.0 : STATE[SPIN_YAW] * fade
     STATE[SPIN_PITCH] = Math.abs(STATE[SPIN_PITCH]) < SPIN_STOP ? 0.0 : STATE[SPIN_PITCH] * fade
-    STATE[AIM_YAW] = STATE[AIM_YAW] + STATE[SPIN_YAW] * dt
-    STATE[AIM_PITCH] = clamp(STATE[AIM_PITCH] + STATE[SPIN_PITCH] * dt, PITCH_MIN, PITCH_MAX)
   }
-  STATE[IDLE] = touched || STATE[SPIN_YAW] !== 0.0 || STATE[SPIN_PITCH] !== 0.0 ? 0.0 : STATE[IDLE] + dt
+  const spinning: boolean = STATE[SPIN_YAW] !== 0.0 || STATE[SPIN_PITCH] !== 0.0
+  const counting: boolean = STATE[IDLE] > 0.0 || raytraceSamples() >= STILL_SAMPLES
+  STATE[IDLE] = touched || spinning || !counting ? 0.0 : STATE[IDLE] + dt
   STATE[AUTO] = orbit(dt, touched)
   STATE[AIM_YAW] = STATE[AIM_YAW] + STATE[AUTO] * AUTO_SPEED * dt
   const by: f64 = 1.0 - Math.exp(-RAYTRACE_EASE * dt)
@@ -514,19 +544,19 @@ const trace = (divisor: f64, moved: boolean): void => {
 }
 
 /**
- * Samples a `w` by `h` frame once, tone maps it into `target` and presents
- * it: lent as it is when `lend`, else from the framebuffer, which the runner
- * upscales nearest to the window.
+ * Samples a `w` by `h` frame once, or only when `refine` and the image
+ * holds none of that size, tone maps it into `target` and presents it: lent
+ * as it is when `lend`, else from the framebuffer, which the runner upscales
+ * nearest to the window. A frame the tone map or the present refuses (one
+ * past `target` or past the window) presents nothing and counts as refused.
  */
-const show = (target: Int32Array, w: i32, h: i32, lend: boolean): void => {
-  if (raytraceSample(w, h) && raytraceTonemap(target, w, h)) {
-    if (lend) {
-      gfxPresentPixels(target, w, h)
-    } else {
-      gfxPresent(w, h)
-    }
-  } else {
+const show = (target: Int32Array, w: i32, h: i32, lend: boolean, refine: boolean): void => {
+  const kept: boolean = !refine && raytraceTonemap(target, w, h)
+  const drawn: boolean = kept || (raytraceSample(w, h) && raytraceTonemap(target, w, h))
+  const shown: boolean = drawn && (lend ? gfxPresentPixels(target, w, h) : gfxPresent(w, h))
+  if (!shown) {
     gfxPresent(0, 0)
+    STATE[REFUSED] = STATE[REFUSED] + 1.0
   }
 }
 
@@ -534,7 +564,8 @@ const show = (target: Int32Array, w: i32, h: i32, lend: boolean): void => {
  * A frame: the pose fixed by `--time` or as `raytraceRunUpdate` eased it; a
  * moving camera draws one fresh sample, at native size or, while moving
  * frames miss their budget, at half size upscaled nearest; a still one adds
- * a sample to the native-size image; then the HUD as the overlay.
+ * a sample to the native-size image until it holds STILL_SAMPLES; then the
+ * HUD as the overlay.
  *
  * @param _alpha the step's share, unused: the camera moves by measured time
  */
@@ -578,10 +609,10 @@ export const raytraceRunFrame = (_alpha: f64): void => {
     const hw: i32 = toI32(Math.min(Math.ceil(toF64(nw) / 2.0), toF64(GFX_FRAMEBUFFER_MAX_WIDTH)))
     const hh: i32 = toI32(Math.min(Math.ceil(toF64(nh) / 2.0), toF64(GFX_FRAMEBUFFER_MAX_HEIGHT)))
     raytraceCamera(STATE[YAW], STATE[PITCH], STATE[DIST], hw, hh)
-    show(GFX_FRAMEBUFFER, hw, hh, false)
+    show(GFX_FRAMEBUFFER, hw, hh, false, true)
   } else {
     raytraceCamera(STATE[YAW], STATE[PITCH], STATE[DIST], nw, nh)
-    show(PIXELS, nw, nh, true)
+    show(PIXELS, nw, nh, true, moved || raytraceSamples() < STILL_SAMPLES)
   }
   STATE[LAST_DIVISOR] = moved ? divisor : 0.0
   trace(divisor, moved)
@@ -668,9 +699,9 @@ export const raytraceRunTrace = (frame: i32, field: i32): f64 => {
 }
 
 /**
- * The run's line: `pose Y P D, samples S, divisor D, flips F, moving M, still T`.
+ * The run's line: `pose Y P D, samples S, divisor D, flips F, moving M, still T, refused R`.
  *
  * @returns the line
  */
 export const raytraceRunReport = (): string =>
-  `pose ${STATE[YAW]} ${STATE[PITCH]} ${STATE[DIST]}, samples ${raytraceSamples()}, divisor ${STATE[DIVISOR]}, flips ${STATE[FLIPS]}, moving ${STATE[MOVING]}, still ${STATE[STILL]}`
+  `pose ${STATE[YAW]} ${STATE[PITCH]} ${STATE[DIST]}, samples ${raytraceSamples()}, divisor ${STATE[DIVISOR]}, flips ${STATE[FLIPS]}, moving ${STATE[MOVING]}, still ${STATE[STILL]}, refused ${STATE[REFUSED]}`
