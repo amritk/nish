@@ -11,6 +11,8 @@
 //
 //   --grid       after the run, print the last frame as a 64 by 36 grid of
 //                each cell's mean `r,g,b`, a row a line (offscreen only)
+//   --pixels     after the run, print the last frame's RGBA bytes as one
+//                line of base64 (offscreen only), for a browser compare
 //   --held       after the --bench line, print a JSON line of the score,
 //                round, wave and lives, the most sprites a frame drew and
 //                those the batch dropped, the lights, the sounds asked and
@@ -34,6 +36,7 @@
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { argv } from "nish:process"
+import { base64Encode } from "nish/base64"
 import { arenaReset } from "./arena-game.ts"
 import {
   arenaRunBot,
@@ -138,6 +141,7 @@ export const main = (): i32 => {
   }
   arenaReset(0.0)
   let grid: boolean = false
+  let raw: boolean = false
   let held: boolean = false
   let bot: boolean = false
   let drive: i32 = 0
@@ -149,6 +153,8 @@ export const main = (): i32 => {
       value = false
     } else if (flag === "--grid") {
       grid = true
+    } else if (flag === "--pixels") {
+      raw = true
     } else if (flag === "--held") {
       held = true
     } else if (flag === "--bot") {
@@ -221,6 +227,9 @@ export const main = (): i32 => {
   }
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))
+  }
+  if (raw && app.offscreen) {
+    console.log(base64Encode(app.pixels) ?? "")
   }
   return 0
 }
