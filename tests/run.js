@@ -54646,6 +54646,90 @@ export const main = (): number => {
   }
 }
 
+// A WAL commit whose frame write fails is refused, not published. The default
+// VFS on Linux, `nish-wal` (runtime/sqlite/nish-sqlite.c), holds a commit's
+// frames in a buffer, and this build commits a WAL with
+// SQLITE_DEFAULT_WAL_SYNCHRONOUS=1, so no xSync flushes them: unless the
+// wrapper writes them out before `walIndexWriteHdr`, a failed write is
+// swallowed by `xShmBarrier`, the commit answers SQLITE_OK, and its frames are
+// not in the file. The probe inserts one 3,000-byte row per commit under
+// `ulimit -f 64` with SIGXFSZ ignored, so a write past 64 KiB answers EFBIG,
+// and prints how many commits answered OK before the first error. A second run
+// without the limit recovers the WAL and counts the rows: every commit that
+// answered OK is there. With the wrapper's commit-frame flush removed, the
+// writer counts one commit more than the file holds.
+if (!only || "sqlite_wal_full".includes(only)) {
+  const dir = path.join(buildDir, "sqlite_wal_full")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const probe = path.join(dir, "probe.ts")
+  fs.writeFileSync(
+    probe,
+    `import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";
+
+export const main = (): i32 => {
+  if (process.argv.length < 3) {
+    return 2;
+  }
+  const op = process.argv[1];
+  const opened = openDatabase(process.argv[2], OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    return 3;
+  }
+  const db = opened.value;
+  if (op === "write") {
+    if (db.exec("PRAGMA journal_mode=WAL").isErr() || db.exec("CREATE TABLE t(b BLOB)").isErr()) {
+      return 4;
+    }
+    let ok = 0;
+    for (let i = 0; i < 1000; i++) {
+      const r = db.exec("INSERT INTO t VALUES (randomblob(3000))");
+      if (r.isErr()) {
+        console.log(\`ok \${ok} err \${r.error}\`);
+        return 0;
+      }
+      ok++;
+    }
+    return 5;
+  }
+  const st = db.prepare("SELECT count(*) FROM t");
+  if (st.isErr()) {
+    return 6;
+  }
+  const row = st.value.step();
+  if (row.isErr() || !row.value) {
+    return 7;
+  }
+  const n = st.value.columnText(0);
+  console.log(\`count \${n !== null ? n : "null"}\`);
+  return 0;
+};
+`
+  )
+  const exe = path.join(dir, "probe")
+  const built = HAS_CLANG ? spawnNish([probe, "--link", exe], { cwd: root, encoding: "utf8" }) : null
+  if (built === null) {
+    skip("skipped: sqlite_wal_full: no clang, so the probe cannot be built")
+  } else if (built.status !== 0) {
+    check("sqlite_wal_full: the probe builds natively", false, built.stderr)
+  } else {
+    const db = path.join(dir, "t.db")
+    // bash's `ulimit -f` counts 1,024-byte blocks; `sh` may count 512.
+    const wrote = spawnSync("bash", ["-c", `trap '' XFSZ; ulimit -f 64; exec "$0" write "$1"`, exe, db], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+    const counted = spawnSync(exe, ["count", db], { cwd: dir, encoding: "utf8" })
+    const ok = /^ok (\d+) err \d+$/.exec(wrote.stdout.trim())
+    const count = /^count (\d+)$/.exec(counted.stdout.trim())
+    check(
+      "sqlite_wal_full: a WAL commit whose frame write fails answers an error, and every commit that answered OK is in the file",
+      wrote.status === 0 && counted.status === 0 && ok !== null && count !== null && Number(ok[1]) > 0 && ok[1] === count[1],
+      `writer ${shown(wrote)}\nreader ${shown(counted)}`
+    )
+  }
+}
+
 // WP29: an allocating parallel body compiles with NL9012 at the call, which
 // the link loop above does not assert: it reads a successful compile's stderr
 // for nothing but a failure report. Asked of `--json`, whose `code` is the contract, and again under

@@ -16,6 +16,43 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-12
+
+### Breaking changes
+
+- net: X25519MLKEM768 first on the TLS client ([#3050](https://github.com/amritk/nish/pull/3050))
+
+### Added
+
+- runtime: WP101 S1 — native-size rendering, a canvas that tracks its device pixels and a sharp upscale ([#3004](https://github.com/amritk/nish/pull/3004))
+- runtime: WP101 S2 — game input in std, exact wheel scroll, touch sticks and gestures, an action map and rumble ([#3051](https://github.com/amritk/nish/pull/3051))
+- gfx: WP101 S5 — the GPU fluid, stable-fluids white smoke lit from its own density ([#3052](https://github.com/amritk/nish/pull/3052))
+- runtime: Lend gfxPresentPixels's buffer to the frame without a copy (WP101 S1b) ([#3053](https://github.com/amritk/nish/pull/3053))
+
+### Fixed
+
+- codegen: Forget array lengths at an await, and refuse the keyring and file_setattr under --sandbox ([`318280a`](https://github.com/amritk/nish/commit/318280a))
+- checker: Let a parallel body own memory it stores into an object of its own ([#3047](https://github.com/amritk/nish/pull/3047))
+
+### Performance
+
+- sqlite: Coalesce sequential WAL frame writes via transparent nish-wal VFS ([`475a0ec`](https://github.com/amritk/nish/commit/475a0ec))
+
+### Documentation
+
+- Add the WP79 design note for Windows as a cross-linked target ([#3055](https://github.com/amritk/nish/pull/3055))
+- self: A spec PR records vector spec mutate and keeps survivors in a sidecar ([#3073](https://github.com/amritk/nish/pull/3073))
+- plan: Add WP103, async wait outcomes and sibling lane cancel ([`8092fe0`](https://github.com/amritk/nish/commit/8092fe0))
+
+### Tests
+
+- interop: Check every static type's Content-Type over HTTP/3 and record HttpServer's no-step cost ([`8703182`](https://github.com/amritk/nish/commit/8703182))
+- spec: Pin vector 0.8.1 and spec tzifParse through its TzifZone ([#3037](https://github.com/amritk/nish/pull/3037))
+- spec: Hold std/temporal's date and time readers to RFC 3339 (VSPEC S8b) ([#3041](https://github.com/amritk/nish/pull/3041))
+- spec: Cover RFC 1950 and RFC 1952 in std/compress/checksum (VSPEC S2) ([#3038](https://github.com/amritk/nish/pull/3038))
+- spec: Add the RFC 3986 percent-decode spec for urlDecode (VSPEC S5) ([#3040](https://github.com/amritk/nish/pull/3040))
+
+
 ## [0.65.0] - 2026-12-11
 
 ### Added
@@ -3044,3 +3081,4 @@ file per release, and each release's notes and downloads are on the
 [0.63.0]: https://github.com/amritk/nish/releases/tag/v0.63.0
 [0.64.0]: https://github.com/amritk/nish/releases/tag/v0.64.0
 [0.65.0]: https://github.com/amritk/nish/releases/tag/v0.65.0
+[0.66.0]: https://github.com/amritk/nish/releases/tag/v0.66.0

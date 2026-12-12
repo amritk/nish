@@ -25,7 +25,9 @@
  * Nothing here allocates except a table growing (`slot_take`), a cursor
  * opening (`nishsqlite_cursor_open`, one block for the cursor and its key),
  * a cursor's row buffer growing for a record that spills onto overflow pages
- * (`row_of`), and SQLite itself. Each adapter is a table load and the SQLite call. This file
+ * (`row_of`), the WAL write buffer a thread's first WAL frame write takes
+ * (`nw_wal_write`, 124 KiB, kept for the thread's life and not freed when it
+ * exits), and SQLite itself. Each adapter is a table load and the SQLite call. This file
  * includes the amalgamation, sqlite3.c, and is the one unit of
  * runtime/sqlite/ (scripts/build.sh, `sqlite_units`): the cursor adapter
  * below calls SQLite's B-tree and record functions, which are static there
@@ -402,10 +404,210 @@ static const char *const nishsqlite_vfs_names[] = {"unix", "unix-excl", "unix-do
  * `nishsqlite_open_errmsg`. The flags are SQLite's, less those this build
  * has no use for, and must hold READONLY, READWRITE or READWRITE|CREATE:
  * anything else is SQLITE_MISUSE, where SQLite leaves it undefined. `vfs` is
- * NULL or "" for SQLite's default VFS, or one of `nishsqlite_vfs_names`; any
+ * NULL or "" for SQLite's default VFS (`nish-wal` over it on Linux), or one of `nishsqlite_vfs_names`; any
  * other name is SQLITE_MISUSE before SQLite looks it up, so the option never
  * reaches a VFS that is not SQLite's. A `vfs=` in a URI path still wins over
  * it, as SQLite has it. */
+#if defined(__linux__)
+/* Transparent WAL-write coalescing VFS wrapping SQLite's stock "unix" VFS:
+ * overrides pMethods in place on opened WAL/DB files (preserving unixFile*
+ * and exact iVersion). Sequential 24-byte WAL frame header + 4 KiB page writes
+ * are coalesced into a per-thread 124 KiB buffer (within unixWrite's 0x1FFFF
+ * ceiling) and flushed before xShmBarrier, xShmLock unlock, xSync, xRead,
+ * xTruncate, xFileSize, or xClose, and after a commit frame's page
+ * (`nw_commit`), so durability and visibility match "unix". */
+#define NISH_WALBUF_CAP 126976
+static sqlite3_vfs *nw_base_vfs = NULL;
+static sqlite3_vfs nw_vfs;
+static int nw_vfs_ready = 0;
+
+static const sqlite3_io_methods *nw_wal_base_m = NULL;
+static sqlite3_io_methods nw_wal_m;
+static const sqlite3_io_methods *nw_db_base_m = NULL;
+static sqlite3_io_methods nw_db_m;
+
+static NISH_TLS sqlite3_file *nw_wal_cur = NULL;
+static NISH_TLS uint8_t *nw_buf = NULL;
+static NISH_TLS sqlite3_int64 nw_off = 0;
+static NISH_TLS int nw_len = 0;
+static NISH_TLS int nw_err = SQLITE_OK;
+/* Set by a commit frame's 24-byte header (a non-zero nTruncate at bytes 4..7):
+ * the write that follows it, the frame's page, is flushed before xWrite
+ * returns. Under SQLITE_DEFAULT_WAL_SYNCHRONOUS=1 a commit does not xSync the
+ * WAL, and the next flush would be xShmBarrier's, inside walIndexWriteHdr,
+ * which cannot fail the commit: a write error there would publish mxFrame
+ * over frames the file does not hold. Flushed here, the error fails
+ * walWriteOneFrame and the commit, as it does on "unix". */
+static NISH_TLS int nw_commit = 0;
+
+static int nw_flush(void) {
+  if (nw_len <= 0 || !nw_wal_cur || !nw_wal_base_m) {
+    nw_len = 0;
+    int e = nw_err;
+    nw_err = SQLITE_OK;
+    return e;
+  }
+  int rc = nw_wal_base_m->xWrite(nw_wal_cur, nw_buf, nw_len, nw_off);
+  nw_len = 0;
+  if (rc == SQLITE_OK && nw_err != SQLITE_OK) rc = nw_err;
+  nw_err = SQLITE_OK;
+  return rc;
+}
+
+static int nw_wal_write(sqlite3_file *f, const void *zBuf, int iAmt, sqlite3_int64 iOfst) {
+  if (nw_err != SQLITE_OK) {
+    int e = nw_err;
+    nw_err = SQLITE_OK;
+    nw_len = 0;
+    return e;
+  }
+  const uint8_t *hdr = zBuf;
+  int commit = nw_commit;
+  nw_commit = iAmt == 24 && (hdr[4] | hdr[5] | hdr[6] | hdr[7]) != 0;
+  if (!nw_buf) {
+    nw_buf = malloc(NISH_WALBUF_CAP);
+    if (!nw_buf) return nw_wal_base_m->xWrite(f, zBuf, iAmt, iOfst);
+  }
+  if (f == nw_wal_cur && nw_len > 0 && iOfst == nw_off + nw_len && nw_len + iAmt <= NISH_WALBUF_CAP) {
+    memcpy(nw_buf + nw_len, zBuf, (size_t)iAmt);
+    nw_len += iAmt;
+    return commit ? nw_flush() : SQLITE_OK;
+  }
+  int rc = nw_flush();
+  if (rc != SQLITE_OK) return rc;
+  if (iAmt <= NISH_WALBUF_CAP) {
+    nw_wal_cur = f;
+    memcpy(nw_buf, zBuf, (size_t)iAmt);
+    nw_off = iOfst;
+    nw_len = iAmt;
+    return commit ? nw_flush() : SQLITE_OK;
+  }
+  return nw_wal_base_m->xWrite(f, zBuf, iAmt, iOfst);
+}
+
+static int nw_wal_read(sqlite3_file *f, void *zBuf, int iAmt, sqlite3_int64 iOfst) {
+  if (f == nw_wal_cur && nw_len > 0) {
+    int rc = nw_flush();
+    if (rc != SQLITE_OK) return rc;
+  }
+  return nw_wal_base_m->xRead(f, zBuf, iAmt, iOfst);
+}
+
+static int nw_wal_sync(sqlite3_file *f, int flags) {
+  if (f == nw_wal_cur && (nw_len > 0 || nw_err != SQLITE_OK)) {
+    int rc = nw_flush();
+    if (rc != SQLITE_OK) return rc;
+  }
+  return nw_wal_base_m->xSync(f, flags);
+}
+
+static int nw_wal_truncate(sqlite3_file *f, sqlite3_int64 sz) {
+  if (f == nw_wal_cur && (nw_len > 0 || nw_err != SQLITE_OK)) {
+    int rc = nw_flush();
+    if (rc != SQLITE_OK) return rc;
+  }
+  return nw_wal_base_m->xTruncate(f, sz);
+}
+
+static int nw_wal_filesize(sqlite3_file *f, sqlite3_int64 *pSz) {
+  if (f == nw_wal_cur && (nw_len > 0 || nw_err != SQLITE_OK)) {
+    int rc = nw_flush();
+    if (rc != SQLITE_OK) return rc;
+  }
+  return nw_wal_base_m->xFileSize(f, pSz);
+}
+
+static int nw_wal_close(sqlite3_file *f) {
+  int rc = SQLITE_OK;
+  if (f == nw_wal_cur) {
+    rc = nw_flush();
+    nw_wal_cur = NULL;
+  }
+  int rc2 = nw_wal_base_m->xClose(f);
+  return rc != SQLITE_OK ? rc : rc2;
+}
+
+static void nw_db_shm_barrier(sqlite3_file *f) {
+  int rc = nw_flush();
+  if (rc != SQLITE_OK && nw_err == SQLITE_OK) nw_err = rc;
+  nw_db_base_m->xShmBarrier(f);
+}
+
+static int nw_db_shm_lock(sqlite3_file *f, int offset, int n, int flags) {
+  if ((flags & SQLITE_SHM_UNLOCK) != 0) {
+    int rc = nw_flush();
+    if (rc != SQLITE_OK && nw_err == SQLITE_OK) nw_err = rc;
+  }
+  return nw_db_base_m->xShmLock(f, offset, n, flags);
+}
+
+static int nw_db_sync(sqlite3_file *f, int flags) {
+  int rc = nw_flush();
+  if (rc != SQLITE_OK) return rc;
+  return nw_db_base_m->xSync(f, flags);
+}
+
+static int nw_db_close(sqlite3_file *f) {
+  int rc = nw_flush();
+  int rc2 = nw_db_base_m->xClose(f);
+  return rc != SQLITE_OK ? rc : rc2;
+}
+
+static int nw_xOpen(sqlite3_vfs *pVfs, sqlite3_filename zName, sqlite3_file *pFile, int flags, int *pOutFlags) {
+  (void)pVfs;
+  int rc = nw_base_vfs->xOpen(nw_base_vfs, zName, pFile, flags, pOutFlags);
+  if (rc != SQLITE_OK || !pFile->pMethods) return rc;
+  if ((flags & SQLITE_OPEN_WAL) != 0) {
+    sqlite3_mutex *mx = sqlite3_mutex_alloc(SQLITE_MUTEX_STATIC_VFS1);
+    sqlite3_mutex_enter(mx);
+    if (!nw_wal_base_m) {
+      nw_wal_base_m = pFile->pMethods;
+      nw_wal_m = *nw_wal_base_m;
+      nw_wal_m.xWrite = nw_wal_write;
+      nw_wal_m.xRead = nw_wal_read;
+      nw_wal_m.xSync = nw_wal_sync;
+      nw_wal_m.xTruncate = nw_wal_truncate;
+      nw_wal_m.xFileSize = nw_wal_filesize;
+      nw_wal_m.xClose = nw_wal_close;
+    }
+    sqlite3_mutex_leave(mx);
+    if (pFile->pMethods == nw_wal_base_m) pFile->pMethods = &nw_wal_m;
+  } else if ((flags & SQLITE_OPEN_MAIN_DB) != 0 && pFile->pMethods->iVersion >= 2 && pFile->pMethods->xShmBarrier) {
+    sqlite3_mutex *mx = sqlite3_mutex_alloc(SQLITE_MUTEX_STATIC_VFS1);
+    sqlite3_mutex_enter(mx);
+    if (!nw_db_base_m) {
+      nw_db_base_m = pFile->pMethods;
+      nw_db_m = *nw_db_base_m;
+      nw_db_m.xShmBarrier = nw_db_shm_barrier;
+      nw_db_m.xShmLock = nw_db_shm_lock;
+      nw_db_m.xSync = nw_db_sync;
+      nw_db_m.xClose = nw_db_close;
+    }
+    sqlite3_mutex_leave(mx);
+    if (pFile->pMethods == nw_db_base_m) pFile->pMethods = &nw_db_m;
+  }
+  return SQLITE_OK;
+}
+
+static const char *nish_wal_vfs_ensure(void) {
+  sqlite3_mutex *mx = sqlite3_mutex_alloc(SQLITE_MUTEX_STATIC_VFS1);
+  sqlite3_mutex_enter(mx);
+  if (!nw_vfs_ready) {
+    nw_base_vfs = sqlite3_vfs_find("unix");
+    if (nw_base_vfs) {
+      nw_vfs = *nw_base_vfs;
+      nw_vfs.pNext = NULL;
+      nw_vfs.zName = "nish-wal";
+      nw_vfs.xOpen = nw_xOpen;
+      if (sqlite3_vfs_register(&nw_vfs, 0) == SQLITE_OK) nw_vfs_ready = 1;
+    }
+  }
+  int ready = nw_vfs_ready;
+  sqlite3_mutex_leave(mx);
+  return ready ? "nish-wal" : NULL;
+}
+#endif
+
 int32_t nishsqlite_open(const char *path, int32_t flags, const char *vfs) {
   int32_t mode = flags & 7;
   if (nishsqlite_lending || (flags & ~NISH_SQLITE_OPEN_FLAGS) != 0 || (mode != 1 && mode != 2 && mode != 6)) {
@@ -423,7 +625,12 @@ int32_t nishsqlite_open(const char *path, int32_t flags, const char *vfs) {
     }
   }
   sqlite3 *db = NULL;
-  int rc = sqlite3_open_v2(path, &db, flags | SQLITE_OPEN_EXRESCODE, vfs);
+#if defined(__linux__)
+  const char *use_vfs = vfs ? vfs : nish_wal_vfs_ensure();
+#else
+  const char *use_vfs = vfs;
+#endif
+  int rc = sqlite3_open_v2(path, &db, flags | SQLITE_OPEN_EXRESCODE, use_vfs);
   if (rc == SQLITE_OK) {
     nishsqlite_conn *c = calloc(1, sizeof *c);
     int32_t h = c ? slot_take(&nishsqlite_dbs, c, 0) : 0;

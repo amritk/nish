@@ -182,6 +182,12 @@ from before the rule are pinned by `PRE_RULE_SHA256` and only go, with
 `--update-baseline`; a `cites:` line there, with its reason, is for an RFC the
 file cites and does not implement.
 
+A spec PR runs `vector spec mutate --base <a ref without the module's lines>`
+on every contract it adds or changes and puts each allowed survivor in
+`contracts/<n>.survivors.json` (never the generated contract), with a reason
+that holds for every RFC-valid input; a survivor a valid input kills gets a
+row instead.
+
 **Attacker-facing code ships with its security record.** A new `std/net` or
 `std/crypto` module, `runtime/*.c` file, or builtin or `nish:` module that reads
 the network, the terminal or another process lands with its `docs/security/`
