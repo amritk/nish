@@ -295,6 +295,7 @@ const answer = (input: GfxInput): void => {
         rumble(input, 0.4, 0.6, 150)
       } else if (kind === EV_EXPLODE) {
         play(2, x, 0.6)
+        rumble(input, 0.2, 0.5, 90)
       } else if (kind === EV_DEATH) {
         play(2, x, 1.0)
         rumble(input, 1.0, 1.0, 400)
