@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7291391eeffea089802a9fabf705433a0a1228975c603c83a91ff7d8dd415d70
+// vector-contract-sha256: e94863a98eec494dfa0ed48ba56070cd03ceb8bba3a819a99160706fc564d970
 
 import { Suite } from "nish/testing";
 import { TzifZone, tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifParse, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
@@ -1834,6 +1834,100 @@ const clause_EXT_DST = (t: Suite): boolean => t.eqI64("[EXT-DST] daylight time i
  *   before October's last Sunday.
  */
 const clause_EXT_STD = (t: Suite): boolean => t.eqI64("[EXT-STD] standard time is -03 (R-EXT-EXAMPLE)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"), toI64(1764547200)), toI64(-10800));
+
+/**
+ * AEST-10AEDT,M1.5.0,M1.4.0/3 in June 2025: 2024 and 2025 have four January Sundays, so daylight time ends where it starts
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_EQUAL_YEAR_STD = (t: Suite): boolean => t.eqI64("[EQUAL-YEAR-STD] AEST-10AEDT,M1.5.0,M1.4.0/3 in June 2025: 2024 and 2025 have four January Sundays, so daylight time ends where it starts (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d312e352e302c4d312e342e302f330a"), toI64(1748736000)), toI64(36000));
+
+/**
+ * XXX3EDT4,0/0,J365/48 in June 2025: 2024's end, 2 January 2025, is after 2025's start
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_EXT_END_SPILL = (t: Suite): boolean => t.eqI64("[EXT-END-SPILL] XXX3EDT4,0/0,J365/48 in June 2025: 2024's end, 2 January 2025, is after 2025's start (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f34380a"), toI64(1748736000)), toI64(-10800));
+
+/**
+ * XXX3EDT2,J365/47,J1/24 in June 2025: 2024's start and 2025's end are one instant, 2 January 2025 02:00 UTC, and the start wins
+ *
+ * R-EXT-HOURS — RFC 9636 §3.3.2, DEFINITION:
+ *   The hours part of the transition times may be signed and range from -167
+ *   through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned
+ *   values from 0 through 24.
+ */
+const clause_EXT_TIE_START = (t: Suite): boolean => t.eqI64("[EXT-TIE-START] XXX3EDT2,J365/47,J1/24 in June 2025: 2024's start and 2025's end are one instant, 2 January 2025 02:00 UTC, and the start wins (R-EXT-HOURS)", tzifOffsetAt(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454322c4a3336352f34372c4a312f32340a"), toI64(1748736000)), toI64(-7200));
+
+/**
+ * AEST-10AEDT,M2.5.0,M2.4.0/3 from 2010: daylight time next starts in 2032, the next February of five Sundays
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_DECADES_NEXT = (t: Suite): boolean => t.eqI64("[RULE-DECADES-NEXT] AEST-10AEDT,M2.5.0,M2.4.0/3 from 2010: daylight time next starts in 2032, the next February of five Sundays (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d322e352e302c4d322e342e302f330a"), toI64(1262304000)), toI64(1961596800));
+
+/**
+ * the same rule from 2030: the last change is 2005's end, where its dates meet
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_DECADES_PREV = (t: Suite): boolean => t.eqI64("[RULE-DECADES-PREV] the same rule from 2030: the last change is 2005's end, where its dates meet (R-V2-TZ, R-EVAL-LAST)", tzifPreviousTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d322e352e302c4d322e342e302f330a"), toI64(1893456000)), toI64(1109433600));
+
+/**
+ * the same rule from 2090: 2100 is no leap year, so the next February of five Sundays is 2128's, 38 years on
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_CENTURY_NEXT = (t: Suite): boolean => t.eqI64("[RULE-CENTURY-NEXT] the same rule from 2090: 2100 is no leap year, so the next February of five Sundays is 2128's, 38 years on (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a414553542d3130414544542c4d322e352e302c4d322e342e302f330a"), (toI64(0) + 3786825600)), (toI64(0) + 4991040000));
+
+/**
+ * XXX3EDT,J60/2,J60/3 starts and ends daylight time at one instant every year, so it never changes
+ *
+ * R-V2-TZ — RFC 9636 §3.1, MUST:
+ *   The TZ string in the footer (Section 3.3), if non- empty, MUST strictly
+ *   adhere to the requirements for the TZ environment variable as defined in
+ *   Section 8.3 of the "Base Definitions" volume of [POSIX] and MUST encode
+ *   the POSIX portable character set as ASCII.
+ *
+ * R-EVAL-LAST — RFC 9636 §3.2, DEFINITION:
+ *   Local time for timestamps on or after the last transition is specified
+ *   by the TZ string in the footer (Section 3.3) if present and non-empty;
+ *   otherwise, it is unspecified.
+ */
+const clause_RULE_NEVER_NEXT = (t: Suite): boolean => t.eqI64("[RULE-NEVER-NEXT] XXX3EDT,J60/2,J60/3 starts and ends daylight time at one instant every year, so it never changes (R-V2-TZ, R-EVAL-LAST)", tzifNextTransition(unhex("545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a585858334544542c4a36302f322c4a36302f330a"), toI64(1262304000)), toI64(1262304000));
 
 /**
  * an hour of 167 is read
@@ -4661,6 +4755,13 @@ export const main = (): i32 => {
   ran = `${ran}${clause_EXT_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_DST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_STD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_EQUAL_YEAR_STD(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_EXT_END_SPILL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_EXT_TIE_START(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_DECADES_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_DECADES_PREV(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_CENTURY_NEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_RULE_NEVER_NEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_167(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_168(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXT_167_NEXT(t) ? "1" : "0"}`;
