@@ -71,7 +71,7 @@ How many plays nobody heard: muted, with no audio device, or on a page before it
 
 <scalar-card title="gfx​Sounds​Stopped" icon="phosphor/regular/function" href="#gfxsoundsstopped">
 
-How many plays the runner has stopped for `gfxStopSound`.
+How many `gfxStopSound` calls that freed a voice the runner has carried out, a stop followed by a play on the same voice in one step included.
 
 </scalar-card>
 
@@ -230,7 +230,8 @@ the silent plays since the run began
 
 ### gfxSoundsStopped
 
-How many plays the runner has stopped for `gfxStopSound`.
+How many `gfxStopSound` calls that freed a voice the runner has carried
+out, a stop followed by a play on the same voice in one step included.
 
 ```ts
 const gfxSoundsStopped: () => i32
@@ -238,7 +239,7 @@ const gfxSoundsStopped: () => i32
 
 <scalar-field name="returns" type="i32">
 
-the plays stopped since the run began
+the stops carried out since the run began
 
 </scalar-field>
 
@@ -317,10 +318,11 @@ The sound counts, the mute switch and the runner's counters.
 `GFX_AUDIO_WORDS: i32`
 
 The words of `GFX_AUDIO`: [sounds, samples, muted, plays, stops, silent,
-loaded, spare]. The first three are the module's: the sounds added, the
-samples they hold and the mute switch. The rest are the runner's: the
-plays it started, the plays it stopped, the plays nobody heard (muted, no
-device, or no gesture yet), and the sounds it has taken in.
+loaded, asked]. `sounds`, `samples`, `muted` and `asked` are the module's:
+the sounds added, the samples they hold, the mute switch and the stops
+`gfxStopSound` made since the runner's last turn. The rest are the
+runner's: the plays it started, the stops it carried out, the plays nobody
+heard (muted, no device, or no gesture yet), and the sounds it has taken in.
 
 </scalar-card>
 

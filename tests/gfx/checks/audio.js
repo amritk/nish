@@ -164,8 +164,8 @@ const RUN_LINES = [
   ["a voice whose one-sample sound has ended is free again with no stop", "freed 1"],
 ]
 
-
-const GFX_SKIP = "gfx: SDL3 and wgpu-native are not installed, so nish/gfx/audio is not checked natively: run scripts/fetch-gfx.sh"
+const GFX_SKIP =
+  "gfx: SDL3 and wgpu-native are not installed, so nish/gfx/audio is not checked natively: run scripts/fetch-gfx.sh"
 
 const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   if (!has("clang")) {
@@ -262,7 +262,10 @@ const NATIVE_MUTANTS = [
   {
     guard: "gfxAddSound's two tests of the room left in the pool",
     edits: [
-      ["    length > GFX_SOUND_SAMPLES_MAX - start\n", "    (!PICKED && length > GFX_SOUND_SAMPLES_MAX - start)\n"],
+      [
+        "    length > GFX_SOUND_SAMPLES_MAX - start\n",
+        "    (!PICKED && length > GFX_SOUND_SAMPLES_MAX - start)\n",
+      ],
       [
         "|| length > toI32(GFX_SOUND_POOL.length) - start) {",
         "|| (!PICKED && length > toI32(GFX_SOUND_POOL.length) - start)) {",
@@ -272,7 +275,12 @@ const NATIVE_MUTANTS = [
   },
   {
     guard: "gfxPlaySound's test for a sound it holds",
-    edits: [["if (id < 0 || id >= toI32(GFX_AUDIO[0])) {", "if (id < 0 || (!PICKED && id >= toI32(GFX_AUDIO[0]))) {"]],
+    edits: [
+      [
+        "if (id < 0 || id >= toI32(GFX_AUDIO[0])) {",
+        "if (id < 0 || (!PICKED && id >= toI32(GFX_AUDIO[0]))) {",
+      ],
+    ],
     line: "play unknown -1 -1",
   },
   {
@@ -332,12 +340,18 @@ const nativeMutants = (helpers) => {
   fs.rmSync(from, { recursive: true, force: true })
   fs.mkdirSync(from, { recursive: true })
   // The rules only: one frame of the run is enough to reach "ran".
-  const main = PROGRAM.replaceAll('"nish/gfx/audio"', '"./audio"').replace("app.frames = 120", "app.frames = 1")
+  const main = PROGRAM.replaceAll('"nish/gfx/audio"', '"./audio"').replace(
+    "app.frames = 120",
+    "app.frames = 1"
+  )
   fs.writeFileSync(path.join(from, "main.ts"), main)
   fs.copyFileSync(path.join(root, "std", "gfx", "audio.ts"), path.join(from, "audio.ts"))
   const kit = demoKit(helpers, "audio.js")
   const edits = NATIVE_MUTANTS.flatMap((m, i) =>
-    m.edits.map(([was, to]) => [was, to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === "${i}")`)])
+    m.edits.map(([was, to]) => [
+      was,
+      to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === "${i}")`),
+    ])
   )
   const { exe, why } = kit.mutant(
     "audio",
@@ -479,7 +493,16 @@ const stopOn = (s, voice) => {
 // The page checks, under `create`, reported to `check`. Each check reads
 // only what it names, so one that answers false leaves the rest to run.
 const pageRun = (create, check) => {
-  const log = { contexts: 0, resumes: 0, context: null, gains: [], panners: [], buffers: [], sources: [], edges: [] }
+  const log = {
+    contexts: 0,
+    resumes: 0,
+    context: null,
+    gains: [],
+    panners: [],
+    buffers: [],
+    sources: [],
+    edges: [],
+  }
   const s = tables()
   let clock = 1000
   const audio = create({
@@ -562,7 +585,10 @@ const pageRun = (create, check) => {
   const second = log.sources[1]
   check(
     "gfx audio: a page replay of a sound reuses the buffer made for it",
-    same(counts(), [5, 1, 3]) && second?.started === 1 && log.buffers.length === 1 && second?.buffer === buffer,
+    same(counts(), [5, 1, 3]) &&
+      second?.started === 1 &&
+      log.buffers.length === 1 &&
+      second?.buffer === buffer,
     shown()
   )
   playOn(s, 2, 0, 1, 0)
@@ -676,8 +702,8 @@ const GESTURE_MUTANTS = [
   {
     site: "key",
     guard: "a key's unlock",
-    was: "  on(canvas, \"keydown\", (e) => {\n    audio.unlock();\n",
-    to: "  on(canvas, \"keydown\", (e) => {\n",
+    was: '  on(canvas, "keydown", (e) => {\n    audio.unlock();\n',
+    to: '  on(canvas, "keydown", (e) => {\n',
   },
   {
     site: "down",
@@ -852,7 +878,9 @@ const writePage = (dir, name, edits) => {
       return { file: null, why: `${JSON.stringify(was)} is not in page-gfx.mjs exactly once` }
     }
     const absolute = pathToFileURL(path.join(path.dirname(PAGE_FILE), "page.mjs")).href
-    text = text.replace(was, () => (was === PAGE_IMPORT ? `import { ringOver } from ${JSON.stringify(absolute)};` : to))
+    text = text.replace(was, () =>
+      was === PAGE_IMPORT ? `import { ringOver } from ${JSON.stringify(absolute)};` : to
+    )
   }
   const file = path.join(dir, `${name}.mjs`)
   fs.writeFileSync(file, text)

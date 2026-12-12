@@ -2171,9 +2171,9 @@ function gfxPlayAudio(): void -> @nish.gfxPlayAudio
   local -5:13 start: i32 (const)
   local -4:13 length: i32 (const)
   callee -3:7 gfxLoadSound -> @nish.gfxLoadSound
-  local +1:12 voice: i32 (let)
-  local +2:11 at: i32 (const)
-  callee +4:7 gfxPlayVoice -> @nish.gfxPlayVoice
+  local +3:12 voice: i32 (let)
+  local +4:11 at: i32 (const)
+  callee +6:7 gfxPlayVoice -> @nish.gfxPlayVoice
 function gfxLoadSound(id: i32, pool: f32[], start: i32, length: i32, rate: i32): void -> @nish.gfxLoadSound
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -2195,7 +2195,7 @@ function gfxPlayVoice(voice: i32, at: i32, muted: i32): void -> @nish.gfxPlayVoi
   local +8:13 heard: i32 (const)
   callee +8:21 nishgfx_audio_play -> @nishgfx_audio_play
   callee +15:5 nishgfx_audio_stop -> @nishgfx_audio_stop
-  callee +18:54 nishgfx_audio_busy -> @nishgfx_audio_busy
+  callee +17:54 nishgfx_audio_busy -> @nishgfx_audio_busy
 function $ref.1.fr0.void.0($t: i32): void -> @$ref.1.fr0.void.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via step
@@ -4927,9 +4927,9 @@ function gfxAddSound(samples: readonly f64[], rate: i32): i32 -> @nish.gfxAddSou
   calls: llvm.fptosi.sat.i32.f64 nish.gfxSample
   pointer samples: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -27:9 id: i32 (const)
-  local -26:9 start: i32 (const)
-  local -25:9 length: i32 (const)
+  local -23:9 id: i32 (const)
+  local -22:9 start: i32 (const)
+  local -21:9 length: i32 (const)
   local -7:9 at: i32 (const)
   local -3:12 i: i32 (let)
   local -2:11 to: i32 (const)
