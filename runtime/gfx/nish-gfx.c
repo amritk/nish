@@ -1955,3 +1955,127 @@ int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms) 
   if (w == NULL || w->pads[slot] == NULL) return 0;
   return SDL_RumbleGamepad(w->pads[slot], (Uint16)low, (Uint16)high, (Uint32)ms) ? 1 : 0;
 }
+
+/* WP101 S3: game audio. std/gfx/audio.ts keeps the sounds and voices, and
+ * std/gfx.ts hands them here after each window (or offscreen) turn. A sound
+ * is a pointer into GFX_SOUND_POOL, module storage that lives as long as the
+ * program, so nothing is copied or allocated here. The device opens on the
+ * first sound, with one stream per voice bound to it, so SDL mixes them. With
+ * no device (SDL_INIT_AUDIO or the open fails) every play is counted and
+ * silent, and a voice is busy for its sound's length either way, timed by
+ * SDL_GetTicks, so the voice table frees the same with or without one. */
+#define AUDIO_SOUNDS 64
+#define AUDIO_VOICES 16
+#define AUDIO_RATE_MIN 8000
+#define AUDIO_RATE_MAX 96000
+#define AUDIO_CHUNK 1024
+
+typedef struct {
+  const float *samples;
+  int32_t length;
+  int32_t rate;
+} AudioSound;
+
+static AudioSound audio_sounds[AUDIO_SOUNDS];
+static bool audio_tried = false;
+static SDL_AudioDeviceID audio_device = 0;
+static SDL_AudioStream *audio_streams[AUDIO_VOICES];
+static Uint64 audio_ends[AUDIO_VOICES];
+
+int32_t nishgfx_audio_sound(int32_t id, const float *pool, uint64_t n, int32_t start, int32_t length, int32_t rate);
+int32_t nishgfx_audio_play(int32_t voice, int32_t sound, double volume, double pan, int32_t muted);
+void nishgfx_audio_stop(int32_t voice);
+void nishgfx_audio_mute(int32_t on);
+int32_t nishgfx_audio_busy(int32_t voice);
+
+/* Opens the default playback device and binds a stream a voice to it, once;
+ * on any failure it leaves no device, and every play after is silent. */
+static void audio_open(void) {
+  if (audio_tried) return;
+  audio_tried = true;
+  if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return;
+  SDL_AudioDeviceID dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
+  if (dev == 0) {
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    return;
+  }
+  const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, 48000};
+  for (int v = 0; v < AUDIO_VOICES; v++) {
+    audio_streams[v] = SDL_CreateAudioStream(&spec, NULL);
+    if (audio_streams[v] == NULL || !SDL_BindAudioStream(dev, audio_streams[v])) {
+      for (int u = 0; u <= v; u++) {
+        SDL_DestroyAudioStream(audio_streams[u]);
+        audio_streams[u] = NULL;
+      }
+      SDL_CloseAudioDevice(dev);
+      SDL_QuitSubSystem(SDL_INIT_AUDIO);
+      return;
+    }
+  }
+  audio_device = dev;
+}
+
+/* Takes sound `id`: `length` samples of `pool` (`n` long) from `start`, at
+ * `rate` Hz. Answers 0, or -1 for an id, range or rate out of bounds. */
+int32_t nishgfx_audio_sound(int32_t id, const float *pool, uint64_t n, int32_t start, int32_t length, int32_t rate) {
+  if (id < 0 || id >= AUDIO_SOUNDS || pool == NULL) return -1;
+  if (start < 0 || length < 1 || (uint64_t)start + (uint64_t)length > n) return -1;
+  if (rate < AUDIO_RATE_MIN || rate > AUDIO_RATE_MAX) return -1;
+  audio_sounds[id] = (AudioSound){pool + start, length, rate};
+  audio_open();
+  return 0;
+}
+
+/* Plays sound `sound` on `voice` from its start, replacing what the voice
+ * played: `volume` 0 to 1, `pan` -1 (left) to 1 (right), each clamped, a NaN
+ * as 0. Answers 1 when the samples went to the device, 0 when the play was
+ * only counted: muted, no device, or a voice or sound out of range or never
+ * taken. */
+int32_t nishgfx_audio_play(int32_t voice, int32_t sound, double volume, double pan, int32_t muted) {
+  if (voice < 0 || voice >= AUDIO_VOICES) return 0;
+  if (sound < 0 || sound >= AUDIO_SOUNDS || audio_sounds[sound].samples == NULL) {
+    audio_ends[voice] = 0;
+    return 0;
+  }
+  const AudioSound *s = &audio_sounds[sound];
+  audio_ends[voice] = SDL_GetTicks() + (Uint64)s->length * 1000u / (Uint64)s->rate + 1u;
+  SDL_AudioStream *stream = audio_streams[voice];
+  if (muted != 0 || audio_device == 0 || stream == NULL) return 0;
+  float vol = volume > 0.0 ? (volume < 1.0 ? (float)volume : 1.0f) : 0.0f;
+  float p = pan > -1.0 ? (pan < 1.0 ? (float)pan : 1.0f) : -1.0f;
+  float left = vol * (p > 0.0f ? 1.0f - p : 1.0f);
+  float right = vol * (p < 0.0f ? 1.0f + p : 1.0f);
+  const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, s->rate};
+  if (!SDL_ClearAudioStream(stream) || !SDL_SetAudioStreamFormat(stream, &spec, NULL)) return 0;
+  float chunk[2 * AUDIO_CHUNK];
+  for (int32_t at = 0; at < s->length; at += AUDIO_CHUNK) {
+    int32_t frames = s->length - at < AUDIO_CHUNK ? s->length - at : AUDIO_CHUNK;
+    for (int32_t i = 0; i < frames; i++) {
+      chunk[2 * i] = s->samples[at + i] * left;
+      chunk[2 * i + 1] = s->samples[at + i] * right;
+    }
+    if (!SDL_PutAudioStreamData(stream, chunk, frames * 2 * (int)sizeof(float))) {
+      SDL_ClearAudioStream(stream);
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/* Stops `voice`: drops what it has queued and frees it now. */
+void nishgfx_audio_stop(int32_t voice) {
+  if (voice < 0 || voice >= AUDIO_VOICES) return;
+  audio_ends[voice] = 0;
+  if (audio_streams[voice] != NULL) SDL_ClearAudioStream(audio_streams[voice]);
+}
+
+/* Mutes (`on` not 0) or unmutes the device: what is playing goes on, at no gain. */
+void nishgfx_audio_mute(int32_t on) {
+  if (audio_device != 0) SDL_SetAudioDeviceGain(audio_device, on != 0 ? 0.0f : 1.0f);
+}
+
+/* 1 while `voice`'s last play has time left to sound, else 0. */
+int32_t nishgfx_audio_busy(int32_t voice) {
+  if (voice < 0 || voice >= AUDIO_VOICES) return 0;
+  return audio_ends[voice] > SDL_GetTicks() ? 1 : 0;
+}
