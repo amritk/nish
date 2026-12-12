@@ -3579,12 +3579,21 @@ export class QuicConnection {
    * flight together, which is what a client that lost both needs, and does
    * it twice (`QUIC_CONN_HANDSHAKE_PROBES`), so that one more lost datagram
    * does not cost another, doubled, probe timeout.
+   *
+   * A space with nothing in flight probes too while CRYPTO data it lost is
+   * still queued: its packets were all declared lost, and the window that
+   * holds the resend stays full of the other space's probes, which the
+   * client cannot acknowledge without that data. A lost Initial tail after
+   * a HelloRetryRequest waited forever that way.
    */
   private probe(): void {
     for (let level: i32 = 0; level < 3; level += 1) {
       const space: QuicConnSpace = this.spaceAt(level)
       const sent: QuicSentPackets | null = this.recovery.space(level)
-      if (sent === null || space.discarded || sent.inFlight === 0) {
+      if (sent === null || space.discarded) {
+        continue
+      }
+      if (sent.inFlight === 0 && space.cryptoResendLow < 0 && space.cryptoUnsent() <= 0) {
         continue
       }
       for (let k: i32 = 0; k < sent.count; k += 1) {
