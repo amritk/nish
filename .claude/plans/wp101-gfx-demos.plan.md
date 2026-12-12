@@ -240,6 +240,9 @@ stages:
       - id: s8-guide
         content: Remove the old demo sections from docs/guide/using-nish/gfx-games.md, fix every anchor that pointed at them and update the comments in runtime/page-gfx.mjs and runtime/runtime-parallel.c that name old demos — see WP101 S8
         status: pending
+      - id: s8-fluid-compare
+        content: Add the fluid's one 320x180 browser-vs-native compare to tests/gfx/checks/fluid.js through demoKit.compare, so all four demos carry it (folds in #3066; the PR also says Fixes #3066) — see WP101 S8
+        status: pending
       - id: s8-budget
         content: Measure the gfx section and the gfx-demos section against the budget and record the figures in the PR body — see WP101 S8
         status: pending
@@ -668,6 +671,14 @@ No stage's `Owns` matches a sensitive path. No stage carries `Model: sonnet`: ea
 13. Every demo moves smoothly (owner, 2026-12-11). Under a scripted drag, wheel step and pinch, no frame's camera change exceeds its eased bound, and the pose one second later matches at 60 and at 120 frames per second within tolerance. The idle orbit starts and stops without a jump. The arena draws interpolated between fixed steps. The ray tracer's divisor does not alternate frame to frame. A fast stroke stirs the fluid as one continuous trail. In Chromium, QA sees no snap or stutter while the camera moves.
 
 These were derived from the plan's goals, not given separately.
+
+## Run 2 (refined at takeover, 2026-12-12)
+
+The first run closed out at its deadline with S1, S2, S5 and S1b merged (#3004, #3051, #3052, #3053). This run takes over tracking issue #3000 against `main` at 8092fe0e; the four commits since S1b touch no gfx path. Open: S3 #2994, S4 #2986, S6 #2988, S7 #2989, S8 #2990, in the waves above (wave 3 now: S3 ∥ S4 ∥ S6). The acceptance criteria above stand unchanged.
+
+**Decided (owner, #3066):** the browser-vs-native 320×180 compare is shared tooling (`demoKit.compare`, in `tests/gfx/demo-kit.js` since S1). S4, S6 and S7 each use it in their own check as planned; S8 adds the fluid's (todo `s8-fluid-compare`, inside its `tests/gfx/**`), so criterion 7 covers all four demos.
+
+**Overlap to watch:** open PR #2873 (another run) edits `examples/gfx/demos/harness.ts` and `tests/gfx/checks/swarm.js`, which S8 moves or deletes. Whichever merges second takes in `main` first.
 
 ## Out of scope
 
