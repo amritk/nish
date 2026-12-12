@@ -150,8 +150,9 @@ const AIM_FIRE: f64 = 0.5
 
 // What --held reports: [0] the rumbles asked, [1] the times play paused,
 // [2] the steps run, [3] the steps the bot played, [4] the steps skipped
-// paused, [5] the sounds asked for, [6] the kill sounds asked for.
-const HELD = new Float64Array(7)
+// paused, [5] the sounds asked for, [6] the kill sounds asked for, and
+// [7] to [9] the score and the ship's place at the first paused step.
+const HELD = new Float64Array(10)
 const H_RUMBLES: i32 = 0
 const H_PAUSES: i32 = 1
 const H_STEPS: i32 = 2
@@ -159,6 +160,9 @@ const H_BOT_STEPS: i32 = 3
 const H_PAUSED_STEPS: i32 = 4
 const H_SOUNDS: i32 = 5
 const H_KILL_SOUNDS: i32 = 6
+const H_PAUSE_SCORE: i32 = 7
+const H_PAUSE_X: i32 = 8
+const H_PAUSE_Y: i32 = 9
 
 // The sounds' ids: shot, hit, explosion, wave.
 const SOUNDS = new Float64Array(4)
@@ -675,6 +679,11 @@ export const arenaRunTick = (): void => {
   }
   control(input)
   if (STATE[S_PAUSED] !== 0.0) {
+    if (HELD[H_PAUSED_STEPS] === 0.0) {
+      HELD[H_PAUSE_SCORE] = RUN[RUN_SCORE]
+      HELD[H_PAUSE_X] = SHIP[SHIP_X]
+      HELD[H_PAUSE_Y] = SHIP[SHIP_Y]
+    }
     HELD[H_PAUSED_STEPS] = HELD[H_PAUSED_STEPS] + 1.0
     return
   }
@@ -755,4 +764,4 @@ export const arenaRunClock = (stepsPerSecond: f64, time: f64): void => {
  * @returns the score, round, wave and lives; the most sprites a frame drew, those the batch dropped, the lights and those dropped past LIGHT_MAX; the sounds asked for and those the runner played, the rumbles asked; the pauses; the steps run, played by the bot and skipped paused, and the game's steps since its last reset; the kill sounds asked for; the ship's place; and the device the map last read
  */
 export const arenaRunHeldLine = (): string =>
-  `{"score":${RUN[RUN_SCORE]},"rounds":${RUN[RUN_ROUNDS]},"wave":${RUN[RUN_WAVE]},"lives":${RUN[RUN_LIVES]},"spritesMost":${arenaSpritesMost()},"dropped":${arenaDropped()},"lights":${arenaLights()},"lightsDropped":${arenaLightsDropped()},"soundsAsked":${HELD[H_SOUNDS]},"soundsPlayed":${gfxSoundsPlayed()},"rumbles":${HELD[H_RUMBLES]},"pauses":${HELD[H_PAUSES]},"paused":${STATE[S_PAUSED]},"muted":${gfxMuted() ? 1 : 0},"steps":${HELD[H_STEPS]},"botSteps":${HELD[H_BOT_STEPS]},"pausedSteps":${HELD[H_PAUSED_STEPS]},"gameSteps":${RUN[RUN_STEPS]},"killSounds":${HELD[H_KILL_SOUNDS]},"shipX":${SHIP[SHIP_X]},"shipY":${SHIP[SHIP_Y]},"device":${STATE[S_DEVICE]}}`
+  `{"score":${RUN[RUN_SCORE]},"rounds":${RUN[RUN_ROUNDS]},"wave":${RUN[RUN_WAVE]},"lives":${RUN[RUN_LIVES]},"spritesMost":${arenaSpritesMost()},"dropped":${arenaDropped()},"lights":${arenaLights()},"lightsDropped":${arenaLightsDropped()},"soundsAsked":${HELD[H_SOUNDS]},"soundsPlayed":${gfxSoundsPlayed()},"rumbles":${HELD[H_RUMBLES]},"pauses":${HELD[H_PAUSES]},"paused":${STATE[S_PAUSED]},"muted":${gfxMuted() ? 1 : 0},"steps":${HELD[H_STEPS]},"botSteps":${HELD[H_BOT_STEPS]},"pausedSteps":${HELD[H_PAUSED_STEPS]},"gameSteps":${RUN[RUN_STEPS]},"killSounds":${HELD[H_KILL_SOUNDS]},"shipX":${SHIP[SHIP_X]},"shipY":${SHIP[SHIP_Y]},"pauseScore":${HELD[H_PAUSE_SCORE]},"pauseShipX":${HELD[H_PAUSE_X]},"pauseShipY":${HELD[H_PAUSE_Y]},"device":${STATE[S_DEVICE]}}`

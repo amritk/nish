@@ -190,22 +190,18 @@ const behaviourChecks = ({ check, skip, shown }, kit, exe, env) => {
     f.status === 0 && fh !== null && fh.pauses === 1 && fh.paused === 1 && fh.pausedSteps === FOCUS_PAUSED,
     shown(f)
   )
-  // The same drive stopped where the focus goes: a paused step that ran the
-  // game on would leave the 120-step run elsewhere than this one.
-  const before = kit.run(exe, [...BEHAVIOUR, "--frames", `${FOCUS_LOST}`, "--drive", "focus"])
-  const bh = heldOf(before)
+  // The game as the first paused step found it, read in the same run: a
+  // paused step that ran the game on would leave it elsewhere by step 120.
   check(
     `gfx: arena.ts paused by the lost focus leaves the game as it was at step ${FOCUS_LOST}: the score, the ship's place and the game's ${FOCUS_LOST} steps`,
-    before.status === 0 &&
-      bh !== null &&
+    f.status === 0 &&
       fh !== null &&
-      bh.pauses === 0 &&
-      bh.gameSteps === FOCUS_LOST &&
+      fh.pauses === 1 &&
       fh.gameSteps === FOCUS_LOST &&
-      fh.score === bh.score &&
-      fh.shipX === bh.shipX &&
-      fh.shipY === bh.shipY,
-    `${shown(before)}\n${shown(f)}`
+      fh.score === fh.pauseScore &&
+      fh.shipX === fh.pauseShipX &&
+      fh.shipY === fh.pauseShipY,
+    shown(f)
   )
   const unpaused = kit.mutant(
     "pause-steps",

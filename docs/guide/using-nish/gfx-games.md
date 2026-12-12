@@ -1170,7 +1170,7 @@ Besides the harness's flags, the demo takes these:
 | `--drive D` | The bot pushes its play into the input ring as device D would: `keys`, `pad` (unplugged at step 90), `touch` or `focus` (keys, with the focus lost at step 40). Any other value exits 2. |
 | `--bot` | The bot plays whatever the input. |
 | `--steps N` | Runs N steps, 1 to 36000, with no window or GPU, and prints the `--held` line. A value that is missing, not a whole number or out of range exits 2. |
-| `--held` | Prints the score, round, wave and lives, the most sprites a frame drew and those dropped, the lights and those dropped, the sounds asked and played and the kill sounds, the rumbles, the pauses, and the steps: all, the bot's, the paused and the game's. |
+| `--held` | Prints the score, round, wave and lives, the most sprites a frame drew and those dropped, the lights and those dropped, the sounds asked and played and the kill sounds, the rumbles, the pauses, and the steps: all, the bot's, the paused and the game's, and the score and the ship's place at the first paused step. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
 | `--pixels` | Prints the last offscreen frame's RGBA bytes as base64. |
 
