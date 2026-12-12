@@ -1,0 +1,45 @@
+{
+  "version": "0.67.0",
+  "date": "2026-12-12",
+  "tag": "v0.67.0",
+  "range": {
+    "from": "v0.66.0",
+    "to": "8141d0840"
+  },
+  "entries": [
+    {
+      "id": "cross-link-nish-programs-for-the-other-linux",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "cross-link Nish programs for the other Linux architecture with --target and a sysroot",
+      "body": "* build(cli): link for the other Linux architecture with build.sh --target --sysroot\n\nscripts/build.sh takes --target x86_64-unknown-linux-gnu or\naarch64-unknown-linux-gnu with --sysroot <dir>, and compiles every unit and\nlinks with --target= and --sysroot= through lld. A cross build without a\nsysroot, without ld.lld on PATH, on a non-Linux host, with a non-native\nprofile, with --pgo-* or with --cpu x86-64-v3 for aarch64 is refused with\nexit 2.\n\n* feat(cli): cross link nish --link --target for the other Linux architecture\n\nnish --link --target aarch64-unknown-linux-gnu on an x86_64 Linux host (or\nx86_64 from aarch64) now passes the triple and NISH_SYSROOT to\nscripts/build.sh, so the runtime, SQLite and the program are compiled for that\nmachine and linked with lld. The runtime and SQLite cache keys name the triple\nand sysroot, so a cross link never takes the host's objects.\n\nA cross link that cannot be built here is refused before anything compiles:\na macOS triple from Linux (NL3064), a Linux triple from macOS for now\n(NL3065), no NISH_SYSROOT (NL3066) and no ld.lld on PATH (NL3067).\n\n* test(cli): cover nish --link --target for the other Linux architecture\n\nAdds the cross_link section to tests/run.js. It links a SQLite program for\nthe other Linux architecture with NISH_SYSROOT=/ and checks the ELF machine\nfield. It then runs the binary under qemu-user and compares the output with\na native build. It also checks the refusals for a missing sysroot and a\nmissing lld. The CI test job installs qemu-user and the arm64 glibc and\nlibgcc cross packages. The wordings corpus pins NL3064 and NL3066, and the\nnew guide page covers cross-compiling.\n\n* test(cli): deal the cross_link checks with the SQLite link section\n\nscripts/shard-costs.mjs recognizes each dealt section by its first check, so\nthe cross checks run after the SQLite link section under its deal.\n\n* chore(cli): regenerate the goldens and the diagnostics reference for NL3064-NL3067\n\n* chore(cli): regenerate the break-web and gfx demos manifests for scripts/build.sh\n\n* fix(cli): make a relative NISH_SYSROOT absolute and refuse one that is no directory\n\nWIP: checks still running.\n\n* fix(cli): keep the emit-ts native half and the link-includes loop off the cross path\n\nWIP: checks still running.\n\n* test(cli): check build.sh hands every compile an absolute sysroot\n\nWIP: checks still running.\n\n* chore(cli): regenerate goldens, help, demos and break-web manifests\n\nThe round-1 fixes change src/compile.ts, src/cli-style.ts and\nscripts/build.sh, which these generated files pin.\n\nWIP: checks still running.\n\n* fix(cli): fit the --target help row in 80 columns\n\nThe round-1 row ran past 80 columns and failed the --help width checks.\nThe command-line reference and break-web help are regenerated.\n\n* chore(cli): regenerate the diagnostics reference and demos manifest after the main merge\n\nThe macOS cross-link refusal moves from NL3064 to NL3068, since main took NL3064 for the gfx page module refusal.\n\n* chore(cli): regenerate break-web's help and site after the 0.66.0 merge\n\nThe merge took main's generated break-web files; rebuilding them carries this branch's --target help row.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "95a3d22"
+      ],
+      "pr": 3056,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-12"
+    },
+    {
+      "id": "clamp-the-tzif-target-s-rule-probes-so",
+      "type": "test",
+      "scope": "fuzz",
+      "breaking": false,
+      "title": "clamp the tzif target's rule probes so a far last transition cannot overflow",
+      "body": "* test(fuzz): clamp the tzif target's rule probes so a far last transition cannot overflow\n\nCI's fuzz-smoke job crashed the tzif target with \"attempt to add with\noverflow\" on a version 2 file whose last transition lies 15,810,303\nseconds below i64's maximum. RFC 9636 bounds transition times only from\nbelow and the reader accepts such a file, clamping every lookup into\nTemporal's range; the panic was the target's own `probeRule`, which\nadded whole years to the last transition unclamped. It now clamps that\ninstant to within 2^42 seconds of the epoch first. The reader's own sums\n(footer offsets, the default `stdOff + 3600`, instant arithmetic) were\nchecked for the same overflow and are all narrowed before they add.\n\nTests: tests/fuzz/regressions/tzif/last-transition-near-i64-max.tzif\nRefs: docs/security/temporal-tz.md#fuzzing\n\n* docs(security): correct the tzif regression's transition figures",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8141d08"
+      ],
+      "pr": 3078,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-12"
+    }
+  ]
+}
