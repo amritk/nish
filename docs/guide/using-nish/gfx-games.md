@@ -1008,6 +1008,69 @@ solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
 the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
 and the two must agree within 0.001.
 
+### A gothic nave in one fragment shader
+
+`examples/gfx/demos/nave.ts` raymarches a gothic nave in a single
+full-screen fragment shader (`nave-scene.ts`). The scene is built from
+signed distance functions. Rows of piers carry pointed arches under a
+pointed vault, and tall windows in the aisles' outer walls let the sun in.
+The light lays shafts through the haze and bright patches on a polished
+marble floor. The floor reflects the nave with one bounce. Soft shadows
+and ambient occlusion are marched in the same shader.
+
+The demo draws at the target's own size: its App pins `minScale` and
+`maxScale` to 1. A slow device keeps every pixel and gets fewer march
+steps and fewer shadow and occlusion samples instead. The quality runs
+from 1 to 4 and starts at 3:
+
+| Quality | March steps | AO samples | Shadow steps |
+| --- | --- | --- | --- |
+| 1 | 64 | 2 | 8 |
+| 2 | 96 | 3 | 16 |
+| 3 | 140 | 4 | 24 |
+| 4 | 200 | 5 | 40 |
+
+The quality judges a second of frames at a time. It steps down when their
+mean is over 1.15 times a 60 Hz frame and steps up when it is under 0.6
+times one. Everything the shader reads fits in 16 floats of uniforms: the
+target's size, the time, the lens, the eye, the point it looks at, and the
+quality's counts.
+
+To look around, drag with the left button or a finger. The camera keeps
+turning after you let go, and slows to a stop. The wheel and a two-finger
+pinch move it in and out, between 2 and 12 units from the point it looks at.
+Left alone for three seconds, the camera starts to orbit slowly by
+itself, and the orbit fades in. Every motion eases toward its goal by
+`1 - exp(-k·dt)` of the gap, with `dt` the frame's measured time, at most
+1/20 of a second. A hitch moves the camera no further than one frame of
+1/20 does. The camera reaches the same pose at 60 and at 120 frames a
+second; a test checks that.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--quality N` | Holds the quality at N, 1 to 4, instead of letting the frame's time pick it. A value that is missing or not a single digit from 1 to 4 exits 2. |
+| `--drive` | Plays a scripted mouse drag, wheel steps, a finger's drag and a pinch, one step a frame. |
+| `--held` | Prints the scenes drawn, the lowest scale one drew at, the quality and its changes, and the camera's pose. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--rgba` | Prints the last offscreen frame's RGBA bytes as one line of hex. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/nave.ts --link nave
+./nave --windowed
+./nave --offscreen --size 320x180 --time 0 --frames 1 --grid
+```
+
+The gfx tests hold a 64 by 36 grid of the first frame, and a build with
+its fog or its ambient occlusion changed must miss that grid. A run on
+measured time at 1280 by 720 must lower the quality and keep the scale at
+1. The browser's frame, drawn by `nish/page/gfx`, must match the native
+one. `nave-motion.ts` steps the camera through a scripted drag, wheel
+step, pinch and a 0.3-second hitch at 60 and at 120 frames a second. It
+checks that no frame moves the camera further than its eased share, and
+that both rates reach the same pose.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

@@ -22,6 +22,7 @@ import {
   NAVE_DIST,
   NAVE_DIST_GOAL,
   NAVE_EASE,
+  NAVE_DT_MAX,
   NAVE_FADE,
   NAVE_PITCH,
   NAVE_PITCH_GOAL,
@@ -32,7 +33,6 @@ import {
   naveCameraReset,
   naveCameraStep,
   naveEaseShare,
-  naveStepOf,
 } from "./nave-camera.ts"
 
 // The script, in seconds: the drag's span and speed in pixels a second, the
@@ -103,8 +103,10 @@ const motion = (fps: f64): void => {
     const dist: f64 = NAVE_CAMERA[NAVE_DIST]
     naveCameraStep(dt, held, dx, 0.0, zoom, input)
     // The goals are moved before the pose eases toward them, so each share
-    // is read against the goal this frame set.
-    const bound: f64 = naveEaseShare(NAVE_EASE, naveStepOf(dt))
+    // is read against the goal this frame set. The bound clamps the frame's
+    // time itself, not through naveStepOf, so a camera that drops the clamp
+    // moves past it on the hitch.
+    const bound: f64 = naveEaseShare(NAVE_EASE, Math.min(Math.max(dt, 0.0), NAVE_DT_MAX))
     const share: f64 = Math.max(
       closed(yaw, NAVE_CAMERA[NAVE_YAW], NAVE_CAMERA[NAVE_YAW_GOAL]),
       Math.max(
