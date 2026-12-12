@@ -39,12 +39,13 @@ export const RAYTRACE_HEIGHT_MAX: i32 = 1080
 const ACC = new Float32Array(6220800)
 
 // STATE: the frame's width and height, the samples in ACC, and 1 when the
-// sphere test runs in f32x4. Written on the calling thread before the bands.
+// sphere test runs one sphere at a time, so the zeroed start runs it in
+// f32x4. Written on the calling thread before the bands.
 const STATE = new Int32Array(4)
 const S_WIDTH: i32 = 0
 const S_HEIGHT: i32 = 1
 const S_SAMPLES: i32 = 2
-const S_SIMD: i32 = 3
+const S_SCALAR: i32 = 3
 
 // CAM: the eye, then the unit right, up and forward axes, then the tangent
 // of half the vertical field of view and the width over the height.
@@ -200,13 +201,13 @@ export const raytraceCamera = (yaw: f64, pitch: f64, distance: f64, width: i32, 
 
 /**
  * Chooses the sphere test: four spheres at a time in f32x4, or one at a time
- * in f32. Both answer the same bits.
+ * in f32. Both answer the same bits; f32x4 until this turns it off.
  *
  * @param on true for f32x4
  */
 export const raytraceSetSimd = (on: boolean): void => {
-  if (STATE.length > S_SIMD) {
-    STATE[S_SIMD] = on ? 1 : 0
+  if (STATE.length > S_SCALAR) {
+    STATE[S_SCALAR] = on ? 0 : 1
   }
 }
 
@@ -393,7 +394,7 @@ const traceBand = (band: i32): f32[] => {
   const width: i32 = STATE[S_WIDTH]
   const height: i32 = STATE[S_HEIGHT]
   const sample: i32 = STATE[S_SAMPLES]
-  const simd: boolean = STATE[S_SIMD] === 1
+  const simd: boolean = STATE[S_SCALAR] === 0
   if (
     width < 1 ||
     width > RAYTRACE_WIDTH_MAX ||

@@ -50,9 +50,9 @@
     },
     {
       "name": "raytrace",
-      "raw": 103867,
-      "gzip": 47202,
-      "gzipSha256": "fd2043bb2eebbe7fc8783178bfd8567dd2dc7171711e05c22e42383c9ed860e2"
+      "raw": 103876,
+      "gzip": 47215,
+      "gzipSha256": "1d583cf491a2f75426585b42b663cffce8127a346e68b04a16c1f1179e482aad"
     }
   ],
   "inputs": {
@@ -68,7 +68,7 @@
     "examples/gfx/demos/particles-kernel.ts": "d90c6b002f18447b50a32bd6029398808f8b3a089c242f29e4cc311f9aacfbfc",
     "examples/gfx/demos/particles-run.ts": "4e884a3ba2c62af6f5dd016be782c869738dfb2dcf6866faedf34f7d8b896de6",
     "examples/gfx/demos/raymarch-scene.ts": "bfe5e5429598f285f680383d5154f9a8ee5f797def6544dc04d231c043080f65",
-    "examples/gfx/demos/raytrace-kernel.ts": "be820dad8ead8440ae66c888bc73932325b33b431fae7f745c4f374f9d84c2a8",
+    "examples/gfx/demos/raytrace-kernel.ts": "914f54a9eb02419a5de953af5838e9e70ff52f5d4444180b024794579af34681",
     "examples/gfx/demos/raytrace-run.ts": "80d06ce18de8ed23cd829d7ae36b4ad175b6c24b859021547d2e9bbbbf3f9f62",
     "examples/gfx/demos/shrine-run.ts": "234bca402372aa7285083bec9f24d3b2d9e4317d922f49052ae2d4eb121124b3",
     "examples/gfx/demos/shrine-scene.ts": "4976ce923b03098addf1dfc86af471cb4b9fe40ca7cce34ced604744b61e4a86",
@@ -131,7 +131,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "af1d23a6dc4bdb327f228226dcb17f5329c1d737e6fe44499f51b771033b5c1e",
+    "index.html": "8082169a48b20a48a5fc27cf9a35c3d5bccbf7d39b4c6ea01e7500dcb80ae5b1",
     "gallery.mjs": "967ea19df218037e7bef62bbe6e8e4b429e7e02c91e611e0562e6ecbb4172867",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
@@ -163,7 +163,7 @@
     "swarm.mjs": "a4ba601bf1e98fb561c4b07393e87c1ae9a2f0a0de763c67ec5054b6bea04be8",
     "terrain.wasm": "e9b4d76990d2a9876fd7721d899adc75620a77edb83e1b1e3378da598178bedb",
     "terrain.mjs": "d58be5e868e0d053c2b8e75110e37eeec8529334222c9c21964253baf12a6abc",
-    "raytrace.wasm": "ac6e266d01976de8778b4571e831087e975f182ff911dc66f9a8f758578cbe40",
+    "raytrace.wasm": "7dc46156006e2f24777e9c9ba8c4d80d459467cceb381d1c6dcc2d8a5b44e3f3",
     "raytrace.mjs": "ede79b3b33bee55c1abf936dfa12420232195b27a424107c3f4f2ed21370c469"
   }
 }
