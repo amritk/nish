@@ -824,6 +824,11 @@ nothing.
 
 - **The hooks.** `App.setup` runs once after the GPU opens and declares the
   targets (`gfxTarget`, `gfxTargetScaled`) and shaders (`gfxShader`);
+  a target takes `GFX_FORMAT_RGBA16F` for HDR colour, and
+  `gfxTargetDepth` and `gfxTargetScaledDepth` declare one with a depth
+  attachment, which `gfxShaderDepth` lets a shader test
+  (`GFX_DEPTH_TEST`) or test and write (`GFX_DEPTH_TEST_WRITE`;
+  `GFX_DEPTH_OFF` is every other shader's mode);
   `App.scene` and `App.post` record a frame's passes.
 - **The frame.** `update` and `draw`; the scene hook; the sprites into the
   scene, kept when the scene hook recorded a pass into `GFX_TARGET_SCENE`
