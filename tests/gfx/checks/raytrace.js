@@ -20,7 +20,10 @@
 // eight moving frames fit in a row, then drops again only after three fresh
 // misses and returns again only after eight fresh fits: the same build,
 // returning on the first fit, fails the first, and builds whose switches
-// keep their misses or their fits fail the second and the third. Under the
+// keep their misses or their fits fail the second and the third. A second
+// run, its fits at 12 ms broken by one 14 ms frame, returns only 8 fits
+// after that frame: builds that keep the count across it, or whose
+// MEET_SHARE is 1.0 or 0.7, fail it. Under the
 // drive script (a mouse drag, the
 // wheel, a pinch, a touch drag and keys) no frame moves the camera further
 // than the ease allows, the pose a second after the script matches at 60
@@ -148,6 +151,29 @@ const RETURN_RUN = [
   ],
 ]
 const RETURN_FRAMES = 40
+// The break run: priced as the return run to its drop at frame 9, then at
+// 12 ms (a fit for a share from 0.72 up) from FIT_FROM, at 14 ms (a fit only
+// for a share from 0.84 up) for frame BREAK_AT alone, and at 12 ms again
+// after it. At MEET_SHARE 0.8, frames 12 to 15 fit, frame 16 does not and
+// empties the count, and frames 17 to 24 fit, so frame 25 returns.
+const BREAK_AT = 16
+const BREAK_RUN = [
+  ...["--offscreen", "--size", "16x9", "--drive", "--frame-cost", "200", "--trace"],
+  ...["--cost-after", `${FIT_FROM}`, "12", "--cost-after", `${BREAK_AT}`, "14"],
+  ...["--cost-after", `${BREAK_AT + 1}`, "12"],
+]
+// The mutants: a frame that does not fit keeps the count, so the return
+// comes 4 fits after the break; the share is 1.0, so the 14 ms frame fits
+// and the return comes at frame 20; or the share is 0.7, so no 12 ms frame
+// fits and the divisor never returns.
+const NONFIT_KEEPS = [
+  [
+    "STATE[MEETS] = ms * 4.0 <= budget * MEET_SHARE ? STATE[MEETS] + 1.0 : 0.0",
+    "STATE[MEETS] = ms * 4.0 <= budget * MEET_SHARE ? STATE[MEETS] + 1.0 : STATE[MEETS]",
+  ],
+]
+const SHARE_WIDE = [["const MEET_SHARE: f64 = 0.8", "const MEET_SHARE: f64 = 1.0"]]
+const SHARE_NARROW = [["const MEET_SHARE: f64 = 0.8", "const MEET_SHARE: f64 = 0.7"]]
 // The mutants: a switch keeps the misses, so the second drop comes on the
 // first miss after the return; or keeps the fits, so the second return comes
 // on the first fit after the second drop. Each removes both of a count's
@@ -295,6 +321,20 @@ const returnCounts = (trace) => {
     misses: back !== MISS_FROM ? -1 : between(back, again),
     fitsAgain: again < FIT_AGAIN ? -1 : between(FIT_AGAIN, backAgain),
   }
+}
+
+/**
+ * The break run's fits after its break: the moving frames from BREAK_AT + 1
+ * to the return; -1 when the drop or the return is missing, the return came
+ * before the break, or a still frame sits between FIT_FROM and the return.
+ */
+const fitsAfterBreak = (trace) => {
+  const drop = nextAt(trace, 2, 0)
+  const back = drop < 0 || drop >= FIT_FROM ? -1 : nextAt(trace, 1, drop)
+  if (back <= BREAK_AT || trace.slice(FIT_FROM, back).some((t) => t[8] !== 1)) {
+    return -1
+  }
+  return back - (BREAK_AT + 1)
 }
 
 /** Why the last frame of a `--pixels` run is not exact 2 by 2 blocks of enough colours, or null. */
@@ -645,6 +685,33 @@ const demoChecks = (helpers, kit, env) => {
       `gfx: raytrace: a build that ${what}`,
       n >= 0 && n < limit,
       ran === null ? kept.why : `${field} ${n}\n${(ran.stderr ?? "").slice(0, 2000)}`
+    )
+  }
+
+  const breakArgs = [...BREAK_RUN, "--frames", `${kit.frames(RETURN_FRAMES)}`]
+  const broken = kit.run(exe, breakArgs)
+  const afterBreak = broken.status === 0 ? fitsAfterBreak(traceOf(broken)) : -2
+  check(
+    `gfx: raytrace: a moving frame that does not fit empties the count, so the return comes ${MEET_LIMIT} fits after it`,
+    afterBreak === MEET_LIMIT,
+    `fits after the break ${afterBreak}\n${(broken.stderr ?? "").slice(0, 2000)}`
+  )
+  for (const [name, edits, what] of [
+    ["nonfit-keeps", NONFIT_KEEPS, "keeps its fits across a frame that does not fit"],
+    ["share-wide", SHARE_WIDE, "counts a 14 ms frame as a fit, with MEET_SHARE 1.0,"],
+    ["share-narrow", SHARE_NARROW, "counts no 12 ms frame as a fit, with MEET_SHARE 0.7,"],
+  ]) {
+    const kept = kit.mutant(
+      name,
+      { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits },
+      env
+    )
+    const ran = kept.exe === null ? null : kit.run(kept.exe, breakArgs)
+    const n = ran?.status === 0 ? fitsAfterBreak(traceOf(ran)) : -2
+    check(
+      `gfx: raytrace: a build that ${what} fails the break check`,
+      ran !== null && ran.status === 0 && n !== MEET_LIMIT,
+      ran === null ? kept.why : `fits after the break ${n}\n${(ran.stderr ?? "").slice(0, 2000)}`
     )
   }
 
