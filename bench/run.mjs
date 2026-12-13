@@ -821,29 +821,14 @@ const STD_COUNTED = [
 ]
 
 /**
- * The nish/gfx programs counted with nothing drawn: each is its `entry`,
- * compiled where it stands (it imports its demo's simulation by a relative
- * path, so it is not copied as `bench/<name>.ts` is), and run with `args`
- * built from the `n` bench/instructions.json names. The count takes in the
- * seeding and the process's start, a small part of it. `--only gfx` names
- * them all.
+ * The nish/gfx program counted with nothing drawn, gfx-raytrace alone now:
+ * it is its `entry`, compiled where it stands (it imports its demo's kernel
+ * by a relative path, so it is not copied as `bench/<name>.ts` is), and run
+ * with `args` built from the `n` bench/instructions.json names. The count
+ * takes in the seeding and the process's start, a small part of it.
+ * `--only gfx` names every row the list holds.
  */
 const GFX_COUNTED = [
-  {
-    name: "gfx-swarm",
-    entry: "bench/gfx-swarm/main.ts",
-    what: "seeding n boids and one SIMD swarmStep of them on one thread",
-    args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
-  },
-  {
-    name: "gfx-terrain",
-    entry: "bench/gfx-terrain/main.ts",
-    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
-    // n frames, not a wider map: making a 256-texel map costs about 538
-    // million instructions and a frame about 11 million, so at n = 128 the
-    // frames are about 73% of the count and a renderer change moves the row.
-    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
-  },
   {
     name: "gfx-raytrace",
     entry: "bench/gfx-raytrace/main.ts",

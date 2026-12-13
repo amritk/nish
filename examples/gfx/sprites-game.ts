@@ -4,8 +4,7 @@
 // the program's, so `step` here is what the page calls, and no export hands
 // out an App, whose hooks are this program's own. The frame is `drawFrame`,
 // not `draw`, so an entry may export a `draw` of its own: sprites.ts's calls
-// it, and the gallery's (examples/gfx/demos/web/sprites.ts) draws the HUD
-// over `drawInto`.
+// it, and examples/gfx/demos/harness-sprites.ts draws its HUD over `drawInto`.
 import { gfxAddTexture } from "nish/gfx/texture"
 import { Camera2D, SpriteBatch, TextureAtlas } from "nish/gfx/sprite"
 
@@ -41,7 +40,7 @@ export const drawFrame = (alpha: f64): void => {
 
 /**
  * Draws the scene into `batch`, which the caller ends: what `drawFrame` draws, for
- * a caller that draws more over it, as examples/gfx/demos/sprites.ts's HUD does.
+ * a caller that draws more over it, as examples/gfx/demos/harness-sprites.ts's HUD does.
  *
  * @param batch the frame's batch, its camera `SIZE` units square
  * @param alpha how far the frame lies past the last step

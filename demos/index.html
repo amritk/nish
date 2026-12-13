@@ -284,33 +284,6 @@ ends it, and F1 hides or shows the frame-time display.</p>
 </section>
 <p id="notice" role="status"></p>
 <div class="cards">
-<article class="tile" style="--hue: #3a2a5c">
-<button class="card" type="button" data-demo="raymarch">
-<span class="shot"><img src="shots/raymarch.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
-<h2>Raymarch</h2>
-<p>A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. The resolution drops on its own when frames run slow.</p>
-<span class="size" data-raw="103013" data-gzip="45755">103,013 B · 45,755 B gzipped</span>
-</button>
-<a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/raymarch.ts">raymarch.ts</a>
-</article>
-<article class="tile" style="--hue: #5c3a2a">
-<button class="card" type="button" data-demo="diorama">
-<span class="shot"><img src="shots/diorama.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
-<h2>Diorama</h2>
-<p>A paper theatre of layered cards, lit and blurred with depth of field. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. The resolution drops on its own when frames run slow.</p>
-<span class="size" data-raw="121142" data-gzip="50960">121,142 B · 50,960 B gzipped</span>
-</button>
-<a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/diorama.ts">diorama.ts</a>
-</article>
-<article class="tile" style="--hue: #1f4a5c">
-<button class="card" type="button" data-demo="particles">
-<span class="shot"><img src="shots/particles.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
-<h2>Particles</h2>
-<p>Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.</p>
-<span class="size" data-raw="102005" data-gzip="44482">102,005 B · 44,482 B gzipped</span>
-</button>
-<a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/particles.ts">particles.ts</a>
-</article>
 <article class="tile" style="--hue: #3a3f47">
 <button class="card" type="button" data-demo="fluid">
 <span class="shot"><img src="shots/fluid.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
@@ -320,50 +293,12 @@ ends it, and F1 hides or shows the frame-time display.</p>
 </button>
 <a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/fluid.ts">fluid.ts</a>
 </article>
-<article class="tile" style="--hue: #3a4a2a">
-<button class="card" type="button" data-demo="shrine">
-<span class="shot"><img src="shots/shrine.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
-<h2>Shrine</h2>
-<p>An overgrown cliff shrine at dusk, seen from a fixed isometric camera that leads toward the cursor. The set is a distance field lit by a cool moon, warm braziers and a staff-lantern; the wanderer, its dash trail, the golems and the flames are cards ranked on the GPU and depth tested against it. WASD or a click walks, Space dashes. The resolution drops on its own when frames run slow.</p>
-<span class="size" data-raw="130105" data-gzip="54476">130,105 B · 54,476 B gzipped</span>
-</button>
-<a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/shrine.ts">shrine.ts</a>
-</article>
-<article class="tile" style="--hue: #2a5c3a">
-<button class="card" type="button" data-demo="sprites">
-<span class="shot"><img src="shots/sprites.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
-<h2>Sprites</h2>
-<p>A small sprite game: an atlas, a camera and a fixed-step clock, the building blocks of nish/gfx/sprite.</p>
-<span class="size" data-raw="73969" data-gzip="35105">73,969 B · 35,105 B gzipped</span>
-</button>
-<a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/sprites.ts">sprites.ts</a>
-</article>
-<article class="tile" style="--hue: #5c4a1f">
-<button class="card" type="button" data-demo="swarm">
-<span class="shot"><img src="shots/swarm.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
-<h2>Swarm</h2>
-<p>A flock of boids stepped in bands across wasm threads by nish:parallel, each band on a worker of the page's pool, and drawn as one instanced batch. Add ?workers=N to pick the pool's size.</p>
-<span class="size" data-raw="98305" data-gzip="44903">98,305 B · 44,903 B gzipped</span>
-<span class="threads" data-threads="">wasm threads: shown when it runs</span>
-</button>
-<a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/swarm.ts">swarm.ts</a>
-</article>
-<article class="tile" style="--hue: #2a4a5c">
-<button class="card" type="button" data-demo="terrain">
-<span class="shot"><img src="shots/terrain.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
-<h2>Terrain</h2>
-<p>A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.</p>
-<span class="size" data-raw="105431" data-gzip="47762">105,431 B · 47,762 B gzipped</span>
-<span class="threads" data-threads="">wasm threads: shown when it runs</span>
-</button>
-<a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/terrain.ts">terrain.ts</a>
-</article>
 <article class="tile" style="--hue: #5c2a3a">
 <button class="card" type="button" data-demo="raytrace">
 <span class="shot"><img src="shots/raytrace.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
 <h2>Ray tracer</h2>
 <p>Glass, mirror and matte spheres traced on the CPU in bands of rows across wasm threads by nish:parallel, four pixels at a time with simd, and refined to a clean image while the camera rests. Drag to orbit, scroll or pinch to dolly. Add ?workers=N to pick the pool's size.</p>
-<span class="size" data-raw="103876" data-gzip="47215">103,876 B · 47,215 B gzipped</span>
+<span class="size" data-raw="104339" data-gzip="47453">104,339 B · 47,453 B gzipped</span>
 <span class="threads" data-threads="">wasm threads: shown when it runs</span>
 </button>
 <a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/raytrace.ts">raytrace.ts</a>
@@ -394,11 +329,11 @@ ends it, and F1 hides or shows the frame-time display.</p>
 <a href="https://nishlang.com/using-nish/gfx-games#in-a-browser"><strong>Put one in a page</strong><span>Compile to wasm32 and start it with nish/page/gfx.</span></a>
 <a href="https://github.com/amritk/nish/tree/main/examples/gfx/demos"><strong>Read the source</strong><span>Every demo here, and the build that makes this page.</span></a>
 </section>
-<p class="foot">The size on each card is the whole module, raw and gzipped. Swarm and terrain run their simulation on
+<p class="foot">The size on each card is the whole module, raw and gzipped. The ray tracer runs its bands on
 WebAssembly threads (<code>nish:parallel</code>): a pool of workers on a shared memory, one fewer than the machine's
 cores unless <code>?workers=N</code> says otherwise. Threads need a cross-origin isolated page. This host's headers
-make it one; where a host's do not, a small service worker does, and where neither can, those demos run on one
-thread and their cards say so.</p>
+make it one; where a host's do not, a small service worker does, and where neither can, it runs on one
+thread and its card says so.</p>
 </main>
 <footer><div><span>Nish is MIT licensed.</span><span><a href="https://nishlang.com/">nishlang.com</a> · <a href="https://github.com/amritk/nish">github.com/amritk/nish</a></span></div></footer>
 <div id="stage"><button id="close" type="button">Close</button></div>

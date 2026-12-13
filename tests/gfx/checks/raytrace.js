@@ -11,10 +11,23 @@
 // bands starting a row apart miss this run's grid. A 1920x1080 run whose
 // moving frames cost 200 ms drops to half size in GFX_FRAMEBUFFER and has no
 // present refused, and a build that draws its half-size frames at full size
-// into GFX_FRAMEBUFFER has them refused. Under the drive script (a mouse
-// drag, the wheel, a pinch, a touch drag and keys) no frame moves the camera
-// further than the ease allows, the pose a second after the script matches
-// at 60 and at 120 frames a second, and the divisor never flips. The page's
+// into GFX_FRAMEBUFFER has them refused. A 64x36 run at the same cost drops
+// only after three moving frames miss in a row, and reads back its moving
+// frame as exact 2 by 2 blocks; the unhalved build draws no blocks, and a
+// build that drops on the first miss and lands each frame on its aim fails
+// both the drop and the ease. A driven 16x9 run whose `--cost-after` prices
+// fall to 5 ms and rise to 200 ms again returns to divisor 1 only after
+// eight moving frames fit in a row, then drops again only after three fresh
+// misses and returns again only after eight fresh fits: the same build,
+// returning on the first fit, fails the first, and builds whose switches
+// keep their misses or their fits fail the second and the third. A second
+// run, its fits at 12 ms broken by one 14 ms frame, returns only 8 fits
+// after that frame: builds that keep the count across it, or whose
+// MEET_SHARE is 1.0 or 0.7, fail it. Under the
+// drive script (a mouse drag, the
+// wheel, a pinch, a touch drag and keys) no frame moves the camera further
+// than the ease allows, the pose a second after the script matches at 60
+// and at 120 frames a second, and the divisor never flips. The page's
 // frame (demos/raytrace.wasm on three workers) matches the native one at
 // 320x180. Each check reads the program's printed lines and exit status,
 // never a tool's message. docs/security/gfx.md cites each check by its exact
@@ -89,6 +102,97 @@ const UNHALVED = [
   ],
 ]
 
+// The block run: 64x36, so its frame is small enough to read back whole,
+// moving under the drive script at the bound run's cost. Its frames 7 to 9
+// move and miss, so frame 10 draws at half size, 32x18 upscaled nearest.
+const BLOCK_RUN = ["--offscreen", "--size", "64x36", "--drive", "--frame-cost", "200", "--trace", "--pixels"]
+const BLOCK_FRAMES = 30
+const BLOCK_W = 64
+const BLOCK_H = 36
+// A half-size frame of the scene shows far more colours than this; a blank
+// or one-colour frame would be blocks too.
+const BLOCK_COLOURS = 16
+// raytrace-run.ts's MISS_LIMIT: moving frames that miss in a row before the drop.
+const MISS_LIMIT = 3
+// raytrace-run.ts's MEET_LIMIT: moving frames that fit in a row before the return.
+const MEET_LIMIT = 8
+// The mutant: the divisor drops on the first miss and returns on the first
+// fit, and the ease lands every frame on its aim. The drop check reads only
+// the trace's divisor column before the first drop, the return check only
+// the fits from FIT_FROM to the first return, and the ease check only its
+// pose and aim columns, so each fails on its own edit.
+const ABRUPT = [
+  ["return Math.abs(aim - next) < SNAP ? aim : next", "return Math.abs(aim - next) < SNAP ? aim : aim"],
+  ["const MISS_LIMIT: f64 = 3.0", "const MISS_LIMIT: f64 = 1.0"],
+  ["const MEET_LIMIT: f64 = 8.0", "const MEET_LIMIT: f64 = 1.0"],
+]
+
+// The return run: driven at 16x9, its moving frames priced at 200 ms, then
+// at 5 ms (a quarter of that, 1.25 ms, fits the budget's MEET_SHARE) from
+// FIT_FROM, at 200 ms again from MISS_FROM and at 5 ms again from FIT_AGAIN.
+// Frames 6 to 8 miss, so frame 9 drops; frames 12 to 19 fit, so frame 20
+// returns; frames 20 to 22 miss, so frame 23 drops; frames 23 to 30 fit, so
+// frame 31 returns. Every frame from 6 on moves, so each count runs unbroken.
+const FIT_FROM = 12
+const MISS_FROM = 20
+const FIT_AGAIN = 23
+const RETURN_RUN = [
+  ...["--offscreen", "--size", "16x9", "--drive", "--frame-cost", "200", "--trace"],
+  ...[
+    "--cost-after",
+    `${FIT_FROM}`,
+    "5",
+    "--cost-after",
+    `${MISS_FROM}`,
+    "200",
+    "--cost-after",
+    `${FIT_AGAIN}`,
+    "5",
+  ],
+]
+const RETURN_FRAMES = 40
+// The break run: priced as the return run to its drop at frame 9, then at
+// 12 ms (a fit for a share from 0.72 up) from FIT_FROM, at 14 ms (a fit only
+// for a share from 0.84 up) for frame BREAK_AT alone, and at 12 ms again
+// after it. At MEET_SHARE 0.8, frames 12 to 15 fit, frame 16 does not and
+// empties the count, and frames 17 to 24 fit, so frame 25 returns.
+const BREAK_AT = 16
+const BREAK_RUN = [
+  ...["--offscreen", "--size", "16x9", "--drive", "--frame-cost", "200", "--trace"],
+  ...["--cost-after", `${FIT_FROM}`, "12", "--cost-after", `${BREAK_AT}`, "14"],
+  ...["--cost-after", `${BREAK_AT + 1}`, "12"],
+]
+// The mutants: a frame that does not fit keeps the count, so the return
+// comes 4 fits after the break; the share is 1.0, so the 14 ms frame fits
+// and the return comes at frame 20; or the share is 0.7, so no 12 ms frame
+// fits and the divisor never returns.
+const NONFIT_KEEPS = [
+  [
+    "STATE[MEETS] = ms * 4.0 <= budget * MEET_SHARE ? STATE[MEETS] + 1.0 : 0.0",
+    "STATE[MEETS] = ms * 4.0 <= budget * MEET_SHARE ? STATE[MEETS] + 1.0 : STATE[MEETS]",
+  ],
+]
+const SHARE_WIDE = [["const MEET_SHARE: f64 = 0.8", "const MEET_SHARE: f64 = 1.0"]]
+const SHARE_NARROW = [["const MEET_SHARE: f64 = 0.8", "const MEET_SHARE: f64 = 0.7"]]
+// The mutants: a switch keeps the misses, so the second drop comes on the
+// first miss after the return; or keeps the fits, so the second return comes
+// on the first fit after the second drop. Each removes both of a count's
+// resets in divide, since either alone empties it before it is read again.
+const KEEP_MISSES = [
+  ["STATE[DIVISOR] = 2.0\n      STATE[MISSES] = 0.0\n", "STATE[DIVISOR] = 2.0\n"],
+  ["STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n", "STATE[DIVISOR] = 1.0\n"],
+]
+const KEEP_MEETS = [
+  [
+    "STATE[MISSES] = 0.0\n      STATE[MEETS] = 0.0\n      STATE[FLIPS] = STATE[FLIPS] + 1.0\n    }\n  } else {",
+    "STATE[MISSES] = 0.0\n      STATE[FLIPS] = STATE[FLIPS] + 1.0\n    }\n  } else {",
+  ],
+  [
+    "STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n      STATE[MEETS] = 0.0\n",
+    "STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n",
+  ],
+]
+
 // The drive runs: the script's input lands in its first 3 s, so 4 s is a
 // second after it, at 60 and at 120 frames a second.
 const DRIVE = ["--offscreen", "--size", "16x9", "--drive", "--trace"]
@@ -98,6 +202,8 @@ const RATES = [
 ]
 // The ease: the camera closes `1 - exp(-EASE dt)` of its gap to the aim a frame.
 const EASE = 12
+// raytrace-run.ts's SNAP: within it of its aim the camera lands on the aim.
+const SNAP = 0.00001
 // How far the two rates' poses may part a second after the script: the
 // spin's decay is exact per frame, so only the ease's sampling differs.
 const POSE_APART = 0.002
@@ -111,6 +217,14 @@ const BAD_FLAGS = [
   ["--frame-cost", "0"],
   ["--frame-cost", "1001"],
   ["--frame-cost"],
+  ["--cost-after", "5"],
+  ["--cost-after", "-1", "5"],
+  ["--cost-after", "1024", "5"],
+  ["--cost-after", "2.5", "5"],
+  ["--cost-after", "5", "0"],
+  ["--cost-after", "5", "1001"],
+  ["--cost-after", "5", "5", "--cost-after", "5", "9"],
+  ["--cost-after", "5", "5", "--cost-after", "6", "5", "--cost-after", "7", "5", "--cost-after", "8", "5"],
 ]
 
 // The compare: 8 still frames at the window's 960x540, natively and in the
@@ -154,14 +268,93 @@ const overEased = (trace) => {
     for (let k = 1; k <= 3; k++) {
       const moved = Math.abs(trace[f][k] - trace[f - 1][k])
       const gap = Math.abs(trace[f][k + 3] - trace[f - 1][k])
-      // Within SNAP of its aim the camera lands on it: the whole gap.
-      const allowed = trace[f][k] === trace[f][k + 3] ? gap : by * gap
+      // The camera lands on its aim only where the eased step would have
+      // left it within SNAP of it: then the whole gap, else the ease's share.
+      const snapped = trace[f][k] === trace[f][k + 3] && (1 - by) * gap < SNAP * (1 + 1e-6) + 1e-12
+      const allowed = snapped ? gap : by * gap
       if (moved > allowed + 1e-9) {
         return `frame ${f} field ${k} moved ${moved}, the ease allows ${allowed}`
       }
     }
   }
   return null
+}
+
+/** The moving frames at divisor 1 just before the first at divisor 2, or -1 with none at 2. */
+const dropRun = (trace) => {
+  const first = trace.findIndex((t) => t[7] === 2 && t[8] === 1)
+  if (first < 0) {
+    return -1
+  }
+  let run = 0
+  while (first - run - 1 >= 0 && trace[first - run - 1][7] === 1 && trace[first - run - 1][8] === 1) {
+    run++
+  }
+  return run
+}
+
+/** The first moving frame at `divisor` from frame `from` on, or -1. */
+const nextAt = (trace, divisor, from) => {
+  for (let f = Math.max(from, 0); f < trace.length; f++) {
+    if (trace[f][7] === divisor && trace[f][8] === 1) {
+      return f
+    }
+  }
+  return -1
+}
+
+/**
+ * The return run's counts: the moving frames that fit from FIT_FROM to the
+ * first return, missed from that return to the second drop, and fit from
+ * FIT_AGAIN to the second return; -1 for one whose switch is missing, came
+ * before its prices changed, or had a still frame inside it.
+ */
+const returnCounts = (trace) => {
+  const between = (from, to) =>
+    from < 0 || to < from || trace.slice(from, to).some((t) => t[8] !== 1) ? -1 : to - from
+  const drop = nextAt(trace, 2, 0)
+  const back = drop < 0 ? -1 : nextAt(trace, 1, drop)
+  const again = back < 0 ? -1 : nextAt(trace, 2, back)
+  const backAgain = again < 0 ? -1 : nextAt(trace, 1, again)
+  return {
+    fits: back < FIT_FROM ? -1 : between(FIT_FROM, back),
+    misses: back !== MISS_FROM ? -1 : between(back, again),
+    fitsAgain: again < FIT_AGAIN ? -1 : between(FIT_AGAIN, backAgain),
+  }
+}
+
+/**
+ * The break run's fits after its break: the moving frames from BREAK_AT + 1
+ * to the return; -1 when the drop or the return is missing, the return came
+ * before the break, or a still frame sits between FIT_FROM and the return.
+ */
+const fitsAfterBreak = (trace) => {
+  const drop = nextAt(trace, 2, 0)
+  const back = drop < 0 || drop >= FIT_FROM ? -1 : nextAt(trace, 1, drop)
+  if (back <= BREAK_AT || trace.slice(FIT_FROM, back).some((t) => t[8] !== 1)) {
+    return -1
+  }
+  return back - (BREAK_AT + 1)
+}
+
+/** Why the last frame of a `--pixels` run is not exact 2 by 2 blocks of enough colours, or null. */
+const notBlocks = (ran) => {
+  const rows = (ran.stdout ?? "").split("\n").filter((l) => /^[0-9a-f]+$/.test(l))
+  if (rows.length !== BLOCK_H || rows.some((r) => r.length !== BLOCK_W * 8)) {
+    return `${rows.length} pixel rows, not ${BLOCK_H} of ${BLOCK_W} pixels`
+  }
+  const pixel = (x, y) => rows[y].slice(x * 8, x * 8 + 8)
+  const colours = new Set()
+  for (let y = 0; y < BLOCK_H; y += 2) {
+    for (let x = 0; x < BLOCK_W; x += 2) {
+      const p = pixel(x, y)
+      colours.add(p)
+      if (pixel(x + 1, y) !== p || pixel(x, y + 1) !== p || pixel(x + 1, y + 1) !== p) {
+        return `the block at ${x},${y} is not one colour`
+      }
+    }
+  }
+  return colours.size < BLOCK_COLOURS ? `only ${colours.size} colours` : null
 }
 
 /** An RGBA frame 960x540, averaged over 3 by 3 pixels to 320x180. */
@@ -381,6 +574,146 @@ const demoChecks = (helpers, kit, env) => {
     over !== null && over.status === 0 && o !== null && o.divisor?.[0] === 2 && o.refused?.[0] > 0,
     over === null ? unhalved.why : shown(over)
   )
+
+  const blockArgs = [...BLOCK_RUN, "--frames", `${kit.frames(BLOCK_FRAMES)}`]
+  const blocks = kit.run(exe, blockArgs)
+  const blockTrace = traceOf(blocks)
+  const blockLast = blockTrace.at(-1) ?? []
+  const blockMiss = blocks.status === 0 ? notBlocks(blocks) : "the run failed"
+  check(
+    "gfx: raytrace: a moving frame at divisor 2 reads back as exact 2 by 2 blocks",
+    blockMiss === null && blockLast[7] === 2 && blockLast[8] === 1,
+    blockMiss === null
+      ? (blocks.stderr ?? "").slice(0, 2000)
+      : `${blockMiss}\n${(blocks.stderr ?? "").slice(0, 2000)}`
+  )
+  const unblocked = over === null ? null : kit.run(unhalved.exe, blockArgs)
+  const unblockedLast = unblocked === null ? [] : (traceOf(unblocked).at(-1) ?? [])
+  check(
+    "gfx: raytrace: a build that draws its half-size frames at full size reads back no 2 by 2 blocks",
+    unblocked !== null && unblocked.status === 0 && unblockedLast[7] === 2 && notBlocks(unblocked) !== null,
+    unblocked === null ? unhalved.why : (unblocked.stderr ?? "").slice(0, 2000)
+  )
+  check(
+    `gfx: raytrace: the divisor drops only after ${MISS_LIMIT} moving frames miss in a row`,
+    blocks.status === 0 && dropRun(blockTrace) === MISS_LIMIT,
+    `the drop came after ${dropRun(blockTrace)} moving frames at divisor 1`
+  )
+  const abrupt = kit.mutant(
+    "abrupt",
+    { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits: ABRUPT },
+    env
+  )
+  const abruptDrop = abrupt.exe === null ? null : kit.run(abrupt.exe, blockArgs)
+  const dropped = abruptDrop === null ? -2 : dropRun(traceOf(abruptDrop))
+  check(
+    "gfx: raytrace: a build that drops the divisor on the first miss fails the drop check",
+    abruptDrop !== null && abruptDrop.status === 0 && dropped >= 0 && dropped < MISS_LIMIT,
+    abruptDrop === null ? abrupt.why : `the drop came after ${dropped} moving frames at divisor 1`
+  )
+  const [{ ms: abruptMs, frames: abruptFrames }] = RATES
+  const abruptEase =
+    abrupt.exe === null
+      ? null
+      : kit.run(abrupt.exe, [
+          ...DRIVE,
+          "--frame-ms",
+          abruptMs,
+          "--frames",
+          `${kit.frames(abruptFrames, { long: true })}`,
+        ])
+  const abruptTrace = abruptEase === null ? [] : traceOf(abruptEase)
+  check(
+    "gfx: raytrace: a build that lands each frame on its aim fails the ease check",
+    abruptEase !== null &&
+      abruptEase.status === 0 &&
+      abruptTrace.length === abruptFrames &&
+      overEased(abruptTrace) !== null,
+    abruptEase === null ? abrupt.why : (abruptEase.stderr ?? "").slice(0, 2000)
+  )
+
+  const returnArgs = [...RETURN_RUN, "--frames", `${kit.frames(RETURN_FRAMES)}`]
+  const returned = kit.run(exe, returnArgs)
+  const counts = returned.status === 0 ? returnCounts(traceOf(returned)) : {}
+  const countsShown = `${JSON.stringify(counts)}\n${(returned.stderr ?? "").slice(0, 2000)}`
+  check(
+    `gfx: raytrace: the divisor returns to 1 only after ${MEET_LIMIT} moving frames fit in a row`,
+    counts.fits === MEET_LIMIT,
+    countsShown
+  )
+  check(
+    `gfx: raytrace: after a return the divisor drops again only after ${MISS_LIMIT} fresh misses`,
+    counts.misses === MISS_LIMIT,
+    countsShown
+  )
+  check(
+    `gfx: raytrace: after a second drop the divisor returns again only after ${MEET_LIMIT} fresh fits`,
+    counts.fitsAgain === MEET_LIMIT,
+    countsShown
+  )
+  const abruptReturn = abrupt.exe === null ? null : kit.run(abrupt.exe, returnArgs)
+  const abruptFits = abruptReturn?.status === 0 ? returnCounts(traceOf(abruptReturn)).fits : -2
+  check(
+    "gfx: raytrace: a build that returns the divisor on the first fit fails the return check",
+    abruptFits >= 0 && abruptFits < MEET_LIMIT,
+    abruptReturn === null ? abrupt.why : `the return came after ${abruptFits} fitting frames`
+  )
+  for (const [name, edits, field, limit, what] of [
+    [
+      "keep-misses",
+      KEEP_MISSES,
+      "misses",
+      MISS_LIMIT,
+      "keeps its misses across a switch fails the second drop",
+    ],
+    [
+      "keep-meets",
+      KEEP_MEETS,
+      "fitsAgain",
+      MEET_LIMIT,
+      "keeps its fits across a switch fails the second return",
+    ],
+  ]) {
+    const kept = kit.mutant(
+      name,
+      { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits },
+      env
+    )
+    const ran = kept.exe === null ? null : kit.run(kept.exe, returnArgs)
+    const n = ran?.status === 0 ? returnCounts(traceOf(ran))[field] : -2
+    check(
+      `gfx: raytrace: a build that ${what}`,
+      n >= 0 && n < limit,
+      ran === null ? kept.why : `${field} ${n}\n${(ran.stderr ?? "").slice(0, 2000)}`
+    )
+  }
+
+  const breakArgs = [...BREAK_RUN, "--frames", `${kit.frames(RETURN_FRAMES)}`]
+  const broken = kit.run(exe, breakArgs)
+  const afterBreak = broken.status === 0 ? fitsAfterBreak(traceOf(broken)) : -2
+  check(
+    `gfx: raytrace: a moving frame that does not fit empties the count, so the return comes ${MEET_LIMIT} fits after it`,
+    afterBreak === MEET_LIMIT,
+    `fits after the break ${afterBreak}\n${(broken.stderr ?? "").slice(0, 2000)}`
+  )
+  for (const [name, edits, what] of [
+    ["nonfit-keeps", NONFIT_KEEPS, "keeps its fits across a frame that does not fit"],
+    ["share-wide", SHARE_WIDE, "counts a 14 ms frame as a fit, with MEET_SHARE 1.0,"],
+    ["share-narrow", SHARE_NARROW, "counts no 12 ms frame as a fit, with MEET_SHARE 0.7,"],
+  ]) {
+    const kept = kit.mutant(
+      name,
+      { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits },
+      env
+    )
+    const ran = kept.exe === null ? null : kit.run(kept.exe, breakArgs)
+    const n = ran?.status === 0 ? fitsAfterBreak(traceOf(ran)) : -2
+    check(
+      `gfx: raytrace: a build that ${what} fails the break check`,
+      ran !== null && ran.status === 0 && n !== MEET_LIMIT,
+      ran === null ? kept.why : `fits after the break ${n}\n${(ran.stderr ?? "").slice(0, 2000)}`
+    )
+  }
 
   const poses = []
   for (const { fps, ms, frames } of RATES) {

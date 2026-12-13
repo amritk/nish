@@ -10,11 +10,11 @@
 // page says so and starts nothing: the adapter is asked before any module is
 // fetched.
 //
-// Swarm and terrain are built --threads (docs/wp89-gfx.md §21): their pieces
+// The ray tracer is built --threads (docs/wp89-gfx.md §21): its pieces
 // run on a pool of Web Workers only on a cross-origin isolated page. Where the
 // host does not isolate the page, coi-sw.js does: the page registers it and
 // reloads once, and a page that is still not isolated runs those demos on one
-// thread. Each threaded card says how many threads its last run had, and the
+// thread. A threaded card says how many threads its last run had, and the
 // page's ?workers=N picks the pool's size.
 import { startGfx } from "./nish/page-gfx.mjs"
 

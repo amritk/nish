@@ -2192,31 +2192,11 @@ const GFX_NATIVE_SIZE = "native-size rendering"
 const gfxNativeSize = () => [
   ...[
     "bench/gfx-idle/main.ts",
-    "bench/gfx-shrine/main.ts",
     "bench/gfx-sprites/main.ts",
     "examples/game-starter/native.ts",
-    "examples/gfx/demos/diorama-run.ts",
-    "examples/gfx/demos/diorama.ts",
+    "examples/gfx/demos/harness-sprites.ts",
     "examples/gfx/demos/harness.ts",
     "examples/gfx/demos/hud.ts",
-    "examples/gfx/demos/particles-run.ts",
-    "examples/gfx/demos/particles.ts",
-    "examples/gfx/demos/prism.ts",
-    "examples/gfx/demos/raymarch.ts",
-    "examples/gfx/demos/shrine-run.ts",
-    "examples/gfx/demos/shrine.ts",
-    "examples/gfx/demos/sprites.ts",
-    "examples/gfx/demos/swarm-run.ts",
-    "examples/gfx/demos/swarm.ts",
-    "examples/gfx/demos/terrain-run.ts",
-    "examples/gfx/demos/terrain.ts",
-    "examples/gfx/demos/web/diorama.ts",
-    "examples/gfx/demos/web/particles.ts",
-    "examples/gfx/demos/web/raymarch.ts",
-    "examples/gfx/demos/web/shrine.ts",
-    "examples/gfx/demos/web/sprites.ts",
-    "examples/gfx/demos/web/swarm.ts",
-    "examples/gfx/demos/web/terrain.ts",
     "examples/gfx/sprites.ts",
     "tests/gfx/harness-stats.ts",
     "tests/gfx/passes-caps.ts",
@@ -2225,7 +2205,6 @@ const gfxNativeSize = () => [
     "tests/gfx/passes-scale.ts",
     "tests/gfx/passes-trail.ts",
     "tests/gfx/passes.ts",
-    "tests/gfx/raymarch-page.ts",
     "tests/gfx/scale-offscreen.ts",
     "tests/gfx/scale-window.ts",
     "tests/gfx/sprites-offscreen.ts",
@@ -2252,7 +2231,7 @@ const GFX_PRESENT_LEND = "lend gfxPresentPixels's buffer to the frame without a 
  * run reports them as refused by both for their sidecars.
  */
 const gfxPresentLend = () => [
-  ...["bench/gfx-idle/main.ts", "bench/gfx-shrine/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
     program,
     file: "framebuffer.ll",
     changelog: GFX_PRESENT_LEND,
@@ -2260,11 +2239,6 @@ const gfxPresentLend = () => [
   })),
   ...[
     ["bench/gfx-idle/main.ts", "std_gfx_input.ll"],
-    ["bench/gfx-shrine/main.ts", "std_gfx_input.ll"],
-    ["bench/gfx-shrine/main.ts", "harness.ll"],
-    ["bench/gfx-shrine/main.ts", "hud.ll"],
-    ["bench/gfx-shrine/main.ts", "shrine-run.ll"],
-    ["bench/gfx-shrine/main.ts", "shrine-scene.ll"],
     ["bench/gfx-sprites/main.ts", "std_gfx_input.ll"],
   ].map(([program, file]) => ({
     program,
@@ -2285,7 +2259,6 @@ const GFX_GAME_INPUT = "an action map"
 const gfxGameInput = () =>
   Object.entries({
     "bench/gfx-idle/main.ts": ["main.ll", "std_gfx_input.ll"],
-    "bench/gfx-shrine/main.ts": ["harness.ll", "hud.ll", "shrine-run.ll", "shrine-scene.ll", "std_gfx_input.ll"],
     "bench/gfx-sprites/main.ts": ["std_gfx_input.ll"],
   }).flatMap(([program, files]) =>
     files.map((file) => ({
@@ -2304,7 +2277,7 @@ const GFX_GAME_AUDIO = "game audio in std"
  * the reference never did, and gfx.ll gains the step's voice pass.
  */
 const gfxGameAudio = () =>
-  ["bench/gfx-idle/main.ts", "bench/gfx-shrine/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+  ["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
     {
       program,
       file: "audio.ll",
@@ -14268,8 +14241,6 @@ const WASM_THREADS = "nish:parallel on wasm threads in the browser gallery"
  * .d.ts types that field; the string reader copies out of shared memory first.
  */
 const WASM_THREADS_DECLARED = [
-  "bench/gfx-swarm/main.ts",
-  "bench/gfx-terrain/main.ts",
   "bench/par-alloc.ts",
   "bench/par-compute.ts",
   "bench/par-heavy-fold.ts",
@@ -29626,8 +29597,6 @@ const DECLARED = [
     why: "the program joins a scopeWithStack scope with s.join(), a method the reference does not have; the candidate compiles it, or refuses a sized scope with no join (NL2852)",
   })),
   ...[
-    ["bench/gfx-swarm/main.ts", "threads.ll"],
-    ["bench/gfx-terrain/main.ts", "threads.ll"],
     ["bench/par-histogram.ts", "par-histogram.ll"],
     ["docs/cookbook/thread-channel.ts", "thread-channel.ll"],
     ["docs/cookbook/thread-cross.ts", "thread-cross.ll"],

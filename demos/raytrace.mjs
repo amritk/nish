@@ -213,6 +213,7 @@ function exportsOf(instance, state) {
     GFX_TEXELS: { at: raw["nish_storage_11_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
     GFX_TEXTURES: { at: raw["nish_storage_11_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
     STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 32, stride: 8 },
+    COSTS: { at: raw["nish_storage_12_COSTS.data"].value, length: 6, stride: 8 },
     TRACE_LOG: { at: raw["nish_storage_12_TRACE_LOG.data"].value, length: 9216, stride: 8 },
     PIXELS: { at: raw["nish_storage_12_PIXELS.data"].value, length: 2073600, stride: 4 },
     PINCH: { at: raw["nish_storage_12_PINCH.data"].value, length: 9, stride: 8 },
@@ -277,6 +278,7 @@ function exportsOf(instance, state) {
         GFX_TEXELS: new Int32Array(buffer, layout.GFX_TEXELS.at, 1048576),
         GFX_TEXTURES: new Int32Array(buffer, layout.GFX_TEXTURES.at, 1025),
         STATE: new Float64Array(buffer, layout.STATE.at, 32),
+        COSTS: new Float64Array(buffer, layout.COSTS.at, 6),
         TRACE_LOG: new Float64Array(buffer, layout.TRACE_LOG.at, 9216),
         PIXELS: new Int32Array(buffer, layout.PIXELS.at, 2073600),
         PINCH: new Float64Array(buffer, layout.PINCH.at, 9),
@@ -376,6 +378,8 @@ function exportsOf(instance, state) {
     raytraceRunFrameMs: (ms) => guarded(() => raw.raytraceRunFrameMs(typedIn(ms, "number", "raytraceRunFrameMs: argument 1 (ms)"))),
     /** examples/gfx/demos/raytrace-run.ts: raytraceRunFrameCost(ms: number): void */
     raytraceRunFrameCost: (ms) => guarded(() => raw.raytraceRunFrameCost(typedIn(ms, "number", "raytraceRunFrameCost: argument 1 (ms)"))),
+    /** examples/gfx/demos/raytrace-run.ts: raytraceRunCostAfter(frame: number, ms: number): boolean */
+    raytraceRunCostAfter: (frame, ms) => guarded(() => raw.raytraceRunCostAfter(typedIn(frame, "number", "raytraceRunCostAfter: argument 1 (frame)"), typedIn(ms, "number", "raytraceRunCostAfter: argument 2 (ms)"))),
     /** examples/gfx/demos/raytrace-run.ts: raytraceRunDrive(on: boolean): void */
     raytraceRunDrive: (on) => guarded(() => raw.raytraceRunDrive(typedIn(on, "boolean", "raytraceRunDrive: argument 1 (on)"))),
     /** examples/gfx/demos/raytrace-run.ts: raytraceRunTracing(on: boolean): void */

@@ -45,10 +45,10 @@
 // LLVM), and the check compares the bytes they write, so a toolchain that
 // writes other bytes fails --check rather than being named in the manifest.
 //
-// Swarm and terrain (DEMOS' `threads`) run their simulation through
-// nish:parallel: they are compiled and linked --threads (docs/wp89-gfx.md
+// The ray tracer (DEMOS' `threads`) runs its bands through
+// nish:parallel: it is compiled and linked --threads (docs/wp89-gfx.md
 // §21), which links runtime-parallel.c and runtime-cross.c on a shared
-// memory. The page runs their pieces on a worker pool only when it is cross-
+// memory. The page runs its pieces on a worker pool only when it is cross-
 // origin isolated: _headers makes it so on Cloudflare, and where a
 // host sends no headers web/coi-sw.js, a service worker scoped to the
 // gallery, gives its responses the two that do.

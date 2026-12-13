@@ -12,7 +12,11 @@
 // the camera with no GPU under a scripted drag, wheel step and pinch at 60
 // and at 120 frames a second: no frame may move the pose further than the
 // eased bound allows, the two poses one second in must agree, and a camera
-// that eases by a fixed share a frame must break the bound. Each check reads
+// that eases by a fixed share a frame must break the bound. Its idle orbit,
+// which fades in once the script's input stops, must be part way in at 6 s,
+// the same at both rates, and a fade that lands at once must break that; the
+// eye's farthest move in a frame at 120 must be half its farthest at 60, and
+// an orbit that turns by the frame, not the second, must break that. Each check reads
 // the program's printed lines and exit status, never a tool's message.
 // docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
@@ -93,6 +97,22 @@ const AO = [
   [["clamp(1.0 - 1.6 * occ", "clamp(1.0 - 0.0 * occ"]],
 ]
 const EASE = [["const share: f64 = naveEaseShare(NAVE_EASE, dt)", "const share: f64 = 0.2"]]
+// The idle orbit's fade at 6 s: it starts about 4 s in and closes its gap at
+// FADE_RATE 1.2 a second, so it is part way in, about 0.89, at either rate.
+const FADE_LEAST = 0.5
+const FADE_MOST = 0.99
+const FADE_APART = 0.01
+// The mutant: the fade lands on its goal at once, so the orbit starts at full speed.
+const FADE = [
+  ["NAVE_CAMERA[NAVE_FADE] + (toward - NAVE_CAMERA[NAVE_FADE]) * naveEaseShare(FADE_RATE, dt)", "toward"],
+]
+// The eye's farthest move in a frame at 120 frames a second over its
+// farthest at 60: every move scales with the frame's time, so a half.
+const STEP_SHARE = 0.5
+const STEP_APART = 0.025
+// The mutant: the orbit turns the yaw's goal by its speed each frame, not
+// each second, so a frame at 120 moves the eye as far as one at 60.
+const ORBIT = [["ORBIT * NAVE_CAMERA[NAVE_FADE] * dt", "ORBIT * NAVE_CAMERA[NAVE_FADE]"]]
 
 /** The JSON line a run printed that starts with `start`, parsed, or null. */
 const lineOf = (ran, start) => {
@@ -337,7 +357,7 @@ const demoChecks = (helpers, kit, env) => {
   }
 }
 
-/** nave-motion.ts at 60 and 120 frames a second, its bad flag, and its easing mutant. */
+/** nave-motion.ts at 60 and 120 frames a second, its bad flag, and its fade, orbit and easing mutants. */
 const motionChecks = ({ check, shown }, kit, env) => {
   const { exe, result } = kit.link(MOTION, env)
   check("gfx: examples/gfx/demos/nave-motion.ts links natively", exe !== null, shown(result))
@@ -367,6 +387,44 @@ const motionChecks = ({ check, shown }, kit, env) => {
       Math.abs(m60.dist1 - m120.dist1) <= DIST_APART &&
       Math.abs(m60.dist1 - POSE.dist) > 1,
     `${shown(r60)}\n${shown(r120)}`
+  )
+  const fadeIn = (line) => line !== null && line.fade > FADE_LEAST && line.fade < FADE_MOST
+  check(
+    `gfx: the nave's idle orbit at 6 s has faded part way in, between ${FADE_LEAST} and ${FADE_MOST}, and within ${FADE_APART} at 60 and at 120 frames a second`,
+    fadeIn(m60) && fadeIn(m120) && Math.abs(m60.fade - m120.fade) <= FADE_APART,
+    `${shown(r60)}\n${shown(r120)}`
+  )
+  const stepShare = (a, b) =>
+    a !== null && b !== null && a.farthestStep > 0 ? b.farthestStep / a.farthestStep : -1
+  check(
+    `gfx: the nave's eye's farthest move in a frame at 120 frames a second is half its farthest at 60, within ${STEP_APART}`,
+    Math.abs(stepShare(m60, m120) - STEP_SHARE) <= STEP_APART,
+    `${shown(r60)}\n${shown(r120)}`
+  )
+  const landed = kit.mutant(
+    "fade",
+    { from: DEMOS, program: "nave-motion.ts", target: "nave-camera.ts", edits: FADE },
+    env
+  )
+  const landedRan = landed.exe === null ? null : kit.run(landed.exe, ["--fps", "60"])
+  const l = lineOf(landedRan, '{"fps"')
+  check(
+    "gfx: a nave camera whose idle orbit's fade lands at once is not part way in at 6 s",
+    l !== null && !fadeIn(l),
+    landedRan === null ? landed.why : shown(landedRan)
+  )
+  const turned = kit.mutant(
+    "orbit",
+    { from: DEMOS, program: "nave-motion.ts", target: "nave-camera.ts", edits: ORBIT },
+    env
+  )
+  const [t60, t120] =
+    turned.exe === null ? [null, null] : [60, 120].map((fps) => kit.run(turned.exe, ["--fps", `${fps}`]))
+  const [o60, o120] = [lineOf(t60, '{"fps"'), lineOf(t120, '{"fps"')]
+  check(
+    "gfx: a nave camera whose idle orbit turns by the frame moves the eye further at 120 frames a second than half its farthest at 60",
+    o60 !== null && o120 !== null && stepShare(o60, o120) > STEP_SHARE + STEP_APART,
+    turned.exe === null ? turned.why : `${shown(t60)}\n${shown(t120)}`
   )
   const fixed = kit.mutant(
     "ease",
