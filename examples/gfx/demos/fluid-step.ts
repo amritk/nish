@@ -17,7 +17,7 @@
 // And the trail: frame 0's first stir is one fast stroke, TRAIL_FROM to
 // TRAIL_TO along row TRAIL_Y in a single frame, as a pointer moved fast
 // between two frames gives. Density 0 is read back right after that frame's
-// splats, and every cell along the stroke must hold at least half the
+// splats, and every dye cell along the stroke must hold at least half the
 // stroke's peak, so the stroke left one trail, not a dot at its end.
 // And the fade: the reference alone, a puff of dye left for one second, at
 // 60 and at 120 steps a second. Fading by the second, both keep the same
@@ -30,7 +30,7 @@ import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer } from "nish/gpu/b
 import { createComputePipeline, createShaderModule } from "nish/gpu/pipeline"
 import { createComputeBindGroup } from "nish/gpu/texture"
 import { beginCompute } from "nish/gpu/frame"
-import { FLUID_GROUP, FLUID_JACOBI, FLUID_STIR, fluidSolverWgsl, fluidUniforms } from "./fluid-kernel"
+import { FLUID_DYE, FLUID_GROUP, FLUID_JACOBI, FLUID_STIR, fluidSolverWgsl, fluidUniforms } from "./fluid-kernel"
 import {
   FluidGrid,
   fluidAdvectDens,
@@ -49,6 +49,10 @@ const NY: i32 = 17
 const CELLS: i32 = 510
 // The velocity floats, two a cell.
 const VELS: i32 = 1020
+// The dye grid, FLUID_DYE cells along each side of a cell, and its cells.
+const DNX: i32 = NX * FLUID_DYE
+const DNY: i32 = NY * FLUID_DYE
+const DYES: i32 = CELLS * FLUID_DYE * FLUID_DYE
 // The frames, alternately SLOW and FAST seconds long, as a display whose
 // frame time moves gives: a solver that fades by the frame, not by the
 // second, misses the reference on the long ones.
@@ -210,8 +214,8 @@ const runGpu = (
   using p0 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
   using p1 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
   using div = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
-  using dens0 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
-  using dens1 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using dens0 = createBuffer(gpu, DYES * 4, GPU_BUFFER_STORAGE).orReturn()
+  using dens1 = createBuffer(gpu, DYES * 4, GPU_BUFFER_STORAGE).orReturn()
   using params = createBuffer(gpu, 64, GPU_BUFFER_UNIFORM).orReturn()
   using shader = createShaderModule(gpu, fluidSolverWgsl()).orReturn()
   using splat = createComputePipeline(gpu, shader, "splat").orReturn()
@@ -252,6 +256,9 @@ const runGpu = (
   advectDensGroup.bindBuffer(8, params).orReturn()
   const gx = (NX + FLUID_GROUP - 1) / FLUID_GROUP
   const gy = (NY + FLUID_GROUP - 1) / FLUID_GROUP
+  // splat and advectDens run over the dye grid.
+  const dgx = (DNX + FLUID_GROUP - 1) / FLUID_GROUP
+  const dgy = (DNY + FLUID_GROUP - 1) / FLUID_GROUP
   const u = new Float32Array(16)
   const stir = new Float64Array(FLUID_STIR)
   const still = new Float64Array(FLUID_STIR)
@@ -267,7 +274,7 @@ const runGpu = (
         using pass = beginCompute(gpu).orReturn()
         pass.setPipeline(splat)
         pass.setBindGroup(0, splatGroup).orReturn()
-        pass.dispatch(gx, gy, 1).orReturn()
+        pass.dispatch(dgx, dgy, 1).orReturn()
       }
     }
     if (k === 0) {
@@ -307,7 +314,7 @@ const runGpu = (
       using pass = beginCompute(gpu).orReturn()
       pass.setPipeline(advectDens)
       pass.setBindGroup(0, advectDensGroup).orReturn()
-      pass.dispatch(gx, gy, 1).orReturn()
+      pass.dispatch(dgx, dgy, 1).orReturn()
     }
   }
   filled = vel0.readInto(gpu, vel, 0).orReturn() && filled
@@ -325,8 +332,8 @@ export const main = (): i32 => {
   const vel = new Array<f32>(VELS)
   const before = new Array<f32>(VELS)
   const pressure = new Array<f32>(CELLS)
-  const dens = new Array<f32>(CELLS)
-  const trail = new Array<f32>(CELLS)
+  const dens = new Array<f32>(DYES)
+  const trail = new Array<f32>(DYES)
   const r = runGpu(trail, vel, before, pressure, dens)
   if (r.isErr()) {
     const e = r.error
@@ -343,8 +350,10 @@ export const main = (): i32 => {
   }
   let peak: f64 = 0.0
   let least: f64 = 1e9
-  for (let x = TRAIL_FROM; x <= TRAIL_TO; x++) {
-    const i = TRAIL_Y * NX + x
+  // The dye row whose centres lie just above the stroke, and the dye cells
+  // whose centres lie between its ends.
+  for (let x = TRAIL_FROM * FLUID_DYE + 1; x < TRAIL_TO * FLUID_DYE; x++) {
+    const i = TRAIL_Y * FLUID_DYE * DNX + x
     if (i >= 0 && i < trail.length) {
       const d = toF64(trail[i])
       peak = Math.max(peak, d)

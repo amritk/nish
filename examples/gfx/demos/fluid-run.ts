@@ -45,6 +45,7 @@ import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_MOUSE, MOUSE_LEFT } fr
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 import {
+  FLUID_DYE,
   FLUID_GROUP,
   FLUID_JACOBI,
   FLUID_STIR,
@@ -63,12 +64,13 @@ export const FLUID_SIDE_MAX: i32 = 512
 /** The fewest cells along either side `fluidRunCells` takes. */
 export const FLUID_SIDE_MIN: i32 = 8
 /**
- * The most cells the grid `fluidRunFit` picks for a page holds: 304x168.
- * At FLUID_JACOBI steps a frame steps 25 dispatches against the 35 the
- * 256x144 grid stepped at 30, so 36864 * 35 / 25 cells cost what that grid
- * did, and a 304x168 frame measured no slower than it.
+ * The most cells the grid `fluidRunFit` picks for a page holds: 256x144,
+ * the grid the page stepped at 30 Jacobi steps with the smoke at one dye
+ * cell a cell. FLUID_JACOBI's fewer steps pay for the FLUID_DYE-times finer
+ * smoke, and a 256x144 frame measured no slower than the old one did; a
+ * grid of 304x168 with the finer smoke measured slower.
  */
-export const FLUID_PAGE_CELLS: i32 = 51072
+export const FLUID_PAGE_CELLS: i32 = 36864
 /** The most stirs a frame splats; a further one in the same frame is dropped. */
 export const STIR_MAX: i32 = 8
 /** The steps a second the hooks set on the App, at which the input turns into stirs. */
@@ -225,8 +227,10 @@ export const fluidRunSetup = (): void => {
   IDS[2] = storage(one)
   IDS[3] = storage(one)
   IDS[4] = storage(one)
-  IDS[5] = storage(one)
-  IDS[6] = storage(one)
+  // The density holds FLUID_DYE by FLUID_DYE dye cells a cell.
+  const dye: i32 = one * FLUID_DYE * FLUID_DYE
+  IDS[5] = storage(dye)
+  IDS[6] = storage(dye)
   const wgsl = fluidSolverWgsl()
   IDS[7] = gfxCompute(wgsl, "splat")
   IDS[8] = gfxCompute(wgsl, "advectVel")
@@ -459,13 +463,17 @@ const idle = (t: f64, dt: f64): void => {
 
 /** Records one dispatch of compute `id` over the grid, with the floats in U. */
 const dispatch = (id: i32, nx: i32, ny: i32): void => {
-  if (nx < 1 || nx > 512 || ny < 1 || ny > 512) {
+  const most: i32 = FLUID_SIDE_MAX * FLUID_DYE
+  if (nx < 1 || nx > most || ny < 1 || ny > most) {
     return
   }
   send(U)
   gfxDispatch(id, (nx + FLUID_GROUP - 1) / FLUID_GROUP, (ny + FLUID_GROUP - 1) / FLUID_GROUP, 1)
   STATE[DISPATCHES] = STATE[DISPATCHES] + 1.0
 }
+
+/** The dye cells along a side of `n` cells, 0 for a side outside [1, FLUID_SIDE_MAX]. */
+const dyeSide = (n: i32): i32 => (n >= 1 && n <= FLUID_SIDE_MAX ? n * FLUID_DYE : 0)
 
 /** Records one dispatch of the solver's kernel `which` (0 splat to 5 advectDens). */
 const kernel = (which: i32, nx: i32, ny: i32): void => {
@@ -515,7 +523,7 @@ export const fluidRunScene = (alpha: f64): void => {
       STIR[4] = Math.max(STIR[4], 1.0)
       STIR[6] = s === 0 ? 1.0 : 0.0
       fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
-      kernel(0, nx, ny)
+      kernel(0, dyeSide(nx), dyeSide(ny))
     }
     fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
     kernel(1, nx, ny)
@@ -526,13 +534,13 @@ export const fluidRunScene = (alpha: f64): void => {
     }
     fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
     kernel(4, nx, ny)
-    kernel(5, nx, ny)
+    kernel(5, dyeSide(nx), dyeSide(ny))
   }
   STATE[QUEUED] = 0.0
   STATE[DISPATCHES_MOST] = Math.max(STATE[DISPATCHES_MOST], STATE[DISPATCHES])
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   if (STATE[READY] !== 0.0) {
-    fluidDrawUniforms(U, 0, nx, ny, demoWidth(), demoHeight())
+    fluidDrawUniforms(U, 0, dyeSide(nx), dyeSide(ny), demoWidth(), demoHeight())
     send(U)
     gfxStorageBind(IDS[6])
     gfxDraw(IDS[13], 3)

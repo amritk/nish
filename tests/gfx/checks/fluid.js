@@ -62,8 +62,8 @@ const KERNEL_MUTANTS = [
         "sampleVel0(backtrace(x, y, vel0[i])) * exp(-VEL_FADE / 60.0);",
       ],
       [
-        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-u[0].z * DENS_FADE);",
-        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-DENS_FADE / 60.0);",
+        "sampleDens0(backtrace(x, y, v)) * exp(-u[0].z * DENS_FADE);",
+        "sampleDens0(backtrace(x, y, v)) * exp(-DENS_FADE / 60.0);",
       ],
     ],
     "fluid differs from the reference",
@@ -108,30 +108,30 @@ const GRID = ["--offscreen", "--size", "320x180", "--cells", "64x36", "--time", 
 const TOLERANCE = 4
 
 // The bytes fluidRunSetup asks gfxStorage for at each grid size: two
-// velocities of 8 bytes a cell and five fields of 4, all together, and the
-// largest, a velocity. 16x9 is small enough to sum by hand (2 x 1152 +
-// 5 x 576), the default grid is 256x144, and 512x512 the most fluidRunCells
-// takes.
+// velocities of 8 bytes a cell, three fields of 4, and two densities of 4
+// bytes a dye cell, FLUID_DYE (2) by 2 of them a cell, all together, and the
+// largest, a density. 16x9 is small enough to sum by hand (2 x 1152 +
+// 3 x 576 + 2 x 2304), the default grid is 256x144, and 512x512 the most
+// fluidRunCells takes.
 const BYTES = [
-  { cells: ["--cells", "16x9"], what: "16x9", total: 5184, largest: 1152 },
-  { cells: [], what: "the default 256x144", total: 1327104, largest: 294912 },
-  { cells: ["--cells", "512x512"], what: "512x512", total: 9437184, largest: 2097152 },
+  { cells: ["--cells", "16x9"], what: "16x9", total: 8640, largest: 2304 },
+  { cells: [], what: "the default 256x144", total: 2211840, largest: 589824 },
+  { cells: ["--cells", "512x512"], what: "512x512", total: 15728640, largest: 4194304 },
 ]
 
 // The grid --fit (the gallery's fluidRunFit) picks for a frame: at most
-// 51072 cells (FLUID_PAGE_CELLS, 304x168), the short side the budget's in
+// 36864 cells (FLUID_PAGE_CELLS, 256x144), the short side the budget's in
 // proportion rounded to whole workgroups of 8 and the long side as many
 // workgroups as the rest of the budget holds, at most 512. A 16:9 frame
-// (sqrt(51072 / 1.78) = 169.5, so 168, and 51072 / 168 = 304), the same
-// turned portrait, a phone's 1080 by 2340 (90x195: 153.5, so 152, and 336),
-// a square (226, so 224, and 228 floored to 224) and a strip 20 to 1, whose
-// long side 1064 is held to 512.
+// (sqrt(36864 / 1.78) = 144, and 36864 / 144 = 256), the same turned
+// portrait, a phone's 1080 by 2340 (90x195: 130.4, so 128, and 288), a
+// square (192) and a strip 20 to 1, whose long side 920 is held to 512.
 const FIT = [
-  { size: "160x90", cellsX: 304, cellsY: 168 },
-  { size: "90x160", cellsX: 168, cellsY: 304 },
-  { size: "90x195", cellsX: 152, cellsY: 336 },
-  { size: "50x50", cellsX: 224, cellsY: 224 },
-  { size: "400x20", cellsX: 512, cellsY: 48 },
+  { size: "160x90", cellsX: 256, cellsY: 144 },
+  { size: "90x160", cellsX: 144, cellsY: 256 },
+  { size: "90x195", cellsX: 128, cellsY: 288 },
+  { size: "50x50", cellsX: 192, cellsY: 192 },
+  { size: "400x20", cellsX: 512, cellsY: 40 },
 ]
 
 // Each refused before the GPU opens, with status 2: a side under 8, a side
