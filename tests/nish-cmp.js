@@ -30192,6 +30192,13 @@ const DECLARED = [
     changelog: "the game-net-chat example",
     why: "an example new in this change, which the reference builds against its own std/: its server imports nish/net/http-server, whose TLS server has moved since the release (TlsServer gains two Secret fields, TlsClientHelloView and TlsExchangeWords grow, and mlkem gains mlkemHeldCopy), so the entry, its header and every module that names those types differ",
   })),
+  // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
+  ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/gfx/mat4, column-major 4x4 matrices for a 3D camera",
+    why: "a case new in this change: it imports nish/gfx/mat4, which the reference's standard library does not have, so the reference refuses it",
+  })),
 ]
 
 /**

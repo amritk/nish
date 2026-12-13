@@ -14414,7 +14414,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
   // one a page's WebSocket drives and one that only answers unsupported) raises
   // it with its line.
-  const EXEMPT_LINES = 67
+  const EXEMPT_LINES = 68
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -60592,6 +60592,34 @@ if (!only || "game-net-chat".includes(only)) {
       }
     }
   }
+}
+
+// --- nish/gfx/mat4: no function allocates ---
+// std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
+// reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
+// must be an LLVM intrinsic or a function the module itself defines, so a call
+// into the runtime (an allocation is one) fails it, by name.
+if (!only || "gfx_mat4_alloc".includes(only)) {
+  const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
+  fs.rmSync(dir, { recursive: true, force: true })
+  const built = spawnNish([path.join(root, "tests", "link", "gfx_mat4", "main.ts"), "--deny-panics", "-o", dir], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  const ll = path.join(dir, "mat4.ll")
+  const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+  const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
+  const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
+  const outside = called.filter((name) => !name.startsWith("llvm.") && !defined.has(name))
+  const exported = ["Identity", "Perspective", "LookAt", "Multiply", "Translate", "Scale", "RotateY"]
+  const missing = exported.filter((name) => !defined.has(`nish.mat4${name}`))
+  check(
+    "nish/gfx/mat4: no function allocates",
+    ir !== "" && missing.length === 0 && called.length > 0 && outside.length === 0,
+    ir === ""
+      ? shown(built)
+      : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+  )
 }
 
 summarise()

@@ -411,6 +411,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
                 }
               },
+              "/gfx-math": {
+                "type": "page",
+                "title": "Matrices for a 3D camera",
+                "filepath": "docs/guide/using-nish/gfx-math.md",
+                "head": {
+                  "title": "Matrices for a 3D camera · Nish",
+                  "meta": [{ "property": "og:title", "content": "Matrices for a 3D camera" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-math" }]
+                }
+              },
               "/gfx-demos": {
                 "type": "link",
                 "title": "Demos",
@@ -1662,6 +1672,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/input"
+                                }
+                              ]
+                            }
+                          },
+                          "/mat4": {
+                            "type": "page",
+                            "title": "mat4",
+                            "filepath": "docs/reference/gfx/mat4.md",
+                            "head": {
+                              "title": "mat4 · Nish",
+                              "meta": [{ "property": "og:title", "content": "mat4" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/mat4"
                                 }
                               ]
                             }
