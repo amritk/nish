@@ -27941,7 +27941,10 @@ const DECLARED = [
   ...byFinding(TEMPORAL_LAST_SITES)(
     "a program new with this change: it builds under --deny-panics, which needs the prover reads and the panic-free std/temporal.ts of WP87 S5, so the reference refuses it",
     {
+      "tests/link/bounds_const_range/main.ts": ["exit"],
+      "tests/link/bounds_quotient_argument/main.ts": ["exit"],
       "tests/link/bounds_temporal_forms/main.ts": ["exit"],
+      "tests/link/bounds_wide_literal_divisor/main.ts": ["exit"],
       "tests/link/std_temporal_deny_panics/main.ts": ["exit"],
     }
   ),
