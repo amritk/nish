@@ -60552,4 +60552,46 @@ if (!only || "host-socket-scope".includes(only)) {
   check("host-socket-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
 }
 
+// --- examples/game-net-chat: two players over one server (WP102 S5) ---
+// examples/game-net-chat/build.mjs links the game and its server;
+// examples/game-net-chat/check.mjs starts the server and runs two players
+// against it, each runtime/page-game.mjs under Node with a real WebSocket, and
+// prints a line per check.
+if (!only || "game-net-chat".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`game-net-chat: ${why}`)
+  } else {
+    const out = path.join(buildDir, "game-net-chat")
+    // A build of this test's own, so an older one without the build's marker is no obstacle.
+    fs.rmSync(out, { recursive: true, force: true })
+    const built = spawnSync("node", ["examples/game-net-chat/build.mjs", "--nish", NISH, "--out", out], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    if (check("game-net-chat: examples/game-net-chat/build.mjs builds the game and its server", built.status === 0, shown(built))) {
+      // The count is pinned, as game-page's is: a check that goes missing is caught.
+      const GAME_NET_CHAT_CHECKS = 15
+      const res = spawnSync(process.execPath, [path.join(root, "examples", "game-net-chat", "check.mjs"), out], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const lines = res.stdout.split("\n")
+      const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+      const counted = lines.find((line) => line.startsWith("checks: "))
+      check(
+        "game-net-chat: the checks ran to the end",
+        res.status === 0 && counted === `checks: ${results.length}` && results.length === GAME_NET_CHAT_CHECKS,
+        shown(res)
+      )
+      for (const line of results) {
+        const ok = line.startsWith("ok ")
+        const rest = ok ? line.slice(3) : line.slice(7)
+        const tab = rest.indexOf("\t")
+        check(`game-net-chat: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+      }
+    }
+  }
+}
+
 summarise()
