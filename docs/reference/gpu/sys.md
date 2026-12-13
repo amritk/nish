@@ -9,6 +9,10 @@ import {
   NISHGFX_BLEND_NONE,
   NISHGFX_COMPUTE_STORAGES,
   NISHGFX_COMPUTE_UNIFORM_BINDING,
+  NISHGFX_DEPTH_ATTACHED,
+  NISHGFX_DEPTH_NONE,
+  NISHGFX_DEPTH_TEST,
+  NISHGFX_DEPTH_TEST_WRITE,
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_INTERNAL,
   NISHGFX_ERROR_MESSAGE_MAX,
@@ -111,6 +115,7 @@ import {
   nishgfx_instance_error_next,
   nishgfx_instance_release,
   nishgfx_offscreen_create,
+  nishgfx_offscreen_create_depth,
   nishgfx_offscreen_create_format,
   nishgfx_offscreen_read,
   nishgfx_offscreen_release,
@@ -128,6 +133,7 @@ import {
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
+  nishgfx_pipeline_desc_depth,
   nishgfx_pipeline_desc_new,
   nishgfx_pipeline_desc_pass_layout,
   nishgfx_pipeline_desc_step,
@@ -423,9 +429,15 @@ A width x height RGBA8Unorm render target with readback; needs no window and ini
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​offscreen_​create_​depth" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_depth">
+
+As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the same size when `depth` is nonzero: a pass begun on the target's view carries it.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​offscreen_​create_​format" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_format">
 
-A width x height render target with readback, as `nishgfx_offscreen_create` makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose samples are decoded to linear and whose stores are encoded from it.
+A width x height render target with readback, as `nishgfx_offscreen_create` makes, in `format`: RGBA8Unorm (0x16), RGBA8UnormSrgb (0x17), whose samples are decoded to linear and whose stores are encoded from it, or RGBA16Float (0x28), which holds values past 1.0 and has no readback (nishgfx_offscreen_read answers -1).
 
 </scalar-card>
 
@@ -522,6 +534,12 @@ Add a vertex attribute to a pipeline builder.
 <scalar-card title="nishgfx_​pipeline_​desc_​blend" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_blend">
 
 Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​depth" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_depth">
+
+Set what the pipeline does with a depth24plus attachment; it starts as NISHGFX_DEPTH_NONE.
 
 </scalar-card>
 
@@ -2262,13 +2280,70 @@ device answers none
 
 </scalar-field>
 
+<a id="nishgfx_offscreen_create_depth" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_create_depth
+
+As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the
+same size when `depth` is nonzero: a pass begun on the target's view
+carries it.
+
+```ts
+const nishgfx_offscreen_create_depth: (
+  device: NishGfxDevice,
+  width: u32,
+  height: u32,
+  format: u32,
+  depth: u32,
+) => NishGfxOffscreen | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+the WGPUTextureFormat, 0x16, 0x17 or 0x28
+
+</scalar-field>
+
+<scalar-field name="depth" type="u32" required>
+
+nonzero for a depth attachment
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxOffscreen | null">
+
+the target, or null for another format, a side outside 1 to
+16384, or when the device answers none
+
+</scalar-field>
+
 <a id="nishgfx_offscreen_create_format" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_offscreen_create_format
 
 A width x height render target with readback, as `nishgfx_offscreen_create`
-makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
-samples are decoded to linear and whose stores are encoded from it.
+makes, in `format`: RGBA8Unorm (0x16), RGBA8UnormSrgb (0x17), whose
+samples are decoded to linear and whose stores are encoded from it, or
+RGBA16Float (0x28), which holds values past 1.0 and has no readback
+(nishgfx_offscreen_read answers -1).
 
 ```ts
 const nishgfx_offscreen_create_format: (
@@ -2299,7 +2374,7 @@ the height in pixels, 1 to 16384
 
 <scalar-field name="format" type="u32" required>
 
-the WGPUTextureFormat, 0x16 or 0x17
+the WGPUTextureFormat, 0x16, 0x17 or 0x28
 
 </scalar-field>
 
@@ -2344,7 +2419,8 @@ the bytes dst holds
 
 <scalar-field name="returns" type="i32">
 
-0; -1 when cap < width * height * 4 (dst untouched); -2 when the
+0; -1 when cap < width * height * 4 or the target is RGBA16Float
+(dst untouched); -2 when the
 map fails (an error is queued on the device)
 
 </scalar-field>
@@ -2396,7 +2472,9 @@ the view, or null for a null target
 ### nishgfx_pass_begin
 
 A render pass on one color view. load != 0 keeps the view's contents;
-otherwise it is cleared to (r, g, b, a).
+otherwise it is cleared to (r, g, b, a). A view with a depth attachment
+(nishgfx_offscreen_create_depth) keeps or clears its depth with the
+colour, and clears it to 1.0.
 
 ```ts
 const nishgfx_pass_begin: (
@@ -2911,6 +2989,41 @@ the builder
 <scalar-field name="mode" type="u32" required>
 
 NISHGFX_BLEND_NONE, NISHGFX_BLEND_ALPHA or NISHGFX_BLEND_ADD
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for another mode or a null builder (the mode is unchanged)
+
+</scalar-field>
+
+<a id="nishgfx_pipeline_desc_depth" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_depth
+
+Set what the pipeline does with a depth24plus attachment; it starts as
+NISHGFX_DEPTH_NONE. A pass with a depth attachment takes only a pipeline
+set to another mode, and a pass without one only NISHGFX_DEPTH_NONE. The
+compare is less.
+
+```ts
+const nishgfx_pipeline_desc_depth: (
+  desc: NishGfxPipelineDesc,
+  mode: u32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="mode" type="u32" required>
+
+NISHGFX_DEPTH_NONE, NISHGFX_DEPTH_ATTACHED, NISHGFX_DEPTH_TEST
+or NISHGFX_DEPTH_TEST_WRITE
 
 </scalar-field>
 
@@ -4068,6 +4181,38 @@ The fragment's color replaces the target's.
 `NISHGFX_COMPUTE_UNIFORM_BINDING: i32`
 
 The binding of the uniform block in nishgfx_compute_pipeline_create_storage()'s layout.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`NISHGFX_DEPTH_ATTACHED: i32`
+
+A depth attachment the pipeline neither tests nor writes.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`NISHGFX_DEPTH_NONE: i32`
+
+No depth attachment: the pipeline draws into a pass that has none.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`NISHGFX_DEPTH_TEST: i32`
+
+A fragment is kept only where it is nearer than the stored depth.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`NISHGFX_DEPTH_TEST_WRITE: i32`
+
+As NISHGFX_DEPTH_TEST, and a kept fragment stores its depth.
 
 </scalar-card>
 
