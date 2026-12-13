@@ -73,6 +73,12 @@ export const DEMOS = [
     hue: "#4a3a5c",
     line: "A gothic nave raymarched in one fragment shader at the page's own size: repeated columns and pointed arches, a marble floor that reflects them, light shafts through tall windows, soft shadows and ambient occlusion. Drag or touch to orbit, the wheel or a pinch to zoom; let go and the camera glides on, then slowly orbits by itself. Slow frames lower the step counts, never the resolution.",
   },
+  {
+    name: "arena",
+    title: "Arena",
+    hue: "#4a1f5c",
+    line: "A neon twin-stick shooter: a vector ship, enemies and shots drawn crisp at the canvas's size, glows that light the floor through alpha-blended light sprites, synth sound and a score and lives HUD. WASD and the mouse, a gamepad (which rumbles on a hit) or two on-screen touch sticks play it; left alone, a bot plays until you do.",
+  },
 ]
 
 /** The size of a demo's screenshot (shoot.mjs), which its card's image keeps the shape of. */

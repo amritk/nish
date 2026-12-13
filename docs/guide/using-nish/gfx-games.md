@@ -1133,6 +1133,78 @@ step, pinch and a 0.3-second hitch at 60 and at 120 frames a second. It
 checks that no frame moves the camera further than its eased share, and
 that both rates reach the same pose.
 
+### A neon arena
+
+`examples/gfx/demos/arena.ts` is a twin-stick shooter. A vector ship fights
+waves of diamonds, squares and darts in a walled arena. The shapes are
+drawn once at start-up into an atlas, each texel averaged from 4 samples of
+the shape's distance, and sprites show them at scale 1 or less, so their
+edges stay sharp at the window's own size: the camera never zooms past it.
+Shots and the sparks they throw are also lights: each frame gathers up to
+40 of them and draws them over the floor as soft sprites with
+`GFX_BLEND_ALPHA`, so the floor glows where the fight is. Synth sounds pan
+with the action, and a HUD shows the score, the wave, the best score and
+the lives.
+
+Every device reaches the game through one [action map](#an-action-map):
+
+| Device | Move | Aim | Fire | Pause |
+| --- | --- | --- | --- | --- |
+| Keyboard and mouse | WASD or the arrows | the mouse | the left button or Space | P or Escape |
+| Gamepad | the left stick | the right stick | the right trigger or shoulder | Start |
+| Touch | drag on the left half | drag on the right half | — | — |
+
+On a touch screen the two [sticks](#touch-sticks-and-gestures) float: a
+stick's ring appears where your finger lands, and the HUD draws it. Aiming
+with a stick, a pad's or a touch one, also fires once it is pushed past half
+its throw; nearer the middle it only turns the ship. A hit, a kill, a blow
+to the ship or a death asks every connected pad to [rumble](#rumble), but
+the bot's play asks for none. M, or a tap or click in the speaker box at
+the top right, mutes, and that click does not fire. The HUD grows by whole
+steps with the window, as far as both its width and its height allow.
+Losing the window's focus or unplugging the pad pauses the game, and any
+play resumes it. The HUD's bottom line names the controls of the device
+you used last.
+
+A bot plays from the start, and again after ten seconds with no input. The
+first move, aim or fire you make takes over and starts a fresh round.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive D` | The bot pushes its play into the input ring as device D would: `keys`, `pad` (unplugged at step 90), `touch` or `focus` (keys, with the focus lost at step 40). Any other value exits 2. |
+| `--bot` | The bot plays whatever the input. |
+| `--steps N` | Runs N steps, 1 to 36000, with no window or GPU, and prints the `--held` line. A value that is missing, not a whole number or out of range exits 2. |
+| `--held` | Prints the score, round, wave and lives, the most sprites a frame drew and those dropped, the lights and those dropped, the sounds asked and played and the kill sounds, the rumbles, the pauses, and the steps: all, the bot's, the paused and the game's, and the score and the ship's place at the first paused step. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes as base64. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/arena.ts --link arena
+./arena --windowed
+./arena --steps 600 --drive pad
+./arena --offscreen --size 16x9 --held --frames 3600 --drive keys --bot
+```
+
+The gfx tests drive the game by keys and the mouse, by the pad, by the
+touch sticks and through a lost focus. They check that the bot reaches
+wave 11 and 12500 points in 3600 steps without losing a life. They pin a
+frame of the lit floor as a grid, and fail when the lights blend by
+`GFX_BLEND_NONE` or `GFX_BLEND_ADD` instead. A browser build on a fixed
+clock must draw the same frame as the native one.
+
+A window taller than it is wide, such as a phone held upright, gets its own
+layout. The arena fills the window's width and sits under the HUD's top
+lines, and the camera follows the ship from side to side. The touch sticks
+rest near the foot of the window, below the arena. Their size is a share of
+the window's shorter side, and they stay far enough in that their rings
+never run off an edge. The HUD steps up from a 240 by 320 base, and a
+prompt too wide for the window wraps onto two lines. `--held` also prints
+the sticks' ring edges as the HUD last drew them (`stickLeft`, `stickRight`
+and `stickFoot`). A gfx test drives the touch sticks in a 9 by 16 window
+and checks that both rings stay inside it.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

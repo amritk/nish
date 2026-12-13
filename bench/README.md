@@ -3623,6 +3623,18 @@ suite.
   container under lavapipe, one run: median 0.040 ms, p90 0.049 ms, 0 bytes a
   frame (lavapipe's own time makes the run take about three minutes). It is
   not pinned by a budget and is not part of the instruction suite.
+- `gfx-arena/`: the arena demo's frame (`examples/gfx/demos/arena-run.ts`,
+  WP101 S7) offscreen at 960x540 for 300 frames, the bot playing: the fixed
+  steps, the alpha-blended floor lights, the vector sprites and the HUD over
+  them (`node bench/gfx-arena/run.mjs [--runs N] [--compiler path]`). It
+  prints the median and 90th percentile of `frameCpuMs` over every frame but
+  the first two, the GPU's time left out, the arena bytes a frame leaves
+  behind, and the most sprites a frame drew and how many the batch dropped.
+  It needs SDL3 and wgpu-native and exits 77 when no GPU adapter answers.
+  Measured on a 4-core container under lavapipe, one run: median 0.029 ms,
+  p90 0.049 ms, 0 bytes a frame, at most 130 sprites a frame and none
+  dropped (the run takes about seven seconds).
+  It is not pinned by a budget and is not part of the instruction suite.
 
 ## Other files
 

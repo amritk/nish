@@ -923,6 +923,43 @@ browser's `AudioContext` and its autoplay rule. Each row names the check in
 | The page records every added sound as loaded, so `gfxPlayAudio` sends each sound once | `createGfxAudio` (`runtime/page-gfx.mjs`), `gfxPlayAudio` (`std/gfx.ts`) | "gfx audio: a page play records every added sound as loaded" and "gfx audio: a page mutant that drops the page's record of the sounds loaded fails ..." |
 | Closing the page audio stops every sounding source and drops the context, so a later gesture makes a new one | `createGfxAudio` (`runtime/page-gfx.mjs`) | "gfx audio: closing the page audio stops every sounding source, and a later gesture makes a new context", which "gfx audio: a page mutant that drops the page close's stop of every voice fails ..." and "gfx audio: a page mutant that drops the page close's drop of the context fails ..." each turn false |
 
+## The arena demo (WP101 S7)
+
+`examples/gfx/demos/arena.ts` is a program on `nish/gfx`, its action map,
+touch sticks, rumble and audio (S2, S3). It adds no new attack surface: no
+shim, page or `std/` code. Its WGSL is the demo's own (`arena-draw.ts`).
+The only input it reads is the harness's flags, its own `--bot`,
+`--drive`, `--steps`, `--grid`, `--pixels` and `--held`, and the window's
+keys, mouse, pad and touches, all read through the action map. Its bounds
+are below. Each row's check runs on the native build under lavapipe; the
+browser draws the same frame ("gfx: in the browser,
+examples/gfx/demos/web/arena.ts's 320x180 frame of 2 held seconds is the
+native frame: no channel more than 128 apart, and at most 64 pixels more
+than 8").
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| The floor's lights blend with `GFX_BLEND_ALPHA`: each light is its colour with a falloff as alpha, so overlapping lights mix toward the nearer colour rather than add past white | the light shader's `gfxShaderBlend` in `arenaDrawSetup` (`examples/gfx/demos/arena-draw.ts`) | "gfx: arena.ts's frame of 2 held seconds at 320x180, its floor lit through GFX_BLEND_ALPHA lights, matches tests/gfx/grids/arena.txt as a 64x36 grid", against "gfx: an arena.ts whose floor lights blend by GFX_BLEND_NONE for GFX_BLEND_ALPHA misses tests/gfx/grids/arena.txt" and "gfx: an arena.ts whose floor lights blend by GFX_BLEND_ADD for GFX_BLEND_ALPHA misses tests/gfx/grids/arena.txt" |
+| Every frame draws fewer than `GFX_MAX_SPRITES` (16384) sprites in its one `SpriteBatch`, so the batch drops none. The check asserts only the bound and a drop count of 0; the recorded run's most in a frame, which no check asserts, was 191, over 3600 frames of the bot to wave 11 | `arenaFrame` (`examples/gfx/demos/arena-draw.ts`) | "gfx: over 3600 frames of the bot, every arena.ts frame draws fewer than GFX_MAX_SPRITES (16384) sprites and drops none" |
+| Losing the window's focus, or the pad that plays being unplugged, pauses play: no step moves the game until play resumes | `arenaRunTick` (`examples/gfx/demos/arena-run.ts`) | "gfx: arena.ts losing the focus at step 40 pauses, and skips the last 80 of 120 steps", "gfx: arena.ts paused by the lost focus leaves the game as it was at step 40: the score, the ship's place and the game's 40 steps", "gfx: an arena.ts whose paused step does not return runs the game past step 40 with the focus lost" and "gfx: arena.ts driven by pad 0's sticks moves the ship through the action map and scores 150, each kill asking the pad to rumble and asking its explosion sound, and the pad unplugged pauses the last 30 steps" |
+| A `--drive` run does not depend on what the real window sends: the drive reads the platform's events each step before the game does, and pushes back the keys it holds and, until focus mode's blur at step 40, the focus, so a focus lost and regained at a step no run fixes leaves the run as it was. The second check runs the same drive twice on every gfx lane and compares the `--held` lines, all but the device's `soundsPlayed` | `drive` (`examples/gfx/demos/arena-run.ts`) | "gfx: arena.ts driven by keys gives the same --held line when the window loses and regains its focus at step 20" (the old drive, which let the blink release its keys, scored 50 there, not 150) and "gfx: arena.ts driven by keys twice gives the same --held line, but the sounds the device played" |
+
+Four guards are read from the code and are untested. The game's pools hold
+at most 48 enemies, 32 shots and 96 sparks (`ENEMY_MAX`, `SHOT_MAX` and
+`SPARK_MAX` in `arena-game.ts`), and `arena-draw.ts`'s `light` adds none past
+`LIGHT_MAX` (40, `arena-draw.ts`): those caps are what keeps a frame's
+sprites far under the batch's, but no check fills a pool, so removing one
+leaves the section green. `--steps` refuses a value that is not a whole
+number from 1 to 36000, and `--drive` one that is not `keys`, `pad`,
+`touch` or `focus`, each with exit 2; no check passes a bad value. The
+rumble a hit, a kill, a blow to the ship or a death asks for goes to every connected
+pad through `gfxPadRumble`, whose slot bound is S2's (GFX-26); natively no
+pad is attached, so the check counts the asks, not a motor. The bot's own
+play asks for none ("gfx: arena.ts's bot playing with pad 0 connected kills
+and asks the pad for no rumble"). The draw counts the lights `light` drops
+past `LIGHT_MAX` in the `--held` line's `lightsDropped`, but no check
+reaches the cap.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |
