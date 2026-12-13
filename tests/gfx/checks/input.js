@@ -889,7 +889,8 @@ const pageMutants = await Promise.all(
       .replace(PAGE_IMPORT, () => `import { ringOver } from ${JSON.stringify(absolute)};`)
       .replace(
         SOCKET_IMPORT,
-        () => `import { attachSocket } from ${JSON.stringify(absolute.replace(/page\.mjs$/, "page-socket.mjs"))};`
+        () =>
+          `import { attachSocket } from ${JSON.stringify(absolute.replace(/page\.mjs$/, "page-socket.mjs"))};`
       )
       .replace(m.was, () => m.to)
     try {

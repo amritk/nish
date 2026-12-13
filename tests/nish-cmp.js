@@ -30178,6 +30178,13 @@ const DECLARED = [
     changelog: "a byte-record ring",
     why: "the wasm32 program links nish/host/ring through nish/gfx, and the module now carries the byte ring's functions beside the i32 ring's; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
   })),
+  // WP102 S3: nish/host/socket is a module the seed's standard library lacks.
+  ...["tests/link/std_host_socket/main.ts", "tests/link/std_host_socket_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/socket and its page half",
+    why: "a case new in this change: it imports nish/host/socket, which the reference's standard library does not have, so the reference refuses it",
+  })),
 ]
 
 /**

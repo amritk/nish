@@ -997,9 +997,9 @@ const PAGE_IMPORTS = [
  */
 export const writePage = (dir, name, edits) => {
   let text = fs.readFileSync(PAGE_FILE, "utf8")
-  const imports = PAGE_IMPORTS.map(([was, what, file]) => [
+  const imports = PAGE_IMPORTS.map(([was, what, from]) => [
     was,
-    `import { ${what} } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(PAGE_FILE), file)).href)};`,
+    `import { ${what} } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(PAGE_FILE), from)).href)};`,
   ])
   for (const [was, to] of [...imports, ...edits]) {
     if (text.split(was).length !== 2) {

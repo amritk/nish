@@ -1,6 +1,7 @@
 // A game over `nish/host/socket` for tests/host-socket/page/check.mjs, which
 // plays the page: thin exports over each call of the module, and scratch bytes
-// the page reads and writes as a game's buffer.
+// the page reads and writes as a game's buffer. It sits beside this link case
+// so that every Nish source over the module is under tests/link.
 import {
   socketBufferedAmount,
   socketClose,

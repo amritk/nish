@@ -64,7 +64,10 @@ const MUTANTS = [
     guard: "moves the pump after a frame's update to before its steps",
     was: "        socket?.beforeStep();\n",
     to: "        socket?.beforeStep();\n        socket?.afterStep();\n",
-    also: ["          game.update(sched.clock.frameMs / 1000);\n        }\n        socket?.afterStep();\n", "          game.update(sched.clock.frameMs / 1000);\n        }\n"],
+    also: [
+      "          game.update(sched.clock.frameMs / 1000);\n        }\n        socket?.afterStep();\n",
+      "          game.update(sched.clock.frameMs / 1000);\n        }\n",
+    ],
     moves: "sent",
   },
   {
@@ -87,6 +90,7 @@ const run = (args) => {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default ({ check, buildDir }) => {
   const real = run([])
   const got = real.got ?? {}
@@ -101,7 +105,11 @@ export default ({ check, buildDir }) => {
     got.failed === null && got.updates === WANT.updates && same(got.sent, WANT.sent),
     shown
   )
-  check("gfx socket: stopping the game closes its socket", got.failed === null && same(got.closes, WANT.closes), shown)
+  check(
+    "gfx socket: stopping the game closes its socket",
+    got.failed === null && same(got.closes, WANT.closes),
+    shown
+  )
 
   const dir = path.join(buildDir, "gfx-socket")
   fs.rmSync(dir, { recursive: true, force: true })

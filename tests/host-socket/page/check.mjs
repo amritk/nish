@@ -1,4 +1,4 @@
-// Both halves of `nish/host/socket` against each other: tests/host-socket/page/game.ts
+// Both halves of `nish/host/socket` against each other: tests/link/std_host_socket_wasm32/page-game.ts
 // built for wasm32 (its `game.wasm` and loader are in the directory named on
 // the command line), and runtime/page-socket.mjs's `attachSocket` pumping a
 // stand-in `WebSocket` for it. The first part plays the page by hand on the

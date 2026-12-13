@@ -60279,7 +60279,7 @@ export const waiting = (): i32 => {
 }
 
 // --- nish/host/socket and the page half that pumps it (WP102 S3) ---
-// tests/host-socket/page/game.ts is a wasm game that only forwards the module's
+// tests/link/std_host_socket_wasm32/page-game.ts is a wasm game that only forwards the module's
 // functions; tests/host-socket/page/check.mjs loads it, attaches
 // runtime/page-socket.mjs over a stand-in WebSocket, and prints a line per check.
 if (!only || "host-socket".includes(only)) {
@@ -60292,7 +60292,7 @@ if (!only || "host-socket".includes(only)) {
     fs.mkdirSync(dir, { recursive: true })
     const at = (name) => path.join(dir, name)
     const compiled = spawnNish(
-      ["tests/host-socket/page/game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      ["tests/link/std_host_socket_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
       { cwd: root, encoding: "utf8" }
     )
     check("host-socket: a game over nish/host/socket compiles for wasm32", compiled.status === 0, shown(compiled))

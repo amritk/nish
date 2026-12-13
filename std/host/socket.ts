@@ -65,7 +65,9 @@ const socketRefuse = (ctrl: Int32Array): boolean => {
 }
 
 /** Takes an argument a native build has no use for: both twins keep one signature (NL3063). */
-const socketUnused = <T>(_value: T): void => {}
+const socketUnused = <T>(_value: T): void => {
+  // Nothing to do: the argument is only named.
+}
 
 /**
  * Refuses: a native build has no page to open a socket.
