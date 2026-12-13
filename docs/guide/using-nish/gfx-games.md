@@ -403,6 +403,46 @@ let uv = clamp(p.xy / u[0].xy, vec2<f32>(0.0), edge);
 
 A fixed target is drawn whole, whatever the scale.
 
+### Bright colours and depth
+
+A target declared `GFX_FORMAT_RGBA16F` holds half floats, not 8-bit colour, so
+a shader can write a value above 1.0 into it and a later pass reads that value
+back: a glow that is brighter than white before a tone-mapping pass brings it
+into range. It is sampled linearly and blended like any other target. A
+shader that draws into one is declared with the same format. The scene and
+the window stay 8-bit, so the last pass of a chain draws into
+`GFX_FORMAT_SCENE`.
+
+`gfxTargetDepth(width, height, format)` and
+`gfxTargetScaledDepth(divisor, format)` declare a target with a depth
+attachment of its own size. `gfxShaderDepth(wgsl, format, blend, depth)`
+declares a shader with one of three depth modes:
+
+- `GFX_DEPTH_OFF`: no test and no write, what `gfxShader` and
+  `gfxShaderBlend` declare. It draws into any target, with depth or without.
+- `GFX_DEPTH_TEST`: a fragment is drawn only where its depth is less than
+  the depth already there, and leaves that depth as it was. It suits
+  additive particles behind solid geometry.
+- `GFX_DEPTH_TEST_WRITE`: the same test, and a fragment that passes writes
+  its depth.
+
+The depth is the `z` of the position the vertex stage returns, 0.0 nearest
+and 1.0 farthest. A pass opened with `GFX_LOAD_CLEAR` clears depth to 1.0,
+and one opened with `GFX_LOAD_KEEP` keeps it.
+
+```ts
+app.setup = (): void => {
+  IDS[0] = gfxTargetScaledDepth(1, GFX_FORMAT_RGBA16F)
+  IDS[1] = gfxShaderDepth(SOLID, GFX_FORMAT_RGBA16F, GFX_BLEND_NONE, GFX_DEPTH_TEST_WRITE)
+  IDS[2] = gfxShaderDepth(SPARKS, GFX_FORMAT_RGBA16F, GFX_BLEND_ADD, GFX_DEPTH_TEST)
+  IDS[3] = gfxShader(TONEMAP, GFX_FORMAT_SCENE)
+}
+```
+
+A draw of a depth-testing shader into a target with no depth, the scene
+among them, is refused: `gfxDraw` answers false and the frame is not ready.
+`gfxShaderDepth` answers -1 for a depth mode it does not know.
+
 A frame's records go into fixed tables, and the targets, pipelines and bind
 groups are made before the first frame, so the passes allocate nothing. In a
 browser, `nish/page/gfx` draws the same records on WebGPU and refuses the

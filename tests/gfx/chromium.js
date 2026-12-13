@@ -9,7 +9,7 @@
 //
 // `readCanvas` is the export later stages import; `inChromium` opens any
 // served page, as tests/gfx-demos/check.mjs does the demos gallery. Run as a script,
-// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name] [--scale R --box WxH]]` prints its answer as JSON, so a
+// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name] [--scale R --box WxH] [--page file]]` prints its answer as JSON, so a
 // synchronous check in tests/gfx/checks/ can spawn it.
 import fs from "node:fs"
 import http from "node:http"
@@ -251,20 +251,29 @@ const serve = async (route, isolated = false) => {
   return { server, origin: `http://127.0.0.1:${server.address().port}`, requested }
 }
 
-/** The route of readCanvas's pages: `html` at /, `runtime/` at /runtime/ and `dir` at /app/. */
-const appRoute = (dir, html) => (pathname) => {
-  if (pathname === "/" || pathname === "/index.html") {
-    return { html }
+/**
+ * The route of readCanvas's pages: `html` at /, `runtime/` at /runtime/ and
+ * `dir` at /app/. With `pageFile`, that file is served as
+ * /runtime/page-gfx.mjs: a mutant of the page, its imports still read from
+ * `runtime/`.
+ */
+const appRoute =
+  (dir, html, pageFile = null) =>
+  (pathname) => {
+    if (pathname === "/" || pathname === "/index.html") {
+      return { html }
+    }
+    const name = path.basename(pathname)
+    if (pathname === `/runtime/${name}`) {
+      return {
+        file: pageFile !== null && name === "page-gfx.mjs" ? pageFile : path.join(ROOT, "runtime", name),
+      }
+    }
+    if (pathname === `/app/${name}`) {
+      return { file: path.join(dir, name) }
+    }
+    return null
   }
-  const name = path.basename(pathname)
-  if (pathname === `/runtime/${name}`) {
-    return { file: path.join(ROOT, "runtime", name) }
-  }
-  if (pathname === `/app/${name}`) {
-    return { file: path.join(dir, name) }
-  }
-  return null
-}
 
 /** A DevTools connection: `send(method, params, sessionId)` answers the result, `once(event)` the next event of that name. */
 const connect = async (url) => {
@@ -474,7 +483,8 @@ export const inChromium = async ({
  * and waits up to 20 s for the game to stop, as a piece that overflowed its
  * stack would leave it. `scale` shows the page at that deviceScaleFactor and
  * `box` lays the gfx page's canvas out at `[width, height]` CSS pixels;
- * the gfx answer's `ratio` is the page's devicePixelRatio.
+ * the gfx answer's `ratio` is the page's devicePixelRatio. `pageFile`
+ * names a file to serve in place of runtime/page-gfx.mjs.
  */
 export const readCanvas = async ({
   dir,
@@ -489,13 +499,14 @@ export const readCanvas = async ({
   smash = false,
   scale = null,
   box = null,
+  pageFile = null,
   timeoutMs = 60000 + frames * frameMs,
   chromium = findChromium(),
 }) => {
   const html =
     page === "gfx" ? gfxPageOf(frames, after, frameMs, workers, smash, box) : pageOf(entry, side, after)
   const answer = await inChromium({
-    route: appRoute(dir, html),
+    route: appRoute(dir, html, pageFile),
     isolated,
     scale,
     expression: "window.__done",
@@ -514,9 +525,11 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   const after = option("--after")
   // `<dir> --gfx [--frames N] [--after name] [--scale R --box WxH]` starts
   // the module as a nish/gfx game through runtime/page-gfx.mjs, with --scale
-  // at that devicePixelRatio and --box on a canvas laid out W by H CSS pixels.
+  // at that devicePixelRatio and --box on a canvas laid out W by H CSS pixels;
+  // --page serves that file in place of runtime/page-gfx.mjs.
   const scale = option("--scale")
   const box = option("--box")
+  const pageFile = option("--page")
   const answer =
     entry === "--gfx"
       ? await readCanvas({
@@ -526,6 +539,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
           frames: Number(option("--frames") ?? 3),
           scale: scale === null ? null : Number(scale),
           box: box === null ? null : box.split("x").map(Number),
+          pageFile: pageFile === null ? null : path.resolve(pageFile),
         })
       : await readCanvas({ dir: path.resolve(dir), entry, after })
   // Exit once the answer is flushed: a piped stdout is written asynchronously,
