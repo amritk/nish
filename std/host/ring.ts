@@ -422,7 +422,9 @@ export const byteRingPush = (ring: u8[], src: readonly u8[], at: i32, n: i32): b
     return false
   }
   const free: i32 = capacity - byteRingWaiting(ring, capacity)
-  if (n > free - 4) {
+  // `free < 4` refuses nothing the second test would not, `n` being at least
+  // 0: it is the range that test's subtraction reads.
+  if (free < 4 || n > free - 4) {
     return false
   }
   const tail: RingCount = byteRingCount(ring, 4, capacity)
