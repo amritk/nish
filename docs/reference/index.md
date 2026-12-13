@@ -50,7 +50,7 @@ Drawing into a frame of pixels and making short sounds: 26 modules.
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 6 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 8 modules.
 
 </scalar-card>
 
@@ -207,6 +207,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | --- | --- |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
+| [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |
+| [`nish/host/socket.wasm32`](host/socket.wasm32.md) | One WebSocket for a game built for `wasm32`, pumped by the page that runs it. |
 | [`nish/host/text`](host/text.md) | Text in module storage, for a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §7). |
 | [`nish/sync/ring`](sync/ring.md) | Bounded lock-free queues of byte records in a shared region, for handing work between processes on different cores. |
 | [`nish/sync/shm`](sync/shm.md) | Memory that several processes map at once, and the atomics that order what they write to it. |
