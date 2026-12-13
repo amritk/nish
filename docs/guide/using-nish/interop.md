@@ -749,6 +749,8 @@ try {
   module. A taken slot is reused by a later `add`.
 - **`ringOver(memory, entry)`** is the page's half of a ring the program
   keeps with `nish/host/ring`.
+- **`byteRingOver(memory, entry)`** is the page's half of a byte ring: the
+  same, for whole messages of bytes.
 - **`reportPanic`** is the default `onPanic`.
 
 ```ts
@@ -805,6 +807,57 @@ requestAnimationFrame(function frame() {
   game.tick();
   requestAnimationFrame(frame);
 });
+```
+
+A byte ring passes whole messages of bytes the same way. The program
+declares a `Uint8Array(8 + N)` (two four-byte counts, then `N` slots) and
+uses `byteRingPush`, `byteRingShift`, `byteRingPeekLength` and
+`byteRingFree` on it; the page wraps the same storage with `byteRingOver`,
+whose `push`, `shift`, `peekLength()`, `free()` and `capacity` agree with
+them. Each message is queued as a record: its length in four bytes, then its
+bytes, so a message of `n` bytes takes `4 + n` slots and an empty message is
+a record too.
+
+- `byteRingPush(ring, src, at, n)` puts the `n` bytes of `src` from `at` as
+  one record and answers `true`, or changes nothing and answers `false` when
+  the record does not fit. The page's `push(record)` takes a `Uint8Array`.
+- `byteRingShift(ring, dst, at)` copies the next record into `dst` from `at`
+  and answers its length. It answers -1 when the ring is empty, and -2 when
+  `dst` is too short from `at`: the record stays queued, so read it again
+  with a longer `dst`. The page's `shift(dst, at)` answers the same.
+- `byteRingPeekLength(ring)` answers the next record's length (or -1) without
+  taking it, which is how to size `dst`.
+- `byteRingFree(ring)` answers the longest record that fits now, or -1 when
+  not even an empty one does.
+
+Either side can write anything into the storage, so a reader does not trust
+it: a record whose length is more than the bytes waiting makes `shift` empty
+the ring and answer -3 (`peekLength` answers -3 and changes nothing). A
+message is never split or joined, and no read or write leaves the slots.
+
+```ts
+// chat.ts
+import { byteRingShift } from "nish/host/ring";
+import { show } from "./web/host.ts";
+
+const INBOX = new Uint8Array(8 + 4096);
+const LINE = new Uint8Array(1024);
+
+export const tick = (): void => {
+  let n = byteRingShift(INBOX, LINE, 0);
+  while (n >= 0) {
+    show(LINE, 0, toU32(n));
+    n = byteRingShift(INBOX, LINE, 0);
+  }
+};
+```
+
+```js
+import { byteRingOver } from "nish/page";
+
+const chat = loadSync(bytes);
+const inbox = byteRingOver(chat.memory, chat.layout.INBOX);
+socket.onmessage = (e) => inbox.push(new Uint8Array(e.data));
 ```
 
 ### A whole page: `examples/wasm-arena`
