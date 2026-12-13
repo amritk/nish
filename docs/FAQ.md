@@ -261,4 +261,7 @@ IR yourself.
 ### Can I use this on Windows?
 
 Not natively yet: `scripts/build.sh` is bash and the runtime is built with a
-POSIX clang. Use WSL with Ubuntu ([INSTALL.md](INSTALL.md#windows)).
+POSIX clang. Use WSL with Ubuntu ([INSTALL.md](INSTALL.md#windows)). The
+compiler on Linux can build a Windows executable, for programs that use
+only the core runtime so far
+([Cross-compiling](guide/using-nish/cross-compiling.md#windows)).

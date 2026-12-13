@@ -50,9 +50,8 @@ function same(j: Kind, n: i32): i32 -> @same
   stackSites=0 stackLocals=0
   local +0:9 k: Kind (const)
 function stored(n: i32): i32 -> @stored
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=none willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n
-  calls: nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:7 k: Kind (let)
   local +1:7 total: i32 (let)

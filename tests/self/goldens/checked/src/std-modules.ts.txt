@@ -79,9 +79,9 @@ function isStdModule(root: string, name: string, path: string): boolean -> @isSt
   stackSites=0 stackLocals=0
   callee +0:46 normalizePath -> @normalizePath
 function isStdModuleName(name: string): boolean -> @isStdModuleName [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: name
-  calls: nish_arena_mark nish_arena_release nish_panic_index splitByte
+  calls: nish_arena_mark nish_arena_release splitByte
   stackSites=0 stackLocals=0
   local +0:14 segment: string (const)
   callee +0:25 splitByte -> @splitByte

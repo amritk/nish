@@ -357,6 +357,7 @@ export const SUITE_READ = [
   "docs/wp64-temporal.md",
   "docs/wp67-error-causes.md",
   "docs/wp7-runtime.md",
+  "docs/wp79-windows-target.md",
   "docs/wp9-optimisation.md",
 ]
 

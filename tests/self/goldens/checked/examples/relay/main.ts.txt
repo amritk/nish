@@ -2718,14 +2718,15 @@ function QuicConnection.requeueControl(this: QuicConnection, kind: i32, value: i
 function QuicConnection.probe(this: QuicConnection): void -> @nish.QuicConnection.probe [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.QuicConnection.requeue nish.QuicConnection.spaceAt nish.QuicRecovery.space nish.QuicSentPackets.inFlightAt nish.QuicSentPackets.slot
+  calls: nish.QuicConnSpace.cryptoUnsent nish.QuicConnection.requeue nish.QuicConnection.spaceAt nish.QuicRecovery.space nish.QuicSentPackets.inFlightAt nish.QuicSentPackets.slot
   pointer this: size=768 writesThrough=true captured=false passedTo=nish.QuicConnection.spaceAt#0 nish.QuicConnection.requeue#0
   stackSites=0 stackLocals=0
-  local -12:14 level: i32 (let)
-  local -11:13 space: QuicConnSpace (const)
-  callee -11:36 QuicConnection.spaceAt -> @nish.QuicConnection.spaceAt
-  local -10:13 sent: QuicSentPackets | null (const)
-  callee -10:44 QuicRecovery.space -> @nish.QuicRecovery.space
+  local -15:14 level: i32 (let)
+  local -14:13 space: QuicConnSpace (const)
+  callee -14:36 QuicConnection.spaceAt -> @nish.QuicConnection.spaceAt
+  local -13:13 sent: QuicSentPackets | null (const)
+  callee -13:44 QuicRecovery.space -> @nish.QuicRecovery.space
+  callee -9:63 QuicConnSpace.cryptoUnsent -> @nish.QuicConnSpace.cryptoUnsent
   local -6:16 k: i32 (let)
   local -5:15 slot: i32 (const)
   callee -5:27 QuicSentPackets.slot -> @nish.QuicSentPackets.slot

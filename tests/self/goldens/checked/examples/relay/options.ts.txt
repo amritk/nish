@@ -68,7 +68,7 @@ function relayParseArgs(o: RelayOptions, argv: readonly string[], from: i32): vo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from
-  calls: nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq relayIsAddress relayPortOf
+  calls: nish_array_grow nish_panic_overflow nish_str_concat nish_str_eq relayIsAddress relayPortOf
   pointer o: size=72 writesThrough=true captured=false
   pointer argv: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0

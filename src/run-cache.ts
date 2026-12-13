@@ -28,6 +28,7 @@ import { CLI, RUNTIME_HEADER, VERSION } from "./branding"
 import { EmittedModule } from "./compilation"
 import { dirname } from "./paths"
 import { hexDigitLower, StringBuilder } from "./strings"
+import { WINDOWS_TRIPLE } from "./target"
 
 /**
  * The directory every entry lives under: `$XDG_CACHE_HOME/nish/run`, or
@@ -74,7 +75,7 @@ export const runtimeCacheRoot = (): string => {
  * IR that declares one of its functions. One list for both
  * keys below and for the objects a runtime entry holds.
  */
-export const runtimeUnits = (): string[] => [
+const runtimeUnits = (): string[] => [
   "runtime.c",
   "runtime-text.c",
   "runtime-os.c",
@@ -95,6 +96,35 @@ export const runtimeUnits = (): string[] => [
   "runtime-region.c",
   "runtime-async.c",
 ]
+
+/**
+ * The units a `--runtime-objects` build for `triple` writes, which are the
+ * objects its cache entry holds: `runtimeUnits` for a POSIX target, and for
+ * `x86_64-w64-windows-gnu` (WP79) the ones `scripts/build.sh` links there,
+ * without the network, io_uring, terminal, sandbox, shared-memory and async
+ * units it has no port of yet. Moving an object build.sh never wrote fails the
+ * whole move, and the entry is then never kept.
+ */
+export const runtimeEntryUnits = (triple: string): string[] => {
+  if (triple !== WINDOWS_TRIPLE) {
+    return runtimeUnits()
+  }
+  const posixOnly: string[] = [
+    "runtime-net.c",
+    "runtime-uring.c",
+    "runtime-term.c",
+    "runtime-sandbox.c",
+    "runtime-shm.c",
+    "runtime-async.c",
+  ]
+  const units: string[] = []
+  for (const unit of runtimeUnits()) {
+    if (posixOnly.indexOf(unit) < 0) {
+      units.push(unit)
+    }
+  }
+  return units
+}
 
 /**
  * The files of `runtime/sqlite/` a link reads, sorted by bytes: every `.c`,

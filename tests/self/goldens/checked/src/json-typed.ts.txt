@@ -137,7 +137,7 @@ function jsonDuplicate(ctx: CheckContext, info: StructInfo, node: Node, detail: 
 function jsonReadRename(ctx: CheckContext, info: StructInfo, value: Node): void -> @jsonReadRename
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: CheckContext.error StringSet.add StringSet.constructor jsonDuplicate jsonIsOtherLiteral jsonIsStringLiteral jsonIsUtf8 jsonNotLiteral jsonOptionField jsonSpread jsonStringLiteral nish_panic_index nish_str_concat
+  calls: CheckContext.error StringSet.add StringSet.constructor jsonDuplicate jsonIsOtherLiteral jsonIsStringLiteral jsonIsUtf8 jsonNotLiteral jsonOptionField jsonSpread jsonStringLiteral nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonNotLiteral#0 jsonSpread#0 jsonOptionField#0 jsonDuplicate#0 CheckContext.error#0 CheckContext.error#0 jsonNotLiteral#0
   pointer info: size=184 writesThrough=false captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonOptionField#1 jsonDuplicate#1 jsonNotLiteral#1
   pointer value: size=40 writesThrough=false captured=false passedTo=jsonNotLiteral#2
@@ -204,7 +204,7 @@ function jsonPresenceFlagIs(ctx: CheckContext, info: StructInfo, to: Node, field
 function jsonReadPresence(ctx: CheckContext, info: StructInfo, value: Node): void -> @jsonReadPresence
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: jsonIsStringLiteral jsonNotLiteral jsonOptionField jsonPresenceFlagIs jsonPresenceMisuse jsonSpread jsonStringLiteral nish_panic_index nish_str_concat
+  calls: jsonIsStringLiteral jsonNotLiteral jsonOptionField jsonPresenceFlagIs jsonPresenceMisuse jsonSpread jsonStringLiteral nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonNotLiteral#0 jsonSpread#0 jsonNotLiteral#0 jsonOptionField#0 jsonOptionField#0 jsonPresenceMisuse#0 jsonPresenceMisuse#0 jsonPresenceMisuse#0 jsonPresenceMisuse#0 jsonPresenceFlagIs#0 jsonPresenceFlagIs#0 jsonPresenceFlagIs#0
   pointer info: size=184 writesThrough=false captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonNotLiteral#1 jsonOptionField#1 jsonOptionField#1 jsonPresenceMisuse#1 jsonPresenceMisuse#1 jsonPresenceMisuse#1 jsonPresenceMisuse#1 jsonPresenceFlagIs#1 jsonPresenceFlagIs#1 jsonPresenceFlagIs#1
   pointer value: size=40 writesThrough=false captured=false passedTo=jsonNotLiteral#2

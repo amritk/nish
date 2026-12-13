@@ -49,6 +49,22 @@ __attribute__((weak)) int nish_c_main(int, char **) __asm__("main");
 int __main_argc_argv(int argc, char **argv) { return nish_c_main(argc, argv); }
 #endif
 
+#ifdef _WIN32
+/* Windows (WP79 S2). The debug arena reserves, protects and retires pages
+   with mmap, mprotect and a SIGSEGV handler, none of which this port has
+   yet: scripts/build.sh refuses `--debug-arena` with this target, and this
+   line keeps a hand build from compiling it half-ported. */
+#ifdef NISH_ARENA_DEBUG
+#error "the debug arena is not yet ported to Windows (docs/wp79-windows-target.md)"
+#endif
+#include <windows.h>
+#include <bcrypt.h>
+#include <fcntl.h>
+#include <io.h>
+#include <shellapi.h>
+#include <stdarg.h>
+#endif
+
 #define NISH_COLD __attribute__((noreturn, cold, noinline))
 
 /* ---- AddressSanitizer build (`-DNISH_ASAN`, tests/differential/asan.js)
@@ -163,9 +179,17 @@ static inline void nish_panic_claim(void) {}
    compiles neither. */
 __attribute__((noreturn)) void nish_fatal_exit(void);
 void (*nish_fatal_hook)(void);
+#ifdef _WIN32
+static void nish_win_console_restore(void);
+#endif
 void nish_fatal_exit(void) {
   void (*hook)(void) = __atomic_load_n(&nish_fatal_hook, __ATOMIC_ACQUIRE);
   if (hook) hook();
+#ifdef _WIN32
+  /* `_exit` runs no atexit handler, and the console's code page outlives
+     this process: the shell that started it would be left in UTF-8. */
+  nish_win_console_restore();
+#endif
 #ifdef NISH_FUZZ_ABORT
   abort();
 #endif
@@ -238,8 +262,16 @@ char *nish_ref_base;
    every thread. A chunk is told from a malloc'd one by its address. The
    first 64 bytes of the range are never handed out, so offset 0 is never a
    block. A request past 2 MiB keeps an exact malloc'd chunk, as today. The
-   range never shrinks: a chunk on a free list keeps its pages. */
+   range never shrinks: a chunk on a free list keeps its pages.
+   On Windows the range is reserved with `VirtualAlloc` and no access, and
+   each chunk is committed read-write as the high-water mark passes it, since
+   Windows has no overcommit to stand in for `MAP_NORESERVE`. */
+#ifdef _WIN32
+#define NISH_RANGE_RW 0
+#else
 #include <sys/mman.h>
+#define NISH_RANGE_RW (PROT_READ | PROT_WRITE)
+#endif
 #ifdef NISH_RANGE_TEST_SIZE
 #define NISH_RANGE_SIZE ((uint64_t)(NISH_RANGE_TEST_SIZE))
 #else
@@ -261,7 +293,12 @@ char *nish_ref_base;
 /* The range's mapping, `prot` its protection (the debug arena's is
    PROT_NONE): the fixed address or none, with a panic on anything else. */
 static char *nish_range_map(int prot) {
-#ifdef NISH_RANGE_FIXED
+#if defined _WIN32
+  (void)prot;
+  void *p = VirtualAlloc(0, (size_t)NISH_RANGE_SIZE, MEM_RESERVE, PAGE_NOACCESS);
+  if (!p) nish_die("nish: the compact-class arena cannot reserve its 15 GiB range\n");
+  return p;
+#elif defined NISH_RANGE_FIXED
   void *p = mmap((void *)NISH_RANGE_FIXED, (size_t)NISH_RANGE_SIZE, prot,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
   /* A kernel older than MAP_FIXED_NOREPLACE takes the address as a hint and
@@ -296,7 +333,7 @@ static void nish_range_reserve(void) {
     while (__atomic_load_n(&nish_range_state, __ATOMIC_ACQUIRE) != 2) {}
     return;
   }
-  nish_ref_base = nish_range_map(PROT_READ | PROT_WRITE);
+  nish_ref_base = nish_range_map(NISH_RANGE_RW);
   __atomic_store_n(&nish_range_state, 2, __ATOMIC_RELEASE);
 }
 /* Before main, so a busy address is a panic before the program runs. */
@@ -332,6 +369,12 @@ static nish_chunk *nish_range_take(uint64_t cap) {
       nish_die("nish: the compact-class arena's 15 GiB range is used up\n");
     }
     c = (nish_chunk *)(nish_ref_base + nish_range_top);
+#ifdef _WIN32
+    if (!VirtualAlloc(c, (size_t)span, MEM_COMMIT, PAGE_READWRITE)) {
+      nish_range_leave();
+      nish_oom();
+    }
+#endif
     nish_range_top += span;
   }
   nish_range_leave();
@@ -824,6 +867,20 @@ static void nish_write_all(int fd, const char *p, uint64_t n) {
     else if (k == 0 || errno != EINTR) break;
   }
 }
+#ifdef _WIN32
+/* msvcrt has no `dprintf`: the two index panics format into a buffer and
+   write it the way every other panic does. Their messages are two numbers
+   and fit 128 bytes. */
+static void nish_dprintf(int fd, const char *fmt, ...) {
+  char buf[128];
+  va_list ap;
+  va_start(ap, fmt);
+  int n = vsnprintf(buf, sizeof buf, fmt, ap);
+  va_end(ap);
+  if (n > 0) nish_write_all(fd, buf, (uint64_t)n < sizeof buf ? (uint64_t)n : sizeof buf - 1);
+}
+#define dprintf nish_dprintf
+#endif
 void nish_write(const nish_str *s, int32_t fd, _Bool newline) {
   nish_write_all(fd, s->data, s->len);
   if (newline) nish_write_all(fd, "\n", 1);
@@ -957,7 +1014,33 @@ nish_array *nish_argv;
    a table one thread fills is probed by another under the same key. */
 uint64_t nish_hash_key[2];
 
+#ifdef _WIN32
+/* The arguments as UTF-8, read from the wide command line rather than the
+   `argv` main was handed, which msvcrt converts through the ANSI code page
+   and so loses any character outside it. */
+static char **nish_win_argv(int32_t *argc) {
+  int n = 0;
+  LPWSTR *w = CommandLineToArgvW(GetCommandLineW(), &n);
+  if (!w) return 0;
+  char **v = malloc((size_t)(n > 0 ? n : 1) * sizeof *v);
+  if (!v) nish_oom();
+  for (int i = 0; i < n; i++) {
+    int len = WideCharToMultiByte(CP_UTF8, 0, w[i], -1, 0, 0, 0, 0);
+    v[i] = malloc(len > 0 ? (size_t)len : 1);
+    if (!v[i]) nish_oom();
+    if (len <= 0 || !WideCharToMultiByte(CP_UTF8, 0, w[i], -1, v[i], len, 0, 0)) v[i][0] = 0;
+  }
+  LocalFree(w);
+  *argc = n;
+  return v;
+}
+#endif
+
 void nish_argv_init(int32_t argc, char **argv) {
+#ifdef _WIN32
+  char **wide = nish_win_argv(&argc);
+  if (wide) argv = wide;
+#endif
   nish_array *a = malloc(sizeof *a + argc * sizeof(nish_str *));
   if (!a) nish_oom();
   nish_str **d = (nish_str **)(a + 1);
@@ -1198,3 +1281,60 @@ static const char *const nish_arith_panics[6] = {
   "attempt to divide with overflow\n",   "attempt to divide by zero\n"};
 void nish_panic_overflow(uint32_t op) { nish_die(nish_arith_panics[op]); }
 void nish_panic_div(_Bool by_zero) { nish_panic_overflow(4 + by_zero); }
+
+#ifdef _WIN32
+/* ---- Windows startup (WP79 S2)
+   Before main: the three standard descriptors go to binary mode, so msvcrt's
+   `_write` does not turn each "\n" into "\r\n" and a program's bytes reach a
+   pipe or a file as they do on Linux. A console gets UTF-8 for output and
+   input, since a nish string is UTF-8 and the console's own code page (437 or
+   1252 on most installs) would show anything past ASCII as other characters,
+   and virtual-terminal processing, so an escape sequence is acted on rather
+   than shown. The code pages belong to the console, not this process, so the
+   old ones are put back at a normal exit and on a panic's `_exit`, but not
+   when Ctrl-C ends the process, which runs no `atexit` handler
+   (docs/security/runtime.md). */
+static UINT nish_win_old_out, nish_win_old_in;
+static DWORD nish_win_old_mode;
+static HANDLE nish_win_console;
+static int nish_win_restored;
+
+static void nish_win_console_restore(void) {
+  if (!nish_win_console || __atomic_exchange_n(&nish_win_restored, 1, __ATOMIC_ACQ_REL)) return;
+  SetConsoleMode(nish_win_console, nish_win_old_mode);
+  if (nish_win_old_out) SetConsoleOutputCP(nish_win_old_out);
+  if (nish_win_old_in) SetConsoleCP(nish_win_old_in);
+}
+
+__attribute__((constructor)) static void nish_win_startup(void) {
+  _setmode(0, _O_BINARY);
+  _setmode(1, _O_BINARY);
+  _setmode(2, _O_BINARY);
+  HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+  DWORD mode;
+  if (h == INVALID_HANDLE_VALUE || !h || !GetConsoleMode(h, &mode)) return;
+  nish_win_console = h;
+  nish_win_old_mode = mode;
+  nish_win_old_out = GetConsoleOutputCP();
+  nish_win_old_in = GetConsoleCP();
+  SetConsoleOutputCP(CP_UTF8);
+  SetConsoleCP(CP_UTF8);
+  SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+  atexit(nish_win_console_restore);
+}
+
+/* `getentropy` as POSIX states it, which the compiled code calls to key the
+   string hash before main (src/emit-map.ts) and mingw-w64 does not provide:
+   at most 256 bytes, 0 or -1 with `errno` set. */
+int getentropy(void *p, size_t n) {
+  if (n > 256) {
+    errno = EIO;
+    return -1;
+  }
+  if (n && BCryptGenRandom(NULL, (PUCHAR)p, (ULONG)n, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) {
+    errno = EIO;
+    return -1;
+  }
+  return 0;
+}
+#endif

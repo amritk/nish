@@ -2455,6 +2455,10 @@ class TemporalReader {
   second: i32
   /** The nanoseconds past `second`. */
   fraction: i32
+  /** Where the time zone annotation's name starts, if one was read. */
+  zoneStart: i32
+  /** Where the time zone annotation's name ends, or 0 where none was read: a name follows its `[`. */
+  zoneEnd: i32
   /** Whether the text has parsed so far. */
   ok: boolean
   /** Whether a date was read. */
@@ -2465,8 +2469,6 @@ class TemporalReader {
   utc: boolean
   /** Whether a numeric offset was read. */
   hasOffset: boolean
-  /** Whether a bracketed time zone annotation was read. */
-  hasZone: boolean
   /** Whether the string's calendar, if it names one, is `iso8601`. */
   isoCalendar: boolean
 
@@ -2491,7 +2493,8 @@ class TemporalReader {
     this.utc = false
     this.hasOffset = false
     this.offsetNanos = 0
-    this.hasZone = false
+    this.zoneStart = 0
+    this.zoneEnd = 0
     this.isoCalendar = true
   }
 
@@ -2769,7 +2772,8 @@ class TemporalReader {
           this.ok = false
           return
         }
-        this.hasZone = true
+        this.zoneStart = start
+        this.zoneEnd = end
       } else {
         const text: string = this.text
         if (!temporalIsAnnotationKey(text, start, eq) || !temporalIsAnnotationValue(text, eq + 1, end)) {
@@ -5132,7 +5136,7 @@ export class Duration {
       temporalNegField(this.milliseconds),
       temporalNegField(this.microseconds),
       temporalNegField(this.nanoseconds),
-      0 - this.sign
+      -((this.sign << 1) >> 1) // the shift pair shows the prover sign fits 31 bits
     )
   }
 
@@ -6274,11 +6278,15 @@ const temporalZoneOf = (id: string): Result<TemporalZone, string> => {
  * and the seconds are not zero, written at `at`; `-00:00` is `+00:00`.
  */
 const temporalPutOffset = (out: u8[], at: i32, seconds: i64, withSeconds: boolean): i32 => {
-  const m: i64 = seconds < 0 ? 0 - seconds : seconds
   let i: i32 = temporalPutByte(out, at, seconds < 0 ? 45 : 43)
-  const hours: i32 = toI32((m / 3600) % 100)
-  const minutes: i32 = toI32((m / 60) % 60)
-  const secs: i32 = toI32(m % 60)
+  // Each field's digits are read off the signed offset, a remainder below 100
+  // either way, so no magnitude of the whole offset is ever taken.
+  const h: i64 = (seconds / 3600) % 100
+  const mi: i64 = (seconds / 60) % 60
+  const se: i64 = seconds % 60
+  const hours: i32 = toI32(h < 0 ? 0 - h : h)
+  const minutes: i32 = toI32(mi < 0 ? 0 - mi : mi)
+  const secs: i32 = toI32(se < 0 ? 0 - se : se)
   i = temporalPut2(out, i, hours)
   i = temporalPutByte(out, i, 58)
   i = temporalPut2(out, i, minutes)
@@ -6289,11 +6297,21 @@ const temporalPutOffset = (out: u8[], at: i32, seconds: i64, withSeconds: boolea
   return i
 }
 
-/** An offset in seconds rounded to the minute, halves away from zero, as `toString` writes it. */
-const temporalOffsetToMinute = (seconds: i64): i64 => {
-  const m: i64 = seconds < 0 ? 0 - seconds : seconds
-  const rounded: i64 = toI64((m + 30) / 60) * 60
-  return seconds < 0 ? 0 - rounded : rounded
+/**
+ * An offset of `nanos` east, in whole seconds rounded to the minute, halves
+ * away from zero, as `toString` writes it. The seconds are truncated first,
+ * so a remainder of 30 seconds or more, either way, rounds outward.
+ */
+const temporalOffsetToMinute = (nanos: i64): i64 => {
+  const q: i64 = nanos / 60000000000
+  const r: i64 = nanos % 60000000000
+  if (r >= 30000000000) {
+    return (q + 1) * 60
+  }
+  if (r <= -30000000000) {
+    return (q - 1) * 60
+  }
+  return q * 60
 }
 
 /**
@@ -6308,8 +6326,8 @@ const temporalOffsetToMinute = (seconds: i64): i64 => {
 const temporalResolveLocal = (zone: TemporalZone, local: i64, disambiguation: i32): Result<i64, string> => {
   const found: i64[] = zone.candidates(local)
   const n: i32 = toI32(found.length)
-  if (n === 1 || (n > 1 && disambiguation !== TEMPORAL_REJECT)) {
-    const o: i64 = disambiguation === TEMPORAL_LATER ? found[n - 1] : found[0]
+  if (found.length > 0 && (n === 1 || disambiguation !== TEMPORAL_REJECT)) {
+    const o: i64 = disambiguation === TEMPORAL_LATER ? found[found.length - 1] : found[0]
     return temporalSub(local, o)
   }
   if (n > 1 || disambiguation === TEMPORAL_REJECT) {
@@ -6325,8 +6343,9 @@ const temporalResolveLocal = (zone: TemporalZone, local: i64, disambiguation: i3
   }
   const moved: i64 = temporalAdd(local, gap).orReturn()
   const forward: i64[] = zone.candidates(moved)
-  const k: i32 = toI32(forward.length)
-  return Ok(k === 0 ? TEMPORAL_NO_INSTANT : temporalSub(moved, forward[k - 1]).orReturn())
+  return Ok(
+    forward.length === 0 ? TEMPORAL_NO_INSTANT : temporalSub(moved, forward[forward.length - 1]).orReturn()
+  )
 }
 
 /**
@@ -6502,7 +6521,7 @@ export class ZonedDateTime {
     hoursInDay: f64
   ) {
     const epochDay: i64 = date.epochDay
-    const secondOfDay: i64 = temporalFloorMod(local, TEMPORAL_SECONDS_PER_DAY)
+    const secondOfDay: i64 = toI64(temporalModSmall(local, 86400))
     const out: u8[] = new Array<u8>(16)
     this.zone = z
     this.timeZoneId = z.id
@@ -6559,7 +6578,7 @@ export class ZonedDateTime {
    * @returns the RFC 9557 form
    */
   toString(): string {
-    return `${this.toPlainDateTime().toString()}${temporalOffsetText(temporalOffsetToMinute(toI64(this.offsetNanoseconds / 1000000000)))}[${this.timeZoneId}]`
+    return `${this.toPlainDateTime().toString()}${temporalOffsetText(temporalOffsetToMinute(this.offsetNanoseconds))}[${this.timeZoneId}]`
   }
 
   /**
@@ -6993,10 +7012,11 @@ const temporalResolveRead = (r: TemporalReader, zone: TemporalZone, epochDay: i6
   }
   const wholeMinutes: boolean = r.offsetNanos % 60000000000 === 0
   for (const o of zone.candidates(local)) {
-    const exact: boolean = temporalMul(temporalMul(o, 1000000).orReturn(), 1000).orReturn() === r.offsetNanos
+    const nanos: i64 = temporalMul(temporalMul(o, 1000000).orReturn(), 1000).orReturn()
+    const exact: boolean = nanos === r.offsetNanos
     const rounded: boolean =
       wholeMinutes &&
-      temporalMul(temporalMul(temporalOffsetToMinute(o), 1000000).orReturn(), 1000).orReturn() ===
+      temporalMul(temporalMul(temporalOffsetToMinute(nanos), 1000000).orReturn(), 1000).orReturn() ===
         r.offsetNanos
     if (exact || rounded) {
       return temporalSub(local, o)
@@ -7043,14 +7063,10 @@ export const zonedDateTimeFromOrNull = (text: string): ZonedDateTime | null => {
 /** `zonedDateTimeFromOrNull`'s parse, whose checked sums answer a `RangeError` text where they overflow. */
 const temporalZonedDateTimeParse = (text: string): Result<ZonedDateTime | null, string> => {
   const r: TemporalReader = temporalReadDateTime(text)
-  if (!r.ok || !r.hasZone || !r.isoCalendar || !temporalReadInRange(r, false)) {
+  if (!r.ok || r.zoneEnd === 0 || !r.isoCalendar || !temporalReadInRange(r, false)) {
     return Ok(temporalNoZonedDateTime())
   }
-  // The zone is the first annotation, and nothing before it holds a `[`:
-  // found again here so the reader every other type uses stays as it was.
-  const open: i32 = toI32(text.indexOf("["))
-  const start: i32 = temporalCharAt(text, open + 1) === 33 ? open + 2 : open + 1
-  const zone: TemporalZone | null = temporalZoneFor(text.substring(start, toI32(text.indexOf("]", start))))
+  const zone: TemporalZone | null = temporalZoneFor(text.substring(r.zoneStart, r.zoneEnd))
   if (zone === null) {
     return Ok(temporalNoZonedDateTime())
   }

@@ -101,7 +101,7 @@ import {
   simulatedStatelessInstance,
   simulatedUnlabelledBuiltin,
 } from "./ice"
-import { resolveTarget, supportedTargets } from "./target"
+import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./target"
 import { cImport } from "./c-import"
 import { protoCommand } from "./proto-cli"
 import { RELEASE_HELPER_SOURCE, planUpgrade, runUpgrade, startNoticeCheck, updateNotice } from "./upgrade"
@@ -117,7 +117,7 @@ import {
   runCacheRoot,
   runtimeCacheKey,
   runtimeCacheRoot,
-  runtimeUnits,
+  runtimeEntryUnits,
   sha256Hex,
   sqliteCacheKey,
   sqliteFingerprint,
@@ -1451,7 +1451,7 @@ const commandMain = (): number => {
         const host = resolveTarget("host")
         triple = host === null ? "" : host.triple
       }
-      if (triple.indexOf("-apple-darwin") >= 0) {
+      if (triple.indexOf("-apple-darwin") >= 0 || triple === WINDOWS_TRIPLE) {
         reportRootFailure(
           `--sandbox confines a Linux process; ${triple} has no Landlock and no seccomp, so build without --sandbox`,
           json
@@ -1575,6 +1575,16 @@ const commandMain = (): number => {
   const cross = crossLinkFor(link, profile, opts.target)
   if (cross.problem.length > 0) {
     reportRootFailure(cross.problem, json)
+    return 2
+  }
+  // WP79 S2: the Windows runtime has the one arena, so the thread-local one
+  // and the debug arena are refused before anything compiles.
+  if (cross.triple === WINDOWS_TRIPLE && (opts.threads || debugArena)) {
+    const flag = opts.threads ? "--threads" : "--debug-arena"
+    reportRootFailure(
+      `--link --target ${WINDOWS_TRIPLE}: ${flag} is not yet ported to Windows; build without it, or drop --link to write only the IR`,
+      json
+    )
     return 2
   }
   // `--link` needs a C compiler, and a missing one is a problem with the run
@@ -3206,6 +3216,9 @@ class CrossLink {
   }
 }
 
+/** Where Debian's and Ubuntu's mingw-w64 keeps its headers, under the `/usr` root. */
+const MINGW_HEADERS: string = "/usr/x86_64-w64-mingw32/include"
+
 /** A link for this machine: no triple, no sysroot, nothing refused. */
 const nativeLink = (): CrossLink => new CrossLink("", "", "")
 
@@ -3215,7 +3228,9 @@ const nativeLink = (): CrossLink => new CrossLink("", "", "")
  * sysroot. A macOS binary is linked on macOS against its SDK, never from
  * Linux; a Linux one is not yet linked from macOS; Linux to the other Linux
  * architecture needs `NISH_SYSROOT` and `ld.lld`, and is refused without
- * either rather than left to fail in build.sh after the IR is written.
+ * either rather than left to fail in build.sh after the IR is written. A
+ * Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
+ * names another root (WP79 S2).
  */
 const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {
   const host = resolveTarget("host")
@@ -3236,15 +3251,27 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
       `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR`
     )
   }
+  const windows = target === WINDOWS_TRIPLE
   if (hostTriple.indexOf("-linux-") < 0) {
+    const what = windows
+      ? "a Windows binary is linked on Linux, with mingw-w64"
+      : "a Linux binary is not yet linked on this host"
     return new CrossLink(
       "",
       "",
-      `--link --target ${target}: a Linux binary is not yet linked on this host; build it on Linux, or drop --link to write only the IR`
+      `--link --target ${target}: ${what}; build it on Linux, or drop --link to write only the IR`
     )
   }
-  const sysroot = getenv("NISH_SYSROOT")
-  const needs = `--link --target ${target} needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: \`/\` on Debian and Ubuntu with the target's libc6-dev cross package installed`
+  // WP79 S2: a Windows binary links against mingw-w64, whose root on Debian
+  // and Ubuntu is \`/usr\`; that is the default when it holds mingw-w64's
+  // headers, so the common install needs no variable.
+  let sysroot = getenv("NISH_SYSROOT")
+  if (windows && (sysroot === null || sysroot.length === 0) && isDirectorySync(MINGW_HEADERS)) {
+    sysroot = "/usr"
+  }
+  const needs = windows
+    ? `--link --target ${target} needs mingw-w64: install gcc-mingw-w64-x86-64 (Debian, Ubuntu), or set NISH_SYSROOT to the root holding x86_64-w64-mingw32/include`
+    : `--link --target ${target} needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: \`/\` on Debian and Ubuntu with the target's libc6-dev cross package installed`
   if (sysroot === null || sysroot.length === 0) {
     return new CrossLink("", "", needs)
   }
@@ -3445,7 +3472,7 @@ const cachedRuntime = (
     cacheRoot,
     key,
     recipe,
-    runtimeUnits(),
+    runtimeEntryUnits(cross.triple),
     "the runtime",
     outputs,
     profile,

@@ -1,0 +1,1 @@
+`sendFd` reaches passing descriptors and peer credentials over a Unix socket, which `x86_64-w64-windows-gnu` does not have

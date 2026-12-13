@@ -318,8 +318,7 @@ function manifestCompat(manifest: string, at: i32): ManifestCompat -> @manifestC
   callee +0:15 new ManifestCompat -> @ManifestCompat.constructor
   callee +5:5 manifestReadList -> @manifestReadList
 function manifestAbsolutePath(path: string): boolean -> @manifestAbsolutePath
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 first: i32 (const)
   local +4:9 letter: boolean (const)
@@ -431,7 +430,7 @@ function manifestPrintableAscii(text: string): boolean -> @manifestPrintableAsci
 function manifestLinkSourceProblem(path: string): string -> @manifestLinkSourceProblem
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: path
-  calls: manifestAbsolutePath manifestLeavesRoot manifestPrintableAscii nish_panic_index nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from
+  calls: manifestAbsolutePath manifestLeavesRoot manifestPrintableAscii nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from
   stackSites=0 stackLocals=0
   callee +0:8 manifestPrintableAscii -> @manifestPrintableAscii
   callee +3:7 manifestAbsolutePath -> @manifestAbsolutePath

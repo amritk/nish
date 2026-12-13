@@ -750,7 +750,7 @@ function spaceAfter(type: string): string -> @spaceAfter [exported]
 function guardStem(outFile: string): string -> @guardStem [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: outFile
-  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename nish_panic_index nish_str_concat stripHeaderSuffix
+  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText basename nish_str_concat stripHeaderSuffix
   stackSites=1 stackLocals=1
   local +0:9 stem: string (const)
   callee +0:16 stripHeaderSuffix -> @stripHeaderSuffix
