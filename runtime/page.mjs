@@ -186,19 +186,12 @@ export const byteRingOver = (memory, field) => {
   // The length of the record at the head of a ring that is not empty, or -3
   // when what waits is shorter than a length or than the length it starts with.
   const next = (b, queued) => {
-    if (queued < 4) {
-      return -3;
-    }
     const head = count(b, 0);
     let n = 0;
     for (let i = 0; i < 4; i++) {
-      const byte = b[8 + ((head + i) % capacity)];
-      if (i === 3 && byte > 127) {
-        return -3;
-      }
-      n |= byte << (8 * i);
+      n |= b[8 + ((head + i) % capacity)] << (8 * i);
     }
-    return n > queued - 4 ? -3 : n;
+    return n < 0 || n > queued - 4 ? -3 : n;
   };
   return {
     capacity,
@@ -221,7 +214,7 @@ export const byteRingOver = (memory, field) => {
       const b = bytes();
       const n = record.length;
       const room = capacity - waiting(b);
-      if (room < 4 || n > room - 4) {
+      if (n > room - 4) {
         return false;
       }
       const tail = count(b, 4);

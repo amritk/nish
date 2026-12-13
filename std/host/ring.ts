@@ -366,9 +366,6 @@ const byteRingSlot = (count: RingCount, capacity: RingSlots): RingSlots => {
  * lent ring passes through within the count the checker follows.
  */
 const byteRingNext = (ring: u8[], waiting: RingSlots, capacity: RingSlots): i32 => {
-  if (waiting < 4) {
-    return -3
-  }
   const length: i32 = toI32(ring.length)
   let n: i32 = 0
   let at: i32 = byteRingSlot(byteRingCount(ring, 0, capacity), capacity)
@@ -378,17 +375,13 @@ const byteRingNext = (ring: u8[], waiting: RingSlots, capacity: RingSlots): i32 
     if (at < 0 || at >= capacity || at >= length - 8) {
       return -3
     }
-    const b: i32 = toI32(ring[8 + at])
-    // A length past 2^31 - 1 is past any ring, and would not fit the `i32`.
-    if (i === 3 && b > 127) {
-      return -3
-    }
-    n = n | (b << (8 * i))
+    n = n | (toI32(ring[8 + at]) << (8 * i))
     at = at + 1
     if (at === capacity) {
       at = 0
     }
   }
+  // A length whose top bit is set reads as negative: it is past any ring.
   if (n < 0 || n > waiting - 4) {
     return -3
   }
@@ -429,7 +422,7 @@ export const byteRingPush = (ring: u8[], src: readonly u8[], at: i32, n: i32): b
     return false
   }
   const free: i32 = capacity - byteRingWaiting(ring, capacity)
-  if (free < 4 || n > free - 4) {
+  if (n > free - 4) {
     return false
   }
   const tail: RingCount = byteRingCount(ring, 4, capacity)

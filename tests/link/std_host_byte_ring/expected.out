@@ -54,6 +54,7 @@ PASS  source: a range past the end is refused
 PASS  source: an offset past the end is refused
 PASS  source: a length past an i32's sum is refused
 PASS  source: none of them moved the tail
+PASS  source: none of them wrote a slot
 PASS  forged: a record to lose
 PASS  forged tail: peek answers a length or a code
 PASS  forged tail: free is in range
@@ -84,4 +85,4 @@ PASS  tiny: a push is refused
 PASS  tiny: peek answers -1
 PASS  tiny: shift answers -1
 PASS  tiny: nothing was written
-byte ring: 86 passed, 0 failed, 0 skipped
+byte ring: 87 passed, 0 failed, 0 skipped

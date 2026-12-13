@@ -129,10 +129,12 @@ export const main = (): number => {
 
   t.eqBool("source: a negative length is refused", byteRingPush(RING, SRC, 0, -1), false)
   t.eqBool("source: a negative offset is refused", byteRingPush(RING, SRC, -1, 2), false)
+  const slotsBefore = sum(RING, 8, 16)
   t.eqBool("source: a range past the end is refused", byteRingPush(RING, SRC, 30, 3), false)
   t.eqBool("source: an offset past the end is refused", byteRingPush(RING, SRC, 33, 0), false)
   t.eqBool("source: a length past an i32's sum is refused", byteRingPush(RING, SRC, 2, 2147483647), false)
   t.eqI32("source: none of them moved the tail", count(RING, 4), count(RING, 0))
+  t.eqI32("source: none of them wrote a slot", sum(RING, 8, 16), slotsBefore)
 
   // A page that wrote the counts out of protocol: every read stays in the slots.
   setCount(RING, 0, 0)
