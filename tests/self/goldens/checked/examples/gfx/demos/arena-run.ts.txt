@@ -179,14 +179,36 @@ function mapOf(left: GfxStick, right: GfxStick): GfxActionMap -> @mapOf
   callee +23:3 GfxActionMap.bindKey -> @nish.GfxActionMap.bindKey
   callee +24:3 GfxActionMap.bindPadButton -> @nish.GfxActionMap.bindPadButton
   callee +25:3 GfxActionMap.bindKey -> @nish.GfxActionMap.bindKey
+function stickRadius(): f64 -> @stickRadius
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: demoHeight demoWidth llvm.minimum.f64
+  stackSites=0 stackLocals=0
+  callee +0:41 demoWidth -> @demoWidth
+  callee +0:54 demoHeight -> @demoHeight
+function stickHomeX(share: f64): f64 -> @stickHomeX
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: demoWidth llvm.maximum.f64 llvm.minimum.f64 stickRadius
+  stackSites=0 stackLocals=0
+  local +0:9 w: f64 (const)
+  callee +0:18 demoWidth -> @demoWidth
+  local +1:9 edge: f64 (const)
+  callee +1:21 stickRadius -> @stickRadius
+function stickHomeY(): f64 -> @stickHomeY
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: demoHeight demoWidth stickRadius
+  stackSites=0 stackLocals=0
+  local +0:9 h: f64 (const)
+  callee +0:18 demoHeight -> @demoHeight
+  callee +1:14 demoWidth -> @demoWidth
+  callee +1:32 stickRadius -> @stickRadius
 function stickOf(at: i32, left: f64, top: f64, width: f64, height: f64): GfxStick -> @stickOf
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
   escaping: at
-  calls: demoHeight llvm.fptosi.sat.i32.f64 nish.GfxStick.constructor nish_alloc_struct
+  calls: llvm.fptosi.sat.i32.f64 nish.GfxStick.constructor nish_alloc_struct stickRadius
   stackSites=0 stackLocals=0
   local +0:9 s: GfxStick (const)
   callee +0:13 new GfxStick -> @nish.GfxStick.constructor
-  callee +0:80 demoHeight -> @demoHeight
+  callee +0:80 stickRadius -> @stickRadius
 function keepStick(at: i32, s: GfxStick): void -> @keepStick
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -302,7 +324,7 @@ function raw(v: f64): i32 -> @raw
 function drive(): void -> @drive
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: arenaBot demoHeight demoWidth hold inMute llvm.copysign.f64 llvm.fptosi.sat.i32.f64 llvm.sqrt.f64 nish.GfxInput.isDown nish.gfxPushInput nish.gfxReadInput nish_arena_mark nish_arena_release nish_floor pixelX pixelY raw
+  calls: arenaBot hold inMute llvm.copysign.f64 llvm.fptosi.sat.i32.f64 llvm.sqrt.f64 nish.GfxInput.isDown nish.gfxPushInput nish.gfxReadInput nish_arena_mark nish_arena_release nish_floor pixelX pixelY raw stickHomeX stickHomeY stickRadius
   stackSites=0 stackLocals=0
   local -1:9 t: f64 (const)
   local +1:9 mode: i32 (const)
@@ -345,33 +367,34 @@ function drive(): void -> @drive
   callee +61:7 gfxPushInput -> @nish.gfxPushInput
   callee +61:67 raw -> @raw
   callee +62:7 gfxPushInput -> @nish.gfxPushInput
-  local +65:11 w: f64 (const)
-  callee +65:20 demoWidth -> @demoWidth
-  local +66:11 h: f64 (const)
-  callee +66:20 demoHeight -> @demoHeight
-  local +67:11 r: f64 (const)
-  local +70:11 action: i32 (const)
-  local +71:11 lx: i32 (const)
-  local +72:11 ly: i32 (const)
-  callee +73:5 gfxPushInput -> @nish.gfxPushInput
-  local +82:11 rx: i32 (const)
-  local +83:11 ry: i32 (const)
-  local +84:11 ux: f64 (const)
-  local +85:11 uy: f64 (const)
-  callee +86:5 gfxPushInput -> @nish.gfxPushInput
+  local +65:11 r: f64 (const)
+  callee +65:20 stickRadius -> @stickRadius
+  local +68:11 action: i32 (const)
+  local +69:11 lx: i32 (const)
+  callee +69:38 stickHomeX -> @stickHomeX
+  local +70:11 ly: i32 (const)
+  callee +70:38 stickHomeY -> @stickHomeY
+  callee +71:5 gfxPushInput -> @nish.gfxPushInput
+  local +80:11 rx: i32 (const)
+  callee +80:38 stickHomeX -> @stickHomeX
+  local +81:11 ry: i32 (const)
+  callee +81:38 stickHomeY -> @stickHomeY
+  local +82:11 ux: f64 (const)
+  local +83:11 uy: f64 (const)
+  callee +84:5 gfxPushInput -> @nish.gfxPushInput
 function hudStick(at: i32, s: GfxStick, shown: boolean, homeX: f64): void -> @hudStick
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at homeX
-  calls: demoHeight
+  calls: stickHomeY
   pointer s: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:9 homeY: f64 (const)
-  callee -2:22 demoHeight -> @demoHeight
+  callee -2:22 stickHomeY -> @stickHomeY
 function control(input: GfxInput): void -> @control
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: arenaBot arenaReset arenaWorldX arenaWorldY demoHeight demoWidth hudStick inMute keep keepStick llvm.fptosi.sat.i32.f64 mapOf nish.GfxActionMap.down nish.GfxActionMap.pressed nish.GfxActionMap.update nish.GfxActionMap.x nish.GfxActionMap.y nish.GfxStick.update nish.gfxMute nish.gfxMuted nish_floor restore stickOf
+  calls: arenaBot arenaReset arenaWorldX arenaWorldY demoHeight demoWidth hudStick inMute keep keepStick llvm.fptosi.sat.i32.f64 mapOf nish.GfxActionMap.down nish.GfxActionMap.pressed nish.GfxActionMap.update nish.GfxActionMap.x nish.GfxActionMap.y nish.GfxStick.update nish.gfxMute nish.gfxMuted nish_floor restore stickHomeX stickOf
   pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxStick.update#1 nish.GfxStick.update#1 nish.GfxActionMap.update#1
   stackSites=0 stackLocals=0
   local -26:9 w: f64 (const)
@@ -437,7 +460,9 @@ function control(input: GfxInput): void -> @control
   callee +88:26 gfxMuted -> @nish.gfxMuted
   local +90:9 touch: boolean (const)
   callee +91:3 hudStick -> @hudStick
+  callee +91:35 stickHomeX -> @stickHomeX
   callee +92:3 hudStick -> @hudStick
+  callee +92:37 stickHomeX -> @stickHomeX
 function shotSound(): i32 -> @shotSound
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.synthTone
@@ -584,9 +609,25 @@ function arenaRunClock(stepsPerSecond: f64, time: f64): void -> @arenaRunClock [
   local -4:14 i: f64 (let)
   callee -3:7 arenaBot -> @arenaBot
   callee -2:7 arenaStep -> @arenaStep
+function hudAt(at: i32): f64 -> @hudAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  stackSites=0 stackLocals=0
+function stickBounds(): string -> @stickBounds
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: hudAt llvm.maximum.f64 nish_str_concat nish_str_from_f64
+  stackSites=0 stackLocals=0
+  local +0:9 foot: f64 (const)
+  callee +0:30 hudAt -> @hudAt
+  callee +0:51 hudAt -> @hudAt
+  callee +1:25 hudAt -> @hudAt
+  callee +1:47 hudAt -> @hudAt
+  callee +1:83 hudAt -> @hudAt
+  callee +1:106 hudAt -> @hudAt
+  callee +1:149 hudAt -> @hudAt
 function arenaRunHeldLine(): string -> @arenaRunHeldLine [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: arenaDropped arenaLights arenaLightsDropped arenaSpritesMost nish.gfxMuted nish.gfxSoundsPlayed nish_str_concat nish_str_from_f64 nish_str_from_i32
+  calls: arenaDropped arenaLights arenaLightsDropped arenaSpritesMost nish.gfxMuted nish.gfxSoundsPlayed nish_str_concat nish_str_from_f64 nish_str_from_i32 stickBounds
   stackSites=0 stackLocals=0
   callee +0:125 arenaSpritesMost -> @arenaSpritesMost
   callee +0:157 arenaDropped -> @arenaDropped
@@ -594,3 +635,4 @@ function arenaRunHeldLine(): string -> @arenaRunHeldLine [exported]
   callee +0:217 arenaLightsDropped -> @arenaLightsDropped
   callee +0:288 gfxSoundsPlayed -> @nish.gfxSoundsPlayed
   callee +0:401 gfxMuted -> @nish.gfxMuted
+  callee +0:760 stickBounds -> @stickBounds

@@ -24,6 +24,10 @@ const DEMO = path.join(DEMOS, "arena.ts")
 // The behaviour runs: 120 frames at 16x9, one step a frame under --drive.
 const BEHAVIOUR = ["--offscreen", "--size", "16x9", "--held"]
 
+// The tall run: the behaviour run's window held upright, as a phone's is.
+const TALL_SIZE = { w: 9, h: 16 }
+const TALL = ["--offscreen", "--size", `${TALL_SIZE.w}x${TALL_SIZE.h}`, "--held"]
+
 // Where arenaReset puts the ship: the arena's middle, 800 by 450.
 const HOME = { x: 400, y: 225 }
 
@@ -224,6 +228,22 @@ const behaviourChecks = ({ check, skip, shown }, kit, exe, env) => {
       th.shipY > HOME.y &&
       th.botSteps === 0,
     shown(t)
+  )
+  // A phone held upright: the same touch drive in a window taller than wide
+  // must leave both sticks' rings wholly on screen, so neither thumb's ring
+  // runs off an edge.
+  const tall = kit.run(exe, [...TALL, "--frames", `${frames}`, "--drive", "touch"])
+  const tl = heldOf(tall)
+  check(
+    "gfx: arena.ts driven by the touch sticks in a 9x16 window keeps both sticks' rings inside the window",
+    tall.status === 0 &&
+      tl !== null &&
+      tl.device === DEVICE.touch &&
+      moved(tl) &&
+      tl.stickLeft >= 0 &&
+      tl.stickRight <= TALL_SIZE.w &&
+      tl.stickFoot <= TALL_SIZE.h,
+    shown(tall)
   )
   const { ran: f, h: fh } = run("focus")
   check(

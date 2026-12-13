@@ -196,9 +196,25 @@ const mapOf = (left: GfxStick, right: GfxStick): GfxActionMap => {
   return map
 }
 
+/** A touch stick's radius in window pixels: 0.12 of the window's shorter side, so a phone held upright keeps thumb-sized sticks. */
+const stickRadius = (): f64 => Math.min(demoWidth(), demoHeight()) * 0.12
+
+/** A stick's home x, `share` of the window's width in, moved in until its ring is on screen. */
+const stickHomeX = (share: f64): f64 => {
+  const w: f64 = demoWidth()
+  const edge: f64 = stickRadius() * 1.4
+  return Math.max(Math.min(w * share, w - edge), Math.min(edge, w * 0.5))
+}
+
+/** The sticks' home y: three quarters down a wide window, and near the foot of a tall one, under the arena. */
+const stickHomeY = (): f64 => {
+  const h: f64 = demoHeight()
+  return h > demoWidth() ? h - stickRadius() * 2.0 : h * 0.75
+}
+
 /** A stick over a region of the window, its ring and touch as the last step left them. */
 const stickOf = (at: i32, left: f64, top: f64, width: f64, height: f64): GfxStick => {
-  const s = new GfxStick(toI32(left), toI32(top), toI32(width), toI32(height), demoHeight() * 0.12, 0.15)
+  const s = new GfxStick(toI32(left), toI32(top), toI32(width), toI32(height), stickRadius(), 0.15)
   if (at >= 0 && at + 3 < STICKS.length) {
     s.ringX = STICKS[at]
     s.ringY = STICKS[at + 1]
@@ -417,14 +433,12 @@ const drive = (): void => {
       gfxPushInput(GFX_EVENT_PAD_AXIS, 0, GFX_AXIS_RIGHT_TRIGGER, 0, 0, al > 0.0 ? 32767 : 0, 0)
     }
   } else if (mode === DRIVE_TOUCH) {
-    const w: f64 = demoWidth()
-    const h: f64 = demoHeight()
-    const r: f64 = h * 0.12
+    const r: f64 = stickRadius()
     // A stick floats: its ring sits where the touch lands, so each touch
     // lands on the stick's home and pushes from there on the next step.
     const action: i32 = t === 0.0 ? ACTION_PRESS : ACTION_MOVE
-    const lx: i32 = toI32(Math.round(w * 0.15))
-    const ly: i32 = toI32(Math.round(h * 0.75))
+    const lx: i32 = toI32(Math.round(stickHomeX(0.15)))
+    const ly: i32 = toI32(Math.round(stickHomeY()))
     gfxPushInput(
       GFX_EVENT_TOUCH,
       1,
@@ -434,8 +448,8 @@ const drive = (): void => {
       t === 0.0 ? lx : toI32(Math.round(toF64(lx) + mx * r)),
       t === 0.0 ? ly : toI32(Math.round(toF64(ly) + my * r))
     )
-    const rx: i32 = toI32(Math.round(w * 0.85))
-    const ry: i32 = toI32(Math.round(h * 0.75))
+    const rx: i32 = toI32(Math.round(stickHomeX(0.85)))
+    const ry: i32 = toI32(Math.round(stickHomeY()))
     const ux: f64 = al > 0.0 ? ax / al : 0.0
     const uy: f64 = al > 0.0 ? ay / al : 0.0
     gfxPushInput(
@@ -452,7 +466,7 @@ const drive = (): void => {
 
 /** Fills the HUD's stick `at` from stick `s`, at its home while no touch holds it. */
 const hudStick = (at: i32, s: GfxStick, shown: boolean, homeX: f64): void => {
-  const homeY: f64 = demoHeight() * 0.75
+  const homeY: f64 = stickHomeY()
   if (at >= 0 && at < ARENA_HUD.length && at + 5 < ARENA_HUD.length) {
     ARENA_HUD[at] = shown ? 1.0 : 0.0
     ARENA_HUD[at + 1] = s.held ? s.ringX : homeX
@@ -582,8 +596,8 @@ const control = (input: GfxInput): void => {
   ARENA_HUD[HUD_MUTED] = gfxMuted() ? 1.0 : 0.0
   ARENA_HUD[HUD_BOT] = STATE[S_BOT]
   const touch: boolean = device === GFX_DEVICE_TOUCH
-  hudStick(HUD_LEFT, left, touch, w * 0.15)
-  hudStick(HUD_RIGHT, right, touch, w * 0.85)
+  hudStick(HUD_LEFT, left, touch, stickHomeX(0.15))
+  hudStick(HUD_RIGHT, right, touch, stickHomeX(0.85))
 }
 
 /** The shot: a square wave falling an octave; its id. */
@@ -764,10 +778,19 @@ export const arenaRunClock = (stepsPerSecond: f64, time: f64): void => {
   }
 }
 
+/** ARENA_HUD's slot `at`, or 0 past its end. */
+const hudAt = (at: i32): f64 => (at >= 0 && at < ARENA_HUD.length ? ARENA_HUD[at] : 0.0)
+
+/** The touch sticks' rings as the HUD last drew them, in window pixels: the left ring's left edge, the right ring's right edge, and the lower ring's foot. */
+const stickBounds = (): string => {
+  const foot: f64 = Math.max(hudAt(HUD_LEFT + 2), hudAt(HUD_RIGHT + 2))
+  return `"stickLeft":${hudAt(HUD_LEFT + 1) - hudAt(HUD_LEFT + 5)},"stickRight":${hudAt(HUD_RIGHT + 1) + hudAt(HUD_RIGHT + 5)},"stickFoot":${foot + hudAt(HUD_LEFT + 5)}`
+}
+
 /**
  * `--held`'s JSON line.
  *
- * @returns the score, round, wave and lives; the most sprites a frame drew, those the batch dropped, the lights and those dropped past LIGHT_MAX; the sounds asked for and those the runner played, the rumbles asked; the pauses; the steps run, played by the bot and skipped paused, and the game's steps since its last reset; the kill sounds asked for; the ship's place; and the device the map last read
+ * @returns the score, round, wave and lives; the most sprites a frame drew, those the batch dropped, the lights and those dropped past LIGHT_MAX; the sounds asked for and those the runner played, the rumbles asked; the pauses; the steps run, played by the bot and skipped paused, and the game's steps since its last reset; the kill sounds asked for; the ship's place; the device the map last read; and the touch sticks' ring edges
  */
 export const arenaRunHeldLine = (): string =>
-  `{"score":${RUN[RUN_SCORE]},"rounds":${RUN[RUN_ROUNDS]},"wave":${RUN[RUN_WAVE]},"lives":${RUN[RUN_LIVES]},"spritesMost":${arenaSpritesMost()},"dropped":${arenaDropped()},"lights":${arenaLights()},"lightsDropped":${arenaLightsDropped()},"soundsAsked":${HELD[H_SOUNDS]},"soundsPlayed":${gfxSoundsPlayed()},"rumbles":${HELD[H_RUMBLES]},"pauses":${HELD[H_PAUSES]},"paused":${STATE[S_PAUSED]},"muted":${gfxMuted() ? 1 : 0},"steps":${HELD[H_STEPS]},"botSteps":${HELD[H_BOT_STEPS]},"pausedSteps":${HELD[H_PAUSED_STEPS]},"gameSteps":${RUN[RUN_STEPS]},"killSounds":${HELD[H_KILL_SOUNDS]},"shipX":${SHIP[SHIP_X]},"shipY":${SHIP[SHIP_Y]},"pauseScore":${HELD[H_PAUSE_SCORE]},"pauseShipX":${HELD[H_PAUSE_X]},"pauseShipY":${HELD[H_PAUSE_Y]},"device":${STATE[S_DEVICE]}}`
+  `{"score":${RUN[RUN_SCORE]},"rounds":${RUN[RUN_ROUNDS]},"wave":${RUN[RUN_WAVE]},"lives":${RUN[RUN_LIVES]},"spritesMost":${arenaSpritesMost()},"dropped":${arenaDropped()},"lights":${arenaLights()},"lightsDropped":${arenaLightsDropped()},"soundsAsked":${HELD[H_SOUNDS]},"soundsPlayed":${gfxSoundsPlayed()},"rumbles":${HELD[H_RUMBLES]},"pauses":${HELD[H_PAUSES]},"paused":${STATE[S_PAUSED]},"muted":${gfxMuted() ? 1 : 0},"steps":${HELD[H_STEPS]},"botSteps":${HELD[H_BOT_STEPS]},"pausedSteps":${HELD[H_PAUSED_STEPS]},"gameSteps":${RUN[RUN_STEPS]},"killSounds":${HELD[H_KILL_SOUNDS]},"shipX":${SHIP[SHIP_X]},"shipY":${SHIP[SHIP_Y]},"pauseScore":${HELD[H_PAUSE_SCORE]},"pauseShipX":${HELD[H_PAUSE_X]},"pauseShipY":${HELD[H_PAUSE_Y]},"device":${STATE[S_DEVICE]},${stickBounds()}}`

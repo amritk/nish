@@ -1188,6 +1188,17 @@ frame of the lit floor as a grid, and fail when the lights blend by
 `GFX_BLEND_NONE` or `GFX_BLEND_ADD` instead. A browser build on a fixed
 clock must draw the same frame as the native one.
 
+A window taller than it is wide, such as a phone held upright, gets its own
+layout. The arena fills the window's width and sits under the HUD's top
+lines, and the camera follows the ship from side to side. The touch sticks
+rest near the foot of the window, below the arena. Their size is a share of
+the window's shorter side, and they stay far enough in that their rings
+never run off an edge. The HUD steps up from a 240 by 320 base, and a
+prompt too wide for the window wraps onto two lines. `--held` also prints
+the sticks' ring edges as the HUD last drew them (`stickLeft`, `stickRight`
+and `stickFoot`). A gfx test drives the touch sticks in a 9 by 16 window
+and checks that both rings stay inside it.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

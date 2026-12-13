@@ -150,11 +150,14 @@ export const MUTE_BOX: f64 = 12.0
 
 /**
  * The window pixels a font pixel covers in a window this size: whole, at
- * least 1, and no more than a 320 by 180 HUD fits, so a portrait window's
- * prompt line stays inside its width.
+ * least 1, and no more than a 320 by 180 HUD fits a wide window, or a 240 by
+ * 320 one a tall window, so a phone held upright reads it at the size it
+ * would held flat. A prompt wider than the window wraps onto two lines.
  */
 export const arenaHudUnit = (width: f64, height: f64): f64 =>
-  Math.max(Math.floor(Math.min(width / 320.0, height / 180.0)), 1.0)
+  height > width
+    ? Math.max(Math.floor(Math.min(width / 240.0, height / 320.0)), 1.0)
+    : Math.max(Math.floor(Math.min(width / 320.0, height / 180.0)), 1.0)
 
 /** The speaker box's left edge in window pixels, at the top right of a window this wide. */
 export const arenaMuteLeft = (width: f64, height: f64): f64 => {
@@ -494,10 +497,17 @@ const follow = (cam: Camera2D, zoom: f64, dt: f64, snap: boolean): void => {
     halfW * 2.0 >= ARENA_W + pad * 2.0
       ? ARENA_W / 2.0
       : Math.min(Math.max(SHIP[SHIP_X], halfW - pad), ARENA_W - halfW + pad)
-  const ty: f64 =
+  // A tall window holds the arena's whole height under the HUD's top lines,
+  // and leaves the space below it to the touch sticks and the prompt.
+  const tall: boolean = cam.viewHeight > cam.viewWidth
+  const hudFoot: f64 = (4.0 + 3.0 * (FONT_CELL_H + 2.0) + 4.0) * arenaHudUnit(cam.viewWidth, cam.viewHeight)
+  let ty: f64 =
     halfH * 2.0 >= ARENA_H + pad * 2.0
       ? ARENA_H / 2.0
       : Math.min(Math.max(SHIP[SHIP_Y], halfH - pad), ARENA_H - halfH + pad)
+  if (tall && halfH * 2.0 >= ARENA_H + pad * 2.0 + hudFoot / zoom) {
+    ty = halfH - pad - hudFoot / zoom
+  }
   if (snap || DRAW[D_CAM_SET] === 0.0) {
     DRAW[D_CAM_X] = tx
     DRAW[D_CAM_Y] = ty
@@ -662,7 +672,27 @@ const hud = (batch: SpriteBatch, font: Sprite, atlas: Sprite): void => {
   font.r = 0.5
   font.g = 0.6
   font.b = 0.9
-  drawText(batch, font, prompt(), margin, h - margin - FONT_CELL_H * unit, unit)
+  // A prompt wider than the window breaks at the double space nearest its middle.
+  const words: string = prompt()
+  const foot: f64 = h - margin - FONT_CELL_H * unit
+  let cut: i32 = -1
+  let rest: i32 = -1
+  if (toF64(words.length) * FONT_CELL_W * unit > w - 2.0 * margin) {
+    const mid: f64 = toF64(words.length) / 2.0
+    for (let i: i32 = 2; i < words.length; i++) {
+      const space: boolean = words.charCodeAt(i - 1) === 32 && words.charCodeAt(i) === 32
+      if (space && (cut < 0 || Math.abs(toF64(i) - mid) < Math.abs(toF64(rest) - mid))) {
+        cut = i - 1
+        rest = i + 1
+      }
+    }
+  }
+  if (cut > 0 && rest > 0) {
+    drawText(batch, font, words.substring(0, cut), margin, foot - line, unit)
+    drawText(batch, font, words.substring(rest), margin, foot, unit)
+  } else {
+    drawText(batch, font, words, margin, foot, unit)
+  }
   font.r = 1.0
   font.g = 1.0
   font.b = 0.5
@@ -713,7 +743,13 @@ export const arenaFrame = (batch: SpriteBatch, alpha: f64, fixed: boolean, drive
     dt = 0.0
   }
   DRAW[D_TIME] = DRAW[D_TIME] + dt
-  const zoom: f64 = Math.min(Math.min(cam.viewWidth / ARENA_W, cam.viewHeight / ARENA_H) * 1.15, ZOOM_MOST)
+  // A wide window sees most of the arena; a tall one as wide a strip as the
+  // arena is high, the camera following the ship across it.
+  const fit: f64 =
+    cam.viewHeight > cam.viewWidth
+      ? cam.viewWidth / ARENA_H
+      : Math.min(cam.viewWidth / ARENA_W, cam.viewHeight / ARENA_H) * 1.15
+  const zoom: f64 = Math.min(fit, ZOOM_MOST)
   // follow eases DRAW's camera and shakes only the batch's, so the shake never feeds the easing.
   follow(cam, zoom > 0.0 ? zoom : 1.0, dt, fixed)
   DRAW[D_ZOOM] = cam.zoom
