@@ -45,6 +45,7 @@ import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_MOUSE, MOUSE_LEFT } fr
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 import {
+  FLUID_DYE,
   FLUID_GROUP,
   FLUID_JACOBI,
   FLUID_STIR,
@@ -62,6 +63,14 @@ export const FLUID_NY: i32 = 144
 export const FLUID_SIDE_MAX: i32 = 512
 /** The fewest cells along either side `fluidRunCells` takes. */
 export const FLUID_SIDE_MIN: i32 = 8
+/**
+ * The most cells the grid `fluidRunFit` picks for a page holds: 256x144,
+ * the grid the page stepped at 30 Jacobi steps with the smoke at one dye
+ * cell a cell. FLUID_JACOBI's fewer steps pay for the FLUID_DYE-times finer
+ * smoke, and a 256x144 frame measured no slower than the old one did; a
+ * grid of 304x168 with the finer smoke measured slower.
+ */
+export const FLUID_PAGE_CELLS: i32 = 36864
 /** The most stirs a frame splats; a further one in the same frame is dropped. */
 export const STIR_MAX: i32 = 8
 /** The steps a second the hooks set on the App, at which the input turns into stirs. */
@@ -77,7 +86,7 @@ const DT_MAX: f64 = 1.0 / 30.0
 const DT_FIXED: f64 = 1.0 / 60.0
 // A step's length in seconds.
 const STEP: f64 = 1.0 / FLUID_STEPS_PER_SECOND
-// A stir's radius, for a grid FLUID_NX across; it scales with it.
+// A stir's radius, for a grid FLUID_NX along its long side; it scales with it.
 const RADIUS: f64 = 5.0
 // The dye a press puffs, once.
 const PUFF: f64 = 0.55
@@ -87,7 +96,7 @@ const DYE_RATE: f64 = 33.0
 // cell a second it moves.
 const PUSH: f64 = 72.0
 // The fastest pointer speed that counts, in cells a second for a grid
-// FLUID_NX across: a faster drag pushes as hard as one this fast.
+// FLUID_NX along its long side: a faster drag pushes as hard as one this fast.
 const POINTER_FAST: f64 = 350.0
 // The idle stir's dye a second, and its push, in cells a second a second.
 const IDLE_DYE_RATE: f64 = 13.2
@@ -158,12 +167,41 @@ export const fluidRunCells = (nx: i32, ny: i32): boolean => {
   return true
 }
 
+/**
+ * Sets a grid of the frame's shape holding at most FLUID_PAGE_CELLS cells,
+ * each side a whole number of FLUID_GROUP-cell workgroups, so a portrait
+ * page gets a portrait grid rather than a 16:9 one stretched, and every
+ * shape steps no more cells than the budget. The short side is the
+ * budget's in proportion, rounded to a workgroup; the long side is as many
+ * workgroups as the budget leaves, at most FLUID_SIDE_MAX.
+ *
+ * @param width the frame's pixels across
+ * @param height the frame's pixels down
+ * @returns false, and the size unchanged, when either is under one pixel
+ */
+export const fluidRunFit = (width: f64, height: f64): boolean => {
+  if (!(width >= 1.0 && height >= 1.0)) {
+    return false
+  }
+  const cells: f64 = toF64(FLUID_PAGE_CELLS)
+  const group: f64 = toF64(FLUID_GROUP)
+  const aspect: f64 = Math.max(width, height) / Math.min(width, height)
+  const short: f64 = Math.max(Math.round(Math.sqrt(cells / aspect) / group) * group, group)
+  const long: f64 = Math.min(Math.floor(cells / short / group) * group, toF64(FLUID_SIDE_MAX))
+  const wide: boolean = width >= height
+  return fluidRunCells(toI32(wide ? long : short), toI32(wide ? short : long))
+}
+
 /** The grid's size, FLUID_NX by FLUID_NY until `fluidRunCells` sets another. */
 const cellsX = (): i32 => (STATE[NX] > 0.0 ? toI32(STATE[NX]) : FLUID_NX)
 const cellsY = (): i32 => (STATE[NY] > 0.0 ? toI32(STATE[NY]) : FLUID_NY)
 
-/** How much larger the grid is than FLUID_NX across, which a stir's size and push scale by. */
-const scale = (): f64 => toF64(cellsX()) / toF64(FLUID_NX)
+/**
+ * How much longer the grid's long side is than FLUID_NX, which a stir's size
+ * and push scale by: a portrait grid's stirs are as large against its height
+ * as a landscape grid's are against its width.
+ */
+const scale = (): f64 => toF64(Math.max(cellsX(), cellsY())) / toF64(FLUID_NX)
 
 /** Asks gfxStorage for `bytes`, counting them for the --held line, and answers its id. */
 const storage = (bytes: i32): i32 => {
@@ -189,8 +227,10 @@ export const fluidRunSetup = (): void => {
   IDS[2] = storage(one)
   IDS[3] = storage(one)
   IDS[4] = storage(one)
-  IDS[5] = storage(one)
-  IDS[6] = storage(one)
+  // The density holds FLUID_DYE by FLUID_DYE dye cells a cell.
+  const dye: i32 = one * FLUID_DYE * FLUID_DYE
+  IDS[5] = storage(dye)
+  IDS[6] = storage(dye)
   const wgsl = fluidSolverWgsl()
   IDS[7] = gfxCompute(wgsl, "splat")
   IDS[8] = gfxCompute(wgsl, "advectVel")
@@ -423,13 +463,17 @@ const idle = (t: f64, dt: f64): void => {
 
 /** Records one dispatch of compute `id` over the grid, with the floats in U. */
 const dispatch = (id: i32, nx: i32, ny: i32): void => {
-  if (nx < 1 || nx > 512 || ny < 1 || ny > 512) {
+  const most: i32 = FLUID_SIDE_MAX * FLUID_DYE
+  if (nx < 1 || nx > most || ny < 1 || ny > most) {
     return
   }
   send(U)
   gfxDispatch(id, (nx + FLUID_GROUP - 1) / FLUID_GROUP, (ny + FLUID_GROUP - 1) / FLUID_GROUP, 1)
   STATE[DISPATCHES] = STATE[DISPATCHES] + 1.0
 }
+
+/** The dye cells along a side of `n` cells, 0 for a side outside [1, FLUID_SIDE_MAX]. */
+const dyeSide = (n: i32): i32 => (n >= 1 && n <= FLUID_SIDE_MAX ? n * FLUID_DYE : 0)
 
 /** Records one dispatch of the solver's kernel `which` (0 splat to 5 advectDens). */
 const kernel = (which: i32, nx: i32, ny: i32): void => {
@@ -479,7 +523,7 @@ export const fluidRunScene = (alpha: f64): void => {
       STIR[4] = Math.max(STIR[4], 1.0)
       STIR[6] = s === 0 ? 1.0 : 0.0
       fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
-      kernel(0, nx, ny)
+      kernel(0, dyeSide(nx), dyeSide(ny))
     }
     fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
     kernel(1, nx, ny)
@@ -490,13 +534,13 @@ export const fluidRunScene = (alpha: f64): void => {
     }
     fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
     kernel(4, nx, ny)
-    kernel(5, nx, ny)
+    kernel(5, dyeSide(nx), dyeSide(ny))
   }
   STATE[QUEUED] = 0.0
   STATE[DISPATCHES_MOST] = Math.max(STATE[DISPATCHES_MOST], STATE[DISPATCHES])
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   if (STATE[READY] !== 0.0) {
-    fluidDrawUniforms(U, 0, nx, ny, demoWidth(), demoHeight())
+    fluidDrawUniforms(U, 0, dyeSide(nx), dyeSide(ny), demoWidth(), demoHeight())
     send(U)
     gfxStorageBind(IDS[6])
     gfxDraw(IDS[13], 3)

@@ -2,9 +2,9 @@
   "demos": [
     {
       "name": "fluid",
-      "raw": 100779,
-      "gzip": 45133,
-      "gzipSha256": "c64ce474a7249d8214c94c55e2de30dd8efc6b9d346cd188f6d6514bce171d7a"
+      "raw": 102559,
+      "gzip": 44558,
+      "gzipSha256": "36d0d6e1efc09a72180af33415690dedf1f98690252f69df299df6f0796e71a7"
     },
     {
       "name": "raytrace",
@@ -31,9 +31,9 @@
     "examples/gfx/demos/arena-game.ts": "27a06bb23146362a32f6c3c22a0c9a8b1a776844eaa12e69103d3e2dca35e33e",
     "examples/gfx/demos/arena-run.ts": "5c13747869c6f20bcc4114f85de174587f90d55b79c38a95bac727dd1f479052",
     "examples/gfx/demos/build.mjs": "52b6a055555dce75820747474d705fd2a45a9d7f18a5dbbe3905c83dc6967d5e",
-    "examples/gfx/demos/fluid-kernel.ts": "742b43336e90c34205f685b4a180c201476eb879bf24ed5600e25c9467657f07",
-    "examples/gfx/demos/fluid-run.ts": "a6fe83aad7a3a6f45bf234b4932f16792173866effc7c7a5f49684120339c798",
-    "examples/gfx/demos/gallery-list.mjs": "e6c835333ce7a310bf5fdb2c9d9142c3077555878805c58becfff6d6effec570",
+    "examples/gfx/demos/fluid-kernel.ts": "ad5d1008acd45718988047f0aedc6e6b1ae25d26e13d80736652ef8a84e366bb",
+    "examples/gfx/demos/fluid-run.ts": "10d8493425436cad62430abd1a2379800c3cb60bda72ddb2b2e6331fa7bbdd63",
+    "examples/gfx/demos/gallery-list.mjs": "cad1732ce33610c7ca98dc25b0a1fa519dcc7f8535ee60921d5ca08e5d03f977",
     "examples/gfx/demos/harness.ts": "86b97d4fe6136d354ac1d1596a869fa6e21ee0ca8c408e159319a49fa8d7bb2a",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
     "examples/gfx/demos/nave-camera.ts": "02f4f29d0a02b09e5064e0a56e4388ffcb25cd3c6675e67682d16770149c1c94",
@@ -44,7 +44,7 @@
     "examples/gfx/demos/web/_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
     "examples/gfx/demos/web/arena.ts": "9deef6224f037c6833e087ead8b33ae4ed9b2fa08bdb9f9976d055dcfe67f12f",
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
-    "examples/gfx/demos/web/fluid.ts": "f3ae8e4c0f709fdecee4427669e4e0a3e46da26ba8a80cde07d2f11445f754e3",
+    "examples/gfx/demos/web/fluid.ts": "80bb5bfb31eab7082fb61b929ba2d3742cf77df4bc97d5e310e3b899e08237e4",
     "examples/gfx/demos/web/gallery.mjs": "064cf6021121068f09a15779c26ce1f2b84c3c28f5da047a98b4ee972d30a6a4",
     "examples/gfx/demos/web/index.html": "745c1f2b3b78f61e822f7e2fbc969377d7978d4eed2780a335f05d0df854f437",
     "examples/gfx/demos/web/nave.ts": "ae958051b4c5b6c6c90dd4552ff39d086487f78cb04b593bcf5c45445fa79696",
@@ -88,7 +88,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "4551391b021850f5db356542c1378faa3b3492e8470f38ce48b6863444488ad5",
+    "index.html": "9f0d092ed5bc494628d982c74340f1bf3b73b4a7ca7cbad81473edc51e8d694e",
     "gallery.mjs": "36b3079899774c9b505af3a6952463157e70fad575a86e1c797528e0f126bb57",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
@@ -99,8 +99,8 @@
     "shots/arena.jpg": "fc3fa9bca94aaa47663e79cc8606f760f57b604e46af26b7366f439d1d645d4c",
     "nish/page-gfx.mjs": "afda0e0e0b6fba9ef0630fcb6d8962a482a6a39b678b0e10dc0e4a8e870e3315",
     "nish/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
-    "fluid.wasm": "01d3c7326f41298d2e05ac883e1d3c6ab3e1c0f21ab17435e6d1afc5d7f57fbe",
-    "fluid.mjs": "bb87107f607409c673e5c2b1f45dcd38d672b80b91a0217226b9c8d20435c180",
+    "fluid.wasm": "32cde9455aada3b54920872724a769891bfa0f89d3a379dda8cdaea7ea433b79",
+    "fluid.mjs": "91108059568c9421f4db8db253f1c832213405ac846957459c8913725e252df5",
     "raytrace.wasm": "e6cb54743b251ef482fb96fed50e070d0bebc1833ac989269f9b05d58b47125f",
     "raytrace.mjs": "08e265879417f6f73f3ea10031bc01ef352a076b00459b055b270a76174ef9fa",
     "nave.wasm": "d6dd09d7e482764282d3f3d12d245c6cc1d93614a3b1f50e0ad262d9d9a2790e",

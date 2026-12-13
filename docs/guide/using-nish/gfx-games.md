@@ -653,23 +653,32 @@ line. The gfx tests read a demo's picture through it.
 
 `examples/gfx/demos/fluid.ts` solves stable fluids on the GPU with
 [compute shaders](#compute-on-the-gpu) and draws the result as white smoke
-on a dark ground. The grid is 256 by 144 cells. It lives in seven storages:
+on a dark ground. The grid is 256 by 144 cells natively, or the size
+`--cells` sets. In the gallery it takes the canvas's shape, at most 36864
+cells (256 by 144 on a 16:9 page, 128 by 288 on a phone held upright), so a
+portrait page gets a portrait grid, not a 16:9 one stretched, and no page
+steps more cells than that budget. A stir's size and push
+scale with the grid's long side. The grid lives in seven storages:
 two for the velocity, two for the pressure, one for the divergence and two
-for the density. Each frame runs these dispatches, in order:
+for the density. The density is finer than the rest, two by two dye cells
+to each cell of the velocity, so the smoke's edges are sharper than the
+flow that carries it. Only the two dispatches that touch the density run
+over the finer grid; the pressure solve stays on the coarse one. Each frame
+runs these dispatches, in order:
 
 1. One splat for each stir, at most eight. A splat adds the stir's push to
    the velocity and its smoke to the density, along the whole segment the
    pointer moved since the last frame.
 2. One advect, which traces the velocity back along itself and adds the
-   smoke's lift.
+   lift of the smoke each cell holds.
 3. One divergence of that velocity.
-4. Thirty Jacobi steps, which solve for the pressure. Each step reads one
+4. Twenty Jacobi steps, which solve for the pressure. Each step reads one
    pressure storage and writes the other.
 5. One project, which subtracts the pressure's gradient so the velocity
    has no divergence.
-6. One advect of the smoke along the new velocity.
+6. One advect of the smoke along the new velocity, over the dye grid.
 
-A frame with one stir records 35 dispatches, and one with eight records 42.
+A frame with one stir records 25 dispatches, and one with eight records 32.
 Then one full-screen draw reads the density. The draw smooths it and takes
 its gradient. That gradient tilts a normal for the light, so thick smoke
 facing away from the light shades darker. Every kernel only gathers: it
@@ -696,6 +705,7 @@ Besides the harness's flags, the demo takes these:
 | Flag | What |
 | --- | --- |
 | `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing, not a whole number or out of range exits 2. |
+| `--fit` | Picks the grid the gallery does: the frame's shape, at most 36864 cells, each side a multiple of 8 and at most 512. Given with `--cells`, it exits 2. |
 | `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
 | `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, the storages' bytes and the largest, and the storages and computes the frame declared. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
