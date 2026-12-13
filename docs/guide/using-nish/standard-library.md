@@ -2867,8 +2867,9 @@ or the outbound storage is full): send it again on a later step. One with
 `SOCKET_TOO_LONG` can never be sent. Inbound, the page holds what does not fit
 in the module's storage in a queue of its own, 4 MiB unless the page's
 `socket: { maxQueuedBytes }` option says otherwise, each waiting message
-counted as its bytes and 256 more, and moves it in as the game reads. A game that stops reading does not grow the page without bound:
-past that queue the connection closes with 1009, as it does for one message
+counted as its bytes and 256 more, and moves it in as the game reads. A game
+that stops reading does not grow the page without bound: past that queue the
+connection closes with 1009, as it does for one message
 past 1,048,572 bytes. A text message closes it with 1003. Messages that arrived
 before a close can still be read after it, until the next `socketConnect`.
 

@@ -128,6 +128,8 @@ export const attachSocket = (module, options = {}) => {
   // copied for `WebSocket.send`.
   let scratch = new Uint8Array(0);
   let outView = null;
+  // Whether that memory is shared: `send` takes no view of one.
+  let outShared = false;
 
   // The record of `n` bytes at the head of `SOCKET_OUT`, sent and then taken
   // off the ring. `n` is `out.peekLength()`'s answer, so it is no more than
@@ -136,15 +138,15 @@ export const attachSocket = (module, options = {}) => {
   const sendHead = (n) => {
     if (outView === null || outView.buffer !== memory.buffer) {
       outView = new DataView(memory.buffer, outField.at, outField.length);
+      outShared = typeof SharedArrayBuffer !== "undefined" && memory.buffer instanceof SharedArrayBuffer;
     }
     const twice = out.capacity * 2;
     const raw = outView.getInt32(0, true) % twice;
     const head = raw < 0 ? raw + twice : raw;
     const from = (head + 4) % out.capacity;
     const first = Math.min(n, out.capacity - from);
-    const shared = typeof SharedArrayBuffer !== "undefined" && memory.buffer instanceof SharedArrayBuffer;
     let record;
-    if (first === n && !shared) {
+    if (first === n && !outShared) {
       // The record does not wrap: `send` copies it straight out of the ring.
       record = new Uint8Array(memory.buffer, outField.at + 8 + from, n);
     } else {
