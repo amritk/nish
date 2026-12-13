@@ -258,6 +258,59 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     line.drawArenaBytes > 0 && line.drawArenaBytes <= DRAW_ARENA_BYTES,
     ran.stdout
   )
+
+  // The mutant: hudDraw gives the batch a new Camera2D, which outlives
+  // hudDraw in the draw's batch. A copy of the demos and the sprites game
+  // they import, so the edit reaches only this link.
+  const mutantRoot = path.join(dir, "mutant")
+  fs.mkdirSync(path.join(mutantRoot, "demos"), { recursive: true })
+  const demos = path.join(root, "examples", "gfx", "demos")
+  for (const file of fs.readdirSync(demos).filter((f) => f.endsWith(".ts"))) {
+    fs.copyFileSync(path.join(demos, file), path.join(mutantRoot, "demos", file))
+  }
+  fs.copyFileSync(
+    path.join(root, "examples", "gfx", "sprites-game.ts"),
+    path.join(mutantRoot, "sprites-game.ts")
+  )
+  const hudFile = path.join(mutantRoot, "demos", "hud.ts")
+  const HUD_EDITS = [
+    [
+      'import { Sprite, SpriteBatch } from "nish/gfx/sprite"',
+      'import { Camera2D, Sprite, SpriteBatch } from "nish/gfx/sprite"',
+    ],
+    [
+      "  batch.overlay()\n  const cam = batch.camera",
+      "  batch.overlay()\n  batch.camera = new Camera2D(batch.camera.viewWidth, batch.camera.viewHeight)\n  const cam = batch.camera",
+    ],
+  ]
+  let hud = fs.readFileSync(hudFile, "utf8")
+  const unmatched = HUD_EDITS.filter(([was]) => hud.split(was).length !== 2)
+  for (const [was, to] of HUD_EDITS) {
+    hud = hud.replace(was, to)
+  }
+  fs.writeFileSync(hudFile, hud)
+  const mutantExe = path.join(dir, "sprites-camera")
+  const mutantBuilt =
+    unmatched.length === 0 ? linked(path.join(mutantRoot, "demos", "harness-sprites.ts"), mutantExe) : null
+  const mutantRan =
+    mutantBuilt !== null && mutantBuilt.status === 0
+      ? spawnSync(mutantExe, ["--offscreen", "--frames", `${BENCH_FRAMES}`, "--bench", "0", "--hud"], {
+          encoding: "utf8",
+          timeout: 120000,
+        })
+      : null
+  const mutantLine = mutantRan !== null && mutantRan.status === 0 ? benchLine(mutantRan.stdout) : null
+  let mutantDetail = shown(mutantBuilt)
+  if (unmatched.length > 0) {
+    mutantDetail = `hud.ts no longer holds: ${unmatched.map(([was]) => was).join(" | ")}`
+  } else if (mutantRan !== null) {
+    mutantDetail = mutantRan.stdout
+  }
+  check(
+    `gfx: examples/gfx/demos/harness-sprites.ts with hudDraw giving the batch a new Camera2D holds more than ${DRAW_ARENA_BYTES} arena bytes in a draw (drawArenaBytes)`,
+    mutantLine !== null && mutantLine.drawArenaBytes > DRAW_ARENA_BYTES,
+    mutantDetail
+  )
   check(
     "gfx: a real native run's frameScale is in (0, 1] and its adapter's name is not empty",
     line.scale > 0 && line.scale <= 1 && line.adapter.length > 0,
