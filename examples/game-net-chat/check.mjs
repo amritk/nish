@@ -173,120 +173,144 @@ const url = await new Promise((resolve) => {
 })
 check("the server prints where it listens", url !== null, "it exited first")
 
+const children = []
 if (url !== null) {
-  const page = await fetch(url)
-  check(
-    "the server serves the page at /",
-    page.status === 200 &&
-      (page.headers.get("content-type") ?? "").startsWith("text/html") &&
-      (await page.text()).includes("startGame"),
-    `${page.status} ${page.headers.get("content-type")}`
-  )
-  const wasm = await fetch(new URL("game.wasm", url))
-  await wasm.arrayBuffer()
-  check(
-    "the server serves game.wasm as application/wasm",
-    wasm.headers.get("content-type") === "application/wasm",
-    wasm.headers.get("content-type")
-  )
+  try {
+    const page = await fetch(url)
+    check(
+      "the server serves the page at /",
+      page.status === 200 &&
+        (page.headers.get("content-type") ?? "").startsWith("text/html") &&
+        (await page.text()).includes("startGame"),
+      `${page.status} ${page.headers.get("content-type")}`
+    )
+    const wasm = await fetch(new URL("game.wasm", url))
+    await wasm.arrayBuffer()
+    check(
+      "the server serves game.wasm as application/wasm",
+      wasm.headers.get("content-type") === "application/wasm",
+      wasm.headers.get("content-type")
+    )
 
-  const glue = await fetch(new URL("game.mjs", url))
-  await glue.arrayBuffer()
-  check(
-    "the server serves game.mjs as JavaScript",
-    (glue.headers.get("content-type") ?? "").startsWith("text/javascript"),
-    glue.headers.get("content-type")
-  )
+    const glue = await fetch(new URL("game.mjs", url))
+    await glue.arrayBuffer()
+    check(
+      "the server serves game.mjs as JavaScript",
+      (glue.headers.get("content-type") ?? "").startsWith("text/javascript"),
+      glue.headers.get("content-type")
+    )
 
-  // --- Two players ---
-  const children = []
-  let reported = 0
-  const player = (seed, x, y, word) =>
-    new Promise((resolve) => {
-      const child = spawn(
-        process.execPath,
-        [fileURLToPath(import.meta.url), "--play", url, path.join(dir, "page"), seed, x, y, word].map(String),
-        {
-          stdio: ["pipe", "pipe", "pipe"],
-        }
-      )
-      children.push(child)
-      let out = ""
-      let err = ""
-      let done = false
-      /** Once every player has reported, or one has died, none has anything to wait for. */
-      const report = () => {
-        if (!done) {
-          done = true
-          reported += 1
-        }
-        if (reported === 2 || child.exitCode !== null) {
-          for (const c of children) {
-            c.stdin.end()
+    // --- Two players ---
+    let reported = 0
+    const player = (seed, x, y, word) =>
+      new Promise((resolve) => {
+        const child = spawn(
+          process.execPath,
+          [fileURLToPath(import.meta.url), "--play", url, path.join(dir, "page"), seed, x, y, word].map(
+            String
+          ),
+          {
+            stdio: ["pipe", "pipe", "pipe"],
+          }
+        )
+        children.push(child)
+        let out = ""
+        let err = ""
+        let done = false
+        /** Once every player has reported, or one has died, none has anything to wait for. */
+        const report = () => {
+          if (!done) {
+            done = true
+            reported += 1
+          }
+          if (reported === 2 || child.exitCode !== null) {
+            for (const c of children) {
+              c.stdin.end()
+            }
           }
         }
-      }
-      child.stdout.on("data", (chunk) => {
-        out += chunk
-        if (out.includes("\n")) {
+        child.stdout.on("data", (chunk) => {
+          out += chunk
+          if (out.includes("\n")) {
+            report()
+          }
+        })
+        child.stderr.on("data", (chunk) => (err += chunk))
+        child.on("exit", (code) => {
           report()
+          try {
+            resolve({ ...JSON.parse(out), shown: "" })
+          } catch {
+            resolve({ id: -1, peers: [], lines: [], shown: `exit ${code}: ${out}${err}` })
+          }
+        })
+      })
+    const [ann, bob] = await Promise.all([player(11, 40, 50, "hello"), player(22, 300, 170, "howdy")])
+    const shown = JSON.stringify({ ann, bob })
+    check("each player's id is its seed", ann.id === 11 && bob.id === 22, shown)
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+    check(
+      "the first player sees the second's cursor where it points",
+      same(ann.peers, [[22, 300, 170]]),
+      shown
+    )
+    check("the second player sees the first's cursor where it points", same(bob.peers, [[11, 40, 50]]), shown)
+    const holds = (who, sender, said) => who.lines.some((line) => same(line, [sender, said]))
+    check(
+      "the first player holds its own line and the second's",
+      holds(ann, 0, "hello") && holds(ann, 22, "howdy"),
+      shown
+    )
+    check(
+      "the second player holds its own line and the first's",
+      holds(bob, 0, "howdy") && holds(bob, 11, "hello"),
+      shown
+    )
+    check("no line is relayed back to its sender", ann.lines.length === 2 && bob.lines.length === 2, shown)
+
+    // --- What the server refuses ---
+    /** Opens a connection to /ws, lets `use` send on it, and answers the code it is closed with. */
+    const closedWith = (use) =>
+      new Promise((resolve) => {
+        const ws = new WebSocket(new URL("ws", url.replace("http:", "ws:")))
+        const timer = setTimeout(() => resolve("still open"), PATIENCE_MS)
+        ws.onopen = () => use(ws)
+        ws.onclose = (e) => {
+          clearTimeout(timer)
+          resolve(e.code)
         }
       })
-      child.stderr.on("data", (chunk) => (err += chunk))
-      child.on("exit", (code) => {
-        report()
-        try {
-          resolve({ ...JSON.parse(out), shown: "" })
-        } catch {
-          resolve({ id: -1, peers: [], lines: [], shown: `exit ${code}: ${out}${err}` })
-        }
-      })
+    const text = await closedWith((ws) => ws.send("hello"))
+    check("a text message is closed 1003", text === 1003, text)
+    const short = await closedWith((ws) => ws.send(new Uint8Array(4)))
+    check("a message shorter than its head is closed 1008", short === 1008, short)
+    const longest = await closedWith((ws) => {
+      ws.send(new Uint8Array(45))
+      ws.close(1000)
     })
-  const [ann, bob] = await Promise.all([player(11, 40, 50, "hello"), player(22, 300, 170, "howdy")])
-  const shown = JSON.stringify({ ann, bob })
-  check("each player's id is its seed", ann.id === 11 && bob.id === 22, shown)
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-  check("the first player sees the second's cursor where it points", same(ann.peers, [[22, 300, 170]]), shown)
-  check("the second player sees the first's cursor where it points", same(bob.peers, [[11, 40, 50]]), shown)
-  const holds = (who, sender, said) => who.lines.some((line) => same(line, [sender, said]))
-  check(
-    "the first player holds its own line and the second's",
-    holds(ann, 0, "hello") && holds(ann, 22, "howdy"),
-    shown
-  )
-  check(
-    "the second player holds its own line and the first's",
-    holds(bob, 0, "howdy") && holds(bob, 11, "hello"),
-    shown
-  )
-  check("no line is relayed back to its sender", ann.lines.length === 2 && bob.lines.length === 2, shown)
+    const long = await closedWith((ws) => ws.send(new Uint8Array(46)))
+    check(
+      "a message of 45 bytes is taken and a longer one is closed 1009",
+      longest === 1000 && long === 1009,
+      `${longest} ${long}`
+    )
+    const left = await closedWith((ws) => ws.close(1000))
+    check("a player that leaves is closed 1000", left === 1000, left)
 
-  // --- What the server refuses ---
-  /** Opens a connection to /ws, lets `use` send on it, and answers the code it is closed with. */
-  const closedWith = (use) =>
-    new Promise((resolve) => {
-      const ws = new WebSocket(new URL("ws", url.replace("http:", "ws:")))
-      const timer = setTimeout(() => resolve("still open"), PATIENCE_MS)
-      ws.onopen = () => use(ws)
-      ws.onclose = (e) => {
-        clearTimeout(timer)
-        resolve(e.code)
-      }
-    })
-  const text = await closedWith((ws) => ws.send("hello"))
-  check("a text message is closed 1003", text === 1003, text)
-  const short = await closedWith((ws) => ws.send(new Uint8Array(4)))
-  check("a message shorter than its head is closed 1008", short === 1008, short)
-  const long = await closedWith((ws) => ws.send(new Uint8Array(65)))
-  check("a message longer than 64 bytes is closed 1008", long === 1008, long)
-  const left = await closedWith((ws) => ws.close(1000))
-  check("a player that leaves is closed 1000", left === 1000, left)
-
-  server.kill("SIGTERM")
-  const timer = setTimeout(() => server.kill("SIGKILL"), PATIENCE_MS)
-  const status = await exited
-  clearTimeout(timer)
-  check("SIGTERM ends the server with exit 0", status === 0, status)
+    server.kill("SIGTERM")
+    const timer = setTimeout(() => server.kill("SIGKILL"), PATIENCE_MS)
+    const status = await exited
+    clearTimeout(timer)
+    check("SIGTERM ends the server with exit 0", status === 0, status)
+  } finally {
+    // A check that threw leaves nothing listening or playing behind it.
+    for (const child of children) {
+      child.kill("SIGKILL")
+    }
+    if (server.exitCode === null && server.signalCode === null) {
+      server.kill("SIGKILL")
+    }
+  }
 }
 
 process.stdout.write(`${results.join("\n")}\nchecks: ${results.length}\n`)

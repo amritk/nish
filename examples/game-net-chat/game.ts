@@ -48,10 +48,10 @@ const CURSOR_BYTES: i32 = 9
 const CHAT_HEAD: i32 = 5
 /** The longest chat line, in bytes. */
 const TEXT_MAX: i32 = 40
-/** The longest message either kind makes; the server refuses a longer one. */
-const MSG_MAX: i32 = 64
+/** The longest message either kind makes, a chat line of `TEXT_MAX` bytes; the server closes a longer one. */
+const MSG_MAX: i32 = 45
 
-/** How many other players are drawn, and how many chat lines are kept. */
+/** How many other players are drawn, one fewer than the server admits, and how many chat lines are kept. */
 const PEER_MAX: i32 = 8
 const LINE_MAX: i32 = 6
 /** Steps (1/60 s each) a silent peer stays drawn: three seconds. */

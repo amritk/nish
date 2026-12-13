@@ -388,8 +388,14 @@ That is the shape of a step: look at the state, read everything waiting, send.
   at, n)` queues `n` bytes of `src`, up to 262,140, and `socketReceive(dst,
   at)` copies the oldest into `dst` and answers its length, `SOCKET_EMPTY`
   with none waiting, or `SOCKET_SHORT` when `dst` is too small for it. The
-  server sends binary too: a text message closes the connection with code
-  1003.
+  server sends binary too: on a text message the page closes the connection,
+  and the game then reads close code 1003. The page sends the server no code
+  with that close.
+- **Queued is not sent.** `true` from `socketSend` means the message is
+  queued for the end of the step, not that the server has it. A message still
+  queued when the connection ends is dropped, never sent on the next
+  connection: a game that must know a message arrived has the server answer
+  it.
 - **A refused send.** `socketSend` answers `false` when the message was not
   queued. With `socketLastError()` at 0 the reason may pass (the socket is not
   open yet, or the outbound storage is full), so keep the message and send it

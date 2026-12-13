@@ -7,12 +7,18 @@
 //     /tmp/chat/server 8080 /tmp/chat/page          # then open http://127.0.0.1:8080/
 //
 // `GET /ws` upgrades to a WebSocket; every other `GET` is a file under the
-// page directory. A message must be binary and 5 to 64 bytes long, the
+// page directory. A message must be binary and 5 to 45 bytes long, the
 // protocol's head and its longest message: a text message closes the socket
-// with 1003 and another length with 1008. A player whose connection cannot
-// take a relayed message right now is closed with 1008 rather than queued
-// for, and the page connects again. With port 0 the system picks one; the
-// first line printed names it. SIGINT or SIGTERM stops the server.
+// with 1003, a shorter one with 1008, and a longer one with 1009 before it is
+// buffered. A player whose connection cannot take a relayed message right
+// now is closed with 1008 rather than queued for, and the page connects
+// again. With port 0 the system picks one; the first line printed names it.
+// SIGINT or SIGTERM stops the server.
+//
+// What it does not do, and a server on a real network must: it relays the
+// sender's id (bytes 1 to 4) as the client wrote it, so a client can post
+// under any id, and it reads no `Origin` header, so any page open in a
+// browser on this machine can connect to `/ws`. It listens on 127.0.0.1 only.
 // `HttpServer` panics on a misused request (one answered twice, say), so
 // the build relaxes the examples' no-panic default.
 // smoke: args --allow-panics
@@ -31,9 +37,9 @@ const ROUTE_FILES: i32 = 1
 
 /** The shortest and the longest message the protocol has (`game.ts`). */
 const MSG_MIN: i32 = 5
-const MSG_MAX: i32 = 64
-/** How many players are connected at once; one more is answered 503. */
-const PLAYER_MAX: i32 = 16
+const MSG_MAX: i32 = 45
+/** How many players are connected at once, each one and the eight others it draws; one more is answered 503. */
+const PLAYER_MAX: i32 = 9
 /** The server's watched-descriptor id for the signal pipe. */
 const SIGNALS: i32 = 0
 const TURN_MS: i32 = 1000
@@ -105,7 +111,8 @@ const serve = (server: HttpServer, players: HttpServerRequest[], r: HttpServerRe
   if (!r.message) {
     return
   }
-  if (r.opcode !== WS_OP_BINARY || r.messageLength < MSG_MIN || r.messageLength > MSG_MAX) {
+  // The connection itself closes a message past `MSG_MAX` (`maxMessage` in `main`).
+  if (r.opcode !== WS_OP_BINARY || r.messageLength < MSG_MIN) {
     forget(players, r)
     server.closeWebSocket(r, r.opcode !== WS_OP_BINARY ? WS_CLOSE_UNSUPPORTED : WS_CLOSE_POLICY)
     return
@@ -169,7 +176,9 @@ export const main = (): i32 => {
     netClose(listener)
     return 1
   }
-  server.listenHttp1(listener, new Http1Config(), PLAYER_MAX * 2)
+  const config = new Http1Config()
+  config.maxMessage = MSG_MAX
+  server.listenHttp1(listener, config, PLAYER_MAX * 2)
   server.watch(signals, SIGNALS)
   console.log(`game-net-chat: http://127.0.0.1:${netLocalPort(listener)}/`)
 
