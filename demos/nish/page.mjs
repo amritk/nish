@@ -239,12 +239,12 @@ export const byteRingOver = (memory, field) => {
       return queued === 0 ? -1 : next(b, queued);
     },
     /**
-     * Takes the record at the head into `dst` (a Uint8Array) from `at`, and
+     * Takes the record at the head into `dst` (a Uint8Array) from `to`, and
      * answers its length; -1 when the ring is empty, -2 (the record stays
-     * queued) when `dst` from `at` is too short, -3 when the ring was corrupt
+     * queued) when `dst` from `to` is too short, -3 when the ring was corrupt
      * and has been emptied.
      */
-    shift(dst, at = 0) {
+    shift(dst, to = 0) {
       if (!(dst instanceof Uint8Array)) {
         throw new TypeError("nish: a byte ring fills a Uint8Array");
       }
@@ -262,14 +262,14 @@ export const byteRingOver = (memory, field) => {
         setCount(b, 0, count(b, 4));
         return -3;
       }
-      if (!Number.isInteger(at) || at < 0 || at > dst.length - n) {
+      if (!Number.isInteger(to) || to < 0 || to > dst.length - n) {
         return -2;
       }
       const head = count(b, 0);
       const from = (head + 4) % capacity;
       const first = Math.min(n, capacity - from);
-      dst.set(b.subarray(8 + from, 8 + from + first), at);
-      dst.set(b.subarray(8, 8 + n - first), at + first);
+      dst.set(b.subarray(8 + from, 8 + from + first), to);
+      dst.set(b.subarray(8, 8 + n - first), to + first);
       setCount(b, 0, (head + 4 + n) % twice);
       return n;
     },
