@@ -41,8 +41,6 @@
  * what is waiting reads as a corrupt ring, which the reader empties.
  * `nish/page`'s `byteRingOver` is the page's half.
  */
-import { tryCopyBytes } from "nish/bytes"
-
 /**
  * The most slots a ring uses, 2^30 - 1: its counts run modulo twice the
  * capacity, and twice the capacity must fit an `i32`. Wasm memory cannot hold
@@ -279,7 +277,7 @@ const byteRingAdvance = (count: RingCount, by: RingSlots, capacity: RingSlots): 
 /**
  * `a + b`, or -1 where the sum is not an index. The callers' range tests keep
  * it inside an array, which the prover cannot read from a test on a
- * difference; -1 is an offset `tryCopyBytes` refuses.
+ * difference; -1 is an offset `byteRingCopy` refuses.
  */
 const byteRingSum = (a: i32, b: i32): i32 => {
   const sum: i64 = toI64(a) + toI64(b)
@@ -287,6 +285,32 @@ const byteRingSum = (a: i32, b: i32): i32 => {
     return -1
   }
   return toI32(sum)
+}
+
+/**
+ * Copies `n` bytes of `src` from `from` into `dst` from `to`, lowest first,
+ * or copies nothing and answers false when either range leaves its array.
+ * Each index is tested against its array as the walk goes, which the checked
+ * ranges always pass: the tests are what the prover reads. It is the forward
+ * walk of `nish/bytes`'s `tryCopyBytes`, kept here so a program with a ring
+ * links no module it did not before.
+ */
+const byteRingCopy = (dst: u8[], to: i32, src: readonly u8[], from: i32, n: i32): boolean => {
+  const dstLength: i32 = toI32(dst.length)
+  const srcLength: i32 = toI32(src.length)
+  if (n < 0 || to < 0 || from < 0 || to > dstLength - n || from > srcLength - n) {
+    return false
+  }
+  let d: i32 = to
+  let s: i32 = from
+  let k: i32 = 0
+  while (k < n && d >= 0 && d < dstLength && s >= 0 && s < srcLength) {
+    dst[d] = src[s]
+    d += 1
+    s += 1
+    k += 1
+  }
+  return true
 }
 
 /**
@@ -436,8 +460,8 @@ export const byteRingPush = (ring: u8[], src: readonly u8[], at: i32, n: i32): b
   // and in the slots by the room found above. The tail moves only after
   // them, so a refusal would leave the ring as it was to its reader.
   if (
-    !tryCopyBytes(ring, 8 + start, src, at, first) ||
-    !tryCopyBytes(ring, 8, src, byteRingSum(at, first), n - first)
+    !byteRingCopy(ring, 8 + start, src, at, first) ||
+    !byteRingCopy(ring, 8, src, byteRingSum(at, first), n - first)
   ) {
     return false
   }
@@ -503,8 +527,8 @@ export const byteRingShift = (ring: u8[], dst: u8[], at: i32): i32 => {
   // Neither copy is refused, for the reasons `byteRingPush` gives; the head
   // moves only after them.
   if (
-    !tryCopyBytes(dst, at, ring, 8 + from, first) ||
-    !tryCopyBytes(dst, byteRingSum(at, first), ring, 8, n - first)
+    !byteRingCopy(dst, at, ring, 8 + from, first) ||
+    !byteRingCopy(dst, byteRingSum(at, first), ring, 8, n - first)
   ) {
     return -3
   }
