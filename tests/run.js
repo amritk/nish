@@ -59816,7 +59816,8 @@ const out = {}
 {
   const lines = []
   // The four length bytes at the head, and the tail that says how much waits.
-  for (const [name, length, tail] of [["long", [5, 0, 0, 0], 8], ["huge", [255, 255, 255, 127], 8], ["negative", [255, 255, 255, 255], 8], ["top", [0, 0, 0, 128], 16], ["stub", [1, 0, 0, 0], 3], ["exact", [4, 0, 0, 0], 8]]) {
+  // "over" is a size past the 16 slots: it reads as 16 waiting, so 14 is no record.
+  for (const [name, length, tail] of [["long", [5, 0, 0, 0], 8], ["huge", [255, 255, 255, 127], 8], ["negative", [255, 255, 255, 255], 8], ["top", [0, 0, 0, 128], 16], ["stub", [1, 0, 0, 0], 3], ["over", [14, 0, 0, 0], 20], ["exact", [4, 0, 0, 0], 8]]) {
     const { bytes, ring, held } = fresh()
     bytes.set(length, AT + 8)
     bytes.set([21, 22, 23, 24], AT + 12)
@@ -59908,6 +59909,7 @@ console.log(JSON.stringify(out))
         "negative -3,0/8,-3,8/8,-1 true",
         "top -3,0/16,-3,16/16,-1 true",
         "stub -3,0/3,-3,3/3,-1 true",
+        "over -3,0/20,-3,20/20,-1 true",
         "exact 4,0/8,4,8/8,-1 true",
       ].join(";"),
     shown(alone)

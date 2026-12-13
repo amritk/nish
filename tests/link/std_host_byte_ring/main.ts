@@ -173,6 +173,17 @@ export const main = (): number => {
   t.eqI32("corrupt length: the head meets the tail", count(RING, 0), 8)
   t.eqI32("corrupt length: the ring takes records again", byteRingFree(RING), 12)
 
+  // A size past the 16 slots reads as 16 waiting, so a length of 14 is no record.
+  setCount(RING, 0, 0)
+  setCount(RING, 4, 20)
+  RING[8] = 14
+  RING[9] = 0
+  RING[10] = 0
+  RING[11] = 0
+  t.eqI32("corrupt size past the slots: peek answers -3", byteRingPeekLength(RING), -3)
+  t.eqI32("corrupt size past the slots: shift answers -3", byteRingShift(RING, DST, 0), -3)
+  t.eqI32("corrupt size past the slots: emptied", byteRingPeekLength(RING), -1)
+
   // A length with its top bit set, which no `i32` holds.
   setCount(RING, 0, 0)
   setCount(RING, 4, 0)

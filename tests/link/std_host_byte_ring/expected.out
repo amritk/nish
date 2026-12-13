@@ -72,6 +72,9 @@ PASS  corrupt length: shift answers -3
 PASS  corrupt length: nothing was copied
 PASS  corrupt length: the head meets the tail
 PASS  corrupt length: the ring takes records again
+PASS  corrupt size past the slots: peek answers -3
+PASS  corrupt size past the slots: shift answers -3
+PASS  corrupt size past the slots: emptied
 PASS  corrupt top byte: peek answers -3
 PASS  corrupt top byte: shift answers -3
 PASS  corrupt top byte: emptied
@@ -85,4 +88,4 @@ PASS  tiny: a push is refused
 PASS  tiny: peek answers -1
 PASS  tiny: shift answers -1
 PASS  tiny: nothing was written
-byte ring: 87 passed, 0 failed, 0 skipped
+byte ring: 90 passed, 0 failed, 0 skipped
