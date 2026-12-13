@@ -484,7 +484,8 @@ const boxEdge = (v: f64, n: i32): i32 => toI32(Math.min(Math.max(Math.floor(v), 
 const halfSide = (n: i32): i32 => (n >= 1 && n <= FLUID_SIDE_MAX ? (n + 1) / 2 : 0)
 
 /** The dye cells across a box from velocity cell `lo` to `hi`. */
-const boxSide = (lo: i32, hi: i32): i32 => toI32(Math.min((toF64(hi) - toF64(lo)) * toF64(FLUID_DYE), 65535.0))
+const boxSide = (lo: i32, hi: i32): i32 =>
+  toI32(Math.min((toF64(hi) - toF64(lo)) * toF64(FLUID_DYE), 65535.0))
 
 /** The dye cells along a side of `n` cells, 0 for a side outside [1, FLUID_SIDE_MAX]. */
 const dyeSide = (n: i32): i32 => (n >= 1 && n <= FLUID_SIDE_MAX ? n * FLUID_DYE : 0)

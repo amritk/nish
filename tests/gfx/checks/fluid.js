@@ -63,10 +63,7 @@ const KERNEL_MUTANTS = [
         "sampleVel0(backtrace(x, y, vel0[i])) * exp(-u[0].z * VEL_FADE);",
         "sampleVel0(backtrace(x, y, vel0[i])) * exp(-VEL_FADE / 60.0);",
       ],
-      [
-        "setNext(i, kept * exp(-u[0].z * DENS_FADE));",
-        "setNext(i, kept * exp(-DENS_FADE / 60.0));",
-      ],
+      ["setNext(i, kept * exp(-u[0].z * DENS_FADE));", "setNext(i, kept * exp(-DENS_FADE / 60.0));"],
     ],
     "fluid differs from the reference",
   ],
@@ -79,7 +76,12 @@ const KERNEL_MUTANTS = [
   [
     "no vorticity confinement",
     "confine",
-    [["let spin = CURL * vec2<f32>(nw.y * w, -nw.x * w);", "let spin = 0.0 * vec2<f32>(nw.y * w, -nw.x * w);"]],
+    [
+      [
+        "let spin = CURL * vec2<f32>(nw.y * w, -nw.x * w);",
+        "let spin = 0.0 * vec2<f32>(nw.y * w, -nw.x * w);",
+      ],
+    ],
     "fluid differs from the reference",
   ],
   [

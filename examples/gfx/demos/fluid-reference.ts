@@ -96,7 +96,17 @@ const put = (a: Float32Array, i: i32, v: f64): void => {
  * Component `k` of cell (x, y) of `field` (`stride` floats a cell, from
  * float `from`), or `own` for a cell outside the nx by ny grid.
  */
-const at = (field: Float32Array, from: i32, nx: i32, ny: i32, x: i32, y: i32, stride: i32, k: i32, own: f64): f64 => {
+const at = (
+  field: Float32Array,
+  from: i32,
+  nx: i32,
+  ny: i32,
+  x: i32,
+  y: i32,
+  stride: i32,
+  k: i32,
+  own: f64
+): f64 => {
   if (
     from < 0 ||
     from > DYES ||
@@ -147,7 +157,16 @@ const index = (c: f64, n: i32): integer<-1, 2046> => {
  * point (px, py), clamped to the cell centres and mixed from the four cells
  * around it, as the WGSL's `lerpAt` and its samplers do.
  */
-const sample = (field: Float32Array, from: i32, nx: i32, ny: i32, px: f64, py: f64, stride: i32, k: i32): f64 => {
+const sample = (
+  field: Float32Array,
+  from: i32,
+  nx: i32,
+  ny: i32,
+  px: f64,
+  py: f64,
+  stride: i32,
+  k: i32
+): f64 => {
   if (!usable(nx, ny)) {
     return 0.0
   }
@@ -261,7 +280,8 @@ const heldDens = (g: FluidGrid, from: i32, x: i32, y: i32): f64 => {
 }
 
 /** The size of the curl at (x, y), read like the pressure: a cell past the edge reads as `own`. */
-const spinAt = (g: FluidGrid, x: i32, y: i32, own: f64): f64 => Math.abs(at(g.div, 0, g.nx, g.ny, x, y, 1, 0, own))
+const spinAt = (g: FluidGrid, x: i32, y: i32, own: f64): f64 =>
+  Math.abs(at(g.div, 0, g.nx, g.ny, x, y, 1, 0, own))
 
 /**
  * The WGSL's `advectVel`: velocity 0 traced back along itself into velocity
