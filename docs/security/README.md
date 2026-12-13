@@ -673,7 +673,7 @@ building the runtime for the harness, not by a target.
 ## Not yet audited
 
 Files of the attacker-facing surface (`std/net/**/*.ts`, `std/crypto/*.ts`,
-`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`) that no record's `## Scope` table names
+`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-socket.mjs`, `std/host/socket*.ts`) that no record's `## Scope` table names
 yet.
 `node scripts/security-scope.mjs` (run by `npm test` and CI) fails on a file
 of that surface that is in no scope and not listed here, and on a row here
@@ -754,7 +754,9 @@ bytes, since #427 closed CG-3.
 ## Writing a record
 
 For contributors. A new attacker-facing file — a `std/net` or `std/crypto`
-module, a `runtime/*.c` file, or a builtin or `nish:` module that reads the
+module, a `runtime/*.c` file, a page runtime that reads the network
+(`runtime/page-socket.mjs` with `std/host/socket*.ts`), or a builtin or
+`nish:` module that reads the
 network, the terminal or another process — lands with its record and its row
 in the tables above, in the same pull request. The record states its scope,
 each finding fixed with a test shown failing before the fix and passing after,

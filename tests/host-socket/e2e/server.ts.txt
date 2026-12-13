@@ -1,0 +1,207 @@
+// The server tests/host-socket/e2e/check.mjs and bench.mjs connect to: plain
+// HTTP/1.1 on 127.0.0.1 over `nish/net/http1-server`, which accepts the
+// WebSocket handshake on any target and echoes each binary message whole, as
+// `nish/net/websocket` frames of at most `FRAGMENT` bytes. Three messages are
+// orders instead of payload, told by their length and first two bytes:
+// FF 01 hi lo closes the connection with code hi*256+lo, FF 02 answers with a
+// text message, and FF 03 ends the server. It listens on any free port and
+// prints the port as its first line. Nothing stops it but FF 03, a signal, or
+// `LIFETIME_NS` passing, so a run that dies leaves no server behind for long.
+import { netLocalPort, pollAdd, pollCreate, pollModify, pollWait, tcpListen } from "nish:net"
+import { WS_CLOSE_INTERNAL_ERROR, WS_OP_BINARY, WS_OP_CONTINUATION, WS_OP_TEXT } from "nish/net/websocket"
+import {
+  H1_AGAIN,
+  H1_DONE,
+  H1_ERROR,
+  H1_INVALID,
+  H1_NEED_MORE,
+  H1_POOL_FULL,
+  H1_REQUEST,
+  H1_WANT_READ,
+  H1_WANT_WRITE,
+  H1_WRITE,
+  H1_WS_MESSAGE,
+  Http1Config,
+  Http1Connection,
+  Http1Server,
+} from "nish/net/http1-server"
+
+/** The listener's token in the loop; slot `k`'s is `k`. */
+const LISTENER: i32 = 1000
+/** Connections served at once: a check holds one, and a reconnect may overlap the last. */
+const SLOTS: i32 = 4
+/** The longest message taken: `SOCKET_OUT`'s largest record is under 256 KiB. */
+const MAX_MESSAGE: i32 = 262144
+/** The most payload one echoed frame carries: a quarter of the default 64 KiB output. */
+const FRAGMENT: i32 = 16384
+/** How long the server runs when nothing ends it: ten minutes. */
+const LIFETIME_NS: i64 = 600000000000
+/** The first byte of an order. */
+const ORDER: i32 = 255
+const ORDER_CLOSE: i32 = 1
+const ORDER_TEXT: i32 = 2
+const ORDER_QUIT: i32 = 3
+
+/** One slot's echo: whether `conn.data` is still going back, and how much has. */
+class Echo {
+  busy: boolean = false
+  sent: i32 = 0
+}
+
+class EchoServer {
+  server: Http1Server
+  echoes: Echo[]
+  ready: i32[]
+  none: u8[][]
+  /** The text message FF 02 asks for: "text". */
+  text: u8[]
+  loop: i32 = -1
+  listener: i32 = -1
+  port: i32 = 0
+  quit: boolean = false
+
+  constructor() {
+    this.ready = new Array<i32>(2 * (SLOTS + 1))
+    this.none = []
+    this.text = [116, 101, 120, 116]
+    this.loop = pollCreate()
+    this.listener = tcpListen("127.0.0.1", 0, 16)
+    this.port = netLocalPort(this.listener)
+    const config = new Http1Config()
+    config.maxMessage = MAX_MESSAGE
+    this.server = new Http1Server(config, this.listener, SLOTS)
+    this.echoes = []
+    for (let k: i32 = 0; k < SLOTS; k++) {
+      this.echoes.push(new Echo())
+    }
+    pollAdd(this.loop, this.listener, 1, LISTENER)
+  }
+
+  /** Waits up to 50 ms for a ready descriptor and serves each. */
+  step(): void {
+    const n: i32 = pollWait(this.loop, this.ready, 50)
+    for (let i: i32 = 0; i < n; i++) {
+      const who: i32 = this.ready[2 * i]
+      if (who === LISTENER) {
+        this.acceptAll()
+      } else {
+        this.serve(who, this.ready[2 * i + 1])
+      }
+    }
+    this.server.expire(monotonicNanos())
+  }
+
+  acceptAll(): void {
+    while (true) {
+      const slot: i32 = this.server.accept()
+      if (slot >= 0) {
+        this.echoes[slot].busy = false
+        pollAdd(this.loop, this.server.fd(slot), H1_WANT_READ, slot)
+      } else if (slot !== H1_POOL_FULL) {
+        return
+      }
+    }
+  }
+
+  /** A slot's descriptor is ready: drive it, answer its events, then re-arm or close it. */
+  serve(slot: i32, events: i32): void {
+    if (!this.server.holds(slot)) {
+      return
+    }
+    let wants: i32 = (events & 5) !== 0 ? this.server.readable(slot) : this.server.writable(slot)
+    const conn: Http1Connection = this.server.connection(slot)
+    const echo: Echo = this.echoes[slot]
+    let event: i32 = this.server.next(slot)
+    while (event !== H1_NEED_MORE && event !== H1_ERROR) {
+      if (event === H1_REQUEST) {
+        if (conn.acceptWebSocket("") !== 0) {
+          conn.respond(400, this.none, this.none, 0)
+          conn.end()
+        }
+      } else if (event === H1_WS_MESSAGE) {
+        this.message(conn, echo)
+      } else if (event === H1_WRITE && echo.busy) {
+        this.pump(conn, echo)
+      }
+      event = this.server.next(slot)
+    }
+    wants = this.server.flush(slot)
+    if ((wants & H1_DONE) !== 0) {
+      this.server.close(slot)
+      return
+    }
+    if (this.server.rearm(slot, wants)) {
+      pollModify(this.loop, this.server.fd(slot), wants & (H1_WANT_READ | H1_WANT_WRITE), slot)
+    }
+  }
+
+  /** A whole message: an order is obeyed, a binary message echoed, and text ignored. */
+  message(conn: Http1Connection, echo: Echo): void {
+    const n: i32 = conn.dataLength
+    const at: i32 = conn.dataStart
+    const data = conn.data
+    if (conn.opcode !== WS_OP_BINARY || at < 0 || n < 0 || at + n > toI32(data.length)) {
+      return
+    }
+    if (n >= 2 && toI32(data[at]) === ORDER) {
+      const order: i32 = toI32(data[at + 1])
+      if (n === 4 && order === ORDER_CLOSE) {
+        conn.closeWebSocket(toI32(data[at + 2]) * 256 + toI32(data[at + 3]))
+        return
+      }
+      if (n === 2 && order === ORDER_TEXT) {
+        conn.sendFrame(true, WS_OP_TEXT, this.text, 0, 4)
+        return
+      }
+      if (n === 2 && order === ORDER_QUIT) {
+        this.quit = true
+        return
+      }
+    }
+    echo.busy = true
+    echo.sent = 0
+    this.pump(conn, echo)
+  }
+
+  /**
+   * Sends the message's next frames until it is all sent or the output is
+   * full; a full output holds the decoder, so `conn.data` is the same message
+   * when `H1_WRITE` asks for the rest.
+   */
+  pump(conn: Http1Connection, echo: Echo): void {
+    while (echo.busy) {
+      const left: i32 = conn.dataLength - echo.sent
+      const n: i32 = left < FRAGMENT ? left : FRAGMENT
+      const opcode: i32 = echo.sent === 0 ? WS_OP_BINARY : WS_OP_CONTINUATION
+      const r: i32 = conn.sendFrame(n === left, opcode, conn.data, conn.dataStart + echo.sent, n)
+      if (r === H1_AGAIN) {
+        return
+      }
+      if (r !== 0) {
+        echo.busy = false
+        if (r === H1_INVALID) {
+          conn.closeWebSocket(WS_CLOSE_INTERNAL_ERROR)
+        }
+        return
+      }
+      echo.sent = echo.sent + n
+      if (echo.sent === conn.dataLength) {
+        echo.busy = false
+      }
+    }
+  }
+}
+
+export const main = (): i32 => {
+  const server = new EchoServer()
+  if (server.listener < 0 || server.port <= 0) {
+    console.log("listen failed")
+    return 1
+  }
+  console.log(`${server.port}`)
+  const until: i64 = monotonicNanos() + LIFETIME_NS
+  while (!server.quit && monotonicNanos() < until) {
+    server.step()
+  }
+  return 0
+}
