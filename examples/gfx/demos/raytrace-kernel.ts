@@ -5,7 +5,7 @@
 // the same frames with none.
 //
 // A call of `raytraceSample` adds one sample to every pixel: a ray through a
-// jittered point of the pixel, followed through mirror bounces and glass
+// jittered point of the pixel (its centre under `raytraceSetSteady`), followed through mirror bounces and glass
 // (Schlick's Fresnel picks reflection or refraction, total internal
 // reflection reflects) until it meets the light, the sky or a matte
 // surface. A matte surface takes one sample of the area light, its shadow
@@ -38,14 +38,16 @@ export const RAYTRACE_HEIGHT_MAX: i32 = 1080
 // the samples taken since the last reset.
 const ACC = new Float32Array(6220800)
 
-// STATE: the frame's width and height, the samples in ACC, and 1 when the
+// STATE: the frame's width and height, the samples in ACC, 1 when the
 // sphere test runs one sphere at a time, so the zeroed start runs it in
-// f32x4. Written on the calling thread before the bands.
-const STATE = new Int32Array(4)
+// f32x4, and 1 when a sample takes the middle of every random choice, so the
+// zeroed start draws them. Written on the calling thread before the bands.
+const STATE = new Int32Array(5)
 const S_WIDTH: i32 = 0
 const S_HEIGHT: i32 = 1
 const S_SAMPLES: i32 = 2
 const S_SCALAR: i32 = 3
+const S_STEADY: i32 = 4
 
 // CAM: the eye, then the unit right, up and forward axes, then the tangent
 // of half the vertical field of view and the width over the height.
@@ -208,6 +210,22 @@ export const raytraceCamera = (yaw: f64, pitch: f64, distance: f64, width: i32, 
 export const raytraceSetSimd = (on: boolean): void => {
   if (STATE.length > S_SCALAR) {
     STATE[S_SCALAR] = on ? 0 : 1
+  }
+}
+
+/**
+ * Chooses how a sample makes its random choices: drawn from the pixel's
+ * sequence, or each taken as 0.5, its middle. A steady sample goes through
+ * the pixel's centre, lights a matte surface from the light's centre, and
+ * reflects off glass only where more than half the light does, so it has no
+ * grain, hard shadows and stepped edges: the frame for a camera that moves,
+ * where one drawn sample a frame is all grain. Drawn until this turns it on.
+ *
+ * @param on true for the steady sample
+ */
+export const raytraceSetSteady = (on: boolean): void => {
+  if (STATE.length > S_STEADY) {
+    STATE[S_STEADY] = on ? 1 : 0
   }
 }
 
@@ -395,6 +413,7 @@ const traceBand = (band: i32): f32[] => {
   const height: i32 = STATE[S_HEIGHT]
   const sample: i32 = STATE[S_SAMPLES]
   const simd: boolean = STATE[S_SCALAR] === 0
+  const steady: boolean = STATE.length > S_STEADY && STATE[S_STEADY] !== 0
   if (
     width < 1 ||
     width > RAYTRACE_WIDTH_MAX ||
@@ -433,9 +452,9 @@ const traceBand = (band: i32): f32[] => {
     for (let x: i32 = 0; x < width; x++) {
       let s: u32 = seedOf(x, y, sample)
       s = next(s)
-      const jx: f32 = unit(s)
+      const jx: f32 = steady ? 0.5 : unit(s)
       s = next(s)
-      const jy: f32 = unit(s)
+      const jy: f32 = steady ? 0.5 : unit(s)
       const u: f32 = (((toF32(x) + jx) / fw) * 2.0 - 1.0) * tan * aspect
       const v: f32 = (1.0 - ((toF32(y) + jy) / fh) * 2.0) * tan
       let dx: f32 = CAM[C_FWD] + u * CAM[C_RIGHT] + v * CAM[C_UP]
@@ -524,7 +543,8 @@ const traceBand = (band: i32): f32[] => {
           const m: f32 = 1.0 - cosi
           const fresnel: f32 = GLASS_F0 + (1.0 - GLASS_F0) * m * m * m * m * m
           s = next(s)
-          if (k < 0.0 || unit(s) < fresnel) {
+          const pick: f32 = steady ? 0.5 : unit(s)
+          if (k < 0.0 || pick < fresnel) {
             dx = dx + 2.0 * cosi * fx
             dy = dy + 2.0 * cosi * fy
             dz = dz + 2.0 * cosi * fz
@@ -567,9 +587,9 @@ const traceBand = (band: i32): f32[] => {
           ab = SA_B[hit]
         }
         s = next(s)
-        const lu: f32 = unit(s)
+        const lu: f32 = steady ? 0.5 : unit(s)
         s = next(s)
-        const lv: f32 = unit(s)
+        const lv: f32 = steady ? 0.5 : unit(s)
         let lx: f32 = LIGHT_X0 + lu * LIGHT_W - px
         let ly: f32 = LIGHT_Y - py
         let lz: f32 = LIGHT_Z0 + lv * LIGHT_D - pz
@@ -619,7 +639,7 @@ export const raytraceSample = (width: i32, height: i32): boolean => {
   if (width < 1 || width > RAYTRACE_WIDTH_MAX || height < 1 || height > RAYTRACE_HEIGHT_MAX) {
     return false
   }
-  if (STATE.length < 4) {
+  if (STATE.length < 5) {
     return false
   }
   if (STATE[S_WIDTH] !== width || STATE[S_HEIGHT] !== height) {

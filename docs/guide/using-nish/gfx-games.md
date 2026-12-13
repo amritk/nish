@@ -747,13 +747,15 @@ A frame is one sample a pixel, traced in bands of rows on every core with
 an f32 accumulator; a tone map turns the accumulator's mean into the frame,
 which the runner presents with `gfxPresentPixels`.
 
-While the camera moves, each frame is one fresh sample, sharp and noisy, at
-the window's size. When three moving frames in a row miss their budget (the
+While the camera moves, each frame is one fresh sample at the window's
+size. A moving sample takes the middle of every random choice (the centre of
+its pixel, the centre of the light, reflection off glass only where more
+than half the light reflects), so it has hard shadows and stepped edges and no grain. When three moving frames in a row miss their budget (the
 display's refresh, 60 Hz when it reports none), the moving frames draw at
 half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
 in a row would fit at full size again. Once the camera stops, every frame
-adds a sample at the window's size, so the noise falls away within about a
-second; past 64 samples the image stops refining. A half-size frame is
+adds a sample at the window's size with its choices drawn at random, so the
+shadows soften and the edges smooth within about a second; past 64 samples the image stops refining. A half-size frame is
 traced at half the resolution and upscaled, so each 2 by 2 block of pixels
 is one colour.
 
@@ -765,9 +767,11 @@ so a 4K window shows it at half its resolution even once the camera stops.
 Dragging with the left button or one finger orbits the camera, the wheel
 and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`
 dolly it. Input moves an aim, and the camera eases toward it by
-`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time
-clamped to 1/20 s, so the motion is the same at 60 and at 120 frames a
-second. A released drag keeps spinning and slows. After two seconds without
+`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time (at
+most the 1/4 s `nish/gfx` passes), so the motion is the same at 10, at 60
+and at 120 frames a second. A released drag keeps spinning, at no more than
+2 radians a second, and slows, so a flick turns the camera half a radian at
+most. After two seconds without
 input the camera orbits by itself, turning for eight seconds and resting for
 four, so the image refines between turns.
 
