@@ -30192,6 +30192,21 @@ const DECLARED = [
     changelog: "the game-net-chat example",
     why: "an example new in this change, which the reference builds against its own std/: its server imports nish/net/http-server, whose TLS server has moved since the release (TlsServer gains two Secret fields, TlsClientHelloView and TlsExchangeWords grow, and mlkem gains mlkemHeldCopy), so the entry, its header and every module that names those types differ",
   })),
+  // gfx-neon-trails S1: nish/gfx/pass gains the RGBA16F format and a target's depth attachment.
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "pass.ll",
+      changelog: "HDR float targets and depth in nish/gfx/pass",
+      why: "std/gfx/pass.ts keeps a depth mode per shader and a depth flag per target, so GFX_PASS_SHADERS and GFX_PASS_TARGETS grow a slot per row and every function that indexes them moves; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
+    },
+    {
+      program,
+      file: "sys.ll",
+      changelog: "HDR float targets and depth in nish/gfx/pass",
+      why: "std/gpu/sys.ts declares the shim's depth bindings (nishgfx_pipeline_desc_depth and the deep offscreen target), so the module's declarations move; seen only under --no-sidecars",
+    },
+  ]),
 ]
 
 /**
