@@ -16,6 +16,7 @@
 // drives the loop under Node with a fake clock and a fake frame callback.
 
 import { ringOver } from "./page.mjs";
+import { attachSocket } from "./page-socket.mjs";
 
 /** Draw a frame every display refresh (`GFX_RUN_CONTINUOUS`). */
 export const GFX_RUN_CONTINUOUS = 0;
@@ -505,6 +506,7 @@ export const createGfxLoop = ({
   cancelFrame = (h) => globalThis.cancelAnimationFrame(h),
   hooks = false,
   workDone = null,
+  socket = null,
   frameMs = 0,
   size = null,
   now = () => globalThis.performance?.now?.() ?? Date.now(),
@@ -561,6 +563,7 @@ export const createGfxLoop = ({
         const started = sched.clock.started;
         const steps = sched.begin(nowMs);
         storage().GFX_APP[APP_FRAME_TIME] = started ? nowMs - lastMs : 0;
+        socket?.beforeStep();
         for (let i = 0; i < steps; i++) {
           if (hasStep) {
             game.step();
@@ -570,6 +573,7 @@ export const createGfxLoop = ({
         if (hasUpdate) {
           game.update(sched.clock.frameMs / 1000);
         }
+        socket?.afterStep();
         // gfxBeginFrame: no sprites, no framebuffer, the clear colour kept.
         let s = storage();
         s.GFX_RUNS[0] = 0;
@@ -3049,6 +3053,11 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       throw new TypeError(`nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`);
     }
   }
+  // A game that imports nish/host/socket has its storage: the page pumps one
+  // WebSocket for it around each frame. It is attached here, where a refused
+  // layout leaves nothing to release; no WebSocket is made before the game
+  // asks for one.
+  const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
   // The workers run before start(): a game may run its first pieces there.
   const { workers, stacks } =
     threading.workers > 0 && game.threads !== undefined
@@ -3165,6 +3174,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     }
     listeners.length = 0;
     audio.close();
+    socket?.close();
     observer?.disconnect?.();
     if (canvas.style !== undefined) {
       [canvas.style.width, canvas.style.height] = pinned;
@@ -3189,6 +3199,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     game,
     render: renderer.render,
     hooks,
+    socket,
     poll: () => {
       input.flush();
       input.pollPads();

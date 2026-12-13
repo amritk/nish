@@ -282,6 +282,7 @@ shown).
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
+| [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
@@ -2831,6 +2832,102 @@ export const main = (): i32 => {
   gameSetSize(320, 180);
   step(input, 0.0);
   console.log(firstWord(GAME_FRAME) === 0x101830);
+  return 0;
+};
+```
+
+## `nish/host/socket`
+
+`nish/host/socket` gives a game built with `--target wasm32` one WebSocket.
+The game declares no import: it writes a request and its messages into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) finds
+that storage by name and pumps a browser `WebSocket` around each step.
+
+| Call | Does |
+| --- | --- |
+| `socketConnect(url)` | asks the page to connect; `false` when a connection is open or on its way, or the URL is past 1,024 bytes |
+| `socketSend(src, at, n)` | queues one binary message of up to 262,140 bytes; `false` when it was not queued |
+| `socketReceive(dst, at)` | copies the oldest message into `dst` and answers its length, `SOCKET_EMPTY` (-1) with none waiting, or `SOCKET_SHORT` (-2) when `dst` is too small (the message stays) |
+| `socketState()` | `SOCKET_IDLE`, `SOCKET_CONNECTING`, `SOCKET_OPEN`, `SOCKET_CLOSING` or `SOCKET_CLOSED` |
+| `socketCloseCode()` | why the last connection ended, once it is closed |
+| `socketBufferedAmount()` | the bytes the browser had not yet sent when the last step ended |
+| `socketLastError()` | why the last connect or send answered `false`: `SOCKET_TOO_LONG`, `SOCKET_UNSUPPORTED`, or 0 for a reason that may pass |
+| `socketClose(code)` | asks the page to close, with 1000 or a code from 3000 to 4999 |
+
+The page acts between steps, so nothing changes during one: after
+`socketConnect` answers `true` the state still reads as before, and the next
+step sees `SOCKET_CONNECTING`, then `SOCKET_OPEN` or `SOCKET_CLOSED`. A URL
+starting with `/` is the page's own host (`wss:` on an `https:` page); a whole
+`ws:` or `wss:` URL is used as given, and the page refuses any other, closing
+with code 1006.
+
+Messages are binary and arrive whole, in order. A send that answers `false`
+with `socketLastError()` at 0 was refused for now (the socket is not open yet,
+or the outbound storage is full): send it again on a later step. One with
+`SOCKET_TOO_LONG` can never be sent. Inbound, the page holds what does not fit
+in the module's storage in a queue of its own, 4 MiB unless the page's
+`socket: { maxQueuedBytes }` option says otherwise, each waiting message
+counted as its bytes and 256 more, and moves it in as the game reads. A game
+that stops reading does not grow the page without bound: past that queue the
+connection closes with 1009, as it does for one message
+past 1,048,572 bytes. A text message closes it with 1003. Messages that arrived
+before a close can still be read after it, until the next `socketConnect`.
+
+Every byte `socketReceive` hands over came from the network. Parse it as you
+would any untrusted input, and remember that a page's socket is the browser's:
+the capabilities a build denies say nothing about it
+([`docs/security/host-socket.md`](../../security/host-socket.md)).
+
+On a native target the module compiles and every call answers: `socketConnect`
+and `socketSend` answer `false` with `SOCKET_UNSUPPORTED`, and the state stays
+`SOCKET_IDLE`, so one source builds both ways without a branch.
+
+<!-- nish:ok -->
+```ts
+import {
+  SOCKET_CLOSED,
+  SOCKET_IDLE,
+  SOCKET_OPEN,
+  SOCKET_UNSUPPORTED,
+  socketConnect,
+  socketLastError,
+  socketReceive,
+  socketSend,
+  socketState,
+} from "nish/host/socket";
+
+const HELLO: readonly u8[] = [104, 105];
+
+// What the game remembers between steps.
+class Link {
+  asked: boolean = false;
+  greeted: boolean = false;
+  received: u32 = 0;
+}
+
+// Called once a step by the page's loop.
+const step = (link: Link, message: u8[]): void => {
+  const state: i32 = socketState();
+  if (!link.asked && (state === SOCKET_IDLE || state === SOCKET_CLOSED)) {
+    link.asked = socketConnect("/ws");
+    link.greeted = false;
+  }
+  if (state === SOCKET_OPEN && !link.greeted) {
+    link.greeted = socketSend(HELLO, 0, 2);
+  }
+  // Drain what arrived, whatever the state: messages outlive a close.
+  while (socketReceive(message, 0) >= 0) {
+    link.received += 1;
+  }
+};
+
+export const main = (): i32 => {
+  const link = new Link();
+  const message: u8[] = new Array<u8>(1024);
+  step(link, message);
+  // Natively there is no page, and the module says so.
+  console.log(socketLastError() === SOCKET_UNSUPPORTED);
+  console.log(link.received);
   return 0;
 };
 ```

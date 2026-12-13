@@ -5,6 +5,7 @@
  * `nish/page/frame` at a fixed step rate (docs/guide/using-nish/browser-games.md).
  */
 import type { Backend, Presenter } from "./page-frame.js";
+import type { SocketOptions } from "./page-socket.js";
 
 export type { Backend, Presenter } from "./page-frame.js";
 
@@ -87,6 +88,11 @@ export interface GameOptions {
   readonly loaderUrl?: string | URL;
   /** Imports passed to the loader's `load`, such as `onPanic`. */
   readonly imports?: object;
+  /**
+   * The socket of a game that imports `nish/host/socket`: a URL every
+   * connection goes to, and the bound on messages waiting for the game.
+   */
+  readonly socket?: SocketOptions;
 }
 
 /** A game started by `startGame`. */
