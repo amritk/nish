@@ -135,7 +135,17 @@ const MISS_FROM = 20
 const FIT_AGAIN = 23
 const RETURN_RUN = [
   ...["--offscreen", "--size", "16x9", "--drive", "--frame-cost", "200", "--trace"],
-  ...["--cost-after", `${FIT_FROM}`, "5", "--cost-after", `${MISS_FROM}`, "200", "--cost-after", `${FIT_AGAIN}`, "5"],
+  ...[
+    "--cost-after",
+    `${FIT_FROM}`,
+    "5",
+    "--cost-after",
+    `${MISS_FROM}`,
+    "200",
+    "--cost-after",
+    `${FIT_AGAIN}`,
+    "5",
+  ],
 ]
 const RETURN_FRAMES = 40
 // The mutants: a switch keeps the misses, so the second drop comes on the
@@ -147,8 +157,14 @@ const KEEP_MISSES = [
   ["STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n", "STATE[DIVISOR] = 1.0\n"],
 ]
 const KEEP_MEETS = [
-  ["STATE[MISSES] = 0.0\n      STATE[MEETS] = 0.0\n      STATE[FLIPS] = STATE[FLIPS] + 1.0\n    }\n  } else {", "STATE[MISSES] = 0.0\n      STATE[FLIPS] = STATE[FLIPS] + 1.0\n    }\n  } else {"],
-  ["STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n      STATE[MEETS] = 0.0\n", "STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n"],
+  [
+    "STATE[MISSES] = 0.0\n      STATE[MEETS] = 0.0\n      STATE[FLIPS] = STATE[FLIPS] + 1.0\n    }\n  } else {",
+    "STATE[MISSES] = 0.0\n      STATE[FLIPS] = STATE[FLIPS] + 1.0\n    }\n  } else {",
+  ],
+  [
+    "STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n      STATE[MEETS] = 0.0\n",
+    "STATE[DIVISOR] = 1.0\n      STATE[MISSES] = 0.0\n",
+  ],
 ]
 
 // The drive runs: the script's input lands in its first 3 s, so 4 s is a
@@ -603,10 +619,26 @@ const demoChecks = (helpers, kit, env) => {
     abruptReturn === null ? abrupt.why : `the return came after ${abruptFits} fitting frames`
   )
   for (const [name, edits, field, limit, what] of [
-    ["keep-misses", KEEP_MISSES, "misses", MISS_LIMIT, "keeps its misses across a switch fails the second drop"],
-    ["keep-meets", KEEP_MEETS, "fitsAgain", MEET_LIMIT, "keeps its fits across a switch fails the second return"],
+    [
+      "keep-misses",
+      KEEP_MISSES,
+      "misses",
+      MISS_LIMIT,
+      "keeps its misses across a switch fails the second drop",
+    ],
+    [
+      "keep-meets",
+      KEEP_MEETS,
+      "fitsAgain",
+      MEET_LIMIT,
+      "keeps its fits across a switch fails the second return",
+    ],
   ]) {
-    const kept = kit.mutant(name, { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits }, env)
+    const kept = kit.mutant(
+      name,
+      { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits },
+      env
+    )
     const ran = kept.exe === null ? null : kit.run(kept.exe, returnArgs)
     const n = ran?.status === 0 ? returnCounts(traceOf(ran))[field] : -2
     check(

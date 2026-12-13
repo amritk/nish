@@ -195,14 +195,17 @@ export const main = (): i32 => {
       const msText: string = i < args.length - 2 ? args[i + 2] : ""
       const at: f64 = numberOf(atText)
       const v: f64 = numberOf(msText)
-      if (!(at >= 0.0 && at < toF64(RAYTRACE_TRACE_FRAMES) && Math.floor(at) === at) || !(v > 0.0 && v <= 1000.0)) {
+      if (
+        !(at >= 0.0 && at < toF64(RAYTRACE_TRACE_FRAMES) && Math.floor(at) === at) ||
+        !(v > 0.0 && v <= 1000.0)
+      ) {
         console.error(
           `--cost-after takes a frame from 0 up to ${RAYTRACE_TRACE_FRAMES - 1} and milliseconds, more than 0 up to 1000, not ${atText === "" ? "nothing" : `${atText} ${msText}`}`
         )
         return 2
       }
       if (!raytraceRunCostAfter(at, v)) {
-        console.error(`--cost-after takes three changes at most, each at a later frame than the one before`)
+        console.error("--cost-after takes three changes at most, each at a later frame than the one before")
         return 2
       }
     }
