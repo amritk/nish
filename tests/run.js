@@ -14411,8 +14411,10 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
-  // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 65
+  // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
+  // one a page's WebSocket drives and one that only answers unsupported) raises
+  // it with its line.
+  const EXEMPT_LINES = 67
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of

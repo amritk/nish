@@ -2895,33 +2895,38 @@ import {
   socketState,
 } from "nish/host/socket";
 
-const hello: u8[] = [104, 105];
-const message: u8[] = new Array<u8>(1024);
-let asked: boolean = false;
-let greeted: boolean = false;
-let received: i32 = 0;
+const HELLO: readonly u8[] = [104, 105];
+
+// What the game remembers between steps.
+class Link {
+  asked: boolean = false;
+  greeted: boolean = false;
+  received: u32 = 0;
+}
 
 // Called once a step by the page's loop.
-const step = (): void => {
+const step = (link: Link, message: u8[]): void => {
   const state: i32 = socketState();
-  if (!asked && (state === SOCKET_IDLE || state === SOCKET_CLOSED)) {
-    asked = socketConnect("/ws");
-    greeted = false;
+  if (!link.asked && (state === SOCKET_IDLE || state === SOCKET_CLOSED)) {
+    link.asked = socketConnect("/ws");
+    link.greeted = false;
   }
-  if (state === SOCKET_OPEN && !greeted) {
-    greeted = socketSend(hello, 0, 2);
+  if (state === SOCKET_OPEN && !link.greeted) {
+    link.greeted = socketSend(HELLO, 0, 2);
   }
   // Drain what arrived, whatever the state: messages outlive a close.
   while (socketReceive(message, 0) >= 0) {
-    received++;
+    link.received += 1;
   }
 };
 
 export const main = (): i32 => {
-  step();
+  const link = new Link();
+  const message: u8[] = new Array<u8>(1024);
+  step(link, message);
   // Natively there is no page, and the module says so.
   console.log(socketLastError() === SOCKET_UNSUPPORTED);
-  console.log(received);
+  console.log(link.received);
   return 0;
 };
 ```
