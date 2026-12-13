@@ -53,7 +53,7 @@
     "examples/gfx/demos/web/shots/fluid.jpg": "442168d84449768a75f2e50d5d3f33140b6e38be97b099d43c9cff18eb2a557b",
     "examples/gfx/demos/web/shots/nave.jpg": "c4949b3addf2be48e651892f7008fd475bf92bc727f31da2529a47e316e1f117",
     "examples/gfx/demos/web/shots/raytrace.jpg": "2438c52be1b0d42ff438a72593514e2643672347767f64da859f1c9b9a5490fa",
-    "runtime/nish.h": "6fd5267583e524a74e749d4ac24c866253df254356ca827d0cd5a4c529a556fa",
+    "runtime/nish.h": "a77009a5f6fed80fce1bbc646b1b4da25eccd218452d626cd305e26f37f5bfe9",
     "runtime/page-gfx.mjs": "afda0e0e0b6fba9ef0630fcb6d8962a482a6a39b678b0e10dc0e4a8e870e3315",
     "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
