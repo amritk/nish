@@ -441,13 +441,40 @@ const HAS_CLANG = has("clang")
  * install it under /usr/lib/wasm32-wasi). The same places scripts/build.sh
  * looks. Every wasi check asks this once, so a check that finds a sysroot and
  * still cannot link fails rather than skipping as though there were none.
+ *
+ * A sysroot is a directory that holds wasi-libc's `libc.a`, in `lib/` or a
+ * `lib/wasm32-wasi*` directory, not merely a `lib/`: `/usr` always has a
+ * `lib/`, so `WASI_SYSROOT=/usr` on a host without the wasi-libc package
+ * reported every wasi build as failed when no wasi build could be tried
+ * (the `std_temporal_tzdata` pair in #2860's acceptance run).
  */
 const WASI_SYSROOT = [
   process.env.WASI_SYSROOT,
   "/usr/lib/wasi-sysroot",
   "/opt/wasi-sdk/share/wasi-sysroot",
   "/usr/share/wasi-sysroot",
-].find((d) => d && fs.existsSync(path.join(d, "lib")))
+].find((d) => d && hasWasiLibc(d))
+
+/**
+ * Whether `dir` holds wasi-libc's `libc.a`, in `lib/` or a `lib/wasm32-wasi*`
+ * directory (the package's `wasm32-wasi`, wasi-sdk's `wasm32-wasip1`).
+ *
+ * @param {string} dir
+ * @returns {boolean}
+ */
+function hasWasiLibc(dir) {
+  const lib = path.join(dir, "lib")
+  if (!fs.existsSync(lib)) {
+    return false
+  }
+  return [
+    lib,
+    ...fs
+      .readdirSync(lib)
+      .filter((name) => name.startsWith("wasm32-wasi"))
+      .map((name) => path.join(lib, name)),
+  ].some((d) => fs.existsSync(path.join(d, "libc.a")))
+}
 
 /** `-g` end to end: the linked binary is read with the dumper when there is one. */
 const HAS_LLVM_DWARFDUMP = has("llvm-dwarfdump")
