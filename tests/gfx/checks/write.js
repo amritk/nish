@@ -453,7 +453,7 @@ const RATIO_MUTANTS = [
     guard: "the cap's reach only below the device pixel ratio",
     was: "return cap > 0 && cap < ratio ? cap : ratio;",
     to: "return cap > 0 ? cap : ratio;",
-    fails: ["above"],
+    fails: ["above", "bad"],
   },
   {
     guard: "the capped resize's use of the CSS box over the browser's device-pixel box",

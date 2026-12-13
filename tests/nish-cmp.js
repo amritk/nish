@@ -30220,6 +30220,12 @@ const DECLARED = [
     changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
     why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
   },
+  {
+    program: "bench/gfx-idle/main.ts",
+    file: "main.ll",
+    changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
+    why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes (144 to 160); seen only under --no-sidecars",
+  },
 ]
 
 /**

@@ -407,7 +407,7 @@ export declare function nishgfx_device_lost(device: NishGfxDevice): u32
 /**
  * How many buffers or textures the device has made since it opened: every
  * one this shim asked wgpu for and got, the offscreen targets' readback
- * buffers and depth textures and nishgfx_buffer_read_u32()'s staging buffer
+ * buffers and depth textures and nishgfx_buffer_read()'s staging buffer
  * included. A swapchain's own textures are the surface's and are not
  * counted. The count never falls, and holds at 4,294,967,295.
  *
