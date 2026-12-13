@@ -8,7 +8,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { startGame } from "../../../runtime/page-game.mjs";
 import { startGfx } from "../../../runtime/page-gfx.mjs";
 import { fakeDevice } from "../../gfx/checks/web.js";
@@ -30,12 +30,19 @@ export const startServer = (file) =>
     const child = spawn(file, [], { stdio: ["ignore", "pipe", "inherit"] });
     const exited = new Promise((done) => child.on("exit", (code, signal) => done(code ?? signal)));
     let text = "";
+    // A server that stays up and prints no port is killed, so no caller waits on it for ever.
+    const silent = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("the echo server printed no port in 10 s"));
+    }, 10000);
+    exited.then(() => clearTimeout(silent));
     child.on("error", reject);
     exited.then((status) => reject(new Error(`the echo server exited with ${status} before printing its port`)));
     child.stdout.on("data", (chunk) => {
       text += chunk;
       const line = /^(\d+)\n/.exec(text);
       if (line !== null) {
+        clearTimeout(silent);
         const port = Number(line[1]);
         // The quit order (a binary message FF 03), from a socket of the caller's own.
         const quit = async () => {
@@ -60,7 +67,7 @@ export const startServer = (file) =>
 export const installPage = (port) => {
   globalThis.location = { href: `http://127.0.0.1:${port}/`, search: "" };
   globalThis.fetch = async (url) =>
-    new Response(fs.readFileSync(new URL(url).pathname), { headers: { "content-type": "application/wasm" } });
+    new Response(fs.readFileSync(fileURLToPath(url)), { headers: { "content-type": "application/wasm" } });
   globalThis.addEventListener = () => {};
   globalThis.removeEventListener = () => {};
   globalThis.devicePixelRatio = 1;

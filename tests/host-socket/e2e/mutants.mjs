@@ -26,8 +26,10 @@ const run = (index) =>
     child.on("close", (status) => resolve({ status, out }));
   });
 
-// Each has a server and a port of its own, so they run side by side.
-const runs = await Promise.all(MUTANTS.map((_, index) => run(index)));
+// One at a time: each is judged on the first check to fail, and a run slowed
+// by six others could time out on an earlier check than its own.
+const runs = [];
+for (let index = 0; index < MUTANTS.length; index++) runs.push(await run(index));
 let failed = 0;
 MUTANTS.forEach((mutant, index) => {
   const { status, out } = runs[index];

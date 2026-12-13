@@ -360,7 +360,8 @@ there by the owner.
 
 Measured in S4, on `main` at `024727bb` (the compiler, `std/host/` and
 `runtime/page-socket.mjs` as S3 left them) with the scripts of
-`tests/host-socket/e2e/` from the commit that adds this section.
+`tests/host-socket/e2e/` as added by the squash commit of
+[#3110](https://github.com/amritk/nish/pull/3110).
 
 **Against a real server.** `node tests/run.js host-socket-e2e` builds a
 native echo server on `nish/net/websocket` and `nish/net/http1-server`, and
@@ -418,7 +419,7 @@ row is a baseline a later change can be held to.
 Not measured: a browser, whose `WebSocket` and frame rate both differ from
 Node's; the pump apart from the server and the socket, so how much of a
 round trip is the two rings is not known; the page's queue (`queue.splice`
-and a `Uint8Array` a message, HS-3 of
+and a `Uint8Array` a message, HS-5 of
 [the record](security/host-socket.md)), which this bench keeps empty by
 holding the bytes in flight under half of `SOCKET_IN`; and the view-or-copy
 choice of §4, which S2 did not time.

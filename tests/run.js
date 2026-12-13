@@ -60445,12 +60445,12 @@ if (!only || "host-socket-size".includes(only)) {
     const at = (name) => path.join(dir, name)
     const body = (extra) => `const COUNT = new Int32Array(1)
 
-export function bump(by: i32): i32 {
+export const bump = (by: i32): i32 => {
   COUNT[0] = COUNT[0] + by
   return COUNT[0]${extra}
 }
 
-export function main(): void {}
+export const main = (): void => {}
 `
     fs.writeFileSync(at("plain.ts"), body(""))
     fs.writeFileSync(at("wired.ts"), `import { socketState } from "nish/host/socket"\n\n${body(" + socketState()")}`)
