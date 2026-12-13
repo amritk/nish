@@ -44,6 +44,28 @@ export interface Ring {
 /** The ring held in module storage `field` of the loaded module's `memory`. */
 export declare function ringOver(memory: { readonly buffer: ArrayBuffer }, field: RingField): Ring;
 
+/** The page's half of a `nish/host/ring` byte ring: whole records of bytes through a `u8[]` of module storage. */
+export interface ByteRing {
+  /** The number of slots, the storage's length less eight. */
+  readonly capacity: number;
+  /** The longest record `push` would take now, or -1 when not even an empty one fits. */
+  free(): number;
+  /** Puts `record` at the tail as one record; false, and nothing changed, when it does not fit. */
+  push(record: Uint8Array): boolean;
+  /** The next record's length; -1 when empty, -3 when what waits is not a record. Changes nothing. */
+  peekLength(): number;
+  /**
+   * Takes the record at the head into `dst` from `at` (0 when left out) and
+   * answers its length; -1 when empty, -2 when `dst` from `at` is too short
+   * (the record stays queued), -3 when the ring was corrupt and has been
+   * emptied.
+   */
+  shift(dst: Uint8Array, at?: number): number;
+}
+
+/** The byte ring held in module storage `field` (a `u8[]`) of the loaded module's `memory`. */
+export declare function byteRingOver(memory: { readonly buffer: ArrayBuffer }, field: RingField): ByteRing;
+
 /** A panic as the loader reports it. */
 export interface PagePanic {
   readonly message: string;
