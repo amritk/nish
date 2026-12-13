@@ -959,6 +959,21 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
 
+A game that imports [`nish/host/socket`](standard-library.md#nishhostsocket)
+has one WebSocket under `startGfx` as under `startGame`, with nothing more in
+the page, and `stop()` closes it. The timing differs: `startGame` carries
+messages around each step, and `startGfx` once around each frame, before the
+frame's first step and after its `update`. On a frame that runs two or more
+steps to catch up, no step after the first finds a new message or a changed
+state, and what any of them sends leaves together after `update`.
+`startGfx` takes the same `socket` option, `{ url, WebSocket, maxQueuedBytes }`
+with every field optional: `url` in place of the URL the game asks for,
+`WebSocket` in place of the browser's constructor, and `maxQueuedBytes` in
+place of the 4 MiB of inbound messages the page holds for a game that has not
+read them yet.
+[Talking to a server](browser-games.md#talking-to-a-server) covers the states,
+the refused send and the close codes, which are the same on both pages.
+
 ### Threads in a browser
 
 A game that uses [`nish:parallel`](standard-library.md) runs its pieces on

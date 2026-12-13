@@ -30185,6 +30185,13 @@ const DECLARED = [
     changelog: "nish/host/socket and its page half",
     why: "a case new in this change: it imports nish/host/socket, which the reference's standard library does not have, so the reference refuses it",
   })),
+  // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
+  ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
+    program: "examples/game-net-chat/main.ts",
+    file,
+    changelog: "the game-net-chat example",
+    why: "an example new in this change, which the reference builds against its own std/: its server imports nish/net/http-server, whose TLS server has moved since the release (TlsServer gains two Secret fields, TlsClientHelloView and TlsExchangeWords grow, and mlkem gains mlkemHeldCopy), so the entry, its header and every module that names those types differ",
+  })),
 ]
 
 /**
