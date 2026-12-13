@@ -104,6 +104,12 @@ that a `tests/link` case or `tests/run.js` check is cited for, land with a
 case that fails when that branch or change is reverted: run it once with the
 change reverted before citing it.
 
+**A gfx check kills a mutant.** A behaviour a `tests/gfx/checks/*.js` check
+is written for (an ease, a hysteresis, a pinned scale, a reached guard in
+`runtime/page-gfx.mjs`) lands with a mutant entry in that check file that
+removes it and expects the check to fail; a guard no mutant fails is recorded
+as untested in `docs/security/gfx.md`, never cited as covered.
+
 **A record states only what its code or its recorded run does.** In
 `docs/security/*.md` and `docs/BENCHMARKS.md`, check each "only", "cannot"
 and "never" against the code's real match (a seccomp row matches syscall
