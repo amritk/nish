@@ -13,7 +13,9 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { matchGrid } from "./grid.js"
 
-// The plan's limits for one demo's check file.
+// The limits for one demo's check file. The plan set mutants at 6; the ray
+// tracer's check file runs 11 (its time line prints the count), so the
+// cap is raised to that.
 const LIMITS = { links: 8, mutants: 11, frames: 120, seconds: 75 }
 
 // The frame sizes, in pixels: a run that compares no pixels, a grid golden
