@@ -14,6 +14,10 @@ const SRC = new Array<u8>(32)
 const DST = new Array<u8>(32)
 const SHORT = new Array<u8>(8 + 3)
 const TINY = new Array<u8>(5)
+// The header alone, one slot, and the four slots an empty record takes.
+const BARE = new Array<u8>(8)
+const ONE = new Array<u8>(8 + 1)
+const FOUR = new Array<u8>(8 + 4)
 
 /** Stores `count` at byte `at` of the header, least significant byte first. */
 const setCount = (ring: u8[], at: i32, count: i32): void => {
@@ -140,17 +144,25 @@ export const main = (): number => {
   setCount(RING, 0, 0)
   setCount(RING, 4, 0)
   t.ok("forged: a record to lose", byteRingPush(RING, SRC, 0, 4))
+  // 2147483647 is 31 modulo twice the capacity: 31 bytes "waiting", held to the 16 slots.
   setCount(RING, 4, 2147483647)
-  t.ok("forged tail: peek answers a length or a code", byteRingPeekLength(RING) >= -3)
-  t.ok("forged tail: free is in range", byteRingFree(RING) >= -1 && byteRingFree(RING) <= 12)
-  byteRingShift(RING, DST, 0)
+  t.eqI32("forged tail: peek answers the record's length", byteRingPeekLength(RING), 4)
+  t.eqI32("forged tail: a ring read as full has no room", byteRingFree(RING), -1)
+  t.eqI32("forged tail: shift takes the record", byteRingShift(RING, DST, 0), 4)
+  t.eqI32("forged tail: the head moved past it", count(RING, 0), 8)
+  // -5 is 27 and -2147483648 is 0 modulo 32: five bytes wait from slot 11,
+  // which is one record of one byte, at the last slot.
   setCount(RING, 0, -5)
   setCount(RING, 4, -2147483648)
-  t.ok("forged head: free is in range", byteRingFree(RING) >= -1 && byteRingFree(RING) <= 12)
-  t.ok("forged head: shift answers a length or a code", byteRingShift(RING, DST, 0) >= -3)
-  byteRingPush(RING, SRC, 0, 1)
-  t.ok("forged head: the head is reduced once written", count(RING, 0) >= 0 && count(RING, 0) < 32)
-  t.ok("forged head: the tail is reduced once written", count(RING, 4) >= 0 && count(RING, 4) < 32)
+  setCount(RING, 8 + 11, 1)
+  RING[8 + 15] = 77
+  t.eqI32("forged head: five bytes wait, so seven are free for a record", byteRingFree(RING), 7)
+  t.eqI32("forged head: peek answers the record there", byteRingPeekLength(RING), 1)
+  t.eqI32("forged head: shift takes it", byteRingShift(RING, DST, 0), 1)
+  t.eqI32("forged head: its byte", toI32(DST[0]), 77)
+  t.eqI32("forged head: the head is reduced once written", count(RING, 0), 0)
+  t.ok("forged head: a push after", byteRingPush(RING, SRC, 0, 1))
+  t.eqI32("forged head: the tail is reduced once written", count(RING, 4), 5)
 
   // Fewer than four bytes waiting cannot be a record.
   setCount(RING, 0, 0)
@@ -207,6 +219,35 @@ export const main = (): number => {
   t.eqI32("tiny: peek answers -1", byteRingPeekLength(TINY), -1)
   t.eqI32("tiny: shift answers -1", byteRingShift(TINY, DST, 0), -1)
   t.eqI32("tiny: nothing was written", sum(TINY, 0, 5), 0)
+
+  // Lengths 8, 9 and 12: no slot, one slot, and room for an empty record only.
+  t.eqI32("bare: no record fits", byteRingFree(BARE), -1)
+  t.eqBool("bare: an empty record is refused", byteRingPush(BARE, SRC, 0, 0), false)
+  setCount(BARE, 4, 5)
+  t.eqI32("bare: a forged tail is no bytes waiting, peek answers -1", byteRingPeekLength(BARE), -1)
+  t.eqI32("bare: shift answers -1", byteRingShift(BARE, DST, 0), -1)
+  t.eqI32("bare: the header is as the page left it", sum(BARE, 0, 8), 5)
+  t.eqI32("one: no record fits", byteRingFree(ONE), -1)
+  t.eqBool("one: an empty record is refused", byteRingPush(ONE, SRC, 0, 0), false)
+  t.eqI32("one: peek answers -1", byteRingPeekLength(ONE), -1)
+  setCount(ONE, 4, 1)
+  t.eqI32("one: a byte waiting is not a record", byteRingPeekLength(ONE), -3)
+  t.eqI32("one: shift answers -3", byteRingShift(ONE, DST, 0), -3)
+  t.eqI32("one: and empties the ring", byteRingShift(ONE, DST, 0), -1)
+  t.eqI32("one: the slot was not written", toI32(ONE[8]), 0)
+  t.eqI32("four: an empty record fits", byteRingFree(FOUR), 0)
+  t.eqBool("four: a one-byte record is refused", byteRingPush(FOUR, SRC, 0, 1), false)
+  // Three rounds take the counts through their wrap at 8.
+  for (let round = 0; round < 3; round++) {
+    t.ok("four: an empty record is pushed", byteRingPush(FOUR, SRC, 0, 0))
+    t.eqI32("four: then the ring is full", byteRingFree(FOUR), -1)
+    t.eqBool("four: a second is refused", byteRingPush(FOUR, SRC, 0, 0), false)
+    t.eqI32("four: peek answers 0", byteRingPeekLength(FOUR), 0)
+    t.eqI32("four: shift answers 0", byteRingShift(FOUR, DST, 0), 0)
+    t.eqI32("four: then empty", byteRingShift(FOUR, DST, 0), -1)
+  }
+  t.eqI32("four: the tail wrapped at twice the capacity", count(FOUR, 4), 4)
+  t.eqI32("four: the head met it", count(FOUR, 0), 4)
 
   return t.done()
 }

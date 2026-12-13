@@ -56,11 +56,16 @@ PASS  source: a length past an i32's sum is refused
 PASS  source: none of them moved the tail
 PASS  source: none of them wrote a slot
 PASS  forged: a record to lose
-PASS  forged tail: peek answers a length or a code
-PASS  forged tail: free is in range
-PASS  forged head: free is in range
-PASS  forged head: shift answers a length or a code
+PASS  forged tail: peek answers the record's length
+PASS  forged tail: a ring read as full has no room
+PASS  forged tail: shift takes the record
+PASS  forged tail: the head moved past it
+PASS  forged head: five bytes wait, so seven are free for a record
+PASS  forged head: peek answers the record there
+PASS  forged head: shift takes it
+PASS  forged head: its byte
 PASS  forged head: the head is reduced once written
+PASS  forged head: a push after
 PASS  forged head: the tail is reduced once written
 PASS  corrupt size: peek answers -3
 PASS  corrupt size: peek changes nothing
@@ -88,4 +93,38 @@ PASS  tiny: a push is refused
 PASS  tiny: peek answers -1
 PASS  tiny: shift answers -1
 PASS  tiny: nothing was written
-byte ring: 90 passed, 0 failed, 0 skipped
+PASS  bare: no record fits
+PASS  bare: an empty record is refused
+PASS  bare: a forged tail is no bytes waiting, peek answers -1
+PASS  bare: shift answers -1
+PASS  bare: the header is as the page left it
+PASS  one: no record fits
+PASS  one: an empty record is refused
+PASS  one: peek answers -1
+PASS  one: a byte waiting is not a record
+PASS  one: shift answers -3
+PASS  one: and empties the ring
+PASS  one: the slot was not written
+PASS  four: an empty record fits
+PASS  four: a one-byte record is refused
+PASS  four: an empty record is pushed
+PASS  four: then the ring is full
+PASS  four: a second is refused
+PASS  four: peek answers 0
+PASS  four: shift answers 0
+PASS  four: then empty
+PASS  four: an empty record is pushed
+PASS  four: then the ring is full
+PASS  four: a second is refused
+PASS  four: peek answers 0
+PASS  four: shift answers 0
+PASS  four: then empty
+PASS  four: an empty record is pushed
+PASS  four: then the ring is full
+PASS  four: a second is refused
+PASS  four: peek answers 0
+PASS  four: shift answers 0
+PASS  four: then empty
+PASS  four: the tail wrapped at twice the capacity
+PASS  four: the head met it
+byte ring: 129 passed, 0 failed, 0 skipped
