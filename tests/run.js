@@ -60299,7 +60299,7 @@ if (!only || "host-socket".includes(only)) {
     const linked =
       compiled.status === 0
         ? wasmHostLink(
-            [at("ll/game.ll"), at("ll/socket.wasm32.ll"), at("ll/ring.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            [at("ll/page-game.ll"), at("ll/socket.wasm32.ll"), at("ll/ring.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
             ["-o", at("game.wasm"), "--profile", "wasm-host"]
           )
         : null
