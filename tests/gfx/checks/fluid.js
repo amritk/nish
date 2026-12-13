@@ -118,15 +118,20 @@ const BYTES = [
   { cells: ["--cells", "512x512"], what: "512x512", total: 9437184, largest: 2097152 },
 ]
 
-// The grid --fit (the gallery's fluidRunFit) picks for a frame: 384 cells
-// along its long side and the short side in proportion, rounded to whole
-// workgroups of 8. A 16:9 frame, the same turned portrait, a phone's 1080 by
-// 2340 (90x195: 384 x 90 / 195 = 177.2, so 176), and a square.
+// The grid --fit (the gallery's fluidRunFit) picks for a frame: at most
+// 51072 cells (FLUID_PAGE_CELLS, 304x168), the short side the budget's in
+// proportion rounded to whole workgroups of 8 and the long side as many
+// workgroups as the rest of the budget holds, at most 512. A 16:9 frame
+// (sqrt(51072 / 1.78) = 169.5, so 168, and 51072 / 168 = 304), the same
+// turned portrait, a phone's 1080 by 2340 (90x195: 153.5, so 152, and 336),
+// a square (226, so 224, and 228 floored to 224) and a strip 20 to 1, whose
+// long side 1064 is held to 512.
 const FIT = [
-  { size: "160x90", cellsX: 384, cellsY: 216 },
-  { size: "90x160", cellsX: 216, cellsY: 384 },
-  { size: "90x195", cellsX: 176, cellsY: 384 },
-  { size: "50x50", cellsX: 384, cellsY: 384 },
+  { size: "160x90", cellsX: 304, cellsY: 168 },
+  { size: "90x160", cellsX: 168, cellsY: 304 },
+  { size: "90x195", cellsX: 152, cellsY: 336 },
+  { size: "50x50", cellsX: 224, cellsY: 224 },
+  { size: "400x20", cellsX: 512, cellsY: 48 },
 ]
 
 // Each refused before the GPU opens, with status 2: a side under 8, a side

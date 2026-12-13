@@ -951,9 +951,10 @@ the uniforms, so the step and scene hooks hold no arena bytes at their end.
 `examples/gfx/demos/fluid.ts` solves stable fluids on the GPU with
 [compute shaders](#compute-on-the-gpu) and draws the result as white smoke
 on a dark ground. The grid is 256 by 144 cells natively, or the size
-`--cells` sets. In the gallery it takes the canvas's shape: 384 cells along
-the long side and the short side in proportion, so a phone held upright
-gets a portrait grid, not a 16:9 one stretched. A stir's size and push
+`--cells` sets. In the gallery it takes the canvas's shape, at most 51072
+cells (304 by 168 on a 16:9 page, 152 by 336 on a phone held upright), so a
+portrait page gets a portrait grid, not a 16:9 one stretched, and no page
+steps more cells than that budget. A stir's size and push
 scale with the grid's long side. The grid lives in seven storages:
 two for the velocity, two for the pressure, one for the divergence and two
 for the density. Each frame runs these dispatches, in order:
@@ -997,7 +998,7 @@ Besides the harness's flags, the demo takes these:
 | Flag | What |
 | --- | --- |
 | `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing, not a whole number or out of range exits 2. |
-| `--fit` | Picks the grid the gallery does: the frame's shape, 384 cells along its long side and the short side in proportion, rounded to a multiple of 8. Given with `--cells`, it exits 2. |
+| `--fit` | Picks the grid the gallery does: the frame's shape, at most 51072 cells, each side a multiple of 8 and at most 512. Given with `--cells`, it exits 2. |
 | `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
 | `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, the storages' bytes and the largest, and the storages and computes the frame declared. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |

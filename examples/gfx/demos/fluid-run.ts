@@ -62,8 +62,13 @@ export const FLUID_NY: i32 = 144
 export const FLUID_SIDE_MAX: i32 = 512
 /** The fewest cells along either side `fluidRunCells` takes. */
 export const FLUID_SIDE_MIN: i32 = 8
-/** The cells along the long side of the grid `fluidRunFit` picks for a page. */
-export const FLUID_PAGE_LONG: i32 = 384
+/**
+ * The most cells the grid `fluidRunFit` picks for a page holds: 304x168.
+ * At FLUID_JACOBI steps a frame steps 25 dispatches against the 35 the
+ * 256x144 grid stepped at 30, so 36864 * 35 / 25 cells cost what that grid
+ * did, and a 304x168 frame measured no slower than it.
+ */
+export const FLUID_PAGE_CELLS: i32 = 51072
 /** The most stirs a frame splats; a further one in the same frame is dropped. */
 export const STIR_MAX: i32 = 8
 /** The steps a second the hooks set on the App, at which the input turns into stirs. */
@@ -161,10 +166,12 @@ export const fluidRunCells = (nx: i32, ny: i32): boolean => {
 }
 
 /**
- * Sets a grid of the frame's shape, FLUID_PAGE_LONG cells along its long
- * side and the short side in proportion, each a whole number of
- * FLUID_GROUP-cell workgroups, so a portrait page gets a portrait grid
- * rather than a 16:9 one stretched.
+ * Sets a grid of the frame's shape holding at most FLUID_PAGE_CELLS cells,
+ * each side a whole number of FLUID_GROUP-cell workgroups, so a portrait
+ * page gets a portrait grid rather than a 16:9 one stretched, and every
+ * shape steps no more cells than the budget. The short side is the
+ * budget's in proportion, rounded to a workgroup; the long side is as many
+ * workgroups as the budget leaves, at most FLUID_SIDE_MAX.
  *
  * @param width the frame's pixels across
  * @param height the frame's pixels down
@@ -174,12 +181,11 @@ export const fluidRunFit = (width: f64, height: f64): boolean => {
   if (!(width >= 1.0 && height >= 1.0)) {
     return false
   }
-  const long: f64 = toF64(FLUID_PAGE_LONG)
+  const cells: f64 = toF64(FLUID_PAGE_CELLS)
   const group: f64 = toF64(FLUID_GROUP)
-  const short: f64 = Math.max(
-    Math.round((long * Math.min(width, height)) / Math.max(width, height) / group) * group,
-    group
-  )
+  const aspect: f64 = Math.max(width, height) / Math.min(width, height)
+  const short: f64 = Math.max(Math.round(Math.sqrt(cells / aspect) / group) * group, group)
+  const long: f64 = Math.min(Math.floor(cells / short / group) * group, toF64(FLUID_SIDE_MAX))
   const wide: boolean = width >= height
   return fluidRunCells(toI32(wide ? long : short), toI32(wide ? short : long))
 }

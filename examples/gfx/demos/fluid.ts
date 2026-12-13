@@ -14,7 +14,7 @@
 //
 //   --cells NXxNY  the grid, 8 to 512 cells a side (default 256x144)
 //   --fit          the grid the gallery picks: the frame's shape,
-//                  FLUID_PAGE_LONG cells along its long side (not with --cells)
+//                  at most FLUID_PAGE_CELLS cells (not with --cells)
 //   --drive        each step, push the next of a 40-step script into the
 //                  input: a mouse drag, then a finger's drag
 //   --held         after the --bench line, print a JSON line of the scenes,

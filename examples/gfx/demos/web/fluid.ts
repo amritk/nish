@@ -3,7 +3,7 @@
 // native entry reads its flags through cli.ts, whose argv and printing do
 // not link for --profile wasm-host, so this entry wires fluid-run.ts to the
 // hooks nish/page/gfx calls by name. It drops the flags: the grid takes the
-// backing's shape, FLUID_PAGE_LONG cells along its long side (fluidRunFit),
+// backing's shape, at most FLUID_PAGE_CELLS cells (fluidRunFit),
 // so a phone held upright gets a portrait grid, and the pointer, every
 // finger and the idle stir still push the smoke.
 import { App, runApp } from "nish/gfx"
