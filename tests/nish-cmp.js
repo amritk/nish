@@ -30162,6 +30162,19 @@ const DECLARED = [
     changelog: "a TZif rule year whose start and end meet",
     why: "`tzifRuleIsDst` in `std/temporal-tzif.ts` no longer skips a rule year whose start and end are one instant: it counts the year's end, so the rule search's branches change in the module's IR",
   })),
+  // WP102 S2: `std/host/ring.ts` gains the byte ring beside the i32 one.
+  {
+    program: "tests/link/std_host_byte_ring/main.ts",
+    file: "exit",
+    changelog: "a byte-record ring",
+    why: "a case new in this change: it calls byteRingPush, byteRingShift, byteRingPeekLength and byteRingFree, which the seed's nish/host/ring does not export, so the reference refuses it",
+  },
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "ring.ll",
+    changelog: "a byte-record ring",
+    why: "the wasm32 program links nish/host/ring through nish/gfx, and the module now carries the byte ring's functions beside the i32 ring's; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
+  })),
 ]
 
 /**
