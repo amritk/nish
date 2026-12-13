@@ -1147,7 +1147,9 @@ export const gfxStorageWrite = (storage: i32, byteOffset: i32, data: Float32Arra
   if (first < 0 || first > GFX_MAX_WRITE_FLOATS || count > GFX_MAX_WRITE_FLOATS - first) {
     return gfxPassRefuse()
   }
-  if (!gfxPassPut(GFX_OP_WRITE, toF64(storage), toF64(byteOffset), staged, toF64(count), 0.0, 0.0, 0.0, 0.0)) {
+  if (
+    !gfxPassPut(GFX_OP_WRITE, toF64(storage), toF64(byteOffset), staged, toF64(count), 0.0, 0.0, 0.0, 0.0)
+  ) {
     return gfxPassRefuse()
   }
   let to: i32 = first

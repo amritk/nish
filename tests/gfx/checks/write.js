@@ -285,7 +285,10 @@ const FRAME_MUTANTS = [
 
 // A frame whose third storage slot holds a size although the device made only
 // STORAGES storages, so the made-storage bound alone refuses a write of it.
-const framed = (records) => ({ ...storageOf(records), GFX_PASS_STORAGES: Float64Array.of(64, 32, 64, 0, 0, 0, 0, 0) })
+const framed = (records) => ({
+  ...storageOf(records),
+  GFX_PASS_STORAGES: Float64Array.of(64, 32, 64, 0, 0, 0, 0, 0),
+})
 
 // passesDrawable of the page module at argv[2] over the frames JSON at
 // argv[3]: one JSON line, whether each frame's answer is the one wanted.
