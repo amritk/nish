@@ -54,8 +54,18 @@
  * the frame's first render pass, so a draw reads what the frame's
  * dispatches wrote, with no readback.
  *
+ * A target holds 8-bit colour unless it is declared `GFX_FORMAT_RGBA16F`:
+ * half floats a shader writes values above 1.0 into, sampled linearly and
+ * blended like any other. `gfxTargetDepth` and `gfxTargetScaledDepth`
+ * declare a target with a depth attachment, and `gfxShaderDepth` a shader
+ * that tests against it (`GFX_DEPTH_TEST`) or tests and writes
+ * (`GFX_DEPTH_TEST_WRITE`): a fragment passes when its depth is less, and
+ * `GFX_LOAD_CLEAR` clears depth to 1.0. Every other shader is
+ * `GFX_DEPTH_OFF`, and in a target with depth neither tests nor writes.
+ *
  * A frame that records something wrong (a bad id, a draw whose shader
- * writes another format than its pass's target, a draw that samples the
+ * writes another format than its pass's target, a draw of a depth-testing
+ * shader into a target with no depth, a draw that samples the
  * target it draws into, a shader whose WGSL did not compile, a dispatch
  * after a `gfxPass`, or more than `GFX_MAX_COMMANDS` commands or
  * `GFX_MAX_DRAWS` draws and dispatches) is not ready: the
