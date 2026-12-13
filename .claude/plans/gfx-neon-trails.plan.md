@@ -6,7 +6,7 @@ stages:
   - id: s1-hdr-depth
     title: 'feat(runtime): HDR float targets and depth in nish/gfx/pass'
     goal: A pass can draw into an rgba16float target with a depth attachment, natively and on the web, with depth test and write chosen per shader
-    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && node tests/run.js c-symbols && node tests/run.js budget && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node examples/gfx/demos/build.mjs --check && node examples/break-web/build.mjs --check
+    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && node tests/run.js c-symbols && node tests/run.js budget && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node examples/gfx/demos/build.mjs --check && node examples/break-web/build.mjs --check && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js --no-sidecars
     status: pending
     todos:
       - id: s1-format
@@ -16,7 +16,7 @@ stages:
         content: Add a depth attachment to an offscreen target and a per-shader depth mode (off, test, test and write) on both backends — see HDR targets and depth
         status: pending
       - id: s1-refusals
-        content: Refuse a depth shader on a target with no depth and the reverse with a recorded error, each with a check that fails without its guard — see HDR targets and depth
+        content: Refuse a depth shader on a target with no depth with a recorded error, and let a depth-off shader draw into a target with depth, each with a check that fails without it — see HDR targets and depth
         status: pending
       - id: s1-checks
         content: Add probe programs under tests/gfx and checks with mutants in tests/gfx/checks/passes.js for a value above 1.0 surviving an RGBA16F target, linear sampling of it, additive blend into it, a nearer fragment winning and a no-write shader leaving depth alone — see HDR targets and depth
@@ -30,7 +30,7 @@ stages:
   - id: s2-storage-write
     title: 'feat(runtime): CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap'
     goal: A program can write floats into a gfxStorage buffer at a byte offset with no allocation, hand a draw more than 16 uniform floats, and cap the device pixel ratio its canvas is backed at
-    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && node tests/run.js c-symbols && node tests/run.js budget && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node examples/gfx/demos/build.mjs --check && node examples/break-web/build.mjs --check
+    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && node tests/run.js c-symbols && node tests/run.js budget && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node examples/gfx/demos/build.mjs --check && node examples/break-web/build.mjs --check && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js --no-sidecars
     status: pending
     todos:
       - id: s2-storage-write
@@ -40,10 +40,10 @@ stages:
         content: Widen the per-draw uniform past 16 floats without changing any existing shader's layout or golden — see CPU-written storage, frame uniform, pixel-ratio cap
         status: pending
       - id: s2-pixel-ratio
-        content: Add a maximum pixel ratio setting to App that runtime/page-gfx.mjs applies when it sizes the canvas backing store, and that resize keeps — see CPU-written storage, frame uniform, pixel-ratio cap
+        content: Add a maximum pixel ratio setting to App that runtime/page-gfx.mjs applies when it sizes the canvas backing store and on every resize, and a per-demo cap the gallery page applies — see CPU-written storage, frame uniform, pixel-ratio cap
         status: pending
       - id: s2-checks
-        content: Add probes and checks with mutants for a partial write landing only in its range, an out-of-range or misaligned write refused, a write of a storage a compute shader also writes, the wide uniform reaching a shader, and the ratio cap holding across a resize — see CPU-written storage, frame uniform, pixel-ratio cap
+        content: Add probes and checks with mutants for a partial write landing only in its range, an out-of-range or misaligned write refused, a write of a storage a compute shader also writes, the wide uniform reaching a shader, the ratio cap holding across a resize, and a count of GPU buffers and textures created that a later check can read — see CPU-written storage, frame uniform, pixel-ratio cap
         status: pending
       - id: s2-docs
         content: Document the three in docs/guide/using-nish/gfx-games.md, add their rows to docs/security/gfx.md with the check each cites, and regenerate docs/reference, the self goldens, demos and docs/site/break — see CPU-written storage, frame uniform, pixel-ratio cap
@@ -51,11 +51,11 @@ stages:
   - id: s3-mat4
     title: 'feat(runtime): nish/gfx/mat4, column-major 4x4 matrices for a 3D camera'
     goal: A std module gives a program perspective, lookAt, multiply, translate, scale and Y rotation over a caller-owned 16-float array, allocating nothing per call
-    verification: node tests/run.js gfx_mat4 && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js
+    verification: node tests/run.js gfx_mat4 && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js && node bench/run.mjs --instructions --check
     status: pending
     todos:
       - id: s3-module
-        content: Add std/gfx/mat4.ts with documented functions that write into a caller-owned Float32Array, and register it in src/std-modules.ts — see The mat4 module
+        content: Add std/gfx/mat4.ts with documented functions that write into a caller-owned Float32Array, register it in src/std-modules.ts and list it in bench/instructions-exempt.txt — see The mat4 module
         status: pending
       - id: s3-tests
         content: Add tests/link/gfx_mat4 with expected stdout pinning each function against hand-computed values, and tests/link/gfx_mat4_wasm or the existing wasm32 route so the module is proven on both targets — see The mat4 module
@@ -64,12 +64,12 @@ stages:
         content: Pin that a call allocates nothing with a check that fails when an allocation comes back — see The mat4 module
         status: pending
       - id: s3-docs
-        content: Add a mat4 section to docs/guide/using-nish/gfx-games.md and regenerate docs/reference and the self goldens — see The mat4 module
+        content: Add the guide page docs/guide/using-nish/gfx-math.md with its route and regenerate docs/reference and the self goldens — see The mat4 module
         status: pending
   - id: s4-demo
     title: 'feat(runtime): the neon trails demo, a 3D arena drawn through HDR bloom'
     goal: The gallery has a fifth demo, playable on the web and natively, whose frame is an HDR scene pass with depth, a five-level bloom chain and one ACES final pass, in under ten draws for the static scene
-    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node examples/gfx/demos/build.mjs --check && bash scripts/smoke.sh
+    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node examples/gfx/demos/build.mjs --check && bash scripts/smoke.sh && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js --no-sidecars
     status: pending
     todos:
       - id: s4-game
@@ -124,9 +124,10 @@ Every `nish/gfx` call exists twice: the native twin [`std/gfx.ts`](../../std/gfx
 - **HDR by threshold, not MRT.** One colour target; the bloom's first downsample keeps only what is above the threshold.
 - **A ring in storage.** The trail is a fixed-size region of one storage buffer per program. `gfxStorageWrite` at a byte offset is the spec's `queue.writeBuffer` at an offset.
 - **Two stages for the pass work.** S1 and S2 both edit the same five backend files, so they run one after the other. They are split because each is a full review on its own: S1 changes what a target is, S2 adds new ways data reaches the GPU.
+- **Other plans in the same files.** [`wp102-host-socket`](wp102-host-socket.plan.md) (a run in flight) edits `runtime/page-gfx.mjs` and `gfx-games.md`; [`wp92-ui`](wp92-ui.plan.md) S13 and [`wp99-native-interop`](wp99-native-interop.plan.md) S12 will edit `runtime/gfx/**`. None is a design conflict; a textual one is merged by the stage's worker, with the generated files regenerated.
 - **A game of its own.** The demo takes the spec's techniques. It copies no existing game's name, characters, art, levels or look.
 
-**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `scalar.config.json` (a guide route). Two named exceptions in `tests/run.js`: S4 raises the pinned `GFX_DEMOS_CHECKS` and `GFX_DEMOS_CHECKS_NO_BROWSER` counts, and S1 and S2 may raise a pinned count in the `gfx` section when their checks add to it.
+**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `scalar.config.json` (a guide route). Named exceptions in `tests/run.js`: S3 raises the pinned `EXEMPT_LINES`, S4 raises the pinned `GFX_DEMOS_CHECKS` and `GFX_DEMOS_CHECKS_NO_BROWSER` counts, and S1 and S2 may raise a pinned count in the `gfx` section when their checks add to it.
 
 **Generated (regenerate, never hand-edit):** `tests/self/goldens/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `scalar.config.json` routes written by `gen-reference.mjs`, and the `std/<file>.ts:LINE:COL` pins in `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `tests/wordings/*.err` and `docs/reference/diagnostics/`.
 
@@ -138,7 +139,7 @@ Stage `s1-hdr-depth`. Read [`docs/security/README.md`](../../docs/security/READM
 
 - **Format.** `GFX_FORMAT_RGBA16F` beside the three existing constants. It is a legal format for `gfxTarget`, `gfxTargetScaled` and a shader's declared format, never for the scene target. WebGPU's `rgba16float` is renderable, blendable and filterable with no feature, so the existing linear sampler and `GFX_BLEND_ADD` apply to it unchanged.
 - **Depth.** A target may be made with a `depth24plus` attachment the same size as its colour, remade with it on resize. A shader declares one of three depth modes: off (today's behaviour, and the default of every existing call), test, or test and write. Compare is `less`; `GFX_LOAD_CLEAR` clears depth to 1.0. The exact spelling (new functions beside `gfxTarget` and `gfxShaderBlend`, or a flags argument) is the worker's, with one constraint: no existing call changes meaning, and no existing golden under `tests/gfx/grids/` moves.
-- **Refusals.** A shader with a depth mode drawn into a target with no depth, and a shader with depth off drawn into a target with depth, are each either made to work or refused the way a format mismatch is refused today. Whichever is chosen has a check that fails when its guard is removed.
+- **Refusals.** A shader with a depth mode drawn into a target with no depth is refused the way a format mismatch is refused today. A shader with depth off drawn into a target with depth works: it neither tests nor writes depth (S4's sky is this draw). Each has a check that fails when it is removed.
 - **`fwidth`.** One probe whose fragment shader uses `fwidth` to draw an anti-aliased line, checked on native and in the browser.
 - **Budgets.** A growth of `nish-gfx.c`'s `.text` moves its ceiling in `tests/runtime-budgets.js` and its row in `docs/wp7-runtime.md`; a new libc call is reserved in `src/c-symbols.ts`. If `src/c-symbols.ts` changes, also run `node tests/run.js performance` and `WASI_SYSROOT=/usr node tests/run.js wasi`.
 - **Record.** Each new row in `docs/security/gfx.md` cites the check that fails without it; a limit no check reaches goes under open findings.
@@ -147,18 +148,19 @@ The native gfx lane does not run in a worker's container (no Vulkan adapter, exi
 
 ## CPU-written storage, frame uniform, pixel-ratio cap
 
-**Owns:** `std/gfx/pass.ts`, `std/gfx/scale.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gpu/sys.ts`, `runtime/page-gfx.mjs`, `runtime/gfx/**`, `examples/gfx/demos/web/gallery.mjs`, `tests/gfx/**`, `tests/gfx-demos/**`, `tests/runtime-budgets.js`, `src/c-symbols.ts`, `docs/wp7-runtime.md`, `docs/wp89-gfx.md`, `docs/security/gfx.md`, `docs/security/README.md`, `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/pass.ts`, `std/gfx/scale.ts`, `std/gfx/clock.ts`, `runtime/page-gfx.d.ts`, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/build.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gpu/sys.ts`, `runtime/page-gfx.mjs`, `runtime/gfx/**`, `examples/gfx/demos/web/gallery.mjs`, `tests/gfx/**`, `tests/gfx-demos/**`, `tests/runtime-budgets.js`, `src/c-symbols.ts`, `docs/wp7-runtime.md`, `docs/wp89-gfx.md`, `docs/security/gfx.md`, `docs/security/README.md`, `docs/guide/using-nish/gfx-games.md`
 
 Stage `s2-storage-write`. Starts after `s1-hdr-depth` merges: same files.
 
-- **`gfxStorageWrite(storage, byteOffset, data, count)`.** Writes `count` f32 values from a caller-owned `Float32Array` into a `gfxStorage` buffer at `byteOffset`. The offset is a multiple of 4 and the range lies inside the buffer, or the call is refused and recorded like the pass API's other refusals; it never clamps silently. It is one queue write and it creates no buffer. It is legal any time after setup, before the frame's passes read the buffer. A storage a `gfxCompute` shader also writes may be written too. A per-frame cap on writes or bytes, if the backend needs one, is a constant with its check.
+- **`gfxStorageWrite(storage, byteOffset, data, count)`.** Writes `count` f32 values from a caller-owned `Float32Array` into a `gfxStorage` buffer at `byteOffset`. The offset is a multiple of 4 and the range lies inside the buffer, or the call is refused and recorded like the pass API's other refusals; it never clamps silently. The pass API records commands and replays them after the hook returns, so a write is recorded too: the call copies its floats into a staging area allocated once at setup, with a fixed per-frame byte cap (a constant, with a check that a write past it is refused), and takes one command slot. The replay performs each write as one queue write, in recorded order, before the pass that follows it. It creates no buffer, and the caller may reuse its array as soon as the call returns. A storage a `gfxCompute` shader also writes may be written too. The native buffer gets the copy-destination usage the web one already has (`runtime/page-gfx.mjs`, where storage buffers are made).
 - **Wide uniform.** Today a draw gets 16 floats at binding 4. The demo needs a view-projection matrix (16), a camera position, time, fog and target size, so about 32. Widen what a draw can set to at least 32 floats. Existing shaders declare `array<vec4<f32>, 4>` and must keep working with no edit, and no existing grid golden may move.
-- **Pixel-ratio cap.** A setting on `App` (web twin and native twin, the native one stored and unused if the window system gives no ratio) that `runtime/page-gfx.mjs` applies where it computes the backing size, so the canvas is backed at `min(devicePixelRatio, cap)`. The default is no cap, so the four existing demos do not move. `examples/gfx/demos/web/gallery.mjs` computes a backing size of its own and must honour the same cap.
+- **Pixel-ratio cap.** A setting on `App` (web twin and native twin, the native one stored and unused if the window system gives no ratio) that `runtime/page-gfx.mjs` applies where it computes the backing size, so the canvas is backed at `min(devicePixelRatio, cap)`, on the first frame and in `followResize`. The setting takes the one free `GFX_APP` slot in `std/gfx/clock.ts` and a field in `GfxOptions` (`runtime/page-gfx.d.ts`). The default is no cap, so the four existing demos do not move. The gallery page sizes its canvas in `backing()` before a demo's module is loaded, so there the cap comes from an optional `maxPixelRatio` field on the demo's `DEMOS` row in `gallery-list.mjs`, which `gallery.mjs` applies; S2 adds the field and its check, S4 sets it on its row.
+- **Creation count.** A count of GPU buffers and textures created, readable by a check (through the device wrapper the browser guards already use, and the native shim's equivalent), so S4 can prove nothing is created between frames.
 - **Checks.** Each bullet above has a check with a mutant: a write lands in its range and nowhere else; an out-of-range write and a misaligned one are refused; the wide uniform's last float reaches a fragment; the cap holds on the first frame and after a resize.
 
 ## The mat4 module
 
-**Owns:** `std/gfx/mat4.ts`, `src/std-modules.ts`, `tests/link/gfx_mat4*/**`, `docs/guide/using-nish/gfx-math.md`
+**Owns:** `std/gfx/mat4.ts`, `src/std-modules.ts`, `tests/link/gfx_mat4*/**`, `bench/instructions-exempt.txt`, `docs/guide/using-nish/gfx-math.md`
 
 Stage `s3-mat4`. Runs beside S1 and S2; shares no file with them.
 
@@ -178,11 +180,12 @@ export function mat4RotateY(out: Float32Array, radians: f32): void
 - Every export has a doc comment with `@param` per parameter (`node scripts/gen-reference.mjs --check`).
 - `src/std-modules.ts` lists the module. That is a `src/` edit: run `performance`, `wasi`, the self goldens update and nish-cmp, and add `DECLARED` entries only if a corpus program's IR moves.
 - The "allocates nothing" claim names its pin: a `tests/link/gfx_mat4` case or `tests/run.js` check that fails when an allocation comes back.
-- The guide gets a short section. It goes in a new page `docs/guide/using-nish/gfx-math.md` with its route, because `gfx-games.md` belongs to S1 and S2 while this stage runs. The todo's "section in gfx-games.md" means this page.
+- The guide gets a new page `docs/guide/using-nish/gfx-math.md` with its route in `scalar.config.json`, because `gfx-games.md` belongs to S1 and S2 while this stage runs.
+- Every `std/gfx/*.ts` module is listed in `bench/instructions-exempt.txt`; add this one, and raise the pinned `EXEMPT_LINES` in `tests/run.js` by the lines added.
 
 ## The demo
 
-**Owns:** `examples/gfx/demos/trails*.ts`, `examples/gfx/demos/web/trails.ts`, `examples/gfx/demos/web/shots/trails.jpg`, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/web/gallery.mjs`, `examples/gfx/demos/hud.ts`, `examples/gfx/demos/harness.ts`, `examples/gfx/demos/cli.ts`, `examples/gfx/demos/shoot.mjs`, `examples/gfx/demos/build.mjs`, `tests/gfx/checks/trails.js`, `tests/gfx/grids/trails.txt`, `tests/gfx/demo-kit.js`, `tests/gfx-demos/check.mjs`, `bench/gfx-trails/**`, `bench/README.md`, `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`, `scripts/smoke.sh`
+**Owns:** `examples/gfx/demos/trails*.ts`, `examples/gfx/demos/web/trails.ts`, `examples/gfx/demos/web/shots/trails.jpg`, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/web/gallery.mjs`, `examples/gfx/demos/hud.ts`, `examples/gfx/demos/harness.ts`, `examples/gfx/demos/cli.ts`, `examples/gfx/demos/shoot.mjs`, `examples/gfx/demos/build.mjs`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`, `scripts/smoke.sh`
 
 Stage `s4-demo`. Starts after `s2-storage-write` and `s3-mat4` merge: it is written against their API.
 
@@ -201,8 +204,9 @@ Stage `s4-demo`. Starts after `s2-storage-write` and `s3-mat4` merge: it is writ
 - The trail's fragment shader uses the ribbon's vertical coordinate: white-hot at the base and top edges, translucent emissive colour between.
 - The static scene (sky, floor, props) is under ten draws, and the whole frame's draw count is pinned by a check.
 - One wide uniform a frame carries the view-projection matrix (from `nish/gfx/mat4`), camera position, time, fog and target size. `draw` allocates nothing: every array is made in setup.
-- **Trail ring.** Each runner owns a fixed range of segments in one storage buffer. A turn or a step past the segment length appends one segment with one `gfxStorageWrite` at `(base + head) * segmentBytes`; the head wraps. A check counts storage and target creations and fails if any happens after setup, and a mutant that rewrites the whole buffer each frame fails the write-size check.
-- **Pixel ratio.** `web/trails.ts` sets the cap to 1.5. The other four demos stay uncapped.
+- **Trail ring.** Each runner owns a fixed range of segments in one storage buffer. A turn or a step past the segment length appends one segment with one `gfxStorageWrite` at `(base + head) * segmentBytes`; the head wraps. A check reads S2's creation count and fails if a buffer or texture is created between two frames with no resize; across one resize it expects exactly the scene target, its depth and the five bloom targets remade (the bloom chain is offscreen HDR, so the spec's "only the HDR and depth textures" covers it). A mutant that rewrites the whole buffer each frame fails the write-size check.
+- **Tone mapping.** The final pass applies ACES, and the colour is sRGB-encoded exactly once: by the target where the scene target is an sRGB format, in the shader where it is not, the convention `arena-draw.ts` follows. A check pins a mid-grey through the final pass.
+- **Pixel ratio.** `web/trails.ts` sets the cap to 1.5 on its `App`, and its `DEMOS` row carries `maxPixelRatio: 1.5` for the gallery page. The other four demos stay uncapped.
 - **Limits.** The frame stays inside the pass API's limits (8 targets, 16 shaders, 64 draws a frame, 64 KiB of WGSL). If one is too low, raising it is not this stage's: open the PR with `Blocked:`.
 
 **Gallery.** A `DEMOS` row in `gallery-list.mjs` (name `trails`), the screenshot from `shoot.mjs`, and `node examples/gfx/demos/build.mjs`, which writes `demos/trails.mjs`, `demos/trails.wasm`, `demos/shots/trails.jpg`, `demos/index.html` and `demos/manifest.json`.
