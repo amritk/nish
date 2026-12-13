@@ -3,8 +3,8 @@
 // right; a second is cleared to 0.0 and drawn 3.0 twice by an additive
 // shader. A resolve shader reads both and writes a verdict a column: green
 // when the value it read is the one expected, red when it is not. A third
-// target, with depth, takes four columns of depth draws, each ending green
-// only when depth is tested, written and cleared as declared. The resolve
+// target, with depth, takes five columns of depth draws, each ending green
+// only when depth is tested, written, cleared and kept as declared. The resolve
 // copies those columns as they are. The columns, 16 pixels each from the
 // left:
 //
@@ -18,6 +18,9 @@
 //      a fragment between the two, drawn after, still loses to the near one
 //   6  a fragment farther than the first frame's wins on every frame
 //      after: GFX_LOAD_CLEAR clears depth to far
+//   7  a far fragment drawn by a second pass, which opens the target with
+//      GFX_LOAD_KEEP, loses to the near one the first pass drew: the pass
+//      keeps the depth with the colour
 //
 // Frame 1 also records a depth shader's draw into a target with no depth,
 // which is refused, so that frame is not ready. `counts` answers the
@@ -35,6 +38,7 @@ import {
   GFX_FORMAT_RGBA16F,
   GFX_FORMAT_SCENE,
   GFX_LOAD_CLEAR,
+  GFX_LOAD_KEEP,
   gfxBind,
   gfxDraw,
   gfxPass,
@@ -55,7 +59,7 @@ const WORLD_H: f64 = 72.0
 const NONE: f64 = 0.0
 const FULL: f64 = 1.0
 const COLUMN: f64 = 16.0
-const COLUMNS: i32 = 7
+const COLUMNS: i32 = 8
 const CENTRE_Y: i32 = 36
 // A sampled channel above `BRIGHT` reads as lit, below `DARK` as off.
 const BRIGHT: i32 = 200
@@ -212,6 +216,9 @@ export const post = (alpha: f64): void => {
   column(IDS[2], 5, 0.9, NONE, FULL, NONE)
   column(IDS[3], 5, 0.5, NONE, NONE, FULL)
   column(IDS[4], 6, frame < FULL ? 0.2 : 0.6, NONE, FULL, NONE)
+  column(IDS[4], 7, 0.25, NONE, FULL, NONE)
+  gfxPass(IDS[9], GFX_LOAD_KEEP, NONE, NONE, NONE, FULL)
+  column(IDS[4], 7, 0.75, FULL, NONE, NONE)
   gfxPass(IDS[10], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
   gfxBind(1, IDS[7])
   gfxBind(2, IDS[8])
@@ -237,7 +244,7 @@ const columns = (pixels: u8[]): string => {
     const x: i32 = 8 + 16 * k
     const at: i32 = (CENTRE_Y * WIDTH + x) * 4
     if (at + 3 >= toI32(pixels.length)) {
-      return "???????"
+      return "????????"
     }
     const r: i32 = toI32(pixels[at])
     const g: i32 = toI32(pixels[at + 1])

@@ -731,6 +731,7 @@ const HDR_COLUMNS = [
   "a test-only shader writes no depth: a farther fragment drawn after it still passes",
   "a depth-off shader drawn into a target with depth neither tests nor writes",
   "GFX_LOAD_CLEAR clears depth to 1.0: a fragment farther than the last frame's still passes",
+  "GFX_LOAD_KEEP keeps a target's depth: a farther fragment drawn by a second pass loses to the first pass's nearer one",
 ]
 const HDR_WIDTH = 128
 const HDR_HEIGHT = 72
@@ -801,6 +802,12 @@ const HDR_MUTANTS = [
     was: 'depthLoadOp: keep ? "load" : "clear",',
     to: 'depthLoadOp: "load",',
     kills: [6],
+  },
+  {
+    guard: "the depth kept by a GFX_LOAD_KEEP pass",
+    was: 'depthLoadOp: keep ? "load" : "clear",',
+    to: 'depthLoadOp: "clear",',
+    kills: [7],
   },
   {
     guard: "the depth clear value of 1",
