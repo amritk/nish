@@ -26,6 +26,9 @@
 //   --frame-ms MS    time every frame as MS milliseconds, more than 0 up to 1000
 //   --frame-cost MS  price a moving frame at MS milliseconds at full size and
 //                    a quarter of that at half size, for the divisor
+//   --cost-after N MS  from frame N on (every frame drawn counts, from 0, up
+//                    to 1023), price a moving frame as `--frame-cost MS`;
+//                    three times at most, each at a later frame
 //   --scalar         trace one pixel at a time instead of four with simd
 //   --grid           after the run, print the last frame as a 64 by 36 grid of
 //                    each cell's mean `r,g,b`, a row a line (offscreen only)
@@ -64,7 +67,9 @@ import { hudSetup } from "./hud.ts"
 import { raytraceSetSimd } from "./raytrace-kernel.ts"
 import {
   RAYTRACE_TRACE_FIELDS,
+  RAYTRACE_TRACE_FRAMES,
   raytraceRunBegin,
+  raytraceRunCostAfter,
   raytraceRunDrive,
   raytraceRunFrame,
   raytraceRunFrameCost,
@@ -184,6 +189,21 @@ export const main = (): i32 => {
         raytraceRunFrameMs(v)
       } else {
         raytraceRunFrameCost(v)
+      }
+    } else if (flag === "--cost-after") {
+      const atText: string = i < args.length - 1 ? args[i + 1] : ""
+      const msText: string = i < args.length - 2 ? args[i + 2] : ""
+      const at: f64 = numberOf(atText)
+      const v: f64 = numberOf(msText)
+      if (!(at >= 0.0 && at < toF64(RAYTRACE_TRACE_FRAMES) && Math.floor(at) === at) || !(v > 0.0 && v <= 1000.0)) {
+        console.error(
+          `--cost-after takes a frame from 0 up to ${RAYTRACE_TRACE_FRAMES - 1} and milliseconds, more than 0 up to 1000, not ${atText === "" ? "nothing" : `${atText} ${msText}`}`
+        )
+        return 2
+      }
+      if (!raytraceRunCostAfter(at, v)) {
+        console.error(`--cost-after takes three changes at most, each at a later frame than the one before`)
+        return 2
       }
     }
   }

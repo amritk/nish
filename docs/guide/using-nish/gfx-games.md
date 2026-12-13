@@ -727,7 +727,8 @@ half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
 in a row would fit at full size again. Once the camera stops, every frame
 adds a sample at the window's size, so the noise falls away within about a
 second; past 64 samples the image stops refining. A half-size frame is
-exactly the full one in blocks of 2 by 2 pixels, each block one colour.
+traced at half the resolution and upscaled, so each 2 by 2 block of pixels
+is one colour.
 
 The full size is at most 1920 by 1080 (`RAYTRACE_WIDTH_MAX` and
 `RAYTRACE_HEIGHT_MAX` in `raytrace-kernel.ts`). A larger window's frame is
@@ -750,6 +751,7 @@ Besides the harness's flags, the demo takes these:
 | `--drive` | Plays scripted input in the first 3 s: a mouse drag, two wheel notches, a pinch, a touch drag and two keys. |
 | `--frame-ms MS` | Times every frame as `MS` milliseconds, more than 0 up to 1000. A value that is missing or out of range exits 2. |
 | `--frame-cost MS` | Prices a moving frame at `MS` milliseconds at full size and a quarter of that at half size, for the half-size switch. Same range and exit as `--frame-ms`. |
+| `--cost-after N MS` | From drawn frame `N` on (counted from 0, up to 1023), prices a moving frame as `--frame-cost MS` would. Up to three, each at a later frame; a fourth, an earlier frame or a value out of range exits 2. |
 | `--scalar` | Traces one pixel at a time instead of four with simd. |
 | `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
 | `--trace` | Prints a `trace` line a frame: its `dt`, the pose, the aim, the divisor and 1 when the camera moved. |

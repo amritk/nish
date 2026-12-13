@@ -4,8 +4,7 @@
 // the program's, so `step` here is what the page calls, and no export hands
 // out an App, whose hooks are this program's own. The frame is `drawFrame`,
 // not `draw`, so an entry may export a `draw` of its own: sprites.ts's calls
-// it, and the gallery's (examples/gfx/demos/web/sprites.ts) draws the HUD
-// over `drawInto`.
+// it, and examples/gfx/demos/harness-sprites.ts draws its HUD over `drawInto`.
 import { gfxAddTexture } from "nish/gfx/texture"
 import { Camera2D, SpriteBatch, TextureAtlas } from "nish/gfx/sprite"
 

@@ -821,12 +821,12 @@ const STD_COUNTED = [
 ]
 
 /**
- * The nish/gfx programs counted with nothing drawn: each is its `entry`,
- * compiled where it stands (it imports its demo's simulation by a relative
- * path, so it is not copied as `bench/<name>.ts` is), and run with `args`
- * built from the `n` bench/instructions.json names. The count takes in the
- * seeding and the process's start, a small part of it. `--only gfx` names
- * them all.
+ * The nish/gfx program counted with nothing drawn, gfx-raytrace alone now:
+ * it is its `entry`, compiled where it stands (it imports its demo's kernel
+ * by a relative path, so it is not copied as `bench/<name>.ts` is), and run
+ * with `args` built from the `n` bench/instructions.json names. The count
+ * takes in the seeding and the process's start, a small part of it.
+ * `--only gfx` names every row the list holds.
  */
 const GFX_COUNTED = [
   {

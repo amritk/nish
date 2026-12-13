@@ -127,7 +127,7 @@ export const TRACE_MOVED: i32 = 8
 // [DRIVE_CLOCK] the drive script's seconds, [DT] this frame's dt,
 // [TRACE] 1 under `--trace`, [TRACED] the frames traced, [MOVING] frames
 // drawn moving, [STILL] frames drawn still, [REFUSED] frames the tone map
-// or the present refused.
+// or the present refused, [CHANGES] the `--cost-after` changes in COSTS.
 const STATE = new Float64Array(32)
 const YAW: i32 = 0
 const PITCH: i32 = 1
@@ -160,6 +160,10 @@ const TRACED: i32 = 27
 const MOVING: i32 = 28
 const STILL: i32 = 29
 const REFUSED: i32 = 30
+const CHANGES: i32 = 31
+
+/** `--cost-after`'s changes, a frame and its new price each, STATE[CHANGES] of them in frame order. */
+const COSTS = new Float64Array(6)
 
 /** The frames' poses under `--trace`, RAYTRACE_TRACE_FIELDS to a frame. */
 const TRACE_LOG = new Float64Array(RAYTRACE_TRACE_FRAMES * RAYTRACE_TRACE_FIELDS)
@@ -592,6 +596,17 @@ export const raytraceRunFrame = (_alpha: f64): void => {
     STATE[MISSES] = 0.0
     STATE[MEETS] = 0.0
   }
+  // A `--cost-after` change prices this frame on, after the last one was judged at its own price.
+  const index: f64 = STATE[MOVING] + STATE[STILL]
+  if (STATE[CHANGES] > 0.0 && index === COSTS[0]) {
+    STATE[FRAME_COST] = COSTS[1]
+  }
+  if (STATE[CHANGES] > 1.0 && index === COSTS[2]) {
+    STATE[FRAME_COST] = COSTS[3]
+  }
+  if (STATE[CHANGES] > 2.0 && index === COSTS[4]) {
+    STATE[FRAME_COST] = COSTS[5]
+  }
   const moved: boolean =
     STATE[DRAWN_DIST] === 0.0 ||
     STATE[YAW] !== STATE[DRAWN_YAW] ||
@@ -648,6 +663,33 @@ export const raytraceRunFrameMs = (ms: f64): void => {
  */
 export const raytraceRunFrameCost = (ms: f64): void => {
   STATE[FRAME_COST] = ms
+}
+
+/**
+ * Prices every moving frame from frame `frame` on (counting every frame
+ * drawn, from 0) at `ms` milliseconds at full size, as `--frame-cost` does
+ * (`--cost-after`). It takes three changes, each at a later frame than the
+ * one before it.
+ *
+ * @param frame the frame the price starts at, 0 up to RAYTRACE_TRACE_FRAMES - 1
+ * @param ms more than 0 up to 1000
+ * @returns false, keeping none of it, for a fourth change or one not later than the last
+ */
+export const raytraceRunCostAfter = (frame: f64, ms: f64): boolean => {
+  if (STATE[CHANGES] === 0.0) {
+    COSTS[0] = frame
+    COSTS[1] = ms
+  } else if (STATE[CHANGES] === 1.0 && frame > COSTS[0]) {
+    COSTS[2] = frame
+    COSTS[3] = ms
+  } else if (STATE[CHANGES] === 2.0 && frame > COSTS[2]) {
+    COSTS[4] = frame
+    COSTS[5] = ms
+  } else {
+    return false
+  }
+  STATE[CHANGES] = STATE[CHANGES] + 1.0
+  return true
 }
 
 /**
