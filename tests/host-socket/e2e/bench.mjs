@@ -14,7 +14,7 @@
 // Node's and the server is on the loopback, so this is the most this machine
 // carries, not what a browser's frame rate lets a game send.
 import path from "node:path";
-import { installPage, OPEN, startGamePage, startGfxPage, startServer } from "./harness.mjs";
+import { installPage, OPEN, startGamePage, startGfxPage, startServer, until } from "./harness.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -39,13 +39,8 @@ const run = async (start, size) => {
     if (m.dial() !== 1) {
       throw new Error(`${running.name}: socketConnect was refused`);
     }
-    const opened = Date.now() + 10000;
-    while (m.state() !== OPEN) {
-      if (Date.now() > opened) {
-        throw new Error(`${running.name}: the socket did not open`);
-      }
-      running.frame();
-      await turn();
+    if (!(await until(running, () => m.state() === OPEN))) {
+      throw new Error(`${running.name}: the socket did not open`);
     }
     // 0x5A first, so no message is one of the server's orders.
     running.scratch(0, size).fill(0x5a);
@@ -78,34 +73,24 @@ try {
     ["page-game", () => startGamePage(path.join(dir, "game"))],
     ["page-gfx", () => startGfxPage(path.join(dir, "gfx"))],
   ];
-  const rows = new Map();
+  const rows = pages.flatMap(([name, start]) => SIZES.map((size) => ({ name, start, size, rates: [] })));
   for (let round = 0; round < rounds; round++) {
-    for (const [name, start] of pages) {
-      for (const size of SIZES) {
-        const { back, seconds } = await run(start, size);
-        const key = `${name} ${size}`;
-        rows.set(key, [...(rows.get(key) ?? []), back / seconds]);
-      }
+    for (const row of rows) {
+      const { back, seconds } = await run(row.start, row.size);
+      row.rates.push(back / seconds);
     }
   }
   const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
   const mib = (rate, size) => ((rate * size) / 1048576).toFixed(1);
   console.log(`${rounds} rounds of ${ms} ms, interleaved; median (lowest to highest)`);
-  for (const [key, rates] of rows) {
-    const size = Number(key.split(" ")[1]);
+  for (const { name, size, rates } of rows) {
     const [mid, low, high] = [median(rates), Math.min(...rates), Math.max(...rates)];
     console.log(
-      `${key.padEnd(16)} ${Math.round(mid)} messages/s (${Math.round(low)} to ${Math.round(high)}), ` +
+      `${`${name} ${size}`.padEnd(16)} ${Math.round(mid)} messages/s (${Math.round(low)} to ${Math.round(high)}), ` +
         `${mib(mid, size)} MiB/s (${mib(low, size)} to ${mib(high, size)})`
     );
   }
-  const last = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
-  await new Promise((resolve, reject) => {
-    last.onopen = resolve;
-    last.onerror = () => reject(new Error("the script's own socket did not open"));
-  });
-  last.send(Uint8Array.of(0xff, 3));
-  await server.exited;
+  await server.quit();
 } catch (e) {
   failed = true;
   console.error(String(e?.stack ?? e));

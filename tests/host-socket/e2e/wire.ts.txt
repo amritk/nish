@@ -1,11 +1,10 @@
 // What both end-to-end games call of `nish/host/socket`: thin calls of the
 // module, and scratch bytes the harness reads and writes as a game's buffer.
-// tests/host-socket/e2e/game.ts (for nish/page/game) and gfx.ts (for
+// tests/host-socket/e2e/game.ts.txt (for nish/page/game) and gfx.ts.txt (for
 // nish/page/gfx) export a function over each, as an entry module cannot
 // re-export, so the two page runtimes pump the same code.
 import {
   socketBufferedAmount,
-  socketClose,
   socketCloseCode,
   socketConnect,
   socketReceive,
@@ -61,7 +60,3 @@ export const wireState = (): i32 => socketState()
 export const wireCloseCode = (): i32 => socketCloseCode()
 
 export const wireBuffered = (): i32 => socketBufferedAmount()
-
-export const wireHangUp = (code: i32): void => {
-  socketClose(code)
-}

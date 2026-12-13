@@ -5,7 +5,7 @@
 // step. It draws nothing: the frame the page presents is the clear alone.
 import { App, runApp } from "nish/gfx"
 
-import { wireBuffered, wireCloseCode, wireDial, wireHangUp, wirePut, wirePutMany, wireState, wireTake, wireTakeMany } from "./wire.ts"
+import { wireBuffered, wireCloseCode, wireDial, wirePut, wirePutMany, wireState, wireTake, wireTakeMany } from "./wire.ts"
 
 export const dial = (): boolean => wireDial()
 export const put = (at: i32, n: i32): boolean => wirePut(at, n)
@@ -15,9 +15,6 @@ export const takeMany = (n: i32): i32 => wireTakeMany(n)
 export const state = (): i32 => wireState()
 export const closeCode = (): i32 => wireCloseCode()
 export const buffered = (): i32 => wireBuffered()
-export const hangUp = (code: i32): void => {
-  wireHangUp(code)
-}
 
 const STEPS = new Int32Array(1)
 

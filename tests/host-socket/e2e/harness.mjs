@@ -21,8 +21,9 @@ export const CLOSED = 4;
 const FRAME_MS = 1000 / 60;
 
 /**
- * Starts the echo server at `file` and answers its port and a `quit()` that
- * resolves to its exit status. The server prints its port as its first line.
+ * Starts the echo server at `file` and answers its port, a `quit()` that asks
+ * it to exit and resolves to its exit status, and a `kill()`. The server
+ * prints its port as its first line.
  */
 export const startServer = (file) =>
   new Promise((resolve, reject) => {
@@ -35,7 +36,18 @@ export const startServer = (file) =>
       text += chunk;
       const line = /^(\d+)\n/.exec(text);
       if (line !== null) {
-        resolve({ port: Number(line[1]), exited, kill: () => child.kill("SIGKILL") });
+        const port = Number(line[1]);
+        // The quit order (a binary message FF 03), from a socket of the caller's own.
+        const quit = async () => {
+          const last = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+          await new Promise((opened, refused) => {
+            last.onopen = opened;
+            last.onerror = () => refused(new Error("the socket for the quit order did not open"));
+          });
+          last.send(Uint8Array.of(0xff, 3));
+          return exited;
+        };
+        resolve({ port, exited, quit, kill: () => child.kill("SIGKILL") });
       }
     });
   });
@@ -165,7 +177,10 @@ export const startGfxPage = async (dir) => {
  * Runs display frames, yielding to the event loop between them so the real
  * socket's events arrive, until `done()` answers true. False after `ms`.
  */
-export const until = async (running, done, ms = 10000) => {
+// Under a mutant (mutants.mjs) most waits are meant to run out, so they are
+// short: an echo over loopback lands in milliseconds.
+const WAIT_MS = process.env.HOST_SOCKET_E2E_MUTANT === undefined ? 10000 : 3000;
+export const until = async (running, done, ms = WAIT_MS) => {
   const end = Date.now() + ms;
   while (true) {
     running.frame();

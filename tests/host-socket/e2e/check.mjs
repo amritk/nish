@@ -5,10 +5,14 @@
 // builds: `server`, `game/game.{mjs,wasm}` and `gfx/main.{mjs,wasm}`. It
 // prints `ok <name>` or `not ok <name>\t<detail>` a check, then `checks: N`,
 // and exits 0 only when every check passed and the server exited 0 when asked.
+// mutants.mjs runs it again with one guard of the pump removed at a time.
 import path from "node:path";
 import { CLOSED, installPage, OPEN, startGamePage, startGfxPage, startServer, until } from "./harness.mjs";
 
 const dir = path.resolve(process.argv[2]);
+// Under a mutant (mutants.mjs) the first failure is the answer: the run stops there.
+const stopAtFirst = process.env.HOST_SOCKET_E2E_MUTANT !== undefined;
+class FirstFailure extends Error {}
 let checks = 0;
 let failed = 0;
 const check = (name, ok, detail) => {
@@ -18,6 +22,9 @@ const check = (name, ok, detail) => {
   } else {
     failed++;
     console.log(`not ok ${name}\t${detail ?? ""}`);
+    if (stopAtFirst) {
+      throw new FirstFailure(name);
+    }
   }
 };
 
@@ -123,17 +130,12 @@ try {
   await drive(() => startGamePage(path.join(dir, "game")));
   await drive(() => startGfxPage(path.join(dir, "gfx")));
   // The quit order, from a socket of the check's own: the server exits 0.
-  const last = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
-  last.binaryType = "arraybuffer";
-  await new Promise((resolve, reject) => {
-    last.onopen = resolve;
-    last.onerror = () => reject(new Error("the check's own socket did not open"));
-  });
-  last.send(Uint8Array.of(0xff, 3));
-  status = await server.exited;
+  status = await server.quit();
   check("the echo server exits 0 when told to quit", status === 0, `status ${status}`);
 } catch (e) {
-  check("the check ran to its end", false, String(e?.stack ?? e));
+  if (!(e instanceof FirstFailure)) {
+    check("the check ran to its end", false, String(e?.stack ?? e));
+  }
 } finally {
   clearTimeout(watchdog);
   if (status === null) {

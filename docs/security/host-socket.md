@@ -27,8 +27,9 @@ the byte ring both halves are built on, recorded in
 
 Seven findings (HS-1 to HS-7): one decided, three fixed, three open. None is a
 memory-safety finding. HS-3, HS-5 and HS-6 were found in review of the change
-that adds the files and fixed in it. What is not yet tested at all is the module against a real browser
-and a real server, which is S4 of the work package (HS-4).
+that adds the files and fixed in it. The module is tested against a real server
+over Node's `WebSocket` ("Against a real server" below); it is not yet tested in
+a real browser (HS-4).
 
 ## Scope
 
@@ -81,7 +82,7 @@ options (`url`, `WebSocket`, `maxQueuedBytes`) are trusted too, and
 | HS-1 | Low | `std/host/socket.wasm32.ts` (the module declares no capability) | A program built with `--deny net` can still open a WebSocket when it runs in a page, because the page opens it, not the program: the module only writes its own storage. A reader of a capability report would not learn from it that the game talks to a server. | **Decided** (Q5 of the design): capabilities do not govern a page socket. What a page may connect to is the browser's to decide, by its same-origin rule and `connect-src`. The module compiles for `wasm32` with `net` and eleven other capabilities denied ("link/std_host_socket_wasm32: exits with 0 and stdout matches expected.out", whose `args` deny them), and natively too ("link/std_host_socket: exits with 0 and stdout matches expected.out"). A `page.net` capability that would report it is [#3104](https://github.com/amritk/nish/issues/3104). |
 | HS-2 | Low | `runtime/page-socket.mjs` (`onMessage`) | The browser buffers a whole message before the page sees it, so the 1009 bound is applied after the browser has already held the message. One message of hundreds of megabytes costs that memory once before the page refuses it and ends the connection. | **Open.** The WebSocket API gives a page no maximum message size to set. What is bounded is what the page keeps: see "The page's memory is bounded" below. A server that must not be trusted this far is kept out by `connect-src`. |
 | HS-3 | Low | `runtime/page-socket.mjs` (`afterStep`, `sendHead`) | Every outbound record was copied once more, from `SOCKET_OUT` into a scratch buffer the page keeps, before `send`. The design (§8) has a record that does not wrap sent as a view of memory with no copy. | **Fixed.** `sendHead` hands `send` a view of the module's memory for a record that does not wrap ("host-socket: page: a record that does not wrap is handed to send as a view of the module's memory, with no copy", which failed while every record was copied). Two cases keep the copy: a record that wraps the ring's end, and a memory that is a `SharedArrayBuffer` (a `--threads` build), a view of which `send` is not handed. See "How a record leaves `SOCKET_OUT`" below. The two forms were not timed against each other. |
-| HS-4 | Low | all four files | Every test here runs the page half against a stand-in `WebSocket` class in Node. No test opens a connection to a real server from a real browser, so the event order a browser really gives (a `message` after `close`, a `close` with no `open`) is pinned only as the stand-in plays it. | **Open** until S4 of the work package, which adds the echo server and the browser run. `node scripts/security-scope.mjs` does not yet scan these files; S4 widens it. |
+| HS-4 | Low | all four files | Every test here runs the page half against a stand-in `WebSocket` class in Node. No test opens a connection to a real server from a real browser, so the event order a browser really gives (a `message` after `close`, a `close` with no `open`) is pinned only as the stand-in plays it. | **Open**, narrowed. `node tests/run.js host-socket-e2e` runs both page runtimes against a native Nish echo server over Node's own `WebSocket` (undici's), not a stand-in: see "Against a real server" below for what that pins. No browser is run, here or in CI, so a browser's event order and its `WebSocket` are still untested. `node scripts/security-scope.mjs` scans `std/host/socket*.ts` and `runtime/page-socket.mjs` ("host-socket-scope: security-scope refuses std/host/socket.ts, std/host/socket.wasm32.ts and runtime/page-socket.mjs when no record's scope names them, and not std/host/ring.ts", which fails with the scan's two lines removed). |
 | HS-5 | Medium | `runtime/page-socket.mjs` (`onMessage`) | The bound on what waits in the page counted payload bytes only, so an empty message counted nothing: once `SOCKET_IN` was full a server could send empty messages without limit, each held as a record in the page's queue, and the connection stayed open. | **Fixed.** Each waiting message counts as its bytes and 256 more, so the eleventh empty message under a bound of 2560 ends the connection with 1009 ("host-socket: page: empty messages are counted too, 256 bytes each: ten wait under maxQueuedBytes 2560 and the eleventh ends it with 1009, as the tenth does under 2559", which failed with the count at payload bytes only). See "The page's memory is bounded" below. |
 | HS-6 | Low | `runtime/page-socket.mjs` (`afterStep`) | After `close()` the pump held no socket and left the state word as it was, so an `afterStep` run afterwards with a record waiting called `send` on nothing and threw into the game loop. Separately, a `send` that threw did so after the record had been taken off the ring, so the exception reached the game loop and the record was lost. | **Fixed.** `afterStep` sends only while the page holds a socket ("host-socket: page: afterStep after close() sends nothing and touches no socket: the record and the state word are left"), and a `send` that throws ends the connection with 1006 inside the page, the head count not yet advanced ("host-socket: page: a send that throws ends the connection CLOSED with 1006, inside the page, and the record stays on SOCKET_OUT"). Both checks failed before the guards. |
 | HS-7 | Low | `std/host/socket.wasm32.ts` (`socketReceive`) | The module has one request word. A `socketReceive` that finds `SOCKET_IN` corrupt writes the fail request over a close or connect request the game made earlier in the same step, so the page ends the connection with 1002 where the game asked for its own close code, or does not make the connection the game asked for. | **Open.** It needs `SOCKET_IN` corrupt, which only a bug in the game's own memory writes can make. A live connection still ends, with 1002; with none live, a connect request written over is lost without a word, and `socketLastError` stays 0. Ordering the requests is not done. No test pins either order. |
@@ -94,9 +95,12 @@ its check seen to fail, before the check was cited: 71 edits of
 `runtime/page-socket.mjs` as first written and 10 more of the per-message
 count, the view and the two `afterStep` guards, 20 of
 `std/host/socket.wasm32.ts`, and 7 of `runtime/page-game.mjs`. Those scripts
-are not checked in, so those runs cannot be repeated from the repository. The
-ones that can are the 8 mutants `tests/gfx/checks/socket.js` carries for
-`runtime/page-gfx.mjs`. The check names are as `tests/run.js` prints them; the
+are not checked in, so those runs cannot be repeated from the repository, and
+their counts are a record of what was done, not something a reader can check.
+The ones that can be repeated are the 8 mutants `tests/gfx/checks/socket.js`
+carries for `runtime/page-gfx.mjs` and the 7 of `runtime/page-socket.mjs` in
+`tests/host-socket/e2e/mutant-hook.mjs`, which `node tests/run.js
+host-socket-e2e` runs each time. The check names are as `tests/run.js` prints them; the
 `host-socket:` ones are `check(...)` strings in
 `tests/host-socket/page/check.mjs`, which the `host-socket` section prefixes.
 
@@ -160,7 +164,10 @@ stand-in `WebSocket`, `SOCKET_IN` filled, then empty binary messages until the
 connection ended. Under the default bound 16,384 were kept and the 16,385th
 ended it with 1009; heap and array buffers together grew by 2,961,388,
 2,961,388 and 2,961,348 bytes in three runs, about 181 bytes a message. A
-browser's cost per message is not measured.
+browser's cost per message is not measured, and neither is the time the queue
+costs a message (the `queue.splice` and the `Uint8Array` made for each one):
+the speed run in [WP102 §14](https://github.com/amritk/nish/blob/main/docs/wp102-host-socket.md#14-measured) keeps the
+queue empty.
 
 ### How a record leaves `SOCKET_OUT`
 
@@ -330,6 +337,49 @@ the step that made it, and stopping the game closes its socket.
   moved after the update), the pump after a frame's update (dropped, and
   moved before the steps), and the close on stop.
 
+### Against a real server
+
+`node tests/run.js host-socket-e2e` builds `tests/host-socket/e2e/`'s echo
+server natively, on `nish/net/websocket` and `nish/net/http1-server`, and a
+module that imports `nish/host/socket` for each page runtime. `startGame` and
+`startGfx` each start their module against the server on the loopback, with
+no `WebSocket` option, so the socket is Node's own. Each runtime runs the
+same 18 checks; the names below are `page-game`'s, and `page-gfx` has each
+with its own prefix.
+
+Seven guards of `runtime/page-socket.mjs` are each removed in memory by
+`tests/host-socket/e2e/mutant-hook.mjs` (the file on disk is not written),
+and `mutants.mjs` expects the named check to be the first that fails. The
+checks are printed as `` host-socket-e2e: a page-socket.mjs ${what} fails
+"${check}" ``:
+
+| With the pump changed so that it | The first check to fail |
+| --- | --- |
+| takes a text message as any other | "host-socket-e2e: page-game: a text message closes the socket" |
+| ends a text message's connection with 1006, not 1003 | "host-socket-e2e: page-game: the close code is 1003" |
+| writes 1000 for every close, not the server's code | "host-socket-e2e: page-game: the close code is the server's 4321" |
+| leaves the last close code in place on a reconnect | "host-socket-e2e: page-game: the close code is cleared by the reconnect" |
+| leaves the socket's `binaryType` as it comes | "host-socket-e2e: page-game: 5 bytes come back the same" |
+| does not write `OPEN` when the socket opens | "host-socket-e2e: page-game: the socket opens against the page's own host" |
+| does not send what the module put on `SOCKET_OUT` | "host-socket-e2e: page-game: 5 bytes come back the same" |
+
+What the run adds to the stand-in's tests is the other end: the close code
+is one a server sent in a close frame, the text message is one a server
+sent, and the bytes compared went through a WebSocket implementation and a
+server's framing both ways (the 100,000-byte echo comes back in fragments).
+
+The other checks of the run have no mutant of their own, so they are a
+record of what passed, not the pin of a guard: the 100,000-byte and 300-byte
+round trips, the 200 messages sent in one step, `bufferedAmount` back at 0,
+and "the text message is not handed to the module", which the first mutant
+would also fail but only after the check before it. That the 200 messages
+leave in one step is not checked here: a pump that sent one a step would
+pass. The mutants run under `page-game` only, the first runtime driven; the
+pump is one file, attached by both.
+
+The section is skipped, with a counted skip line, where the wasm-host tools
+are missing or Node has no global `WebSocket`.
+
 ## Divergences from the native build
 
 `std/host/socket.ts` exports the same names and reaches nothing:
@@ -413,6 +463,44 @@ The gfx checks (`tests/gfx/checks/socket.js`, `node tests/run.js "gfx checks"`):
 - `gfx socket: what a frame's update sends leaves in that frame`
 - `gfx socket: stopping the game closes its socket`
 - `` gfx socket: a page mutant that ${m.guard} loses the run's `${m.moves}` ``, eight of them
+
+The `host-socket-e2e` section (`tests/host-socket/e2e/check.mjs`, prefixed
+`host-socket-e2e: `; each `page-game:` name has a `page-gfx:` twin):
+
+- `the echo server compiles natively, and the page-game and page-gfx modules for wasm32`
+- `the server links natively and both modules as wasm-host`
+- `the checks ran to the end`, which pins the count at 37
+- `page-game: the page's loop runs the module's step`
+- `page-game: socketConnect("/ws") is taken`
+- `page-game: the socket opens against the page's own host`
+- `page-game: 5 bytes come back the same`
+- `page-game: 100000 bytes come back the same, over the server's fragments`
+- `page-game: 200 messages of 64 bytes sent in one step all come back`
+- `page-game: nothing waits to be sent once they are back`
+- `page-game: the close order is sent`
+- `page-game: a server close closes the socket`
+- `page-game: the close code is the server's 4321`
+- `page-game: a second socketConnect is taken after the close`
+- `page-game: the socket opens again`
+- `page-game: the close code is cleared by the reconnect`
+- `page-game: 300 bytes come back the same on the second connection`
+- `page-game: the text order is sent`
+- `page-game: a text message closes the socket`
+- `page-game: the close code is 1003`
+- `page-game: the text message is not handed to the module`
+- `the echo server exits 0 when told to quit`
+- `every page-socket mutant was run`, which pins the count at 7
+- `` a page-socket.mjs ${what} fails "${check}" ``, seven of them
+
+The `host-socket-size` and `host-socket-scope` sections:
+
+- `host-socket-size: a module without the import and one with it both build as wasm-host`
+- `host-socket-size: the module that imports nish/host/socket lays out four SOCKET_ arrays, 1311824 bytes, in a memory that holds them`
+- `host-socket-size: the module without the import has no SOCKET_ entry in its layout, no socket unit and no socket export`
+- `host-socket-size: and its memory is smaller than the socket's storage, so it holds none of it`
+- `host-socket-scope: security-scope refuses std/host/socket.ts, std/host/socket.wasm32.ts and runtime/page-socket.mjs when no record's scope names them, and not std/host/ring.ts`
+- `host-socket-scope: it refuses ${file} alone when the scope names the other two`, three of them
+- `host-socket-scope: and passes once a record's scope names all three`
 
 The `tests/link` cases, under the template
 `link/${name}: exits with 0 and stdout matches expected.out`:

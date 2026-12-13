@@ -60399,26 +60399,34 @@ if (!only || "host-socket-e2e".includes(only)) {
         links.map(shown).join("")
       )
     ) {
-      // The count is pinned, as host-socket's is: a check that goes missing is caught.
-      const HOST_SOCKET_E2E_CHECKS = 37
-      const res = spawnSync(process.execPath, [path.join(root, "tests", "host-socket", "e2e", "check.mjs"), dir], {
-        cwd: root,
-        encoding: "utf8",
-      })
-      const lines = res.stdout.split("\n")
-      const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
-      const counted = lines.find((line) => line.startsWith("checks: "))
-      check(
-        "host-socket-e2e: the checks ran to the end",
-        res.status === 0 && counted === `checks: ${results.length}` && results.length === HOST_SOCKET_E2E_CHECKS,
-        shown(res)
-      )
-      for (const line of results) {
-        const ok = line.startsWith("ok ")
-        const rest = ok ? line.slice(3) : line.slice(7)
-        const tab = rest.indexOf("\t")
-        check(`host-socket-e2e: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+      // Runs one of the e2e scripts, which print `ok <name>` or `not ok <name>\t<detail>` a
+      // check and then `checks: N`, and reports each line as a check of this section. The
+      // count is pinned, as host-socket's is: a check that goes missing is caught.
+      const relay = (script, ran, expected) => {
+        const res = spawnSync(process.execPath, [path.join(root, "tests", "host-socket", "e2e", script), dir], {
+          cwd: root,
+          encoding: "utf8",
+        })
+        const lines = res.stdout.split("\n")
+        const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+        check(
+          ran,
+          res.status === (results.every((line) => line.startsWith("ok ")) ? 0 : 1) &&
+            results.length === expected &&
+            lines.includes(`checks: ${expected}`),
+          shown(res)
+        )
+        for (const line of results) {
+          const ok = line.startsWith("ok ")
+          const rest = ok ? line.slice(3) : line.slice(7)
+          const tab = rest.indexOf("\t")
+          check(`host-socket-e2e: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+        }
       }
+      relay("check.mjs", "host-socket-e2e: the checks ran to the end", 37)
+      // The same check under each mutant of runtime/page-socket.mjs: the guard a check is
+      // cited for is removed in memory, and that check is the first to fail.
+      relay("mutants.mjs", "host-socket-e2e: every page-socket mutant was run", 7)
     }
   }
 }

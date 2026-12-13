@@ -9,7 +9,8 @@
 // `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs` and `runtime/page-gfx.mjs`,
 // whose host functions read a wasm module's memory at offsets the module chose,
 // `std/host/socket*.ts` and `runtime/page-socket.mjs`, which carry what a
-// WebSocket server sends into a module's memory, and `std/temporal-tz*.ts`, which reads zone files and ids a program may take
+// WebSocket server sends into a module's memory (the rest of `std/host` is not
+// walked: a module there that reads the network is added here by hand), and `std/temporal-tz*.ts`, which reads zone files and ids a program may take
 // from its input. A file is in scope when its repository path, or a
 // glob that matches it, is backticked in the first cell of a row of a
 // record's `## Scope` table, or in the Scope column of
