@@ -9,6 +9,8 @@ import {
   NISHGFX_BLEND_NONE,
   NISHGFX_COMPUTE_STORAGES,
   NISHGFX_COMPUTE_UNIFORM_BINDING,
+  NISHGFX_CREATED_BUFFERS,
+  NISHGFX_CREATED_TEXTURES,
   NISHGFX_DEPTH_ATTACHED,
   NISHGFX_DEPTH_NONE,
   NISHGFX_DEPTH_TEST,
@@ -98,6 +100,7 @@ import {
   nishgfx_compute_pipeline_create,
   nishgfx_compute_pipeline_create_storage,
   nishgfx_compute_pipeline_release,
+  nishgfx_device_created,
   nishgfx_device_lost,
   nishgfx_device_release,
   nishgfx_device_request,
@@ -141,6 +144,7 @@ import {
   nishgfx_pipeline_release,
   nishgfx_queue_write,
   nishgfx_queue_write_f32,
+  nishgfx_queue_write_f32_first,
   nishgfx_queue_write_u16,
   nishgfx_queue_write_u32,
   nishgfx_sampler_create,
@@ -324,6 +328,12 @@ A compute pipeline running `entry` of `shader` over an explicit layout: group 0 
 <scalar-card title="nishgfx_​compute_​pipeline_​release" icon="phosphor/regular/function" href="#nishgfx_compute_pipeline_release">
 
 Release a compute pipeline.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​device_​created" icon="phosphor/regular/function" href="#nishgfx_device_created">
+
+How many buffers or textures the device has made since it opened: every one this shim asked wgpu for and got, the offscreen targets' readback buffers and depth textures and nishgfx_buffer_read_u32()'s staging buffer included.
 
 </scalar-card>
 
@@ -582,6 +592,12 @@ Copy len bytes of data into buffer at offset, on the device's queue.
 <scalar-card title="nishgfx_​queue_​write_​f32" icon="phosphor/regular/function" href="#nishgfx_queue_write_f32">
 
 Copy count floats of data into buffer at offset, on the device's queue.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​queue_​write_​f32_​first" icon="phosphor/regular/function" href="#nishgfx_queue_write_f32_first">
+
+Copy the first floats floats of data into buffer at offset, on the device's queue.
 
 </scalar-card>
 
@@ -1813,6 +1829,41 @@ const nishgfx_compute_pipeline_release: (
 <scalar-field name="pipeline" type="NishGfxComputePipeline" required>
 
 the pipeline to release
+
+</scalar-field>
+
+<a id="nishgfx_device_created" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_device_created
+
+How many buffers or textures the device has made since it opened: every
+one this shim asked wgpu for and got, the offscreen targets' readback
+buffers and depth textures and nishgfx_buffer_read_u32()'s staging buffer
+included. A swapchain's own textures are the surface's and are not
+counted. The count never falls, and holds at 4,294,967,295.
+
+```ts
+const nishgfx_device_created: (
+  device: NishGfxDevice,
+  kind: u32,
+) => u32
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device
+
+</scalar-field>
+
+<scalar-field name="kind" type="u32" required>
+
+NISHGFX_CREATED_BUFFERS or NISHGFX_CREATED_TEXTURES
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+the count (0 for a null device or another kind)
 
 </scalar-field>
 
@@ -3292,6 +3343,60 @@ how many floats of data to copy
 
 </scalar-field>
 
+<a id="nishgfx_queue_write_f32_first" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_queue_write_f32_first
+
+Copy the first floats floats of data into buffer at offset, on the
+device's queue. Nothing is written where floats is more than count.
+
+```ts
+const nishgfx_queue_write_f32_first: (
+  device: NishGfxDevice,
+  buffer: NishGfxBuffer,
+  offset: u64,
+  data: readonly f32[],
+  count: u64,
+  floats: u64,
+) => void
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose queue writes
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer" required>
+
+the buffer written
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer, a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="data" type="readonly f32[]" required>
+
+the array the floats are read from
+
+</scalar-field>
+
+<scalar-field name="count" type="u64" required>
+
+how many floats data holds
+
+</scalar-field>
+
+<scalar-field name="floats" type="u64" required>
+
+how many of them to copy, count at most
+
+</scalar-field>
+
 <a id="nishgfx_queue_write_u16" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_queue_write_u16
@@ -4138,11 +4243,11 @@ The longest message an entry keeps, without its NUL.
 
 </scalar-card>
 
-<scalar-card title="64" icon="phosphor/regular/hash">
+<scalar-card title="128" icon="phosphor/regular/hash">
 
 `NISHGFX_PASS_UNIFORM_BYTES: i32`
 
-The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floats.
+The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares.
 
 </scalar-card>
 
@@ -4181,6 +4286,22 @@ The fragment's color replaces the target's.
 `NISHGFX_COMPUTE_UNIFORM_BINDING: i32`
 
 The binding of the uniform block in nishgfx_compute_pipeline_create_storage()'s layout.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`NISHGFX_CREATED_BUFFERS: i32`
+
+nishgfx_device_created()'s kind for the buffers a device made.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`NISHGFX_CREATED_TEXTURES: i32`
+
+nishgfx_device_created()'s kind for the textures a device made.
 
 </scalar-card>
 
