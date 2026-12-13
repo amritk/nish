@@ -20,9 +20,9 @@
     },
     {
       "name": "fluid",
-      "raw": 100779,
-      "gzip": 45133,
-      "gzipSha256": "c64ce474a7249d8214c94c55e2de30dd8efc6b9d346cd188f6d6514bce171d7a"
+      "raw": 102559,
+      "gzip": 44558,
+      "gzipSha256": "36d0d6e1efc09a72180af33415690dedf1f98690252f69df299df6f0796e71a7"
     },
     {
       "name": "shrine",
@@ -75,9 +75,9 @@
     "examples/gfx/demos/build.mjs": "cdf3e84b8da2aeb41a2a8fd212bd0438cecba2635b16c22a6f3739c775554533",
     "examples/gfx/demos/diorama-run.ts": "bf0f925f3a6603d8501e52f60ab04464c86855f146ae580c595b35cd00591094",
     "examples/gfx/demos/diorama-scene.ts": "761923374187fe0276cf179d398cea58b5c98740c506f7260621468296e5a23c",
-    "examples/gfx/demos/fluid-kernel.ts": "742b43336e90c34205f685b4a180c201476eb879bf24ed5600e25c9467657f07",
-    "examples/gfx/demos/fluid-run.ts": "a6fe83aad7a3a6f45bf234b4932f16792173866effc7c7a5f49684120339c798",
-    "examples/gfx/demos/gallery-list.mjs": "8b781cc5a8677335d419b842089fe05e28b8f51913ff736940cb9cdd7cbaf550",
+    "examples/gfx/demos/fluid-kernel.ts": "ad5d1008acd45718988047f0aedc6e6b1ae25d26e13d80736652ef8a84e366bb",
+    "examples/gfx/demos/fluid-run.ts": "10d8493425436cad62430abd1a2379800c3cb60bda72ddb2b2e6331fa7bbdd63",
+    "examples/gfx/demos/gallery-list.mjs": "a160b1926d0a61171dc8688c8749d5e15e7c033140c4e6db386970a772cf50f4",
     "examples/gfx/demos/harness.ts": "86b97d4fe6136d354ac1d1596a869fa6e21ee0ca8c408e159319a49fa8d7bb2a",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
     "examples/gfx/demos/nave-camera.ts": "02f4f29d0a02b09e5064e0a56e4388ffcb25cd3c6675e67682d16770149c1c94",
@@ -98,7 +98,7 @@
     "examples/gfx/demos/web/arena.ts": "9deef6224f037c6833e087ead8b33ae4ed9b2fa08bdb9f9976d055dcfe67f12f",
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "examples/gfx/demos/web/diorama.ts": "12257cf2a0620d372e6a1f214df956c48d805a67e283ffbd45d6e06499f3ec98",
-    "examples/gfx/demos/web/fluid.ts": "f3ae8e4c0f709fdecee4427669e4e0a3e46da26ba8a80cde07d2f11445f754e3",
+    "examples/gfx/demos/web/fluid.ts": "80bb5bfb31eab7082fb61b929ba2d3742cf77df4bc97d5e310e3b899e08237e4",
     "examples/gfx/demos/web/gallery.mjs": "2d6cc0c88dab02bab75b2d4eb0b9e7722d3041d08a799d11cd4d0b5ed54b050a",
     "examples/gfx/demos/web/index.html": "1acc56fad89f979b0b02053e83e300dbfa8d324b01d7b5e60663625d50f2cb5a",
     "examples/gfx/demos/web/nave.ts": "ae958051b4c5b6c6c90dd4552ff39d086487f78cb04b593bcf5c45445fa79696",
@@ -156,7 +156,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "25da155d79bc6f844d93c061d8b20cedae0da73e7d78c6e46830d89046b938e4",
+    "index.html": "c05f56d9b337237c63497c3c30f30ae9fba7c1b02619e5bbe18d14423a2e69ce",
     "gallery.mjs": "967ea19df218037e7bef62bbe6e8e4b429e7e02c91e611e0562e6ecbb4172867",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "8d4635d0ed0719dcacce5e261a663f7daa7cc3e22916ea8871c7053e5a97b68a",
@@ -180,8 +180,8 @@
     "diorama.mjs": "839ba5025947c1c6efba86150c6d9b1aada9ea5c3d3eb81a459ae984092c4e15",
     "particles.wasm": "275b2cbfd24ca9ee7e58adff5ca328903487b75a8d0cb6bc6f5cdb1ac3e85303",
     "particles.mjs": "f575287730a2b10e5bc0e947f8d2ecd26f6ad0ebc47e573e2487d6fcec01d90c",
-    "fluid.wasm": "01d3c7326f41298d2e05ac883e1d3c6ab3e1c0f21ab17435e6d1afc5d7f57fbe",
-    "fluid.mjs": "bb87107f607409c673e5c2b1f45dcd38d672b80b91a0217226b9c8d20435c180",
+    "fluid.wasm": "32cde9455aada3b54920872724a769891bfa0f89d3a379dda8cdaea7ea433b79",
+    "fluid.mjs": "91108059568c9421f4db8db253f1c832213405ac846957459c8913725e252df5",
     "shrine.wasm": "dd8c2819d9d47f465154ba6b848b6657b5e45961774beff3f70c9c4ccb70e4c8",
     "shrine.mjs": "6545a181abec9150f782322120a4ed394d04aaaa2c57ac7e19ef5f40ae549ce2",
     "sprites.wasm": "7954a2a34431a9a1cd16099f65a20de02c3f7b1681551f36d68cea0de6d093f2",

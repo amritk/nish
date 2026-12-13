@@ -62,8 +62,8 @@ const KERNEL_MUTANTS = [
         "sampleVel0(backtrace(x, y, vel0[i])) * exp(-VEL_FADE / 60.0);",
       ],
       [
-        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-u[0].z * DENS_FADE);",
-        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-DENS_FADE / 60.0);",
+        "sampleDens0(backtrace(x, y, v)) * exp(-u[0].z * DENS_FADE);",
+        "sampleDens0(backtrace(x, y, v)) * exp(-DENS_FADE / 60.0);",
       ],
     ],
     "fluid differs from the reference",
@@ -85,11 +85,11 @@ const BEHAVIOUR = ["--offscreen", "--size", "16x9", "--time", "0", "--held"]
 const STROKE_SHARE = 0.45
 
 // What every frame of the demo declares and dispatches: seven storages, six
-// computes, and one splat, an advect, a divergence, 30 Jacobi steps, a
+// computes, and one splat, an advect, a divergence, 20 Jacobi steps, a
 // project and a dye advect.
 const STORAGES = 7
 const COMPUTES = 6
-const DISPATCHES = 35
+const DISPATCHES = 25
 // WP101's budget for a frame: draws and dispatches together, computes and storages.
 const PASS_BUDGET = 64
 const COMPUTE_BUDGET = 8
@@ -108,14 +108,30 @@ const GRID = ["--offscreen", "--size", "320x180", "--cells", "64x36", "--time", 
 const TOLERANCE = 4
 
 // The bytes fluidRunSetup asks gfxStorage for at each grid size: two
-// velocities of 8 bytes a cell and five fields of 4, all together, and the
-// largest, a velocity. 16x9 is small enough to sum by hand (2 x 1152 +
-// 5 x 576), the default grid is 256x144, and 512x512 the most fluidRunCells
-// takes.
+// velocities of 8 bytes a cell, three fields of 4, and two densities of 4
+// bytes a dye cell, FLUID_DYE (2) by 2 of them a cell, all together, and the
+// largest, a density. 16x9 is small enough to sum by hand (2 x 1152 +
+// 3 x 576 + 2 x 2304), the default grid is 256x144, and 512x512 the most
+// fluidRunCells takes.
 const BYTES = [
-  { cells: ["--cells", "16x9"], what: "16x9", total: 5184, largest: 1152 },
-  { cells: [], what: "the default 256x144", total: 1327104, largest: 294912 },
-  { cells: ["--cells", "512x512"], what: "512x512", total: 9437184, largest: 2097152 },
+  { cells: ["--cells", "16x9"], what: "16x9", total: 8640, largest: 2304 },
+  { cells: [], what: "the default 256x144", total: 2211840, largest: 589824 },
+  { cells: ["--cells", "512x512"], what: "512x512", total: 15728640, largest: 4194304 },
+]
+
+// The grid --fit (the gallery's fluidRunFit) picks for a frame: at most
+// 36864 cells (FLUID_PAGE_CELLS, 256x144), the short side the budget's in
+// proportion rounded to whole workgroups of 8 and the long side as many
+// workgroups as the rest of the budget holds, at most 512. A 16:9 frame
+// (sqrt(36864 / 1.78) = 144, and 36864 / 144 = 256), the same turned
+// portrait, a phone's 1080 by 2340 (90x195: 130.4, so 128, and 288), a
+// square (192) and a strip 20 to 1, whose long side 920 is held to 512.
+const FIT = [
+  { size: "160x90", cellsX: 256, cellsY: 144 },
+  { size: "90x160", cellsX: 144, cellsY: 256 },
+  { size: "90x195", cellsX: 128, cellsY: 288 },
+  { size: "50x50", cellsX: 192, cellsY: 192 },
+  { size: "400x20", cellsX: 512, cellsY: 40 },
 ]
 
 // Each refused before the GPU opens, with status 2: a side under 8, a side
@@ -145,7 +161,7 @@ const stepChecks = ({ check, skip, shown }, kit, env) => {
     return false
   }
   check(
-    "gfx: the fluid kernels' splat, advect, divergence, 30 Jacobi steps, project and dye advect over 12 frames of 30x17 on the GPU match the Nish reference within 0.001",
+    "gfx: the fluid kernels' splat, advect, divergence, 20 Jacobi steps, project and dye advect over 12 frames of 30x17 on the GPU match the Nish reference within 0.001",
     ran.status === 0 && ran.stdout.includes(DYED) && ran.stdout.includes(MATCHES),
     shown(ran)
   )
@@ -195,6 +211,32 @@ const demoChecks = ({ check, shown }, kit, env) => {
       shown(ran)
     )
   }
+
+  for (const { size, cellsX, cellsY } of FIT) {
+    const ran = kit.run(exe, [
+      "--offscreen",
+      "--size",
+      size,
+      "--time",
+      "0",
+      "--held",
+      "--frames",
+      "2",
+      "--fit",
+    ])
+    const h = heldOf(ran)
+    check(
+      `gfx: fluid.ts --fit in a ${size} frame steps a ${cellsX}x${cellsY} grid`,
+      ran.status === 0 && h !== null && h.cellsX === cellsX && h.cellsY === cellsY,
+      shown(ran)
+    )
+  }
+  const both = kit.run(exe, ["--offscreen", "--fit", "--cells", "16x9"])
+  check(
+    "gfx: fluid.ts refuses --fit with --cells with status 2 before the GPU opens",
+    both.status === 2 && both.stdout === "" && both.stderr.includes("--fit"),
+    shown(both)
+  )
 
   const frames = kit.frames(120)
   const driven = kit.run(exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive"])
