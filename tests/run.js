@@ -14411,8 +14411,10 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
-  // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 65
+  // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
+  // one a page's WebSocket drives and one that only answers unsupported) raises
+  // it with its line.
+  const EXEMPT_LINES = 67
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -46962,7 +46964,7 @@ if (!only || "game-page".includes(only)) {
       encoding: "utf8",
     })
     // The count is pinned, as page-frame's is: a check that goes missing is caught.
-    const GAME_PAGE_CHECKS = 73
+    const GAME_PAGE_CHECKS = 76
     /** Runs tests/game-page/check.mjs over the build in `dir`: its result lines, and whether all of them ran. */
     const runChecks = (dir) => {
       const res = spawnSync(process.execPath, [path.join(root, "tests", "game-page", "check.mjs"), dir], {
@@ -47063,6 +47065,7 @@ if (!only || "game-page".includes(only)) {
   fs.mkdirSync(dir, { recursive: true })
   fs.copyFileSync(path.join(root, "runtime", "page-game.d.ts"), path.join(dir, "page-game.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -47083,6 +47086,7 @@ if (!only || "game-page".includes(only)) {
       "    onError: (error: unknown) => console.error(error),",
       "    signal: new AbortController().signal,",
       '    loaderUrl: new URL("./game.mjs", document.baseURI),',
+      '    socket: { url: "/ws", WebSocket, maxQueuedBytes: 65536 },',
       "  })",
       "  game.muted = false",
       "  const running: boolean = game.running",
@@ -47120,6 +47124,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-game.mjs",
     "runtime/page-game.d.ts",
     "runtime/page-frame.mjs",
+    "runtime/page-socket.mjs",
+    "runtime/page-socket.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
@@ -60270,6 +60276,56 @@ export const waiting = (): i32 => {
         seen.join(",") === "0,1,1,2,8,0",
         seen.join(",")
       )
+    }
+  }
+}
+
+// --- nish/host/socket and the page half that pumps it (WP102 S3) ---
+// tests/link/std_host_socket_wasm32/page-game.ts is a wasm game that only forwards the module's
+// functions; tests/host-socket/page/check.mjs loads it, attaches
+// runtime/page-socket.mjs over a stand-in WebSocket, and prints a line per check.
+if (!only || "host-socket".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-socket: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-socket")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const compiled = spawnNish(
+      ["tests/link/std_host_socket_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    check("host-socket: a game over nish/host/socket compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink(
+            [at("ll/page-game.ll"), at("ll/socket.wasm32.ll"), at("ll/ring.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            ["-o", at("game.wasm"), "--profile", "wasm-host"]
+          )
+        : null
+    if (linked !== null && check("host-socket: it links as a wasm-host module", linked.status === 0, shown(linked))) {
+      // The count is pinned, as game-page's is: a check that goes missing is caught.
+      const HOST_SOCKET_CHECKS = 82
+      const res = spawnSync(process.execPath, [path.join(root, "tests", "host-socket", "page", "check.mjs"), dir], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const lines = res.stdout.split("\n")
+      const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+      const counted = lines.find((line) => line.startsWith("checks: "))
+      check(
+        "host-socket: the checks ran to the end",
+        res.status === 0 && counted === `checks: ${results.length}` && results.length === HOST_SOCKET_CHECKS,
+        shown(res)
+      )
+      for (const line of results) {
+        const ok = line.startsWith("ok ")
+        const rest = ok ? line.slice(3) : line.slice(7)
+        const tab = rest.indexOf("\t")
+        check(`host-socket: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+      }
     }
   }
 }

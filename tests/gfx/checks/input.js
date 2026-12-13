@@ -871,17 +871,27 @@ const PAGE_MUTANTS = [
 
 const PAGE_FILE = path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs")
 const PAGE_IMPORT = 'import { ringOver } from "./page.mjs";'
+const SOCKET_IMPORT = 'import { attachSocket } from "./page-socket.mjs";'
 
 // Each page mutant's createGfxInput, or why it could not be made.
 const pageMutants = await Promise.all(
   PAGE_MUTANTS.map(async (m) => {
     const text = fs.readFileSync(PAGE_FILE, "utf8")
-    if (text.split(m.was).length !== 2 || text.split(PAGE_IMPORT).length !== 2) {
+    if (
+      text.split(m.was).length !== 2 ||
+      text.split(PAGE_IMPORT).length !== 2 ||
+      text.split(SOCKET_IMPORT).length !== 2
+    ) {
       return { ...m, create: null, why: `${JSON.stringify(m.was)} is not in page-gfx.mjs exactly once` }
     }
     const absolute = pathToFileURL(path.join(path.dirname(PAGE_FILE), "page.mjs")).href
     const mutated = text
       .replace(PAGE_IMPORT, () => `import { ringOver } from ${JSON.stringify(absolute)};`)
+      .replace(
+        SOCKET_IMPORT,
+        () =>
+          `import { attachSocket } from ${JSON.stringify(absolute.replace(/page\.mjs$/, "page-socket.mjs"))};`
+      )
       .replace(m.was, () => m.to)
     try {
       const mod = await import(`data:text/javascript,${encodeURIComponent(mutated)}`)

@@ -11,7 +11,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import os from "node:os";
 import { startGame } from "../../runtime/page-game.mjs";
-import { ringOver } from "../../runtime/page.mjs";
+import { byteRingOver, ringOver } from "../../runtime/page.mjs";
 import { installClock, World } from "../page-frame/fakes.mjs";
 
 const dir = path.resolve(process.argv[2]);
@@ -596,6 +596,86 @@ const without = (strip) => ({
   check("loader: loaderUrl names it", typeof game.module.step === "function" && game.running);
   game.stop();
   fs.rmSync(elsewhere, { recursive: true, force: true });
+}
+
+// --- A game with nish/host/socket's storage -----------------------------------
+
+{
+  // The starter with the four SOCKET_ pieces in the last bytes of its memory,
+  // which it leaves unused, and the module's half played here: `init` asks to
+  // connect, and a step sends one message once `say` is set.
+  const made = [];
+  class Socket {
+    constructor(url) {
+      this.url = url;
+      this.sent = [];
+      this.closes = 0;
+      made.push(this);
+    }
+    send(data) {
+      this.sent.push(Array.from(data));
+    }
+    close() {
+      this.closes++;
+    }
+  }
+  const seen = { atStep: [], say: false };
+  const loader = {
+    load: async (module, imports) => {
+      const g = await real.load(module, imports);
+      const base = g.memory.buffer.byteLength - 512;
+      const layout = {
+        ...g.layout,
+        SOCKET_CTRL: { at: base, length: 8, stride: 4 },
+        SOCKET_URL: { at: base + 64, length: 64, stride: 1 },
+        SOCKET_OUT: { at: base + 128, length: 128, stride: 1 },
+        SOCKET_IN: { at: base + 256, length: 128, stride: 1 },
+      };
+      const words = () => new Int32Array(g.memory.buffer, base, 8);
+      const out = byteRingOver(g.memory, layout.SOCKET_OUT);
+      return {
+        ...g,
+        layout,
+        init: (seed) => {
+          g.init(seed);
+          new Uint8Array(g.memory.buffer, base + 64, 3).set([47, 119, 115]);
+          words()[4] = 3;
+          words()[0] = 1;
+        },
+        step: (ms) => {
+          seen.atStep.push(`${made.length}:${words()[1]}`);
+          if (seen.say) {
+            seen.say = false;
+            out.push(Uint8Array.of(9, 8, 7));
+          }
+          g.step(ms);
+        },
+      };
+    },
+  };
+  const { game, run } = await start({ contexts: ["2d"] }, {
+    loader,
+    maxStepsPerFrame: 1,
+    socket: { WebSocket: Socket, url: "wss://page.test/play" },
+  });
+  run(2);
+  check("socket: the page acts on a game's connect request before its first step, with the page's socket option",
+    seen.atStep[0] === "1:1" && made.length === 1 && made[0].url === "wss://page.test/play",
+    `${seen.atStep[0]} ${made.map((s) => s.url).join()}`);
+  made[0].onopen?.({});
+  // One more step and no further: a send the page made before a step, not
+  // after it, would leave a step late.
+  const stepped = seen.atStep.length;
+  seen.say = true;
+  for (let i = 0; i < 4 && seen.atStep.length === stepped; i++) {
+    run(1);
+  }
+  check("socket: what a step sends leaves after that step, before the next",
+    seen.atStep.length === stepped + 1 && JSON.stringify(made[0].sent) === "[[9,8,7]]",
+    `${seen.atStep.length - stepped} ${JSON.stringify(made[0].sent)}`);
+  const before = made[0].closes;
+  game.stop();
+  check("socket: stopping the game closes its socket", before === 0 && made[0].closes === 1, `${before} ${made[0].closes}`);
 }
 
 await settle();
