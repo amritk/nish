@@ -222,6 +222,7 @@ const readInput = (me: Int32Array, draft: u8[], nowMs: f64): void => {
       }
     }
   }
+  // The loop's calls may have changed what is known of `me`, so its length is tested again.
   if (me.length >= 10) {
     me[1] = x
     me[2] = y
@@ -230,16 +231,15 @@ const readInput = (me: Int32Array, draft: u8[], nowMs: f64): void => {
   }
 }
 
+/** `v` plus one, stopping at `cap`. */
+const upTo = (v: i32, cap: i32): i32 => (v < cap ? v + 1 : cap)
+
 /** Sends what this player has to say: the cursor when it moved or a second passed, then a finished draft. */
 const sendMine = (me: Int32Array, meta: Int32Array, lines: u8[], draft: readonly u8[]): void => {
   if (me.length < 10 || MSG.length < CURSOR_BYTES) {
     return
   }
-  const last: i32 = me[5]
-  let since: i32 = BEAT_EVERY
-  if (last < BEAT_EVERY) {
-    since = last + 1
-  }
+  const since: i32 = upTo(me[5], BEAT_EVERY)
   me[5] = since
   const moved: boolean = me[1] !== me[3] || me[2] !== me[4]
   if ((moved && since >= SEND_EVERY) || since >= BEAT_EVERY) {
@@ -292,11 +292,7 @@ const talk = (
   } else if (state === SOCKET_CLOSED) {
     // The page acts between steps, so the state read on the next step is
     // SOCKET_CONNECTING at the earliest.
-    const last: i32 = me[9]
-    let waited: i32 = RETRY_STEPS
-    if (last < RETRY_STEPS) {
-      waited = last + 1
-    }
+    const waited: i32 = upTo(me[9], RETRY_STEPS)
     me[9] = waited
     if (waited >= RETRY_STEPS) {
       me[9] = 0
@@ -356,17 +352,14 @@ const colourOf = (id: i32): i32 => {
 
 /** `n` bytes of `bytes` from `at` as a string. */
 const textOf = (bytes: readonly u8[], at: i32, n: i32): string => {
-  let s: string = ""
   if (at < 0 || at > LINE_MAX * TEXT_MAX || n < 0 || n > TEXT_MAX) {
-    return s
+    return ""
   }
-  for (let i: i32 = 0; i < n; i++) {
-    const k: i32 = at + i
-    if (k < toI32(bytes.length)) {
-      s = s + String.fromCharCode(toI32(bytes[k]))
-    }
+  const end: i32 = at + n
+  if (at >= 0 && at <= end && end <= toI32(bytes.length)) {
+    return String.fromBytes(bytes, at, end)
   }
-  return s
+  return ""
 }
 
 /** The words for the connection's state. */

@@ -3,13 +3,15 @@
 //   node check.mjs <the directory build.mjs wrote>
 //
 // It starts <dir>/server on a port of the server's choosing and runs two
-// players against it. Each player is a child process running
-// runtime/page-game.mjs under Node, as tests/game-page/check.mjs does, with
+// players against it. Each player is a child process running the built page's
+// nish/page-game.mjs under Node, as tests/game-page/check.mjs does, with
 // the fake canvas of tests/page-frame/fakes.mjs and Node's own fetch and
 // WebSocket, so the bytes cross a real connection. Node imports no module over
-// http:, so a player takes the game's loader from the directory and everything
-// else from the server. A player moves its pointer,
-// waits for the other's cursor, types a line, and reports what it then holds.
+// http:, so a player imports the page's modules from <dir>/page and fetches
+// game.wasm from the server. A player moves its pointer, waits for the
+// other's cursor, types a line, reports what it holds once the other's line
+// has arrived, and plays on until the check closes its stdin, so its own line
+// is never cut off on the way out.
 // Prints one `ok <name>` or `not ok <name>\t<detail>` line per check, then
 // `checks: <n>`; the `game-net-chat` section of tests/run.js turns each line
 // into a check and compares the count, so a run cut short is caught.
@@ -17,9 +19,7 @@
 import { spawn } from "node:child_process"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { startGame } from "../../runtime/page-game.mjs"
 import { installClock, World } from "../../tests/page-frame/fakes.mjs"
-import { CHAT_KEYS } from "./keys.mjs"
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** How long a player or a close may take before the check gives up on it. */
@@ -31,11 +31,17 @@ const nothing = () => undefined
 // --- One player ---------------------------------------------------------------
 
 /**
- * Plays as `seed` at the address `page`, with the game's generated `loader`: points at (`x`, `y`) in game pixels, types
- * `word` once another player's cursor shows, and prints what the game holds
- * once another player's line has arrived (or patience ran out) as one JSON line.
+ * Plays as `seed` at the address `page`, with the modules of the built page
+ * directory `built`: points at (`x`, `y`) in game pixels, types `word` once
+ * another player's cursor shows, prints what the game holds once it has its
+ * own line and another player's (or patience ran out) as one JSON line, and
+ * plays on until its stdin closes.
  */
-const play = async (page, loader, seed, x, y, word) => {
+const play = async (page, built, seed, x, y, word) => {
+  // What index.html imports, from the files the build shipped.
+  const shipped = (file) => import(pathToFileURL(path.join(built, file)).href)
+  const { startGame } = await shipped("nish/page-game.mjs")
+  const { CHAT_KEYS } = await shipped("keys.mjs")
   const world = new World({ contexts: ["2d"] }).install()
   const canvas = world.canvas
   // The layout, focus and attributes a page's canvas has: 640x360, so one game pixel is two.
@@ -67,7 +73,11 @@ const play = async (page, loader, seed, x, y, word) => {
     c.style ??= {}
   }
   const clock = installClock()
-  const game = await startGame(canvas, "game.wasm", { seed, keys: CHAT_KEYS, loader: await import(loader) })
+  const game = await startGame(canvas, "game.wasm", {
+    seed,
+    keys: CHAT_KEYS,
+    loader: await shipped("game.mjs"),
+  })
   const state = () => game.module.views().storage
   const key = (k, code) => {
     for (const type of ["keydown", "keyup"]) {
@@ -99,13 +109,17 @@ const play = async (page, loader, seed, x, y, word) => {
   canvas.dispatch("pointermove", { clientX: x * 2, clientY: y * 2, pointerType: "mouse" })
   let typed = false
   let now = 0
-  const deadline = Date.now() + PATIENCE_MS
   // One display frame, and so one step, every few milliseconds of real time:
   // the page moves the socket's bytes between frames.
-  while (Date.now() < deadline && !lines().some(([sender]) => sender !== 0)) {
+  const frame = async () => {
     now += 1000 / 60
     clock.tick(now)
     await sleep(2)
+  }
+  const has = (mine) => lines().some(([sender]) => (sender === 0) === mine)
+  const deadline = Date.now() + PATIENCE_MS
+  while (Date.now() < deadline && !(peers().length > 0 && has(true) && has(false))) {
+    await frame()
     if (!typed && peers().length > 0) {
       typed = true
       for (const c of word) {
@@ -114,20 +128,23 @@ const play = async (page, loader, seed, x, y, word) => {
       key("Enter", "Enter")
     }
   }
-  // A few more frames, so a cursor that moved with the line has arrived too.
-  for (let i = 0; i < 30; i++) {
-    now += 1000 / 60
-    clock.tick(now)
-    await sleep(2)
-  }
   process.stdout.write(`${JSON.stringify({ id: state().ME[0], peers: peers(), lines: lines() })}\n`)
+  // The other player may still be waiting for this one's line.
+  let open = true
+  process.stdin.on("end", () => {
+    open = false
+  })
+  process.stdin.resume()
+  while (open) {
+    await frame()
+  }
   game.stop()
   process.exit(0)
 }
 
 if (process.argv[2] === "--play") {
-  const [url, loader, seed, x, y, word] = process.argv.slice(3)
-  await play(url, loader, Number(seed), Number(x), Number(y), word)
+  const [url, built, seed, x, y, word] = process.argv.slice(3)
+  await play(url, built, Number(seed), Number(x), Number(y), word)
 }
 
 // --- The check ----------------------------------------------------------------
@@ -182,21 +199,42 @@ if (url !== null) {
   )
 
   // --- Two players ---
-  const loader = pathToFileURL(path.join(dir, "page", "game.mjs")).href
+  const children = []
+  let reported = 0
   const player = (seed, x, y, word) =>
     new Promise((resolve) => {
       const child = spawn(
         process.execPath,
-        [fileURLToPath(import.meta.url), "--play", url, loader, seed, x, y, word].map(String),
+        [fileURLToPath(import.meta.url), "--play", url, path.join(dir, "page"), seed, x, y, word].map(String),
         {
-          stdio: ["ignore", "pipe", "pipe"],
+          stdio: ["pipe", "pipe", "pipe"],
         }
       )
+      children.push(child)
       let out = ""
       let err = ""
-      child.stdout.on("data", (chunk) => (out += chunk))
+      let done = false
+      /** Once every player has reported, or one has died, none has anything to wait for. */
+      const report = () => {
+        if (!done) {
+          done = true
+          reported += 1
+        }
+        if (reported === 2 || child.exitCode !== null) {
+          for (const c of children) {
+            c.stdin.end()
+          }
+        }
+      }
+      child.stdout.on("data", (chunk) => {
+        out += chunk
+        if (out.includes("\n")) {
+          report()
+        }
+      })
       child.stderr.on("data", (chunk) => (err += chunk))
       child.on("exit", (code) => {
+        report()
         try {
           resolve({ ...JSON.parse(out), shown: "" })
         } catch {
