@@ -1,0 +1,1 @@
+`signalFd` reaches POSIX signals, which `x86_64-w64-windows-gnu` does not have — the chain that reaches it: main.ts:9:18 calls watch, main.ts:6:26 calls signalFd

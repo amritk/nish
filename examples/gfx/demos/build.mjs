@@ -45,10 +45,10 @@
 // LLVM), and the check compares the bytes they write, so a toolchain that
 // writes other bytes fails --check rather than being named in the manifest.
 //
-// Swarm and terrain (DEMOS' `threads`) run their simulation through
-// nish:parallel: they are compiled and linked --threads (docs/wp89-gfx.md
+// The ray tracer (DEMOS' `threads`) runs its bands through
+// nish:parallel: it is compiled and linked --threads (docs/wp89-gfx.md
 // §21), which links runtime-parallel.c and runtime-cross.c on a shared
-// memory. The page runs their pieces on a worker pool only when it is cross-
+// memory. The page runs its pieces on a worker pool only when it is cross-
 // origin isolated: _headers makes it so on Cloudflare, and where a
 // host sends no headers web/coi-sw.js, a service worker scoped to the
 // gallery, gives its responses the two that do.
@@ -161,6 +161,15 @@ const gzipOf = (name, bytes) => {
  * modules are the compiler's own and move with its version.
  */
 const sources = () => {
+  // WP101 S1b: the gfx page's own module has no std/ file: the compiler
+  // holds its text in src/page-modules.ts, so that file is its source.
+  const pageModules = path.join(root, "src", "page-modules.ts")
+  const pageSpecifier = fs
+    .readFileSync(pageModules, "utf8")
+    .match(/export const PAGE_GFX_SPECIFIER: string = "([^"]+)"/)?.[1]
+  if (pageSpecifier === undefined) {
+    fail(`${key(pageModules)} names no PAGE_GFX_SPECIFIER`)
+  }
   const seen = new Set()
   const visit = (file) => {
     if (seen.has(file)) {
@@ -173,7 +182,9 @@ const sources = () => {
     const text = fs.readFileSync(file, "utf8")
     // `from "…"`, a side-effect `import "…"` and `import("…")`, in either quote.
     for (const [, , spec] of text.matchAll(/\b(?:from|import)\s*\(?\s*(["'])([^"']+)\1/g)) {
-      if (spec.startsWith("nish/")) {
+      if (spec === pageSpecifier) {
+        visit(pageModules)
+      } else if (spec.startsWith("nish/")) {
         visit(path.join(root, "std", `${spec.slice("nish/".length)}.ts`))
       } else if (spec.startsWith(".")) {
         visit(path.resolve(path.dirname(file), spec.endsWith(".ts") ? spec : `${spec}.ts`))

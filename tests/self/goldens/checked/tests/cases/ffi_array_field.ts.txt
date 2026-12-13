@@ -57,7 +57,7 @@ function store(c: ShaCtx, i: i32, v: u8): void -> @store
   stackSites=0 stackLocals=0
 function poke(i: i32): i32 -> @poke [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via store
+  sharedWrite: via checkCtx
   escaping: i
   calls: checkCtx store
   stackSites=1 stackLocals=1

@@ -16,6 +16,101 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-12
+
+### Breaking changes
+
+- net: X25519MLKEM768 first on the TLS client ([#3050](https://github.com/amritk/nish/pull/3050))
+
+### Added
+
+- runtime: WP101 S1 — native-size rendering, a canvas that tracks its device pixels and a sharp upscale ([#3004](https://github.com/amritk/nish/pull/3004))
+- runtime: WP101 S2 — game input in std, exact wheel scroll, touch sticks and gestures, an action map and rumble ([#3051](https://github.com/amritk/nish/pull/3051))
+- gfx: WP101 S5 — the GPU fluid, stable-fluids white smoke lit from its own density ([#3052](https://github.com/amritk/nish/pull/3052))
+- runtime: Lend gfxPresentPixels's buffer to the frame without a copy (WP101 S1b) ([#3053](https://github.com/amritk/nish/pull/3053))
+
+### Fixed
+
+- codegen: Forget array lengths at an await, and refuse the keyring and file_setattr under --sandbox ([`318280a`](https://github.com/amritk/nish/commit/318280a))
+- checker: Let a parallel body own memory it stores into an object of its own ([#3047](https://github.com/amritk/nish/pull/3047))
+
+### Performance
+
+- sqlite: Coalesce sequential WAL frame writes via transparent nish-wal VFS ([`475a0ec`](https://github.com/amritk/nish/commit/475a0ec))
+
+### Documentation
+
+- Add the WP79 design note for Windows as a cross-linked target ([#3055](https://github.com/amritk/nish/pull/3055))
+- self: A spec PR records vector spec mutate and keeps survivors in a sidecar ([#3073](https://github.com/amritk/nish/pull/3073))
+- plan: Add WP103, async wait outcomes and sibling lane cancel ([`8092fe0`](https://github.com/amritk/nish/commit/8092fe0))
+
+### Tests
+
+- interop: Check every static type's Content-Type over HTTP/3 and record HttpServer's no-step cost ([`8703182`](https://github.com/amritk/nish/commit/8703182))
+- spec: Pin vector 0.8.1 and spec tzifParse through its TzifZone ([#3037](https://github.com/amritk/nish/pull/3037))
+- spec: Hold std/temporal's date and time readers to RFC 3339 (VSPEC S8b) ([#3041](https://github.com/amritk/nish/pull/3041))
+- spec: Cover RFC 1950 and RFC 1952 in std/compress/checksum (VSPEC S2) ([#3038](https://github.com/amritk/nish/pull/3038))
+- spec: Add the RFC 3986 percent-decode spec for urlDecode (VSPEC S5) ([#3040](https://github.com/amritk/nish/pull/3040))
+
+
+## [0.65.0] - 2026-12-11
+
+### Added
+
+- crypto: PQ S3 — ML-KEM-768 (FIPS 203) in std/crypto/mlkem ([#2992](https://github.com/amritk/nish/pull/2992))
+
+### Performance
+
+- runtime: H1 — lazy Http1Server slots, the RSS gap and the throughput run left open after the first change ([#3008](https://github.com/amritk/nish/pull/3008))
+- net: 2-tier rbuf cache (256/512B) and zero busy-path epoll/eventfd syscalls ([#3015](https://github.com/amritk/nish/pull/3015))
+
+### Documentation
+
+- Fix json.md's stale json-value cites and add six approved CLAUDE.md rules ([#3013](https://github.com/amritk/nish/pull/3013))
+- plan: File WP102, nish/host/socket for wasm32 games in the page ([#3022](https://github.com/amritk/nish/pull/3022))
+
+### CI
+
+- Skip the Release PR merge's main run when its own run tested the tree ([#3009](https://github.com/amritk/nish/pull/3009))
+
+
+## [0.64.0] - 2026-12-11
+
+### Added
+
+- bench: WP71 S2h — connections-1m-tls, held TLS 1.3 sessions on 8081 ([#2971](https://github.com/amritk/nish/pull/2971))
+
+### Fixed
+
+- net: Revert sub-ms single-slice batch wait (keep ur_flush CQE reap) ([#2972](https://github.com/amritk/nish/pull/2972))
+
+### Performance
+
+- runtime: Profile /plaintext before #1532 against main and cut urlIsHostPort (H1) ([#2996](https://github.com/amritk/nish/pull/2996))
+- net: Tighten io_uring rbuf/sendpool caps and raise accept depth ([#2998](https://github.com/amritk/nish/pull/2998))
+- net: Raise NISH_POLL_CHUNK from 64 to 256 ([#3001](https://github.com/amritk/nish/pull/3001))
+- runtime: G7 — HTTP/2 stream state given to a slot only once its first bytes are the preface ([#3003](https://github.com/amritk/nish/pull/3003))
+
+### Documentation
+
+- plan: Refine WP71 S2h at pickup ([#2977](https://github.com/amritk/nish/pull/2977))
+- plans: Split remove-file-twins and add flip-real-names ([#2982](https://github.com/amritk/nish/pull/2982))
+- plan: Add WP101, the gfx demos redesign ([#2991](https://github.com/amritk/nish/pull/2991))
+- runtime: H1 — a built and measured slot-indexed struct-of-arrays hot block for Http1Server ([#2997](https://github.com/amritk/nish/pull/2997))
+- runtime: G5 — the HTTP/3 microsecond pacer's cost at 96 connections ([#3002](https://github.com/amritk/nish/pull/3002))
+
+### Tests
+
+- web-frameworks: Send POST /user with an empty body, upstream's Method dispatch row ([#2978](https://github.com/amritk/nish/pull/2978))
+- spec: Hold the WebSocket handshake key and accept value to RFC 6455 under vector 0.8.0 ([#2980](https://github.com/amritk/nish/pull/2980))
+- runtime: H3 — HTTP/3 and WebTransport review leftovers from the examples-strict run ([#2995](https://github.com/amritk/nish/pull/2995))
+
+### CI
+
+- Stop the gfx jobs running the gfx-demos gallery ([#2979](https://github.com/amritk/nish/pull/2979))
+- Rebalance the test shards and skip the suite for docs notes no code reads ([#3005](https://github.com/amritk/nish/pull/3005))
+
+
 ## [0.63.0] - 2026-12-10
 
 ### Added
@@ -2984,3 +3079,6 @@ file per release, and each release's notes and downloads are on the
 [0.62.1]: https://github.com/amritk/nish/releases/tag/v0.62.1
 [0.62.2]: https://github.com/amritk/nish/releases/tag/v0.62.2
 [0.63.0]: https://github.com/amritk/nish/releases/tag/v0.63.0
+[0.64.0]: https://github.com/amritk/nish/releases/tag/v0.64.0
+[0.65.0]: https://github.com/amritk/nish/releases/tag/v0.65.0
+[0.66.0]: https://github.com/amritk/nish/releases/tag/v0.66.0

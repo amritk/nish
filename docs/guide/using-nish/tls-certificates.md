@@ -186,11 +186,13 @@ lists what was checked and what is open.
 
 A server built on `nish/net/tls-tcp`'s `TlsTcpServer` presents its own chain
 and key; nothing here checks the client's, since client certificates are not
-offered. Its key exchange is x25519 whenever the client lists x25519, and
-secp256r1 (P-256) only for a client that lists P-256 alone. A client that
-sends no share of the chosen group is asked once, with a HelloRetryRequest,
-for one; and a P-256 share that is not an uncompressed point on the
-curve is refused with the `illegal_parameter` alert.
+offered. Its key exchange is the post-quantum hybrid X25519MLKEM768
+whenever the client lists it, then x25519, and secp256r1 (P-256) only for a
+client that lists P-256 alone. A client that sends no share of the chosen
+group is asked once, with a HelloRetryRequest, for one, even when it sent an
+x25519 share beside its X25519MLKEM768 listing; and a hybrid share that is
+not 1216 bytes, or a P-256 share that is not an uncompressed point on the
+curve, is refused with the `illegal_parameter` alert.
 
 The certificate's key may be P-256 or RSA. For RSA, set the configuration's
 `signatureScheme` to `TLS_SIGNATURE_RSA_PSS_RSAE_SHA256` and load the key

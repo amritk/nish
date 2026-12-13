@@ -289,6 +289,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cli" }]
                 }
               },
+              "/cross-compiling": {
+                "type": "page",
+                "title": "Cross-compiling",
+                "filepath": "docs/guide/using-nish/cross-compiling.md",
+                "head": {
+                  "title": "Cross-compiling · Nish",
+                  "meta": [{ "property": "og:title", "content": "Cross-compiling" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cross-compiling" }]
+                }
+              },
               "/agent-skills": {
                 "type": "page",
                 "title": "Agent skills",
@@ -1581,6 +1591,36 @@
                               ]
                             }
                           },
+                          "/actions": {
+                            "type": "page",
+                            "title": "actions",
+                            "filepath": "docs/reference/gfx/actions.md",
+                            "head": {
+                              "title": "actions · Nish",
+                              "meta": [{ "property": "og:title", "content": "actions" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/actions"
+                                }
+                              ]
+                            }
+                          },
+                          "/audio": {
+                            "type": "page",
+                            "title": "audio",
+                            "filepath": "docs/reference/gfx/audio.md",
+                            "head": {
+                              "title": "audio · Nish",
+                              "meta": [{ "property": "og:title", "content": "audio" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/audio"
+                                }
+                              ]
+                            }
+                          },
                           "/clock": {
                             "type": "page",
                             "title": "clock",
@@ -1682,6 +1722,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/texture"
+                                }
+                              ]
+                            }
+                          },
+                          "/touch": {
+                            "type": "page",
+                            "title": "touch",
+                            "filepath": "docs/reference/gfx/touch.md",
+                            "head": {
+                              "title": "touch · Nish",
+                              "meta": [{ "property": "og:title", "content": "touch" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/touch"
                                 }
                               ]
                             }
@@ -3115,6 +3170,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/jwt"
+                            }
+                          ]
+                        }
+                      },
+                      "/mlkem": {
+                        "type": "page",
+                        "title": "mlkem",
+                        "filepath": "docs/reference/crypto/mlkem.md",
+                        "head": {
+                          "title": "mlkem · Nish",
+                          "meta": [{ "property": "og:title", "content": "mlkem" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/mlkem"
                             }
                           ]
                         }

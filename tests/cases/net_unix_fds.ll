@@ -767,48 +767,43 @@ if.then.3:
 if.end.3:
   %23 = load %struct.nish_array*, %struct.nish_array** %fds.addr, align 8
   %24 = load i32, i32* %end.addr, align 4
-  %25 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 1, i32 %24)
-  %26 = extractvalue { i32, i1 } %25, 0
-  %27 = extractvalue { i32, i1 } %25, 1
-  br i1 %27, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  %28 = sext i32 %26 to i64
-  %29 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
-  %30 = load i64, i64* %29, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %31 = icmp ult i64 %28, %30
-  br i1 %31, label %bounds.ok, label %bounds.fail
+  %25 = sub nsw i32 1, %24
+  %26 = sext i32 %25 to i64
+  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
+  %28 = load i64, i64* %27, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %29 = icmp ult i64 %26, %28
+  br i1 %29, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %28, i64 %30)
+  call void @nish_panic_index(i64 %26, i64 %28)
   unreachable
 
 bounds.ok:
-  %32 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
-  %33 = load i8*, i8** %32, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %34 = bitcast i8* %33 to i32*
-  %35 = getelementptr inbounds i32, i32* %34, i64 %28
-  %36 = load i32, i32* %35, align 4, !alias.scope !4, !noalias !3, !tbaa !16
-  %37 = call i32 @nish_net_close(i32 %36)
-  %38 = load %struct.nish_array*, %struct.nish_array** %fds.addr, align 8
-  %39 = load i32, i32* %end.addr, align 4
-  %40 = sext i32 %39 to i64
-  %41 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 0
-  %42 = load i64, i64* %41, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %43 = icmp ult i64 %40, %42
-  br i1 %43, label %bounds.ok.1, label %bounds.fail.1
+  %30 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
+  %31 = load i8*, i8** %30, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %32 = bitcast i8* %31 to i32*
+  %33 = getelementptr inbounds i32, i32* %32, i64 %26
+  %34 = load i32, i32* %33, align 4, !alias.scope !4, !noalias !3, !tbaa !16
+  %35 = call i32 @nish_net_close(i32 %34)
+  %36 = load %struct.nish_array*, %struct.nish_array** %fds.addr, align 8
+  %37 = load i32, i32* %end.addr, align 4
+  %38 = sext i32 %37 to i64
+  %39 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 0
+  %40 = load i64, i64* %39, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %41 = icmp ult i64 %38, %40
+  br i1 %41, label %bounds.ok.1, label %bounds.fail.1
 
 bounds.fail.1:
-  call void @nish_panic_index(i64 %40, i64 %42)
+  call void @nish_panic_index(i64 %38, i64 %40)
   unreachable
 
 bounds.ok.1:
-  %44 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 2
-  %45 = load i8*, i8** %44, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %46 = bitcast i8* %45 to i32*
-  %47 = getelementptr inbounds i32, i32* %46, i64 %40
-  %48 = load i32, i32* %47, align 4, !alias.scope !4, !noalias !3, !tbaa !16
-  ret i32 %48
+  %42 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 2
+  %43 = load i8*, i8** %42, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %44 = bitcast i8* %43 to i32*
+  %45 = getelementptr inbounds i32, i32* %44, i64 %38
+  %46 = load i32, i32* %45, align 4, !alias.scope !4, !noalias !3, !tbaa !16
+  ret i32 %46
 
 ovf.fail:
   call void @nish_panic_overflow(i32 1)

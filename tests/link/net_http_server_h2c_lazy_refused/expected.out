@@ -1,0 +1,4 @@
+two h2c peers served: true
+third closed, nothing sent: true
+after the first closes, a fourth served: true
+the second still served: true

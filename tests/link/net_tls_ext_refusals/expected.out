@@ -1,7 +1,8 @@
 PASS  a 31-byte server random fails the server at once
 PASS  with internal_error
 PASS  and every receive answers it
-PASS  a 31-byte x25519 key is internal_error
+PASS  a 63-byte ephemeral is internal_error
+PASS  so is a 32-byte x25519 key with no ML-KEM randomness
 PASS  an empty certificate chain is internal_error
 PASS  an ALPN protocol of 256 bytes is internal_error
 PASS  so is an empty one
@@ -75,4 +76,4 @@ PASS  and tlsTrafficKey answers an empty key for it rather than panicking
 PASS  as tlsTrafficIv answers an empty IV
 PASS  TLS_AES_256_GCM_SHA384 has a 32-byte key
 PASS  tlsExpandLabel answers the length asked
-tls refusals: 77 passed, 0 failed, 0 skipped
+tls refusals: 78 passed, 0 failed, 0 skipped

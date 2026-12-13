@@ -1854,7 +1854,9 @@ declare function waitPid(pid: i32, flags: i32): i32[];
  * it. A program asks it to decide how many workers to start; it reads the count
  * again on each call. Under Node it is `os.availableParallelism()` lowered by
  * `NISH_NUM_THREADS`, and since Node reads no cgroup quota, inside a container
- * with one the two can differ. A `wasm32` build refuses it (NL2404). It writes
+ * with one the two can differ. On `x86_64-w64-windows-gnu` it is every active
+ * CPU in every processor group, lowered by `NISH_NUM_THREADS`: no affinity mask
+ * is read. A `wasm32` build refuses it (NL2404). It writes
  * nothing and may be called in a task. Also exported by `nish:process`.
  * Capability: none.
  *
@@ -2490,7 +2492,7 @@ declare function pollRemove(loop: i32, fd: i32): i32;
  * @param loop the loop from `pollCreate`.
  * @param ready receives the pairs; shorter than 2 is -22.
  * @param timeoutMs the most milliseconds to wait; negative: forever (-1).
- * @returns how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready for
+ * @returns how many pairs, at most `ready.length / 2` and at most 256 (the rest stay ready for
  *   the next wait), 0 on a timeout, or a negative errno.
  */
 declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
@@ -2518,7 +2520,7 @@ declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
  * @param timeoutMs the most milliseconds to wait for the first event; negative: forever (-1).
  * @param minEvents the pairs a batch waits for once the first is in.
  * @param maxWaitMs the most milliseconds the batch waits after the first event.
- * @returns how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+ * @returns how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
  *   negative errno.
  */
 declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
@@ -2551,7 +2553,7 @@ declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvent
  * @param timeoutMs the most milliseconds to wait for the first event; negative: forever (-1).
  * @param minEvents the pairs a batch waits for once the first is in.
  * @param maxWaitUs the most microseconds the batch waits after the first event.
- * @returns how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+ * @returns how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
  *   negative errno.
  */
 declare function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
@@ -4264,7 +4266,7 @@ declare module "nish:net" {
    * @param ready The array the pairs are written into.
    * @param timeoutMs The most milliseconds to wait; any negative number waits
    *   forever.
-   * @returns The count of pairs, at most `ready.length / 2` and at most 64
+   * @returns The count of pairs, at most `ready.length / 2` and at most 256
    *   (the rest are still ready at the next wait), `0` on a timeout, or `-22`
    *   for a `ready` shorter than 2.
    */
@@ -4291,7 +4293,7 @@ declare module "nish:net" {
    * @param minEvents The pairs a batch waits for once the first is in.
    * @param maxWaitMs The most milliseconds the batch waits after the first
    *   event.
-   * @returns The count of pairs, at most `ready.length / 2` and at most 64,
+   * @returns The count of pairs, at most `ready.length / 2` and at most 256,
    *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
    */
   export function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
@@ -4316,7 +4318,7 @@ declare module "nish:net" {
    * @param minEvents The pairs a batch waits for once the first is in.
    * @param maxWaitUs The most microseconds the batch waits after the first
    *   event.
-   * @returns The count of pairs, at most `ready.length / 2` and at most 64,
+   * @returns The count of pairs, at most `ready.length / 2` and at most 256,
    *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
    */
   export function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;

@@ -98,9 +98,13 @@ compares byte for byte. The example is driven by curl in `tests/run.js`.
   `/static/.secret`, `/static/%2esecret`, `/static/sub%5c..%5c..%5coutside.txt`,
   `/static/site.css%00.js`, `/static/sub//index.html` and `/static/%ZZ`;
   `a missing file is 404, not refused`. On each carrier: `HTTP/2 over TLS: a traversal, 404`,
-  `h2c: a traversal, 404`, `HTTP/3: a traversal, 404`, `handler: a traversal, 404 and refused`.
+  `h2c: a traversal, 404`, `HTTP/3: a traversal, 404`, `handler: a traversal, 404 and refused`, and
+  that the files marked each one refused rather than missing: `HTTP/2 over TLS: the traversal is refused, not only missing`,
+  `h2c: the traversal is refused, not only missing`, `HTTP/3: the traversal is refused, not only missing`.
   Through curl, which sends `..` as it is: ``net_static app: a `..` sent as it is is 404``.
-- **Links out** (STATIC-2): `net_static app: a symbolic link out of the directory is 404`.
+- **Links out** (STATIC-2): `net_static app: a symbolic link out of the directory is 404`;
+  over the committed links in `tests/link/net_static/links`, `a symbolic link to a file beside it is followed, 200`
+  and `a symbolic link out of the root is 404 and refused`.
 - **Index** (STATIC-3): `a directory serves its index.html`,
   `a subdirectory's trailing slash serves its index.html`.
 - **The sandbox** (STATIC-4): `net_static app: examples/http-app links under --sandbox --allow net,signal,clock,fs.read=<www>`,
@@ -123,4 +127,5 @@ compares byte for byte. The example is driven by curl in `tests/run.js`.
   `limits out of range: a cache past 2^30, nothing served`; STATIC-15 by the checks that run after `main` changes its limits.
 - **The cache** (STATIC-7, STATIC-8): `a file past the cache streams whole`, `data.json served, and cached`,
   `again from the cache`, `changed file: rewritten, the new bytes are served`, `changed file: with a new ETag`,
+  `changed file: rewritten at the same size, the new bytes are served`, `changed file: at the same size, with a new ETag`,
   `changed file: the old ETag no longer matches`, `changed file: removed, it is not found`.

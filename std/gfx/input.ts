@@ -19,6 +19,7 @@
  * | `GFX_EVENT_PAD` | the pad, 0 to `GFX_PADS - 1` | a `GFX_PAD_` button | press or release | 0 |
  * | `GFX_EVENT_PAD_AXIS` | the pad | a `GFX_AXIS_` axis | 0 | the value, -32767 to 32767 |
  * | `GFX_EVENT_PAD_CONNECTED` | the pad | 0 | press on connect, release on disconnect | 0 |
+ * | `GFX_EVENT_WHEEL` | 0 | 0 | 0 | the delta in 1/`GFX_WHEEL_FIXED` device pixels |
  *
  * `gfxReadInput` drains the ring once a step and answers a `GfxInput`. A
  * module constant cannot hold an object, so what lasts from step to step
@@ -89,6 +90,25 @@ export const GFX_EVENT_PAD_AXIS: i32 = 18
 
 /** A record's type: a gamepad was connected or disconnected. */
 export const GFX_EVENT_PAD_CONNECTED: i32 = 19
+
+/**
+ * A record's type: the wheel turned. Its x and y words are the delta in
+ * 1/`GFX_WHEEL_FIXED` device pixels, y positive toward the user (the page
+ * scrolling down), as a DOM `WheelEvent`'s `deltaY`.
+ */
+export const GFX_EVENT_WHEEL: i32 = 20
+
+/** The parts of a device pixel a wheel record's delta counts. */
+export const GFX_WHEEL_FIXED: i32 = 256
+
+/** The most device pixels one wheel record moves on an axis; a larger delta is clamped to it. */
+export const GFX_WHEEL_MAX_PX: i32 = 65536
+
+/** The device pixels one line of a wheel delta counts (a DOM `deltaMode` of 1). */
+export const GFX_WHEEL_LINE_PX: i32 = 16
+
+/** The device pixels one notch of a native wheel counts: three lines. */
+export const GFX_WHEEL_NOTCH_PX: i32 = 48
 
 /** The touches `GfxInput` follows at once; a further one is not followed. */
 export const GFX_TOUCHES: i32 = 10
@@ -163,9 +183,10 @@ const GFX_STATE_QUIT: i32 = 4
 const GFX_STATE_HELD: i32 = 5
 const GFX_STATE_TOUCHES: i32 = 38 // 6 + GFX_HELD_KEYS
 const GFX_STATE_PADS: i32 = 78 // GFX_STATE_TOUCHES + 4 * GFX_TOUCHES
+const GFX_STATE_BLURRED: i32 = 110 // GFX_STATE_PADS + 8 * GFX_PADS: 1 while focus is lost
 
 /** What lasts from one step's input to the next, which `gfxReadInput` reads and writes back. */
-export const GFX_INPUT_STATE = new Int32Array(110) // GFX_STATE_PADS + 8 * GFX_PADS
+export const GFX_INPUT_STATE = new Int32Array(111) // GFX_STATE_BLURRED + 1
 
 // The pads' raw axes while a step's records apply, as the records gave them:
 // eight words a pad, the axes from the third, as in GFX_INPUT_STATE.
@@ -242,6 +263,10 @@ export class GfxInput {
   readonly touches: GfxTouch[]
   /** The gamepads, `GFX_PADS` of them. */
   readonly pads: GfxPad[]
+  /** The wheel's horizontal motion since the last step, in device pixels, positive to the right. */
+  wheelX: f64
+  /** The wheel's vertical motion since the last step, in device pixels, positive toward the user (scrolling down). */
+  wheelY: f64
   /** The pointer's last pixel. */
   mouseX: i32
   /** The pointer's last pixel. */
@@ -252,6 +277,8 @@ export class GfxInput {
   height: i32
   /** Whether the window was asked to close. */
   quit: boolean
+  /** Whether the window has the keyboard's focus: false from a loss of focus, which releases what was held, until it comes back. */
+  focused: boolean
 
   /** An input with nothing down. */
   constructor() {
@@ -269,6 +296,9 @@ export class GfxInput {
     this.width = 0
     this.height = 0
     this.quit = false
+    this.wheelX = 0.0
+    this.wheelY = 0.0
+    this.focused = true
   }
 
   /**
@@ -482,7 +512,7 @@ const gfxAxisOf = (raw: i32): f64 => {
   if (v < -1.0) {
     return -1.0
   }
-  return v > 1.0 ? 1.0 : v
+  return Math.min(v, 1.0)
 }
 
 /** Applies a gamepad record to `input`'s pads; one naming a pad out of range is dropped. */
@@ -524,6 +554,7 @@ const gfxLoadInput = (): GfxInput => {
   input.width = GFX_INPUT_STATE[GFX_STATE_WIDTH]
   input.height = GFX_INPUT_STATE[GFX_STATE_HEIGHT]
   input.quit = GFX_INPUT_STATE[GFX_STATE_QUIT] !== 0
+  input.focused = GFX_INPUT_STATE[GFX_STATE_BLURRED] === 0
   const keys = input.step.keys
   keys.releasesAreSynthetic = false
   keys.quitOnCtrlC = false
@@ -569,6 +600,7 @@ const gfxSaveInput = (input: GfxInput): void => {
   GFX_INPUT_STATE[GFX_STATE_WIDTH] = input.width
   GFX_INPUT_STATE[GFX_STATE_HEIGHT] = input.height
   GFX_INPUT_STATE[GFX_STATE_QUIT] = input.quit ? 1 : 0
+  GFX_INPUT_STATE[GFX_STATE_BLURRED] = input.focused ? 0 : 1
   const down = input.step.keys.downKeys
   let n: i32 = 0
   for (let i: i32 = 0; i < toI32(down.length) && i < GFX_HELD_KEYS; i++) {
@@ -641,7 +673,11 @@ export const gfxReadInput = (): GfxInput => {
     } else if (type === EVENT_FOCUS) {
       const e = new TermEvent(type)
       e.gained = what !== 0
+      input.focused = e.gained
       read.push(e)
+    } else if (type === GFX_EVENT_WHEEL) {
+      input.wheelX += toF64(x) / toF64(GFX_WHEEL_FIXED)
+      input.wheelY += toF64(y) / toF64(GFX_WHEEL_FIXED)
     } else if (type === EVENT_RESIZE) {
       input.width = x
       input.height = y
@@ -786,6 +822,85 @@ const gfxWheel = (dx: i32, dy: i32): i32 => {
   return MOUSE_NONE
 }
 
+/** The window event kind `nishgfx_event_read` gives when the window lost the keyboard's focus. */
+export const GFX_WINDOW_FOCUS_LOST: i32 = 17
+/** The window event kind `nishgfx_event_read` gives when the window gained the keyboard's focus. */
+export const GFX_WINDOW_FOCUS_GAINED: i32 = 18
+
+/**
+ * A wheel delta in device pixels as a wheel record's word: in
+ * 1/`GFX_WHEEL_FIXED` parts, clamped to `GFX_WHEEL_MAX_PX` either way.
+ *
+ * @param px the delta in device pixels
+ * @returns the word, or 0 for a delta that is not finite
+ */
+export const gfxWheelFixed = (px: f64): i32 => {
+  if (px - px !== 0.0) {
+    return 0
+  }
+  const max = toF64(GFX_WHEEL_MAX_PX)
+  const v = Math.min(Math.max(px, -max), max)
+  return toI32(Math.round(v * toF64(GFX_WHEEL_FIXED)))
+}
+
+// What a native window holds down, so a loss of focus can release it, as a
+// page's blur does: GFX_NATIVE_MOUSE's slots are mouse buttons and
+// GFX_NATIVE_TOUCH's fingers, 16 of each as [down, what, x, y].
+const GFX_NATIVE_MOUSE = new Int32Array(64)
+const GFX_NATIVE_TOUCH = new Int32Array(64)
+
+/** Notes `what` down at `x`, `y` in `slots`; one past the 16 distinct ones `slots` holds is not noted. */
+const gfxNativeHold = (slots: Int32Array, what: i32, x: i32, y: i32): void => {
+  let at: i32 = -1
+  for (let base: i32 = 0; base < toI32(slots.length) - 3; base += 4) {
+    if (slots[base] !== 0 && slots[base + 1] === what) {
+      at = base
+      break
+    }
+    if (slots[base] === 0 && at < 0) {
+      at = base
+    }
+  }
+  if (at < 0 || at >= toI32(slots.length) - 3) {
+    return
+  }
+  slots[at] = 1
+  slots[at + 1] = what
+  slots[at + 2] = x
+  slots[at + 3] = y
+}
+
+/** Notes `what` up in `slots`. */
+const gfxNativeDrop = (slots: Int32Array, what: i32): void => {
+  for (let base: i32 = 0; base < toI32(slots.length) - 3; base += 4) {
+    if (slots[base] !== 0 && slots[base + 1] === what) {
+      slots[base] = 0
+    }
+  }
+}
+
+/** Pushes a `type` release for everything `slots` holds down and notes it up; true when it pushed or kept one. */
+const gfxNativeRelease = (slots: Int32Array, type: i32): boolean => {
+  let pushed = false
+  for (let base: i32 = 0; base < toI32(slots.length) - 3; base += 4) {
+    if (slots[base] !== 0) {
+      slots[base] = 0
+      pushed = gfxPushRelease(type, slots[base + 1], 0, 0, slots[base + 2], slots[base + 3]) || pushed
+    }
+  }
+  return pushed
+}
+
+/** Pushes a release for every mouse button and finger a native window holds; true when it pushed or kept one. */
+const gfxNativeReleaseAll = (): boolean => {
+  const mouse = gfxNativeRelease(GFX_NATIVE_MOUSE, EVENT_MOUSE)
+  return gfxNativeRelease(GFX_NATIVE_TOUCH, GFX_EVENT_TOUCH) || mouse
+}
+
+/** Pushes a focus record, keeping it for the next read when the ring is full, so a lost focus still releases the keys. */
+const gfxPushFocus = (gained: i32): boolean =>
+  gfxPushInput(EVENT_FOCUS, gained, 0, 0, 0, 0, 0) || gfxHoldRecord(EVENT_FOCUS, gained, 0, 0, 0, 0, 0)
+
 /**
  * Pushes one native window event onto `GFX_INPUT` as its record: what
  * `runApp` does with each event the window queues. The event is
@@ -793,7 +908,12 @@ const gfxWheel = (dx: i32, dy: i32): i32 => {
  * key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
  * keycode and a gamepad's button and axis SDL's, which `GFX_PAD_` and
  * `GFX_AXIS_` number alike. A key press with a nonzero button word is
- * SDL's key repeat, which it records as `ACTION_REPEAT`.
+ * SDL's key repeat, which it records as `ACTION_REPEAT`. A wheel's dx and
+ * dy are SDL's notches in 1/`GFX_WHEEL_FIXED` parts, which it records as a
+ * `GFX_EVENT_WHEEL` of `GFX_WHEEL_NOTCH_PX` pixels a notch beside the old
+ * `MOUSE_WHEEL_` press. A `GFX_WINDOW_FOCUS_LOST` releases every key, mouse
+ * button and touch still down, as the page does on a blur, then records the
+ * loss; `GFX_WINDOW_FOCUS_GAINED` records the gain.
  *
  * A close request and a resize go straight to what `gfxReadInput` answers,
  * so a full ring cannot lose them. A release (key, mouse button, touch or
@@ -835,21 +955,32 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   } else if (kind === 4) {
     pushed = gfxPushInput(EVENT_MOUSE, MOUSE_NONE, 0, 0, ACTION_MOVE, x, y)
   } else if (kind === 5) {
+    gfxNativeHold(GFX_NATIVE_MOUSE, button, x, y)
     pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, x, y)
   } else if (kind === 6) {
+    gfxNativeDrop(GFX_NATIVE_MOUSE, button)
     pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, x, y)
   } else if (kind === 7) {
+    // The wheel's words are SDL's notches in 1/GFX_WHEEL_FIXED parts, y
+    // positive away from the user, which the record turns to pixels toward.
+    const notch = toF64(GFX_WHEEL_NOTCH_PX) / toF64(GFX_WHEEL_FIXED)
+    const dx = gfxWheelFixed(toF64(event[6]) * notch)
+    const dy = gfxWheelFixed(-toF64(event[7]) * notch)
+    const moved = (dx !== 0 || dy !== 0) && gfxPushInput(GFX_EVENT_WHEEL, 0, 0, mods, 0, dx, dy)
     const wheel = gfxWheel(event[6], event[7])
-    pushed = wheel !== MOUSE_NONE && gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, x, y)
+    pushed = (wheel !== MOUSE_NONE && gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, x, y)) || moved
   } else if (kind === 8) {
     GFX_INPUT_STATE[GFX_STATE_WIDTH] = event[8]
     GFX_INPUT_STATE[GFX_STATE_HEIGHT] = event[9]
     return GFX_WINDOW_RESIZED
   } else if (kind === 9) {
+    gfxNativeHold(GFX_NATIVE_TOUCH, button, x, y)
     pushed = gfxPushInput(GFX_EVENT_TOUCH, button, 0, 0, ACTION_PRESS, x, y)
   } else if (kind === 10) {
+    gfxNativeDrop(GFX_NATIVE_TOUCH, button)
     pushed = gfxPushRelease(GFX_EVENT_TOUCH, button, 0, 0, x, y)
   } else if (kind === 11) {
+    gfxNativeHold(GFX_NATIVE_TOUCH, button, x, y)
     pushed = gfxPushInput(GFX_EVENT_TOUCH, button, 0, 0, ACTION_MOVE, x, y)
   } else if (kind === 12 || kind === 13) {
     pushed =
@@ -864,6 +995,56 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
         ? gfxPushInput(GFX_EVENT_PAD_CONNECTED, key, 0, 0, ACTION_PRESS, 0, 0) ||
           gfxHoldRecord(GFX_EVENT_PAD_CONNECTED, key, 0, 0, ACTION_PRESS, 0, 0)
         : gfxPushRelease(GFX_EVENT_PAD_CONNECTED, key, 0, 0, 0, 0)
+  } else if (kind === GFX_WINDOW_FOCUS_LOST) {
+    pushed = gfxNativeReleaseAll()
+    pushed = gfxPushFocus(0) || pushed
+  } else if (kind === GFX_WINDOW_FOCUS_GAINED) {
+    pushed = gfxPushFocus(1)
   }
   return pushed ? GFX_WINDOW_PUSHED : 0
+}
+
+/** The longest rumble `gfxPadRumble` asks for, in milliseconds; a longer one is cut to it. */
+export const GFX_RUMBLE_MAX_MS: i32 = 10000
+
+/**
+ * The rumbles asked for and not yet played: each pad's [asked, low, high,
+ * ms], the strengths 0 to 65535. The runner plays and clears them after
+ * each step: natively through SDL, on a page through the pad's
+ * `vibrationActuator`.
+ */
+export const GFX_PAD_RUMBLE = new Int32Array(16) // 4 * GFX_PADS
+
+/** A rumble strength from 0 to 1 as 0 to 65535; NaN and one below 0 are 0, and one above 1 is 65535. */
+const gfxRumbleLevel = (v: f64): i32 => {
+  if (!(v > 0.0)) {
+    return 0
+  }
+  return v >= 1.0 ? 65535 : toI32(Math.round(v * 65535.0))
+}
+
+/**
+ * Asks a gamepad to rumble, from the end of this step. A later ask for the
+ * same pad replaces this one, and a rumble of 0 ms or 0 strength stops one
+ * that plays. A pad with no motors, or none connected, does nothing.
+ *
+ * @param pad the pad's index, 0 to `GFX_PADS - 1`
+ * @param low the low-frequency (heavy) motor's strength, 0 to 1
+ * @param high the high-frequency (light) motor's strength, 0 to 1
+ * @param ms how long it rumbles, up to `GFX_RUMBLE_MAX_MS`
+ * @returns false for a pad index out of range, which asks nothing
+ */
+export const gfxPadRumble = (pad: i32, low: f64, high: f64, ms: i32): boolean => {
+  if (pad < 0 || pad >= GFX_PADS) {
+    return false
+  }
+  const base: i32 = 4 * pad
+  if (base < 0 || base + 3 >= toI32(GFX_PAD_RUMBLE.length)) {
+    return false
+  }
+  GFX_PAD_RUMBLE[base] = 1
+  GFX_PAD_RUMBLE[base + 1] = gfxRumbleLevel(low)
+  GFX_PAD_RUMBLE[base + 2] = gfxRumbleLevel(high)
+  GFX_PAD_RUMBLE[base + 3] = Math.min(Math.max(ms, 0), GFX_RUMBLE_MAX_MS)
+  return true
 }

@@ -1,0 +1,4 @@
+versions 1 2 1 2, 4 answered
+HTTP/1.1 peers read HTTP/ and HTTP/
+h2c peers' first frames 4 and 4
+second HTTP/1.1 round: 2 answered

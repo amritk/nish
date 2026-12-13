@@ -124,7 +124,7 @@ const APP_STARTED = 5
  * count, and a requestAnimationFrame that only queues: `tick(nowMs)` runs the
  * queued callback, if any, and answers whether one was queued.
  */
-const fakeGame = ({ mode = GFX_RUN_CONTINUOUS, maxSteps = 8, onDraw = () => undefined } = {}) => {
+export const fakeGame = ({ mode = GFX_RUN_CONTINUOUS, maxSteps = 8, onDraw = () => undefined } = {}) => {
   const app = new Float64Array(16)
   app[APP_STEPS_PER_SECOND] = RATE
   app[APP_MAX_STEPS] = maxSteps
@@ -775,8 +775,8 @@ const BOUNDS_LINES = [
   ],
   ["gfxUpdateTexture refuses id 0, id 256 and bytes of another size", "update 1000"],
   [
-    "gfxPresent and gfxPresentPixels refuse a size past 960x540, a side of 0 and a buffer shorter than the size",
-    "present 100010",
+    "gfxPresent and gfxPresentPixels take 1 to 960 by 1 to 540 and no side past the window: an 800x400 window takes an 800x400 buffer and refuses 801x1, 1x401, a side of 0 and a buffer shorter than the size",
+    "present 100 window 1100010",
   ],
   [
     "a SpriteBatch stages 16384 sprites and drops the 16385th, and drops a sprite of texture -1 or 256",

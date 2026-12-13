@@ -30907,8 +30907,8 @@ declare void @nish.Duration.constructor(%struct.Duration* noundef nonnull noalia
 declare noundef nonnull align 8 i8* @nish.Duration.toString(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
 declare noundef nonnull align 8 i8* @nish.Duration.toJSON(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
 declare noundef nonnull align 8 i8* @nish.Duration.toLocaleString(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.negated(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.abs(%struct.Duration* noundef nonnull align 8 dereferenceable(88)) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.negated(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.abs(%struct.Duration* noundef nonnull align 8 dereferenceable(88)) #1
 declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$Duration.str* @nish.Duration.add(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$Duration.str* @nish.Duration.subtract(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$Duration.str* @nish.Duration.round(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture, %struct.RoundOptions* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0

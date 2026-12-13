@@ -3,7 +3,7 @@
 // build is the one build.mjs writes now, that the page states each module's
 // size as the build printed it, that each demo's module runs 120 frames in
 // headless Chromium and draws a frame that is not blank, that a threaded demo
-// (swarm, terrain; §21) runs its pieces on more than one worker of the page's
+// (the ray tracer; §21) runs its pieces on more than one worker of the page's
 // pool when the page is cross-origin isolated and on one thread when it is
 // not, that the page itself starts a demo from its card (a threaded one on
 // ?workers=N, saying so), starts nothing without WebGPU, that the headers
@@ -174,8 +174,7 @@ check(
 // ---- each demo runs ---------------------------------------------------------
 
 /**
- * Whether a frame of RGBA `pixels` shows something: at least 4 colours (the
- * sprites game draws in 10 flat ones), and
+ * Whether a frame of RGBA `pixels` shows something: at least 4 colours, and
  * at least a hundredth of its pixels not black.
  */
 const drawn = (pixels) => {
@@ -218,24 +217,17 @@ for (const { name, threads } of DEMOS) {
   fs.mkdirSync(dir)
   fs.copyFileSync(path.join(out, `${name}.wasm`), path.join(dir, "main.wasm"))
   fs.copyFileSync(path.join(out, `${name}.mjs`), path.join(dir, "main.mjs"))
-  // SwiftShader draws a raymarch frame in about 240 ms here; a frame may take
-  // 400. A threaded demo runs on a cross-origin isolated page, on the pool the
-  // page sizes itself (one worker fewer than the cores), and a frame may take
-  // 800: on the macOS runner's Metal, swarm drew 110 and then 119 of its 120
-  // frames inside the 400 ms deadline, still drawing. The deadline only ends
-  // the wait on a page that stopped drawing. Shrine's frame marches an SDF
-  // arena with soft shadows at every pixel: in SwiftShader here its 120 frames
-  // take 69.5 s, about 20 of them compiling the set. The ubuntu runners are
-  // slower: in the 20 + 120 x 1.2 = 164 s a deadline of 1200 a frame gave,
-  // shard 7/9 drew 79 frames and the lavapipe job 81 and 82, on this branch
-  // and on one that never touched gfx, so 120 take about 245 s there. A
-  // frame may take 3000: the deadline of 20 + 120 x 3 = 380 s is 1.5 times
-  // that, and a run that draws its 120 ends there, not at the deadline.
+  // A frame may take 400 ms. A threaded demo runs on a cross-origin isolated
+  // page, on the pool the page sizes itself (one worker fewer than the
+  // cores), and a frame may take 800: on the macOS runner's Metal, a threaded
+  // demo drew 110 and then 119 of its 120 frames inside the 400 ms deadline,
+  // still drawing. The deadline only ends the wait on a page that stopped
+  // drawing; a run that draws its 120 ends there, not at the deadline.
   const answer = await readCanvas({
     dir,
     page: "gfx",
     frames: FRAMES,
-    frameMs: name === "shrine" ? 3000 : threads ? 800 : 400,
+    frameMs: threads ? 800 : 400,
     chromium,
     ...(threads ? { isolated: true } : {}),
   })
@@ -467,8 +459,11 @@ const route = serving()
 // The card starts its demo. In a container SwiftShader loses the device as
 // soon as a real canvas context is configured (tests/gfx/chromium.js), so the
 // page's canvases get a context that presents into a texture the test reads;
-// everything else is the served page's own code.
-const starts = (name) => `(async () => {
+// everything else is the served page's own code. `before` runs ahead of the
+// card's click and `after` once the frames are in; `after` may await
+// `read()` for the frame's pixels and `presented(n)` for n more frames, and
+// sets `extra`.
+const starts = (name, { before = "", after = "" } = {}) => `(async () => {
   const frame = { texture: null, device: null, format: null, presents: 0 };
   const real = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind) {
@@ -493,16 +488,9 @@ const starts = (name) => `(async () => {
     while (!done() && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
     return done();
   };
-  const card = document.querySelector('.card[data-demo="${name}"]');
-  await wait(() => !card.disabled && document.body.dataset.state === "idle", 2000);
-  card.click();
-  await wait(() => frame.presents >= 30 || document.body.dataset.state === "error", 60000);
-  const state = document.body.dataset.state;
-  const demo = document.body.dataset.demo;
-  const canvas = document.querySelector("#stage canvas");
-  const size = canvas ? [canvas.width, canvas.height] : null;
-  let pixels = [];
-  if (frame.texture !== null) {
+  const read = async () => {
+    const pixels = [];
+    if (frame.texture === null) return pixels;
     const { texture, device, format } = frame;
     const row = Math.ceil((texture.width * 4) / 256) * 256;
     const buffer = device.createBuffer({ size: row * texture.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
@@ -519,11 +507,28 @@ const starts = (name) => `(async () => {
       }
     }
     buffer.unmap();
-  }
+    return pixels;
+  };
+  const presented = (n) => {
+    const at = frame.presents + n;
+    return wait(() => frame.presents >= at || document.body.dataset.state === "error", 60000);
+  };
+  let extra = null;
+  ${before}
+  const card = document.querySelector('.card[data-demo="${name}"]');
+  await wait(() => !card.disabled && document.body.dataset.state === "idle", 2000);
+  card.click();
+  await wait(() => frame.presents >= 30 || document.body.dataset.state === "error", 60000);
+  const canvas = document.querySelector("#stage canvas");
+  const size = canvas ? [canvas.width, canvas.height] : null;
+  ${after}
+  const state = document.body.dataset.state;
+  const demo = document.body.dataset.demo;
+  const pixels = await read();
   dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   const closed = await wait(() => document.body.dataset.state === "idle" && !document.querySelector("#stage canvas"), 2000);
   const threads = card.querySelector(".threads");
-  return { state, demo, size, presents: frame.presents, notice: document.getElementById("notice").textContent, pixels, closed,
+  return { state, demo, size, presents: frame.presents, notice: document.getElementById("notice").textContent, pixels, closed, extra,
     threads: threads === null ? null : { text: threads.textContent, count: threads.dataset.threads },
     isolated: globalThis.crossOriginIsolated === true };
 })()`
@@ -534,7 +539,7 @@ if (adapter) {
   // under it.
   const started = await inChromium({
     route,
-    expression: starts("sprites"),
+    expression: starts("arena"),
     timeoutMs: 120000,
     chromium,
   })
@@ -542,42 +547,157 @@ if (adapter) {
   const pixels = value.pixels ?? []
   const detail = JSON.stringify({ ...started, value: { ...value, pixels: pixels.length } })
   check(
-    "gfx-demos: the page's sprites card fetches sprites.wasm and its loader and runs it full-window",
+    "gfx-demos: the page's arena card fetches arena.wasm and its loader and runs it full-window",
     started.error === undefined &&
       value.state === "running" &&
-      value.demo === "sprites" &&
+      value.demo === "arena" &&
       value.presents >= 30 &&
-      started.requested.includes("/sprites.wasm") &&
-      started.requested.includes("/sprites.mjs") &&
-      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/sprites.wasm"),
+      started.requested.includes("/arena.wasm") &&
+      started.requested.includes("/arena.mjs") &&
+      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/arena.wasm"),
     detail
   )
   check(
-    "gfx-demos: the page's sprites canvas draws a frame that is not blank",
+    "gfx-demos: the page's arena canvas draws a frame that is not blank",
     pixels.length > 0 && drawn(pixels).ok,
     JSON.stringify({ size: value.size, ...drawn(pixels) })
   )
   check("gfx-demos: Escape ends the page's demo and takes its canvas away", value.closed === true, detail)
   // A threaded card runs its demo on the page's pool, sized by ?workers=N,
   // and says how many threads ran.
-  const swarm = await inChromium({
+  const traced = await inChromium({
     route,
     at: "/?workers=2",
-    expression: starts("swarm"),
+    expression: starts("raytrace"),
     timeoutMs: 120000,
     chromium,
   })
-  const ran = swarm.value ?? {}
+  const ran = traced.value ?? {}
   check(
-    "gfx-demos: the page's swarm card runs it on the ?workers=2 pool and says it ran on 3 threads",
-    swarm.error === undefined &&
+    "gfx-demos: the page's ray tracer card runs it on the ?workers=2 pool and says it ran on 3 threads",
+    traced.error === undefined &&
       ran.isolated === true &&
       ran.state === "running" &&
       ran.presents >= 30 &&
       ran.threads?.count === "3" &&
       ran.threads?.text === "wasm threads: 3 (the page and 2 workers)" &&
       drawn(ran.pixels ?? []).ok,
-    JSON.stringify({ ...swarm, value: { ...ran, pixels: ran.pixels?.length } })
+    JSON.stringify({ ...traced, value: { ...ran, pixels: ran.pixels?.length } })
+  )
+  // The arena card hears a gamepad and rumbles it: the page's
+  // navigator.getGamepads gives one connected pad and its vibrationActuator
+  // records what it is asked to play. The demo's own bot plays the first 180
+  // frames while the pad idles and asks for no rumble; then the pad's right
+  // trigger goes down and its right stick turns, the HUD's prompt line, read
+  // as which of its columns hold lit text, turns from the mouse's words to the
+  // pad's, and the pad's own play hits and rumbles the pad.
+  const PAD = `const rumbles = [];
+  let down = false;
+  const button = (on) => ({ pressed: on, touched: on, value: on ? 1 : 0 });
+  const pad = (t) => ({
+    connected: true, index: 0, id: "a stub pad", mapping: "standard", timestamp: t,
+    buttons: Array.from({ length: 17 }, (_, i) => button(down && i === 7)),
+    axes: down ? [0, 0, Math.cos(t / 300), Math.sin(t / 300)] : [0, 0, 0, 0],
+    vibrationActuator: { type: "dual-rumble", playEffect(kind, o) { rumbles.push({ kind, ...o }); return Promise.resolve("complete"); } },
+  });
+  navigator.getGamepads = () => [pad(performance.now()), null, null, null];`
+  const PROMPT = `const prompt = (pixels) => {
+    const w = canvas.width;
+    const unit = Math.max(Math.floor(canvas.height / 180), 1);
+    const top = canvas.height - 12 * unit;
+    const columns = [];
+    for (let x = 4 * unit; x < Math.min(4 * unit + 300 * unit, w); x++) {
+      let lit = 0;
+      for (let y = top; y < top + 8 * unit; y++) {
+        const i = (y * w + x) * 4;
+        if (pixels[i + 2] > 170 && pixels[i + 2] > pixels[i] + 50 && pixels[i + 1] > pixels[i] + 10) lit = 1;
+      }
+      columns.push(lit);
+    }
+    return columns.join("");
+  };
+  await presented(150);
+  const idle = prompt(await read());
+  const botRumbles = rumbles.length;
+  down = true;
+  await presented(30);
+  const played = prompt(await read());
+  await wait(() => rumbles.length > botRumbles || document.body.dataset.state === "error", 30000);
+  extra = { botRumbles, rumbles: rumbles.slice(botRumbles, botRumbles + 4), lit: idle.split("1").length - 1, moved: [...idle].filter((c, i) => c !== played[i]).length };`
+  const padded = await inChromium({
+    route,
+    expression: starts("arena", { before: PAD, after: PROMPT }),
+    timeoutMs: 120000,
+    chromium,
+  })
+  const rumbled = padded.value?.extra?.rumbles ?? []
+  check(
+    "gfx-demos: the page's arena card asks a connected gamepad for no rumble in the bot's first 180 frames, and rumbles it through its vibrationActuator when the pad's own play hits",
+    padded.error === undefined &&
+      padded.value?.state === "running" &&
+      padded.value?.extra?.botRumbles === 0 &&
+      rumbled.length > 0 &&
+      rumbled.every(
+        (r) =>
+          r.kind === "dual-rumble" &&
+          [60, 90, 150].includes(r.duration) &&
+          r.strongMagnitude >= 0 &&
+          r.strongMagnitude <= 1 &&
+          r.weakMagnitude > 0 &&
+          r.weakMagnitude <= 1
+      ),
+    JSON.stringify({ ...padded, value: { ...padded.value, pixels: padded.value?.pixels?.length } })
+  )
+  // An idle pad leaves the prompt's columns as they were (none move); the
+  // pad's prompt is shorter and starts with other letters, and moved 214 of
+  // them in a run at 780x437.
+  check(
+    "gfx-demos: a gamepad's trigger and right stick take the arena from its demo, and the HUD's prompt turns to the pad's",
+    padded.error === undefined && (padded.value?.extra?.lit ?? 0) > 100 && (padded.value?.extra?.moved ?? 0) > 100,
+    JSON.stringify(padded.value?.extra ?? padded.error)
+  )
+  // Two fingers held on the arena's canvas, one on each half, bring up the
+  // touch sticks: each knob is drawn under its finger, where the frame before
+  // the touch had none. A stick floats, its ring set where the finger lands,
+  // and the arena takes touch as its device once a stick is pushed past its
+  // dead zone, so each finger lands and then moves before the frame is read.
+  const TOUCH = `const box = canvas.getBoundingClientRect();
+  const at = (fx, fy) => ({ clientX: box.left + box.width * fx, clientY: box.top + box.height * fy,
+    px: Math.floor(canvas.width * fx), py: Math.floor(canvas.height * fy) });
+  const knob = (pixels, p) => {
+    let n = 0;
+    for (let y = p.py - 2; y <= p.py + 2; y++) {
+      for (let x = p.px - 2; x <= p.px + 2; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (pixels[i + 2] > 150 && pixels[i + 2] > pixels[i] + 60) n += 1;
+      }
+    }
+    return n;
+  };
+  const touch = (type, id, p) => canvas.dispatchEvent(new PointerEvent(type, {
+    pointerId: id, pointerType: "touch", isPrimary: id === 11, bubbles: true, cancelable: true, clientX: p.clientX, clientY: p.clientY }));
+  const left = at(0.33, 0.55);
+  const right = at(0.67, 0.55);
+  const untouched = await read();
+  touch("pointerdown", 11, at(0.3, 0.55));
+  touch("pointerdown", 12, at(0.7, 0.55));
+  await presented(3);
+  touch("pointermove", 11, left);
+  touch("pointermove", 12, right);
+  await presented(20);
+  const held = await read();
+  touch("pointerup", 11, left);
+  touch("pointerup", 12, right);
+  extra = { untouched: [knob(untouched, left), knob(untouched, right)], held: [knob(held, left), knob(held, right)] };`
+  const touched = await inChromium({ route, expression: starts("arena", { after: TOUCH }), timeoutMs: 120000, chromium })
+  const knobs = touched.value?.extra ?? {}
+  check(
+    "gfx-demos: two touches pushed on the page's arena canvas draw a stick's knob under each, where the frame before had none",
+    touched.error === undefined &&
+      touched.value?.state === "running" &&
+      knobs.held?.every((n) => n >= 20) === true &&
+      knobs.untouched?.every((n) => n < 13) === true,
+    JSON.stringify({ ...touched, value: { ...touched.value, pixels: touched.value?.pixels?.length } })
   )
 }
 

@@ -28,6 +28,15 @@ const bytes32 = (seed: i32): u8[] => {
   return out;
 };
 
+/** The 64-byte ML-KEM seed a `TlsClient` takes, derived from `seed` as `bytes32` is. */
+const bytes64 = (seed: i32): u8[] => {
+  const out: u8[] = new Array<u8>(64);
+  for (let k: i32 = 0; k < 64; k++) {
+    out[k] = toU8((seed * 31 + k * 7 + 1) & 255);
+  }
+  return out;
+};
+
 /** A TLS 1.3 client on socket `fd`, offering `alpn`, whose readiness `loop` reports; every wait is five seconds at most. */
 export class TlsPipe {
   fd: i32;
@@ -50,7 +59,7 @@ export class TlsPipe {
     this.ready = new Array<i32>(2);
     this.plain = [];
     const config = new TlsClientConfig("localhost", [alpn]);
-    this.conn = new TlsRecordClient(new TlsClient(config, bytes32(seed), bytes32(seed + 1), bytes32(seed + 2)));
+    this.conn = new TlsRecordClient(new TlsClient(config, bytes32(seed), bytes32(seed + 1), bytes32(seed + 2), bytes64(seed + 3)));
   }
 
   /** The negotiated cipher suite, 0 before the ServerHello. */

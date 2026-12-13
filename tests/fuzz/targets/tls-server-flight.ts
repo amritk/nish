@@ -83,12 +83,20 @@ const filled = (value: i32): u8[] => {
   return out
 }
 
+/** A 64-byte ML-KEM seed of one repeated byte. */
+const filledSeed = (value: i32): u8[] => {
+  const out: u8[] = new Array<u8>(64)
+  out.fill(toU8(value))
+  return out
+}
+
 /** Hands `data[2 ..)` to a started client in chunks of `chunk`, the last `data[1]` bytes at the Handshake level. */
 const runClient = (data: u8[], chunk: i32): void => {
   const n: i32 = toI32(data.length)
   const config: TlsClientConfig = new TlsClientConfig("example.com", ["h2"])
   config.groups = [0x001d, 0x0017]
-  const client: TlsClient = new TlsClient(config, filled(1), filled(2), filled(3))
+  config.shareGroup = 0x001d
+  const client: TlsClient = new TlsClient(config, filled(1), filled(2), filled(3), filledSeed(4))
   client.start()
   const split: i32 = n - toI32(data[1]) > 2 ? n - toI32(data[1]) : 2
   let at: i32 = 2

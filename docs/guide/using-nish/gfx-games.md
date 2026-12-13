@@ -156,16 +156,99 @@ size.
   `isDown(GFX_PAD_SOUTH)` and the other `GFX_PAD_*` buttons, and
   `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
 - `width` and `height`, the window's size in pixels, and `quit`, true once
-  the player closed it. In the browser they are set before the first frame;
-  in a native window they read 0 until the window is first resized, so a game
-  that needs its size before then uses the `app.width` and `app.height` it
-  asked for.
+  the player closed it. They are set before `setup` runs, in a browser, in a
+  native window and offscreen, and they follow each resize.
 
 `touch` and `pad` answer `null` for an index out of range, so a game reads
 them with no panic site.
 
 An input event the game does not read before the queue fills
 (`GFX_INPUT_EVENTS`, 256) is dropped, never written past it.
+
+### The wheel and the window's focus
+
+`wheelX` and `wheelY` are the step's scroll in pixels, summed over its wheel
+events and 0 on a step with none; `wheelY` is positive scrolling down. A
+native window counts each notch of a wheel as 48 pixels and a trackpad by its
+own fraction of one. A browser gives a delta in pixels as is, one in lines as
+16 pixels a line and one in pages as the canvas height a page. A delta that
+is not a number is dropped, and one past 65536 pixels is held to it. The
+`MOUSE_WHEEL_UP` and `MOUSE_WHEEL_DOWN` buttons in `step` still fire, one a
+wheel event.
+
+`focused` is false while the window or tab has lost the keyboard focus. A
+native window that loses it releases every key, mouse button and finger it
+held, as a browser tab does, so a game never sees a key stuck down after the
+player switched away.
+
+### Touch sticks and gestures
+
+`nish/gfx/touch` turns the step's touches into controls. Each is an object
+the game keeps and calls `update` on once a step, after `gfxReadInput`:
+
+- `new GfxStick(left, top, width, height, radius, deadZone)`, a floating
+  stick: a touch that lands in its region anchors the ring there. `x` and
+  `y` run from -1 to 1, 0 inside the dead zone (a fraction of the radius)
+  and 1 at the rim. The touch that took it keeps it until it lifts.
+- `new GfxPinch()`: while two fingers are down, `scale` is the change in
+  their spread since the last step (above 1 spreading) and `dx`, `dy` the
+  motion of their midpoint.
+- `new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
+  it has gone past `slop` pixels. `tapped` is true for one step when it
+  lifts inside the slop before `longPressMs`, and `longPressed` for one step
+  once it has stayed that long. A second finger ends the drag with no tap:
+  from then on `dx` and `dy` read 0 and `moved` keeps its value, and no
+  finger starts a new one until every finger has lifted, so a pinch never
+  ends in a tap. A finger that lifts in the same step another lands, with a
+  third resting, never takes the count to 0, so the drag stays ended. Its
+  `update` takes the step's milliseconds.
+
+```ts
+import { GfxStick } from "nish/gfx/touch"
+
+const stick = new GfxStick(0, 0, 400, 600, 60.0, 0.15)
+// in step:
+stick.update(input)
+player.x += stick.x * speed
+```
+
+### An action map
+
+`nish/gfx/actions` names what the player does and binds it to each device,
+so the game reads one action whatever the player used:
+
+```ts
+import { GfxActionMap } from "nish/gfx/actions"
+
+const map = new GfxActionMap()
+const move = map.addAxes("move")
+const jump = map.addButton("jump")
+map.bindKey(move, KEY_LEFT, 0, -1.0, 0.0)
+map.bindKey(move, KEY_RIGHT, 0, 1.0, 0.0)
+map.bindPadStick(move, -1, GFX_AXIS_LEFT_X, GFX_AXIS_LEFT_Y, 0.2)
+map.bindStick(move, stick)
+map.bindKey(jump, KEY_SPACE, 0, 0.0, 0.0)
+map.bindPadButton(jump, -1, GFX_PAD_SOUTH, 0.0, 0.0)
+// in step, after any touch stick's update:
+map.update(input)
+if (map.pressed(jump)) { /* ... */ }
+player.x += map.x(move) * speed
+```
+
+`down`, `pressed` and `released` answer a button action, and `x` and `y` a
+two-axis one, held to -1..1. `bindMouse`, `bindPadAxis` and the pad `-1`
+for any connected pad cover the rest. `lastDevice` is the `GFX_DEVICE_` the
+player used last, for showing the right prompts. A bind answers `false` for
+an action, pad or mouse button out of range.
+
+### Rumble
+
+`gfxPadRumble(pad, low, high, ms)` asks pad `pad` to rumble from the end of
+the step: `low` and `high` are the heavy and light motors' strengths, 0 to
+1, and `ms` is held to `GFX_RUMBLE_MAX_MS` (10 seconds). A later ask
+replaces it, and 0 stops it. A pad with no motors, or none connected, does
+nothing; a pad index out of range answers `false`. In a browser it plays
+through the pad's `vibrationActuator`, where the browser has one.
 
 ## A frame of pixels
 
@@ -175,8 +258,24 @@ An input event the game does not read before the queue fills
 `GFX_FRAMEBUFFER` (`0xRRGGBB` each, a row at a time from the top), stretched
 over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
 height)` copies a frame of your own there first. Both answer `false`, and
-draw nothing, for a size larger than 960 by 540 or a buffer shorter than the
-size.
+draw nothing, for a side of 0, wider than 960 or taller than 540, wider or
+taller than the window's device pixels, or a buffer shorter than the size.
+`GFX_FRAMEBUFFER` holds 960 by 540 pixels whatever the window: a smaller
+window takes a frame its own size, and a larger one stretches a 960 by 540
+frame over it.
+
+`gfxPresentPixels` lends your buffer, never copying it into
+`GFX_FRAMEBUFFER`, wherever the runner can take it: natively under `runApp`,
+and on a page that `nish/page/gfx` runs. There the frame may be as large as
+the window's device pixels, past 960 by 540 (a 2560 by 1440 window takes a
+2560 by 1440 frame), and its pixels go to the GPU during the call: natively
+in bands of 16 rows through a small staging buffer, on a page straight from
+your buffer's memory. So you may paint the next frame into the same buffer as
+soon as it returns. A frame one pixel wider or taller than the window is
+refused, and so is one past 960 by 8192 pixels in all, the most a GPU texture
+is sure to hold: a 3840 by 2048 frame fits, a 3840 by 2160 one does not.
+Anywhere else, a `wasm32-wasi` build for one, it copies into
+`GFX_FRAMEBUFFER` as before and keeps its 960 by 540 limit.
 
 ## Your own shaders
 
@@ -449,6 +548,31 @@ another, from that one's end. The budget is 60 Hz's and `app.refreshHz` is
 lowers the scale after its first few frames rather than queueing frames at
 full size.
 
+The game draws at its surface's device pixels, not its points. On a HiDPI
+display a native window asks for high pixel density (every window the
+runtime opens does, a `nish/gpu` one too), so a window of
+`app.width` by `app.height` points has a surface of twice those sides at a
+density of 2, and `width`, `height` and the mouse are in those pixels. In a
+browser the canvas is sized to its CSS box times `devicePixelRatio` and
+follows its device-pixel box as the page resizes or turns, with no restart.
+A canvas no stylesheet sizes keeps `app.width` by `app.height`.
+
+To draw fewer pixels and keep them sharp, call `setRenderDivisor(d)` from
+`nish/gfx/scale` before `runApp`. The scene is then drawn at
+`ceil(width / d)` by `ceil(height / d)` and stretched with nearest sampling,
+so each scene pixel is an exact `d` by `d` block with no blur at its edges.
+`d` is held to 1 to 4 (`GFX_RENDER_DIVISOR_MAX`), and `setRenderDivisor`
+answers the divisor it holds; `renderDivisor()` reads it back, 1 until set.
+With `dynamicResolution` the scale applies below the divided size. To keep a
+game at its full size however slow its frames, leave `dynamicResolution`
+false, or pin it with `app.minScale = app.maxScale = 1`.
+
+```ts
+import { setRenderDivisor } from "nish/gfx/scale";
+
+setRenderDivisor(2); // a 1920x1080 window draws a 960x540 scene, upscaled 2x
+```
+
 `bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
 their figures.
@@ -471,7 +595,7 @@ and `stopApp` does nothing: the page runs the loop.
 ## Measuring a demo
 
 `examples/gfx/demos/harness.ts` is the harness the `examples/gfx` demos share
-(`examples/gfx/demos/sprites.ts` runs the sprites game on it; `examples/gfx/sprites.ts` stays the page module, since a wasm32 build has no arguments or standard output for the harness to read and print). By default a demo runs borderless
+(`examples/gfx/demos/harness-sprites.ts` runs the sprites game on it, as the harness's own fixture rather than a gallery demo; `examples/gfx/sprites.ts` stays the page module, since a wasm32 build has no arguments or standard output for the harness to read and print). By default a demo runs borderless
 fullscreen at the display's size with vsync off, and prints the present mode
 it got. Its flags:
 
@@ -492,7 +616,7 @@ and `Infinity` is past every range): the demo prints one line to stderr and exit
 before it opens the GPU.
 
 ```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/sprites.ts --link sprites
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/harness-sprites.ts --link sprites
 ./sprites --offscreen --frames 600 --bench 0
 ```
 
@@ -525,301 +649,276 @@ Most demos take `--grid`: an offscreen run then prints its last frame after
 the `--bench` line as a 16 by 9 grid of each cell's mean colour, a row a
 line. The gfx tests read a demo's picture through it.
 
-### A raymarched scene
+### Smoke from stable fluids
 
-`examples/gfx/demos/raymarch.ts` draws a whole scene in one fragment
-shader: a courtyard of pavilions over a mirrored floor, every pixel a ray
-marched through one signed-distance function. The architecture repeats
-every 8 units, joined to the floor with smooth minimums, and a sun that
-circles with the clock lights it with soft shadows, ambient occlusion and
-reflections. The sky glows and haloes around the sun, the fog takes the
-sun's colour when you look toward it and lies thicker near the floor, and
-the gilt balls glow at their edges, from how close each ray passed them. A
-grade then splits warm highlights from teal shadows, darkens the corners
-and dithers away banding. A frame is one 64-byte `gfxUniform`
-write and one `gfxDraw(shader, 3)` into the scene target, and every number
-lives in the module's typed arrays: a frame leaves the arena as it found
-it.
+`examples/gfx/demos/fluid.ts` solves stable fluids on the GPU with
+[compute shaders](#compute-on-the-gpu) and draws the result as white smoke
+on a dark ground. The grid is 256 by 144 cells natively, or the size
+`--cells` sets. In the gallery it takes the canvas's shape, at most 36864
+cells (256 by 144 on a 16:9 page, 128 by 288 on a phone held upright), so a
+portrait page gets a portrait grid, not a 16:9 one stretched, and no page
+steps more cells than that budget. A stir's size and push
+scale with the grid's long side. The grid lives in seven storages:
+two for the velocity, two for the pressure, one for the divergence and two
+for the density. The density is finer than the rest, two by two dye cells
+to each cell of the velocity, so the smoke's edges are sharper than the
+flow that carries it. Only the two dispatches that touch the density run
+over the finer grid; the pressure solve stays on the coarse one. Each frame
+runs these dispatches, in order:
 
-The camera flies a closed spline: low through the arches over the
-mirrored floor, up and slowly over the roofs, then back down, banking into
-its turns. Drag the mouse or a finger to turn the view, and it eases back
-when you let go. Keys 1 to 4
-pick a preset:
+1. One splat for each stir, at most eight. A splat adds the stir's push to
+   the velocity and its smoke to the density, along the whole segment the
+   pointer moved since the last frame.
+2. One advect, which traces the velocity back along itself and adds the
+   lift of the smoke each cell holds.
+3. One divergence of that velocity.
+4. Twenty Jacobi steps, which solve for the pressure. Each step reads one
+   pressure storage and writes the other.
+5. One project, which subtracts the pressure's gradient so the velocity
+   has no divergence.
+6. One advect of the smoke along the new velocity, over the dye grid.
 
-| Preset | March steps | Shadow samples | Reflection bounces |
+A frame with one stir records 25 dispatches, and one with eight records 32.
+Then one full-screen draw reads the density. The draw smooths it and takes
+its gradient. That gradient tilts a normal for the light, so thick smoke
+facing away from the light shades darker. Every kernel only gathers: it
+reads other cells and writes only its own, so no order of the GPU's
+invocations changes the answer.
+
+To stir the smoke, drag with the left button, or touch with any number of
+fingers. Each finger stirs on its own. A fast stroke leaves one continuous
+trail, not a row of dots, because each stir covers the segment from the
+pointer's last position to its new one. Leave it alone for a second and a
+half and a stir of its own fades in over three quarters of a second and
+wanders along the bottom. When you stir again, it fades out over the same
+time. The solver steps by the frame's measured time, at most 1/30 of a
+second. Its fade is set by the second, not by the frame, so the smoke
+thins the same at 60 and at 120 frames a second; a test checks that. The
+idle stir's push and smoke, and a drag's push and smoke, are rates by the
+second too, scaled by the time they cover. The pointer is read 60
+times a second whatever the display's rate: a press puffs smoke once where
+it lands, a drag pushes in proportion to its speed, up to a cap, and a
+release finishes the stroke at the point where the button came up.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--cells NXxNY` | Sets the grid, 8 to 512 cells a side. A value that is missing, not a whole number or out of range exits 2. |
+| `--fit` | Picks the grid the gallery does: the frame's shape, at most 36864 cells, each side a multiple of 8 and at most 512. Given with `--cells`, it exits 2. |
+| `--drive` | Plays a scripted mouse drag, then a finger's drag, then one fast mouse stroke. |
+| `--held` | Prints the stirs by kind, the longest segment a stir covered, the dispatches, the storages' bytes and the largest, and the storages and computes the frame declared. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/fluid.ts --link fluid
+./fluid --windowed
+./fluid --offscreen --size 320x180 --cells 64x36 --time 0 --frames 60 --drive --grid
+```
+
+The gfx tests compare the kernels with `fluid-reference.ts`, the same
+solver written in Nish. The test runs twelve frames of a 30 by 17 grid on
+the GPU and on the CPU, with frames of 1/30 and 1/120 of a second in turn,
+and the two must agree within 0.001.
+
+### A ray tracer
+
+`examples/gfx/demos/raytrace.ts` traces glass, mirror and matte spheres on
+a checker floor under an area light on the CPU, with no GPU kernel at all.
+A frame is one sample a pixel, traced in bands of rows on every core with
+`parallelMapInto` and four pixels at a time with f32x4 simd, and added to
+an f32 accumulator; a tone map turns the accumulator's mean into the frame,
+which the runner presents with `gfxPresentPixels`.
+
+While the camera moves, each frame is one fresh sample, sharp and noisy, at
+the window's size. When three moving frames in a row miss their budget (the
+display's refresh, 60 Hz when it reports none), the moving frames draw at
+half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
+in a row would fit at full size again. Once the camera stops, every frame
+adds a sample at the window's size, so the noise falls away within about a
+second; past 64 samples the image stops refining. A half-size frame is
+traced at half the resolution and upscaled, so each 2 by 2 block of pixels
+is one colour.
+
+The full size is at most 1920 by 1080 (`RAYTRACE_WIDTH_MAX` and
+`RAYTRACE_HEIGHT_MAX` in `raytrace-kernel.ts`). A larger window's frame is
+traced scaled down to fit, keeping its shape, and stretched over the window,
+so a 4K window shows it at half its resolution even once the camera stops.
+
+Dragging with the left button or one finger orbits the camera, the wheel
+and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`
+dolly it. Input moves an aim, and the camera eases toward it by
+`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time
+clamped to 1/20 s, so the motion is the same at 60 and at 120 frames a
+second. A released drag keeps spinning and slows. After two seconds without
+input the camera orbits by itself, turning for eight seconds and resting for
+four, so the image refines between turns.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive` | Plays scripted input in the first 3 s: a mouse drag, two wheel notches, a pinch, a touch drag and two keys. |
+| `--frame-ms MS` | Times every frame as `MS` milliseconds, more than 0 up to 1000. A value that is missing or out of range exits 2. |
+| `--frame-cost MS` | Prices a moving frame at `MS` milliseconds at full size and a quarter of that at half size, for the half-size switch. Same range and exit as `--frame-ms`. |
+| `--cost-after N MS` | From drawn frame `N` on (counted from 0, up to 1023), prices a moving frame as `--frame-cost MS` would. Up to three, each at a later frame; a fourth, an earlier frame or a value out of range exits 2. |
+| `--scalar` | Traces one pixel at a time instead of four with simd. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--trace` | Prints a `trace` line a frame: its `dt`, the pose, the aim, the divisor and 1 when the camera moved. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes in hex, a row of pixels a line. |
+
+Without `--grid` or `--pixels`, a run ends with `pose Y P D, samples S,
+divisor D, flips F, moving M, still T, refused R`, where `R` counts the
+frames whose tone map or present was refused. Under `--time T` the pose is
+fixed and every frame refines it.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raytrace.ts --link raytrace --profile speed
+./raytrace --windowed
+./raytrace --offscreen --size 320x180 --time 0 --frames 16 --grid
+```
+
+`node bench/gfx-raytrace/run.mjs` measures the samples alone, with no GPU
+and no tone map or present, on 1, 2, 4 and every core, against a C twin on
+pthreads; `bench/README.md` has its flags. The gfx tests hold the simd and
+scalar paths, one thread and three, and the C twin to the same hash, and
+compare the page's frame on three workers with the native frame.
+
+### A gothic nave in one fragment shader
+
+`examples/gfx/demos/nave.ts` raymarches a gothic nave in a single
+full-screen fragment shader (`nave-scene.ts`). The scene is built from
+signed distance functions. Rows of piers carry pointed arches under a
+pointed vault, and tall windows in the aisles' outer walls let the sun in.
+The light lays shafts through the haze and bright patches on a polished
+marble floor. The floor reflects the nave with one bounce. Soft shadows
+and ambient occlusion are marched in the same shader.
+
+The demo draws at the target's own size: its App pins `minScale` and
+`maxScale` to 1. A slow device keeps every pixel and gets fewer march
+steps and fewer shadow and occlusion samples instead. The quality runs
+from 1 to 4 and starts at 3:
+
+| Quality | March steps | AO samples | Shadow steps |
 | --- | --- | --- | --- |
-| 1 | 48 | 8 | 0 |
-| 2 | 80 | 16 | 1 |
-| 3 (the default) | 128 | 24 | 1 |
-| 4 | 200 | 48 | 2 |
+| 1 | 64 | 2 | 8 |
+| 2 | 96 | 3 | 16 |
+| 3 | 140 | 4 | 24 |
+| 4 | 200 | 5 | 40 |
 
-The scene draws under [dynamic resolution](#frame-rate-and-resolution)
-and is stretched over the window, so a slow frame trades pixels for time;
-the HUD shows the scale it drew at. Beside the harness's flags it takes
-`--scale S`, which holds the scale at `S` (0.25 to 1), `--preset N` (1 to
-4) and [`--grid`](#a-frame-as-a-grid); a value that is missing, is not a
-number or is out of range exits 2. `--drive` plays a scripted run of keys,
-mouse drags and touch drags, and `--held` prints, at the end, the most arena
-bytes each hook holds when it returns and how often each input path did
-its work: the keys that picked a preset, the presses that started a mouse
-drag and the steps a touch turned the view.
+The quality judges a second of frames at a time. It steps down when their
+mean is over 1.15 times a 60 Hz frame and steps up when it is under 0.6
+times one. Everything the shader reads fits in 16 floats of uniforms: the
+target's size, the time, the lens, the eye, the point it looks at, and the
+quality's counts.
 
-```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/raymarch.ts --link raymarch
-./raymarch --windowed --hud
-./raymarch --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid
-```
+To look around, drag with the left button or a finger. The camera keeps
+turning after you let go, and slows to a stop. The wheel and a two-finger
+pinch move it in and out, between 2 and 12 units from the point it looks at.
+Left alone for three seconds, the camera starts to orbit slowly by
+itself, and the orbit fades in. Every motion eases toward its goal by
+`1 - exp(-k·dt)` of the gap, with `dt` the frame's measured time, at most
+1/20 of a second. A hitch moves the camera no further than one frame of
+1/20 does. The camera reaches the same pose at 60 and at 120 frames a
+second; a test checks that.
 
-The scene itself is `examples/gfx/demos/raymarch-scene.ts`, a module with
-no `main`, so a page module can draw it too: its `setup` hook calls
-`raymarchSetup` and its `scene` hook calls `raymarchCamera` and
-`raymarchDraw`.
-
-### Particles
-
-`examples/gfx/demos/particles.ts` simulates and draws up to two million
-particles on the GPU with [compute shaders](#compute-on-the-gpu). It has two modes; M or Space switches between them:
-
-| Mode | What it draws |
-| --- | --- |
-| `attract` | Every particle moves through a Clifford strange attractor each frame. The map's four parameters morph through a set of presets. Holding the left button bends the map toward the pointer. |
-| `flow` | The particles follow the curl of a drifting noise field and three orbiting attractors. Holding the left button adds a fourth attractor at the pointer. |
-
-Each particle is 32 bytes in one storage buffer. `App.setup` creates the
-storage, the compute shaders and the draws. After that, each
-frame does the same work, writing one small uniform block before each
-dispatch or draw:
-
-1. Dispatches one compute shader that clears a buffer of sums, one `u32`
-   per colour channel per pixel.
-2. Dispatches a second that steps the particles.
-3. Dispatches a third that splats each particle into its pixel: it adds
-   the particle's colour, as a whole number, into that pixel's sums with
-   `atomicAdd`. Whole-number adds give the same sums in any order, so the
-   picture does not flicker with the GPU's scheduling.
-4. Draws one full-screen triangle that reads the sums and tone-maps them.
-
-D switches to the sprite draw, which skips steps 1, 3 and 4: it steps the
-particles and draws each one as one additive quad instead. `--draw sprites` starts in it. A
-frame allocates nothing in either draw, and its CPU time does not grow with
-the count.
-
-The count is automatic unless you fix it. It starts at 262,144, and about
-four times a second it moves toward the count whose frame fits the
-display's refresh, or 60 Hz when the display reports none. A fast GPU grows
-it to 2,097,152. A machine that draws on the CPU, such as lavapipe, holds
-about 262,144 splatted particles at about 80 fps; drawn as sprites, it
-brings the count down to some thousands and stays smooth. When fewer
-particles do not speed the frame, as when the machine itself stalls, the
-count stops falling instead of emptying the screen. `--count N` fixes the count
-from the start. `+` doubles the particles drawn and `-` halves them, which
-also fixes the count. The range runs from 1,024 up to 2,097,152, or four
-times `--count` when you give one, and never past 4,194,304.
-
-```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/particles.ts --link particles
-./particles --windowed
-./particles --windowed --mode flow --count 262144
-```
-
-### The swarm demo
-
-`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz on
-every core and draws them as paper cut-outs. The
-simulation is `examples/gfx/demos/swarm-sim.ts`: the boids are a struct of
-arrays, and a step sorts them into cells, then runs the neighbour kernel
-four lanes at a time with `nish:simd`, split across the cores with
-`parallelMapInto`. Each mode gives the same bits, so `--scalar` and
-`--threads 1` change only the speed.
+Besides the harness's flags, the demo takes these:
 
 | Flag | What |
 | --- | --- |
-| `--count N` | Boids, a whole number from 1 to 1048576 (default 100000). |
-| `--threads 1` | Step on the calling thread only. |
-| `--scalar` | Step a lane at a time instead of four. |
-| `--no-draw` | Draw no boids, to time the step alone (`drawn 0`). |
-| `--grid` | Print the last frame as a [16 by 9 grid](#a-frame-as-a-grid). |
-
-A bad `--count` or `--threads` value prints one line to stderr and exits 2.
-After a run the demo prints `swarm count N steps N hash H drawn D`: a hash
-of every boid's place and velocity, then the boids a frame drew. A
-`SpriteBatch` holds at most `GFX_MAX_SPRITES` sprites, so a frame draws
-`min(count, 12288)` boids, spread evenly over the flock, in one instanced
-draw, and none under `--no-draw`; the step moves them all. The HUD shows the
-same count as `DRAWN D OF N`. A boid faster than the flock's floor speed is
-stretched and inked toward deep blue, every third drawn boid trails a streak
-from the rest of the cap when it is moving fast, and a boid in a sparse part
-of the world fades toward the paper. The camera covers the window: the world fills its longer
-side.
+| `--quality N` | Holds the quality at N, 1 to 4, instead of letting the frame's time pick it. A value that is missing or not a single digit from 1 to 4 exits 2. |
+| `--frame-ms MS` | For tests: judges the quality as if every frame took MS milliseconds, more than 0 up to 1000, whatever the device. The camera keeps the measured time. A bad value exits 2. |
+| `--drive` | Plays a scripted mouse drag, wheel steps, a finger's drag and a pinch, one step a frame. |
+| `--held` | Prints the scenes drawn, the lowest scale one drew at, the quality and its changes, and the camera's pose. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--rgba` | Prints the last offscreen frame's RGBA bytes as one line of hex. |
 
 ```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/swarm.ts --link swarm --profile speed
-./swarm --windowed
-./swarm --offscreen --count 20000 --frames 300 --bench 0
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/nave.ts --link nave
+./nave --windowed
+./nave --offscreen --size 320x180 --time 0 --frames 1 --grid
 ```
 
-`bench/gfx-swarm/run.mjs` times the step with nothing drawn, against a C
-copy of the same loop, and needs no GPU (`bench/README.md`).
+The gfx tests hold a 64 by 36 grid of the first frame, and a build with
+its fog or its ambient occlusion changed must miss the demo's frame. A run
+whose frames `--frame-ms` reads as taking 40 ms must lower the quality from
+3 to 1 and keep the scale at 1, on a fast device as on a slow one. The browser's frame, drawn by `nish/page/gfx`, must match the native
+one. `nave-motion.ts` steps the camera through a scripted drag, wheel
+step, pinch and a 0.3-second hitch at 60 and at 120 frames a second. It
+checks that no frame moves the camera further than its eased share, and
+that both rates reach the same pose.
 
-### The terrain demo
+### A neon arena
 
-`examples/gfx/demos/terrain.ts` draws a landscape on the CPU, one ray a
-column on every core, and presents it through the framebuffer. The
-landscape is `examples/gfx/demos/terrain-sim.ts`: a 2048 by 2048 height and
-colour map made once from ridged noise, carved by a river valley and lit by
-a low sun whose shadow sweeps the ground. The camera flies a closed path
-through the valley, 64 seconds a lap; hold the left button to steer it, and
-on release it eases back to the path.
+`examples/gfx/demos/arena.ts` is a twin-stick shooter. A vector ship fights
+waves of diamonds, squares and darts in a walled arena. The shapes are
+drawn once at start-up into an atlas, each texel averaged from 4 samples of
+the shape's distance, and sprites show them at scale 1 or less, so their
+edges stay sharp at the window's own size: the camera never zooms past it.
+Shots and the sparks they throw are also lights: each frame gathers up to
+40 of them and draws them over the floor as soft sprites with
+`GFX_BLEND_ALPHA`, so the floor glows where the fight is. Synth sounds pan
+with the action, and a HUD shows the score, the wave, the best score and
+the lives.
 
-A frame renders at a share of the window, its scale, and is drawn
-stretched over it. With no `--scale` the scale is automatic: it starts at
-1/2 and moves toward the size whose frame fits the display's refresh, read
-from the median of each quarter second's frame work (the CPU time, not the
-wait for the display, so under `--vsync` it still sees a fast machine), so a
-few slow frames do not lower it. `+` and `-` step it by 1/8 and turn the
-automatic scale off. The framebuffer is at most 960 by 540, so on a larger
-window the frame renders at most that size, and the automatic scale stops at
-that share.
+Every device reaches the game through one [action map](#an-action-map):
+
+| Device | Move | Aim | Fire | Pause |
+| --- | --- | --- | --- | --- |
+| Keyboard and mouse | WASD or the arrows | the mouse | the left button or Space | P or Escape |
+| Gamepad | the left stick | the right stick | the right trigger or shoulder | Start |
+| Touch | drag on the left half | drag on the right half | — | — |
+
+On a touch screen the two [sticks](#touch-sticks-and-gestures) float: a
+stick's ring appears where your finger lands, and the HUD draws it. Aiming
+with a stick, a pad's or a touch one, also fires once it is pushed past half
+its throw; nearer the middle it only turns the ship. A hit, a kill, a blow
+to the ship or a death asks every connected pad to [rumble](#rumble), but
+the bot's play asks for none. M, or a tap or click in the speaker box at
+the top right, mutes, and that click does not fire. The HUD grows by whole
+steps with the window, as far as both its width and its height allow.
+Losing the window's focus or unplugging the pad pauses the game, and any
+play resumes it. The HUD's bottom line names the controls of the device
+you used last.
+
+A bot plays from the start, and again after ten seconds with no input. The
+first move, aim or fire you make takes over and starts a fresh round.
+
+Besides the harness's flags, the demo takes these:
 
 | Flag | What |
 | --- | --- |
-| `--scale S` | A fixed scale, 0.125 to 1. |
-| `--grid` | Print the last frame as a [16 by 9 grid](#a-frame-as-a-grid) (offscreen only). |
-
-Without `--vsync` the automatic scale steers on the interval between
-frames, which holds the work other threads do for a frame (on a CPU-only
-host the upload and present run there); under `--vsync` the
-interval is the refresh, so it steers on `frameCpuMs()`, the loop's own
-work. Four more flags time frames for a test instead of measuring them:
-`--frame-ms MS` times every frame at MS, `--frame-work MS` times its work
-apart from its interval, `--frame-stall MS/EVERY` makes every EVERY-th
-frame take MS, and `--frame-cost FULL[/AT/LATER]` times a frame at FULL ms
-times the share it draws squared (the scale, or less where the framebuffer's
-960 by 540 cap is reached first), LATER from frame AT on. A bad value
-of any of these flags prints one line to stderr and exits 2. After a
-`--bench` run the demo prints `scale S, least L, moves M`: the scale it ended
-at and the least it drew at, in 64ths, and how many times it changed. With
-`--grid`, a line `inks rrggbb:count ... other:count mixed:count` follows the
-grid: the colours drawn and their pixel counts, the most common first (up to
-32), the pixels of any other, and how often a row changes colour.
+| `--drive D` | The bot pushes its play into the input ring as device D would: `keys`, `pad` (unplugged at step 90), `touch` or `focus` (keys, with the focus lost at step 40). Any other value exits 2. |
+| `--bot` | The bot plays whatever the input. |
+| `--steps N` | Runs N steps, 1 to 36000, with no window or GPU, and prints the `--held` line. A value that is missing, not a whole number or out of range exits 2. |
+| `--held` | Prints the score, round, wave and lives, the most sprites a frame drew and those dropped, the lights and those dropped, the sounds asked and played and the kill sounds, the rumbles, the pauses, and the steps: all, the bot's, the paused and the game's, and the score and the ship's place at the first paused step. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes as base64. |
 
 ```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/terrain.ts --link terrain --profile speed
-./terrain --windowed
-./terrain --offscreen --size 320x180 --time 30 --frames 3 --scale 1 --bench 0 --grid
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/arena.ts --link arena
+./arena --windowed
+./arena --steps 600 --drive pad
+./arena --offscreen --size 16x9 --held --frames 3600 --drive keys --bot
 ```
 
-`bench/gfx-terrain/run.mjs` times the frame at 1080p, 1440p and 2160p in its
-own buffer, against a C port of the same renderer, and needs no GPU
-(`bench/README.md`). Its figures exclude the upload and the present.
+The gfx tests drive the game by keys and the mouse, by the pad, by the
+touch sticks and through a lost focus. They check that the bot reaches
+wave 11 and 12500 points in 3600 steps without losing a life. They pin a
+frame of the lit floor as a grid, and fail when the lights blend by
+`GFX_BLEND_NONE` or `GFX_BLEND_ADD` instead. A browser build on a fixed
+clock must draw the same frame as the native one.
 
-### A paper diorama
-
-`examples/gfx/demos/diorama.ts` is a paper theatre on a table. A
-raymarched set (ground, a trench of rippling water, a ridge of cliffs, a
-lit sky) stands under forty cut-out cards: clouds, pines, trees, houses
-with lit windows, bushes, rocks, swaying grass and a walking character.
-Each card's art is a signed-distance shape in its fragment shader, so there
-is no image asset; a card is cut out along its shape, depth tested against
-the set, lit with the set's shadow on it and casts its own. Each frame a
-compute shader ranks the cards back to front on the GPU, and the forty are
-one instanced draw that reads that order, so no depth buffer is needed.
-
-The camera orbits in perspective with depth of field. Space blends it, in
-one second, to an orthographic side view, one projection interpolated
-between the two, where the arrows walk the character and the layers slide
-past each other in parallax; Space again blends back. A mouse or touch drag
-turns the orbit, a tap toggles the view, and in the side view a touch held
-at the left or right third walks.
-
-Beside the harness's flags it takes `--view V`, which pins the camera
-(`3d` the orbit, `blend` halfway, `2d` the side view), `--scale S` (0.25 to
-1) and `--grid`, as `raymarch.ts` does; a value that is missing, unknown or
-out of range exits 2. `--drive` plays a scripted run of every input path,
-and `--held` prints the most arena bytes each hook holds when it returns,
-how many steps each input path ran and how many steps a blend took.
-
-```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/diorama.ts --link diorama
-./diorama --windowed --hud
-./diorama --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid --view 2d
-```
-
-Every number a frame reads lives in `examples/gfx/demos/diorama-scene.ts`'s
-typed arrays, so the step and scene hooks each hold no arena bytes at
-their end and a frame leaves none behind; what does allocate is std's own:
-`gfxReadInput`'s events for a step, and the HUD's batch, at most 48 bytes a
-draw. `--ranks` paints each card one flat colour by the place the GPU
-ranking gave it, to see the order the cards draw in.
-
-### A sharp neon city
-
-`examples/gfx/demos/prism.ts` is a city of glass towers, each one hard-edged
-and outlined in neon, round a wireframe cube turning about a gem. One
-fragment shader traces the whole scene and lights it with hard shadows and
-up to two mirror bounces. Each tower is a box, so a ray walks the grid cells
-it crosses and meets each box in closed form instead of marching up to it:
-a view across the city costs little more than one into the open middle. It
-is drawn for sharpness: it renders at the window's full
-size, with no dynamic resolution, no depth of field and no pass after
-it. Every edge line is as wide as one pixel's footprint at its distance, and
-preset 3, the default, supersamples each pixel 2 by 2. The camera circles the
-middle; a mouse drag or a touch turns the view, keys 1 to 4 pick a preset
-(trace steps, samples a pixel, reflection bounces).
-
-It takes the same `--scale S`, `--preset N`, `--grid`, `--drive` and
-`--held` flags as `raymarch.ts`, but `--scale` turns dynamic resolution on,
-because it is off by default.
-
-```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/prism.ts --link prism
-./prism --windowed --hud
-./prism --offscreen --size 320x180 --time 2 --frames 3 --grid
-```
-
-As in the other demos, every number a frame reads lives in
-`examples/gfx/demos/prism-scene.ts`'s typed arrays. The step, scene and post
-hooks therefore hold no arena bytes at their end, and a frame leaves none
-behind.
-
-### A cliff shrine
-
-`examples/gfx/demos/shrine.ts` is a small action game seen from above at an
-angle: a wanderer in an overgrown shrine on a cliff at dusk, with stone
-golems, four braziers and an altar flame. One raymarched fragment shader
-draws the set (the court, its terraces and broken pillars, the stepped dais,
-the cliff falling away) and writes each pixel's depth into alpha. Fifteen
-billboard cards stand on it: the wanderer, three ghosts trailing a dash, six
-golems and five flames. Each card's art is a signed-distance shape in its
-fragment shader, so there is no image asset. A compute shader ranks the
-cards back to front on the GPU each frame, and all fifteen are one instanced
-draw that reads that order. Each card is depth tested against the set's
-alpha, so a pillar in front hides the wanderer behind it.
-
-WASD or the arrows walk, a click walks to the ground point under the cursor, and Space
-dashes along the heading. The camera follows the wanderer on a spring and
-leads toward the cursor, up to three units ahead.
-
-Beside the harness's flags it takes `--view N`, which poses the wanderer
-for a picture (0 to 4: idle in the court, behind a pillar, mid-dash, by a
-brazier with golems near, in front of the pillar), `--scale S` (0.25 to 1)
-and `--grid`; a value that is missing, not a number or out of range exits 2. `--drive`
-plays a scripted round of walking, a dash and a click, and `--held` prints
-the most arena bytes each hook holds, how far the wanderer walked and
-dashed, how far the click walk landed from the click, the camera's longest
-lead, and its longest once the round moves the cursor to the window's
-corner, and the bytes of WGSL the shaders hold. It uses no style chain.
-
-```sh
-NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/shrine.ts --link shrine
-./shrine --windowed --hud
-./shrine --offscreen --size 320x180 --time 2 --frames 3 --scale 1 --grid --view 1
-```
-
-Every number a frame reads lives in `examples/gfx/demos/shrine-scene.ts`'s
-typed arrays, and the cards' positions are worked out in the shaders from
-the uniforms, so the step and scene hooks hold no arena bytes at their end.
+A window taller than it is wide, such as a phone held upright, gets its own
+layout. The arena fills the window's width and sits under the HUD's top
+lines, and the camera follows the ship from side to side. The touch sticks
+rest near the foot of the window, below the arena. Their size is a share of
+the window's shorter side, and they stay far enough in that their rings
+never run off an edge. The HUD steps up from a 240 by 320 base, and a
+prompt too wide for the window wraps onto two lines. `--held` also prints
+the sticks' ring edges as the HUD last drew them (`stickLeft`, `stickRight`
+and `stickFoot`). A gfx test drives the touch sticks in a 9 by 16 window
+and checks that both rings stay inside it.
 
 ## In a browser
 
@@ -891,3 +990,48 @@ the gallery's
 does when it is served without them. A piece runs on a worker, which has no page: it may not call a GPU
 or other page function, and one that does throws. A panic on a worker is
 raised on the page's thread, at the end of the range that ran it.
+
+## Sound
+
+`nish/gfx/audio` plays a game's sounds. Make each one once, at start-up, with
+[`nish/synth`](../../reference/synth.md) or from any samples between -1
+and 1, add it with `gfxAddSound`, and keep the id it answers. A play names
+that id, a volume from 0 to 1 and a pan from -1 (left) to 1 (right), and
+answers the voice it took:
+
+```ts
+import { gfxAddSound, gfxPlaySound, gfxStopSound, GFX_NO_VOICE } from "nish/gfx/audio"
+import { SYNTH_SQUARE, synthSilence, synthTone } from "nish/synth"
+
+const coin = synthSilence(0.15, 44100)
+synthTone(coin, 44100, 0.0, 0.15, 988.0, 1319.0, SYNTH_SQUARE, 0.4, 12.0)
+const COIN = gfxAddSound(coin, 44100) // -1 if refused
+
+// In the step hook:
+const voice = gfxPlaySound(COIN, 0.8, -0.5)
+if (voice !== GFX_NO_VOICE) {
+  // gfxStopSound(voice) cuts it short.
+}
+```
+
+The limits are fixed, and a sound past one is refused with `GFX_NO_SOUND`
+(-1): at most 64 sounds, 1048576 samples between them (about 22 s at 48
+kHz), at a rate from 8000 to 96000 Hz. Sixteen voices play at once; a play
+with all of them busy answers `GFX_NO_VOICE` (-1) and is dropped, as is a
+play of an id `gfxAddSound` never gave. A volume past 0 to 1 and a pan past
+-1 to 1 are held to the nearest end, and a NaN is held to 0. A voice is busy
+until its sound ends or `gfxStopSound` frees it.
+
+`gfxMute(true)` silences every sound, playing or to come, without changing
+what plays: a voice a muted play takes stays busy for the sound's length.
+`gfxSoundsPlayed`, `gfxSoundsStopped` and `gfxSoundsSilent` count what the
+runner did, a play no one heard counted silent.
+
+Natively the runner plays through an SDL audio device, one stream per voice,
+after each window turn. A machine with no audio device runs the same game in
+silence, every play counted silent; `SDL_AUDIO_DRIVER=dummy` does the same on
+purpose. On a page a browser lets audio start only after the player touches
+it, so `startGfx` starts WebAudio on the first key, pointer or touch on the
+canvas, and every play before that is silent. `startGfx(canvas, url, {
+AudioContext })` takes another context class, for a test or a page that
+routes sound its own way.

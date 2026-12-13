@@ -944,7 +944,7 @@ The most milliseconds to wait; any negative number waits
 
 <scalar-field name="returns" type="i32">
 
-The count of pairs, at most `ready.length / 2` and at most 64
+The count of pairs, at most `ready.length / 2` and at most 256
   (the rest are still ready at the next wait), `0` on a timeout, or `-22`
   for a `ready` shorter than 2.
 
@@ -1010,7 +1010,7 @@ The most milliseconds the batch waits after the first
 
 <scalar-field name="returns" type="i32">
 
-The count of pairs, at most `ready.length / 2` and at most 64,
+The count of pairs, at most `ready.length / 2` and at most 256,
   `0` on a timeout, or `-22` for a `ready` shorter than 2.
 
 </scalar-field>
@@ -1074,7 +1074,7 @@ The most microseconds the batch waits after the first
 
 <scalar-field name="returns" type="i32">
 
-The count of pairs, at most `ready.length / 2` and at most 64,
+The count of pairs, at most `ready.length / 2` and at most 256,
   `0` on a timeout, or `-22` for a `ready` shorter than 2.
 
 </scalar-field>

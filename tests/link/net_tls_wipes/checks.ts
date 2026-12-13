@@ -81,7 +81,7 @@ import {
 } from "nish/net/tls/record-server";
 import { BufferPool } from "nish/net/buffer-pool";
 import { TlsTcpServer } from "nish/net/tls-tcp";
-import { leafPrivate, serverPrivate, serverRandom, tcpConfig } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { clientHelloRaw, extKeyShare, extSignatureAlgorithms, extSupportedGroups, extSupportedVersions } from "../net_tls_common/client";
 import { Opened, ZERO, ascii, drain, feed, filled, join, keyUpdateMessage, openOne, protectionFor, range, readAll, sealOne } from "../net_tls_record_common/bytes";
 import { ClientKeys, clearRecord, clientKeysFor, recordHello, splitRecords } from "../net_tls_record_common/client";
@@ -270,7 +270,7 @@ const AT_CONNECTED: i32 = 2;
  * client's application keys installed on both of its protections.
  */
 const reach = (suite: i32, upTo: i32): Live => {
-  const live = new Live(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()));
+  const live = new Live(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   const conn: TlsRecordServer = live.conn;
   const hello: u8[] = helloFor(suite);
   feed(conn, clearRecord(hello));
@@ -517,7 +517,7 @@ const slotClose = (t: Suite): void => {
   let slot: i32 = -1;
   let polls: i32 = 0;
   while (slot < 0 && polls < 200) {
-    slot = server.accept(serverRandom(), serverPrivate());
+    slot = server.accept(serverRandom(), serverEphemeral());
     if (slot < 0) {
       pollWait(loop, ready, toI32(50));
       polls = polls + 1;
@@ -688,7 +688,7 @@ const restarts = (t: Suite, name: string, suite: i32): void => {
   const zero: i32 = 0;
   const live: Live = connect(suite);
   const held: boolean = holdsEverything(live, suite);
-  live.tls.restart(serverRandom(), serverPrivate());
+  live.tls.restart(serverRandom(), serverEphemeral());
   live.conn.start(live.tls);
   const none: i32 = -1;
   const pools: i32 = poolsHeld(live.tls, none);
@@ -730,7 +730,7 @@ export const tlsWipeChecks = (): i32 => {
     extSignatureAlgorithms([TLS_SIGNATURE_ECDSA_SECP256R1_SHA256]),
     extKeyShare([TLS_GROUP_X25519], [filled(toI32(32), zero)]),
   ]);
-  const refused = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()));
+  const refused = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   feed(refused, clearRecord(lowOrder));
   t.eqI32("an all-zero x25519 share is refused with illegal_parameter", refused.alert, TLS_ALERT_ILLEGAL_PARAMETER);
   t.eqI32("and the exchange's words read zero after the refusal too", exchangeHeld(refused.tls), zero);

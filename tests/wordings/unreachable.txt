@@ -42,7 +42,7 @@ NL2125  retired: `declare function` is a supported construct now, so "not suppor
 NL2110  retired: inheritance, removed
 NL2111  retired: inheritance, removed
 NL2112  retired: inheritance, removed
-NL2346  retired: the first parallel loops' strict rule that a parallel body may not allocate at all; a body's allocations are recycled per element since, and what is refused instead is NL2351 (the arena) and NL2352 (an allocation that escapes), pinned by tests/cases/reject_par_arena and reject_par_alloc_escapes
+NL2346  retired: the first parallel loops' strict rule that a parallel body may not allocate at all; a body's allocations are recycled per element since, and what is refused instead is NL2351 (the arena) and NL2352 (an allocation that escapes), pinned by tests/cases/reject_par_arena and tests/wordings/nl2352_field_store
 NL2123  retired: the `case` label rule from before an enum member was a label; the live one is NL2284
 NL2132  retired: inheritance, removed
 NL2154  retired: `super(...)`, removed with inheritance
@@ -130,6 +130,12 @@ NL3023  NL3022 inside a package, preempted by NL3028 or NL3013 the same way (#19
 # than a fact about the compiler, and it is the kind to look at first if this
 # list ever starts growing.
 NL2295  the per-module cap (4,096 instantiations); provokable only by a program this corpus will not carry
+
+# --- Host-bound: provoked by `tests/run.js`'s `cross_link` section, not here. --
+# The corpus compiles on Linux with lld on PATH, so a refusal that needs another
+# host or a missing tool never fires in it. Each is provoked where it can be.
+NL3065  `--link --target` a Linux triple from a host that is not Linux; refused only on macOS, where `cross_link` checks it
+NL3067  a cross link with no ld.lld on PATH; `cross_link` provokes it with a PATH that holds clang and no lld
 
 # --- Structurally unreachable. -----------------------------------------------
 NL2211  no import syntax produces a clause with neither a name nor named bindings

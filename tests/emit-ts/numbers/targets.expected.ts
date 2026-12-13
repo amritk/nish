@@ -11,7 +11,7 @@ export const main = (): number => {
   console.log(`${arr[2]}`)
   const z: i64 = 0n
   const big: i64 = 5n
-  console.log(`${checkedAdd(z, big)}`)
+  console.log(`${BigInt.asIntN(64, z + big)}`)
   const n: i64 = 2n
   const made = newArray<i32>(Number(BigInt.asIntN(64, n * 2n)), 0)
   console.log(`${made.length}`)

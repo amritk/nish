@@ -25,9 +25,9 @@
 //                        answers 400 to anything that is not a whole order
 //   GET /           `Hi`, the ping route
 //   GET /id/:id?name=<name>  `<id> <name>` and an `x-powered-by: benchmark`
-//                   field: the route's one parameter and one query parameter,
-//                   read through `HttpRequest.queryIndex`, with no
-//                   percent-decoding
+//                   field: the route's one parameter, percent-decoded by
+//                   `HttpRequest.param`, and one query parameter, read through
+//                   `HttpRequest.queryIndex` as written
 //   POST /json      any JSON document (bench/http-body.json), parsed into the
 //                   reused `JsonDocument` and written back compact
 //   the extra routes  the 112 patterns of bench/http-twins/extra-routes.mjs
@@ -185,7 +185,11 @@ class AppBench {
   doc: JsonDocument
   order: Order
   decoder: JsonDecoder
-  /** Each slot's connection generation BENCH_QUICKACK's `once0` last set; -1 before any. */
+  /**
+   * Each slot's connection generation BENCH_QUICKACK's `once0` last set; -1
+   * before any. Grown on a slot's first request, so a slot never accepted
+   * into costs nothing at start-up, as the server's own slots do.
+   */
   seenGen: i32[]
   textNames: u8[][]
   textValues: u8[][]
@@ -200,6 +204,8 @@ class AppBench {
   badRequest: u8[]
   /** One response body assembled from spans of the request, for the query and deep routes. */
   out: u8[]
+  /** `putParam`'s scratch for a decoded route parameter, as long as the longest head seen. */
+  paramBytes: u8[]
   requests: i32 = 0
   /** Return from `run` once this many requests are answered; 0 serves forever. */
   limit: i32 = 0
@@ -242,10 +248,7 @@ class AppBench {
     this.doc = new JsonDocument(new JsonLimits())
     this.order = new Order()
     this.decoder = new JsonDecoder(this.h.scratch, ZERO, ZERO, new JsonLimits())
-    this.seenGen = new Array<i32>(limits.slots)
-    for (let k: i32 = 0; k < limits.slots; k++) {
-      this.seenGen[k] = -1
-    }
+    this.seenGen = []
     this.textNames = [appBytesOf("Server"), appBytesOf("Content-Type")]
     this.textValues = [appBytesOf("nish"), appBytesOf("text/plain")]
     this.jsonNames = [appBytesOf("Server"), appBytesOf("Content-Type")]
@@ -258,6 +261,7 @@ class AppBench {
     this.notFound = appBytesOf("not found")
     this.badRequest = appBytesOf("bad request")
     this.out = new Array<u8>(256)
+    this.paramBytes = []
   }
 
   text(r: HttpRequest, status: i32, body: u8[]): void {
@@ -404,7 +408,7 @@ class AppBench {
     }
   }
 
-  /** `GET /id/:id?name=<name>`: answers `<id> <name>`, both as written, the name empty when the query has none. */
+  /** `GET /id/:id?name=<name>`: answers `<id> <name>`, the id decoded and the name as written, the name empty when the query has none. */
   query(r: HttpRequest): void {
     let end: i32 = this.putParam(r, ZERO, ZERO)
     end = this.space(end)
@@ -414,7 +418,7 @@ class AppBench {
     this.h.sendFields(r, OK, this.queryNames, this.queryValues, this.out, ZERO, end)
   }
 
-  /** The deep route: answers its three parameters, `<org> <project> <build>`, as they are written. */
+  /** The deep route: answers its three parameters, `<org> <project> <build>`, each decoded. */
   deep(r: HttpRequest): void {
     let end: i32 = 0
     for (let k: i32 = 0; k < 3; k++) {
@@ -423,17 +427,39 @@ class AppBench {
     this.h.sendFields(r, OK, this.textNames, this.textValues, this.out, ZERO, end)
   }
 
-  /** Route parameter `k` as written, put at `at`; nothing when the route has none, which its routes never are. */
+  /**
+   * Route parameter `k`, decoded, put at `at`; nothing when the route has none,
+   * which its routes never are. It reads through `param`, which builds no
+   * `Result`: `tryParamStart` and `tryParamEnd` each built one in the arena, 32
+   * bytes a request that the server kept until it exited.
+   */
   putParam(r: HttpRequest, at: i32, k: i32): i32 {
-    const start: Result<i32, string> = r.tryParamStart(k)
-    const end: Result<i32, string> = r.tryParamEnd(k)
-    return start.isErr() || end.isErr() ? at : this.put(r, at, start.value, end.value)
+    // A decoded parameter is never longer than the head it was read from.
+    if (toI32(this.paramBytes.length) < toI32(r.head.length)) {
+      this.paramBytes = new Array<u8>(r.head.length)
+    }
+    const n: i32 = r.param(k, this.paramBytes)
+    if (n <= 0) {
+      return at
+    }
+    this.room(at + n)
+    for (let j: i32 = 0; j < n && j < toI32(this.paramBytes.length) && at + j < toI32(this.out.length); j++) {
+      this.out[at + j] = this.paramBytes[j]
+    }
+    return at + n
   }
 
   /** BENCH_QUICKACK's `once0`: TCP_QUICKACK to 0 at a connection's first request. */
   ackOnce(r: HttpRequest): void {
     const slot: i32 = r.slot
-    if (slot >= 0 && slot < toI32(this.seenGen.length) && this.seenGen[slot] !== r.gen) {
+    if (slot < 0) {
+      return
+    }
+    // The server hands out slots below its count, so this grows at most to that.
+    while (toI32(this.seenGen.length) <= slot) {
+      this.seenGen.push(-1)
+    }
+    if (slot < toI32(this.seenGen.length) && this.seenGen[slot] !== r.gen) {
       this.seenGen[slot] = r.gen
       netSetOption(this.h.server.fd(slot), NET_TCP_QUICKACK, 0)
     }

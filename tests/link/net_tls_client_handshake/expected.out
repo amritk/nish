@@ -1,4 +1,5 @@
 PASS  start
+PASS  client shares X25519MLKEM768
 PASS  server reads CH
 PASS  sign
 PASS  client reads SH
@@ -12,4 +13,4 @@ PASS  server reads Finished
 PASS  server connected
 PASS  c ap
 PASS  s ap
-tls client handshake: 14 passed, 0 failed, 0 skipped
+tls client handshake: 15 passed, 0 failed, 0 skipped

@@ -110,6 +110,13 @@ export const main = (): i32 => {
   element, and the compiler warns that each element pays for that. An array it
   makes itself, keeps in a `const` and hands to nothing that keeps it is its
   own: it may fill it, `push` onto it, or pass it to a helper that writes it.
+  So is an object it makes with `new`, with what that object allocates for
+  itself: arrays and objects its constructor or its field initializers
+  create, or a helper given only numbers and strings returns. The body may
+  call methods that write them, such as a reader that pushes onto a stack it
+  built. An object that keeps the caller's array or object, or a helper's
+  answer when the helper was handed one, stays the caller's, and a write
+  through it is refused.
 - **A string or an array is copied out once, then handed over.** Each thread
   copies the answers it built into a block of its own before the next element
   reuses its arena. Once every thread has finished, the caller takes those

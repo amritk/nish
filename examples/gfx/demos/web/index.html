@@ -197,6 +197,10 @@ footer a:hover { color: var(--ink); }
 /* touch-action: none hands every drag and pinch to the demo (nish/page/gfx
    reads touches as pointers) instead of scrolling or zooming the page. */
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+/* The canvas draws at its box's device pixels, and a demo that renders below
+   that upscales by a whole factor on the GPU; image-rendering keeps the
+   browser's own last step, a rounding pixel at most, sharp too. */
+#stage canvas { image-rendering: pixelated; }
 #close {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
@@ -289,11 +293,11 @@ ends it, and F1 hides or shows the frame-time display.</p>
 <a href="https://nishlang.com/using-nish/gfx-games#in-a-browser"><strong>Put one in a page</strong><span>Compile to wasm32 and start it with nish/page/gfx.</span></a>
 <a href="https://github.com/amritk/nish/tree/main/examples/gfx/demos"><strong>Read the source</strong><span>Every demo here, and the build that makes this page.</span></a>
 </section>
-<p class="foot">The size on each card is the whole module, raw and gzipped. Swarm and terrain run their simulation on
+<p class="foot">The size on each card is the whole module, raw and gzipped. The ray tracer runs its bands on
 WebAssembly threads (<code>nish:parallel</code>): a pool of workers on a shared memory, one fewer than the machine's
 cores unless <code>?workers=N</code> says otherwise. Threads need a cross-origin isolated page. This host's headers
-make it one; where a host's do not, a small service worker does, and where neither can, those demos run on one
-thread and their cards say so.</p>
+make it one; where a host's do not, a small service worker does, and where neither can, it runs on one
+thread and its card says so.</p>
 </main>
 <footer><div><span>Nish is MIT licensed.</span><span><a href="https://nishlang.com/">nishlang.com</a> · <a href="https://github.com/amritk/nish">github.com/amritk/nish</a></span></div></footer>
 <div id="stage"><button id="close" type="button">Close</button></div>

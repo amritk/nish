@@ -175,6 +175,7 @@ struct nish_ll_path_beneath {
 #if defined(__x86_64__)
 #define NISH_SB_ARCH AUDIT_ARCH_X86_64
 static const uint16_t nish_sb_always[] = {101, 310, 311, 438}; /* ptrace, process_vm_readv/writev, pidfd_getfd */
+static const uint16_t nish_sb_keys[] = {248, 249, 250}; /* add_key, request_key, keyctl */
 static const uint16_t nish_sb_net[] = {41, 53, 42, 49, 50, 43, 288}; /* socket ... accept4 */
 #define NISH_SB_EXECVE 59
 #define NISH_SB_EXECVEAT 322
@@ -189,10 +190,12 @@ static const uint16_t nish_sb_meta[] = {
     132, 235, 261, 280, /* utime, utimes, futimesat, utimensat */
     188, 189, 190, 463, /* setxattr, lsetxattr, fsetxattr, setxattrat */
     197, 198, 199, 466, /* removexattr, lremovexattr, fremovexattr, removexattrat */
+    469,                /* file_setattr */
 };
 #elif defined(__aarch64__)
 #define NISH_SB_ARCH AUDIT_ARCH_AARCH64
 static const uint16_t nish_sb_always[] = {117, 270, 271, 438};
+static const uint16_t nish_sb_keys[] = {217, 218, 219};
 static const uint16_t nish_sb_net[] = {198, 199, 203, 200, 201, 202, 242};
 #define NISH_SB_EXECVE 221
 #define NISH_SB_EXECVEAT 281
@@ -206,6 +209,7 @@ static const uint16_t nish_sb_meta[] = {
     88,          /* utimensat */
     5, 6, 7, 463,    /* setxattr, lsetxattr, fsetxattr, setxattrat */
     14, 15, 16, 466, /* removexattr, lremovexattr, fremovexattr, removexattrat */
+    469,             /* file_setattr */
 };
 #endif
 static const uint16_t nish_sb_uring[] = {425, 426, 427}; /* io_uring_setup, _enter, _register */
@@ -500,6 +504,10 @@ static void nish_sb_seccomp(int32_t caps, const int32_t *rings, int nrings) {
   int at = sizeof head / sizeof head[0];
   memcpy(prog, head, sizeof head);
   at = NISH_SB_ROWS(prog, at, nish_sb_always, KILL);
+  /* The kernel keyring is the user's, shared with their other processes, and
+   * no capability in the mask names it. EPERM, not a kill, so a library that
+   * looks for a key finds none and goes on. */
+  at = NISH_SB_ROWS(prog, at, nish_sb_keys, EPERM_RET);
   if (!(caps & CAP_BIT_NET)) at = NISH_SB_ROWS(prog, at, nish_sb_net, KILL);
   /* io_uring opens, connects and accepts sockets without those calls. With
    * `net`, a ring made before the filter is restricted to accept, recv,

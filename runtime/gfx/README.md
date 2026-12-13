@@ -81,7 +81,15 @@ The security record is [`docs/security/gfx.md`](../../docs/security/gfx.md).
 `nishgfx_*` function, and for no other link, and adds `-lSDL3 -lwgpu_native`
 with the platform's system libraries. A link that needs the libraries and
 finds none fails with a message naming `scripts/fetch-gfx.sh`. `wasm`,
-`wasm-host` and `wasi` builds refuse the shim. `tests/gfx.js` ("gfx") draws
+`wasm-host` and `wasi` builds refuse the shim.
+
+`fetch-gfx.sh` builds SDL with its audio subsystem and the dummy driver; on
+Linux with the PipeWire, PulseAudio and ALSA drivers, which SDL opens at run
+time as it does its video clients, and on macOS through CoreAudio, so
+`build.sh` adds the `CoreAudio` and `AudioToolbox` frameworks there. An
+install made before audio was built in has an older stamp, and
+`fetch-gfx.sh` rebuilds it. A machine with no audio device still links and
+runs: every play is counted silent (`std/gfx/audio.ts`). `tests/gfx.js` ("gfx") draws
 `tests/gfx/triangle.c` offscreen and checks its pixels.
 
 ## Updating

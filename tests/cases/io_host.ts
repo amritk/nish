@@ -23,6 +23,9 @@ const hostTriple = (platform: string, arch: string): string => {
   if (platform === "darwin") {
     return `${cpu}-apple-darwin`;
   }
+  if (platform === "win32" && cpu === "x86_64") {
+    return `${cpu}-w64-windows-gnu`;
+  }
   return "";
 };
 

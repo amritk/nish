@@ -3244,6 +3244,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/sha256` | `sha256(data)`, and `Sha256`, a streaming hasher (`update`, `updateAll(data)` for a whole array, `copy`, `digest`, and `digestInto(out, at)`, which writes the digest into your array and answers `false` when the window does not fit). A second `digest` or `digestInto` writes the same digest again rather than panicking, and a `copy` of a finished hasher is finished too; `update` and `updateAll` answer `false`, absorbing nothing, after the digest or for a window outside the array, so check the answer (`tryUpdate` is the same answer under its older name) |
 | `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` (`update` answers `false`, absorbing nothing, for a window outside the array or after the digest, so check the answer; `tryUpdate` is the same answer under its older name; a second `digest` answers the same digest) |
 | `nish/crypto/sha3` | SHA-3 (FIPS 202): `sha3_256` and `sha3_512`, `shake128(data, length)` and `shake256(data, length)` for as many output bytes as you ask for, and the streaming `Shake128` and `Shake256` (`absorb` the message in parts, then `squeezeInto(out, at, length)` as often as you like: the output is one stream). `absorb` once squeezing has begun, or a window outside `out`, answers `false` and changes nothing, so check the answer; `reset` starts a new message |
+| `nish/crypto/mlkem` | ML-KEM-768 (FIPS 203), a post-quantum key exchange: `mlkem768EncapsulationKey(seed)` and `mlkem768DecapsulationKey(seed)` make the receiver's two keys from 64 random bytes you draw, `mlkem768EncapsCiphertext(ek, m)` and `mlkem768EncapsSharedSecret(ek, m)` give the sender the ciphertext to send and the 32-byte shared secret from 32 random bytes `m`, and `mlkem768Decaps(dk, ct)` gives the receiver the same secret. The seed, `m`, the decapsulation key and the shared secret are each a `Secret<u8[]>`. A key or ciphertext of the wrong length, an encapsulation key with a coefficient of q or more, or a decapsulation key whose stored hash is wrong answers `null`; a tampered ciphertext of the right length is not refused but decapsulates to an unrelated secret, as FIPS 203 requires |
 | `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array, allocates nothing, and answers `false` when the window does not fit; `HmacSha256.update` answers `false` for a bad window or after the tag, a second `digest` answers an empty array and a second `digestInto` answers `false`; `HmacSha384` and `HmacSha512` answer the same way), `HmacSha256Scratch` and `HmacSha384Scratch`, which compute in caller-owned memory and whose `begin`, `update` and `finishInto` answer `false` for a window outside its array (`tryBegin` and `tryFinishInto` are the same answers under their older names), `HmacKey`, a key held keyed, built as `new HmacKey(HmacHash.Sha256, secret)` (or `HmacHash.Sha384`, `HmacHash.Sha512`), whose `hmacKeyedInto` answers `false` for a wiped key or a window outside its array, and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
 | `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet. The windowed forms (`hkdfExtractInto`, `hkdfExpandInto`, `hkdfExpandLabelInto`) take the hash as `HkdfHash.Sha256` or `HkdfHash.Sha384` (`hkdfHashLength` gives its digest length; a plain number is refused at compile time). Nothing here panics on its input: `hkdfExpandLabelSha256`, its SHA-384 form and the `Secret` forms answer `null` for a label, context or length out of range, a label that is not ASCII (one byte per character, as every TLS and QUIC label is) or a key shorter than the hash, and the `Into` and `Held` forms answer `false` for that or for a window outside the output, writing nothing; the `try*` names are kept and give the same answers |
 | `nish/crypto/scram` | the SCRAM-SHA-256 client's arithmetic (RFC 5802, RFC 7677): `scramSha256SaltedPassword(password, salt, iterations)`, which takes and answers a `Secret<u8[]>` and answers `null` below one iteration, and `scramSha256ClientProof` and `scramSha256ServerSignature`, which take that and the AuthMessage you built and answer 32 plain bytes; the keys between are wiped. Compare the server's signature with `timingSafeEqual`, and cap a server's iteration count before you call. `nish/net/postgres` logs in with it |
@@ -3327,6 +3328,79 @@ export const main = (): i32 => {
 $ nish run xof.ts
 Ophdp0_iJbIEXBcta9OQvYVfCG4-nVJbRr_iRRFDFTI
 JWKTR1iSQnYdMfgmukt1ew
+false
+```
+
+ML-KEM is a key exchange in two messages: the receiver sends its
+encapsulation key, and the sender answers with a ciphertext. Both ends then
+hold the same 32-byte secret, to key an AEAD or feed HKDF. You draw the
+randomness, 64 bytes for a key pair and 32 for each exchange.
+
+<!-- nish:ok -->
+```ts
+import {
+  mlkem768Decaps, mlkem768DecapsulationKey, mlkem768EncapsCiphertext,
+  mlkem768EncapsSharedSecret, mlkem768EncapsulationKey,
+} from "nish/crypto/mlkem";
+import { timingSafeEqual } from "nish/crypto/ct";
+import { Secret, exposeWith, secret, wipe } from "nish:secret";
+
+// The receiver's side: decapsulate `ct`, and compare with the sender's secret.
+const receive = (dk: Secret<u8[]>, ct: u8[], sent: Secret<u8[]>): boolean => {
+  const got: Secret<u8[]> | null = mlkem768Decaps(dk, ct);
+  if (got === null) {
+    return false;
+  }
+  const same: boolean = exposeWith(got, sent, (a: u8[], b: Secret<u8[]>): boolean =>
+    exposeWith(b, a, timingSafeEqual));
+  wipe(got);
+  return same;
+};
+
+export const main = (): i32 => {
+  // The receiver: a fresh 64-byte seed d || z gives both keys.
+  const seedBytes: u8[] = new Array<u8>(64);
+  if (crypto.getRandomValues(seedBytes).isErr()) {
+    return 1;
+  }
+  const seed: Secret<u8[]> = secret(seedBytes);
+  const ek: u8[] | null = mlkem768EncapsulationKey(seed);
+  const dk: Secret<u8[]> | null = mlkem768DecapsulationKey(seed);
+  wipe(seed);
+  if (ek === null || dk === null) {
+    if (dk !== null) {
+      wipe(dk);
+    }
+    return 1;
+  }
+  // The sender: 32 fresh bytes m give the ciphertext and its shared secret.
+  const mBytes: u8[] = new Array<u8>(32);
+  const drawn: boolean = crypto.getRandomValues(mBytes).isOk();
+  const m: Secret<u8[]> = secret(mBytes);
+  const ct: u8[] | null = drawn ? mlkem768EncapsCiphertext(ek, m) : null;
+  const sent: Secret<u8[]> | null = drawn ? mlkem768EncapsSharedSecret(ek, m) : null;
+  wipe(m);
+  if (ct === null || sent === null) {
+    if (sent !== null) {
+      wipe(sent);
+    }
+    wipe(dk);
+    return 1;
+  }
+  console.log(ct.length);
+  console.log(receive(dk, ct, sent));
+  // A ciphertext that is not 1088 bytes is refused.
+  console.log(receive(dk, [], sent));
+  wipe(sent);
+  wipe(dk);
+  return 0;
+};
+```
+
+```console
+$ nish run kem.ts
+1088
+true
 false
 ```
 

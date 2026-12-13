@@ -44,7 +44,7 @@ import { realpathSync, unlinkSync, writeFileSync } from "nish:fs"
 import { netClose, netLocalPort, netRead, netWrite, tcpAccept, tcpListen } from "nish:net"
 import { monotonicNanos, platform } from "nish:process"
 import { Secret, secret, wipe } from "nish:secret"
-import { leafPrivate, serverPrivate, serverRandom } from "../net_tls_common/server"
+import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server"
 import { goodLeaf, strangerLeaf, strangerRoot, trustedRootPem, wrongHostLeaf } from "../net_http_fetch_tls/certs"
 
 const ZERO: i32 = 0
@@ -189,7 +189,7 @@ class Stand {
       }
       netWrite(this.fd, one, ZERO, toI32(one.length))
       if (this.answer === ANSWER_YES && this.trailer.length === 0) {
-        this.tls = new TlsRecordServer(new TlsServer(configFor(this.chain), serverRandom(), serverPrivate()))
+        this.tls = new TlsRecordServer(new TlsServer(configFor(this.chain), serverRandom(), serverEphemeral()))
       }
     }
     const tls: TlsRecordServer | null = this.tls

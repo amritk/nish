@@ -26,7 +26,7 @@ import {
 ```ts example.ts
 import { TlsClient, TlsClientConfig } from "nish/net/tls/client";
 
-const client = new TlsClient(new TlsClientConfig("example.com", ["h2"]), random, x25519Key, p256Key);
+const client = new TlsClient(new TlsClientConfig("example.com", ["h2"]), random, x25519Key, p256Key, mlkemSeed);
 client.start();
 // send client.takeOutput(TLS_LEVEL_INITIAL); hand the server's bytes to
 // client.receive(level, bytes, 0, n); install secrets as they are known;
@@ -78,8 +78,8 @@ Finished at Handshake — and its secrets are readable as they become known.
 
 <scalar-detail title="Sans-IO">
 
-The client random and both private keys, x25519's and P-256's,
-are constructor arguments. Nothing here reads a socket, a clock or the
+The client random, the x25519 and P-256 private keys and the
+ML-KEM-768 key seed are constructor arguments. Nothing here reads a socket, a clock or the
 random device.
 
 </scalar-detail>
@@ -103,9 +103,12 @@ either, and nothing proves the peer is who `serverName` says until then
 
 TLS 1.3 only, with a 32-byte `legacy_session_id` for
 middlebox compatibility (§D.4). The suites, groups and first key share are
-the configuration's: by default the three suites this tree negotiates and
-the group x25519; `secp256r1` may be configured too, for the first share or
-for a HelloRetryRequest to pick. `signature_algorithms` lists ECDSA
+the configuration's: by default the three suites this tree negotiates, the
+groups X25519MLKEM768, x25519 and secp256r1 in that order, and a first share
+of X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation
+key then an x25519 key, 1216 bytes, whose shared secret is the ML-KEM
+secret then the x25519 one, 64 bytes. A HelloRetryRequest may pick either
+classical group instead. `signature_algorithms` lists ECDSA
 P-256 and P-384 and RSA-PSS; `server_name` is sent unless the name is an
 IP literal (RFC 6066 §3); ALPN is the configuration's. One
 HelloRetryRequest is answered (§4.1.4); resumption, 0-RTT and client
@@ -125,9 +128,11 @@ make it panic.
 
 <scalar-detail title="Secrets">
 
-Both private keys are copied into `Secret` fields and the
-caller's arrays zeroed; the one the server did not pick is wiped when it
-picks, and both once the exchange is done. The ECDHE secret is a `Secret`
+The private keys and the ML-KEM seed are copied into `Secret`
+fields and the caller's arrays zeroed; those of the groups the server did
+not pick are wiped when it picks, and all once the exchange is done. The
+ML-KEM decapsulation key lives only inside the exchange and is wiped there.
+The ECDHE secret (the 64-byte hybrid secret under X25519MLKEM768) is a `Secret`
 wiped on every path; the handshake, traffic and exporter secrets are the
 fields of two `TlsSecretPool`s. `fail` and `wipe` zero them all.
 
@@ -177,7 +182,7 @@ class TlsClient
 
 | Member | |
 | --- | --- |
-| `new TlsClient(config: TlsClientConfig, clientRandom: u8[], x25519Private: u8[], p256Private: u8[])` | A client for one connection under `config`, with the 32-byte client random and the 32-byte x25519 and P-256 private keys drawn for it; both keys are copied in and the caller's arrays zeroed. A random or key of another length, or a configuration it cannot offer, leaves the client failed with `internal_error` before it writes anything. |
+| `new TlsClient(config: TlsClientConfig, clientRandom: u8[], x25519Private: u8[], p256Private: u8[], mlkemSeed: u8[])` | A client for one connection under `config`, with the 32-byte client random, the 32-byte x25519 and P-256 private keys and the 64-byte ML-KEM-768 seed drawn for it; the keys and the seed are copied in and the caller's arrays zeroed. A random, key or seed of another length, or a configuration it cannot offer, leaves the client failed with `internal_error` before it writes anything. |
 | `alert: i32` | The alert the client failed with, or 0. |
 | `alpnChosen: string` | The ALPN protocol the server chose, one of the configuration's, or empty. |
 | `retried: boolean` | Whether a HelloRetryRequest was read, so a second is fatal. |
@@ -198,7 +203,7 @@ class TlsClient
 | `verifyContent(): u8[]` | What the CertificateVerify signature is over (§4.4.3): 64 spaces, the server's context string, a zero byte and the transcript hash. |
 | `verifyScheme(): i32` | The CertificateVerify scheme (`TLS_SIGNATURE_*`); 0 before it is read. |
 | `verifySignature(): u8[]` | The CertificateVerify signature as sent: DER for ECDSA, raw for RSA-PSS. |
-| `wipe(): void` | Wipes every secret the client holds, both private keys and both pools, and fails it: a wiped client has nothing left to go on with. `fail` calls it, and the carriers when a connection ends; wiped without a failure, it answers `internal_error` from then on. |
+| `wipe(): void` | Wipes every secret the client holds, the private keys, the ML-KEM seed and both pools, and fails it: a wiped client has nothing left to go on with. `fail` calls it, and the carriers when a connection ends; wiped without a failure, it answers `internal_error` from then on. |
 
 ### TlsClientConfig
 
@@ -212,9 +217,9 @@ class TlsClientConfig
 
 | Member | |
 | --- | --- |
-| `new TlsClientConfig(serverName: string, alpn: string[])` | A configuration for `serverName` offering `alpn`, with every suite this tree negotiates and an x25519 share. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration. |
+| `new TlsClientConfig(serverName: string, alpn: string[])` | A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups X25519MLKEM768, x25519 and secp256r1, and an X25519MLKEM768 share. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration. |
 | `alpn: string[]` | The ALPN protocols offered, most preferred first; empty sends no ALPN. Each is 1 to 255 bytes. |
-| `groups: i32[]` | The groups offered in `supported_groups`: a non-empty subset of x25519 and secp256r1. |
+| `groups: i32[]` | The groups offered in `supported_groups`, most preferred first: a non-empty subset of X25519MLKEM768, x25519 and secp256r1. |
 | `serverName: string` | The host the client means to reach: sent as `server_name` unless it is an IP literal, and the name the caller authenticates. |
 | `shareGroup: i32` | The group of the one key share the first ClientHello carries; one of `groups`. |
 | `suites: i32[]` | The cipher suites offered, most preferred first: a non-empty subset of the three this tree negotiates. |

@@ -101,7 +101,7 @@ import {
   simulatedStatelessInstance,
   simulatedUnlabelledBuiltin,
 } from "./ice"
-import { resolveTarget, supportedTargets } from "./target"
+import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./target"
 import { cImport } from "./c-import"
 import { protoCommand } from "./proto-cli"
 import { RELEASE_HELPER_SOURCE, planUpgrade, runUpgrade, startNoticeCheck, updateNotice } from "./upgrade"
@@ -117,7 +117,7 @@ import {
   runCacheRoot,
   runtimeCacheKey,
   runtimeCacheRoot,
-  runtimeUnits,
+  runtimeEntryUnits,
   sha256Hex,
   sqliteCacheKey,
   sqliteFingerprint,
@@ -1452,7 +1452,7 @@ const commandMain = (): number => {
         const host = resolveTarget("host")
         triple = host === null ? "" : host.triple
       }
-      if (triple.indexOf("-apple-darwin") >= 0) {
+      if (triple.indexOf("-apple-darwin") >= 0 || triple === WINDOWS_TRIPLE) {
         reportRootFailure(
           `--sandbox confines a Linux process; ${triple} has no Landlock and no seccomp, so build without --sandbox`,
           json
@@ -1568,6 +1568,26 @@ const commandMain = (): number => {
     return 2
   }
 
+  // WP78 S1: a `--link` for another machine is a cross link, and only one
+  // kind is built: Linux to the other Linux architecture, with lld and a
+  // sysroot (docs/guide/using-nish/cross-compiling.md). The rest are refused
+  // here, before anything compiles, naming what is missing; `--target` alone
+  // still writes the IR for any triple.
+  const cross = crossLinkFor(link, profile, opts.target)
+  if (cross.problem.length > 0) {
+    reportRootFailure(cross.problem, json)
+    return 2
+  }
+  // WP79 S2: the Windows runtime has the one arena, so the thread-local one
+  // and the debug arena are refused before anything compiles.
+  if (cross.triple === WINDOWS_TRIPLE && (opts.threads || debugArena)) {
+    const flag = opts.threads ? "--threads" : "--debug-arena"
+    reportRootFailure(
+      `--link --target ${WINDOWS_TRIPLE}: ${flag} is not yet ported to Windows; build without it, or drop --link to write only the IR`,
+      json
+    )
+    return 2
+  }
   // `--link` needs a C compiler, and a missing one is a problem with the run
   // rather than with the program, so it is found out before anything is
   // compiled or written: one clear sentence with the install line for this
@@ -1958,6 +1978,7 @@ const commandMain = (): number => {
     opts.threads,
     debugArena,
     arenaRange,
+    cross,
     links,
     "",
     pgoFlags,
@@ -2590,12 +2611,13 @@ const readLinkIncludes = (
   debugArena: boolean,
   arenaRange: boolean
 ): void => {
+  const native = nativeLink()
   for (const source of links.sources) {
     const scratch = makeScratchFile(cacheRoot, ".d")
     let paths: string[] | null = null
     if (scratch.length > 0) {
       const argv: string[] = ["bash", `${root}/scripts/build.sh`, "--link-depends", source]
-      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange)
+      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, native)
       const status = spawnSyncTo(argv, scratch, "/dev/null")
       const read = readFileSync(scratch)
       if (status === 0 && read.isOk()) {
@@ -2994,6 +3016,7 @@ const buildIntoCache = (
     threads,
     debugArena,
     arenaRange,
+    nativeLink(),
     links,
     sqliteLines,
     [],
@@ -3043,6 +3066,7 @@ const linkProgram = (
   threads: boolean,
   debugArena: boolean,
   arenaRange: boolean,
+  cross: CrossLink,
   links: LinkSet,
   sqliteLines: string,
   pgo: string[],
@@ -3079,6 +3103,7 @@ const linkProgram = (
           threads,
           debugArena,
           arenaRange,
+          cross,
           links.sqlite,
           sqliteLines,
           json
@@ -3133,7 +3158,7 @@ const linkProgram = (
   }
   argv.push("-o")
   argv.push(link)
-  pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange)
+  pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
   for (const flag of pgo) {
     argv.push(flag)
   }
@@ -3176,6 +3201,99 @@ const linkProgram = (
 const hasCompactClass = (compilation: Compilation): boolean => compilation.opts.compactLinks
 
 /**
+ * What a `--link` is built for, beyond the profile: the triple and sysroot
+ * `scripts/build.sh` takes for a cross link (WP78 S1), both empty for a link
+ * for this machine, and the refusal when the link cannot be built here.
+ */
+class CrossLink {
+  triple: string
+  sysroot: string
+  /** Why the link cannot be built on this host; empty when it can. */
+  problem: string
+  constructor(triple: string, sysroot: string, problem: string) {
+    this.triple = triple
+    this.sysroot = sysroot
+    this.problem = problem
+  }
+}
+
+/** Where Debian's and Ubuntu's mingw-w64 keeps its headers, under the `/usr` root. */
+const MINGW_HEADERS: string = "/usr/x86_64-w64-mingw32/include"
+
+/** A link for this machine: no triple, no sysroot, nothing refused. */
+const nativeLink = (): CrossLink => new CrossLink("", "", "")
+
+/**
+ * The cross link `--link` with `--target` asks for. A link for this machine,
+ * for wasm32, or under `--profile wasi` is native: none of them takes a
+ * sysroot. A macOS binary is linked on macOS against its SDK, never from
+ * Linux; a Linux one is not yet linked from macOS; Linux to the other Linux
+ * architecture needs `NISH_SYSROOT` and `ld.lld`, and is refused without
+ * either rather than left to fail in build.sh after the IR is written. A
+ * Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
+ * names another root (WP79 S2).
+ */
+const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {
+  const host = resolveTarget("host")
+  const hostTriple = host === null ? "" : host.triple
+  if (link.length === 0 || target.length === 0 || target === hostTriple) {
+    return nativeLink()
+  }
+  if (profile === "wasi" || target.startsWith("wasm")) {
+    return nativeLink()
+  }
+  if (target.indexOf("-apple-darwin") >= 0) {
+    if (hostTriple.indexOf("-apple-darwin") >= 0) {
+      return nativeLink()
+    }
+    return new CrossLink(
+      "",
+      "",
+      `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR`
+    )
+  }
+  const windows = target === WINDOWS_TRIPLE
+  if (hostTriple.indexOf("-linux-") < 0) {
+    const what = windows
+      ? "a Windows binary is linked on Linux, with mingw-w64"
+      : "a Linux binary is not yet linked on this host"
+    return new CrossLink(
+      "",
+      "",
+      `--link --target ${target}: ${what}; build it on Linux, or drop --link to write only the IR`
+    )
+  }
+  // WP79 S2: a Windows binary links against mingw-w64, whose root on Debian
+  // and Ubuntu is \`/usr\`; that is the default when it holds mingw-w64's
+  // headers, so the common install needs no variable.
+  let sysroot = getenv("NISH_SYSROOT")
+  if (windows && (sysroot === null || sysroot.length === 0) && isDirectorySync(MINGW_HEADERS)) {
+    sysroot = "/usr"
+  }
+  const needs = windows
+    ? `--link --target ${target} needs mingw-w64: install gcc-mingw-w64-x86-64 (Debian, Ubuntu), or set NISH_SYSROOT to the root holding x86_64-w64-mingw32/include`
+    : `--link --target ${target} needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: \`/\` on Debian and Ubuntu with the target's libc6-dev cross package installed`
+  if (sysroot === null || sysroot.length === 0) {
+    return new CrossLink("", "", needs)
+  }
+  // build.sh compiles the runtime and SQLite from inside `runtime/`, so a
+  // relative sysroot would name another directory there: it is made absolute
+  // here, once, and the cache keys hold the same path the compiles read.
+  const real = realpathSync(sysroot)
+  if (real === null || !isDirectorySync(real)) {
+    return new CrossLink("", "", `${needs}; ${sysroot} is not a directory`)
+  }
+  if (programOnPath("ld.lld").length === 0) {
+    return new CrossLink(
+      "",
+      "",
+      `--link --target ${target} links with lld, and ld.lld is not on PATH; install lld`
+    )
+  }
+  return new CrossLink(target, real, "")
+}
+
+/**
  * The flags that pick `scripts/build.sh`'s recipe, the same for the link and
  * for the runtime it compiles alone.
  */
@@ -3186,7 +3304,8 @@ const pushRecipeFlags = (
   debugInfo: boolean,
   threads: boolean,
   debugArena: boolean,
-  arenaRange: boolean
+  arenaRange: boolean,
+  cross: CrossLink
 ): void => {
   argv.push("--profile")
   argv.push(profile)
@@ -3218,6 +3337,14 @@ const pushRecipeFlags = (
   // with a compact class needs. `hasCompactClass` decides it.
   if (arenaRange) {
     argv.push("--arena-range")
+  }
+  // A cross link's triple and sysroot reach every compile and the link, so
+  // the runtime and SQLite objects are built for the machine the program is.
+  if (cross.triple.length > 0) {
+    argv.push("--target")
+    argv.push(cross.triple)
+    argv.push("--sysroot")
+    argv.push(cross.sysroot)
   }
 }
 
@@ -3288,6 +3415,7 @@ const cachedRuntime = (
   threads: boolean,
   debugArena: boolean,
   arenaRange: boolean,
+  cross: CrossLink,
   sqlite: boolean,
   sqliteLines: string,
   json: boolean
@@ -3334,6 +3462,8 @@ const cachedRuntime = (
     threads,
     debugArena,
     arenaRange,
+    cross.triple,
+    cross.sysroot,
     cc,
     version
   )
@@ -3343,7 +3473,7 @@ const cachedRuntime = (
     cacheRoot,
     key,
     recipe,
-    runtimeUnits(),
+    runtimeEntryUnits(cross.triple),
     "the runtime",
     outputs,
     profile,
@@ -3352,6 +3482,7 @@ const cachedRuntime = (
     threads,
     debugArena,
     arenaRange,
+    cross,
     json
   )
   if (runtime === null) {
@@ -3371,6 +3502,8 @@ const cachedRuntime = (
     cpu,
     debugInfo,
     threads,
+    cross.triple,
+    cross.sysroot,
     cc,
     version,
     sqliteLines.length > 0 ? sqliteLines : sqliteFingerprint(root, sqliteCflags())
@@ -3391,6 +3524,7 @@ const cachedRuntime = (
     // SQLite reads no arena: its objects are the same with either arena flag.
     false,
     false,
+    cross,
     json
   )
   return objects === null ? null : new CachedObjects(runtime, objects, key)
@@ -3566,6 +3700,7 @@ const cachedEntry = (
   threads: boolean,
   debugArena: boolean,
   arenaRange: boolean,
+  cross: CrossLink,
   json: boolean
 ): string | null => {
   const cacheEntry = `${cacheRoot}/${sha256Hex(key)}`
@@ -3584,7 +3719,7 @@ const cachedEntry = (
     argv.push(arg)
   }
   argv.push(work)
-  pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange)
+  pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
   const status = spawnSync(argv)
   // A compiler that answers 0 and writes no object (`CC=true`, which turns a
   // link into a no-op) leaves nothing to move, and the entry then gets no key:

@@ -10,7 +10,6 @@ declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_f64(double noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i64(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #2
-declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #3
 declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64) #3
 
 define noundef i32 @nish_main() #0 {
@@ -52,38 +51,32 @@ ovf.ok:
   %25 = call i8* @nish_str_from_i64(i64 %23)
   %26 = call i8* @nish_str_concat(i8* %25, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
   %27 = load i64, i64* %big.addr, align 8
-  %28 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 -1, i64 %27)
-  %29 = extractvalue { i64, i1 } %28, 0
-  %30 = extractvalue { i64, i1 } %28, 1
-  br i1 %30, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  %31 = call i8* @nish_str_from_i64(i64 %29)
-  %32 = call i8* @nish_str_concat(i8* %26, i8* %31)
-  call void @nish_print(i8* %32)
-  %33 = fneg double 0x3FF0000000000000
-  %34 = load double, double* %z.addr, align 8
-  %35 = fcmp olt double %33, %34
-  %36 = select i1 %35, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %37 = call i8* @nish_str_concat(i8* %36, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %38 = fneg double 0x3FF0000000000000
-  %39 = load double, double* %z.addr, align 8
-  %40 = fcmp oeq double %38, %39
-  %41 = select i1 %40, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %42 = call i8* @nish_str_concat(i8* %37, i8* %41)
-  %43 = call i8* @nish_str_concat(i8* %42, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %44 = fneg double 0x4000000000000000
-  %45 = load double, double* %z.addr, align 8
-  %46 = fcmp oge double %44, %45
-  %47 = select i1 %46, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
-  %48 = call i8* @nish_str_concat(i8* %43, i8* %47)
-  call void @nish_print(i8* %48)
+  %28 = add nsw i64 -1, %27
+  %29 = call i8* @nish_str_from_i64(i64 %28)
+  %30 = call i8* @nish_str_concat(i8* %26, i8* %29)
+  call void @nish_print(i8* %30)
+  %31 = fneg double 0x3FF0000000000000
+  %32 = load double, double* %z.addr, align 8
+  %33 = fcmp olt double %31, %32
+  %34 = select i1 %33, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %35 = call i8* @nish_str_concat(i8* %34, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %36 = fneg double 0x3FF0000000000000
+  %37 = load double, double* %z.addr, align 8
+  %38 = fcmp oeq double %36, %37
+  %39 = select i1 %38, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %40 = call i8* @nish_str_concat(i8* %35, i8* %39)
+  %41 = call i8* @nish_str_concat(i8* %40, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %42 = fneg double 0x4000000000000000
+  %43 = load double, double* %z.addr, align 8
+  %44 = fcmp oge double %42, %43
+  %45 = select i1 %44, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
+  %46 = call i8* @nish_str_concat(i8* %41, i8* %45)
+  call void @nish_print(i8* %46)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:
-  %ovf.op = phi i32 [ 2, %entry ], [ 0, %ovf.ok ]
-  call void @nish_panic_overflow(i32 %ovf.op)
+  call void @nish_panic_overflow(i32 2)
   unreachable
 }
 

@@ -12,6 +12,9 @@
 //   5. `/sized`: `size` adds `alt-svc`, and on HTTP/2 and HTTP/3
 //      `content-length`, which the server adds itself when the answer has
 //      none; each goes out once, the step's.
+//   6. `/late`: the body chooses 200, and `late` answers 503 after it in the
+//      body's place; `after` then answers `HANDLER_ANSWERED` and the 200 never
+//      goes out.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
@@ -106,6 +109,8 @@ const h1Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   const sized: string = h1Get(rig, key, "/sized", "")
   t.ok("HTTP/1.1 /sized: 200 with the step's alt-svc", sized.indexOf("HTTP/1.1 200 ") === 0 && sized.indexOf("\r\nalt-svc: clear\r\n") > 0)
   t.eqI32("HTTP/1.1 /sized: one alt-svc, the server adds none beside the step's", occurrences(sized, "\r\nalt-svc:"), 1)
+  const late: string = h1Get(rig, key, "/late", "")
+  t.ok("HTTP/1.1 /late: the step after the body answers 503 in its place", late.indexOf("HTTP/1.1 503 ") === 0 && late.indexOf(" 200 ") < 0)
 }
 
 const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
@@ -134,6 +139,9 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   c.wire.headers(n32(9), getOf("/hello"), H2_FLAG_END_STREAM)
   const plain: string = h2cUntil(c, key, "DATA 9 0 \"\" end")
   t.ok("h2c /hello, bound to no step: 200 with neither field", plain.indexOf("HEADERS 9 :status=200 ") >= 0 && plain.indexOf("x-request-id") < 0 && plain.indexOf("x-tag") < 0)
+  c.wire.headers(n32(11), getOf("/late"), H2_FLAG_END_STREAM)
+  const late: string = h2cUntil(c, key, "DATA 11 0 \"\" end")
+  t.ok("h2c /late: the step after the body answers 503 in its place", late.indexOf("HEADERS 11 :status=503 ") >= 0 && late.indexOf("HEADERS 11 :status=200 ") < 0)
 }
 
 const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
@@ -167,6 +175,10 @@ const h3Checks = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   const sized = h3Answer(h3.stream(n64(16)))
   t.ok("HTTP/3 /sized: 200 with the step's content-length", sized.status === "200" && sized.fields.indexOf("content-length=6") >= 0)
   t.eqI32("HTTP/3 /sized: one content-length, the server adds none beside the step's", occurrences(sized.fields, "content-length="), 1)
+  h3.send(n64(20), h3Get("/late", noNames, noNames), true)
+  t.ok("HTTP/3 /late answered and ended", h3.turnUntil(key, n64(20), false))
+  const late = h3Answer(h3.stream(n64(20)))
+  t.eqStr("HTTP/3 /late: the step after the body answers 503 in its place", late.status, "503")
 }
 
 export const main = (): i32 => {

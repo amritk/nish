@@ -581,7 +581,7 @@ holds the first ready event for up to `maxWaitUs` microseconds while more
 arrive, then serves them all in one turn
 ([`pollWaitBatchUs`](networking.md#taking-events-in-batches-pollwaitbatch-and-pollwaitbatchus)).
 A `wait` with requests already queued, and a server on plain descriptors,
-never holds. `minEvents` is 1 to 65536, and one wait takes at most 64;
+never holds. `minEvents` is 1 to 65536, and one wait takes at most 256;
 `maxWaitUs` is 0 to 1,000,000. Leave them at their defaults unless the
 server is busy: a window that the load does not fill only adds latency. On
 `bench/http-server-ring` at 100,000 requests a second, 32 and 200 cut the
