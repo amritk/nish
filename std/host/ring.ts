@@ -369,7 +369,7 @@ const byteRingNext = (ring: u8[], waiting: RingSlots, capacity: RingSlots): i32 
   const length: i32 = toI32(ring.length)
   let n: i32 = 0
   let at: i32 = byteRingSlot(byteRingCount(ring, 0, capacity), capacity)
-  for (let i = 0; i < 4; i++) {
+  for (let i: i32 = 0; i < 4; i++) {
     // Never true: a slot is below the capacity, which is at most the length
     // less 8, and the step below keeps `at` there.
     if (at < 0 || at >= capacity || at >= length - 8) {
@@ -429,7 +429,7 @@ export const byteRingPush = (ring: u8[], src: readonly u8[], at: i32, n: i32): b
   }
   const tail: RingCount = byteRingCount(ring, 4, capacity)
   let slot: i32 = byteRingSlot(tail, capacity)
-  for (let i = 0; i < 4; i++) {
+  for (let i: i32 = 0; i < 4; i++) {
     // Never true: a slot is below the capacity, which is at most the length
     // less 8, and the step below keeps it there.
     if (slot < 0 || slot >= capacity || slot >= length - 8) {
