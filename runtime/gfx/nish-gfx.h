@@ -136,6 +136,16 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /** Additive: src * 1 + dst * 1, for colour and alpha both. */
 #define NISHGFX_BLEND_ADD 2
 
+/* Depth modes nishgfx_pipeline_desc_depth() takes. */
+/** No depth attachment: the pipeline draws into a pass that has none. */
+#define NISHGFX_DEPTH_NONE 0
+/** A depth attachment the pipeline neither tests nor writes. */
+#define NISHGFX_DEPTH_ATTACHED 1
+/** A fragment is kept only where it is nearer than the stored depth. */
+#define NISHGFX_DEPTH_TEST 2
+/** As NISHGFX_DEPTH_TEST, and a kept fragment stores its depth. */
+#define NISHGFX_DEPTH_TEST_WRITE 3
+
 /* Step modes nishgfx_pipeline_desc_step() takes: WGPUVertexStepMode's values. */
 /** The vertex buffer advances once a vertex. */
 #define NISHGFX_STEP_VERTEX 1
@@ -541,6 +551,18 @@ void nishgfx_pipeline_desc_topology(NishGfxPipelineDesc *desc, uint32_t topology
  */
 int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *desc, uint32_t mode);
 /**
+ * Set what the pipeline does with a depth24plus attachment; it starts as
+ * NISHGFX_DEPTH_NONE. A pass with a depth attachment takes only a pipeline
+ * set to another mode, and a pass without one only NISHGFX_DEPTH_NONE. The
+ * compare is less.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_DEPTH_NONE, NISHGFX_DEPTH_ATTACHED, NISHGFX_DEPTH_TEST
+ *   or NISHGFX_DEPTH_TEST_WRITE
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+int32_t nishgfx_pipeline_desc_depth(NishGfxPipelineDesc *desc, uint32_t mode);
+/**
  * Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
  *
  * @param desc the builder
@@ -762,7 +784,9 @@ void nishgfx_encoder_finish(NishGfxEncoder *encoder);
 
 /**
  * A render pass on one color view. load != 0 keeps the view's contents;
- * otherwise it is cleared to (r, g, b, a).
+ * otherwise it is cleared to (r, g, b, a). A view with a depth attachment
+ * (nishgfx_offscreen_create_depth) keeps or clears its depth with the
+ * colour, and clears it to 1.0.
  *
  * @param encoder the encoder that records it
  * @param view the color view it draws into
@@ -882,18 +906,35 @@ void nishgfx_pass_end(NishGfxPass *pass);
 NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *device, uint32_t width, uint32_t height);
 /**
  * A width x height render target with readback, as `nishgfx_offscreen_create`
- * makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
- * samples are decoded to linear and whose stores are encoded from it.
+ * makes, in `format`: RGBA8Unorm (0x16), RGBA8UnormSrgb (0x17), whose
+ * samples are decoded to linear and whose stores are encoded from it, or
+ * RGBA16Float (0x28), which holds values past 1.0 and has no readback
+ * (nishgfx_offscreen_read answers -1).
  *
  * @param device the device it lives on
  * @param width the width in pixels, 1 to 16384
  * @param height the height in pixels, 1 to 16384
- * @param format the WGPUTextureFormat, 0x16 or 0x17
+ * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28
  * @returns the target, or null for another format, a side outside 1 to
  *   16384, or when the device answers none
  */
 NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *device, uint32_t width, uint32_t height,
                                                   uint32_t format);
+/**
+ * As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the
+ * same size when `depth` is nonzero: a pass begun on the target's view
+ * carries it.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28
+ * @param depth nonzero for a depth attachment
+ * @returns the target, or null for another format, a side outside 1 to
+ *   16384, or when the device answers none
+ */
+NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *device, uint32_t width, uint32_t height,
+                                                 uint32_t format, uint32_t depth);
 /**
  * Release an offscreen target.
  *
@@ -913,7 +954,8 @@ NishGfxView *nishgfx_offscreen_view(NishGfxOffscreen *offscreen);
  * @param offscreen the target to read
  * @param dst the buffer the pixels are copied into
  * @param cap the bytes dst holds
- * @returns 0; -1 when cap < width * height * 4 (dst untouched); -2 when the
+ * @returns 0; -1 when cap < width * height * 4 or the target is RGBA16Float
+ *   (dst untouched); -2 when the
  *   map fails (an error is queued on the device)
  */
 int32_t nishgfx_offscreen_read(NishGfxOffscreen *offscreen, void *dst, size_t cap);
