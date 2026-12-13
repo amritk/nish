@@ -958,7 +958,7 @@ module, and `--gc-sections` drops whatever a program does not use.
 | --- | --- |
 | Imports (§3) | nothing: an import attribute is written only for a function imported from a host module |
 | `std` helpers (§11) | nothing: a module a program does not import is not compiled |
-| `nish/host/socket` ([WP102](wp102-host-socket.md), planned) | nothing, by the row above: its storage is declared in the module. A program that imports it gains 1,311,824 bytes of zero-filled module storage, the sum of its four fixed arrays ([WP102 §3](wp102-host-socket.md#3-the-storage)); computed from the design, not yet built or measured |
+| `nish/host/socket` ([WP102](wp102-host-socket.md), planned) | nothing is expected, by the row above: its storage is declared in the module, and WP102's S4 lands the check that a program without the import is byte-identical. A program that imports it gains 1,311,824 bytes of zero-filled module storage, the sum of its four fixed arrays ([WP102 §3](wp102-host-socket.md#3-the-storage)); computed from the design, not yet built or measured |
 | `HostHandle` (§4) | nothing: a new type |
 | Module storage (§5) | nothing: a new construct, with no global unless one is declared |
 | Panic sites (§6) | nothing natively. In a wasm build, one `i32` argument per panic call, and the `nish.panic` import only under `--profile wasm-host` |

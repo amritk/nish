@@ -1,6 +1,6 @@
 # WP102: a WebSocket for a module in a page (`nish/host/socket`)
 
-**Status: planned, decisions settled; no stage is built.** What this note
+**Status: proposed, design accepted; no stage is built.** What this note
 says of the code today was checked against `main` at `54e2e46e`. Nothing
 below is measured: the sizes are computed from the layout, and the speed
 figures are S4's to add.
@@ -80,13 +80,13 @@ The control words:
 
 | Word | Name | Written by | Holds |
 | --- | --- | --- | --- |
-| 0 | `request` | the game sets, the page clears | none, `CONNECT` or `CLOSE` |
+| 0 | `request` | the game sets, the page clears | 0 for none, `CONNECT` 1, `CLOSE` 2 or `FAIL` 3 (§5) |
 | 1 | `state` | the page | a state of §5 |
 | 2 | `closeCode` | the game with a `CLOSE` request, then the page | the code to close with, then the code the connection closed with |
-| 3 | `bufferedAmount` | the page | `ws.bufferedAmount` after the last drain |
+| 3 | `bufferedAmount` | the page | `ws.bufferedAmount` after the last drain, or 2,147,483,647 when it is more: the word is an `i32` |
 | 4 | `urlLength` | the game | the URL's length in `SOCKET_URL`, in bytes |
 | 5 | `generation` | the page | a count that goes up with every connect |
-| 6 | `lastError` | the game's half | why the last call answered `false` |
+| 6 | `lastError` | the game's half | why the last call answered `false`: 0 for no reason given, `SOCKET_TOO_LONG` 1, `SOCKET_UNSUPPORTED` 2 |
 | 7 to 15 | reserved | nobody | zero |
 
 ## 4. The byte ring
@@ -114,8 +114,8 @@ export const byteRingFree = (ring: u8[]): i32
 **Never out of bounds, whatever the other side wrote.** The counts are
 reduced before every use, as the `i32` ring's are. A record length past the
 bytes that are waiting is a corrupt ring: the reader empties the ring and
-answers the corrupt code, and the connection ends with close code 1002. No
-byte past the ring is read on the way.
+answers the corrupt code, and the connection ends with 1002 in `closeCode`
+(§5 says how, for each ring). No byte past the ring is read on the way.
 
 **Bulk copies.** A record's bytes move in at most two block copies, on both
 halves, never a byte at a time through a modulo. In Nish that is
@@ -143,18 +143,49 @@ The page writes `state`. The game asks by setting `request` to `CONNECT` or
 `socketConnect` is accepted only from `SOCKET_IDLE` and `SOCKET_CLOSED`, so a
 closed socket reconnects with the same call.
 
-`generation` goes up with every connect, so a message from an old connection
-never lands after a reconnect.
+**A reconnect starts empty.** `socketConnect` empties `SOCKET_IN` and
+`SOCKET_OUT` by zeroing their counts, the one time one side writes all four:
+it is accepted only when no connection is live, and the page is not running.
+When the page acts on the `CONNECT` it drops its overflow queue (§7) and adds
+one to `generation`. Each `WebSocket` the page makes carries the generation
+it was made under, and the page drops any event from one whose generation is
+not the current one. That is how a message from an old connection never lands
+after a reconnect; the game's half needs no accessor for the word.
 
-`closeCode` holds the code the browser reported. For a close the page makes
-itself it holds the page's code:
+**A closed socket still reads.** After a close of any kind, records in
+`SOCKET_IN` stay readable and the overflow queue keeps moving into it before
+later steps, until the next `socketConnect`. Records left in `SOCKET_OUT`
+when the connection ended are never sent: the page drains that ring only in
+`SOCKET_OPEN`.
 
-| Code | When |
-| --- | --- |
-| 1002 | a ring was corrupt (§4) |
-| 1003 | the server sent a text message (§6) |
-| 1006 | the connect failed, or the URL was not one §6 accepts |
-| 1009 | an inbound message could never fit, or the overflow queue passed its bound (§7) |
+**What `closeCode` records, and what goes on the wire.** When the server or
+the browser ends the connection, `closeCode` holds the code the browser
+reported. When the page ends it for one of the reasons below, `closeCode`
+holds the code in the table. A browser lets a page pass only 1000 or 3000 to
+4999 to `WebSocket.close`, and throws `InvalidAccessError` for any other, so
+none of these four is ever passed to it: the page calls `ws.close()` with no
+code, and the server sees a close with no status. The page then writes the
+table's code and `SOCKET_CLOSED` at once and drops that `WebSocket`'s later
+events, so the browser's own report does not replace the code.
+
+| `closeCode` | When | The page calls |
+| --- | --- | --- |
+| 1002 | a ring was corrupt (§4) | `ws.close()` |
+| 1003 | the server sent a text message (§6) | `ws.close()` |
+| 1006 | the URL was not one §6 accepts | nothing: no `WebSocket` is open |
+| 1006 | the connect failed | nothing: the browser reports 1006 itself |
+| 1009 | an inbound message could never fit, or the overflow queue passed its bound (§7) | `ws.close()` |
+
+**A corrupt ring, by direction.** The page is the reader of `SOCKET_OUT`: it
+finds the corrupt record in `afterStep`, empties the ring and closes as the
+table says. The game's half is the reader of `SOCKET_IN`, and it cannot close
+a connection, so `socketReceive` empties the ring (`byteRingShift` did),
+answers `SOCKET_EMPTY` and sets `request` to `FAIL`. Before the next step the
+page acts on `FAIL` as on its own finding: `ws.close()`, 1002 in `closeCode`,
+`SOCKET_CLOSED`, and it drops the overflow queue, since the ring those
+messages were bound for cannot be trusted. Only the page writes `SOCKET_IN`,
+so this path means the page half has a bug or the game wrote over its own
+storage; a `FAIL` the game forges ends only its own connection.
 
 ## 6. The URL, and binary only
 
@@ -169,8 +200,8 @@ anything.
 - Anything else is refused: the state goes to `SOCKET_CLOSED` with code
   1006.
 
-The page sets `binaryType = "arraybuffer"`. A text message closes the
-connection with 1003, since the record has no kind byte to say which a
+The page sets `binaryType = "arraybuffer"`. A text message ends the
+connection with 1003 in `closeCode` (the page calls `ws.close()`, §5), since the record has no kind byte to say which a
 message was. There is no `socketSendText` and no `socketLastKind`. A protocol
 written as text (JSON, or gRPC's framing) goes over binary messages, and the
 game decodes the bytes itself (Q3).
@@ -188,13 +219,15 @@ game decodes the bytes itself (Q3).
 - **Inbound, ring full.** Messages that do not fit `SOCKET_IN` wait, in
   order, in a queue the page holds in JavaScript, and move in before later
   steps. The queue is bounded by `maxQueuedBytes`, 4 MiB unless the page
-  says otherwise. Past the bound the page closes with 1009: a game that
-  stopped reading does not grow the page's memory without limit.
-- **Inbound, too long.** A message longer than `SOCKET_IN` can ever hold is
-  closed with 1009 at once.
+  says otherwise. Past the bound the page ends the connection with 1009 in
+  `closeCode` (§5): a game that stopped reading does not grow the page's
+  memory without limit. The message that passed the bound is not queued.
+- **Inbound, too long.** A message longer than `SOCKET_IN` can ever hold
+  ends the connection with 1009 in `closeCode` at once, and is not queued.
 - **Close.** `socketClose(code)` takes 1000 or a code from 3000 to 4999, the
-  codes a browser lets a page send. The page reads the code as untrusted and
-  replaces any other with 1000.
+  codes a browser lets a page send, and the page passes it to `ws.close`.
+  The page reads the code as untrusted and replaces any other with 1000.
+  `closeCode` then holds what the browser reports.
 
 ## 8. The API
 
@@ -204,7 +237,7 @@ S3 writes the module. Its exports:
 | --- | --- |
 | `socketConnect(url)` | `false` when the state is neither `SOCKET_IDLE` nor `SOCKET_CLOSED`, or the URL is longer than `SOCKET_URL` |
 | `socketSend(src, at, n)` | `false` when the state is not `SOCKET_OPEN`, the ring has no room, or the message can never fit (`socketLastError()` is then `SOCKET_TOO_LONG`) |
-| `socketReceive(dst, at)` | the message's length; `SOCKET_EMPTY` (-1) when none waits; `SOCKET_SHORT` (-2) when `dst` is too short, and the message stays queued |
+| `socketReceive(dst, at)` | the message's length; `SOCKET_EMPTY` (-1) when none waits, or when the ring was corrupt and the connection is ending with 1002 (§5); `SOCKET_SHORT` (-2) when `dst` is too short, and the message stays queued |
 | `socketState()`, `socketCloseCode()`, `socketBufferedAmount()`, `socketLastError()` | the control words |
 | `socketClose(code)` | nothing: it requests a close, with 1000 or a code from 3000 to 4999 (§7) |
 
@@ -228,9 +261,14 @@ export const step = (nowMs: f64): void => {
 };
 ```
 
-A message is copied once on its way out, from the ring into `ws.send`
-(`socketSend` wrote it into the ring from the game's buffer), and twice on
-its way in: into the ring, and into the game's buffer.
+`socketSend` writes a message into the ring from the game's buffer. From
+there a record that does not wrap is copied once on its way out: the page
+hands `ws.send` a view of the ring, and the browser takes its copy. A record
+that wraps (§4) is copied twice, because `ws.send` takes one contiguous
+buffer: its two segments go into a scratch buffer the page keeps, and
+`ws.send` copies that. At most one record wraps in each pass round the ring.
+A message is copied twice on its way in: into the ring, and into the game's
+buffer.
 
 ## 9. The page half
 
@@ -255,8 +293,8 @@ export declare function attachSocket(
 - `page-game` calls `beforeStep` and `afterStep` around each `step`.
   `page-gfx`'s `step` is optional, so its pump runs once around each frame:
   before `step` or `update`, and after it.
-- `afterStep` copies `ws.bufferedAmount` into its control word, so a game
-  can throttle itself.
+- `afterStep` copies `ws.bufferedAmount` into its control word, clamped to
+  an `i32` (§3), so a game can throttle itself.
 - It is not a public export. A page reaches it through `nish/page/game` or
   `nish/page/gfx`, and `package.json` does not change.
 
@@ -281,7 +319,7 @@ S3. The design gives it these rules to check:
 - **Every byte in `SOCKET_IN` is from the network.** The module copies a
   message to the game and interprets none of it.
 - **Every control word and both rings are the game's to write**, so the page
-  reads them as untrusted: an unknown `request` is ignored, `urlLength` is
+  reads them as untrusted: a `request` that is none of §3's values is ignored, `urlLength` is
   bounded before the URL is decoded, a close code outside §7's range becomes
   1000, and a ring's counts and record lengths are checked before every copy
   (§4).
@@ -289,7 +327,8 @@ S3. The design gives it these rules to check:
 - **Only `ws:`, `wss:` and relative URLs connect** (§6).
 - **Capabilities do not govern a page socket** (Q5). A module that imports
   `nish/host/socket` declares none, so a wasm32 build with every capability
-  denied still compiles it. What a page may connect to is the browser's to
+  denied is expected to compile it; S3 lands the `tests/link` case that
+  checks it. What a page may connect to is the browser's to
   decide, by its same-origin and Content Security Policy rules (`connect-src`).
 
 ## 12. Questions, answered 2026-12-13
@@ -301,7 +340,7 @@ there by the owner.
 | --- | --- | --- |
 | **Q1** | What does the module do on a native target: (a) compile and refuse at run time, (b) pump a native WebSocket, or (c) refuse to compile? | **(a) now, (b) later.** The contest entry is browser only, and native games will want a socket in the long term. `std/host/socket.ts` has the same exports and `socketConnect` answers `false` with `SOCKET_UNSUPPORTED` (§10); the native pump is [#3103](https://github.com/amritk/nish/issues/3103). (c) was rejected: it needs a new diagnostic and work in `src/` that this package does not otherwise touch |
 | **Q2** | Fixed ring sizes, or sizes the program chooses? | **Fixed: 256 KiB out and 1 MiB in**, linked only into a program that imports the module, with the cost in [WP50 §12](wp50-wasm-host.md#12-the-cost-to-a-program-that-does-not-use-it)'s table (§3). Chosen sizes can follow without an API change |
-| **Q3** | Text messages as well as binary? | **Binary only.** A text message closes the connection with 1003, and there is no `socketSendText` or `socketLastKind` (§6). JSON and gRPC go over binary messages. This changed the plan as first filed: a record has no kind byte, `byteRingPush` takes no `kind`, and no control word holds a last kind |
+| **Q3** | Text messages as well as binary? | **Binary only.** A text message ends the connection with 1003 in `closeCode` (§5), and there is no `socketSendText` or `socketLastKind` (§6). JSON and gRPC go over binary messages. This changed the plan as first filed: a record has no kind byte, `byteRingPush` takes no `kind`, and no control word holds a last kind |
 | **Q4** | One connection, or several behind a handle? | **One for each module, with no handle argument** (§2). Several connections are a later package |
 | **Q5** | Does importing the module need a capability? | **Not now.** The module declares none, and the security record says a page socket is governed by the browser's same-origin and CSP rules, not by capabilities (§11). A `page.net` capability is [#3104](https://github.com/amritk/nish/issues/3104), and needs compiler work this package does not do |
 
