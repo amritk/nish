@@ -2221,7 +2221,8 @@ const gfxPassForgetGroups = (): void => {
 }
 
 /** Whether a declared target carries a depth attachment. */
-const gfxPassTargetDeep = (i: i32): boolean => gfxPassTargetMade(true, i) && gfxPassTargetU32(i, toI32(4)) !== toU32(0)
+const gfxPassTargetDeep = (i: i32): boolean =>
+  gfxPassTargetMade(true, i) && gfxPassTargetU32(i, toI32(4)) !== toU32(0)
 
 /** Whether any declared target carries a depth attachment. */
 const gfxPassAnyTargetDeep = (): boolean => {
@@ -2290,7 +2291,9 @@ class GfxPassPipeline {
     const flatDesc: NishGfxPipelineDesc | null =
       module !== null && flat ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0)) : null
     const deepDesc: NishGfxPipelineDesc | null =
-      module !== null && deepened ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0)) : null
+      module !== null && deepened
+        ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0))
+        : null
     let set: boolean = blend >= 0
     if (d !== null && flatDesc !== null) {
       set = nishgfx_pipeline_desc_pass_layout(flatDesc, d) === 0 && set
@@ -2317,7 +2320,8 @@ class GfxPassPipeline {
       let kind = nishgfx_error_next(d, message, toU64(message.length))
       const flatMade = this.pipeline
       const deepMade = this.deep
-      built = kind === NISHGFX_ERROR_NONE && set && (!flat || flatMade !== null) && (!deepened || deepMade !== null)
+      built =
+        kind === NISHGFX_ERROR_NONE && set && (!flat || flatMade !== null) && (!deepened || deepMade !== null)
       gfxPassShaderBuilt(i, built, message)
       while (kind !== NISHGFX_ERROR_NONE) {
         kind = nishgfx_error_next(d, message, toU64(message.length))

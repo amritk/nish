@@ -1125,7 +1125,9 @@ export const gfxPassGroupsRebuilt = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_GRO
  * @param format the scene's format, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
  */
 export const gfxPassSceneFormat = (format: i32): void => {
-  GFX_PASS_STATE[GFX_PASS_SCENE_FORMAT_AT] = toF64(gfxPassSceneFormatKnown(format) ? format : GFX_FORMAT_RGBA8)
+  GFX_PASS_STATE[GFX_PASS_SCENE_FORMAT_AT] = toF64(
+    gfxPassSceneFormatKnown(format) ? format : GFX_FORMAT_RGBA8
+  )
 }
 
 /**
