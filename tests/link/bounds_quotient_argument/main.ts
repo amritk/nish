@@ -6,6 +6,9 @@
 // it. Without the rule the conversion hides the quotient, `p` is any `i32`,
 // and `--deny-panics` (`args`) refuses the build. `bounds_quotient_argument_refused`
 // passes `toI32(a * 2)`, which is not a quotient.
+// `done.ts` is only the cross-module call every linked case makes.
+import { done } from "./done"
+
 const bump = (p: i32): i32 => p + 1
 
 const half = (a: i32): i32 => {
@@ -17,5 +20,6 @@ const half = (a: i32): i32 => {
 
 export const main = (): i32 => {
   console.log(`${half(1000)} ${half(7)} ${half(-1)}`)
+  console.log(done())
   return 0
 }

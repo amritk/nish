@@ -6,6 +6,9 @@
 // (`args`) refuses the build when the rule is gone, before the output is
 // compared. `bounds_const_range_refused` is the same `const` with a divisor
 // floor of one, whose range proves nothing.
+// `done.ts` is only the cross-module call every linked case makes.
+import { done } from "./done"
+
 const LEAST: i64 = -9223372036854775807 - 1
 
 const quotientLess = (a: i64, d: i64): i64 => {
@@ -18,5 +21,6 @@ const quotientLess = (a: i64, d: i64): i64 => {
 
 export const main = (): i32 => {
   console.log(`${quotientLess(LEAST, 2)} ${quotientLess(7, 2)}`)
+  console.log(done())
   return 0
 }
