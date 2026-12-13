@@ -699,35 +699,49 @@ check failed against the mutant it names.
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
 | The grid is 8 to 512 cells a side; a `--cells` value out of that range, not a whole number, or missing exits 2 before the GPU opens | `fluidRunCells` (`examples/gfx/demos/fluid-run.ts`), `sideOf` and the flag loop (`examples/gfx/demos/fluid.ts`) | "gfx: fluid.ts refuses --cells X with status 2 before the GPU opens", once each for `7x9`, `16x513`, `64`, `-8x9`, `8.5x9` and "with no value". The page's grid, `fluidRunFit` (`--fit` natively), takes the frame's shape within `FLUID_PAGE_CELLS` (36864) cells, the short side at least 8 and the long side at most 512, and sets it through the same `fluidRunCells`: "gfx: fluid.ts --fit in a 90x195 frame steps a 128x288 grid", its 160x90, 90x160 and 50x50 rows, and "gfx: fluid.ts --fit in a 400x20 frame steps a 512x40 grid" for the 512 hold; `--fit` with `--cells` exits 2, "gfx: fluid.ts refuses --fit with --cells with status 2 before the GPU opens" |
-| A storage holds at most 512 by 512 cells: 2,097,152 bytes for a velocity (8 bytes a cell), 1,048,576 for a pressure or divergence (4 bytes a cell) and 4,194,304 for a density (4 bytes a dye cell, `FLUID_DYE` (2) by 2 dye cells a cell), 15,728,640 bytes for the seven together, far under `gfxStorage`'s 134,217,728-byte cap. The default 256 by 144 grid holds 2,211,840, and a 16 by 9 grid 8,640. The figures are the sizes `fluidRunSetup` hands `gfxStorage`, summed by the demo as it asks (`storage` in `fluid-run.ts`) and printed on its `--held` line | `fluidRunSetup` (`fluid-run.ts`), sized by the grid row above | "gfx: fluid.ts at 512x512 asks gfxStorage for 15728640 bytes, the largest storage 4194304", "gfx: fluid.ts at the default 256x144 asks gfxStorage for 2211840 bytes, the largest storage 589824" and "gfx: fluid.ts at 16x9 asks gfxStorage for 8640 bytes, the largest storage 2304"; a `fluidRunSetup` that sizes a velocity at 4 bytes a cell failed all three, and one that sizes a density at one dye cell a cell failed all three. The 512 cap itself: "gfx: fluid.ts refuses --cells 16x513 with status 2 before the GPU opens" |
-| A frame declares 7 storages and 6 computes, within WP101's 8 of each, and a frame with one stir dispatches 25, which with the smoke's one draw is within the 64 a frame takes. The storages and computes are read from the recording's own `GFX_PASS_STATE`, not from the demo's constants. The dispatches are the demo's own count: `dispatch` in `fluid-run.ts` adds one each time it calls `gfxDispatch`, and `fluidRunScene` keeps the most a frame made. `GFX_PASS_STATE` counts a dispatch only among all the frame's commands, with no dispatch counter of its own, so the row uses the demo's counter | `fluidRunSetup`, `fluidRunScene` (`fluid-run.ts`) | "gfx: every fluid.ts frame declares 7 storages and 6 computes in GFX_PASS_STATE and dispatches 25 at most, within WP101's 8 storages, 8 computes and 64 draws and dispatches"; a `fluid-run.ts` that declares its Jacobi compute a second time reads one more, "gfx: a fluid.ts that declares its Jacobi compute twice reports one compute more on its --held line" |
+| A storage holds at most 512 by 512 cells: 2,097,152 bytes for a velocity (8 bytes a cell), 1,048,576 for a pressure or divergence (4 bytes a cell), and over the dye grid (`FLUID_DYE` (2) by 2 dye cells a cell) 16,777,216 for the trace (16 bytes a dye cell), 8,388,608 for the density's two grids (8 bytes a dye cell) and 4,194,304 for the plain advect (4 bytes a dye cell), 35,651,584 bytes for the seven together, under `gfxStorage`'s 134,217,728-byte cap. The default 256 by 144 grid holds 5,013,504, and a 16 by 9 grid 19,584. The figures are the sizes `fluidRunSetup` hands `gfxStorage`, summed by the demo as it asks (`storage` in `fluid-run.ts`) and printed on its `--held` line | `fluidRunSetup` (`fluid-run.ts`), sized by the grid row above | "gfx: fluid.ts at 512x512 asks gfxStorage for 35651584 bytes, the largest storage 16777216", "gfx: fluid.ts at the default 256x144 asks gfxStorage for 5013504 bytes, the largest storage 2359296" and "gfx: fluid.ts at 16x9 asks gfxStorage for 19584 bytes, the largest storage 9216"; a `fluidRunSetup` that sizes a velocity at 4 bytes a cell failed all three, and one that sizes the trace at one dye cell a cell failed all three. The 512 cap itself: "gfx: fluid.ts refuses --cells 16x513 with status 2 before the GPU opens" |
+| A frame declares 7 storages and 7 computes, within WP101's 8 of each, and a frame with one stir dispatches 22, one with none 21, which with the smoke's one draw is within the 64 a frame takes. The storages and computes are read from the recording's own `GFX_PASS_STATE`, not from the demo's constants. The dispatches are the demo's own count: `dispatch` in `fluid-run.ts` adds one each time it calls `gfxDispatch`, and `fluidRunScene` keeps the most a frame made. `GFX_PASS_STATE` counts a dispatch only among all the frame's commands, with no dispatch counter of its own, so the row uses the demo's counter | `fluidRunSetup`, `fluidRunScene` (`fluid-run.ts`) | "gfx: every fluid.ts frame declares 7 storages and 7 computes in GFX_PASS_STATE and dispatches 22 at most, 22 with one stir, within WP101's 8 storages, 8 computes and 64 draws and dispatches"; a `fluid-run.ts` that declares its relax compute a second time reads one more, "gfx: a fluid.ts that declares its relax compute twice reports one compute more on its --held line" |
 
 Three guards are read from the code and are untested. `queue` drops a
 stir once eight are queued and counts it as dropped, and the scene's
-splat loop stops at `STIR_MAX` (8). So a frame dispatches at most 32: 8
-splats, then 24 for the solver. With the one draw, that is 33 of the 64
+splat loop stops at `STIR_MAX` (8). So a frame dispatches at most 29: 8
+splats, then 21 for the solver. With the one draw, that is 30 of the 64
 slots. No run queues more than one stir in a frame: the drive script's
-mouse and finger take turns, so no check reaches 32 or a dropped stir.
+mouse and finger take turns, so no check reaches 29 or a dropped stir.
 `fluidRunSetup` and `dispatch` also refuse a side past 512 themselves. The
 compiler's no-panic proof needs that, but no run reaches it, because the
 flag row refuses such a grid first.
 
 The kernels' arithmetic is checked against a Nish reference
 (`fluid-reference.ts`), not trusted. "gfx: the fluid kernels' splat,
-advect, divergence, 20 Jacobi steps, project and dye advect over 12 frames
-of 30x17 on the GPU match the Nish reference within 0.001" runs the whole
-frame. "gfx: the fluid's project step on the GPU leaves under half the
-velocity's divergence" checks what the projection is for. Each of four
+advect with confinement, divergence, 16 red-black relax half-sweeps,
+project, dye advect and MacCormack correction over 12 frames of 30x17 on
+the GPU match the Nish reference within 0.001" runs the whole frame. "gfx: the fluid's project step on the GPU leaves under half the
+velocity's divergence" checks what the projection is for. Each of these
 mutants must miss the reference:
 
 - "gfx: a fluid kernel with its advect tracing forward instead of back
   misses the Nish reference"
 - "gfx: a fluid kernel with its project leaving the pressure's gradient in
   misses the Nish reference"
-- "gfx: a fluid kernel with its Jacobi steps reading the same pressure
-  storage every step misses the Nish reference"
+- "gfx: a fluid kernel with its relax half-sweeps updating whole columns,
+  not a checkerboard misses the Nish reference"
 - "gfx: a fluid kernel with its velocity and density faded by the frame,
   not by the second misses the Nish reference"
+- "gfx: a fluid kernel with no vorticity confinement misses the Nish
+  reference"
+- "gfx: a fluid kernel with no MacCormack correction, the plain advect kept
+  misses the Nish reference"
+- "gfx: a fluid kernel with its MacCormack correction left unclamped
+  misses the Nish reference"
+- "gfx: a fluid kernel with its corrected density written back over the
+  state, not into the other grid misses the Nish reference"
+
+One guard in the kernels is read from the code and untested: a splat adds
+nothing to a cell farther than `FLUID_REACH` (4) radii from its segment.
+Past that the splat's weight is under e^-16, so no run tells a kernel with
+the cutoff removed from one with it; it keeps a splat inside the box the
+stir is dispatched over, which `fluid-run.ts` sizes by the same reach.
 
 The fade is by the second, not by the frame, so the smoke thins at the
 same rate at 60 and 120 frames a second: the reference frames alternate

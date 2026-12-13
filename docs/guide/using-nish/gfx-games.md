@@ -659,26 +659,43 @@ cells (256 by 144 on a 16:9 page, 128 by 288 on a phone held upright), so a
 portrait page gets a portrait grid, not a 16:9 one stretched, and no page
 steps more cells than that budget. A stir's size and push
 scale with the grid's long side. The grid lives in seven storages:
-two for the velocity, two for the pressure, one for the divergence and two
-for the density. The density is finer than the rest, two by two dye cells
-to each cell of the velocity, so the smoke's edges are sharper than the
-flow that carries it. Only the two dispatches that touch the density run
-over the finer grid; the pressure solve stays on the coarse one. Each frame
-runs these dispatches, in order:
+two for the velocity, one for the pressure, one for the divergence (which
+later holds the curl), and over the density's grid one for the density's
+two grids, one for its plain advect and one for that advect's trace. The
+density is finer than the rest, two by two dye cells to each cell of the
+velocity, so the smoke's edges are sharper than the flow that carries it.
+Only the dispatches that touch the density run over the finer grid; the
+pressure solve stays on the coarse one. Each frame runs these dispatches,
+in order:
 
 1. One splat for each stir, at most eight. A splat adds the stir's push to
    the velocity and its smoke to the density, along the whole segment the
-   pointer moved since the last frame.
-2. One advect, which traces the velocity back along itself and adds the
-   lift of the smoke each cell holds.
+   pointer moved since the last frame. It runs only over the box the
+   segment's reach covers.
+2. One advect, which traces the velocity back along itself, adds the lift
+   of the smoke each cell holds, and adds vorticity confinement: a push
+   along the curl's gradient that puts back the small eddies the advect
+   smooths away.
 3. One divergence of that velocity.
-4. Twenty Jacobi steps, which solve for the pressure. Each step reads one
-   pressure storage and writes the other.
+4. Sixteen relax half-sweeps, which solve for the pressure in place, red
+   cells then black cells like a checkerboard, each over-relaxed by 1.5.
+   A half-sweep reads only cells of the other colour, so one pressure
+   storage serves and no order of the GPU's invocations changes the
+   answer.
 5. One project, which subtracts the pressure's gradient so the velocity
-   has no divergence.
-6. One advect of the smoke along the new velocity, over the dye grid.
+   has no divergence, and writes the curl the next frame's confinement
+   reads.
+6. One advect of the smoke along the new velocity, over the dye grid. It
+   keeps where each dye cell came from and the least and most of the four
+   cells it sampled there.
+7. One MacCormack correction: it advects that result forward again,
+   adds back half of what it misses the old smoke by, and clamps the
+   answer to those least and most values. A plain advect blurs the smoke a
+   little every frame; the correction takes most of that blur back, and
+   the clamp keeps it from ringing.
 
-A frame with one stir records 25 dispatches, and one with eight records 32.
+A frame with one stir records 22 dispatches, one with no stir 21, and one
+with eight stirs 29.
 Then one full-screen draw reads the density. The draw smooths it and takes
 its gradient. That gradient tilts a normal for the light, so thick smoke
 facing away from the light shades darker. Every kernel only gathers: it

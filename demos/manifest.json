@@ -2,9 +2,9 @@
   "demos": [
     {
       "name": "fluid",
-      "raw": 64788,
-      "gzip": 31210,
-      "gzipSha256": "aa65ac184b2a4e148e1150a65aba1c02e49aa0a51b8099eae024af616f258740"
+      "raw": 66353,
+      "gzip": 31600,
+      "gzipSha256": "0659aa4c39a989fa3edadfa7fd7098e68e20cd2093d6128e38ecab51c344470e"
     },
     {
       "name": "raytrace",
@@ -31,8 +31,8 @@
     "examples/gfx/demos/arena-game.ts": "27a06bb23146362a32f6c3c22a0c9a8b1a776844eaa12e69103d3e2dca35e33e",
     "examples/gfx/demos/arena-run.ts": "5c13747869c6f20bcc4114f85de174587f90d55b79c38a95bac727dd1f479052",
     "examples/gfx/demos/build.mjs": "52b6a055555dce75820747474d705fd2a45a9d7f18a5dbbe3905c83dc6967d5e",
-    "examples/gfx/demos/fluid-kernel.ts": "ad5d1008acd45718988047f0aedc6e6b1ae25d26e13d80736652ef8a84e366bb",
-    "examples/gfx/demos/fluid-run.ts": "10d8493425436cad62430abd1a2379800c3cb60bda72ddb2b2e6331fa7bbdd63",
+    "examples/gfx/demos/fluid-kernel.ts": "c723e278b2feb380470a0ecbf4b1b028b7b2c3b85eb62b078d0eb7fdf53453c9",
+    "examples/gfx/demos/fluid-run.ts": "27c878a148eab944af76763becfa9479e36a951065d30ddb9492c63f3f7efe35",
     "examples/gfx/demos/gallery-list.mjs": "cad1732ce33610c7ca98dc25b0a1fa519dcc7f8535ee60921d5ca08e5d03f977",
     "examples/gfx/demos/harness.ts": "86b97d4fe6136d354ac1d1596a869fa6e21ee0ca8c408e159319a49fa8d7bb2a",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
@@ -88,7 +88,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "433eb887a0f5c2676c22ee9730eefc57b667f2204cffef0499535d9aecb27b5f",
+    "index.html": "ea81ffc5111ef0f62bfae7f87b4dd844e885292a51cea5c044d49bd005b583ef",
     "gallery.mjs": "36b3079899774c9b505af3a6952463157e70fad575a86e1c797528e0f126bb57",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
@@ -99,8 +99,8 @@
     "shots/arena.jpg": "fc3fa9bca94aaa47663e79cc8606f760f57b604e46af26b7366f439d1d645d4c",
     "nish/page-gfx.mjs": "afda0e0e0b6fba9ef0630fcb6d8962a482a6a39b678b0e10dc0e4a8e870e3315",
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
-    "fluid.wasm": "9d30cb4ceab81e2dcdff59d9b1bcadca745fe70d95bcd2ba101bac27c70fbe85",
-    "fluid.mjs": "91108059568c9421f4db8db253f1c832213405ac846957459c8913725e252df5",
+    "fluid.wasm": "d55d482081195090806a6edaaf3fa2732fb7929eac2545c9e9eeb87b60d55e27",
+    "fluid.mjs": "bbc4bd2546c76800977c02c10e0b9493402cdeaa4e86f03c8ad6d99385ab2157",
     "raytrace.wasm": "76aa3508464a4c8a863f15ee04b737b1efd832b4378dfcab8478724bd3691a4e",
     "raytrace.mjs": "08e265879417f6f73f3ea10031bc01ef352a076b00459b055b270a76174ef9fa",
     "nave.wasm": "4106914070773f0e27357f15c8dba9070c97f5a847d933765358905ae0c5789f",
