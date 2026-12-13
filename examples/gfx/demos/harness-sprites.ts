@@ -1,13 +1,12 @@
-// The sprites game (examples/gfx/sprites-game.ts) on the demo harness (WP89
-// S12): the native entry that takes harness.ts's flags. `--bench SECONDS`
-// prints one JSON line of frame statistics, and F1 shows the HUD of hud.ts.
-// Escape quits. examples/gfx/sprites.ts stays the page module: a wasm32 build
-// has no argv and no stdout, so the harness's entry cannot be one it compiles.
-//   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/sprites.ts --link build/sprites
-//   ./build/sprites                       borderless fullscreen, vsync off
-//   ./build/sprites --windowed --vsync    a 512 by 512 window
+// The demo harness's own fixture (WP89 S12, kept by WP101 S8): the sprites
+// game (examples/gfx/sprites-game.ts) on harness.ts's flags, which
+// tests/gfx/checks/harness.js links, runs offscreen and reads the --bench line
+// of. It is no gallery demo. `--bench SECONDS` prints one JSON line of frame
+// statistics, and F1 shows the HUD of hud.ts. Escape quits.
+// examples/gfx/sprites.ts stays the page module: a wasm32 build has no argv
+// and no stdout, so the harness's entry cannot be one it compiles.
+//   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/harness-sprites.ts --link build/sprites
 //   ./build/sprites --offscreen --frames 600 --bench 0
-// tests/gfx/checks/harness.js runs it offscreen and reads its --bench line.
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { gfxReadInput } from "nish/gfx/input"

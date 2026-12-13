@@ -76,8 +76,6 @@
     "std-failure": { "n": 480, "instructions": 269909922, "commit": "909b7034b", "valgrind": "valgrind-3.22.0" },
     "temporal-tzif": { "n": 18, "instructions": 152386217, "commit": "6249e04eb", "valgrind": "valgrind-3.22.0" },
     "json-feed": { "n": 26500, "instructions": 300774693, "commit": "a70427e6", "valgrind": "valgrind-3.22.0" },
-    "gfx-swarm": { "n": 10000, "instructions": 11477924, "commit": "0079343097", "valgrind": "valgrind-3.22.0" },
-    "gfx-terrain": { "n": 128, "instructions": 1942865835, "commit": "3ac938010", "valgrind": "valgrind-3.22.0" },
     "gfx-raytrace": { "n": 4, "instructions": 28573162, "commit": "c229527b", "valgrind": "valgrind-3.22.0" }
   },
   "raises": [

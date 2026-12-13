@@ -3,7 +3,7 @@
 // build is the one build.mjs writes now, that the page states each module's
 // size as the build printed it, that each demo's module runs 120 frames in
 // headless Chromium and draws a frame that is not blank, that a threaded demo
-// (swarm, terrain; §21) runs its pieces on more than one worker of the page's
+// (the ray tracer; §21) runs its pieces on more than one worker of the page's
 // pool when the page is cross-origin isolated and on one thread when it is
 // not, that the page itself starts a demo from its card (a threaded one on
 // ?workers=N, saying so), starts nothing without WebGPU, that the headers
@@ -174,8 +174,7 @@ check(
 // ---- each demo runs ---------------------------------------------------------
 
 /**
- * Whether a frame of RGBA `pixels` shows something: at least 4 colours (the
- * sprites game draws in 10 flat ones), and
+ * Whether a frame of RGBA `pixels` shows something: at least 4 colours, and
  * at least a hundredth of its pixels not black.
  */
 const drawn = (pixels) => {
@@ -218,24 +217,17 @@ for (const { name, threads } of DEMOS) {
   fs.mkdirSync(dir)
   fs.copyFileSync(path.join(out, `${name}.wasm`), path.join(dir, "main.wasm"))
   fs.copyFileSync(path.join(out, `${name}.mjs`), path.join(dir, "main.mjs"))
-  // SwiftShader draws a raymarch frame in about 240 ms here; a frame may take
-  // 400. A threaded demo runs on a cross-origin isolated page, on the pool the
-  // page sizes itself (one worker fewer than the cores), and a frame may take
-  // 800: on the macOS runner's Metal, swarm drew 110 and then 119 of its 120
-  // frames inside the 400 ms deadline, still drawing. The deadline only ends
-  // the wait on a page that stopped drawing. Shrine's frame marches an SDF
-  // arena with soft shadows at every pixel: in SwiftShader here its 120 frames
-  // take 69.5 s, about 20 of them compiling the set. The ubuntu runners are
-  // slower: in the 20 + 120 x 1.2 = 164 s a deadline of 1200 a frame gave,
-  // shard 7/9 drew 79 frames and the lavapipe job 81 and 82, on this branch
-  // and on one that never touched gfx, so 120 take about 245 s there. A
-  // frame may take 3000: the deadline of 20 + 120 x 3 = 380 s is 1.5 times
-  // that, and a run that draws its 120 ends there, not at the deadline.
+  // A frame may take 400 ms. A threaded demo runs on a cross-origin isolated
+  // page, on the pool the page sizes itself (one worker fewer than the
+  // cores), and a frame may take 800: on the macOS runner's Metal, a threaded
+  // demo drew 110 and then 119 of its 120 frames inside the 400 ms deadline,
+  // still drawing. The deadline only ends the wait on a page that stopped
+  // drawing; a run that draws its 120 ends there, not at the deadline.
   const answer = await readCanvas({
     dir,
     page: "gfx",
     frames: FRAMES,
-    frameMs: name === "shrine" ? 3000 : threads ? 800 : 400,
+    frameMs: threads ? 800 : 400,
     chromium,
     ...(threads ? { isolated: true } : {}),
   })
@@ -547,7 +539,7 @@ if (adapter) {
   // under it.
   const started = await inChromium({
     route,
-    expression: starts("sprites"),
+    expression: starts("arena"),
     timeoutMs: 120000,
     chromium,
   })
@@ -555,42 +547,42 @@ if (adapter) {
   const pixels = value.pixels ?? []
   const detail = JSON.stringify({ ...started, value: { ...value, pixels: pixels.length } })
   check(
-    "gfx-demos: the page's sprites card fetches sprites.wasm and its loader and runs it full-window",
+    "gfx-demos: the page's arena card fetches arena.wasm and its loader and runs it full-window",
     started.error === undefined &&
       value.state === "running" &&
-      value.demo === "sprites" &&
+      value.demo === "arena" &&
       value.presents >= 30 &&
-      started.requested.includes("/sprites.wasm") &&
-      started.requested.includes("/sprites.mjs") &&
-      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/sprites.wasm"),
+      started.requested.includes("/arena.wasm") &&
+      started.requested.includes("/arena.mjs") &&
+      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/arena.wasm"),
     detail
   )
   check(
-    "gfx-demos: the page's sprites canvas draws a frame that is not blank",
+    "gfx-demos: the page's arena canvas draws a frame that is not blank",
     pixels.length > 0 && drawn(pixels).ok,
     JSON.stringify({ size: value.size, ...drawn(pixels) })
   )
   check("gfx-demos: Escape ends the page's demo and takes its canvas away", value.closed === true, detail)
   // A threaded card runs its demo on the page's pool, sized by ?workers=N,
   // and says how many threads ran.
-  const swarm = await inChromium({
+  const traced = await inChromium({
     route,
     at: "/?workers=2",
-    expression: starts("swarm"),
+    expression: starts("raytrace"),
     timeoutMs: 120000,
     chromium,
   })
-  const ran = swarm.value ?? {}
+  const ran = traced.value ?? {}
   check(
-    "gfx-demos: the page's swarm card runs it on the ?workers=2 pool and says it ran on 3 threads",
-    swarm.error === undefined &&
+    "gfx-demos: the page's ray tracer card runs it on the ?workers=2 pool and says it ran on 3 threads",
+    traced.error === undefined &&
       ran.isolated === true &&
       ran.state === "running" &&
       ran.presents >= 30 &&
       ran.threads?.count === "3" &&
       ran.threads?.text === "wasm threads: 3 (the page and 2 workers)" &&
       drawn(ran.pixels ?? []).ok,
-    JSON.stringify({ ...swarm, value: { ...ran, pixels: ran.pixels?.length } })
+    JSON.stringify({ ...traced, value: { ...ran, pixels: ran.pixels?.length } })
   )
   // The arena card hears a gamepad and rumbles it: the page's
   // navigator.getGamepads gives one connected pad and its vibrationActuator

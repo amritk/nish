@@ -830,21 +830,6 @@ const STD_COUNTED = [
  */
 const GFX_COUNTED = [
   {
-    name: "gfx-swarm",
-    entry: "bench/gfx-swarm/main.ts",
-    what: "seeding n boids and one SIMD swarmStep of them on one thread",
-    args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
-  },
-  {
-    name: "gfx-terrain",
-    entry: "bench/gfx-terrain/main.ts",
-    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
-    // n frames, not a wider map: making a 256-texel map costs about 538
-    // million instructions and a frame about 11 million, so at n = 128 the
-    // frames are about 73% of the count and a renderer change moves the row.
-    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
-  },
-  {
     name: "gfx-raytrace",
     entry: "bench/gfx-raytrace/main.ts",
     what: "tracing n samples a pixel of a 160x90 ray tracer frame",

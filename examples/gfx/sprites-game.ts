@@ -41,7 +41,7 @@ export const drawFrame = (alpha: f64): void => {
 
 /**
  * Draws the scene into `batch`, which the caller ends: what `drawFrame` draws, for
- * a caller that draws more over it, as examples/gfx/demos/sprites.ts's HUD does.
+ * a caller that draws more over it, as examples/gfx/demos/harness-sprites.ts's HUD does.
  *
  * @param batch the frame's batch, its camera `SIZE` units square
  * @param alpha how far the frame lies past the last step

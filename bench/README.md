@@ -438,13 +438,13 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-four programs: the
+`bench/instructions.json` holds one count for each of the seventy-two programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, thirteen crypto kernels (the ten of
 `bench/crypto/`'s families, `kem/`'s ML-KEM-768 decapsulation among them, with
 HMAC-SHA-256 and HKDF-SHA-256, and
-`bench/jwt-verify`'s HS256 `verify`), three `nish/gfx` programs counted with nothing drawn (`gfx-swarm`,
-`gfx-terrain` and `gfx-raytrace`) and thirty-six programs that drive the
+`bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
+(`gfx-raytrace`) and thirty-six programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
@@ -478,7 +478,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all seventy-three and print them against the baseline
+node bench/run.mjs --instructions            # count all seventy-two and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -570,7 +570,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all seventy-three restamps them. `--update --only Queens` stamps a `commit` and
+all seventy-two restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
@@ -3542,52 +3542,6 @@ suite.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
-- `gfx-swarm/`: the swarm demo's step (WP89 S16,
-  `examples/gfx/demos/swarm-sim.ts`) with nothing drawn, so no GPU is
-  needed, timed in five ways at 25,000, 100,000, 250,000 and 1,000,000 boids
-  (`node bench/gfx-swarm/run.mjs [--runs N] [--steps N] [--sizes N,...]`):
-  the Nish step a lane at a time on one thread, four lanes at a time with
-  `nish:simd` on one thread and on every core through `parallelMapInto`, and
-  `step.c`, a loop this bench wrote as its C twin, built with clang at
-  `-O3 -ffp-contract=off` on one thread and with pthreads on every core. The
-  table is each way's median milliseconds a step. Every way must print the
-  scalar one-thread run's hash at its size, or the run exits 1, and
-  `tests/gfx/checks/swarm.js` holds the C twin to the Nish step with no GPU
-  ("gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off and stepped
-  on one thread prints the hash bench/gfx-swarm/main.ts prints a lane at a
-  time on one thread, for 2000 boids and 120 steps", and the same with
-  pthreads on 3 threads and at 2003 boids). The C twin is not a like-for-like
-  ceiling: it skips the copy of each position before the step (the demo's OX
-  and OY), and on pthreads its threads write the new velocities in place,
-  with no answers to fill and unpack, and stay alive across steps, meeting at
-  a barrier. It is not pinned by a budget. The instruction suite's `gfx-swarm` row
-  (`bench/instructions.json`) counts seeding 10,000 boids and one SIMD step
-  of them on one thread.
-- `gfx-terrain/`: the terrain demo's frame (WP89 S17,
-  `examples/gfx/demos/terrain-sim.ts`) drawn into the bench's own buffer
-  with nothing presented, so no GPU is needed, at 1920x1080, 2560x1440 and
-  3840x2160 on 1, 2, 4 and every core (a count past the host's cores is
-  dropped, so each column names the threads it ran on)
-  (`node bench/gfx-terrain/run.mjs [--runs N] [--frames N] [--side N] [--sizes WxH,...] [--threads N,...]`):
-  the Nish renderer, its thread count set by `NISH_NUM_THREADS`, and
-  `frame.c`, a port this bench wrote as its C twin, built with clang at
-  `-O3 -ffp-contract=off` with pthreads (`--threads`). The table is each
-  way's median megapixels and frames a second over 30 frames of a 2048-texel
-  map; making the map is not timed. **The figures are the render alone: they
-  exclude the upload, the present and the pixel-art chain**, and the demo
-  presents at most 960 by 540, so they are not the demo's frame rate at
-  those sizes. Every way must print the same hash at a size, or the run exits
-  1, and `tests/gfx/checks/terrain.js` holds the C twin to the Nish renderer
-  with no GPU ("gfx: bench/gfx-terrain/frame.c built at -O3 -ffp-contract=off
-  and run on one thread prints the hash bench/gfx-terrain/main.ts prints, for
-  a 256-texel map at 320x180", and the same with pthreads). The C twin is
-  not a like-for-like ceiling: its threads write the frame in place, with no
-  answers to copy, and stay alive across frames. It is not pinned by a
-  budget. The instruction suite's `gfx-terrain` row
-  (`bench/instructions.json`) counts making a 256-texel map and 128 320x180
-  frames of it: its `n` is the frames, so the frames are about 73% of the
-  count (the map about 538 million instructions, a frame about 11 million)
-  and a change to the renderer moves the row.
 - `gfx-raytrace/`: the ray tracer demo's samples (WP101 S4,
   `examples/gfx/demos/raytrace-kernel.ts`) traced into the bench's own
   accumulator with nothing presented, so no GPU is needed, at 640x360,
@@ -3611,18 +3565,6 @@ suite.
   not pinned by a budget. The instruction suite's `gfx-raytrace` row
   (`bench/instructions.json`) counts 4 samples of a 160x90 frame: its `n` is
   the samples, so a change to the tracer moves the row.
-- `gfx-shrine/`: the shrine demo's frame (`examples/gfx/demos/shrine-run.ts`,
-  `docs/wp89-gfx.md` section 22) offscreen at 960x540 and a scale of 1 for
-  300 frames, with the clock running and no input: the ranking compute, the
-  arena, the cards and the grade on the GPU and the HUD over them
-  (`node bench/gfx-shrine/run.mjs [--runs N] [--compiler path]`). It wires
-  the hooks the demo's native entry runs and prints the median and 90th
-  percentile of `frameCpuMs` over every frame but the first two, the GPU's
-  time left out, and the arena bytes a frame leaves behind. It needs SDL3 and
-  wgpu-native and exits 77 when no GPU adapter answers. Measured on a 4-core
-  container under lavapipe, one run: median 0.040 ms, p90 0.049 ms, 0 bytes a
-  frame (lavapipe's own time makes the run take about three minutes). It is
-  not pinned by a budget and is not part of the instruction suite.
 - `gfx-arena/`: the arena demo's frame (`examples/gfx/demos/arena-run.ts`,
   WP101 S7) offscreen at 960x540 for 300 frames, the bot playing: the fixed
   steps, the alpha-blended floor lights, the vector sprites and the HUD over

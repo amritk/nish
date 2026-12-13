@@ -1,6 +1,6 @@
 // WP89 S12's checks: the demo harness, examples/gfx/demos/harness.ts.
 // tests/gfx/harness-stats.ts pins its statistics over synthetic frame
-// times and adapterName's short buffer; examples/gfx/demos/sprites.ts, the
+// times and adapterName's short buffer; examples/gfx/demos/harness-sprites.ts, the
 // sprites game on the harness, is then run offscreen and its one --bench line read field
 // by field, and once with --bench 1 and no frame limit, which only stopApp
 // ends. Each check reads the line the program prints and its exit status,
@@ -49,7 +49,7 @@ const BENCH_FIELDS = {
 // The frames the offscreen bench run draws, and how long the --bench 1 run
 // may take before the check calls it a loop stopApp never ended.
 const BENCH_FRAMES = 600
-// The arena bytes one draw of examples/gfx/demos/sprites.ts --hud allocates,
+// The arena bytes one draw of examples/gfx/demos/harness-sprites.ts --hud allocates,
 // measured at 536: the objects that live into the draw's own scope (the
 // batch and its camera, the game's atlas and sprites), which it frees on
 // return. A callee's temporary that dies with the callee is freed by the
@@ -181,7 +181,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
   }
   if (stats.status === 77) {
     skip(
-      `gfx: no GPU adapter answered (${stats.stderr.trim()}), so adapterName and examples/gfx/demos/sprites.ts's bench line are not run`
+      `gfx: no GPU adapter answered (${stats.stderr.trim()}), so adapterName and examples/gfx/demos/harness-sprites.ts's bench line are not run`
     )
     return
   }
@@ -198,9 +198,9 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
   )
 
   const exe = path.join(dir, "sprites")
-  const built = linked(path.join("examples", "gfx", "demos", "sprites.ts"), exe)
+  const built = linked(path.join("examples", "gfx", "demos", "harness-sprites.ts"), exe)
   check(
-    "gfx: examples/gfx/demos/sprites.ts links natively on the demo harness",
+    "gfx: examples/gfx/demos/harness-sprites.ts links natively on the demo harness",
     built.status === 0,
     shown(built)
   )
@@ -212,7 +212,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     timeout: 120000,
   })
   check(
-    "gfx: examples/gfx/demos/sprites.ts --offscreen --frames 600 --bench 0 --hud runs to 0",
+    "gfx: examples/gfx/demos/harness-sprites.ts --offscreen --frames 600 --bench 0 --hud runs to 0",
     ran.status === 0,
     shown(ran)
   )
@@ -249,12 +249,12 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ran.stdout
   )
   check(
-    "gfx: a frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
+    "gfx: a frame of examples/gfx/demos/harness-sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
     line.allocsPerFrame === 0,
     ran.stdout
   )
   check(
-    `gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)`,
+    `gfx: a draw of examples/gfx/demos/harness-sprites.ts with the HUD shown holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)`,
     line.drawArenaBytes > 0 && line.drawArenaBytes <= DRAW_ARENA_BYTES,
     ran.stdout
   )

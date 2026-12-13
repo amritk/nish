@@ -11,54 +11,10 @@
  */
 export const DEMOS = [
   {
-    name: "raymarch",
-    title: "Raymarch",
-    hue: "#3a2a5c",
-    line: "A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. The resolution drops on its own when frames run slow.",
-  },
-  {
-    name: "diorama",
-    title: "Diorama",
-    hue: "#5c3a2a",
-    line: "A paper theatre of layered cards, lit and blurred with depth of field. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. The resolution drops on its own when frames run slow.",
-  },
-  {
-    name: "particles",
-    title: "Particles",
-    hue: "#1f4a5c",
-    line: "Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.",
-  },
-  {
     name: "fluid",
     title: "Fluid",
     hue: "#3a3f47",
     line: "Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 30 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.",
-  },
-  {
-    name: "shrine",
-    title: "Shrine",
-    hue: "#3a4a2a",
-    line: "An overgrown cliff shrine at dusk, seen from a fixed isometric camera that leads toward the cursor. The set is a distance field lit by a cool moon, warm braziers and a staff-lantern; the wanderer, its dash trail, the golems and the flames are cards ranked on the GPU and depth tested against it. WASD or a click walks, Space dashes. The resolution drops on its own when frames run slow.",
-  },
-  {
-    name: "sprites",
-    title: "Sprites",
-    hue: "#2a5c3a",
-    line: "A small sprite game: an atlas, a camera and a fixed-step clock, the building blocks of nish/gfx/sprite.",
-  },
-  {
-    name: "swarm",
-    title: "Swarm",
-    hue: "#5c4a1f",
-    line: "A flock of boids stepped in bands across wasm threads by nish:parallel, each band on a worker of the page's pool, and drawn as one instanced batch. Add ?workers=N to pick the pool's size.",
-    threads: true,
-  },
-  {
-    name: "terrain",
-    title: "Terrain",
-    hue: "#2a4a5c",
-    line: "A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.",
-    threads: true,
   },
   {
     name: "raytrace",

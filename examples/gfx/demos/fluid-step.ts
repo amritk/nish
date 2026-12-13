@@ -23,7 +23,7 @@
 // 60 and at 120 steps a second. Fading by the second, both keep the same
 // dye, within RATE_GAP of each other.
 // tests/gfx/checks/fluid.js links and runs it, and answers 77 as a skip when
-// no adapter answers, as tests/gfx/particles-step.ts does.
+// no adapter answers.
 // smoke: skip links wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { GpuError, openOffscreenGpu } from "nish/gpu/context"
 import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer } from "nish/gpu/buffer"
