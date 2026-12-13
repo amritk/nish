@@ -515,13 +515,14 @@ const typeChecks = ({ check, shown, root, buildDir }) => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   fs.copyFileSync(path.join(root, "runtime", "page-gfx.d.ts"), path.join(dir, "nish-page-gfx.d.mts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
       'import { createGfxLoop, type GfxGame, GFX_RUN_WAIT_EVENTS, readSettings, startGfx } from "./nish-page-gfx.mjs"',
       "",
       "export const start = async (canvas: HTMLCanvasElement): Promise<number> => {",
-      '  const game: GfxGame = await startGfx(canvas, "main.wasm", { onError: (e: unknown) => console.error(e) })',
+      '  const game: GfxGame = await startGfx(canvas, "main.wasm", { onError: (e: unknown) => console.error(e), socket: { url: "/ws" } })',
       "  game.request()",
       "  game.stop()",
       "  const app = new Float64Array(16)",

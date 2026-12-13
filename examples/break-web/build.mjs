@@ -81,7 +81,7 @@ const MANIFEST = "manifest.json"
 // ---- the inputs -------------------------------------------------------------
 
 /** The runtime files the page needs, as they ship in the package. */
-const PAGE = ["page-game.mjs", "page-frame.mjs", "page.mjs"]
+const PAGE = ["page-game.mjs", "page-frame.mjs", "page-socket.mjs", "page.mjs"]
 
 /** What a build serves: the module, its loader, the page and the shell, and PAGE under nish/. */
 const SERVED = ["game.wasm", "game.mjs", "break.mjs", "shell.mjs", ...PAGE.map((f) => `nish/${f}`)]

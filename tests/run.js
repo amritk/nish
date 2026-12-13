@@ -47063,6 +47063,7 @@ if (!only || "game-page".includes(only)) {
   fs.mkdirSync(dir, { recursive: true })
   fs.copyFileSync(path.join(root, "runtime", "page-game.d.ts"), path.join(dir, "page-game.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -47083,6 +47084,7 @@ if (!only || "game-page".includes(only)) {
       "    onError: (error: unknown) => console.error(error),",
       "    signal: new AbortController().signal,",
       '    loaderUrl: new URL("./game.mjs", document.baseURI),',
+      '    socket: { url: "/ws", WebSocket, maxQueuedBytes: 65536 },',
       "  })",
       "  game.muted = false",
       "  const running: boolean = game.running",
@@ -47120,6 +47122,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-game.mjs",
     "runtime/page-game.d.ts",
     "runtime/page-frame.mjs",
+    "runtime/page-socket.mjs",
+    "runtime/page-socket.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
