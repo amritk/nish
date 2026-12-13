@@ -50331,7 +50331,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   const ownPathWrong = Object.entries(ownPath).filter(
@@ -51530,6 +51530,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // runtime/page-gfx.mjs imports the socket pump, and
+        // tests/gfx/checks/socket.js mutates the page around it.
+        "tests/gfx/checks/socket.js",
+        "tests/gfx/start-socket.mjs",
+        "runtime/page-socket.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -51567,6 +51572,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // runtime/page-gfx.mjs imports the socket pump, and
+        // tests/gfx/checks/socket.js mutates the page around it.
+        "tests/gfx/checks/socket.js",
+        "tests/gfx/start-socket.mjs",
+        "runtime/page-socket.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -60328,6 +60338,210 @@ if (!only || "host-socket".includes(only)) {
       }
     }
   }
+}
+
+// --- nish/host/socket against a real server (WP102 S4) ---
+// tests/host-socket/e2e/server.ts.txt is a native echo server on nish/net/websocket and
+// nish/net/http1-server; game.ts.txt and gfx.ts.txt are one socket module for each page
+// runtime, over wire.ts.txt. They are Nish programs kept as .txt, which knip does not read
+// as unused TypeScript, and copied into the build directory as .ts to be compiled.
+// check.mjs starts the server, loads each module with its real runtime (startGame, startGfx)
+// over Node's own WebSocket, and prints a line per check.
+if (!only || "host-socket-e2e".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-socket-e2e: ${why}`)
+  } else if (typeof globalThis.WebSocket !== "function") {
+    skip("host-socket-e2e: this Node has no WebSocket: the page half needs a real one")
+  } else {
+    const dir = path.join(buildDir, "host-socket-e2e")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    /** Every `.ll` the compiler wrote into `dir/<name>`. */
+    const units = (name) =>
+      fs
+        .readdirSync(at(name))
+        .filter((file) => file.endsWith(".ll"))
+        .sort()
+        .map((file) => path.join(at(name), file))
+    fs.mkdirSync(at("src"))
+    for (const name of ["server.ts", "wire.ts", "game.ts", "gfx.ts"]) {
+      fs.copyFileSync(path.join(root, "tests", "host-socket", "e2e", `${name}.txt`), path.join(at("src"), name))
+    }
+    const source = (name) => path.join(at("src"), name)
+    const server = spawnNish([source("server.ts"), "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
+    const game = spawnNish(
+      [source("game.ts"), "--target", "wasm32", "--emit-dts", at("game/game.d.ts"), "-o", `${at("game-ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const gfx = spawnNish(
+      [source("gfx.ts"), "--target", "wasm32", "--host", "std/gpu/web.ts", "--emit-dts", at("gfx/main.d.ts"), "-o", `${at("gfx-ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const compiled = check(
+      "host-socket-e2e: the echo server compiles natively, and the page-game and page-gfx modules for wasm32",
+      server.status === 0 && game.status === 0 && gfx.status === 0,
+      shown(server) + shown(game) + shown(gfx)
+    )
+    const links = compiled
+      ? [
+          wasmHostLink([...units("server-ll"), "runtime/runtime.c"], ["-o", at("server"), "--profile", "speed"]),
+          wasmHostLink([...units("game-ll"), "runtime/runtime-wasm.c"], ["-o", at("game/game.wasm"), "--profile", "wasm-host"]),
+          wasmHostLink([...units("gfx-ll"), "runtime/runtime-wasm.c"], ["-o", at("gfx/main.wasm"), "--profile", "wasm-host"]),
+        ]
+      : []
+    if (
+      compiled &&
+      check(
+        "host-socket-e2e: the server links natively and both modules as wasm-host",
+        links.every((res) => res.status === 0),
+        links.map(shown).join("")
+      )
+    ) {
+      // The count is pinned, as host-socket's is: a check that goes missing is caught.
+      const HOST_SOCKET_E2E_CHECKS = 37
+      const res = spawnSync(process.execPath, [path.join(root, "tests", "host-socket", "e2e", "check.mjs"), dir], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const lines = res.stdout.split("\n")
+      const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+      const counted = lines.find((line) => line.startsWith("checks: "))
+      check(
+        "host-socket-e2e: the checks ran to the end",
+        res.status === 0 && counted === `checks: ${results.length}` && results.length === HOST_SOCKET_E2E_CHECKS,
+        shown(res)
+      )
+      for (const line of results) {
+        const ok = line.startsWith("ok ")
+        const rest = ok ? line.slice(3) : line.slice(7)
+        const tab = rest.indexOf("\t")
+        check(`host-socket-e2e: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+      }
+    }
+  }
+}
+
+// --- what nish/host/socket costs a program that does not import it (WP50 §12, WP102 S4) ---
+// Two wasm-host modules that differ by one import: the one without it has no socket entry in
+// its layout, no socket export, and a memory too small to hold the socket's storage.
+if (!only || "host-socket-size".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-socket-size: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-socket-size")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const body = (extra) => `const COUNT = new Int32Array(1)
+
+export function bump(by: i32): i32 {
+  COUNT[0] = COUNT[0] + by
+  return COUNT[0]${extra}
+}
+
+export function main(): void {}
+`
+    fs.writeFileSync(at("plain.ts"), body(""))
+    fs.writeFileSync(at("wired.ts"), `import { socketState } from "nish/host/socket"\n\n${body(" + socketState()")}`)
+    /** Builds `dir/<name>.ts` as a wasm-host module: its layout's entries, its exports and its memory's bytes, or the failed step. */
+    const built = async (name) => {
+      const compiled = spawnNish(
+        [at(`${name}.ts`), "--target", "wasm32", "--emit-dts", at(`${name}/${name}.d.ts`), "-o", `${at(`${name}-ll`)}/`],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (compiled.status !== 0) return { failed: shown(compiled) }
+      const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+      const linked = wasmHostLink(
+        [...units.map((file) => path.join(at(`${name}-ll`), file)), "runtime/runtime-wasm.c"],
+        ["-o", at(`${name}/${name}.wasm`), "--profile", "wasm-host"]
+      )
+      if (linked.status !== 0) return { failed: shown(linked) }
+      const loader = await import(pathToFileURL(at(`${name}/${name}.mjs`)).href)
+      const bytes = fs.readFileSync(at(`${name}/${name}.wasm`))
+      const loaded = loader.loadSync(bytes, {})
+      return {
+        units,
+        layout: Object.entries(loaded.layout).map(([entry, { length, stride }]) => ({ entry, bytes: length * stride })),
+        exports: WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map((entry) => entry.name),
+        memory: loaded.memory.buffer.byteLength,
+      }
+    }
+    const plain = await built("plain")
+    const wired = await built("wired")
+    if (
+      check(
+        "host-socket-size: a module without the import and one with it both build as wasm-host",
+        plain.failed === undefined && wired.failed === undefined,
+        `${plain.failed ?? ""}${wired.failed ?? ""}`
+      )
+    ) {
+      // The sum of the four arrays of docs/wp102-host-socket.md §3: 64 + 1,024 + 262,152 + 1,048,584.
+      const SOCKET_STORAGE_BYTES = 1311824
+      const socketOf = (module) => module.layout.filter(({ entry }) => entry.startsWith("SOCKET_"))
+      const stored = socketOf(wired).reduce((sum, { bytes }) => sum + bytes, 0)
+      check(
+        `host-socket-size: the module that imports nish/host/socket lays out four SOCKET_ arrays, ${SOCKET_STORAGE_BYTES} bytes, in a memory that holds them`,
+        socketOf(wired).length === 4 && stored === SOCKET_STORAGE_BYTES && wired.memory >= SOCKET_STORAGE_BYTES,
+        JSON.stringify(wired)
+      )
+      check(
+        "host-socket-size: the module without the import has no SOCKET_ entry in its layout, no socket unit and no socket export",
+        socketOf(plain).length === 0 &&
+          plain.units.join(",") === "plain.ll" &&
+          !plain.exports.some((name) => name.includes("SOCKET")) &&
+          wired.exports.some((name) => name.includes("SOCKET")),
+        JSON.stringify(plain)
+      )
+      check(
+        "host-socket-size: and its memory is smaller than the socket's storage, so it holds none of it",
+        plain.memory < SOCKET_STORAGE_BYTES,
+        `${plain.memory} bytes`
+      )
+    }
+  }
+}
+
+// --- the security scope sees the socket's files (WP102 S4) ---
+if (!only || "host-socket-scope".includes(only)) {
+  const scopeScript = path.join(root, "scripts", "security-scope.mjs")
+  const files = ["std/host/socket.ts", "std/host/socket.wasm32.ts", "runtime/page-socket.mjs"]
+  /** Runs the scope check over a tree holding the socket's files and a record whose scope has `rows`. */
+  const scoped = (rows) => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-socket-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) put(file, "")
+    // Not the socket's: `std/host` is in the surface only for `socket*.ts`.
+    put("std/host/ring.ts", "")
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    put("docs/security/r.md", `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`)
+    put("docs/security/README.md", "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n")
+    const res = spawnSync("node", [scopeScript, "--root", tree], { encoding: "utf8" })
+    fs.rmSync(tree, { recursive: true, force: true })
+    return res
+  }
+  const bare = scoped([])
+  check(
+    "host-socket-scope: security-scope refuses std/host/socket.ts, std/host/socket.wasm32.ts and runtime/page-socket.mjs when no record's scope names them, and not std/host/ring.ts",
+    bare.status === 1 && files.every((file) => bare.stderr.includes(`${file}: in no record's scope`)) && !bare.stderr.includes("std/host/ring.ts"),
+    shown(bare)
+  )
+  for (const missing of files) {
+    const res = scoped(files.filter((file) => file !== missing))
+    check(
+      `host-socket-scope: it refuses ${missing} alone when the scope names the other two`,
+      res.status === 1 && res.stderr.includes(`${missing}: in no record's scope`) && files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+      shown(res)
+    )
+  }
+  const full = scoped(files)
+  check("host-socket-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
 }
 
 summarise()
