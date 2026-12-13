@@ -3054,9 +3054,9 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     }
   }
   // A game that imports nish/host/socket has its storage: the page pumps one
-  // WebSocket for it around each frame. It is
-  // attached here, where a refused layout leaves nothing to release; no
-  // WebSocket is made before the game asks for one.
+  // WebSocket for it around each frame. It is attached here, where a refused
+  // layout leaves nothing to release; no WebSocket is made before the game
+  // asks for one.
   const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
   // The workers run before start(): a game may run its first pieces there.
   const { workers, stacks } =

@@ -602,9 +602,8 @@ const without = (strip) => ({
 
 {
   // The starter with the four SOCKET_ pieces in the last bytes of its memory,
-  // which it leaves unused,
-  // and the module's half played here: `init` asks to connect, and a step
-  // sends one message once `say` is set.
+  // which it leaves unused, and the module's half played here: `init` asks to
+  // connect, and a step sends one message once `say` is set.
   const made = [];
   class Socket {
     constructor(url) {
