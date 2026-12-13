@@ -84,7 +84,7 @@ export const attachSocket = (module, options = {}) => {
   const memory = module.memory;
   const layout = module.layout;
   const ctrlField = field(layout, "SOCKET_CTRL");
-  if (!Number.isInteger(ctrlField.at) || ctrlField.at < 0 || ctrlField.at % 4 !== 0 || !(ctrlField.length >= WORDS)) {
+  if (!(ctrlField.at >= 0) || ctrlField.at % 4 !== 0 || !(ctrlField.length >= WORDS)) {
     throw new RangeError("nish: SOCKET_CTRL is an Int32Array's layout entry of at least six words");
   }
   const urlField = field(layout, "SOCKET_URL");
@@ -190,14 +190,14 @@ export const attachSocket = (module, options = {}) => {
       text = new TextDecoder().decode(new Uint8Array(memory.buffer, urlField.at, length).slice());
     }
     const url = resolve(String(text));
-    const WebSocketClass = options.WebSocket ?? globalThis.WebSocket;
-    if (url === null || WebSocketClass === undefined) {
+    if (url === null) {
       end(CODE_ABNORMAL);
       return;
     }
     let socket;
     try {
-      socket = new WebSocketClass(url);
+      // Where there is no WebSocket at all, this throws too.
+      socket = new (options.WebSocket ?? globalThis.WebSocket)(url);
     } catch {
       end(CODE_ABNORMAL);
       return;
@@ -231,7 +231,7 @@ export const attachSocket = (module, options = {}) => {
       return;
     }
     const asked = words()[WORD_CLOSE_CODE];
-    const code = asked === CODE_NORMAL || (asked >= 3000 && asked <= 4999) ? asked : CODE_NORMAL;
+    const code = asked >= 3000 && asked <= 4999 ? asked : CODE_NORMAL;
     setState(CLOSING);
     live.close(code);
   };
@@ -290,12 +290,10 @@ export const attachSocket = (module, options = {}) => {
       const socket = live;
       live = null;
       dropQueue();
-      if (socket !== null) {
-        try {
-          socket.close();
-        } catch {
-          // Already gone.
-        }
+      try {
+        socket?.close();
+      } catch {
+        // Already gone.
       }
     },
   };

@@ -985,22 +985,27 @@ console.log(JSON.stringify(out))
 `
 
 const PAGE_FILE = path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs")
-const PAGE_IMPORT = 'import { ringOver } from "./page.mjs";'
+/** page-gfx.mjs's imports of its siblings, each `[the line, what it imports, the file]`. */
+const PAGE_IMPORTS = [
+  ['import { ringOver } from "./page.mjs";', "ringOver", "page.mjs"],
+  ['import { attachSocket } from "./page-socket.mjs";', "attachSocket", "page-socket.mjs"],
+]
 
 /**
  * runtime/page-gfx.mjs with `edits` applied, written to `dir` as `name`.mjs
- * with its page.mjs import made absolute; the file, or why it could not be.
+ * with its sibling imports made absolute; the file, or why it could not be.
  */
-const writePage = (dir, name, edits) => {
+export const writePage = (dir, name, edits) => {
   let text = fs.readFileSync(PAGE_FILE, "utf8")
-  for (const [was, to] of [[PAGE_IMPORT, ""], ...edits]) {
+  const imports = PAGE_IMPORTS.map(([was, what, file]) => [
+    was,
+    `import { ${what} } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(PAGE_FILE), file)).href)};`,
+  ])
+  for (const [was, to] of [...imports, ...edits]) {
     if (text.split(was).length !== 2) {
       return { file: null, why: `${JSON.stringify(was)} is not in page-gfx.mjs exactly once` }
     }
-    const absolute = pathToFileURL(path.join(path.dirname(PAGE_FILE), "page.mjs")).href
-    text = text.replace(was, () =>
-      was === PAGE_IMPORT ? `import { ringOver } from ${JSON.stringify(absolute)};` : to
-    )
+    text = text.replace(was, () => to)
   }
   const file = path.join(dir, `${name}.mjs`)
   fs.writeFileSync(file, text)
