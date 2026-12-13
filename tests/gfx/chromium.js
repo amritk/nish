@@ -318,7 +318,8 @@ const connect = async (url) => {
  * pathname the page asked for), `{ skip }` when no Chromium is installed, or
  * `{ error }`. With `isolated`, the page is served cross-origin isolated.
  * With `scale`, the page is shown at that deviceScaleFactor, its
- * devicePixelRatio.
+ * devicePixelRatio. With `init`, that script runs in the page before its own
+ * scripts do.
  */
 export const inChromium = async ({
   route,
@@ -327,6 +328,7 @@ export const inChromium = async ({
   webgpu = true,
   isolated = false,
   scale = null,
+  init = null,
   timeoutMs = 60000,
   chromium = findChromium(),
 }) => {
@@ -390,6 +392,9 @@ export const inChromium = async ({
             },
             sessionId
           )
+        }
+        if (init !== null) {
+          await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: init }, sessionId)
         }
         if (scale !== null) {
           await cdp.send(

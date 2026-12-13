@@ -26,7 +26,10 @@ runs a [`nish/page/game`](browser-games.md) game in a window with a frame of
 pixels.
 
 The [gfx demos gallery](https://demos.nishlang.com/) runs the `examples/gfx`
-demos in the browser, each with its WebAssembly size on its card. Its Info
+demos in the browser, each with its WebAssembly size on its card. Each demo
+also has its own address to share, such as
+[demos.nishlang.com/fluid](https://demos.nishlang.com/fluid), which opens it
+straight away; Close returns to the gallery's. Its Info
 button, or the I key, shows how the running demo runs: its frame rate and
 worst frame, its canvas's sizes, its scales, its steps, its GPU and its
 threads ([How a game runs](#how-a-game-runs)).

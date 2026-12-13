@@ -22,6 +22,12 @@
 // (a module's `pageInfo` export), read from nish/page/gfx's `info()` twice a
 // second. While the display is hidden nothing reads or writes it; each
 // viewer's choice is kept in localStorage.
+//
+// Each demo has its own address, /<name> (build.mjs writes <name>.html, which
+// Cloudflare serves there): the page opens the demo its path names when it
+// loads, starting a card moves the address to the demo's, and Close or Escape
+// moves it back to the gallery's, so an address can be shared and the back
+// button closes a demo.
 import { startGfx } from "./nish/page-gfx.mjs"
 
 const body = document.body
@@ -35,6 +41,33 @@ const infoPanel = document.getElementById("info")
 const INFO_EVERY_MS = 500
 /** Where the viewer's info choice is kept. */
 const INFO_KEY = "nish-demos-info"
+
+/** The gallery's own address, which each demo's is beside. */
+const base = new URL(".", document.baseURI)
+/** The gallery's title, which a demo's title starts from. */
+const galleryTitle = document.title.replace(/^.* · (?=Demos · )/, "")
+/** Each demo's title, by name, as its card shows it. */
+const titles = new Map(
+  cards.map((card) => [card.dataset.demo, card.querySelector("h2")?.textContent ?? card.dataset.demo])
+)
+
+/** The demo the address names, `<name>` or `<name>.html` beside the gallery, or null. */
+const routed = () => {
+  if (!location.pathname.startsWith(base.pathname)) {
+    return null
+  }
+  const name = location.pathname.slice(base.pathname.length).replace(/\.html$/, "")
+  return titles.has(name) ? name : null
+}
+
+/** Moves the address and title to the demo `name`'s, or to the gallery's for null, adding a history entry. */
+const route = (name) => {
+  const url = name === null ? base : new URL(name, base)
+  document.title = name === null ? galleryTitle : `${titles.get(name)} · ${galleryTitle}`
+  if (routed() !== name) {
+    history.pushState(null, "", `${url.pathname}${location.search}`)
+  }
+}
 
 /** The backing for `canvas`: its CSS box in device pixels, as nish/page/gfx sizes it. */
 const backing = (canvas) => {
@@ -257,10 +290,29 @@ const run = async (name) => {
   }
 }
 
-for (const card of cards) {
-  card.addEventListener("click", () => run(card.dataset.demo))
+/** Ends the running demo at the viewer's word and moves the address back to the gallery's. */
+const close = () => {
+  end()
+  route(null)
 }
-document.getElementById("close").addEventListener("click", end)
+
+for (const card of cards) {
+  card.addEventListener("click", () => {
+    route(card.dataset.demo)
+    run(card.dataset.demo)
+  })
+}
+document.getElementById("close").addEventListener("click", close)
+// Back or forward: run the demo the address names, or none.
+addEventListener("popstate", () => {
+  const name = routed()
+  document.title = name === null ? galleryTitle : `${titles.get(name)} · ${galleryTitle}`
+  if (name === null) {
+    end()
+  } else if (body.dataset.demo !== name || game === null) {
+    run(name)
+  }
+})
 infoButton.addEventListener("click", () => {
   toggleInfo()
   // Back to the canvas, so the demo's keys keep reaching it.
@@ -271,13 +323,18 @@ addEventListener("keydown", (e) => {
     return
   }
   if (e.key === "Escape") {
-    end()
+    close()
   } else if ((e.key === "i" || e.key === "I") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
     toggleInfo()
   }
 })
 syncInfo()
 isolate()
+// A demo's own address opens it.
+const opened = routed()
+if (opened !== null) {
+  run(opened)
+}
 adapter.then((ok) => {
   if (!ok) {
     for (const card of cards) {

@@ -2042,7 +2042,7 @@ load, with no service worker and no reload.
 same-origin`, `Cross-Origin-Embedder-Policy: require-corp`,
 `Cross-Origin-Resource-Policy: same-origin`, `X-Content-Type-Options:
 nosniff` and a `Referrer-Policy`, and `Cache-Control` rules: `no-cache` on
-the page and `manifest.json`, an hour with a day's `stale-while-revalidate`
+the pages (`/`, `/*.html` and each demo's `/<demo>`) and `manifest.json`, an hour with a day's `stale-while-revalidate`
 on the `.wasm` and `.mjs` files and the shots. A splat matches
 slashes too and a path takes the headers of every rule it matches, joining
 a repeated name, so no path may match two `Cache-Control` rules.
@@ -2061,6 +2061,16 @@ involved; Workers Builds holds its own token. A run of
 `wrangler 4.172.1 dev` on this configuration answered `/`, `manifest.json`,
 `nish/page-gfx.mjs`, `swarm.wasm` and `shots/swarm.jpg` each with the
 `_headers` rules above and `_headers` itself with 404.
+
+**Each demo's address.** `build.mjs` writes `<demo>.html` beside
+`index.html` for each demo: the same page, with a title naming the demo and
+a link preview (`og:` and `twitter:` tags, its card's shot as the image, its
+canonical address `https://demos.nishlang.com/<demo>`). The host serves
+`/<demo>` from it, and `gallery.mjs` opens the demo the address names as the
+page loads. Opening a card moves the address to the demo's with
+`history.pushState`, Close and Escape move it back to `/`, and Back and
+Forward open or end the demo the address names. Each card links to its
+demo's address beside its source.
 
 **The old address.** `docs/site/demos/index.html` is a stub that sends
 `/demos/` and any path under it, with its query and fragment, to the same
@@ -2097,7 +2107,14 @@ rather than built in the workflow.
 - in Chromium, that the page served with those headers is cross-origin
   isolated with `SharedArrayBuffer` on its first load, registers no
   service worker and never requests `coi-sw.js`; its twin, served with no
-  headers, is not isolated and requests it.
+  headers, is not isolated and requests it;
+- that each `<demo>.html` is the gallery's page with a title and preview
+  naming the demo; its twin, one demo's page checked as another's, is
+  refused on all three;
+- in Chromium, that `/arena` opens the arena demo as the page loads, under
+  its own title, fetching only its module; that Close moves the address to
+  `/`, Back opens the demo again and another card moves the address to its
+  own; and that `/` opens no demo and fetches no module.
 
 ## Stages
 
