@@ -1,10 +1,11 @@
 # Post-quantum signatures: ML-DSA and SLH-DSA
 
-**Status: proposed, design only. Nothing here is built; building waits for
-the owner to accept or defer this note.** It is stage S6 of the post-quantum
-run (#2831, issue #2714). S1 to S5 of that run raise the RSA floor and add
-SHA-3, ML-KEM-768 and the hybrid X25519MLKEM768 group to TLS, which protects
-traffic recorded today. This note asks the matching question for
+**Status: design note merged (#2832); nothing here is built, and the owner
+has not yet accepted or deferred it** (see [§8](#8-the-owners-decision)). It
+is stage S6 of the post-quantum run (#2831, issue #2714). S1 to S5 of that run
+have merged: the 2048-bit RSA floor (#2833), SHA-3 and SHAKE (#2834),
+ML-KEM-768 (#2992), X25519MLKEM768 on the TLS client (#3050), and on the TLS
+server and QUIC (#3082). Those protect traffic recorded today. This note asks the matching question for
 signatures: which post-quantum signature `std/crypto` adds, whether it signs
 or only verifies, and where it plugs into `nish/crypto/x509`,
 `nish/crypto/pki`, `nish/net/tls/verify` and `nish/crypto/jwt`.
@@ -320,3 +321,10 @@ decades. It comes back when a caller needs one of these:
 3. Start M4 (signing) after M3, or only when a JWT issuer or a TLS server
    asks for it?
 4. Is the deferral of SLH-DSA, with §6's triggers, the right call?
+
+## 8. The owner's decision
+
+Not recorded. Issue #2714 and its parent #2708 carry no
+`<!-- decision -->` comment on §7's questions, and #2708's owner checklist
+still lists "Accept or defer the signatures design note" as open. Until one
+lands, M1 to M5 stay unbuilt, and this section is where the answer goes.
