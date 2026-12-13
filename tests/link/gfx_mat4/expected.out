@@ -1,0 +1,26 @@
+PASS identity
+PASS perspective
+perspective depth: near 0, far 1
+PASS lookAt: down -Z
+PASS lookAt: tilted
+PASS lookAt: turned
+PASS lookAt: eye at target
+PASS lookAt: straight down
+PASS translate
+PASS scale
+PASS rotateY: 0
+PASS rotateY: quarter turn
+PASS rotateY: 30 degrees
+PASS multiply: translate * scale
+PASS multiply: scale * translate
+PASS multiply: every element
+PASS short: identity
+PASS short: perspective
+PASS short: lookAt
+PASS short: translate
+PASS short: scale
+PASS short: rotateY
+PASS short: multiply out
+PASS short: multiply a
+PASS short: multiply b
+all passed
