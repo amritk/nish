@@ -16,12 +16,25 @@
 // reloads once, and a page that is still not isolated runs those demos on one
 // thread. A threaded card says how many threads its last run had, and the
 // page's ?workers=N picks the pool's size.
+//
+// Info, or the I key, shows how the running demo runs: its frame rate, the
+// canvas's sizes, its scales, the GPU, its threads and the demo's own figures
+// (a module's `pageInfo` export), read from nish/page/gfx's `info()` twice a
+// second. While the display is hidden nothing reads or writes it; each
+// viewer's choice is kept in localStorage.
 import { startGfx } from "./nish/page-gfx.mjs"
 
 const body = document.body
 const stage = document.getElementById("stage")
 const notice = document.getElementById("notice")
 const cards = [...document.querySelectorAll(".card")]
+const infoButton = document.getElementById("info-button")
+const infoPanel = document.getElementById("info")
+
+/** How often the info display reads the game, in milliseconds. */
+const INFO_EVERY_MS = 500
+/** Where the viewer's info choice is kept. */
+const INFO_KEY = "nish-demos-info"
 
 /** The backing for `canvas`: its CSS box in device pixels, as nish/page/gfx sizes it. */
 const backing = (canvas) => {
@@ -67,11 +80,96 @@ const say = (state, text) => {
   body.dataset.state = state
 }
 
+/** Whether the viewer wants the info display: "1" in localStorage, off by default. */
+let infoWanted = (() => {
+  try {
+    return localStorage.getItem(INFO_KEY) === "1"
+  } catch {
+    return false
+  }
+})()
+/** The info display's timer while it shows over a running demo, or null. */
+let infoTimer = null
+
+/** `n` with `digits` decimals, or a dash where it is not a number. */
+const fixed = (n, digits) => (Number.isFinite(n) ? n.toFixed(digits) : "–")
+
+/** The rows the info display shows for `info`, a `GfxGame.info()` snapshot. */
+const infoRows = (info) => {
+  const rows = [
+    ["fps", `${fixed(info.fps, 1)} (worst ${fixed(info.worstMs, 1)} ms)`],
+    ["canvas", `${info.width}×${info.height} px`],
+    ["css", `${fixed(info.cssWidth, 0)}×${fixed(info.cssHeight, 0)} @ ${fixed(info.ratio, 2)}x`],
+  ]
+  if (info.divisor !== 1) {
+    rows.push(["divisor", `1/${info.divisor}`])
+  }
+  if (info.scale !== null) {
+    rows.push(["dyn. scale", fixed(info.scale, 2)])
+  }
+  for (const { label, value } of info.game) {
+    rows.push([label, value])
+  }
+  if (info.stepsPerSecond > 0) {
+    rows.push(["steps", `${info.steps} a frame (${fixed(info.stepsPerSecond, 0)}/s)`])
+  }
+  rows.push(["in flight", `${info.inFlight} of ${info.framesInFlight}`])
+  rows.push(["gpu", info.adapter ?? "not named by this browser"])
+  rows.push(["threads", info.threads > 1 ? `${info.threads} (threaded)` : "1 (single-threaded)"])
+  return rows
+}
+
+/** Writes the running game's info into the display. */
+const showInfo = () => {
+  if (game === null) {
+    return
+  }
+  const cells = []
+  for (const [label, value] of infoRows(game.info())) {
+    const dt = document.createElement("dt")
+    dt.textContent = label
+    const dd = document.createElement("dd")
+    dd.textContent = value
+    cells.push(dt, dd)
+  }
+  infoPanel.replaceChildren(...cells)
+}
+
+/**
+ * Shows the info display while the viewer wants it and a demo runs, reading
+ * the game every INFO_EVERY_MS; otherwise hides it and stops its timer, so a
+ * hidden display costs the frames nothing.
+ */
+const syncInfo = () => {
+  const showing = infoWanted && game !== null
+  infoButton.setAttribute("aria-pressed", String(infoWanted))
+  infoPanel.hidden = !showing
+  if (showing && infoTimer === null) {
+    showInfo()
+    infoTimer = setInterval(showInfo, INFO_EVERY_MS)
+  } else if (!showing && infoTimer !== null) {
+    clearInterval(infoTimer)
+    infoTimer = null
+  }
+}
+
+/** Turns the info display on or off and keeps the choice. */
+const toggleInfo = () => {
+  infoWanted = !infoWanted
+  try {
+    localStorage.setItem(INFO_KEY, infoWanted ? "1" : "0")
+  } catch {
+    // No storage (a private window, storage off): the choice lasts the visit.
+  }
+  syncInfo()
+}
+
 /** Stops the running demo and takes its canvas off the stage. */
 const end = () => {
   starts += 1
   const running = game
   game = null
+  syncInfo()
   running?.stop()
   stage.querySelector("canvas")?.remove()
   if (body.dataset.state === "running") {
@@ -132,6 +230,7 @@ const run = async (name) => {
       return
     }
     game = started
+    syncInfo()
     const threads = document.querySelector(`.card[data-demo="${name}"] .threads`)
     if (threads !== null && started.threads !== undefined) {
       threads.textContent = threadText(started.threads)
@@ -162,11 +261,22 @@ for (const card of cards) {
   card.addEventListener("click", () => run(card.dataset.demo))
 }
 document.getElementById("close").addEventListener("click", end)
+infoButton.addEventListener("click", () => {
+  toggleInfo()
+  // Back to the canvas, so the demo's keys keep reaching it.
+  stage.querySelector("canvas")?.focus({ preventScroll: true })
+})
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && game !== null) {
+  if (game === null) {
+    return
+  }
+  if (e.key === "Escape") {
     end()
+  } else if ((e.key === "i" || e.key === "I") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    toggleInfo()
   }
 })
+syncInfo()
 isolate()
 adapter.then((ok) => {
   if (!ok) {
