@@ -393,16 +393,19 @@ That is the shape of a step: look at the state, read everything waiting, send.
 - **A refused send.** `socketSend` answers `false` when the message was not
   queued. With `socketLastError()` at 0 the reason may pass (the socket is not
   open yet, or the outbound storage is full), so keep the message and send it
-  on a later step; `SOCKET_TOO_LONG` never passes.
+  on a later step. A message past 262,140 bytes sets `SOCKET_TOO_LONG` and
+  can never be sent.
 - **Overflow.** What the game has not read yet waits in the page, in a queue
   of 4 MiB where each message counts as its bytes and 256 more. A game that
   stops reading, or a server that sends faster than the game reads, fills it,
   and the connection then closes with code 1009, as it does for a single
   message past 1,048,572 bytes.
 - **Close codes.** Once the state is `SOCKET_CLOSED`, `socketCloseCode()` says
-  why. It is the code the browser reports: 1000 for a normal close, the code
-  the server or the game's own `socketClose` gave, 1003 and 1009 as above, and
-  1006 when the connection failed or dropped or the URL was refused. Messages
+  why. It is the code the browser reports (1000 for a normal close, the code
+  the server or the game's own `socketClose` gave, 1006 when the connection
+  failed or dropped) or one of the page's own: 1003 and 1009 as above, 1006
+  for a URL it refused, and 1002 when the game's socket storage was
+  overwritten. Messages
   that arrived before the close can still be read, until the next
   `socketConnect`.
 
