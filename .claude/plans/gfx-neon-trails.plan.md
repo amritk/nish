@@ -93,6 +93,27 @@ stages:
       - id: s4-docs
         content: Add the demo's section to docs/guide/using-nish/gfx-games.md and to docs/security/gfx.md, and regenerate the self goldens — see The demo
         status: pending
+  - id: s5-arena-fidelity
+    title: 'feat(runtime): the arena shooter drawn in HDR, sharper and with less glow'
+    goal: The arena demo draws its scene into an RGBA16F target and presents it through one ACES final pass, with derivative anti-aliased floor lines, sharper shape edges at large windows and smaller, weaker halos, and its game unchanged
+    verification: node tests/run.js "gfx checks" && node tests/run.js gfx-demos && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node examples/gfx/demos/build.mjs --check && bash scripts/smoke.sh && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js && NISH_BOOTSTRAP=build/seed/bin/nish node tests/nish-cmp.js --no-sidecars
+    status: pending
+    todos:
+      - id: s5-hdr
+        content: Draw the arena world — floor, lights and every shape — with gfxDraw into a GFX_FORMAT_RGBA16F target in examples/gfx/demos/arena-draw.ts, the shapes as instanced quads read from one CPU-written storage buffer whose fragment shader evaluates the shape distance, with shot, ship-trim and spark cores above 1.0, and present it with one full-screen-triangle pass that applies ACES and sRGB; only the HUD stays in the sprite batch, on the overlay — see The arena in HDR
+        status: pending
+      - id: s5-glow
+        content: Cut the glow — every light's radius and strength and every shape's halo extent and alpha end below main's values, with a check in tests/gfx/checks/arena.js that the 2 s frame's mean brightness over floor cells is lower than main's recorded figure and a mutant restoring main's strengths that fails it — see The arena in HDR
+        status: pending
+      - id: s5-sharp
+        content: Anti-alias the floor grid, the rim and the shape edges with fwidth, with a check in tests/gfx/checks/arena.js that renders the 2 s frame at 1920x1080 and measures the ship outline's 10 to 90 percent ramp at two pixels or fewer, and a mutant widening it that fails — see The arena in HDR
+        status: pending
+      - id: s5-checks
+        content: Regenerate tests/gfx/grids/arena.txt, replace the blend mutants in tests/gfx/checks/arena.js that edit the GFX_FORMAT_SCENE shader string, add mutants for an 8-bit world target and a missing tone map, add a check on S2's created-object count that no buffer or texture is created after the first frame without a resize, and keep the bot round's score, wave and lives checks unchanged — see The arena in HDR
+        status: pending
+      - id: s5-docs
+        content: Rewrite the guide's A neon arena paragraph, the arena card text in examples/gfx/demos/gallery-list.mjs, the header comment of examples/gfx/demos/arena.ts and the arena rows of docs/security/gfx.md for the new frame, reshoot web/shots/arena.jpg with shoot.mjs so that build.mjs --check passes, and regenerate demos and the self goldens — see The arena in HDR
+        status: pending
 ---
 
 ## Context
@@ -215,11 +236,26 @@ Stage `s4-demo`. Starts after `s2-storage-write` and `s3-mat4` merge: it is writ
 
 **Docs.** A section in `docs/guide/using-nish/gfx-games.md` after the arena's, showing the frame's passes with real code from the demo, and the demo's section in `docs/security/gfx.md`.
 
+## The arena in HDR
+
+Asked for after sign-off: "give our arena shooter more fidelity and less glow", "and hdr as well". Today (main c47c0cf1) `arenaDrawScene` draws one pass into the 8-bit `GFX_TARGET_SCENE`: a floor triangle, then up to 40 alpha-blended light quads (ship radius 110 strength 0.35, shots 70 and 0.4, enemies 60 and 0.2, [arena-draw.ts](examples/gfx/demos/arena-draw.ts) lines 767, 775 and 788; sparks are sprites with no light), then atlas sprites whose 64-texel cells bake a halo (`GLOW` 0.1, alpha 0.45). Nothing exceeds 1.0, the floor lines are anti-aliased by a hand-computed `1/zoom` width, and sprites never scale past 1.
+
+The stage keeps [arena-game.ts](examples/gfx/demos/arena-game.ts) byte-identical: the bot round still ends on score 12500, wave 11, 3 lives. It changes only how the frame is drawn:
+
+- The world goes into an offscreen `GFX_FORMAT_RGBA16F` target (S1). A `SpriteBatch` can only draw into the 8-bit scene target (`GfxScene.record`, [std/gfx.ts](std/gfx.ts) line 2092), so the ship, enemies, shots and sparks leave the batch: each frame writes one instance row per shape into a storage buffer with `gfxStorageWrite` (S2) and one instanced `gfxDraw` evaluates the shape's distance in the fragment shader. That is also what makes the edges sharp at any window size, and it retires the atlas. Ordinary surfaces stay in 0 to 1; shot cores, the ship's trim and sparks emit above 1.0. One final full-screen-triangle pass applies ACES and the sRGB encode. The HUD stays in the batch on `GFX_FRAME_OVERLAY`, drawn on the window after every pass, so its text stays exact. No `std/` file changes in this stage.
+- Less glow. Every light's radius and strength, and each shape's halo extent and alpha, end lower than main's figures above. No bloom is required; if one is used it takes only values above 1.0 at a low strength, so the floor and the walls do not bloom. The worker records main's and the new figures in the PR.
+- Sharper. The grid, the rim and the shape edges use `fwidth`, and a check measures the ship outline's ramp at 1920x1080.
+- Nothing is created per frame: the HDR target and any bloom targets are made once and again only on a resize (S2's created-object count).
+
+**Owns:** `examples/gfx/demos/arena-draw.ts`, `examples/gfx/demos/arena-run.ts`, `examples/gfx/demos/arena.ts`, `examples/gfx/demos/arena-post.ts`, `examples/gfx/demos/web/arena.ts`, `examples/gfx/demos/web/shots/arena.jpg`, `examples/gfx/demos/shoot.mjs`, `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/harness.ts`, `bench/gfx-arena/**`, `bench/README.md`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `tests/compat-erasure.js`, `docs/guide/using-nish/gfx-games.md`, `docs/security/gfx.md`, `docs/security/README.md`
+
+**Starts after S4 merges**, because both rewrite the guide page, `docs/security/gfx.md` and `tests/gfx/**`, and so that it can copy the bloom and ACES WGSL S4 lands.
+
 ## Out of scope
 
 - Mip-mapped textures, render-to-mip, multiple render targets, vertex and index buffers in the pass API, and `drawIndexed`. The Approach says how the demo does without each.
 - Shadows, PBR, loaded models and image textures.
-- A cap on the four existing demos' pixel ratio, or any change to what they draw.
+- A cap on the four existing demos' pixel ratio, or any change to what break, scroller and raytrace draw. The arena's frame changes in S5; its game does not.
 - The low-level `nish/gpu` modules ([`std/gpu/`](../../std/gpu/)), beyond `std/gpu/sys.ts` declarations the native shim needs.
 - Audio for the demo beyond what `nish/synth` gives in a few lines; none is required.
 - Recreating any existing game.
