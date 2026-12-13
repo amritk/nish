@@ -30207,6 +30207,13 @@ const DECLARED = [
       why: "std/gpu/sys.ts declares the shim's depth bindings (nishgfx_pipeline_desc_depth and the deep offscreen target), so the module's declarations move; seen only under --no-sidecars",
     },
   ]),
+  // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
+  ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/gfx/mat4, column-major 4x4 matrices for a 3D camera",
+    why: "a case new in this change: it imports nish/gfx/mat4, which the reference's standard library does not have, so the reference refuses it",
+  })),
 ]
 
 /**

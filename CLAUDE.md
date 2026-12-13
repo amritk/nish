@@ -238,6 +238,12 @@ runner hands node: it proves behaviour by the exit status of a helper it
 builds, never by a tool's message text or the test process's own descriptor
 count ([`.claude/testing.md`](.claude/testing.md#checks-that-spawn-a-process)).
 
+**A check that starts a server, a browser or a child process bounds every wait.**
+In `tests/run.js` and the harnesses it spawns, every `spawnSync` has a `timeout`
+and every awaited connect, message or close has a deadline that fails the check
+by name: a hang is a red check, never a stuck shard
+([`.claude/testing.md`](.claude/testing.md#checks-that-spawn-a-process)).
+
 **Generated goldens are regenerated, never edited or merged by hand.**
 `tests/self/goldens/checked/` (one file per module) moves with any change to
 `src/`, `std/`, a positive `tests/cases/*.ts`, a `bench/*.ts` or a
