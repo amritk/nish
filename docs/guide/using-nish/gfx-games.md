@@ -726,7 +726,13 @@ display's refresh, 60 Hz when it reports none), the moving frames draw at
 half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
 in a row would fit at full size again. Once the camera stops, every frame
 adds a sample at the window's size, so the noise falls away within about a
-second; past 64 samples the image stops refining.
+second; past 64 samples the image stops refining. A half-size frame is
+exactly the full one in blocks of 2 by 2 pixels, each block one colour.
+
+The full size is at most 1920 by 1080 (`RAYTRACE_WIDTH_MAX` and
+`RAYTRACE_HEIGHT_MAX` in `raytrace-kernel.ts`). A larger window's frame is
+traced scaled down to fit, keeping its shape, and stretched over the window,
+so a 4K window shows it at half its resolution even once the camera stops.
 
 Dragging with the left button or one finger orbits the camera, the wheel
 and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`

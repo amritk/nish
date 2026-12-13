@@ -11,10 +11,14 @@
 // bands starting a row apart miss this run's grid. A 1920x1080 run whose
 // moving frames cost 200 ms drops to half size in GFX_FRAMEBUFFER and has no
 // present refused, and a build that draws its half-size frames at full size
-// into GFX_FRAMEBUFFER has them refused. Under the drive script (a mouse
-// drag, the wheel, a pinch, a touch drag and keys) no frame moves the camera
-// further than the ease allows, the pose a second after the script matches
-// at 60 and at 120 frames a second, and the divisor never flips. The page's
+// into GFX_FRAMEBUFFER has them refused. A 64x36 run at the same cost drops
+// only after three moving frames miss in a row, and reads back its moving
+// frame as exact 2 by 2 blocks; the unhalved build draws no blocks, and a
+// build that drops on the first miss and lands each frame on its aim fails
+// both the drop and the ease. Under the drive script (a mouse drag, the
+// wheel, a pinch, a touch drag and keys) no frame moves the camera further
+// than the ease allows, the pose a second after the script matches at 60
+// and at 120 frames a second, and the divisor never flips. The page's
 // frame (demos/raytrace.wasm on three workers) matches the native one at
 // 320x180. Each check reads the program's printed lines and exit status,
 // never a tool's message. docs/security/gfx.md cites each check by its exact
@@ -89,6 +93,26 @@ const UNHALVED = [
   ],
 ]
 
+// The block run: 64x36, so its frame is small enough to read back whole,
+// moving under the drive script at the bound run's cost. Its frames 7 to 9
+// move and miss, so frame 10 draws at half size, 32x18 upscaled nearest.
+const BLOCK_RUN = ["--offscreen", "--size", "64x36", "--drive", "--frame-cost", "200", "--trace", "--pixels"]
+const BLOCK_FRAMES = 30
+const BLOCK_W = 64
+const BLOCK_H = 36
+// A half-size frame of the scene shows far more colours than this; a blank
+// or one-colour frame would be blocks too.
+const BLOCK_COLOURS = 16
+// raytrace-run.ts's MISS_LIMIT: moving frames that miss in a row before the drop.
+const MISS_LIMIT = 3
+// The mutant: the divisor drops on the first miss, and the ease lands every
+// frame on its aim. The drop check reads only the trace's divisor column, the
+// ease check only its pose and aim columns, so each fails on its own edit.
+const ABRUPT = [
+  ["return Math.abs(aim - next) < SNAP ? aim : next", "return Math.abs(aim - next) < SNAP ? aim : aim"],
+  ["const MISS_LIMIT: f64 = 3.0", "const MISS_LIMIT: f64 = 1.0"],
+]
+
 // The drive runs: the script's input lands in its first 3 s, so 4 s is a
 // second after it, at 60 and at 120 frames a second.
 const DRIVE = ["--offscreen", "--size", "16x9", "--drive", "--trace"]
@@ -98,6 +122,8 @@ const RATES = [
 ]
 // The ease: the camera closes `1 - exp(-EASE dt)` of its gap to the aim a frame.
 const EASE = 12
+// raytrace-run.ts's SNAP: within it of its aim the camera lands on the aim.
+const SNAP = 0.00001
 // How far the two rates' poses may part a second after the script: the
 // spin's decay is exact per frame, so only the ease's sampling differs.
 const POSE_APART = 0.002
@@ -154,14 +180,49 @@ const overEased = (trace) => {
     for (let k = 1; k <= 3; k++) {
       const moved = Math.abs(trace[f][k] - trace[f - 1][k])
       const gap = Math.abs(trace[f][k + 3] - trace[f - 1][k])
-      // Within SNAP of its aim the camera lands on it: the whole gap.
-      const allowed = trace[f][k] === trace[f][k + 3] ? gap : by * gap
+      // The camera lands on its aim only where the eased step would have
+      // left it within SNAP of it: then the whole gap, else the ease's share.
+      const snapped = trace[f][k] === trace[f][k + 3] && (1 - by) * gap < SNAP * (1 + 1e-6) + 1e-12
+      const allowed = snapped ? gap : by * gap
       if (moved > allowed + 1e-9) {
         return `frame ${f} field ${k} moved ${moved}, the ease allows ${allowed}`
       }
     }
   }
   return null
+}
+
+/** The moving frames at divisor 1 just before the first at divisor 2, or -1 with none at 2. */
+const dropRun = (trace) => {
+  const first = trace.findIndex((t) => t[7] === 2 && t[8] === 1)
+  if (first < 0) {
+    return -1
+  }
+  let run = 0
+  while (first - run - 1 >= 0 && trace[first - run - 1][7] === 1 && trace[first - run - 1][8] === 1) {
+    run++
+  }
+  return run
+}
+
+/** Why the last frame of a `--pixels` run is not exact 2 by 2 blocks of enough colours, or null. */
+const notBlocks = (ran) => {
+  const rows = (ran.stdout ?? "").split("\n").filter((l) => /^[0-9a-f]+$/.test(l))
+  if (rows.length !== BLOCK_H || rows.some((r) => r.length !== BLOCK_W * 8)) {
+    return `${rows.length} pixel rows, not ${BLOCK_H} of ${BLOCK_W} pixels`
+  }
+  const pixel = (x, y) => rows[y].slice(x * 8, x * 8 + 8)
+  const colours = new Set()
+  for (let y = 0; y < BLOCK_H; y += 2) {
+    for (let x = 0; x < BLOCK_W; x += 2) {
+      const p = pixel(x, y)
+      colours.add(p)
+      if (pixel(x + 1, y) !== p || pixel(x, y + 1) !== p || pixel(x + 1, y + 1) !== p) {
+        return `the block at ${x},${y} is not one colour`
+      }
+    }
+  }
+  return colours.size < BLOCK_COLOURS ? `only ${colours.size} colours` : null
 }
 
 /** An RGBA frame 960x540, averaged over 3 by 3 pixels to 320x180. */
@@ -380,6 +441,63 @@ const demoChecks = (helpers, kit, env) => {
     "gfx: raytrace: presenting past the framebuffer bounds is refused",
     over !== null && over.status === 0 && o !== null && o.divisor?.[0] === 2 && o.refused?.[0] > 0,
     over === null ? unhalved.why : shown(over)
+  )
+
+  const blockArgs = [...BLOCK_RUN, "--frames", `${kit.frames(BLOCK_FRAMES)}`]
+  const blocks = kit.run(exe, blockArgs)
+  const blockTrace = traceOf(blocks)
+  const blockLast = blockTrace.at(-1) ?? []
+  const blockMiss = blocks.status === 0 ? notBlocks(blocks) : "the run failed"
+  check(
+    "gfx: raytrace: a moving frame at divisor 2 reads back as exact 2 by 2 blocks",
+    blockMiss === null && blockLast[7] === 2 && blockLast[8] === 1,
+    blockMiss === null
+      ? (blocks.stderr ?? "").slice(0, 2000)
+      : `${blockMiss}\n${(blocks.stderr ?? "").slice(0, 2000)}`
+  )
+  const unblocked = over === null ? null : kit.run(unhalved.exe, blockArgs)
+  const unblockedLast = unblocked === null ? [] : (traceOf(unblocked).at(-1) ?? [])
+  check(
+    "gfx: raytrace: a build that draws its half-size frames at full size reads back no 2 by 2 blocks",
+    unblocked !== null && unblocked.status === 0 && unblockedLast[7] === 2 && notBlocks(unblocked) !== null,
+    unblocked === null ? unhalved.why : (unblocked.stderr ?? "").slice(0, 2000)
+  )
+  check(
+    `gfx: raytrace: the divisor drops only after ${MISS_LIMIT} moving frames miss in a row`,
+    blocks.status === 0 && dropRun(blockTrace) === MISS_LIMIT,
+    `the drop came after ${dropRun(blockTrace)} moving frames at divisor 1`
+  )
+  const abrupt = kit.mutant(
+    "abrupt",
+    { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits: ABRUPT },
+    env
+  )
+  const abruptDrop = abrupt.exe === null ? null : kit.run(abrupt.exe, blockArgs)
+  const dropped = abruptDrop === null ? -2 : dropRun(traceOf(abruptDrop))
+  check(
+    "gfx: raytrace: a build that drops the divisor on the first miss fails the drop check",
+    abruptDrop !== null && abruptDrop.status === 0 && dropped >= 0 && dropped < MISS_LIMIT,
+    abruptDrop === null ? abrupt.why : `the drop came after ${dropped} moving frames at divisor 1`
+  )
+  const [{ ms: abruptMs, frames: abruptFrames }] = RATES
+  const abruptEase =
+    abrupt.exe === null
+      ? null
+      : kit.run(abrupt.exe, [
+          ...DRIVE,
+          "--frame-ms",
+          abruptMs,
+          "--frames",
+          `${kit.frames(abruptFrames, { long: true })}`,
+        ])
+  const abruptTrace = abruptEase === null ? [] : traceOf(abruptEase)
+  check(
+    "gfx: raytrace: a build that lands each frame on its aim fails the ease check",
+    abruptEase !== null &&
+      abruptEase.status === 0 &&
+      abruptTrace.length === abruptFrames &&
+      overEased(abruptTrace) !== null,
+    abruptEase === null ? abrupt.why : (abruptEase.stderr ?? "").slice(0, 2000)
   )
 
   const poses = []
