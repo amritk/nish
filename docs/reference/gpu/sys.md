@@ -333,7 +333,7 @@ Release a compute pipeline.
 
 <scalar-card title="nishgfx_​device_​created" icon="phosphor/regular/function" href="#nishgfx_device_created">
 
-How many buffers or textures the device has made since it opened: every one this shim asked wgpu for and got, the offscreen targets' readback buffers and depth textures and nishgfx_buffer_read_u32()'s staging buffer included.
+How many buffers or textures the device has made since it opened: every one this shim asked wgpu for and got, the offscreen targets' readback buffers and depth textures and nishgfx_buffer_read()'s staging buffer included.
 
 </scalar-card>
 
@@ -1838,7 +1838,7 @@ the pipeline to release
 
 How many buffers or textures the device has made since it opened: every
 one this shim asked wgpu for and got, the offscreen targets' readback
-buffers and depth textures and nishgfx_buffer_read_u32()'s staging buffer
+buffers and depth textures and nishgfx_buffer_read()'s staging buffer
 included. A swapchain's own textures are the surface's and are not
 counted. The count never falls, and holds at 4,294,967,295.
 
