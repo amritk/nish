@@ -27,13 +27,14 @@
  * frame: `gfxTarget` and `gfxTargetScaled` declare targets, `gfxShader`
  * declares shaders, and each answers an id or -1. A frame then only
  * records: `gfxPass` opens a pass into a target, `gfxBind` names the
- * targets its draws sample, `gfxUniform` fills the block of 16 floats the
+ * targets its draws sample, `gfxUniform` fills the block of floats the
  * next draw reads, and `gfxDraw` draws. The runner replays what was
  * recorded after the hook returns, so recording allocates nothing and
  * makes no GPU call.
  *
  * Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
- * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), 5 a
+ * textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
+ * shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
  * nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
  * both stages read, all in group 0. A draw has no vertex buffer; its
  * shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
@@ -54,6 +55,11 @@
  * the frame's first render pass, so a draw reads what the frame's
  * dispatches wrote, with no readback.
  *
+ * `gfxStorageWrite` records a write of floats from the game's memory into
+ * a storage, before the frame's first `gfxDispatch` or `gfxPass`: the
+ * runner makes each one queue write, in the order recorded, before the
+ * frame's dispatches and passes run.
+ *
  * A target holds 8-bit colour unless it is declared `GFX_FORMAT_RGBA16F`:
  * half floats a shader writes values above 1.0 into, sampled linearly and
  * blended like any other. `gfxTargetDepth` and `gfxTargetScaledDepth`
@@ -67,7 +73,9 @@
  * writes another format than its pass's target, a draw of a depth-testing
  * shader into a target with no depth, a draw that samples the
  * target it draws into, a shader whose WGSL did not compile, a dispatch
- * after a `gfxPass`, or more than `GFX_MAX_COMMANDS` commands or
+ * after a `gfxPass`, a storage write that is misaligned, out of the
+ * storage's range, past `GFX_MAX_WRITE_FLOATS` for the frame or recorded
+ * after a dispatch or a pass, or more than `GFX_MAX_COMMANDS` commands or
  * `GFX_MAX_DRAWS` draws and dispatches) is not ready: the
  * runner draws none of its passes and shows the scene as the sprites drew
  * it. `gfxPassesReady` tells the game. The module is pure: no capability,
@@ -163,8 +171,12 @@ export const GFX_DEPTH_TEST: i32 = 1
 /** A shader whose fragment is kept only where it is nearer than the target's depth, and then becomes it. */
 export const GFX_DEPTH_TEST_WRITE: i32 = 2
 
-/** The floats of one draw's uniform block. */
-export const GFX_PASS_UNIFORM_FLOATS: i32 = 16
+/**
+ * The floats of one draw's uniform block. A shader's layout asks for the
+ * first 16 (`array<vec4<f32>, 4>`), and one may declare up to all of them
+ * (`array<vec4<f32>, 8>`).
+ */
+export const GFX_PASS_UNIFORM_FLOATS: i32 = 32
 
 /** The floats from one draw's uniform block to the next: 256 bytes, the offset step WebGPU allows. */
 export const GFX_PASS_SLOT_FLOATS: i32 = 64
@@ -177,6 +189,12 @@ export const GFX_OP_DRAW: i32 = 2
 
 /** A command that dispatches: its compute shader, workgroups along x, y and z, and uniform slot. */
 export const GFX_OP_DISPATCH: i32 = 3
+
+/** A command that writes floats into a storage: the storage, the byte offset, the first staged float and the count. */
+export const GFX_OP_WRITE: i32 = 4
+
+/** The floats one frame's `gfxStorageWrite` calls stage at most, all together. */
+export const GFX_MAX_WRITE_FLOATS: i32 = 65536
 
 /** The floats of one recorded command. */
 export const GFX_COMMAND_FLOATS: i32 = 9
@@ -259,6 +277,12 @@ export const GFX_PASS_STORAGES_AT: i32 = 18
 /** `GFX_PASS_STATE`'s slot of whether the frame has recorded a `gfxPass`, after which a dispatch is refused. */
 const GFX_PASS_PASSED_AT: i32 = 19
 
+/** `GFX_PASS_STATE`'s slot of the floats the frame's storage writes have staged. */
+const GFX_PASS_WRITE_FLOATS_AT: i32 = 20
+
+/** `GFX_PASS_STATE`'s slot of the storage writes the frame has recorded: a write is taken only while every command is one. */
+const GFX_PASS_WRITES_AT: i32 = 21
+
 /**
  * The recorder's state: the frame's command and draw counts, the target it
  * presents, whether it is ready, the open pass's size, the scene's size,
@@ -266,10 +290,11 @@ const GFX_PASS_PASSED_AT: i32 = 19
  * begin, whether the scene hook drew into the scene, how many targets,
  * shaders and WGSL bytes were declared, the bind groups the runner
  * rebuilt this frame, how many compute shaders and storages were declared,
- * and whether the frame has recorded a `gfxPass`. The `GFX_PASS_*_AT`
- * constants name the slots a runner reads.
+ * whether the frame has recorded a `gfxPass`, and the floats and the
+ * commands of the frame's storage writes. The `GFX_PASS_*_AT` constants
+ * name the slots a runner reads.
  */
-export const GFX_PASS_STATE = new Float64Array(20)
+export const GFX_PASS_STATE = new Float64Array(22)
 
 /**
  * The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
@@ -316,7 +341,8 @@ export const GFX_PASS_COMPUTE_ERRORS = new Int32Array(8 * 256)
  * uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
  * instances, and the storage bound at 6 (-1 for none); a dispatch is
  * `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
- * and its uniform slot.
+ * and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
+ * its byte offset, its first float in `GFX_PASS_WRITES` and its count.
  */
 export const GFX_PASS_COMMANDS = new Float64Array(256 * 9)
 
@@ -328,7 +354,15 @@ export const GFX_PASS_COMMANDS = new Float64Array(256 * 9)
 export const GFX_PASS_UNIFORMS = new Float32Array(64 * 64)
 
 /** The block the next draw takes, as `gfxUniform` fills it. */
-const GFX_PASS_PENDING = new Float32Array(16)
+const GFX_PASS_PENDING = new Float32Array(32)
+
+/**
+ * The floats the frame's storage writes carry, one write after another:
+ * `gfxStorageWrite` copies its floats here, so the caller's array is its
+ * own again when the call returns, and the runner writes each range to
+ * its storage.
+ */
+export const GFX_PASS_WRITES = new Float32Array(65536)
 
 /** The targets the next draw samples at bindings 1, 2 and 3, then the storage it reads at 6, -1 for none. */
 const GFX_PASS_BINDS = new Int32Array(4)
@@ -904,13 +938,14 @@ export const gfxStorageBind = (storage: i32): boolean => {
 /**
  * Sets float `index` of the uniform block the next draw or dispatch takes, binding 4:
  * `array<vec4<f32>, 4>`, so float `i` is component `i % 4` of vector
- * `i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`. The
- * block keeps its floats from draw to draw within a frame, and starts each
- * frame at 0.
+ * `i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`. A
+ * shader that reads floats 16 to 31 declares the block
+ * `array<vec4<f32>, 8>`. The block keeps its floats from draw to draw
+ * within a frame, and starts each frame at 0.
  *
- * @param index the float, 0 to 15
+ * @param index the float, 0 to 31
  * @param value its value
- * @returns false for an index past 0 to 15, which sets nothing
+ * @returns false for an index past 0 to 31, which sets nothing
  */
 export const gfxUniform = (index: i32, value: f64): boolean => {
   if (index < 0 || index >= GFX_PASS_UNIFORM_FLOATS || index >= toI32(GFX_PASS_PENDING.length)) {
@@ -1071,6 +1106,64 @@ export const gfxDispatch = (compute: i32, x: i32, y: i32, z: i32): boolean => {
 }
 
 /**
+ * Records a write of the first `count` floats of `data` into `storage`,
+ * starting `byteOffset` bytes in. The floats are copied as the call
+ * returns, into memory made before the first frame, so `data` may be
+ * reused at once. Record a write before the frame's
+ * first `gfxDispatch` or `gfxPass`: the runner makes each write one queue
+ * write, in the order recorded, before the frame's dispatches and passes
+ * run, so they read what it wrote. A storage a compute shader writes may
+ * be written too. A write is never clamped: one that does not fit is
+ * refused whole.
+ *
+ * @param storage a declared storage
+ * @param byteOffset where the first float goes, a multiple of 4 from 0
+ * @param data the floats to copy
+ * @param count how many of them, 1 to `data.length`
+ * @returns false, and the frame is not ready, for an unknown storage, an
+ * offset that is negative or not a multiple of 4, a count out of range, a
+ * range that ends past the storage, a frame whose writes would stage more
+ * than `GFX_MAX_WRITE_FLOATS` floats, a frame that has recorded a dispatch
+ * or a pass, or a frame with `GFX_MAX_COMMANDS` commands already
+ */
+export const gfxStorageWrite = (storage: i32, byteOffset: i32, data: Float32Array, count: i32): boolean => {
+  if (GFX_PASS_STATE[GFX_PASS_COMMANDS_AT] !== GFX_PASS_STATE[GFX_PASS_WRITES_AT]) {
+    return gfxPassRefuse()
+  }
+  if (!gfxPassStorageDeclared(storage) || storage >= toI32(GFX_PASS_STORAGES.length)) {
+    return gfxPassRefuse()
+  }
+  if (byteOffset < 0 || byteOffset % 4 !== 0 || count < 1 || count > toI32(data.length)) {
+    return gfxPassRefuse()
+  }
+  if (toF64(byteOffset) + toF64(count) * 4.0 > GFX_PASS_STORAGES[storage]) {
+    return gfxPassRefuse()
+  }
+  const staged: f64 = GFX_PASS_STATE[GFX_PASS_WRITE_FLOATS_AT]
+  if (!(staged >= 0.0) || staged + toF64(count) > toF64(GFX_MAX_WRITE_FLOATS)) {
+    return gfxPassRefuse()
+  }
+  const first: i32 = toI32(staged)
+  if (first < 0 || first > GFX_MAX_WRITE_FLOATS || count > GFX_MAX_WRITE_FLOATS - first) {
+    return gfxPassRefuse()
+  }
+  if (!gfxPassPut(GFX_OP_WRITE, toF64(storage), toF64(byteOffset), staged, toF64(count), 0.0, 0.0, 0.0, 0.0)) {
+    return gfxPassRefuse()
+  }
+  let to: i32 = first
+  for (let i: i32 = 0; i < count && i < toI32(data.length); i++) {
+    if (to < 0 || to >= GFX_MAX_WRITE_FLOATS) {
+      return gfxPassRefuse()
+    }
+    GFX_PASS_WRITES[to] = data[i]
+    to++
+  }
+  GFX_PASS_STATE[GFX_PASS_WRITE_FLOATS_AT] = staged + toF64(count)
+  GFX_PASS_STATE[GFX_PASS_WRITES_AT] = GFX_PASS_STATE[GFX_PASS_WRITES_AT] + 1.0
+  return true
+}
+
+/**
  * Names the target the window shows this frame, stretched over it: the
  * scene unless the post hook names another. Call it from `App.post`.
  *
@@ -1174,6 +1267,8 @@ export const gfxPassBeginFrame = (scale: f64): void => {
   GFX_PASS_STATE[GFX_PASS_SPLIT_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_SCENE_DRAWN_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_PASSED_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_WRITE_FLOATS_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_WRITES_AT] = 0.0
   gfxPassClearBinds()
   for (let i: i32 = 0; i < GFX_PASS_UNIFORM_FLOATS && i < toI32(GFX_PASS_PENDING.length); i++) {
     GFX_PASS_PENDING[i] = 0.0

@@ -7,7 +7,10 @@
  * The demos the gallery shows, in its order: each is web/<name>.ts, with the
  * title, line and card colour its card shows. A `threads` demo runs
  * nish:parallel and is built `--threads`: on a cross-origin isolated page its
- * pieces run on a pool of workers, and its card says how many threads ran.
+ * pieces run on a pool of workers, and its card says how many threads ran. A
+ * `maxPixelRatio` above 0 caps the device pixel ratio the page backs that
+ * demo's canvas at (a fill-rate-bound demo on a dense screen); no demo sets
+ * one yet.
  */
 export const DEMOS = [
   {
@@ -36,6 +39,14 @@ export const DEMOS = [
     line: "A neon twin-stick shooter: a vector ship, enemies and shots drawn crisp at the canvas's size, glows that light the floor through alpha-blended light sprites, synth sound and a score and lives HUD. WASD and the mouse, a gamepad (which rumbles on a hit) or two on-screen touch sticks play it; left alone, a bot plays until you do.",
   },
 ]
+
+/**
+ * The attribute a card's button carries for its demo's `maxPixelRatio`, with
+ * its leading space, or "" for a demo with no cap. gallery.mjs reads it when
+ * the card starts its demo.
+ */
+export const capAttribute = ({ maxPixelRatio }) =>
+  maxPixelRatio > 0 ? ` data-max-pixel-ratio="${maxPixelRatio}"` : ""
 
 /** The size of a demo's screenshot (shoot.mjs), which its card's image keeps the shape of. */
 export const SHOT = { width: 640, height: 360 }

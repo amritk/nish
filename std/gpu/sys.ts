@@ -159,8 +159,12 @@ export const NISHGFX_FILTER_NEAREST: i32 = 0
 export const NISHGFX_FILTER_LINEAR: i32 = 1
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
-/** The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floats. */
-export const NISHGFX_PASS_UNIFORM_BYTES: i32 = 64
+/** The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares. */
+export const NISHGFX_PASS_UNIFORM_BYTES: i32 = 128
+/** nishgfx_device_created()'s kind for the buffers a device made. */
+export const NISHGFX_CREATED_BUFFERS: i32 = 0
+/** nishgfx_device_created()'s kind for the textures a device made. */
+export const NISHGFX_CREATED_TEXTURES: i32 = 1
 /** The most read_write storage buffers nishgfx_compute_pipeline_create_storage() lays out. */
 export const NISHGFX_COMPUTE_STORAGES: i32 = 8
 /** The binding of the uniform block in nishgfx_compute_pipeline_create_storage()'s layout. */
@@ -401,6 +405,18 @@ export declare function nishgfx_errors_dropped(device: NishGfxDevice): u32
  */
 export declare function nishgfx_device_lost(device: NishGfxDevice): u32
 /**
+ * How many buffers or textures the device has made since it opened: every
+ * one this shim asked wgpu for and got, the offscreen targets' readback
+ * buffers and depth textures and nishgfx_buffer_read_u32()'s staging buffer
+ * included. A swapchain's own textures are the surface's and are not
+ * counted. The count never falls, and holds at 4,294,967,295.
+ *
+ * @param device the device
+ * @param kind NISHGFX_CREATED_BUFFERS or NISHGFX_CREATED_TEXTURES
+ * @returns the count (0 for a null device or another kind)
+ */
+export declare function nishgfx_device_created(device: NishGfxDevice, kind: u32): u32
+/**
  * Create a buffer.
  *
  * @param device the device it lives on
@@ -447,6 +463,18 @@ export declare function nishgfx_queue_write(device: NishGfxDevice, buffer: NishG
  * @param count how many floats of data to copy
  */
 export declare function nishgfx_queue_write_f32(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly f32[], count: u64): void
+/**
+ * Copy the first floats floats of data into buffer at offset, on the
+ * device's queue. Nothing is written where floats is more than count.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the array the floats are read from
+ * @param count how many floats data holds
+ * @param floats how many of them to copy, count at most
+ */
+export declare function nishgfx_queue_write_f32_first(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly f32[], count: u64, floats: u64): void
 /**
  * Copy count 32-bit integers of data into buffer at offset, on the device's
  * queue.
