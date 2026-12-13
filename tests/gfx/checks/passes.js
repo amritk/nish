@@ -918,17 +918,12 @@ const hdrChecks = (helpers) => {
   const dir = path.join(buildDir, "gfx-passes-hdr-mutants")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const page = fs.readFileSync(path.join(helpers.root, "runtime", "page-gfx.mjs"), "utf8")
   HDR_MUTANTS.forEach((m, i) => {
-    let got = `${JSON.stringify(m.was)} is not in page-gfx.mjs exactly once`
+    const page = writePage(dir, `page-${i}`, [[m.was, m.to]])
+    let got = page.why
     let killed = false
-    if (page.split(m.was).length === 2) {
-      const file = path.join(dir, `page-${i}.mjs`)
-      fs.writeFileSync(
-        file,
-        page.replace(m.was, () => m.to)
-      )
-      const answer = chromiumRead(helpers, web.dir, file)
+    if (page.file !== null) {
+      const answer = chromiumRead(helpers, web.dir, page.file)
       const pixels = answer.pixels ?? []
       const columns = pixels.length === HDR_WIDTH * HDR_HEIGHT * 4 ? hdrColumns(pixels) : ""
       got = `columns ${columns}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`

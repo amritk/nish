@@ -2343,15 +2343,7 @@ class GfxPassPipeline {
     if (!this.usable || p === null) {
       return false
     }
-    if (run.deep) {
-      const dp = this.deep
-      if (dp === null) {
-        return false
-      }
-      nishgfx_pass_set_pipeline(p, dp)
-      return true
-    }
-    const rp = this.pipeline
+    const rp = run.deep ? this.deep : this.pipeline
     if (rp === null) {
       return false
     }

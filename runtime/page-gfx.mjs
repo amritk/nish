@@ -961,6 +961,12 @@ const buildPassShaders = async (device, storage, layout) => {
   const pipelines = [];
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
+  // Targets are declared before the first frame, so one answer holds for
+  // every shader.
+  let anyDeep = false;
+  for (let t = 0; t < PASS_MAX_TARGETS; t++) {
+    anyDeep ||= passTargetDeep(s, t);
+  }
   for (let id = 0; id < n; id++) {
     s = storage();
     const at = id * PASS_SHADER_INTS;
@@ -968,10 +974,6 @@ const buildPassShaders = async (device, storage, layout) => {
     const blend = passBlend(s.GFX_PASS_SHADERS[at + 4]);
     const mode = s.GFX_PASS_SHADERS[at + 5];
     const flat = mode !== PASS_DEPTH_TEST && mode !== PASS_DEPTH_TEST_WRITE;
-    let anyDeep = false;
-    for (let t = 0; t < PASS_MAX_TARGETS; t++) {
-      anyDeep ||= passTargetDeep(s, t);
-    }
     const deepened = !flat || anyDeep;
     // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
     const code = decoder.decode(
