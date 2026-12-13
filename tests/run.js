@@ -60305,7 +60305,7 @@ if (!only || "host-socket".includes(only)) {
         : null
     if (linked !== null && check("host-socket: it links as a wasm-host module", linked.status === 0, shown(linked))) {
       // The count is pinned, as game-page's is: a check that goes missing is caught.
-      const HOST_SOCKET_CHECKS = 75
+      const HOST_SOCKET_CHECKS = 82
       const res = spawnSync(process.execPath, [path.join(root, "tests", "host-socket", "page", "check.mjs"), dir], {
         cwd: root,
         encoding: "utf8",

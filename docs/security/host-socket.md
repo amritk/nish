@@ -15,8 +15,9 @@ four files, and names functions rather than lines, so it has no `file:line`
 anchors to move.
 
 **Result.** A server cannot make the page hold more than the two rings plus
-`maxQueuedBytes` of messages that have not reached the module: one byte more
-ends the connection with close code 1009. A text message ends it with 1003.
+the messages `maxQueuedBytes` admits that have not reached the module, each
+counted as its bytes and 256 more: a message that would pass it, an empty one
+too, ends the connection with close code 1009. A text message ends it with 1003.
 Module storage in any state (a forged request, URL length, close code, state
 word, or ring count) makes the page read nothing outside the storage it was
 given, connect to nothing but a `ws:` or `wss:` URL, and send nothing on a
@@ -24,8 +25,9 @@ connection the page itself does not hold open. The ring bounds are those of
 the byte ring both halves are built on, recorded in
 [wasm-host.md](wasm-host.md#properties-verified).
 
-Four findings (HS-1 to HS-4): one decided, three open. None is a memory-safety
-finding. What is not yet tested at all is the module against a real browser
+Seven findings (HS-1 to HS-7): one decided, three fixed, three open. None is a
+memory-safety finding. HS-3, HS-5 and HS-6 were found in review of the change
+that adds the files and fixed in it. What is not yet tested at all is the module against a real browser
 and a real server, which is S4 of the work package (HS-4).
 
 ## Scope
@@ -34,7 +36,7 @@ and a real server, which is S4 of the work package (HS-4).
 | --- | --- |
 | `std/host/socket.wasm32.ts` | the storage `SOCKET_CTRL`, `SOCKET_URL`, `SOCKET_OUT`, `SOCKET_IN`; `socketConnect`, `socketSend`, `socketReceive`, `socketState`, `socketCloseCode`, `socketBufferedAmount`, `socketLastError`, `socketClose` |
 | `std/host/socket.ts` | the native twin: the same eight functions, which reach no socket |
-| `runtime/page-socket.mjs`, `runtime/page-socket.d.ts` | `attachSocket` and what it answers (`beforeStep`, `afterStep`, `close`), with its helpers `field`, `resolve`, `words`, `end`, `onMessage`, `connect`, `closeAsked` |
+| `runtime/page-socket.mjs`, `runtime/page-socket.d.ts` | `attachSocket` and what it answers (`beforeStep`, `afterStep`, `close`), with its helpers `field`, `resolve`, `words`, `end`, `onMessage`, `sendHead`, `connect`, `closeAsked` |
 | `runtime/page-game.mjs`, `runtime/page-gfx.mjs` | only where they attach the pump and call it: `startGame`, `startGfx` and `createGfxLoop`'s `socket` |
 
 Out of scope:
@@ -78,18 +80,24 @@ options (`url`, `WebSocket`, `maxQueuedBytes`) are trusted too, and
 | --- | --- | --- | --- | --- |
 | HS-1 | Low | `std/host/socket.wasm32.ts` (the module declares no capability) | A program built with `--deny net` can still open a WebSocket when it runs in a page, because the page opens it, not the program: the module only writes its own storage. A reader of a capability report would not learn from it that the game talks to a server. | **Decided** (Q5 of the design): capabilities do not govern a page socket. What a page may connect to is the browser's to decide, by its same-origin rule and `connect-src`. The module compiles for `wasm32` with `net` and eleven other capabilities denied ("link/std_host_socket_wasm32: exits with 0 and stdout matches expected.out", whose `args` deny them), and natively too ("link/std_host_socket: exits with 0 and stdout matches expected.out"). A `page.net` capability that would report it is [#3104](https://github.com/amritk/nish/issues/3104). |
 | HS-2 | Low | `runtime/page-socket.mjs` (`onMessage`) | The browser buffers a whole message before the page sees it, so the 1009 bound is applied after the browser has already held the message. One message of hundreds of megabytes costs that memory once before the page refuses it and ends the connection. | **Open.** The WebSocket API gives a page no maximum message size to set. What is bounded is what the page keeps: see "The page's memory is bounded" below. A server that must not be trusted this far is kept out by `connect-src`. |
-| HS-3 | Low | `runtime/page-socket.mjs` (`afterStep`) | Every outbound record is copied once more, from `SOCKET_OUT` into a scratch buffer the page keeps, before `send`. The design (§8) has a record that does not wrap sent as a view of memory with no copy. The scratch buffer grows to the largest record sent and is kept, so it is at most 262,140 bytes. | **Open.** `byteRingOver` offers `shift(dst)` and no view of a record in place, and `runtime/page.mjs` was not this stage's to change. The cost is one copy of at most the 256 KiB ring per frame. Not measured. |
+| HS-3 | Low | `runtime/page-socket.mjs` (`afterStep`, `sendHead`) | Every outbound record was copied once more, from `SOCKET_OUT` into a scratch buffer the page keeps, before `send`. The design (§8) has a record that does not wrap sent as a view of memory with no copy. | **Fixed.** `sendHead` hands `send` a view of the module's memory for a record that does not wrap ("host-socket: page: a record that does not wrap is handed to send as a view of the module's memory, with no copy", which failed while every record was copied). Two cases keep the copy: a record that wraps the ring's end, and a memory that is a `SharedArrayBuffer` (a `--threads` build), a view of which `send` is not handed. See "How a record leaves `SOCKET_OUT`" below. The two forms were not timed against each other. |
 | HS-4 | Low | all four files | Every test here runs the page half against a stand-in `WebSocket` class in Node. No test opens a connection to a real server from a real browser, so the event order a browser really gives (a `message` after `close`, a `close` with no `open`) is pinned only as the stand-in plays it. | **Open** until S4 of the work package, which adds the echo server and the browser run. `node scripts/security-scope.mjs` does not yet scan these files; S4 widens it. |
+| HS-5 | Medium | `runtime/page-socket.mjs` (`onMessage`) | The bound on what waits in the page counted payload bytes only, so an empty message counted nothing: once `SOCKET_IN` was full a server could send empty messages without limit, each held as a record in the page's queue, and the connection stayed open. | **Fixed.** Each waiting message counts as its bytes and 256 more, so the eleventh empty message under a bound of 2560 ends the connection with 1009 ("host-socket: page: empty messages are counted too, 256 bytes each: ten wait under maxQueuedBytes 2560 and the eleventh ends it with 1009, as the tenth does under 2559", which failed with the count at payload bytes only). See "The page's memory is bounded" below. |
+| HS-6 | Low | `runtime/page-socket.mjs` (`afterStep`) | After `close()` the pump held no socket and left the state word as it was, so an `afterStep` run afterwards with a record waiting called `send` on nothing and threw into the game loop. Separately, a `send` that threw did so after the record had been taken off the ring, so the exception reached the game loop and the record was lost. | **Fixed.** `afterStep` sends only while the page holds a socket ("host-socket: page: afterStep after close() sends nothing and touches no socket: the record and the state word are left"), and a `send` that throws ends the connection with 1006 inside the page, the head count not yet advanced ("host-socket: page: a send that throws ends the connection CLOSED with 1006, inside the page, and the record stays on SOCKET_OUT"). Both checks failed before the guards. |
+| HS-7 | Low | `std/host/socket.wasm32.ts` (`socketReceive`) | The module has one request word. A `socketReceive` that finds `SOCKET_IN` corrupt writes the fail request over a close or connect request the game made earlier in the same step, so the page ends the connection with 1002 where the game asked for its own close code, or does not make the connection the game asked for. | **Open.** It needs `SOCKET_IN` corrupt, which only a bug in the game's own memory writes can make, and the connection still ends. Ordering the requests is not done. No test pins either order. |
 
 ## Properties verified
 
 Each property below is pinned by a test that fails when its guard is removed.
 Each guard was removed once, by a scripted edit of the file under test, and
 its check seen to fail, before the check was cited: 71 edits of
-`runtime/page-socket.mjs`, 20 of `std/host/socket.wasm32.ts`, 7 of
-`runtime/page-game.mjs`, and the 8 mutants `tests/gfx/checks/socket.js`
-carries for `runtime/page-gfx.mjs`. The check names are as `tests/run.js`
-prints them; the `host-socket:` ones are `check(...)` strings in
+`runtime/page-socket.mjs` as first written and 10 more of the per-message
+count, the view and the two `afterStep` guards, 20 of
+`std/host/socket.wasm32.ts`, and 7 of `runtime/page-game.mjs`. Those scripts
+are not checked in, so those runs cannot be repeated from the repository. The
+ones that can are the 8 mutants `tests/gfx/checks/socket.js` carries for
+`runtime/page-gfx.mjs`. The check names are as `tests/run.js` prints them; the
+`host-socket:` ones are `check(...)` strings in
 `tests/host-socket/page/check.mjs`, which the `host-socket` section prefixes.
 
 ### The page's memory is bounded
@@ -102,15 +110,28 @@ behind it in the page.
   would fit does not pass an older one that does not ("host-socket: page:
   order is kept across the overflow queue: a message that would fit waits
   behind an older one that does not").
-- The bytes waiting in the page are at most `maxQueuedBytes`, 4 MiB unless the
-  embedder says otherwise. Exactly that many are kept ("host-socket: page:
-  waiting messages of exactly maxQueuedBytes are kept"); one byte more ends
-  the connection as `CLOSED` with 1009 and the browser's socket closed
-  ("host-socket: page: one byte past maxQueuedBytes ends the connection CLOSED
-  with 1009, the socket closed with no code"). The messages accepted before it
-  still reach the module in order, and the one that overflowed does not
-  ("host-socket: page: after the 1009 every message that was accepted still
-  arrives in order, and the one that overflowed never does").
+- What waits in the page is counted, each message as its bytes and 256 more,
+  and the count is at most `maxQueuedBytes`, 4 MiB unless the embedder says
+  otherwise. Messages that count exactly that much are kept ("host-socket:
+  page: waiting messages of exactly maxQueuedBytes, each counted as 256 bytes
+  more than it holds, are kept"); a message that would pass it ends the
+  connection as `CLOSED` with 1009 and the browser's socket closed
+  ("host-socket: page: a message past maxQueuedBytes, an empty one too, ends
+  the connection CLOSED with 1009, the socket closed with no code"). The
+  messages accepted before it still reach the module in order, and the one
+  that overflowed does not ("host-socket: page: after the 1009 every message
+  that was accepted still arrives in order, and the one that overflowed never
+  does").
+- An empty message counts 256, so the number of messages waiting is bounded
+  too: at most `maxQueuedBytes / 256`, 16,384 under the default. Ten wait
+  under a bound of 2560 and the eleventh ends the connection; under 2559 the
+  tenth does ("host-socket: page: empty messages are counted too, 256 bytes
+  each: ten wait under maxQueuedBytes 2560 and the eleventh ends it with 1009,
+  as the tenth does under 2559"), and the ten still arrive ("host-socket:
+  page: the ten empty messages that waited still arrive, and no eleventh").
+  With a bound of 0 nothing waits at all ("host-socket: page: with
+  maxQueuedBytes 0 a full SOCKET_IN takes nothing more: an empty message ends
+  it with 1009").
 - A message leaves the count when it moves into `SOCKET_IN`, so the bound is
   on what waits, not on what was ever received ("host-socket: page: a message
   moved into SOCKET_IN no longer counts toward maxQueuedBytes").
@@ -131,6 +152,42 @@ behind it in the page.
 `attachSocket` refuses a `maxQueuedBytes` that would switch the bound off
 ("host-socket: page: attachSocket refuses a maxQueuedBytes that is negative,
 not a number, or NaN").
+
+The 256 is a round figure for what Node was seen to hold per waiting message,
+not a measured maximum. Three runs of a scratch script, not checked in and so
+not repeatable from the repository: Node v22.23.5 with `--expose-gc`, a
+stand-in `WebSocket`, `SOCKET_IN` filled, then empty binary messages until the
+connection ended. Under the default bound 16,384 were kept and the 16,385th
+ended it with 1009; heap and array buffers together grew by 2,961,388,
+2,961,388 and 2,961,348 bytes in three runs, about 181 bytes a message. A
+browser's cost per message is not measured.
+
+### How a record leaves `SOCKET_OUT`
+
+`sendHead` reads the ring's head count itself, so that it can hand `send` the
+record in place.
+
+- A record that does not wrap the ring's end is a view of the module's memory:
+  no copy in the page ("host-socket: page: a record that does not wrap is
+  handed to send as a view of the module's memory, with no copy").
+- A record that wraps is put together in a buffer the page keeps, which grows
+  to the largest such record, at most 262,140 bytes ("host-socket: page: a
+  record that wraps is put together in a buffer of the page's own, every byte
+  in order").
+- A memory that is a `SharedArrayBuffer`, as a `--threads` build's is, keeps
+  the copy for every record ("host-socket: page: a record in a shared memory
+  is copied: send is never handed a view of a SharedArrayBuffer").
+- The record's length is `byteRingOver`'s `peekLength`, which answers only a
+  length that fits what waits, and the head count is reduced as the ring
+  reduces it, a negative one too, so the view stays inside `SOCKET_OUT` for
+  any counts ("host-socket: page: a negative head count is reduced as the ring
+  reduces it: the record sent is the one the ring holds").
+- The head count moves only after `send` returns. A `send` that throws ends
+  the connection with 1006 and leaves the record ("host-socket: page: a send
+  that throws ends the connection CLOSED with 1006, inside the page, and the
+  record stays on SOCKET_OUT"), and after `close()` nothing is sent
+  ("host-socket: page: afterStep after close() sends nothing and touches no
+  socket: the record and the state word are left").
 
 ### Only binary messages are records
 
@@ -299,8 +356,17 @@ runs `tests/host-socket/page/check.mjs` and prefixes each name below with
 - `module: a send whose range leaves its source is refused with no lasting error and nothing queued`
 - `module: a reconnect asks again with the new URL and empties both rings`
 - `page: order is kept across the overflow queue: a message that would fit waits behind an older one that does not`
-- `page: waiting messages of exactly maxQueuedBytes are kept`
-- `page: one byte past maxQueuedBytes ends the connection CLOSED with 1009, the socket closed with no code`
+- `page: waiting messages of exactly maxQueuedBytes, each counted as 256 bytes more than it holds, are kept`
+- `page: a message past maxQueuedBytes, an empty one too, ends the connection CLOSED with 1009, the socket closed with no code`
+- `page: empty messages are counted too, 256 bytes each: ten wait under maxQueuedBytes 2560 and the eleventh ends it with 1009, as the tenth does under 2559`
+- `page: the ten empty messages that waited still arrive, and no eleventh`
+- `page: with maxQueuedBytes 0 a full SOCKET_IN takes nothing more: an empty message ends it with 1009`
+- `page: a record that does not wrap is handed to send as a view of the module's memory, with no copy`
+- `page: a record that wraps is put together in a buffer of the page's own, every byte in order`
+- `page: a record in a shared memory is copied: send is never handed a view of a SharedArrayBuffer`
+- `page: a negative head count is reduced as the ring reduces it: the record sent is the one the ring holds`
+- `page: a send that throws ends the connection CLOSED with 1006, inside the page, and the record stays on SOCKET_OUT`
+- `page: afterStep after close() sends nothing and touches no socket: the record and the state word are left`
 - `page: after the 1009 every message that was accepted still arrives in order, and the one that overflowed never does`
 - `page: a message moved into SOCKET_IN no longer counts toward maxQueuedBytes`
 - `page: a message of 1,048,573 bytes, which SOCKET_IN could never hold, ends the connection with 1009`

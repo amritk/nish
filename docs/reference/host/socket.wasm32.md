@@ -124,8 +124,8 @@ to `SOCKET_URL`, 2 for a close with the code in `closeCode`, and 3 tells the
 page the game found `SOCKET_IN` corrupt. The page writes `state` (word 1,
 one of `SOCKET_IDLE` to `SOCKET_CLOSED`), `closeCode` (word 2) when a
 connection ends, `bufferedAmount` (word 3) after each step, and
-`generation` (word 5), which it steps on every connect so that an event
-from an earlier connection is told from the current one's. `lastError`
+`generation` (word 5), a count of the connects it has acted on; neither
+half reads it: the page knows an old connection by its socket. `lastError`
 (word 6) is this module's own: why its last `socketConnect` or `socketSend`
 answered `false`.
 

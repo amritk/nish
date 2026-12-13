@@ -18,8 +18,9 @@ export interface SocketOptions {
   ) => unknown;
   /**
    * The most bytes of received messages the page keeps waiting for room in
-   * the module's `SOCKET_IN`, 4 MiB by default. A message that would pass it
-   * closes the connection with code 1009.
+   * the module's `SOCKET_IN`, 4 MiB by default, each waiting message counted
+   * as its bytes and 256 more. A message that would pass it closes the
+   * connection with code 1009.
    */
   readonly maxQueuedBytes?: number;
 }

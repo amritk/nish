@@ -55,7 +55,10 @@ const GENERATION = 5;
 const PAGE = "http://page.test/dir/index.html";
 globalThis.location = { href: PAGE };
 
-/** A `WebSocket` stand-in class and every socket made of it. `send` copies, as a browser does. */
+/**
+ * A `WebSocket` stand-in class and every socket made of it. `send` copies, as
+ * a browser does, and keeps the buffer each message was a view of.
+ */
 const sockets = () => {
   const made = [];
   class Socket {
@@ -66,12 +69,18 @@ const sockets = () => {
       }
       this.url = url;
       this.sent = [];
+      this.sentOver = [];
+      this.sendThrows = false;
       this.closes = [];
       this.closeThrows = false;
       this.bufferedAmount = 0;
       made.push(this);
     }
     send(data) {
+      if (this.sendThrows) {
+        throw new Error("will not send");
+      }
+      this.sentOver.push(data.buffer);
       this.sent.push(Array.from(data));
     }
     close(code) {
@@ -379,6 +388,97 @@ const world = (options = {}) => {
   eq("page: a request the page does not know is cleared and ignored", [t.words()[REQUEST], t.made.length, t.game.state()], [0, 1, CLOSED]);
 }
 
+// ---- How a record leaves SOCKET_OUT -------------------------------------------
+
+{
+  const t = world();
+  const socket = t.opened();
+  const scratch = t.bytes("SCRATCH");
+  for (let i = 0; i < 262000; i++) {
+    scratch[i] = i % 251;
+  }
+  const want = (at, n) => Array.from(scratch.subarray(at, at + n));
+  const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
+  t.game.put(0, 262000);
+  t.pump.afterStep();
+  eq(
+    "page: a record that does not wrap is handed to send as a view of the module's memory, with no copy",
+    [socket.sentOver[0] === t.memory.buffer, same(socket.sent[0], want(0, 262000)), t.out.peekLength()],
+    [true, true, -1],
+  );
+  // The head is at 262,004 of 262,144: this record's bytes go round the end.
+  t.game.put(7, 300);
+  t.pump.afterStep();
+  eq(
+    "page: a record that wraps is put together in a buffer of the page's own, every byte in order",
+    [socket.sentOver[1] !== t.memory.buffer, same(socket.sent[1], want(7, 300)), t.out.peekLength()],
+    [true, true, -1],
+  );
+  // A module out of protocol: both counts written as the same place, negative
+  // and more than one turn of the counts away.
+  const counts = new Int32Array(t.memory.buffer, t.layout.SOCKET_OUT.at, 2);
+  const turns = 3 * 2 * t.out.capacity;
+  const before = counts[0];
+  counts[0] = before - turns;
+  counts[1] = before - turns;
+  t.out.push(Uint8Array.of(21, 22, 23));
+  t.pump.afterStep();
+  eq(
+    "page: a negative head count is reduced as the ring reduces it: the record sent is the one the ring holds",
+    [before > 0, socket.sent[2], t.out.peekLength()],
+    [true, [21, 22, 23], -1],
+  );
+
+  const s = world();
+  s.game.dial(0);
+  const shared = new SharedArrayBuffer(s.memory.buffer.byteLength);
+  new Uint8Array(shared).set(new Uint8Array(s.memory.buffer));
+  const memory = { buffer: shared };
+  const { Socket, made } = sockets();
+  const pump = attachSocket({ memory, layout: s.layout }, { WebSocket: Socket });
+  pump.beforeStep();
+  made[0].open();
+  byteRingOver(memory, s.layout.SOCKET_OUT).push(Uint8Array.of(31, 32));
+  pump.afterStep();
+  eq(
+    "page: a record in a shared memory is copied: send is never handed a view of a SharedArrayBuffer",
+    [made[0].sentOver[0] === shared, made[0].sentOver[0] instanceof SharedArrayBuffer, made[0].sent],
+    [false, false, [[31, 32]]],
+  );
+
+  const c = world();
+  const closed = c.opened();
+  c.game.put(0, 2);
+  c.pump.close();
+  let threw = false;
+  try {
+    c.pump.afterStep();
+  } catch {
+    threw = true;
+  }
+  eq(
+    "page: afterStep after close() sends nothing and touches no socket: the record and the state word are left",
+    [threw, closed.sent, c.out.peekLength(), c.game.state(), c.game.closeCode()],
+    [false, [], 2, OPEN, 0],
+  );
+
+  const f = world();
+  const failing = f.opened();
+  failing.sendThrows = true;
+  f.game.put(0, 2);
+  threw = false;
+  try {
+    f.pump.afterStep();
+  } catch {
+    threw = true;
+  }
+  eq(
+    "page: a send that throws ends the connection CLOSED with 1006, inside the page, and the record stays on SOCKET_OUT",
+    [threw, f.game.state(), f.game.closeCode(), failing.closes, f.out.peekLength()],
+    [false, CLOSED, 1006, ["none"], 2],
+  );
+}
+
 // ---- The overflow queue --------------------------------------------------------
 
 // Four messages of 262,140 bytes fill SOCKET_IN exactly.
@@ -405,15 +505,19 @@ const BIG = 262140;
 }
 
 {
-  const t = world({ maxQueuedBytes: 2 * BIG });
+  const t = world({ maxQueuedBytes: 2 * (BIG + 256) });
   const socket = t.opened();
   for (let tag = 1; tag <= 6; tag++) {
     socket.message(message(BIG, tag));
   }
-  eq("page: waiting messages of exactly maxQueuedBytes are kept", [t.game.state(), socket.closes], [OPEN, []]);
-  socket.message(message(1, 7));
   eq(
-    "page: one byte past maxQueuedBytes ends the connection CLOSED with 1009, the socket closed with no code",
+    "page: waiting messages of exactly maxQueuedBytes, each counted as 256 bytes more than it holds, are kept",
+    [t.game.state(), socket.closes],
+    [OPEN, []],
+  );
+  socket.message(new ArrayBuffer(0));
+  eq(
+    "page: a message past maxQueuedBytes, an empty one too, ends the connection CLOSED with 1009, the socket closed with no code",
     [t.game.state(), t.game.closeCode(), socket.closes],
     [CLOSED, 1009, ["none"]],
   );
@@ -434,7 +538,7 @@ const BIG = 262140;
 }
 
 {
-  const t = world({ maxQueuedBytes: 2 * BIG });
+  const t = world({ maxQueuedBytes: 2 * (BIG + 256) });
   const socket = t.opened();
   for (let tag = 1; tag <= 6; tag++) {
     socket.message(message(BIG, tag));
@@ -474,9 +578,48 @@ const BIG = 262140;
   }
   const full = z.game.state();
   only.message(new ArrayBuffer(0));
-  eq("page: with maxQueuedBytes 0 a full SOCKET_IN still takes nothing more: an empty message waits", [full, z.game.state()], [OPEN, OPEN]);
-  only.message(message(1, 5));
-  eq("page: and one byte ends it with 1009", [z.game.state(), z.game.closeCode()], [CLOSED, 1009]);
+  eq(
+    "page: with maxQueuedBytes 0 a full SOCKET_IN takes nothing more: an empty message ends it with 1009",
+    [full, z.game.state(), z.game.closeCode()],
+    [OPEN, CLOSED, 1009],
+  );
+
+  const e = world({ maxQueuedBytes: 2560 });
+  const flood = e.opened();
+  for (let tag = 1; tag <= 4; tag++) {
+    flood.message(message(BIG, tag));
+  }
+  for (let i = 0; i < 10; i++) {
+    flood.message(new ArrayBuffer(0));
+  }
+  const held = e.game.state();
+  flood.message(new ArrayBuffer(0));
+  const short = world({ maxQueuedBytes: 2559 });
+  const tenth = short.opened();
+  for (let tag = 1; tag <= 4; tag++) {
+    tenth.message(message(BIG, tag));
+  }
+  for (let i = 0; i < 10; i++) {
+    tenth.message(new ArrayBuffer(0));
+  }
+  eq(
+    "page: empty messages are counted too, 256 bytes each: ten wait under maxQueuedBytes 2560 and the eleventh ends it with 1009, as the tenth does under 2559",
+    [held, e.game.state(), e.game.closeCode(), short.game.state(), short.game.closeCode()],
+    [OPEN, CLOSED, 1009, CLOSED, 1009],
+  );
+  const drained = [];
+  for (let i = 0; i < 4; i++) {
+    drained.push(e.took()[0]);
+  }
+  e.pump.beforeStep();
+  for (let i = 0; i < 11; i++) {
+    drained.push(e.took());
+  }
+  eq(
+    "page: the ten empty messages that waited still arrive, and no eleventh",
+    drained,
+    [BIG, BIG, BIG, BIG, ...Array(10).fill(0), EMPTY],
+  );
 }
 
 {

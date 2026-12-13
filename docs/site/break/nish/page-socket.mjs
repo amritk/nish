@@ -8,9 +8,12 @@
 // does not know is ignored, the URL's length is bounded by its storage before
 // a byte is decoded, a close code the browser would refuse is replaced, and
 // the rings are read through `byteRingOver`, which reads nothing out of
-// bounds whatever the counts say. Everything a server sends is bounded: a
-// message `SOCKET_IN` could never hold, or one that takes the waiting
-// messages past `maxQueuedBytes`, ends the connection with 1009.
+// bounds whatever the counts say; the one read of its own, the record handed
+// to `WebSocket.send`, takes its length from `byteRingOver` and its place
+// from a head count reduced as the ring reduces it. Everything a server sends
+// is bounded: a message `SOCKET_IN` could never hold, or one that takes the
+// waiting messages, each counted as its bytes and 256 more, past
+// `maxQueuedBytes`, ends the connection with 1009.
 import { byteRingOver } from "./page.mjs";
 
 // The control words (`SOCKET_CTRL`), as std/host/socket.wasm32.ts names them.
@@ -40,6 +43,11 @@ const CODE_ABNORMAL = 1006;
 const CODE_TOO_BIG = 1009;
 
 const I32_MAX = 2147483647;
+// What a waiting message counts toward `maxQueuedBytes` beside its bytes: a
+// round figure for what the page holds per message, its buffer and view
+// objects. Without it empty messages would count nothing and wait without
+// limit.
+const RECORD_OVERHEAD = 256;
 const DEFAULT_MAX_QUEUED_BYTES = 4 * 1024 * 1024;
 
 const field = (layout, name) => {
@@ -91,7 +99,8 @@ export const attachSocket = (module, options = {}) => {
   if (!Number.isInteger(urlField.at) || urlField.at < 0 || !Number.isInteger(urlField.length) || urlField.length < 0) {
     throw new RangeError("nish: SOCKET_URL is a Uint8Array's layout entry: { at, length }");
   }
-  const out = byteRingOver(memory, field(layout, "SOCKET_OUT"));
+  const outField = field(layout, "SOCKET_OUT");
+  const out = byteRingOver(memory, outField);
   const inbound = byteRingOver(memory, field(layout, "SOCKET_IN"));
   const maxQueuedBytes = options.maxQueuedBytes ?? DEFAULT_MAX_QUEUED_BYTES;
   if (typeof maxQueuedBytes !== "number" || !(maxQueuedBytes >= 0)) {
@@ -115,8 +124,42 @@ export const attachSocket = (module, options = {}) => {
   // Messages that arrived while `SOCKET_IN` was full, oldest first.
   let queue = [];
   let queuedBytes = 0;
-  // Where a record of `SOCKET_OUT` is copied for `WebSocket.send`.
+  // Where a record of `SOCKET_OUT` that wraps, or lies in a shared memory, is
+  // copied for `WebSocket.send`.
   let scratch = new Uint8Array(0);
+  let outView = null;
+
+  // The record of `n` bytes at the head of `SOCKET_OUT`, sent and then taken
+  // off the ring. `n` is `out.peekLength()`'s answer, so it is no more than
+  // what waits; the head count is reduced as the ring reduces it, so the
+  // record starts inside the slots whatever the module wrote there.
+  const sendHead = (n) => {
+    if (outView === null || outView.buffer !== memory.buffer) {
+      outView = new DataView(memory.buffer, outField.at, outField.length);
+    }
+    const twice = out.capacity * 2;
+    const raw = outView.getInt32(0, true) % twice;
+    const head = raw < 0 ? raw + twice : raw;
+    const from = (head + 4) % out.capacity;
+    const first = Math.min(n, out.capacity - from);
+    const shared = typeof SharedArrayBuffer !== "undefined" && memory.buffer instanceof SharedArrayBuffer;
+    let record;
+    if (first === n && !shared) {
+      // The record does not wrap: `send` copies it straight out of the ring.
+      record = new Uint8Array(memory.buffer, outField.at + 8 + from, n);
+    } else {
+      // A wrapping record is put together first, and `send` takes no view of
+      // a shared memory.
+      if (scratch.length < n) {
+        scratch = new Uint8Array(n);
+      }
+      scratch.set(new Uint8Array(memory.buffer, outField.at + 8 + from, first));
+      scratch.set(new Uint8Array(memory.buffer, outField.at + 8, n - first), first);
+      record = scratch.subarray(0, n);
+    }
+    live.send(record);
+    outView.setInt32(0, (head + 4 + n) % twice, true);
+  };
 
   const setState = (next) => {
     state = next;
@@ -160,12 +203,12 @@ export const attachSocket = (module, options = {}) => {
     if (queue.length === 0 && inbound.push(record)) {
       return;
     }
-    if (queuedBytes + record.length > maxQueuedBytes) {
+    if (queuedBytes + record.length + RECORD_OVERHEAD > maxQueuedBytes) {
       end(CODE_TOO_BIG);
       return;
     }
     queue.push(record);
-    queuedBytes += record.length;
+    queuedBytes += record.length + RECORD_OVERHEAD;
   };
 
   const connect = () => {
@@ -256,7 +299,7 @@ export const attachSocket = (module, options = {}) => {
       }
       let moved = 0;
       while (moved < queue.length && inbound.push(queue[moved])) {
-        queuedBytes -= queue[moved].length;
+        queuedBytes -= queue[moved].length + RECORD_OVERHEAD;
         moved++;
       }
       if (moved > 0) {
@@ -265,8 +308,9 @@ export const attachSocket = (module, options = {}) => {
     },
     /** Sends what the module put on `SOCKET_OUT`, and writes `bufferedAmount`. */
     afterStep() {
-      // Only an open connection drains the ring: what is left when one ends is never sent.
-      while (state === OPEN) {
+      // Only an open connection drains the ring: what is left when one ends
+      // is never sent. After `close()` there is no socket, whatever the state.
+      while (state === OPEN && live !== null) {
         const n = out.peekLength();
         if (n === -1) {
           break;
@@ -277,11 +321,14 @@ export const attachSocket = (module, options = {}) => {
           end(CODE_PROTOCOL);
           break;
         }
-        if (scratch.length < n) {
-          scratch = new Uint8Array(n);
+        try {
+          sendHead(n);
+        } catch {
+          // A socket that will not send is one that failed. The record stays
+          // on the ring, unsent like any other a connection's end leaves.
+          end(CODE_ABNORMAL);
+          break;
         }
-        out.shift(scratch);
-        live.send(scratch.subarray(0, n));
       }
       words()[WORD_BUFFERED] = live === null ? 0 : Math.min(live.bufferedAmount, I32_MAX);
     },
