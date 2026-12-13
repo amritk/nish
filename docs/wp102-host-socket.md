@@ -1,8 +1,9 @@
 # WP102: a WebSocket for a module in a page (`nish/host/socket`)
 
-**Status: planned, decisions settled; no stage is built.** Every statement
-here was checked against `main` at `54e2e46e`. Nothing below is measured: the
-sizes are computed from the layout, and the speed figures are S4's to add.
+**Status: planned, decisions settled; no stage is built.** What this note
+says of the code today was checked against `main` at `54e2e46e`. Nothing
+below is measured: the sizes are computed from the layout, and the speed
+figures are S4's to add.
 
 This note is the design for the plan in
 [#3016](https://github.com/amritk/nish/issues/3016). Read
@@ -13,8 +14,8 @@ helper over the mechanism that note defines, and it changes none of it.
 
 A wasm32 game in a page can draw, read input and play sound
 (`nish/host/game`, `nish/gfx`), and it cannot reach a server.
-`runtime/page-game.mjs` and `runtime/page-gfx.mjs` fetch the module and
-nothing else. A page may hand the module its own imports
+Neither `runtime/page-game.mjs` nor `runtime/page-gfx.mjs` opens a socket.
+A page may hand the module its own imports
 (`GameOptions.imports`), so a game can have a socket today, but only by
 writing its own WebSocket glue in JavaScript, and every game would write it
 again.
@@ -165,8 +166,8 @@ anything.
   `ws:` and `https:` becoming `wss:`. This is the common case: the page's own
   host, encrypted when the page is.
 - A `ws:` or `wss:` URL passes as given.
-- Anything else is refused: the state goes to `SOCKET_CLOSED` with code 1006
-  and no `WebSocket` is made.
+- Anything else is refused: the state goes to `SOCKET_CLOSED` with code
+  1006.
 
 The page sets `binaryType = "arraybuffer"`. A text message closes the
 connection with 1003, since the record has no kind byte to say which a
@@ -253,7 +254,7 @@ export declare function attachSocket(
   `GameOptions.socket` and `GfxOptions.socket` pass the options.
 - `page-game` calls `beforeStep` and `afterStep` around each `step`.
   `page-gfx`'s `step` is optional, so its pump runs once around each frame:
-  before `step` and `update`, and after them.
+  before `step` or `update`, and after it.
 - `afterStep` copies `ws.bufferedAmount` into its control word, so a game
   can throttle itself.
 - It is not a public export. A page reaches it through `nish/page/game` or
