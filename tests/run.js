@@ -60176,4 +60176,102 @@ console.log(JSON.stringify(out))
   }
 }
 
+// ---- wasm-host: a standard library function is no export, so the link drops the unused ones
+// scripts/build.sh's wasm-host list leaves out every `nish.`-prefixed define: no loader
+// names one, and an export is a root `--gc-sections` keeps. The program below calls two
+// of nish/host/ring's functions; the rest of that module must not ship.
+if (!only || "wasm-host-exports".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-host-exports: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "wasm-host-exports")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    fs.writeFileSync(
+      at("main.ts"),
+      `import { ringPush, ringSize } from "nish/host/ring"
+
+const WORDS = new Int32Array(2 + 8)
+
+/** Queues one word; false when the ring is full. */
+export const put = (word: i32): boolean => {
+  return ringPush(WORDS, word)
+}
+
+/** How many words wait. */
+export const waiting = (): i32 => {
+  return ringSize(WORDS)
+}
+`
+    )
+    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "--emit-dts", at("main.d.ts"), "-o", `${at("ll")}/`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check("wasm-host-exports: a module that calls two of nish/host/ring's functions compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked = compiled.status === 0 ? wasmHostLink([at("ll/main.ll"), at("ll/ring.ll")], ["-o", at("main.wasm"), "--profile", "wasm-host"]) : null
+    check("wasm-host-exports: it links under --profile wasm-host", linked?.status === 0, linked === null ? "" : shown(linked))
+    if (linked?.status === 0) {
+      const ringDefines = [...fs.readFileSync(at("ll/ring.ll"), "utf8").matchAll(/^define (?!internal|private)[^@\n]*@"?([^"(\s]+)"?\(/gm)].map((m) => m[1])
+      check(
+        "wasm-host-exports: nish/host/ring's IR defines its public functions under the nish. prefix, the two called and more than four others",
+        ringDefines.includes("nish.ringPush") &&
+          ringDefines.includes("nish.ringSize") &&
+          ringDefines.includes("nish.byteRingShift") &&
+          ringDefines.every((name) => name.startsWith("nish.")) &&
+          ringDefines.length > 6,
+        ringDefines.join(" ")
+      )
+      const bytes = fs.readFileSync(at("main.wasm"))
+      const module = new WebAssembly.Module(bytes)
+      const exported = WebAssembly.Module.exports(module)
+      const functions = exported.filter((e) => e.kind === "function").map((e) => e.name)
+      check(
+        "wasm-host-exports: the linked module exports the program's functions and no standard library function",
+        functions.sort().join(" ") === "put waiting" && !exported.some((e) => e.name.startsWith("nish.")),
+        exported.map((e) => `${e.kind} ${e.name}`).join(", ")
+      )
+      // The function section (id 3) holds one entry per function the module defines.
+      const defined = (() => {
+        const leb = (at) => {
+          let value = 0
+          let shift = 0
+          let i = at
+          for (;;) {
+            const b = bytes[i++]
+            value |= (b & 0x7f) << shift
+            if ((b & 0x80) === 0) return [value, i]
+            shift += 7
+          }
+        }
+        let i = 8
+        while (i < bytes.length) {
+          const id = bytes[i]
+          const [size, body] = leb(i + 1)
+          if (id === 3) return leb(body)[0]
+          i = body + size
+        }
+        return -1
+      })()
+      check(
+        "wasm-host-exports: its code holds fewer functions than nish/host/ring defines, the unused ones dropped at the link",
+        defined >= 4 && defined < ringDefines.length,
+        `${defined} functions in the module, ${ringDefines.length} public defines in ring.ll`
+      )
+      const instance = new WebAssembly.Instance(module, {})
+      const { put, waiting } = instance.exports
+      const seen = [waiting(), put(7), put(9), waiting()]
+      for (let i = 0; i < 6; i++) put(i)
+      seen.push(waiting(), put(1))
+      check(
+        "wasm-host-exports: the two it calls still work: words queue, the count follows, and a full ring refuses",
+        seen.join(",") === "0,1,1,2,8,0",
+        seen.join(",")
+      )
+    }
+  }
+}
+
 summarise()

@@ -1356,6 +1356,14 @@ case "$profile" in
       # with external linkage and default visibility: the compiler gives
       # everything else `internal` or `private`, and the other linkages are
       # listed for IR it did not write. wasm-ld exports `memory` itself.
+      #
+      # A standard library function is not exported: its symbol carries the
+      # package prefix `nish.` (src/packages.ts, `packageSymbolPrefix`), the
+      # loader names only the root package's functions (src/interop-abi.ts,
+      # `externalFunctions`), and an export is a root `--gc-sections` keeps,
+      # so exporting them would ship every function of each std module the
+      # program imports. The one root-package symbol spelled that way is a
+      # method of a class named `nish`, which takes `this` and no page calls.
       exports=()
       runtime_linked=0
       for i in "${inputs[@]}"; do
@@ -1363,6 +1371,7 @@ case "$profile" in
           */runtime-wasm.c|runtime-wasm.c) runtime_linked=1 ;;
           *.ll)
             while IFS= read -r name; do
+              case "$name" in nish.*) continue ;; esac
               exports+=("-Wl,--export=$name")
             done < <(grep -E '^define ' "$i" \
               | grep -Ev '^define (internal|private|linkonce|linkonce_odr|weak|weak_odr|available_externally|extern_weak|common|hidden|protected) ' \

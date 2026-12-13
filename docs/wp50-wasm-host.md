@@ -807,7 +807,14 @@ The second figures in the explicit column are examples-strict S3's (#2385), meas
 So `--export-all` costs 68% of the hello world and 26% of a module with arrays.
 `--profile wasm-host` exports the program's exported functions, its exported
 module storage, and the runtime entry points the loader calls (the arena mark,
-release and allocation), and nothing else. `--gc-sections` is already applied.
+release and allocation), and nothing else. A standard library function is not
+in the list (WP102 S2): its symbol carries the `nish.` package prefix, the loader
+names only the program's own functions, and an export is a root `--gc-sections`
+keeps, so listing them shipped every function of each `nish/` module the program
+imports. Leaving them out took `examples/wasm-arena`'s module from 13,061 bytes
+(gzip 6,238, brotli 5,641) to 10,995 (5,355, 4,956) with the byte ring in
+`nish/host/ring`; `node tests/run.js wasm-host-exports` fails when one comes
+back. `--gc-sections` is already applied.
 `build.sh` runs `wasm-opt -Oz --strip-target-features` when it is on `PATH` and
 records in the build line whether it ran (binaryen 132: `add.wasm` 106 bytes,
 `arrays.wasm` 1,851, since both answer their overflows). clang 18 also runs a `wasm-opt` it finds itself after an
