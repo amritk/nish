@@ -30,7 +30,14 @@ import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer } from "nish/gpu/b
 import { createComputePipeline, createShaderModule } from "nish/gpu/pipeline"
 import { createComputeBindGroup } from "nish/gpu/texture"
 import { beginCompute } from "nish/gpu/frame"
-import { FLUID_DYE, FLUID_GROUP, FLUID_JACOBI, FLUID_STIR, fluidSolverWgsl, fluidUniforms } from "./fluid-kernel"
+import {
+  FLUID_DYE,
+  FLUID_GROUP,
+  FLUID_JACOBI,
+  FLUID_STIR,
+  fluidSolverWgsl,
+  fluidUniforms,
+} from "./fluid-kernel"
 import {
   FluidGrid,
   fluidAdvectDens,
@@ -70,6 +77,12 @@ const DYED: f64 = 1.0
 const TRAIL_Y: i32 = 11
 const TRAIL_FROM: i32 = 3
 const TRAIL_TO: i32 = 26
+// The index of the first dye cell of the dye row TRAIL_Y's centres lie just
+// above, and the dye cells of that row whose centres lie between the
+// stroke's ends.
+const TRAIL_ROW: i32 = TRAIL_Y * FLUID_DYE * DNX
+const TRAIL_LO: i32 = TRAIL_FROM * FLUID_DYE + 1
+const TRAIL_HI: i32 = TRAIL_TO * FLUID_DYE
 // The least of the stroke's peak each cell along it must hold.
 const TRAIL_HALF: f64 = 0.5
 
@@ -352,9 +365,9 @@ export const main = (): i32 => {
   let least: f64 = 1e9
   // The dye row whose centres lie just above the stroke, and the dye cells
   // whose centres lie between its ends.
-  for (let x = TRAIL_FROM * FLUID_DYE + 1; x < TRAIL_TO * FLUID_DYE; x++) {
-    const i = TRAIL_Y * FLUID_DYE * DNX + x
-    if (i >= 0 && i < trail.length) {
+  for (let i = 0; i < trail.length; i++) {
+    const x = i - TRAIL_ROW
+    if (x >= TRAIL_LO && x < TRAIL_HI) {
       const d = toF64(trail[i])
       peak = Math.max(peak, d)
       least = Math.min(least, d)

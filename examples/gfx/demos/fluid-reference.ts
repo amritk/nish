@@ -212,7 +212,7 @@ const heldDens0 = (g: FluidGrid, x: i32, y: i32): f64 => {
       sum += at(g.dens0, g.dnx, g.dny, x * FLUID_DYE + k, y * FLUID_DYE + j, 1, 0, 0.0)
     }
   }
-  return sum / toF64(FLUID_DYE * FLUID_DYE)
+  return sum / (toF64(FLUID_DYE) * toF64(FLUID_DYE))
 }
 
 /**
