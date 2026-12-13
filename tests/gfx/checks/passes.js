@@ -739,14 +739,20 @@ const HDR_HEIGHT = 72
 const hdrColumns = (pixels) =>
   HDR_COLUMNS.map((_, k) => {
     const at = ((HDR_HEIGHT / 2) * HDR_WIDTH + 8 + 16 * k) * 4
-    const [r, g, b] = [pixels[at], pixels[at + 1], pixels[at + 2]].map((c) => (c > 200 ? 1 : c < 50 ? 0 : 2))
+    const level = (c) => {
+      if (c > 200) {
+        return 1
+      }
+      return c < 50 ? 0 : 2
+    }
+    const [r, g, b] = [pixels[at], pixels[at + 1], pixels[at + 2]].map(level)
     return { "010": "g", 100: "r", "001": "b", "000": "k" }[`${r}${g}${b}`] ?? "?"
   }).join("")
 
 // The page mutants tests/gfx/passes-hdr.ts kills in Chromium: what each
 // drops, its edit to runtime/page-gfx.mjs, and the columns (HDR_COLUMNS) no
 // longer green. The native shim's same states have no mutant here: its lane
-// does not relink runtime/gfx/nish-gfx.c (docs/security/gfx.md, GFX-33).
+// does not relink runtime/gfx/nish-gfx.c (docs/security/gfx.md, GFX-30).
 const HDR_MUTANTS = [
   {
     guard: "the rgba16float format of a GFX_FORMAT_RGBA16F target",
