@@ -369,6 +369,8 @@ function exportsOf(instance, state) {
     hudShown: () => guarded(() => raw.hudShown()),
     /** examples/gfx/demos/fluid-run.ts: fluidRunCells(nx: number, ny: number): boolean */
     fluidRunCells: (nx, ny) => guarded(() => raw.fluidRunCells(typedIn(nx, "number", "fluidRunCells: argument 1 (nx)"), typedIn(ny, "number", "fluidRunCells: argument 2 (ny)"))),
+    /** examples/gfx/demos/fluid-run.ts: fluidRunFit(width: number, height: number): boolean */
+    fluidRunFit: (width, height) => guarded(() => raw.fluidRunFit(typedIn(width, "number", "fluidRunFit: argument 1 (width)"), typedIn(height, "number", "fluidRunFit: argument 2 (height)"))),
     /** examples/gfx/demos/fluid-run.ts: fluidRunSetup(): void */
     fluidRunSetup: () => guarded(() => raw.fluidRunSetup()),
     /** examples/gfx/demos/fluid-run.ts: fluidRunTick(): void */

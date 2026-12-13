@@ -33,7 +33,7 @@
 /** The invocations along each side of a workgroup, as the kernels' @workgroup_size says. */
 export const FLUID_GROUP: i32 = 8
 /** The Jacobi iterations a frame runs: even, so the last writes pressure 0. */
-export const FLUID_JACOBI: i32 = 30
+export const FLUID_JACOBI: i32 = 20
 /** The floats of one stir: x, y, force x, force y, radius, dye, copy flag and the stroke's start x and y. */
 export const FLUID_STIR: i32 = 9
 /** The rate velocity fades at, per second: a cell keeps exp(-dt * FLUID_VEL_FADE) of it over a step of dt seconds. */

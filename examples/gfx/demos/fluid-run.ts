@@ -62,6 +62,8 @@ export const FLUID_NY: i32 = 144
 export const FLUID_SIDE_MAX: i32 = 512
 /** The fewest cells along either side `fluidRunCells` takes. */
 export const FLUID_SIDE_MIN: i32 = 8
+/** The cells along the long side of the grid `fluidRunFit` picks for a page. */
+export const FLUID_PAGE_LONG: i32 = 384
 /** The most stirs a frame splats; a further one in the same frame is dropped. */
 export const STIR_MAX: i32 = 8
 /** The steps a second the hooks set on the App, at which the input turns into stirs. */
@@ -77,7 +79,7 @@ const DT_MAX: f64 = 1.0 / 30.0
 const DT_FIXED: f64 = 1.0 / 60.0
 // A step's length in seconds.
 const STEP: f64 = 1.0 / FLUID_STEPS_PER_SECOND
-// A stir's radius, for a grid FLUID_NX across; it scales with it.
+// A stir's radius, for a grid FLUID_NX along its long side; it scales with it.
 const RADIUS: f64 = 5.0
 // The dye a press puffs, once.
 const PUFF: f64 = 0.55
@@ -87,7 +89,7 @@ const DYE_RATE: f64 = 33.0
 // cell a second it moves.
 const PUSH: f64 = 72.0
 // The fastest pointer speed that counts, in cells a second for a grid
-// FLUID_NX across: a faster drag pushes as hard as one this fast.
+// FLUID_NX along its long side: a faster drag pushes as hard as one this fast.
 const POINTER_FAST: f64 = 350.0
 // The idle stir's dye a second, and its push, in cells a second a second.
 const IDLE_DYE_RATE: f64 = 13.2
@@ -158,12 +160,40 @@ export const fluidRunCells = (nx: i32, ny: i32): boolean => {
   return true
 }
 
+/**
+ * Sets a grid of the frame's shape, FLUID_PAGE_LONG cells along its long
+ * side and the short side in proportion, each a whole number of
+ * FLUID_GROUP-cell workgroups, so a portrait page gets a portrait grid
+ * rather than a 16:9 one stretched.
+ *
+ * @param width the frame's pixels across
+ * @param height the frame's pixels down
+ * @returns false, and the size unchanged, when either is under one pixel
+ */
+export const fluidRunFit = (width: f64, height: f64): boolean => {
+  if (!(width >= 1.0 && height >= 1.0)) {
+    return false
+  }
+  const long: f64 = toF64(FLUID_PAGE_LONG)
+  const group: f64 = toF64(FLUID_GROUP)
+  const short: f64 = Math.max(
+    Math.round((long * Math.min(width, height)) / Math.max(width, height) / group) * group,
+    group
+  )
+  const wide: boolean = width >= height
+  return fluidRunCells(toI32(wide ? long : short), toI32(wide ? short : long))
+}
+
 /** The grid's size, FLUID_NX by FLUID_NY until `fluidRunCells` sets another. */
 const cellsX = (): i32 => (STATE[NX] > 0.0 ? toI32(STATE[NX]) : FLUID_NX)
 const cellsY = (): i32 => (STATE[NY] > 0.0 ? toI32(STATE[NY]) : FLUID_NY)
 
-/** How much larger the grid is than FLUID_NX across, which a stir's size and push scale by. */
-const scale = (): f64 => toF64(cellsX()) / toF64(FLUID_NX)
+/**
+ * How much longer the grid's long side is than FLUID_NX, which a stir's size
+ * and push scale by: a portrait grid's stirs are as large against its height
+ * as a landscape grid's are against its width.
+ */
+const scale = (): f64 => toF64(Math.max(cellsX(), cellsY())) / toF64(FLUID_NX)
 
 /** Asks gfxStorage for `bytes`, counting them for the --held line, and answers its id. */
 const storage = (bytes: i32): i32 => {

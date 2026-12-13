@@ -85,11 +85,11 @@ const BEHAVIOUR = ["--offscreen", "--size", "16x9", "--time", "0", "--held"]
 const STROKE_SHARE = 0.45
 
 // What every frame of the demo declares and dispatches: seven storages, six
-// computes, and one splat, an advect, a divergence, 30 Jacobi steps, a
+// computes, and one splat, an advect, a divergence, 20 Jacobi steps, a
 // project and a dye advect.
 const STORAGES = 7
 const COMPUTES = 6
-const DISPATCHES = 35
+const DISPATCHES = 25
 // WP101's budget for a frame: draws and dispatches together, computes and storages.
 const PASS_BUDGET = 64
 const COMPUTE_BUDGET = 8
@@ -116,6 +116,17 @@ const BYTES = [
   { cells: ["--cells", "16x9"], what: "16x9", total: 5184, largest: 1152 },
   { cells: [], what: "the default 256x144", total: 1327104, largest: 294912 },
   { cells: ["--cells", "512x512"], what: "512x512", total: 9437184, largest: 2097152 },
+]
+
+// The grid --fit (the gallery's fluidRunFit) picks for a frame: 384 cells
+// along its long side and the short side in proportion, rounded to whole
+// workgroups of 8. A 16:9 frame, the same turned portrait, a phone's 1080 by
+// 2340 (90x195: 384 x 90 / 195 = 177.2, so 176), and a square.
+const FIT = [
+  { size: "160x90", cellsX: 384, cellsY: 216 },
+  { size: "90x160", cellsX: 216, cellsY: 384 },
+  { size: "90x195", cellsX: 176, cellsY: 384 },
+  { size: "50x50", cellsX: 384, cellsY: 384 },
 ]
 
 // Each refused before the GPU opens, with status 2: a side under 8, a side
@@ -145,7 +156,7 @@ const stepChecks = ({ check, skip, shown }, kit, env) => {
     return false
   }
   check(
-    "gfx: the fluid kernels' splat, advect, divergence, 30 Jacobi steps, project and dye advect over 12 frames of 30x17 on the GPU match the Nish reference within 0.001",
+    "gfx: the fluid kernels' splat, advect, divergence, 20 Jacobi steps, project and dye advect over 12 frames of 30x17 on the GPU match the Nish reference within 0.001",
     ran.status === 0 && ran.stdout.includes(DYED) && ran.stdout.includes(MATCHES),
     shown(ran)
   )
@@ -195,6 +206,32 @@ const demoChecks = ({ check, shown }, kit, env) => {
       shown(ran)
     )
   }
+
+  for (const { size, cellsX, cellsY } of FIT) {
+    const ran = kit.run(exe, [
+      "--offscreen",
+      "--size",
+      size,
+      "--time",
+      "0",
+      "--held",
+      "--frames",
+      "2",
+      "--fit",
+    ])
+    const h = heldOf(ran)
+    check(
+      `gfx: fluid.ts --fit in a ${size} frame steps a ${cellsX}x${cellsY} grid`,
+      ran.status === 0 && h !== null && h.cellsX === cellsX && h.cellsY === cellsY,
+      shown(ran)
+    )
+  }
+  const both = kit.run(exe, ["--offscreen", "--fit", "--cells", "16x9"])
+  check(
+    "gfx: fluid.ts refuses --fit with --cells with status 2 before the GPU opens",
+    both.status === 2 && both.stdout === "" && both.stderr.includes("--fit"),
+    shown(both)
+  )
 
   const frames = kit.frames(120)
   const driven = kit.run(exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive"])
