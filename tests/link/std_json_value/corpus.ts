@@ -109,8 +109,9 @@ const jvLoadFuzzCorpus = (): JvCase[] => {
     return cases;
   }
   for (const name of names) {
-    const bytes = readFileBytesSync(`${dir}/${name}`);
-    if (bytes !== null && bytes.length > 0) {
+    const read = readBytesSync(`${dir}/${name}`);
+    const bytes: u8[] = read.isOk() ? read.value : [];
+    if (bytes.length > 0) {
       const text: u8[] = [];
       for (let i: i32 = 1; i < toI32(bytes.length); i += 1) {
         text.push(bytes[i]);

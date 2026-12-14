@@ -30,6 +30,10 @@ export class InteropFiles {
       return this.hello;
     }
     const text: string = textOf(path);
-    return safePath(text) ? readFileBytesSync(`${this.www}${text}`) : null;
+    if (!safePath(text)) {
+      return null;
+    }
+    const file: Result<u8[], i32> = readBytesSync(`${this.www}${text}`);
+    return file.isOk() ? file.value : null;
   }
 }

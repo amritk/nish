@@ -10,7 +10,7 @@
 // `gzip <label> <body index> <input bytes> <output bytes> <ns> <calls>` and
 // writes the output to `<out dir>/gzip-<label>-<body index>.gz`, which
 // run.mjs decodes and compares with the body.
-import { readFileBytesSync, writeFileBytesSync } from "nish:fs"
+import { readBytesSync, writeFileSync } from "nish:fs"
 import { monotonicNanos } from "nish:process"
 import { DEFLATE_BEST, DEFLATE_DEFAULT, DEFLATE_FAST } from "nish/compress/deflate"
 import {
@@ -54,7 +54,7 @@ const timeRow = (
     kept[i] = enc.output[i]
   }
   const path: string = `${dir}/gzip-${label}-${index}.gz`
-  if (writeFileBytesSync(path, kept) < 0) {
+  if (writeFileSync(path, kept).isErr()) {
     console.error(`cannot write ${path}`)
     return 1
   }
@@ -74,12 +74,12 @@ export const main = (): i32 => {
   const levels: i32[] = [DEFLATE_FAST, DEFLATE_DEFAULT, DEFLATE_BEST, DEFLATE_FAST]
   const encoders: i32[] = [HTTP_ENCODER_LEVEL, HTTP_ENCODER_LEVEL, HTTP_ENCODER_LEVEL, HTTP_ENCODER_AUTO]
   for (let f: i32 = 3; f < toI32(args.length); f++) {
-    const read: u8[] | null = readFileBytesSync(args[f])
-    if (read === null) {
+    const read: Result<u8[], i32> = readBytesSync(args[f])
+    if (read.isErr()) {
       console.error(`cannot read ${args[f]}`)
       return 1
     }
-    const body: u8[] = read
+    const body: u8[] = read.value
     for (
       let r: i32 = 0;
       r < toI32(labels.length) && r < toI32(levels.length) && r < toI32(encoders.length);

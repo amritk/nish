@@ -53,7 +53,7 @@ import { structOf, walkReaderOf } from "./members"
 import { isChannelClass, isIteratorMethod } from "./parallel"
 import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "./fusion"
-import { builtinNameOf, isOptionalChain, unwrapParens } from "./emit-util"
+import { isOptionalChain, unwrapParens } from "./emit-util"
 import { terminatesControlFlow } from "./builtins"
 import { checkKeptCause, rejectDiscardedResult } from "./result"
 import { handsOkThrough } from "./failure"
@@ -507,7 +507,7 @@ const checkDeclarator = (
     holdMembers(ctx, scope, local, initializer)
   }
   if (local !== null && !mutable && ctx.table.isArray(ctx.table.stripNull(type))) {
-    local.fresh = allocatesArray(ctx, initializer)
+    local.fresh = isFreshArrayExpression(initializer)
   }
 }
 
@@ -647,26 +647,6 @@ const declareAwaitAll = (ctx: CheckContext, decl: Node, scope: Scope): void => {
     }
     declareLocal(ctx, scope, name, name, name.text, type, false, null)
   }
-}
-
-/**
- * WP34 N2: `init` allocates the array it answers — a literal, a `new`, or a
- * `readFileBytesSync`, whose buffer the runtime copies the file into — so a
- * `const` bound to it names a buffer nothing else does (`Local.fresh`).
- */
-const allocatesArray = (ctx: CheckContext, init: Node): boolean => {
-  if (isFreshArrayExpression(init)) {
-    return true
-  }
-  const e = unwrapParens(init)
-  if (
-    e.kind !== NodeKind.Call ||
-    e.children[0].kind !== NodeKind.Ident ||
-    ctx.program.nodeCallees[e.id] !== null
-  ) {
-    return false
-  }
-  return builtinNameOf(ctx.program, e) === "readFileBytesSync"
 }
 
 /**

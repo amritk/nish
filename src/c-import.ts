@@ -561,7 +561,11 @@ const readCapped = (path: string): u8[] | null => {
   }
   const size = fileSize(fd)
   fileClose(fd)
-  return size < 0 || size > CLANG_OUTPUT_MAX ? null : readFileBytesSync(path)
+  if (size < 0 || size > CLANG_OUTPUT_MAX) {
+    return null
+  }
+  const read = readBytesSync(path)
+  return read.isOk() ? read.value : null
 }
 
 /**
@@ -1057,7 +1061,7 @@ class Importer {
 
   /** Runs clang, recording a failure when it cannot start or answers too much. */
   clang(argv: string[], input: string): ClangRun {
-    if (input.length > 0 && writeFileSyncMode(this.probePath(), input, 384) < 0) {
+    if (input.length > 0 && writeFileSync(this.probePath(), input, 384).isErr()) {
       this.fail(`cannot write the macro probe in ${this.scratch}`, 1)
       return new ClangRun()
     }

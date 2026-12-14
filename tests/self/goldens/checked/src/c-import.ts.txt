@@ -447,12 +447,13 @@ function importCompiler(): string -> @importCompiler
   stackSites=0 stackLocals=0
   local +0:9 cc: string | null (const)
 function readCapped(path: string): u8[] | null -> @readCapped
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_file_open
-  calls: nish_file_close nish_file_open nish_file_size nish_read_file_bytes
+  calls: nish_file_close nish_file_open nish_file_size nish_read_bytes
   stackSites=0 stackLocals=0
   local +0:9 fd: i32 (const)
   local +4:9 size: i64 (const)
+  local +9:9 read: Result<u8[], i32> (const)
 function runClang(argv: string[], scratch: string): ClangRun -> @runClang
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish_spawn_to
@@ -609,8 +610,8 @@ function Importer.clang(this: Importer, argv: string[], input: string): ClangRun
   calls: ClangRun.constructor Importer.fail Importer.probePath nish_alloc_struct nish_str_concat nish_write_file_mode runClang
   pointer this: size=272 writesThrough=true captured=false passedTo=Importer.probePath#0 Importer.fail#0 Importer.fail#0 Importer.fail#0
   pointer argv: size=0 writesThrough=true captured=true passedTo=runClang#0
-  stackSites=0 stackLocals=0
-  callee +0:47 Importer.probePath -> @Importer.probePath
+  stackSites=1 stackLocals=0
+  callee +0:43 Importer.probePath -> @Importer.probePath
   callee +1:7 Importer.fail -> @Importer.fail
   callee +2:14 new ClangRun -> @ClangRun.constructor
   local +4:11 run: ClangRun (const)

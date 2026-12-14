@@ -1,6 +1,6 @@
 // The byte round trip: every one of the 256 byte values reaches stdout and a
 // file as it is, by two routes. `writeBytes` sends a `u8[]` range and
-// `writeFileBytesSync` a whole one; `String.fromBytes` builds a string from
+// `writeFileSync` a whole one; `String.fromBytes` builds a string from
 // the same bytes, unvalidated, and `write` and `writeFileSync` send its
 // `{len, bytes}` as they are. `tests/run.js` ("io_write_bytes") compares
 // stdout, the two copies, and both files with `io_write_bytes.bin` byte for
@@ -19,6 +19,6 @@ export const main = (): number => {
   if (writeFileSync("build/test/io_write_bytes_string.bin", text).isErr()) {
     return 1;
   }
-  const filed = writeFileBytesSync("build/test/io_write_bytes_array.bin", bytes);
-  return sent === 256 && filed === 256 ? 0 : 1;
+  const filed = writeFileSync("build/test/io_write_bytes_array.bin", bytes);
+  return sent === 256 && filed.isOk() ? 0 : 1;
 };

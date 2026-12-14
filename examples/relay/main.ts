@@ -36,7 +36,7 @@
  */
 // smoke: args --allow-panics
 // smoke: argv --help
-import { writeFileSyncMode } from "nish:fs"
+import { writeFileSync } from "nish:fs"
 import { udpBind } from "nish:net"
 import { monotonicNanos, signalFd } from "nish:process"
 import { write, writeError } from "nish:io"
@@ -98,9 +98,9 @@ const writeCertOut = (o: RelayOptions, id: RelayIdentity): boolean => {
   if (o.certOut.length === 0) {
     return true
   }
-  const wrote: i32 = writeFileSyncMode(o.certOut, relayCertOutBody(id), 0o644)
-  if (wrote < 0) {
-    writeError(`[relay] could not write ${o.certOut} (${wrote})\n`)
+  const wrote: Result<void, i32> = writeFileSync(o.certOut, relayCertOutBody(id), 0o644)
+  if (wrote.isErr()) {
+    writeError(`[relay] could not write ${o.certOut} (errno ${wrote.error})\n`)
     return false
   }
   write(

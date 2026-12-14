@@ -1,6 +1,6 @@
 endsWith .txt: true
 readFileSync: err
-readFileBytesSync: null
+readBytesSync: err
 isDirectorySync: false
 readdirSync: null
 realpathSync: null

@@ -9,10 +9,12 @@ import { benchParse } from "./loop"
 
 export const main = (): number => {
   const doc = new JsonDocument(new JsonLimits())
-  const read: u8[] | null = process.argv.length < 2 ? null : readFileBytesSync(process.argv[1])
-  if (read !== null && doc.parseRanged(read, 0, toI32(read.length)) < 0) {
-    console.error(`ranged parse failed at ${doc.errorAt}`)
-    return 1
+  if (process.argv.length >= 2) {
+    const read: Result<u8[], i32> = readBytesSync(process.argv[1])
+    if (read.isOk() && doc.parseRanged(read.value, 0, toI32(read.value.length)) < 0) {
+      console.error(`ranged parse failed at ${doc.errorAt}`)
+      return 1
+    }
   }
   return benchParse(doc, (d, src, off, len) => d.parse(src, off, len))
 }

@@ -50,6 +50,7 @@ import checkNamespaceProperty from "./builtins" -> function @checkNamespacePrope
 import cryptoRefusal from "./builtins" -> function @cryptoRefusal
 import dateRefusal from "./builtins" -> function @dateRefusal
 import isBuiltinFunction from "./builtins" -> function @isBuiltinFunction
+import removedFileTwin from "./builtins" -> function @removedFileTwin
 import BuiltinExport from "./nish-modules" -> struct BuiltinExport
 import isSimdExport from "./nish-modules" -> function @isSimdExport
 import isSimdOp from "./nish-modules" -> function @isSimdOp
@@ -2800,96 +2801,99 @@ function checkCall(ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: outer want
-  calls: CheckContext.capturesOuter CheckContext.compatAllows CheckContext.error CheckContext.errorAtProperty CheckContext.errorFix CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf CheckedProgram.builtinImport FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync Scope.child Scope.lookup Scope.typeOf TypeTable.assignable TypeTable.isFnRef TypeTable.typeName asyncBuiltinOf checkAsyncBuiltin checkBuiltinCall checkBuiltinFunction checkDirectCall checkEnumString checkErrorRender checkExpression checkFailureStatic checkFindCause checkGenericCall checkImportedBuiltin checkMethodCall checkOverloadCall checkReferenceCall checkResultConstructor checkTemporalCall dateRefusal defaultTarget fitArguments isBuiltinFunction isErrorRender isFailureStatic isFindCause isOptionalChain isResultConstructor isRetargetable isSimdExport isSimdOp isValueReceiver neverNullMessage nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 nullableReference outerFunctionMessage outerReference promiseMethodMessage refuseForeignNullable refuseNullableCall refuseOnce refuseSecretArguments refuseUnawaitedCall retargetFailure simdImportMessage stringCallFix temporalDotted temporalRoot unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.compatAllows#0 checkExpression#0 isFindCause#0 checkFindCause#0 isErrorRender#0 checkErrorRender#0 retargetFailure#0 promiseMethodMessage#0 CheckContext.errorType#0 isFailureStatic#0 checkFailureStatic#0 isValueReceiver#0 checkTemporalCall#0 isValueReceiver#0 checkMethodCall#0 CheckContext.errorAtProperty#0 neverNullMessage#0 refuseSecretArguments#0 checkBuiltinCall#0 checkExpression#0 checkReferenceCall#0 CheckContext.textOf#0 nullableReference#0 refuseNullableCall#0 CheckContext.textOf#0 CheckContext.errorType#0 checkExpression#0 checkReferenceCall#0 nullableReference#0 refuseNullableCall#0 CheckContext.capturesOuter#0 outerReference#0 checkExpression#0 nullableReference#0 refuseNullableCall#0 checkReferenceCall#0 refuseOnce#0 outerFunctionMessage#0 checkDirectCall#0 CheckContext.template#0 checkGenericCall#0 CheckContext.signature#0 checkAsyncBuiltin#0 refuseSecretArguments#0 checkImportedBuiltin#0 checkResultConstructor#0 refuseSecretArguments#0 checkBuiltinFunction#0 checkEnumString#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorFix#0 stringCallFix#0 refuseUnawaitedCall#0 defaultTarget#0 fitArguments#0 checkExpression#0 refuseForeignNullable#0 CheckContext.error#0 checkOverloadCall#0
+  calls: CheckContext.capturesOuter CheckContext.compatAllows CheckContext.error CheckContext.errorAtProperty CheckContext.errorFix CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf CheckedProgram.builtinImport FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync Scope.child Scope.lookup Scope.typeOf TypeTable.assignable TypeTable.isFnRef TypeTable.typeName asyncBuiltinOf checkAsyncBuiltin checkBuiltinCall checkBuiltinFunction checkDirectCall checkEnumString checkErrorRender checkExpression checkFailureStatic checkFindCause checkGenericCall checkImportedBuiltin checkMethodCall checkOverloadCall checkReferenceCall checkResultConstructor checkTemporalCall dateRefusal defaultTarget fitArguments isBuiltinFunction isErrorRender isFailureStatic isFindCause isOptionalChain isResultConstructor isRetargetable isSimdExport isSimdOp isValueReceiver neverNullMessage nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 nullableReference outerFunctionMessage outerReference promiseMethodMessage refuseForeignNullable refuseNullableCall refuseOnce refuseSecretArguments refuseUnawaitedCall removedFileTwin retargetFailure simdImportMessage stringCallFix temporalDotted temporalRoot unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.compatAllows#0 checkExpression#0 isFindCause#0 checkFindCause#0 isErrorRender#0 checkErrorRender#0 retargetFailure#0 promiseMethodMessage#0 CheckContext.errorType#0 isFailureStatic#0 checkFailureStatic#0 isValueReceiver#0 checkTemporalCall#0 isValueReceiver#0 checkMethodCall#0 CheckContext.errorAtProperty#0 neverNullMessage#0 refuseSecretArguments#0 checkBuiltinCall#0 checkExpression#0 checkReferenceCall#0 CheckContext.textOf#0 nullableReference#0 refuseNullableCall#0 CheckContext.textOf#0 CheckContext.errorType#0 checkExpression#0 checkReferenceCall#0 nullableReference#0 refuseNullableCall#0 CheckContext.capturesOuter#0 outerReference#0 checkExpression#0 nullableReference#0 refuseNullableCall#0 checkReferenceCall#0 refuseOnce#0 outerFunctionMessage#0 checkDirectCall#0 CheckContext.template#0 checkGenericCall#0 CheckContext.signature#0 checkAsyncBuiltin#0 refuseSecretArguments#0 checkImportedBuiltin#0 checkResultConstructor#0 refuseSecretArguments#0 checkBuiltinFunction#0 checkEnumString#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorFix#0 stringCallFix#0 refuseUnawaitedCall#0 defaultTarget#0 fitArguments#0 checkExpression#0 refuseForeignNullable#0 CheckContext.error#0 checkOverloadCall#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=isOptionalChain#0 isFindCause#1 checkFindCause#1 isErrorRender#1 checkErrorRender#1 retargetFailure#1 CheckContext.errorType#1 isFailureStatic#1 checkFailureStatic#1 checkTemporalCall#1 checkMethodCall#1 refuseSecretArguments#1 checkBuiltinCall#1 checkReferenceCall#1 CheckContext.errorType#1 checkReferenceCall#1 checkReferenceCall#1 checkDirectCall#1 checkGenericCall#1 checkAsyncBuiltin#1 refuseSecretArguments#1 checkImportedBuiltin#1 checkResultConstructor#1 refuseSecretArguments#1 checkBuiltinFunction#1 checkEnumString#1 CheckContext.errorType#1 CheckContext.errorType#1 stringCallFix#1 refuseUnawaitedCall#1 fitArguments#1 checkOverloadCall#1
   pointer outer: size=56 writesThrough=true captured=true passedTo=Scope.child#0
   stackSites=1 stackLocals=1
-  local -171:9 scope: Scope (const)
-  callee -171:17 isOptionalChain -> @isOptionalChain
-  callee -171:42 CheckContext.compatAllows -> @CheckContext.compatAllows
-  callee -171:82 Scope.child -> @Scope.child
-  local -170:9 callee: Node (const)
-  callee -168:12 checkExpression -> @checkExpression
-  callee -165:7 isFindCause -> @isFindCause
-  callee -164:12 checkFindCause -> @checkFindCause
-  callee -161:7 isErrorRender -> @isErrorRender
-  callee -160:12 checkErrorRender -> @checkErrorRender
-  callee -157:7 isRetargetable -> @isRetargetable
-  callee -157:34 retargetFailure -> @retargetFailure
-  local -153:11 promised: string (const)
-  callee -153:22 promiseMethodMessage -> @promiseMethodMessage
-  callee -151:14 CheckContext.errorType -> @CheckContext.errorType
-  callee -149:9 isFailureStatic -> @isFailureStatic
-  callee -148:14 checkFailureStatic -> @checkFailureStatic
-  local -144:11 temporal: string (const)
-  callee -144:22 temporalDotted -> @temporalDotted
-  callee -143:29 isValueReceiver -> @isValueReceiver
-  callee -143:50 temporalRoot -> @temporalRoot
-  callee -142:14 checkTemporalCall -> @checkTemporalCall
-  callee -138:9 isValueReceiver -> @isValueReceiver
-  callee -137:14 checkMethodCall -> @checkMethodCall
-  callee -134:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -134:35 neverNullMessage -> @neverNullMessage
-  local -129:11 receiver: Node (const)
-  callee -126:7 refuseSecretArguments -> @refuseSecretArguments
-  callee -122:12 checkBuiltinCall -> @checkBuiltinCall
-  local -118:11 computed: i32 (const)
-  callee -118:22 checkExpression -> @checkExpression
-  callee -114:9 TypeTable.isFnRef -> @TypeTable.isFnRef
-  callee -113:14 checkReferenceCall -> @checkReferenceCall
-  callee -113:54 CheckContext.textOf -> @CheckContext.textOf
-  callee -111:9 nullableReference -> @nullableReference
-  callee -110:14 refuseNullableCall -> @refuseNullableCall
-  callee -110:46 CheckContext.textOf -> @CheckContext.textOf
-  callee -108:12 CheckContext.errorType -> @CheckContext.errorType
-  local -103:9 local: Local | null (const)
-  callee -103:17 Scope.lookup -> @Scope.lookup
-  callee -101:25 TypeTable.isFnRef -> @TypeTable.isFnRef
-  callee -101:43 Scope.typeOf -> @Scope.typeOf
-  local -100:11 held: i32 (const)
-  callee -100:18 checkExpression -> @checkExpression
-  callee -99:41 checkReferenceCall -> @checkReferenceCall
-  callee -97:25 nullableReference -> @nullableReference
-  callee -97:48 Scope.typeOf -> @Scope.typeOf
-  callee -96:12 refuseNullableCall -> @refuseNullableCall
-  callee -93:9 CheckContext.capturesOuter -> @CheckContext.capturesOuter
-  callee -90:11 outerReference -> @outerReference
-  local -89:15 held: i32 (const)
-  callee -89:22 checkExpression -> @checkExpression
-  callee -88:33 nullableReference -> @nullableReference
-  callee -87:18 refuseNullableCall -> @refuseNullableCall
-  callee -85:45 checkReferenceCall -> @checkReferenceCall
-  callee -83:7 refuseOnce -> @refuseOnce
-  callee -83:31 outerFunctionMessage -> @outerFunctionMessage
-  local -80:11 bound: FunctionSig | null (const)
-  callee -80:19 FunctionBindings.get -> @FunctionBindings.get
-  callee -78:14 checkDirectCall -> @checkDirectCall
-  local -75:9 template: TemplateInfo | null (const)
-  callee -75:20 CheckContext.template -> @CheckContext.template
-  callee -73:12 checkGenericCall -> @checkGenericCall
-  local -71:9 sig: FunctionSig | null (const)
-  callee -71:15 CheckContext.signature -> @CheckContext.signature
-  local -67:11 imported: BuiltinExport | null (const)
-  callee -67:22 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee -65:11 asyncBuiltinOf -> @asyncBuiltinOf
-  callee -64:16 checkAsyncBuiltin -> @checkAsyncBuiltin
-  callee -62:11 refuseSecretArguments -> @refuseSecretArguments
-  callee -59:14 checkImportedBuiltin -> @checkImportedBuiltin
-  callee -57:9 isResultConstructor -> @isResultConstructor
-  callee -53:14 checkResultConstructor -> @checkResultConstructor
-  callee -51:9 isBuiltinFunction -> @isBuiltinFunction
-  callee -50:11 refuseSecretArguments -> @refuseSecretArguments
-  callee -47:14 checkBuiltinFunction -> @checkBuiltinFunction
-  callee -44:14 checkEnumString -> @checkEnumString
-  callee -40:27 Scope.typeOf -> @Scope.typeOf
-  callee -34:14 CheckContext.errorType -> @CheckContext.errorType
-  callee -31:14 CheckContext.errorType -> @CheckContext.errorType
-  callee -31:34 dateRefusal -> @dateRefusal
-  callee -27:27 isSimdExport -> @isSimdExport
-  callee -27:57 isSimdOp -> @isSimdOp
-  callee -26:14 CheckContext.errorType -> @CheckContext.errorType
-  callee -26:36 simdImportMessage -> @simdImportMessage
+  local -178:9 scope: Scope (const)
+  callee -178:17 isOptionalChain -> @isOptionalChain
+  callee -178:42 CheckContext.compatAllows -> @CheckContext.compatAllows
+  callee -178:82 Scope.child -> @Scope.child
+  local -177:9 callee: Node (const)
+  callee -175:12 checkExpression -> @checkExpression
+  callee -172:7 isFindCause -> @isFindCause
+  callee -171:12 checkFindCause -> @checkFindCause
+  callee -168:7 isErrorRender -> @isErrorRender
+  callee -167:12 checkErrorRender -> @checkErrorRender
+  callee -164:7 isRetargetable -> @isRetargetable
+  callee -164:34 retargetFailure -> @retargetFailure
+  local -160:11 promised: string (const)
+  callee -160:22 promiseMethodMessage -> @promiseMethodMessage
+  callee -158:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -156:9 isFailureStatic -> @isFailureStatic
+  callee -155:14 checkFailureStatic -> @checkFailureStatic
+  local -151:11 temporal: string (const)
+  callee -151:22 temporalDotted -> @temporalDotted
+  callee -150:29 isValueReceiver -> @isValueReceiver
+  callee -150:50 temporalRoot -> @temporalRoot
+  callee -149:14 checkTemporalCall -> @checkTemporalCall
+  callee -145:9 isValueReceiver -> @isValueReceiver
+  callee -144:14 checkMethodCall -> @checkMethodCall
+  callee -141:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -141:35 neverNullMessage -> @neverNullMessage
+  local -136:11 receiver: Node (const)
+  callee -133:7 refuseSecretArguments -> @refuseSecretArguments
+  callee -129:12 checkBuiltinCall -> @checkBuiltinCall
+  local -125:11 computed: i32 (const)
+  callee -125:22 checkExpression -> @checkExpression
+  callee -121:9 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee -120:14 checkReferenceCall -> @checkReferenceCall
+  callee -120:54 CheckContext.textOf -> @CheckContext.textOf
+  callee -118:9 nullableReference -> @nullableReference
+  callee -117:14 refuseNullableCall -> @refuseNullableCall
+  callee -117:46 CheckContext.textOf -> @CheckContext.textOf
+  callee -115:12 CheckContext.errorType -> @CheckContext.errorType
+  local -110:9 local: Local | null (const)
+  callee -110:17 Scope.lookup -> @Scope.lookup
+  callee -108:25 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee -108:43 Scope.typeOf -> @Scope.typeOf
+  local -107:11 held: i32 (const)
+  callee -107:18 checkExpression -> @checkExpression
+  callee -106:41 checkReferenceCall -> @checkReferenceCall
+  callee -104:25 nullableReference -> @nullableReference
+  callee -104:48 Scope.typeOf -> @Scope.typeOf
+  callee -103:12 refuseNullableCall -> @refuseNullableCall
+  callee -100:9 CheckContext.capturesOuter -> @CheckContext.capturesOuter
+  callee -97:11 outerReference -> @outerReference
+  local -96:15 held: i32 (const)
+  callee -96:22 checkExpression -> @checkExpression
+  callee -95:33 nullableReference -> @nullableReference
+  callee -94:18 refuseNullableCall -> @refuseNullableCall
+  callee -92:45 checkReferenceCall -> @checkReferenceCall
+  callee -90:7 refuseOnce -> @refuseOnce
+  callee -90:31 outerFunctionMessage -> @outerFunctionMessage
+  local -87:11 bound: FunctionSig | null (const)
+  callee -87:19 FunctionBindings.get -> @FunctionBindings.get
+  callee -85:14 checkDirectCall -> @checkDirectCall
+  local -82:9 template: TemplateInfo | null (const)
+  callee -82:20 CheckContext.template -> @CheckContext.template
+  callee -80:12 checkGenericCall -> @checkGenericCall
+  local -78:9 sig: FunctionSig | null (const)
+  callee -78:15 CheckContext.signature -> @CheckContext.signature
+  local -74:11 imported: BuiltinExport | null (const)
+  callee -74:22 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee -72:11 asyncBuiltinOf -> @asyncBuiltinOf
+  callee -71:16 checkAsyncBuiltin -> @checkAsyncBuiltin
+  callee -69:11 refuseSecretArguments -> @refuseSecretArguments
+  callee -66:14 checkImportedBuiltin -> @checkImportedBuiltin
+  callee -64:9 isResultConstructor -> @isResultConstructor
+  callee -60:14 checkResultConstructor -> @checkResultConstructor
+  callee -58:9 isBuiltinFunction -> @isBuiltinFunction
+  callee -57:11 refuseSecretArguments -> @refuseSecretArguments
+  callee -54:14 checkBuiltinFunction -> @checkBuiltinFunction
+  callee -51:14 checkEnumString -> @checkEnumString
+  callee -47:27 Scope.typeOf -> @Scope.typeOf
+  callee -41:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -38:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -38:34 dateRefusal -> @dateRefusal
+  callee -34:27 isSimdExport -> @isSimdExport
+  callee -34:57 isSimdOp -> @isSimdOp
+  callee -33:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -33:36 simdImportMessage -> @simdImportMessage
+  callee -30:27 removedFileTwin -> @removedFileTwin
+  callee -29:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -27:65 removedFileTwin -> @removedFileTwin
   callee -24:5 CheckContext.errorFix -> @CheckContext.errorFix
   callee -21:7 stringCallFix -> @stringCallFix
   callee -17:7 refuseUnawaitedCall -> @refuseUnawaitedCall

@@ -23,7 +23,8 @@ entry:
   %sent.addr = alloca i32, align 4
   %text.addr = alloca i8*, align 8
   %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
-  %filed.addr = alloca i32, align 4
+  %filed.addr = alloca %struct.nish_result.void.i32*, align 8
+  %nish_result.void.i32.obj.1 = alloca %struct.nish_result.void.i32, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -129,19 +130,28 @@ if.then:
 if.end:
   %49 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
   %50 = call i32 @nish_write_file_bytes(i8* bitcast ({ i64, [36 x i8] }* @.str.1 to i8*), %struct.nish_array* %49)
-  store i32 %50, i32* %filed.addr, align 4
-  %51 = load i32, i32* %sent.addr, align 4
-  %52 = icmp eq i32 %51, 256
-  br i1 %52, label %land.rhs, label %land.end
+  %51 = icmp slt i32 %50, 0
+  %52 = sub i32 0, %50
+  %53 = select i1 %51, i32 %52, i32 0
+  %54 = icmp eq i32 %53, 0
+  %55 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  store i1 %54, i1* %55, align 1
+  %56 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
+  store i32 %53, i32* %56, align 4
+  store %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, %struct.nish_result.void.i32** %filed.addr, align 8
+  %57 = load i32, i32* %sent.addr, align 4
+  %58 = icmp eq i32 %57, 256
+  br i1 %58, label %land.rhs, label %land.end
 
 land.rhs:
-  %53 = load i32, i32* %filed.addr, align 4
-  %54 = icmp eq i32 %53, 256
+  %59 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %filed.addr, align 8
+  %60 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %59, i32 0, i32 0
+  %61 = load i1, i1* %60, align 1
   br label %land.end
 
 land.end:
-  %55 = phi i1 [ false, %if.end ], [ %54, %land.rhs ]
-  br i1 %55, label %cond.true, label %cond.false
+  %62 = phi i1 [ false, %if.end ], [ %61, %land.rhs ]
+  br i1 %62, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -150,9 +160,9 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %56 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
+  %63 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %56
+  ret i32 %63
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {

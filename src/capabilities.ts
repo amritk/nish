@@ -322,7 +322,6 @@ export const builtinCapability = (name: string): i32 => {
   }
   if (
     name === "readFileSync" ||
-    name === "readFileBytesSync" ||
     name === "readBytesSync" ||
     name === "readdirSync" ||
     name === "realpathSync" ||
@@ -351,11 +350,8 @@ export const builtinCapability = (name: string): i32 => {
     name === "writeFileSync" ||
     name === "appendFileSync" ||
     name === "mkdirSync" ||
-    name === "writeFileBytesSync" ||
     name === "renameSync" ||
     name === "unlinkSync" ||
-    name === "writeFileSyncMode" ||
-    name === "createFileExclusiveSync" ||
     name === "createFileSync" ||
     name === "mkdirSyncMode" ||
     name === "renameSyncResult" ||

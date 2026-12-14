@@ -203,6 +203,27 @@ export const isFdBridge = (name: string): boolean =>
   name === "lstatOwnerModeSyncResult" ||
   name === "statMtimeSyncResult"
 
+/**
+ * The file builtins removed in favour of their `Result` forms, each with the
+ * sentence that names its replacement, so a program that still calls one is
+ * told where to go; "" for any other name.
+ */
+export const removedFileTwin = (name: string): string => {
+  if (name === "readFileBytesSync") {
+    return "use `readBytesSync(path)`, which answers `Result<u8[], i32>`"
+  }
+  if (name === "writeFileBytesSync") {
+    return "use `writeFileSync(path, bytes)`, which answers `Result<void, i32>`"
+  }
+  if (name === "writeFileSyncMode") {
+    return "use `writeFileSync(path, data, mode)`, which answers `Result<void, i32>`"
+  }
+  if (name === "createFileExclusiveSync") {
+    return "use `createFileSync(path, data, mode)`, which answers `Result<void, i32>` and `Err(17)` when the file exists"
+  }
+  return ""
+}
+
 export const isBuiltinFunction = (name: string): boolean => {
   if (conversionTarget(name) >= 0) {
     return true
@@ -220,7 +241,6 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "parseFloat" ||
     name === "Number" ||
     name === "readFileSync" ||
-    name === "readFileBytesSync" ||
     name === "writeFileSync" ||
     name === "appendFileSync" ||
     name === "readBytesSync" ||
@@ -255,9 +275,6 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "totalMemory" ||
     name === "renameSync" ||
     name === "unlinkSync" ||
-    name === "writeFileBytesSync" ||
-    name === "writeFileSyncMode" ||
-    name === "createFileExclusiveSync" ||
     name === "mkdirSyncMode" ||
     isPathBridge(name) ||
     isFdBridge(name) ||
@@ -1167,19 +1184,9 @@ export const checkBuiltinFunctionNamed = (
     }
     return ctx.table.resultOf(T_STRING, T_I32, R_UNKNOWN)
   }
-  // WP34 N2. The file's bytes as they are on disk, for a DER key or a packet
-  // capture: no UTF-8 is assumed, so a zero byte and a byte of 0x80 or above
-  // survive. Nullable because there are no exceptions, so the caller has to be
-  // able to phrase its own diagnostic, and there is no exiting twin — a
-  // program that wants one writes the `panic` itself.
-  if (name === "readFileBytesSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-    }
-    return ctx.table.nullableOf(ctx.table.arrayOf(T_U8))
-  }
-  // The `Result` form of `readFileBytesSync`: the bytes as they are on disk,
-  // or the errno the open or read failed with.
+  // The file's bytes as they are on disk, for a DER key or a packet capture:
+  // no UTF-8 is assumed, so a zero byte and a byte of 0x80 or above survive.
+  // The `Err` is the errno the open or read failed with.
   if (name === "readBytesSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
@@ -1189,8 +1196,8 @@ export const checkBuiltinFunctionNamed = (
   if (name === "writeFileSync") {
     return checkWriteFileSync(ctx, call, scope, args)
   }
-  // The `Result` form of `createFileExclusiveSync`: `Err(17)` when the path
-  // exists, and the mode set before the first byte as `writeFileSync`'s.
+  // A new file, `O_EXCL`: `Err(17)` when the path exists, and the mode set
+  // before the first byte as `writeFileSync`'s.
   if (name === "createFileSync") {
     if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
@@ -1541,23 +1548,8 @@ export const checkBuiltinFunctionNamed = (
     }
     return T_I32
   }
-  if (name === "writeFileBytesSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnFreestandingWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-      checkBuffer(ctx, args.children[1], scope, name, T_U8, false)
-    }
-    return T_I32
-  }
-  // A file or directory with an explicit mode (runtime-os.c): an `i32` as
-  // above, the mode an `i32` the runtime range-checks.
-  if (name === "writeFileSyncMode" || name === "createFileExclusiveSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 3) && !refuseOnFreestandingWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
-      checkArgumentType(ctx, args.children[2], scope, name, T_I32)
-    }
-    return T_I32
-  }
+  // A directory with an explicit mode (runtime-os.c): an `i32` as above, the
+  // mode an `i32` the runtime range-checks.
   if (name === "mkdirSyncMode") {
     if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnFreestandingWasm(ctx, call, name)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
@@ -1664,10 +1656,10 @@ const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i3
 /**
  * `writeFileSync`'s three forms, each answering `Result<void, i32>`:
  * `(path, text)`, `(path, bytes)` with a `u8[]` written as it is, and
- * `(path, text, mode)` with the mode set before the first byte. The bytes and
- * mode forms are `writeFileBytesSync`'s and `writeFileSyncMode`'s, so a
- * freestanding wasm32 build refuses them as it refuses those; an array
- * literal is checked as the buffer it can only be.
+ * `(path, text, mode)` with the mode set before the first byte. A
+ * freestanding wasm32 build refuses the bytes and mode forms, which need the
+ * host's file system; an array literal is checked as the buffer it can only
+ * be.
  */
 const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
   const name = "writeFileSync"

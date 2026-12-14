@@ -101,7 +101,7 @@ const testCorrupt = (t: Suite, scratch: string): void => {
   for (const b of [255, 254, 0, 61, 192, 10, 115, 116, 97, 116, 115, 61, 116, 114, 117, 101, 10, 128, 61, 10]) {
     bytes.push(toU8(b))
   }
-  t.ok("a file of bytes that are not text is written", writeFileBytesSync(path, bytes) === bytes.length)
+  t.ok("a file of bytes that are not text is written", writeFileSync(path, bytes).isOk())
   const binary: BreakSettings = loadBreakSettings(path)
   t.eqBool("its one good line, stats=true, applies", binary.stats, true)
   t.eqI32("and the rest keep their defaults", binary.fps, 0)

@@ -1,19 +1,6 @@
-// The compiler's own text writes. `src/` goes through `writeFileBytesSync`,
-// the twin that answers a negative errno, rather than through
-// `writeFileSync`: the seed's `writeFileSync` returns nothing and exits on
-// failure, the current one answers a `Result`, and the rolling freeze lets
-// `src/` spell only a call both accept. `writeFileBytesSync` opens the file
-// as `writeFileSync` does (`O_TRUNC`, `O_NOFOLLOW`, mode 0644 less the umask)
-// and works in the WASI build, which `writeFileSyncMode` does not.
-
-/** `text`'s bytes: a Nish string's `charCodeAt` is its UTF-8 byte. */
-const textBytes = (text: string): u8[] => {
-  const bytes: u8[] = []
-  for (let i = 0; i < text.length; i++) {
-    bytes.push(toU8(text.charCodeAt(i)))
-  }
-  return bytes
-}
+// The compiler's own text writes: `writeFileSync`'s `Result`, with a failure
+// reported and turned into exit 1 here, where `src/` once relied on the
+// builtin exiting.
 
 /**
  * Write `text` to `path`, replacing what is there; on failure, report
@@ -23,7 +10,7 @@ const textBytes = (text: string): u8[] => {
  * @param text what the file holds afterwards
  */
 export const writeTextFile = (path: string, text: string): void => {
-  if (writeFileBytesSync(path, textBytes(text)) < 0) {
+  if (writeFileSync(path, text).isErr()) {
     process.exit(cannotWrite(path))
   }
 }

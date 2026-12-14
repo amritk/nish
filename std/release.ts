@@ -430,7 +430,7 @@ export const releaseFetchInstaller = (
   if (res !== null && res.status === 200) {
     const body: u8[] | null = res.body.readAll(toI32(1048576))
     if (body !== null && body.length > 0) {
-      ok = writeFileBytesSync(path, body) === toI32(body.length)
+      ok = writeFileSync(path, body).isOk()
     }
   }
   client.close()
@@ -559,7 +559,7 @@ export const releaseCacheWrite = (path: string, latest: string, nowMs: i64): boo
   }
   const temp: string = `${path}.${wallClockNanos()}.tmp`
   const text: string = `checked ${nowMs}\nlatest ${latest}\n`
-  if (createFileExclusiveSync(temp, text, 0o600) < 0) {
+  if (createFileSync(temp, text, 0o600).isErr()) {
     return false
   }
   if (renameSync(temp, path) !== 0) {

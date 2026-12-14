@@ -6,9 +6,9 @@
  *     import { TzifZone, tzifParse } from "nish/temporal-tzif";
  *
  *     export const main = (): i32 => {
- *       const bytes: u8[] | null = readFileBytesSync("/usr/share/zoneinfo/America/New_York");
- *       if (bytes === null) return 1;
- *       const zone: TzifZone | null = tzifParse(bytes);
+ *       const bytes: Result<u8[], i32> = readBytesSync("/usr/share/zoneinfo/America/New_York");
+ *       if (bytes.isErr()) return 1;
+ *       const zone: TzifZone | null = tzifParse(bytes.value);
  *       if (zone === null) return 1;
  *       console.log(`${zone.offsetAt(1710054000)}`);   // -14400: EDT
  *       return 0;

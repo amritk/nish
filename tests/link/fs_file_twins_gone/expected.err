@@ -1,0 +1,1 @@
+main.ts:9:3: error: Unknown function `createFileExclusiveSync`: it was removed; use `createFileSync(path, data, mode)`

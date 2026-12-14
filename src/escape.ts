@@ -125,7 +125,6 @@ const isSpawnPipedArity = (name: string, call: Node): boolean => {
  */
 const isAllocatingBuiltin = (name: string): boolean =>
   name === "readFileSync" ||
-  name === "readFileBytesSync" ||
   name === "readBytesSync" ||
   name === "getenv" ||
   name === "readdirSync" ||
@@ -698,7 +697,7 @@ class EscapeAnalysis {
       // `mem_readdir_scope`), which is why the list is named above with the rule
       // for extending it written beside it. Under a `nish:` import the
       // identifier is the local name, so the builtin is the one the checker
-      // recorded: `import { readFileBytesSync as bytesOf }` is the same
+      // recorded: `import { readBytesSync as bytesOf }` is the same
       // allocation spelled differently (`mem_read_import_scope`).
       const builtin = builtinNameOf(program, call)
       if (isAllocatingBuiltin(builtin)) {

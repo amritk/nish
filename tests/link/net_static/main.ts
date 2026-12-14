@@ -25,7 +25,7 @@
 //   6. Symbolic links, committed in `links/`: one to a file beside it is
 //      followed, one out of the root is not found with `refused` set.
 import { Secret, secret, wipe } from "nish:secret"
-import { mkdirSync, unlinkSync, writeFileBytesSync, writeFileSync } from "nish:fs"
+import { mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
 import { HANDLER_REFUSED } from "nish/net/handler"
@@ -88,8 +88,8 @@ const writeFixtures = (): boolean => {
     put(`${WWW}/sub/index.html`, "<p>sub</p>\n") &&
     put(`${WWW}/.secret`, "hidden\n") &&
     put(`${WWW}/../outside.txt`, "outside\n") &&
-    writeFileBytesSync(`${WWW}/big.bin`, bigBytes(BIG)) >= 0 &&
-    writeFileBytesSync(`${WWW}/mid.bin`, bigBytes(MID)) >= 0
+    writeFileSync(`${WWW}/big.bin`, bigBytes(BIG)).isOk() &&
+    writeFileSync(`${WWW}/mid.bin`, bigBytes(MID)).isOk()
   )
 }
 

@@ -7,7 +7,6 @@ Files and directories: read, write, rename, remove and list paths on the host's 
 ```ts
 import {
   appendFileSync,
-  createFileExclusiveSync,
   createFileSync,
   fileClose,
   fileCloseResult,
@@ -24,7 +23,6 @@ import {
   mkdirSyncModeResult,
   mkdirSyncResult,
   readBytesSync,
-  readFileBytesSync,
   readFileSync,
   readdirSync,
   readdirSyncResult,
@@ -36,9 +34,7 @@ import {
   statMtimeSyncResult,
   unlinkSync,
   unlinkSyncResult,
-  writeFileBytesSync,
   writeFileSync,
-  writeFileSyncMode,
 } from "nish:fs";
 ```
 
@@ -60,12 +56,6 @@ if (text.isOk()) {
 <scalar-card title="append​File​Sync" icon="phosphor/regular/function" href="#appendfilesync">
 
 Create the file or append to it, and write `data`.
-
-</scalar-card>
-
-<scalar-card title="create​File​Exclusive​Sync" icon="phosphor/regular/function" href="#createfileexclusivesync">
-
-`O_CREAT|O_EXCL`: create `path` at exactly `mode`, set as for `writeFileSyncMode`, and write `data`.
 
 </scalar-card>
 
@@ -165,12 +155,6 @@ The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero byte, a 
 
 </scalar-card>
 
-<scalar-card title="read​File​Bytes​Sync" icon="phosphor/regular/function" href="#readfilebytessync">
-
-The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero byte, a byte of `0x80` or above and an invalid sequence all come back unchanged.
-
-</scalar-card>
-
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
 Read the whole file as one arena string, or answer the errno of the read that failed (`Err(2)` for a missing path).
@@ -237,21 +221,9 @@ The path's modification time, following symbolic links, as Node's `mtimeMs`: mil
 
 </scalar-card>
 
-<scalar-card title="write​File​Bytes​Sync" icon="phosphor/regular/function" href="#writefilebytessync">
-
-Create or truncate the file at mode `0644` and write the array's bytes as they are: `readFileBytesSync`'s other half.
-
-</scalar-card>
-
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
 Create or truncate the file at mode `0644` and write `data`.
-
-</scalar-card>
-
-<scalar-card title="write​File​Sync​Mode" icon="phosphor/regular/function" href="#writefilesyncmode">
-
-Create or truncate the file and write `data`, as `writeFileSync` does, with the file left at exactly `mode` (`0o600` for a secret).
 
 </scalar-card>
 
@@ -328,49 +300,6 @@ The bytes of the string, sent as they are.
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
 `Ok()`, or `Err` of a positive errno.
-
-</scalar-field>
-
-### createFileExclusiveSync
-
-`O_CREAT|O_EXCL`: create `path` at exactly `mode`, set as for
-`writeFileSyncMode`, and write `data`. Exactly one of any number of
-processes racing for one path wins, so it is a lock file: create it, and
-`unlinkSync` it to release. A winner whose write then fails removes the
-file before it answers, so a failed create never leaves a half-written lock
-behind. Never a panic.
-
-```ts
-const createFileExclusiveSync: (
-  path: string,
-  data: string,
-  mode: i32,
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-The file to create.
-
-</scalar-field>
-
-<scalar-field name="data" type="string" required>
-
-The bytes of the string, sent as they are.
-
-</scalar-field>
-
-<scalar-field name="mode" type="i32" required>
-
-The file's mode, `0..0o777`, as for `writeFileSyncMode`.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-The length written, `-17` EEXIST when any name is already at
-  `path` (a dangling symbolic link included, which is never followed), or
-  another negative errno as for `writeFileSyncMode`.
 
 </scalar-field>
 
@@ -855,31 +784,6 @@ The file to read.
 
 </scalar-field>
 
-### readFileBytesSync
-
-The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
-byte, a byte of `0x80` or above and an invalid sequence all come back
-unchanged. The array is an ordinary arena `u8[]` whose `length` is the
-file's size and equals its capacity. Under Node the answer is
-`Array.from(fs.readFileSync(path))` or `null`.
-
-```ts
-const readFileBytesSync: (path: string) => u8[] | null
-```
-
-<scalar-field name="path" type="string" required>
-
-The file to read.
-
-</scalar-field>
-
-<scalar-field name="returns" type="u8[] | null">
-
-The bytes, or `null` for exactly the paths `readFileSync`
-  answers an `Err` for.
-
-</scalar-field>
-
 ### readFileSync
 
 Read the whole file as one arena string, or answer the errno of the read
@@ -1170,39 +1074,6 @@ the name to remove.
 
 </scalar-field>
 
-### writeFileBytesSync
-
-Create or truncate the file at mode `0644` and write the array's bytes as
-they are: `readFileBytesSync`'s other half. A symbolic link as the last
-component is refused, as for `writeFileSync`. It never panics.
-
-```ts
-const writeFileBytesSync: (
-  path: string,
-  bytes: readonly u8[],
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-The file to write.
-
-</scalar-field>
-
-<scalar-field name="bytes" type="readonly u8[]" required>
-
-The bytes to write.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-`bytes.length`, or a negative errno: `-2` ENOENT for a missing
-  directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the refused link,
-  `-22` EINVAL for a NUL in `path`.
-
-</scalar-field>
-
 ### writeFileSync
 
 Create or truncate the file at mode `0644` and write `data`. A symbolic
@@ -1267,9 +1138,9 @@ The bytes to write.
 
 Write `data` to a file that is exactly `mode` before its first byte is
 written, whatever the umask or a file already there had: the open passes
-`mode` and an `fchmod(2)` sets it. Written in place, as
-`writeFileSyncMode` is; a symbolic link as the last component is refused
-with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
+`mode` and an `fchmod(2)` sets it. Written in place, so a crash or a
+failed write leaves it empty or partial; a symbolic link as the last
+component is refused with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
 refused.
 
 ```ts
@@ -1302,60 +1173,6 @@ The file's mode, `0..0o777`; the setuid, setgid and sticky
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
 `Ok()`, or `Err` of a positive errno: `22` EINVAL, `2` ENOENT,
-  `13` EACCES, `40` ELOOP, `1` EPERM, as `writeFileSyncMode` answers them
-  negated.
-
-</scalar-field>
-
-### writeFileSyncMode
-
-Create or truncate the file and write `data`, as `writeFileSync` does,
-with the file left at exactly `mode` (`0o600` for a secret). The open
-passes `mode` and an `fchmod(2)` sets it before the first byte is written,
-so the umask cannot widen it, a file that already existed at `0644` is
-narrowed before it holds the new contents, and no reader that opens it
-afterwards finds the secret under the old mode. A descriptor opened before,
-while the file was wider, is not revoked and still reads what is written.
-
-The file is truncated and written in place, not through a temporary: a
-crash or a failed write leaves it empty or partial, and a file this process
-may write but does not own is emptied before the mode change answers `-1`
-EPERM. To replace a secret, write it to a temporary beside the target and
-`renameSync` it over. A symbolic link as the last component is refused
-with `-40` ELOOP, its target untouched. Never a panic.
-
-```ts
-const writeFileSyncMode: (
-  path: string,
-  data: string,
-  mode: i32,
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-The file to write.
-
-</scalar-field>
-
-<scalar-field name="data" type="string" required>
-
-The bytes of the string, sent as they are.
-
-</scalar-field>
-
-<scalar-field name="mode" type="i32" required>
-
-The file's mode, `0..0o777`; the setuid, setgid and sticky
-  bits are refused, not applied.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-The length written, or a negative errno: `-22` EINVAL for a mode
-  outside `0..0o777` or a NUL in `path`, `-2` ENOENT for a missing
-  directory, `-13` EACCES, `-40` ELOOP for the refused link, `-1` EPERM as
-  above.
+  `13` EACCES, `40` ELOOP, `1` EPERM.
 
 </scalar-field>

@@ -6,7 +6,7 @@
 // decompress. Prints, per row, the input size, the compressed size, the
 // nanoseconds and the calls; `run.mjs` and `compare/compare.mjs` read the
 // lines.
-import { readFileBytesSync } from "nish:fs"
+import { readBytesSync } from "nish:fs"
 import { monotonicNanos } from "nish:process"
 import { compressBound } from "nish/compress/deflate"
 import { GzipCompressor, GzipDecompressor } from "nish/compress/gzip"
@@ -54,19 +54,25 @@ const timeDecompress = (body: u8[], level: i32, calls: i32, given: u8[] | null):
   console.log(`nish gunzip -${level} ${n} ${end} ${ns} ${calls}`)
 }
 
+/** The bytes at `path`, or null when it cannot be read. */
+const readOrNull = (path: string): u8[] | null => {
+  const read: Result<u8[], i32> = readBytesSync(path)
+  return read.isOk() ? read.value : null
+}
+
 export const main = (): number => {
   const path: string = process.argv.length > 1 ? process.argv[1] : "bench/gzip/feed.json"
-  const read: u8[] | null = readFileBytesSync(path)
-  if (read === null) {
+  const read: Result<u8[], i32> = readBytesSync(path)
+  if (read.isErr()) {
     console.log(`cannot read ${path}`)
     return 1
   }
-  const body: u8[] = read
+  const body: u8[] = read.value
   const calls: i32 = process.argv.length > 2 ? parseInt(process.argv[2]) : 20000
   timeCompress(body, 1, calls)
   timeCompress(body, 6, calls)
-  const gz1: u8[] | null = process.argv.length > 4 ? readFileBytesSync(process.argv[3]) : null
-  const gz6: u8[] | null = process.argv.length > 4 ? readFileBytesSync(process.argv[4]) : null
+  const gz1: u8[] | null = process.argv.length > 4 ? readOrNull(process.argv[3]) : null
+  const gz6: u8[] | null = process.argv.length > 4 ? readOrNull(process.argv[4]) : null
   timeDecompress(body, 1, calls, gz1)
   timeDecompress(body, 6, calls, gz6)
   return 0

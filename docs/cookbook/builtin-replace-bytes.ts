@@ -1,9 +1,9 @@
 export const replace = (path: string, bytes: readonly u8[]): number => {
   const tmp = `${path}.tmp`
-  const written = writeFileBytesSync(tmp, bytes)
-  if (written < 0) {
+  const written = writeFileSync(tmp, bytes)
+  if (written.isErr()) {
     unlinkSync(tmp)
-    return written
+    return -written.error
   }
   return renameSync(tmp, path)
 }

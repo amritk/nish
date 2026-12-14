@@ -879,10 +879,11 @@ const inputCases = (tally: Tally, dir: string): i32 => {
   }
   let read: i32 = 0
   for (let i: i32 = 0; i < toI32(sorted.length); i++) {
-    const data: u8[] | null = readFileBytesSync(`${dir}/${sorted[i]}`)
-    if (data === null || toI32(data.length) < 5) {
+    const got: Result<u8[], i32> = readBytesSync(`${dir}/${sorted[i]}`)
+    if (got.isErr() || toI32(got.value.length) < 5) {
       continue
     }
+    const data: u8[] = got.value
     read += 1
     const s: Setup = setupOf(toI32(data[0]))
     for (let k: i32 = 1; k <= 4; k++) {

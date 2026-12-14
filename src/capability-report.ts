@@ -596,8 +596,12 @@ const littleEndian = (bytes: u8[], at: i32, count: i32): i32 => {
  * kernel opens that file for execution too (docs/wp37-os-sandbox.md §2a).
  */
 export const programInterpreter = (program: string): string | null => {
-  const bytes = readFileBytesSync(program)
-  if (bytes === null || bytes.length < 4) {
+  const read = readBytesSync(program)
+  if (read.isErr()) {
+    return null
+  }
+  const bytes = read.value
+  if (bytes.length < 4) {
     return null
   }
   if (bytes[0] === 35 && bytes[1] === 33) {

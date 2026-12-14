@@ -71,8 +71,8 @@ clocks. The command lines above stay as they are.
   `mkdirSync`, `isDirectorySync`, `readdirSync`, `spawnSync`, `spawnSyncTo`,
   `monotonicNanos`, `lstatOwnerModeSync`, `geteuid`, `isExecutableSync` —
   globals in Nish, not imports from `node:fs`
-- `readFileBytesSync` — `Array.from(fs.readFileSync(path))` in a `try`, a
-  plain array of byte values or `null`, because a `u8[]` is a plain array here
+- `readBytesSync` — `Ok` of a plain array of byte values, or `Err` of the
+  errno, because a `u8[]` is a plain array here
 - `dst.set(src, offset)` — the one method a plain `Array` lacks, added to
   `Array.prototype` (non-enumerable, and only when nothing got there first)
   with `TypedArray.prototype.set`'s copy-first meaning and the native

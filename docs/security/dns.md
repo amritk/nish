@@ -363,7 +363,7 @@ counter saturates at 2,147,483,647, so a long-lived client's counts never wrap
 negative.
 
 **The configuration files are read whole.** `resolveHost` reads
-`/etc/resolv.conf` and `/etc/hosts` with `readFileBytesSync`, which has no
+`/etc/resolv.conf` and `/etc/hosts` with `readBytesSync`, which has no
 bounded form, and `nish:fs` has no size call to check first. Both files are
 root-owned on every system the client runs on, and the parsers keep at most
 `DNS_MAX_SERVERS` servers, `DNS_MAX_SEARCH` domains and

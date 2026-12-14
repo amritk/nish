@@ -6,7 +6,7 @@ function replace(path: string, bytes: readonly u8[]): i32 -> @replace
   sharedWrite: via nish_unlink
   calls: nish_arena_mark nish_arena_release nish_rename nish_str_concat nish_unlink nish_write_file_bytes
   pointer bytes: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 temp: string (const)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

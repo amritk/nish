@@ -1899,11 +1899,11 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
     // CLI-8: the entry is named by the SHA-256 of the key it holds, checked
     // against `std/crypto`'s, which is a second implementation of the hash:
     // sixty-four hex digits, where a 64-bit FNV-1a gave sixteen.
-    const keyBytes = readFileBytesSync(`${entry}/key`);
+    const keyBytes = readBytesSync(`${entry}/key`);
     t.eqStr(
       "CLI-8: the entry is named by the SHA-256 of its key",
       entries[0],
-      keyBytes === null ? "(no key)" : hexOf(sha256(keyBytes))
+      keyBytes.isErr() ? "(no key)" : hexOf(sha256(keyBytes.value))
     );
     put(`${entry}/key`, "nish 0.0.0\nrun sec-tamper\nnot this run's key\n");
     writeExecutable(`${entry}/sec-tamper`, "#!/bin/sh\necho PLANTED\nexit 0\n");

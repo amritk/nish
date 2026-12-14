@@ -46,15 +46,6 @@ function putFile(path, f) {
   }
 }
 
-/** `readFileBytesSync(path)` (WP34 N2): the bytes as a plain array of numbers, or null. */
-function readFileBytesSync(path) {
-  try {
-    return Array.from(fs.readFileSync(path));
-  } catch {
-    return null;
-  }
-}
-
 /** `readBytesSync(path)`: the bytes as a plain array of numbers, or `fileErrno`'s answer. */
 function readBytesSync(path) {
   try {
@@ -113,12 +104,12 @@ const renameSync = (from, to) => errnoOr(0, () => fs.renameSync(from, to));
 /** `unlinkSync(path)`: 0, or a negative errno; a directory is refused, not removed. */
 const unlinkSync = (path) => errnoOr(0, () => fs.unlinkSync(path));
 
-/** `writeFileBytesSync(path, bytes)`: the byte count, or a negative errno; mode 0644 and `WRITE_FLAGS`. */
+/** `writeFileSync(path, bytes)`'s host call: the byte count, or a negative errno; mode 0644 and `WRITE_FLAGS`. */
 const writeFileBytesSync = (path, bytes) =>
   errnoOr(bytes.length, () => fs.writeFileSync(path, Uint8Array.from(bytes), { flag: WRITE_FLAGS, mode: 0o644 }));
 
 /**
- * `writeFileSyncMode` and `createFileExclusiveSync`'s shared body, as
+ * `writeFileSync(path, data, mode)` and `createFileSync`'s shared body, as
  * `runtime-os.c`'s: the file opened with `flag`, `fchmod`ed to exactly `mode`
  * before a byte is written, then every byte of `data`, then the count, or a
  * negative errno. A mode outside 0..0o777 is -22 before the file is touched.
@@ -245,10 +236,10 @@ function fileClose(fd) {
   }
 }
 
-/** `writeFileSyncMode(path, data, mode)`: `WRITE_FLAGS`, so a link at the path is refused. */
+/** `writeFileSync(path, data, mode)`'s host call: `WRITE_FLAGS`, so a link at the path is refused. */
 const writeFileSyncMode = (path, data, mode) => putFileMode(path, data, WRITE_FLAGS, mode);
 
-/** `createFileExclusiveSync(path, data, mode)`: `"wx"`, -17 when anything is at the path. */
+/** `createFileSync(path, data, mode)`'s host call: `"wx"`, -17 when anything is at the path. */
 const createFileExclusiveSync = (path, data, mode) => putFileMode(path, data, "wx", mode);
 
 /** `mkdirSyncMode(path, mode)`: 0, or a negative errno; -17 for a path already there. */
@@ -637,7 +628,6 @@ function terminalSize() {
 /** The host-bound builtins by name, for the host's `call`. */
 const CALLS = {
   readFileSync,
-  readFileBytesSync,
   readBytesSync,
   fileOpen,
   fileReadAt,
