@@ -26,9 +26,9 @@
     },
     {
       "name": "trails",
-      "raw": 97224,
-      "gzip": 42362,
-      "gzipSha256": "8c8ebf654feb880b3a5d1367b8e92c2afceca07c91eeaa8107db0c19ecf70735"
+      "raw": 97256,
+      "gzip": 42407,
+      "gzipSha256": "6b669aa831decfba4f4a0896427455f26dbb7756b0cd4c3255f31978d2b5a336"
     }
   ],
   "inputs": {
@@ -47,9 +47,9 @@
     "examples/gfx/demos/nave-scene.ts": "7a067cf07852cfcbfa417f03112b71d7259560b734edc773103a021372587c94",
     "examples/gfx/demos/raytrace-kernel.ts": "f798c180221c9ae1045b290efef14dc5e773c01e35dd7bbfd47df1e8db7e3940",
     "examples/gfx/demos/raytrace-run.ts": "1651fef6967056231bc715b534c33e5e0a48731adc6b3fdafc5cbdf3554efbe0",
-    "examples/gfx/demos/trails-draw.ts": "826a200b90b9fa21a958ba009d3bbee9e96bc8def93a43f927005c8db58c3df5",
+    "examples/gfx/demos/trails-draw.ts": "6fc9872e9e26191ce030a722500d43814152f806a4567eb37807ab45e0970387",
     "examples/gfx/demos/trails-game.ts": "b6aa3bebd50e5fd3b8ec60206a73832257d5b904923130035aaebece65eb3fff",
-    "examples/gfx/demos/trails-run.ts": "d61ab9be9e9b5e569febd97b6c0c72b48d6830abfc14d77adf8871bb5d7cba59",
+    "examples/gfx/demos/trails-run.ts": "b70c58a3cfcdd1e42051b9a856d1527d33e526de8636b98673e240346f50ed6d",
     "examples/gfx/demos/web/_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
     "examples/gfx/demos/web/arena.ts": "9deef6224f037c6833e087ead8b33ae4ed9b2fa08bdb9f9976d055dcfe67f12f",
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
@@ -101,7 +101,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "e3e3bc0cc82e7a5615b81300b66b7f27fc8c2775580a513e56e6b49a5fca96c3",
+    "index.html": "0eb08f1f382f3a673e6950fedc7a274781d67750c447b45596cdf31e7ac9cea4",
     "gallery.mjs": "c31544c44d69bf7a1536042c6e8ab92b0638d2daab1c6c10d0b8d803c73f460e",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
@@ -122,7 +122,7 @@
     "nave.mjs": "1752c0487d9d8bcd3b9485180bd05a735336a5e7ea41de2e09e93a0036c1015a",
     "arena.wasm": "7924ee62a12b366133bc84f63ebe15cf1279f663f71f602ff4a4f1a60ebca708",
     "arena.mjs": "d6fc534118ff5965ba5d8a659938bbd0ff46edb93cbeebd5186bb89b040f3495",
-    "trails.wasm": "8816b12c6ee6f9ac1e2232750921ae4643e563f44cb0fd0df065a11277f1f191",
+    "trails.wasm": "adc8c529058ac631f7487801c3232b7fde0e514e78d17e91656ced5da9daf1d1",
     "trails.mjs": "918c145870a9038ab0a592517dc9a884e92424326bfe5bb5b1cbaec2c3d33027"
   }
 }
