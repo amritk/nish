@@ -82,7 +82,10 @@ const fetchChecks = ({ check, shown, root, dir }) => {
   fs.mkdirSync(bin, { recursive: true })
   const script = fs.readFileSync(path.join(root, "scripts", "fetch-gfx.sh"), "utf8")
   const real = ["sh", "dirname", "uname", "cat", "mkdir", "mktemp", "sha256sum", "cut"].map((t) => {
-    const where = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8", timeout: 10_000 }).stdout.trim()
+    const where = spawnSync("sh", ["-c", `command -v ${t}`], {
+      encoding: "utf8",
+      timeout: 10_000,
+    }).stdout.trim()
     if (where.startsWith("/")) {
       fs.symlinkSync(where, path.join(bin, t))
     }
@@ -98,7 +101,15 @@ const fetchChecks = ({ check, shown, root, dir }) => {
     '#!/bin/sh\nout=""; url=""\nwhile [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift 2 ;; *) url=$1; shift ;; esac; done\nprintf \'junk %s\\n\' "$url" > "$out"\n',
     { mode: 0o755 }
   )
-  for (const t of ["unzip", "tar", "cmake", "ninja", "x86_64-w64-mingw32-gcc", "x86_64-w64-mingw32-g++", "x86_64-w64-mingw32-windres"]) {
+  for (const t of [
+    "unzip",
+    "tar",
+    "cmake",
+    "ninja",
+    "x86_64-w64-mingw32-gcc",
+    "x86_64-w64-mingw32-g++",
+    "x86_64-w64-mingw32-windres",
+  ]) {
     fs.writeFileSync(path.join(bin, t), `#!/bin/sh\necho "${t} reached" >&2\nexit 0\n`, { mode: 0o755 })
   }
   fs.writeFileSync(path.join(bin, "rm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 })
@@ -141,7 +152,11 @@ const fetchChecks = ({ check, shown, root, dir }) => {
   }
   const wgpuUrl = `${base[1].replace("$wgpu_version", version[1])}/${wgpuPin[1]}`
   const badWgpu = run(script, ["--target", WINDOWS])
-  const sum = spawnSync(path.join(bin, "sha256sum"), [], { input: junk(wgpuUrl), encoding: "utf8", timeout: 10_000 })
+  const sum = spawnSync(path.join(bin, "sha256sum"), [], {
+    input: junk(wgpuUrl),
+    encoding: "utf8",
+    timeout: 10_000,
+  })
   const junkDigest = sum.stdout.split(" ")[0]
   const badSdl = run(script.replace(wgpuPin[2], junkDigest), ["--target", WINDOWS])
   check(
