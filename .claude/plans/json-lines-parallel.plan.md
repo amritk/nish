@@ -1,12 +1,14 @@
 ---
 name: Parallel NDJSON — a byte search kernel, nish/json-lines and its bench
-overview: Newline-delimited JSON can be tokenized or decoded one record per thread now that a parallelFrom body may build a JsonTokenizer or JsonDecoder over its caller's bytes (#3047, #3129). Add a lane-wise indexOfByte to std/bytes.ts, a nish/json-lines module that finds record spans serially and works on each record in parallel, and a seq/par bench that shows what that buys.
+overview: Newline-delimited JSON can be tokenized or decoded one record per thread now that a parallelFrom body may build a JsonTokenizer or JsonDecoder over its caller's bytes, since the checker learned per-field ownership in amritk/nish PRs 3047 and 3129. Add a lane-wise indexOfByte to std/bytes.ts, a nish/json-lines module that finds record spans serially and works on each record in parallel, and a seq/par bench that shows what that buys.
 priority: -50
+issue: 3162
 stages:
   - id: s1-index-of-byte
     title: NDJSON S1 — indexOfByte, a lane-wise byte search in std/bytes.ts
     goal: std/bytes.ts exports indexOfByte(b, byte, from, to), comparing sixteen bytes at a time with nish:simd behind length guards src/bounds.ts proves, answering the first index of byte in [from, to) or -1, callable under --deny-panics, with its instruction count pinned by a counted program.
     verification: npm run build && node tests/run.js std_bytes_index_of_byte && node tests/run.js std_bytes && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node bench/run.mjs --instructions --check
+    issue: 3163
     todos:
       - id: s1-kernel
         content: Add indexOfByte as an export const at the end of std/bytes.ts, lane-wise with guarded loads and a scalar tail, from and to clamped into the array — see NDJSON S1 — indexOfByte, a lane-wise byte search in std/bytes.ts
@@ -27,6 +29,7 @@ stages:
     title: NDJSON S2 — nish/json-lines, records found serially and worked in parallel
     goal: std/json-lines.ts finds each record's span with indexOfByte and tokenizes or decodes the records with parallelFrom, answering per-record numbers and error codes equal to a serial loop's at 1, 2 and 8 threads, with its guide page, reference page and security scope row.
     verification: npm run build && node tests/run.js par_json_lines && node tests/run.js json_lines && node tests/run.js std_json && node tests/run.js guide && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node bench/run.mjs --instructions --check && node examples/break-web/build.mjs --check
+    issue: 3164
     todos:
       - id: s2-module
         content: Add std/json-lines.ts and the json-lines entry in the module list of src/std-modules.ts — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
@@ -62,6 +65,7 @@ stages:
     title: NDJSON S3 — the par-json-lines bench
     goal: A bench/par-json-lines.ts program in the data-parallel harness decodes a generated NDJSON corpus serially (seq) and with nish/json-lines (par), both printing the same checksum, and the Data parallelism table of docs/BENCHMARKS.md gains its row with the band and a commit main can reach.
     verification: npm run build && node bench/run.mjs --only par-json-lines --validate && node tests/run.js par-json-lines && npm run check && npm run lint && node docs/check-links.mjs
+    issue: 3165
     todos:
       - id: s3-program
         content: Add bench/par-json-lines.ts and register it in bench/run.mjs beside par-alloc and in bench/README.md's data-parallelism table — see NDJSON S3 — the par-json-lines bench
