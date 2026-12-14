@@ -1528,18 +1528,56 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_read_bytes")
     return out
   }
-  // Either name of a file builtin calls its `…Result` bridge's entry (#2981);
+  // Either name of a file builtin calls its `…Result` bridge's entry (#2981),
+  // one branch per pair so tests/run.js's callee scan reads both names;
   // `fileReadAt` checks its range as `netRead` does.
-  if (isPathBridge(name)) {
-    out.push(pathBridgeRuntime(`${bridgeTwin(name)}Result`))
+  if (name === "fileOpen" || name === "fileOpenResult") {
+    out.push("nish_file_open")
     return out
   }
-  if (isFdBridge(name)) {
-    const bridge = `${bridgeTwin(name)}Result`
-    out.push(fdBridgeRuntime(bridge))
-    if (bridge === "fileReadAtResult") {
-      out.push("nish_panic_slice")
-    }
+  if (name === "fileReadAt" || name === "fileReadAtResult") {
+    out.push("nish_file_read_at")
+    out.push("nish_panic_slice")
+    return out
+  }
+  if (name === "fileSize" || name === "fileSizeResult") {
+    out.push("nish_file_size")
+    return out
+  }
+  if (name === "fileClose" || name === "fileCloseResult") {
+    out.push("nish_file_close")
+    return out
+  }
+  if (name === "lstatOwnerModeSync" || name === "lstatOwnerModeSyncResult") {
+    out.push("nish_lstat_owner_mode_into")
+    return out
+  }
+  if (name === "statMtimeSync" || name === "statMtimeSyncResult") {
+    out.push("nish_stat_mtime_into")
+    return out
+  }
+  if (name === "renameSync" || name === "renameSyncResult") {
+    out.push("nish_rename")
+    return out
+  }
+  if (name === "unlinkSync" || name === "unlinkSyncResult") {
+    out.push("nish_unlink")
+    return out
+  }
+  if (name === "mkdirSync" || name === "mkdirSyncResult") {
+    out.push("nish_mkdir_status")
+    return out
+  }
+  if (name === "mkdirSyncMode" || name === "mkdirSyncModeResult") {
+    out.push("nish_mkdir_mode")
+    return out
+  }
+  if (name === "readdirSync" || name === "readdirSyncResult") {
+    out.push("nish_readdir_list")
+    return out
+  }
+  if (name === "realpathSync" || name === "realpathSyncResult") {
+    out.push("nish_realpath_into")
     return out
   }
   if (name === "appendFileSync") {

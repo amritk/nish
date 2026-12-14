@@ -188,17 +188,19 @@ export const bridgeTwin = (name: string): string =>
  * whose `Err` is the positive errno, under its own name or its `…Result`
  * bridge's (#2981).
  */
-export const isPathBridge = (name: string): boolean => {
-  const twin = bridgeTwin(name)
-  return (
-    twin === "renameSync" ||
-    twin === "unlinkSync" ||
-    twin === "mkdirSync" ||
-    twin === "mkdirSyncMode" ||
-    twin === "readdirSync" ||
-    twin === "realpathSync"
-  )
-}
+export const isPathBridge = (name: string): boolean =>
+  name === "renameSync" ||
+  name === "renameSyncResult" ||
+  name === "unlinkSync" ||
+  name === "unlinkSyncResult" ||
+  name === "mkdirSync" ||
+  name === "mkdirSyncResult" ||
+  name === "mkdirSyncMode" ||
+  name === "mkdirSyncModeResult" ||
+  name === "readdirSync" ||
+  name === "readdirSyncResult" ||
+  name === "realpathSync" ||
+  name === "realpathSyncResult"
 
 /**
  * The descriptor and stat builtins (#2889): `fileOpen`, `fileReadAt`,
@@ -206,17 +208,19 @@ export const isPathBridge = (name: string): boolean => {
  * answering a `Result` whose `Err` is the positive errno, under its own name
  * or its `…Result` bridge's (#2981).
  */
-export const isFdBridge = (name: string): boolean => {
-  const twin = bridgeTwin(name)
-  return (
-    twin === "fileOpen" ||
-    twin === "fileReadAt" ||
-    twin === "fileSize" ||
-    twin === "fileClose" ||
-    twin === "lstatOwnerModeSync" ||
-    twin === "statMtimeSync"
-  )
-}
+export const isFdBridge = (name: string): boolean =>
+  name === "fileOpen" ||
+  name === "fileOpenResult" ||
+  name === "fileReadAt" ||
+  name === "fileReadAtResult" ||
+  name === "fileSize" ||
+  name === "fileSizeResult" ||
+  name === "fileClose" ||
+  name === "fileCloseResult" ||
+  name === "lstatOwnerModeSync" ||
+  name === "lstatOwnerModeSyncResult" ||
+  name === "statMtimeSync" ||
+  name === "statMtimeSyncResult"
 
 /**
  * The file builtins removed in favour of their `Result` forms, each with the

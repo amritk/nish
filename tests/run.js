@@ -22346,11 +22346,14 @@ if (dealtHere("arrayChecks")) {
       // or `@nish_read_bytes` (`%struct.nish_array**`) fills, a shape the
       // generator below does not write, so their probe is written out: the
       // `Result` it returns holds the string or array the arena must keep. The
-      // path bridges `readdirSyncResult` and `realpathSyncResult` answer the same
-      // shape through `@nish_readdir_list` and `@nish_realpath_into`.
+      // path builtins `readdirSync` and `realpathSync` answer the same shape
+      // through `@nish_readdir_list` and `@nish_realpath_into`, under their own
+      // names and their `…Result` bridges' (#2981).
       const resultReads = {
         readFileSync: "string",
         readBytesSync: "u8[]",
+        readdirSync: "string[]",
+        realpathSync: "string",
         readdirSyncResult: "string[]",
         realpathSyncResult: "string",
       }
