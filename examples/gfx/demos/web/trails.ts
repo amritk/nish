@@ -7,7 +7,6 @@
 // entry's alone, and the bot rides until the visitor turns. The App caps
 // the pixel ratio at 1.5.
 import { App, runApp } from "nish/gfx"
-import { trailsReset } from "../trails-game.ts"
 import {
   trailsRunClock,
   trailsRunFrame,
@@ -71,7 +70,6 @@ export const pageSize = (width: i32, height: i32): void => {
  */
 export const start = (): i32 => {
   demoReset()
-  trailsReset(0.0)
   trailsRunReset(0.0)
   hudSetup(false)
   const app = new App(draw)

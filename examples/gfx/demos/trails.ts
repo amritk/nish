@@ -45,7 +45,6 @@ import { GFX_FRAMEBUFFER_RESIZE } from "nish/gfx/framebuffer"
 import { argv } from "nish:process"
 import { base64Encode } from "nish/base64"
 import { trailsDrawGrey } from "./trails-draw.ts"
-import { trailsReset } from "./trails-game.ts"
 import {
   trailsRunBot,
   trailsRunClock,
@@ -171,7 +170,6 @@ export const main = (): i32 => {
     console.error(bad)
     return 2
   }
-  trailsReset(0.0)
   let grid: boolean = false
   let raw: boolean = false
   let held: boolean = false
