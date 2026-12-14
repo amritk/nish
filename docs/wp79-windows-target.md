@@ -207,7 +207,7 @@ exports and signatures, so a caller never branches on the platform.
   prefix: `realpathSync` answers `C:/x/y`, or `//server/share/x` for a UNC
   path. `std/net/static.ts` depends on it: it confines a request by
   `realpathSync(root) + "/"` and refuses any resolved path that does not
-  start with that prefix (`static.ts:649-651`, `:980-986`), which works
+  start with that prefix (`static.ts:649-650`, `:979-985`), which works
   unchanged only while the separator handed back is the `/` it appends.
 - **Absolute** is a drive letter and a separator (`C:\x`, `C:/x`) or a UNC
   path (`\\server\share\x`). `C:x` (drive-relative) and `\x` (root of the
