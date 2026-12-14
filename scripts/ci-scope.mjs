@@ -312,8 +312,8 @@ export const LANES = [
     // wgpu-native and draws on DX12, so a pull request that changes the gfx
     // runtime, std/gpu, std/gfx or the link recipe still runs it. The ubuntu
     // job runs tests/run.js "gfx windows"; the Windows job runs
-    // tests/gfx/windows-readback.mjs, which imports tests/gfx/checks/game.js
-    // and through it runtime/page-gfx.mjs and tests/typecheck.js.
+    // tests/gfx/windows-readback.mjs and tests/gfx/sprite-pixels.mjs from the
+    // artifact the first job uploads, with no checkout.
     pullRequests: false,
     pullRequestPaths: [
       "runtime/gfx/**",

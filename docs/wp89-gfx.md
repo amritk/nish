@@ -2186,8 +2186,9 @@ sprites test on Linux; CI's `gfx windows cross-link` job runs it on ubuntu and
 hands the three executables to `gfx (windows-latest, WARP)`, which runs them
 with `tests/gfx/windows-readback.mjs` on a hosted Windows runner (no GPU, so
 DX12 is WARP's): the triangle's and the sprites' offscreen readbacks against
-the same pixels as the Linux checks, and the clear example in a window for its
-frames.
+the same pixels as the Linux checks, and the clear example in a window: the
+window opens, the surface is configured and the program exits 0. Whether a
+frame reached the screen is not checked.
 
 ## Stages
 

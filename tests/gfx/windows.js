@@ -67,6 +67,99 @@ const isPe32PlusX64 = (bytes) => {
   )
 }
 
+/**
+ * scripts/fetch-gfx.sh's Windows refusals, run on a copy of the script in a
+ * scratch root with a PATH of stubs, so nothing is downloaded or built: a
+ * `--target` with no triple or another triple exits 2, and a download whose
+ * sha256 is not the pin exits 1 with nothing installed. The stub curl writes a
+ * few junk bytes; the second run pins the wgpu-native zip to those bytes'
+ * digest, so it reaches the SDL tarball's check.
+ */
+const fetchChecks = ({ check, shown, root, dir }) => {
+  const fake = path.join(dir, "fetch-root")
+  const bin = path.join(dir, "fetch-bin")
+  fs.mkdirSync(path.join(fake, "scripts"), { recursive: true })
+  fs.mkdirSync(bin, { recursive: true })
+  const script = fs.readFileSync(path.join(root, "scripts", "fetch-gfx.sh"), "utf8")
+  const real = ["sh", "dirname", "uname", "cat", "mkdir", "mktemp", "sha256sum", "cut"].map((t) => {
+    const where = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8", timeout: 10_000 }).stdout.trim()
+    if (where.startsWith("/")) {
+      fs.symlinkSync(where, path.join(bin, t))
+    }
+    return where.startsWith("/")
+  })
+  // The stub curl writes "junk <url>" to the file after -o; every other tool
+  // the script asks for is a stub that does nothing, so reaching one shows the
+  // refusal did not stop the script. rm, which only the EXIT trap runs, is a
+  // silent stub too: the scratch root is removed below.
+  const junk = (url) => `junk ${url}\n`
+  fs.writeFileSync(
+    path.join(bin, "curl"),
+    '#!/bin/sh\nout=""; url=""\nwhile [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift 2 ;; *) url=$1; shift ;; esac; done\nprintf \'junk %s\\n\' "$url" > "$out"\n',
+    { mode: 0o755 }
+  )
+  for (const t of ["unzip", "tar", "cmake", "ninja", "x86_64-w64-mingw32-gcc", "x86_64-w64-mingw32-g++", "x86_64-w64-mingw32-windres"]) {
+    fs.writeFileSync(path.join(bin, t), `#!/bin/sh\necho "${t} reached" >&2\nexit 0\n`, { mode: 0o755 })
+  }
+  fs.writeFileSync(path.join(bin, "rm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 })
+  const run = (text, args) => {
+    fs.writeFileSync(path.join(fake, "scripts", "fetch-gfx.sh"), text)
+    fs.rmSync(path.join(fake, "build"), { recursive: true, force: true })
+    return spawnSync(path.join(bin, "sh"), ["scripts/fetch-gfx.sh", ...args], {
+      cwd: fake,
+      encoding: "utf8",
+      env: { PATH: bin, HOME: fake },
+      timeout: 60_000,
+    })
+  }
+  const toolsFound = real.every(Boolean)
+  const noTriple = run(script, ["--target"])
+  const otherTriple = run(script, ["--target", "aarch64-apple-darwin"])
+  check(
+    "gfx windows: scripts/fetch-gfx.sh exits 2 on --target with no triple and on a triple other than x86_64-w64-windows-gnu",
+    toolsFound &&
+      noTriple.status === 2 &&
+      noTriple.stderr.includes("--target takes a triple") &&
+      otherTriple.status === 2 &&
+      otherTriple.stderr.includes("not aarch64-apple-darwin"),
+    `tools found: ${toolsFound}\nno triple: ${shown(noTriple)}\nother triple: ${shown(otherTriple)}`
+  )
+  const pin = (name) => new RegExp(`^\\s*${name}=([0-9a-f]{64})`, "m")
+  const wgpuPin = /Windows-x86_64\)[\s\S]*?wgpu_zip=(\S+)\s+wgpu_sha256=([0-9a-f]{64})/.exec(script)
+  const sdlPin = pin("sdl_sha256").exec(script)
+  const base = /^wgpu_base="(.*)"$/m.exec(script)
+  const version = /^wgpu_version=(\S+)$/m.exec(script)
+  const installedNothing = () => !fs.existsSync(path.join(fake, "build", "gfx", "windows-x86_64"))
+  const noStub = (r) => !r.stderr.includes(" reached")
+  if (!(toolsFound && wgpuPin && sdlPin && base && version)) {
+    check(
+      "gfx windows: scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu refuses a wgpu-native zip or SDL tarball whose sha256 is not the pin, exits 1 and installs nothing",
+      false,
+      `tools found: ${toolsFound}; Windows wgpu pin read: ${Boolean(wgpuPin)}; SDL pin read: ${Boolean(sdlPin)}`
+    )
+    return
+  }
+  const wgpuUrl = `${base[1].replace("$wgpu_version", version[1])}/${wgpuPin[1]}`
+  const badWgpu = run(script, ["--target", WINDOWS])
+  const sum = spawnSync(path.join(bin, "sha256sum"), [], { input: junk(wgpuUrl), encoding: "utf8", timeout: 10_000 })
+  const junkDigest = sum.stdout.split(" ")[0]
+  const badSdl = run(script.replace(wgpuPin[2], junkDigest), ["--target", WINDOWS])
+  check(
+    "gfx windows: scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu refuses a wgpu-native zip or SDL tarball whose sha256 is not the pin, exits 1 and installs nothing",
+    badWgpu.status === 1 &&
+      badWgpu.stderr.includes(`not the pinned ${wgpuPin[2]}`) &&
+      noStub(badWgpu) &&
+      badSdl.status === 1 &&
+      badSdl.stderr.includes(`not the pinned ${sdlPin[1]}`) &&
+      !badSdl.stderr.includes(wgpuPin[2]) &&
+      noStub(badSdl) &&
+      installedNothing(),
+    `wgpu-native zip: ${shown(badWgpu)}\nSDL tarball (zip pinned to ${junkDigest}): ${shown(badSdl)}`
+  )
+  fs.rmSync(fake, { recursive: true, force: true })
+  fs.rmSync(bin, { recursive: true, force: true })
+}
+
 /** Runs the checks when `only` names them: a filter holding "gfx" that "gfx windows" holds. */
 export const runGfxWindowsChecks = ({ only, has, check, skip, shown, nish, root, buildDir }) => {
   if (!only || !only.includes("gfx") || !"gfx windows".includes(only)) {
@@ -86,13 +179,14 @@ export const runGfxWindowsChecks = ({ only, has, check, skip, shown, nish, root,
     skip(`gfx windows: ${process.platform} is not a host the Windows cross link is run on`)
     return
   }
+  const dir = path.join(buildDir, "gfx-windows")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fetchChecks({ check, shown, root, dir })
   if (missing.length > 0) {
     skip(`gfx windows: needs ${missing.join(", ")}`)
     return
   }
-  const dir = path.join(buildDir, "gfx-windows")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
   const env = { ...process.env }
   delete env.NISH_SYSROOT
   /** `nish <source> --link <dir>/<name>.exe --target x86_64-w64-windows-gnu`, with `extra` in the environment. */

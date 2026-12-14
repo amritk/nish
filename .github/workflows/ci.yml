@@ -53,9 +53,10 @@
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
 #       fuzz-smoke and postgres-live then skip their steps and still report.
-#       A pull request also defers simd-arm64, sha256-macos, gfx-macos and
-#       postgres-live, unless it changes the code only that job runs, and the
-#       aarch64 rows of bootstrap and nish-cmp-elision, to the push to main,
+#       A pull request also defers simd-arm64, sha256-macos, gfx-macos,
+#       gfx-windows-link, gfx-windows and postgres-live, unless it changes
+#       the code only that job runs, and the aarch64 rows of bootstrap and
+#       nish-cmp-elision, to the push to main,
 #       the merge queue, the Release PR and the release, which run every lane
 #       and row (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples skip their steps
@@ -2333,6 +2334,8 @@ jobs:
             build/test/gfx-windows/triangle.exe
             build/test/gfx-windows/clear.exe
             build/test/gfx-windows/sprites-offscreen.exe
+            tests/gfx/windows-readback.mjs
+            tests/gfx/sprite-pixels.mjs
           if-no-files-found: error
           retention-days: 3
 
@@ -2340,7 +2343,9 @@ jobs:
   # adapter is WARP, Direct3D 12's software rasterizer:
   # tests/gfx/windows-readback.mjs reads triangle's and sprites-offscreen's
   # offscreen frames back against the pixels the Linux runs pin, and runs
-  # clear.exe in a window.
+  # clear.exe in a window. It checks nothing out: the tree holds paths Windows
+  # refuses (tests/link/ffi_nul_guarded/nul.ts), so the readback script and
+  # the one module it imports come in the artifact, at their repo paths.
   gfx-windows:
     name: gfx (windows-latest, WARP)
     needs: [scope, gfx-windows-link]
@@ -2355,9 +2360,6 @@ jobs:
           echo "### Not selected: the gfx_windows lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "scripts/ci-scope.mjs turned the gfx_windows lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.scope.outputs.gfx_windows != 'false'
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.gfx_windows != 'false'
         with:
@@ -2377,7 +2379,7 @@ jobs:
       - name: Read the frames back on DX12
         if: needs.scope.outputs.gfx_windows != 'false'
         shell: bash
-        run: node tests/gfx/windows-readback.mjs gfx-windows
+        run: node gfx-windows/tests/gfx/windows-readback.mjs gfx-windows/build/test/gfx-windows
 
   # Every fuzz target in tests/fuzz/targets/ built under
   # -fsanitize=fuzzer,address,undefined, replayed over its seed corpus and

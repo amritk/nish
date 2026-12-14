@@ -50336,16 +50336,15 @@ if (selects("ci-scope", "ci.yml")) {
   const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
-  // The Windows row's own paths: the shim, the link and fetch scripts, and
-  // the page modules its readback imports through tests/gfx/checks/game.js.
+  // The Windows row's own paths: the shim's std side, the link and fetch
+  // scripts, and the two files its readback runs from.
   const gfxWindowsOwn = [
     "std/gfx/sprite.ts",
     "std/gfx.ts",
     "scripts/fetch-gfx.sh",
     "scripts/build.sh",
     "tests/gfx/windows-readback.mjs",
-    "runtime/page-gfx.mjs",
-    "runtime/page-socket.mjs",
+    "tests/gfx/sprite-pixels.mjs",
   ].filter((f) => on([f]).lanes.gfx_windows !== true)
   const ownPathWrong = Object.entries(ownPath).filter(
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
@@ -51620,14 +51619,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.ts",
         "std/gfx/framebuffer.ts",
       ],
+      // From the artifact gfx-windows-link uploads: the job checks nothing out.
       "node tests/gfx/windows-readback.mjs": [
         "tests/gfx/windows-readback.mjs",
-        // SPRITE_PIXELS, the pixels the Linux and Metal rows pin.
-        "tests/gfx/checks/game.js",
-        "tests/typecheck.js",
-        "runtime/page-gfx.mjs",
-        "runtime/page.mjs",
-        "runtime/page-socket.mjs",
+        // SPRITE_PIXELS and the frame lines the Linux row pins.
+        "tests/gfx/sprite-pixels.mjs",
       ],
     },
   }
