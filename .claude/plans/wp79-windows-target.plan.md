@@ -113,6 +113,24 @@ stages:
       - id: s4-records
         content: Update docs/security/runtime-net, fetch and crypto-pki records for the Windows paths, with before/after tests for every finding — see WP79 S4
         status: pending
+  - id: s3b-threads-sqlite
+    title: WP79 S3b — threads on winpthreads and SQLite on SQLITE_OS_WIN
+    goal: runtime-parallel.c and runtime-cross.c build against winpthreads and the vendored SQLite builds with SQLITE_OS_WIN, so a data-parallel program and a std/sqlite.ts round trip run on the Windows triple under Wine and on the windows-latest job, and neither answers the not-ported-yet code any more.
+    verification: node tests/run.js windows && node tests/run.js sqlite && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js wasi && node tests/run.js performance && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node tests/run.js gfx-demos && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 3161
+    todos:
+      - id: s3b-threads
+        content: Build runtime-parallel.c and runtime-cross.c against mingw-w64's winpthreads for the Windows triple, lift build.sh's --threads refusal and the data-parallel forms' not-ported-yet entries, and check the __GLIBC__-only calls drop out — see WP79 S3b
+        status: pending
+      - id: s3b-sqlite
+        content: Build the vendored sqlite3.c with SQLITE_OS_WIN on the Windows triple, port any POSIX call nish-sqlite.c makes of its own, and lift build.sh's SQLite refusal and std/sqlite.ts's not-ported-yet entry — see WP79 S3b
+        status: pending
+      - id: s3b-tests
+        content: Add windows-section programs for a data-parallel reduction and a std/sqlite.ts create, insert, select round trip on a file database, run under Wine and listed in the manifest the windows-latest job runs natively — see WP79 S3b
+        status: pending
+      - id: s3b-records
+        content: Update docs/wp79-windows-target.md's S3b rows, the runtime budgets and docs/wp7-runtime.md rows a grown unit moves, the docs/security records naming runtime-parallel.c, runtime-cross.c and sqlite, and the guide's Windows page — see WP79 S3b
+        status: pending
 ---
 
 # WP79 — Windows as a target for Nish programs, cross-linked from Linux
@@ -192,7 +210,7 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 
 ## WP79 S3 — files, environment, terminal and processes on Windows
 
-**Owns:** runtime/**, src/builtins.ts, src/capabilities.ts, src/compilation.ts, src/c-symbols.ts, src/codes.ts, tests/**, .github/workflows/ci.yml, scripts/ci-scope.mjs, docs/wp10-ci.md, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/security/runtime.md, docs/security/term.md, docs/security/cli.md, docs/security/README.md, docs/guide/**, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+**Owns:** runtime/**, src/builtins.ts, src/capabilities.ts, src/compilation.ts, src/compile.ts, src/c-symbols.ts, src/codes.ts, src/failure.ts, src/visibility.ts, scripts/build.sh, tests/**, .github/workflows/ci.yml, .github/actions/**, scripts/ci-scope.mjs, docs/wp10-ci.md, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/LANGUAGE.md, docs/security/**, docs/guide/**, docs/INSTALL.md, docs/FAQ.md, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
 
 **Depends on:** WP79 S2. **Sensitive:** `.github/workflows/ci.yml` (the `windows-latest` job, its `scope` output and `ci-gate` need), so it ends awaiting a human merge.
 
@@ -203,7 +221,7 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 
 ## WP79 S4 — sockets, the async executor and fetch with Windows' root store
 
-**Owns:** runtime/**, runtime/nish.d.ts, std/crypto/pki-roots.ts, std/crypto/pki.ts, std/net/**, src/builtins.ts, src/capabilities.ts, src/compilation.ts, src/c-symbols.ts, src/codes.ts, tests/**, bench/instructions.json, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/security/runtime.md, docs/security/net-uring.md, docs/security/async.md, docs/security/fetch.md, docs/security/tls.md, docs/security/crypto-pki.md, docs/security/README.md, docs/guide/**, std/README.md; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+**Owns:** runtime/**, std/crypto/pki-roots*.ts, std/crypto/pki.ts, std/net/**, std/README.md, src/builtins.ts, src/capabilities.ts, src/compilation.ts, src/compile.ts, src/c-symbols.ts, src/codes.ts, src/failure.ts, src/visibility.ts, src/module-twins.ts, src/std-modules.ts, scripts/build.sh, tests/**, bench/instructions.json, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/LANGUAGE.md, docs/security/**, docs/guide/**, docs/INSTALL.md, docs/FAQ.md, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
 
 **Depends on:** WP79 S3 (the `windows-latest` job and the spawn port the local-server test drives).
 
@@ -212,6 +230,17 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 - Roots: a Windows-only runtime function reads the `ROOT` system store through `CertOpenSystemStoreW` and `CertEnumCertificatesInStore`. `pkiLoadSystemRoots` merges it when `SSL_CERT_FILE` and `SSL_CERT_DIR` are unset, as WP75 S2 does for the macOS Keychain.
 - Tests: the `net_http_fetch` and `net_http_fetch_tls` programs on the triple, under Wine and natively, against a local server.
 - Records: the network runtime record, [`docs/security/fetch.md`](../../docs/security/fetch.md) and [`crypto-pki.md`](../../docs/security/crypto-pki.md) gain the Windows paths, each finding with its before/after test.
+
+## WP79 S3b — threads on winpthreads and SQLite on SQLITE_OS_WIN
+
+**Owns:** runtime/**, src/builtins.ts, src/capabilities.ts, src/compilation.ts, src/compile.ts, src/c-symbols.ts, src/codes.ts, src/failure.ts, src/visibility.ts, scripts/build.sh, tests/**, docs/wp7-runtime.md, docs/wp79-windows-target.md, docs/LANGUAGE.md, docs/security/**, docs/guide/**, docs/INSTALL.md, docs/FAQ.md, scalar.config.json; generated: tests/self/goldens/**, docs/reference/**, docs/IR_COOKBOOK.md, examples/break-web/help.ts, docs/site/break/**, demos/**
+
+**Depends on:** WP79 S4 (both own `runtime/**`, `scripts/build.sh` and the refusal tables in `src/`, so it starts once S4 merges). Added by the owner on 2026-12-14, accepting the design note's §6 proposal.
+
+- `runtime-parallel.c` and `runtime-cross.c` build against mingw-w64's winpthreads. Their `mallopt`/`malloc_trim` calls are behind `__GLIBC__` and drop out, as on Darwin. `scripts/build.sh` stops refusing `--threads` for the triple, and the data-parallel forms stop answering the not-ported-yet code.
+- The vendored `sqlite3.c` builds with `SQLITE_OS_WIN`. `nish-sqlite.c` is checked for POSIX calls of its own and each is ported. `scripts/build.sh` stops refusing SQLite, and `std/sqlite.ts` stops answering the not-ported-yet code.
+- Tests: a data-parallel reduction and a `std/sqlite.ts` round trip on a file database, under Wine and in the manifest the `windows-latest` job runs natively.
+- A grown `.text` moves its ceiling in `tests/runtime-budgets.js` and its row in `docs/wp7-runtime.md` with the measurement.
 
 ## Out of scope
 
@@ -228,6 +257,7 @@ The note, `docs/wp79-windows-target.md`, records those decisions and:
 | S2 | eligible `tests/cases` programs under Wine against Linux output; one negative per refused builtin | the `wasi` section of `tests/run.js` |
 | S3 | file, spawn and terminal programs under Wine and natively; argv quoting edge cases | `tests/link/std_*` spawn and file programs |
 | S4 | fetch over http and https to a local server under Wine and natively | `tests/link/net_http_fetch`, `net_http_fetch_tls` |
+| S3b | a data-parallel reduction and a SQLite round trip under Wine and natively | the `sqlite` and data-parallel `tests/link` programs |
 
 ## Verification
 
