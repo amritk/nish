@@ -115,7 +115,7 @@ const pump = (conn: Http1Connection, served: Served, at: i64): i64 => {
       conn.abort()
       return IDLE
     }
-    const n: i32 = fileReadAt(served.file, window, 0, want, pos)
+    const n: i32 = fileReadAt(served.file, window, 0, want, pos).unwrapOr(-1)
     // `fileReadAt` answers at most `want`; anything else is a failed read.
     if (n <= 0 || n > toI32(window.length)) {
       conn.abort()
@@ -216,12 +216,13 @@ export const main = (): i32 => {
     console.log("usage: file-server <path> <port>   (port 0 picks a free one)")
     return 2
   }
-  const file: i32 = fileOpen(args[1])
-  if (file < 0) {
-    console.error(`file-server: cannot open ${args[1]}: ${file}`)
+  const opened = fileOpen(args[1])
+  if (opened.isErr()) {
+    console.error(`file-server: cannot open ${args[1]}: errno ${opened.error}`)
     return 1
   }
-  const size: i64 = fileSize(file)
+  const file: i32 = opened.value
+  const size: i64 = fileSize(file).unwrapOr(-1)
   if (size < 0 || size > toI64(2147483647)) {
     console.error(`file-server: ${args[1]} is ${size} bytes; a Content-Length here holds at most 2^31 - 1`)
     return 1
