@@ -13,10 +13,10 @@ stages:
     todos:
       - id: s1-note
         content: Write docs/wp89-gfx.md — API surface, shim ABI, frame model, web transport, auto-scaling, budgets — see WP89 S1
-        status: pending
+        status: done
       - id: s1-pins
         content: Pin the SDL3 and wgpu-native releases and their webgpu.h in the note, with each artifact's sha256 — see WP89 S1
-        status: pending
+        status: done
   - id: s2-typed-buffers
     title: WP89 S2 — numeric typed arrays as buffers a declared C function borrows
     goal: A declare function takes f32[], u16[], u32[] and i32[] (and readonly) buffers with an element count, under the u8[] buffer rule, so vertex data reaches C with no copy
@@ -25,13 +25,13 @@ stages:
     todos:
       - id: s2-checker-emit
         content: Accept numeric typed-array buffer runs in the checker, emitter and c-import, count in elements — see WP89 S2
-        status: pending
+        status: done
       - id: s2-rule-docs
         content: Rewrite the LANGUAGE.md buffer rule, its cookbook entry and the interop guide section — see WP89 S2
-        status: pending
+        status: done
       - id: s2-tests
         content: Add tests/cases goldens, a native round trip and tests/link negatives for each new refusal — see WP89 S2
-        status: pending
+        status: done
   - id: s3-shim
     title: WP89 S3 — the C shim, the link wiring, the fetch script and the CI lane
     goal: runtime/gfx/ builds against pinned SDL3 and wgpu-native, build.sh links it only for a program that declares a nishgfx_ function, and a C triangle draws on a software GPU in CI
@@ -40,22 +40,37 @@ stages:
     todos:
       - id: s3-fetch
         content: Add scripts/fetch-gfx.sh to fetch the pinned SDL3 and wgpu-native into build/gfx/ with sha256 checks — see WP89 S3
-        status: pending
+        status: done
       - id: s3-shim-c
         content: Write runtime/gfx/nish-gfx.h and nish-gfx.c — window, surface, sync adapter and device, events, readback — see WP89 S3
-        status: pending
+        status: done
       - id: s3-build-sh
         content: Link runtime/gfx/ and SDL3 and wgpu-native in build.sh and run-cache.ts when the IR declares nishgfx_ — see WP89 S3
-        status: pending
+        status: done
       - id: s3-c-triangle
         content: Add the C triangle test and the gfx section in tests/run.js with a SKIP line naming the missing library — see WP89 S3
-        status: pending
+        status: done
       - id: s3-ci
         content: Add the gfx CI job with lavapipe and fetch-gfx.sh, and its ci-scope read set — see WP89 S3
-        status: pending
+        status: done
       - id: s3-security
         content: Write docs/security/gfx.md and its index row, and extend security-scope.mjs to runtime/gfx/ — see WP89 S3
-        status: pending
+        status: done
+  - id: s3b-export-bindings
+    title: WP89 S3b — a module exports its C bindings
+    goal: A module may export an opaque declare class and a declare function, and a module that imports them calls them and carries ffi, so std/gpu/sys.ts stays the one generated binding the other std/gpu modules import
+    verification: tests/link cases import an exported opaque declare class and declare function and run natively, the refusals that remain fire with their codes, and node tests/run.js ffi, c-import, wasi and performance pass
+    issue: 2352
+    todos:
+      - id: s3b-export
+        content: Lift the export refusals on an opaque declare class and a declare function, keeping the remaining refusals and their codes — see WP89 S3b
+        status: done
+      - id: s3b-doc-comments
+        content: Carry a header declaration's doc comment onto the binding nish c-import writes — see WP89 S3b
+        status: done
+      - id: s3b-tests
+        content: Add the tests/link positives that import the exported bindings and the negatives for what stays refused — see WP89 S3b
+        status: done
   - id: s4-raw-bindings
     title: WP89 S4 — raw bindings by nish c-import and the clear-screen example
     goal: std/gpu/sys.ts is generated from the shim header with nish c-import, and a Nish program opens a window and clears it every frame
@@ -64,10 +79,49 @@ stages:
     todos:
       - id: s4-cimport
         content: Generate std/gpu/sys.ts from runtime/gfx/nish-gfx.h with nish c-import and add a check that it is current — see WP89 S4
-        status: pending
+        status: done
       - id: s4-clear
         content: Add examples/gfx/clear.ts and its tests/run.js readback check — see WP89 S4
-        status: pending
+        status: done
+  - id: s5a-owned-handles
+    title: WP89 S5a — owned handles, a std class owns its native object, is exported, and closes with using
+    goal: A std/ class can own a native object, be exported, be returned by a factory, own other handles as fields and close with using, at the cost of calling the C function directly, with one owner and no use after close proved at compile time
+    verification: A tests/link case exports an owned handle class, builds it with a factory in another module, moves it into an owning class and closes it with using, with the C side counting releases in order; the golden .ll shows a method call is the same field load and C call as a direct declare function call; a negative covers each refusal; node tests/run.js ffi, link, wasi and performance pass
+    issue: 2379
+    todos:
+      - id: s5a-handles
+        content: Let a handle class be exported, returned by a factory, held as a field and closed with using, with the use-after-close proof — see WP89 S5a
+        status: done
+      - id: s5a-tests
+        content: Add the multi-module tests/link case with counted releases, the golden .ll and a negative per refusal — see WP89 S5a
+        status: done
+      - id: s5a-docs
+        content: Write the docs/LANGUAGE.md rule and its guide section — see WP89 S5a
+        status: done
+  - id: s5a-standard
+    title: WP89 S5a-standard — write the owned-handle resource standard into the agent files
+    goal: The rule S5a ships is the repository standard for a new std/ resource, recorded in CLAUDE.md, .claude/architecture.md, AGENTS.md and docs/AI.md
+    verification: node docs/check-links.mjs and npm run lint pass, and each file links the docs/LANGUAGE.md rule S5a adds; the paths have code owners, so the owner merges it
+    issue: 2380
+    todos:
+      - id: s5a-standard-write
+        content: Record the owned-handle standard in CLAUDE.md, .claude/architecture.md, AGENTS.md and docs/AI.md, linking the LANGUAGE.md rule — see WP89 S5a-standard
+        status: done
+  - id: s5b-child-handles
+    title: WP89 S5b — a handle class opens a child from its parent's pointer
+    goal: A handle class opens a child native object from its parent's pointer, as every std/gpu object after the instance needs, under the owner's rules (a) to (c) in src/handles.ts
+    verification: tests/cases/ffi_handle_lent (golden .ll and a native run whose C driver checks each child's parent and every close) and the multi-module tests/link/ffi_handle_lent pass, a negative fires for each refused path, the rule is in docs/LANGUAGE.md and the interop guide, and the goldens, wasi and performance gates pass
+    issue: 2553
+    todos:
+      - id: s5b-rules
+        content: Admit a constructor's own written field and a lent handle's field passed straight to one declare function call, and the conditional write of a parent that may be null — see WP89 S5b
+        status: done
+      - id: s5b-tests
+        content: Add the ffi_handle_lent positives and a negative per refused path — see WP89 S5b
+        status: done
+      - id: s5b-docs
+        content: Write the rule into docs/LANGUAGE.md and the interop guide page — see WP89 S5b
+        status: done
   - id: s5-gpu-core
     title: WP89 S5 — std/gpu, the safe WebGPU core
     goal: Handle classes closed with using for device, surface, buffers, shaders, pipelines, textures, samplers and bind groups, with resize and device-lost handled
@@ -76,19 +130,19 @@ stages:
     todos:
       - id: s5-context
         content: Add std/gpu/context.ts — instance, adapter, device, surface, resize, device lost — see WP89 S5
-        status: pending
+        status: done
       - id: s5-buffer
         content: Add std/gpu/buffer.ts — typed vertex, index and uniform buffers and writeBuffer — see WP89 S5
-        status: pending
+        status: done
       - id: s5-pipeline
         content: Add std/gpu/pipeline.ts — WGSL modules and a render pipeline builder — see WP89 S5
-        status: pending
+        status: done
       - id: s5-texture
         content: Add std/gpu/texture.ts — textures, uploads, samplers and bind groups — see WP89 S5
-        status: pending
+        status: done
       - id: s5-triangle
         content: Add examples/gfx/triangle.ts, its readback check and docs/guide/using-nish/gpu.md — see WP89 S5
-        status: pending
+        status: done
   - id: s6-target-files
     title: WP89 S6 — a module file chosen by target
     goal: A std module and a package export can offer one file for wasm32 and another for native, so std/gpu keeps one API over two backends
@@ -97,10 +151,10 @@ stages:
     todos:
       - id: s6-resolve
         content: Resolve a target-specific file for std modules and for a nish-wasm32 exports condition — see WP89 S6
-        status: pending
+        status: done
       - id: s6-docs-tests
         content: Add the LANGUAGE.md rule, the package guide paragraph and tests/link cases — see WP89 S6
-        status: pending
+        status: done
   - id: s7-web-backend
     title: WP89 S7 — std/gpu in the browser over host imports
     goal: The same std/gpu programs build for wasm32 and draw through a page-side WebGPU module that ships as nish/page/gpu
@@ -109,13 +163,13 @@ stages:
     todos:
       - id: s7-page-gpu
         content: Add runtime/page-gpu.mjs and its d.ts, the host side of std/gpu, exported as nish/page/gpu — see WP89 S7
-        status: pending
+        status: done
       - id: s7-wasm-backend
         content: Add the wasm32 backend file of std/gpu over host imports and the per-frame command ring — see WP89 S7
-        status: pending
+        status: done
       - id: s7-browser-test
         content: Add the headless Chromium readback check for the triangle and the browser section of the guide page — see WP89 S7
-        status: pending
+        status: done
   - id: s8-game-layer
     title: WP89 S8 — std/gfx, the app runner, input, SpriteBatch and framebuffer present
     goal: A 2D game is written against step, update and draw hooks, input and a batched sprite renderer, and the same source runs natively and in the browser
@@ -124,22 +178,22 @@ stages:
     todos:
       - id: s8-runner
         content: Add std/gfx/app.ts — optional step, update and draw hooks, accumulator, frames in flight — see WP89 S8
-        status: pending
+        status: done
       - id: s8-input
         content: Add std/gfx/input.ts — keyboard, mouse, touch and gamepad over std/input types on both backends — see WP89 S8
-        status: pending
+        status: done
       - id: s8-sprites
         content: Add std/gfx/sprite.ts — instanced SpriteBatch, ring vertex buffer, ortho camera, atlases — see WP89 S8
-        status: pending
+        status: done
       - id: s8-framebuffer
         content: Add std/gfx/framebuffer.ts to present a nish/raster framebuffer, and run game-starter natively — see WP89 S8
-        status: pending
+        status: done
       - id: s8-examples-guide
         content: Add examples/gfx/sprites.ts and docs/guide/using-nish/gfx-games.md with its scalar.config.json route — see WP89 S8
-        status: pending
+        status: done
       - id: s8-idle
         content: Add the wait-for-events mode and requestRedraw to std/gfx/app.ts and nish/page/gfx, and its section in docs/wp89-gfx.md — see WP89 S8
-        status: pending
+        status: done
   - id: s9-performance
     title: WP89 S9 — auto-scaling, present-mode choice and the sprite bench
     goal: The runner holds the display rate by scaling internal resolution, picks the fastest present mode, and the 10,000-sprite cost is pinned and measured
@@ -148,27 +202,39 @@ stages:
     todos:
       - id: s9-controller
         content: Add the dynamic-resolution controller in std/gfx/scale.ts and its synthetic-load test — see WP89 S9
-        status: pending
+        status: done
       - id: s9-present
         content: Choose mailbox, immediate or fifo by what the surface offers and the runner's vsync option — see WP89 S9
-        status: pending
+        status: done
       - id: s9-bench
         content: Add bench/gfx-sprites with a pinned CPU budget per frame in CI and a real-GPU record in docs/BENCHMARKS.md — see WP89 S9
-        status: pending
+        status: done
       - id: s9-idle-bench
         content: Add bench/gfx-idle measuring idle CPU and redraw latency in wait-for-events mode, with pinned bounds — see WP89 S9
-        status: pending
+        status: done
   - id: s10-windows
     title: WP89 S10 — Windows, once WP79 ships its core runtime
     goal: std/gpu and std/gfx programs cross-link for x86_64-w64-windows-gnu and draw on DX12
-    verification: examples/gfx/triangle.ts cross-links from Linux and reads back its reference pixels on a Windows runner on the WARP adapter
+    verification: sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu && node tests/run.js "gfx windows" passes with no check skipped, and CI's gfx (windows-latest, WARP) job passes the readback of examples/gfx/triangle.ts and tests/gfx/sprites-offscreen.ts on the PR head
     issue: 2245
     todos:
+      - id: s10-fetch
+        content: Teach scripts/fetch-gfx.sh a --target x86_64-w64-windows-gnu that fetches the pinned wgpu-native gnu build and SDL3 for mingw into build/gfx/windows-x86_64/ — see WP89 S10
+        status: pending
       - id: s10-link
-        content: Fetch the Windows SDL3 and wgpu-native builds and cross-link the shim through WP79's path — see WP89 S10
+        content: Cross-link the shim through WP79's path in scripts/build.sh — drop the gfx refusal for Windows, pick the platform from the target, add the Windows system libraries — see WP89 S10
+        status: pending
+      - id: s10-shim
+        content: Add the _WIN32 surface branch and the DX12 backend and WARP adapter pick to runtime/gfx/nish-gfx.c — see WP89 S10
+        status: pending
+      - id: s10-check
+        content: Add the tests/run.js gfx windows section that cross-links the gfx programs for Windows and checks them on Linux, outside the dealt test shards — see WP89 S10
         status: pending
       - id: s10-ci
-        content: Run the gfx readback checks on a Windows runner on WARP — see WP89 S10
+        content: Add the ubuntu cross-link job and the gfx (windows-latest, WARP) job whose tests/gfx/windows-readback.mjs applies the Linux checks' comparisons — see WP89 S10
+        status: pending
+      - id: s10-docs
+        content: Put Windows in the guide's gfx and cross-compiling pages, docs/wp89-gfx.md and the gfx security record — see WP89 S10
         status: pending
   - id: s11-compute
     title: WP89 S11 — compute pipelines and storage buffers in the shim and std/gpu
@@ -178,13 +244,13 @@ stages:
     todos:
       - id: s11-shim
         content: Add compute pipelines, compute passes, storage bindings and a bounded buffer readback to runtime/gfx/nish-gfx.h and nish-gfx.c — see WP89 S11
-        status: pending
+        status: done
       - id: s11-std
         content: Add ComputePipeline and ComputePass to std/gpu on both backends, with storage usage and readInto on Buffer — see WP89 S11
-        status: pending
+        status: done
       - id: s11-example
         content: Add examples/gfx/compute.ts, its native and Chromium readback checks, and the compute section of docs/guide/using-nish/gpu.md — see WP89 S11
-        status: pending
+        status: done
   - id: s12-demo-harness
     title: WP89 S12 — the demo harness, frame statistics and HUD
     goal: Every demo shares one harness that runs it fullscreen and uncapped at the display's native size, draws a frame-time HUD, prints a bench line, and renders a fixed frame offscreen for CI
@@ -193,16 +259,34 @@ stages:
     todos:
       - id: s12-harness
         content: Add examples/gfx/demos/harness.ts — flags, fullscreen, uncapped present, preallocated frame statistics, the bench line — see WP89 S12
-        status: pending
+        status: done
       - id: s12-hud
         content: Add examples/gfx/demos/hud.ts — a bitmap-font HUD and frame-time graph drawn through SpriteBatch — see WP89 S12
-        status: pending
+        status: done
       - id: s12-shim-display
         content: Add fullscreen and the display mode query to the shim and std/gfx where S8 and S9 have not — see WP89 S12
-        status: pending
+        status: done
       - id: s12-tests
         content: Move examples/gfx/sprites.ts onto the harness and add the statistics test and the bench-line check — see WP89 S12
-        status: pending
+        status: done
+  - id: s12b-render-passes
+    title: WP89 S12b — custom render passes and post-process targets in std/gpu and std/gfx
+    goal: A game run by runApp draws its own WGSL passes into its scene and chains post-process passes into the surface, with every target and pipeline made before the first frame and a frame allocating nothing
+    verification: A runApp test draws a custom fullscreen pass into the scene, then two post passes through ping-pong targets into the surface, and its 16x9 readback grid matches under lavapipe and in Chromium; switching which passes run allocates nothing across 600 frames; a target of 0x0 or past NISHGFX_TEXTURE_MAX is refused by a check that fails when that guard is removed
+    issue: 2639
+    todos:
+      - id: s12b-gpu
+        content: Add sampled render targets of a chosen size, BindGroup.bindTarget and several passes a frame to std/gpu, in both twins — see WP89 S12b
+        status: done
+      - id: s12b-gfx
+        content: Add the scene-pass hook and the post chain to std/gfx, in both twins — see WP89 S12b
+        status: done
+      - id: s12b-tests
+        content: Add the native and Chromium grid cases, the 600-frame allocation check, the size refusal and tests/gfx/grid.js — see WP89 S12b
+        status: done
+      - id: s12b-docs
+        content: Regenerate docs/reference, and add the guide sections, the docs/security/gfx.md rows and the design-note section — see WP89 S12b
+        status: done
   - id: s13-demo-styles
     title: WP89 S13 — art styles, a post-process chain every demo can switch
     goal: A demo renders its scene into an offscreen target and a chain of style passes turns it into neon, ink and cel, pixel art, risograph print or CRT, switched live with one key
@@ -211,13 +295,13 @@ stages:
     todos:
       - id: s13-chain
         content: Add examples/gfx/demos/styles.ts — the offscreen scene target, ping-pong targets and the pass chain — see WP89 S13
-        status: pending
+        status: done
       - id: s13-passes
         content: Write the style passes in WGSL — bloom, ink outlines and cel bands, palette-quantised pixel art with ordered dither, risograph halftone, CRT — see WP89 S13
-        status: pending
+        status: done
       - id: s13-checks
         content: Add the per-style readback and zero-allocation checks to tests/gfx.js — see WP89 S13
-        status: pending
+        status: done
   - id: s14-demo-raymarch
     title: WP89 S14 — Raymarch, a signed-distance scene drawn in one fragment shader
     goal: A detailed, lit, animated 3D scene renders at the display's native size and refresh with one uniform write and one draw a frame, the scale controller holding the rate on a weaker GPU
@@ -226,22 +310,55 @@ stages:
     todos:
       - id: s14-scene
         content: Add examples/gfx/demos/raymarch.ts and its WGSL — the scene, camera path, quality presets, scale controller — see WP89 S14
-        status: pending
+        status: done
       - id: s14-checks
         content: Add the raymarch readback and zero-allocation checks to tests/gfx.js and its Chromium check — see WP89 S14
-        status: pending
+        status: done
+  - id: s14b-raymarch-polish
+    title: WP89 S14b — raymarch demo polish, glow, lit fog, grade and camera path
+    goal: The raymarch demo looks finished at its default preset, with a sun glow, sun-lit and height fog, edge glow on the gilt, a graded and dithered tone curve and a camera path through the scene, at a preset-3 frame cost within the S14 budget
+    verification: The raymarch ink and none grids are regenerated from the compiler's output and pass, the fog and scale mutants still miss by a clear margin, the --held check asserts each input path ran in the branch that handles it and fails when that branch is broken, the default preset stays 3, and a frame allocates nothing across 600 frames
+    issue: 2736
+    todos:
+      - id: s14b-look
+        content: Add the sun glow, lit and height fog, gilt edge glow, split-tone grade, vignette and dither, and retune the camera path — see WP89 S14b
+        status: done
+      - id: s14b-held
+        content: Move the --held input-path counters into the branches they name and fix the stale step-count comment — see WP89 S14b
+        status: done
+      - id: s14b-docs
+        content: Record Metal's scale reading beside lavapipe's in the check, docs/security/gfx.md and the design note — see WP89 S14b
+        status: done
+  - id: s15a-pass-compute
+    title: WP89 S15a — compute, storage and instanced additive draws in the gfx pass API
+    goal: A game run by runApp steps a GPU simulation with its own compute shader each frame and draws its result with one instanced additive draw without reading it back, with every buffer and pipeline made before the first frame and a frame allocating nothing
+    verification: A runApp test dispatches a compute shader that writes a storage buffer, then draws it with gfxDrawInstanced through an additive-blend shader that reads it, and its 16x9 grid matches under lavapipe and in Chromium; recording allocates nothing across 600 frames; a storage of 0 bytes or past its cap, an instance count past 4,194,304, a dispatch after the first gfxPass and a dispatch past the draw capacity are each refused by a check that fails when that guard is removed
+    issue: 2732
+    todos:
+      - id: s15a-gfx
+        content: Add gfxStorage, gfxCompute, gfxDispatch, gfxDrawInstanced, gfxShaderBlend and gfxStorageBind to std/gfx, in both twins — see WP89 S15a
+        status: done
+      - id: s15a-shim
+        content: Add NISHGFX_BLEND_ADD and the read-only storage entry of the pass layout to runtime/gfx, with c-symbols, the budget row and the regenerated sys.ts — see WP89 S15a
+        status: done
+      - id: s15a-page
+        content: Replay the new commands in runtime/page-gfx.mjs, with a Chromium check — see WP89 S15a
+        status: done
+      - id: s15a-tests
+        content: Add the compute-then-instanced grid cases, the allocation check and a failing check per refusal — see WP89 S15a
+        status: done
   - id: s15-demo-particles
     title: WP89 S15 — Particles, a million particles simulated and drawn on the GPU
-    goal: 1,048,576 particles move through a time-varying force field in a compute shader and draw as instanced additive quads, with a CPU cost per frame that does not grow with the count
-    verification: The compute step matches a Nish CPU reference on 1,024 particles, the offscreen frame matches its reference grid, the zero-allocation check passes, and the CPU time per frame at 2^14 and 2^20 particles is within the noise band of each other
+    goal: Up to 2^21 particles, the count fitted to the display's refresh, move in a compute shader through a strange-attractor mode and a curl-noise flow mode and are splatted into atomic sums by default, with the instanced additive draw behind --draw sprites, at a CPU cost per frame that does not grow with the count
+    verification: The kernels and the splat match their Nish references on 1,024 particles, each mode's splat and sprite frames match their reference grids, the zero-allocation check passes, a frame at 2^20 records in at most 4 times the CPU time of one at 1,024, and the automatic count follows the device's speed
     issue: 2568
     todos:
       - id: s15-sim
         content: Add examples/gfx/demos/particles.ts and its compute and render WGSL — field, integration, instanced draw, pointer attractor — see WP89 S15
-        status: pending
+        status: done
       - id: s15-checks
         content: Add the particle step reference check, readback, zero-allocation and flat-CPU checks to tests/gfx.js — see WP89 S15
-        status: pending
+        status: done
   - id: s16-demo-swarm
     title: WP89 S16 — Swarm, a hundred thousand boids simulated in Nish on every core
     goal: The CPU half of the language on show — a boids simulation over a spatial grid, split across cores and SIMD lanes, drawn by SpriteBatch in one instanced draw
@@ -250,10 +367,10 @@ stages:
     todos:
       - id: s16-sim
         content: Add examples/gfx/demos/swarm.ts — struct-of-arrays boids, counting-sort grid, parallelMapInto, nish simd lanes — see WP89 S16
-        status: pending
+        status: done
       - id: s16-bench
         content: Add bench/gfx-swarm with the step-time table, its C twin column, the instruction-count row and the determinism check — see WP89 S16
-        status: pending
+        status: done
   - id: s17-demo-softraster
     title: WP89 S17 — Terrain, a landscape rendered on the CPU in Nish and presented at native size
     goal: A procedurally generated heightmap landscape is ray-cast column by column across every core into a nish/raster framebuffer and presented by std/gfx at 1080p, 1440p and 2160p
@@ -262,10 +379,10 @@ stages:
     todos:
       - id: s17-render
         content: Add examples/gfx/demos/terrain.ts — generated height and colour maps, the column caster, the parallel split, framebuffer present — see WP89 S17
-        status: pending
+        status: done
       - id: s17-bench
         content: Add bench/gfx-terrain with the throughput table, its C twin column, the instruction-count row and the readback check — see WP89 S17
-        status: pending
+        status: done
   - id: s18-demo-diorama
     title: WP89 S18 — Diorama, a 2D and 3D world in one scene
     goal: Hand-drawn-looking 2D cut-out layers and characters stand in a lit 3D world with a perspective camera, parallax, depth of field and shadows, then flatten to a 2D side view on a key, in one continuous camera move
@@ -274,28 +391,46 @@ stages:
     todos:
       - id: s18-world
         content: Add examples/gfx/demos/diorama.ts — the raymarched 3D set, the cut-out instance pipeline, the generated sprite art and normal maps — see WP89 S18
-        status: pending
+        status: done
       - id: s18-camera
         content: Add the perspective-to-orthographic camera blend, parallax and depth of field to the diorama — see WP89 S18
-        status: pending
+        status: done
       - id: s18-checks
         content: Add the diorama readback, sort-order and zero-allocation checks to tests/gfx.js — see WP89 S18
-        status: pending
+        status: done
   - id: s19-demo-gallery
     title: WP89 S19 — the demos in the browser
-    goal: Every demo builds for wasm32 from the same source and runs live on a gallery page, with each module's size on it
-    verification: The gallery's build check exits 0 in CI, headless Chromium runs each demo for 120 frames to a non-blank canvas, and the page states each wasm size the build printed
+    goal: Every demo that links for --profile wasm-host builds for wasm32 through a page entry (examples/gfx/demos/web/<name>.ts) over the same modules as its native entry and runs live on a gallery page with dynamic resolution, with each module's size on it; swarm and terrain go to S19b
+    verification: The gallery's build check exits 0 in CI, headless Chromium runs each demo for 120 frames to a non-blank canvas, the page's auto-scale controller in runtime/page-gfx.mjs lowers the scale on a slow adapter, and the page states each wasm size the build printed
     issue: 2572
     todos:
       - id: s19-build
         content: Add examples/gfx/demos/build.mjs that builds every demo for wasm32 into docs/site/demos with a --check mode and its tests/run.js section — see WP89 S19
-        status: pending
+        status: done
       - id: s19-page
-        content: Add the gallery page, its fallback when WebGPU is missing, and its Chromium check — see WP89 S19
+        content: Add the page entries, the gallery page, its fallback when WebGPU is missing, the page's dynamic resolution and its Chromium check — see WP89 S19
+        status: done
+  - id: s19b-wasm-threads
+    title: WP89 S19b — swarm and terrain in the browser on wasm threads
+    goal: Swarm and terrain run in the browser gallery on real wasm threads (shared memory, atomics, one worker per core), so nish/threads and nish:parallel code builds for --profile wasm-host and spreads its bands across cores instead of failing to link
+    verification: swarm and terrain are gallery cards built by examples/gfx/demos/build.mjs; a tests/gfx-demos check proves more than one worker ran a band and fails with the pool forced to one; the page still runs single-threaded where it is not cross-origin isolated; node tests/run.js wasi, performance, c-symbols and gfx-demos pass
+    issue: 2775
+    todos:
+      - id: s19b-design
+        content: Write the design note — target features, worker stacks and TLS, the nish:parallel to Worker pool mapping, isolation and fallback — see WP89 S19b
+        status: pending
+      - id: s19b-runtime
+        content: Build runtime-parallel and runtime-cross for wasm-host with shared memory and atomics, with c-symbols, budgets and security scope — see WP89 S19b
+        status: pending
+      - id: s19b-pool
+        content: Spawn the worker pool from the page loader, falling back to one thread when not cross-origin isolated — see WP89 S19b
+        status: pending
+      - id: s19b-gallery
+        content: Add swarm and terrain page entries and gallery cards, with a check that fails when only one worker runs — see WP89 S19b
         status: pending
   - id: s20-demo-record
     title: WP89 S20 — the demos measured on a real monitor
-    goal: Each demo's frame rate, CPU and GPU time on a real GPU and a high-refresh display are recorded, and a guide page shows the demos and how to run them
+    goal: After S19b, each demo's frame rate, CPU and GPU time on a real GPU and a high-refresh display are recorded, and a guide page shows the demos and how to run them
     verification: docs/BENCHMARKS.md has the GPU demos table naming a main-reachable commit, the machine, the display and every figure's noise band, and docs/guide/using-nish/gfx-demos.md is routed and its links pass
     issue: 2573
     todos:
@@ -307,6 +442,27 @@ stages:
         status: pending
       - id: s20-guide
         content: Add docs/guide/using-nish/gfx-demos.md with its scalar.config.json route and the recorded figures — see WP89 S20
+        status: pending
+  - id: s21-demo-host
+    title: WP89 S21 — the demos on Cloudflare, linked from the docs sidebar
+    goal: The gallery is served from its own Cloudflare Worker (static assets) at demos.nishlang.com with COOP and COEP sent as headers, the old nishlang.com/demos/ address forwards to it, and the docs sidebar links to it
+    verification: The Workers Builds deploy of main is green, demos.nishlang.com answers with COOP and COEP and the page reports crossOriginIsolated true, nishlang.com/demos/ forwards there, the sidebar shows the Demos link, and node tests/run.js gfx-demos and node docs/check-links.mjs pass
+    issue: 2938
+    todos:
+      - id: s21-move-output
+        content: Move build.mjs's output from docs/site/demos to demos/ and leave a redirect stub at docs/site/demos/index.html — see WP89 S21
+        status: done
+      - id: s21-headers
+        content: Add demos/_headers with COOP, COEP and cache lifetimes, and a check that the gallery is isolated without coi-sw.js — see WP89 S21
+        status: done
+      - id: s21-workflow
+        content: Add wrangler.jsonc so Workers Builds deploys demos/ to the Worker nish as static assets — see WP89 S21
+        status: done
+      - id: s21-sidebar
+        content: Add the Demos link to the Using Nish group in scalar.config.json and point every gallery link in docs at demos.nishlang.com — see WP89 S21
+        status: done
+      - id: s21-owner-setup
+        content: Owner connects the Worker nish to the repository in Workers Builds and adds the demos.nishlang.com custom domain — see WP89 S21
         status: pending
 ---
 
@@ -429,11 +585,29 @@ Extend the buffer rule in [docs/LANGUAGE.md](../../docs/LANGUAGE.md) ("A `u8[]` 
 
 `node tests/run.js c-symbols` reads `llvm-nm` over the runtime's own objects against `src/c-symbols.ts`. The stage checks whether that includes optional units such as `runtime/sqlite/`; if not, it adds the shim's objects, and reserves each libc call the shim makes.
 
+## WP89 S3b — a module exports its C bindings
+
+Added during the run ([#2352](https://github.com/amritk/nish/issues/2352)), decided by the owner on S4. S4 found three refusals that kept a second module from the generated bindings: `export declare function`, `export declare class`, and a handle class redeclared in a second module. S3b lifts the first two for opaque handles and C functions, so `std/gpu/sys.ts` stays the one binding the other `std/gpu` modules import, and `nish c-import` carries a header declaration's doc comment onto the binding. Blocks S4.
+
+
 ## WP89 S4 — raw bindings by nish c-import and the clear-screen example
 
 - **`std/gpu/sys.ts`** is generated by `nish c-import runtime/gfx/nish-gfx.h`, with a header comment naming the command. A `tests/run.js` check regenerates it and fails on a diff, the way the reference check does.
 - **`examples/gfx/clear.ts`:** open a window (offscreen under test), clear to a colour that changes each frame, and exit after N frames. The `gfx` section reads back pixels and compares them with the expected colour.
 - `node scripts/gen-reference.mjs` regenerates `docs/reference/` for the new module. Every public declaration carries its doc comment.
+
+## WP89 S5a — owned handles
+
+Added during the run ([#2379](https://github.com/amritk/nish/issues/2379)); the owner chose a compiler stage first, on S5, with performance first and one standard. A `std/` class owns its native object: the C pointer natively, so a method call is one field load and the C call, and a `HostHandle` in the `wasm32` twin (S6), so S7 keeps the same API on a page. It may be exported, returned by a factory, held as a field and closed with `using`, with one owner and the use after close proved at compile time.
+
+## WP89 S5a-standard — the owned-handle resource standard
+
+Added during the run ([#2380](https://github.com/amritk/nish/issues/2380)). S5a's rule is written into `CLAUDE.md`, `.claude/architecture.md`, `AGENTS.md` and `docs/AI.md` as the standard for a new `std/` resource: one owner holds the native object directly, a table id only for a shared object. Code-owned paths, so the owner merges it.
+
+## WP89 S5b — a handle class opens a child from its parent's pointer
+
+Added during the run ([#2553](https://github.com/amritk/nish/issues/2553)); the owner approved rules (a) to (c) on S5. A constructor may pass a native field it has already written straight to a `declare function`, a constructor or method may pass a lent handle's native field straight to one call, and a handle-class parameter is exempt from S3b's rule on an exported class. This is what `nishgfx_buffer_new(device, …)` and every `std/gpu` object after the instance need.
+
 
 ## WP89 S5 — std/gpu, the safe WebGPU core
 
@@ -469,12 +643,6 @@ The milestone is `examples/gfx/triangle.ts`: an indexed, coloured triangle from 
 - `docs/security/gfx.md` gains `runtime/page-gpu.mjs` in its scope: the page decodes handles and the command ring from module memory, so each bound it checks (handle table index, ring record length) cites the check that fails without it.
 - `docs/guide/using-nish/gpu.md` gains its browser section.
 
-**Owns:** `runtime/page-gpu.mjs`, `runtime/page-gpu.d.ts`, `package.json` (`exports` only), `std/gpu/**`, `tests/gfx.js`, `tests/gfx/**`, `docs/security/gfx.md` and its `docs/security/README.md` row, `scripts/security-scope.mjs`, `docs/guide/using-nish/gpu.md`, `docs/reference/**`, `scalar.config.json` (reference routes only), `scripts/undocumented.txt` (shrink only), `scripts/ci-scope.mjs` and `tests/run.js` (only the ci-scope check's `gfx` read set, if the lane must read a new path), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S5, S6. **Sensitive:** `package.json` is a CODEOWNERS path, so the stage ends as a reviewed PR for the owner to merge.
-
-S7 also gives the later stages somewhere of their own to put checks: `tests/gfx.js` runs every `tests/gfx/checks/*.js` module (each exporting a function that takes the helpers `runGfxChecks` gets), and the headless Chromium readback lives in `tests/gfx/chromium.js` for S14 and S19 to import. From S12 on, a stage adds its own files there and does not edit `tests/gfx.js`.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js security-scope`, `node tests/run.js ci-scope`, `node scripts/gen-reference.mjs --check`.
-
 ## WP89 S8 — std/gfx, the app runner, input, SpriteBatch and framebuffer present
 
 - **`std/gfx/app.ts`.** `runApp({ step?, update?, draw, stepsPerSecond, maxStepsPerFrame, framesInFlight })`.
@@ -499,10 +667,6 @@ S7 also gives the later stages somewhere of their own to put checks: `tests/gfx.
 - **`examples/gfx/sprites.ts`:** bouncing sprites on both backends.
 - **`docs/guide/using-nish/gfx-games.md`**, with its route in `scalar.config.json`, linked from the browser-games page. `docs/reference/` is regenerated for `std/gfx`.
 
-**Owns:** `std/gfx/**`, `runtime/page-gfx.mjs`, `runtime/page-gfx.d.ts`, `package.json` (`exports` only), `runtime/gfx/nish-gfx.{h,c}` (new entry points only: the wait-with-timeout event call, and `nishgfx_window_set_fullscreen` and `nishgfx_display_mode`, which S12 would otherwise add, so S12 can run beside S11 without the shim), `runtime/gfx/nish-gfx.overrides.json`, `runtime/gfx/README.md`, `std/gpu/sys.ts` (regenerated), `src/std-modules.ts` (new `gfx/*` names only), `examples/gfx/sprites.ts`, `examples/game-starter/**`, `tests/gfx.js`, `tests/gfx/**`, `docs/wp89-gfx.md` (§4), `docs/guide/using-nish/gfx-games.md`, `docs/guide/**` (the browser-games link only), `scalar.config.json`, `docs/reference/**`, `scripts/undocumented.txt` (shrink only), `docs/security/gfx.md` and its README row (the page module reads input events), `tests/runtime-budgets.js` and `docs/wp7-runtime.md` (gfx rows, if `.text` grows), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S7. **Sensitive:** `package.json`.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js c-symbols`, `node tests/run.js budget`, `node tests/run.js security-scope`, `node scripts/gen-reference.mjs --check`.
-
 ## WP89 S9 — auto-scaling, present-mode choice and the sprite bench
 
 - **`std/gfx/scale.ts`.** The controller from S1: it renders to an offscreen target at the current scale and upscales it to the surface. Its test feeds synthetic frame times (a load step up, then down) and asserts that the scale converges inside its bounds without oscillating.
@@ -520,16 +684,81 @@ S7 also gives the later stages somewhere of their own to put checks: `tests/gfx.
 
 The reference machine for the recorded real-GPU run is the owner's own machine, run by hand, as [sweep-followups](sweep-followups.plan.md) S13 does for WebGPU. CI's software GPU cannot show 60 FPS for 10,000 sprites, so the stage's agent prepares the bench and its command line, and asks the owner on the stage's issue to run it and paste the output, which the stage then records.
 
-**Owns:** `std/gfx/**`, `std/gpu/**` (the present mode on the context, timestamp queries, the allocation counter), `runtime/gfx/nish-gfx.{h,c}` (new entry points only), `runtime/gfx/nish-gfx.overrides.json`, `bench/gfx-sprites/**`, `bench/gfx-idle/**`, `tests/gfx.js`, `tests/gfx/**`, `.github/workflows/ci.yml` (the `gfx` job's budget steps), `scripts/ci-scope.mjs` and `tests/run.js` (only the ci-scope check's `gfx` entry), `docs/BENCHMARKS.md`, `docs/guide/using-nish/gfx-games.md`, `docs/reference/**`, `scalar.config.json` (reference routes only), `tests/runtime-budgets.js` and `docs/wp7-runtime.md` (gfx rows), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S8. **Sensitive:** `.github/workflows/ci.yml`. **Needs the owner:** the real-GPU run in the Decided section above.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js ci-scope`, `node tests/run.js budget`, `node scripts/gen-reference.mjs --check`, the bench's own budget check under lavapipe.
-
 ## WP89 S10 — Windows, once WP79 ships its core runtime
 
-- **Blocked on [WP79](wp79-windows-target.plan.md) S2** (the triple and the core runtime).
-- `fetch-gfx.sh` gains the Windows SDL3 and wgpu-native builds, and `build.sh` cross-links the shim through WP79's path.
-- A Windows runner runs the `gfx` readback checks on DX12's WARP software adapter.
-- The guide's platform table gains Windows.
+**Unblocked:** [WP79](wp79-windows-target.plan.md) S2 merged as #3076 (`61e6f06e`). `nish app.ts --link app.exe --target x86_64-w64-windows-gnu` links a static `.exe` from Linux with mingw-w64 from apt (`NISH_SYSROOT` defaults to `/usr`, [src/compile.ts](../../src/compile.ts)), and the ubuntu `test` shard the `windows` section is pinned to installs mingw-w64 and Wine and runs that section. WP79 S3 and S4 (files, terminal, processes, network) are not needed: `examples/gfx/triangle.ts`, `examples/gfx/clear.ts`, `examples/gfx/sprites.ts` and `tests/gfx/sprites-offscreen.ts` all compile for the triple with no NL2861 or NL2862 refusal (checked on `main` @ `e7dfb12a`).
+
+What stops a gfx program on Windows today, on `main` @ `e7dfb12a`:
+
+- [scripts/build.sh](../../scripts/build.sh) refuses the link ("the graphics shim (runtime/gfx/) … not yet ported to --target", lines 512-519). It picks the gfx platform directory from the host's `uname` (536-546). It compiles the shim with the host `$CC` (about line 975), and links `-pthread -ldl` by a `case "$(uname -s)"` on the host (about line 991).
+- [scripts/fetch-gfx.sh](../../scripts/fetch-gfx.sh) keys the platform, its `installed()` stamp and SDL's cmake driver flags (lines 53-70, 137-140) on `uname`, so it cannot fetch for another target.
+- [runtime/gfx/nish-gfx.c](../../runtime/gfx/nish-gfx.c) makes a surface only for Metal, Wayland and X11 (about lines 576-596). It creates the instance with `wgpuCreateInstance(NULL)` (line 243), and its adapter request sets only `powerPreference` and `compatibleSurface` (lines 751-756).
+- No CI job runs on `windows-latest`. WP79 S3's manifest-driven native job (`docs/wp79-windows-target.md` §5.2) is not built, and WP79 S3 is waiting on a decision.
+
+The work:
+
+- **Fetch (`s10-fetch`).** `sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu` fills `build/gfx/windows-x86_64/` from the two Windows pins [docs/wp89-gfx.md](../../docs/wp89-gfx.md) already records. They are `wgpu-windows-x86_64-gnu-release.zip` (wgpu-native v29.0.1.1, sha256 `d471e361…`) and `SDL3-devel-3.4.20-mingw.tar.gz` (sha256 `d2d3bf3f…`), and every sha256 is checked as the Linux path does.
+  - Prefer a self-contained `.exe`, because WP79 links `-static`. Take the routes in this order:
+    1. the mingw tarball's static `libSDL3.a`, if it has one;
+    2. otherwise the already-pinned SDL 3.4.20 source, built as a static library with a mingw cmake toolchain (`CMAKE_SYSTEM_NAME=Windows`, the mingw compilers) and a `windows-*` driver case beside the `linux-*` and `macos-*` ones;
+    3. only if both fail, `SDL3.dll` shipped beside the `.exe`, and the guide says so.
+  - The SDL build keeps the audio (WASAPI) and gamepad support `std/gfx` uses today: game audio since #3075, and gamepad and rumble input.
+  - The `.fetched` stamp and `installed()` key on the target, so a second run does nothing.
+  - Done when `build/gfx/windows-x86_64/` holds the files `build.sh` links, and `docs/wp89-gfx.md` names the route taken and why.
+  - With no `--target`, the script behaves exactly as before.
+- **Link (`s10-link`).** In `scripts/build.sh`:
+  - Drop the `gfx` entry from the Windows refusal list.
+  - Choose `build/gfx/windows-x86_64/` (or `$NISH_GFX_PREFIX`) when `$windows` is set.
+  - Compile the shim with the same mingw cross compile the other Windows units use, not the host `$CC`.
+  - Switch the `-pthread -ldl` case on `$windows` rather than the host's `uname`, and never link `-ldl` for Windows. The shim's `pthread_mutex_*` comes from mingw's winpthreads under `-static`.
+  - Link `-lSDL3 -lwgpu_native` plus the Windows system libraries the archives need, found by linking rather than guessed. wgpu and SDL usually pull in names such as `ws2_32`, `userenv`, `ntdll`, `bcrypt`, `opengl32`, `gdi32`, `user32`, `ole32`, `oleaut32`, `setupapi`, `winmm`, `imm32` and `version`. DX12's shader compilers (`d3dcompiler_47.dll`, DXC) are loaded at run time, not linked.
+  - A program that calls no `nishgfx_` links exactly as before, with no SDL or wgpu in it.
+  - A gfx link whose Windows prefix is missing exits non-zero with a message that names `scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu`, as the Linux path does.
+  - Keep `src/run-cache.ts`'s `callsGfx` and gfx fingerprint in step with any platform naming.
+  - Done when `nish examples/gfx/triangle.ts --link triangle.exe --target x86_64-w64-windows-gnu` exits 0.
+- **Shim (`s10-shim`).**
+  - Add a `_WIN32` branch to the surface code that passes `SDL_PROP_WINDOW_WIN32_HWND_POINTER` and `SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER` as a `WGPUSurfaceSourceWindowsHWND`, after checking that struct against the pinned `webgpu.h`.
+  - On Windows, set `options.backendType` to D3D12 in `nishgfx_adapter_request` (line 753), so only a DX12 adapter can answer. On a machine with no GPU, that adapter is DX12's WARP software adapter.
+  - Linux and macOS behaviour does not change.
+  - Done when the shim compiles under the Windows link and `node tests/run.js c-symbols` passes (reserve any new libc call in `src/c-symbols.ts`).
+- **Checks on Linux (`s10-check`).** Add a `tests/run.js` section whose word is `gfx windows`, so `node tests/run.js "gfx windows"` selects it the way `"gfx checks"` selects the gfx section.
+  - It cross-links `examples/gfx/triangle.ts`, `examples/gfx/clear.ts` and `tests/gfx/sprites-offscreen.ts` against `build/gfx/windows-x86_64/`.
+  - It checks that each output is a PE32+ x86-64 executable that imports no DLL the run does not ship.
+  - It checks that a non-gfx Windows link carries no SDL or wgpu symbol, and that the missing-prefix message names the fetch command.
+  - With no mingw-w64, or no Windows prefix, the section is one counted SKIP that names what is missing.
+  - `tests/gfx.js`'s host-only `fetchPlatform` and `systemLibs` learn the Windows target where these checks need them.
+  - Like `gfx checks`, the section is kept out of the dealt `test` shards and runs in the gfx Windows job's ubuntu step, so no shard gains a skip.
+  - Each new check fails when its guard is removed (CLAUDE.md, "A test cited for a change fails without it").
+- **CI (`s10-ci`).** In [.github/workflows/ci.yml](../../.github/workflows/ci.yml):
+  - An ubuntu job installs mingw-w64 (no Wine is needed) and fetches the Windows prefix. It runs `node tests/run.js "gfx windows"`, which must report no skip, and uploads the cross-linked `.exe` files (and any DLL) as an artifact.
+  - A `windows-latest` job, named `gfx (windows-latest, WARP)`, downloads them. It runs a readback script, `tests/gfx/windows-readback.mjs` under the runner's Node, that runs each `.exe` and applies the comparison the Linux checks apply:
+    - `triangle.exe --offscreen` must exit 0 and print its "matches the reference pixels" line;
+    - `sprites-offscreen.exe`'s printed pixels must match `SPRITE_PIXELS`, imported from `tests/gfx/checks/game.js` (exported if it is not) so the two lanes share one source;
+    - `clear.exe` must exit 0 with its `presented N frames` line.
+  - Exit 77 ("no adapter answered") fails there, because WARP is always present. The job also logs the runner's video adapters (for example `Get-CimInstance Win32_VideoController`) as evidence that no hardware GPU answered.
+  - The jobs get a `scope` output, a lane in `scripts/ci-scope.mjs` (with its per-command check in `tests/run.js`) and a place in `ci-gate`'s needs.
+  - WP79 S3 is not scheduled, so S10 lands first. S3's manifest job later takes over this job's `.exe` runs, or keeps it beside its own. Either way S3 rebases onto it, and neither job builds the other's programs.
+- **Docs (`s10-docs`).**
+  - [docs/guide/using-nish/gpu.md](../../docs/guide/using-nish/gpu.md) and [gfx-games.md](../../docs/guide/using-nish/gfx-games.md) list Windows (`x86_64-w64-windows-gnu`, DX12) beside Linux and macOS, with the fetch and cross-link commands and any DLL to ship.
+  - [cross-compiling.md](../../docs/guide/using-nish/cross-compiling.md)'s Windows section says graphics links.
+  - `docs/wp89-gfx.md` gains a Windows row in its §3 surface table, and the S10 choices.
+  - `docs/wp79-windows-target.md` says the gfx shim is ported.
+  - [docs/security/gfx.md](../../docs/security/gfx.md) records the Windows surface source, the DX12 adapter pick and the two fetched assets, with the check behind each claim, and updates its row in `docs/security/README.md`.
+
+A windowed run on Windows (as opposed to `--offscreen`) is not something a hosted runner can be trusted to show. If the CI job cannot open a window, the windowed path, including the `_WIN32` surface branch, is recorded as untested in `docs/security/gfx.md` and `docs/wp89-gfx.md`, not claimed.
+
+**Owns:**
+- `scripts/fetch-gfx.sh`, `scripts/build.sh`, `runtime/gfx/**` (the shim, its header, overrides and README), and `std/gpu/sys.ts` (regenerated from the header only).
+- `src/run-cache.ts` (`callsGfx` and the gfx fingerprint only) and `src/c-symbols.ts` (only if a libc call is new).
+- `tests/gfx.js`, `tests/gfx/**`, `tests/run.js` (the new `gfx windows` section, the ci-scope check's read sets and per-command checks, and the `windows` section's pins if they move), `tests/shard-costs.json`, and `scripts/ci-scope.mjs`.
+- `tests/runtime-budgets.js` and `docs/wp7-runtime.md` (gfx rows, only if a measured `.text` moves).
+- `.github/workflows/ci.yml` (the `scope` output, the two new jobs and the `ci-gate` need), and `scripts/security-scope.mjs` (only if the record's scope must name a new file).
+- `docs/guide/using-nish/{gpu,gfx-games,cross-compiling}.md`, `docs/wp89-gfx.md`, `docs/wp79-windows-target.md`, `docs/wp10-ci.md` (the scoped-lanes table, if it lists the lane), `docs/security/gfx.md` and its `docs/security/README.md` row.
+- Regenerated by their tools: `demos/manifest.json` (it hashes `scripts/build.sh` and the runtime), `examples/break-web/help.ts`, `docs/site/break/**`, `tests/self/goldens/**`, `docs/reference/**` and `docs/IR_COOKBOOK.md`.
+
+Not `std/gfx/**`, `examples/gfx/**` or the rest of `std/gpu/**`: a gap there is reported as a blocker, not patched.
+
+**Depends on:** WP79 S2 (merged). **Sensitive:** `.github/workflows/ci.yml` is CODEOWNERS-owned, so the stage ends as a reviewed PR for the owner to merge.
 
 ## The tech demos (S11–S20)
 
@@ -545,7 +774,7 @@ Added after the core stages were filed: a set of demos that show detailed graphi
 
 S13's style chain gives every demo every style on Tab. Rules every demo stage keeps:
 
-- **Demos are examples, not library surface.** They live in `examples/gfx/demos/`. The only `std/` and shim additions are compute (S11), which `std/gpu` needs for any GPU simulation, and the fullscreen and display-mode gaps S12 fills. 3D stays out of `std/`: the raymarch, particle and diorama demos do their 3D in their own WGSL.
+- **Demos are examples, not library surface.** They live in `examples/gfx/demos/`. The only `std/` and shim additions are compute (S11), which `std/gpu` needs for any GPU simulation, the fullscreen and display-mode gaps S12 fills, and the pass API that S12b and S15a added during the run so a demo can draw its own WGSL. 3D stays out of `std/`: the raymarch, particle and diorama demos do their 3D in their own WGSL.
 - **Original work.** Every scene, shader, font and generated asset is written for these demos. Nothing is ported from Shadertoy, a demoscene production or a game; anything adapted follows [.claude/licensing.md](../licensing.md) and goes into [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). No demo recreates a specific existing demo or game.
 - **Three modes, one source.** Through S12's harness each demo runs fullscreen at native size with the present mode uncapped (mailbox, then immediate, as `nishgfx_surface_configure` already picks with vsync off), or `--vsync`; prints one JSON bench line with `--bench SECONDS`; and with `--offscreen --size WxH --time T` renders one deterministic frame for CI's readback under lavapipe.
 - **Efficiency is measured, not claimed.** Each demo pins zero allocations per frame with S9's counter, style switches included, and the CPU-bound demos (S16, S17) pin an instruction-count row in [bench/instructions.json](../../bench/instructions.json), which CI checks and which only a recorded raise may move. Frame rates on a real monitor are recorded by the owner (S20), as S9's Decided section does, because CI's software GPU cannot show them.
@@ -566,10 +795,6 @@ The shim draws but cannot compute: [runtime/gfx/nish-gfx.h](../../runtime/gfx/ni
 - **The readback is a bound the security record lists.** `bytes` past the buffer's size or `dst`'s length is refused in C, and [docs/security/gfx.md](../../docs/security/gfx.md) gains the row, citing the `tests/gfx.js` check that reads past the end and fails when the guard is removed.
 - `node tests/run.js c-symbols` reserves any new libc call; `docs/reference/` is regenerated; `docs/guide/using-nish/gpu.md` gains a compute section.
 
-**Owns:** `runtime/gfx/nish-gfx.{h,c}` (compute entry points only), `runtime/gfx/nish-gfx.overrides.json`, `runtime/gfx/README.md`, `std/gpu/**`, `runtime/page-gpu.mjs`, `runtime/page-gpu.d.ts`, `examples/gfx/compute.ts`, `tests/gfx.js`, `tests/gfx/triangle.c`, `tests/gfx/checks/compute.js`, `docs/security/gfx.md` and its README row, `docs/guide/using-nish/gpu.md`, `docs/reference/**` (the `std/gpu` pages), `scalar.config.json` (`std/gpu` reference routes only), `src/c-symbols.ts` (only if a libc call is new), `tests/runtime-budgets.js` and `docs/wp7-runtime.md` (gfx rows), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S7 and S9. S9 is a sequencing edge, not a code one: S8 and S9 also change the shim, `std/gpu/sys.ts` (generated from it) and `tests/gfx.js`, so S11 follows them. **Runs with:** S12.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js c-symbols`, `node tests/run.js budget`, `node tests/run.js security-scope`, `node scripts/gen-reference.mjs --check`, and the guard-removed run of the readback bound check.
-
 ## WP89 S12 — the demo harness, frame statistics and HUD
 
 One harness, imported by every demo, so the demos differ only in what they draw. Depends on S8 (`runApp`, `SpriteBatch`, input) and S9 (the scale controller, timestamp queries, the allocation counter).
@@ -586,11 +811,14 @@ One harness, imported by every demo, so the demos differ only in what they draw.
   - A Nish test feeds the statistics synthetic frame times and pins the median, 1% low and p99.
   - `tests/gfx.js` runs sprites with `--offscreen --frames 600 --bench 0` and checks that every field is present and `allocsPerFrame` is 0.
 
-**Owns:** `examples/gfx/demos/harness.ts`, `examples/gfx/demos/hud.ts`, `examples/gfx/sprites.ts` (the move onto the harness), `tests/gfx/checks/harness.js`, `tests/gfx/nish/harness*` (the statistics test program), `tests/gfx/grid.js` (the 16×9 grid comparison every later demo uses), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). Not the shim (S8 adds the display calls) and not `tests/gfx.js`. A gap in `std/gfx` or `std/gpu` is reported on the stage's issue, not patched here. **Depends on:** S8, S9. **Runs with:** S11.
+## WP89 S12b — custom render passes and post-process targets
 
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
+Added during the run ([#2639](https://github.com/amritk/nish/issues/2639)); the owner decided on 2026-12-02 that it lands before S13. S13, S14, S15 and S18 draw their scenes with their own WGSL, and `runApp`'s draw hook only filled a `SpriteBatch`. S12b adds sampled render targets of a chosen size to `std/gpu` and, in `std/gfx/pass.ts`, a scene-pass hook and a post chain through ping-pong targets into the surface, recorded by id and replayed by the loop natively and on a page (`docs/wp89-gfx.md` §12).
+
 
 ## WP89 S13 — art styles, a post-process chain every demo can switch
+
+> **Removed after S20's first runs.** The chains that drew below the window's size made the demos grainy, so `chain.ts`, `styles.ts` and `--style` are gone and every demo presents its scene as drawn (`docs/wp89-gfx.md` §13). What follows is the stage as built.
 
 The same scene can look like a neon poster, an inked comic or a 16-colour pixel-art game. This stage builds the chain once, in the demo harness's directory, so every later demo has its own signature style and can switch to the others live (Tab cycles, the HUD names the style). Depends on S5's textures and samplers, S9's offscreen scene target (the scale controller already renders the scene offscreen and upscales it), and S12.
 
@@ -608,10 +836,6 @@ The same scene can look like a neon poster, an inked comic or a 16-colour pixel-
 - **Cost.** Switching style only changes which pipelines run; it allocates nothing. The harness's bench line gains the style name and the chain's GPU time.
 - **Checks.** A fixed test scene (coloured shapes and a gradient, drawn by the stage itself) through each style at `--offscreen --size 320x180`, against one reference grid per style; zero allocations while cycling styles for 600 frames.
 
-**Owns:** `examples/gfx/demos/styles.ts`, `examples/gfx/demos/test-scene.ts`, `examples/gfx/demos/harness.ts` (Tab and the bench line's style fields), `examples/gfx/demos/hud.ts` (the style name), `tests/gfx/checks/styles.js`, `tests/gfx/grids/styles-*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S12. After S13 the harness, HUD and style chain are fixed: a demo stage that needs a change to them says so on its issue and the lead sequences it.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
-
 ## WP89 S14 — Raymarch, a signed-distance scene drawn in one fragment shader
 
 The showcase for "detailed graphics at the display's rate": a whole lit 3D scene computed per pixel, with the CPU doing almost nothing. Needs only S5's primitives and S12's harness.
@@ -625,13 +849,20 @@ The showcase for "detailed graphics at the display's rate": a whole lit 3D scene
 - **It holds the display's rate.** It renders at S9's internal scale and upscales; the HUD shows the scale the controller chose, so a weak GPU visibly trades resolution for rate instead of dropping frames.
 - **Checks:** the frame at `--offscreen --size 320x180 --time 2.0` against its reference grid under lavapipe; zero allocations over 600 frames; the wasm32 build against the same grid in headless Chromium.
 
-**Owns:** `examples/gfx/demos/raymarch.ts`, `tests/gfx/checks/raymarch.js`, `tests/gfx/grids/raymarch*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13 (its default style). **Runs with:** S15, S16.
+## WP89 S14b — raymarch polish
 
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
+Added during the run ([#2736](https://github.com/amritk/nish/issues/2736)), so that S14 merged as reviewed. The sun glow, sun-lit and height fog, the gilt's edge glow, a split-tone grade with vignette and dither, and a livelier camera path, at S14's preset-3 budget, plus S14's round-3 carry-overs: the `--held` counters moved into the branches they name.
+
+## WP89 S15a — compute, storage and instanced additive draws in the pass API
+
+Added during the run ([#2732](https://github.com/amritk/nish/issues/2732)); the owner decided on 2026-12-04 that it lands as its own `std/` stage before S15, with the page at parity. S12b's pass API recorded only `gfxDraw`. S15a adds `gfxStorage`, `gfxCompute`, `gfxDispatch`, `gfxDrawInstanced` (up to 4,194,304 instances), `gfxShaderBlend` with additive blend and `gfxStorageBind`, replayed natively and by `runtime/page-gfx.mjs`, with `NISHGFX_BLEND_ADD` and a read-only storage entry in the shim's pass layout (`docs/wp89-gfx.md` §16).
+
 
 ## WP89 S15 — Particles, a million particles simulated and drawn on the GPU
 
-Shows the CPU cost of a frame staying flat while the GPU does a million things. Depends on S11 (compute) and S12.
+Shows the CPU cost of a frame staying flat while the GPU does a million things. Depends on S11 (compute), S12 and S15a.
+
+**As shipped** (`docs/wp89-gfx.md` §18): up to 2^21 particles, the count fitted to the display's refresh when `--count` is not given, in a strange-attractor mode and a curl-noise flow mode. The default draw splats the particles into atomic sums and shades each pixel once; the instanced additive draw below runs behind `--draw sprites`. The flat-cost check bounds a frame at 2^20 to 4 times the CPU time of one at 1,024. The plan as written follows.
 
 - **`examples/gfx/demos/particles.ts`** and its compute and render WGSL.
   - 1,048,576 particles by default (`--count`), each 32 bytes (position and velocity as two `vec4<f32>`) in one storage buffer.
@@ -645,10 +876,6 @@ Shows the CPU cost of a frame staying flat while the GPU does a million things. 
   - the offscreen frame at a fixed time against its reference grid;
   - zero allocations;
   - the CPU time per frame at 2^14 and at 2^20 particles, within each other's noise band, which is the flat-cost claim as a failing check.
-
-**Owns:** `examples/gfx/demos/particles.ts`, `tests/gfx/checks/particles.js`, `tests/gfx/grids/particles*`, `tests/gfx/nish/particles*` (the Nish reference integration), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S11, S13. **Runs with:** S14, S16, then S17 and S18.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
 
 ## WP89 S16 — Swarm, a hundred thousand boids simulated in Nish on every core
 
@@ -670,10 +897,6 @@ The demo for Nish's own speed rather than the GPU's: the simulation is Nish code
 
 Measured against a C twin (owner, on planning). `bench/gfx-swarm/step.c` is the same kernel in C, compiled at `-O3` by `bench/run.mjs` with the clang the toolchain already uses, its default auto-vectorisation and `-ffp-contract=off` (so no fused multiply-add changes a bit), run single-threaded and with `pthread`s over the same split on every core. Its column sits beside each Nish variant in the step-time table, and it passes the same determinism check against the Nish scalar form, so the two compute the same answer. The twin is a bench side the bench wrote, and the table says so. S17's frame has its own twin.
 
-**Owns:** `examples/gfx/demos/swarm.ts`, `bench/gfx-swarm/**`, `bench/run.mjs` (the C twin's build and the swarm rows), `bench/instructions.json` (its new row only), `bench/README.md`, `tests/gfx/checks/swarm.js`, `tests/gfx/grids/swarm*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13. **Runs with:** S14, S15.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node bench/run.mjs --instructions --check`, the bench's determinism check against the scalar form and the C twin.
-
 ## WP89 S17 — Terrain, a landscape rendered on the CPU in Nish and presented at native size
 
 A software renderer in Nish, drawing every pixel on the CPU at full native size, presented through the GPU. Depends on S8 (`std/gfx/framebuffer.ts`) and S12.
@@ -681,15 +904,11 @@ A software renderer in Nish, drawing every pixel on the CPU at full native size,
 - **`examples/gfx/demos/terrain.ts`.**
   - At start-up a height map and a colour map (2048×2048) are generated in Nish from fractal noise with erosion-like ridges, and a sky gradient with a sun.
   - Each frame casts one ray per screen column across the height map, front to back with a y-buffer, filling spans and blending to fog with distance. The camera flies a path; the pointer steers.
-  - Its look is pixel art: rendered at native size, then S13's pixel-art pass quantises it to a 16-colour palette with dithering, or left at full colour with `--style none` for the throughput figures.
+  - It presents the frame in full colour (S13's pixel-art pass, its first look, went with the style chains).
   - Columns split across cores with `parallelMapInto` into a `nish/raster` `Int32Array` framebuffer allocated once per size, presented by `std/gfx/framebuffer.ts` as one texture upload a frame.
   - On wasm32 it runs on however many threads the threads guide says `parallelMapInto` has there, and the stage states which.
 - **`bench/gfx-terrain`.** Renders offscreen with no GPU and prints megapixels per second and FPS at 1920×1080, 2560×1440 and 3840×2160 for 1, 2, 4 and every core. It pins an instruction-count row for one 320×180 frame and zero allocations per frame, and checks the offscreen frame at a fixed time against its reference grid.
 - **The C twin** (decided in S16). `bench/gfx-terrain/frame.c` is the column caster in C at `-O3`, built by `bench/run.mjs`, split over the same columns with `pthread`s. It prints its megapixels per second beside Nish's for each size and core count, and its frame at the fixed time matches the same reference grid.
-
-**Owns:** `examples/gfx/demos/terrain.ts`, `bench/gfx-terrain/**`, `bench/run.mjs` (the terrain rows), `bench/instructions.json` (its new row only), `bench/README.md`, `tests/gfx/checks/terrain.js`, `tests/gfx/grids/terrain*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13, and S16, which adds the C-twin build path to `bench/run.mjs` and shares `bench/instructions.json`. **Runs with:** S15, S18.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node bench/run.mjs --instructions --check`.
 
 ## WP89 S18 — Diorama, a 2D and 3D world in one scene
 
@@ -701,13 +920,11 @@ A software renderer in Nish, drawing every pixel on the CPU at full native size,
 - **Its look:** ink and cel by default, which makes the 2D and 3D parts read as one drawing; Pixel art turns the side view into a retro platformer look.
 - **Checks.** Offscreen frames at fixed times in the 3D view, halfway through the blend and in the 2D view, against their reference grids; a Nish test that the back-to-front sort orders a shuffled set of cut-outs by view depth; zero allocations per frame.
 
-**Owns:** `examples/gfx/demos/diorama.ts` (and any `examples/gfx/demos/diorama-*.ts`), `tests/gfx/checks/diorama.js`, `tests/gfx/grids/diorama*`, `tests/gfx/nish/diorama*` (the sort-order test), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13, S14. **Runs with:** S15, S16, S17.
-
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
-
 ## WP89 S19 — the demos in the browser
 
 The same demo sources, built for wasm32, live on one page. Depends on S7, S8 and the demo stages; a demo that has not landed is left off.
+
+**As shipped** (`docs/wp89-gfx.md` §20): each demo has a page entry, `examples/gfx/demos/web/<name>.ts`, that wires the modules its native entry runs to the names `nish/page/gfx` calls, since the native flag parsing does not link for `--profile wasm-host`. The page runs dynamic resolution: an auto-scale controller in `runtime/page-gfx.mjs` starts the raymarch and the diorama at 960 by 540 and lowers the scale to a quarter on a slow adapter, which reverses S9's scale-1 rule for the page (§6). Swarm and terrain need threads that a page build lacked, so they went to S19b, and Terrain's presenter fallback below went with them.
 
 - **`examples/gfx/demos/build.mjs`** builds each demo with `--target wasm32 --profile wasm-host` into `docs/site/demos/` and writes its manifest (name, wasm size raw and gzip). `--check` rebuilds into a temporary directory and exits non-zero on any difference, as `examples/break-web/build.mjs --check` does. The output is generated, never edited by hand.
 - **The page.** A card per demo; selecting one starts it full-window through `nish/page/gfx` with the HUD on. With no WebGPU it says so and starts nothing; Terrain falls back to `nish/page/game`'s presenter, which has WebGL 2 and Canvas 2D paths.
@@ -717,9 +934,10 @@ The same demo sources, built for wasm32, live on one page. Depends on S7, S8 and
 
 The gallery lives on the docs site (owner, on planning). `build.mjs` writes it to `docs/site/demos/`, built and committed the way `docs/site/break/` is, and linked from the docs site's landing page (`docs/site/`). A `tests/run.js` section dealt to the `test` shards, as `breakWeb` is, runs `build.mjs --check`, so the committed gallery cannot go stale against the demo sources.
 
-**Owns:** `examples/gfx/demos/build.mjs`, `docs/site/demos/**`, `docs/site/{page.js,site.js}` (the landing page's link only), `tests/run.js` (the gallery section only), `tests/shard-costs.json`, `tests/gfx/checks/gallery.js`, `scripts/ci-scope.mjs` and its `tests/run.js` check (only if a lane must read the new files), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). No `runtime/` change: if the page needs one, the stage stops and says so on its issue. **Depends on:** S14, S15, S16, S17, S18 (and so S7, S8).
+## WP89 S19b — swarm and terrain in the browser on wasm threads
 
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node examples/gfx/demos/build.mjs --check`, `node tests/run.js ci-scope`, the gallery section by its `tests/run.js` filter.
+Added during the run ([#2775](https://github.com/amritk/nish/issues/2775)); the owner decided on S19 that swarm and terrain join the gallery on real wasm threads, not a single-threaded fallback alone. `--profile wasm-host --threads` builds with shared imported memory and atomics, `runtime-parallel.c` and `runtime-cross.c` get a configuration without libc, and the page loader spawns a Web Worker pool. The page is cross-origin isolated by a service-worker shim, since the docs host sets no response headers; without isolation the same build runs on one thread and the card says so. Channels are left out, and a second, non-shared build is deferred. Its design note, `docs/wp89-gfx.md` §21, lands with the stage.
+
 
 ## WP89 S20 — the demos measured on a real monitor
 
@@ -730,36 +948,30 @@ CI's lavapipe proves the demos are correct and allocation-free, not that they ma
 - **The record.** A `## GPU demos` section in [docs/BENCHMARKS.md](../../docs/BENCHMARKS.md) names the commit `main` can reach, the CPU, GPU, driver, OS and display (resolution and refresh), and every figure as printed. A per-second maximum is quoted as a maximum. The commit carries a `Measured:` trailer with the same figures.
 - **`docs/guide/using-nish/gfx-demos.md`**, with its route in [scalar.config.json](../../scalar.config.json): what each demo shows, how to run each one (`nish run examples/gfx/demos/raymarch.ts`, the flags), the recorded table, and a link to the gallery.
 
-**Owns:** `bench/gfx-demos.mjs`, `docs/BENCHMARKS.md` (the `## GPU demos` section), `docs/guide/using-nish/gfx-demos.md`, `docs/guide/**` (index and nav links only), `scalar.config.json` (its route). **Depends on:** S19. **Needs the owner:** the run on a real monitor, as S9's.
+## WP89 S21 — the demos on Cloudflare, linked from the docs sidebar
 
-**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `node bench/gfx-demos.mjs --help` (or a one-second dry run under lavapipe), and each figure in the record recomputed from the owner's pasted output.
+Added after S19b shipped. S19 put the gallery on the docs site (its Decided section). That site is published by Scalar from `assetsDir: docs/site` ([scalar.config.json](../../scalar.config.json)), which sets no response headers. So S19b isolates the page with a service worker ([examples/gfx/demos/web/coi-sw.js](../../examples/gfx/demos/web/coi-sw.js)), and the first visit reloads once under it. The gallery also has no entry in the docs navigation: it is reachable only by its URL, and before #2937 `nishlang.com/demos` without the slash failed to load. This stage gives the gallery a host that sends its own headers, as [WP98 S4](wp98-playground.plan.md) does for the playground ([#2786](https://github.com/amritk/nish/issues/2786)), and links it from the sidebar. It does not depend on WP98 S4, and needs no repository secret: Workers Builds holds its own token.
 
-## Acceptance criteria
+| File | Change |
+| --- | --- |
+| [examples/gfx/demos/build.mjs](../../examples/gfx/demos/build.mjs) | Writes to `demos/` (default output) instead of `docs/site/demos/`; `--check` compares there |
+| `demos/` | The built gallery, committed and checked as now (`index.html`, `gallery.mjs`, `coi-sw.js`, each `<name>.mjs` and `.wasm`, `manifest.json`), plus `_headers` |
+| `demos/_headers` | `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on `/*`; a short cache lifetime on `index.html` and `manifest.json`, a long one on the `.wasm` and `.mjs` files |
+| `docs/site/demos/index.html` | A stub that forwards to `https://demos.nishlang.com/` with the path, query and hash kept, so old links and the `?workers=N` query still work |
+| `wrangler.jsonc` | The Worker `nish`, assets only, `assets.directory` `./demos`; Workers Builds runs `npx wrangler deploy` on a push to `main` (planned as a `wrangler pages deploy` workflow; the owner connected a Worker with Workers Builds instead) |
+| [scalar.config.json](../../scalar.config.json) | A `"type": "link"` entry titled Demos in the Using Nish group, beside the gfx games page, to `https://demos.nishlang.com/` with `newTab` |
+| [tests/gfx-demos/check.mjs](../../tests/gfx-demos/check.mjs) | Reads `demos/`; its local server already sends COOP and COEP, so add a check that `crossOriginIsolated` is true on the first load with the service worker unregistered, and one that `_headers` names both headers on `/*` |
 
-Derived from the stage goals above. Each is a result a user of Nish checks, not a todo. 1 to 7 are met (S1 to S6).
+- **Keep `coi-sw.js`.** With `_headers` it never registers (`gallery.mjs` checks `crossOriginIsolated` first). It still covers a copy of the gallery served by a host that sends no headers, and its two existing checks keep it working.
+- **Every pointer moves** (CLAUDE.md, "Moving where a fact lives"). Today `docs/site/demos` or `nishlang.com/demos` appears in [docs/guide/index.md](../../docs/guide/index.md), [docs/guide/using-nish/gfx-games.md](../../docs/guide/using-nish/gfx-games.md), [docs/wp89-gfx.md](../../docs/wp89-gfx.md), [build.mjs](../../examples/gfx/demos/build.mjs), [web/gallery.mjs](../../examples/gfx/demos/web/gallery.mjs), [web/index.html](../../examples/gfx/demos/web/index.html), [knip.json](../../knip.json), [tests/gfx-demos/check.mjs](../../tests/gfx-demos/check.mjs) and `tests/run.js`; grep again at pickup. [#2912](https://github.com/amritk/nish/issues/2912)'s CLAUDE.md line names the new directory if it lands first.
+- **S20's guide page** (`docs/guide/using-nish/gfx-demos.md`) links to `https://demos.nishlang.com/`. If S20 lands first, this stage moves its link.
+- **Owner setup, once.** Connect the Worker `nish` to the repository in Workers Builds (production branch `main`, root `/`, the default deploy command, build watch paths `demos/*` and `wrangler.jsonc`) and add `demos.nishlang.com` as its custom domain. An agent cannot do these, and the stage's PR says so.
 
-1. A `declare function` that takes an `f32[]`, `u16[]`, `u32[]` or `i32[]` (or its `readonly` form) and an element count compiles, and the C function reads exactly the elements Nish wrote: a native round trip prints them.
-2. A buffer run that mixes element types, an `f64[]` buffer, or a count of the wrong type is refused with a coded diagnostic whose wording `docs/LANGUAGE.md` states.
-3. `nish c-import` on a header declaring `const float *p, size_t n` (and the `uint16_t`, `uint32_t`, `int32_t` forms) emits a binding whose parameter is the typed buffer.
-4. `docs/wp89-gfx.md` exists, answers each S1 question, and pins SDL3, wgpu-native and webgpu.h with a URL and sha256 each.
-5. A program that declares no `nishgfx_` function builds and links exactly as before; the C triangle reads back its expected pixels on a software GPU in CI; a missing library prints a SKIP line, never a silent pass.
-6. A `std/` module with a `<name>.wasm32.ts` sibling, and a package with a `nish-wasm32` export condition, resolve to the wasm32 file under `--target wasm32` and to the plain one natively; the two files disagreeing on an export is a coded diagnostic.
-7. A Nish program opens a window (offscreen under test) and clears it each frame, and the readback matches the colour.
-8. `examples/gfx/triangle.ts` matches its reference pixels natively and, built unchanged for wasm32, in headless Chromium.
-9. `examples/gfx/sprites.ts` runs on both backends, and `examples/game-starter` runs natively through framebuffer present; in wait-for-events mode an idle app draws no frames and a wake runs no burst of steps.
-10. The sprite bench stays inside its CI budget, and `docs/BENCHMARKS.md` records a real-GPU run.
-11. `examples/gfx/compute.ts` gives the same numbers as the Nish computation natively and in headless Chromium, and a readback past a buffer's end is refused by a check that fails when its guard is removed.
-12. The sprites example run through the harness with `--offscreen --frames 600 --bench 0` prints every bench field with `allocsPerFrame` 0, and the statistics test pins the median, 1% low and p99.
-13. Each of the five styles draws the test scene to its reference grid at 320×180, and cycling the styles for 600 frames allocates nothing.
-14. Raymarch's frame at `--time 2.0` matches its grid natively under lavapipe and as wasm32 in headless Chromium, with zero allocations over 600 frames.
-15. Particles after 60 steps on 1,024 particles reads back within `f32` tolerance of the Nish integration, its frame matches its grid, and the CPU time per frame at 2^14 and 2^20 particles sits within each other's noise band.
-16. Swarm's SIMD and parallel forms, and the C twin, give bitwise the scalar form's positions after 100 steps; a step allocates nothing; its instruction-count row is in `bench/instructions.json`.
-17. Terrain's offscreen frame, and the C twin's, match the same reference grid; a frame allocates nothing; its instruction-count row is in `bench/instructions.json`.
-18. Diorama's 3D, mid-blend and 2D frames match their grids, the sort test orders a shuffled set by view depth, and a frame allocates nothing.
-19. `node examples/gfx/demos/build.mjs --check` exits 0 in a `test` shard, and each demo in the gallery runs 120 non-blank frames in headless Chromium.
-20. `docs/BENCHMARKS.md` has a `## GPU demos` section naming a commit `main` reaches, the owner's machine and display, and every figure as the bench printed it; the guide page is routed.
+### Decision needed
 
-A run covers the criteria of the stages it merges and names the rest as not attempted.
+1. **The address.** Default: its own project at `demos.nishlang.com`. The alternative is a path under the playground's project (`playground.nishlang.com/demos/`), which waits for WP98 S4 and ties the two deploys together.
+2. **When it deploys.** Default: on every push to `main` that changes `demos/`, since the gallery is already rebuilt and checked byte for byte in the PR that changes it. The alternative is per release, as the playground does, which keeps the gallery on the version npm ships but leaves it stale between releases.
+3. **Committed or built at deploy.** Default: keep the built gallery committed and checked, so a PR shows each size change and the deploy needs no toolchain. The alternative is to build at deploy with CI's LLVM 18 and stop committing the `.wasm` files. That ends the rebuild-in-the-same-PR rule (#2912), but the cards' sizes are then never reviewed.
 
 ## Out of scope
 
@@ -792,6 +1004,7 @@ NISH=build/nish bash docs/cookbook/regen.sh --check       # S2
 node tests/nish-cmp.js                                    # S2, S6, and any std/ change that moves corpus IR
 node bench/run.mjs --instructions --check                 # S16, S17
 node examples/gfx/demos/build.mjs --check                 # S19
+node tests/run.js gfx-demos                                # S21
 ```
 
 CI's `gfx` job and the nine `test` shards green on the head are the full gate. The `gfx` job's SKIP count is read like a local run.
