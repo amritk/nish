@@ -9,8 +9,8 @@
  * nish:parallel and is built `--threads`: on a cross-origin isolated page its
  * pieces run on a pool of workers, and its card says how many threads ran. A
  * `maxPixelRatio` above 0 caps the device pixel ratio the page backs that
- * demo's canvas at (a fill-rate-bound demo on a dense screen); no demo sets
- * one yet.
+ * demo's canvas at (a fill-rate-bound demo on a dense screen): the trails'
+ * ten full-screen bloom and tone-map passes a frame are capped at 1.5.
  */
 export const DEMOS = [
   {
@@ -37,6 +37,13 @@ export const DEMOS = [
     title: "Arena",
     hue: "#4a1f5c",
     line: "A neon twin-stick shooter: a vector ship, enemies and shots drawn crisp at the canvas's size, glows that light the floor through alpha-blended light sprites, synth sound and a score and lives HUD. WASD and the mouse, a gamepad (which rumbles on a hit) or two on-screen touch sticks play it; left alone, a bot plays until you do.",
+  },
+  {
+    name: "trails",
+    title: "Trails",
+    hue: "#123a5c",
+    line: "A 3D arena where four runners each leave a wall of light behind them and the last one running takes the round. The scene is drawn in HDR with depth: a grid floor, then instanced blocks and trail walls read from storage buffers, fog into a gradient sky, then a five-level bloom and one ACES pass to the screen. A and D or the arrows, a gamepad, or a touch on either half of the screen turn a quarter; left alone, a bot runs until you do.",
+    maxPixelRatio: 1.5,
   },
 ]
 
