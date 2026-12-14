@@ -17,7 +17,7 @@
 // larger string is built, and in a loop that is memory every pass leaves
 // behind (the NL9011 performance warning); pushed, it is part of the report.
 
-import { writeTextFile } from "./files"
+import { realPath, writeTextFile } from "./files"
 import { FactsTable, FunctionFacts } from "./attributes"
 import { CLI } from "./branding"
 import {
@@ -567,7 +567,7 @@ export const findProgram = (name: string, base: string): string | null => {
  * probe that cannot start answers null.
  */
 const executableFile = (path: string): string | null => {
-  const real = realpathSync(path)
+  const real = realPath(path)
   if (real === null || isDirectorySync(real)) {
     return null
   }
@@ -636,7 +636,7 @@ export const programInterpreter = (program: string): string | null => {
       if (from < 0 || length <= 1 || from + length > bytes.length) {
         return null
       }
-      return realpathSync(String.fromBytes(bytes, from, from + length - 1))
+      return realPath(String.fromBytes(bytes, from, from + length - 1))
     }
     k = k + 1
   }

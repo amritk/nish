@@ -3682,6 +3682,7 @@ function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): 
   local +2:12 i: i32 (let)
   local +3:11 x: ProtoField (const)
   callee +4:9 (f) => ... -> @ProtoEmitter.emitMessage$arrow0
+import realPath from "./files" -> function @realPath
 import writeTextFile from "./files" -> function @writeTextFile
 import astText from "./ast-text" -> function @astText
 import playBreak from "./break" -> function @playBreak
@@ -3844,7 +3845,7 @@ function usageText(fd: i32): string -> @usageText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via agentDriven
   escaping: fd
-  calls: agentDriven findPackage helpText nish_realpath nish_str_concat styleFor
+  calls: agentDriven findPackage helpText nish_str_concat realPath styleFor
   stackSites=0 stackLocals=0
   local +0:9 agent: boolean (const)
   callee +0:17 agentDriven -> @agentDriven
@@ -3852,6 +3853,7 @@ function usageText(fd: i32): string -> @usageText
   local +4:11 root: string (const)
   callee +4:18 findPackage -> @findPackage
   local +6:13 card: string | null (const)
+  callee +6:20 realPath -> @realPath
   callee +10:10 helpText -> @helpText
   callee +10:19 styleFor -> @styleFor
 function isProfile(name: string): boolean -> @isProfile
@@ -3862,8 +3864,8 @@ function makeDirectory(dir: string): boolean -> @makeDirectory
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via makeDirectory
   escaping: dir
-  calls: dirname makeDirectory nish_arena_mark nish_arena_release nish_mkdir nish_str_eq
-  stackSites=0 stackLocals=0
+  calls: dirname makeDirectory nish_arena_mark nish_arena_release nish_mkdir_status nish_str_eq
+  stackSites=1 stackLocals=0
   local +0:9 parent: string (const)
   callee +0:18 dirname -> @dirname
   callee +1:26 makeDirectory -> @makeDirectory
@@ -3878,12 +3880,12 @@ function makeScratchDirectory(parent: string): string -> @makeScratchDirectory
   sharedWrite: via makeDirectory
   escaping: parent
   calls: makeDirectory nish_mkdir_mode scratchName
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   callee +0:8 makeDirectory -> @makeDirectory
   local +3:12 attempt: i32 (let)
   local +4:11 dir: string (const)
   callee +4:17 scratchName -> @scratchName
-  local +5:11 made: i32 (const)
+  local +5:11 made: Result<void, i32> (const)
 function makeScratchFile(parent: string, suffix: string): string -> @makeScratchFile
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via scratchName
@@ -4094,7 +4096,7 @@ function capabilityListMask(flag: string, list: string, scopes: string[]): i32 -
 function capabilityScopes(scopes: string[], whole: i32, opts: Options): i32 -> @capabilityScopes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: capabilityIndex nish_array_grow nish_is_dir nish_panic_overflow nish_panic_slice nish_realpath nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write
+  calls: capabilityIndex nish_array_grow nish_is_dir nish_panic_overflow nish_panic_slice nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write realPath
   pointer scopes: size=0 writesThrough=false captured=false
   pointer opts: size=256 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4108,6 +4110,7 @@ function capabilityScopes(scopes: string[], whole: i32, opts: Options): i32 -> @
   local -25:11 dir: string (const)
   local -24:11 scopable: boolean (const)
   local -11:11 real: string | null (const)
+  callee -11:59 realPath -> @realPath
   local -4:11 bit: i32 (const)
   callee -4:22 capabilityIndex -> @capabilityIndex
 function nearMiss(word: string): boolean -> @nearMiss
@@ -4129,11 +4132,12 @@ function noticeSuppressed(status: i32): boolean -> @noticeSuppressed
 function upgrade(): i32 -> @upgrade
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via selfPath
-  calls: PackageSearch.wasRefused PackageSearch.where cachedTool findPackage hexOfI64 makeDirectory nish_arena_mark nish_arena_release nish_monotonic_nanos nish_realpath nish_spawn nish_str_concat planUpgrade reportToolchainFailure runUpgrade selfPath
+  calls: PackageSearch.wasRefused PackageSearch.where cachedTool findPackage hexOfI64 makeDirectory nish_arena_mark nish_arena_release nish_monotonic_nanos nish_spawn nish_str_concat planUpgrade realPath reportToolchainFailure runUpgrade selfPath
   stackSites=0 stackLocals=0
   local +0:9 self: string (const)
   callee +0:16 selfPath -> @selfPath
   local +1:9 real: string | null (const)
+  callee +1:41 realPath -> @realPath
   local +2:9 plan: UpgradePlan (const)
   callee +2:16 planUpgrade -> @planUpgrade
   local +6:9 pkg: PackageSearch (const)
@@ -4163,11 +4167,13 @@ function main(): i32 -> @nish_main [exported entry]
 function commandMain(): i32 -> @commandMain
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_realpath nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
+  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet realPath refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
   stackSites=13 stackLocals=9
   callee +0:19 usageText -> @usageText
+  callee +8:67 realPath -> @realPath
   callee +9:12 playBreak -> @playBreak
   callee +11:36 nearMiss -> @nearMiss
+  callee +11:65 realPath -> @realPath
   callee +18:12 upgrade -> @upgrade
   callee +22:12 cImport -> @cImport
   callee +26:12 protoCommand -> @protoCommand
@@ -4235,6 +4241,7 @@ function commandMain(): i32 -> @commandMain
   local +561:13 refused: string (const)
   local +580:9 pgoFlag: string (const)
   local +581:9 pgoReal: string | null (const)
+  callee +581:54 realPath -> @realPath
   local +583:11 problem: string (const)
   callee +583:21 pgoProblem -> @pgoProblem
   local +589:9 pgoFlags: string[] (const)
@@ -4323,9 +4330,11 @@ function commandMain(): i32 -> @commandMain
   callee +1016:7 report -> @report
   local +1030:16 file: EmittedFile (const)
   local +1031:13 target: string | null (const)
-  callee +1031:35 joinPath -> @joinPath
+  callee +1031:22 realPath -> @realPath
+  callee +1031:31 joinPath -> @joinPath
   local +1035:18 unit: ModuleUnit (const)
   local +1036:15 source: string | null (const)
+  callee +1036:24 realPath -> @realPath
   local +1045:16 file: EmittedFile (const)
   local +1046:13 path: string (const)
   callee +1046:20 joinPath -> @joinPath
@@ -4392,7 +4401,7 @@ function distrustOf(dir: string, rootMayOwn: boolean, groupMayNotWrite: boolean)
 function packageRootCandidates(): string[] -> @packageRootCandidates
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via programOnPath
-  calls: dirname nish_array_grow nish_panic_index nish_realpath nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from programOnPath
+  calls: dirname nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from programOnPath realPath
   stackSites=0 stackLocals=0
   local +0:9 candidates: string[] (const)
   local +1:9 program: string (const)
@@ -4401,9 +4410,11 @@ function packageRootCandidates(): string[] -> @packageRootCandidates
   local +4:11 asInvoked: string (const)
   callee +4:26 dirname -> @dirname
   local +9:11 real: string | null (const)
+  callee +9:18 realPath -> @realPath
   local +11:13 throughLink: string (const)
   callee +11:30 dirname -> @dirname
   local +15:13 here: string | null (const)
+  callee +15:20 realPath -> @realPath
 function PackageSearch.constructor(this: PackageSearch): void -> @PackageSearch.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=32 writesThrough=true captured=false
@@ -4451,7 +4462,7 @@ function LinkPackage.constructor(this: LinkPackage, name: string, dir: string): 
 function readLinkSet(compilation: Compilation, links: LinkSet): boolean -> @readLinkSet
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.rootManifest
-  calls: Compilation.libraryRoot Compilation.rootManifest DiagnosticSink.hasErrors LinkManifest.constructor addLinkRequest dirname linkPackages manifestLink manifestNish nish_alloc_struct nish_array_grow nish_realpath readDependencyLinks reportLinkProblems
+  calls: Compilation.libraryRoot Compilation.rootManifest DiagnosticSink.hasErrors LinkManifest.constructor addLinkRequest dirname linkPackages manifestLink manifestNish nish_alloc_struct nish_array_grow readDependencyLinks realPath reportLinkProblems
   pointer compilation: size=304 writesThrough=false captured=false passedTo=Compilation.rootManifest#0 Compilation.libraryRoot#0 reportLinkProblems#0 addLinkRequest#0 readDependencyLinks#0 linkPackages#0
   pointer links: size=32 writesThrough=false captured=false passedTo=addLinkRequest#6 readDependencyLinks#5
   stackSites=1 stackLocals=1
@@ -4461,10 +4472,12 @@ function readLinkSet(compilation: Compilation, links: LinkSet): boolean -> @read
   callee +1:17 new LinkManifest -> @LinkManifest.constructor
   local +2:9 skip: string[] (const)
   local +3:9 library: string | null (const)
-  callee +3:32 Compilation.libraryRoot -> @Compilation.libraryRoot
+  callee +3:19 realPath -> @realPath
+  callee +3:28 Compilation.libraryRoot -> @Compilation.libraryRoot
   local +8:11 rootDir: string (const)
   callee +8:21 dirname -> @dirname
   local +9:11 realRoot: string | null (const)
+  callee +9:22 realPath -> @realPath
   local +15:11 nish: NishManifest (const)
   callee +15:18 manifestNish -> @manifestNish
   callee +17:17 manifestLink -> @manifestLink
@@ -4477,7 +4490,7 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: DiagnosticSink.report LinkManifest.grantFor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_realpath nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks refuseUngranted reportLinkProblems
+  calls: DiagnosticSink.report LinkManifest.grantFor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
   pointer compilation: size=304 writesThrough=false captured=false passedTo=reportLinkProblems#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
   pointer packages: size=0 writesThrough=false captured=false passedTo=readDependencyLinks#1
   pointer granted: size=32 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 readDependencyLinks#3
@@ -4486,6 +4499,7 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   stackSites=1 stackLocals=0
   local -6:9 dependency: LinkPackage (const)
   local -5:9 real: string | null (const)
+  callee -5:16 realPath -> @realPath
   local -4:9 path: string (const)
   callee -4:16 joinPath -> @joinPath
   local -3:9 read: Result<string, i32> (const)
@@ -4545,7 +4559,7 @@ function addLinkRequest(compilation: Compilation, source: SourceFile, dir: strin
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via LinkSet.addLibrary
   escaping: dir
-  calls: DiagnosticSink.report LinkSet.addLibrary LinkSet.addSource joinPath nish_panic_index nish_realpath nish_str_at nish_str_concat nish_str_eq
+  calls: DiagnosticSink.report LinkSet.addLibrary LinkSet.addSource joinPath nish_panic_index nish_str_at nish_str_concat nish_str_eq realPath
   pointer compilation: size=304 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer asked: size=16 writesThrough=false captured=false
@@ -4557,7 +4571,8 @@ function addLinkRequest(compilation: Compilation, source: SourceFile, dir: strin
   local +5:7 i: i32 (let)
   local +11:11 entry: string (const)
   local +13:13 real: string | null (const)
-  callee +13:33 joinPath -> @joinPath
+  callee +13:20 realPath -> @realPath
+  callee +13:29 joinPath -> @joinPath
   callee +15:9 DiagnosticSink.report -> @DiagnosticSink.report
   callee +22:9 LinkSet.addSource -> @LinkSet.addSource
 function runProgram(emitted: EmittedModule[], pkg: PackageSearch, name: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, links: LinkSet, json: boolean, argsFrom: i32): i32 -> @runProgram
@@ -4628,10 +4643,11 @@ function cachedBinary(emitted: EmittedModule[], pkg: PackageSearch, name: string
   callee +60:5 writeTextFile -> @writeTextFile
 function isCheckout(pkg: PackageSearch): boolean -> @isCheckout
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_realpath
-  calls: nish_arena_mark nish_arena_release nish_realpath nish_str_concat
+  sharedWrite: via realPath
+  calls: nish_arena_mark nish_arena_release nish_str_concat realPath
   pointer pkg: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  callee +0:53 realPath -> @realPath
 function toolFailed(tool: CachedTool, message: string, json: boolean): CachedTool -> @toolFailed
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:3
@@ -4646,7 +4662,7 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   escaping: json
   calls: Compilation.check Compilation.constructor Compilation.emit LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor loadRoots makeDirectory makePrivateRoot nish_alloc_struct nish_read_file nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
   pointer pkg: size=32 writesThrough=false captured=false passedTo=cachedBinary#1
-  stackSites=4 stackLocals=2
+  stackSites=6 stackLocals=2
   local +0:9 tool: CachedTool (const)
   local +1:9 cacheRoot: string (const)
   callee +1:21 runCacheRoot -> @runCacheRoot
@@ -4803,7 +4819,7 @@ function crossLinkFor(link: string, profile: string, target: string): CrossLink 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish_getenv
   escaping: target
-  calls: CrossLink.constructor nativeLink nish_alloc_struct nish_getenv nish_is_dir nish_realpath nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from programOnPath resolveTarget
+  calls: CrossLink.constructor nativeLink nish_alloc_struct nish_getenv nish_is_dir nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from programOnPath realPath resolveTarget
   stackSites=0 stackLocals=0
   local +0:9 host: Target | null (const)
   callee +0:16 resolveTarget -> @resolveTarget
@@ -4819,6 +4835,7 @@ function crossLinkFor(link: string, profile: string, target: string): CrossLink 
   local +36:9 needs: string (const)
   callee +40:12 new CrossLink -> @CrossLink.constructor
   local +45:9 real: string | null (const)
+  callee +45:16 realPath -> @realPath
   callee +47:12 new CrossLink -> @CrossLink.constructor
   callee +49:7 programOnPath -> @programOnPath
   callee +50:12 new CrossLink -> @CrossLink.constructor
@@ -4846,7 +4863,7 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via runtimeCacheRoot
   escaping: arenaRange cpu debugArena debugInfo json profile root sqliteLines threads
-  calls: CachedObjects.constructor cCompiler cachedEntry distrustOf makeDirectory makeScratchFile nish_alloc_struct nish_read_file nish_realpath nish_spawn nish_spawn_to nish_str_concat nish_str_eq runtimeCacheKey runtimeCacheRoot runtimeEntryUnits sqliteCacheKey sqliteCflags sqliteFingerprint sqliteUnits
+  calls: CachedObjects.constructor cCompiler cachedEntry distrustOf makeDirectory makeScratchFile nish_alloc_struct nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_eq realPath runtimeCacheKey runtimeCacheRoot runtimeEntryUnits sqliteCacheKey sqliteCflags sqliteFingerprint sqliteUnits
   pointer outputs: size=0 writesThrough=false captured=false passedTo=cachedEntry#6 cachedEntry#6
   pointer cross: size=24 writesThrough=false captured=false passedTo=cachedEntry#13 cachedEntry#13
   stackSites=2 stackLocals=2
@@ -4866,6 +4883,7 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   local +25:9 versionRead: Result<string, i32> (const)
   local +26:9 forget: string[] (const)
   local +28:9 runtimeDir: string | null (const)
+  callee +28:22 realPath -> @realPath
   local +32:9 version: string (const)
   local +33:9 key: string (const)
   callee +33:15 runtimeCacheKey -> @runtimeCacheKey
@@ -4875,6 +4893,7 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   callee +53:5 runtimeEntryUnits -> @runtimeEntryUnits
   callee +69:12 new CachedObjects -> @CachedObjects.constructor
   local +71:9 sqliteDir: string | null (const)
+  callee +71:21 realPath -> @realPath
   callee +73:12 new CachedObjects -> @CachedObjects.constructor
   local +75:9 sqliteKey: string (const)
   callee +75:21 sqliteCacheKey -> @sqliteCacheKey

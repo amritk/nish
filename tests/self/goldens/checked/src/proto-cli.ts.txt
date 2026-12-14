@@ -12,6 +12,7 @@ function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): 
   local +2:12 i: i32 (let)
   local +3:11 x: ProtoField (const)
   callee +4:9 (f) => ... -> @ProtoEmitter.emitMessage$arrow0
+import realPath from "./files" -> function @realPath
 import writeTextFile from "./files" -> function @writeTextFile
 import CLI from "./branding" -> const CLI
 import basename from "./paths" -> function @basename
@@ -64,7 +65,7 @@ function protoShellWord(path: string): string -> @protoShellWord
 function protoCommand(argv: string[]): i32 -> @protoCommand [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via protoArgs
-  calls: basename emitProto nish_read_file nish_realpath nish_str_concat nish_str_eq nish_str_from_i32 nish_write parseProto protoArgs protoShellWord protoUnsafePath protoUsage sha256Hex writeTextFile
+  calls: basename emitProto nish_read_file nish_str_concat nish_str_eq nish_str_from_i32 nish_write parseProto protoArgs protoShellWord protoUnsafePath protoUsage realPath sha256Hex writeTextFile
   pointer argv: size=0 writesThrough=false captured=false passedTo=protoArgs#0
   stackSites=0 stackLocals=0
   local +0:9 args: ProtoArgs (const)
@@ -73,10 +74,12 @@ function protoCommand(argv: string[]): i32 -> @protoCommand [exported]
   callee +4:38 protoUnsafePath -> @protoUnsafePath
   callee +5:5 protoUsage -> @protoUsage
   local +11:9 inAbs: string | null (const)
+  callee +11:17 realPath -> @realPath
   local +12:9 read: Result<string, i32> (const)
   callee +14:5 protoUsage -> @protoUsage
   local +17:9 text: string (const)
   local +18:9 outAbs: string | null (const)
+  callee +18:18 realPath -> @realPath
   callee +20:5 protoUsage -> @protoUsage
   local +23:9 file: ProtoFile (const)
   callee +23:16 parseProto -> @parseProto

@@ -53,6 +53,7 @@ import { REGION_STD_SPECIFIER } from "./region"
 import { explainLayout, LayoutModule, LayoutReport } from "./compact-rule"
 import { computeLayout } from "./structs"
 import { handleDisposes, handleFindings } from "./handles"
+import { realPath } from "./files"
 import { RefModule, resolveReferences } from "./fnref-places"
 import { escapeJoinMessage, refuseHostReferences, WIDE_SET, wideSetMessage } from "./fnrefs"
 import { analyzeFunctions, AnalysisUnit, FactsTable, FunctionFacts, PointerParamFacts } from "./attributes"
@@ -656,7 +657,7 @@ export class Compilation {
     this.twinPartners = []
     this.twinsCompared = new StringSet()
     this.packageCopies = []
-    const cwd = realpathSync(".")
+    const cwd = realPath(".")
     this.workingDir = cwd === null ? "" : cwd
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
@@ -765,7 +766,7 @@ export class Compilation {
    * whose load fails whatever it is keyed on, so it keeps the lexical key.
    */
   identityOf(path: string): string {
-    const real = realpathSync(path)
+    const real = realPath(path)
     return real === null ? resolvePath(this.workingDir, path) : real
   }
 
@@ -2548,7 +2549,7 @@ export class Compilation {
       }
       return found
     }
-    const real: string | null = arg.length === 0 ? null : realpathSync(resolvePath(base, arg))
+    const real: string | null = arg.length === 0 ? null : realPath(resolvePath(base, arg))
     if (real === null || !isDirectorySync(real)) {
       this.sink.report(
         source,
@@ -3111,8 +3112,8 @@ export class Compilation {
     } else if (!covered) {
       covered = !literal.value.startsWith("/") || beneathAny(normalizePath(literal.value), values)
       if (!covered) {
-        const real = realpathSync(literal.value)
-        const parent = realpathSync(dirname(normalizePath(literal.value)))
+        const real = realPath(literal.value)
+        const parent = realPath(dirname(normalizePath(literal.value)))
         covered =
           (real !== null && beneathAny(real, values)) || (parent !== null && beneathAny(parent, values))
       }

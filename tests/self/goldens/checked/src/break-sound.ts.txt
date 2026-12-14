@@ -2162,7 +2162,7 @@ function makeDir(now: i64): string -> @makeDir
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tempRoot
   calls: nish_mkdir_mode nish_str_concat nish_str_from_i32 nish_str_from_i64 tempRoot
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 root: string (const)
   callee +0:24 tempRoot -> @tempRoot
   local +1:12 attempt: i32 (let)
@@ -2219,7 +2219,7 @@ function closeSound(s: BreakSound): void -> @closeSound [exported]
   sharedWrite: +0:3
   calls: nish_arena_release nish_array_grow nish_spawn_to nish_str_eq nish_unlink soundFile
   pointer s: size=40 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -7:12 id: i32 (let)
-  callee -6:16 soundFile -> @soundFile
+  callee -6:22 soundFile -> @soundFile
   local -4:9 argv: string[] (const)
