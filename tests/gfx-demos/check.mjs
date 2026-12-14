@@ -700,9 +700,10 @@ if (adapter) {
     JSON.stringify({ ...touched, value: { ...touched.value, pixels: touched.value?.pixels?.length } })
   )
 
-  // A card's pixel-ratio cap. No demo sets one, so the arena's button is given
-  // data-max-pixel-ratio="0.5" before its click: headless Chromium's ratio is
-  // 1, so a capped canvas is backed at half its CSS box, and the page hands the
+  // A card's pixel-ratio cap. Only trails sets one, of 1.5, which headless
+  // Chromium's ratio of 1 never reaches, so the arena's button is given
+  // data-max-pixel-ratio="0.5" before its click: at a ratio of
+  // 1, a capped canvas is backed at half its CSS box, and the page hands the
   // module that size too. /arena.mjs is served as a wrapper that notes what
   // `pageSize` was called with and passes the call on to the built loader.
   // Each mutant is the built gallery.mjs with one use of the cap taken out,
@@ -785,6 +786,25 @@ check(
     capAttribute({}) === "" &&
     capAttribute({ maxPixelRatio: 0 }) === "",
   JSON.stringify([capAttribute({ maxPixelRatio: 1.5 }), capAttribute({})])
+)
+
+// The trails demo's cap in the page build.mjs wrote: its frame is ten
+// full-screen passes, so its card alone is capped, at 1.5. The same reading
+// of a page with that attribute cut must find no capped card.
+const TRAILS_CAP = ' data-max-pixel-ratio="1.5"'
+const cappedCards = (page) =>
+  [...page.matchAll(/<button class="card"[^>]*data-demo="([^"]+)"([^>]*)>/g)]
+    .filter(([, , rest]) => rest.includes("data-max-pixel-ratio"))
+    .map(([, name, rest]) => `${name}${rest}`)
+check(
+  "gfx-demos: index.html caps the trails card at a pixel ratio of 1.5, and no other card",
+  cappedCards(html).join() === `trails${TRAILS_CAP}`,
+  JSON.stringify(cappedCards(html))
+)
+check(
+  "gfx-demos: an index.html whose trails card has no data-max-pixel-ratio fails the cap's reading",
+  html.split(TRAILS_CAP).length === 2 && cappedCards(html.replace(TRAILS_CAP, "")).length === 0,
+  JSON.stringify(cappedCards(html.replace(TRAILS_CAP, "")))
 )
 
 // With no WebGPU the page says so, disables the cards, and a click fetches no

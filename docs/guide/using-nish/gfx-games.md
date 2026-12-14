@@ -1085,6 +1085,151 @@ the sticks' ring edges as the HUD last drew them (`stickLeft`, `stickRight`
 and `stickFoot`). A gfx test drives the touch sticks in a 9 by 16 window
 and checks that both rings stay inside it.
 
+### Neon trails through HDR bloom
+
+`examples/gfx/demos/trails.ts` is a 3D arena. Four runners cross a dark
+grid floor, and each leaves a glowing wall behind it. A runner that meets a
+wall, a block or the arena's edge is down, and the last one moving takes the
+round. The camera follows your runner from behind, and a HUD shows the
+score, the round and the best score.
+
+The keys and the pad reach the game through one [action map](#an-action-map),
+and a touch as a tap on a half of the window:
+
+| Device | Turn left or right | Pause |
+| --- | --- | --- |
+| Keyboard | A and D, or the arrows | P or Escape |
+| Gamepad | the shoulders, the d-pad or the left stick | Start |
+| Touch | a tap on the left or right half | — |
+
+M mutes. Losing the window's focus or unplugging a pad pauses the game.
+A bot rides your runner until you first turn, and again after ten seconds
+with no turn.
+
+The frame is fifteen draws. `setup` declares everything they use: a scene
+target of [float colour with depth](#bright-colours-and-depth), five bloom
+targets that halve from a half to a thirty-second of the window, and two
+storage buffers.
+
+```ts
+keep(ID_HDR, gfxTargetScaledDepth(1, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM, gfxTargetScaled(2, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 1, gfxTargetScaled(4, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 2, gfxTargetScaled(8, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 3, gfxTargetScaled(16, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 4, gfxTargetScaled(32, GFX_FORMAT_RGBA16F))
+keep(ID_INSTANCES, gfxStorage(INSTANCE_ROWS * ROW_BYTES))
+keep(ID_SEGMENTS, gfxStorage(TRAIL_ROWS * ROW_BYTES))
+```
+
+The scene pass is five draws into the float target. The sky and the floor
+are one draw each. The sixteen blocks and walls are one instanced draw, the
+four runners a second and the 384 trail segments a third, each instance a
+row of a storage buffer. The trails blend by `GFX_BLEND_ADD` and test the
+depth without writing it, so a block in front hides a trail and trails
+never hide each other. Colours above 1 stay above 1 in the float target:
+that is what the bloom picks up.
+
+```ts
+gfxPass(hdr, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+uniforms(a, width, height)
+gfxUniform(28, toF64(gfxPassWidth()))
+gfxUniform(29, toF64(gfxPassHeight()))
+gfxDraw(id(ID_SKY), 3)
+gfxDraw(id(ID_FLOOR), 6)
+gfxStorageBind(id(ID_INSTANCES))
+gfxDrawInstanced(id(ID_BOXES), 36, BOX_ROWS)
+gfxDrawInstanced(id(ID_RUNNERS), 36, TRAILS_RUNNERS)
+gfxStorageBind(id(ID_SEGMENTS))
+gfxDrawInstanced(id(ID_TRAILS), 36, TRAIL_ROWS)
+```
+
+The bloom goes down five levels and back up four. Each level down is a
+13-tap filter of the level above. The first reads the scene and keeps only
+what is brighter than the threshold in uniform float 23; the rest keep
+everything. Each level up adds a 3 by 3 tent of the level below onto the one
+above it, with `GFX_LOAD_KEEP` and `GFX_BLEND_ADD`.
+
+```ts
+let from: i32 = hdr
+for (let i: i32 = 0; i < LEVELS; i++) {
+  const level: i32 = id(ID_BLOOM + i)
+  gfxPass(level, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  gfxBind(1, from)
+  gfxDraw(id(ID_DOWN), 3)
+  gfxUniform(23, 0.0)
+  from = level
+}
+for (let i: i32 = LEVELS - 1; i > 0; i--) {
+  gfxPass(id(ID_BLOOM + i - 1), GFX_LOAD_KEEP, 0.0, 0.0, 0.0, 1.0)
+  gfxBind(1, id(ID_BLOOM + i))
+  gfxDraw(id(ID_UP), 3)
+}
+```
+
+The final pass is one full-screen triangle into the scene. It adds the
+bloom's top level to the float scene, maps the sum through the ACES curve
+and encodes sRGB once: in the shader, or by the scene target when its
+format already does.
+
+```ts
+gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+gfxBind(1, hdr)
+gfxBind(2, id(ID_BLOOM))
+gfxUniform(28, toF64(gfxPassWidth()))
+gfxUniform(29, toF64(gfxPassHeight()))
+gfxDraw(id(ID_FINAL), 3)
+```
+
+Each runner's trail is a ring of 96 rows in the segment buffer. When the
+game appends a segment, the frame [writes](#writing-a-storage-from-the-game)
+that one row, 8 floats at the row's own byte offset, and the ring wraps
+onto its oldest row. The buffer is never sent whole.
+
+```ts
+const slot: i32 = toI32(serial % toF64(TRAILS_RING))
+const row: i32 = r * TRAILS_RING + slot
+const offset: i32 = row * ROW_BYTES
+gfxStorageWrite(id(ID_SEGMENTS), offset, SEGMENT, floats)
+```
+
+The page entry, `examples/gfx/demos/web/trails.ts`, sets
+`app.maxPixelRatio = 1.5`. Ten of the frame's draws fill a whole target, so
+a phone's ratio of 3 would cost four times the pixels of 1.5.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive D` | The bot pushes its turns into the input ring as device D would: `keys`, `pad` (unplugged at step 90), `touch` or `focus` (keys, with the focus lost at step 40). Any other value exits 2. |
+| `--bot` | The bot rides whatever the input. |
+| `--steps N` | Runs N steps, 1 to 36000, with no window or GPU, and prints the `--held` line. A value that is missing, not a whole number or out of range exits 2. |
+| `--held` | Prints the score, round and best, the steps (run, the bot's, paused), the turns, the pauses, the last device, the sounds asked and played, the rumbles, the trail writes (their count, floats, largest and last byte offset) and the frame's draws, targets, shaders and storage buffers; then a `created` line with the GPU buffers and textures made so far. |
+| `--grey` | Draws a flat 0.18 linear grey in place of the arena, through the bloom and the final pass. |
+| `--resize` | Resizes an offscreen run to 96 by 54 after its second frame. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes as base64. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/trails.ts --link trails
+./trails --windowed
+./trails --steps 600 --drive pad
+./trails --offscreen --size 320x180 --time 2 --frames 3 --grid
+```
+
+A frame sends at most 32 trail segments, so a `--time` far into a round
+needs frames to catch up before the picture is whole: 16 frames cover any
+time.
+
+The gfx tests drive the game by keys, by the pad, by taps and through a
+lost focus, and check that the bot reaches round 2 and 824 points in 3600
+steps. They pin a frame at 2 seconds and one at 20, when every ring has
+wrapped, as grids. Those fail when the threshold or the fog is 0, when the
+rows do not wrap, or when the trails skip the depth test. Other tests count
+the frame's draws, check that each trail write is one row, and check that a
+mid-grey scene leaves the final pass as byte 141. A browser build on a
+fixed clock must draw the native frame, within a few edge pixels.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
