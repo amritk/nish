@@ -15,7 +15,7 @@ function twin(what: string, r: Result<void, i32>, status: i32): void -> @twin
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_spawn
-  calls: nish_alloc_struct nish_arena_release nish_mkdir nish_mkdir_mode nish_mkdir_status nish_print nish_readdir nish_readdir_list nish_realpath nish_realpath_into nish_rename nish_spawn nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_new nish_unlink nish_write_file show twin
+  calls: nish_alloc_struct nish_arena_release nish_mkdir nish_mkdir_mode nish_mkdir_status nish_panic_slice nish_print nish_readdir nish_readdir_list nish_realpath nish_realpath_into nish_rename nish_spawn nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_new nish_unlink nish_write_file show twin
   stackSites=28 stackLocals=0
   local +0:9 dir: string (const)
   callee +2:3 show -> @show
@@ -31,31 +31,31 @@ function main(): i32 -> @nish_main [exported entry]
   local +26:9 missing: Result<string[], i32> (const)
   local +32:9 file: Result<string[], i32> (const)
   local +37:9 real: Result<string, i32> (const)
-  local +39:11 shaped: boolean (const)
-  local +46:9 gone: Result<string, i32> (const)
-  local +56:9 nul: string (const)
-  callee +57:3 show -> @show
-  local +58:9 nulList: Result<string[], i32> (const)
-  local +64:9 nulReal: Result<string, i32> (const)
-  callee +70:3 show -> @show
+  local +40:11 shaped: boolean (const)
+  local +47:9 gone: Result<string, i32> (const)
+  local +57:9 nul: string (const)
+  callee +58:3 show -> @show
+  local +59:9 nulList: Result<string[], i32> (const)
+  local +65:9 nulReal: Result<string, i32> (const)
   callee +71:3 show -> @show
   callee +72:3 show -> @show
   callee +73:3 show -> @show
-  callee +78:3 twin -> @twin
-  callee +83:3 twin -> @twin
-  callee +88:3 twin -> @twin
-  callee +93:3 twin -> @twin
+  callee +74:3 show -> @show
+  callee +79:3 twin -> @twin
+  callee +84:3 twin -> @twin
+  callee +89:3 twin -> @twin
   callee +94:3 twin -> @twin
-  callee +99:3 twin -> @twin
-  callee +104:3 twin -> @twin
-  local +109:14 p: string (const)
-  local +114:14 p: string (const)
-  local +120:11 bridged: Result<string[], i32> (const)
-  local +121:11 plain: string[] | null (const)
-  local +122:11 same: boolean (const)
-  local +127:14 p: string (const)
-  local +128:11 bridged: Result<string, i32> (const)
-  local +129:11 plain: string | null (const)
-  local +130:11 same: boolean (const)
-  callee +136:3 show -> @show
+  callee +95:3 twin -> @twin
+  callee +100:3 twin -> @twin
+  callee +105:3 twin -> @twin
+  local +110:14 p: string (const)
+  local +115:14 p: string (const)
+  local +121:11 bridged: Result<string[], i32> (const)
+  local +122:11 plain: string[] | null (const)
+  local +123:11 same: boolean (const)
+  local +128:14 p: string (const)
+  local +129:11 bridged: Result<string, i32> (const)
+  local +130:11 plain: string | null (const)
+  local +131:11 same: boolean (const)
   callee +137:3 show -> @show
+  callee +138:3 show -> @show

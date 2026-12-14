@@ -619,7 +619,7 @@ time on it (`src/capabilities.ts`).
 | Property | How it holds | Check that fails without it |
 | --- | --- | --- |
 | A program's stdout reaches a pipe byte for byte, with no `\r` added before `\n` | `nish_win_startup` sets descriptors 0 to 2 to `_O_BINARY` before `main` | `tests/run.js`: "windows: N of the M cases ... run under Wine and match .out" compares stdout with only trailing `\n`s dropped, so a `\r` fails it; "windows: the core-runtime cases (argument, arena, clock, entropy, exit) run under Wine, not refused" fails if those cases stop running |
-| A builtin with no Windows port is refused, never linked against a missing symbol | the checker refuses it on this target (NL2861, NL2862) | `tests/link/windows_fs_unported`, `windows_shm_refused`, `windows_signal_refused` |
+| A builtin with no Windows port is refused, never linked against a missing symbol | the checker refuses it on this target (NL2861, NL2862) | `tests/link/windows_async_unported`, `windows_shm_refused`, `windows_signal_refused` |
 | `--threads`, `--debug-arena` and `--sandbox` write no `.exe` for this target | `nish --link` refuses them with status 2 before anything compiles (`src/compile.ts`), and `scripts/build.sh` refuses `--threads` for this target; `runtime.c` stops a hand build with `NISH_ARENA_DEBUG` under `_WIN32` with an `#error` | `tests/run.js`: "windows: --threads / --debug-arena / --sandbox with --target x86_64-w64-windows-gnu is refused with status 2 and writes no .exe" |
 | A non-ASCII argument reaches `process.argv` as UTF-8 | `process.argv` is read from `CommandLineToArgvW` and converted with `WideCharToMultiByte` to UTF-8, not from the ANSI `argv` | `tests/run.js`: "windows: N of the M cases ... run under Wine and match .out", through `tests/cases/argv_echo` (its `.argv` passes `héllo`; a failure is reported as "windows: argv_echo: the .exe under Wine matches .out"), and "windows: the core-runtime cases (argument, arena, clock, entropy, exit) run under Wine, not refused" fails if `argv_echo` is refused rather than run |
 | A Windows link keeps a runtime cache entry with only its own units | `runtimeEntryUnits` drops the POSIX-only units from the entry's key list | `tests/run.js`: "windows: the x86_64-w64-windows-gnu runtime cache entry is kept, with its objects and no POSIX-only one, and a second link adds none" |
@@ -658,3 +658,43 @@ Read from the code, not yet under a failing check (open findings):
 - **Index panics.** msvcrt has no `dprintf`; the two index panics format
   into a 128-byte buffer and truncate past it. Their messages are two
   numbers and fit, but nothing pins that.
+
+## Files, processes and the console on Windows (WP79 S3)
+
+Scope: the `_WIN32` block of `runtime/runtime-os.c` that S3 adds. It holds the
+file and directory calls, `getenv`, the spawns, `waitPid` and `kill`, the
+scheduling calls, `isExecutableSync`, `statMtimeSync` and the `nish:term`
+console port. S2's section above covers the rest of that block. The design is
+[wp79-windows-target.md](../wp79-windows-target.md) §4, and its §7 lists where
+S3 differs. `tests/windows/spawn.ts` is the harness. The windows section of
+`tests/run.js` runs it under Wine, and CI's `windows-native` job runs it
+natively with `--native` (`tests/windows/run-manifest.mjs`). Each check
+answers its own number as the exit status.
+
+| Property | How it holds | Check that fails without it |
+| --- | --- | --- |
+| Each argument reaches a child byte for byte, through `CreateProcessW` and the child's MSVCRT parse | `nish_quote` quotes each argument by the MSVCRT rules (backslashes doubled before a quote and at the end, an empty argument as `""`) and ends the line in a NUL | `tests/windows/spawn.ts` checks 1 and 2 (spaces, quotes, trailing backslashes, an empty and a UNC-shaped argument, a tab, UTF-8), under "windows: tests/windows/spawn.ts (argv quoting, batch refusal, spawn, wait, kill, modes) links and exits 0 under Wine" |
+| A spawn never runs `cmd.exe` on the caller's behalf, and never runs a batch file | `nish_win_resolve` hands `CreateProcessW` an explicit application name, so Windows does its own search for none; a resolved `.bat` or `.cmd`, in any case, answers `-EINVAL` (22) from every spawn builtin before `CreateProcessW` (`nish_win_batch`) | `tests/windows/spawn.ts` checks 7 and 8 (`spawn`, `spawnSync`, `spawnSyncTo` and `spawnPiped` of a `.bat` and a `.CMD` that would write a marker file) |
+| A program that is not found fails as on Linux | the resolver answers `-ENOENT` (2) for a name it cannot find on `PATH` with `PATHEXT`; the current directory is searched only when `PATH` names it | `tests/windows/spawn.ts` check 5 |
+| A child holds only its three standard handles | `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` names exactly those, and the pipes' parent ends are not inheritable | none: no check counts a child's handles (open below) |
+| A pipe's other end belongs to this process | the named pipe is created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and `PIPE_REJECT_REMOTE_CLIENTS`, and `GetNamedPipeClientProcessId` must answer this process before the spawn | none: no check races a second client (open below) |
+| `kill` and a deadline stop the child with the status a signal would give | `TerminateProcess` with 128 plus the signal (137 for 9, 143 for 15); `waitPid` reaps only a child this process spawned | `tests/windows/spawn.ts` checks 9 to 15: 13 fails when `kill` terminates nothing, and 15 fails when the deadline only answers -3 and waits the child out (it must answer within 10 s of a child that spins for 20) |
+| A file or directory made with a mode whose group and other bits are clear gets an owner-only access list | `nish_owner_sd` builds a protected DACL with one entry, full access for the token's user, inherited by what a directory holds | `tests/windows/spawn.ts` checks 17 and 18, native only: Wine keeps no DACL on a Unix drive |
+| A writer does not follow a symbolic link or junction as the last component | `nish_open_w` opens a writer with `FILE_FLAG_OPEN_REPARSE_POINT` and answers `ELOOP` (40) for a link tag, leaving the target as it was | `tests/windows/spawn.ts` check 19, native only: Wine's `mklink` makes no link |
+
+Read from the code, not yet under a failing check (open findings):
+
+- **The handle list and the pipe's peer.** No check counts the handles a child
+  holds, and none connects a second client to a spawn's pipe. Both rows above
+  are read from the code.
+- **The console.** Raw mode, `waitStdin` on a console, the size and the
+  restore from the control handler run only on a real console. Wine's tests
+  and the native job run on pipes, so no check reaches them. The restore is
+  the same `atexit`, panic hook and control handler that S2's code page
+  restore uses.
+- **`createFileExclusiveSync`.** It uses `CREATE_NEW`, which fails on any
+  existing name, a link included. The POSIX cases that run under Wine cover a
+  plain existing file, but not a link.
+- **Long paths.** A path of 248 units or more gets the `\\?\` prefix. Under
+  Wine, `tests/run.js`'s long-path file fixture is the only check that reaches
+  the prefix.
