@@ -30,6 +30,12 @@ export const GFX_MAX_STEPS_PER_FRAME = 8;
 export const GFX_MAX_STEPS_PER_SECOND = 10000;
 /** The most frames the GPU may have in flight. */
 export const GFX_MAX_FRAMES_IN_FLIGHT = 3;
+/** The frames a loop's `timing()` remembers: a second's at 240 Hz and some. */
+const TIMING_RING = 256;
+/** How far back `timing()`'s `worstMs` looks, in milliseconds. */
+const TIMING_WINDOW_MS = 1000;
+/** The weight of each new interval in `timing()`'s mean: about the last ten frames. */
+const TIMING_WEIGHT = 0.1;
 
 // GFX_APP's slots (std/gfx/clock.ts).
 const APP_STEPS_PER_SECOND = 0;
@@ -546,6 +552,15 @@ export const createGfxLoop = ({
   let inFlight = 0;
   /** When the last of those settled: the GPU was busy with it until then. */
   let lastSettleMs = Number.NEGATIVE_INFINITY;
+  // The drawn frames' intervals for `timing()`: an exponential mean and a
+  // ring of the last TIMING_RING (when, interval) pairs, written in place,
+  // so a frame allocates nothing for them.
+  const ringAt = new Float64Array(TIMING_RING);
+  const ringMs = new Float64Array(TIMING_RING);
+  let ringNext = 0;
+  let meanMs = 0;
+  let lastFrameAt = Number.NEGATIVE_INFINITY;
+  let lastSteps = 0;
 
   const takeRedraw = () => {
     const app = storage().GFX_APP;
@@ -579,6 +594,15 @@ export const createGfxLoop = ({
         const started = sched.clock.started;
         const steps = sched.begin(nowMs);
         storage().GFX_APP[APP_FRAME_TIME] = started ? nowMs - lastMs : 0;
+        if (started) {
+          const interval = nowMs - lastMs;
+          meanMs = meanMs > 0 ? meanMs + (interval - meanMs) * TIMING_WEIGHT : interval;
+          ringAt[ringNext] = nowMs;
+          ringMs[ringNext] = interval;
+          ringNext = (ringNext + 1) % TIMING_RING;
+        }
+        lastFrameAt = nowMs;
+        lastSteps = steps;
         socket?.beforeStep();
         for (let i = 0; i < steps; i++) {
           if (hasStep) {
@@ -669,6 +693,29 @@ export const createGfxLoop = ({
     stats,
     /** The frames' ScaleController, or null when the app draws at 1. */
     controller,
+    /** Frames handed to the GPU whose `workDone()` has not settled. */
+    get inFlight() {
+      return inFlight;
+    },
+    /**
+     * The drawn frames' pace, read from the record each frame keeps; asking
+     * costs a scan of at most TIMING_RING numbers and the frames nothing.
+     *
+     * @returns `fps`, 1000 over an exponential mean of the intervals between
+     *   frames (0 before two frames); `meanMs`, that mean; `worstMs`, the
+     *   longest interval among the frames drawn in the second up to the last
+     *   one (0 with none), over at most TIMING_RING frames; and `steps`, the
+     *   fixed steps the last frame ran
+     */
+    timing() {
+      let worstMs = 0;
+      for (let i = 0; i < TIMING_RING; i++) {
+        if (ringAt[i] > lastFrameAt - TIMING_WINDOW_MS && ringMs[i] > worstMs) {
+          worstMs = ringMs[i];
+        }
+      }
+      return { fps: meanMs > 0 ? 1000 / meanMs : 0, meanMs, worstMs, steps: lastSteps };
+    },
     /** Asks for a frame: an event or a resize under `GFX_RUN_WAIT_EVENTS`. */
     request() {
       sched.request();
@@ -3144,6 +3191,52 @@ export const followResize = (entry, { canvas, configure, passes, windowSize, inp
   return remade;
 };
 
+/** The most labelled values `info()` takes from a module's `pageInfo`. */
+const GAME_INFO_LINES = 16;
+/** The most characters of a label or a value `info()` keeps. */
+const GAME_INFO_CHARS = 80;
+
+/**
+ * A module's `pageInfo` answer as labelled values: each line "label: value"
+ * is one, cut at the first colon; a line with no colon or an empty label is
+ * skipped, and anything past GAME_INFO_LINES lines or GAME_INFO_CHARS
+ * characters is dropped.
+ *
+ * @param text - what the module's `pageInfo()` returned
+ * @returns the `{ label, value }` pairs, in order
+ */
+export const gameInfo = (text) => {
+  const out = [];
+  for (const line of String(text ?? "").split("\n")) {
+    const at = line.indexOf(":");
+    const label = at > 0 ? line.slice(0, at).trim().slice(0, GAME_INFO_CHARS) : "";
+    if (label !== "") {
+      out.push({ label, value: line.slice(at + 1).trim().slice(0, GAME_INFO_CHARS) });
+      if (out.length === GAME_INFO_LINES) {
+        break;
+      }
+    }
+  }
+  return out;
+};
+
+/**
+ * A WebGPU adapter's name from its `GPUAdapterInfo`: its description, or its
+ * vendor and architecture, or null where the browser gives neither (many
+ * withhold them).
+ *
+ * @param info - the adapter's `info`, or undefined
+ * @returns the name, or null
+ */
+export const adapterNameOf = (info) => {
+  const description = typeof info?.description === "string" ? info.description.trim() : "";
+  if (description !== "") {
+    return description;
+  }
+  const named = [info?.vendor, info?.architecture].filter((v) => typeof v === "string" && v.trim() !== "");
+  return named.length > 0 ? named.join(" ") : null;
+};
+
 /**
  * Loads the nish/gfx game at `wasmUrl`, runs its `start`, and runs its loop
  * on `canvas`.
@@ -3245,6 +3338,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
   const adapter = gpu === null ? null : await gpu.requestAdapter().catch(() => null);
   const device = adapter === null ? null : await adapter.requestDevice().catch(() => null);
+  const adapterName = adapterNameOf(adapter?.info);
   if (device === null) {
     ending();
     const e = new Error("nish/page/gfx: no WebGPU adapter answers");
@@ -3459,6 +3553,49 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     },
     /** Asks for a frame, as `requestRedraw()` does from inside the module. */
     request: () => loop.request(),
+    /**
+     * A snapshot of how the game runs, for a page's stats display. It reads
+     * what the loop already keeps and changes nothing: the frames keep their
+     * record whether or not anything asks, and the snapshot is built only
+     * when this is called, so a page that asks twice a second while its
+     * display shows, and not at all while it is hidden, costs the frames
+     * nothing. A module that exports `pageInfo(): string` is asked for it
+     * here, never by the loop: each "label: value" line of its answer is one
+     * entry of `game` (see `gameInfo`).
+     *
+     * @returns `fps` and `worstMs` (as the loop's `timing()` gives them);
+     *   `steps`, the fixed steps the last frame ran, and `stepsPerSecond`,
+     *   the app's rate; `width` and `height`, the canvas's backing in device
+     *   pixels; `cssWidth` and `cssHeight`, its box in CSS pixels; `ratio`,
+     *   the devicePixelRatio; `divisor`, the app's render divisor; `scale`,
+     *   the dynamic-resolution scale, or null when the app has none;
+     *   `framesInFlight`, the most frames on the GPU at once, and `inFlight`,
+     *   those there now; `adapter`, the WebGPU adapter's name, or null where
+     *   the browser gives none; `threads`, the wasm threads the game runs
+     *   on; and `game`, the module's labelled values
+     */
+    info() {
+      const { fps, worstMs, steps } = loop.timing();
+      const box = canvas.getBoundingClientRect?.() ?? { width: 0, height: 0 };
+      return {
+        fps,
+        worstMs,
+        steps,
+        stepsPerSecond: settings.stepsPerSecond,
+        width: canvas.width,
+        height: canvas.height,
+        cssWidth: box.width,
+        cssHeight: box.height,
+        ratio: globalThis.devicePixelRatio > 0 ? globalThis.devicePixelRatio : 1,
+        divisor: settings.divisor,
+        scale: loop.controller === null ? null : loop.controller.scale,
+        framesInFlight: settings.framesInFlight,
+        inFlight: loop.inFlight,
+        adapter: adapterName,
+        threads: threads.count,
+        game: typeof game.pageInfo === "function" ? gameInfo(game.pageInfo()) : [],
+      };
+    },
     stop,
   };
 };
