@@ -7,13 +7,13 @@ const answer = (r: Result<void, i32>): string => (r.isOk() ? "ok" : `errno ${r.e
 
 export const main = (): number => {
   const path = "build/test/io_create_exclusive.lock";
-  unlinkSync(path);
+  unlinkSync(path).isOk();
   console.log(`first: ${answer(createFileSync(path, "pid 1", 0o600))}`);
   console.log(`second: ${answer(createFileSync(path, "pid 2", 0o600))}`);
   console.log(`content: ${readFileSync(path).unwrapOr("")}`);
   console.log(`setgid bit: ${answer(createFileSync("build/test/io_create_exclusive.other", "x", 0o2600))}`);
-  console.log(`other made: ${unlinkSync("build/test/io_create_exclusive.other")}`);
-  console.log(`released: ${unlinkSync(path)}`);
+  console.log(`other made: ${answer(unlinkSync("build/test/io_create_exclusive.other"))}`);
+  console.log(`released: ${answer(unlinkSync(path))}`);
   console.log(`again: ${answer(createFileSync(path, "pid 3", 0o600))}`);
   return 0;
 };

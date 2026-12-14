@@ -987,7 +987,7 @@ export class StaticFiles {
     // Each time is read before its file is opened: a file renamed over it in
     // between is then served once under the older time, and the next request
     // sees the newer one and reads it again, never the reverse.
-    let mtime: f64 = statMtimeSync(real).unwrapOr(0)
+    let mtime: f64 = statMtimeSync(real).unwrapOr(toF64(0))
     let fd: i32 = fileOpen(real).unwrapOr(-1)
     if (fd < 0) {
       return STATIC_NOT_FOUND
@@ -1002,7 +1002,7 @@ export class StaticFiles {
         if (this.coding === STATIC_IDENTITY && q > 0 && q >= this.qIdentity) {
           const sibling: string = realpathSync(base + (coding === STATIC_BR ? ".br" : ".gz")).unwrapOr("")
           if (sibling.length > 0 && sibling.startsWith(this.under)) {
-            const otherTime: f64 = statMtimeSync(sibling).unwrapOr(0)
+            const otherTime: f64 = statMtimeSync(sibling).unwrapOr(toF64(0))
             const other: i32 = fileOpen(sibling).unwrapOr(-1)
             if (other >= 0) {
               fileClose(fd).isOk()
@@ -1015,7 +1015,7 @@ export class StaticFiles {
       }
     }
     this.fd = fd
-    this.size = fileSize(fd).unwrapOr(-1)
+    this.size = fileSize(fd).unwrapOr(toI64(-1))
     // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
     this.mtime = mtime === mtime ? mtime : 0
     if (this.size < 0) {

@@ -1,7 +1,7 @@
 wrote: true
-size: 28
-last: 0
+size: ok 28
+last: ok 0
 read: 28 bytes
 streamed a window at a time
 
-closed: 0
+closed: ok

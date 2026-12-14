@@ -18,7 +18,7 @@
               "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "closeFile", "at": "caps_file_read.ts:12:44", "calls": "fileClose" }
+                  { "function": "closeFile", "at": "caps_file_read.ts:12:58", "calls": "fileClose" }
                 ]
               },
               "panics": []
@@ -30,10 +30,11 @@
               "witnesses": {
                 "fs.read": [
                   { "function": "main", "at": "caps_file_read.ts:15:14", "calls": "openFile" },
-                  { "function": "openFile", "at": "caps_file_read.ts:6:48", "calls": "fileOpen" }
+                  { "function": "openFile", "at": "caps_file_read.ts:6:61", "calls": "fileOpen" }
                 ]
               },
               "panics": [
+                { "kind": "oom", "at": "caps_file_read.ts:16:21", "allowed": true },
                 { "kind": "oom", "at": "caps_file_read.ts:19:15", "allowed": true },
                 { "kind": "index", "at": "caps_file_read.ts:19:23", "proven": false }
               ]
@@ -44,7 +45,7 @@
               "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "openFile", "at": "caps_file_read.ts:6:48", "calls": "fileOpen" }
+                  { "function": "openFile", "at": "caps_file_read.ts:6:61", "calls": "fileOpen" }
                 ]
               },
               "panics": []
@@ -55,11 +56,11 @@
               "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "readWindow", "at": "caps_file_read.ts:8:67", "calls": "fileReadAt" }
+                  { "function": "readWindow", "at": "caps_file_read.ts:8:80", "calls": "fileReadAt" }
                 ]
               },
               "panics": [
-                { "kind": "slice", "at": "caps_file_read.ts:8:67", "proven": true }
+                { "kind": "slice", "at": "caps_file_read.ts:8:80", "proven": true }
               ]
             },
             {
@@ -68,7 +69,7 @@
               "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "sizeOf", "at": "caps_file_read.ts:10:41", "calls": "fileSize" }
+                  { "function": "sizeOf", "at": "caps_file_read.ts:10:54", "calls": "fileSize" }
                 ]
               },
               "panics": []

@@ -227,8 +227,8 @@ export class RelayWatch {
 
   /** Records the files' times as the pair now serving. */
   mark(): boolean {
-    const cert: f64 = statMtimeSync(this.source.cert).unwrapOr(-1)
-    const key: f64 = statMtimeSync(this.source.key).unwrapOr(-1)
+    const cert: f64 = statMtimeSync(this.source.cert).unwrapOr(toF64(-1))
+    const key: f64 = statMtimeSync(this.source.key).unwrapOr(toF64(-1))
     if (!relayIsTime(cert) || !relayIsTime(key)) {
       return false
     }
@@ -240,8 +240,8 @@ export class RelayWatch {
 
   /** Whether both files can be read and either has changed since `mark`. */
   changed(): boolean {
-    const cert: f64 = statMtimeSync(this.source.cert).unwrapOr(-1)
-    const key: f64 = statMtimeSync(this.source.key).unwrapOr(-1)
+    const cert: f64 = statMtimeSync(this.source.cert).unwrapOr(toF64(-1))
+    const key: f64 = statMtimeSync(this.source.key).unwrapOr(toF64(-1))
     if (!relayIsTime(cert) || !relayIsTime(key)) {
       return false
     }

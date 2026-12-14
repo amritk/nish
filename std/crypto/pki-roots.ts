@@ -269,7 +269,7 @@ const pkiRootsRegular = (path: string): string | null => {
   if (real.isErr()) {
     return null
   }
-  const om: i64 = lstatOwnerModeSync(real.value).unwrapOr(-1)
+  const om: i64 = lstatOwnerModeSync(real.value).unwrapOr(toI64(-1))
   return om >= 0 && (om & 0xf000) === 0x8000 ? real.value : null
 }
 

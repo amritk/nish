@@ -162,7 +162,7 @@ class ArenaCache {
  * current figures at offset 0 every time. Linux only, as /proc is.
  */
 const anonResident = (fd: i32, buf: u8[]): i64 => {
-  const got: i32 = fileReadAt(fd, buf, 0, toI32(buf.length), 0)
+  const got: i32 = fileReadAt(fd, buf, 0, toI32(buf.length), 0).unwrapOr(-1)
   let field: i32 = 0
   let value: i64 = 0
   let resident: i64 = 0
@@ -218,7 +218,7 @@ class Soak {
  * checkpoint.
  */
 const run = (soak: Soak, regions: boolean, requests: i64, live: i32): void => {
-  const statm: i32 = fileOpen("/proc/self/statm")
+  const statm: i32 = fileOpen("/proc/self/statm").unwrapOr(-1)
   const text: u8[] = new Array<u8>(128)
   const inRegions: RegionCache = new RegionCache(regions ? live : 1)
   const inArena: ArenaCache = new ArenaCache(regions ? 1 : live)
@@ -287,7 +287,7 @@ const run = (soak: Soak, regions: boolean, requests: i64, live: i32): void => {
     }
   }
   if (statm >= 0) {
-    fileClose(statm)
+    fileClose(statm).isOk()
   }
 }
 

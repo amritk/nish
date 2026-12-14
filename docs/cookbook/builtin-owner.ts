@@ -5,8 +5,12 @@
 // or more fills the sign bit, and the group and other write bits, 0o022, clear
 // in the low ones.
 export const trusted = (root: string): boolean => {
-  const om = lstatOwnerModeSync(root)
-  return om !== -1 && ((om >> 32) & 0xffffffff) === geteuid() && (om & 18) === 0
+  const looked = lstatOwnerModeSync(root)
+  if (looked.isErr()) {
+    return false
+  }
+  const om = looked.value
+  return ((om >> 32) & 0xffffffff) === geteuid() && (om & 18) === 0
 }
 
 export const runs = (program: string): boolean => isExecutableSync(program)

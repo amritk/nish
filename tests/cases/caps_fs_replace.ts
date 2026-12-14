@@ -5,11 +5,11 @@
 // range check is the one panic site.
 const replace = (path: string, bytes: readonly u8[]): i32 => {
   const temp = `${path}.tmp`;
-  unlinkSync(temp);
+  unlinkSync(temp).isOk();
   if (writeFileSync(temp, bytes).isErr()) {
     return -1;
   }
-  return renameSync(temp, path);
+  return renameSync(temp, path).isOk() ? 0 : -1;
 };
 
 export const main = (): number => {

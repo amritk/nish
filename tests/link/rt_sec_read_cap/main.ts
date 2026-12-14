@@ -7,8 +7,8 @@
 import { lastOf } from "./lib";
 
 export const main = (): number => {
-  mkdirSync("build");
-  mkdirSync("build/rt_sec_read_cap");
+  mkdirSync("build").isOk();
+  mkdirSync("build/rt_sec_read_cap").isOk();
   const path = "build/rt_sec_read_cap/big.bin";
   const made = spawnSyncTo(
     ["dd", "if=/dev/null", `of=${path}`, "bs=1", "count=0", "seek=2147483664"],

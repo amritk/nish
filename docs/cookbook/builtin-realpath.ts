@@ -1,6 +1,5 @@
 export const main = (): number => {
-  const here = realpathSync(".")
-  const root = here === null ? "." : here
+  const root = realpathSync(".").unwrapOr(".")
   console.log(`resolved to ${root}`)
   return 0
 }

@@ -33,6 +33,9 @@ const CYCLE: string = "build/test/nuf-cycle.sock";
 const IDLE: string = "build/test/nuf-idle.sock";
 const HELD: string = "build/test/nuf-held.sock";
 
+/** An `unlinkSync` answer as the status the driver prints: 0, or the errno negated, as the net calls answer theirs. */
+const status = (r: Result<void, i32>): i32 => (r.ok ? 0 : 0 - r.error);
+
 /** A path of exactly `n` bytes in the test's directory. */
 const longPath = (n: i32): string => {
   const parts: string[] = [DIR];
@@ -44,11 +47,11 @@ const longPath = (n: i32): string => {
 
 /** The live listener, kept open by the driver, after the dead socket file and the regular file the attempts meet. */
 export const setUp = (): i32 => {
-  unlinkSync(LIVE);
-  unlinkSync(DEAD);
-  unlinkSync(CYCLE);
-  unlinkSync(IDLE);
-  unlinkSync(longPath(107));
+  unlinkSync(LIVE).isOk();
+  unlinkSync(DEAD).isOk();
+  unlinkSync(CYCLE).isOk();
+  unlinkSync(IDLE).isOk();
+  unlinkSync(longPath(107)).isOk();
   if (writeFileSync(FILE, "keep").isErr()) {
     return -1;
   }
@@ -73,7 +76,7 @@ const cycle = (): i32 => {
     netClose(client);
   }
   netClose(listener);
-  unlinkSync(CYCLE);
+  unlinkSync(CYCLE).isOk();
   return served >= 0 ? 0 : served;
 };
 
@@ -85,7 +88,7 @@ const idle = (): i32 => {
   }
   const answer = unixAccept(listener);
   netClose(listener);
-  unlinkSync(IDLE);
+  unlinkSync(IDLE).isOk();
   return answer;
 };
 
@@ -187,7 +190,7 @@ export const attempt = (k: i32): i32 => {
 /** The `k`th descriptor the driver keeps to read its flags: a listener at `HELD`, a connect to it, the accept of that connect on `listener`, then end 0 and end 1 of a stream pair and of a seqpacket pair, the other end closed. */
 export const hold = (k: i32, listener: i32): i32 => {
   if (k === 0) {
-    unlinkSync(HELD);
+    unlinkSync(HELD).isOk();
     return unixListen(HELD, 4, 0);
   }
   if (k === 1) {
@@ -207,12 +210,12 @@ export const hold = (k: i32, listener: i32): i32 => {
 };
 
 /** Remove the socket file `hold` made. */
-export const release = (): i32 => unlinkSync(HELD);
+export const release = (): i32 => status(unlinkSync(HELD));
 
 /** Close the live listener and remove the files `setUp` made. */
 export const tearDown = (live: i32): i32 => {
   netClose(live);
-  unlinkSync(LIVE);
-  unlinkSync(DEAD);
-  return unlinkSync(FILE);
+  unlinkSync(LIVE).isOk();
+  unlinkSync(DEAD).isOk();
+  return status(unlinkSync(FILE));
 };

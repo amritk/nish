@@ -4,4 +4,4 @@ accept true
 parent read 4: ping
 parent write 4
 child exit 0
-unlink 0
+unlink true

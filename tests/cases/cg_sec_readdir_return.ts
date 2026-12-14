@@ -5,16 +5,16 @@
 // `first` gets no scope. docs/security/codegen.md, finding CG-5.
 const first = (d: string): string => {
   const names = readdirSync(d);
-  if (names === null || names.length === 0) {
+  if (names.isErr() || names.value.length === 0) {
     return "none";
   }
-  return names[0];
+  return names.value[0];
 };
 
 export const test = (): number => {
-  mkdirSync("build");
+  mkdirSync("build").isOk();
   const dir = "build/cg_sec_readdir_return";
-  mkdirSync(dir);
+  mkdirSync(dir).isOk();
   if (writeFileSync(`${dir}/alpha_first_entry`, "a").isErr()) {
     return 1;
   }

@@ -259,19 +259,11 @@ function writeBytes(bytes, from, to) {
 }
 
 /**
- * `mkdirSync(path)` (WP14 D4): one directory, not recursive, answering whether
- * a directory is there afterwards. Node throws where the runtime answers
- * false, and `EEXIST` on a plain file is a failure here as it is there, so the
- * `statSync` decides rather than the exception.
- */
-function mkdirSync(path) {
-  return mkdirSyncResult(path) === 0;
-}
-
-/**
- * `mkdirSyncResult(path)`: `mkdirSync`'s answer with the reason kept, 0 when
- * a directory is there afterwards or the negative errno of the `mkdir`, as
- * `nish_mkdir_status` answers it.
+ * `mkdirSync(path)` (WP14 D4, #2981): one directory, not recursive, 0 when a
+ * directory is there afterwards or the negative errno of the `mkdir`, as
+ * `nish_mkdir_status` answers it. Node throws on `EEXIST` whether the path is
+ * a directory or a plain file, and only the plain file is a failure here, so
+ * the `statSync` decides rather than the exception.
  */
 function mkdirSyncResult(path) {
   let made;
@@ -301,8 +293,8 @@ function isDirectorySync(path) {
 }
 
 /**
- * `readdirSync(path)`: the entries, sorted ascending by bytes, or `null` when
- * the directory cannot be read. Node throws where the runtime answers a value,
+ * `readdirSync(path)` (#2981): the entries, sorted ascending by bytes, or the
+ * negative errno the read threw (`fileErrno`'s, so a NUL is -2 as natively). Node throws where the runtime answers a value,
  * so the `catch` is what makes the two agree, and a directory that exists and
  * is empty answers an empty array on both sides. Node's readdir never yields
  * `.` or `..` — the pair `runtime-os.c` skips explicitly — so there is nothing
@@ -315,12 +307,6 @@ function isDirectorySync(path) {
  * UTF-8. So the comparison is over the encoded bytes, which is the native order
  * exactly rather than the native order for the names that happen to be ASCII.
  */
-function readdirSync(path) {
-  const names = readdirSyncResult(path);
-  return typeof names === "number" ? null : names;
-}
-
-/** `readdirSyncResult(path)`: `readdirSync`'s listing, or the negative errno it threw (`fileErrno`'s, so a NUL is -2 as natively). */
 function readdirSyncResult(path) {
   let names;
   try {
@@ -332,8 +318,8 @@ function readdirSyncResult(path) {
 }
 
 /**
- * `realpathSync(path)` (WP19 §5a item 4): `path` with its symbolic links
- * resolved, or `null` when it does not resolve.
+ * `realpathSync(path)` (WP19 §5a item 4, #2981): `path` with its symbolic
+ * links resolved, or the negative errno it threw (`fileErrno`'s).
  *
  * `fs.realpathSync` throws where the native `realpath` answers NULL — a
  * missing path, a loop, a component that is not a directory — so the `catch`
@@ -341,12 +327,6 @@ function readdirSyncResult(path) {
  * above. Node's own answer is already absolute and already normalised, which
  * is what POSIX `realpath` guarantees, so nothing here has to normalise it.
  */
-function realpathSync(path) {
-  const resolved = realpathSyncResult(path);
-  return typeof resolved === "number" ? null : resolved;
-}
-
-/** `realpathSyncResult(path)`: `realpathSync`'s path, or the negative errno it threw (`fileErrno`'s). */
 function realpathSyncResult(path) {
   try {
     return fs.realpathSync(path);
@@ -538,20 +518,9 @@ function wallClockNanos() {
 }
 
 /**
- * `statMtimeSync(path)`: Node's `mtimeMs` for the path, or NaN when it cannot
- * be stat'd, which is the native answer too. `mtimeMs` is the same arithmetic
- * `runtime-host.c` does, so the two print the same digits, fraction and all.
- */
-function statMtimeSync(path) {
-  const st = fs.statSync(path, { throwIfNoEntry: false });
-  if (st === undefined) {
-    return Number.NaN;
-  }
-  return st.mtimeMs;
-}
-
-/**
- * `statMtimeSyncResult(path)` (#2889): `mtimeMs`, or the negative errno the
+ * `statMtimeSync(path)` (#2889, #2981): Node's `mtimeMs`, the same arithmetic
+ * `runtime-host.c` does, so the two print the same digits, fraction and all;
+ * or the negative errno the
  * `stat` threw (`fileErrno`'s, so a NUL is -2 as natively) as a bigint, so a
  * time before 1970, a negative number, is never read as one.
  */
@@ -564,8 +533,13 @@ function statMtimeSyncResult(path) {
 }
 
 /**
- * `lstatOwnerModeSyncResult(path)` (#2889): `lstatOwnerModeSync`'s word as a
- * bigint, or the negative errno the `lstat` threw as a number (`fileErrno`'s).
+ * The RT-9 owner checks (#386): `lstatOwnerModeSync(path)` (#2889, #2981) is
+ * the owner's uid in the high 32 bits and `st_mode` in the low 32 of one
+ * `lstat`, so a symbolic link answers for itself, as a bigint, or the negative
+ * errno the `lstat` threw as a number (`fileErrno`'s); `geteuid()` is the
+ * effective uid; `isExecutableSync(path)` is `access(path, X_OK)`. Each
+ * answers what `runtime-host.c` answers, an `i64` as a BigInt because that is
+ * how one is held on this side.
  */
 function lstatOwnerModeSyncResult(path) {
   try {
@@ -573,25 +547,6 @@ function lstatOwnerModeSyncResult(path) {
     return BigInt.asIntN(64, (BigInt(st.uid >>> 0) << 32n) | BigInt(st.mode >>> 0));
   } catch (e) {
     return fileErrno(path, e);
-  }
-}
-
-/**
- * The RT-9 owner checks (#386): `lstatOwnerModeSync(path)` is the owner's uid
- * in the high 32 bits and `st_mode` in the low 32 of one `lstat`, so a
- * symbolic link answers for itself, or -1 when the path does not resolve or
- * holds a NUL; `geteuid()` is the effective uid; `isExecutableSync(path)` is
- * `access(path, X_OK)`. Each answers what `runtime-host.c` answers, the two
- * `i64`s as BigInts because that is how an `i64` is held on this side. Node's
- * `fs` throws on a NUL in a path where the runtime names nothing, so the
- * `catch` is what makes the two agree there too.
- */
-function lstatOwnerModeSync(path) {
-  try {
-    const st = fs.lstatSync(path);
-    return BigInt.asIntN(64, (BigInt(st.uid >>> 0) << 32n) | BigInt(st.mode >>> 0));
-  } catch {
-    return -1n;
   }
 }
 
@@ -642,12 +597,9 @@ const CALLS = {
   createFileExclusiveSync,
   mkdirSyncMode,
   writeBytes,
-  mkdirSync,
   mkdirSyncResult,
   isDirectorySync,
-  readdirSync,
   readdirSyncResult,
-  realpathSync,
   realpathSyncResult,
   platform,
   arch,
@@ -661,9 +613,7 @@ const CALLS = {
   totalMemory,
   monotonicNanos,
   wallClockNanos,
-  statMtimeSync,
   statMtimeSyncResult,
-  lstatOwnerModeSync,
   lstatOwnerModeSyncResult,
   geteuid,
   isExecutableSync,

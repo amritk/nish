@@ -88,8 +88,9 @@ provide("writeBytes", shim.writeBytes);
 provide("panic", shim.panic);
 provide("readFileSync", shim.readFileSync);
 provide("readBytesSync", shim.readBytesSync);
-// WP44: a regular file read a window at a time; the errors are Linux's
-// negated errno on every platform, as `runtime-os.c` answers them.
+// WP44: a regular file read a window at a time. Each answers a `Result`
+// whose `Err` is Linux's errno on every platform, as `runtime-os.c` answers
+// it; the `…Result` names are the same functions (#2981).
 provide("fileOpen", shim.fileOpen);
 provide("fileReadAt", shim.fileReadAt);
 provide("fileSize", shim.fileSize);

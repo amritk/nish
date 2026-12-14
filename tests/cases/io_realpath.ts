@@ -9,19 +9,19 @@
 // shape rather than the bytes. `tests/run.js` resolves an actual symlink in a
 // directory it makes, which is the half a golden cannot state portably.
 //
-// The middle one is why the result is `string | null` rather than a string
-// that is empty when nothing resolves: "does not resolve" is an answer the
-// caller asked for, and every component but the last has to exist for POSIX
-// `realpath` to answer at all.
+// The first one is why the result is `Result<string, i32>` rather than a
+// string that is empty when nothing resolves: "does not resolve" is an answer
+// the caller asked for, with its errno (2, `ENOENT`), and every component but
+// the last has to exist for POSIX `realpath` to answer at all.
 export const main = (): number => {
   const missing = realpathSync("no-such-path-9f3c1a");
-  console.log(`missing: ${missing === null ? "<null>" : "<resolved>"}`);
+  console.log(`missing: ${missing.ok ? "<resolved>" : `err ${missing.error}`}`);
   const here = realpathSync(".");
-  console.log(`dot: ${here === null ? "<null>" : here.startsWith("/") ? "absolute" : "relative"}`);
-  // The narrowing is an ordinary `T | null` one: inside the guard the value is
+  console.log(`dot: ${here.ok ? (here.value.startsWith("/") ? "absolute" : "relative") : `err ${here.error}`}`);
+  // The narrowing is an ordinary `Result` one: inside the guard the value is
   // a `string` and carries string methods, with no cast anywhere.
-  if (here !== null) {
-    console.log(`nonempty: ${here.length > 0}`);
+  if (here.isOk()) {
+    console.log(`nonempty: ${here.value.length > 0}`);
   }
   return 0;
 };

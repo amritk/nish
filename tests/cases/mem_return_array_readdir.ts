@@ -19,34 +19,34 @@ const dir: string = "build/mem_return_array_readdir";
 
 const listOf = (d: string): string[] => {
   const names = readdirSync(d);
-  if (names === null) {
+  if (names.isErr()) {
     return [];
   }
-  return names;
+  return names.value;
 };
 
 const firstOf = (names: string[]): string => names[0];
 
 const pick = (d: string): string => {
   const names = readdirSync(d);
-  if (names === null) {
+  if (names.isErr()) {
     return "";
   }
-  return firstOf(names);
+  return firstOf(names.value);
 };
 
 const named = (d: string): string => {
   let name = "";
   const names = readdirSync(d);
-  if (names !== null) {
-    name = names[0];
+  if (names.isOk()) {
+    name = names.value[0];
   }
   return name;
 };
 
 export const main = (): void => {
-  mkdirSync("build");
-  mkdirSync(dir);
+  mkdirSync("build").isOk();
+  mkdirSync(dir).isOk();
   if (writeFileSync(`${dir}/alpha_first_entry`, "a").isErr()) {
     return;
   }
@@ -57,8 +57,8 @@ export const main = (): void => {
   }
   for (let i = 0; i < 3; i++) {
     const names = readdirSync(dir);
-    if (names !== null) {
-      log.name = names[0];
+    if (names.isOk()) {
+      log.name = names.value[0];
     }
   }
   const picked = pick(dir);

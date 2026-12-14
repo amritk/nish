@@ -2341,6 +2341,17 @@ class PassWalk {
     if (isListingCall(this.unit.program, this.facts, e)) {
       return true
     }
+    // A listing's `Result` hands the same array out through `.value` and its
+    // methods (#2981), so `names.value[0]` is as new as `names[0]` was.
+    if (e.kind === NodeKind.Member && e.text === "value" && this.table.isResult(this.unit.program.nodeTypes[e.children[0].id])) {
+      return this.isPassListing(e.children[0])
+    }
+    if (e.kind === NodeKind.Call) {
+      const method = resultMethodName(this.unit.program, this.table, e)
+      if (method === "unwrapOr" || method === "expect" || method === "orReturn") {
+        return this.isPassListing(e.children[0].children[0])
+      }
+    }
     const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
     return local !== null && holdsLocal(this.listingLocals, local)
   }
@@ -2405,7 +2416,7 @@ class PassWalk {
       return false
     }
     if (e.kind === NodeKind.Member) {
-      return true
+      return !this.isPassListing(e)
     }
     if (e.kind === NodeKind.Index) {
       // An element of a listing's element (`rows[i][j]`) is as new as the listing.

@@ -71,13 +71,12 @@ const line = (store: PkiRoots): string => `${names(store)}|${store.sources.join(
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = realpathSync("/proc/self/exe")
-  return exe !== null ? exe : process.argv[0]
+  return realpathSync("/proc/self/exe").unwrapOr(process.argv[0])
 }
 
 /** The child's line for `pkiLoadSystemRoots` under `vars` (`NAME=value`), or why there is none. */
 const child = (tag: string, vars: string[]): string => {
-  mkdirSync("build/pki-roots-env")
+  mkdirSync("build/pki-roots-env").isOk()
   const out: string = `build/pki-roots-env/${tag}.out`
   const argv: string[] = ["env", "-u", "SSL_CERT_FILE", "-u", "SSL_CERT_DIR"]
   for (let i: i32 = 0; i < toI32(vars.length); i = i + 1) {
@@ -269,7 +268,7 @@ const capSuite = (): i32 => {
     t.fail("root A reads", "fixtures/env-file.pem is missing")
     return t.done()
   }
-  mkdirSync("build/pki-roots-caps")
+  mkdirSync("build/pki-roots-caps").isOk()
   // Root A, padded with comment lines to one byte past the cap.
   const row: string[] = []
   for (let i: i32 = 0; i < 1023; i = i + 1) {
@@ -306,7 +305,7 @@ const capSuite = (): i32 => {
   shape(t, "a FIFO is not read", pkiLoadRoots(fifo, [], []), "", "", 0)
   shape(t, "a FIFO is not the bundle found", pkiLoadRoots(null, [], [fifo, `${F}bundle-second.pem`]), "C", `${F}bundle-second.pem`, 0)
 
-  mkdirSync("build/pki-roots-caps/many")
+  mkdirSync("build/pki-roots-caps/many").isOk()
   for (let i: i32 = 0; i <= PKI_ROOTS_MAX_FILES; i = i + 1) {
     if (writeFileSync(`build/pki-roots-caps/many/${i + 10000}.pem`, "").isErr()) {
       return 1

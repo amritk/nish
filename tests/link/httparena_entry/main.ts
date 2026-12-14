@@ -933,7 +933,7 @@ const put = (t: Suite, path: string, text: string): void => {
 
 /** Writes the static root: reset.css with a gzip and a stand-in br sibling, app.js and manifest.json. */
 const writeStaticRoot = (t: Suite): void => {
-  mkdirSync(STATIC_ROOT);
+  mkdirSync(STATIC_ROOT).isOk();
   put(t, `${STATIC_ROOT}/reset.css`, RESET_CSS);
   const css: u8[] = ascii(RESET_CSS);
   const room: i32 = gzipFixedBound(toI32(css.length));
@@ -962,14 +962,16 @@ const h2Ask = (port: i32, request: u8[], tls: boolean = false): H2Answer => {
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 /** This process's pid on Linux, from `/proc/self`; 0 elsewhere. */
 const selfPid = (): i32 => {
   const self = realpathSync("/proc/self");
-  return self !== null ? parseInt(self.substring(6)) : 0;
+  if (self.isErr()) {
+    return 0;
+  }
+  return parseInt(self.value.substring(6));
 };
 
 /** Send `text` to the driver's UDP `port`. */
@@ -1075,7 +1077,7 @@ export const main = (): i32 => {
     exitStatus(pg, 0);
     return t.done();
   }
-  mkdirSync(CERTS);
+  mkdirSync(CERTS).isOk();
   put(t, `${CERTS}/server.crt`, rsaCertPem());
   put(t, `${CERTS}/server.key`, rsaKeyPkcs8());
   writeStaticRoot(t);

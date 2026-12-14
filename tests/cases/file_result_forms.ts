@@ -43,13 +43,13 @@ export const main = (): number => {
   console.log(`bytes read: ${back.length} same ${same} from 0x80 ${high} churn ${churn.length}`);
 
   const mode = `${DIR}/file_result_forms.mode`;
-  unlinkSync(mode);
+  unlinkSync(mode).isOk();
   console.log(`mode written: ${writeFileSync(mode, "private", 0o600).ok}`);
   const text = readFileSync(mode);
   console.log(`mode read: ${text.ok ? text.value : "failed"}`);
 
   const lock = `${DIR}/file_result_forms.lock`;
-  unlinkSync(lock);
+  unlinkSync(lock).isOk();
   console.log(`created: ${createFileSync(lock, "first", 0o600).ok}`);
   console.log(`created again: ${errnoOf(createFileSync(lock, "second", 0o600))}`);
   const held = readFileSync(lock);

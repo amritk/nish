@@ -6,6 +6,9 @@ export const stamp = (): f64 => Date.now()
 
 export const rekey = (key: u8[]): boolean => crypto.getRandomValues(key).isOk()
 
-export const renewed = (path: string, since: f64): boolean => statMtimeSync(path) > since
+export const renewed = (path: string, since: f64): boolean => {
+  const mtime = statMtimeSync(path)
+  return mtime.isOk() && mtime.value > since
+}
 
 export const nextSignal = (): i32 => readSignal(signalFd())

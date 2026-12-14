@@ -1,11 +1,11 @@
 // The descriptor and stat bridges (#2889): `fileOpenResult`,
 // `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
-// `lstatOwnerModeSyncResult` and `statMtimeSyncResult` answer their twins'
-// calls as a `Result` whose `Err` is the positive errno. Each is reached once
-// for `Ok` and once for `Err`, and the `Err` numbers are Linux's: 2 ENOENT,
-// 9 EBADF, 20 ENOTDIR, 21 EISDIR, 22 EINVAL. A descriptor already closed is
-// `Err(9)`, and each `Err` is its twin's failure on the same call (the
-// "twin" rows, which print `differs` otherwise).
+// `lstatOwnerModeSyncResult` and `statMtimeSyncResult` are their twins under
+// a second name: each answers a `Result` whose `Err` is the positive errno.
+// Each is reached once for `Ok` and once for `Err`, and the `Err` numbers are
+// Linux's: 2 ENOENT, 9 EBADF, 20 ENOTDIR, 21 EISDIR, 22 EINVAL. A descriptor
+// already closed is `Err(9)`, and each `Err` is its twin's on the same call
+// (the "twin" rows, which print `differs` otherwise).
 //
 // The mtime and the owner are properties of the machine, so their shapes are
 // pinned rather than their values, as `os_mtime` and `owner_checks` do.
@@ -16,9 +16,6 @@ const err = (what: string, ok: boolean, e: i32): void => {
 const same = (what: string, ok: boolean): void => {
   console.log(`twin ${what}: ${ok ? "same" : "differs"}`);
 };
-
-// A twin's failure, the errno negated; in `i64`, where every `i32` negates.
-const negated = (e: i32): i64 => toI64(0) - toI64(e);
 
 // Up to five bytes from `pos`, read into the middle of an eight-byte window,
 // as the text they spell.
@@ -42,9 +39,9 @@ const readAt = (fd: i32, pos: i64): Result<string, i32> => {
 export const main = (): i32 => {
   const dir = "build/test/io_fd_bridges.d";
   spawnSync(["rm", "-rf", dir]);
-  mkdirSync("build");
-  mkdirSync("build/test");
-  mkdirSync(dir);
+  mkdirSync("build").isOk();
+  mkdirSync("build/test").isOk();
+  mkdirSync(dir).isOk();
   const file = `${dir}/a.txt`;
   if (writeFileSync(file, "hello, file").isErr()) {
     return 1;
@@ -84,38 +81,40 @@ export const main = (): i32 => {
   const readClosed = readAt(fd, toI64(0));
   err("read closed", readClosed.ok, readClosed.ok ? 0 : readClosed.error);
 
-  // Each `Err` is its twin's failure on the same call with the sign dropped:
-  // the twins' negative numbers, `-1` and `NaN` stand where the bridges answer
-  // the errno.
+  // Each `Err` is its twin's failure on the same call, the same errno.
   const openTwin = fileOpenResult(`${dir}/no.txt`);
-  same("open", !openTwin.ok && toI64(fileOpen(`${dir}/no.txt`)) === negated(openTwin.error));
+  const openReal = fileOpen(`${dir}/no.txt`);
+  same("open", openTwin.isErr() && openReal.isErr() && openReal.error === openTwin.error);
   const sizeTwin = fileSizeResult(fd);
-  same("size", !sizeTwin.ok && fileSize(fd) === negated(sizeTwin.error));
+  const sizeReal = fileSize(fd);
+  same("size", sizeTwin.isErr() && sizeReal.isErr() && sizeReal.error === sizeTwin.error);
   const window: u8[] = new Array<u8>(8);
   const readTwin = fileReadAtResult(fd, window, 0, window.length, toI64(0));
-  same("read", !readTwin.ok && toI64(fileReadAt(fd, window, 0, window.length, toI64(0))) === negated(readTwin.error));
+  const readReal = fileReadAt(fd, window, 0, window.length, toI64(0));
+  same("read", readTwin.isErr() && readReal.isErr() && readReal.error === readTwin.error);
   const closeTwin = fileCloseResult(fd);
-  same("close", !closeTwin.ok && toI64(fileClose(fd)) === negated(closeTwin.error));
+  const closeReal = fileClose(fd);
+  same("close", closeTwin.isErr() && closeReal.isErr() && closeReal.error === closeTwin.error);
 
-  // The errno is all a bridge adds: each `Ok` is its twin's answer.
+  // Each `Ok` is its twin's answer.
   const om = lstatOwnerModeSyncResult(file);
-  console.log(om.ok ? `lstat: ${om.value === lstatOwnerModeSync(file)}` : `lstat: err ${om.error}`);
+  console.log(om.ok ? `lstat: ${om.value === lstatOwnerModeSync(file).unwrapOr(toI64(-1))}` : `lstat: err ${om.error}`);
   const omGone = lstatOwnerModeSyncResult(`${dir}/no.txt`);
   err("lstat missing", omGone.ok, omGone.ok ? 0 : omGone.error);
   const omNotDir = lstatOwnerModeSyncResult(`${file}/x`);
   err("lstat through a file", omNotDir.ok, omNotDir.ok ? 0 : omNotDir.error);
   const omNul = lstatOwnerModeSyncResult(`${file}${String.fromCharCode(0)}x`);
   err("lstat with a NUL", omNul.ok, omNul.ok ? 0 : omNul.error);
-  same("lstat", !omGone.ok && lstatOwnerModeSync(`${dir}/no.txt`) === toI64(-1));
+  const omReal = lstatOwnerModeSync(`${dir}/no.txt`);
+  same("lstat", omGone.isErr() && omReal.isErr() && omReal.error === omGone.error);
 
   const mt = statMtimeSyncResult(file);
-  console.log(mt.ok ? `mtime: ${mt.value === statMtimeSync(file) && mt.value > 0}` : `mtime: err ${mt.error}`);
+  console.log(mt.ok ? `mtime: ${mt.value === statMtimeSync(file).unwrapOr(toF64(-1)) && mt.value > 0}` : `mtime: err ${mt.error}`);
   const mtGone = statMtimeSyncResult(`${dir}/no.txt`);
   err("mtime missing", mtGone.ok, mtGone.ok ? 0 : mtGone.error);
   const mtNul = statMtimeSyncResult(`${file}${String.fromCharCode(0)}x`);
   err("mtime with a NUL", mtNul.ok, mtNul.ok ? 0 : mtNul.error);
-  const mtTwin = statMtimeSync(`${dir}/no.txt`);
-  // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself
-  same("mtime", !mtGone.ok && mtTwin !== mtTwin);
+  const mtReal = statMtimeSync(`${dir}/no.txt`);
+  same("mtime", mtGone.isErr() && mtReal.isErr() && mtReal.error === mtGone.error);
   return 0;
 };

@@ -1,5 +1,5 @@
-at the end: 0
-past the end: 0
-across the end: 2, bytes 4 5
-len 0: 0
-closed: 0
+at the end: ok 0
+past the end: ok 0
+across the end: ok 2, bytes 4 5
+len 0: ok 0
+closed: ok

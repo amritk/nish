@@ -449,7 +449,7 @@ export const releaseFileTrusted = (path: string): boolean => releaseOwnedPrivate
 
 /** Whether `path`, not followed if a link, is of file type `kind`, this user's, and writable by no one else. */
 const releaseOwnedPrivate = (path: string, kind: i64): boolean => {
-  const om: i64 = lstatOwnerModeSync(path).unwrapOr(-1)
+  const om: i64 = lstatOwnerModeSync(path).unwrapOr(toI64(-1))
   if (om < 0) {
     return false
   }

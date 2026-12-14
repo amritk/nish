@@ -220,12 +220,14 @@ const askStats = (me: i32): boolean => {
  * @returns the exit status
  */
 const trickle = (loop: i32, listener: i32, bytes: i32): i32 => {
-  const pid: string | null = realpathSync("/proc/self")
-  const self: string | null = realpathSync("/proc/self/exe")
-  if (pid === null || self === null) {
+  const pidRead = realpathSync("/proc/self")
+  const selfRead = realpathSync("/proc/self/exe")
+  if (pidRead.isErr() || selfRead.isErr()) {
     console.log("/proc/self could not be read")
     return 1
   }
+  const pid: string = pidRead.value
+  const self: string = selfRead.value
   const me: i32 = parseInt(pid.substring(6))
   if (spawn([self, "trickler", `${netLocalPort(listener)}`, `${bytes}`]) <= 0) {
     console.log("the trickler did not start")
@@ -336,7 +338,7 @@ const reuse = (loop: i32, viaFile: boolean): i32 => {
   const ready: i32[] = new Array<i32>(16)
   pollWait(loop, ready, 20)
   if (viaFile) {
-    fileClose(sig)
+    fileClose(sig).isOk()
   } else {
     netClose(sig)
   }
@@ -451,12 +453,14 @@ const mixedStep = (
  * @returns the exit status
  */
 const mixed = (loop: i32, receiver: i32, sig: i32, clients: i32[], ready: i32[], buf: u8[]): i32 => {
-  const pid: string | null = realpathSync("/proc/self")
-  const self: string | null = realpathSync("/proc/self/exe")
-  if (pid === null || self === null) {
+  const pidRead = realpathSync("/proc/self")
+  const selfRead = realpathSync("/proc/self/exe")
+  if (pidRead.isErr() || selfRead.isErr()) {
     console.log("/proc/self could not be read")
     return 1
   }
+  const pid: string = pidRead.value
+  const self: string = selfRead.value
   const port: string = `${netLocalPort(receiver)}`
   const gram: i64 = mixedStep(loop, ready, clients, [self, "sender", port], DATAGRAM, 400, buf)
   if (gram < 0) {
@@ -613,12 +617,14 @@ export const main = (): i32 => {
   }
 
   if (mode === "signal") {
-    const pid: string | null = realpathSync("/proc/self")
-    const self: string | null = realpathSync("/proc/self/exe")
-    if (pid === null || self === null) {
+    const pidRead = realpathSync("/proc/self")
+    const selfRead = realpathSync("/proc/self/exe")
+    if (pidRead.isErr() || selfRead.isErr()) {
       console.log("/proc/self could not be read")
       return 1
     }
+    const pid: string = pidRead.value
+    const self: string = selfRead.value
     if (!poke(clients, 1)) {
       console.log("a client's write did not take its byte")
       return 1

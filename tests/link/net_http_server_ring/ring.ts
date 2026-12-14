@@ -70,8 +70,7 @@ const startsWith = (buf: u8[], text: string): boolean => {
 }
 
 const selfPath = (): string => {
-  const exe: string | null = realpathSync("/proc/self/exe")
-  return exe !== null ? exe : process.argv[0]
+  return realpathSync("/proc/self/exe").unwrapOr(process.argv[0])
 }
 
 const decimal = (s: string): i32 => {

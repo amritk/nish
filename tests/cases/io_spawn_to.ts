@@ -2,9 +2,9 @@
 // comparing a child's output against a golden needs — `spawnSync` answers a
 // status and the output is gone.
 export const main = (): number => {
-  mkdirSync("build");
+  mkdirSync("build").isOk();
   const dir = "build/io_spawn_to";
-  mkdirSync(dir);
+  mkdirSync(dir).isOk();
   const out = `${dir}/out.txt`;
   const err = `${dir}/err.txt`;
 

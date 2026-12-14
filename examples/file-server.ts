@@ -222,7 +222,7 @@ export const main = (): i32 => {
     return 1
   }
   const file: i32 = opened.value
-  const size: i64 = fileSize(file).unwrapOr(-1)
+  const size: i64 = fileSize(file).unwrapOr(toI64(-1))
   if (size < 0 || size > toI64(2147483647)) {
     console.error(`file-server: ${args[1]} is ${size} bytes; a Content-Length here holds at most 2^31 - 1`)
     return 1

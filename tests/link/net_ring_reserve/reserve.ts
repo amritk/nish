@@ -42,8 +42,8 @@ const PER_RING: i32 = 2
 
 /** The entries in /proc/self/fd, or -1 when it cannot be read. */
 const descriptors = (): i32 => {
-  const fds: string[] | null = readdirSync("/proc/self/fd")
-  return fds === null ? -1 : toI32(fds.length)
+  const fds = readdirSync("/proc/self/fd")
+  return fds.isErr() ? -1 : toI32(fds.value.length)
 }
 
 export const main = (): i32 => {

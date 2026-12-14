@@ -1,10 +1,10 @@
-negative pos: -22
-pos + len past 2^63 - 1: -22
-in range: 3
-closed: 0
-read after close: -9
-size after close: -9
-closed again: -9
-read on -1: -9
-size of -1: -9
-close -1: -9
+negative pos: err 22
+pos + len past 2^63 - 1: err 22
+in range: ok 3
+closed: ok
+read after close: err 9
+size after close: err 9
+closed again: err 9
+read on -1: err 9
+size of -1: err 9
+close -1: err 9

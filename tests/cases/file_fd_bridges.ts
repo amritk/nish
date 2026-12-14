@@ -35,7 +35,11 @@ const readMine = (fd: i32): Result<string, i32> => {
 // The same read through the twin, or `failed`.
 const readTheirs = (fd: i32): string => {
   const buf: u8[] = new Array<u8>(8);
-  const n = fileReadAt(fd, buf, 2, 5, toI64(7));
+  const r = fileReadAt(fd, buf, 2, 5, toI64(7));
+  if (r.isErr()) {
+    return "failed";
+  }
+  const n = r.value;
   if (n < 0 || n > 5) {
     return "failed";
   }
@@ -48,13 +52,13 @@ const readTheirs = (fd: i32): string => {
 
 export const main = (): i32 => {
   const file = "build/test/file_fd_bridges.txt";
-  mkdirSync("build");
-  mkdirSync("build/test");
+  mkdirSync("build").isOk();
+  mkdirSync("build/test").isOk();
   if (writeFileSync(file, "hello, file").isErr()) {
     return 1;
   }
 
-  // Open: the bridge's `Ok` is a descriptor where the twin answers one, and
+  // Open: the bridge's `Ok` is a descriptor where the twin's is one, and
   // both read the same file.
   const opened = fileOpenResult(file);
   if (!opened.ok) {
@@ -62,12 +66,12 @@ export const main = (): i32 => {
     return 1;
   }
   const fd = opened.value;
-  const twinFd = fileOpen(file);
-  same("open", fd >= 0 && twinFd >= 0 && fileSize(fd) === fileSize(twinFd));
+  const twinFd = fileOpen(file).unwrapOr(-1);
+  same("open", fd >= 0 && twinFd >= 0 && fileSize(fd).unwrapOr(toI64(-1)) === fileSize(twinFd).unwrapOr(toI64(-2)));
 
   // Size: the bridge's `Ok` is the twin's size.
   const size = fileSizeResult(fd);
-  same("size", size.ok && size.value === fileSize(fd));
+  same("size", size.ok && size.value === fileSize(fd).unwrapOr(toI64(-1)));
   console.log(size.ok ? `size: ${size.value}` : `size: err ${size.error}`);
 
   // Read: the bridge's bytes are the twin's at the same position.
@@ -75,9 +79,9 @@ export const main = (): i32 => {
   same("read", read.ok && read.value === readTheirs(twinFd));
   console.log(read.ok ? `read: "${read.value}"` : `read: err ${read.error}`);
 
-  // Close: the bridge's `Ok` where the twin answers 0.
+  // Close: the bridge's `Ok` where the twin's is `Ok` too.
   const closed = fileCloseResult(fd);
-  same("close", closed.ok && fileClose(twinFd) === 0);
+  same("close", closed.ok && fileClose(twinFd).ok);
 
   // The descriptor is closed now: each descriptor call on it is EBADF.
   const again = fileCloseResult(fd);

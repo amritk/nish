@@ -92,8 +92,8 @@ export const main = (): i32 => {
         }
         echoed += got
         if (echoed === CLIENTS * EACH) {
-          const fds: string[] | null = readdirSync("/proc/self/fd")
-          descriptors = fds === null ? -1 : toI32(fds.length)
+          const fds = readdirSync("/proc/self/fd")
+          descriptors = fds.isErr() ? -1 : toI32(fds.value.length)
         }
       } else if (got === 0) {
         netClose(token)
