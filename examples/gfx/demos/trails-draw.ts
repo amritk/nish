@@ -714,18 +714,18 @@ const fillRunners = (a: f64): void => {
 
 // Writes runner `r`'s segment of serial `serial` to its row of the trail
 // buffer: one write of one row, at the row's own offset.
-const writeSegment = (r: i32, serial: f64): void => {
+const writeSegment = (r: i32, serial: f64): boolean => {
   if (r < 0 || r >= TRAILS_RUNNERS) {
-    return
+    return true
   }
   const slot: i32 = toI32(serial % toF64(TRAILS_RING))
   if (slot < 0 || slot >= TRAILS_RING) {
-    return
+    return true
   }
   const row: i32 = r * TRAILS_RING + slot
   const from: i32 = row * SEG_WORDS
   if (from + SEG_BIRTH >= SEGS.length) {
-    return
+    return true
   }
   SEGMENT[0] = toF32(SEGS[from + SEG_X0])
   SEGMENT[1] = toF32(SEGS[from + SEG_Z0])
@@ -742,7 +742,9 @@ const writeSegment = (r: i32, serial: f64): void => {
     DRAW[D_TRAIL_FLOATS] = DRAW[D_TRAIL_FLOATS] + toF64(floats)
     DRAW[D_WRITE_MOST] = Math.max(DRAW[D_WRITE_MOST], toF64(floats))
     DRAW[D_LAST_OFFSET] = toF64(offset)
+    return true
   }
+  return false
 }
 
 // Sends what changed since the last frame: the blocks at a round's start,
@@ -769,8 +771,8 @@ const send = (a: f64): void => {
       const serial: f64 = RUNNERS[from + R_SERIAL]
       // A ring holds its last TRAILS_RING segments: older ones are gone from the game too.
       let next: f64 = Math.max(Math.min(WRITTEN[r], serial), serial - toF64(TRAILS_RING))
-      while (next < serial && left > 0) {
-        writeSegment(r, next)
+      // A segment whose write was refused is sent again in the next frame.
+      while (next < serial && left > 0 && writeSegment(r, next)) {
         next = next + 1.0
         left = left - 1
       }

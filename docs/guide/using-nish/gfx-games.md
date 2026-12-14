@@ -1088,7 +1088,8 @@ wall, a block or the arena's edge is down, and the last one moving takes the
 round. The camera follows your runner from behind, and a HUD shows the
 score, the round and the best score.
 
-Every device reaches the game through one [action map](#an-action-map):
+The keys and the pad reach the game through one [action map](#an-action-map),
+and a touch as a tap on a half of the window:
 
 | Device | Turn left or right | Pause |
 | --- | --- | --- |
@@ -1096,7 +1097,7 @@ Every device reaches the game through one [action map](#an-action-map):
 | Gamepad | the shoulders, the d-pad or the left stick | Start |
 | Touch | a tap on the left or right half | — |
 
-M mutes. Losing the window's focus or unplugging the pad pauses the game.
+M mutes. Losing the window's focus or unplugging a pad pauses the game.
 A bot rides your runner until you first turn, and again after ten seconds
 with no turn.
 
@@ -1208,8 +1209,12 @@ Besides the harness's flags, the demo takes these:
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/trails.ts --link trails
 ./trails --windowed
 ./trails --steps 600 --drive pad
-./trails --offscreen --size 320x180 --time 4 --frames 3 --grid
+./trails --offscreen --size 320x180 --time 2 --frames 3 --grid
 ```
+
+A frame sends at most 32 trail segments, so a `--time` far into a round
+needs frames to catch up before the picture is whole: 16 frames cover any
+time.
 
 The gfx tests drive the game by keys, by the pad, by taps and through a
 lost focus, and check that the bot reaches round 2 and 824 points in 3600

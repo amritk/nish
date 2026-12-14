@@ -374,7 +374,12 @@ const control = (input: GfxInput): void => {
   if (!wasPaused && STATE[S_PAUSED] !== 0.0) {
     HELD[H_PAUSES] = HELD[H_PAUSES] + 1.0
   }
-  STATE[S_IDLE] = turn !== 0.0 ? 0.0 : STATE[S_IDLE] + 1.0
+  // A paused step is not an idle one: a long pause does not hand the runner to the bot.
+  if (turn !== 0.0) {
+    STATE[S_IDLE] = 0.0
+  } else if (STATE[S_PAUSED] === 0.0) {
+    STATE[S_IDLE] = STATE[S_IDLE] + 1.0
+  }
   const wasBot: boolean = STATE[S_BOT] !== 0.0
   const bot: boolean = STATE[S_BOT_FORCED] !== 0.0 || STATE[S_IDLE] >= BOT_AFTER
   STATE[S_BOT] = bot ? 1.0 : 0.0
@@ -557,7 +562,8 @@ export const trailsRunBot = (): void => {
 /**
  * Sets the clock: with a `time` of 0 or more, the bot plays that many
  * seconds of steps and the game then stands still, so every frame is the
- * same picture; under 0 the game runs.
+ * same picture once the draw has sent the trails, 32 segments a frame;
+ * under 0 the game runs.
  *
  * @param stepsPerSecond the App's step rate
  * @param time the seconds to stand at, or under 0 to run

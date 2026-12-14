@@ -37,7 +37,7 @@
 //
 //   NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/trails.ts --link build/trails
 //   ./build/trails --windowed
-//   ./build/trails --offscreen --size 320x180 --time 4 --frames 3 --grid
+//   ./build/trails --offscreen --size 320x180 --time 2 --frames 3 --grid
 //   ./build/trails --steps 600 --drive pad
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"

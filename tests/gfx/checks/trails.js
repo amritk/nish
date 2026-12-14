@@ -249,7 +249,7 @@ const behaviourChecks = ({ check, skip, shown }, kit, exe, env) => {
   )
   const { ran: t, h: th } = run("touch")
   check(
-    "gfx: trails.ts driven by a tap on a half of the window turns the runner through the action map",
+    "gfx: trails.ts driven by a tap on a half of the window turns the runner",
     t.status === 0 &&
       th !== null &&
       th.device === DEVICE.touch &&

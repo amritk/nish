@@ -63,6 +63,9 @@ export const RUN_WINS: i32 = 9
 /** The run's state, at the `RUN_` indices. */
 export const RUN = new Float64Array(10)
 
+// Whether the player took the round that is ending: 1 from the win to the next round's start.
+const WON = new Float64Array(1)
+
 /**
  * [0] the trails' epoch: it goes up at every round start and is never set
  * back, a reset included, so a segment the GPU still holds from an earlier
@@ -414,6 +417,7 @@ const startRound = (): void => {
     CELLS[i] = 0.0
   }
   EPOCH[0] = EPOCH[0] + 1.0
+  WON[0] = 0.0
   RUN[RUN_ROUND] = RUN[RUN_ROUND] + 1.0
   RUN[RUN_PHASE] = 0.0
   RUN[RUN_OVER] = 0.0
@@ -560,7 +564,8 @@ export const trailsStep = (): void => {
       if (RUN[RUN_SCORE] > RUN[RUN_BEST]) {
         RUN[RUN_BEST] = RUN[RUN_SCORE]
       }
-      if (RUNNERS[R_ALIVE] !== 1.0) {
+      // A crash after the round is won costs nothing: the score is kept.
+      if (RUNNERS[R_ALIVE] !== 1.0 && WON[0] === 0.0) {
         RUN[RUN_SCORE] = 0.0
       }
       startRound()
@@ -585,6 +590,7 @@ export const trailsStep = (): void => {
     if (RUNNERS[R_ALIVE] === 1.0) {
       RUN[RUN_SCORE] = RUN[RUN_SCORE] + 100.0
       RUN[RUN_WINS] = RUN[RUN_WINS] + 1.0
+      WON[0] = 1.0
       emit(EV_WON, 0.0, 0.0)
     }
   }
