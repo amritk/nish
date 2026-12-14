@@ -277,8 +277,7 @@ function jsonTokShortEscape(b: i32): i32 -> @nish.jsonTokShortEscape
   escaping: b
   stackSites=0 stackLocals=0
 function JsonTokenizer.constructor(this: JsonTokenizer, src: u8[], off: i32, len: i32, limits: JsonLimits): void -> @nish.JsonTokenizer.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.JsonTokenizer.reset
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: len off src
   calls: nish.JsonTokenizer.reset nish.jsonTokDepthStack
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.reset#0
@@ -4400,8 +4399,7 @@ function jsonIsPlainByte(code: i32): boolean -> @nish.jsonIsPlainByte
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function JsonWriter.constructor(this: JsonWriter, buf: u8[], start: i32): void -> @nish.JsonWriter.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.JsonWriter.reset
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: buf start
   calls: nish.JsonWriter.reset
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.reset#0
@@ -10354,8 +10352,7 @@ function YamlWriter.node(this: YamlWriter, v: i32, depth: i32): void -> @nish.Ya
   callee +45:9 YamlWriter.byte -> @nish.YamlWriter.byte
   callee +47:7 YamlWriter.node -> @nish.YamlWriter.node
 function stringifyYaml(doc: JsonDocument, v: i32): string -> @nish.stringifyYaml [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.YamlWriter.node
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: v
   calls: nish.JsonDocument.kind nish.YamlWriter.constructor nish.YamlWriter.node nish_panic_slice nish_str_new
   pointer doc: size=248 writesThrough=true captured=true passedTo=nish.JsonDocument.kind#0 nish.YamlWriter.constructor#1

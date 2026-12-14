@@ -103,8 +103,7 @@ function dbBytes(s: string): u8[] -> @dbBytes
   local +0:9 out: u8[] (const)
   local +1:12 k: i32 (let)
 function ArenaJob.constructor(this: ArenaJob): void -> @ArenaJob.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.JsonWriter.constructor
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.JsonWriter.constructor nish_alloc_struct
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0

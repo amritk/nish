@@ -360,8 +360,7 @@ function spanWalk(keep: string): string -> @spanWalk
   calls: nish_str_concat
   stackSites=0 stackLocals=0
 function emitProto(file: ProtoFile, source: string, digest: string, command: string): string -> @emitProto [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via ProtoEmitter.emitEnum
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ProtoEmitter.constructor ProtoEmitter.emitEnum ProtoEmitter.emitMessage StringBuilder.add StringBuilder.constructor StringBuilder.toText addMethodConstant nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat spanWalk
   pointer file: size=64 writesThrough=true captured=true passedTo=ProtoEmitter.constructor#1
   stackSites=3 stackLocals=3

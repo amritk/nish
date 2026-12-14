@@ -2573,8 +2573,7 @@ function gzipDecompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit
   callee +0:10 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
   callee +0:10 new GzipDecompressor -> @nish.GzipDecompressor.constructor
 function GzipWriter.constructor(this: GzipWriter, level: i32): void -> @nish.GzipWriter.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.GzipWriter.start
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: level
   calls: nish.Crc32.constructor nish.Deflater.constructor nish.GzipWriter.start nish_alloc_struct
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.GzipWriter.start#0

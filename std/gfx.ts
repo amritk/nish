@@ -102,6 +102,8 @@ import {
   NISHGFX_DEPTH_ATTACHED,
   NISHGFX_DEPTH_TEST,
   NISHGFX_DEPTH_TEST_WRITE,
+  NISHGFX_CREATED_BUFFERS,
+  NISHGFX_CREATED_TEXTURES,
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
   NISHGFX_EVENT_RESIZED,
@@ -122,6 +124,7 @@ import {
   nishgfx_compute_pass_set_pipeline,
   nishgfx_compute_pipeline_create_storage,
   nishgfx_compute_pipeline_release,
+  nishgfx_device_created,
   nishgfx_device_lost,
   nishgfx_display_refresh_millihz,
   nishgfx_encoder_create,
@@ -151,6 +154,7 @@ import {
   nishgfx_pipeline_desc_step,
   nishgfx_pipeline_release,
   nishgfx_queue_write_f32,
+  nishgfx_queue_write_f32_first,
   nishgfx_queue_write_u32,
   nishgfx_sampler_create,
   nishgfx_sampler_release,
@@ -172,6 +176,7 @@ import {
   GFX_APP_FRAMES_IN_FLIGHT,
   GFX_APP_FULLSCREEN,
   GFX_APP_HEIGHT,
+  GFX_APP_MAX_PIXEL_RATIO,
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
   GFX_APP_STARTED,
@@ -202,6 +207,7 @@ import {
   GFX_MAX_COMMANDS,
   GFX_MAX_COMPUTES,
   GFX_MAX_INSTANCES,
+  GFX_MAX_WRITE_FLOATS,
   GFX_MAX_STORAGE_BYTES,
   GFX_MAX_WORKGROUPS,
   GFX_MAX_DRAWS,
@@ -209,6 +215,7 @@ import {
   GFX_MAX_STORAGES,
   GFX_MAX_TARGETS,
   GFX_OP_DISPATCH,
+  GFX_OP_WRITE,
   GFX_OP_DRAW,
   GFX_OP_PASS,
   GFX_PASS_COMMANDS,
@@ -229,6 +236,7 @@ import {
   GFX_PASS_TARGETS,
   GFX_PASS_TARGETS_AT,
   GFX_PASS_UNIFORMS,
+  GFX_PASS_WRITES,
   GFX_SHADER_INTS,
   GFX_STORAGE_BINDING,
   GFX_TARGET_FLOATS,
@@ -598,6 +606,12 @@ export class App {
    * is 0. 0 offscreen and where the display reports no rate.
    */
   refreshHz: f64
+  /**
+   * The highest device pixel ratio a browser canvas is backed at, or 0, the
+   * default, for no cap. Stored and unused here: a native window's size is
+   * already in pixels.
+   */
+  maxPixelRatio: f64
   /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
   draw: GfxFrameHook
   /** Called `stepsPerSecond` times a second, or never when null. */
@@ -643,6 +657,10 @@ export class App {
   waits: i32
   /** The times dynamic resolution remade its target for a new window size. */
   sceneResizes: i32
+  /** The GPU buffers the device has made so far, read after setup and after each frame drawn: a frame that leaves it where it was created none. */
+  buffersCreated: i32
+  /** The GPU textures the device has made so far, read when `buffersCreated` is. */
+  texturesCreated: i32
   /**
    * How the window presents, once `runApp` has opened it: `GFX_PRESENT_FIFO`
    * with `vsync`; without it `GFX_PRESENT_MAILBOX` where the display offers
@@ -690,8 +708,11 @@ export class App {
     this.maxScale = 1.0
     this.scale = 1.0
     this.sceneResizes = 0
+    this.buffersCreated = 0
+    this.texturesCreated = 0
     this.presentMode = 0
     this.refreshHz = 0.0
+    this.maxPixelRatio = 0.0
     this.adapter = ""
     this.frames = 0
     this.fakeFrameMs = 0.0
@@ -715,6 +736,7 @@ const gfxStoreSettings = (app: App): void => {
   GFX_APP[GFX_APP_FULLSCREEN] = app.fullscreen ? 1.0 : 0.0
   GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
   GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
+  GFX_APP[GFX_APP_MAX_PIXEL_RATIO] = app.maxPixelRatio
   GFX_APP[GFX_APP_STARTED] = 1.0
 }
 
@@ -890,6 +912,9 @@ const gfxTakeFirstSize = (event: i32[], width: i32, height: i32): void => {
  */
 const gfxDivided = (side: f64, divisor: i32): f64 => (divisor > 1 ? Math.ceil(side / toF64(divisor)) : side)
 
+/** A device count as an `i32`, held at `GFX_MAX_COUNT` past it. */
+const gfxCreatedCount = (made: u32): i32 => (made < toU32(GFX_MAX_COUNT) ? toI32(made) : GFX_MAX_COUNT)
+
 /** Opens what a frame draws with and turns the loop until it ends. */
 const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuError> => {
   const inFlight: i32 = gfxFramesInFlight(app)
@@ -994,6 +1019,13 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
     uniformFloats = GFX_PASS_UNIFORM_FLOATS
   }
   const uniformData = new Array<f32>(uniformFloats)
+  // A storage write's floats are copied here to be written, for the same
+  // reason: made once, at the most one frame's writes may stage.
+  let writeFloats: i32 = 0
+  if (hooks) {
+    writeFloats = GFX_MAX_WRITE_FLOATS
+  }
+  const writeData = new Array<f32>(writeFloats)
   gfxPassReset()
   gfxPassSceneFormat(toI32(sceneFormat))
   gfxPassSceneSize(toI32(gpu.width), toI32(gpu.height))
@@ -1032,6 +1064,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   let scenes: i32 = 0
   // Whether the groups read the lent frame rather than `frame`.
   let lentBound = false
+  native.countCreated(gpu, app)
   while (running && (app.frames <= 0 || turn < app.frames)) {
     // One scene target a window size: a resize ends the inner loop, and
     // the next turn of this one makes the target again at the new size.
@@ -1227,6 +1260,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             const split: i32 = toI32(GFX_PASS_STATE[GFX_PASS_SPLIT_AT])
             const count: i32 = toI32(GFX_PASS_STATE[GFX_PASS_COMMANDS_AT])
             const kept: boolean = GFX_PASS_STATE[GFX_PASS_SCENE_DRAWN_AT] !== 0.0
+            // The storage writes all come before the first dispatch, and
+            // the queue applies them before the encoders submitted below.
+            gfxReplayWrites(gpu, count, passStorages, writeData)
             // The dispatches all come before the first pass, so they run
             // before any draw reads what they write.
             gfxReplayDispatches(gpu, count, passComputes)
@@ -1303,6 +1339,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
         if (ended !== null) {
           return Err(ended)
         }
+        native.countCreated(gpu, app)
         if (resizing) {
           const ms: f64 = app.fakeFrameMs > 0.0 ? app.fakeFrameMs : GFX_CPU[0]
           controller.observe(ms)
@@ -1592,6 +1629,21 @@ class GfxNative {
         : new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost")
     }
     return first
+  }
+
+  /**
+   * Reads the device's count of buffers and textures made into `app`.
+   *
+   * @param gpu the context whose device counted them
+   * @param app the app whose `buffersCreated` and `texturesCreated` it sets
+   */
+  countCreated(gpu: GpuContext, app: App): void {
+    const d = gpu.device
+    if (d === null) {
+      return
+    }
+    app.buffersCreated = gfxCreatedCount(nishgfx_device_created(d, toU32(NISHGFX_CREATED_BUFFERS)))
+    app.texturesCreated = gfxCreatedCount(nishgfx_device_created(d, toU32(NISHGFX_CREATED_TEXTURES)))
   }
 
   /**
@@ -2199,7 +2251,7 @@ const GFX_PASS_UNIFORM_FLOATS: i32 = 4096
 const GFX_PASS_COPY_DST: i32 = 0x08
 
 /** The bytes of one draw's uniform block, binding 4's size. */
-const GFX_PASS_BLOCK_BYTES: i32 = 64
+const GFX_PASS_BLOCK_BYTES: i32 = 128
 
 /** The bytes of the placeholder storage a draw with no `gfxStorageBind` reads at binding 6. */
 const GFX_PASS_PLACEHOLDER_STORAGE_BYTES: i32 = 256
@@ -3038,6 +3090,40 @@ class GfxPassStorages {
   }
 
   /**
+   * Writes the storage write command at `at` into its storage.
+   *
+   * @param gpu the context
+   * @param at the command's first float in `GFX_PASS_COMMANDS`
+   * @param scratch the array the floats are copied through
+   */
+  writeAt(gpu: GpuContext, at: i32, scratch: f32[]): void {
+    if (at < 0 || at + 4 >= toI32(GFX_PASS_COMMANDS.length)) {
+      return
+    }
+    const i: i32 = toI32(GFX_PASS_COMMANDS[at + 1])
+    const byteOffset: i32 = toI32(GFX_PASS_COMMANDS[at + 2])
+    const first: i32 = toI32(GFX_PASS_COMMANDS[at + 3])
+    const count: i32 = toI32(GFX_PASS_COMMANDS[at + 4])
+    if (i === 0) {
+      this.s0.write(gpu, byteOffset, first, count, scratch)
+    } else if (i === 1) {
+      this.s1.write(gpu, byteOffset, first, count, scratch)
+    } else if (i === 2) {
+      this.s2.write(gpu, byteOffset, first, count, scratch)
+    } else if (i === 3) {
+      this.s3.write(gpu, byteOffset, first, count, scratch)
+    } else if (i === 4) {
+      this.s4.write(gpu, byteOffset, first, count, scratch)
+    } else if (i === 5) {
+      this.s5.write(gpu, byteOffset, first, count, scratch)
+    } else if (i === 6) {
+      this.s6.write(gpu, byteOffset, first, count, scratch)
+    } else if (i === 7) {
+      this.s7.write(gpu, byteOffset, first, count, scratch)
+    }
+  }
+
+  /**
    * How many storages the compute shaders and draws may bind.
    *
    * @returns every declared one, or 0 when the device refused one
@@ -3101,7 +3187,13 @@ class GfxPassStorage {
     const bytes: f64 = gfxPassStorageBytes(on, i)
     this.buffer =
       d !== null && bytes > 0.0
-        ? nishgfx_buffer_new(d, toU64(toI64(bytes)), toU32(GPU_BUFFER_STORAGE), toU32(0), null)
+        ? nishgfx_buffer_new(
+            d,
+            toU64(toI64(bytes)),
+            toU32(GPU_BUFFER_STORAGE) | toU32(GFX_PASS_COPY_DST),
+            toU32(0),
+            null
+          )
         : null
     const b = this.buffer
     this.made = b !== null
@@ -3135,6 +3227,44 @@ class GfxPassStorage {
       g !== null &&
       b !== null &&
       nishgfx_bind_group_buffer(g, toU32(GFX_STORAGE_BINDING), b, toU64(0), toU64(0)) === 0
+    )
+  }
+
+  /**
+   * Writes `count` staged floats, from `first` of `GFX_PASS_WRITES`, into
+   * it at `byteOffset`, as one queue write.
+   *
+   * @param gpu the context
+   * @param byteOffset where the first float goes
+   * @param first the first staged float
+   * @param count how many floats
+   * @param scratch the array the floats are copied through
+   */
+  write(gpu: GpuContext, byteOffset: i32, first: i32, count: i32, scratch: f32[]): void {
+    const d = gpu.device
+    const b = this.buffer
+    if (d === null || b === null || byteOffset < 0 || first < 0 || count < 1) {
+      return
+    }
+    if (first >= GFX_MAX_WRITE_FLOATS) {
+      return
+    }
+    if (count > toI32(scratch.length) || count > toI32(GFX_PASS_WRITES.length) - first) {
+      return
+    }
+    for (let i: i32 = 0; i < count && i < toI32(scratch.length) && i < GFX_MAX_WRITE_FLOATS; i++) {
+      const from: i32 = first + i
+      if (from >= 0 && from < GFX_MAX_WRITE_FLOATS && from < toI32(GFX_PASS_WRITES.length)) {
+        scratch[i] = GFX_PASS_WRITES[from]
+      }
+    }
+    nishgfx_queue_write_f32_first(
+      d,
+      b,
+      toU64(toI64(byteOffset)),
+      scratch,
+      toU64(scratch.length),
+      toU64(toI64(count))
     )
   }
 
@@ -4176,6 +4306,8 @@ const gfxPassesDrawable = (
       } else if (op === toF64(GFX_OP_DISPATCH)) {
         const slot: f64 = GFX_PASS_COMMANDS[at + 5]
         ok = computes.usable(toI32(GFX_PASS_COMMANDS[at + 1])) && slot >= 0.0 && slot < toF64(GFX_MAX_DRAWS)
+      } else if (op === toF64(GFX_OP_WRITE)) {
+        ok = gfxWriteDrawable(at, storages.count())
       } else {
         ok = false
       }
@@ -4185,6 +4317,66 @@ const gfxPassesDrawable = (
     GFX_PASS_STATE[GFX_PASS_READY_AT] = 0.0
   }
   return ok
+}
+
+/**
+ * Whether the storage write command at `at` names a made storage, a whole
+ * aligned range inside it and staged floats inside `GFX_PASS_WRITES`.
+ *
+ * @param at the command's first float in `GFX_PASS_COMMANDS`
+ * @param made how many storages the device made
+ * @returns whether the runner may make the write
+ */
+const gfxWriteDrawable = (at: i32, made: i32): boolean => {
+  if (at < 0 || at + 4 >= toI32(GFX_PASS_COMMANDS.length)) {
+    return false
+  }
+  const storage: f64 = GFX_PASS_COMMANDS[at + 1]
+  const byteOffset: f64 = GFX_PASS_COMMANDS[at + 2]
+  const first: f64 = GFX_PASS_COMMANDS[at + 3]
+  const count: f64 = GFX_PASS_COMMANDS[at + 4]
+  if (!(storage >= 0.0) || storage >= toF64(made) || storage >= toF64(GFX_PASS_STORAGES.length)) {
+    return false
+  }
+  const id: i32 = toI32(storage)
+  if (id < 0 || id >= GFX_MAX_STORAGES || id >= toI32(GFX_PASS_STORAGES.length)) {
+    return false
+  }
+  const bytes: f64 = GFX_PASS_STORAGES[id]
+  if (toF64(id) !== storage) {
+    return false
+  }
+  if (!(byteOffset >= 0.0) || !(first >= 0.0) || !(count >= 1.0) || count > toF64(GFX_MAX_WRITE_FLOATS)) {
+    return false
+  }
+  if (first > toF64(GFX_MAX_WRITE_FLOATS) - count || byteOffset > bytes - count * 4.0) {
+    return false
+  }
+  // Each is in the i32 range by now, so the truncation tests a whole number.
+  const offsetWhole: i32 = toI32(byteOffset)
+  return (
+    toF64(offsetWhole) === byteOffset &&
+    offsetWhole % 4 === 0 &&
+    toF64(toI32(first)) === first &&
+    toF64(toI32(count)) === count
+  )
+}
+
+/**
+ * Makes each of the frame's storage writes, in the order recorded.
+ *
+ * @param gpu the context
+ * @param count the frame's commands
+ * @param storages the storages written
+ * @param scratch the array the floats are copied through
+ */
+const gfxReplayWrites = (gpu: GpuContext, count: i32, storages: GfxPassStorages, scratch: f32[]): void => {
+  for (let c: i32 = 0; c < count && c < GFX_MAX_COMMANDS; c++) {
+    const at: i32 = c * GFX_COMMAND_FLOATS
+    if (at >= 0 && at < toI32(GFX_PASS_COMMANDS.length) && GFX_PASS_COMMANDS[at] === toF64(GFX_OP_WRITE)) {
+      storages.writeAt(gpu, at, scratch)
+    }
+  }
 }
 
 /**

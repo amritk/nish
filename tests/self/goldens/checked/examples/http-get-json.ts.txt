@@ -299,8 +299,7 @@ function jsonIsPlainByte(code: i32): boolean -> @nish.jsonIsPlainByte
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function JsonWriter.constructor(this: JsonWriter, buf: u8[], start: i32): void -> @nish.JsonWriter.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.JsonWriter.reset
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: buf start
   calls: nish.JsonWriter.reset
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.reset#0
@@ -4772,8 +4771,7 @@ function urlDecode(s: string, flags: i32): string | null -> @nish.urlDecode [exp
   callee +0:30 urlBytesOf -> @nish.urlBytesOf
   callee +4:10 urlDecodeString -> @nish.urlDecodeString
 function urlQueryGet(target: string, name: string): string | null -> @nish.urlQueryGet [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.UrlQuery.over
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name target
   calls: nish.UrlQuery.constructor nish.UrlQuery.over nish.urlBytesOf nish.urlDecodeString nish.urlQueryFind nish.urlQueryScan
   stackSites=2 stackLocals=1
@@ -17453,14 +17451,13 @@ function hmacCopySha384(from: Sha384, to: Sha384): void -> @nish.hmacCopySha384 
   local +3:9 toBlock: u8[] (const)
   local +5:9 i: i32 (let)
 function HmacSha256Scratch.constructor(this: HmacSha256Scratch): void -> @nish.HmacSha256Scratch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Sha256.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -6:18 new Sha256 -> @nish.Sha256.constructor
-  callee -5:18 new Sha256 -> @nish.Sha256.constructor
-  callee -4:18 new Sha256 -> @nish.Sha256.constructor
+  callee +0:18 new Sha256 -> @nish.Sha256.constructor
+  callee +1:18 new Sha256 -> @nish.Sha256.constructor
+  callee +2:18 new Sha256 -> @nish.Sha256.constructor
 function HmacSha256Scratch.begin(this: HmacSha256Scratch, key: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256Scratch.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -22625,8 +22622,7 @@ function hkdfHashLength(hash: HkdfHash): i32 -> @nish.hkdfHashLength [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function HkdfScratch.constructor(this: HkdfScratch): void -> @nish.HkdfScratch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.HmacSha256Scratch.constructor
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.HmacSha256Scratch.constructor nish.HmacSha384Scratch.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -23657,7 +23653,7 @@ function tlsServerTicketCapacity(state: TlsTicketState): i32 -> @nish.tlsServerT
   callee +4:21 tlsTicketSize -> @nish.tlsTicketSize
 function TlsServer.constructor(this: TlsServer, config: TlsServerConfig, serverRandom: u8[], ephemeralPrivate: u8[]): void -> @nish.TlsServer.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.HkdfScratch.constructor
+  sharedWrite: via nish.TlsServer.restart
   escaping: config serverRandom
   calls: nish.HkdfScratch.constructor nish.TlsClientHelloView.constructor nish.TlsSecretPool.constructor nish.TlsServer.restart nish.TlsTicketState.constructor nish.TlsTranscript.constructor nish.___std_net_tls$.tlsZeros nish.secret$arr.u8 nish.tlsConfigFits nish.tlsExtensionsHave nish.tlsFlightCapacity nish.tlsServerTicketCapacity nish.tlsSum nish_alloc_struct
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.TlsServer.restart#0
@@ -25341,7 +25337,7 @@ function tlsClientAdvanceHeld(protection: TlsRecordProtection, held: Secret<u8[]
   callee -1:3 exposeWith<u8[], u8[], i32, tlsHeldCopyIn> -> @nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn
 function TlsRecordClient.constructor(this: TlsRecordClient, tls: TlsClient): void -> @nish.TlsRecordClient.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.TlsRecordProtection.constructor
+  sharedWrite: via nish.TlsClient.start
   escaping: tls
   calls: nish.TlsClient.start nish.TlsRecordClient.fail nish.TlsRecordClient.pump nish.TlsRecordProtection.constructor nish.TlsRecordReader.constructor nish.secret$arr.u8 nish_alloc_struct
   pointer this: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.pump#0
@@ -26140,7 +26136,7 @@ function tlsAdvanceHeld(protection: TlsRecordProtection, held: Secret<u8[]>): bo
   callee -1:3 exposeWith<u8[], u8[], i32, tlsHeldCopyIn> -> @nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn
 function TlsRecordServer.constructor(this: TlsRecordServer, tls: TlsServer): void -> @nish.TlsRecordServer.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.TlsRecordProtection.constructor
+  sharedWrite: via nish.TlsRecordReader.borrowFrom
   escaping: tls
   calls: nish.TlsRecordPools.constructor nish.TlsRecordProtection.constructor nish.TlsRecordReader.borrowFrom nish.TlsRecordReader.constructor nish.TlsRecordServer.start nish.secret$arr.u8 nish_alloc_struct
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.start#0
@@ -26980,8 +26976,7 @@ function TlsRecordReader.consume(this: TlsRecordReader, n: i32): void -> @nish.T
   local -7:9 take: i32 (let)
   local -2:11 at: i32 (const)
 function TlsRecordProtection.constructor(this: TlsRecordProtection): void -> @nish.TlsRecordProtection.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.HkdfScratch.constructor
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.AesKey.constructor nish.HkdfScratch.constructor nish_alloc_struct
   pointer this: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0

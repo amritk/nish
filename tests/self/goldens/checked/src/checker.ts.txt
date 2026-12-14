@@ -270,8 +270,7 @@ struct CollectionNames (class) size=16 align=8
   constructor -> @CollectionNames.constructor
   method note -> @CollectionNames.note
 function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile, file: Node, isEntry: boolean, nodeCount: i32, sink: DiagnosticSink, numberMode: i32, strictExports: boolean, packageName: string): void -> @Checker.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: isEntry nodeCount numberMode packageName strictExports
   calls: CheckContext.constructor CheckedProgram.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
@@ -280,8 +279,8 @@ function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile
   pointer file: size=40 writesThrough=true captured=true passedTo=CheckedProgram.constructor#2
   pointer sink: size=48 writesThrough=true captured=true passedTo=CheckContext.constructor#3
   stackSites=0 stackLocals=0
-  callee -1:20 new CheckedProgram -> @CheckedProgram.constructor
-  callee +4:16 new CheckContext -> @CheckContext.constructor
+  callee +0:20 new CheckedProgram -> @CheckedProgram.constructor
+  callee +5:16 new CheckContext -> @CheckContext.constructor
 function Checker.declareNames(this: Checker): void -> @Checker.declareNames [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
