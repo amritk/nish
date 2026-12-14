@@ -30214,6 +30214,12 @@ const DECLARED = [
     changelog: "nish/gfx/mat4, column-major 4x4 matrices for a 3D camera",
     why: "a case new in this change: it imports nish/gfx/mat4, which the reference's standard library does not have, so the reference refuses it",
   })),
+  {
+    program: "bench/gfx-sprites/main.ts",
+    file: "main.ll",
+    changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
+    why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
+  },
 ]
 
 /**

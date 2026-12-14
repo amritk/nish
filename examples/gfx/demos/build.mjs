@@ -59,7 +59,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import zlib from "node:zlib"
-import { DEMOS, SHOT, sizeText } from "./gallery-list.mjs"
+import { capAttribute, DEMOS, SHOT, sizeText } from "./gallery-list.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "..", "..", "..")
@@ -282,10 +282,10 @@ const SOURCE = "https://github.com/amritk/nish/blob/main/examples/gfx/demos/web"
  * One demo's card: its screenshot, title, line and size, and the name
  * gallery.mjs starts, then a link to its source beside the button.
  */
-const card = ({ name, title, hue, line, threads }, raw, gzip) =>
+const card = ({ name, title, hue, line, threads, maxPixelRatio }, raw, gzip) =>
   [
     `<article class="tile" style="--hue: ${hue}">`,
-    `<button class="card" type="button" data-demo="${name}">`,
+    `<button class="card" type="button" data-demo="${name}"${capAttribute({ maxPixelRatio })}>`,
     `<span class="shot"><img src="shots/${name}.jpg" alt="" width="${SHOT.width}" height="${SHOT.height}" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>`,
     `<h2>${title}</h2>`,
     `<p>${line}</p>`,
