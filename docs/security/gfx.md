@@ -1123,6 +1123,37 @@ browser compare allows a count of differing pixels, so a difference at a
 few edges passes it; the recorded run had 53 pixels more than 8 apart and 2
 more than 128.
 
+## Windows (WP89 S10)
+
+`nish link --target x86_64-w64-windows-gnu` links a program that calls the
+shim against `build/gfx/windows-x86_64/`, which `scripts/fetch-gfx.sh
+--target x86_64-w64-windows-gnu` fills with wgpu-native's pinned mingw build
+and SDL 3.4.20 built from its pinned source tarball with mingw-w64
+([wp89-gfx.md](../wp89-gfx.md#25-windows-s10)). The shim's code is the same
+but for one branch: the surface reads the window's `HWND` and `HINSTANCE`
+from SDL's window properties (`#elif defined(_WIN32)` in `nish-gfx.c`). No
+new input reaches the shim.
+
+SDL3 and wgpu-native are linked in statically, so a fix to either reaches a
+Windows program only when it is linked again against a fetch of the new
+pin, as on Linux; no DLL beside the program can be swapped for them.
+
+| Property | Where | Check |
+| --- | --- | --- |
+| A gfx `.exe` imports only DLLs Windows ships: no `SDL3.dll`, no `wgpu_native.dll` | `gfx_libs` (`scripts/build.sh`), which links `libSDL3.a` and `libwgpu_native.a` | "gfx windows: triangle.exe imports only DLLs Windows ships (no SDL3.dll, no wgpu_native.dll)", and the same for `clear.exe` and `sprites-offscreen.exe`, each reading the import table with `llvm-readobj --coff-imports` |
+| A program that calls no `nishgfx_` carries no SDL or wgpu-native code and none of the DLLs only they import | the `runtime/gfx/` guard in `scripts/build.sh` | "gfx windows: a program that calls no nishgfx_ links for x86_64-w64-windows-gnu with no SDL or wgpu-native in it" |
+| A gfx link with no prefix stops before it links and writes no `.exe` | the prefix loop in `scripts/build.sh` | "gfx windows: a gfx link for x86_64-w64-windows-gnu with no prefix exits non-zero, names \`scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu\` and writes no .exe" |
+| The offscreen readback draws on DX12 what it draws on Vulkan | the shim's offscreen target, on a Windows runner | `tests/gfx/windows-readback.mjs` in CI's `gfx (windows-latest, WARP)` job: "gfx windows: triangle.exe --offscreen exits 0 on a DX12 adapter and matches the reference pixels", and "gfx windows: sprites-offscreen.exe draws its … pixel …" for each of `SPRITE_PIXELS` (`tests/gfx/checks/game.js`) |
+
+Not checked, or checked with no mutant: (1) no run links against an import
+library (`libSDL3.dll.a`) to show the imports check fails on `SDL3.dll`, so
+the first row's check has no mutant. (2) The windowed path, the `_WIN32`
+surface branch and its present, runs only in CI's Windows job ("gfx
+windows: clear.exe opens a window, presents its frames and exits 0"), on
+WARP, and no local run reaches it. (3) The cross-link checks run on Linux
+and read the `.exe`; none runs it, so the readback rows hold only where
+the Windows job ran.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |
