@@ -665,22 +665,22 @@ Scope: the `_WIN32` block of `runtime/runtime-os.c` that S3 adds. It holds the
 file and directory calls, `getenv`, the spawns, `waitPid` and `kill`, the
 scheduling calls, `isExecutableSync`, `statMtimeSync` and the `nish:term`
 console port. S2's section above covers the rest of that block. The design is
-[wp79-windows-target.md](../wp79-windows-target.md) §4, and its §7 lists where
-S3 differs. `tests/windows/spawn.ts` is the harness. The windows section of
+[wp79-windows-target.md](https://github.com/amritk/nish/blob/main/docs/wp79-windows-target.md) §4, and its §7 lists where
+S3 differs. `tests/nish/windows-spawn.ts` is the harness. The windows section of
 `tests/run.js` runs it under Wine, and CI's `windows-native` job runs it
 natively with `--native` (`tests/windows/run-manifest.mjs`). Each check
 answers its own number as the exit status.
 
 | Property | How it holds | Check that fails without it |
 | --- | --- | --- |
-| Each argument reaches a child byte for byte, through `CreateProcessW` and the child's MSVCRT parse | `nish_quote` quotes each argument by the MSVCRT rules (backslashes doubled before a quote and at the end, an empty argument as `""`) and ends the line in a NUL | `tests/windows/spawn.ts` checks 1 and 2 (spaces, quotes, trailing backslashes, an empty and a UNC-shaped argument, a tab, UTF-8), under "windows: tests/windows/spawn.ts (argv quoting, batch refusal, spawn, wait, kill, modes) links and exits 0 under Wine" |
-| A spawn never runs `cmd.exe` on the caller's behalf, and never runs a batch file | `nish_win_resolve` hands `CreateProcessW` an explicit application name, so Windows does its own search for none; a resolved `.bat` or `.cmd`, in any case, answers `-EINVAL` (22) from every spawn builtin before `CreateProcessW` (`nish_win_batch`) | `tests/windows/spawn.ts` checks 7 and 8 (`spawn`, `spawnSync`, `spawnSyncTo` and `spawnPiped` of a `.bat` and a `.CMD` that would write a marker file) |
-| A program that is not found fails as on Linux | the resolver answers `-ENOENT` (2) for a name it cannot find on `PATH` with `PATHEXT`; the current directory is searched only when `PATH` names it | `tests/windows/spawn.ts` check 5 |
+| Each argument reaches a child byte for byte, through `CreateProcessW` and the child's MSVCRT parse | `nish_quote` quotes each argument by the MSVCRT rules (backslashes doubled before a quote and at the end, an empty argument as `""`) and ends the line in a NUL | `tests/nish/windows-spawn.ts` checks 1 and 2 (spaces, quotes, trailing backslashes, an empty and a UNC-shaped argument, a tab, UTF-8), under "windows: tests/nish/windows-spawn.ts (argv quoting, batch refusal, spawn, wait, kill, modes) links and exits 0 under Wine" |
+| A spawn never runs `cmd.exe` on the caller's behalf, and never runs a batch file | `nish_win_resolve` hands `CreateProcessW` an explicit application name, so Windows does its own search for none; a resolved `.bat` or `.cmd`, in any case, answers `-EINVAL` (22) from every spawn builtin before `CreateProcessW` (`nish_win_batch`) | `tests/nish/windows-spawn.ts` checks 7 and 8 (`spawn`, `spawnSync`, `spawnSyncTo` and `spawnPiped` of a `.bat` and a `.CMD` that would write a marker file) |
+| A program that is not found fails as on Linux | the resolver answers `-ENOENT` (2) for a name it cannot find on `PATH` with `PATHEXT`; the current directory is searched only when `PATH` names it | `tests/nish/windows-spawn.ts` check 5 |
 | A child holds only its three standard handles | `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` names exactly those, and the pipes' parent ends are not inheritable | none: no check counts a child's handles (open below) |
 | A pipe's other end belongs to this process | the named pipe is created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and `PIPE_REJECT_REMOTE_CLIENTS`, and `GetNamedPipeClientProcessId` must answer this process before the spawn | none: no check races a second client (open below) |
-| `kill` and a deadline stop the child with the status a signal would give | `TerminateProcess` with 128 plus the signal (137 for 9, 143 for 15); `waitPid` reaps only a child this process spawned | `tests/windows/spawn.ts` checks 9 to 15: 13 fails when `kill` terminates nothing, and 15 fails when the deadline only answers -3 and waits the child out (it must answer within 10 s of a child that spins for 20) |
-| A file or directory made with a mode whose group and other bits are clear gets an owner-only access list | `nish_owner_sd` builds a protected DACL with one entry, full access for the token's user, inherited by what a directory holds | `tests/windows/spawn.ts` checks 17 and 18, native only: Wine keeps no DACL on a Unix drive |
-| A writer does not follow a symbolic link or junction as the last component | `nish_open_w` opens a writer with `FILE_FLAG_OPEN_REPARSE_POINT` and answers `ELOOP` (40) for a link tag, leaving the target as it was | `tests/windows/spawn.ts` check 19, native only: Wine's `mklink` makes no link |
+| `kill` and a deadline stop the child with the status a signal would give | `TerminateProcess` with 128 plus the signal (137 for 9, 143 for 15); `waitPid` reaps only a child this process spawned | `tests/nish/windows-spawn.ts` checks 9 to 15: 13 fails when `kill` terminates nothing, and 15 fails when the deadline only answers -3 and waits the child out (it must answer within 10 s of a child that spins for 20) |
+| A file or directory made with a mode whose group and other bits are clear gets an owner-only access list | `nish_owner_sd` builds a protected DACL with one entry, full access for the token's user, inherited by what a directory holds | `tests/nish/windows-spawn.ts` checks 17 and 18, native only: Wine keeps no DACL on a Unix drive |
+| A writer does not follow a symbolic link or junction as the last component | `nish_open_w` opens a writer with `FILE_FLAG_OPEN_REPARSE_POINT` and answers `ELOOP` (40) for a link tag, leaving the target as it was | `tests/nish/windows-spawn.ts` check 19, native only: Wine's `mklink` makes no link |
 
 Read from the code, not yet under a failing check (open findings):
 

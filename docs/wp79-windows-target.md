@@ -554,7 +554,7 @@ recorded here so the note states what the code does.
   (`file_open_errors`, `file_size_large`) keep theirs, and the manifest leaves
   them out, since the job's checkout has no fixtures.
 - **The DACL and reparse-point checks run only natively.** Wine keeps no access
-  list on a Unix drive and makes no symbolic link, so `tests/windows/spawn.ts`
+  list on a Unix drive and makes no symbolic link, so `tests/nish/windows-spawn.ts`
   runs those checks only when given `--native`, which the manifest passes. Under
   Wine they are skipped.
 - **The command line ends in a NUL.** The harness found that the command line

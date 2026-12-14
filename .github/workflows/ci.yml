@@ -2268,7 +2268,7 @@ jobs:
   # x86_64-w64-windows-gnu and passed under Wine, run on a real Windows. It
   # builds nothing: tests/windows/run-manifest.mjs runs each program the
   # manifest lists, bounded, and judges it by its exit status, the spawn,
-  # DACL and reparse harness (tests/windows/spawn.ts) with `--native`, which
+  # DACL and reparse harness (tests/nish/windows-spawn.ts) with `--native`, which
   # adds the checks Wine cannot answer. The checkout is tests/cases alone,
   # where the cases find their fixtures: the whole tree holds paths Windows
   # refuses (tests/link/ffi_nul_guarded/nul.ts).

@@ -8,7 +8,7 @@
    `dacl.exe --reparse <path>` exits 0 when the path is itself a reparse
    point (a link `mklink` made), so the harness can tell a link that was
    made from a `mklink` that answered 0 and made none, as Wine's does. The
-   tests/windows/spawn.ts harness runs it on the files it writes, and is
+   tests/nish/windows-spawn.ts harness runs it on the files it writes, and is
    judged by its exit status. */
 #include <windows.h>
 #include <aclapi.h>

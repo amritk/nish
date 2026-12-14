@@ -17148,7 +17148,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     const exeDir = path.join(root, "build", "windows-exe")
     fs.rmSync(exeDir, { recursive: true, force: true })
     fs.mkdirSync(exeDir, { recursive: true })
-    // tests/windows/spawn.ts: argv quoting, batch refusal, spawn, wait, kill
+    // tests/nish/windows-spawn.ts: argv quoting, batch refusal, spawn, wait, kill
     // and modes, checked from inside a Windows program, beside the two
     // programs it starts. Its answer is its exit status.
     const spawnDir = path.join(winDir, "spawn")
@@ -17163,7 +17163,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
           { cwd: root, encoding: "utf8", env: winEnv, timeout: 300_000, killSignal: "SIGKILL" }
         )
       const steps = [
-        await linkTo(path.join(root, "tests", "windows", "spawn.ts"), "nish_spawn.exe"),
+        await linkTo(path.join(root, "tests", "nish", "windows-spawn.ts"), "nish_spawn.exe"),
         await linkTo(path.join(casesDir, "argv_echo.ts"), "argv_echo.exe"),
         await spawnAsync(
           "clang",
@@ -17261,7 +17261,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       clearTimeout(stuck)
     }
     check(
-      `windows: tests/windows/spawn.ts (argv quoting, batch refusal, spawn, wait, kill, modes) links and exits 0 under Wine`,
+      `windows: tests/nish/windows-spawn.ts (argv quoting, batch refusal, spawn, wait, kill, modes) links and exits 0 under Wine`,
       harness.built && harness.death === null && harness.status === 0,
       `${harness.built ? "ran" : "did not build"}: ${harness.death ?? ""} ${detail(harness)}`
     )
@@ -51741,7 +51741,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "src/c-symbols.ts",
         "runtime/runtime-os.c",
         "runtime/runtime-host.c",
-        "tests/windows/spawn.ts",
+        "tests/nish/windows-spawn.ts",
         "tests/windows/dacl.c",
       ],
       "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
