@@ -1,11 +1,13 @@
 // Runs, natively on Windows, every .exe the windows section of tests/run.js
 // built and passed under Wine: CI's windows-native job (.github/workflows/
-// ci.yml) downloads build/windows-exe/ from the shard that wrote it and runs
-// this from a checkout of tests/cases, where the cases find their fixtures.
+// ci.yml) downloads build/windows-exe/ from the shard that wrote it, with
+// tests/cases and the fixture directories the std_ tests/link programs read,
+// and runs this from the artifact's root, where the programs find their
+// fixtures at the paths they have in the repository.
 //
 //   node run-manifest.mjs <dir holding manifest.json and the .exe files>
 //
-// Each entry is `{ exe, argv }`; an argument "{dir}" is replaced by that
+// Each program is `{ exe, argv }`; an argument "{dir}" is replaced by that
 // directory. A program passes by exiting 0, never by its output: Wine already
 // compared every case's stdout with its .out, and this job answers whether the
 // same files run on a real Windows. Every run is bounded, and a program that
@@ -23,9 +25,21 @@ if (!process.argv[2] || !fs.existsSync(manifestFile)) {
   console.error(`run-manifest: no manifest.json in ${dir}`)
   process.exit(2)
 }
-const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"))
+// `{ expected, programs }`: `expected` is how many programs the windows
+// section would have listed had every one passed under Wine. One that failed
+// there is left out of `programs`, so a shorter list fails here too, as does
+// one without the spawn harness, rather than passing on what is left.
+const { expected, programs: manifest } = JSON.parse(fs.readFileSync(manifestFile, "utf8"))
 if (!Array.isArray(manifest) || manifest.length === 0) {
   console.error("run-manifest: the manifest lists no programs")
+  process.exit(2)
+}
+if (!Number.isInteger(expected) || manifest.length < expected) {
+  console.error(`run-manifest: the manifest lists ${manifest.length} programs, fewer than the ${expected} expected`)
+  process.exit(2)
+}
+if (!manifest.some((p) => p.exe === "nish_spawn.exe")) {
+  console.error("run-manifest: the manifest does not list the spawn harness, nish_spawn.exe")
   process.exit(2)
 }
 

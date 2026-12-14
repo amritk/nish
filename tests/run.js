@@ -12031,6 +12031,33 @@ if (dealtHere("selfHosting")) {
         ciJob(ciYmlText, "windows-native").includes("name: windows-exe\n"),
       uploadSteps.map((step) => step.split("\n")[0]).join("\n") || "no step uploads build/windows-exe/"
     )
+    // Git for Windows refuses to check out any tree holding a reserved device
+    // name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or not, so the
+    // windows-native job checks nothing out and the artifact carries every
+    // fixture directory its programs read.
+    const nativeJob = ciJob(ciYmlText, "windows-native")
+    const fixtureDirs = [
+      "tests/cases/",
+      "tests/fuzz/corpus/json-value/",
+      "tests/json-conformance/",
+      "tests/json-schema-suite/",
+      "tests/json-schema-suite-format/",
+      "tests/json-suite/",
+      "tests/yaml-suite/",
+    ]
+    const missingFixtures = fixtureDirs.filter((d) => !(uploadSteps[0] ?? "").includes(`            ${d}\n`))
+    check(
+      "ci.yml: the windows-native job checks nothing out, and the windows-exe artifact carries the fixture directories its programs read",
+      !/actions\/checkout@/.test(nativeJob) &&
+        missingFixtures.length === 0 &&
+        nativeJob.includes("working-directory: ${{ runner.temp }}/windows-exe\n"),
+      [
+        /actions\/checkout@/.test(nativeJob) ? "windows-native has an actions/checkout step" : "",
+        ...missingFixtures.map((d) => `the upload step does not carry ${d}`),
+      ]
+        .filter(Boolean)
+        .join("\n") || "the run step does not run from the artifact's root"
+    )
   }
 
   // `--delegate-ir-checks` (DELEGATE_IR_CHECKS) hands a link program's compile
@@ -17159,7 +17186,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       const linkTo = (src, exe) =>
         spawnAsync(
           NISH,
-          [src, "--allow-panics", "-o", path.join(spawnDir, `${exe}-ir`) + "/", "--link", path.join(spawnDir, exe), "--target", WINDOWS],
+          withAllowPanics(NISH, [src, "-o", path.join(spawnDir, `${exe}-ir`) + "/", "--link", path.join(spawnDir, exe), "--target", WINDOWS]),
           { cwd: root, encoding: "utf8", env: winEnv, timeout: 300_000, killSignal: "SIGKILL" }
         )
       const steps = [
@@ -17211,8 +17238,51 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         }
       }
     }
+    // The std_ tests/link programs that read files through nish:fs, each
+    // linked for the triple and judged by its expected.code and expected.out
+    // from the repository root, where they find their fixtures under tests/.
+    // std_compress_gzip_files is left out: it spawns POSIX `gzip`.
+    const stdLinkPrograms = [
+      "std_json_conformance",
+      "std_json_equal",
+      "std_json_format",
+      "std_json_tokenizer",
+      "std_json_typed",
+      "std_json_value",
+      "std_yaml_conformance",
+    ]
+    /** Link `tests/link/<name>/main.ts` for Windows, run it under Wine, keep its .exe when it matches. */
+    const runStdProgram = async (name) => {
+      const dir = path.join(linkDir, name)
+      const exe = path.join(winDir, `${name}.exe`)
+      const argsFile = path.join(dir, "args")
+      const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+      const linked = await spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [path.join(dir, "main.ts"), ...args, "-o", path.join(winDir, `${name}-ir`) + "/", "--link", exe, "--target", WINDOWS]),
+        { cwd: root, encoding: "utf8", env: winEnv, timeout: 300_000, killSignal: "SIGKILL" }
+      )
+      fs.rmSync(path.join(winDir, `${name}-ir`), { recursive: true, force: true })
+      if (linked.status !== 0) {
+        return { name, ok: false, detail: `link: ${detail(linked)}` }
+      }
+      const run = await inNativeLane(() => runNative(`link/${name}`, "wine", [exe], { cwd: root, env: winEnv }))
+      const wantCode = Number(fs.readFileSync(path.join(dir, "expected.code"), "utf8").trim())
+      const want = untrail(fs.readFileSync(path.join(dir, "expected.out"), "utf8").trim())
+      const ok = run.death === null && run.status === wantCode && winStdout(run).trim() === want
+      if (ok) {
+        fs.renameSync(exe, path.join(exeDir, `${name}.exe`))
+      }
+      fs.rmSync(exe, { force: true })
+      return {
+        name,
+        ok,
+        detail: `${run.death ?? ""}\n--- expected exit ${wantCode}\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
+      }
+    }
     let results
     let harness = null
+    let stdRuns = []
     try {
       results = await pool(eligible, defaultJobs(), async (name) => {
         const exe = path.join(winDir, `${name}.exe`)
@@ -17253,6 +17323,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         }
       })
       harness = await runSpawnHarness()
+      stdRuns = await pool(stdLinkPrograms, defaultJobs(), runStdProgram)
     } finally {
       // cmd.exe exits at the end of its stdin; one that does not is killed.
       kept.stdin.end()
@@ -17281,7 +17352,44 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     if (harness.built && harness.status === 0) {
       manifest.push({ exe: "nish_spawn.exe", argv: ["{dir}", "--native"] })
     }
-    fs.writeFileSync(path.join(exeDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
+    for (const r of stdRuns) {
+      check(`windows: link/${r.name}: the .exe under Wine exits with expected.code and prints expected.out`, r.ok, r.detail)
+      if (r.ok) {
+        manifest.push({ exe: `${r.name}.exe`, argv: [] })
+      }
+    }
+    // What the manifest holds when every program passed here: each case that
+    // linked (a file case aside), the harness and the std_ programs. A Wine
+    // failure leaves its program out of `programs`, and run-manifest.mjs
+    // fails on a manifest that holds fewer than `expected`, so the native job
+    // never passes on a shortened list.
+    const expectedPrograms =
+      results.filter((r) => !r.refused && !fileFixtureCases.includes(r.name)).length + 1 + stdLinkPrograms.length
+    fs.writeFileSync(
+      path.join(exeDir, "manifest.json"),
+      JSON.stringify({ expected: expectedPrograms, programs: manifest }, null, 2) + "\n"
+    )
+    // run-manifest.mjs refuses a manifest shorter than its count, and one
+    // that does not name the harness, before it runs anything.
+    const shortDir = path.join(winDir, "short-manifest")
+    fs.rmSync(shortDir, { recursive: true, force: true })
+    fs.mkdirSync(shortDir, { recursive: true })
+    const shortRuns = [
+      { expected: 2, programs: [{ exe: "nish_spawn.exe", argv: [] }] },
+      { expected: 1, programs: [{ exe: "acc_arena.exe", argv: [] }] },
+    ].map((m) => {
+      fs.writeFileSync(path.join(shortDir, "manifest.json"), JSON.stringify(m))
+      return spawnSync(process.execPath, [path.join(root, "tests", "windows", "run-manifest.mjs"), shortDir], {
+        cwd: winDir,
+        encoding: "utf8",
+        timeout: 30_000,
+      })
+    })
+    check(
+      `windows: tests/windows/run-manifest.mjs refuses a manifest with fewer programs than expected, or without the harness, with status 2`,
+      shortRuns.every((r) => r.status === 2),
+      shortRuns.map((r) => `status ${r.status}: ${r.stdout}${r.stderr}`).join("\n")
+    )
     const refused = results.filter((r) => r.refused).map((r) => r.name)
     const ran = results.filter((r) => !r.refused)
     for (const r of ran) {

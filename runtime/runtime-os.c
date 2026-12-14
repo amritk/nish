@@ -266,10 +266,11 @@ static nish_str *nish_from_wide(const wchar_t *w, int n) {
 static int nish_win_link_tag(DWORD tag) { return tag == IO_REPARSE_TAG_SYMLINK || tag == IO_REPARSE_TAG_MOUNT_POINT; }
 
 /* CreateFileW for the runtime's file calls: sharing read, write and delete,
-   as a POSIX descriptor never locks a file. A `writer` opens the path itself
-   with FILE_FLAG_OPEN_REPARSE_POINT and refuses a symbolic link or junction
-   there with ELOOP (40), closing what it opened (§4.3, the POSIX writers'
-   `O_NOFOLLOW`). A directory, which CreateFileW refuses without
+   as a POSIX descriptor never locks a file. Every `writer` opens the path
+   itself with FILE_FLAG_OPEN_REPARSE_POINT, and refuses a symbolic link or
+   junction there with ELOOP (40), closing what it opened (§4.3, the POSIX
+   writers' `O_NOFOLLOW`); any other reparse tag, a WSL symbolic link
+   (IO_REPARSE_TAG_LX_SYMLINK) included, is opened as the file it is. A directory, which CreateFileW refuses without
    FILE_FLAG_BACKUP_SEMANTICS, answers EISDIR (21), or ELOOP for a writer whose
    path is a link to one. 0 and the errno in `*err` on failure. */
 static HANDLE nish_open_w(const wchar_t *w, DWORD access, DWORD disp, DWORD flags, SECURITY_ATTRIBUTES *sa, int writer, int *err) {
@@ -1010,9 +1011,13 @@ static int nish_win_batch(const wchar_t *p) {
    a separator or a drive is used as given; a bare name is tried in each PATH
    directory, as given and then with each PATHEXT extension. The current
    directory is searched only when PATH names it. 0 and `*err` 2 when nothing
-   is found. */
+   is found, and `*err` 22 for a `:` past the drive, as `nish_wpath` refuses
+   one: `x.bat::$DATA` names the batch file's own stream and would slip past
+   the extension test. */
 static wchar_t *nish_win_resolve(const wchar_t *name, int *err) {
-  if (wcschr(name, L'\\') || wcschr(name, L'/') || wcschr(name, L':')) {
+  size_t drive = ((name[0] | 32) >= L'a' && (name[0] | 32) <= L'z' && name[1] == L':') ? 2 : 0;
+  if (wcschr(name + drive, L':')) { *err = 22; return 0; }
+  if (wcschr(name, L'\\') || wcschr(name, L'/') || drive) {
     wchar_t *p = _wcsdup(name);
     if (!p) { *err = 12; return 0; }
     for (wchar_t *q = p; *q; q++)

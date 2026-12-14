@@ -91,8 +91,8 @@ const run = (dir: string, native: boolean): number => {
   }
 
   // 6-8: a batch file is never run (§4.6), whatever its case, with a trailing
-  // dot or space, or found through PATHEXT from a bare name. Each would write
-  // `ran.txt` if cmd.exe ran it.
+  // dot or space, named by its `::$DATA` stream, or found through PATHEXT from
+  // a bare name. Each would write `ran.txt` if cmd.exe ran it.
   const script = "@echo ran> \"%~dp0ran.txt\"\r\n";
   const scripts = ["nish_a.bat", "nish_b.CMD", "nish_c.BaT", "nish_bare.cmd"];
   for (const name of scripts) {
@@ -108,6 +108,7 @@ const run = (dir: string, native: boolean): number => {
     within(dir, "nish_a.bat."),
     within(dir, "nish_a.bat "),
     within(dir, "nish_b.CMD. ."),
+    within(dir, "nish_a.bat::$DATA"),
     "nish_bare",
     "nish_bare.cmd",
   ];
@@ -161,13 +162,20 @@ const run = (dir: string, native: boolean): number => {
   }
 
   // 16-18: modes (§4.2). A mode with the group and other bits clear is the
-  // owner-only DACL, for a file and a directory; one without is the
-  // parent's, inherited.
+  // owner-only DACL, for a file and a directory, with full access, and a
+  // file written in that directory inherits the directory's entry; a file
+  // written without a mode is the parent's, inherited.
   const secret = within(dir, "nish_secret.txt");
   const plain = within(dir, "nish_plain.txt");
   const room = within(dir, "nish_room");
+  const inner = within(room, "nish_inner.txt");
   unlinkSync(secret);
-  if (!writeFileSync(secret, "k", 0o600).ok || !writeFileSync(plain, "p").ok || mkdirSyncMode(room, 0o700) !== 0) {
+  if (
+    !writeFileSync(secret, "k", 0o600).ok ||
+    !writeFileSync(plain, "p").ok ||
+    mkdirSyncMode(room, 0o700) !== 0 ||
+    !writeFileSync(inner, "i").ok
+  ) {
     return fail(16, "writing the mode files");
   }
   // Wine keeps no DACL on a drive that maps a Unix directory: every file
@@ -175,9 +183,10 @@ const run = (dir: string, native: boolean): number => {
   if (native) {
     const ownerOnly = spawnSync(["dacl", secret]);
     const roomOnly = spawnSync(["dacl", room]);
+    const innerOnly = spawnSync(["dacl", "--inherited", inner]);
     const inherited = spawnSync(["dacl", "--open", plain]);
-    if (ownerOnly !== 0 || roomOnly !== 0) {
-      return fail(17, `the owner-only DACL: dacl.exe answered ${ownerOnly} and ${roomOnly}`);
+    if (ownerOnly !== 0 || roomOnly !== 0 || innerOnly !== 0) {
+      return fail(17, `the owner-only DACL: dacl.exe answered ${ownerOnly}, ${roomOnly} and --inherited ${innerOnly}`);
     }
     if (inherited !== 0) {
       return fail(18, `a file written without a mode: dacl.exe --open answered ${inherited}`);

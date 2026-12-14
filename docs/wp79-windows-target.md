@@ -547,14 +547,39 @@ recorded here so the note states what the code does.
   the process has, as an unprivileged `nice(2)` does.
 - **The manifest expects exit 0.** §5.1 had each entry carry an expected exit
   status. The section writes only programs that passed under Wine, each as
-  `{exe, argv}`, and `tests/windows/run-manifest.mjs` expects each to exit 0
-  within 120 seconds. The job is `windows-native` in `ci.yml`.
+  `{exe, argv}`, with the count it expected to write, and
+  `tests/windows/run-manifest.mjs` expects each to exit 0 within 120 seconds.
+  It exits 2, failing the job, on a manifest shorter than that count or
+  without the spawn harness, so a case that stops passing under Wine cannot
+  drop out of the native run unseen. The job is `windows-native` in `ci.yml`.
+- **The native job checks nothing out.** Git for Windows (`core.protectNTFS`)
+  refuses to check out a tree holding a reserved device name, and
+  `tests/link/ffi_nul_guarded/nul.ts` is one; a sparse checkout reads the
+  whole tree into its index first, so narrowing the cone does not avoid it.
+  The `test` shard that runs the windows section uploads `tests/cases` and the
+  `std_` programs' fixture directories in the `windows-exe` artifact, and the
+  job runs `run-manifest.mjs` from the artifact's root, where those paths
+  resolve as they do from the repository's. A check in `tests/run.js` fails
+  if the job gains a checkout step.
+- **`std/` reaches Windows through seven `tests/link` programs.** Besides the
+  `tests/cases` programs and the spawn harness, the section links
+  `std_json_conformance`, `std_json_equal`, `std_json_format`,
+  `std_json_tokenizer`, `std_json_typed`, `std_json_value` and
+  `std_yaml_conformance` for Windows, runs each under Wine against its
+  `expected.out` and `expected.code`, and puts it in the manifest; the
+  artifact carries their fixture directories. They read files and
+  directories through `std/`'s own modules. `std_compress_gzip_files` is left
+  out: it spawns the POSIX `gzip`. No `std_` program spawns a child, which
+  `tests/nish/windows-spawn.ts` covers, and the owner and mode checks `std/`'s credential
+  files use are refused for Windows, as the negative
+  `windows_owner_mode_refused` pins.
 - **Stateful cases start clean.** A case that keeps state under `build/test/`
   clears it with `rm -rf`, which a Windows runner has no program for. The
   section and `run-manifest.mjs` delete the case's `build/test/<name>.*` before
-  each run. The two file cases whose fixtures `tests/run.js` makes
-  (`file_open_errors`, `file_size_large`) keep theirs, and the manifest leaves
-  them out, since the job's checkout has no fixtures.
+  each run. `file_size_large`, whose fixture `tests/run.js` makes, keeps it
+  and is left out of the manifest, since the artifact does not carry it.
+  `file_open_errors`, whose fixtures are a FIFO and a Unix socket, is not
+  linked for Windows at all.
 - **The DACL and reparse-point checks run only natively.** Wine keeps no access
   list on a Unix drive and makes no symbolic link, so `tests/nish/windows-spawn.ts`
   runs those checks only when given `--native`, which the manifest passes. Under
