@@ -5,19 +5,21 @@
 // pixels at a time with simd, and added to an f32 accumulator; the tone map
 // turns the accumulator's mean into the frame. raytrace-run.ts drives it.
 //
-// While the camera moves each frame is one fresh sample, sharp and noisy, at
-// the window's size, lent to the runner with `gfxPresentPixels`. While a
+// While the camera moves each frame is one fresh sample at the window's
+// size, taking the middle of every random choice so it has hard shadows and
+// no grain, lent to the runner with `gfxPresentPixels`. While a
 // moving frame misses its budget (the display's refresh, 60 Hz when it reports
 // none) three times in a row the moving frames draw at half size into
 // GFX_FRAMEBUFFER, upscaled nearest by `gfxPresent`, until eight in a row
 // would fit at full size. Once the camera stops, every frame adds a sample at
-// the window's size, so the noise falls away within about a second.
+// the window's size with its choices drawn at random, so the shadows soften
+// within about a second.
 //
 // Dragging with the left button or one finger orbits the camera, the wheel
 // and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`
 // dolly it. Input moves an aim, and the camera eases toward it by
-// `1 - exp(-12 dt)` of the gap a frame, dt the measured frame time clamped to
-// 1/20 s; a released drag keeps spinning and slows. After two seconds without
+// `1 - exp(-12 dt)` of the gap a frame, dt the measured frame time; a
+// released drag keeps spinning, at 2 radians a second at most, and slows. After two seconds without
 // input the camera orbits by itself, turning for eight seconds and resting
 // for four, so the image refines between turns; input takes over at once.
 //

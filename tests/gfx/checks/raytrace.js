@@ -27,7 +27,13 @@
 // drive script (a mouse drag, the
 // wheel, a pinch, a touch drag and keys) no frame moves the camera further
 // than the ease allows, the pose a second after the script matches at 60
-// and at 120 frames a second, and the divisor never flips. The page's
+// and at 120 frames a second, and the divisor never flips. The same script
+// at 10 frames a second ends on the 60 Hz pose, and a build whose DT_MAX is
+// 0.05 does not. The mouse drag's release leaves a glide no longer than
+// SPIN_MAX allows, and a build with no cap glides further. A moving 320x180
+// frame is one steady sample, with few pixels outside their neighbours'
+// range, and a build that draws its random choices has several times as
+// many. The page's
 // frame (demos/raytrace.wasm on three workers) matches the native one at
 // 320x180. Each check reads the program's printed lines and exit status,
 // never a tool's message. docs/security/gfx.md cites each check by its exact
@@ -207,6 +213,35 @@ const SNAP = 0.00001
 // How far the two rates' poses may part a second after the script: the
 // spin's decay is exact per frame, so only the ease's sampling differs.
 const POSE_APART = 0.002
+// The same script at 10 frames a second, to the same 4 s: its long frames
+// sample the drags and the ease more coarsely, so its pose may part further.
+const SLOW = { fps: 10, ms: "100", frames: 40 }
+const SLOW_APART = 0.01
+// The mouse drag's release lands on the 60 Hz run's frame 29 (0.5 s), and
+// the wheel's first notch at 0.8 s: by frame 45 the glide has run a quarter
+// second with no input. The drag stops 0.1 s before its release, so the
+// spin it leaves is at most SPIN_MAX exp(-SPIN_FOLLOW 0.1), and its whole
+// glide that over FRICTION: 2 exp(-2) / 4, under 0.07 rad.
+const RELEASE_FRAME = 29
+const GLIDE_FRAME = 45
+const GLIDE_MAX = 0.07
+// The grain run: 20 driven frames at 320x180 whose 5 ms cost fits, so the
+// last is a moving frame at full size.
+const GRAIN_RUN = ["--offscreen", "--size", "320x180", "--drive", "--frame-cost", "5", "--trace", "--pixels"]
+const GRAIN_FRAMES = 20
+// A channel is odd when it lies more than GRAIN_OUT levels outside the
+// range of its four neighbours. The steady frame has under
+// 700 odd channels of 166848 (edges and the checker's far rows), and a
+// frame drawing its random choices over 5000.
+const GRAIN_OUT = 8
+const GRAIN_MAX = 2000
+// Each mutant of the camera's time and of the moving sample, by what it
+// changes, its edit to raytrace-run.ts.
+const SLOWED = [["const DT_MAX: f64 = 0.25", "const DT_MAX: f64 = 0.05"]]
+const UNCAPPED = [["const SPIN_MAX: f64 = 2.0", "const SPIN_MAX: f64 = 2000.0"]]
+const GRAINY = [
+  ["raytraceSetSteady(fixed < 0.0 && !first && (moved || last === 2.0))", "raytraceSetSteady(false)"],
+]
 
 // Each refused with status 2 before a window opens.
 const BAD_FLAGS = [
@@ -356,6 +391,32 @@ const notBlocks = (ran) => {
   }
   return colours.size < BLOCK_COLOURS ? `only ${colours.size} colours` : null
 }
+
+/** How many channels of a 320x180 `--pixels` run's last frame are odd (GRAIN_OUT), or -1 for another size. */
+const grainOf = (ran) => {
+  const rows = (ran.stdout ?? "").split("\n").filter((l) => /^[0-9a-f]+$/.test(l))
+  if (rows.length !== 180 || rows.some((r) => r.length !== 320 * 8)) {
+    return -1
+  }
+  const level = (x, y, c) => Number.parseInt(rows[y].slice(x * 8 + c * 2, x * 8 + c * 2 + 2), 16)
+  let odd = 0
+  for (let y = 2; y < 178; y++) {
+    for (let x = 2; x < 318; x++) {
+      for (let c = 0; c < 3; c++) {
+        const around = [level(x - 1, y, c), level(x + 1, y, c), level(x, y - 1, c), level(x, y + 1, c)]
+        const v = level(x, y, c)
+        if (Math.max(Math.min(...around) - v, v - Math.max(...around)) > GRAIN_OUT) {
+          odd++
+        }
+      }
+    }
+  }
+  return odd
+}
+
+/** How far the aim's yaw glides from the mouse drag's release to GLIDE_FRAME in a 60 Hz drive trace. */
+const glideOf = (trace) =>
+  trace.length > GLIDE_FRAME ? Math.abs(trace[GLIDE_FRAME][4] - trace[RELEASE_FRAME][4]) : Number.NaN
 
 /** An RGBA frame 960x540, averaged over 3 by 3 pixels to 320x180. */
 const downsampled = (pixels) => {
@@ -716,6 +777,7 @@ const demoChecks = (helpers, kit, env) => {
   }
 
   const poses = []
+  const traces = []
   for (const { fps, ms, frames } of RATES) {
     const ran = kit.run(exe, [
       ...DRIVE,
@@ -738,12 +800,77 @@ const demoChecks = (helpers, kit, env) => {
       shown(ran)
     )
     poses.push(r?.pose ?? null)
+    traces.push(trace)
   }
   const [p60, p120] = poses
   check(
     "gfx: raytrace: the pose a second after the drive script matches at 60 and at 120 frames a second",
     p60 !== null && p120 !== null && p60.every((v, i) => Math.abs(v - p120[i]) <= POSE_APART),
     `${JSON.stringify(p60)} at 60, ${JSON.stringify(p120)} at 120`
+  )
+
+  const driveAt = (at, { ms, frames }) =>
+    kit.run(at, [...DRIVE, "--frame-ms", ms, "--frames", `${kit.frames(frames, { long: true })}`])
+  const near = (p, q) => p !== null && q !== null && p.every((v, i) => Math.abs(v - q[i]) <= SLOW_APART)
+  const slow = driveAt(exe, SLOW)
+  const pSlow = reportOf(slow)?.pose ?? null
+  check(
+    "gfx: raytrace: the pose a second after the drive script matches at 60 and at 10 frames a second",
+    slow.status === 0 && near(p60 ?? null, pSlow),
+    `${JSON.stringify(p60)} at 60, ${JSON.stringify(pSlow)} at 10`
+  )
+  const slowed = kit.mutant(
+    "slowed",
+    { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits: SLOWED },
+    env
+  )
+  const slowedRan = slowed.exe === null ? null : driveAt(slowed.exe, SLOW)
+  const pSlowed = slowedRan === null ? null : (reportOf(slowedRan)?.pose ?? null)
+  check(
+    "gfx: raytrace: a build that caps a frame's step at 0.05 s fails the 10 frames a second pose check",
+    slowedRan !== null && slowedRan.status === 0 && pSlowed !== null && p60 !== null && !near(p60, pSlowed),
+    slowedRan === null ? slowed.why : `${JSON.stringify(p60)} at 60, ${JSON.stringify(pSlowed)} at 10`
+  )
+
+  const glide = glideOf(traces[0] ?? [])
+  check(
+    "gfx: raytrace: a released drag glides no further than SPIN_MAX allows",
+    glide > 0 && glide <= GLIDE_MAX,
+    `the aim's yaw glided ${glide} rad`
+  )
+  const uncapped = kit.mutant(
+    "uncapped",
+    { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits: UNCAPPED },
+    env
+  )
+  const uncappedRan = uncapped.exe === null ? null : driveAt(uncapped.exe, RATES[0])
+  const uncappedGlide = uncappedRan === null ? Number.NaN : glideOf(traceOf(uncappedRan))
+  check(
+    "gfx: raytrace: a build that does not cap a drag's spin fails the glide check",
+    uncappedRan !== null && uncappedRan.status === 0 && uncappedGlide > GLIDE_MAX,
+    uncappedRan === null ? uncapped.why : `the aim's yaw glided ${uncappedGlide} rad`
+  )
+
+  const grainArgs = [...GRAIN_RUN, "--frames", `${kit.frames(GRAIN_FRAMES)}`]
+  const steady = kit.run(exe, grainArgs)
+  const steadyLast = traceOf(steady).at(-1) ?? []
+  const grain = steady.status === 0 ? grainOf(steady) : -1
+  check(
+    "gfx: raytrace: a moving frame is one steady sample, with few pixels outside their neighbours' range",
+    grain >= 0 && grain <= GRAIN_MAX && steadyLast[7] === 1 && steadyLast[8] === 1,
+    `${grain} odd channels\n${(steady.stderr ?? "").slice(0, 2000)}`
+  )
+  const grainy = kit.mutant(
+    "grainy",
+    { from: DEMOS, program: "raytrace.ts", target: "raytrace-run.ts", edits: GRAINY },
+    env
+  )
+  const grainyRan = grainy.exe === null ? null : kit.run(grainy.exe, grainArgs)
+  const grainyOdd = grainyRan === null || grainyRan.status !== 0 ? -1 : grainOf(grainyRan)
+  check(
+    "gfx: raytrace: a build whose moving frames draw their random choices fails the grain check",
+    grainyOdd > GRAIN_MAX,
+    grainyRan === null ? grainy.why : `${grainyOdd} odd channels`
   )
 
   compareCheck(helpers, kit, exe)

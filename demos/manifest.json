@@ -8,9 +8,9 @@
     },
     {
       "name": "raytrace",
-      "raw": 64761,
-      "gzip": 33467,
-      "gzipSha256": "368e1f00f0249c5e0b8cbdcf696870dfd8e287c28f98af35034456da0058b878"
+      "raw": 65017,
+      "gzip": 33616,
+      "gzipSha256": "a0bf32d9eff304c0f6648d44f51ad4f841053c8ef0b3f71a14fc212199446bff"
     },
     {
       "name": "nave",
@@ -39,8 +39,8 @@
     "examples/gfx/demos/nave-camera.ts": "02f4f29d0a02b09e5064e0a56e4388ffcb25cd3c6675e67682d16770149c1c94",
     "examples/gfx/demos/nave-run.ts": "3ab31ad70cb2548277e8d78ce1f77be3b3cb574be0bd4b166adc662dc5f4335a",
     "examples/gfx/demos/nave-scene.ts": "7a067cf07852cfcbfa417f03112b71d7259560b734edc773103a021372587c94",
-    "examples/gfx/demos/raytrace-kernel.ts": "914f54a9eb02419a5de953af5838e9e70ff52f5d4444180b024794579af34681",
-    "examples/gfx/demos/raytrace-run.ts": "bc0ef53e45a0fd6adf34f24c8b30adbcf016d75e97ec3bc87c7a9b875cb3d8c1",
+    "examples/gfx/demos/raytrace-kernel.ts": "f798c180221c9ae1045b290efef14dc5e773c01e35dd7bbfd47df1e8db7e3940",
+    "examples/gfx/demos/raytrace-run.ts": "1651fef6967056231bc715b534c33e5e0a48731adc6b3fdafc5cbdf3554efbe0",
     "examples/gfx/demos/web/_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
     "examples/gfx/demos/web/arena.ts": "9deef6224f037c6833e087ead8b33ae4ed9b2fa08bdb9f9976d055dcfe67f12f",
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
@@ -89,7 +89,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "1b8da486f2c6c9650b270b3cb097862792bf818c6c72cc7287c556a95fa21d2e",
+    "index.html": "3ebd94a32a83c0cf8540d8d2739c6b6fb8ba696e93acd1208e51ac585f75e7e2",
     "gallery.mjs": "c31544c44d69bf7a1536042c6e8ab92b0638d2daab1c6c10d0b8d803c73f460e",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
@@ -103,8 +103,8 @@
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "fluid.wasm": "4325d89739ad29fb382205ba4a9eb17aedf98e50b0cef131225f5c8da31514b9",
     "fluid.mjs": "0a7fc0ba21f776c65aa7831c11295d3dacea0f89f2f88b3be446d23cc725b3a7",
-    "raytrace.wasm": "b42414d6c9699ec68b6288ec347836ccc93928fe28c5146f7a6566ee4a767f71",
-    "raytrace.mjs": "08e265879417f6f73f3ea10031bc01ef352a076b00459b055b270a76174ef9fa",
+    "raytrace.wasm": "aeb41222767b698bbfa74935349f9f097ac452053f3ac0d1b7011b0e8a6b7ed5",
+    "raytrace.mjs": "f23a6fefbd0163bd487f02eb532f88f1e21c83378fc486a93a0b4b9d35912864",
     "nave.wasm": "0a00af8714cf60f85a3595ec0ee0f68026338684445918f0a53d0a145775776b",
     "nave.mjs": "1752c0487d9d8bcd3b9485180bd05a735336a5e7ea41de2e09e93a0036c1015a",
     "arena.wasm": "7924ee62a12b366133bc84f63ebe15cf1279f663f71f602ff4a4f1a60ebca708",
