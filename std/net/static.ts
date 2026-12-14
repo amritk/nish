@@ -245,7 +245,7 @@ const staticReadAll = (fd: i32, into: u8[], size: i32): boolean => {
     if (at < 0 || at > size || size > toI32(into.length)) {
       return false
     }
-    const n: i32 = fileReadAt(fd, into, at, size - at, pos).unwrapOr(-1)
+    const n: i32 = fileReadAt(fd, into, at, size - at, pos).unwrapOr(toI32(-1))
     if (n <= 0) {
       return false
     }
@@ -988,7 +988,7 @@ export class StaticFiles {
     // between is then served once under the older time, and the next request
     // sees the newer one and reads it again, never the reverse.
     let mtime: f64 = statMtimeSync(real).unwrapOr(toF64(0))
-    let fd: i32 = fileOpen(real).unwrapOr(-1)
+    let fd: i32 = fileOpen(real).unwrapOr(toI32(-1))
     if (fd < 0) {
       return STATIC_NOT_FOUND
     }
@@ -1003,7 +1003,7 @@ export class StaticFiles {
           const sibling: string = realpathSync(base + (coding === STATIC_BR ? ".br" : ".gz")).unwrapOr("")
           if (sibling.length > 0 && sibling.startsWith(this.under)) {
             const otherTime: f64 = statMtimeSync(sibling).unwrapOr(toF64(0))
-            const other: i32 = fileOpen(sibling).unwrapOr(-1)
+            const other: i32 = fileOpen(sibling).unwrapOr(toI32(-1))
             if (other >= 0) {
               fileClose(fd).isOk()
               fd = other
@@ -1386,7 +1386,7 @@ export class StaticFiles {
     if (n < 0 || n > toI32(chunk.length)) {
       return 0
     }
-    const got: i32 = fileReadAt(this.fd, chunk, 0, n, pos).unwrapOr(-1)
+    const got: i32 = fileReadAt(this.fd, chunk, 0, n, pos).unwrapOr(toI32(-1))
     for (let k: i32 = 0; k < n && k < toI32(chunk.length); k++) {
       if (k >= got) {
         chunk[k] = 0
