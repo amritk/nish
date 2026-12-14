@@ -122,28 +122,30 @@ const size = (path: string): Result<number, i32> => {
 `nish:fs` is where a program replaces a file in one step: write the new
 contents beside the target, then `renameSync` the temporary over it, so a
 reader sees the old file or the new one and never half of either.
-`renameSync` and `unlinkSync` answer a number instead of exiting: `0` on
-success and a negative errno on failure, such as `-2` for a missing path or
-`-18` when the two names are on different filesystems, so the program decides
-what to say. `readFileSync`, `readBytesSync`, `writeFileSync` (every form)
-and `createFileSync` answer a `Result` with a positive errno instead (`Err(2)`
-for a missing path), which the program must handle.
+`renameSync` and `unlinkSync` answer a `Result<void, i32>` instead of
+exiting: `Ok` on success and `Err` of the positive errno on failure, such as
+`Err(2)` for a missing path or `Err(18)` when the two names are on different
+filesystems, so the program decides what to say. `readFileSync`,
+`readBytesSync`, `writeFileSync` (every form) and `createFileSync` answer a
+`Result` the same way, and the program must handle every one of them: a
+dropped `Result` is refused.
 
-`renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are the
-same six calls as `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`,
-`readdirSync` and `realpathSync`, answering a `Result` with a positive errno
-where the twin answers a negative number, `false` or `null`:
+`mkdirSync`, `mkdirSyncMode`, `readdirSync` and `realpathSync` answer a
+`Result` too. `mkdirSync` is `Ok` when a directory is there afterwards, one
+that already existed included, and `Err(17)` for a plain file; `readdirSync`
+answers `Ok` of the names sorted by their UTF-8 bytes, and `realpathSync`
+`Ok` of the resolved path:
 
 ```ts
 const listing = (dir: string): Result<string[], i32> => {
-  mkdirSyncResult(dir).orReturn()
-  return readdirSyncResult(dir)
+  mkdirSync(dir).orReturn()
+  return readdirSync(dir)
 }
 ```
 
-They are deprecated from the start, bridges for the rolling freeze: once each
-twin answers a `Result` itself, use the twin.
+Until #2981 these six answered a negative number, `false` or `null`. Their
+`…Result` names (`renameSyncResult`, `mkdirSyncResult`, …) still compile as
+deprecated aliases kept for the rolling freeze; call the plain name.
 
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
@@ -176,33 +178,38 @@ The older `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and
 names the form above that replaces it.
 
 A file too big to hold whole is read a window at a time. `fileOpen(path)`
-answers an `i32` descriptor for a regular file, or a negative errno (`-2`
-missing, `-21` a directory); `fileReadAt(fd, buf, off, len, pos)` reads at
-most `len` bytes from byte `pos` (an `i64`) into `buf` at `off` and answers
-the count, `0` at the end; `fileClose(fd)` gives the descriptor back, once.
-The buffer is yours, so memory stays the size of the window:
+answers `Ok` of an `i32` descriptor for a regular file, or `Err` of the
+positive errno (`Err(2)` missing, `Err(21)` a directory);
+`fileReadAt(fd, buf, off, len, pos)` reads at most `len` bytes from byte `pos`
+(an `i64`) into `buf` at `off` and answers `Ok` of the count, `Ok(0)` at the
+end; `fileClose(fd)` gives the descriptor back, once, and answers `Err(9)` for
+one already closed. The buffer is yours, so memory stays the size of the
+window:
 
 ```ts
 export const main = (): number => {
-  const fd = fileOpen("big.log");
-  if (fd < 0) {
-    console.log(`open failed: ${fd}`);
+  const opened = fileOpen("big.log");
+  if (opened.isErr()) {
+    console.log(`open failed: ${opened.error}`);
     return 1;
   }
+  const fd = opened.value;
   const buf: u8[] = new Array<u8>(65536);
   let pos: i64 = toI64(0);
   while (true) {
-    const n = fileReadAt(fd, buf, 0, buf.length, pos);
-    if (n < 0) {
-      console.log(`read failed: ${n}`);
+    const read = fileReadAt(fd, buf, 0, buf.length, pos);
+    if (read.isErr()) {
+      console.log(`read failed: ${read.error}`);
       break;
     }
-    if (n === 0) {
+    if (read.value === 0) {
       break;
     }
-    pos = pos + toI64(n);
+    pos = pos + toI64(read.value);
   }
-  fileClose(fd);
+  if (fileClose(fd).isErr()) {
+    console.log("close failed");
+  }
   console.log(`read ${pos} bytes`);
   return 0;
 };
@@ -214,26 +221,24 @@ HTTP this way. All four need `fs.read`, work natively, under Node and under
 `--profile wasi`, and are refused on freestanding `wasm32` (NL2718); see
 [File I/O](../../reference/language/builtins.md#a-file-a-window-at-a-time).
 
-`fileOpenResult`, `fileReadAtResult`, `fileSizeResult` and `fileCloseResult`
-are the same four calls answering a `Result` with a positive errno where the
-twin answers a negative errno, and `fileCloseResult` on a descriptor already
-closed is `Err(9)`. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` do
-the same for `lstatOwnerModeSync` and `statMtimeSync`, which answer `-1` and
-`NaN` without saying why. Every one of them must be handled, the close's
-included:
+`fileSize(fd)` answers a `Result<i64, i32>`, and `lstatOwnerModeSync` and
+`statMtimeSync` answer `Result<i64, i32>` and `Result<f64, i32>`, `Err` of
+the errno where they answered `-1` and `NaN` before #2981. Every one of them
+must be handled, the close's included:
 
 <!-- nish:ok -->
 ```ts
 const size = (path: string): Result<i64, i32> => {
-  const fd = fileOpenResult(path).orReturn()
-  const n = fileSizeResult(fd)
-  fileCloseResult(fd).orReturn()
+  const fd = fileOpen(path).orReturn()
+  const n = fileSize(fd)
+  fileClose(fd).orReturn()
   return n
 }
 ```
 
-Like the path bridges they are deprecated from the start: once each twin
-answers a `Result` itself, use the twin.
+Their `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) still
+compile as deprecated aliases kept for the rolling freeze; call the plain
+name.
 
 Writing a secret to disk, a key or a token, takes three things
 `writeFileSync` does not give. `writeFileSync(path, data, 0o600)` leaves
@@ -251,9 +256,9 @@ reader then sees the old secret or the new one, never half of either.
 of any number of processes racing for one path exactly one wins: a lock file,
 released with `unlinkSync`. `mkdirSyncMode(path, 0o700)` makes a directory only
 you can enter; the umask still applies to a directory, which only ever narrows
-it, and answers a negative number rather than a `Result`. A mode past
-`0o777`, the setuid, setgid and sticky bits included, is `Err(22)` (`-22`
-from `mkdirSyncMode`) and nothing is made. Neither the mode form nor
+it, and it answers `Err(17)` when the path already exists. A mode past
+`0o777`, the setuid, setgid and sticky bits included, is `Err(22)` and
+nothing is made. Neither the mode form nor
 `createFileSync` works under `--profile wasi`, where each answers ENOSYS. The numbers are the platform's errno values (Linux's
 shown).
 

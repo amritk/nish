@@ -304,7 +304,7 @@ on it: every stage is one `--link` by the stage before.
 
 | | Answer | Why a value and not an exit |
 | --- | --- | --- |
-| `mkdirSync(path): boolean` | one directory, not recursive; true when one is there afterwards | no exceptions, so the driver phrases its own diagnostic, as with `readFileSync`'s `Err` |
+| `mkdirSync(path): boolean` (#2981: now `Result<void, i32>`) | one directory, not recursive; true when one is there afterwards | no exceptions, so the driver phrases its own diagnostic, as with `readFileSync`'s `Err` |
 | `spawnSync(argv): number` | the exit status, `128 + n` for a signal, `-1` when nothing ran | a missing linker is a message, not a crash |
 
 `spawnSync` is the first builtin whose pointer argument the runtime keeps (no

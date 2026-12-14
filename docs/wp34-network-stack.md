@@ -186,7 +186,7 @@ needs.
 member is refused by one rule); `crypto.getRandomValues` on a `u8[]` only, at
 most 65,536 bytes a call, panicking rather than returning weak bytes;
 `statMtimeSync`, which answers NaN for a path it cannot stat, because an `f64`
-has no `null`; and `signalFd()` / `readSignal(fd)` in `nish:process`. They
+has no `null` (#2981: now a `Result`, `Err` of the errno); and `signalFd()` / `readSignal(fd)` in `nish:process`. They
 measured 571 bytes of `.text*` against the 143 `runtime-os.c` had left, so
 they are a translation unit of their own, `runtime/runtime-host.c`, with a
 ceiling of 768. The signal descriptor is a pipe written from a `sigaction`

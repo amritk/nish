@@ -27,6 +27,12 @@ Four builtins, exported by `nish:fs` and global like the rest of
 | `fileSize(fd: i32): i64` | the file's size in bytes now, or a negative errno |
 | `fileClose(fd: i32): i32` | `0`, or a negative errno. Either way the descriptor is gone afterwards |
 
+(#2981: each of the four now answers a `Result` whose `Err` is the positive
+errno: `Result<i32, i32>` for `fileOpen` and `fileReadAt`, `Result<i64, i32>`
+for `fileSize`, and `Result<void, i32>` for `fileClose`. Every negative errno
+this note gives, such as `-21` or `-38`, is now `Err` of its absolute value.
+[LANGUAGE.md](LANGUAGE.md#file-io) has the current answers.)
+
 The descriptor is a plain `i32`, as `nish:net`'s is (§2). The read is
 positional, `pread(2)`, and there is no cursor. So one open file can serve
 many connections at once, and a descriptor shared across a `fork` (WP42) has
@@ -51,7 +57,7 @@ function pump(c: Http1Connection, file: i32, size: i64, window: u8[], at: i64): 
   while (pos < size) {
     const left = size - pos                         // never past Content-Length
     const want = left < 65536 ? toI32(left) : 65536
-    const n = fileReadAt(file, window, 0, want, pos)
+    const n: i32 = fileReadAt(file, window, toI32(0), want, pos).unwrapOr(toI32(-1))
     if (n <= 0) { return -1 }                       // shrank under us, or failed
     const took = c.write(window, 0, n)
     if (took === H1_AGAIN) { return pos }           // wait for H1_WRITE, then pump again
@@ -63,9 +69,8 @@ function pump(c: Http1Connection, file: i32, size: i64, window: u8[], at: i64): 
 }
 
 export const main = (): void => {
-  const video = fileOpen("public/kyuukurarin.mp4")  // once, at start-up
-  if (video < 0) { panic("cannot open the video") }
-  const size = fileSize(video)                      // the Content-Length
+  const video = fileOpen("public/kyuukurarin.mp4").expect("cannot open the video") // once, at start-up
+  const size = fileSize(video).expect("cannot size the video") // the Content-Length
   const window = new Array<u8>(65536)               // the only buffer
   // ... the event loop: on each H1_WRITE, pos = pump(c, video, size, window, pos)
 }
@@ -138,7 +143,8 @@ part of this package.
   is not `willreturn`). And it reads a character device such as `/dev/null`
   as empty, where `fileOpen` refuses one (§9 Q6).
 - **Errno.** The answer is the negated errno, in Linux's numbering on every
-  platform. `nish:net` does the same for the codes a loop branches on
+  platform (#2981: now `Err` of the positive errno, so `-21` below is
+  `Err(21)`). `nish:net` does the same for the codes a loop branches on
   (`nish_net_err`, `runtime/runtime-net.c`). Here a table maps every code in
   the documented set by name, and folds any other code into `-5`. The set is:
 

@@ -1195,7 +1195,9 @@ at a time. Open it once with `fileOpen`, answer with `fileSize` as the
 length, and move each window from `fileReadAt` into the response with
 `Http1Connection.write`. Each connection keeps only an `i64`, how far into the
 file it has got, and every connection shares one window, so a server that
-sends a 1 GiB file holds what it holds for a 64 KiB one.
+sends a 1 GiB file holds what it holds for a 64 KiB one. All three answer a
+`Result` whose `Err` is the errno, so the descriptor and the size are read
+from their `Ok`, and below an `Err` from `fileReadAt` reads as `-1`.
 
 The output is the bound. `write` takes as much of the window as there is room
 for and answers how much, or `H1_AGAIN` when there is none; stop there, keep
@@ -1209,7 +1211,7 @@ const pump = (conn: Http1Connection, file: i32, size: i64, window: u8[], at: i64
   while (pos < size) {
     const left: i64 = size - pos
     const want: i32 = left < toI64(window.length) ? toI32(left) : toI32(window.length)
-    const n: i32 = fileReadAt(file, window, toI32(0), want, pos)
+    const n: i32 = fileReadAt(file, window, toI32(0), want, pos).unwrapOr(toI32(-1))
     if (n <= 0) {
       conn.abort() // the file shrank or failed: the length can no longer be met
       return toI64(-1)

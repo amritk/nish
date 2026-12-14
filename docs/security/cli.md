@@ -144,7 +144,8 @@ this is what is true now.
 
 ## Status after the owner builtins (#386, phase 1)
 
-- **The RT-9 primitives are builtins**: `lstatOwnerModeSync(path): i64`,
+- **The RT-9 primitives are builtins**: `lstatOwnerModeSync(path): i64`
+  (#2981: now `Result<i64, i32>`),
   `geteuid(): i64` and `isExecutableSync(path): boolean`
   ([LANGUAGE.md](../reference/language/builtins.md#who-owns-a-path-lstatownermodesync-geteuid-and-isexecutablesync)).
   `src/` may call them once a release ships them (the rolling freeze), so
