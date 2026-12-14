@@ -1720,7 +1720,7 @@ function ascii(s: string): u8[] -> @ascii
   local +1:12 i: i32 (let)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish.HpackEncoder.encodeField
+  sharedWrite: via nish.http2WriteSettings
   calls: ascii nish.HpackDecoder.constructor nish.HpackDecoder.decode nish.HpackEncoder.constructor nish.HpackEncoder.encodeField nish.http2ParseFrame nish.http2ReadHeader nish.http2WriteData nish.http2WriteHeaders nish.http2WriteSettings nish.http2WriteWindowUpdate nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64
   stackSites=7 stackLocals=5
   local +0:9 n: i32 (const)
