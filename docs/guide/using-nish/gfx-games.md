@@ -893,14 +893,15 @@ which the runner presents with `gfxPresentPixels`.
 While the camera moves, each frame is one fresh sample at the window's
 size. A moving sample takes the middle of every random choice (the centre of
 its pixel, the centre of the light, reflection off glass only where more
-than half the light reflects), so it has hard shadows and stepped edges and no grain. When three moving frames in a row miss their budget (the
-display's refresh, 60 Hz when it reports none), the moving frames draw at
-half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
-in a row would fit at full size again. Once the camera stops, every frame
+than half the light reflects), so it has hard shadows and stepped edges and
+no grain. When three moving frames in a row miss their budget (the display's
+refresh, 60 Hz when it reports none), the moving frames draw at half size
+into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight in a row
+would fit at full size again. Once the camera stops, every frame
 adds a sample at the window's size with its choices drawn at random, so the
-shadows soften and the edges smooth within about a second; past 64 samples the image stops refining. A half-size frame is
-traced at half the resolution and upscaled, so each 2 by 2 block of pixels
-is one colour.
+shadows soften and the edges smooth within about a second; past 64 samples
+the image stops refining. A half-size frame is traced at half the resolution
+and upscaled, so each 2 by 2 block of pixels is one colour.
 
 The full size is at most 1920 by 1080 (`RAYTRACE_WIDTH_MAX` and
 `RAYTRACE_HEIGHT_MAX` in `raytrace-kernel.ts`). A larger window's frame is
