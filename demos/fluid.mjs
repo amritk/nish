@@ -314,6 +314,10 @@ function exportsOf(instance, state) {
     draw: (alpha) => guarded(() => raw.draw(typedIn(alpha, "number", "draw: argument 1 (alpha)"))),
     /** examples/gfx/demos/web/fluid.ts: pageSize(width: number, height: number): void */
     pageSize: (width, height) => guarded(() => raw.pageSize(typedIn(width, "number", "pageSize: argument 1 (width)"), typedIn(height, "number", "pageSize: argument 2 (height)"))),
+    /** examples/gfx/demos/web/fluid.ts: pageInfo(): string */
+    pageInfo: () => guarded(() => {
+      return stringOut(raw.pageInfo());
+    }),
     /** examples/gfx/demos/web/fluid.ts: start(): number */
     start: () => guarded(() => raw.start()),
     /** examples/gfx/demos/harness.ts: demoPageSize(width: number, height: number): void */
@@ -385,6 +389,10 @@ function exportsOf(instance, state) {
     fluidRunFrame: (alpha) => guarded(() => raw.fluidRunFrame(typedIn(alpha, "number", "fluidRunFrame: argument 1 (alpha)"))),
     /** examples/gfx/demos/fluid-run.ts: fluidRunDrive(): void */
     fluidRunDrive: () => guarded(() => raw.fluidRunDrive()),
+    /** examples/gfx/demos/fluid-run.ts: fluidRunGridLines(): string */
+    fluidRunGridLines: () => guarded(() => {
+      return stringOut(raw.fluidRunGridLines());
+    }),
     /** examples/gfx/demos/fluid-run.ts: fluidRunHeldLine(): string */
     fluidRunHeldLine: () => guarded(() => {
       return stringOut(raw.fluidRunHeldLine());

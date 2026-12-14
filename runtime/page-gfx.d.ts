@@ -150,6 +150,13 @@ export interface GfxModule {
   scene?(alpha: number): void;
   /** Records the frame's post passes and its present, when exported. */
   post?(alpha: number): void;
+  /**
+   * The game's own figures for a page's stats display, as "label: value"
+   * lines, when exported: asked only by `GfxGame.info()`, never by the loop.
+   *
+   * @returns the lines
+   */
+  pageInfo?(): string;
 }
 
 /** The loop's counters. */
@@ -162,6 +169,18 @@ export interface GfxStats {
   waits: number;
   /** Frame callbacks run. */
   callbacks: number;
+}
+
+/** The drawn frames' pace, as `GfxLoop.timing()` reads it. */
+export interface GfxTiming {
+  /** 1000 over `meanMs`: 0 before two frames. */
+  readonly fps: number;
+  /** An exponential mean of the intervals between frames, weighting about the last ten. */
+  readonly meanMs: number;
+  /** The longest interval among the frames drawn in the second up to the last one (at most 256 frames). */
+  readonly worstMs: number;
+  /** The fixed steps the last frame ran. */
+  readonly steps: number;
 }
 
 /** What `createGfxLoop` takes: the module and the page's hooks, each with a default. */
@@ -273,6 +292,14 @@ export interface GfxLoop {
   readonly running: boolean;
   /** The dynamic-resolution controller, or null when the frames draw at 1. */
   readonly controller: ScaleController | null;
+  /** Frames handed to the GPU whose `workDone()` has not settled. */
+  readonly inFlight: number;
+  /**
+   * The drawn frames' pace, from the record each frame keeps in place.
+   *
+   * @returns the mean rate, the worst interval of the last second and the last frame's steps
+   */
+  timing(): GfxTiming;
   /** Asks for a frame, as an event does. */
   request(): void;
   /** Schedules a callback if none is, without asking for a frame. */
@@ -427,6 +454,69 @@ export interface GfxThreads {
   readonly stacks: readonly number[];
 }
 
+/** A labelled value a module's `pageInfo` reported. */
+export interface GfxInfoValue {
+  /** The text before the line's first colon, trimmed, at most 80 characters. */
+  readonly label: string;
+  /** The text after it, trimmed, at most 80 characters. */
+  readonly value: string;
+}
+
+/** A snapshot of how a game runs, as `GfxGame.info()` reads it. */
+export interface GfxInfo {
+  /** Frames a second, from the mean interval between frames. */
+  readonly fps: number;
+  /** The longest interval between frames in the last second, in milliseconds. */
+  readonly worstMs: number;
+  /** The fixed steps the last frame ran. */
+  readonly steps: number;
+  /** The app's fixed steps a second. */
+  readonly stepsPerSecond: number;
+  /** The canvas's backing width in device pixels. */
+  readonly width: number;
+  /** The canvas's backing height in device pixels. */
+  readonly height: number;
+  /** The canvas's box width in CSS pixels. */
+  readonly cssWidth: number;
+  /** The canvas's box height in CSS pixels. */
+  readonly cssHeight: number;
+  /** The page's devicePixelRatio. */
+  readonly ratio: number;
+  /** The app's render divisor: 1 draws at every pixel. */
+  readonly divisor: number;
+  /** The dynamic-resolution scale, or null when the app has none. */
+  readonly scale: number | null;
+  /** The most frames on the GPU at once. */
+  readonly framesInFlight: number;
+  /** The frames on the GPU now. */
+  readonly inFlight: number;
+  /** The WebGPU adapter's name, or null where the browser gives none. */
+  readonly adapter: string | null;
+  /** The wasm threads the game runs on. */
+  readonly threads: number;
+  /** The module's own labelled values, from its `pageInfo` export: empty without one. */
+  readonly game: readonly GfxInfoValue[];
+}
+
+/**
+ * A module's `pageInfo` answer as labelled values: each "label: value" line
+ * is one, cut at the first colon; a line with no colon or an empty label is
+ * skipped, and past 16 lines or 80 characters is dropped.
+ *
+ * @param text - what the module's `pageInfo()` returned
+ * @returns the pairs, in order
+ */
+export declare function gameInfo(text: string): GfxInfoValue[];
+
+/**
+ * A WebGPU adapter's name from its `GPUAdapterInfo`: its description, else
+ * its vendor and architecture.
+ *
+ * @param info - the adapter's `info`, or undefined
+ * @returns the name, or null where the browser gives neither
+ */
+export declare function adapterNameOf(info: unknown): string | null;
+
 /** A game `startGfx` started. */
 export interface GfxGame {
   /** The module's exports, as its loader returned them. */
@@ -445,6 +535,14 @@ export interface GfxGame {
   readonly controller: ScaleController | null;
   /** Asks for a frame, as `requestRedraw()` does from inside the module. */
   request(): void;
+  /**
+   * A snapshot of how the game runs, for a page's stats display: it changes
+   * nothing, and the frames pay nothing for it, so a display asks only while
+   * it shows. The module's `pageInfo` export is called here, never by the loop.
+   *
+   * @returns the frame rate, the canvas's sizes, the scales, the GPU and the module's own figures
+   */
+  info(): GfxInfo;
   /** Ends the loop, removes the listeners, ends the workers and destroys the device. */
   stop(): void;
 }
