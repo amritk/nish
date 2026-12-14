@@ -24,6 +24,8 @@
 //                the GPU buffers and textures the app has made
 //   --grey       draw only a mid-grey (0.18 linear) through the bloom chain
 //                and the final pass, for the check that pins the encode
+//   --resize     after the second frame, resize an offscreen run to 96x54,
+//                for the check that counts what a resize remakes
 //   --drive D    each step, the bot picks a turn and pushes it into the input
 //                ring as device D would: `keys` (A and D), `pad` (pad 0's
 //                left stick, unplugged at step 90), `touch` (a tap on a half
@@ -39,6 +41,7 @@
 //   ./build/trails --steps 600 --drive pad
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
+import { GFX_FRAMEBUFFER_RESIZE } from "nish/gfx/framebuffer"
 import { argv } from "nish:process"
 import { base64Encode } from "nish/base64"
 import { trailsDrawGrey } from "./trails-draw.ts"
@@ -119,6 +122,30 @@ const gridOf = (pixels: u8[], width: f64, height: f64): string => {
   return lines.join("\n")
 }
 
+// --resize's state: whether it was asked, and the scenes drawn so far.
+const RESIZE = new Int32Array(2)
+const RESIZE_ON: i32 = 0
+const RESIZE_SCENES: i32 = 1
+// The scene --resize asks after: the second, so a frame is drawn at each size before and after.
+const RESIZE_AFTER: i32 = 2
+// The size --resize asks for: no size a check runs at, so the ask always changes it.
+const RESIZE_WIDTH: i32 = 96
+const RESIZE_HEIGHT: i32 = 54
+
+/** The App's scene under --resize: the demo's, then one ask for an offscreen frame of another size. */
+const sceneResized = (alpha: f64): void => {
+  trailsRunScene(alpha)
+  const scenes: i32 = RESIZE[RESIZE_SCENES]
+  if (scenes >= RESIZE_AFTER) {
+    return
+  }
+  RESIZE[RESIZE_SCENES] = scenes + 1
+  if (scenes + 1 === RESIZE_AFTER) {
+    GFX_FRAMEBUFFER_RESIZE[0] = RESIZE_WIDTH
+    GFX_FRAMEBUFFER_RESIZE[1] = RESIZE_HEIGHT
+  }
+}
+
 /** --drive's mode named `text`, or 0 for none. */
 const driveOf = (text: string): i32 => {
   if (text === "keys") {
@@ -167,6 +194,8 @@ export const main = (): i32 => {
       bot = true
     } else if (flag === "--grey") {
       grey = true
+    } else if (flag === "--resize") {
+      RESIZE[RESIZE_ON] = 1
     } else if (flag === "--drive" || flag === "--steps") {
       if (i + 1 >= args.length) {
         console.error(`${flag} needs a value`)
@@ -217,7 +246,7 @@ export const main = (): i32 => {
     app.step = trailsRunTick
   }
   app.setup = trailsRunSetup
-  app.scene = trailsRunScene
+  app.scene = RESIZE[RESIZE_ON] === 1 ? sceneResized : trailsRunScene
   app.title = "trails"
   app.width = toI32(demoWidth())
   app.height = toI32(demoHeight())

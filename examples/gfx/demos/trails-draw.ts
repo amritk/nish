@@ -704,10 +704,13 @@ const writeSegment = (r: i32, serial: f64): void => {
   SEGMENT[4] = toF32(SEGS[from + SEG_BIRTH])
   SEGMENT[5] = toF32(EPOCH[0])
   const offset: i32 = row * ROW_BYTES
-  if (gfxStorageWrite(id(ID_SEGMENTS), offset, SEGMENT, ROW_FLOATS)) {
+  // What the held line reports is what this call was given, so a write of
+  // more than one row shows there.
+  const floats: i32 = ROW_FLOATS
+  if (gfxStorageWrite(id(ID_SEGMENTS), offset, SEGMENT, floats)) {
     DRAW[D_TRAIL_WRITES] = DRAW[D_TRAIL_WRITES] + 1.0
-    DRAW[D_TRAIL_FLOATS] = DRAW[D_TRAIL_FLOATS] + toF64(ROW_FLOATS)
-    DRAW[D_WRITE_MOST] = Math.max(DRAW[D_WRITE_MOST], toF64(ROW_FLOATS))
+    DRAW[D_TRAIL_FLOATS] = DRAW[D_TRAIL_FLOATS] + toF64(floats)
+    DRAW[D_WRITE_MOST] = Math.max(DRAW[D_WRITE_MOST], toF64(floats))
     DRAW[D_LAST_OFFSET] = toF64(offset)
   }
 }
