@@ -7341,7 +7341,7 @@ const joinedCode = (a: string, b: string, i: i32): i32 => {
 /**
  * Whether the steps `a` then `b`, read from `from`, start with `prefix` at a
  * step boundary: equal, or followed by the next `.f` or `[]`. `strict` asks
- * for a step more. Compares codes, so it allocates nothing.
+ * for a step more. Compares codes rather than joining `a` and `b`.
  */
 const tailUnder = (prefix: string, a: string, b: string, from: i32, strict: boolean): boolean => {
   const n = a.length + b.length - from
@@ -7454,8 +7454,7 @@ const aliasedOwn = (g: FunctionFacts, name: string): boolean => {
  * its own, lands in nothing foreign. It falls back to the mark as written
  * past `COMPOSE_DEPTH` and wherever the walk cannot follow, and a method's
  * mark, which stays of unknown origin (`DIRT_CALL`), then covers everything
- * below the object, as it did before the method was followed. Allocates
- * nothing, so the fixpoint stays allocation-free.
+ * below the object, as it did before the method was followed.
  */
 const markCovers = (
   g: FunctionFacts,
@@ -7705,7 +7704,9 @@ const ownWrites = (
  * the marks over the object say some of it may be foreign
  * (`reachesForeign`), and the callee's writes rooted at the parameter land
  * in such memory (`ownWrites`). A table's receiver taken whole is judged as a
- * whole.
+ * whole. Unlike the rest of the fixpoint, it allocates: each call builds an
+ * `OwnWalk`, and `ownWrites` joins the steps of every call it enters
+ * (`joinSteps`).
  */
 const ownEdgeWrites = (f: FunctionFacts, edge: ArgEdge, deep: boolean): boolean => {
   const path = edge.path
