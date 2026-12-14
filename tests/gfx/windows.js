@@ -74,8 +74,9 @@ export const runGfxWindowsChecks = ({ only, has, check, skip, shown, nish, root,
   }
   const prefix = process.env.NISH_GFX_PREFIX || path.join(root, "build", "gfx", "windows-x86_64")
   const mingwLib = "/usr/x86_64-w64-mingw32/lib/libkernel32.a"
+  const readobj = "llvm-readobj"
   const missing = [
-    ...["clang", "ld.lld", "llvm-readobj"].filter((tool) => !has(tool)),
+    ...["clang", "ld.lld", readobj].filter((tool) => !has(tool)),
     ...(fs.existsSync(mingwLib) ? [] : [`mingw-w64 (${mingwLib}; apt install gcc-mingw-w64-x86-64)`]),
     ...(PREFIX_FILES.every((f) => fs.existsSync(path.join(prefix, f)))
       ? []
@@ -104,7 +105,7 @@ export const runGfxWindowsChecks = ({ only, has, check, skip, shown, nish, root,
     })
   /** The DLLs `exe` imports, lower-cased and sorted, or null where llvm-readobj fails. */
   const importsOf = (exe) => {
-    const r = spawnSync("llvm-readobj", ["--coff-imports", exe], { encoding: "utf8", timeout: 60_000 })
+    const r = spawnSync(readobj, ["--coff-imports", exe], { encoding: "utf8", timeout: 60_000 })
     return r.status === 0
       ? [...new Set([...r.stdout.matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()))].sort()
       : null
