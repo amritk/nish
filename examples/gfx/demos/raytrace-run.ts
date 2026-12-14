@@ -46,11 +46,17 @@ import {
   raytraceReset,
   raytraceSample,
   raytraceSamples,
+  raytraceSetSteady,
   raytraceTonemap,
 } from "./raytrace-kernel.ts"
 
-/** The longest step of the clock, in seconds: a stall does not fling the camera. */
-const DT_MAX: f64 = 0.05
+/**
+ * The longest step of the clock, in seconds: nish/gfx's own longest frame.
+ * A shorter cap would slow the camera's time on a host whose frames run
+ * longer, and a drag's turn divided by the capped step reads as a spin
+ * several times the pointer's.
+ */
+const DT_MAX: f64 = 0.25
 /** How fast the camera closes on its aim, per second: it moves by `1 - exp(-EASE * dt)` of the gap a frame. */
 export const RAYTRACE_EASE: f64 = 12.0
 /** A gap under this, in radians or units, is closed at once, so a camera at rest is still. */
@@ -67,6 +73,8 @@ const KEY_DOLLY: f64 = 0.85
 const FRICTION: f64 = 4.0
 /** How fast a drag's measured spin follows the pointer, per second. */
 const SPIN_FOLLOW: f64 = 20.0
+/** The fastest spin a drag leaves, in radians a second: a flick glides SPIN_MAX / FRICTION radians at most. */
+const SPIN_MAX: f64 = 2.0
 /** A spin under this, in radians a second, stops. */
 const SPIN_STOP: f64 = 0.001
 /** The seconds without input, counted from when the still image is clean, before the camera orbits by itself. */
@@ -191,8 +199,12 @@ const steer = (dyaw: f64, dpitch: f64, dt: f64): void => {
   STATE[AIM_PITCH] = clamp(STATE[AIM_PITCH] + dpitch, PITCH_MIN, PITCH_MAX)
   if (dt > 0.0) {
     const follow: f64 = 1.0 - Math.exp(-SPIN_FOLLOW * dt)
-    STATE[SPIN_YAW] = STATE[SPIN_YAW] + (dyaw / dt - STATE[SPIN_YAW]) * follow
-    STATE[SPIN_PITCH] = STATE[SPIN_PITCH] + (dpitch / dt - STATE[SPIN_PITCH]) * follow
+    STATE[SPIN_YAW] = clamp(STATE[SPIN_YAW] + (dyaw / dt - STATE[SPIN_YAW]) * follow, -SPIN_MAX, SPIN_MAX)
+    STATE[SPIN_PITCH] = clamp(
+      STATE[SPIN_PITCH] + (dpitch / dt - STATE[SPIN_PITCH]) * follow,
+      -SPIN_MAX,
+      SPIN_MAX
+    )
   }
 }
 
@@ -375,7 +387,8 @@ export const raytraceRunUpdate = (seconds: f64): void => {
   STATE[DT] = dt
   if (STATE[DRIVE] !== 0.0) {
     const before: f64 = STATE[DRIVE_CLOCK]
-    STATE[DRIVE_CLOCK] = before + dt
+    // The script's input comes in the frame's own time, as a pointer's does, whatever the camera's step is capped to.
+    STATE[DRIVE_CLOCK] = before + step
     drive(before, STATE[DRIVE_CLOCK])
   }
   const input = gfxReadInput()
@@ -568,7 +581,7 @@ const show = (target: Int32Array, w: i32, h: i32, lend: boolean, refine: boolean
 
 /**
  * A frame: the pose fixed by `--time` or as `raytraceRunUpdate` eased it; a
- * moving camera draws one fresh sample, at native size or, while moving
+ * moving camera draws one fresh steady sample, at native size or, while moving
  * frames miss their budget, at half size upscaled nearest; a still one adds
  * a sample to the native-size image until it holds STILL_SAMPLES; then the
  * HUD as the overlay.
@@ -607,8 +620,9 @@ export const raytraceRunFrame = (_alpha: f64): void => {
   if (STATE[CHANGES] > 2.0 && index === COSTS[4]) {
     STATE[FRAME_COST] = COSTS[5]
   }
+  const first: boolean = STATE[DRAWN_DIST] === 0.0
   const moved: boolean =
-    STATE[DRAWN_DIST] === 0.0 ||
+    first ||
     STATE[YAW] !== STATE[DRAWN_YAW] ||
     STATE[PITCH] !== STATE[DRAWN_PITCH] ||
     STATE[DIST] !== STATE[DRAWN_DIST]
@@ -618,6 +632,13 @@ export const raytraceRunFrame = (_alpha: f64): void => {
   const fit: f64 = Math.min(Math.min(toF64(RAYTRACE_WIDTH_MAX) / w, toF64(RAYTRACE_HEIGHT_MAX) / h), 1.0)
   const nw: i32 = toI32(Math.max(Math.floor(w * fit), 1.0))
   const nh: i32 = toI32(Math.max(Math.floor(h * fit), 1.0))
+  // A moving frame is one steady sample, and so is the first still frame
+  // after half-size ones, which starts the native image over: the drawn
+  // samples then refine an image that never shows one of them alone. A
+  // `--time` frame draws every sample, and so does a run's first frame,
+  // which a camera that has not moved yet refines as the page's still
+  // frames match the native ones.
+  raytraceSetSteady(fixed < 0.0 && !first && (moved || last === 2.0))
   let divisor: f64 = 1.0
   if (moved) {
     raytraceReset()

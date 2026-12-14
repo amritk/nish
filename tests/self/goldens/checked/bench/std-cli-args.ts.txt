@@ -814,8 +814,7 @@ function Cli.flagRows(this: Cli, rows: HelpRow[], section: string, owner: i32): 
   callee +0:40 Cli.flagLabel -> @nish.Cli.flagLabel
   callee +0:67 Cli.flagText -> @nish.Cli.flagText
 function Cli.helpOf(this: Cli, c: CommandRec, style: Style): string -> @nish.Cli.helpOf [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.HelpMenu.header
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Cli.flagRows nish.HelpMenu.constructor nish.HelpMenu.header nish.HelpMenu.line nish.HelpMenu.row nish.HelpMenu.section nish.HelpMenu.text nish.HelpRow.constructor nish.Style.dim nish.Style.flag nish.Style.heading nish.Style.name nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq nish_str_new
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.Cli.flagRows#0 nish.Cli.flagRows#0
   pointer c: size=72 writesThrough=false captured=false
@@ -1055,8 +1054,7 @@ function ParseResult.rest(this: ParseResult): string[] -> @nish.ParseResult.rest
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function ParseResult.help(this: ParseResult, style: Style): string -> @nish.ParseResult.help [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Cli.helpOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Cli.helpOf
   pointer this: size=96 writesThrough=false captured=false
   pointer style: size=88 writesThrough=true captured=true passedTo=nish.Cli.helpOf#2

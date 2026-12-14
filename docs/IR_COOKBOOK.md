@@ -11530,10 +11530,8 @@ export const given = (d: JsonDecoder): boolean => {
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
 %struct.JsonLimits = type { i32, i32, i32, i32 }
 %struct.nish_array = type { i64, i64, i8* }
-%struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"v\00" }, align 8
-@nish_arena = external global %struct.nish_arena, align 8
 
 declare void @nish.JsonDecoder.constructor(%struct.JsonDecoder* noundef nonnull noalias align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare void @nish.JsonDecoder.reset(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
@@ -11623,57 +11621,31 @@ declare noundef i64 @nish.JsonNumber.u64(%struct.JsonNumber* noundef nonnull rea
 declare noundef double @nish.JsonNumber.f64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonNumber.setText(%struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
 declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #1
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
-entry:
-  %size.p7 = add i64 %size, 7
-  %size.aligned = and i64 %size.p7, -8
-  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  %off = load i64, i64* %off.ptr, align 8
-  %new.off = add i64 %off, %size.aligned
-  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
-  %cap = load i64, i64* %cap.ptr, align 8
-  %fits = icmp ule i64 %new.off, %cap
-  br i1 %fits, label %fast, label %slow
-
-fast:
-  store i64 %new.off, i64* %off.ptr, align 8
-  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %buf = load i8*, i8** %buf.ptr, align 8
-  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
-  ret i8* %obj
-
-slow:
-  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
-  ret i8* %grown
-}
-
-define noundef zeroext i1 @given(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) %d) #0 {
+define noundef zeroext i1 @given(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture %d) #0 {
 entry:
   %p.addr = alloca %struct.Patch*, align 8
-  %0 = call i8* @nish_alloc_struct(i64 8)
-  %1 = bitcast i8* %0 to %struct.Patch*
-  %2 = getelementptr inbounds %struct.Patch, %struct.Patch* %1, i32 0, i32 0
-  store i32 0, i32* %2, align 4, !tbaa !5
-  %3 = getelementptr inbounds %struct.Patch, %struct.Patch* %1, i32 0, i32 1
-  store i1 false, i1* %3, align 1, !tbaa !6
-  store %struct.Patch* %1, %struct.Patch** %p.addr, align 8
-  %4 = load %struct.Patch*, %struct.Patch** %p.addr, align 8
-  call void @.json.decode.Patch(%struct.JsonDecoder* %d, %struct.Patch* %4)
-  %5 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %d)
-  %6 = icmp eq i32 %5, 0
-  br i1 %6, label %land.rhs, label %land.end
+  %Patch.obj = alloca %struct.Patch, align 8
+  %0 = getelementptr inbounds %struct.Patch, %struct.Patch* %Patch.obj, i32 0, i32 0
+  store i32 0, i32* %0, align 4, !tbaa !5
+  %1 = getelementptr inbounds %struct.Patch, %struct.Patch* %Patch.obj, i32 0, i32 1
+  store i1 false, i1* %1, align 1, !tbaa !6
+  store %struct.Patch* %Patch.obj, %struct.Patch** %p.addr, align 8
+  %2 = load %struct.Patch*, %struct.Patch** %p.addr, align 8
+  call void @.json.decode.Patch(%struct.JsonDecoder* %d, %struct.Patch* %2)
+  %3 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %d)
+  %4 = icmp eq i32 %3, 0
+  br i1 %4, label %land.rhs, label %land.end
 
 land.rhs:
-  %7 = load %struct.Patch*, %struct.Patch** %p.addr, align 8
-  %8 = getelementptr inbounds %struct.Patch, %struct.Patch* %7, i32 0, i32 1
-  %9 = load i1, i1* %8, align 1, !tbaa !6
+  %5 = load %struct.Patch*, %struct.Patch** %p.addr, align 8
+  %6 = getelementptr inbounds %struct.Patch, %struct.Patch* %5, i32 0, i32 1
+  %7 = load i1, i1* %6, align 1, !tbaa !6
   br label %land.end
 
 land.end:
-  %10 = phi i1 [ false, %entry ], [ %9, %land.rhs ]
-  ret i1 %10
+  %8 = phi i1 [ false, %entry ], [ %7, %land.rhs ]
+  ret i1 %8
 }
 
 define internal void @.json.decode.Patch(%struct.JsonDecoder* %r, %struct.Patch* %v) "probe-stack"="inline-asm" {
@@ -11736,8 +11708,6 @@ attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
 attributes #3 = { nounwind readonly "probe-stack"="inline-asm" }
-attributes #4 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!7, !8, !9, !10, !11}
 !0 = !{!"nish TBAA"}

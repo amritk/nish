@@ -14,11 +14,12 @@ import sub from "nish:simd" -> builtin sub
 const RAYTRACE_WIDTH_MAX: i32 = 1920 [exported]
 const RAYTRACE_HEIGHT_MAX: i32 = 1080 [exported]
 const ACC: f32[] = new Array<f32>(6220800)
-const STATE: i32[] = new Array<i32>(4)
+const STATE: i32[] = new Array<i32>(5)
 const S_WIDTH: i32 = 0
 const S_HEIGHT: i32 = 1
 const S_SAMPLES: i32 = 2
 const S_SCALAR: i32 = 3
+const S_STEADY: i32 = 4
 const CAM: f32[] = new Array<f32>(14)
 const C_EYE: i32 = 0
 const C_RIGHT: i32 = 3
@@ -89,6 +90,10 @@ function raytraceCamera(yaw: f64, pitch: f64, distance: f64, width: i32, height:
   local -2:9 uy: f64 (const)
   local -1:9 uz: f64 (const)
 function raytraceSetSimd(on: boolean): void -> @raytraceSetSimd [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  stackSites=0 stackLocals=0
+function raytraceSetSteady(on: boolean): void -> @raytraceSetSteady [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   stackSites=0 stackLocals=0
@@ -207,103 +212,105 @@ function traceBand(band: i32): f32[] -> @traceBand$
   local +1:9 height: i32 (const)
   local +2:9 sample: i32 (const)
   local +3:9 simd: boolean (const)
-  local +14:9 y0: i32 (const)
-  local +15:7 rows: i32 (let)
-  local +22:9 count: i32 (const)
-  local +26:9 out: f32[] (const)
-  local +30:9 ex: f32 (const)
-  local +31:9 ey: f32 (const)
-  local +32:9 ez: f32 (const)
-  local +33:9 tan: f32 (const)
-  local +34:9 aspect: f32 (const)
-  local +35:9 fw: f32 (const)
-  local +36:9 fh: f32 (const)
-  local +37:12 row: i32 (let)
-  local +38:11 y: i32 (const)
-  local +39:14 x: i32 (let)
-  local +40:11 s: u32 (let)
-  callee +40:20 seedOf -> @seedOf
-  callee +41:11 next -> @next
-  local +42:13 jx: f32 (const)
-  callee +42:23 unit -> @unit
-  callee +43:11 next -> @next
-  local +44:13 jy: f32 (const)
-  callee +44:23 unit -> @unit
-  local +45:13 u: f32 (const)
-  local +46:13 v: f32 (const)
-  local +47:11 dx: f32 (let)
-  local +48:11 dy: f32 (let)
-  local +49:11 dz: f32 (let)
-  local +50:13 dl: f32 (const)
-  callee +50:23 root -> @root
-  local +54:11 ox: f32 (let)
-  local +55:11 oy: f32 (let)
-  local +56:11 oz: f32 (let)
-  local +57:11 tr: f32 (let)
-  local +58:11 tg: f32 (let)
-  local +59:11 tb: f32 (let)
-  local +60:11 r: f32 (let)
-  local +61:11 g: f32 (let)
-  local +62:11 b: f32 (let)
-  local +63:16 depth: i32 (let)
-  local +64:13 hit: i32 (let)
-  callee +64:31 nearestSimd -> @nearestSimd
-  callee +64:69 nearestScalar -> @nearestScalar
-  local +65:13 t: f32 (let)
-  callee +65:22 sphereAt -> @sphereAt
-  local +67:17 tp: f32 (const)
-  local +73:17 tl: f32 (const)
-  local +75:19 lx: f32 (const)
-  local +76:19 lz: f32 (const)
-  callee +92:24 sky -> @sky
+  local +4:9 steady: boolean (const)
+  local +15:9 y0: i32 (const)
+  local +16:7 rows: i32 (let)
+  local +23:9 count: i32 (const)
+  local +27:9 out: f32[] (const)
+  local +31:9 ex: f32 (const)
+  local +32:9 ey: f32 (const)
+  local +33:9 ez: f32 (const)
+  local +34:9 tan: f32 (const)
+  local +35:9 aspect: f32 (const)
+  local +36:9 fw: f32 (const)
+  local +37:9 fh: f32 (const)
+  local +38:12 row: i32 (let)
+  local +39:11 y: i32 (const)
+  local +40:14 x: i32 (let)
+  local +41:11 s: u32 (let)
+  callee +41:20 seedOf -> @seedOf
+  callee +42:11 next -> @next
+  local +43:13 jx: f32 (const)
+  callee +43:38 unit -> @unit
+  callee +44:11 next -> @next
+  local +45:13 jy: f32 (const)
+  callee +45:38 unit -> @unit
+  local +46:13 u: f32 (const)
+  local +47:13 v: f32 (const)
+  local +48:11 dx: f32 (let)
+  local +49:11 dy: f32 (let)
+  local +50:11 dz: f32 (let)
+  local +51:13 dl: f32 (const)
+  callee +51:23 root -> @root
+  local +55:11 ox: f32 (let)
+  local +56:11 oy: f32 (let)
+  local +57:11 oz: f32 (let)
+  local +58:11 tr: f32 (let)
+  local +59:11 tg: f32 (let)
+  local +60:11 tb: f32 (let)
+  local +61:11 r: f32 (let)
+  local +62:11 g: f32 (let)
+  local +63:11 b: f32 (let)
+  local +64:16 depth: i32 (let)
+  local +65:13 hit: i32 (let)
+  callee +65:31 nearestSimd -> @nearestSimd
+  callee +65:69 nearestScalar -> @nearestScalar
+  local +66:13 t: f32 (let)
+  callee +66:22 sphereAt -> @sphereAt
+  local +68:17 tp: f32 (const)
+  local +74:17 tl: f32 (const)
+  local +76:19 lx: f32 (const)
+  local +77:19 lz: f32 (const)
   callee +93:24 sky -> @sky
   callee +94:24 sky -> @sky
-  local +97:15 px: f32 (const)
-  local +98:15 py: f32 (const)
-  local +99:15 pz: f32 (const)
-  local +100:13 nx: f32 (let)
-  local +101:13 ny: f32 (let)
-  local +102:13 nz: f32 (let)
-  local +108:15 dn: f32 (const)
-  local +123:17 outside: boolean (const)
-  local +124:17 fx: f32 (const)
-  local +125:17 fy: f32 (const)
-  local +126:17 fz: f32 (const)
-  local +127:17 cosi: f32 (const)
-  local +128:17 eta: f32 (const)
-  local +129:17 k: f32 (const)
-  local +130:17 m: f32 (const)
-  local +131:17 fresnel: f32 (const)
-  callee +132:15 next -> @next
-  callee +133:26 unit -> @unit
-  local +141:19 along: f32 (const)
-  callee +141:45 root -> @root
-  local +155:13 ar: f32 (let)
-  local +156:13 ag: f32 (let)
-  local +157:13 ab: f32 (let)
-  local +159:17 cx: i32 (const)
-  local +160:17 cz: i32 (const)
-  callee +175:13 next -> @next
-  local +176:15 lu: f32 (const)
-  callee +176:25 unit -> @unit
+  callee +95:24 sky -> @sky
+  local +98:15 px: f32 (const)
+  local +99:15 py: f32 (const)
+  local +100:15 pz: f32 (const)
+  local +101:13 nx: f32 (let)
+  local +102:13 ny: f32 (let)
+  local +103:13 nz: f32 (let)
+  local +109:15 dn: f32 (const)
+  local +124:17 outside: boolean (const)
+  local +125:17 fx: f32 (const)
+  local +126:17 fy: f32 (const)
+  local +127:17 fz: f32 (const)
+  local +128:17 cosi: f32 (const)
+  local +129:17 eta: f32 (const)
+  local +130:17 k: f32 (const)
+  local +131:17 m: f32 (const)
+  local +132:17 fresnel: f32 (const)
+  callee +133:15 next -> @next
+  local +134:17 pick: f32 (const)
+  callee +134:44 unit -> @unit
+  local +143:19 along: f32 (const)
+  callee +143:45 root -> @root
+  local +157:13 ar: f32 (let)
+  local +158:13 ag: f32 (let)
+  local +159:13 ab: f32 (let)
+  local +161:17 cx: i32 (const)
+  local +162:17 cz: i32 (const)
   callee +177:13 next -> @next
-  local +178:15 lv: f32 (const)
-  callee +178:25 unit -> @unit
-  local +179:13 lx: f32 (let)
-  local +180:13 ly: f32 (let)
-  local +181:13 lz: f32 (let)
-  local +182:15 d2: f32 (const)
-  local +183:15 dist: f32 (const)
-  callee +183:27 root -> @root
-  local +187:15 cosS: f32 (const)
-  local +189:17 sx: f32 (const)
-  local +190:17 sy: f32 (const)
-  local +191:17 sz: f32 (const)
-  local +192:17 seen: f32 (const)
-  callee +192:29 shadow -> @shadow
-  local +193:17 w: f32 (const)
-  local +198:15 open: f32 (const)
-  local +204:13 at: i32 (const)
+  local +178:15 lu: f32 (const)
+  callee +178:40 unit -> @unit
+  callee +179:13 next -> @next
+  local +180:15 lv: f32 (const)
+  callee +180:40 unit -> @unit
+  local +181:13 lx: f32 (let)
+  local +182:13 ly: f32 (let)
+  local +183:13 lz: f32 (let)
+  local +184:15 d2: f32 (const)
+  local +185:15 dist: f32 (const)
+  callee +185:27 root -> @root
+  local +189:15 cosS: f32 (const)
+  local +191:17 sx: f32 (const)
+  local +192:17 sy: f32 (const)
+  local +193:17 sz: f32 (const)
+  local +194:17 seen: f32 (const)
+  callee +194:29 shadow -> @shadow
+  local +195:17 w: f32 (const)
+  local +200:15 open: f32 (const)
+  local +206:13 at: i32 (const)
 function raytraceSample(width: i32, height: i32): boolean -> @raytraceSample [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
