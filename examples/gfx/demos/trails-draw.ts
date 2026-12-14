@@ -837,7 +837,7 @@ const uniforms = (a: f64, width: f64, height: f64): void => {
  * bloom's five levels down and four up, and the final pass.
  *
  * @param alpha the step fraction to blend the last two steps by
- * @param fixed whether the clock is fixed (`--time`): the held step is drawn whole, so a frame is the same each run and on each runner
+ * @param fixed whether the step is held (a fixed clock under `--time`, or a pause): the held step is drawn whole, so a frame is the same each run and on each runner, and a paused one does not move
  * @param width the window's width, in any unit `height` is in
  * @param height the window's height
  */

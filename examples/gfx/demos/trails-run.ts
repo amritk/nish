@@ -519,10 +519,15 @@ export const trailsRunTickOnce = (_seconds: f64): void => {
  * The App's scene hook: the arena into the HDR target, the bloom chain and
  * the final pass.
  *
+ * A paused game draws its held step whole, as a fixed clock does: the
+ * App's `alpha` keeps cycling while no step moves the arena, and blending
+ * by it would shake the runners and the camera.
+ *
  * @param alpha how far past the last step the frame is, 0 to 1
  */
 export const trailsRunScene = (alpha: f64): void => {
-  trailsScene(alpha, STATE[S_FROZEN] !== 0.0, demoWidth(), demoHeight())
+  const held: boolean = STATE[S_FROZEN] !== 0.0 || STATE[S_PAUSED] !== 0.0
+  trailsScene(alpha, held, demoWidth(), demoHeight())
 }
 
 /**
