@@ -577,7 +577,7 @@ const typeChecks = ({ check, shown, root, buildDir }) => {
 // What examples/gfx/sprites.ts draws, read from its last frame: the clear,
 // the white rect, the atlas's red texel and its green one. Native frames are
 // SIZE (64) pixels a side; the page's canvas is 512, eight times that.
-const SPRITE_PIXELS = [
+export const SPRITE_PIXELS = [
   ["background", 32, 2, "0,0,51,255"],
   ["rect", 8, 8, "255,255,255,255"],
   ["red", 48, 16, "255,0,0,255"],
