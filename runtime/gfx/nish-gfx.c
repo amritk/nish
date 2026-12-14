@@ -133,6 +133,8 @@ struct NishGfxDevice {
   WGPUQueue queue;
   NishGfxRing errors;
   uint32_t lost; /* under errors.lock: on_lost may run on wgpu's own thread */
+  /* The buffers and textures this device made (nishgfx_device_created). */
+  uint32_t created[2];
   /* The pass layout (nishgfx_pipeline_desc_pass_layout), made on first use. */
   WGPUBindGroupLayout pass_group_layout;
   WGPUPipelineLayout pass_layout;
@@ -903,6 +905,15 @@ uint32_t nishgfx_device_lost(NishGfxDevice *dev) {
   return lost;
 }
 
+uint32_t nishgfx_device_created(NishGfxDevice *dev, uint32_t kind) {
+  return dev != NULL && kind <= NISHGFX_CREATED_TEXTURES ? dev->created[kind] : 0;
+}
+
+/* One more buffer or texture `dev` made; the count holds at UINT32_MAX. */
+static void created(NishGfxDevice *dev, uint32_t kind, const void *made) {
+  if (made != NULL && dev->created[kind] != UINT32_MAX) dev->created[kind]++;
+}
+
 /* ---- resources --------------------------------------------------------- */
 
 NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *dev, const NishGfxBufferDesc *d, const char *label) {
@@ -913,6 +924,7 @@ NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *dev, const NishGfxBufferDesc
   desc.usage = d->usage;
   desc.mappedAtCreation = d->mapped_at_creation != 0;
   WGPUBuffer buffer = wgpuDeviceCreateBuffer(dev->device, &desc);
+  created(dev, NISHGFX_CREATED_BUFFERS, buffer);
   if (buffer == NULL) return NULL;
   NishGfxBuffer *b = calloc(1, sizeof *b);
   if (b == NULL) {
@@ -952,6 +964,12 @@ static void queue_write_elements(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t 
 void nishgfx_queue_write_f32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const float *data,
                              size_t count) {
   queue_write_elements(dev, b, offset, data, count, sizeof *data);
+}
+
+void nishgfx_queue_write_f32_first(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const float *data,
+                                   size_t count, size_t floats) {
+  if (floats > count) return;
+  queue_write_elements(dev, b, offset, data, floats, sizeof *data);
 }
 
 void nishgfx_queue_write_u32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const uint32_t *data,
@@ -1371,6 +1389,7 @@ NishGfxTexture *nishgfx_texture_create(NishGfxDevice *dev, uint32_t width, uint3
   desc.size.depthOrArrayLayers = 1;
   desc.format = WGPUTextureFormat_RGBA8Unorm;
   t->texture = wgpuDeviceCreateTexture(dev->device, &desc);
+  created(dev, NISHGFX_CREATED_TEXTURES, t->texture);
   t->view = t->texture != NULL ? wgpuTextureCreateView(t->texture, NULL) : NULL;
   if (t->texture == NULL || t->view == NULL) {
     nishgfx_texture_release(t);
@@ -1586,10 +1605,12 @@ NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t wi
   tex.size.depthOrArrayLayers = 1;
   tex.format = (WGPUTextureFormat)format;
   o->texture = wgpuDeviceCreateTexture(dev->device, &tex);
+  created(dev, NISHGFX_CREATED_TEXTURES, o->texture);
   WGPUBufferDescriptor buf = WGPU_BUFFER_DESCRIPTOR_INIT;
   buf.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
   buf.size = (uint64_t)o->padded_row * height;
   o->readback = wide ? NULL : wgpuDeviceCreateBuffer(dev->device, &buf);
+  created(dev, NISHGFX_CREATED_BUFFERS, o->readback);
   o->view.view = o->texture != NULL ? wgpuTextureCreateView(o->texture, NULL) : NULL;
   if (depth) {
     WGPUTextureDescriptor deep = WGPU_TEXTURE_DESCRIPTOR_INIT;
@@ -1598,6 +1619,7 @@ NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t wi
     deep.size = tex.size;
     deep.format = WGPUTextureFormat_Depth24Plus;
     o->depth = wgpuDeviceCreateTexture(dev->device, &deep);
+    created(dev, NISHGFX_CREATED_TEXTURES, o->depth);
     o->view.depth = o->depth != NULL ? wgpuTextureCreateView(o->depth, NULL) : NULL;
   }
   if (o->texture == NULL || (!wide && o->readback == NULL) || o->view.view == NULL ||
@@ -1830,6 +1852,7 @@ static int32_t buffer_read(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset
   sdesc.size = bytes;
   sdesc.usage = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
   WGPUBuffer staging = wgpuDeviceCreateBuffer(dev->device, &sdesc);
+  created(dev, NISHGFX_CREATED_BUFFERS, staging);
   if (staging == NULL) {
     ring_push(&dev->errors, NISHGFX_ERROR_OUT_OF_MEMORY, "the readback staging buffer was not made", WGPU_STRLEN);
     return NISHGFX_READ_FAILED;

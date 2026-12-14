@@ -305,7 +305,7 @@ staged after `batch.overlay()` are drawn over it last, at the window's size.
 In a hook, `gfxPass(target, load, r, g, b, a)` opens a pass into a target or
 `GFX_TARGET_SCENE`, cleared to the colour with `GFX_LOAD_CLEAR` or kept with
 `GFX_LOAD_KEEP`. `gfxBind(binding, target)` names the target binding 1, 2
-or 3 samples, `gfxUniform(index, value)` sets float 0 to 15 of the next
+or 3 samples, `gfxUniform(index, value)` sets float 0 to 31 of the next
 draw's uniform block, and `gfxDraw(shader, vertexCount)` draws. A shader's
 bindings are fixed, in group 0:
 
@@ -313,7 +313,7 @@ bindings are fixed, in group 0:
 | --- | --- |
 | 0 | a linear sampler |
 | 1, 2, 3 | the targets `gfxBind` names, `texture_2d<f32>` |
-| 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>` |
+| 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>`, or `array<vec4<f32>, 8>` in a shader that reads floats 16 to 31 |
 | 5 | a nearest sampler |
 | 6 | the storage `gfxStorageBind` names, `var<storage, read>` |
 
@@ -554,6 +554,100 @@ for a shader; it answers `GFX_COMPUTE_UNDECLARED` (`"no such compute
 shader"`) for an id never declared. In a browser, `nish/page/gfx` runs the
 same dispatches on WebGPU and refuses the same frames.
 
+### Writing a storage from the game
+
+`gfxStorageWrite(storage, byteOffset, data, count)` copies the first `count`
+floats of a `Float32Array` into a storage, starting `byteOffset` bytes in,
+and leaves the rest of the storage as it was. Use it for what the CPU
+decides each frame and a shader reads: a few new particles, a list of
+lights, a row of a table.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx"
+import {
+  GFX_FORMAT_SCENE,
+  GFX_LOAD_CLEAR,
+  GFX_TARGET_SCENE,
+  gfxDrawInstanced,
+  gfxPass,
+  gfxShader,
+  gfxStorage,
+  gfxStorageBind,
+  gfxStorageWrite,
+} from "nish/gfx/pass"
+
+const COUNT: i32 = 64
+const DOTS: string = `
+@group(0) @binding(6) var<storage, read> parts: array<vec4<f32>>;
+@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+    vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0)
+  );
+  return vec4<f32>(parts[i].xy + corners[v] * 0.02, 0.0, 1.0);
+}
+@fragment fn fs() -> @location(0) vec4<f32> {
+  return vec4<f32>(1.0, 0.8, 0.2, 1.0);
+}
+`
+const IDS = new Int32Array(2)
+// Made once: the scene hook fills it and hands it over every frame.
+const MOVED = new Float32Array(4)
+const TIME = new Float64Array(1)
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+const TICK: f64 = 0.01
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  IDS[0] = gfxStorage(COUNT * 16)
+  IDS[1] = gfxShader(DOTS, GFX_FORMAT_SCENE)
+}
+
+const scene = (alpha: f64): void => {
+  TIME[0] = TIME[0] + TICK
+  MOVED[0] = toF32(Math.cos(TIME[0]) * 0.5)
+  MOVED[1] = toF32(Math.sin(TIME[0]) * 0.5)
+  // The 4 floats go to bytes 32 to 47: part 2, and no other.
+  gfxStorageWrite(IDS[0], 32, MOVED, 4)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxStorageBind(IDS[0])
+  gfxDrawInstanced(IDS[1], 6, COUNT)
+}
+
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+Record every write before the frame's first `gfxDispatch` or `gfxPass`. The
+runner makes each write one queue write, in the order recorded, before the
+frame's dispatches and passes run, so they read what the frame wrote. A
+storage a compute shader writes may be written too: the shader then starts
+from the written floats.
+
+The floats are copied as the call returns, so the array is yours to fill
+again at once. A frame's writes carry at most 65,536 floats all together
+(`GFX_MAX_WRITE_FLOATS`).
+
+A write is never clamped. `gfxStorageWrite` answers false and marks the
+frame not ready for a storage never declared, an offset that is negative or
+not a multiple of 4, a count below 1 or above `data.length`, a range that
+ends past the storage, a frame whose writes would carry more than
+`GFX_MAX_WRITE_FLOATS` floats, a write recorded after a dispatch or a
+pass, and a write past the frame's 256 commands. In a browser the page
+checks each write again before it draws the frame.
+
+A native build counts what its device makes: `app.buffersCreated` and
+`app.texturesCreated` are the GPU buffers and textures made so far, read
+after setup and after each frame. A count that still rises while the game
+plays is a buffer or a texture made every frame. In a browser both stay 0.
+
 ## Frame rate and resolution
 
 `app.vsync` (true by default) makes each frame wait for the display's
@@ -596,6 +690,15 @@ density of 2, and `width`, `height` and the mouse are in those pixels. In a
 browser the canvas is sized to its CSS box times `devicePixelRatio` and
 follows its device-pixel box as the page resizes or turns, with no restart.
 A canvas no stylesheet sizes keeps `app.width` by `app.height`.
+
+A phone may report a `devicePixelRatio` of 3, which is nine times the pixels
+of its CSS box. `app.maxPixelRatio` caps the ratio the canvas is backed at:
+with `app.maxPixelRatio = 2.0` a canvas of 400 by 300 CSS pixels on that
+phone is 800 by 600, at its first size and after every resize. A cap above
+the device's ratio changes nothing, and 0, the default, is no cap. A page
+can set the cap for a game that set none, or over the game's own, with
+`startGfx(canvas, url, { maxPixelRatio: 2 })`. Natively the setting is
+stored and unused: a window's size is already in pixels.
 
 To draw fewer pixels and keep them sharp, call `setRenderDivisor(d)` from
 `nish/gfx/scale` before `runApp`. The scene is then drawn at

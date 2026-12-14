@@ -49,9 +49,9 @@ const COMPUTES_AT = 17
 
 // The grid tests/gfx/passes.ts reads back, and how far two devices' samples
 // may differ in a channel.
-const GRID = { columns: 16, rows: 9, cell: 8 }
-const WIDTH = 128
-const TOLERANCE = 2
+export const GRID = { columns: 16, rows: 9, cell: 8 }
+export const WIDTH = 128
+export const TOLERANCE = 2
 
 /**
  * Fake pass storage holding `records`, each `[op, ...]` as gfxPass and
@@ -62,11 +62,11 @@ const TOLERANCE = 2
  * count alone. Target 1 has a depth attachment when `deep` is set, and
  * shader 0 has the depth mode `depth`.
  */
-const storageOf = (
+export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(20)
+  const state = new Float64Array(22)
   const targets = new Float64Array(8 * TARGET_FLOATS)
   targets[1 * TARGET_FLOATS + 4] = deep ? 1 : 0
   const computes = new Int32Array(8 * COMPUTE_INTS)
@@ -95,14 +95,15 @@ const storageOf = (
     GFX_PASS_SHADERS: shaders,
     GFX_PASS_COMPUTES: computes,
     GFX_PASS_TARGETS: targets,
+    GFX_PASS_STORAGES: Float64Array.of(64, 32, 0, 0, 0, 0, 0, 0),
   }
 }
 
 // The page's storages in these checks: two the device made.
-const STORAGES = 2
+export const STORAGES = 2
 
-const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0]
-const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instances = 1, storage = -1) => [
+export const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0]
+export const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instances = 1, storage = -1) => [
   OP_DRAW,
   shader,
   verts,
@@ -124,7 +125,7 @@ const REFUSALS = [
   ["a draw of uniform slot 64", [pass(0), draw(0, 64)]],
   ["a draw of no vertices", [pass(0), draw(0, 0, -1, -1, -1, 0)]],
   ["a draw before any pass", [draw(0, 0, 0, 0, 0)]],
-  ["an unknown op", [pass(0), [4, 0, 0, 0, 0, 0, 0, 0, 0]]],
+  ["an unknown op", [pass(0), [5, 0, 0, 0, 0, 0, 0, 0, 0]]],
   ["a pass into an undeclared target", [pass(2)]],
   ["a draw binding an undeclared target", [pass(0), draw(0, 0, 5)]],
   ["a draw of 0 instances", [pass(0), draw(0, 0, -1, -1, -1, 3, 0)]],
@@ -338,7 +339,7 @@ const scaleChecks = ({ check, skip, shown, nish, root, buildDir }) => {
  * run, or null when it is not built or no GPU adapter answers, which a
  * failed check or a skip reports.
  */
-const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, name) => {
+export const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, name) => {
   const prefix = gfxPrefix(root)
   if (prefix === null) {
     skip(
@@ -822,7 +823,7 @@ const HDR_MUTANTS = [
  * `pageFile` in place of runtime/page-gfx.mjs when given: what chromium.js
  * answered, `{ error }` when that is not JSON.
  */
-const chromiumRead = ({ shown, root }, dir, pageFile = null) => {
+export const chromiumRead = ({ shown, root }, dir, pageFile = null) => {
   const read = spawnSync(
     process.execPath,
     [
@@ -1251,7 +1252,7 @@ const requiredChecks = ({ check, shown, root }) => {
  * `buildDir/<name>`: the directory, or null when the build is refused, which
  * a failed check reports.
  */
-const pageBuild = ({ check, shown, nish, root, buildDir }, file, name) => {
+export const pageBuild = ({ check, shown, nish, root, buildDir }, file, name) => {
   const dir = path.join(buildDir, name)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
