@@ -991,12 +991,18 @@ gfx_objects() {
   while IFS= read -r unit; do
     (cd -- "$gfx_dir" && exec "$CC" "${flags[@]}" -I. -I"$gfx_prefix/include" -c "$unit" -o "$work/gfx/${unit%.c}.o") ||
       { echo "error: runtime/gfx/$unit did not compile" >&2; exit 1; }
-    inputs+=("$work/gfx/${unit%.c}.o")
+    # On Windows the shim goes ahead of the program's units: its strong
+    # nishPageGfxPresent must reach lld before the module's weak default (the
+    # compiler's page-module stub), or lld's COFF LTO reports the two as a
+    # duplicate symbol rather than taking the strong one.
+    if [ "$windows" = 1 ]; then inputs=("$work/gfx/${unit%.c}.o" "${inputs[@]}")
+    else inputs+=("$work/gfx/${unit%.c}.o")
+    fi
   done < <(gfx_unit_names)
   gfx_libs=(-L"$gfx_prefix/lib" -lSDL3 -lwgpu_native)
   case "$(uname -s)-$windows" in
     *-1)
-      for flag in pthread ws2_32 userenv ntdll bcrypt opengl32 d3d12 dxgi d3dcompiler gdi32 user32 ole32 oleaut32 setupapi winmm imm32 version shell32 propsys dwmapi uuid advapi32 cfgmgr32 synchronization runtimeobject; do
+      for flag in pthread ws2_32 userenv ntdll gdi32 ole32 winmm imm32 version uuid; do
         gfx_libs+=("-l$flag")
       done ;;
     Darwin-*)
