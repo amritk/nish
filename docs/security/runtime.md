@@ -676,11 +676,12 @@ answers its own number as the exit status.
 | Each argument reaches a child byte for byte, through `CreateProcessW` and the child's MSVCRT parse | `nish_quote` quotes each argument by the MSVCRT rules (backslashes doubled before a quote and at the end, an empty argument as `""`) and ends the line in a NUL | `tests/nish/windows-spawn.ts` checks 1 and 2 (spaces, quotes, trailing backslashes, an empty and a UNC-shaped argument, a tab, UTF-8), under "windows: tests/nish/windows-spawn.ts (argv quoting, batch refusal, spawn, wait, kill, modes) links and exits 0 under Wine" |
 | A spawn never runs `cmd.exe` on the caller's behalf, and never runs a batch file | `nish_win_resolve` hands `CreateProcessW` an explicit application name, so Windows does its own search for none; a resolved `.bat` or `.cmd`, in any case, answers `-EINVAL` (22) from every spawn builtin before `CreateProcessW` (`nish_win_batch`) | `tests/nish/windows-spawn.ts` checks 7 and 8 (`spawn`, `spawnSync`, `spawnSyncTo` and `spawnPiped` of a `.bat` and a `.CMD` that would write a marker file) |
 | A program that is not found fails as on Linux | the resolver answers `-ENOENT` (2) for a name it cannot find on `PATH` with `PATHEXT`; the current directory is searched only when `PATH` names it | `tests/nish/windows-spawn.ts` check 5 |
+| A bare name with no extension is never run as itself | `nish_win_resolve` tries the name as given only when it has an extension, so an extensionless script beside a `.exe` (npm's `npx` beside `npx.cmd`) is passed over for the `PATHEXT` match | `tests/nish/windows-spawn.ts` check 20 |
 | A child holds only its three standard handles | `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` names exactly those, and the pipes' parent ends are not inheritable | none: no check counts a child's handles (open below) |
 | A pipe's other end belongs to this process | the named pipe is created with `FILE_FLAG_FIRST_PIPE_INSTANCE` and `PIPE_REJECT_REMOTE_CLIENTS`, and `GetNamedPipeClientProcessId` must answer this process before the spawn | none: no check races a second client (open below) |
 | `kill` and a deadline stop the child with the status a signal would give | `TerminateProcess` with 128 plus the signal (137 for 9, 143 for 15); `waitPid` reaps only a child this process spawned | `tests/nish/windows-spawn.ts` checks 9 to 15: 13 fails when `kill` terminates nothing, and 15 fails when the deadline only answers -3 and waits the child out (it must answer within 10 s of a child that spins for 20) |
-| A file or directory made with a mode whose group and other bits are clear gets an owner-only access list | `nish_owner_sd` builds a protected DACL with one entry, full access for the token's user, inherited by what a directory holds | `tests/nish/windows-spawn.ts` checks 17 and 18, native only: Wine keeps no DACL on a Unix drive |
-| A writer does not follow a symbolic link or junction as the last component | `nish_open_w` opens a writer with `FILE_FLAG_OPEN_REPARSE_POINT` and answers `ELOOP` (40) for a link tag, leaving the target as it was | `tests/nish/windows-spawn.ts` check 19, native only: Wine's `mklink` makes no link |
+| A file or directory made with a mode whose group and other bits are clear gets an owner-only access list | `nish_owner_sd` builds a protected DACL with one entry, full access for the token's user, inherited by what a directory holds | `tests/nish/windows-spawn.ts` check 17, in CI's `windows-native` job only: Wine keeps no DACL on a Unix drive, so the Wine run skips it with a line on stderr. Check 18 is the converse (a file written without a mode keeps its parent's inherited DACL) and proves nothing about the owner-only list |
+| A writer does not follow a file symbolic link as the last component | `nish_open_w` opens a writer with `FILE_FLAG_OPEN_REPARSE_POINT` and answers `ELOOP` (40) for a link tag, leaving the target as it was | `tests/nish/windows-spawn.ts` check 19, in CI's `windows-native` job only: Wine's `mklink` makes no link, so the Wine run skips it with a line on stderr. A junction or directory link takes the same tag test but no check makes one (open below) |
 
 Read from the code, not yet under a failing check (open findings):
 
@@ -695,6 +696,24 @@ Read from the code, not yet under a failing check (open findings):
 - **`createFileExclusiveSync`.** It uses `CREATE_NEW`, which fails on any
   existing name, a link included. The POSIX cases that run under Wine cover a
   plain existing file, but not a link.
+- **Junctions and directory links.** `nish_open_w` refuses a junction tag
+  as it refuses a symbolic link, and `unlinkSync` opens with backup semantics
+  so a directory link goes while a real directory answers `EISDIR` (21). No
+  check makes a junction (`mklink /J`) or a directory link, so both are read
+  from the code.
+- **A failed exclusive write deletes by name.** When `writeFileSync` with an
+  exclusive flag fails after creating the file, `nish_put_file_mode` closes
+  the handle and then calls `DeleteFileW` on the path. A file another process
+  put at that name in between is deleted instead. Marking the handle for
+  deletion before closing it would close the window; no check races it.
+- **`waitPid` on a failed wait.** `WAIT_FAILED` answers `[0, 0]`, "still
+  running", even for a blocking wait. No check provokes a failed wait.
+- **`readStdin` on a console in cooked mode.** A key-down counts as ready to
+  `waitStdin`, but `ReadFile` then blocks until Enter, so a read can block
+  where `readStdin` promises -11. Nothing reaches a real console (above).
+- **Names with a lone surrogate.** `nish_from_wide` turns one into U+FFFD
+  (§4.1) instead of failing the whole listing or `realpathSync`. No check makes
+  such a name, which Wine's Unix drive cannot hold.
 - **Long paths.** A path of 248 units or more gets the `\\?\` prefix. Under
   Wine, `tests/run.js`'s long-path file fixture is the only check that reaches
   the prefix.

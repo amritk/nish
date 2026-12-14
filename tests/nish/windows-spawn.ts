@@ -204,6 +204,19 @@ const run = (dir: string, native: boolean): number => {
   } else {
     writeError(`nish_spawn: the reparse-point check was not run: mklink answered ${made} and made no link\n`);
   }
+
+  // 20: a bare name without an extension is never run as itself: an
+  // extensionless script beside `argv_echo.exe` (as npm puts `npx` beside
+  // `npx.cmd`) is passed over for the `PATHEXT` match (§4.6).
+  const bare = within(dir, "argv_echo");
+  if (!writeFileSync(bare, "#!/bin/sh\n").ok) {
+    return fail(20, "writing the extensionless argv_echo");
+  }
+  const viaExt = spawnSync(["argv_echo", "1"]);
+  unlinkSync(bare);
+  if (viaExt !== 0) {
+    return fail(20, `argv_echo beside an extensionless argv_echo answered ${viaExt}`);
+  }
   return 0;
 };
 

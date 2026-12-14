@@ -341,7 +341,9 @@ passes the full path as `CreateProcessW`'s `lpApplicationName`, so Windows'
 own search, which tries the application's directory and the current
 directory before `PATH`, never runs. A name with a separator is used as
 given. A bare name is looked up in each `PATH` directory in order, trying the
-name as given and then with each `PATHEXT` extension in order; the current
+name as given when it already has an extension (as libuv does, so an
+extensionless shell script such as npm's `npx` beside `npx.cmd` is never
+picked) and then with each `PATHEXT` extension in order; the current
 directory is searched only when `PATH` names it.
 
 **Batch files are refused.** Windows runs a `.bat` or `.cmd` file through

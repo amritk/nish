@@ -248,13 +248,13 @@ static wchar_t *nish_wpath(const nish_str *path, int *err) {
   return f;
 }
 
-/* UTF-16 to an arena string, or 0 when the text is not valid UTF-16 (a lone
-   surrogate, which no name this runtime made can hold). */
+/* UTF-16 to an arena string; a lone surrogate becomes U+FFFD (§4.1), so one
+   such name cannot fail a whole directory listing. */
 static nish_str *nish_from_wide(const wchar_t *w, int n) {
-  int m = n ? WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, n, 0, 0, 0, 0) : 0;
+  int m = n ? WideCharToMultiByte(CP_UTF8, 0, w, n, 0, 0, 0, 0) : 0;
   if (n && m <= 0) return 0;
   nish_str *s = nish_alloc_struct(8 + (uint64_t)m + 1);
-  if (m) WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, w, n, s->data, m, 0, 0);
+  if (m) WideCharToMultiByte(CP_UTF8, 0, w, n, s->data, m, 0, 0);
   s->len = (uint64_t)m;
   s->data[m] = 0;
   return s;
@@ -483,9 +483,17 @@ int32_t nish_unlink(const nish_str *path) {
   int err = 0;
   wchar_t *w = nish_wpath(path, &err);
   if (!w) return -err;
-  HANDLE h = nish_open_w(w, DELETE, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, 0, 0, &err);
+  HANDLE h = nish_open_w(w, DELETE | FILE_READ_ATTRIBUTES, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, 0, 0, &err);
   free(w);
   if (!h) return -err;
+  /* Opened with backup semantics, so a link to a directory (a directory
+     symlink or a junction) opens as itself and goes; a real directory is
+     -EISDIR. */
+  BY_HANDLE_FILE_INFORMATION bi;
+  if (GetFileInformationByHandle(h, &bi) && (bi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(bi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+    CloseHandle(h);
+    return -21;
+  }
   FILE_DISPOSITION_INFO_EX ex = { FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS | 0x10 /* IGNORE_READONLY_ATTRIBUTE */ };
   int32_t rc = 0;
   if (!SetFileInformationByHandle(h, NISH_FILE_DISPOSITION_INFO_EX, &ex, sizeof ex)) {
@@ -1033,7 +1041,7 @@ static wchar_t *nish_win_resolve(const wchar_t *name, int *err) {
       size_t at = dl;
       if (c[at - 1] != L'\\' && c[at - 1] != L'/') c[at++] = L'\\';
       memcpy(c + at, name, (nl + 1) * sizeof *c);
-      if (nish_win_runnable(c)) found = c;
+      if (wcschr(name, L'.') && nish_win_runnable(c)) found = c;
       for (wchar_t *e = exts; !found && e && *e;) {
         wchar_t *es = wcschr(e, L';');
         size_t el = es ? (size_t)(es - e) : wcslen(e);
@@ -1085,7 +1093,11 @@ static int32_t nish_win_start(const nish_array *argv, HANDLE std[3], HANDLE *pro
   HANDLE self = GetCurrentProcess();
   for (int k = 0; k < 3 && !rc; k++) {
     if (!std[k] || std[k] == INVALID_HANDLE_VALUE) continue;
-    if (!DuplicateHandle(self, std[k], self, &dup[k], 0, TRUE, DUPLICATE_SAME_ACCESS)) { dup[k] = 0; continue; }
+    if (!DuplicateHandle(self, std[k], self, &dup[k], 0, TRUE, DUPLICATE_SAME_ACCESS)) {
+      dup[k] = 0;
+      rc = -nish_win_errno(GetLastError());
+      break;
+    }
     list[n++] = dup[k];
   }
   LPPROC_THREAD_ATTRIBUTE_LIST attrs = 0;
@@ -1217,6 +1229,7 @@ int32_t nish_spawn_child(const nish_array *argv) {
    else reached first fails the call. `in` is the child's stdin: the parent
    writes. 0 on success. */
 static int nish_win_pipe(int in, HANDLE *parent, HANDLE *child) {
+  *parent = *child = 0; /* a failure leaves nothing for the caller to close */
   unsigned char r[16];
   if (BCryptGenRandom(0, r, sizeof r, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return -1;
   wchar_t name[64] = L"\\\\.\\pipe\\nish-";
@@ -1228,12 +1241,16 @@ static int nish_win_pipe(int in, HANDLE *parent, HANDLE *child) {
   name[at] = 0;
   DWORD open = (in ? PIPE_ACCESS_OUTBOUND : PIPE_ACCESS_INBOUND) | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE;
   *parent = CreateNamedPipeW(name, open, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, 65536, 0, 0);
-  if (*parent == INVALID_HANDLE_VALUE) return -1;
+  if (*parent == INVALID_HANDLE_VALUE) {
+    *parent = 0;
+    return -1;
+  }
   *child = CreateFileW(name, in ? GENERIC_READ : GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
   ULONG pid = 0;
   if (*child == INVALID_HANDLE_VALUE || !GetNamedPipeClientProcessId(*parent, &pid) || pid != GetCurrentProcessId()) {
     if (*child != INVALID_HANDLE_VALUE) CloseHandle(*child);
     CloseHandle(*parent);
+    *parent = *child = 0;
     return -1;
   }
   return 0;
