@@ -525,8 +525,9 @@ const knownAtMost = (state: State, i: Local, w: Local): boolean => {
 }
 
 /**
- * `src.length <= dst.length`, both arrays, which is what proves the length
- * check of a `parallelMapInto` call (`judgeParallelLength`).
+ * `src.length <= dst.length`: both arrays, which proves the length check of a
+ * `parallelMapInto` call (`judgeParallelLength`), or a string below a string
+ * or an array, which proves a range bound read off the shorter one.
  */
 const knownLengthAtMost = (state: State, src: Local, dst: Local): boolean =>
   src === dst || knownAtMost(state, src, dst)
@@ -2354,11 +2355,20 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
     out.push(new Fact(FACT_AT_MOST, loVar, hiLength, 0))
   }
   // `src.length <= dst.length` (or `<`) between two arrays: what a
-  // `parallelMapInto(src, dst, f)` call needs (`judgeParallelLength`). Only
-  // arrays on both sides, because a string's length facts outlive a call.
-  const loArray = exactArrayLengthOf(walk, lo)
-  if (loArray !== null && hiLength !== null && ctx.table.isArray(hiLength.type) && loArray !== hiLength) {
-    out.push(new Fact(FACT_AT_MOST, loArray, hiLength, 0))
+  // `parallelMapInto(src, dst, f)` call needs (`judgeParallelLength`). An
+  // array below a string is left out, because a string's length facts outlive
+  // a call and the array's length does not. A string below either is kept: its
+  // length moves only when its variable is rebound, which forgets the fact, and
+  // an array above it takes the fact with it at a call. That is what proves
+  // `s.slice(p.length)` under `if (p.length <= s.length)`.
+  const loHolder = exactLengthOf(walk, lo)
+  if (
+    loHolder !== null &&
+    hiLength !== null &&
+    loHolder !== hiLength &&
+    (loHolder.type === T_STRING || (ctx.table.isArray(loHolder.type) && ctx.table.isArray(hiLength.type)))
+  ) {
+    out.push(new Fact(FACT_AT_MOST, loHolder, hiLength, 0))
   }
   // `i * i <= n` with `n` below a literal: `|i|` is at most the square root.
   // The product was checked or proven where the condition ran, so it is the
@@ -3743,7 +3753,9 @@ const exactLengthOf = (walk: BoundsWalk, expr: Node): Local | null => {
  */
 const provesWithin = (walk: BoundsWalk, state: State, bound: Node, w: Local): boolean => {
   const ctx = walk.ctx
-  if (isLocal(lengthOf(walk, bound), w)) {
+  // Another holder's length, known at most this one's: `p.length <= s.length`.
+  const holder = lengthOf(walk, bound)
+  if (holder !== null && knownLengthAtMost(state, holder, w)) {
     return true
   }
   const n = constantValue(walk, bound)
@@ -3761,7 +3773,8 @@ const provesWithin = (walk: BoundsWalk, state: State, bound: Node, w: Local): bo
   // The difference is exact (`minusLiteral`), so it is below its left side.
   const minus = minusLiteral(ctx, bound)
   if (minus !== null) {
-    if (isLocal(lengthOf(walk, minus.base), w)) {
+    const baseHolder = lengthOf(walk, minus.base)
+    if (baseHolder !== null && knownLengthAtMost(state, baseHolder, w)) {
       return true
     }
     const base = indexLocal(ctx, minus.base)
@@ -3771,16 +3784,18 @@ const provesWithin = (walk: BoundsWalk, state: State, bound: Node, w: Local): bo
 }
 
 /**
- * `from <= to`, for a range of `w`: `to` is `w`'s length and `from` is within
- * it, the two are one local or `ordered`, `to` is `from + c`, or what bounds
+ * `from <= to`, for a range of `w`: `to` is a holder's length (`w`'s or
+ * another's) and `from` is within that holder, the two are one local or `ordered`, `to` is `from + c`, or what bounds
  * them apart says so: the most `from` can be is no more than the least `to`
  * can be. (`from` as `to - c` never reaches here: `provesRange` first asks
  * `impliesNonNegative(from)`, which refuses a subtraction.)
  */
 const provesOrdered = (walk: BoundsWalk, state: State, from: Node, to: Node, w: Local): boolean => {
   const ctx = walk.ctx
-  if (isLocal(exactLengthOf(walk, to), w)) {
-    return provesWithin(walk, state, from, w)
+  // `to` is exactly some holder's length, `w`'s or another's: `from` within that holder is `from <= to`.
+  const toHolder = exactLengthOf(walk, to)
+  if (toHolder !== null && provesWithin(walk, state, from, toHolder)) {
+    return true
   }
   const a = indexLocal(ctx, from)
   const b = indexLocal(ctx, to)
