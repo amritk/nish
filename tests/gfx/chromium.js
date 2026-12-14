@@ -157,6 +157,10 @@ window.__done = (async () => {
  * The page of a game over `nish/gfx` (WP89 S8): starts `/app/main.wasm` with
  * runtime/page-gfx.mjs's `startGfx` on the same stand-in canvas, lets the
  * loop draw `frames` frames, reads the last one back and stops the game.
+ * The loop draws exactly `frames`: a frame callback that comes due once they
+ * are drawn is held until the stop. Without the hold the page's 10 ms poll
+ * could wake after one more frame, as raytrace's did 2 runs in 20 (#3122),
+ * and read back a frame refined for `frames + 1` samples.
  * With `after`, it then calls that export of the module, before the stop,
  * and answers what it returned as `answered`. The wait for the frames ends
  * at a deadline that grows with `frames`, for a page that stopped drawing.
@@ -183,6 +187,15 @@ window.__done = (async () => {
   }
   const failures = [];
   let game;
+  // startGfx's loop asks for each frame through requestAnimationFrame.
+  const ask = globalThis.requestAnimationFrame.bind(globalThis);
+  let hold = true;
+  let held = null;
+  globalThis.requestAnimationFrame = (f) =>
+    ask((t) => {
+      if (hold && game !== undefined && game.stats.frames >= ${frames}) held = f;
+      else f(t);
+    });
   try {
     game = await startGfx(canvas, "/app/main.wasm", { loader, onError: (e) => failures.push(String(e))${workers === null ? "" : `, workers: ${workers}`} });
   } catch (e) {
@@ -196,6 +209,9 @@ window.__done = (async () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   if (${smash}) {
+    // The smashed stacks trap on a frame past the last one counted.
+    hold = false;
+    if (held !== null) ask(held);
     const words = new Uint32Array(game.module.memory.buffer);
     for (const stack of game.threads.stacks) words[stack >>> 2] = 0;
     const until = performance.now() + 20000;
