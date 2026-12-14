@@ -38,8 +38,9 @@ positional, `pread(2)`, and there is no cursor. So one open file can serve
 many connections at once, and a descriptor shared across a `fork` (WP42) has
 no offset for the processes to fight over. Positions and sizes are `i64` in
 both number modes, so a file past 2^31 − 1 bytes is readable. Only the window
-is capped, since it is an array. No call allocates, and the caller owns every
-byte that moves (§6).
+is capped, since it is an array. No call allocates a buffer (since #2981 each
+allocates the `Result` it answers), and the caller owns every byte that moves
+(§6).
 
 What this costs: nothing checks use after close or a leaked descriptor, as
 nothing does for a socket today. And `using` cannot close the descriptor
