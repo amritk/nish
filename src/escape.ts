@@ -58,6 +58,7 @@ import {
   unwrapParens,
   unwrapStringPassthrough,
 } from "./emit-util"
+import { bridgeTwin, isFdBridge, isPathBridge } from "./builtins"
 import { FLAG_USING, Node, NodeKind } from "./nodes"
 import { literalLength } from "./emit-arrays"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
@@ -144,6 +145,23 @@ const isAllocatingBuiltin = (name: string): boolean =>
  * entry in `isAllocatingBuiltin`.
  */
 const answersFreshElements = (name: string): boolean => name === "readdirSync" || name === "readdirSyncResult"
+
+/**
+ * Whether the builtin `name` is a file call answering a `Result<void, i32>`
+ * under either of its names (#2981): `renameSync`, `unlinkSync`, `mkdirSync`,
+ * `mkdirSyncMode` and `fileClose`, and their `…Result` bridges.
+ */
+const isVoidFileResult = (name: string): boolean => {
+  const twin = bridgeTwin(name)
+  return (
+    (isPathBridge(name) || isFdBridge(name)) &&
+    (twin === "renameSync" ||
+      twin === "unlinkSync" ||
+      twin === "mkdirSync" ||
+      twin === "mkdirSyncMode" ||
+      twin === "fileClose")
+  )
+}
 
 /**
  * Whether `expr` is a call that answers a `Result` whose payload may be memory
@@ -711,11 +729,7 @@ class EscapeAnalysis {
         (builtin === "writeFileSync" ||
           builtin === "appendFileSync" ||
           builtin === "createFileSync" ||
-          builtin === "renameSyncResult" ||
-          builtin === "unlinkSyncResult" ||
-          builtin === "mkdirSyncResult" ||
-          builtin === "mkdirSyncModeResult" ||
-          builtin === "fileCloseResult") &&
+          isVoidFileResult(builtin)) &&
         this.table.isResult(program.nodeTypes[call.id])
       ) {
         this.sites.push(new Site(call, true))
