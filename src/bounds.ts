@@ -525,9 +525,9 @@ const knownAtMost = (state: State, i: Local, w: Local): boolean => {
 }
 
 /**
- * `src.length <= dst.length`: both arrays, which proves the length check of a
- * `parallelMapInto` call (`judgeParallelLength`), or a string below a string
- * or an array, which proves a range bound read off the shorter one.
+ * `src.length <= dst.length`, strings or arrays: what proves the length check
+ * of a `parallelMapInto` call (`judgeParallelLength`), and a range bound read
+ * off the shorter one.
  */
 const knownLengthAtMost = (state: State, src: Local, dst: Local): boolean =>
   src === dst || knownAtMost(state, src, dst)
@@ -1168,7 +1168,8 @@ const forgetArrayLengths = (ctx: CheckContext, state: State): void => {
   const atHolder: Local[] = []
   k = 0
   while (k < state.atMostIndex.length) {
-    if (!ctx.table.isArray(state.atMostHolder[k].type)) {
+    // An array on either side: `xs.length <= s.length` goes with `xs`'s length.
+    if (!ctx.table.isArray(state.atMostHolder[k].type) && !ctx.table.isArray(state.atMostIndex[k].type)) {
       atIndex.push(state.atMostIndex[k])
       atHolder.push(state.atMostHolder[k])
     }
@@ -2354,19 +2355,18 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   if (loVar !== null && hiLength !== null && !strict) {
     out.push(new Fact(FACT_AT_MOST, loVar, hiLength, 0))
   }
-  // `src.length <= dst.length` (or `<`) between two arrays: what a
-  // `parallelMapInto(src, dst, f)` call needs (`judgeParallelLength`). An
-  // array below a string is left out, because a string's length facts outlive
-  // a call and the array's length does not. A string below either is kept: its
-  // length moves only when its variable is rebound, which forgets the fact, and
-  // an array above it takes the fact with it at a call. That is what proves
-  // `s.slice(p.length)` under `if (p.length <= s.length)`.
+  // `src.length <= dst.length` (or `<`) between two holders, strings or
+  // arrays: what a `parallelMapInto(src, dst, f)` call needs
+  // (`judgeParallelLength`), and what proves `s.slice(p.length)` under
+  // `if (p.length <= s.length)`. A string's length moves only when its
+  // variable is rebound, which forgets the fact; an array's can move at any
+  // call, and `forgetArrayLengths` drops the fact with an array on either side.
   const loHolder = exactLengthOf(walk, lo)
   if (
     loHolder !== null &&
     hiLength !== null &&
     loHolder !== hiLength &&
-    (loHolder.type === T_STRING || (ctx.table.isArray(loHolder.type) && ctx.table.isArray(hiLength.type)))
+    (loHolder.type === T_STRING || ctx.table.isArray(loHolder.type))
   ) {
     out.push(new Fact(FACT_AT_MOST, loHolder, hiLength, 0))
   }
