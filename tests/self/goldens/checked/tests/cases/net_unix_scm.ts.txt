@@ -16,6 +16,10 @@ function pathOf(pid: i32): string -> @pathOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
+function status(r: Result<void, i32>): i32 -> @status
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
 function widowed(): i32 -> @widowed
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_unix_socket_pair
@@ -97,14 +101,15 @@ function connected(k: i32, listener: i32, pid: i32): i32 -> @connected [exported
   sharedWrite: via nish_unlink
   escaping: pid
   calls: nish_arena_mark nish_arena_release nish_unix_accept nish_unix_connect nish_unix_listen nish_unlink pathOf
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   callee +0:16 pathOf -> @pathOf
   callee +1:23 pathOf -> @pathOf
   callee +3:32 pathOf -> @pathOf
 function release(pid: i32): i32 -> @release [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_unlink
   escaping: pid
-  calls: nish_arena_mark nish_arena_release nish_unlink pathOf
-  stackSites=0 stackLocals=0
-  callee +0:54 pathOf -> @pathOf
+  calls: nish_arena_mark nish_arena_release nish_unlink pathOf status
+  stackSites=1 stackLocals=0
+  callee +0:43 status -> @status
+  callee +0:61 pathOf -> @pathOf

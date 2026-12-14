@@ -31,6 +31,9 @@ import isTemplateExpression from "./emit-util" -> function @isTemplateExpression
 import storesInlineElements from "./emit-util" -> function @storesInlineElements
 import unwrapParens from "./emit-util" -> function @unwrapParens
 import unwrapStringPassthrough from "./emit-util" -> function @unwrapStringPassthrough
+import bridgeTwin from "./builtins" -> function @bridgeTwin
+import isFdBridge from "./builtins" -> function @isFdBridge
+import isPathBridge from "./builtins" -> function @isPathBridge
 import FLAG_USING from "./nodes" -> const FLAG_USING
 import Node from "./nodes" -> struct Node
 import literalLength from "./emit-arrays" -> function @literalLength
@@ -236,6 +239,15 @@ function answersFreshElements(name: string): boolean -> @answersFreshElements
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function isVoidFileResult(name: string): boolean -> @isVoidFileResult
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: name
+  calls: bridgeTwin isFdBridge isPathBridge nish_arena_mark nish_arena_release nish_str_eq
+  stackSites=0 stackLocals=0
+  local +0:9 twin: string (const)
+  callee +0:16 bridgeTwin -> @bridgeTwin
+  callee +2:6 isPathBridge -> @isPathBridge
+  callee +2:28 isFdBridge -> @isFdBridge
 function isPayloadCall(program: CheckedProgram, table: TypeTable, facts: FactsTable, expr: Node): boolean -> @isPayloadCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get TypeTable.isResult TypeTable.stripNull builtinNameOf isAllocatingBuiltin isResultConstructorCall nish_panic_index unwrapParens
@@ -439,7 +451,7 @@ function EscapeAnalysis.visitCall(this: EscapeAnalysis, call: Node): void -> @Es
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: call
-  calls: EscapeAnalysis.isPointerResult FactsTable.get FunctionSig.foreign FunctionSig.resultAbi Site.constructor TypeTable.isResult TypeTable.passesResultByValue builtinNameOf dottedName isAllocatingBuiltin isJoinCall isNumeric isPushCall isResultConstructorCall isSpawnPipedArity isStringAllocCall nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq resultMethodName
+  calls: EscapeAnalysis.isPointerResult FactsTable.get FunctionSig.foreign FunctionSig.resultAbi Site.constructor TypeTable.isResult TypeTable.passesResultByValue builtinNameOf dottedName isAllocatingBuiltin isJoinCall isNumeric isPushCall isResultConstructorCall isSpawnPipedArity isStringAllocCall isVoidFileResult nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq resultMethodName
   pointer this: size=144 writesThrough=true captured=false passedTo=EscapeAnalysis.isPointerResult#0
   pointer call: size=40 writesThrough=true captured=true passedTo=Site.constructor#1 Site.constructor#1 isPushCall#2 isStringAllocCall#1 isJoinCall#2 Site.constructor#1 resultMethodName#2 isResultConstructorCall#2 Site.constructor#1 builtinNameOf#1 Site.constructor#1 Site.constructor#1 isSpawnPipedArity#1 Site.constructor#1
   stackSites=1 stackLocals=0
@@ -467,17 +479,18 @@ function EscapeAnalysis.visitCall(this: EscapeAnalysis, call: Node): void -> @Es
   callee +64:23 builtinNameOf -> @builtinNameOf
   callee +65:11 isAllocatingBuiltin -> @isAllocatingBuiltin
   callee +66:25 new Site -> @Site.constructor
-  callee +81:9 TypeTable.isResult -> @TypeTable.isResult
-  callee +83:25 new Site -> @Site.constructor
-  callee +89:11 isSpawnPipedArity -> @isSpawnPipedArity
-  local +90:20 k: i32 (const)
-  local +97:11 name: string (const)
-  callee +97:18 dottedName -> @dottedName
-  callee +100:46 TypeTable.isResult -> @TypeTable.isResult
-  callee +101:23 new Site -> @Site.constructor
-  local +105:13 args: Node (const)
-  local +106:13 type: i32 (const)
-  callee +107:24 isNumeric -> @isNumeric
+  callee +76:11 isVoidFileResult -> @isVoidFileResult
+  callee +77:9 TypeTable.isResult -> @TypeTable.isResult
+  callee +79:25 new Site -> @Site.constructor
+  callee +85:11 isSpawnPipedArity -> @isSpawnPipedArity
+  local +86:20 k: i32 (const)
+  local +93:11 name: string (const)
+  callee +93:18 dottedName -> @dottedName
+  callee +96:46 TypeTable.isResult -> @TypeTable.isResult
+  callee +97:23 new Site -> @Site.constructor
+  local +101:13 args: Node (const)
+  local +102:13 type: i32 (const)
+  callee +103:24 isNumeric -> @isNumeric
 function EscapeAnalysis.isPointerResult(this: EscapeAnalysis, type: i32): boolean -> @EscapeAnalysis.isPointerResult [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -1230,15 +1243,20 @@ function PassWalk.constructor(this: PassWalk, unit: AnalysisUnit, table: TypeTab
   stackSites=0 stackLocals=0
 function PassWalk.isPassListing(this: PassWalk, receiver: Node): boolean -> @PassWalk.isPassListing [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: holdsLocal isListingCall nish_panic_index unwrapParens
-  pointer this: size=80 writesThrough=false captured=false
+  calls: PassWalk.isPassListing TypeTable.isResult holdsLocal isListingCall nish_panic_index nish_str_eq resultMethodName unwrapParens
+  pointer this: size=80 writesThrough=false captured=false passedTo=PassWalk.isPassListing#0 PassWalk.isPassListing#0
   pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   local +0:11 e: Node (const)
   callee +0:15 unwrapParens -> @unwrapParens
   callee +1:9 isListingCall -> @isListingCall
-  local +4:11 local: Local | null (const)
-  callee +5:30 holdsLocal -> @holdsLocal
+  callee +9:7 TypeTable.isResult -> @TypeTable.isResult
+  callee +11:14 PassWalk.isPassListing -> @PassWalk.isPassListing
+  local +14:13 method: string (const)
+  callee +14:22 resultMethodName -> @resultMethodName
+  callee +16:16 PassWalk.isPassListing -> @PassWalk.isPassListing
+  local +19:11 local: Local | null (const)
+  callee +20:30 holdsLocal -> @holdsLocal
 function PassWalk.refuse(this: PassWalk, why: i32, at: Node | null, name: string): void -> @PassWalk.refuse [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -1268,7 +1286,7 @@ function PassWalk.refuseCarriedStores(this: PassWalk, f: FunctionFacts, start: i
 function PassWalk.isOld(this: PassWalk, expr: Node): boolean -> @PassWalk.isOld [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get PassWalk.answersInRegister PassWalk.declaredInPass PassWalk.isOld PassWalk.isPassListing coalescesMaybe isScalarArgument nish_panic_index nish_str_eq storesInlineElements unwrapParens
-  pointer this: size=80 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.isPassListing#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.answersInRegister#0
+  pointer this: size=80 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.answersInRegister#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
@@ -1280,6 +1298,7 @@ function PassWalk.isOld(this: PassWalk, expr: Node): boolean -> @PassWalk.isOld 
   callee +11:30 PassWalk.declaredInPass -> @PassWalk.declaredInPass
   local +15:11 i: i32 (let)
   callee +18:18 PassWalk.isOld -> @PassWalk.isOld
+  callee +25:15 PassWalk.isPassListing -> @PassWalk.isPassListing
   local +29:13 holder: Node (const)
   callee +29:22 unwrapParens -> @unwrapParens
   callee +30:11 PassWalk.isPassListing -> @PassWalk.isPassListing

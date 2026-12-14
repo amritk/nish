@@ -3,8 +3,8 @@
 entry: tests/cases/io_spawn_to_inherit.ts
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_mkdir
-  calls: nish_mkdir nish_print nish_spawn_to nish_str_concat nish_str_from_i32
-  stackSites=0 stackLocals=0
+  sharedWrite: via nish_mkdir_status
+  calls: nish_mkdir_status nish_print nish_spawn_to nish_str_concat nish_str_from_i32
+  stackSites=1 stackLocals=0
   local +0:9 err: string (const)
   local +3:9 empty: string[] (const)

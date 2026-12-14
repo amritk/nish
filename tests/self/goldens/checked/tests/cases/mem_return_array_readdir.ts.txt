@@ -10,42 +10,42 @@ function Log.constructor(this: Log): void -> @Log.constructor [constructor]
   pointer this: size=8 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function listOf(d: string): string[] -> @listOf
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
-  calls: nish_readdir
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_readdir_list
+  calls: nish_readdir_list
   stackSites=0 stackLocals=0
-  local +0:9 names: string[] | null (const)
+  local +0:9 names: Result<string[], i32> (const)
 function firstOf(names: string[]): string -> @firstOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
   pointer names: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function pick(d: string): string -> @pick
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
-  calls: firstOf nish_readdir
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_readdir_list
+  calls: firstOf nish_readdir_list
   stackSites=0 stackLocals=0
-  local +0:9 names: string[] | null (const)
+  local +0:9 names: Result<string[], i32> (const)
   callee +4:10 firstOf -> @firstOf
 function named(d: string): string -> @named
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
-  calls: nish_panic_index nish_readdir
+  sharedWrite: via nish_readdir_list
+  calls: nish_panic_index nish_readdir_list
   stackSites=0 stackLocals=0
   local +0:7 name: string (let)
-  local +1:9 names: string[] | null (const)
+  local +1:9 names: Result<string[], i32> (const)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_mkdir
-  calls: Log.constructor churn listOf named nish_arena_mark nish_arena_release nish_mkdir nish_panic_index nish_print nish_readdir nish_str_concat nish_str_from_i32 nish_write_file pick
-  stackSites=2 stackLocals=1
+  sharedWrite: via nish_mkdir_status
+  calls: Log.constructor churn listOf named nish_arena_mark nish_arena_release nish_mkdir_status nish_panic_index nish_print nish_readdir_list nish_str_concat nish_str_from_i32 nish_write_file pick
+  stackSites=4 stackLocals=1
   local +0:9 log: Log (const)
   callee +0:15 new Log -> @Log.constructor
   local +1:7 keep: string (let)
   local +2:12 i: i32 (let)
   callee +3:12 listOf -> @listOf
   local +5:12 i: i32 (let)
-  local +6:11 names: string[] | null (const)
+  local +6:11 names: Result<string[], i32> (const)
   local +11:9 picked: string (const)
   callee +11:18 pick -> @pick
   local +12:9 assigned: string (const)

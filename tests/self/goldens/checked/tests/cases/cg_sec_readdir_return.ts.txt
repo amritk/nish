@@ -3,15 +3,15 @@
 entry: tests/cases/cg_sec_readdir_return.ts
 function first(d: string): string -> @first
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
-  calls: nish_panic_index nish_readdir
+  sharedWrite: via nish_readdir_list
+  calls: nish_panic_index nish_readdir_list
   stackSites=0 stackLocals=0
-  local +0:9 names: string[] | null (const)
+  local +0:9 names: Result<string[], i32> (const)
 function test(): i32 -> @test [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_mkdir
-  calls: first llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_mkdir nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_write_file
-  stackSites=2 stackLocals=0
+  sharedWrite: via nish_mkdir_status
+  calls: first llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_mkdir_status nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_write_file
+  stackSites=4 stackLocals=0
   local +0:9 dir: string (const)
   local +8:9 a: string (const)
   callee +8:13 first -> @first

@@ -2125,8 +2125,10 @@ Under `--emit-ts` the Node host answers the same numbers for both names.
 `readBytesSync` answers the whole file; these four read it **a window at
 a time** into a `u8[]` the program owns, so memory follows the window rather
 than the file, and a file past 2^31 − 1 bytes is readable (WP44,
-[wp44-streaming-files.md](https://github.com/amritk/nish/blob/main/docs/wp44-streaming-files.md)). No call allocates. Each
-answers a `Result`, and every `Err` is the **Linux errno, on every platform**,
+[wp44-streaming-files.md](https://github.com/amritk/nish/blob/main/docs/wp44-streaming-files.md)). No call allocates a
+buffer: since #2981 a call allocates only the `Result` it answers (the
+`nish_alloc_struct` after each `nish_file_*` call in
+`tests/cases/file_read_at.ll`). Each answers a `Result`, and every `Err` is the **Linux errno, on every platform**,
 WASI and Node included: `2` not found, `6` a Unix-domain socket (`ENXIO`),
 `9` a bad descriptor, `13` permission denied, `20` a component is not a
 directory, `21` a directory, `22` not a regular file or a refused position,
