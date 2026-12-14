@@ -295,15 +295,14 @@ function State.constructor(this: State, table: TypeTable): void -> @State.constr
   pointer table: size=176 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function cloneState(s: State): State -> @cloneState
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=208
-  sharedWrite: +0:5
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=208
   calls: State.constructor nish_alloc_struct nish_array_grow nish_panic_index
   pointer s: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -2:9 out: State (const)
-  callee -2:15 new State -> @State.constructor
-  local -1:14 v: Local (const)
-  local +2:7 k: i32 (let)
+  local +0:9 out: State (const)
+  callee +0:15 new State -> @State.constructor
+  local +1:14 v: Local (const)
+  local +4:7 k: i32 (let)
 function copyInto(into: State, from: State): void -> @copyInto
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -666,33 +665,32 @@ function forgetArrayLengths(ctx: CheckContext, state: State): void -> @forgetArr
   local +29:9 holders: Local[] (const)
   callee +32:10 TypeTable.isArray -> @TypeTable.isArray
 function intersect(a: State, b: State): State -> @intersect
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=208
-  sharedWrite: +0:7
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=208
   calls: State.constructor belowReach knownAtMost knownExcludes knownNonNegative knownOrdered knownProductCap knownWindow maxIndexOf minLengthOf minValueOf nish_alloc_struct nish_array_grow nish_panic_index recordedRangeAt
   pointer a: size=208 writesThrough=false captured=false
   pointer b: size=208 writesThrough=false captured=false passedTo=knownNonNegative#0 belowReach#0 knownAtMost#0 maxIndexOf#0 minLengthOf#0 minValueOf#0 knownExcludes#0 knownOrdered#0 knownProductCap#0 knownWindow#0 recordedRangeAt#0
   stackSites=0 stackLocals=0
-  local -3:9 out: State (const)
-  callee -3:15 new State -> @State.constructor
-  local -2:14 v: Local (const)
-  callee -1:9 knownNonNegative -> @knownNonNegative
-  local +4:7 k: i32 (let)
-  local +6:11 other: i32 (const)
-  callee +6:19 belowReach -> @belowReach
-  callee +16:9 knownAtMost -> @knownAtMost
-  local +26:11 other: i32 (const)
-  callee +26:19 maxIndexOf -> @maxIndexOf
-  local +35:11 other: i32 (const)
-  callee +35:19 minLengthOf -> @minLengthOf
-  local +45:11 other: i32 (const)
-  callee +45:19 minValueOf -> @minValueOf
-  callee +54:9 knownExcludes -> @knownExcludes
-  callee +62:9 knownOrdered -> @knownOrdered
-  local +71:11 other: i32 (const)
-  callee +71:19 knownProductCap -> @knownProductCap
-  callee +81:9 knownWindow -> @knownWindow
-  local +91:11 j: i32 (const)
-  callee +91:15 recordedRangeAt -> @recordedRangeAt
+  local +0:9 out: State (const)
+  callee +0:15 new State -> @State.constructor
+  local +1:14 v: Local (const)
+  callee +2:9 knownNonNegative -> @knownNonNegative
+  local +7:7 k: i32 (let)
+  local +9:11 other: i32 (const)
+  callee +9:19 belowReach -> @belowReach
+  callee +19:9 knownAtMost -> @knownAtMost
+  local +29:11 other: i32 (const)
+  callee +29:19 maxIndexOf -> @maxIndexOf
+  local +38:11 other: i32 (const)
+  callee +38:19 minLengthOf -> @minLengthOf
+  local +48:11 other: i32 (const)
+  callee +48:19 minValueOf -> @minValueOf
+  callee +57:9 knownExcludes -> @knownExcludes
+  callee +65:9 knownOrdered -> @knownOrdered
+  local +74:11 other: i32 (const)
+  callee +74:19 knownProductCap -> @knownProductCap
+  callee +84:9 knownWindow -> @knownWindow
+  local +94:11 j: i32 (const)
+  callee +94:15 recordedRangeAt -> @recordedRangeAt
 function unwrapBoundsParens(expr: Node): Node -> @unwrapBoundsParens [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: expr
@@ -3416,8 +3414,7 @@ function noteCallEffects(walk: BoundsWalk, call: Node, effects: Effects): void -
   local +3:14 field: string (const)
   local +8:14 stored: i32 (const)
 function continueJoin(walk: BoundsWalk, end: State, exits: boolean): State -> @continueJoin
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=208
-  sharedWrite: via intersect
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=208
   escaping: end
   calls: intersect
   pointer walk: size=216 writesThrough=false captured=false
@@ -3428,7 +3425,7 @@ function continueJoin(walk: BoundsWalk, end: State, exits: boolean): State -> @c
   callee +7:14 intersect -> @intersect
 function breakJoin(walk: BoundsWalk, exit: State): void -> @breakJoin
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via intersect
+  sharedWrite: via copyInto
   escaping: exit
   calls: copyInto intersect
   pointer walk: size=216 writesThrough=false captured=false
