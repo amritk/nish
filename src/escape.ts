@@ -2343,7 +2343,11 @@ class PassWalk {
     }
     // A listing's `Result` hands the same array out through `.value` and its
     // methods (#2981), so `names.value[0]` is as new as `names[0]` was.
-    if (e.kind === NodeKind.Member && e.text === "value" && this.table.isResult(this.unit.program.nodeTypes[e.children[0].id])) {
+    if (
+      e.kind === NodeKind.Member &&
+      e.text === "value" &&
+      this.table.isResult(this.unit.program.nodeTypes[e.children[0].id])
+    ) {
       return this.isPassListing(e.children[0])
     }
     if (e.kind === NodeKind.Call) {
