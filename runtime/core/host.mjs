@@ -179,11 +179,6 @@ export function fileClose(fd) {
   return statusResult(host.call("fileClose", [fd]));
 }
 
-export const fileOpenResult = fileOpen;
-export const fileReadAtResult = fileReadAt;
-export const fileSizeResult = fileSize;
-export const fileCloseResult = fileClose;
-
 /** The `Result<void, i32>` a writer's 0 (or byte count) or negative errno stands for. */
 function statusResult(status) {
   return status < 0 ? Err(-status) : Ok();
@@ -255,13 +250,6 @@ export function realpathSync(path) {
   const r = host.call("realpathSyncResult", [path]);
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
-
-export const renameSyncResult = renameSync;
-export const unlinkSyncResult = unlinkSync;
-export const mkdirSyncResult = mkdirSync;
-export const mkdirSyncModeResult = mkdirSyncMode;
-export const readdirSyncResult = readdirSync;
-export const realpathSyncResult = realpathSync;
 
 export function platform() {
   return host.call("platform", []);
@@ -337,9 +325,6 @@ export function lstatOwnerModeSync(path) {
   const r = host.call("lstatOwnerModeSyncResult", [path]);
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
-
-export const statMtimeSyncResult = statMtimeSync;
-export const lstatOwnerModeSyncResult = lstatOwnerModeSync;
 
 export function geteuid() {
   return host.call("geteuid", []);

@@ -95,10 +95,10 @@ provide("fileOpen", shim.fileOpen);
 provide("fileReadAt", shim.fileReadAt);
 provide("fileSize", shim.fileSize);
 provide("fileClose", shim.fileClose);
-provide("fileOpenResult", shim.fileOpenResult);
-provide("fileReadAtResult", shim.fileReadAtResult);
-provide("fileSizeResult", shim.fileSizeResult);
-provide("fileCloseResult", shim.fileCloseResult);
+provide("fileOpenResult", shim.fileOpen);
+provide("fileReadAtResult", shim.fileReadAt);
+provide("fileSizeResult", shim.fileSize);
+provide("fileCloseResult", shim.fileClose);
 provide("writeFileSync", shim.writeFileSync);
 provide("appendFileSync", shim.appendFileSync);
 provide("renameSync", shim.renameSync);
@@ -109,12 +109,12 @@ provide("mkdirSync", shim.mkdirSync);
 provide("isDirectorySync", shim.isDirectorySync);
 provide("readdirSync", shim.readdirSync);
 provide("realpathSync", shim.realpathSync);
-provide("renameSyncResult", shim.renameSyncResult);
-provide("unlinkSyncResult", shim.unlinkSyncResult);
-provide("mkdirSyncResult", shim.mkdirSyncResult);
-provide("mkdirSyncModeResult", shim.mkdirSyncModeResult);
-provide("readdirSyncResult", shim.readdirSyncResult);
-provide("realpathSyncResult", shim.realpathSyncResult);
+provide("renameSyncResult", shim.renameSync);
+provide("unlinkSyncResult", shim.unlinkSync);
+provide("mkdirSyncResult", shim.mkdirSync);
+provide("mkdirSyncModeResult", shim.mkdirSyncMode);
+provide("readdirSyncResult", shim.readdirSync);
+provide("realpathSyncResult", shim.realpathSync);
 provide("spawnSync", shim.spawnSync);
 provide("spawnSyncTo", shim.spawnSyncTo);
 provide("spawnPiped", shim.spawnPiped);
@@ -141,7 +141,7 @@ for (const name of ["setNice", "setIdlePriority"]) {
 provide("setCpuAffinity", shim.setCpuAffinity);
 provide("getenv", shim.getenv);
 provide("statMtimeSync", shim.statMtimeSync);
-provide("statMtimeSyncResult", shim.statMtimeSyncResult);
+provide("statMtimeSyncResult", shim.statMtimeSync);
 provide("signalFd", shim.signalFd);
 provide("readSignal", shim.readSignal);
 
@@ -279,7 +279,7 @@ provide("secureZero", shim.secureZero);
 // The RT-9 owner checks (#386): one `lstat`, the effective uid and
 // `access(X_OK)`, answered as `runtime-host.c` answers them.
 provide("lstatOwnerModeSync", shim.lstatOwnerModeSync);
-provide("lstatOwnerModeSyncResult", shim.lstatOwnerModeSyncResult);
+provide("lstatOwnerModeSyncResult", shim.lstatOwnerModeSync);
 provide("geteuid", shim.geteuid);
 provide("isExecutableSync", shim.isExecutableSync);
 
