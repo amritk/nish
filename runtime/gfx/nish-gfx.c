@@ -133,6 +133,8 @@ struct NishGfxDevice {
   WGPUQueue queue;
   NishGfxRing errors;
   uint32_t lost; /* under errors.lock: on_lost may run on wgpu's own thread */
+  /* The buffers and textures this device made (nishgfx_device_created). */
+  uint32_t created[2];
   /* The pass layout (nishgfx_pipeline_desc_pass_layout), made on first use. */
   WGPUBindGroupLayout pass_group_layout;
   WGPUPipelineLayout pass_layout;
@@ -153,6 +155,7 @@ struct NishGfxPipelineDesc {
   uint64_t stride;
   WGPUPrimitiveTopology topology;
   uint32_t blend;
+  uint32_t depth;
   uint32_t step;
   WGPUPipelineLayout layout; /* null for the automatic layout */
   size_t attribute_count;
@@ -202,6 +205,7 @@ struct NishGfxPass {
 
 struct NishGfxView {
   WGPUTextureView view;
+  WGPUTextureView depth; /* null for a view with no depth attachment */
 };
 
 struct NishGfxOffscreen {
@@ -209,8 +213,9 @@ struct NishGfxOffscreen {
   uint32_t width, height;
   uint32_t padded_row; /* bytesPerRow, width * 4 rounded up to 256 */
   WGPUTexture texture;
+  WGPUTexture depth; /* null with no depth attachment */
   NishGfxView view;
-  WGPUBuffer readback;
+  WGPUBuffer readback; /* null for a format the readback does not take */
 };
 
 static WGPUStringView string_view(const char *s) {
@@ -900,6 +905,15 @@ uint32_t nishgfx_device_lost(NishGfxDevice *dev) {
   return lost;
 }
 
+uint32_t nishgfx_device_created(NishGfxDevice *dev, uint32_t kind) {
+  return dev != NULL && kind <= NISHGFX_CREATED_TEXTURES ? dev->created[kind] : 0;
+}
+
+/* One more buffer or texture `dev` made; the count holds at UINT32_MAX. */
+static void created(NishGfxDevice *dev, uint32_t kind, const void *made) {
+  if (made != NULL && dev->created[kind] != UINT32_MAX) dev->created[kind]++;
+}
+
 /* ---- resources --------------------------------------------------------- */
 
 NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *dev, const NishGfxBufferDesc *d, const char *label) {
@@ -910,6 +924,7 @@ NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *dev, const NishGfxBufferDesc
   desc.usage = d->usage;
   desc.mappedAtCreation = d->mapped_at_creation != 0;
   WGPUBuffer buffer = wgpuDeviceCreateBuffer(dev->device, &desc);
+  created(dev, NISHGFX_CREATED_BUFFERS, buffer);
   if (buffer == NULL) return NULL;
   NishGfxBuffer *b = calloc(1, sizeof *b);
   if (b == NULL) {
@@ -949,6 +964,12 @@ static void queue_write_elements(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t 
 void nishgfx_queue_write_f32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const float *data,
                              size_t count) {
   queue_write_elements(dev, b, offset, data, count, sizeof *data);
+}
+
+void nishgfx_queue_write_f32_first(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const float *data,
+                                   size_t count, size_t floats) {
+  if (floats > count) return;
+  queue_write_elements(dev, b, offset, data, floats, sizeof *data);
 }
 
 void nishgfx_queue_write_u32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset, const uint32_t *data,
@@ -1025,6 +1046,12 @@ int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *d, uint32_t mode) {
   if (d == NULL || (mode != NISHGFX_BLEND_NONE && mode != NISHGFX_BLEND_ALPHA && mode != NISHGFX_BLEND_ADD))
     return -1;
   d->blend = mode;
+  return 0;
+}
+
+int32_t nishgfx_pipeline_desc_depth(NishGfxPipelineDesc *d, uint32_t mode) {
+  if (d == NULL || mode > NISHGFX_DEPTH_TEST_WRITE) return -1;
+  d->depth = mode;
   return 0;
 }
 
@@ -1163,6 +1190,13 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
   desc.primitive.topology = d->topology;
   desc.fragment = &fragment;
   desc.layout = d->layout;
+  /* A pass with a depth attachment takes only a pipeline that names its
+   * format, so ATTACHED names it and neither tests nor writes. */
+  WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
+  depth.format = WGPUTextureFormat_Depth24Plus;
+  depth.depthCompare = d->depth >= NISHGFX_DEPTH_TEST ? WGPUCompareFunction_Less : WGPUCompareFunction_Always;
+  depth.depthWriteEnabled = d->depth == NISHGFX_DEPTH_TEST_WRITE ? WGPUOptionalBool_True : WGPUOptionalBool_False;
+  if (d->depth != NISHGFX_DEPTH_NONE) desc.depthStencil = &depth;
   WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(dev->device, &desc);
   pipeline_desc_free(d);
   if (pipeline == NULL) return NULL;
@@ -1355,6 +1389,7 @@ NishGfxTexture *nishgfx_texture_create(NishGfxDevice *dev, uint32_t width, uint3
   desc.size.depthOrArrayLayers = 1;
   desc.format = WGPUTextureFormat_RGBA8Unorm;
   t->texture = wgpuDeviceCreateTexture(dev->device, &desc);
+  created(dev, NISHGFX_CREATED_TEXTURES, t->texture);
   t->view = t->texture != NULL ? wgpuTextureCreateView(t->texture, NULL) : NULL;
   if (t->texture == NULL || t->view == NULL) {
     nishgfx_texture_release(t);
@@ -1461,6 +1496,13 @@ NishGfxPass *nishgfx_pass_begin(NishGfxEncoder *e, NishGfxView *view, uint32_t l
   WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &color;
+  /* Depth follows the colour: a cleared pass clears it to the far plane. */
+  WGPURenderPassDepthStencilAttachment depth = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
+  depth.view = view->depth;
+  depth.depthLoadOp = load ? WGPULoadOp_Load : WGPULoadOp_Clear;
+  depth.depthStoreOp = WGPUStoreOp_Store;
+  depth.depthClearValue = 1.0f;
+  if (view->depth != NULL) desc.depthStencilAttachment = &depth;
   WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(e->encoder, &desc);
   if (pass == NULL) return NULL;
   NishGfxPass *p = calloc(1, sizeof *p);
@@ -1536,8 +1578,15 @@ NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *dev, uint32_t width, u
 
 NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *dev, uint32_t width, uint32_t height,
                                                   uint32_t format) {
-  /* Both formats are four bytes a pixel, which the readback's rows assume. */
-  if (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_RGBA8UnormSrgb) return NULL;
+  return nishgfx_offscreen_create_depth(dev, width, height, format, 0);
+}
+
+NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t width, uint32_t height,
+                                                 uint32_t format, uint32_t depth) {
+  /* The two 8-bit formats are four bytes a pixel, which the readback's rows
+   * assume; the float format is eight, so it gets no readback buffer. */
+  int wide = format == WGPUTextureFormat_RGBA16Float;
+  if (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_RGBA8UnormSrgb && !wide) return NULL;
   /* The shim's cap (WebGPU's default limit is 8192, a device reports past it):
    * width * 4 rounded to 256 and its product with height fit 32 and 64 bits. */
   if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX)
@@ -1556,12 +1605,25 @@ NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *dev, uint32_t w
   tex.size.depthOrArrayLayers = 1;
   tex.format = (WGPUTextureFormat)format;
   o->texture = wgpuDeviceCreateTexture(dev->device, &tex);
+  created(dev, NISHGFX_CREATED_TEXTURES, o->texture);
   WGPUBufferDescriptor buf = WGPU_BUFFER_DESCRIPTOR_INIT;
   buf.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
   buf.size = (uint64_t)o->padded_row * height;
-  o->readback = wgpuDeviceCreateBuffer(dev->device, &buf);
+  o->readback = wide ? NULL : wgpuDeviceCreateBuffer(dev->device, &buf);
+  created(dev, NISHGFX_CREATED_BUFFERS, o->readback);
   o->view.view = o->texture != NULL ? wgpuTextureCreateView(o->texture, NULL) : NULL;
-  if (o->texture == NULL || o->readback == NULL || o->view.view == NULL) {
+  if (depth) {
+    WGPUTextureDescriptor deep = WGPU_TEXTURE_DESCRIPTOR_INIT;
+    deep.usage = WGPUTextureUsage_RenderAttachment;
+    deep.dimension = WGPUTextureDimension_2D;
+    deep.size = tex.size;
+    deep.format = WGPUTextureFormat_Depth24Plus;
+    o->depth = wgpuDeviceCreateTexture(dev->device, &deep);
+    created(dev, NISHGFX_CREATED_TEXTURES, o->depth);
+    o->view.depth = o->depth != NULL ? wgpuTextureCreateView(o->depth, NULL) : NULL;
+  }
+  if (o->texture == NULL || (!wide && o->readback == NULL) || o->view.view == NULL ||
+      (depth && o->view.depth == NULL)) {
     nishgfx_offscreen_release(o);
     return NULL;
   }
@@ -1571,7 +1633,9 @@ NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *dev, uint32_t w
 void nishgfx_offscreen_release(NishGfxOffscreen *o) {
   if (o == NULL) return;
   if (o->view.view != NULL) wgpuTextureViewRelease(o->view.view);
+  if (o->view.depth != NULL) wgpuTextureViewRelease(o->view.depth);
   if (o->texture != NULL) wgpuTextureRelease(o->texture);
+  if (o->depth != NULL) wgpuTextureRelease(o->depth);
   if (o->readback != NULL) wgpuBufferRelease(o->readback);
   free(o);
 }
@@ -1593,7 +1657,7 @@ static void on_map(WGPUMapAsyncStatus status, WGPUStringView message, void *user
 }
 
 int32_t nishgfx_offscreen_read(NishGfxOffscreen *o, void *dst, size_t cap) {
-  if (o == NULL || dst == NULL) return -1;
+  if (o == NULL || dst == NULL || o->readback == NULL) return -1;
   size_t row = (size_t)o->width * 4;
   size_t need = row * o->height;
   if (cap < need) return -1;
@@ -1788,6 +1852,7 @@ static int32_t buffer_read(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offset
   sdesc.size = bytes;
   sdesc.usage = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
   WGPUBuffer staging = wgpuDeviceCreateBuffer(dev->device, &sdesc);
+  created(dev, NISHGFX_CREATED_BUFFERS, staging);
   if (staging == NULL) {
     ring_push(&dev->errors, NISHGFX_ERROR_OUT_OF_MEMORY, "the readback staging buffer was not made", WGPU_STRLEN);
     return NISHGFX_READ_FAILED;

@@ -141,6 +141,14 @@ export const NISHGFX_BLEND_NONE: i32 = 0
 export const NISHGFX_BLEND_ALPHA: i32 = 1
 /** Additive: src * 1 + dst * 1, for colour and alpha both. */
 export const NISHGFX_BLEND_ADD: i32 = 2
+/** No depth attachment: the pipeline draws into a pass that has none. */
+export const NISHGFX_DEPTH_NONE: i32 = 0
+/** A depth attachment the pipeline neither tests nor writes. */
+export const NISHGFX_DEPTH_ATTACHED: i32 = 1
+/** A fragment is kept only where it is nearer than the stored depth. */
+export const NISHGFX_DEPTH_TEST: i32 = 2
+/** As NISHGFX_DEPTH_TEST, and a kept fragment stores its depth. */
+export const NISHGFX_DEPTH_TEST_WRITE: i32 = 3
 /** The vertex buffer advances once a vertex. */
 export const NISHGFX_STEP_VERTEX: i32 = 1
 /** The vertex buffer advances once an instance. */
@@ -151,8 +159,12 @@ export const NISHGFX_FILTER_NEAREST: i32 = 0
 export const NISHGFX_FILTER_LINEAR: i32 = 1
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
-/** The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floats. */
-export const NISHGFX_PASS_UNIFORM_BYTES: i32 = 64
+/** The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares. */
+export const NISHGFX_PASS_UNIFORM_BYTES: i32 = 128
+/** nishgfx_device_created()'s kind for the buffers a device made. */
+export const NISHGFX_CREATED_BUFFERS: i32 = 0
+/** nishgfx_device_created()'s kind for the textures a device made. */
+export const NISHGFX_CREATED_TEXTURES: i32 = 1
 /** The most read_write storage buffers nishgfx_compute_pipeline_create_storage() lays out. */
 export const NISHGFX_COMPUTE_STORAGES: i32 = 8
 /** The binding of the uniform block in nishgfx_compute_pipeline_create_storage()'s layout. */
@@ -393,6 +405,18 @@ export declare function nishgfx_errors_dropped(device: NishGfxDevice): u32
  */
 export declare function nishgfx_device_lost(device: NishGfxDevice): u32
 /**
+ * How many buffers or textures the device has made since it opened: every
+ * one this shim asked wgpu for and got, the offscreen targets' readback
+ * buffers and depth textures and nishgfx_buffer_read()'s staging buffer
+ * included. A swapchain's own textures are the surface's and are not
+ * counted. The count never falls, and holds at 4,294,967,295.
+ *
+ * @param device the device
+ * @param kind NISHGFX_CREATED_BUFFERS or NISHGFX_CREATED_TEXTURES
+ * @returns the count (0 for a null device or another kind)
+ */
+export declare function nishgfx_device_created(device: NishGfxDevice, kind: u32): u32
+/**
  * Create a buffer.
  *
  * @param device the device it lives on
@@ -439,6 +463,18 @@ export declare function nishgfx_queue_write(device: NishGfxDevice, buffer: NishG
  * @param count how many floats of data to copy
  */
 export declare function nishgfx_queue_write_f32(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly f32[], count: u64): void
+/**
+ * Copy the first floats floats of data into buffer at offset, on the
+ * device's queue. Nothing is written where floats is more than count.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the array the floats are read from
+ * @param count how many floats data holds
+ * @param floats how many of them to copy, count at most
+ */
+export declare function nishgfx_queue_write_f32_first(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly f32[], count: u64, floats: u64): void
 /**
  * Copy count 32-bit integers of data into buffer at offset, on the device's
  * queue.
@@ -514,6 +550,18 @@ export declare function nishgfx_pipeline_desc_topology(desc: NishGfxPipelineDesc
  * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
  */
 export declare function nishgfx_pipeline_desc_blend(desc: NishGfxPipelineDesc, mode: u32): i32
+/**
+ * Set what the pipeline does with a depth24plus attachment; it starts as
+ * NISHGFX_DEPTH_NONE. A pass with a depth attachment takes only a pipeline
+ * set to another mode, and a pass without one only NISHGFX_DEPTH_NONE. The
+ * compare is less.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_DEPTH_NONE, NISHGFX_DEPTH_ATTACHED, NISHGFX_DEPTH_TEST
+ * or NISHGFX_DEPTH_TEST_WRITE
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_depth(desc: NishGfxPipelineDesc, mode: u32): i32
 /**
  * Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
  *
@@ -726,7 +774,9 @@ export declare function nishgfx_encoder_submit(device: NishGfxDevice, encoder: N
 export declare function nishgfx_encoder_finish(encoder: NishGfxEncoder): void
 /**
  * A render pass on one color view. load != 0 keeps the view's contents;
- * otherwise it is cleared to (r, g, b, a).
+ * otherwise it is cleared to (r, g, b, a). A view with a depth attachment
+ * (nishgfx_offscreen_create_depth) keeps or clears its depth with the
+ * colour, and clears it to 1.0.
  *
  * @param encoder the encoder that records it
  * @param view the color view it draws into
@@ -838,17 +888,33 @@ export declare function nishgfx_pass_end(pass: NishGfxPass): void
 export declare function nishgfx_offscreen_create(device: NishGfxDevice, width: u32, height: u32): NishGfxOffscreen | null
 /**
  * A width x height render target with readback, as `nishgfx_offscreen_create`
- * makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
- * samples are decoded to linear and whose stores are encoded from it.
+ * makes, in `format`: RGBA8Unorm (0x16), RGBA8UnormSrgb (0x17), whose
+ * samples are decoded to linear and whose stores are encoded from it, or
+ * RGBA16Float (0x28), which holds values past 1.0 and has no readback
+ * (nishgfx_offscreen_read answers -1).
  *
  * @param device the device it lives on
  * @param width the width in pixels, 1 to 16384
  * @param height the height in pixels, 1 to 16384
- * @param format the WGPUTextureFormat, 0x16 or 0x17
+ * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28
  * @returns the target, or null for another format, a side outside 1 to
  * 16384, or when the device answers none
  */
 export declare function nishgfx_offscreen_create_format(device: NishGfxDevice, width: u32, height: u32, format: u32): NishGfxOffscreen | null
+/**
+ * As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the
+ * same size when `depth` is nonzero: a pass begun on the target's view
+ * carries it.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28
+ * @param depth nonzero for a depth attachment
+ * @returns the target, or null for another format, a side outside 1 to
+ * 16384, or when the device answers none
+ */
+export declare function nishgfx_offscreen_create_depth(device: NishGfxDevice, width: u32, height: u32, format: u32, depth: u32): NishGfxOffscreen | null
 /**
  * Release an offscreen target.
  *
@@ -868,7 +934,8 @@ export declare function nishgfx_offscreen_view(offscreen: NishGfxOffscreen): Nis
  * @param offscreen the target to read
  * @param dst the buffer the pixels are copied into
  * @param cap the bytes dst holds
- * @returns 0; -1 when cap < width * height * 4 (dst untouched); -2 when the
+ * @returns 0; -1 when cap < width * height * 4 or the target is RGBA16Float
+ * (dst untouched); -2 when the
  * map fails (an error is queued on the device)
  */
 export declare function nishgfx_offscreen_read(offscreen: NishGfxOffscreen, dst: u8[], cap: u64): i32

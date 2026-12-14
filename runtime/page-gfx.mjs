@@ -53,6 +53,8 @@ const APP_SCALE = 13;
 // std/gfx/scale.ts's render divisor: the game draws at 1 / d of each side and
 // the page upscales it by d with a nearest sampler.
 const APP_DIVISOR = 14;
+// The most device pixels per CSS pixel the canvas is backed at, 0 for no cap.
+const APP_MAX_PIXEL_RATIO = 15;
 /** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
 const DIVISOR_MAX = 4;
 
@@ -106,13 +108,23 @@ const PASS_SHADER_ERROR_BYTES = 256;
 const PASS_TARGET_SCENE = 8;
 const PASS_FORMAT_RGBA8 = 0x16;
 const PASS_FORMAT_RGBA8_SRGB = 0x17;
-const PASS_UNIFORM_FLOATS = 16;
+const PASS_FORMAT_RGBA16F = 0x28;
+// A shader's depth mode: GFX_DEPTH_OFF, GFX_DEPTH_TEST, GFX_DEPTH_TEST_WRITE.
+const PASS_DEPTH_OFF = 0;
+const PASS_DEPTH_TEST = 1;
+const PASS_DEPTH_TEST_WRITE = 2;
+const PASS_DEPTH_FORMAT = "depth24plus";
+// A draw's block: GFX_PASS_UNIFORM_FLOATS, `array<vec4<f32>, 8>` at its widest.
+const PASS_UNIFORM_FLOATS = 32;
 const PASS_SLOT_BYTES = 256;
 const PASS_OP_PASS = 1;
 const PASS_OP_DRAW = 2;
 const PASS_OP_DISPATCH = 3;
+const PASS_OP_WRITE = 4;
+// GFX_MAX_WRITE_FLOATS: the floats GFX_PASS_WRITES stages in one frame.
+const PASS_MAX_WRITE_FLOATS = 65536;
 const PASS_COMMAND_FLOATS = 9;
-const PASS_SHADER_INTS = 5;
+const PASS_SHADER_INTS = 6;
 const PASS_COMPUTE_INTS = 4;
 const PASS_MAX_COMPUTES = 8;
 const PASS_MAX_STORAGES = 8;
@@ -125,7 +137,7 @@ const PASS_COMPUTE_UNIFORM_BINDING = 8;
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
 const PASS_BLEND_ADD = 2;
-const PASS_TARGET_FLOATS = 4;
+const PASS_TARGET_FLOATS = 5;
 const PASS_SHADER_BUILT = 1;
 const PASS_SHADER_DEAD = 2;
 // GFX_PASS_STATE's slots.
@@ -149,6 +161,8 @@ const PASS_GROUPS_BUILT = 16;
 const PASS_COMPUTES = 17;
 const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
+const PASS_WRITE_FLOATS = 20;
+const PASS_WRITES = 21;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -166,6 +180,7 @@ const PASS_STORAGE = [
   "GFX_PASS_UNIFORMS",
   "GFX_PASS_PENDING",
   "GFX_PASS_BINDS",
+  "GFX_PASS_WRITES",
 ];
 
 // nish/term's and std/gfx/input.ts's record constants.
@@ -352,6 +367,7 @@ export const readSettings = (app) => {
     minScale: n(APP_MIN_SCALE, SCALE_MIN),
     maxScale: n(APP_MAX_SCALE, SCALE_MAX),
     divisor: renderDivisor(app[APP_DIVISOR]),
+    maxPixelRatio: app[APP_MAX_PIXEL_RATIO] > 0 ? app[APP_MAX_PIXEL_RATIO] : 0,
   };
 };
 
@@ -812,6 +828,8 @@ const passBeginFrame = (s, scale) => {
   st[PASS_SPLIT] = 0;
   st[PASS_SCENE_DRAWN] = 0;
   st[PASS_PASSED] = 0;
+  st[PASS_WRITE_FLOATS] = 0;
+  st[PASS_WRITES] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
@@ -883,11 +901,29 @@ const passSceneSize = (s, width, height) => {
   }
 };
 
-/** A pass format's WebGPU name: rgba8unorm but for the sRGB one. */
-const passFormat = (format) =>
-  format === PASS_FORMAT_RGBA8_SRGB ? "rgba8unorm-srgb" : "rgba8unorm";
+/**
+ * A pass format's WebGPU name: rgba8unorm but for the sRGB one and, where
+ * `wide` allows it, the float one. The scene is never wide.
+ */
+const passFormat = (format, wide = false) => {
+  if (wide && format === PASS_FORMAT_RGBA16F) {
+    return "rgba16float";
+  }
+  return format === PASS_FORMAT_RGBA8_SRGB ? "rgba8unorm-srgb" : "rgba8unorm";
+};
 
-/** The targets `setup` declared, each `{ width, height, format }`, or null for one out of bounds. */
+/** Whether declared target `t` of `s` has a depth attachment; the scene has none. */
+const passTargetDeep = (s, t) =>
+  Number.isInteger(t) &&
+  t >= 0 &&
+  t < PASS_MAX_TARGETS &&
+  t < s.GFX_PASS_STATE[PASS_TARGETS] &&
+  s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;
+
+/**
+ * The targets `setup` declared, each `{ width, height, format, depth }`, or
+ * null for one out of bounds.
+ */
 const passTargets = (s) => {
   const out = [];
   const n = s.GFX_PASS_STATE[PASS_TARGETS];
@@ -906,7 +942,8 @@ const passTargets = (s) => {
         ? {
             width: Math.floor(width),
             height: Math.floor(height),
-            format: passFormat(t[at + 3]),
+            format: passFormat(t[at + 3], true),
+            depth: t[at + 4] === 1,
           }
         : null,
     );
@@ -920,7 +957,12 @@ const passTargets = (s) => {
  * did not, the first bytes of why: gfxPassShaderBuilt. A WGSL error is the
  * shader's, caught in an error scope, not the device's.
  *
- * @returns each shader's pipeline, or null for a dead one
+ * Each shader gets up to two pipelines: `flat` for a target with no depth
+ * attachment, which only a GFX_DEPTH_OFF shader has, and `deep` for a
+ * target with one, which a GFX_DEPTH_OFF shader has only when `setup`
+ * declared a target with depth, and which then neither tests nor writes.
+ *
+ * @returns each shader's `{ flat, deep }`, or null for a dead one
  */
 const buildPassShaders = async (device, storage, layout) => {
   let s = storage();
@@ -931,11 +973,20 @@ const buildPassShaders = async (device, storage, layout) => {
   const pipelines = [];
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
+  // Targets are declared before the first frame, so one answer holds for
+  // every shader.
+  let anyDeep = false;
+  for (let t = 0; t < PASS_MAX_TARGETS; t++) {
+    anyDeep ||= passTargetDeep(s, t);
+  }
   for (let id = 0; id < n; id++) {
     s = storage();
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
     const blend = passBlend(s.GFX_PASS_SHADERS[at + 4]);
+    const mode = s.GFX_PASS_SHADERS[at + 5];
+    const flat = mode !== PASS_DEPTH_TEST && mode !== PASS_DEPTH_TEST_WRITE;
+    const deepened = !flat || anyDeep;
     // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
     const code = decoder.decode(
       Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
@@ -948,20 +999,32 @@ const buildPassShaders = async (device, storage, layout) => {
       const info = await module.getCompilationInfo?.();
       why = info?.messages?.find((m) => m.type === "error")?.message ?? "";
       if (why === "") {
-        pipeline = await device.createRenderPipelineAsync({
-          layout,
-          vertex: { module, entryPoint: "vs" },
-          fragment: {
-            module,
-            entryPoint: "fs",
-            targets: [
-              blend === null
-                ? { format: passFormat(format) }
-                : { format: passFormat(format), blend },
-            ],
-          },
-          primitive: { topology: "triangle-list" },
-        });
+        const make = (depthStencil) =>
+          device.createRenderPipelineAsync({
+            layout,
+            vertex: { module, entryPoint: "vs" },
+            fragment: {
+              module,
+              entryPoint: "fs",
+              targets: [
+                blend === null
+                  ? { format: passFormat(format, true) }
+                  : { format: passFormat(format, true), blend },
+              ],
+            },
+            primitive: { topology: "triangle-list" },
+            ...(depthStencil === null ? {} : { depthStencil }),
+          });
+        pipeline = {
+          flat: flat ? await make(null) : null,
+          deep: deepened
+            ? await make({
+                format: PASS_DEPTH_FORMAT,
+                depthCompare: flat ? "always" : "less",
+                depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,
+              })
+            : null,
+        };
       }
     } catch (e) {
       why = String(e?.message ?? e);
@@ -1237,6 +1300,10 @@ export const passesDrawable = (s, storages = 0) => {
         shader < declared &&
         shader < PASS_MAX_SHADERS &&
         shaders[shader * PASS_SHADER_INTS + 3] === PASS_SHADER_BUILT &&
+        // A shader with a depth mode has no pipeline for a target with no
+        // depth attachment: gfxPassDraw's refusal, held here too.
+        (shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||
+          passTargetDeep(s, target)) &&
         commands[at + 2] >= 1 &&
         Number.isInteger(slot) &&
         slot >= 0 &&
@@ -1270,6 +1337,26 @@ export const passesDrawable = (s, storages = 0) => {
           groups >= 1 &&
           groups <= PASS_MAX_WORKGROUPS;
       }
+    } else if (op === PASS_OP_WRITE) {
+      // gfxWriteDrawable: a storage the device made, a 4-byte-aligned range
+      // inside it, and floats inside the staging buffer.
+      const storage = commands[at + 1];
+      const offset = commands[at + 2];
+      const first = commands[at + 3];
+      const floats = commands[at + 4];
+      ok =
+        Number.isInteger(storage) &&
+        storage >= 0 &&
+        storage < storages &&
+        Number.isInteger(offset) &&
+        offset >= 0 &&
+        offset % 4 === 0 &&
+        Number.isInteger(first) &&
+        first >= 0 &&
+        Number.isInteger(floats) &&
+        floats >= 1 &&
+        first + floats <= PASS_MAX_WRITE_FLOATS &&
+        offset + floats * 4 <= s.GFX_PASS_STORAGES[storage];
     } else {
       ok = false;
     }
@@ -1378,23 +1465,34 @@ export const createGfxPasses = async ({
         });
       const scene = texture(Math.max(1, w), Math.max(1, h), sceneFormat);
       const targets = [];
+      // A target's depth attachment, the size of its colour, or null.
+      const depths = [];
       try {
         for (const t of passTargets(storage())) {
           targets.push(t === null ? null : texture(t.width, t.height, t.format));
+          depths.push(
+            t?.depth
+              ? device.createTexture({
+                  size: [t.width, t.height],
+                  format: PASS_DEPTH_FORMAT,
+                  usage: tex.RENDER_ATTACHMENT,
+                })
+              : null,
+          );
         }
       } catch (e) {
         scene.destroy();
-        for (const t of targets) {
+        for (const t of [...targets, ...depths]) {
           t?.destroy();
         }
         throw e;
       }
-      return { scene, targets };
+      return { scene, targets, depths };
     };
     current = sized(width, height);
     const dropSized = () => {
       current.scene.destroy();
-      for (const t of current.targets) {
+      for (const t of [...current.targets, ...current.depths]) {
         t?.destroy();
       }
     };
@@ -1483,6 +1581,9 @@ export const createGfxPasses = async ({
       },
       get targets() {
         return current.targets;
+      },
+      get depths() {
+        return current.depths;
       },
       /** Counts the resizes, so a renderer knows when its views are stale. */
       generation: 0,
@@ -1763,6 +1864,8 @@ export const createGfxRenderer = ({
   };
   let sceneView = passes?.scene.createView();
   let targetViews = passes?.targets.map((t) => t?.createView() ?? null) ?? [];
+  // Each target's depth view, or null for a target declared with none.
+  let depthViews = passes?.depths.map((t) => t?.createView() ?? null) ?? [];
   // The passes' generation the views and bind groups were made at.
   let generation = passes?.generation ?? 0;
   const placeholderView = passes?.placeholder.createView();
@@ -1804,6 +1907,7 @@ export const createGfxRenderer = ({
     generation = passes.generation;
     sceneView = passes.scene.createView();
     targetViews = passes.targets.map((t) => t?.createView() ?? null);
+    depthViews = passes.depths.map((t) => t?.createView() ?? null);
     upscaleGroups.clear();
     groupKeys.fill(-2);
     groups.fill(null);
@@ -1845,6 +1949,24 @@ export const createGfxRenderer = ({
     groupKeys[4 * g + 2] = b3;
     groupKeys[4 * g + 3] = sb;
     return groups[g];
+  };
+  // gfxReplayWrites: every WRITE, in record order, one queue write each
+  // straight from the module's staging memory, before the frame's first
+  // dispatch.
+  const replayWrites = (s, to) => {
+    const commands = s.GFX_PASS_COMMANDS;
+    for (let c = 0; c < to; c++) {
+      const at = c * PASS_COMMAND_FLOATS;
+      if (commands[at] === PASS_OP_WRITE) {
+        device.queue.writeBuffer(
+          passes.storages[commands[at + 1]],
+          commands[at + 2],
+          memory.buffer,
+          layout.GFX_PASS_WRITES.at + commands[at + 3] * 4,
+          commands[at + 4] * 4,
+        );
+      }
+    }
   };
   // gfxReplayDispatches: every DISPATCH, in record order, in one compute
   // pass before the frame's first render pass.
@@ -1890,11 +2012,15 @@ export const createGfxRenderer = ({
   const replay = (encoder, s, from, to, active) => {
     const commands = s.GFX_PASS_COMMANDS;
     let pass = null;
+    // Whether the open pass has a depth attachment: it picks each draw's pipeline.
+    let deep = false;
     for (let c = from; c < to; c++) {
       const at = c * PASS_COMMAND_FLOATS;
       if (commands[at] === PASS_OP_PASS) {
         pass?.end();
         const keep = commands[at + 2] === 1;
+        const depthView = depthViews[commands[at + 1]] ?? null;
+        deep = depthView !== null;
         pass = encoder.beginRenderPass({
           colorAttachments: [
             {
@@ -1909,6 +2035,18 @@ export const createGfxRenderer = ({
               storeOp: "store",
             },
           ],
+          // nishgfx_pass_begin's twin: depth loads when colour loads, and
+          // a clear sets it to the far plane.
+          ...(deep
+            ? {
+                depthStencilAttachment: {
+                  view: depthView,
+                  depthClearValue: 1,
+                  depthLoadOp: keep ? "load" : "clear",
+                  depthStoreOp: "store",
+                },
+              }
+            : {}),
         });
         // nishgfx_pass_set_viewport's twin: the draws cover the part of
         // the target the frame's scale draws, held to the target's size, so
@@ -1919,7 +2057,12 @@ export const createGfxRenderer = ({
         const h = Math.min(activeSide(s, t, active.height, true), made?.height ?? 0);
         if (w >= 1 && h >= 1) pass.setViewport(0, 0, w, h, 0, 1);
       } else if (pass !== null && commands[at] === PASS_OP_DRAW) {
-        pass.setPipeline(passes.shaders[commands[at + 1]]);
+        const pipelines = passes.shaders[commands[at + 1]];
+        const pipeline = deep ? pipelines?.deep : pipelines?.flat;
+        if (pipeline === null || pipeline === undefined) {
+          continue;
+        }
+        pass.setPipeline(pipeline);
         pass.setBindGroup(
           0,
           groupFor(
@@ -2109,6 +2252,9 @@ export const createGfxRenderer = ({
             layout.GFX_PASS_UNIFORMS.at,
             draws * PASS_SLOT_BYTES,
           );
+        }
+        if (st[PASS_WRITES] > 0) {
+          replayWrites(s, st[PASS_COMMANDS]);
         }
         replayDispatches(encoder, s, st[PASS_COMMANDS]);
         replay(encoder, s, 0, st[PASS_SPLIT], sides);
@@ -2878,10 +3024,14 @@ const startWorkers = async (module, memory, threads, count) => {
 /** A canvas side in device pixels: rounded, and kept to 1..16384. */
 const deviceSide = (n) => Math.min(Math.max(Math.round(n), 1), SCALE_MAX_SIDE);
 
-/** The page's device pixels per CSS pixel, or 1 when it gives none. */
-const pixelRatio = () => {
+/**
+ * The device pixels per CSS pixel a canvas is backed at: the page's, or 1
+ * when it gives none, and no more than `cap` when that is above 0.
+ */
+const pixelRatio = (cap = 0) => {
   const r = globalThis.devicePixelRatio;
-  return typeof r === "number" && r > 0 && Number.isFinite(r) ? r : 1;
+  const ratio = typeof r === "number" && r > 0 && Number.isFinite(r) ? r : 1;
+  return cap > 0 && cap < ratio ? cap : ratio;
 };
 
 /**
@@ -2890,9 +3040,9 @@ const pixelRatio = () => {
  * before, so a canvas no stylesheet sizes keeps that box: a box that follows
  * the canvas's attributes is pinned to its CSS size, or each resize to
  * device pixels would grow it again. A canvas with no box keeps the app's
- * sides.
+ * sides. A `cap` above 0 is the most device pixels a CSS pixel is backed at.
  */
-export const canvasDeviceSize = (canvas, width, height) => {
+export const canvasDeviceSize = (canvas, width, height, cap = 0) => {
   canvas.width = width;
   canvas.height = height;
   const box = canvas.getBoundingClientRect?.();
@@ -2908,7 +3058,7 @@ export const canvasDeviceSize = (canvas, width, height) => {
   if (canvas.style !== undefined && probe.height !== box.height) {
     canvas.style.height = `${box.height}px`;
   }
-  const ratio = pixelRatio();
+  const ratio = pixelRatio(cap);
   canvas.width = deviceSide(box.width * ratio);
   canvas.height = deviceSide(box.height * ratio);
   return [canvas.width, canvas.height];
@@ -2917,18 +3067,21 @@ export const canvasDeviceSize = (canvas, width, height) => {
 /**
  * The device-pixel sides a ResizeObserver entry reports: its
  * devicePixelContentBoxSize where the browser gives one, else its CSS
- * content box times devicePixelRatio, rounded. [0, 0] for an empty box.
+ * content box times devicePixelRatio, rounded. [0, 0] for an empty box. A
+ * `cap` the page's ratio is above sizes from the CSS box at `cap`, whatever
+ * device-pixel box the entry carries.
  */
-export const observedDeviceSize = (entry, canvas) => {
+export const observedDeviceSize = (entry, canvas, cap = 0) => {
+  const ratio = pixelRatio(cap);
+  const capped = ratio !== pixelRatio();
   const device = entry?.devicePixelContentBoxSize?.[0];
-  if (device?.inlineSize > 0 && device?.blockSize > 0) {
+  if (!capped && device?.inlineSize > 0 && device?.blockSize > 0) {
     return [deviceSide(device.inlineSize), deviceSide(device.blockSize)];
   }
   const box = entry?.contentRect ?? canvas.getBoundingClientRect();
   if (!(box?.width > 0 && box?.height > 0)) {
     return [0, 0];
   }
-  const ratio = pixelRatio();
   return [deviceSide(box.width * ratio), deviceSide(box.height * ratio)];
 };
 
@@ -2970,11 +3123,11 @@ const fieldWords = (memory, field, count) => {
  * entry with no size does nothing.
  *
  * @param entry - the last ResizeObserver entry, or undefined
- * @param page - the canvas, `configure()` for its context, the passes or null, `windowSize(w, h)`, the input, and `request()`
+ * @param page - the canvas, `configure()` for its context, the passes or null, `windowSize(w, h)`, the input, `request()`, and `maxPixelRatio`, the cap on device pixels per CSS pixel or 0
  * @returns whether the canvas took a new size
  */
-export const followResize = (entry, { canvas, configure, passes, windowSize, input, request }) => {
-  const [w, h] = observedDeviceSize(entry, canvas);
+export const followResize = (entry, { canvas, configure, passes, windowSize, input, request, maxPixelRatio = 0 }) => {
+  const [w, h] = observedDeviceSize(entry, canvas, maxPixelRatio);
   if (w === 0) {
     return false;
   }
@@ -3104,10 +3257,13 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   let context;
   let format;
   let passes = null;
+  // The page's cap on the backing store's pixel ratio, else the app's.
+  const maxPixelRatio =
+    options.maxPixelRatio > 0 ? options.maxPixelRatio : settings.maxPixelRatio;
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height);
+    const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
     format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
     context.configure({ device, format, alphaMode: "opaque" });
@@ -3269,6 +3425,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
               windowSize,
               input,
               request: () => loop?.request(),
+              maxPixelRatio,
             });
           } catch (e) {
             fail(e);

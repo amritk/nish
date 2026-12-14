@@ -11,11 +11,19 @@
 // tests/gfx/passes-compute.ts (S15a) steps a storage with two compute
 // shaders and draws it instanced and additive, natively and in Chromium,
 // and reads each refusal its declarations and frames provoke.
+// tests/gfx/passes-hdr.ts (gfx-neon-trails S1) draws RGBA16F targets and a
+// target with depth, a column of the frame for each behaviour, and
+// tests/gfx/passes-fwidth.ts a line whose edge is `fwidth` wide. Each
+// behaviour of runtime/page-gfx.mjs those two are read for has a mutant: an
+// edited copy of the page that Chromium loads in its place (HDR_MUTANTS),
+// or that a process of its own runs passesDrawable from (DEPTH_MUTANTS).
 // docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
+import { pathToFileURL } from "node:url"
 import { passesDrawable, passStorageStages } from "../../../runtime/page-gfx.mjs"
+import { writePage } from "./audio.js"
 import { gfxPrefix } from "./game.js"
 import { gridDifference, gridOf, matchGrid, parseGrid } from "../grid.js"
 
@@ -25,8 +33,10 @@ const OP_PASS = 1
 const OP_DRAW = 2
 const OP_DISPATCH = 3
 const COMMAND_FLOATS = 9
-const SHADER_INTS = 5
+const SHADER_INTS = 6
 const COMPUTE_INTS = 4
+const TARGET_FLOATS = 5
+const DEPTH_TEST = 1
 const BUILT = 1
 const DEAD = 2
 const COMMANDS_AT = 0
@@ -39,9 +49,9 @@ const COMPUTES_AT = 17
 
 // The grid tests/gfx/passes.ts reads back, and how far two devices' samples
 // may differ in a channel.
-const GRID = { columns: 16, rows: 9, cell: 8 }
-const WIDTH = 128
-const TOLERANCE = 2
+export const GRID = { columns: 16, rows: 9, cell: 8 }
+export const WIDTH = 128
+export const TOLERANCE = 2
 
 /**
  * Fake pass storage holding `records`, each `[op, ...]` as gfxPass and
@@ -49,10 +59,16 @@ const TOLERANCE = 2
  * built and shader 1 dead, and two compute shaders, 0 built and 1 dead,
  * presenting `present`. Shader 2's and compute shader 2's slots also read
  * built, past the declared counts, so a record of either is refused by the
- * count alone.
+ * count alone. Target 1 has a depth attachment when `deep` is set, and
+ * shader 0 has the depth mode `depth`.
  */
-const storageOf = (records, { present = SCENE, count = records.length, draws } = {}) => {
-  const state = new Float64Array(20)
+export const storageOf = (
+  records,
+  { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
+) => {
+  const state = new Float64Array(22)
+  const targets = new Float64Array(8 * TARGET_FLOATS)
+  targets[1 * TARGET_FLOATS + 4] = deep ? 1 : 0
   const computes = new Int32Array(8 * COMPUTE_INTS)
   const commands = new Float64Array(Math.max(256, records.length) * COMMAND_FLOATS)
   const shaders = new Int32Array(16 * SHADER_INTS)
@@ -66,6 +82,7 @@ const storageOf = (records, { present = SCENE, count = records.length, draws } =
   state[TARGETS_AT] = 2
   state[SHADERS_AT] = 2
   shaders[0 * SHADER_INTS + 3] = BUILT
+  shaders[0 * SHADER_INTS + 5] = depth
   shaders[1 * SHADER_INTS + 3] = DEAD
   shaders[2 * SHADER_INTS + 3] = BUILT
   state[COMPUTES_AT] = 2
@@ -77,14 +94,16 @@ const storageOf = (records, { present = SCENE, count = records.length, draws } =
     GFX_PASS_COMMANDS: commands,
     GFX_PASS_SHADERS: shaders,
     GFX_PASS_COMPUTES: computes,
+    GFX_PASS_TARGETS: targets,
+    GFX_PASS_STORAGES: Float64Array.of(64, 32, 0, 0, 0, 0, 0, 0),
   }
 }
 
 // The page's storages in these checks: two the device made.
-const STORAGES = 2
+export const STORAGES = 2
 
-const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0]
-const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instances = 1, storage = -1) => [
+export const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0]
+export const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instances = 1, storage = -1) => [
   OP_DRAW,
   shader,
   verts,
@@ -106,7 +125,7 @@ const REFUSALS = [
   ["a draw of uniform slot 64", [pass(0), draw(0, 64)]],
   ["a draw of no vertices", [pass(0), draw(0, 0, -1, -1, -1, 0)]],
   ["a draw before any pass", [draw(0, 0, 0, 0, 0)]],
-  ["an unknown op", [pass(0), [4, 0, 0, 0, 0, 0, 0, 0, 0]]],
+  ["an unknown op", [pass(0), [5, 0, 0, 0, 0, 0, 0, 0, 0]]],
   ["a pass into an undeclared target", [pass(2)]],
   ["a draw binding an undeclared target", [pass(0), draw(0, 0, 5)]],
   ["a draw of 0 instances", [pass(0), draw(0, 0, -1, -1, -1, 3, 0)]],
@@ -320,7 +339,7 @@ const scaleChecks = ({ check, skip, shown, nish, root, buildDir }) => {
  * run, or null when it is not built or no GPU adapter answers, which a
  * failed check or a skip reports.
  */
-const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, name) => {
+export const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, name) => {
   const prefix = gfxPrefix(root)
   if (prefix === null) {
     skip(
@@ -570,6 +589,408 @@ const trailChecks = (helpers) => {
     "gfx: in the browser, a steady two-pass post chain makes its bind groups on its first drawn frame and none on the frames after",
     groups !== null && Number(groups[1]) > 0 && groups[2] === "0",
     detail
+  )
+}
+
+// passesDrawable's answers on a depth shader, by check name: the frame's
+// records, the storage's options, and what the page must answer.
+const DEPTH_FRAMES = [
+  [
+    "gfx: the page refuses a draw of a depth-testing shader into a target with no depth",
+    [pass(0), draw(0, 0)],
+    { depth: DEPTH_TEST, deep: true },
+    false,
+  ],
+  [
+    "gfx: the page refuses a draw of a depth-testing shader into the scene, which has no depth",
+    [pass(SCENE), draw(0, 0)],
+    { depth: DEPTH_TEST, deep: true },
+    false,
+  ],
+  [
+    "gfx: the page draws a depth-testing shader into a target with depth",
+    [pass(1), draw(0, 0)],
+    { depth: DEPTH_TEST, deep: true },
+    true,
+  ],
+  [
+    "gfx: the page draws a depth-off shader into a target with depth",
+    [pass(1), draw(0, 0)],
+    { depth: 0, deep: true },
+    true,
+  ],
+]
+
+// The page mutants passesDrawable's depth answers kill: what each drops, its
+// edit to runtime/page-gfx.mjs, and the DEPTH_FRAMES checks it fails.
+const DEPTH_MUTANTS = [
+  {
+    guard: "passesDrawable's refusal of a depth shader in a target with no depth",
+    was: "(shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||\n          passTargetDeep(s, target)) &&",
+    to: "",
+    fails: [DEPTH_FRAMES[0][0], DEPTH_FRAMES[1][0]],
+  },
+  {
+    guard: "passTargetDeep's read of the target's own depth flag",
+    was: "s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;",
+    to: "s.GFX_PASS_TARGETS?.[1 * PASS_TARGET_FLOATS + 4] === 1;",
+    fails: [DEPTH_FRAMES[0][0]],
+  },
+  {
+    guard: "passTargetDeep's answer for a target with depth",
+    was: "s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;",
+    to: "false;",
+    fails: [DEPTH_FRAMES[2][0]],
+  },
+  {
+    guard: "passesDrawable's pass for a depth-off shader",
+    was: "(shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||\n          passTargetDeep(s, target)) &&",
+    to: "shaders[shader * PASS_SHADER_INTS + 5] !== PASS_DEPTH_OFF &&",
+    fails: [DEPTH_FRAMES[3][0]],
+  },
+]
+
+// passesDrawable from the module at argv[2] over the storages at argv[3], in
+// a process of its own: one JSON line, each frame's answer by name.
+const DEPTH_SCRIPT = `import fs from "node:fs"
+const { passesDrawable } = await import(process.argv[2])
+const out = {}
+for (const [name, s, want] of JSON.parse(fs.readFileSync(process.argv[3], "utf8"))) {
+  const storage = {
+    GFX_PASS_STATE: Float64Array.from(s.GFX_PASS_STATE),
+    GFX_PASS_COMMANDS: Float64Array.from(s.GFX_PASS_COMMANDS),
+    GFX_PASS_SHADERS: Int32Array.from(s.GFX_PASS_SHADERS),
+    GFX_PASS_COMPUTES: Int32Array.from(s.GFX_PASS_COMPUTES),
+    GFX_PASS_TARGETS: Float64Array.from(s.GFX_PASS_TARGETS),
+  }
+  out[name] = passesDrawable(storage, 2) === want
+}
+console.log(JSON.stringify(out))
+`
+
+/** passesDrawable's answers on a depth shader, and each mutant of them. */
+const depthChecks = ({ check, buildDir }) => {
+  for (const [name, records, options, want] of DEPTH_FRAMES) {
+    check(name, passesDrawable(storageOf(records, options), STORAGES) === want)
+  }
+  const dir = path.join(buildDir, "gfx-passes-depth-page")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const script = path.join(dir, "depth-run.mjs")
+  fs.writeFileSync(script, DEPTH_SCRIPT)
+  const frames = path.join(dir, "frames.json")
+  fs.writeFileSync(
+    frames,
+    JSON.stringify(
+      DEPTH_FRAMES.map(([name, records, options, want]) => [
+        name,
+        Object.fromEntries(Object.entries(storageOf(records, options)).map(([k, v]) => [k, [...v]])),
+        want,
+      ])
+    )
+  )
+  const run = (name, edits) => {
+    const page = writePage(dir, name, edits)
+    if (page.file === null) {
+      return { got: null, why: page.why }
+    }
+    const ran = spawnSync(process.execPath, [script, pathToFileURL(page.file).href, frames], {
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    try {
+      return { got: JSON.parse(ran.stdout.trim().split("\n").at(-1)), why: "" }
+    } catch {
+      return { got: null, why: `status ${ran.status}: ${ran.stdout}${ran.stderr}` }
+    }
+  }
+  const base = run("page-none", [])
+  check(
+    "gfx: passesDrawable from an unedited copy of page-gfx.mjs, in a process of its own, answers every depth frame as the page does",
+    base.got !== null &&
+      Object.keys(base.got).length === DEPTH_FRAMES.length &&
+      Object.values(base.got).every((v) => v === true),
+    base.got === null ? base.why : JSON.stringify(base.got)
+  )
+  DEPTH_MUTANTS.forEach((m, i) => {
+    const { got, why } = run(`page-${i}`, [[m.was, m.to]])
+    // A kill is each named check answering false, not a throw or a missing answer.
+    check(
+      `gfx: a page mutant that drops ${m.guard} fails ${m.fails.length} depth frame${m.fails.length === 1 ? "" : "s"}`,
+      got !== null && m.fails.every((f) => got[f] === false),
+      got === null ? why : JSON.stringify(got)
+    )
+  })
+}
+
+// What each 16-pixel column of tests/gfx/passes-hdr.ts's frame is green for.
+const HDR_COLUMNS = [
+  "a value of 8.0 written to an RGBA16F target is read back as 8.0",
+  "an RGBA16F target is sampled linearly: halfway between a texel of 0 and one of 8.0 reads 4.0",
+  "two additive draws of 3.0 into a cleared RGBA16F target sum to 6.0",
+  "under a test-and-write shader a nearer fragment keeps its pixel from a farther one drawn after it",
+  "a test-only shader writes no depth: a farther fragment drawn after it still passes",
+  "a depth-off shader drawn into a target with depth neither tests nor writes",
+  "GFX_LOAD_CLEAR clears depth to 1.0: a fragment farther than the last frame's still passes",
+  "GFX_LOAD_KEEP keeps a target's depth: a farther fragment drawn by a second pass loses to the first pass's nearer one",
+]
+const HDR_WIDTH = 128
+const HDR_HEIGHT = 72
+
+/** The colour of each HDR_COLUMNS column of `pixels`, a letter each, as passes-hdr.ts's `columns` answers. */
+const hdrColumns = (pixels) =>
+  HDR_COLUMNS.map((_, k) => {
+    const at = ((HDR_HEIGHT / 2) * HDR_WIDTH + 8 + 16 * k) * 4
+    const level = (c) => {
+      if (c > 200) {
+        return 1
+      }
+      return c < 50 ? 0 : 2
+    }
+    const [r, g, b] = [pixels[at], pixels[at + 1], pixels[at + 2]].map(level)
+    return { "010": "g", 100: "r", "001": "b", "000": "k" }[`${r}${g}${b}`] ?? "?"
+  }).join("")
+
+// The page mutants tests/gfx/passes-hdr.ts kills in Chromium: what each
+// drops, its edit to runtime/page-gfx.mjs, and the columns (HDR_COLUMNS) no
+// longer green. The native shim's same states have no mutant here: its lane
+// does not relink runtime/gfx/nish-gfx.c (docs/security/gfx.md, GFX-30).
+const HDR_MUTANTS = [
+  {
+    guard: "the rgba16float format of a GFX_FORMAT_RGBA16F target",
+    was: 'return "rgba16float";',
+    to: 'return "rgba8unorm";',
+    kills: [0, 1, 2],
+  },
+  {
+    guard: "the linear sampler at binding 0",
+    was: "{ binding: 0, resource: passes.linear }",
+    to: "{ binding: 0, resource: passes.nearest }",
+    kills: [1],
+  },
+  {
+    guard: "the additive blend state",
+    was: 'color: { operation: "add", srcFactor: "one", dstFactor: "one" },',
+    to: 'color: { operation: "add", srcFactor: "one", dstFactor: "zero" },',
+    kills: [2],
+  },
+  {
+    guard: "the less compare of a depth shader",
+    was: 'depthCompare: flat ? "always" : "less",',
+    to: 'depthCompare: "always",',
+    kills: [3],
+  },
+  {
+    guard: "a test-only shader's depth write being off",
+    was: "depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,",
+    to: "depthWriteEnabled: mode !== PASS_DEPTH_OFF,",
+    kills: [4],
+  },
+  {
+    guard: "a depth-off shader's always compare",
+    was: 'depthCompare: flat ? "always" : "less",',
+    to: 'depthCompare: "less",',
+    kills: [5],
+  },
+  {
+    guard: "a depth-off shader's depth write being off",
+    was: "depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,",
+    to: "depthWriteEnabled: mode !== PASS_DEPTH_TEST,",
+    kills: [5],
+  },
+  {
+    guard: "the depth clear of a GFX_LOAD_CLEAR pass",
+    was: 'depthLoadOp: keep ? "load" : "clear",',
+    to: 'depthLoadOp: "load",',
+    kills: [6],
+  },
+  {
+    guard: "the depth kept by a GFX_LOAD_KEEP pass",
+    was: 'depthLoadOp: keep ? "load" : "clear",',
+    to: 'depthLoadOp: "clear",',
+    kills: [7],
+  },
+  {
+    guard: "the depth clear value of 1",
+    was: "depthClearValue: 1,",
+    to: "depthClearValue: 0.5,",
+    kills: [6],
+  },
+]
+
+/**
+ * The page in `dir` drawn in headless Chromium for 5 frames or more, with
+ * `pageFile` in place of runtime/page-gfx.mjs when given: what chromium.js
+ * answered, `{ error }` when that is not JSON.
+ */
+export const chromiumRead = ({ shown, root }, dir, pageFile = null) => {
+  const read = spawnSync(
+    process.execPath,
+    [
+      path.join(root, "tests", "gfx", "chromium.js"),
+      dir,
+      "--gfx",
+      "--frames",
+      "5",
+      "--after",
+      "counts",
+      ...(pageFile === null ? [] : ["--page", pageFile]),
+    ],
+    { cwd: root, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024 }
+  )
+  try {
+    return JSON.parse(read.stdout)
+  } catch {
+    return { error: shown(read) }
+  }
+}
+
+/**
+ * `file` under tests/gfx built for the browser and drawn there: `{ dir,
+ * answer, pixels, lines, detail }`, or null when it is not built or no GPU
+ * adapter answers, which a failed check or a skip reports. It checks the
+ * page drew 5 frames or more with no device error.
+ */
+const browserRun = (helpers, file, name) => {
+  const { has, check, skip } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip(`gfx: clang or wasm-ld not on PATH, so tests/gfx/${file} is not built for the browser`)
+    return null
+  }
+  const dir = pageBuild(helpers, file, name)
+  if (dir === null) {
+    return null
+  }
+  const answer = chromiumRead(helpers, dir)
+  if (answer.skip !== undefined) {
+    skip(`gfx: ${answer.skip}, so tests/gfx/${file} is not drawn in the browser`)
+    return null
+  }
+  if (answer.adapter === false) {
+    skip(`gfx: no GPU adapter answered (Chromium's WebGPU), so tests/gfx/${file} is not drawn in the browser`)
+    return null
+  }
+  const pixels = answer.pixels ?? []
+  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
+  const lines = String(answer.answered ?? "").split("\n")
+  const frames = /^frames (\d+) unready (\d+)$/.exec(lines[1] ?? "")
+  check(
+    `gfx: nish/page/gfx draws 5 frames or more of tests/gfx/${file} with no device error`,
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      frames !== null &&
+      Number(frames[1]) >= 5,
+    detail
+  )
+  return { dir, answer, pixels, lines, detail }
+}
+
+/**
+ * tests/gfx/passes-hdr.ts natively and in headless Chromium: values above
+ * 1.0 in an RGBA16F target, its linear sampling and additive blend, the
+ * three depth modes in a target with depth, and the refusal of a depth
+ * shader in a target with none. In Chromium each page mutant is then drawn
+ * over the same build.
+ */
+const hdrChecks = (helpers) => {
+  const { check, buildDir } = helpers
+  const ran = nativeRun(helpers, "passes-hdr-native.ts", "passes-hdr")
+  if (ran !== null) {
+    const lines = ran.stdout.split("\n")
+    const shown = /^columns (.*)$/.exec(lines[2] ?? "")?.[1] ?? ""
+    HDR_COLUMNS.forEach((what, k) => {
+      check(`gfx: natively, ${what}`, shown.length === HDR_COLUMNS.length && shown[k] === "g", ran.stdout)
+    })
+    check(
+      "gfx: natively, gfxDraw refuses a depth-testing shader in a target with no depth, gfxShaderDepth answers -1 for depth mode 3, and only that frame is not drawn",
+      lines[0] === "depthless 1 refused 1 unknown -1" && lines[1] === "frames 5 unready 1",
+      ran.stdout
+    )
+  }
+  const web = browserRun(helpers, "passes-hdr.ts", "gfx-passes-hdr-web")
+  if (web === null) {
+    return
+  }
+  const sized = web.pixels.length === HDR_WIDTH * HDR_HEIGHT * 4
+  const shown = sized ? hdrColumns(web.pixels) : ""
+  HDR_COLUMNS.forEach((what, k) => {
+    check(`gfx: in the browser, ${what}`, shown[k] === "g", `columns ${shown}\n${web.detail}`)
+  })
+  check(
+    "gfx: in the browser, gfxDraw refuses a depth-testing shader in a target with no depth, gfxShaderDepth answers -1 for depth mode 3, and only that frame is not drawn",
+    web.lines[0] === "depthless 1 refused 1 unknown -1" && /^frames \d+ unready 1$/.test(web.lines[1] ?? ""),
+    web.detail
+  )
+  const dir = path.join(buildDir, "gfx-passes-hdr-mutants")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const page = fs.readFileSync(path.join(helpers.root, "runtime", "page-gfx.mjs"), "utf8")
+  HDR_MUTANTS.forEach((m, i) => {
+    let got = `${JSON.stringify(m.was)} is not in page-gfx.mjs exactly once`
+    let killed = false
+    if (page.split(m.was).length === 2) {
+      const file = path.join(dir, `page-${i}.mjs`)
+      fs.writeFileSync(
+        file,
+        page.replace(m.was, () => m.to)
+      )
+      const answer = chromiumRead(helpers, web.dir, file)
+      const pixels = answer.pixels ?? []
+      const columns = pixels.length === HDR_WIDTH * HDR_HEIGHT * 4 ? hdrColumns(pixels) : ""
+      got = `columns ${columns}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`
+      // A kill is a frame read back with each named column not green, not a
+      // page that failed to draw.
+      killed =
+        answer.running === true &&
+        columns.length === HDR_COLUMNS.length &&
+        m.kills.every((k) => columns[k] !== "g")
+    }
+    check(
+      `gfx: a page mutant that drops ${m.guard} loses column${m.kills.length === 1 ? "" : "s"} ${m.kills.join(", ")} of tests/gfx/passes-hdr.ts in the browser`,
+      killed,
+      got
+    )
+  })
+}
+
+/**
+ * tests/gfx/passes-fwidth.ts natively and in headless Chromium: a fragment
+ * shader that calls `fwidth` compiles and draws a line lit at its centre,
+ * dark away from it, and partly lit across the `fwidth`-wide ramp of its edge.
+ */
+const fwidthChecks = (helpers) => {
+  const { check } = helpers
+  const ran = nativeRun(helpers, "passes-fwidth-native.ts", "passes-fwidth")
+  if (ran !== null) {
+    const lines = ran.stdout.split("\n")
+    check(
+      "gfx: natively, a pass shader that calls fwidth compiles with no error and every frame is drawn",
+      lines[0] === 'error ""' && lines[1] === "frames 5 unready 0",
+      ran.stdout
+    )
+    check(
+      "gfx: natively, a line whose edge is fwidth wide is lit at its centre, partly lit on its edge and dark away from it",
+      lines[2] === "line lmd",
+      ran.stdout
+    )
+  }
+  const web = browserRun(helpers, "passes-fwidth.ts", "gfx-passes-fwidth-web")
+  if (web === null) {
+    return
+  }
+  check(
+    "gfx: in the browser, a pass shader that calls fwidth compiles with no error and every frame is drawn",
+    web.lines[0] === 'error ""' && /^frames \d+ unready 0$/.test(web.lines[1] ?? ""),
+    web.detail
+  )
+  const red = (x) => web.pixels[((HDR_HEIGHT / 2) * HDR_WIDTH + x) * 4] ?? -1
+  const [centre, edge, far] = [red(64), red(61), red(40)]
+  check(
+    "gfx: in the browser, a line whose edge is fwidth wide is lit at its centre, partly lit on its edge and dark away from it",
+    centre > 200 && edge >= 50 && edge <= 200 && far >= 0 && far < 50,
+    `centre ${centre} edge ${edge} far ${far}\n${web.detail}`
   )
 }
 
@@ -831,7 +1252,7 @@ const requiredChecks = ({ check, shown, root }) => {
  * `buildDir/<name>`: the directory, or null when the build is refused, which
  * a failed check reports.
  */
-const pageBuild = ({ check, shown, nish, root, buildDir }, file, name) => {
+export const pageBuild = ({ check, shown, nish, root, buildDir }, file, name) => {
   const dir = path.join(buildDir, name)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
@@ -961,6 +1382,9 @@ export default (helpers) => {
   capsChecks(helpers)
   fullChecks(helpers)
   trailChecks(helpers)
+  depthChecks(helpers)
+  hdrChecks(helpers)
+  fwidthChecks(helpers)
   computeChecks(helpers)
   browserChecks(helpers, nativeGrid)
 }

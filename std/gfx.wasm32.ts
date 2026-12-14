@@ -18,6 +18,7 @@ import {
   GFX_APP_FRAMES_IN_FLIGHT,
   GFX_APP_FULLSCREEN,
   GFX_APP_HEIGHT,
+  GFX_APP_MAX_PIXEL_RATIO,
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
   GFX_APP_STARTED,
@@ -159,6 +160,13 @@ export class App {
   scale: f64
   /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
   refreshHz: f64
+  /**
+   * The highest device pixel ratio the canvas is backed at, or 0, the
+   * default, for no cap: on a display of ratio 3, a cap of 2 backs each CSS
+   * pixel with 2 by 2 device pixels instead of 3 by 3. The page applies it
+   * when it first sizes the canvas and on every resize.
+   */
+  maxPixelRatio: f64
   /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
   draw: GfxFrameHook
   /** Called `stepsPerSecond` times a second, or never when null. */
@@ -204,6 +212,10 @@ export class App {
   waits: i32
   /** The times dynamic resolution remade its target for a new window size: always 0 in the browser, whose target is made once at the app's size. */
   sceneResizes: i32
+  /** The GPU buffers the native device has made: always 0 in the browser, where a check counts them through the device it hands the page. */
+  buffersCreated: i32
+  /** The GPU textures the native device has made: always 0 in the browser, as `buffersCreated` is. */
+  texturesCreated: i32
   /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
   presentMode: i32
   /** Whether the window fills its display. */
@@ -250,8 +262,11 @@ export class App {
     this.maxScale = 1.0
     this.scale = 1.0
     this.sceneResizes = 0
+    this.buffersCreated = 0
+    this.texturesCreated = 0
     this.presentMode = 0
     this.refreshHz = 0.0
+    this.maxPixelRatio = 0.0
     this.adapter = ""
     this.setup = null
     this.scene = null
@@ -272,6 +287,7 @@ const gfxStoreSettings = (app: App): void => {
   GFX_APP[GFX_APP_FULLSCREEN] = app.fullscreen ? 1.0 : 0.0
   GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
   GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
+  GFX_APP[GFX_APP_MAX_PIXEL_RATIO] = app.maxPixelRatio
   GFX_APP[GFX_APP_DYNAMIC] = app.dynamicResolution ? 1.0 : 0.0
   GFX_APP[GFX_APP_MIN_SCALE] = app.minScale
   GFX_APP[GFX_APP_MAX_SCALE] = app.maxScale
