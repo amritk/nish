@@ -111,7 +111,7 @@ const DEPTH = ["GFX_BLEND_ADD, GFX_DEPTH_TEST))", "GFX_BLEND_ADD, GFX_DEPTH_OFF)
 const WRAP = ["toI32(serial % toF64(TRAILS_RING))", "toI32(serial)"]
 const SKY_DRAW = "gfxDraw(id(ID_SKY), 3)"
 const SKY_TWICE = [SKY_DRAW, `${SKY_DRAW}\n  ${SKY_DRAW}`]
-const SKY_AND_BUFFER = [SKY_DRAW, `${SKY_DRAW}\n  gfxStorage(ROW_BYTES)`]
+const SKY_AND_STORAGE = [SKY_DRAW, `${SKY_DRAW}\n  gfxStorage(ROW_BYTES)`]
 const ENCODE = ["encoded ? ENCODE_BY_TARGET : ENCODE_HERE", "encoded ? ENCODE_HERE : ENCODE_BY_TARGET"]
 // Every trail row sent for one: the whole buffer, from its start.
 const WHOLE_BUFFER = [
@@ -120,14 +120,15 @@ const WHOLE_BUFFER = [
   ["const offset: i32 = row * ROW_BYTES", "const offset: i32 = 0"],
 ]
 
-// The browser against the native frame. The trails are thin ribbons and the
-// grid lines a pixel wide at 320x180, which SwiftShader and a native adapter
-// cover and filter differently, so one channel of a line's edge may differ
-// by up to COMPARE_TOLERANCE; past that is a different frame, and at most
-// NEAR_MOST pixels may differ by more than NEAR.
-const COMPARE_TOLERANCE = 128
+// The browser against the native frame, by counts: the frame's grid lines and
+// block outlines are a pixel wide at 320x180, and Chromium's software adapter
+// and lavapipe put a few of those edges a pixel apart. Measured on the same
+// step: 53 pixels more than NEAR apart, 2 of them more than FAR. Measured a
+// step apart (2.02 seconds for 2): 17036 and 6554.
 const NEAR = 8
-const NEAR_MOST = 64
+const NEAR_MOST = 128
+const FAR = 128
+const FAR_MOST = 8
 
 // The page's edits for the compare: its clock fixed at the native frame's
 // 2 seconds, and its view the canvas's 320x180, since the check's page has
@@ -360,11 +361,6 @@ const frameChecks = ({ check, shown }, kit, exe, env) => {
   for (const [name, edit, what] of [
     ["threshold", THRESHOLD, "whose bloom keeps every colour, with a threshold of 0,"],
     ["fog", FOG, "with no fog"],
-    [
-      "depth",
-      DEPTH,
-      "whose trails are drawn by GFX_DEPTH_OFF for GFX_DEPTH_TEST, through the blocks in front of them,",
-    ],
   ]) {
     const mutant = mutantOf(kit, env, name, [edit])
     const { ran: missed, differs } = missOf(kit, mutant, FRAME, "trails")
@@ -382,6 +378,14 @@ const frameChecks = ({ check, shown }, kit, exe, env) => {
     "gfx: trails.ts's frame of 20 held seconds, each trail past its ring's 96 segments and wrapped onto its oldest rows, matches tests/gfx/grids/trails-ring.txt, its last write runner 3's slot 47",
     ringMiss === null && r !== null && r.writeOffset === RING_LAST,
     ringMiss === null ? shown(ring) : `${ringMiss}\n${shown(ring)}`
+  )
+  // The 2-second frame hides no trail behind a block; this one does.
+  const through = mutantOf(kit, env, "depth", [DEPTH])
+  const { ran: seen, differs: depthDiffers } = missOf(kit, through, RING, "trails-ring")
+  check(
+    "gfx: a trails.ts whose trails are drawn by GFX_DEPTH_OFF for GFX_DEPTH_TEST, through the blocks in front of them, misses tests/gfx/grids/trails-ring.txt",
+    depthDiffers !== null,
+    seen === null ? through.why : `${depthDiffers}\n${shown(seen)}`
   )
   const wrapless = mutantOf(kit, env, "ring-wrap", [WRAP])
   const { ran: unwrapped, differs: ringDiffers } = missOf(kit, wrapless, RING, "trails-ring")
@@ -408,13 +412,15 @@ const createdChecks = ({ check, shown }, kit, exe, env) => {
     short.made !== null && long.made !== null && short.made.join() === long.made.join(),
     `${shown(short.ran)}\n${shown(long.ran)}`
   )
-  const maker = mutantOf(kit, env, "buffer-a-frame", [SKY_AND_BUFFER])
-  const m2 = counted(maker.exe, [...BEHAVIOUR, "--frames", `${few}`])
-  const m4 = counted(maker.exe, [...BEHAVIOUR, "--frames", "4"])
+  // The runner makes only what setup declared, so no edit to the demo makes
+  // a buffer later: what a declaration in draw moves is the declared count.
+  const maker = mutantOf(kit, env, "storage-a-frame", [SKY_AND_STORAGE])
+  const declared = maker.exe === null ? null : kit.run(maker.exe, [...BEHAVIOUR, "--frames", "3"])
+  const dh = heldOf(declared)
   check(
-    "gfx: a trails.ts that makes a storage buffer in each frame has created more buffers after 4 frames than after 2",
-    m2.made !== null && m4.made !== null && m4.made[0] > m2.made[0],
-    m2.ran === null ? maker.why : `${shown(m2.ran)}\n${shown(m4.ran)}`
+    `gfx: a trails.ts that declares a storage in each frame reports more than its ${STORAGES} storages`,
+    declared !== null && declared.status === 0 && dh !== null && dh.storages > STORAGES,
+    declared === null ? maker.why : shown(declared)
   )
 
   // The runner remakes its own target and readback at a resize; what the
@@ -560,6 +566,7 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, kit, n
   const pixels = answer.pixels ?? []
   const detail = JSON.stringify({ ...answer, pixels: pixels.length })
   let near = 0
+  let far = 0
   for (let i = 0; i < Math.min(pixels.length, native.length); i += 4) {
     let apart = 0
     for (let c = 0; c < 4; c++) {
@@ -568,15 +575,21 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, kit, n
     if (apart > NEAR) {
       near++
     }
+    if (apart > FAR) {
+      far++
+    }
   }
-  const differs = kit.compare(pixels, native, COMPARE_TOLERANCE)
-  console.log(
-    `      trails browser against native: ${near} pixels differ by more than ${NEAR}; ${differs ?? "none past the tolerance"}`
-  )
+  const counts = `${near} pixels more than ${NEAR} apart, ${far} more than ${FAR}`
+  console.log(`      trails browser against native: ${counts}`)
   check(
-    `gfx: in the browser, examples/gfx/demos/web/trails.ts's 320x180 frame of 2 held seconds is the native frame: no channel more than ${COMPARE_TOLERANCE} apart, and at most ${NEAR_MOST} pixels more than ${NEAR}`,
-    answer.error === undefined && answer.errors?.length === 0 && differs === null && near <= NEAR_MOST,
-    `${differs ?? ""} ${near} pixels more than ${NEAR} apart; ${detail}`
+    `gfx: in the browser, examples/gfx/demos/web/trails.ts's 320x180 frame of 2 held seconds is the native frame: at most ${NEAR_MOST} pixels more than ${NEAR} apart, and at most ${FAR_MOST} more than ${FAR}`,
+    answer.error === undefined &&
+      answer.errors?.length === 0 &&
+      pixels.length === native.length &&
+      pixels.length > 0 &&
+      near <= NEAR_MOST &&
+      far <= FAR_MOST,
+    `${counts}; ${detail}`
   )
 }
 

@@ -788,7 +788,7 @@ check(
   JSON.stringify([capAttribute({ maxPixelRatio: 1.5 }), capAttribute({})])
 )
 
-// The trails demo's cap in the page build.mjs wrote: its frame is seven
+// The trails demo's cap in the page build.mjs wrote: its frame is ten
 // full-screen passes, so its card alone is capped, at 1.5. The same reading
 // of a page with that attribute cut must find no capped card.
 const TRAILS_CAP = ' data-max-pixel-ratio="1.5"'

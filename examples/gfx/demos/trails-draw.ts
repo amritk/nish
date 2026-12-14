@@ -176,7 +176,7 @@ export const HUD_MUTED: i32 = 2
 /** What the HUD shows that the game does not hold, at the `HUD_` indices: trails-run.ts fills it. */
 export const TRAILS_HUD = new Float64Array(3)
 
-// The matrices, and the rows a write sends: all made here, so a frame allocates none.
+// The matrices, and the rows a write sends: made once here, so a frame makes no array of its own.
 const PROJECTION = new Float32Array(16)
 const VIEW = new Float32Array(16)
 const VIEW_PROJECTION = new Float32Array(16)
@@ -200,6 +200,12 @@ fn tint(i: u32) -> vec3<f32> {
 }
 fn fogged(colour: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
   return mix(HORIZON, colour, exp(-u[5].y * distance(world, u[4].xyz)));
+}
+// A soft band of light: none at 0, all at 1, none again from 2. A lit shape
+// is dark at its own outline, so that an outline one adapter draws a pixel
+// from where another does moves no bright pixel.
+fn band(x: f32) -> f32 {
+  return smoothstep(0.0, 1.0, x) * (1.0 - smoothstep(1.0, 2.0, x));
 }
 fn corner(v: u32) -> vec2<f32> {
   var corners = array<vec2<f32>, 6>(vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
@@ -256,20 +262,27 @@ struct Out {
 `
 
 // The floor: one quad far past the arena. Inside the arena, a line a cell
-// and a brighter one every four, each a pixel wide by fwidth at any
-// distance, a ring at each runner's start, and a grain a texel of an eighth
-// of a cell; outside it, near black. Fog over all of it.
+// and a brighter one every four, each a pixel wide at any distance, a ring
+// at each runner's start, and a grain a texel of an eighth of a cell;
+// outside it, near black. Fog over all of it. A pixel's place on the floor
+// is solved from the view and the pixel (ground), its width in cells is the
+// next pixel's place less its own, and the grain is an integer hash: a place
+// interpolated across a quad this large, fwidth and sin are each answered
+// differently by different adapters, which put line pixels and grain texels
+// more than 128 of 255 apart between a browser's frame and a native one.
 const FLOOR: string = `
-struct Out {
-  @builtin(position) pos: vec4<f32>,
-  @location(0) world: vec2<f32>,
-};
-@vertex fn vs(@builtin(vertex_index) v: u32) -> Out {
+@vertex fn vs(@builtin(vertex_index) v: u32) -> @builtin(position) vec4<f32> {
   let p = corner(v) * 200.0;
-  var out: Out;
-  out.pos = viewProjection() * vec4<f32>(p.x, 0.0, p.y, 1.0);
-  out.world = p;
-  return out;
+  return viewProjection() * vec4<f32>(p.x, 0.0, p.y, 1.0);
+}
+fn ground(pixel: vec2<f32>) -> vec2<f32> {
+  let m = viewProjection();
+  let n = vec2<f32>(pixel.x / u[7].x * 2.0 - 1.0, 1.0 - pixel.y / u[7].y * 2.0);
+  let x = m[0].xy - n * m[0].w;
+  let z = m[2].xy - n * m[2].w;
+  let k = n * m[3].w - m[3].xy;
+  let det = x.x * z.y - x.y * z.x;
+  return vec2<f32>(k.x * z.y - k.y * z.x, x.x * k.y - x.y * k.x) / det;
 }
 fn lines(p: vec2<f32>, w: vec2<f32>) -> f32 {
   let g = abs(fract(p - 0.5) - 0.5) / max(w, vec2<f32>(0.0001));
@@ -277,16 +290,18 @@ fn lines(p: vec2<f32>, w: vec2<f32>) -> f32 {
   return line * (1.0 - smoothstep(0.25, 0.7, max(w.x, w.y)));
 }
 fn grain(p: vec2<f32>) -> f32 {
-  let cell = floor(p * 8.0);
-  return fract(sin(dot(cell, vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5;
+  let cell = vec2<i32>(floor(p * 8.0));
+  var h = bitcast<u32>(cell.x) * 374761393u + bitcast<u32>(cell.y) * 668265263u;
+  h = (h ^ (h >> 13u)) * 1274126177u;
+  return f32((h ^ (h >> 16u)) & 1023u) / 1023.0 - 0.5;
 }
 fn pad(p: vec2<f32>, at: vec2<f32>, w: f32) -> f32 {
   let d = abs(distance(p, at) - 1.15);
   return 1.0 - smoothstep(0.05, 0.05 + max(w, 0.02) * 1.5, d);
 }
-@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
-  let p = in.world;
-  let w = fwidth(p);
+@fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+  let p = ground(at.xy);
+  let w = abs(ground(at.xy + vec2<f32>(1.0, 0.0)) - p) + abs(ground(at.xy + vec2<f32>(0.0, 1.0)) - p);
   let inside = step(max(abs(p.x), abs(p.y)), 24.0);
   var colour = vec3<f32>(0.012, 0.016, 0.03) * (1.0 + grain(p) * 0.6) * (0.25 + 0.75 * inside);
   let fine = lines(p, w);
@@ -337,11 +352,15 @@ struct Out {
   let lit = 0.3 + 0.7 * max(dot(in.normal, LIGHT), 0.0);
   var colour = mix(vec3<f32>(0.05, 0.06, 0.11), vec3<f32>(0.11, 0.07, 0.13), shade) * lit;
   let glow = mix(mix(vec3<f32>(0.1, 0.6, 1.0), vec3<f32>(1.0, 0.25, 0.7), shade), vec3<f32>(0.15, 0.45, 1.0), wall);
-  // The trim: a band under the top on a side, the rim on the top.
+  // The trim: a band under the top on a side, the rim on the top, each dark
+  // at the box's own edge (band).
   let edge = min(in.box.x - abs(in.local.x), in.box.y - abs(in.local.z));
-  let side = step(in.box.z - 0.09, in.world.y) * (1.0 - abs(in.normal.y));
-  let top = step(edge, 0.09) * max(in.normal.y, 0.0);
-  colour += glow * 2.6 * max(side, top);
+  // Never under a pixel and a half wide, and as much dimmer as it is wider:
+  // a far trim is a faint line both adapters draw, not a row one of them lights.
+  let wide = max(0.09, 3.0 * distance(in.world, u[4].xyz) * u[7].w / u[7].y);
+  let side = band((in.box.z - in.world.y) / wide) * (1.0 - abs(in.normal.y));
+  let top = band(edge / wide) * max(in.normal.y, 0.0);
+  colour += glow * 2.6 * max(side, top) * 0.09 / wide;
   return vec4<f32>(fogged(colour, in.world), 1.0);
 }
 `
@@ -401,6 +420,8 @@ struct Out {
   @location(0) world: vec3<f32>,
   @location(1) colour: vec4<f32>,
   @location(2) up: f32,
+  @location(3) across: f32,
+  @location(4) side: vec3<f32>,
 };
 @vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   let at = i * 8u;
@@ -430,12 +451,21 @@ struct Out {
   out.world = world;
   out.colour = vec4<f32>(tint(runner), fade);
   out.up = up;
+  out.across = c.z * n.y;
+  out.side = vec3<f32>(across / max(length(across), 0.0001), abs(n.z));
   return out;
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
-  let edge = max(smoothstep(0.86, 0.97, in.up), 1.0 - smoothstep(0.03, 0.14, in.up));
+  // Hot along the base and under the top of a side, and all of the top; the
+  // top is dark at its two edges, as a band is.
+  let edge = max(max(band((1.0 - in.up) / 0.07), band(in.up / 0.07)), 1.0 - in.side.z);
+  let middle = 1.0 - in.across * in.across;
   let hot = mix(in.colour.rgb, vec3<f32>(1.0), 0.3) * edge * 2.6;
-  let colour = (in.colour.rgb * (0.22 + 0.2 * in.up) + hot) * in.colour.a;
+  // A side seen along its length gives no light: it is a sliver of a
+  // triangle there, and what two adapters interpolate across one differs.
+  let to = normalize(u[4].xz - in.world.xz);
+  let facing = mix(1.0, smoothstep(0.03, 0.25, abs(dot(to, in.side.xy))), in.side.z);
+  let colour = (in.colour.rgb * (0.22 + 0.2 * in.up) + hot) * in.colour.a * facing * middle;
   return vec4<f32>(colour * exp(-u[5].y * distance(in.world, u[4].xyz)), 1.0);
 }
 `
@@ -753,7 +783,8 @@ const send = (a: f64): void => {
 // camera's place and the time in 16 to 19, the round, the fog, the flash and
 // the threshold in 20 to 23, each runner's crash step in 24 to 27, then the
 // camera's pitch and the tangent of half its field of view in 30 and 31.
-// Floats 28 and 29, the target's size, are the final pass's to set.
+// Floats 28 and 29, the pass's size, are set by trailsScene in the scene
+// pass and again before the final one.
 const uniforms = (a: f64, width: f64, height: f64): void => {
   const aspect: f64 = height > 0.0 ? width / height : 1.0
   // A tall window widens the view, so the arena's sides stay in it.
@@ -818,6 +849,8 @@ export const trailsScene = (alpha: f64, fixed: boolean, width: f64, height: f64)
   } else {
     gfxPass(hdr, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
     uniforms(a, width, height)
+    gfxUniform(28, toF64(gfxPassWidth()))
+    gfxUniform(29, toF64(gfxPassHeight()))
     gfxDraw(id(ID_SKY), 3)
     gfxDraw(id(ID_FLOOR), 6)
     gfxStorageBind(id(ID_INSTANCES))

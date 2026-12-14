@@ -3,7 +3,7 @@
 // each leaving a wall of light behind it, and a runner that meets a wall, a
 // block or the arena's edge is out. It is stepped at a fixed rate with no GPU
 // call, so tests/gfx/checks/trails.js runs whole rounds with no adapter. Every
-// value lives in the module's typed arrays, so a step hook allocates nothing;
+// value lives in the module's typed arrays, made once when it loads;
 // the drawing (trails-draw.ts) reads the tables and blends the last two steps.
 //
 // The arena is TRAILS_GRID cells a side, a cell one world unit, its centre the
