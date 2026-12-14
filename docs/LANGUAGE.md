@@ -5185,9 +5185,28 @@ from the whole-program facts, and each rule is reported there:
   shared, and refused
   (`tests/cases/reject_par_owned_helper_of_capture`, `_helper_returns_param`,
   `_repoint`, `_this_out`, `reject_thread_task_owned_helper_of_capture`).
-  An object that holds the caller's memory in one field is still the caller's
-  in all of them: a write through its own array beside a held `src` is
-  refused.
+  An object that holds the caller's memory in one field owns its other
+  fields: what each field holds is read through the constructor that filled
+  it, through the constructors of the objects it holds, and through each
+  method a constructor calls on `this` (`this.reset(src, off, len)`), whose
+  own stores say where it puts what it is handed. So a body may write a
+  `seen` array its constructor allocated beside the `src` it keeps, a
+  `Reader` may hold a `Scanner` that keeps `src`, and a body may build and
+  step a `JsonTokenizer` over the caller's bytes, or `jsonDecode` them with a
+  `JsonDecoder` it made into a class of numbers, booleans and enums
+  (`tests/link/par_owned_beside_capture`, `par_owned_nested`,
+  `par_json_tokenizer`, `par_json_decode`). A write into the field that holds
+  the caller's memory or below it, in the object or in one it holds; a
+  method that moves that memory into another field, itself or through a
+  method it calls on `this`, or a field filled from it under another name; a
+  constructor that hands `this` to a plain function, or whose method on
+  `this` writes through what it is handed, itself or through a function it
+  calls; and a decoder or an object to fill that the caller holds, all leave
+  the write shared, and refused
+  (`tests/cases/reject_par_owned_param_field_write`, `_nested_src_write`,
+  `_repoint_beside`, `_method_alias`, `_method_relay`, `_alias_field`,
+  `_this_to_call`, `_ctor_method_write`, `_ctor_method_helper`,
+  `_json_shared_decoder`, `_json_shared_out`).
 - **What the function allocates dies with its element.** A function may build
   strings, arrays and objects on the way to its result. They are given back
   after every element: the function gets an arena scope of its own, so each
@@ -5887,7 +5906,10 @@ element's arena, which a task does not share, and each rule is reported at the
   of a helper handed no pointer that answers only memory it allocated
   (`tests/link/thread_task_owned`); handed the argument, the helper's answer
   may hold it, and a write below it is refused
-  (`reject_thread_task_owned_helper_of_capture`). That
+  (`reject_thread_task_owned_helper_of_capture`). An object that holds the
+  spawner's memory in one field owns its other fields, as in a parallel
+  body, so a task may `jsonDecode` its record with a `JsonDecoder` it made
+  over the spawner's bytes (`tests/link/thread_task_json_decode`). That
   refusal starts with what to write: `` make scratch only this task uses inside it, because an object handed in as the argument is shared memory even when the `spawn` made it, since where an argument was made is not tracked. Write memory the tasks share only through the guard of a `Mutex`; hand a value the parent needs back as the task's answer, or run it on the thread that called it, `out[0] = bump(c)` ``.
   A task inside a task, or
   inside a data-parallel body, is refused by this rule, because a scope's join
