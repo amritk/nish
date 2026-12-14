@@ -3784,15 +3784,15 @@ const provesWithin = (walk: BoundsWalk, state: State, bound: Node, w: Local): bo
 }
 
 /**
- * `from <= to`, for a range of `w`: `to` is a holder's length (`w`'s or
- * another's) and `from` is within that holder, the two are one local or `ordered`, `to` is `from + c`, or what bounds
+ * `from <= to`: `to` is some holder's length and `from` is within that
+ * holder, the two are one local or `ordered`, `to` is `from + c`, or what bounds
  * them apart says so: the most `from` can be is no more than the least `to`
  * can be. (`from` as `to - c` never reaches here: `provesRange` first asks
  * `impliesNonNegative(from)`, which refuses a subtraction.)
  */
-const provesOrdered = (walk: BoundsWalk, state: State, from: Node, to: Node, w: Local): boolean => {
+const provesOrdered = (walk: BoundsWalk, state: State, from: Node, to: Node): boolean => {
   const ctx = walk.ctx
-  // `to` is exactly some holder's length, `w`'s or another's: `from` within that holder is `from <= to`.
+  // `to` is exactly some holder's length: `from` within that holder is `from <= to`.
   const toHolder = exactLengthOf(walk, to)
   if (toHolder !== null && provesWithin(walk, state, from, toHolder)) {
     return true
@@ -3819,7 +3819,7 @@ const provesRange = (walk: BoundsWalk, state: State, w: Local, from: Node, to: N
   isQuietBound(walk, to) &&
   impliesNonNegative(walk, state, from) &&
   provesWithin(walk, state, to, w) &&
-  provesOrdered(walk, state, from, to, w)
+  provesOrdered(walk, state, from, to)
 
 /**
  * Whether `[off, off + count)` is inside `w` for a constant `count`, `off`
@@ -3876,7 +3876,7 @@ const provesWindow = (walk: BoundsWalk, state: State, w: Local, off: Node, len: 
     v !== null &&
     isLocal(indexLocal(ctx, rest.children[1]), v) &&
     provesWithin(walk, state, end, w) &&
-    provesOrdered(walk, state, off, end, w)
+    provesOrdered(walk, state, off, end)
   )
 }
 
@@ -3969,7 +3969,7 @@ const provesPrecondition = (walk: BoundsWalk, state: State, target: FunctionSig,
       if (q === null || !provesWindow(walk, state, w, q, p)) {
         return false
       }
-    } else if (q === null || !provesOrdered(walk, state, q, p, w)) {
+    } else if (q === null || !provesOrdered(walk, state, q, p)) {
       // `p < q`: `p` is the range's end, within `w` by the contract's own `p > toI32(w.length)`.
       return false
     }
