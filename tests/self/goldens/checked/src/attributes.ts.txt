@@ -3293,14 +3293,14 @@ function markJsonRoute(program: CheckedProgram, table: TypeTable, sig: FunctionS
   callee +26:3 handsParamsTo -> @handsParamsTo
   local +36:16 callee: FunctionSig (const)
   callee +36:26 jsonRouteCallees -> @jsonRouteCallees
-  callee +37:27 new ArgEdge -> @ArgEdge.constructor
-  callee +37:76 new MemPath -> @MemPath.constructor
-  callee +40:12 new BodilessStance -> @BodilessStance.constructor
-  callee +41:7 statesNothing -> @statesNothing
-  callee +42:7 new ParamStance -> @ParamStance.constructor
-  local +50:9 each: ParamStance (const)
-  callee +50:16 new ParamStance -> @ParamStance.constructor
-  callee +51:10 new BodilessStance -> @BodilessStance.constructor
+  callee +38:9 new ArgEdge -> @ArgEdge.constructor
+  callee +38:58 new MemPath -> @MemPath.constructor
+  callee +42:12 new BodilessStance -> @BodilessStance.constructor
+  callee +43:7 statesNothing -> @statesNothing
+  callee +44:7 new ParamStance -> @ParamStance.constructor
+  local +52:9 each: ParamStance (const)
+  callee +52:16 new ParamStance -> @ParamStance.constructor
+  callee +53:10 new BodilessStance -> @BodilessStance.constructor
 function analyzeInstanceEscapes(unit: AnalysisUnit, table: TypeTable, sig: FunctionSig, known: FactsTable, opts: Options): EscapeResult -> @analyzeInstanceEscapes
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=104
   sharedWrite: via CheckedProgram.enterInstance
@@ -4084,7 +4084,7 @@ function ownEdgeWrites(f: FunctionFacts, edge: ArgEdge, deep: boolean): boolean 
   stackSites=0 stackLocals=0
   local +0:9 path: MemPath (const)
   callee +1:8 reachesForeign -> @reachesForeign
-  callee +4:28 ownWrites -> @ownWrites
+  callee +6:5 ownWrites -> @ownWrites
 function writesRooted(h: FunctionFacts | null, k: i32, depth: i32): boolean -> @writesRooted
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k

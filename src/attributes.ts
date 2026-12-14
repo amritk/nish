@@ -3299,7 +3299,11 @@ class FactCollector {
       desc.unknown
     ) {
       this.facts.paramStores.push(
-        new ParamStore(slot.kind === ROOT_PARAM ? slot.name : "", slot.kind === ROOT_PARAM ? slot.steps : "", desc)
+        new ParamStore(
+          slot.kind === ROOT_PARAM ? slot.name : "",
+          slot.kind === ROOT_PARAM ? slot.steps : "",
+          desc
+        )
       )
     }
   }
@@ -5897,7 +5901,9 @@ const markJsonRoute = (
     // with `out` a write of its own slots, keeping nothing and storing
     // nothing but numbers.
     for (const callee of jsonRouteCallees(program, table, sig)) {
-      facts.argEdges.push(new ArgEdge(callee.name, 0, receiver.name, null, new MemPath(ROOT_PARAM, receiver.name, "")))
+      facts.argEdges.push(
+        new ArgEdge(callee.name, 0, receiver.name, null, new MemPath(ROOT_PARAM, receiver.name, ""))
+      )
     }
     facts.walksReceiver = true
     return new BodilessStance(
@@ -7638,7 +7644,15 @@ const OWN_DEPTH: i32 = 32
  * of `h`'s own (`aliasedOwn`), a write through memory of unknown origin, or a
  * table call on it.
  */
-const ownWrites = (f: FunctionFacts, root: string, a: string, h: FunctionFacts | null, k: i32, depth: i32, walk: OwnWalk): i32 => {
+const ownWrites = (
+  f: FunctionFacts,
+  root: string,
+  a: string,
+  h: FunctionFacts | null,
+  k: i32,
+  depth: i32,
+  walk: OwnWalk
+): i32 => {
   if (h === null || depth >= OWN_DEPTH || h.routed || h.writesElsewhere) {
     return WALK_WHOLE
   }
@@ -7698,7 +7712,10 @@ const ownEdgeWrites = (f: FunctionFacts, edge: ArgEdge, deep: boolean): boolean 
   if (!reachesForeign(f, path.name, path.steps, deep)) {
     return false
   }
-  return edge.index < 0 || ownWrites(f, path.name, path.steps, edge.target, edge.index, 0, new OwnWalk()) !== WALK_NONE
+  return (
+    edge.index < 0 ||
+    ownWrites(f, path.name, path.steps, edge.target, edge.index, 0, new OwnWalk()) !== WALK_NONE
+  )
 }
 
 /**
