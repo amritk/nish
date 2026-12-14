@@ -99,6 +99,9 @@ import {
   NishGfxTexture,
   NishGfxView,
   NISHGFX_ERROR_DEVICE_LOST,
+  NISHGFX_DEPTH_ATTACHED,
+  NISHGFX_DEPTH_TEST,
+  NISHGFX_DEPTH_TEST_WRITE,
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
   NISHGFX_EVENT_RESIZED,
@@ -127,6 +130,7 @@ import {
   nishgfx_event_read,
   nishgfx_events_poll,
   nishgfx_events_wait,
+  nishgfx_offscreen_create_depth,
   nishgfx_offscreen_create_format,
   nishgfx_offscreen_release,
   nishgfx_offscreen_view,
@@ -141,6 +145,7 @@ import {
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
+  nishgfx_pipeline_desc_depth,
   nishgfx_pipeline_desc_new,
   nishgfx_pipeline_desc_pass_layout,
   nishgfx_pipeline_desc_step,
@@ -190,6 +195,9 @@ import {
 import { GFX_MAX_TEXELS, GFX_TEXELS, GFX_TEXTURES } from "nish/gfx/texture"
 import {
   GFX_COMMAND_FLOATS,
+  GFX_DEPTH_OFF,
+  GFX_DEPTH_TEST,
+  GFX_DEPTH_TEST_WRITE,
   GFX_COMPUTE_UNIFORM_BINDING,
   GFX_MAX_COMMANDS,
   GFX_MAX_COMPUTES,
@@ -2212,15 +2220,45 @@ const gfxPassForgetGroups = (): void => {
   }
 }
 
+/** Whether a declared target carries a depth attachment. */
+const gfxPassTargetDeep = (i: i32): boolean =>
+  gfxPassTargetMade(true, i) && gfxPassTargetU32(i, toI32(4)) !== toU32(0)
+
+/** Whether any declared target carries a depth attachment. */
+const gfxPassAnyTargetDeep = (): boolean => {
+  let any = false
+  for (let i: i32 = 0; !any && i < GFX_MAX_TARGETS; i++) {
+    any = gfxPassTargetDeep(i)
+  }
+  return any
+}
+
 /**
- * One shader's pipeline in the pass layout, built once before the first
- * frame. WGSL the device refuses, or a pipeline it does not make, marks the
+ * The shim's depth mode for a shader declared with `depth`, in a pass whose
+ * target has a depth attachment: a `GFX_DEPTH_OFF` shader names the
+ * attachment and neither tests nor writes it.
+ */
+const gfxPassDeepMode = (depth: i32): i32 => {
+  if (depth === GFX_DEPTH_TEST) {
+    return NISHGFX_DEPTH_TEST
+  }
+  return depth === GFX_DEPTH_TEST_WRITE ? NISHGFX_DEPTH_TEST_WRITE : NISHGFX_DEPTH_ATTACHED
+}
+
+/**
+ * One shader's pipelines in the pass layout, built once before the first
+ * frame: one for a target with no depth attachment, which only a
+ * `GFX_DEPTH_OFF` shader has, and one for a target with one, which a
+ * `GFX_DEPTH_OFF` shader has only when some target was declared with depth.
+ * WGSL the device refuses, or a pipeline it does not make, marks the
  * shader dead with the device's first message, and it is never bound.
  */
 class GfxPassPipeline {
-  /** The pipeline, or null for no such shader. */
+  /** The pipeline for a target with no depth, or null for none. */
   readonly pipeline: NishGfxPipeline | null
-  /** Whether the shader built and its pipeline may be bound. */
+  /** The pipeline for a target with depth, or null for none. */
+  readonly deep: NishGfxPipeline | null
+  /** Whether the shader built and its pipelines may be bound. */
   usable: boolean
 
   /**
@@ -2234,23 +2272,40 @@ class GfxPassPipeline {
     const d = gpu.device
     let format: i32 = -1
     let blend: i32 = 0
+    let depth: i32 = GFX_DEPTH_OFF
     if (d !== null && i >= 0 && i < GFX_MAX_SHADERS && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]) {
       const at: i32 = i * GFX_SHADER_INTS + 2
-      if (at >= 0 && at + 2 < toI32(GFX_PASS_SHADERS.length)) {
+      if (at >= 0 && at + 3 < toI32(GFX_PASS_SHADERS.length)) {
         format = GFX_PASS_SHADERS[at]
         blend = GFX_PASS_SHADERS[at + 2]
+        depth = GFX_PASS_SHADERS[at + 3]
       }
     }
     const source: string = gfxPassShaderSource(i)
     const module: NishGfxShader | null =
       d !== null && format >= 0 && source.indexOf("\u0000") < 0 ? nishgfx_shader_create(d, source) : null
-    const desc: NishGfxPipelineDesc | null =
-      module !== null ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0)) : null
-    const laid: i32 = d !== null && desc !== null ? nishgfx_pipeline_desc_pass_layout(desc, d) : toI32(-1)
-    const blended: i32 =
-      desc !== null && blend >= 0 ? nishgfx_pipeline_desc_blend(desc, toU32(blend)) : toI32(-1)
-    // nishgfx_pipeline_create frees the builder whether or not it builds.
-    this.pipeline = d !== null && desc !== null ? nishgfx_pipeline_create(d, desc) : null
+    const flat: boolean = depth === GFX_DEPTH_OFF
+    const deepened: boolean = !flat || gfxPassAnyTargetDeep()
+    // Each builder is freed by nishgfx_pipeline_create, whether or not it
+    // builds; a setting a builder refuses fails the shader below.
+    const flatDesc: NishGfxPipelineDesc | null =
+      module !== null && flat ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0)) : null
+    const deepDesc: NishGfxPipelineDesc | null =
+      module !== null && deepened
+        ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0))
+        : null
+    let set: boolean = blend >= 0
+    if (d !== null && flatDesc !== null) {
+      set = nishgfx_pipeline_desc_pass_layout(flatDesc, d) === 0 && set
+      set = blend >= 0 && nishgfx_pipeline_desc_blend(flatDesc, toU32(blend)) === 0 && set
+    }
+    if (d !== null && deepDesc !== null) {
+      set = nishgfx_pipeline_desc_pass_layout(deepDesc, d) === 0 && set
+      set = blend >= 0 && nishgfx_pipeline_desc_blend(deepDesc, toU32(blend)) === 0 && set
+      set = nishgfx_pipeline_desc_depth(deepDesc, toU32(gfxPassDeepMode(depth))) === 0 && set
+    }
+    this.pipeline = d !== null && flatDesc !== null ? nishgfx_pipeline_create(d, flatDesc) : null
+    this.deep = d !== null && deepDesc !== null ? nishgfx_pipeline_create(d, deepDesc) : null
     if (module !== null) {
       nishgfx_shader_release(module)
     }
@@ -2263,8 +2318,10 @@ class GfxPassPipeline {
       // The first error is this shader's: its message is kept before the
       // rest are drained into the same bytes.
       let kind = nishgfx_error_next(d, message, toU64(message.length))
-      const made = this.pipeline
-      built = kind === NISHGFX_ERROR_NONE && laid === 0 && blended === 0 && made !== null
+      const flatMade = this.pipeline
+      const deepMade = this.deep
+      built =
+        kind === NISHGFX_ERROR_NONE && set && (!flat || flatMade !== null) && (!deepened || deepMade !== null)
       gfxPassShaderBuilt(i, built, message)
       while (kind !== NISHGFX_ERROR_NONE) {
         kind = nishgfx_error_next(d, message, toU64(message.length))
@@ -2274,23 +2331,40 @@ class GfxPassPipeline {
   }
 
   /**
-   * Sets the pipeline on `run`'s pass.
+   * Sets the pipeline on `run`'s pass: the one that matches whether the
+   * pass's target has a depth attachment.
    *
    * @param run the pass being recorded
-   * @returns whether it was set: false for a shader that did not build
+   * @returns whether it was set: false for a shader that did not build, or
+   *   that has no pipeline for the pass's target
    */
   setOn(run: GfxPassRun): boolean {
-    const rp = this.pipeline
     const p = run.pass
-    if (!this.usable || rp === null || p === null) {
+    if (!this.usable || p === null) {
+      return false
+    }
+    if (run.deep) {
+      const dp = this.deep
+      if (dp === null) {
+        return false
+      }
+      nishgfx_pass_set_pipeline(p, dp)
+      return true
+    }
+    const rp = this.pipeline
+    if (rp === null) {
       return false
     }
     nishgfx_pass_set_pipeline(p, rp)
     return true
   }
 
-  /** Releases the pipeline. */
+  /** Releases the pipelines. */
   [Symbol.dispose](): void {
+    const dp = this.deep
+    if (dp !== null) {
+      nishgfx_pipeline_release(dp)
+    }
     const rp = this.pipeline
     if (rp !== null) {
       nishgfx_pipeline_release(rp)
@@ -2541,74 +2615,82 @@ class GfxPassTargets {
     const d = gpu.device
     this.o0 =
       gfxPassTargetMade(on, toI32(0)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(0), toI32(0)),
             gfxPassTargetU32(toI32(0), toI32(1)),
-            gfxPassTargetU32(toI32(0), toI32(3))
+            gfxPassTargetU32(toI32(0), toI32(3)),
+            gfxPassTargetU32(toI32(0), toI32(4))
           )
         : null
     this.o1 =
       gfxPassTargetMade(on, toI32(1)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(1), toI32(0)),
             gfxPassTargetU32(toI32(1), toI32(1)),
-            gfxPassTargetU32(toI32(1), toI32(3))
+            gfxPassTargetU32(toI32(1), toI32(3)),
+            gfxPassTargetU32(toI32(1), toI32(4))
           )
         : null
     this.o2 =
       gfxPassTargetMade(on, toI32(2)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(2), toI32(0)),
             gfxPassTargetU32(toI32(2), toI32(1)),
-            gfxPassTargetU32(toI32(2), toI32(3))
+            gfxPassTargetU32(toI32(2), toI32(3)),
+            gfxPassTargetU32(toI32(2), toI32(4))
           )
         : null
     this.o3 =
       gfxPassTargetMade(on, toI32(3)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(3), toI32(0)),
             gfxPassTargetU32(toI32(3), toI32(1)),
-            gfxPassTargetU32(toI32(3), toI32(3))
+            gfxPassTargetU32(toI32(3), toI32(3)),
+            gfxPassTargetU32(toI32(3), toI32(4))
           )
         : null
     this.o4 =
       gfxPassTargetMade(on, toI32(4)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(4), toI32(0)),
             gfxPassTargetU32(toI32(4), toI32(1)),
-            gfxPassTargetU32(toI32(4), toI32(3))
+            gfxPassTargetU32(toI32(4), toI32(3)),
+            gfxPassTargetU32(toI32(4), toI32(4))
           )
         : null
     this.o5 =
       gfxPassTargetMade(on, toI32(5)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(5), toI32(0)),
             gfxPassTargetU32(toI32(5), toI32(1)),
-            gfxPassTargetU32(toI32(5), toI32(3))
+            gfxPassTargetU32(toI32(5), toI32(3)),
+            gfxPassTargetU32(toI32(5), toI32(4))
           )
         : null
     this.o6 =
       gfxPassTargetMade(on, toI32(6)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(6), toI32(0)),
             gfxPassTargetU32(toI32(6), toI32(1)),
-            gfxPassTargetU32(toI32(6), toI32(3))
+            gfxPassTargetU32(toI32(6), toI32(3)),
+            gfxPassTargetU32(toI32(6), toI32(4))
           )
         : null
     this.o7 =
       gfxPassTargetMade(on, toI32(7)) && d !== null
-        ? nishgfx_offscreen_create_format(
+        ? nishgfx_offscreen_create_depth(
             d,
             gfxPassTargetU32(toI32(7), toI32(0)),
             gfxPassTargetU32(toI32(7), toI32(1)),
-            gfxPassTargetU32(toI32(7), toI32(3))
+            gfxPassTargetU32(toI32(7), toI32(3)),
+            gfxPassTargetU32(toI32(7), toI32(4))
           )
         : null
   }
@@ -3916,6 +3998,8 @@ class GfxComputeRun {
 class GfxPassRun {
   /** The pass, or null for a target that was not made. */
   readonly pass: NishGfxPass | null
+  /** Whether the pass's target has a depth attachment. */
+  readonly deep: boolean
 
   /**
    * Begins the pass command `at` of `GFX_PASS_COMMANDS` records.
@@ -4006,6 +4090,7 @@ class GfxPassRun {
       }
     }
     this.pass = e !== null && v !== null ? nishgfx_pass_begin(e, v, keep, r, g, b, a) : null
+    this.deep = gfxPassTargetDeep(t)
     // The draws cover the part of the target the frame's scale draws, so
     // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
     const w: f64 = gfxPassActiveSide(t, activeWidth, false)

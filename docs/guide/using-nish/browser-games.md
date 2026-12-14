@@ -321,8 +321,9 @@ game reads), `touch` (its zones and tap, or `false`), `stepsPerSecond` (60),
 muted), `prefer` and `onFallback` (below), `onError` (below), `signal` (an
 `AbortSignal`: aborting it rejects a start still loading, or stops the game),
 `loader` (the loader, imported yourself, for a bundler), `loaderUrl` (the
-loader's URL, when it is not the `.mjs` beside a `.wasm` URL) and `imports`
-(passed to the loader, such as `onPanic`). Without a bundler, an import map lets the browser find
+loader's URL, when it is not the `.mjs` beside a `.wasm` URL), `imports`
+(passed to the loader, such as `onPanic`) and `socket` (for a game that
+[talks to a server](#talking-to-a-server)). Without a bundler, an import map lets the browser find
 `nish/page/game`, or the page imports the file by its path, as
 `examples/game-starter` does.
 
@@ -345,6 +346,112 @@ for a quick look:
 ```console
 $ python3 -m http.server --directory dist
 ```
+
+## Talking to a server
+
+A game that imports
+[`nish/host/socket`](standard-library.md#nishhostsocket) has one WebSocket.
+It declares no import and the page needs no code for it: `startGame` finds the
+socket's storage in the module and carries its messages to a browser
+`WebSocket` around each step.
+
+```ts
+const state: i32 = socketState();
+if (state === SOCKET_IDLE) {
+  socketConnect("/ws");
+}
+let n: i32 = socketReceive(MSG, 0);
+while (n >= 0) {
+  // MSG[0] to MSG[n - 1] is one message from the server.
+  n = socketReceive(MSG, 0);
+}
+if (state === SOCKET_OPEN) {
+  socketSend(MSG, 0, 9);
+}
+```
+
+That is the shape of a step: look at the state, read everything waiting, send.
+
+- **States.** `socketState()` answers `SOCKET_IDLE` before the first connect,
+  then `SOCKET_CONNECTING`, `SOCKET_OPEN`, `SOCKET_CLOSING` after
+  `socketClose(code)`, and `SOCKET_CLOSED`. From idle or closed,
+  `socketConnect(url)` starts again; a URL starting with `/` is the page's own
+  host, so the same game runs wherever its server serves it.
+- **The page acts between steps.** Nothing changes during one. After
+  `socketConnect` answers `true` the state still reads as it did; the next
+  step sees `SOCKET_CONNECTING`, and a later one `SOCKET_OPEN` or
+  `SOCKET_CLOSED`. A message sent in a step leaves when the step ends, and one
+  that arrives is there to read at the start of the next. A game therefore
+  keeps what it is waiting for in its own storage and asks again each step,
+  never in a callback.
+- **Binary only.** A message is bytes, whole and in order: `socketSend(src,
+  at, n)` queues `n` bytes of `src`, up to 262,140, and `socketReceive(dst,
+  at)` copies the oldest into `dst` and answers its length, `SOCKET_EMPTY`
+  with none waiting, or `SOCKET_SHORT` when `dst` is too small for it. The
+  server sends binary too: on a text message the page closes the connection,
+  and the game then reads close code 1003. The page sends the server no code
+  with that close.
+- **Queued is not sent.** `true` from `socketSend` means the message is
+  queued for the end of the step, not that the server has it. A message still
+  queued when the connection ends is dropped, never sent on the next
+  connection: a game that must know a message arrived has the server answer
+  it.
+- **A refused send.** `socketSend` answers `false` when the message was not
+  queued. With `socketLastError()` at 0 the reason may pass (the socket is not
+  open yet, or the outbound storage is full), so keep the message and send it
+  on a later step. A message past 262,140 bytes sets `SOCKET_TOO_LONG` and
+  can never be sent.
+- **Overflow.** What the game has not read yet waits in the page, in a queue
+  of 4 MiB where each message counts as its bytes and 256 more. A game that
+  stops reading, or a server that sends faster than the game reads, fills it,
+  and the connection then closes with code 1009, as it does for a single
+  message past 1,048,572 bytes.
+- **Close codes.** Once the state is `SOCKET_CLOSED`, `socketCloseCode()` says
+  why. It is the code the browser reports (1000 for a normal close, the code
+  the server or the game's own `socketClose` gave, 1006 when the connection
+  failed or dropped) or one of the page's own: 1003 and 1009 as above, 1006
+  for a URL it refused, and 1002 when the game's socket storage was
+  overwritten. Messages
+  that arrived before the close can still be read, until the next
+  `socketConnect`.
+
+Every byte `socketReceive` hands over came from the network: check a
+message's length and each field before using it, as for any untrusted input.
+
+The page's `socket` option changes how it connects, and every field is
+optional:
+
+```js
+const game = await startGame(canvas, "./game.wasm", {
+  socket: { url: "wss://play.example.com/ws", maxQueuedBytes: 1 << 20 },
+});
+```
+
+- `url` is used in place of the URL the game asks for, for a page whose server
+  is on another host.
+- `maxQueuedBytes` is the size of the page's inbound queue, in place of 4 MiB.
+- `WebSocket` is the constructor to use in place of the browser's, for a test
+  that hands the game a fake.
+
+A game that reads typing also names its keys: the page hands over only the
+keys its `keys` option lists, the arrows, space, Enter and Escape unless it
+says otherwise.
+
+[`examples/game-net-chat`](https://github.com/amritk/nish/tree/main/examples/game-net-chat)
+is a whole game to copy: every player's cursor and chat lines, shared through
+one WebSocket. `game.ts` is the game, with its message format, its reconnect
+after a close and its checks on what arrives; `main.ts` is a small Nish server
+that serves the page and relays each message to the other players; and
+`build.mjs` builds both:
+
+```console
+$ node examples/game-net-chat/build.mjs --out dist
+$ dist/server 8080 dist/page
+game-net-chat: http://127.0.0.1:8080/
+```
+
+Open that address in two windows to see each one's cursor and lines in the
+other.
 
 ## Fallback tiers
 

@@ -1,9 +1,10 @@
 // The fluid demo (WP101 S5): stable fluids on the GPU, white smoke on a dark
 // ground, lit from its own density. Every frame runs the solver in compute
 // passes over ping-pong storages (fluid-kernel.ts): a splat a stir, the
-// velocity carried along itself, its divergence, FLUID_JACOBI Jacobi steps
-// toward the pressure, the pressure's gradient taken away, and the density
-// carried along what is left. One fullscreen draw then reads the density
+// velocity carried along itself with its small eddies kept spinning, its
+// divergence, FLUID_RELAX red-black over-relaxed sweeps toward the pressure,
+// the pressure's gradient taken away, and the density carried along what is
+// left by a MacCormack step clamped to its neighbourhood, so it stays sharp. One fullscreen draw then reads the density
 // through a cubic B-spline, so the smoke is smooth at any size, shades the
 // side facing away from the light by the density's gradient, and dithers
 // below one 8-bit step, so the dark ground shows no bands.

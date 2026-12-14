@@ -1,9 +1,11 @@
 # WP102: a WebSocket for a module in a page (`nish/host/socket`)
 
-**Status: proposed, design accepted; no stage is built.** What this note
-says of the code today was checked against `main` at `54e2e46e`. Nothing
-below is measured: the sizes are computed from the layout, and the speed
-figures are S4's to add.
+**Status: S1 to S3 are built and on `main`; S4 adds the end-to-end run and
+the measurements in [§14](#14-measured).** What this note says of the code
+before the work package was checked against `main` at `54e2e46e`. The sizes
+in §3 are computed from the layout and pinned by `node tests/run.js
+host-socket-size`; the only speed figures are §14's, and no browser was
+timed.
 
 This note is the design for the plan in
 [#3016](https://github.com/amritk/nish/issues/3016). Read
@@ -25,7 +27,7 @@ Challenge entry, which runs in a browser only. Its official WebSocket to UDP
 bridge serves `/ws` on the page's own host, as binary messages that each hold
 one or more `u16 len, u8 opcode, payload` frames. Speed matters most to this
 user, so the design copies each message as few times as the browser allows,
-and S4 measures it.
+and S4 measures it ([§14](#14-measured)).
 
 ## 2. The shape: storage rings, pumped at the step boundary
 
@@ -353,6 +355,74 @@ there by the owner.
 | S3 | [#3019](https://github.com/amritk/nish/issues/3019) | `nish/host/socket`, `runtime/page-socket.mjs`, the wiring into `page-game` and `page-gfx`, the native twin, and the security record (§8 to §11) | after S1 and S2 |
 | S4 | [#3020](https://github.com/amritk/nish/issues/3020) | an end-to-end run against a real server, the check that a program without the import is byte-identical, the speed figures in this note, and the security and CI scope checks | after S1 and S3 |
 | S5 | [#3021](https://github.com/amritk/nish/issues/3021) | `examples/game-net-chat` and the guide page "Talking to a server" | after S3, beside S4 |
+
+## 14. Measured
+
+Measured in S4, on `main` at `024727bb` (the compiler, `std/host/` and
+`runtime/page-socket.mjs` as S3 left them) with the scripts of
+`tests/host-socket/e2e/` as added by the squash commit of
+[#3110](https://github.com/amritk/nish/pull/3110).
+
+**Against a real server.** `node tests/run.js host-socket-e2e` builds a
+native echo server on `nish/net/websocket` and `nish/net/http1-server`, and
+a module that imports `nish/host/socket` for each page runtime, `page-game`
+and `page-gfx`. Each runtime starts its module against the server over
+Node's own `WebSocket`: 18 checks a runtime and one for the server's exit,
+37 in all, of round trips (5, 300 and 100,000 bytes, and 200 messages sent
+in one step), the close code a server close gives, a reconnect, and the
+1003 close on a text message. Seven more run the same checks with one guard
+of `runtime/page-socket.mjs` removed in memory and expect a named check to
+fail. Node's `WebSocket` stands in for a browser's: no browser is run.
+
+**The cost to a program that does not import it.** `node tests/run.js
+host-socket-size` builds two `wasm-host` modules that differ by the one
+import; the figures are in
+[WP50 §12](wp50-wasm-host.md#12-the-cost-to-a-program-that-does-not-use-it).
+`examples/wasm-arena`'s `web/client.wasm`, built by `node
+examples/wasm-arena/build.mjs` with the compiler each tree's own `src/`
+links to:
+
+| Tree | SHA-256 of `client.wasm` | Bytes |
+| --- | --- | --- |
+| `3ff42536`, the commit before S2 | `dbdb6b5ec4c82b5553d75c34e1125c68ff430e1b4b08770ce78e208bebee7a62` | 11,388 |
+| `f9d8338c`, S2 (`nish/host/ring` gains its record calls) | `3091f71715611ad41a2b0764e1a6a5b10827f1b81915159b6ad73111b0acae75` | 10,995 |
+| `024727bb`, S3 (`nish/host/socket` is added) | `3091f71715611ad41a2b0764e1a6a5b10827f1b81915159b6ad73111b0acae75` | 10,995 |
+
+The module is the same bytes across S3, the commit that added the socket.
+It is not the same across S2: wasm-arena imports `nish/host/ring`, which S2
+changed, with `runtime/page.mjs` and `scripts/build.sh`. Why S2's module is
+393 bytes smaller was not looked into.
+
+**Speed.** `node tests/host-socket/e2e/bench.mjs build/test/host-socket-e2e
+--rounds 7 --ms 2000`, after `node tests/run.js host-socket-e2e` has built
+the server and the modules. A module sends messages of one size as fast as
+`SOCKET_OUT` takes them, the echo server sends each back, and a message is
+counted when its echo is taken off `SOCKET_IN`: a figure is round trips a
+second, each one a send and a receive. One run, seven rounds of 2 seconds
+with the four rows interleaved; the median, then the lowest and highest
+round:
+
+| Runtime | Message | Messages a second | MiB a second |
+| --- | --- | --- | --- |
+| `page-game` | 64 bytes | 77,992 (52,893 to 99,678) | 4.8 (3.2 to 6.1) |
+| `page-game` | 16 KiB | 6,328 (4,193 to 7,496) | 98.9 (65.5 to 117.1) |
+| `page-gfx` | 64 bytes | 88,171 (54,196 to 101,691) | 5.4 (3.3 to 6.2) |
+| `page-gfx` | 16 KiB | 5,643 (4,832 to 7,466) | 88.2 (75.5 to 116.7) |
+
+These are the most this machine carried, not what a game sends: a 4-core
+x86-64 cloud container, Node 22.23.5, the server on the loopback, and the
+page's loop turned as fast as Node's event loop allows, with no 60 Hz
+clock. The rounds of one row differ by up to 1.9 times (the lowest against
+the highest), so the two runtimes are not told apart by this run, and no
+row is a baseline a later change can be held to.
+
+Not measured: a browser, whose `WebSocket` and frame rate both differ from
+Node's; the pump apart from the server and the socket, so how much of a
+round trip is the two rings is not known; the page's queue (`queue.splice`
+and a `Uint8Array` a message, HS-5 of
+[the record](security/host-socket.md)), which this bench keeps empty by
+holding the bytes in flight under half of `SOCKET_IN`; and the view-or-copy
+choice of §4, which S2 did not time.
 
 ## Not in this work package
 

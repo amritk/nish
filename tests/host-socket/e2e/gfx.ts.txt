@@ -1,0 +1,40 @@
+// The end-to-end game for nish/page/gfx: the least `nish/gfx` asks of one (a
+// `start` that runs an App, and a `draw`), and wire.ts's calls of
+// `nish/host/socket` for tests/host-socket/e2e/check.mjs to drive. `step`
+// counts, so the harness can tell the page's loop ran the pump around a real
+// step. It draws nothing: the frame the page presents is the clear alone.
+import { App, runApp } from "nish/gfx"
+
+import { wireBuffered, wireCloseCode, wireDial, wirePut, wirePutMany, wireState, wireTake, wireTakeMany } from "./wire.ts"
+
+export const dial = (): boolean => wireDial()
+export const put = (at: i32, n: i32): boolean => wirePut(at, n)
+export const take = (at: i32): i32 => wireTake(at)
+export const putMany = (n: i32, count: i32): i32 => wirePutMany(n, count)
+export const takeMany = (n: i32): i32 => wireTakeMany(n)
+export const state = (): i32 => wireState()
+export const closeCode = (): i32 => wireCloseCode()
+export const buffered = (): i32 => wireBuffered()
+
+const STEPS = new Int32Array(1)
+
+export const step = (): void => {
+  STEPS[0] = STEPS[0] + 1
+}
+
+export const draw = (alpha: f64): void => {}
+
+export const start = (): i32 => {
+  STEPS[0] = 0
+  const app = new App(draw)
+  app.step = step
+  app.title = "socket"
+  app.width = 16
+  app.height = 16
+  return runApp(app)
+}
+
+/** How many steps the page has run. */
+export const steps = (): i32 => STEPS[0]
+
+export const main = (): number => start()

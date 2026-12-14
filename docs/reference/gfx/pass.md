@@ -13,6 +13,10 @@ import {
   GFX_COMPUTE_INTS,
   GFX_COMPUTE_UNDECLARED,
   GFX_COMPUTE_UNIFORM_BINDING,
+  GFX_DEPTH_OFF,
+  GFX_DEPTH_TEST,
+  GFX_DEPTH_TEST_WRITE,
+  GFX_FORMAT_RGBA16F,
   GFX_FORMAT_RGBA8,
   GFX_FORMAT_RGBA8_SRGB,
   GFX_FORMAT_SCENE,
@@ -90,11 +94,14 @@ import {
   gfxPassesReady,
   gfxShader,
   gfxShaderBlend,
+  gfxShaderDepth,
   gfxShaderError,
   gfxStorage,
   gfxStorageBind,
   gfxTarget,
+  gfxTargetDepth,
   gfxTargetScaled,
+  gfxTargetScaledDepth,
   gfxUniform,
 } from "nish/gfx/pass";
 ```
@@ -277,6 +284,12 @@ Declares a shader as `gfxShader` does, whose colour blends with the target's by 
 
 </scalar-card>
 
+<scalar-card title="gfx​Shader​Depth" icon="phosphor/regular/function" href="#gfxshaderdepth">
+
+Declares a shader as `gfxShaderBlend` does, with a depth mode.
+
+</scalar-card>
+
 <scalar-card title="gfx​Shader​Error" icon="phosphor/regular/function" href="#gfxshadererror">
 
 Why `shader`'s WGSL did not compile, once the runner has tried it: the first `GFX_SHADER_ERROR_BYTES` bytes of the device's message.
@@ -301,9 +314,21 @@ Declares a target of a fixed size, which passes draw into and draws sample.
 
 </scalar-card>
 
+<scalar-card title="gfx​Target​Depth" icon="phosphor/regular/function" href="#gfxtargetdepth">
+
+Declares a target as `gfxTarget` does, with a depth attachment of its size beside its colour.
+
+</scalar-card>
+
 <scalar-card title="gfx​Target​Scaled" icon="phosphor/regular/function" href="#gfxtargetscaled">
 
 Declares a target that follows the scene's size: each side the scene's divided by `divisor`, rounded up and at least 1.
+
+</scalar-card>
+
+<scalar-card title="gfx​Target​Scaled​Depth" icon="phosphor/regular/function" href="#gfxtargetscaleddepth">
+
+Declares a target as `gfxTargetScaled` does, with a depth attachment as `gfxTargetDepth`'s, made again with its colour when the window is resized.
 
 </scalar-card>
 
@@ -350,8 +375,18 @@ runs every dispatch, in the order recorded, in one compute pass before
 the frame's first render pass, so a draw reads what the frame's
 dispatches wrote, with no readback.
 
+A target holds 8-bit colour unless it is declared `GFX_FORMAT_RGBA16F`:
+half floats a shader writes values above 1.0 into, sampled linearly and
+blended like any other. `gfxTargetDepth` and `gfxTargetScaledDepth`
+declare a target with a depth attachment, and `gfxShaderDepth` a shader
+that tests against it (`GFX_DEPTH_TEST`) or tests and writes
+(`GFX_DEPTH_TEST_WRITE`): a fragment passes when its depth is less, and
+`GFX_LOAD_CLEAR` clears depth to 1.0. Every other shader is
+`GFX_DEPTH_OFF`, and in a target with depth neither tests nor writes.
+
 A frame that records something wrong (a bad id, a draw whose shader
-writes another format than its pass's target, a draw that samples the
+writes another format than its pass's target, a draw of a depth-testing
+shader into a target with no depth, a draw that samples the
 target it draws into, a shader whose WGSL did not compile, a dispatch
 after a `gfxPass`, or more than `GFX_MAX_COMMANDS` commands or
 `GFX_MAX_DRAWS` draws and dispatches) is not ready: the
@@ -945,7 +980,7 @@ the shader's source
 
 <scalar-field name="colorFormat" type="i32" required>
 
-the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
 
 </scalar-field>
 
@@ -980,7 +1015,7 @@ the shader's source
 
 <scalar-field name="colorFormat" type="i32" required>
 
-the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
 
 </scalar-field>
 
@@ -995,6 +1030,57 @@ the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` 
 the shader's id, or -1 for an unknown blend, an empty source, an
 unknown format, a game that already has `GFX_MAX_SHADERS`, or WGSL past
 `GFX_MAX_SHADER_BYTES` in all
+
+</scalar-field>
+
+### gfxShaderDepth
+
+Declares a shader as `gfxShaderBlend` does, with a depth mode. A shader
+of `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE` keeps a fragment only where
+its depth (the z of `vs`'s position, 0 nearest to 1 farthest) is less
+than the target's, and the second then writes it; such a shader draws
+only into a target with a depth attachment (`gfxTargetDepth`). A shader
+of `GFX_DEPTH_OFF` draws into any target of its format, and neither
+tests nor writes a depth attachment the target has.
+
+```ts
+const gfxShaderDepth: (
+  wgsl: string,
+  colorFormat: i32,
+  blend: i32,
+  depth: i32,
+) => i32
+```
+
+<scalar-field name="wgsl" type="string" required>
+
+the shader's source
+
+</scalar-field>
+
+<scalar-field name="colorFormat" type="i32" required>
+
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+
+</scalar-field>
+
+<scalar-field name="blend" type="i32" required>
+
+`GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`
+
+</scalar-field>
+
+<scalar-field name="depth" type="i32" required>
+
+`GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE`
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the shader's id, or -1 for an unknown blend or depth mode, an
+empty source, an unknown format, a game that already has
+`GFX_MAX_SHADERS`, or WGSL past `GFX_MAX_SHADER_BYTES` in all
 
 </scalar-field>
 
@@ -1093,7 +1179,47 @@ the target's height in pixels, 1 to `GFX_MAX_TARGET_SIDE`
 
 <scalar-field name="format" type="i32" required>
 
-`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the target's id, or -1 for a size out of range, an unknown
+format, or a game that already has `GFX_MAX_TARGETS`
+
+</scalar-field>
+
+### gfxTargetDepth
+
+Declares a target as `gfxTarget` does, with a depth attachment of its
+size beside its colour. A pass that clears it (`GFX_LOAD_CLEAR`) clears
+its depth to 1, the farthest; one that keeps it keeps its depth. A draw
+samples only its colour.
+
+```ts
+const gfxTargetDepth: (
+  width: i32,
+  height: i32,
+  format: i32,
+) => i32
+```
+
+<scalar-field name="width" type="i32" required>
+
+the target's width in pixels, 1 to `GFX_MAX_TARGET_SIDE`
+
+</scalar-field>
+
+<scalar-field name="height" type="i32" required>
+
+the target's height in pixels, 1 to `GFX_MAX_TARGET_SIDE`
+
+</scalar-field>
+
+<scalar-field name="format" type="i32" required>
+
+`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
 
 </scalar-field>
 
@@ -1122,7 +1248,38 @@ what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
 
 <scalar-field name="format" type="i32" required>
 
-`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the target's id, or -1 for a divisor out of range, an unknown
+format, or a game that already has `GFX_MAX_TARGETS`
+
+</scalar-field>
+
+### gfxTargetScaledDepth
+
+Declares a target as `gfxTargetScaled` does, with a depth attachment as
+`gfxTargetDepth`'s, made again with its colour when the window is resized.
+
+```ts
+const gfxTargetScaledDepth: (
+  divisor: i32,
+  format: i32,
+) => i32
+```
+
+<scalar-field name="divisor" type="i32" required>
+
+what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
+
+</scalar-field>
+
+<scalar-field name="format" type="i32" required>
+
+`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
 
 </scalar-field>
 
@@ -1220,6 +1377,40 @@ What `gfxComputeError` answers for an id below 0, past the last, or never declar
 `GFX_COMPUTE_UNIFORM_BINDING: i32`
 
 The binding a compute shader reads its dispatch's uniform block at, past the `GFX_MAX_STORAGES` storages.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`GFX_DEPTH_OFF: i32`
+
+A shader that neither tests nor writes depth: what `gfxShader` and `gfxShaderBlend` declare.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`GFX_DEPTH_TEST: i32`
+
+A shader whose fragment is kept only where it is nearer than the target's depth, which it leaves as it was.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`GFX_DEPTH_TEST_WRITE: i32`
+
+A shader whose fragment is kept only where it is nearer than the target's depth, and then becomes it.
+
+</scalar-card>
+
+<scalar-card title="0x28" icon="phosphor/regular/hash">
+
+`GFX_FORMAT_RGBA16F: i32`
+
+16-bit float RGBA, stored as written and not clamped to 1:
+`WGPUTextureFormat_RGBA16Float`. A target and a shader may have it; the
+scene never does. It blends and samples linearly like the 8-bit formats.
 
 </scalar-card>
 
@@ -1486,8 +1677,9 @@ Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one by
 The declared shaders, `GFX_SHADER_INTS` ints each: the first and the
 past-last byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the format it
 writes, its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
-`GFX_SHADER_DEAD`, and its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
-`GFX_BLEND_ADD`.
+`GFX_SHADER_DEAD`, its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
+`GFX_BLEND_ADD`, and its depth mode, `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or
+`GFX_DEPTH_TEST_WRITE`.
 
 </scalar-card>
 
@@ -1568,7 +1760,7 @@ The declared storage buffers' sizes in bytes, each a multiple of 4.
 
 The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
 height the runner makes it at, the divisor of the scene's size (0 for a
-fixed size), and its format.
+fixed size), its format, and 1 for one with a depth attachment, else 0.
 
 </scalar-card>
 
@@ -1622,7 +1814,7 @@ The bytes of a shader's compile error `gfxShaderError` keeps, at most.
 
 </scalar-card>
 
-<scalar-card title="5" icon="phosphor/regular/hash">
+<scalar-card title="6" icon="phosphor/regular/hash">
 
 `GFX_SHADER_INTS: i32`
 
@@ -1654,7 +1846,7 @@ The binding a pass shader reads the storage `gfxStorageBind` names at, as `var<s
 
 </scalar-card>
 
-<scalar-card title="4" icon="phosphor/regular/hash">
+<scalar-card title="5" icon="phosphor/regular/hash">
 
 `GFX_TARGET_FLOATS: i32`
 

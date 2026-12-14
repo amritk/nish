@@ -1682,11 +1682,12 @@ export const WASM_THREADS_CODE_FLAGS = [
  * 2026-11-10): client.ts, sim.ts and nish/host/ring compiled with `--host
  * examples/wasm-arena/host.ts --memory 4` (the page's own build), one `.ll` each,
  * linked with no runtime-wasm.c. Its `.wasm` is the whole simulation, the
- * renderer's instance packing and the input ring: 11,388 bytes (gzip 5,520, brotli
- * 5,027) since it builds without `--allow-panics` (examples-strict S5, measured
- * 2026-11-27), and the inline module 34,364 (gzip 6,882, brotli 6,021); its loader is
- * 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight module-storage
- * views and the two host imports that take a string.
+ * renderer's instance packing and the input ring: 10,995 bytes (gzip 5,355, brotli
+ * 4,956), and the inline module 33,183 (gzip 6,686, brotli 5,868), measured
+ * 2026-12-13 (WP102 S2): the link no longer exports the standard library's own
+ * functions, so `--gc-sections` drops the ring functions the page never calls. Its
+ * loader is 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight
+ * module-storage views and the two host imports that take a string.
  */
 export const WASM_HOST_SIZE_BUDGETS = [
   {
@@ -1727,9 +1728,9 @@ export const WASM_HOST_SIZE_BUDGETS = [
     host: "examples/wasm-arena/host.ts",
     memory: 4,
     runtime: false,
-    wasm: [11388, 5520, 5027],
+    wasm: [10995, 5355, 4956],
     loader: [10767, 3522, 3090],
-    inline: [34364, 6882, 6021],
+    inline: [33183, 6686, 5868],
   },
 ]
 

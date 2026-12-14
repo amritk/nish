@@ -30258,6 +30258,55 @@ const DECLARED = [
     changelog: "a TZif rule year whose start and end meet",
     why: "`tzifRuleIsDst` in `std/temporal-tzif.ts` no longer skips a rule year whose start and end are one instant: it counts the year's end, so the rule search's branches change in the module's IR",
   })),
+  // WP102 S2: `std/host/ring.ts` gains the byte ring beside the i32 one.
+  {
+    program: "tests/link/std_host_byte_ring/main.ts",
+    file: "exit",
+    changelog: "a byte-record ring",
+    why: "a case new in this change: it calls byteRingPush, byteRingShift, byteRingPeekLength and byteRingFree, which the seed's nish/host/ring does not export, so the reference refuses it",
+  },
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "ring.ll",
+    changelog: "a byte-record ring",
+    why: "the wasm32 program links nish/host/ring through nish/gfx, and the module now carries the byte ring's functions beside the i32 ring's; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
+  })),
+  // WP102 S3: nish/host/socket is a module the seed's standard library lacks.
+  ...["tests/link/std_host_socket/main.ts", "tests/link/std_host_socket_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/socket and its page half",
+    why: "a case new in this change: it imports nish/host/socket, which the reference's standard library does not have, so the reference refuses it",
+  })),
+  // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
+  ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
+    program: "examples/game-net-chat/main.ts",
+    file,
+    changelog: "the game-net-chat example",
+    why: "an example new in this change, which the reference builds against its own std/: its server imports nish/net/http-server, whose TLS server has moved since the release (TlsServer gains two Secret fields, TlsClientHelloView and TlsExchangeWords grow, and mlkem gains mlkemHeldCopy), so the entry, its header and every module that names those types differ",
+  })),
+  // gfx-neon-trails S1: nish/gfx/pass gains the RGBA16F format and a target's depth attachment.
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "pass.ll",
+      changelog: "HDR float targets and depth in nish/gfx/pass",
+      why: "std/gfx/pass.ts keeps a depth mode per shader and a depth flag per target, so GFX_PASS_SHADERS and GFX_PASS_TARGETS grow a slot per row and every function that indexes them moves; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
+    },
+    {
+      program,
+      file: "sys.ll",
+      changelog: "HDR float targets and depth in nish/gfx/pass",
+      why: "std/gpu/sys.ts declares the shim's depth bindings (nishgfx_pipeline_desc_depth and the deep offscreen target), so the module's declarations move; seen only under --no-sidecars",
+    },
+  ]),
+  // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
+  ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/gfx/mat4, column-major 4x4 matrices for a 3D camera",
+    why: "a case new in this change: it imports nish/gfx/mat4, which the reference's standard library does not have, so the reference refuses it",
+  })),
 ]
 
 /**

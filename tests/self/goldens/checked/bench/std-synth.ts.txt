@@ -206,6 +206,161 @@ function ringClear(ring: i32[]): void -> @nish.ringClear [exported]
   sharedWrite: +0:5
   pointer ring: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function byteRingSlots(ring: u8[]): integer<0, 1073741823> -> @nish.byteRingSlots
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer ring: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 length: i32 (const)
+  local +7:9 slots: i32 (const)
+function byteRingCount(ring: u8[], at: integer<0, 4>, capacity: integer<0, 1073741823>): integer<0, 2147483645> -> @nish.byteRingCount
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at capacity
+  calls: nish.ringCount
+  pointer ring: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 count: i32 (const)
+  callee +2:10 ringCount -> @nish.ringCount
+function byteRingSetCount(ring: u8[], at: integer<0, 4>, count: integer<0, 2147483645>): void -> @nish.byteRingSetCount
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  pointer ring: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function byteRingAdvance(count: integer<0, 2147483645>, by: integer<0, 1073741823>, capacity: integer<0, 1073741823>): integer<0, 2147483645> -> @nish.byteRingAdvance
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: capacity
+  calls: nish.ringCount
+  stackSites=0 stackLocals=0
+  local +0:9 span: i32 (const)
+  local +1:9 room: i32 (const)
+  local +10:9 gap: i32 (const)
+  callee +12:12 ringCount -> @nish.ringCount
+  callee +14:10 ringCount -> @nish.ringCount
+function byteRingSum(a: i32, b: i32): i32 -> @nish.byteRingSum
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 sum: i64 (const)
+function byteRingCopy(dst: u8[], to: i32, src: readonly u8[], from: i32, n: i32): boolean -> @nish.byteRingCopy
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: from to
+  pointer dst: size=0 writesThrough=true captured=false
+  pointer src: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -9:9 dstLength: i32 (const)
+  local -8:9 srcLength: i32 (const)
+  local -4:7 d: i32 (let)
+  local -3:7 s: i32 (let)
+  local -2:7 k: i32 (let)
+function byteRingRecord(n: i32): integer<0, 1073741823> -> @nish.byteRingRecord
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 slots: i32 (const)
+function byteRingWaiting(ring: u8[], capacity: integer<0, 1073741823>): integer<0, 1073741823> -> @nish.byteRingWaiting
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: capacity
+  calls: nish.byteRingCount nish.ringCount
+  pointer ring: size=0 writesThrough=false captured=false passedTo=nish.byteRingCount#0 nish.byteRingCount#0
+  stackSites=0 stackLocals=0
+  local +0:9 tail: integer<0, 2147483645> (const)
+  callee +0:27 byteRingCount -> @nish.byteRingCount
+  local +1:9 head: integer<0, 2147483645> (const)
+  callee +1:27 byteRingCount -> @nish.byteRingCount
+  local +2:9 size: integer<0, 2147483645> (const)
+  callee +2:27 ringCount -> @nish.ringCount
+function byteRingSlot(count: integer<0, 2147483645>, capacity: integer<0, 1073741823>): integer<0, 1073741823> -> @nish.byteRingSlot
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: count
+  stackSites=0 stackLocals=0
+  local +0:7 at: i32 (let)
+function byteRingNext(ring: u8[], waiting: integer<0, 1073741823>, capacity: integer<0, 1073741823>): i32 -> @nish.byteRingNext
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: capacity
+  calls: nish.byteRingCount nish.byteRingSlot
+  pointer ring: size=0 writesThrough=false captured=false passedTo=nish.byteRingCount#0
+  stackSites=0 stackLocals=0
+  local +0:9 length: i32 (const)
+  local +1:7 n: i32 (let)
+  local +2:7 at: i32 (let)
+  callee +2:17 byteRingSlot -> @nish.byteRingSlot
+  callee +2:30 byteRingCount -> @nish.byteRingCount
+  local +3:12 i: i32 (let)
+function byteRingFree(ring: u8[]): i32 -> @nish.byteRingFree [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.byteRingSlots nish.byteRingWaiting
+  pointer ring: size=0 writesThrough=false captured=false passedTo=nish.byteRingSlots#0 nish.byteRingWaiting#0
+  stackSites=0 stackLocals=0
+  local +0:9 capacity: integer<0, 1073741823> (const)
+  callee +0:31 byteRingSlots -> @nish.byteRingSlots
+  local +1:9 waiting: integer<0, 1073741823> (const)
+  callee +1:30 byteRingWaiting -> @nish.byteRingWaiting
+  local +2:9 free: i32 (const)
+function byteRingPush(ring: u8[], src: readonly u8[], at: i32, n: i32): boolean -> @nish.byteRingPush [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at n
+  calls: nish.byteRingAdvance nish.byteRingCopy nish.byteRingCount nish.byteRingRecord nish.byteRingSetCount nish.byteRingSlot nish.byteRingSlots nish.byteRingSum nish.byteRingWaiting
+  pointer ring: size=0 writesThrough=true captured=false passedTo=nish.byteRingSlots#0 nish.byteRingWaiting#0 nish.byteRingCount#0 nish.byteRingCopy#0 nish.byteRingCopy#0 nish.byteRingSetCount#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.byteRingCopy#2 nish.byteRingCopy#2
+  stackSites=0 stackLocals=0
+  local -19:9 capacity: integer<0, 1073741823> (const)
+  callee -19:31 byteRingSlots -> @nish.byteRingSlots
+  local -18:9 length: i32 (const)
+  local -14:9 free: i32 (const)
+  callee -14:32 byteRingWaiting -> @nish.byteRingWaiting
+  local -8:9 tail: integer<0, 2147483645> (const)
+  callee -8:27 byteRingCount -> @nish.byteRingCount
+  local -7:7 slot: i32 (let)
+  callee -7:19 byteRingSlot -> @nish.byteRingSlot
+  local -6:12 i: i32 (let)
+  local +7:9 start: integer<0, 1073741823> (const)
+  callee +7:28 byteRingSlot -> @nish.byteRingSlot
+  callee +7:41 byteRingAdvance -> @nish.byteRingAdvance
+  local +8:7 first: i32 (let)
+  callee +20:6 byteRingCopy -> @nish.byteRingCopy
+  callee +21:6 byteRingCopy -> @nish.byteRingCopy
+  callee +21:33 byteRingSum -> @nish.byteRingSum
+  callee +25:3 byteRingSetCount -> @nish.byteRingSetCount
+  callee +25:29 byteRingAdvance -> @nish.byteRingAdvance
+  callee +25:51 byteRingRecord -> @nish.byteRingRecord
+function byteRingPeekLength(ring: u8[]): i32 -> @nish.byteRingPeekLength [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.byteRingNext nish.byteRingSlots nish.byteRingWaiting
+  pointer ring: size=0 writesThrough=false captured=false passedTo=nish.byteRingSlots#0 nish.byteRingWaiting#0 nish.byteRingNext#0
+  stackSites=0 stackLocals=0
+  local +0:9 capacity: integer<0, 1073741823> (const)
+  callee +0:31 byteRingSlots -> @nish.byteRingSlots
+  local +1:9 waiting: integer<0, 1073741823> (const)
+  callee +1:30 byteRingWaiting -> @nish.byteRingWaiting
+  callee +5:10 byteRingNext -> @nish.byteRingNext
+function byteRingShift(ring: u8[], dst: u8[], at: i32): i32 -> @nish.byteRingShift [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.byteRingSetCount
+  escaping: at
+  calls: nish.byteRingAdvance nish.byteRingCopy nish.byteRingCount nish.byteRingNext nish.byteRingRecord nish.byteRingSetCount nish.byteRingSlot nish.byteRingSlots nish.byteRingSum nish.byteRingWaiting
+  pointer ring: size=0 writesThrough=true captured=false passedTo=nish.byteRingSlots#0 nish.byteRingWaiting#0 nish.byteRingCount#0 nish.byteRingNext#0 nish.byteRingSetCount#0 nish.byteRingCount#0 nish.byteRingCopy#2 nish.byteRingCopy#2 nish.byteRingSetCount#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.byteRingCopy#0 nish.byteRingCopy#0
+  stackSites=0 stackLocals=0
+  local +0:9 capacity: integer<0, 1073741823> (const)
+  callee +0:31 byteRingSlots -> @nish.byteRingSlots
+  local +1:9 waiting: integer<0, 1073741823> (const)
+  callee +1:30 byteRingWaiting -> @nish.byteRingWaiting
+  local +5:9 head: integer<0, 2147483645> (const)
+  callee +5:27 byteRingCount -> @nish.byteRingCount
+  local +6:9 n: i32 (const)
+  callee +6:18 byteRingNext -> @nish.byteRingNext
+  callee +9:5 byteRingSetCount -> @nish.byteRingSetCount
+  callee +9:31 byteRingCount -> @nish.byteRingCount
+  local +16:9 from: integer<0, 1073741823> (const)
+  callee +16:27 byteRingSlot -> @nish.byteRingSlot
+  callee +16:40 byteRingAdvance -> @nish.byteRingAdvance
+  local +17:7 first: i32 (let)
+  callee +28:6 byteRingCopy -> @nish.byteRingCopy
+  callee +29:6 byteRingCopy -> @nish.byteRingCopy
+  callee +29:24 byteRingSum -> @nish.byteRingSum
+  callee +33:3 byteRingSetCount -> @nish.byteRingSetCount
+  callee +33:29 byteRingAdvance -> @nish.byteRingAdvance
+  callee +33:51 byteRingRecord -> @nish.byteRingRecord
 module std/input.ts [package nish]
 import KeyState from "nish/term" -> struct KeyState
 import TermEvent from "nish/term" -> struct TermEvent

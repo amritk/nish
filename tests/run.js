@@ -14411,8 +14411,10 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
-  // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 65
+  // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
+  // one a page's WebSocket drives and one that only answers unsupported) raises
+  // it with its line.
+  const EXEMPT_LINES = 68
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -46962,7 +46964,7 @@ if (!only || "game-page".includes(only)) {
       encoding: "utf8",
     })
     // The count is pinned, as page-frame's is: a check that goes missing is caught.
-    const GAME_PAGE_CHECKS = 73
+    const GAME_PAGE_CHECKS = 76
     /** Runs tests/game-page/check.mjs over the build in `dir`: its result lines, and whether all of them ran. */
     const runChecks = (dir) => {
       const res = spawnSync(process.execPath, [path.join(root, "tests", "game-page", "check.mjs"), dir], {
@@ -47063,6 +47065,7 @@ if (!only || "game-page".includes(only)) {
   fs.mkdirSync(dir, { recursive: true })
   fs.copyFileSync(path.join(root, "runtime", "page-game.d.ts"), path.join(dir, "page-game.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -47083,6 +47086,7 @@ if (!only || "game-page".includes(only)) {
       "    onError: (error: unknown) => console.error(error),",
       "    signal: new AbortController().signal,",
       '    loaderUrl: new URL("./game.mjs", document.baseURI),',
+      '    socket: { url: "/ws", WebSocket, maxQueuedBytes: 65536 },',
       "  })",
       "  game.muted = false",
       "  const running: boolean = game.running",
@@ -47120,6 +47124,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-game.mjs",
     "runtime/page-game.d.ts",
     "runtime/page-frame.mjs",
+    "runtime/page-socket.mjs",
+    "runtime/page-socket.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
@@ -50325,7 +50331,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   const ownPathWrong = Object.entries(ownPath).filter(
@@ -51524,6 +51530,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // runtime/page-gfx.mjs imports the socket pump, and
+        // tests/gfx/checks/socket.js mutates the page around it.
+        "tests/gfx/checks/socket.js",
+        "tests/gfx/start-socket.mjs",
+        "runtime/page-socket.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -51561,6 +51572,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // runtime/page-gfx.mjs imports the socket pump, and
+        // tests/gfx/checks/socket.js mutates the page around it.
+        "tests/gfx/checks/socket.js",
+        "tests/gfx/start-socket.mjs",
+        "runtime/page-socket.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -59735,6 +59751,878 @@ if (!only || "proto".includes(only)) {
       shown(run)
     )
   }
+}
+
+// ---- byte-ring: the byte-record ring, both halves (WP102 S2) ------------------
+//
+// `nish/host/ring`'s byte ring carries whole records through one `u8[]` of
+// module storage: a head and a tail count in its first eight bytes, then
+// `u32 length, bytes` records that wrap at the end of the slots. The Nish half
+// alone is tests/link/std_host_byte_ring. Here runtime/page.mjs's
+// `byteRingOver` is driven alone, between guard bytes no call may touch, and
+// then against a wasm32 module, each half producing for the other.
+//
+// The page half, alone: records across the wrap of the slots and of the
+// counts against a model queue; an exact fit and the push refused after it;
+// empty records; a destination too short, which leaves the record queued;
+// counts and record lengths written out of protocol; a memory whose buffer
+// was replaced; and what it refuses to be built over or handed.
+if (!only || "byte-ring".includes(only)) {
+  const body = `
+const GUARD = 0x5a
+const AT = 16
+const fresh = (slots = 16, length = 8 + slots) => {
+  const bytes = new Uint8Array(AT + length + 16).fill(GUARD)
+  bytes.fill(0, AT, AT + length)
+  const memory = { buffer: bytes.buffer }
+  const held = () => bytes.every((b, i) => (i >= AT && i < AT + length) || b === GUARD)
+  return { bytes, memory, held, ring: byteRingOver(memory, { at: AT, length }) }
+}
+const setCounts = (bytes, head, tail) => {
+  const v = new DataView(bytes.buffer)
+  v.setInt32(AT, head, true)
+  v.setInt32(AT + 4, tail, true)
+}
+const counts = (bytes) => {
+  const v = new DataView(bytes.buffer)
+  return [v.getInt32(AT, true), v.getInt32(AT + 4, true)]
+}
+const out = {}
+{
+  const { ring, held } = fresh()
+  const model = []
+  const dst = new Uint8Array(16)
+  let ok = true
+  let next = 0
+  let moved = 0
+  let refused = 0
+  for (let round = 0; round < 400; round++) {
+    const n = (round * 7) % 13
+    const record = Uint8Array.from({ length: n }, () => next++ & 255)
+    const fits = ring.free() >= n
+    ok &&= ring.push(record) === fits
+    if (fits) model.push(record)
+    else refused++
+    if (round % 3 !== 0) {
+      const want = model.shift()
+      ok &&= ring.peekLength() === want.length && ring.shift(dst, 1) === want.length
+      ok &&= want.every((b, i) => dst[1 + i] === b)
+      moved++
+    }
+  }
+  out.wrap = [ok, held(), moved > 200, refused > 0].join(",")
+}
+{
+  const { ring, held } = fresh()
+  const full = new Uint8Array(12).fill(7)
+  const dst = new Uint8Array(12)
+  out.fit = [
+    ring.free(), ring.push(new Uint8Array(13)), ring.push(full), ring.free(), ring.push(new Uint8Array(0)),
+    ring.peekLength(), ring.shift(dst), dst.join(""), ring.free(), ring.peekLength(), held(),
+  ].join(",")
+}
+{
+  const { ring, held } = fresh()
+  const none = new Uint8Array(0)
+  const a = []
+  for (let i = 0; i < 5; i++) a.push(ring.push(none))
+  a.push(ring.free(), ring.peekLength())
+  for (let i = 0; i < 5; i++) a.push(ring.shift(none))
+  out.zero = [...a, held()].join(",")
+}
+{
+  const { ring, held } = fresh()
+  ring.push(Uint8Array.of(1, 2, 3, 4, 5))
+  const dst = new Uint8Array(8)
+  out.short = [
+    ring.shift(new Uint8Array(4)), ring.peekLength(), ring.shift(dst, 4), ring.shift(dst, -1), ring.shift(dst, 0.5),
+    ring.peekLength(), dst.join(""), ring.shift(dst, 3), dst.join(""), ring.shift(dst), held(),
+  ].join(",")
+}
+{
+  const lines = []
+  for (const [head, tail] of [[-7, 0], [0, -7], [2147483647, 0], [0, 2147483647], [-2147483648, 2147483647], [0, 17], [3, 1000003], [31, 33]]) {
+    const { bytes, ring, held } = fresh()
+    setCounts(bytes, head, tail)
+    const dst = new Uint8Array(16)
+    const seen = [ring.free(), ring.peekLength()]
+    for (let i = 0; i < 6; i++) seen.push(ring.push(Uint8Array.of(i, i, i)) ? 0 : -1, ring.free())
+    let drained = false
+    for (let i = 0; i < 12 && !drained; i++) {
+      const n = ring.shift(dst)
+      seen.push(n)
+      drained = n === -1
+    }
+    const inRange = seen.every((n) => Number.isInteger(n) && n >= -3 && n !== -2 && n <= 12)
+    const after = ring.push(Uint8Array.of(9, 8, 7)) && ring.shift(dst) === 3 && dst[0] === 9 && dst[1] === 8 && dst[2] === 7
+    lines.push(head + "," + tail + " " + (held() && inRange && drained && after ? "held" : "broke " + seen + " " + bytes))
+  }
+  out.counts = lines.join(";")
+}
+{
+  const lines = []
+  // The four length bytes at the head, and the tail that says how much waits.
+  // "over" is a size past the 16 slots: it reads as 16 waiting, so 14 is no record.
+  for (const [name, length, tail] of [["long", [5, 0, 0, 0], 8], ["huge", [255, 255, 255, 127], 8], ["negative", [255, 255, 255, 255], 8], ["top", [0, 0, 0, 128], 16], ["stub", [1, 0, 0, 0], 3], ["over", [14, 0, 0, 0], 20], ["exact", [4, 0, 0, 0], 8]]) {
+    const { bytes, ring, held } = fresh()
+    bytes.set(length, AT + 8)
+    bytes.set([21, 22, 23, 24], AT + 12)
+    setCounts(bytes, 0, tail)
+    const dst = new Uint8Array(16)
+    const seen = [ring.peekLength(), counts(bytes).join("/"), ring.shift(dst), counts(bytes).join("/"), ring.peekLength()]
+    const after = ring.push(Uint8Array.of(9, 8, 7)) && ring.shift(dst) === 3 && dst[0] === 9
+    lines.push(name + " " + seen.join(",") + " " + (held() && after))
+  }
+  out.lengths = lines.join(";")
+}
+{
+  const { bytes, memory, ring } = fresh()
+  ring.push(Uint8Array.of(1, 2, 3))
+  const grown = new Uint8Array(bytes.length + 64)
+  grown.set(bytes)
+  memory.buffer = grown.buffer
+  const before = bytes.join("")
+  const dst = new Uint8Array(4)
+  const a = [ring.shift(dst), dst.join(""), ring.push(Uint8Array.of(4)), bytes.join("") === before]
+  a.push(new DataView(grown.buffer).getInt32(AT, true), new DataView(grown.buffer).getInt32(AT + 4, true))
+  out.grown = a.join(",")
+}
+{
+  const a = []
+  const names = (f) => {
+    try {
+      return f()
+    } catch (e) {
+      return e.constructor.name + (e.message.startsWith("nish: a byte ring ") ? "" : ": " + e.message)
+    }
+  }
+  const memory = { buffer: new ArrayBuffer(64) }
+  for (const field of [{ at: -1, length: 16 }, { at: 0, length: 1.5 }, { at: 0.5, length: 16 }, { at: 0, length: -1 }, {}]) {
+    a.push(names(() => byteRingOver(memory, field)))
+  }
+  const { ring } = fresh()
+  a.push(names(() => ring.push("abc")), names(() => ring.push([1, 2])), names(() => ring.shift([])), names(() => ring.shift(new Int32Array(4))))
+  out.refused = a.join(",")
+  const none = []
+  for (const length of [0, 5, 8]) {
+    const { ring, held } = fresh(0, length)
+    none.push([ring.capacity, ring.free(), ring.push(new Uint8Array(0)), ring.peekLength(), ring.shift(new Uint8Array(4)), held()].join("/"))
+  }
+  out.none = none.join(",")
+}
+console.log(JSON.stringify(out))
+`
+  const script = `import { byteRingOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}\n${body}`
+  const alone = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, encoding: "utf8" })
+  let got = {}
+  try {
+    got = alone.status === 0 ? JSON.parse(alone.stdout) : {}
+  } catch {
+    got = {}
+  }
+  check(
+    "byte-ring: byteRingOver gives records back first in first out across the wrap of the slots and of the counts",
+    got.wrap === "true,true,true,true",
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver takes a record that exactly fills the ring, then refuses even an empty one until it is shifted",
+    got.fit === "12,false,true,-1,false,12,12,777777777777,12,-1,true",
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver queues empty records, four bytes each, and gives each back as length 0",
+    got.zero === "true,true,true,true,false,-1,0,0,0,0,0,-1,true",
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver answers -2 for a destination too short from `at` and leaves the record queued and the destination as it was",
+    got.short === "-2,5,-2,-2,-2,5,00000000,5,00012345,-1,true",
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver reads forged counts (-7, 2^31 - 1, a size past the capacity) without a byte outside the ring",
+    got.counts ===
+      ["-7,0", "0,-7", "2147483647,0", "0,2147483647", "-2147483648,2147483647", "0,17", "3,1000003", "31,33"].map((p) => `${p} held`).join(";"),
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver answers -3 for a record length past what waits; peekLength changes nothing and shift empties the ring",
+    got.lengths ===
+      [
+        "long -3,0/8,-3,8/8,-1 true",
+        "huge -3,0/8,-3,8/8,-1 true",
+        "negative -3,0/8,-3,8/8,-1 true",
+        "top -3,0/16,-3,16/16,-1 true",
+        "stub -3,0/3,-3,3/3,-1 true",
+        "over -3,0/20,-3,20/20,-1 true",
+        "exact 4,0/8,4,8/8,-1 true",
+      ].join(";"),
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver follows a memory whose buffer was replaced, and leaves the old buffer alone",
+    got.grown === "3,1230,true,true,7,12",
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver throws on a field that is no layout entry and on a record or destination that is no Uint8Array",
+    got.refused === "RangeError,RangeError,RangeError,RangeError,RangeError,TypeError,TypeError,TypeError,TypeError",
+    shown(alone)
+  )
+  check(
+    "byte-ring: byteRingOver over storage of eight bytes or fewer holds nothing and writes nothing",
+    got.none === "0/-1/false/-1/-1/true,0/-1/false/-1/-1/true,0/-1/false/-1/-1/true",
+    shown(alone)
+  )
+
+  // Both halves against each other: a wasm32 module with two byte rings in
+  // module storage, the page producing for the module, the module for the
+  // page, records echoed through both, and each side reading a header the
+  // other wrote out of protocol. A trap in the module fails the driver.
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`byte-ring: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "byte-ring")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    fs.copyFileSync(path.join(root, "runtime", "page.mjs"), at("nish-page.mjs"))
+    fs.writeFileSync(
+      at("main.ts"),
+      `import { byteRingFree, byteRingPeekLength, byteRingPush, byteRingShift } from "nish/host/ring"
+
+const INPUT = new Array<u8>(8 + 24)
+const OUTPUT = new Array<u8>(8 + 24)
+const SCRATCH = new Array<u8>(32)
+
+/** Takes the next input record into the scratch bytes; answers what byteRingShift answers. */
+export const consume = (): i32 => {
+  return byteRingShift(INPUT, SCRATCH, 0)
+}
+
+/** The sum of the first \`n\` scratch bytes, to tell one record from another. */
+export const sum = (n: i32): i32 => {
+  let total: i32 = 0
+  for (let i = 0; i < n && i < SCRATCH.length; i++) {
+    total = (total + toI32(SCRATCH[i])) & 65535
+  }
+  return total
+}
+
+/** Pushes \`n\` bytes, \`seed\`, \`seed + 1\`, ..., onto the output as one record. */
+export const produce = (n: i32, seed: i32): boolean => {
+  for (let i = 0; i < SCRATCH.length; i++) {
+    SCRATCH[i] = toU8(((seed & 255) + i) & 255)
+  }
+  return byteRingPush(OUTPUT, SCRATCH, 0, n)
+}
+
+/** Moves every waiting input record the output has room for, each byte plus one; answers how many moved. */
+export const echo = (): i32 => {
+  let moved: i32 = 0
+  let n: i32 = byteRingPeekLength(INPUT)
+  while (n >= 0 && n <= byteRingFree(OUTPUT) && byteRingShift(INPUT, SCRATCH, 0) === n) {
+    for (let i = 0; i < n && i < SCRATCH.length; i++) {
+      SCRATCH[i] = toU8((toI32(SCRATCH[i]) + 1) & 255)
+    }
+    if (byteRingPush(OUTPUT, SCRATCH, 0, n)) {
+      moved = (moved + 1) & 65535
+    }
+    n = byteRingPeekLength(INPUT)
+  }
+  return moved
+}
+
+/** The input's next record length as the module reads it. */
+export const peek = (): i32 => {
+  return byteRingPeekLength(INPUT)
+}
+
+/** The room in the input as the module reads it. */
+export const room = (): i32 => {
+  return byteRingFree(INPUT)
+}
+
+/** Writes the output's head and tail counts out of protocol. */
+export const forge = (head: i32, tail: i32): void => {
+  for (let i = 0; i < 4; i++) {
+    OUTPUT[i] = toU8((head >> (8 * i)) & 255)
+    OUTPUT[4 + i] = toU8((tail >> (8 * i)) & 255)
+  }
+}
+
+/** Nothing: the page drives the module. */
+export const main = (): void => {}
+`
+    )
+    fs.writeFileSync(
+      at("drive.mjs"),
+      `import { readFileSync } from "node:fs"
+import * as loader from "./main.mjs"
+import { byteRingOver } from "./nish-page.mjs"
+const m = loader.loadSync(readFileSync(process.argv[2]))
+const input = byteRingOver(m.memory, m.layout.INPUT)
+const output = byteRingOver(m.memory, m.layout.OUTPUT)
+const total = (bytes) => bytes.reduce((a, b) => a + b, 0) & 65535
+const out = {}
+{
+  let ok = true
+  let next = 0
+  let second = 0
+  for (let round = 0; round < 300; round++) {
+    const a = Uint8Array.from({ length: (round * 5) % 11 }, () => next++ & 255)
+    const b = Uint8Array.from({ length: (round * 3) % 13 }, () => next++ & 255)
+    ok &&= m.peek() === -1 && input.free() === m.room() && input.push(a)
+    ok &&= input.free() === m.room()
+    const fits = input.free() >= b.length
+    ok &&= input.push(b) === fits && m.peek() === a.length && input.peekLength() === a.length
+    ok &&= m.consume() === a.length && m.sum(a.length) === total(a)
+    if (fits) {
+      ok &&= m.peek() === b.length && m.consume() === b.length && m.sum(b.length) === total(b)
+      second++
+    }
+  }
+  out.toModule = [ok, second > 100, second < 300, m.consume()].join(",")
+}
+{
+  let ok = true
+  const dst = new Uint8Array(24)
+  for (let round = 0; round < 300; round++) {
+    const n = (round * 7) % 21
+    const seed = round * 3
+    ok &&= m.produce(n, seed) === 1 && output.peekLength() === n && output.shift(dst, 2) === n
+    for (let i = 0; i < n; i++) ok &&= dst[2 + i] === (((seed & 255) + i) & 255)
+  }
+  out.fromModule = [ok, m.produce(20, 1), output.free(), m.produce(0, 1), output.shift(dst), dst[0], output.shift(dst)].join(",")
+}
+{
+  const dst = new Uint8Array(8)
+  const a = [input.push(Uint8Array.of(1, 2, 3)), input.push(new Uint8Array(0)), input.push(Uint8Array.of(254, 255)), m.echo(), m.peek()]
+  for (let i = 0; i < 4; i++) a.push(output.shift(dst), dst.subarray(0, 3).join("."))
+  out.echo = a.join(",")
+}
+{
+  // The page writes the input's counts out of protocol; the module reads them.
+  const lines = []
+  for (const [head, tail] of [[-7, 0], [0, -7], [2147483647, 0], [-2147483648, 2147483647], [0, 25], [3, 1000003], [47, 49]]) {
+    const v = new DataView(m.memory.buffer)
+    v.setInt32(m.layout.INPUT.at, head, true)
+    v.setInt32(m.layout.INPUT.at + 4, tail, true)
+    const seen = [m.room(), m.peek()]
+    let drained = false
+    for (let i = 0; i < 12 && !drained; i++) {
+      const n = m.consume()
+      seen.push(n)
+      drained = n === -1
+    }
+    const inRange = seen.every((n) => n >= -3 && n !== -2 && n <= 20)
+    const after = input.push(Uint8Array.of(9, 8, 7)) && m.consume() === 3 && m.sum(3) === 24
+    lines.push(head + "," + tail + " " + (inRange && drained && after ? "held" : "broke " + seen))
+  }
+  out.pageForged = lines.join(";")
+}
+{
+  // A record length past what waits, written by the page.
+  const bytes = new Uint8Array(m.memory.buffer, m.layout.INPUT.at, 32)
+  bytes.fill(0)
+  bytes.set([8, 0, 0, 0], 4)
+  bytes.set([100, 0, 0, 0], 8)
+  out.pageLength = [m.peek(), m.consume(), m.peek(), m.consume(), input.push(Uint8Array.of(5)), m.consume(), m.sum(1)].join(",")
+}
+{
+  // The module writes the output's counts out of protocol; the page reads them.
+  const lines = []
+  const dst = new Uint8Array(24)
+  for (const [head, tail] of [[-7, 0], [0, -7], [2147483647, 0], [-2147483648, 2147483647], [0, 25], [3, 1000003], [47, 49]]) {
+    m.forge(head, tail)
+    const seen = [output.free(), output.peekLength()]
+    let drained = false
+    for (let i = 0; i < 12 && !drained; i++) {
+      const n = output.shift(dst)
+      seen.push(n)
+      drained = n === -1
+    }
+    const inRange = seen.every((n) => n >= -3 && n !== -2 && n <= 20)
+    const after = m.produce(3, 9) === 1 && output.shift(dst) === 3 && dst[0] === 9 && dst[2] === 11
+    lines.push(head + "," + tail + " " + (inRange && drained && after ? "held" : "broke " + seen))
+  }
+  out.moduleForged = lines.join(";")
+}
+console.log(JSON.stringify(out))
+`
+    )
+    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "--emit-dts", at("main.d.ts"), "-o", `${at("ll")}/`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check("byte-ring: a module with two byte rings in module storage compiles for wasm32 with no panic site", compiled.status === 0, shown(compiled))
+    const linked = compiled.status === 0 ? wasmHostLink([at("ll/main.ll"), at("ll/ring.ll"), "runtime/runtime-wasm.c"], ["-o", at("main.wasm"), "--profile", "wasm-host"]) : null
+    check("byte-ring: it links under --profile wasm-host with no module but main.ll and ring.ll", linked?.status === 0, linked === null ? "" : shown(linked))
+    if (linked?.status === 0) {
+      const res = spawnSync(process.execPath, [at("drive.mjs"), at("main.wasm")], { cwd: dir, encoding: "utf8" })
+      let both = {}
+      try {
+        both = res.status === 0 ? JSON.parse(res.stdout) : {}
+      } catch {
+        both = {}
+      }
+      const forged = ["-7,0", "0,-7", "2147483647,0", "-2147483648,2147483647", "0,25", "3,1000003", "47,49"].map((p) => `${p} held`).join(";")
+      check(
+        "byte-ring: the page produces and the module consumes: 300 rounds of two records, lengths, room and bytes agreeing on both sides",
+        both.toModule === "true,true,true,-1",
+        shown(res)
+      )
+      check(
+        "byte-ring: the module produces and the page consumes: 300 records byte for byte, then a full ring both sides refuse to fill",
+        both.fromModule === "true,1,-1,0,20,1,-1",
+        shown(res)
+      )
+      check(
+        "byte-ring: records the page pushes come back through the module's echo in order, an empty one among them",
+        both.echo === "true,true,true,3,-1,3,2.3.4,0,2.3.4,2,255.0.4,-1,255.0.4",
+        shown(res)
+      )
+      check("byte-ring: the module reads input counts the page forged without a trap, and the ring works after", both.pageForged === forged, shown(res))
+      check(
+        "byte-ring: the module answers -3 for a record length the page wrote past what waits, and empties the ring",
+        both.pageLength === "-3,-3,-1,-1,true,1,5",
+        shown(res)
+      )
+      check("byte-ring: the page reads output counts the module forged, and the ring works after", both.moduleForged === forged, shown(res))
+    }
+  }
+}
+
+// ---- wasm-host: a standard library function is no export, so the link drops the unused ones
+// scripts/build.sh's wasm-host list leaves out every `nish.`-prefixed define: no loader
+// names one, and an export is a root `--gc-sections` keeps. The program below calls two
+// of nish/host/ring's functions; the rest of that module must not ship.
+if (!only || "wasm-host-exports".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-host-exports: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "wasm-host-exports")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    fs.writeFileSync(
+      at("main.ts"),
+      `import { ringPush, ringSize } from "nish/host/ring"
+
+const WORDS = new Int32Array(2 + 8)
+
+/** Queues one word; false when the ring is full. */
+export const put = (word: i32): boolean => {
+  return ringPush(WORDS, word)
+}
+
+/** How many words wait. */
+export const waiting = (): i32 => {
+  return ringSize(WORDS)
+}
+`
+    )
+    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "--emit-dts", at("main.d.ts"), "-o", `${at("ll")}/`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check("wasm-host-exports: a module that calls two of nish/host/ring's functions compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked = compiled.status === 0 ? wasmHostLink([at("ll/main.ll"), at("ll/ring.ll")], ["-o", at("main.wasm"), "--profile", "wasm-host"]) : null
+    check("wasm-host-exports: it links under --profile wasm-host", linked?.status === 0, linked === null ? "" : shown(linked))
+    if (linked?.status === 0) {
+      const ringDefines = [...fs.readFileSync(at("ll/ring.ll"), "utf8").matchAll(/^define (?!internal|private)[^@\n]*@"?([^"(\s]+)"?\(/gm)].map((m) => m[1])
+      check(
+        "wasm-host-exports: nish/host/ring's IR defines its public functions under the nish. prefix, the two called and more than four others",
+        ringDefines.includes("nish.ringPush") &&
+          ringDefines.includes("nish.ringSize") &&
+          ringDefines.includes("nish.byteRingShift") &&
+          ringDefines.every((name) => name.startsWith("nish.")) &&
+          ringDefines.length > 6,
+        ringDefines.join(" ")
+      )
+      const bytes = fs.readFileSync(at("main.wasm"))
+      const module = new WebAssembly.Module(bytes)
+      const exported = WebAssembly.Module.exports(module)
+      const functions = exported.filter((e) => e.kind === "function").map((e) => e.name)
+      check(
+        "wasm-host-exports: the linked module exports the program's functions and no standard library function",
+        functions.sort().join(" ") === "put waiting" && !exported.some((e) => e.name.startsWith("nish.")),
+        exported.map((e) => `${e.kind} ${e.name}`).join(", ")
+      )
+      // The function section (id 3) holds one entry per function the module defines.
+      const defined = (() => {
+        const leb = (at) => {
+          let value = 0
+          let shift = 0
+          let i = at
+          for (;;) {
+            const b = bytes[i++]
+            value |= (b & 0x7f) << shift
+            if ((b & 0x80) === 0) return [value, i]
+            shift += 7
+          }
+        }
+        let i = 8
+        while (i < bytes.length) {
+          const id = bytes[i]
+          const [size, body] = leb(i + 1)
+          if (id === 3) return leb(body)[0]
+          i = body + size
+        }
+        return -1
+      })()
+      check(
+        "wasm-host-exports: its code holds fewer functions than nish/host/ring defines, the unused ones dropped at the link",
+        defined >= 4 && defined < ringDefines.length,
+        `${defined} functions in the module, ${ringDefines.length} public defines in ring.ll`
+      )
+      const instance = new WebAssembly.Instance(module, {})
+      const { put, waiting } = instance.exports
+      const seen = [waiting(), put(7), put(9), waiting()]
+      for (let i = 0; i < 6; i++) put(i)
+      seen.push(waiting(), put(1))
+      check(
+        "wasm-host-exports: the two it calls still work: words queue, the count follows, and a full ring refuses",
+        seen.join(",") === "0,1,1,2,8,0",
+        seen.join(",")
+      )
+    }
+  }
+}
+
+// --- nish/host/socket and the page half that pumps it (WP102 S3) ---
+// tests/link/std_host_socket_wasm32/page-game.ts is a wasm game that only forwards the module's
+// functions; tests/host-socket/page/check.mjs loads it, attaches
+// runtime/page-socket.mjs over a stand-in WebSocket, and prints a line per check.
+if (!only || "host-socket".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-socket: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-socket")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const compiled = spawnNish(
+      ["tests/link/std_host_socket_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    check("host-socket: a game over nish/host/socket compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink(
+            [at("ll/page-game.ll"), at("ll/socket.wasm32.ll"), at("ll/ring.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            ["-o", at("game.wasm"), "--profile", "wasm-host"]
+          )
+        : null
+    if (linked !== null && check("host-socket: it links as a wasm-host module", linked.status === 0, shown(linked))) {
+      // The count is pinned, as game-page's is: a check that goes missing is caught.
+      const HOST_SOCKET_CHECKS = 82
+      const res = spawnSync(process.execPath, [path.join(root, "tests", "host-socket", "page", "check.mjs"), dir], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const lines = res.stdout.split("\n")
+      const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+      const counted = lines.find((line) => line.startsWith("checks: "))
+      check(
+        "host-socket: the checks ran to the end",
+        res.status === 0 && counted === `checks: ${results.length}` && results.length === HOST_SOCKET_CHECKS,
+        shown(res)
+      )
+      for (const line of results) {
+        const ok = line.startsWith("ok ")
+        const rest = ok ? line.slice(3) : line.slice(7)
+        const tab = rest.indexOf("\t")
+        check(`host-socket: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+      }
+    }
+  }
+}
+
+// --- nish/host/socket against a real server (WP102 S4) ---
+// tests/host-socket/e2e/server.ts.txt is a native echo server on nish/net/websocket and
+// nish/net/http1-server; game.ts.txt and gfx.ts.txt are one socket module for each page
+// runtime, over wire.ts.txt. They are Nish programs kept as .txt, which knip does not read
+// as unused TypeScript, and copied into the build directory as .ts to be compiled.
+// check.mjs starts the server, loads each module with its real runtime (startGame, startGfx)
+// over Node's own WebSocket, and prints a line per check.
+if (!only || "host-socket-e2e".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-socket-e2e: ${why}`)
+  } else if (typeof globalThis.WebSocket !== "function") {
+    skip("host-socket-e2e: this Node has no WebSocket: the page half needs a real one")
+  } else {
+    const dir = path.join(buildDir, "host-socket-e2e")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    /** Every `.ll` the compiler wrote into `dir/<name>`. */
+    const units = (name) =>
+      fs
+        .readdirSync(at(name))
+        .filter((file) => file.endsWith(".ll"))
+        .sort()
+        .map((file) => path.join(at(name), file))
+    fs.mkdirSync(at("src"))
+    for (const name of ["server.ts", "wire.ts", "game.ts", "gfx.ts"]) {
+      fs.copyFileSync(path.join(root, "tests", "host-socket", "e2e", `${name}.txt`), path.join(at("src"), name))
+    }
+    const source = (name) => path.join(at("src"), name)
+    const server = spawnNish([source("server.ts"), "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
+    const game = spawnNish(
+      [source("game.ts"), "--target", "wasm32", "--emit-dts", at("game/game.d.ts"), "-o", `${at("game-ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const gfx = spawnNish(
+      [source("gfx.ts"), "--target", "wasm32", "--host", "std/gpu/web.ts", "--emit-dts", at("gfx/main.d.ts"), "-o", `${at("gfx-ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const compiled = check(
+      "host-socket-e2e: the echo server compiles natively, and the page-game and page-gfx modules for wasm32",
+      server.status === 0 && game.status === 0 && gfx.status === 0,
+      shown(server) + shown(game) + shown(gfx)
+    )
+    const links = compiled
+      ? [
+          wasmHostLink([...units("server-ll"), "runtime/runtime.c"], ["-o", at("server"), "--profile", "speed"]),
+          wasmHostLink([...units("game-ll"), "runtime/runtime-wasm.c"], ["-o", at("game/game.wasm"), "--profile", "wasm-host"]),
+          wasmHostLink([...units("gfx-ll"), "runtime/runtime-wasm.c"], ["-o", at("gfx/main.wasm"), "--profile", "wasm-host"]),
+        ]
+      : []
+    if (
+      compiled &&
+      check(
+        "host-socket-e2e: the server links natively and both modules as wasm-host",
+        links.every((res) => res.status === 0),
+        links.map(shown).join("")
+      )
+    ) {
+      // Runs one of the e2e scripts, which print `ok <name>` or `not ok <name>\t<detail>` a
+      // check and then `checks: N`, and reports each line as a check of this section. The
+      // count is pinned, as host-socket's is: a check that goes missing is caught.
+      const relay = (script, ran, expected) => {
+        const res = spawnSync(process.execPath, [path.join(root, "tests", "host-socket", "e2e", script), dir], {
+          cwd: root,
+          encoding: "utf8",
+        })
+        const lines = res.stdout.split("\n")
+        const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+        check(
+          ran,
+          res.status === (results.every((line) => line.startsWith("ok ")) ? 0 : 1) &&
+            results.length === expected &&
+            lines.includes(`checks: ${expected}`),
+          shown(res)
+        )
+        for (const line of results) {
+          const ok = line.startsWith("ok ")
+          const rest = ok ? line.slice(3) : line.slice(7)
+          const tab = rest.indexOf("\t")
+          check(`host-socket-e2e: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+        }
+      }
+      relay("check.mjs", "host-socket-e2e: the checks ran to the end", 37)
+      // The same check under each mutant of runtime/page-socket.mjs: the guard a check is
+      // cited for is removed in memory, and that check is the first to fail.
+      relay("mutants.mjs", "host-socket-e2e: every page-socket mutant was run", 7)
+    }
+  }
+}
+
+// --- what nish/host/socket costs a program that does not import it (WP50 §12, WP102 S4) ---
+// Two wasm-host modules that differ by one import: the one without it has no socket entry in
+// its layout, no socket export, and a memory too small to hold the socket's storage.
+if (!only || "host-socket-size".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-socket-size: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-socket-size")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const body = (extra) => `const COUNT = new Int32Array(1)
+
+export const bump = (by: i32): i32 => {
+  COUNT[0] = COUNT[0] + by
+  return COUNT[0]${extra}
+}
+
+export const main = (): void => {}
+`
+    fs.writeFileSync(at("plain.ts"), body(""))
+    fs.writeFileSync(at("wired.ts"), `import { socketState } from "nish/host/socket"\n\n${body(" + socketState()")}`)
+    /** Builds `dir/<name>.ts` as a wasm-host module: its layout's entries, its exports and its memory's bytes, or the failed step. */
+    const built = async (name) => {
+      const compiled = spawnNish(
+        [at(`${name}.ts`), "--target", "wasm32", "--emit-dts", at(`${name}/${name}.d.ts`), "-o", `${at(`${name}-ll`)}/`],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (compiled.status !== 0) return { failed: shown(compiled) }
+      const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+      const linked = wasmHostLink(
+        [...units.map((file) => path.join(at(`${name}-ll`), file)), "runtime/runtime-wasm.c"],
+        ["-o", at(`${name}/${name}.wasm`), "--profile", "wasm-host"]
+      )
+      if (linked.status !== 0) return { failed: shown(linked) }
+      const loader = await import(pathToFileURL(at(`${name}/${name}.mjs`)).href)
+      const bytes = fs.readFileSync(at(`${name}/${name}.wasm`))
+      const loaded = loader.loadSync(bytes, {})
+      return {
+        units,
+        layout: Object.entries(loaded.layout).map(([entry, { length, stride }]) => ({ entry, bytes: length * stride })),
+        exports: WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map((entry) => entry.name),
+        memory: loaded.memory.buffer.byteLength,
+      }
+    }
+    const plain = await built("plain")
+    const wired = await built("wired")
+    if (
+      check(
+        "host-socket-size: a module without the import and one with it both build as wasm-host",
+        plain.failed === undefined && wired.failed === undefined,
+        `${plain.failed ?? ""}${wired.failed ?? ""}`
+      )
+    ) {
+      // The sum of the four arrays of docs/wp102-host-socket.md §3: 64 + 1,024 + 262,152 + 1,048,584.
+      const SOCKET_STORAGE_BYTES = 1311824
+      const socketOf = (module) => module.layout.filter(({ entry }) => entry.startsWith("SOCKET_"))
+      const stored = socketOf(wired).reduce((sum, { bytes }) => sum + bytes, 0)
+      check(
+        `host-socket-size: the module that imports nish/host/socket lays out four SOCKET_ arrays, ${SOCKET_STORAGE_BYTES} bytes, in a memory that holds them`,
+        socketOf(wired).length === 4 && stored === SOCKET_STORAGE_BYTES && wired.memory >= SOCKET_STORAGE_BYTES,
+        JSON.stringify(wired)
+      )
+      check(
+        "host-socket-size: the module without the import has no SOCKET_ entry in its layout, no socket unit and no socket export",
+        socketOf(plain).length === 0 &&
+          plain.units.join(",") === "plain.ll" &&
+          !plain.exports.some((name) => name.includes("SOCKET")) &&
+          wired.exports.some((name) => name.includes("SOCKET")),
+        JSON.stringify(plain)
+      )
+      check(
+        "host-socket-size: and its memory is smaller than the socket's storage, so it holds none of it",
+        plain.memory < SOCKET_STORAGE_BYTES,
+        `${plain.memory} bytes`
+      )
+    }
+  }
+}
+
+// --- the security scope sees the socket's files (WP102 S4) ---
+if (!only || "host-socket-scope".includes(only)) {
+  const scopeScript = path.join(root, "scripts", "security-scope.mjs")
+  const files = ["std/host/socket.ts", "std/host/socket.wasm32.ts", "runtime/page-socket.mjs"]
+  /** Runs the scope check over a tree holding the socket's files and a record whose scope has `rows`. */
+  const scoped = (rows) => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-socket-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) put(file, "")
+    // Not the socket's: `std/host` is in the surface only for `socket*.ts`.
+    put("std/host/ring.ts", "")
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    put("docs/security/r.md", `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`)
+    put("docs/security/README.md", "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n")
+    const res = spawnSync("node", [scopeScript, "--root", tree], { encoding: "utf8" })
+    fs.rmSync(tree, { recursive: true, force: true })
+    return res
+  }
+  const bare = scoped([])
+  check(
+    "host-socket-scope: security-scope refuses std/host/socket.ts, std/host/socket.wasm32.ts and runtime/page-socket.mjs when no record's scope names them, and not std/host/ring.ts",
+    bare.status === 1 && files.every((file) => bare.stderr.includes(`${file}: in no record's scope`)) && !bare.stderr.includes("std/host/ring.ts"),
+    shown(bare)
+  )
+  for (const missing of files) {
+    const res = scoped(files.filter((file) => file !== missing))
+    check(
+      `host-socket-scope: it refuses ${missing} alone when the scope names the other two`,
+      res.status === 1 && res.stderr.includes(`${missing}: in no record's scope`) && files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+      shown(res)
+    )
+  }
+  const full = scoped(files)
+  check("host-socket-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
+}
+
+// --- examples/game-net-chat: two players over one server (WP102 S5) ---
+// examples/game-net-chat/build.mjs links the game and its server;
+// examples/game-net-chat/check.mjs starts the server and runs two players
+// against it, each runtime/page-game.mjs under Node with a real WebSocket, and
+// prints a line per check.
+if (!only || "game-net-chat".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`game-net-chat: ${why}`)
+  } else {
+    const out = path.join(buildDir, "game-net-chat")
+    // A build of this test's own, so an older one without the build's marker is no obstacle.
+    fs.rmSync(out, { recursive: true, force: true })
+    const built = spawnSync("node", ["examples/game-net-chat/build.mjs", "--nish", NISH, "--out", out], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    if (check("game-net-chat: examples/game-net-chat/build.mjs builds the game and its server", built.status === 0, shown(built))) {
+      // The count is pinned, as game-page's is: a check that goes missing is caught.
+      const GAME_NET_CHAT_CHECKS = 15
+      const res = spawnSync(process.execPath, [path.join(root, "examples", "game-net-chat", "check.mjs"), out], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const lines = res.stdout.split("\n")
+      const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+      const counted = lines.find((line) => line.startsWith("checks: "))
+      check(
+        "game-net-chat: the checks ran to the end",
+        res.status === 0 && counted === `checks: ${results.length}` && results.length === GAME_NET_CHAT_CHECKS,
+        shown(res)
+      )
+      for (const line of results) {
+        const ok = line.startsWith("ok ")
+        const rest = ok ? line.slice(3) : line.slice(7)
+        const tab = rest.indexOf("\t")
+        check(`game-net-chat: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+      }
+    }
+  }
+}
+
+// --- nish/gfx/mat4: no function allocates ---
+// std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
+// reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
+// must be an LLVM intrinsic or a function the module itself defines, so a call
+// into the runtime (an allocation is one) fails it, by name.
+if (!only || "gfx_mat4_alloc".includes(only)) {
+  const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
+  fs.rmSync(dir, { recursive: true, force: true })
+  const built = spawnNish([path.join(root, "tests", "link", "gfx_mat4", "main.ts"), "--deny-panics", "-o", dir], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  const ll = path.join(dir, "mat4.ll")
+  const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+  const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
+  const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
+  const outside = called.filter((name) => !name.startsWith("llvm.") && !defined.has(name))
+  const exported = ["Identity", "Perspective", "LookAt", "Multiply", "Translate", "Scale", "RotateY"]
+  const missing = exported.filter((name) => !defined.has(`nish.mat4${name}`))
+  check(
+    "nish/gfx/mat4: no function allocates",
+    ir !== "" && missing.length === 0 && called.length > 0 && outside.length === 0,
+    ir === ""
+      ? shown(built)
+      : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+  )
 }
 
 summarise()

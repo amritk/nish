@@ -137,6 +137,146 @@ export const ringOver = (memory, field) => {
 };
 
 /**
+ * The page's half of a `nish/host/ring` byte ring held in module storage:
+ * `memory` is the loaded module's `memory` and `field` its `layout` entry, a
+ * `Uint8Array` of the head (bytes 0 to 3), the tail (bytes 4 to 7) and the
+ * slots. The bytes are read through one `Uint8Array` view, made again only
+ * when a growing memory replaced its buffer, and the counts bytewise, so the
+ * storage needs no alignment. The arithmetic is the module's
+ * (`std/host/ring.ts`): each count is a little-endian `i32` reduced modulo
+ * twice the capacity before every use, and a record is its length in four
+ * bytes and then its bytes, either wrapping at the end of the slots. A record
+ * moves in at most two block copies. A length the program wrote past what is
+ * waiting reads as a corrupt ring, which `shift` empties, so nothing the
+ * program wrote is read or written out of bounds.
+ */
+export const byteRingOver = (memory, field) => {
+  const at = field.at;
+  const length = field.length;
+  if (!Number.isInteger(at) || at < 0 || !Number.isInteger(length) || length < 0) {
+    throw new RangeError("nish: a byte ring is a Uint8Array's layout entry: { at, length }");
+  }
+  // The module's cap: a count modulo twice this still fits its `i32`.
+  const capacity = length > 8 ? Math.min(length - 8, 1073741823) : 0;
+  const twice = capacity * 2;
+  let view = null;
+  const bytes = () => {
+    if (view === null || view.buffer !== memory.buffer) {
+      view = new Uint8Array(memory.buffer, at, length);
+    }
+    return view;
+  };
+  // The count at byte `o` (0 for the head, 4 for the tail): `|` and `<<` make
+  // it the signed word the module reads, reduced as the module reduces it.
+  const count = (b, o) => {
+    const r = (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) % twice;
+    return r < 0 ? r + twice : r;
+  };
+  const setCount = (b, o, c) => {
+    b[o] = c & 255;
+    b[o + 1] = (c >> 8) & 255;
+    b[o + 2] = (c >> 16) & 255;
+    b[o + 3] = (c >> 24) & 255;
+  };
+  // The bytes waiting, record lengths included: a size past the capacity reads as full.
+  const waiting = (b) => {
+    const n = (count(b, 4) - count(b, 0) + twice) % twice;
+    return n > capacity ? capacity : n;
+  };
+  // The length of the record at the head of a ring that is not empty, or -3
+  // when what waits is shorter than a length or than the length it starts with.
+  const next = (b, queued) => {
+    const head = count(b, 0);
+    let n = 0;
+    for (let i = 0; i < 4; i++) {
+      n |= b[8 + ((head + i) % capacity)] << (8 * i);
+    }
+    return n < 0 || n > queued - 4 ? -3 : n;
+  };
+  return {
+    capacity,
+    /** The longest record `push` would take now, or -1 when not even an empty one fits. */
+    free() {
+      if (capacity === 0) {
+        return -1;
+      }
+      const room = capacity - waiting(bytes());
+      return room < 4 ? -1 : room - 4;
+    },
+    /** Puts `record` (a Uint8Array) at the tail as one record; false, and nothing changed, when it does not fit. */
+    push(record) {
+      if (!(record instanceof Uint8Array)) {
+        throw new TypeError("nish: a byte ring takes a Uint8Array");
+      }
+      if (capacity === 0) {
+        return false;
+      }
+      const b = bytes();
+      const n = record.length;
+      const room = capacity - waiting(b);
+      if (n > room - 4) {
+        return false;
+      }
+      const tail = count(b, 4);
+      for (let i = 0; i < 4; i++) {
+        b[8 + ((tail + i) % capacity)] = (n >> (8 * i)) & 255;
+      }
+      // The bytes up to the end of the slots, then the rest from slot 0.
+      const start = (tail + 4) % capacity;
+      const first = Math.min(n, capacity - start);
+      b.set(record.subarray(0, first), 8 + start);
+      b.set(record.subarray(first), 8);
+      setCount(b, 4, (tail + 4 + n) % twice);
+      return true;
+    },
+    /** The next record's length; -1 when the ring is empty, -3 when what waits is not a record. Changes nothing. */
+    peekLength() {
+      if (capacity === 0) {
+        return -1;
+      }
+      const b = bytes();
+      const queued = waiting(b);
+      return queued === 0 ? -1 : next(b, queued);
+    },
+    /**
+     * Takes the record at the head into `dst` (a Uint8Array) from `to`, and
+     * answers its length; -1 when the ring is empty, -2 (the record stays
+     * queued) when `dst` from `to` is too short, -3 when the ring was corrupt
+     * and has been emptied.
+     */
+    shift(dst, to = 0) {
+      if (!(dst instanceof Uint8Array)) {
+        throw new TypeError("nish: a byte ring fills a Uint8Array");
+      }
+      if (capacity === 0) {
+        return -1;
+      }
+      const b = bytes();
+      const queued = waiting(b);
+      if (queued === 0) {
+        return -1;
+      }
+      const n = next(b, queued);
+      if (n < 0) {
+        // The head catches up with the tail.
+        setCount(b, 0, count(b, 4));
+        return -3;
+      }
+      if (!Number.isInteger(to) || to < 0 || to > dst.length - n) {
+        return -2;
+      }
+      const head = count(b, 0);
+      const from = (head + 4) % capacity;
+      const first = Math.min(n, capacity - from);
+      dst.set(b.subarray(8 + from, 8 + from + first), to);
+      dst.set(b.subarray(8, 8 + n - first), to + first);
+      setCount(b, 0, (head + 4 + n) % twice);
+      return n;
+    },
+  };
+};
+
+/**
  * The reporter a loader calls when no `onPanic` was given: the panic's message
  * on the console, as a native program prints it on stderr. The loader throws
  * `NishPanic` after it either way.

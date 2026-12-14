@@ -397,6 +397,46 @@ let uv = clamp(p.xy / u[0].xy, vec2<f32>(0.0), edge);
 
 A fixed target is drawn whole, whatever the scale.
 
+### Bright colours and depth
+
+A target declared `GFX_FORMAT_RGBA16F` holds half floats, not 8-bit colour, so
+a shader can write a value above 1.0 into it and a later pass reads that value
+back: a glow that is brighter than white before a tone-mapping pass brings it
+into range. It is sampled linearly and blended like any other target. A
+shader that draws into one is declared with the same format. The scene and
+the window stay 8-bit, so the last pass of a chain draws into
+`GFX_FORMAT_SCENE`.
+
+`gfxTargetDepth(width, height, format)` and
+`gfxTargetScaledDepth(divisor, format)` declare a target with a depth
+attachment of its own size. `gfxShaderDepth(wgsl, format, blend, depth)`
+declares a shader with one of three depth modes:
+
+- `GFX_DEPTH_OFF`: no test and no write, what `gfxShader` and
+  `gfxShaderBlend` declare. It draws into any target, with depth or without.
+- `GFX_DEPTH_TEST`: a fragment is drawn only where its depth is less than
+  the depth already there, and leaves that depth as it was. It suits
+  additive particles behind solid geometry.
+- `GFX_DEPTH_TEST_WRITE`: the same test, and a fragment that passes writes
+  its depth.
+
+The depth is the `z` of the position the vertex stage returns, 0.0 nearest
+and 1.0 farthest. A pass opened with `GFX_LOAD_CLEAR` clears depth to 1.0,
+and one opened with `GFX_LOAD_KEEP` keeps it.
+
+```ts
+app.setup = (): void => {
+  IDS[0] = gfxTargetScaledDepth(1, GFX_FORMAT_RGBA16F)
+  IDS[1] = gfxShaderDepth(SOLID, GFX_FORMAT_RGBA16F, GFX_BLEND_NONE, GFX_DEPTH_TEST_WRITE)
+  IDS[2] = gfxShaderDepth(SPARKS, GFX_FORMAT_RGBA16F, GFX_BLEND_ADD, GFX_DEPTH_TEST)
+  IDS[3] = gfxShader(TONEMAP, GFX_FORMAT_SCENE)
+}
+```
+
+A draw of a depth-testing shader into a target with no depth, the scene
+among them, is refused: `gfxDraw` answers false and the frame is not ready.
+`gfxShaderDepth` answers -1 for a depth mode it does not know.
+
 A frame's records go into fixed tables, and the targets, pipelines and bind
 groups are made before the first frame, so the passes allocate nothing. In a
 browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
@@ -659,26 +699,43 @@ cells (256 by 144 on a 16:9 page, 128 by 288 on a phone held upright), so a
 portrait page gets a portrait grid, not a 16:9 one stretched, and no page
 steps more cells than that budget. A stir's size and push
 scale with the grid's long side. The grid lives in seven storages:
-two for the velocity, two for the pressure, one for the divergence and two
-for the density. The density is finer than the rest, two by two dye cells
-to each cell of the velocity, so the smoke's edges are sharper than the
-flow that carries it. Only the two dispatches that touch the density run
-over the finer grid; the pressure solve stays on the coarse one. Each frame
-runs these dispatches, in order:
+two for the velocity, one for the pressure, one for the divergence (which
+later holds the curl), and over the density's grid one for the density's
+two grids, one for its plain advect and one for that advect's trace. The
+density is finer than the rest, two by two dye cells to each cell of the
+velocity, so the smoke's edges are sharper than the flow that carries it.
+Only the dispatches that touch the density run over the finer grid; the
+pressure solve stays on the coarse one. Each frame runs these dispatches,
+in order:
 
 1. One splat for each stir, at most eight. A splat adds the stir's push to
    the velocity and its smoke to the density, along the whole segment the
-   pointer moved since the last frame.
-2. One advect, which traces the velocity back along itself and adds the
-   lift of the smoke each cell holds.
+   pointer moved since the last frame. It runs only over the box the
+   segment's reach covers.
+2. One advect, which traces the velocity back along itself, adds the lift
+   of the smoke each cell holds, and adds vorticity confinement: a push
+   along the curl's gradient that puts back the small eddies the advect
+   smooths away.
 3. One divergence of that velocity.
-4. Twenty Jacobi steps, which solve for the pressure. Each step reads one
-   pressure storage and writes the other.
+4. Sixteen relax half-sweeps, which solve for the pressure in place, red
+   cells then black cells like a checkerboard, each over-relaxed by 1.5.
+   A half-sweep reads only cells of the other colour, so one pressure
+   storage serves and no order of the GPU's invocations changes the
+   answer.
 5. One project, which subtracts the pressure's gradient so the velocity
-   has no divergence.
-6. One advect of the smoke along the new velocity, over the dye grid.
+   has no divergence, and writes the curl the next frame's confinement
+   reads.
+6. One advect of the smoke along the new velocity, over the dye grid. It
+   keeps where each dye cell came from and the least and most of the four
+   cells it sampled there.
+7. One MacCormack correction: it advects that result forward again,
+   adds back half of what it misses the old smoke by, and clamps the
+   answer to those least and most values. A plain advect blurs the smoke a
+   little every frame; the correction takes most of that blur back, and
+   the clamp keeps it from ringing.
 
-A frame with one stir records 25 dispatches, and one with eight records 32.
+A frame with one stir records 22 dispatches, one with no stir 21, and one
+with eight stirs 29.
 Then one full-screen draw reads the density. The draw smooths it and takes
 its gradient. That gradient tilts a normal for the light, so thick smoke
 facing away from the light shades darker. Every kernel only gathers: it
@@ -941,6 +998,21 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `nish/gfx` keeps none of its storage, and `startGfx` rejects it before
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
+
+A game that imports [`nish/host/socket`](standard-library.md#nishhostsocket)
+has one WebSocket under `startGfx` as under `startGame`, with nothing more in
+the page, and `stop()` closes it. The timing differs: `startGame` carries
+messages around each step, and `startGfx` once around each frame, before the
+frame's first step and after its `update`. On a frame that runs two or more
+steps to catch up, no step after the first finds a new message or a changed
+state, and what any of them sends leaves together after `update`.
+`startGfx` takes the same `socket` option, `{ url, WebSocket, maxQueuedBytes }`
+with every field optional: `url` in place of the URL the game asks for,
+`WebSocket` in place of the browser's constructor, and `maxQueuedBytes` in
+place of the 4 MiB of inbound messages the page holds for a game that has not
+read them yet.
+[Talking to a server](browser-games.md#talking-to-a-server) covers the states,
+the refused send and the close codes, which are the same on both pages.
 
 ### Threads in a browser
 

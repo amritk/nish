@@ -260,7 +260,7 @@ The two alternatives each keep "no copies" and each lose something else:
   to an ordinary array, so its memory is known statically. That is a
   language change, and it breaks every program that passes a storage array
   to a function taking an array: every function in `std/host/ring` takes
-  the ring as an `Int32Array` (`std/host/ring.ts:44`).
+  the ring as an `Int32Array` (`std/host/ring.ts:55`).
 
 S-copy changes neither the language nor any IR outside the crossings. It is
 the proposal, unless S3's numbers say no (§8).

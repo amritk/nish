@@ -2,8 +2,9 @@
 // call. It loads the module from its URL, draws GAME_FRAME through
 // nish/page/frame's presenter at the display's rate, feeds key, pointer and
 // touch input into GAME_INPUT, and plays the ids the game queues on
-// GAME_SOUNDS through WebAudio. Plain ECMAScript importing only its two
-// siblings, so a page serves the three files as they are.
+// GAME_SOUNDS through WebAudio, and pumps a WebSocket for a game that imports
+// nish/host/socket. Plain ECMAScript importing only its three siblings, so a
+// page serves the four files as they are.
 //
 // Every browser object (`fetch`, `WebAssembly`, `AudioContext`,
 // `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `addEventListener`) is read from
@@ -12,6 +13,7 @@
 
 import { createPresenter, runFixedStep } from "./page-frame.mjs";
 import { ringOver } from "./page.mjs";
+import { attachSocket } from "./page-socket.mjs";
 
 // nish/term's constants (std/term.ts), which a game's StepInput reads.
 const EVENT_KEY = 1;
@@ -256,6 +258,9 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
   }
   const input = ringOver(game.memory, game.layout.GAME_INPUT);
   const queue = ringOver(game.memory, game.layout.GAME_SOUNDS);
+  // A game that imports nish/host/socket has its storage: the page pumps one
+  // WebSocket for it around each step.
+  const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
   const storage = () => game.views().storage;
 
   game.init(options.seed ?? (Date.now() & 0x7fffffff));
@@ -620,6 +625,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     globalThis.document?.removeEventListener?.("visibilitychange", onVisibility);
     globalThis.removeEventListener?.("resize", onWindowResize);
     signal?.removeEventListener?.("abort", teardown);
+    socket?.close();
     held.clear();
     unreleased.clear();
     touches.clear();
@@ -686,8 +692,10 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
             pendingMove = null;
             push(EVENT_MOUSE, MOUSE_NONE, 0, mods, ACTION_MOVE, x, y);
           }
+          socket?.beforeStep();
           game.step((steps * 1000) / stepsPerSecond);
           steps++;
+          socket?.afterStep();
           while (queue.size() > 0) {
             play(queue.shift());
           }

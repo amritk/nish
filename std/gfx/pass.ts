@@ -54,8 +54,18 @@
  * the frame's first render pass, so a draw reads what the frame's
  * dispatches wrote, with no readback.
  *
+ * A target holds 8-bit colour unless it is declared `GFX_FORMAT_RGBA16F`:
+ * half floats a shader writes values above 1.0 into, sampled linearly and
+ * blended like any other. `gfxTargetDepth` and `gfxTargetScaledDepth`
+ * declare a target with a depth attachment, and `gfxShaderDepth` a shader
+ * that tests against it (`GFX_DEPTH_TEST`) or tests and writes
+ * (`GFX_DEPTH_TEST_WRITE`): a fragment passes when its depth is less, and
+ * `GFX_LOAD_CLEAR` clears depth to 1.0. Every other shader is
+ * `GFX_DEPTH_OFF`, and in a target with depth neither tests nor writes.
+ *
  * A frame that records something wrong (a bad id, a draw whose shader
- * writes another format than its pass's target, a draw that samples the
+ * writes another format than its pass's target, a draw of a depth-testing
+ * shader into a target with no depth, a draw that samples the
  * target it draws into, a shader whose WGSL did not compile, a dispatch
  * after a `gfxPass`, or more than `GFX_MAX_COMMANDS` commands or
  * `GFX_MAX_DRAWS` draws and dispatches) is not ready: the
@@ -137,6 +147,22 @@ export const GFX_FORMAT_RGBA8: i32 = 0x16
  */
 export const GFX_FORMAT_RGBA8_SRGB: i32 = 0x17
 
+/**
+ * 16-bit float RGBA, stored as written and not clamped to 1:
+ * `WGPUTextureFormat_RGBA16Float`. A target and a shader may have it; the
+ * scene never does. It blends and samples linearly like the 8-bit formats.
+ */
+export const GFX_FORMAT_RGBA16F: i32 = 0x28
+
+/** A shader that neither tests nor writes depth: what `gfxShader` and `gfxShaderBlend` declare. */
+export const GFX_DEPTH_OFF: i32 = 0
+
+/** A shader whose fragment is kept only where it is nearer than the target's depth, which it leaves as it was. */
+export const GFX_DEPTH_TEST: i32 = 1
+
+/** A shader whose fragment is kept only where it is nearer than the target's depth, and then becomes it. */
+export const GFX_DEPTH_TEST_WRITE: i32 = 2
+
 /** The floats of one draw's uniform block. */
 export const GFX_PASS_UNIFORM_FLOATS: i32 = 16
 
@@ -180,13 +206,13 @@ export const GFX_SHADER_UNDECLARED: string = "no such shader"
 export const GFX_COMPUTE_UNDECLARED: string = "no such compute shader"
 
 /** The ints of one shader's entry in `GFX_PASS_SHADERS`. */
-export const GFX_SHADER_INTS: i32 = 5
+export const GFX_SHADER_INTS: i32 = 6
 
 /** The ints of one compute shader's entry in `GFX_PASS_COMPUTES`. */
 export const GFX_COMPUTE_INTS: i32 = 4
 
 /** The floats of one target's entry in `GFX_PASS_TARGETS`. */
-export const GFX_TARGET_FLOATS: i32 = 4
+export const GFX_TARGET_FLOATS: i32 = 5
 
 /** `GFX_PASS_STATE`'s slot of the frame's command count. */
 export const GFX_PASS_COMMANDS_AT: i32 = 0
@@ -248,18 +274,19 @@ export const GFX_PASS_STATE = new Float64Array(20)
 /**
  * The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
  * height the runner makes it at, the divisor of the scene's size (0 for a
- * fixed size), and its format.
+ * fixed size), its format, and 1 for one with a depth attachment, else 0.
  */
-export const GFX_PASS_TARGETS = new Float64Array(8 * 4)
+export const GFX_PASS_TARGETS = new Float64Array(8 * 5)
 
 /**
  * The declared shaders, `GFX_SHADER_INTS` ints each: the first and the
  * past-last byte of its WGSL in `GFX_PASS_SHADER_BYTES`, the format it
  * writes, its state, `GFX_SHADER_PENDING`, `GFX_SHADER_BUILT` or
- * `GFX_SHADER_DEAD`, and its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
- * `GFX_BLEND_ADD`.
+ * `GFX_SHADER_DEAD`, its blend, `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or
+ * `GFX_BLEND_ADD`, and its depth mode, `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or
+ * `GFX_DEPTH_TEST_WRITE`.
  */
-export const GFX_PASS_SHADERS = new Int32Array(16 * 5)
+export const GFX_PASS_SHADERS = new Int32Array(16 * 6)
 
 /**
  * The declared compute shaders, `GFX_COMPUTE_INTS` ints each: the first
@@ -312,9 +339,13 @@ const gfxPassRefuse = (): boolean => {
   return false
 }
 
+/** Whether `format` is one the scene may have. */
+const gfxPassSceneFormatKnown = (format: i32): boolean =>
+  format === GFX_FORMAT_RGBA8 || format === GFX_FORMAT_RGBA8_SRGB
+
 /** Whether `format` is one a target or shader may have, after `GFX_FORMAT_SCENE` is resolved. */
 const gfxPassFormatKnown = (format: i32): boolean =>
-  format === GFX_FORMAT_RGBA8 || format === GFX_FORMAT_RGBA8_SRGB
+  gfxPassSceneFormatKnown(format) || format === GFX_FORMAT_RGBA16F
 
 /** `format`, with `GFX_FORMAT_SCENE` read as the scene's, or -1 for one no target may have. */
 const gfxPassResolve = (format: i32): i32 => {
@@ -334,6 +365,15 @@ const gfxPassTargetFormat = (target: i32): i32 => {
   return at < toI32(GFX_PASS_TARGETS.length) ? toI32(GFX_PASS_TARGETS[at]) : toI32(-1)
 }
 
+/** Whether `target` is a declared target with a depth attachment; the scene has none. */
+const gfxPassTargetDeep = (target: i32): boolean => {
+  if (!gfxPassTargetDeclared(target)) {
+    return false
+  }
+  const at: i32 = target * GFX_TARGET_FLOATS + 4
+  return at < toI32(GFX_PASS_TARGETS.length) && GFX_PASS_TARGETS[at] !== 0.0
+}
+
 /** Whether `target` is a target the game declared. */
 const gfxPassTargetDeclared = (target: i32): boolean =>
   target >= 0 && target < GFX_MAX_TARGETS && toF64(target) < GFX_PASS_STATE[GFX_PASS_TARGETS_AT]
@@ -342,8 +382,8 @@ const gfxPassTargetDeclared = (target: i32): boolean =>
 const gfxPassTargetKnown = (target: i32): boolean =>
   target === GFX_TARGET_SCENE || gfxPassTargetDeclared(target)
 
-/** Declares a target of `format` at `width` by `height`, with `divisor` 0 for a fixed one. */
-const gfxPassDeclareTarget = (width: i32, height: i32, divisor: i32, format: i32): i32 => {
+/** Declares a target of `format` at `width` by `height`, with `divisor` 0 for a fixed one, and a depth attachment for `depth`. */
+const gfxPassDeclareTarget = (width: i32, height: i32, divisor: i32, format: i32, depth: boolean): i32 => {
   const resolved = gfxPassResolve(format)
   const n: f64 = GFX_PASS_STATE[GFX_PASS_TARGETS_AT]
   if (resolved < 0 || !(n >= 0.0) || n >= toF64(GFX_MAX_TARGETS)) {
@@ -354,13 +394,14 @@ const gfxPassDeclareTarget = (width: i32, height: i32, divisor: i32, format: i32
     return -1
   }
   const at: i32 = id * GFX_TARGET_FLOATS
-  if (at < 0 || at + 3 >= toI32(GFX_PASS_TARGETS.length)) {
+  if (at < 0 || at + 4 >= toI32(GFX_PASS_TARGETS.length)) {
     return -1
   }
   GFX_PASS_TARGETS[at] = toF64(width)
   GFX_PASS_TARGETS[at + 1] = toF64(height)
   GFX_PASS_TARGETS[at + 2] = toF64(divisor)
   GFX_PASS_TARGETS[at + 3] = toF64(resolved)
+  GFX_PASS_TARGETS[at + 4] = depth ? 1.0 : 0.0
   GFX_PASS_STATE[GFX_PASS_TARGETS_AT] = n + 1.0
   if (divisor > 0) {
     gfxPassSizeTarget(id)
@@ -394,7 +435,7 @@ const gfxPassSizeTarget = (id: i32): void => {
  *
  * @param width the target's width in pixels, 1 to `GFX_MAX_TARGET_SIDE`
  * @param height the target's height in pixels, 1 to `GFX_MAX_TARGET_SIDE`
- * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+ * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
  * @returns the target's id, or -1 for a size out of range, an unknown
  * format, or a game that already has `GFX_MAX_TARGETS`
  */
@@ -402,7 +443,26 @@ export const gfxTarget = (width: i32, height: i32, format: i32): i32 => {
   if (width < 1 || height < 1 || width > GFX_MAX_TARGET_SIDE || height > GFX_MAX_TARGET_SIDE) {
     return -1
   }
-  return gfxPassDeclareTarget(width, height, 0, format)
+  return gfxPassDeclareTarget(width, height, 0, format, false)
+}
+
+/**
+ * Declares a target as `gfxTarget` does, with a depth attachment of its
+ * size beside its colour. A pass that clears it (`GFX_LOAD_CLEAR`) clears
+ * its depth to 1, the farthest; one that keeps it keeps its depth. A draw
+ * samples only its colour.
+ *
+ * @param width the target's width in pixels, 1 to `GFX_MAX_TARGET_SIDE`
+ * @param height the target's height in pixels, 1 to `GFX_MAX_TARGET_SIDE`
+ * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+ * @returns the target's id, or -1 for a size out of range, an unknown
+ * format, or a game that already has `GFX_MAX_TARGETS`
+ */
+export const gfxTargetDepth = (width: i32, height: i32, format: i32): i32 => {
+  if (width < 1 || height < 1 || width > GFX_MAX_TARGET_SIDE || height > GFX_MAX_TARGET_SIDE) {
+    return -1
+  }
+  return gfxPassDeclareTarget(width, height, 0, format, true)
 }
 
 /**
@@ -411,7 +471,7 @@ export const gfxTarget = (width: i32, height: i32, format: i32): i32 => {
  * again when the window is resized. Call it from `App.setup`.
  *
  * @param divisor what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
- * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+ * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
  * @returns the target's id, or -1 for a divisor out of range, an unknown
  * format, or a game that already has `GFX_MAX_TARGETS`
  */
@@ -419,7 +479,23 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
   if (divisor < 1 || divisor > GFX_MAX_TARGET_SIDE) {
     return -1
   }
-  return gfxPassDeclareTarget(1, 1, divisor, format)
+  return gfxPassDeclareTarget(1, 1, divisor, format, false)
+}
+
+/**
+ * Declares a target as `gfxTargetScaled` does, with a depth attachment as
+ * `gfxTargetDepth`'s, made again with its colour when the window is resized.
+ *
+ * @param divisor what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
+ * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+ * @returns the target's id, or -1 for a divisor out of range, an unknown
+ * format, or a game that already has `GFX_MAX_TARGETS`
+ */
+export const gfxTargetScaledDepth = (divisor: i32, format: i32): i32 => {
+  if (divisor < 1 || divisor > GFX_MAX_TARGET_SIDE) {
+    return -1
+  }
+  return gfxPassDeclareTarget(1, 1, divisor, format, true)
 }
 
 /**
@@ -431,7 +507,7 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
  * `gfxShaderBlend` for one that blends.
  *
  * @param wgsl the shader's source
- * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+ * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
  * @returns the shader's id, or -1 for an empty source, an unknown format,
  * a game that already has `GFX_MAX_SHADERS`, or WGSL past
  * `GFX_MAX_SHADER_BYTES` in all
@@ -446,16 +522,39 @@ export const gfxShader = (wgsl: string, colorFormat: i32): i32 =>
  * brighten where they overlap, in any order.
  *
  * @param wgsl the shader's source
- * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
+ * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
  * @param blend `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`
  * @returns the shader's id, or -1 for an unknown blend, an empty source, an
  * unknown format, a game that already has `GFX_MAX_SHADERS`, or WGSL past
  * `GFX_MAX_SHADER_BYTES` in all
  */
-export const gfxShaderBlend = (wgsl: string, colorFormat: i32, blend: i32): i32 => {
+export const gfxShaderBlend = (wgsl: string, colorFormat: i32, blend: i32): i32 =>
+  gfxShaderDepth(wgsl, colorFormat, blend, GFX_DEPTH_OFF)
+
+/**
+ * Declares a shader as `gfxShaderBlend` does, with a depth mode. A shader
+ * of `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE` keeps a fragment only where
+ * its depth (the z of `vs`'s position, 0 nearest to 1 farthest) is less
+ * than the target's, and the second then writes it; such a shader draws
+ * only into a target with a depth attachment (`gfxTargetDepth`). A shader
+ * of `GFX_DEPTH_OFF` draws into any target of its format, and neither
+ * tests nor writes a depth attachment the target has.
+ *
+ * @param wgsl the shader's source
+ * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8`, `GFX_FORMAT_RGBA8_SRGB` or `GFX_FORMAT_RGBA16F`
+ * @param blend `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`
+ * @param depth `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE`
+ * @returns the shader's id, or -1 for an unknown blend or depth mode, an
+ * empty source, an unknown format, a game that already has
+ * `GFX_MAX_SHADERS`, or WGSL past `GFX_MAX_SHADER_BYTES` in all
+ */
+export const gfxShaderDepth = (wgsl: string, colorFormat: i32, blend: i32, depth: i32): i32 => {
   const format = gfxPassResolve(colorFormat)
   const n: f64 = GFX_PASS_STATE[GFX_PASS_SHADERS_AT]
   if (blend !== GFX_BLEND_NONE && blend !== GFX_BLEND_ALPHA && blend !== GFX_BLEND_ADD) {
+    return -1
+  }
+  if (depth !== GFX_DEPTH_OFF && depth !== GFX_DEPTH_TEST && depth !== GFX_DEPTH_TEST_WRITE) {
     return -1
   }
   if (format < 0 || !(n >= 0.0) || n >= toF64(GFX_MAX_SHADERS)) {
@@ -466,7 +565,7 @@ export const gfxShaderBlend = (wgsl: string, colorFormat: i32, blend: i32): i32 
     return -1
   }
   const at: i32 = id * GFX_SHADER_INTS
-  if (at < 0 || at + 4 >= toI32(GFX_PASS_SHADERS.length)) {
+  if (at < 0 || at + 5 >= toI32(GFX_PASS_SHADERS.length)) {
     return -1
   }
   const start: i32 = toI32(GFX_PASS_STATE[GFX_PASS_BYTES_AT])
@@ -479,6 +578,7 @@ export const gfxShaderBlend = (wgsl: string, colorFormat: i32, blend: i32): i32 
   GFX_PASS_SHADERS[at + 2] = format
   GFX_PASS_SHADERS[at + 3] = GFX_SHADER_PENDING
   GFX_PASS_SHADERS[at + 4] = blend
+  GFX_PASS_SHADERS[at + 5] = depth
   const errorAt: i32 = id * GFX_SHADER_ERROR_BYTES
   if (errorAt >= 0 && errorAt < toI32(GFX_PASS_SHADER_ERRORS.length)) {
     GFX_PASS_SHADER_ERRORS[errorAt] = 0
@@ -894,6 +994,12 @@ const gfxPassDraw = (shader: i32, vertexCount: i32, instances: i32): boolean => 
   ) {
     return gfxPassRefuse()
   }
+  if (formatAt + 3 >= toI32(GFX_PASS_SHADERS.length)) {
+    return gfxPassRefuse()
+  }
+  if (GFX_PASS_SHADERS[formatAt + 3] !== GFX_DEPTH_OFF && !gfxPassTargetDeep(target)) {
+    return gfxPassRefuse()
+  }
   for (let i: i32 = 0; i < 3 && i < toI32(GFX_PASS_BINDS.length); i++) {
     if (GFX_PASS_BINDS[i] === target) {
       return gfxPassRefuse()
@@ -1029,7 +1135,9 @@ export const gfxPassGroupsRebuilt = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_GRO
  * @param format the scene's format, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
  */
 export const gfxPassSceneFormat = (format: i32): void => {
-  GFX_PASS_STATE[GFX_PASS_SCENE_FORMAT_AT] = toF64(gfxPassFormatKnown(format) ? format : GFX_FORMAT_RGBA8)
+  GFX_PASS_STATE[GFX_PASS_SCENE_FORMAT_AT] = toF64(
+    gfxPassSceneFormatKnown(format) ? format : GFX_FORMAT_RGBA8
+  )
 }
 
 /**
