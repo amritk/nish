@@ -17845,8 +17845,8 @@ if (dealtHere("gfxDemos")) {
   // left-out links (a lock's wait, a channel), the _headers rules and their
   // two twins, the service worker's and the
   // reload guard's after them, never need one.
-  const GFX_DEMOS_CHECKS = 48
-  const GFX_DEMOS_CHECKS_NO_BROWSER = 23
+  const GFX_DEMOS_CHECKS = 59
+  const GFX_DEMOS_CHECKS_NO_BROWSER = 27
   const lines = res.stdout.split("\n")
   const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
   const skips = lines.filter((line) => line.startsWith("skip "))

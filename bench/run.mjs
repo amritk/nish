@@ -690,8 +690,8 @@ const PINNED_CHECKSUM = { NISH_CRC32: "soft", NISH_ADLER32: "soft" }
  * (`main <kernel> <size> <iterations>`), at the size and iterations
  * bench/instructions.json names beside the count. One kernel stands for each
  * code path std/crypto has: AES-GCM, ChaCha20-Poly1305, SHA-256, SHA-512,
- * HMAC-SHA-256, an HKDF extract and expand, the three curves, a TLS 1.3
- * handshake, an X.509 parse and an ML-KEM-768 decapsulation;
+ * SHA3-256, HMAC-SHA-256, an HKDF extract and expand, the three curves, a TLS
+ * 1.3 handshake, an X.509 parse and an ML-KEM-768 decapsulation;
  * `crypto-jwt-verify` is bench/jwt-verify's program (`main`), whose `size` is
  * its token shape. `--only crypto` names them all.
  */
@@ -700,6 +700,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-chacha20poly1305-seal", family: "aead", kernel: "chacha20poly1305-seal" },
   { name: "crypto-sha256", family: "hash", kernel: "sha256" },
   { name: "crypto-sha512", family: "hash", kernel: "sha512" },
+  { name: "crypto-sha3-256", family: "hash", kernel: "sha3-256" },
   { name: "crypto-hmac-sha256", family: "hash", kernel: "hmac-sha256" },
   { name: "crypto-hkdf-sha256", family: "hash", kernel: "hkdf-sha256" },
   { name: "crypto-x25519", family: "curves", kernel: "x25519" },

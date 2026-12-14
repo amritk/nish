@@ -28,7 +28,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import vm from "node:vm"
 import zlib from "node:zlib"
-import { DEMOS, sizeText } from "../../examples/gfx/demos/gallery-list.mjs"
+import { capAttribute, DEMOS, sizeText } from "../../examples/gfx/demos/gallery-list.mjs"
 import { headersFor, parseHeaders, servedHeaders } from "../../examples/gfx/demos/headers.mjs"
 import { findChromium, inChromium, readCanvas } from "../gfx/chromium.js"
 
@@ -812,7 +812,113 @@ if (adapter) {
       knobs.untouched?.every((n) => n < 13) === true,
     JSON.stringify({ ...touched, value: { ...touched.value, pixels: touched.value?.pixels?.length } })
   )
+
+  // A card's pixel-ratio cap. Only trails sets one, of 1.5, which headless
+  // Chromium's ratio of 1 never reaches, so the arena's button is given
+  // data-max-pixel-ratio="0.5" before its click: at a ratio of
+  // 1, a capped canvas is backed at half its CSS box, and the page hands the
+  // module that size too. /arena.mjs is served as a wrapper that notes what
+  // `pageSize` was called with and passes the call on to the built loader.
+  // Each mutant is the built gallery.mjs with one use of the cap taken out,
+  // served in its place, and must show the uncapped size.
+  const builtGallery = fs.readFileSync(path.join(out, "gallery.mjs"), "utf8")
+  const spy = path.join(scratch, "arena-spy.mjs")
+  fs.writeFileSync(
+    spy,
+    'import { load as built } from "./arena-built.mjs"\nexport const load = async (source, imports) => {\n  const exports = await built(source, imports)\n  return { ...exports, pageSize: (width, height) => {\n    globalThis.pageSized = [width, height]\n    return exports.pageSize(width, height)\n  } }\n}\n'
+  )
+  const cappedRoute = (gallery) => (pathname) => {
+    const headers = served(pathname)
+    if (pathname === "/arena.mjs") {
+      return { file: spy, headers }
+    }
+    if (pathname === "/arena-built.mjs") {
+      return { file: path.join(out, "arena.mjs"), headers: served("/arena.mjs") }
+    }
+    return pathname === "/gallery.mjs" && gallery !== null ? { file: gallery, headers } : route(pathname)
+  }
+  const CAP = {
+    before: `document.querySelector('.card[data-demo="arena"]').dataset.maxPixelRatio = "0.5";`,
+    after: `const box = canvas.getBoundingClientRect();
+  extra = { box: [Math.round(box.width * 0.5), Math.round(box.height * 0.5)], full: [Math.round(box.width), Math.round(box.height)], paged: globalThis.pageSized ?? null };`,
+  }
+  const capped = async (gallery) => {
+    const got = await inChromium({
+      route: cappedRoute(gallery),
+      expression: starts("arena", CAP),
+      timeoutMs: 120000,
+      chromium,
+    })
+    const { size = null, extra = {}, state } = got.value ?? {}
+    const same = (a, b) => Array.isArray(a) && Array.isArray(b) && a[0] === b[0] && a[1] === b[1]
+    return {
+      ran: got.error === undefined && state === "running" && extra.full?.[0] > 1 && extra.full?.[1] > 1,
+      canvas: same(size, extra.box),
+      paged: same(extra.paged, extra.box),
+      detail: JSON.stringify({ error: got.error, state, size, extra }),
+    }
+  }
+  const cap = await capped(null)
+  check(
+    "gfx-demos: a card with data-max-pixel-ratio backs its demo's canvas at that ratio of its CSS box",
+    cap.ran && cap.canvas,
+    cap.detail
+  )
+  check(
+    "gfx-demos: a card with data-max-pixel-ratio hands its module's pageSize the capped size",
+    cap.ran && cap.paged,
+    cap.detail
+  )
+  const CAP_MUTANTS = [
+    { guard: "the maxPixelRatio option the gallery passes startGfx", was: "      maxPixelRatio: cap,\n", to: "", loses: "canvas" },
+    { guard: "the cap on the size the gallery hands pageSize", was: "backing(canvas, cap)", to: "backing(canvas, 0)", loses: "paged" },
+    {
+      guard: "the gallery's read of the card's data-max-pixel-ratio",
+      was: "Number(card.dataset.maxPixelRatio) || 0",
+      to: "0",
+      loses: "canvas",
+    },
+  ]
+  for (const [i, { guard, was, to, loses }] of CAP_MUTANTS.entries()) {
+    const name = `gfx-demos: the gallery without ${guard} fails the cap's check`
+    if (builtGallery.split(was).length !== 2) {
+      check(name, false, `gallery.mjs has ${builtGallery.split(was).length - 1} of ${JSON.stringify(was)}, not one`)
+      continue
+    }
+    const file = path.join(scratch, `gallery-cap-${i}.mjs`)
+    fs.writeFileSync(file, builtGallery.replace(was, to))
+    const mutant = await capped(file)
+    check(name, mutant.ran && !mutant[loses], mutant.detail)
+  }
 }
+
+// The attribute build.mjs gives a capped demo's card, the one gallery.mjs reads.
+check(
+  "gfx-demos: a demo row's maxPixelRatio becomes its card's data-max-pixel-ratio, and a row without one gets none",
+  capAttribute({ maxPixelRatio: 1.5 }) === ' data-max-pixel-ratio="1.5"' &&
+    capAttribute({}) === "" &&
+    capAttribute({ maxPixelRatio: 0 }) === "",
+  JSON.stringify([capAttribute({ maxPixelRatio: 1.5 }), capAttribute({})])
+)
+
+// The trails demo's cap in the page build.mjs wrote: its frame is ten
+// full-screen passes, so its card alone is capped, at 1.5. The same reading
+// of a page with that attribute cut must find no capped card.
+const TRAILS_CAP = ' data-max-pixel-ratio="1.5"'
+const cappedCards = (page) =>
+  [...page.matchAll(/<button class="card"[^>]*data-demo="([^"]+)"([^>]*)>/g)]
+    .filter(([, , rest]) => rest.includes("data-max-pixel-ratio"))
+    .map(([, name, rest]) => `${name}${rest}`)
+check(
+  "gfx-demos: index.html caps the trails card at a pixel ratio of 1.5, and no other card",
+  cappedCards(html).join() === `trails${TRAILS_CAP}`,
+  JSON.stringify(cappedCards(html))
+)
+check(
+  "gfx-demos: an index.html whose trails card has no data-max-pixel-ratio fails the cap's reading",
+  html.split(TRAILS_CAP).length === 2 && cappedCards(html.replace(TRAILS_CAP, "")).length === 0,
+  JSON.stringify(cappedCards(html.replace(TRAILS_CAP, "")))
+)
 
 // Its twin: the gallery's own address opens no demo and fetches no module.
 const QUIET = `(async () => {

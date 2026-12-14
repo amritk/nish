@@ -5,7 +5,10 @@
 // module's `pageSize` with that size before `start`, so a phone held upright
 // gets a tall, sharp frame rather than a wide one stretched. A resize or a
 // turned screen reaches the running demo as its resize event, in device
-// pixels, and the demo goes on at its new shape. Close, Escape or the demo's
+// pixels, and the demo goes on at its new shape. A card whose button carries
+// data-max-pixel-ratio (gallery-list.mjs's `maxPixelRatio`) backs its canvas
+// at no more than that many device pixels a CSS pixel, at its start and on
+// every resize. Close, Escape or the demo's
 // own quit ends it. With no WebGPU adapter the
 // page says so and starts nothing: the adapter is asked before any module is
 // fetched.
@@ -69,10 +72,14 @@ const route = (name) => {
   }
 }
 
-/** The backing for `canvas`: its CSS box in device pixels, as nish/page/gfx sizes it. */
-const backing = (canvas) => {
+/**
+ * The backing for `canvas`: its CSS box in device pixels, as nish/page/gfx
+ * sizes it under the pixel-ratio cap `cap` (0 for none).
+ */
+const backing = (canvas, cap) => {
   const box = canvas.getBoundingClientRect()
-  const density = globalThis.devicePixelRatio > 0 ? globalThis.devicePixelRatio : 1
+  const ratio = globalThis.devicePixelRatio > 0 ? globalThis.devicePixelRatio : 1
+  const density = cap > 0 && cap < ratio ? cap : ratio
   return {
     width: Math.max(Math.round(box.width * density), 1),
     height: Math.max(Math.round(box.height * density), 1),
@@ -222,8 +229,8 @@ const adapter = (async () => {
 const NO_WEBGPU =
   "This browser has no WebGPU adapter, so the demos cannot run here. Try a recent Chrome or Edge, or Safari 26 or later, with hardware acceleration on."
 
-/** Starts the demo `name` full-window. */
-const run = async (name) => {
+/** Starts the demo `name` full-window, its canvas backed at no more than `cap` device pixels a CSS pixel (0 for no cap). */
+const run = async (name, cap) => {
   end()
   // Taken before the adapter is awaited: a second click while it settles is
   // a later start, and this one must not start a game beside it.
@@ -240,7 +247,7 @@ const run = async (name) => {
   stage.prepend(canvas)
   body.dataset.state = "running"
   body.dataset.demo = name
-  const size = backing(canvas)
+  const size = backing(canvas, cap)
   // The module's own loader, its load wrapped to hand the backing over before
   // startGfx calls `start`, which reads it.
   const loading = import(new URL(`${name}.mjs`, document.baseURI).href).then((module) => ({
@@ -253,6 +260,7 @@ const run = async (name) => {
   try {
     const started = await startGfx(canvas, `${name}.wasm`, {
       loader: await loading,
+      maxPixelRatio: cap,
       onError: (e) => {
         end()
         say("error", `The ${name} demo stopped: ${e?.message ?? e}`)
@@ -296,10 +304,16 @@ const close = () => {
   route(null)
 }
 
+/** Runs the named demo at its card's pixel-ratio cap, 0 for a card without one. */
+const openDemo = (name) => {
+  const card = cards.find((c) => c.dataset.demo === name)
+  run(name, card === undefined ? 0 : Number(card.dataset.maxPixelRatio) || 0)
+}
+
 for (const card of cards) {
   card.addEventListener("click", () => {
     route(card.dataset.demo)
-    run(card.dataset.demo)
+    openDemo(card.dataset.demo)
   })
 }
 document.getElementById("close").addEventListener("click", close)
@@ -310,7 +324,7 @@ addEventListener("popstate", () => {
   if (name === null) {
     end()
   } else if (body.dataset.demo !== name || game === null) {
-    run(name)
+    openDemo(name)
   }
 })
 infoButton.addEventListener("click", () => {
@@ -333,7 +347,7 @@ isolate()
 // A demo's own address opens it.
 const opened = routed()
 if (opened !== null) {
-  run(opened)
+  openDemo(opened)
 }
 adapter.then((ok) => {
   if (!ok) {

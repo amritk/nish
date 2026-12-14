@@ -118,6 +118,8 @@ export interface GfxSettings {
   readonly minScale: number;
   /** The largest scale dynamic resolution draws at. */
   readonly maxScale: number;
+  /** The app's `maxPixelRatio`: the most device pixels a CSS pixel of the canvas is backed at, 0 for no cap. */
+  readonly maxPixelRatio: number;
 }
 
 /**
@@ -340,10 +342,12 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
  * answers natively: the counts in bounds, every target named declared, every
  * shader drawn and compute shader dispatched built, every uniform slot in
  * the block, every draw's instances 1 to 4,194,304 and its storage one the
- * page made, and no draw sampling the target its own pass draws into. A
- * frame that cannot is marked not ready in `GFX_PASS_STATE`.
+ * page made, every storage write 4-byte aligned, inside a storage the page
+ * made and inside the staged floats, and no draw sampling the target its own
+ * pass draws into. A frame that cannot is marked not ready in
+ * `GFX_PASS_STATE`.
  *
- * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS` and `GFX_PASS_COMPUTES`
+ * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
  * @param storages - how many storage buffers the page made (0 by default)
  * @returns true when the frame's passes can be drawn
  */
@@ -405,6 +409,12 @@ export interface GfxOptions {
   readonly gpu?: unknown;
   /** Above 0, every frame's time in milliseconds for dynamic resolution, in place of the GPU's: for tests. */
   readonly frameMs?: number;
+  /**
+   * Above 0, the most device pixels a CSS pixel of the canvas is backed at,
+   * in place of the app's `maxPixelRatio`: the backing store is sized at
+   * `min(devicePixelRatio, maxPixelRatio)` at the start and on every resize.
+   */
+  readonly maxPixelRatio?: number;
   /**
    * The socket of a game that imports `nish/host/socket`: a URL every
    * connection goes to, and the bound on messages waiting for the game.

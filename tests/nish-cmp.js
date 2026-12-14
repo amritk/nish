@@ -1335,6 +1335,8 @@ const bytesF32 = byFinding(BYTES_F32)
 
 /** The changelog line of the change that lets a parallel body or a task own what its objects allocate. */
 const OWNED_MEMORY = "a parallel body own memory it stores into an object of its own"
+/** The changelog line of the change that reads an object's foreign memory field by field. */
+const FIELD_MEMORY = "track an object's foreign memory per field"
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -30132,6 +30134,36 @@ const DECLARED = [
     changelog: OWNED_MEMORY,
     why: "a case new in this change: a task writes through fields its objects' initializers and a helper allocated, which the seed counts as memory the other tasks can see",
   },
+  {
+    program: "tests/link/par_owned_beside_capture/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body writes an array its object's constructor allocated beside the caller's bytes it keeps, which the seed takes as a write through the whole object, the caller's",
+  },
+  {
+    program: "tests/link/par_owned_nested/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body writes the fields an object it holds allocated beside the caller's bytes, kept by a constructor and by a method it calls on `this`, which the seed takes as the caller's whole object",
+  },
+  {
+    program: "tests/link/par_json_tokenizer/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body steps a JsonTokenizer it made over the caller's bytes, whose constructor calls `this.reset(src, off, len)`, which the seed takes as keeping anything in the whole tokenizer",
+  },
+  {
+    program: "tests/link/par_json_decode/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body decodes the caller's bytes with a JsonDecoder it made into a class of numbers, which the seed takes as a write through everything the decode is handed",
+  },
+  {
+    program: "tests/link/thread_task_json_decode/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a task decodes the spawner's bytes with a JsonDecoder it made into a class of numbers, which the seed takes as a write through everything the decoder's constructor is handed",
+  },
   // The await bounds fix: an `await` is a call that may resize every array.
   ...[
     ["tests/link/async_bounds_await/main.ts", "main.ll"],
@@ -30214,6 +30246,12 @@ const DECLARED = [
     changelog: "nish/gfx/mat4, column-major 4x4 matrices for a 3D camera",
     why: "a case new in this change: it imports nish/gfx/mat4, which the reference's standard library does not have, so the reference refuses it",
   })),
+  {
+    program: "bench/gfx-sprites/main.ts",
+    file: "main.ll",
+    changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
+    why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
+  },
 ]
 
 /**

@@ -39,8 +39,8 @@ stages:
         content: Add tests/link/crypto_sha3 and crypto_sha3_f64 with NIST CAVP short, long and Monte-Carlo vectors and a SHAKE squeeze split across calls — see PQ S2 — done in #2834 (4015072e)
         status: completed
       - id: pq-s2-record
-        content: Add docs/security/crypto-sha3.md with its README row, a bench/instructions.json row, the guide entry and the reference page — see PQ S2 — still open, crypto-sha3.md, its README row, the guide entry and the reference page landed in #2834 (4015072e), but bench/instructions.json has no SHA-3 row
-        status: pending
+        content: Add docs/security/crypto-sha3.md with its README row, a bench/instructions.json row, the guide entry and the reference page — see PQ S2 — done in #2834 (4015072e), and the crypto-sha3-256 row of bench/instructions.json in #3123
+        status: completed
   - id: pq-s3-mlkem
     title: PQ S3 — ML-KEM-768 (FIPS 203) in std/crypto/mlkem
     goal: std/crypto/mlkem does ML-KEM-768 KeyGen, Encaps and Decaps with implicit rejection, the decapsulation key and shared secret held as Secret and wiped, constant time by the project's discipline and fixture, and passes the NIST ACVP and C2SP accumulated vectors.
@@ -111,8 +111,8 @@ stages:
         content: Add a Go crypto/tls client check against the nish TLS server over TCP restricted to X25519MLKEM768, failing when the group is removed — see PQ S5 — done in #3082 (a470fb77)
         status: completed
       - id: pq-s5-record
-        content: Update docs/security/tls.md, quic.md and http3.md, the guide's server pages, and bench/instructions.json for the handshake rows — see PQ S5 — still open, tls.md, quic.md, http3.md and the guide's TLS server page landed in #3082 (a470fb77), and no bench/instructions.json row needed moving, but std/README.md still documents `new TlsServer(config, serverRandom, x25519Private)` where the constructor now takes the 64-byte `ephemeralPrivate`
-        status: pending
+        content: Update docs/security/tls.md, quic.md and http3.md, the guide's server pages, and bench/instructions.json for the handshake rows — see PQ S5 — done in #3082 (a470fb77), with no bench/instructions.json row to move, and std/README.md documents the 64-byte ephemeralPrivate in #3123
+        status: completed
   - id: pq-s6-signatures
     title: PQ S6 — design post-quantum signatures (ML-DSA, SLH-DSA)
     goal: A design note settles which of ML-DSA-65 and SLH-DSA std/crypto adds, verify-only or also sign, and where they plug in (x509, pki, tls/verify, jwt), and the owner accepts or defers it.

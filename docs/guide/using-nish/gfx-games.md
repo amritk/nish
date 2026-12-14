@@ -311,7 +311,7 @@ staged after `batch.overlay()` are drawn over it last, at the window's size.
 In a hook, `gfxPass(target, load, r, g, b, a)` opens a pass into a target or
 `GFX_TARGET_SCENE`, cleared to the colour with `GFX_LOAD_CLEAR` or kept with
 `GFX_LOAD_KEEP`. `gfxBind(binding, target)` names the target binding 1, 2
-or 3 samples, `gfxUniform(index, value)` sets float 0 to 15 of the next
+or 3 samples, `gfxUniform(index, value)` sets float 0 to 31 of the next
 draw's uniform block, and `gfxDraw(shader, vertexCount)` draws. A shader's
 bindings are fixed, in group 0:
 
@@ -319,7 +319,7 @@ bindings are fixed, in group 0:
 | --- | --- |
 | 0 | a linear sampler |
 | 1, 2, 3 | the targets `gfxBind` names, `texture_2d<f32>` |
-| 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>` |
+| 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>`, or `array<vec4<f32>, 8>` in a shader that reads floats 16 to 31 |
 | 5 | a nearest sampler |
 | 6 | the storage `gfxStorageBind` names, `var<storage, read>` |
 
@@ -560,6 +560,100 @@ for a shader; it answers `GFX_COMPUTE_UNDECLARED` (`"no such compute
 shader"`) for an id never declared. In a browser, `nish/page/gfx` runs the
 same dispatches on WebGPU and refuses the same frames.
 
+### Writing a storage from the game
+
+`gfxStorageWrite(storage, byteOffset, data, count)` copies the first `count`
+floats of a `Float32Array` into a storage, starting `byteOffset` bytes in,
+and leaves the rest of the storage as it was. Use it for what the CPU
+decides each frame and a shader reads: a few new particles, a list of
+lights, a row of a table.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx"
+import {
+  GFX_FORMAT_SCENE,
+  GFX_LOAD_CLEAR,
+  GFX_TARGET_SCENE,
+  gfxDrawInstanced,
+  gfxPass,
+  gfxShader,
+  gfxStorage,
+  gfxStorageBind,
+  gfxStorageWrite,
+} from "nish/gfx/pass"
+
+const COUNT: i32 = 64
+const DOTS: string = `
+@group(0) @binding(6) var<storage, read> parts: array<vec4<f32>>;
+@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+    vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0)
+  );
+  return vec4<f32>(parts[i].xy + corners[v] * 0.02, 0.0, 1.0);
+}
+@fragment fn fs() -> @location(0) vec4<f32> {
+  return vec4<f32>(1.0, 0.8, 0.2, 1.0);
+}
+`
+const IDS = new Int32Array(2)
+// Made once: the scene hook fills it and hands it over every frame.
+const MOVED = new Float32Array(4)
+const TIME = new Float64Array(1)
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+const TICK: f64 = 0.01
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  IDS[0] = gfxStorage(COUNT * 16)
+  IDS[1] = gfxShader(DOTS, GFX_FORMAT_SCENE)
+}
+
+const scene = (alpha: f64): void => {
+  TIME[0] = TIME[0] + TICK
+  MOVED[0] = toF32(Math.cos(TIME[0]) * 0.5)
+  MOVED[1] = toF32(Math.sin(TIME[0]) * 0.5)
+  // The 4 floats go to bytes 32 to 47: part 2, and no other.
+  gfxStorageWrite(IDS[0], 32, MOVED, 4)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxStorageBind(IDS[0])
+  gfxDrawInstanced(IDS[1], 6, COUNT)
+}
+
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+Record every write before the frame's first `gfxDispatch` or `gfxPass`. The
+runner makes each write one queue write, in the order recorded, before the
+frame's dispatches and passes run, so they read what the frame wrote. A
+storage a compute shader writes may be written too: the shader then starts
+from the written floats.
+
+The floats are copied as the call returns, so the array is yours to fill
+again at once. A frame's writes carry at most 65,536 floats all together
+(`GFX_MAX_WRITE_FLOATS`).
+
+A write is never clamped. `gfxStorageWrite` answers false and marks the
+frame not ready for a storage never declared, an offset that is negative or
+not a multiple of 4, a count below 1 or above `data.length`, a range that
+ends past the storage, a frame whose writes would carry more than
+`GFX_MAX_WRITE_FLOATS` floats, a write recorded after a dispatch or a
+pass, and a write past the frame's 256 commands. In a browser the page
+checks each write again before it draws the frame.
+
+A native build counts what its device makes: `app.buffersCreated` and
+`app.texturesCreated` are the GPU buffers and textures made so far, read
+after setup and after each frame. A count that still rises while the game
+plays is a buffer or a texture made every frame. In a browser both stay 0.
+
 ## Frame rate and resolution
 
 `app.vsync` (true by default) makes each frame wait for the display's
@@ -602,6 +696,15 @@ density of 2, and `width`, `height` and the mouse are in those pixels. In a
 browser the canvas is sized to its CSS box times `devicePixelRatio` and
 follows its device-pixel box as the page resizes or turns, with no restart.
 A canvas no stylesheet sizes keeps `app.width` by `app.height`.
+
+A phone may report a `devicePixelRatio` of 3, which is nine times the pixels
+of its CSS box. `app.maxPixelRatio` caps the ratio the canvas is backed at:
+with `app.maxPixelRatio = 2.0` a canvas of 400 by 300 CSS pixels on that
+phone is 800 by 600, at its first size and after every resize. A cap above
+the device's ratio changes nothing, and 0, the default, is no cap. A page
+can set the cap for a game that set none, or over the game's own, with
+`startGfx(canvas, url, { maxPixelRatio: 2 })`. Natively the setting is
+stored and unused: a window's size is already in pixels.
 
 To draw fewer pixels and keep them sharp, call `setRenderDivisor(d)` from
 `nish/gfx/scale` before `runApp`. The scene is then drawn at
@@ -793,15 +896,18 @@ A frame is one sample a pixel, traced in bands of rows on every core with
 an f32 accumulator; a tone map turns the accumulator's mean into the frame,
 which the runner presents with `gfxPresentPixels`.
 
-While the camera moves, each frame is one fresh sample, sharp and noisy, at
-the window's size. When three moving frames in a row miss their budget (the
-display's refresh, 60 Hz when it reports none), the moving frames draw at
-half size into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight
-in a row would fit at full size again. Once the camera stops, every frame
-adds a sample at the window's size, so the noise falls away within about a
-second; past 64 samples the image stops refining. A half-size frame is
-traced at half the resolution and upscaled, so each 2 by 2 block of pixels
-is one colour.
+While the camera moves, each frame is one fresh sample at the window's
+size. A moving sample takes the middle of every random choice (the centre of
+its pixel, the centre of the light, reflection off glass only where more
+than half the light reflects), so it has hard shadows and stepped edges and
+no grain. When three moving frames in a row miss their budget (the display's
+refresh, 60 Hz when it reports none), the moving frames draw at half size
+into `GFX_FRAMEBUFFER` and `gfxPresent` upscales them, until eight in a row
+would fit at full size again. Once the camera stops, every frame
+adds a sample at the window's size with its choices drawn at random, so the
+shadows soften and the edges smooth within about a second; past 64 samples
+the image stops refining. A half-size frame is traced at half the resolution
+and upscaled, so each 2 by 2 block of pixels is one colour.
 
 The full size is at most 1920 by 1080 (`RAYTRACE_WIDTH_MAX` and
 `RAYTRACE_HEIGHT_MAX` in `raytrace-kernel.ts`). A larger window's frame is
@@ -811,9 +917,11 @@ so a 4K window shows it at half its resolution even once the camera stops.
 Dragging with the left button or one finger orbits the camera, the wheel
 and a two-finger pinch dolly it, the arrow keys turn it and `+` and `-`
 dolly it. Input moves an aim, and the camera eases toward it by
-`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time
-clamped to 1/20 s, so the motion is the same at 60 and at 120 frames a
-second. A released drag keeps spinning and slows. After two seconds without
+`1 - exp(-12 dt)` of the gap a frame, with `dt` the measured frame time (at
+most the 1/4 s `nish/gfx` passes), so the motion is the same at 10, at 60
+and at 120 frames a second. A released drag keeps spinning, at no more than
+2 radians a second, and slows, so a flick turns the camera half a radian at
+most. After two seconds without
 input the camera orbits by itself, turning for eight seconds and resting for
 four, so the image refines between turns.
 
@@ -982,6 +1090,151 @@ prompt too wide for the window wraps onto two lines. `--held` also prints
 the sticks' ring edges as the HUD last drew them (`stickLeft`, `stickRight`
 and `stickFoot`). A gfx test drives the touch sticks in a 9 by 16 window
 and checks that both rings stay inside it.
+
+### Neon trails through HDR bloom
+
+`examples/gfx/demos/trails.ts` is a 3D arena. Four runners cross a dark
+grid floor, and each leaves a glowing wall behind it. A runner that meets a
+wall, a block or the arena's edge is down, and the last one moving takes the
+round. The camera follows your runner from behind, and a HUD shows the
+score, the round and the best score.
+
+The keys and the pad reach the game through one [action map](#an-action-map),
+and a touch as a tap on a half of the window:
+
+| Device | Turn left or right | Pause |
+| --- | --- | --- |
+| Keyboard | A and D, or the arrows | P or Escape |
+| Gamepad | the shoulders, the d-pad or the left stick | Start |
+| Touch | a tap on the left or right half | — |
+
+M mutes. Losing the window's focus or unplugging a pad pauses the game.
+A bot rides your runner until you first turn, and again after ten seconds
+with no turn.
+
+The frame is fifteen draws. `setup` declares everything they use: a scene
+target of [float colour with depth](#bright-colours-and-depth), five bloom
+targets that halve from a half to a thirty-second of the window, and two
+storage buffers.
+
+```ts
+keep(ID_HDR, gfxTargetScaledDepth(1, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM, gfxTargetScaled(2, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 1, gfxTargetScaled(4, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 2, gfxTargetScaled(8, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 3, gfxTargetScaled(16, GFX_FORMAT_RGBA16F))
+keep(ID_BLOOM + 4, gfxTargetScaled(32, GFX_FORMAT_RGBA16F))
+keep(ID_INSTANCES, gfxStorage(INSTANCE_ROWS * ROW_BYTES))
+keep(ID_SEGMENTS, gfxStorage(TRAIL_ROWS * ROW_BYTES))
+```
+
+The scene pass is five draws into the float target. The sky and the floor
+are one draw each. The sixteen blocks and walls are one instanced draw, the
+four runners a second and the 384 trail segments a third, each instance a
+row of a storage buffer. The trails blend by `GFX_BLEND_ADD` and test the
+depth without writing it, so a block in front hides a trail and trails
+never hide each other. Colours above 1 stay above 1 in the float target:
+that is what the bloom picks up.
+
+```ts
+gfxPass(hdr, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+uniforms(a, width, height)
+gfxUniform(28, toF64(gfxPassWidth()))
+gfxUniform(29, toF64(gfxPassHeight()))
+gfxDraw(id(ID_SKY), 3)
+gfxDraw(id(ID_FLOOR), 6)
+gfxStorageBind(id(ID_INSTANCES))
+gfxDrawInstanced(id(ID_BOXES), 36, BOX_ROWS)
+gfxDrawInstanced(id(ID_RUNNERS), 36, TRAILS_RUNNERS)
+gfxStorageBind(id(ID_SEGMENTS))
+gfxDrawInstanced(id(ID_TRAILS), 36, TRAIL_ROWS)
+```
+
+The bloom goes down five levels and back up four. Each level down is a
+13-tap filter of the level above. The first reads the scene and keeps only
+what is brighter than the threshold in uniform float 23; the rest keep
+everything. Each level up adds a 3 by 3 tent of the level below onto the one
+above it, with `GFX_LOAD_KEEP` and `GFX_BLEND_ADD`.
+
+```ts
+let from: i32 = hdr
+for (let i: i32 = 0; i < LEVELS; i++) {
+  const level: i32 = id(ID_BLOOM + i)
+  gfxPass(level, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+  gfxBind(1, from)
+  gfxDraw(id(ID_DOWN), 3)
+  gfxUniform(23, 0.0)
+  from = level
+}
+for (let i: i32 = LEVELS - 1; i > 0; i--) {
+  gfxPass(id(ID_BLOOM + i - 1), GFX_LOAD_KEEP, 0.0, 0.0, 0.0, 1.0)
+  gfxBind(1, id(ID_BLOOM + i))
+  gfxDraw(id(ID_UP), 3)
+}
+```
+
+The final pass is one full-screen triangle into the scene. It adds the
+bloom's top level to the float scene, maps the sum through the ACES curve
+and encodes sRGB once: in the shader, or by the scene target when its
+format already does.
+
+```ts
+gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+gfxBind(1, hdr)
+gfxBind(2, id(ID_BLOOM))
+gfxUniform(28, toF64(gfxPassWidth()))
+gfxUniform(29, toF64(gfxPassHeight()))
+gfxDraw(id(ID_FINAL), 3)
+```
+
+Each runner's trail is a ring of 96 rows in the segment buffer. When the
+game appends a segment, the frame [writes](#writing-a-storage-from-the-game)
+that one row, 8 floats at the row's own byte offset, and the ring wraps
+onto its oldest row. The buffer is never sent whole.
+
+```ts
+const slot: i32 = toI32(serial % toF64(TRAILS_RING))
+const row: i32 = r * TRAILS_RING + slot
+const offset: i32 = row * ROW_BYTES
+gfxStorageWrite(id(ID_SEGMENTS), offset, SEGMENT, floats)
+```
+
+The page entry, `examples/gfx/demos/web/trails.ts`, sets
+`app.maxPixelRatio = 1.5`. Ten of the frame's draws fill a whole target, so
+a phone's ratio of 3 would cost four times the pixels of 1.5.
+
+Besides the harness's flags, the demo takes these:
+
+| Flag | What |
+| --- | --- |
+| `--drive D` | The bot pushes its turns into the input ring as device D would: `keys`, `pad` (unplugged at step 90), `touch` or `focus` (keys, with the focus lost at step 40). Any other value exits 2. |
+| `--bot` | The bot rides whatever the input. |
+| `--steps N` | Runs N steps, 1 to 36000, with no window or GPU, and prints the `--held` line. A value that is missing, not a whole number or out of range exits 2. |
+| `--held` | Prints the score, round and best, the steps (run, the bot's, paused), the turns, the pauses, the last device, the sounds asked and played, the rumbles, the trail writes (their count, floats, largest and last byte offset) and the frame's draws, targets, shaders and storage buffers; then a `created` line with the GPU buffers and textures made so far. |
+| `--grey` | Draws a flat 0.18 linear grey in place of the arena, through the bloom and the final pass. |
+| `--resize` | Resizes an offscreen run to 96 by 54 after its second frame. |
+| `--grid` | Prints the last offscreen frame as 64 by 36 cells. |
+| `--pixels` | Prints the last offscreen frame's RGBA bytes as base64. |
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/trails.ts --link trails
+./trails --windowed
+./trails --steps 600 --drive pad
+./trails --offscreen --size 320x180 --time 2 --frames 3 --grid
+```
+
+A frame sends at most 32 trail segments, so a `--time` far into a round
+needs frames to catch up before the picture is whole: 16 frames cover any
+time.
+
+The gfx tests drive the game by keys, by the pad, by taps and through a
+lost focus, and check that the bot reaches round 2 and 824 points in 3600
+steps. They pin a frame at 2 seconds and one at 20, when every ring has
+wrapped, as grids. Those fail when the threshold or the fog is 0, when the
+rows do not wrap, or when the trails skip the depth test. Other tests count
+the frame's draws, check that each trail write is one row, and check that a
+mid-grey scene leaves the final pass as byte 141. A browser build on a
+fixed clock must draw the native frame, within a few edge pixels.
 
 ## In a browser
 

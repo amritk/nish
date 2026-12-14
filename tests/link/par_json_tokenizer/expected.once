@@ -1,0 +1,2 @@
+@nish_main$arrow0 :: %arena.mark = call i64 @nish_arena_mark()
+@nish_main$arrow0 :: call void @nish_arena_release(i64 %arena.mark)

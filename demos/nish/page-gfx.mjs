@@ -59,6 +59,8 @@ const APP_SCALE = 13;
 // std/gfx/scale.ts's render divisor: the game draws at 1 / d of each side and
 // the page upscales it by d with a nearest sampler.
 const APP_DIVISOR = 14;
+// The most device pixels per CSS pixel the canvas is backed at, 0 for no cap.
+const APP_MAX_PIXEL_RATIO = 15;
 /** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
 const DIVISOR_MAX = 4;
 
@@ -118,11 +120,15 @@ const PASS_DEPTH_OFF = 0;
 const PASS_DEPTH_TEST = 1;
 const PASS_DEPTH_TEST_WRITE = 2;
 const PASS_DEPTH_FORMAT = "depth24plus";
-const PASS_UNIFORM_FLOATS = 16;
+// A draw's block: GFX_PASS_UNIFORM_FLOATS, `array<vec4<f32>, 8>` at its widest.
+const PASS_UNIFORM_FLOATS = 32;
 const PASS_SLOT_BYTES = 256;
 const PASS_OP_PASS = 1;
 const PASS_OP_DRAW = 2;
 const PASS_OP_DISPATCH = 3;
+const PASS_OP_WRITE = 4;
+// GFX_MAX_WRITE_FLOATS: the floats GFX_PASS_WRITES stages in one frame.
+const PASS_MAX_WRITE_FLOATS = 65536;
 const PASS_COMMAND_FLOATS = 9;
 const PASS_SHADER_INTS = 6;
 const PASS_COMPUTE_INTS = 4;
@@ -161,6 +167,8 @@ const PASS_GROUPS_BUILT = 16;
 const PASS_COMPUTES = 17;
 const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
+const PASS_WRITE_FLOATS = 20;
+const PASS_WRITES = 21;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -178,6 +186,7 @@ const PASS_STORAGE = [
   "GFX_PASS_UNIFORMS",
   "GFX_PASS_PENDING",
   "GFX_PASS_BINDS",
+  "GFX_PASS_WRITES",
 ];
 
 // nish/term's and std/gfx/input.ts's record constants.
@@ -364,6 +373,7 @@ export const readSettings = (app) => {
     minScale: n(APP_MIN_SCALE, SCALE_MIN),
     maxScale: n(APP_MAX_SCALE, SCALE_MAX),
     divisor: renderDivisor(app[APP_DIVISOR]),
+    maxPixelRatio: app[APP_MAX_PIXEL_RATIO] > 0 ? app[APP_MAX_PIXEL_RATIO] : 0,
   };
 };
 
@@ -865,6 +875,8 @@ const passBeginFrame = (s, scale) => {
   st[PASS_SPLIT] = 0;
   st[PASS_SCENE_DRAWN] = 0;
   st[PASS_PASSED] = 0;
+  st[PASS_WRITE_FLOATS] = 0;
+  st[PASS_WRITES] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
@@ -1372,6 +1384,26 @@ export const passesDrawable = (s, storages = 0) => {
           groups >= 1 &&
           groups <= PASS_MAX_WORKGROUPS;
       }
+    } else if (op === PASS_OP_WRITE) {
+      // gfxWriteDrawable: a storage the device made, a 4-byte-aligned range
+      // inside it, and floats inside the staging buffer.
+      const storage = commands[at + 1];
+      const offset = commands[at + 2];
+      const first = commands[at + 3];
+      const floats = commands[at + 4];
+      ok =
+        Number.isInteger(storage) &&
+        storage >= 0 &&
+        storage < storages &&
+        Number.isInteger(offset) &&
+        offset >= 0 &&
+        offset % 4 === 0 &&
+        Number.isInteger(first) &&
+        first >= 0 &&
+        Number.isInteger(floats) &&
+        floats >= 1 &&
+        first + floats <= PASS_MAX_WRITE_FLOATS &&
+        offset + floats * 4 <= s.GFX_PASS_STORAGES[storage];
     } else {
       ok = false;
     }
@@ -1965,6 +1997,24 @@ export const createGfxRenderer = ({
     groupKeys[4 * g + 3] = sb;
     return groups[g];
   };
+  // gfxReplayWrites: every WRITE, in record order, one queue write each
+  // straight from the module's staging memory, before the frame's first
+  // dispatch.
+  const replayWrites = (s, to) => {
+    const commands = s.GFX_PASS_COMMANDS;
+    for (let c = 0; c < to; c++) {
+      const at = c * PASS_COMMAND_FLOATS;
+      if (commands[at] === PASS_OP_WRITE) {
+        device.queue.writeBuffer(
+          passes.storages[commands[at + 1]],
+          commands[at + 2],
+          memory.buffer,
+          layout.GFX_PASS_WRITES.at + commands[at + 3] * 4,
+          commands[at + 4] * 4,
+        );
+      }
+    }
+  };
   // gfxReplayDispatches: every DISPATCH, in record order, in one compute
   // pass before the frame's first render pass.
   const replayDispatches = (encoder, s, to) => {
@@ -2249,6 +2299,9 @@ export const createGfxRenderer = ({
             layout.GFX_PASS_UNIFORMS.at,
             draws * PASS_SLOT_BYTES,
           );
+        }
+        if (st[PASS_WRITES] > 0) {
+          replayWrites(s, st[PASS_COMMANDS]);
         }
         replayDispatches(encoder, s, st[PASS_COMMANDS]);
         replay(encoder, s, 0, st[PASS_SPLIT], sides);
@@ -3018,10 +3071,14 @@ const startWorkers = async (module, memory, threads, count) => {
 /** A canvas side in device pixels: rounded, and kept to 1..16384. */
 const deviceSide = (n) => Math.min(Math.max(Math.round(n), 1), SCALE_MAX_SIDE);
 
-/** The page's device pixels per CSS pixel, or 1 when it gives none. */
-const pixelRatio = () => {
+/**
+ * The device pixels per CSS pixel a canvas is backed at: the page's, or 1
+ * when it gives none, and no more than `cap` when that is above 0.
+ */
+const pixelRatio = (cap = 0) => {
   const r = globalThis.devicePixelRatio;
-  return typeof r === "number" && r > 0 && Number.isFinite(r) ? r : 1;
+  const ratio = typeof r === "number" && r > 0 && Number.isFinite(r) ? r : 1;
+  return cap > 0 && cap < ratio ? cap : ratio;
 };
 
 /**
@@ -3030,9 +3087,9 @@ const pixelRatio = () => {
  * before, so a canvas no stylesheet sizes keeps that box: a box that follows
  * the canvas's attributes is pinned to its CSS size, or each resize to
  * device pixels would grow it again. A canvas with no box keeps the app's
- * sides.
+ * sides. A `cap` above 0 is the most device pixels a CSS pixel is backed at.
  */
-export const canvasDeviceSize = (canvas, width, height) => {
+export const canvasDeviceSize = (canvas, width, height, cap = 0) => {
   canvas.width = width;
   canvas.height = height;
   const box = canvas.getBoundingClientRect?.();
@@ -3048,7 +3105,7 @@ export const canvasDeviceSize = (canvas, width, height) => {
   if (canvas.style !== undefined && probe.height !== box.height) {
     canvas.style.height = `${box.height}px`;
   }
-  const ratio = pixelRatio();
+  const ratio = pixelRatio(cap);
   canvas.width = deviceSide(box.width * ratio);
   canvas.height = deviceSide(box.height * ratio);
   return [canvas.width, canvas.height];
@@ -3057,18 +3114,21 @@ export const canvasDeviceSize = (canvas, width, height) => {
 /**
  * The device-pixel sides a ResizeObserver entry reports: its
  * devicePixelContentBoxSize where the browser gives one, else its CSS
- * content box times devicePixelRatio, rounded. [0, 0] for an empty box.
+ * content box times devicePixelRatio, rounded. [0, 0] for an empty box. A
+ * `cap` the page's ratio is above sizes from the CSS box at `cap`, whatever
+ * device-pixel box the entry carries.
  */
-export const observedDeviceSize = (entry, canvas) => {
+export const observedDeviceSize = (entry, canvas, cap = 0) => {
+  const ratio = pixelRatio(cap);
+  const capped = ratio !== pixelRatio();
   const device = entry?.devicePixelContentBoxSize?.[0];
-  if (device?.inlineSize > 0 && device?.blockSize > 0) {
+  if (!capped && device?.inlineSize > 0 && device?.blockSize > 0) {
     return [deviceSide(device.inlineSize), deviceSide(device.blockSize)];
   }
   const box = entry?.contentRect ?? canvas.getBoundingClientRect();
   if (!(box?.width > 0 && box?.height > 0)) {
     return [0, 0];
   }
-  const ratio = pixelRatio();
   return [deviceSide(box.width * ratio), deviceSide(box.height * ratio)];
 };
 
@@ -3110,11 +3170,11 @@ const fieldWords = (memory, field, count) => {
  * entry with no size does nothing.
  *
  * @param entry - the last ResizeObserver entry, or undefined
- * @param page - the canvas, `configure()` for its context, the passes or null, `windowSize(w, h)`, the input, and `request()`
+ * @param page - the canvas, `configure()` for its context, the passes or null, `windowSize(w, h)`, the input, `request()`, and `maxPixelRatio`, the cap on device pixels per CSS pixel or 0
  * @returns whether the canvas took a new size
  */
-export const followResize = (entry, { canvas, configure, passes, windowSize, input, request }) => {
-  const [w, h] = observedDeviceSize(entry, canvas);
+export const followResize = (entry, { canvas, configure, passes, windowSize, input, request, maxPixelRatio = 0 }) => {
+  const [w, h] = observedDeviceSize(entry, canvas, maxPixelRatio);
   if (w === 0) {
     return false;
   }
@@ -3291,10 +3351,13 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   let context;
   let format;
   let passes = null;
+  // The page's cap on the backing store's pixel ratio, else the app's.
+  const maxPixelRatio =
+    options.maxPixelRatio > 0 ? options.maxPixelRatio : settings.maxPixelRatio;
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height);
+    const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
     format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
     context.configure({ device, format, alphaMode: "opaque" });
@@ -3456,6 +3519,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
               windowSize,
               input,
               request: () => loop?.request(),
+              maxPixelRatio,
             });
           } catch (e) {
             fail(e);

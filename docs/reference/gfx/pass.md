@@ -34,9 +34,11 @@ import {
   GFX_MAX_TARGETS,
   GFX_MAX_TARGET_SIDE,
   GFX_MAX_WORKGROUPS,
+  GFX_MAX_WRITE_FLOATS,
   GFX_OP_DISPATCH,
   GFX_OP_DRAW,
   GFX_OP_PASS,
+  GFX_OP_WRITE,
   GFX_PASS_COMMANDS,
   GFX_PASS_COMMANDS_AT,
   GFX_PASS_COMPUTES,
@@ -60,6 +62,7 @@ import {
   GFX_PASS_TARGETS_AT,
   GFX_PASS_UNIFORMS,
   GFX_PASS_UNIFORM_FLOATS,
+  GFX_PASS_WRITES,
   GFX_SHADER_BUILT,
   GFX_SHADER_DEAD,
   GFX_SHADER_ERROR_BYTES,
@@ -98,6 +101,7 @@ import {
   gfxShaderError,
   gfxStorage,
   gfxStorageBind,
+  gfxStorageWrite,
   gfxTarget,
   gfxTargetDepth,
   gfxTargetScaled,
@@ -308,6 +312,12 @@ Names the storage the next draws read at binding 6 (`GFX_STORAGE_BINDING`, `var<
 
 </scalar-card>
 
+<scalar-card title="gfx​Storage​Write" icon="phosphor/regular/function" href="#gfxstoragewrite">
+
+Records a write of the first `count` floats of `data` into `storage`, starting `byteOffset` bytes in.
+
+</scalar-card>
+
 <scalar-card title="gfx​Target" icon="phosphor/regular/function" href="#gfxtarget">
 
 Declares a target of a fixed size, which passes draw into and draws sample.
@@ -346,7 +356,7 @@ Everything a frame draws with is made in `App.setup`, before the first
 frame: `gfxTarget` and `gfxTargetScaled` declare targets, `gfxShader`
 declares shaders, and each answers an id or -1. A frame then only
 records: `gfxPass` opens a pass into a target, `gfxBind` names the
-targets its draws sample, `gfxUniform` fills the block of 16 floats the
+targets its draws sample, `gfxUniform` fills the block of floats the
 next draw reads, and `gfxDraw` draws. The runner replays what was
 recorded after the hook returns, so recording allocates nothing and
 makes no GPU call.
@@ -354,7 +364,8 @@ makes no GPU call.
 </scalar-callout>
 
 Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
-textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`), 5 a
+textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
+shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
 nearest sampler, and 6 a read-only storage buffer (`var<storage, read>`)
 both stages read, all in group 0. A draw has no vertex buffer; its
 shader makes positions from `@builtin(vertex_index)`, so `gfxDraw(s, 3)`
@@ -375,6 +386,11 @@ runs every dispatch, in the order recorded, in one compute pass before
 the frame's first render pass, so a draw reads what the frame's
 dispatches wrote, with no readback.
 
+`gfxStorageWrite` records a write of floats from the game's memory into
+a storage, before the frame's first `gfxDispatch` or `gfxPass`: the
+runner makes each one queue write, in the order recorded, before the
+frame's dispatches and passes run.
+
 A target holds 8-bit colour unless it is declared `GFX_FORMAT_RGBA16F`:
 half floats a shader writes values above 1.0 into, sampled linearly and
 blended like any other. `gfxTargetDepth` and `gfxTargetScaledDepth`
@@ -388,7 +404,9 @@ A frame that records something wrong (a bad id, a draw whose shader
 writes another format than its pass's target, a draw of a depth-testing
 shader into a target with no depth, a draw that samples the
 target it draws into, a shader whose WGSL did not compile, a dispatch
-after a `gfxPass`, or more than `GFX_MAX_COMMANDS` commands or
+after a `gfxPass`, a storage write that is misaligned, out of the
+storage's range, past `GFX_MAX_WRITE_FLOATS` for the frame or recorded
+after a dispatch or a pass, or more than `GFX_MAX_COMMANDS` commands or
 `GFX_MAX_DRAWS` draws and dispatches) is not ready: the
 runner draws none of its passes and shows the scene as the sprites drew
 it. `gfxPassesReady` tells the game. The module is pure: no capability,
@@ -1152,6 +1170,61 @@ false, and the frame is not ready, for an unknown storage
 
 </scalar-field>
 
+### gfxStorageWrite
+
+Records a write of the first `count` floats of `data` into `storage`,
+starting `byteOffset` bytes in. The floats are copied as the call
+returns, into memory made before the first frame, so `data` may be
+reused at once. Record a write before the frame's
+first `gfxDispatch` or `gfxPass`: the runner makes each write one queue
+write, in the order recorded, before the frame's dispatches and passes
+run, so they read what it wrote. A storage a compute shader writes may
+be written too. A write is never clamped: one that does not fit is
+refused whole.
+
+```ts
+const gfxStorageWrite: (
+  storage: i32,
+  byteOffset: i32,
+  data: Float32Array,
+  count: i32,
+) => boolean
+```
+
+<scalar-field name="storage" type="i32" required>
+
+a declared storage
+
+</scalar-field>
+
+<scalar-field name="byteOffset" type="i32" required>
+
+where the first float goes, a multiple of 4 from 0
+
+</scalar-field>
+
+<scalar-field name="data" type="Float32Array" required>
+
+the floats to copy
+
+</scalar-field>
+
+<scalar-field name="count" type="i32" required>
+
+how many of them, 1 to `data.length`
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for an unknown storage, an
+offset that is negative or not a multiple of 4, a count out of range, a
+range that ends past the storage, a frame whose writes would stage more
+than `GFX_MAX_WRITE_FLOATS` floats, a frame that has recorded a dispatch
+or a pass, or a frame with `GFX_MAX_COMMANDS` commands already
+
+</scalar-field>
+
 ### gfxTarget
 
 Declares a target of a fixed size, which passes draw into and draws
@@ -1294,9 +1367,10 @@ format, or a game that already has `GFX_MAX_TARGETS`
 
 Sets float `index` of the uniform block the next draw or dispatch takes, binding 4:
 `array<vec4<f32>, 4>`, so float `i` is component `i % 4` of vector
-`i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`. The
-block keeps its floats from draw to draw within a frame, and starts each
-frame at 0.
+`i / 4`; a compute shader reads it at `GFX_COMPUTE_UNIFORM_BINDING`. A
+shader that reads floats 16 to 31 declares the block
+`array<vec4<f32>, 8>`. The block keeps its floats from draw to draw
+within a frame, and starts each frame at 0.
 
 ```ts
 const gfxUniform: (index: i32, value: f64) => boolean
@@ -1304,7 +1378,7 @@ const gfxUniform: (index: i32, value: f64) => boolean
 
 <scalar-field name="index" type="i32" required>
 
-the float, 0 to 15
+the float, 0 to 31
 
 </scalar-field>
 
@@ -1316,7 +1390,7 @@ its value
 
 <scalar-field name="returns" type="boolean">
 
-false for an index past 0 to 15, which sets nothing
+false for an index past 0 to 31, which sets nothing
 
 </scalar-field>
 
@@ -1556,6 +1630,14 @@ The workgroups one dispatch runs along each axis at most: WebGPU's default `maxC
 
 </scalar-card>
 
+<scalar-card title="65,536" icon="phosphor/regular/hash">
+
+`GFX_MAX_WRITE_FLOATS: i32`
+
+The floats one frame's `gfxStorageWrite` calls stage at most, all together.
+
+</scalar-card>
+
 <scalar-card title="3" icon="phosphor/regular/hash">
 
 `GFX_OP_DISPATCH: i32`
@@ -1580,6 +1662,14 @@ A command that opens a pass: its target, load and colour.
 
 </scalar-card>
 
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`GFX_OP_WRITE: i32`
+
+A command that writes floats into a storage: the storage, the byte offset, the first staged float and the count.
+
+</scalar-card>
+
 <scalar-card title="GFX_​PASS_​COMMANDS" icon="phosphor/regular/hash">
 
 `GFX_PASS_COMMANDS: Float64Array<ArrayBuffer>`
@@ -1590,7 +1680,8 @@ and alpha; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
 uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
 instances, and the storage bound at 6 (-1 for none); a dispatch is
 `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
-and its uniform slot.
+and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
+its byte offset, its first float in `GFX_PASS_WRITES` and its count.
 
 </scalar-card>
 
@@ -1733,8 +1824,9 @@ scale and format, the open pass's target, where the post hook's commands
 begin, whether the scene hook drew into the scene, how many targets,
 shaders and WGSL bytes were declared, the bind groups the runner
 rebuilt this frame, how many compute shaders and storages were declared,
-and whether the frame has recorded a `gfxPass`. The `GFX_PASS_*_AT`
-constants name the slots a runner reads.
+whether the frame has recorded a `gfxPass`, and the floats and the
+commands of the frame's storage writes. The `GFX_PASS_*_AT` constants
+name the slots a runner reads.
 
 </scalar-card>
 
@@ -1782,11 +1874,24 @@ slot a draw or dispatch, in order. A command's block is the first
 
 </scalar-card>
 
-<scalar-card title="16" icon="phosphor/regular/hash">
+<scalar-card title="32" icon="phosphor/regular/hash">
 
 `GFX_PASS_UNIFORM_FLOATS: i32`
 
-The floats of one draw's uniform block.
+The floats of one draw's uniform block. A shader's layout asks for the
+first 16 (`array<vec4<f32>, 4>`), and one may declare up to all of them
+(`array<vec4<f32>, 8>`).
+
+</scalar-card>
+
+<scalar-card title="GFX_​PASS_​WRITES" icon="phosphor/regular/hash">
+
+`GFX_PASS_WRITES: Float32Array<ArrayBuffer>`
+
+The floats the frame's storage writes carry, one write after another:
+`gfxStorageWrite` copies its floats here, so the caller's array is its
+own again when the call returns, and the runner writes each range to
+its storage.
 
 </scalar-card>
 

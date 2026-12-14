@@ -838,7 +838,7 @@ nothing.
   upscale of the presented target to the surface; the overlay last, at the
   surface's size and unstyled.
 - **The bindings.** One group 0 for every shader: 0 a linear sampler, 1 to 3
-  the targets `gfxBind` names, 4 a 64-byte uniform block read at a dynamic
+  the targets `gfxBind` names, 4 a 128-byte uniform block (64 bytes before §24) read at a dynamic
   offset (64 slots of 256 bytes, one per draw), 5 a nearest
   sampler. Entries `vs` and `fs`, no vertex buffer.
 - **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 256
@@ -1057,7 +1057,7 @@ allocates nothing.
   (`gfxDrawInstanced(shader, vertices, instances)`).
 - **The compute layout.** Group 0: storage `i` at `@binding(i)` as
   `var<storage, read_write>` for every storage the game declared (1 to
-  `GFX_MAX_STORAGES`, 8), and a 64-byte uniform block at `@binding(8)` read
+  `GFX_MAX_STORAGES`, 8), and a 128-byte uniform block (64 bytes before §24) at `@binding(8)` read
   at a dynamic offset. The shim builds it with
   `nishgfx_compute_pipeline_create_storage(device, shader, entry, count)`,
   which refuses a count outside 1 to 8. A shader reads any subset.
@@ -2120,6 +2120,54 @@ rather than built in the workflow.
   its own title, fetching only its module; that Close moves the address to
   `/`, Back opens the demo again and another card moves the address to its
   own; and that `/` opens no demo and fetches no module.
+
+## 24. Storage writes, a wide uniform and a pixel-ratio cap (gfx-neon-trails S2)
+
+Three additions a game with a CPU simulation and a phone screen needs.
+
+- **A storage write.** `gfxStorageWrite(storage, byteOffset, data, count)`
+  (`nish/gfx/pass`) copies the first `count` floats of `data` into the
+  frame's staging buffer, `GFX_PASS_WRITES` (`GFX_MAX_WRITE_FLOATS`, 65,536
+  floats a frame), and records a `GFX_OP_WRITE` command: the storage, the
+  byte offset, the first staged float and the count. The recorder refuses a
+  storage `gfxStorage` never declared, an offset below 0 or off a 4-byte
+  boundary, a count below 1 or over the array's length, a range past the
+  storage's last byte, a frame's floats past the cap, and a write recorded
+  after the frame's first `gfxDispatch` or `gfxPass`. A refusal answers
+  false and marks the frame not ready; nothing is clamped. Each replay
+  checks the record again (`gfxWriteDrawable` natively, `passesDrawable` on
+  the page) and makes one queue write per record before the frame's first
+  dispatch: `nishgfx_queue_write_f32_first` natively, through a scratch
+  array the runner made at setup, and `queue.writeBuffer` on the page,
+  straight from the module's memory. WebGPU applies a queue write before
+  the commands of a later submit, so the order rule is the recorder's.
+- **A wide uniform.** The per-draw block is 32 floats
+  (`GFX_PASS_UNIFORM_FLOATS`, `NISHGFX_PASS_UNIFORM_BYTES` 128), up from 16.
+  `gfxUniform` takes an index of 0 to 31. The binding's least size is 128
+  bytes, and a shader that declares `array<vec4<f32>, 4>` reads the first
+  64 of them, so no existing shader, layout or golden changes; one that
+  reads floats 16 to 31 declares `array<vec4<f32>, 8>`. The slots stay 256
+  bytes apart.
+- **A pixel-ratio cap.** `App.maxPixelRatio` (0, the default, is no cap)
+  caps the ratio the page backs the canvas at: `startGfx` reads it once
+  `start` returns, its own `maxPixelRatio` option wins, and
+  `canvasDeviceSize` and the resize observer both size the canvas from the
+  CSS box times the lesser of the cap and `devicePixelRatio`. A capped
+  resize does not take the browser's device-pixel box, which is uncapped.
+  Natively the setting is not read. A gallery row's `maxPixelRatio`
+  (`gallery-list.mjs`) becomes its card's `data-max-pixel-ratio`, which
+  `web/gallery.mjs` applies to its own backing size and hands to
+  `startGfx`; no demo sets one yet.
+- **A creation count.** `nishgfx_device_created(device, kind)` answers how
+  many buffers or textures the device has made, a count that holds at
+  `UINT32_MAX`; `App.buffersCreated` and `App.texturesCreated` read it
+  after each frame natively and stay 0 on `wasm32`, where the page owns the
+  device. A later stage's check reads it to show a steady frame makes none.
+
+The probes are `tests/gfx/passes-write.ts` (and its native runner,
+`passes-write-native.ts`) and `tests/gfx/start-ratio.mjs`; the checks and
+their mutants are in `tests/gfx/checks/write.js`, and the bounds they hold
+are in [`docs/security/gfx.md`](security/gfx.md).
 
 ## Stages
 

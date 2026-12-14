@@ -39,6 +39,9 @@
 /arena
   Cache-Control: no-cache
 
+/trails
+  Cache-Control: no-cache
+
 /manifest.json
   Cache-Control: no-cache
 

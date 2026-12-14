@@ -223,7 +223,7 @@ function exportsOf(instance, state) {
     GFX_FRAMEBUFFER_RESIZE: { at: raw["nish_storage_13_GFX_FRAMEBUFFER_RESIZE.data"].value, length: 2, stride: 4 },
     GFX_FRAMEBUFFER_LENT: { at: raw["nish_storage_13_GFX_FRAMEBUFFER_LENT.data"].value, length: 1, stride: 4 },
     ACC: { at: raw["nish_storage_16_ACC.data"].value, length: 6220800, stride: 4 },
-    nish_storage_16_STATE: { at: raw["nish_storage_16_STATE.data"].value, length: 4, stride: 4 },
+    nish_storage_16_STATE: { at: raw["nish_storage_16_STATE.data"].value, length: 5, stride: 4 },
     CAM: { at: raw["nish_storage_16_CAM.data"].value, length: 14, stride: 4 },
     SX: { at: raw["nish_storage_16_SX.data"].value, length: 4, stride: 4 },
     SY: { at: raw["nish_storage_16_SY.data"].value, length: 4, stride: 4 },
@@ -288,7 +288,7 @@ function exportsOf(instance, state) {
         GFX_FRAMEBUFFER_RESIZE: new Int32Array(buffer, layout.GFX_FRAMEBUFFER_RESIZE.at, 2),
         GFX_FRAMEBUFFER_LENT: new Int32Array(buffer, layout.GFX_FRAMEBUFFER_LENT.at, 1),
         ACC: new Float32Array(buffer, layout.ACC.at, 6220800),
-        nish_storage_16_STATE: new Int32Array(buffer, layout.nish_storage_16_STATE.at, 4),
+        nish_storage_16_STATE: new Int32Array(buffer, layout.nish_storage_16_STATE.at, 5),
         CAM: new Float32Array(buffer, layout.CAM.at, 14),
         SX: new Float32Array(buffer, layout.SX.at, 4),
         SY: new Float32Array(buffer, layout.SY.at, 4),
@@ -398,6 +398,8 @@ function exportsOf(instance, state) {
     raytraceCamera: (yaw, pitch, distance, width, height) => guarded(() => raw.raytraceCamera(typedIn(yaw, "number", "raytraceCamera: argument 1 (yaw)"), typedIn(pitch, "number", "raytraceCamera: argument 2 (pitch)"), typedIn(distance, "number", "raytraceCamera: argument 3 (distance)"), typedIn(width, "number", "raytraceCamera: argument 4 (width)"), typedIn(height, "number", "raytraceCamera: argument 5 (height)"))),
     /** examples/gfx/demos/raytrace-kernel.ts: raytraceSetSimd(on: boolean): void */
     raytraceSetSimd: (on) => guarded(() => raw.raytraceSetSimd(typedIn(on, "boolean", "raytraceSetSimd: argument 1 (on)"))),
+    /** examples/gfx/demos/raytrace-kernel.ts: raytraceSetSteady(on: boolean): void */
+    raytraceSetSteady: (on) => guarded(() => raw.raytraceSetSteady(typedIn(on, "boolean", "raytraceSetSteady: argument 1 (on)"))),
     /** examples/gfx/demos/raytrace-kernel.ts: raytraceReset(): void */
     raytraceReset: () => guarded(() => raw.raytraceReset()),
     /** examples/gfx/demos/raytrace-kernel.ts: raytraceSamples(): number */

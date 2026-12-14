@@ -161,8 +161,13 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 #define NISHGFX_TEXTURE_MAX 16384
 
-/** The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floats. */
-#define NISHGFX_PASS_UNIFORM_BYTES 64
+/** The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares. */
+#define NISHGFX_PASS_UNIFORM_BYTES 128
+
+/** nishgfx_device_created()'s kind for the buffers a device made. */
+#define NISHGFX_CREATED_BUFFERS 0
+/** nishgfx_device_created()'s kind for the textures a device made. */
+#define NISHGFX_CREATED_TEXTURES 1
 
 /** The most read_write storage buffers nishgfx_compute_pipeline_create_storage() lays out. */
 #define NISHGFX_COMPUTE_STORAGES 8
@@ -417,6 +422,18 @@ uint32_t nishgfx_errors_dropped(NishGfxDevice *device);
  * @returns 1 once the device is lost, else 0 (0 for a null device)
  */
 uint32_t nishgfx_device_lost(NishGfxDevice *device);
+/**
+ * How many buffers or textures the device has made since it opened: every
+ * one this shim asked wgpu for and got, the offscreen targets' readback
+ * buffers and depth textures and nishgfx_buffer_read()'s staging buffer
+ * included. A swapchain's own textures are the surface's and are not
+ * counted. The count never falls, and holds at 4,294,967,295.
+ *
+ * @param device the device
+ * @param kind NISHGFX_CREATED_BUFFERS or NISHGFX_CREATED_TEXTURES
+ * @returns the count (0 for a null device or another kind)
+ */
+uint32_t nishgfx_device_created(NishGfxDevice *device, uint32_t kind);
 
 /* ---- resources --------------------------------------------------------- */
 
@@ -470,6 +487,19 @@ void nishgfx_queue_write(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t 
  */
 void nishgfx_queue_write_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, const float *data,
                              size_t count);
+/**
+ * Copy the first floats floats of data into buffer at offset, on the
+ * device's queue. Nothing is written where floats is more than count.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the array the floats are read from
+ * @param count how many floats data holds
+ * @param floats how many of them to copy, count at most
+ */
+void nishgfx_queue_write_f32_first(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
+                                   const float *data, size_t count, size_t floats);
 /**
  * Copy count 32-bit integers of data into buffer at offset, on the device's
  * queue.
