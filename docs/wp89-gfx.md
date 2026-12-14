@@ -1663,9 +1663,12 @@ The sizes the build prints, under Linux Node 22's zlib at level 9:
   refuse an all-black frame and a frame of one colour;
 - that the page's sprites card fetches only `sprites.wasm` and its loader,
   runs it and draws a frame that is not blank, and that Escape ends it;
-- that with no WebGPU the page says so, disables every card, and a click
-  on a card enabled again fetches no module: the click reaches `run`'s
-  adapter guard, so the check fails with the guard deleted. No Chromium flag hides the API (macOS's Chromium
+- that with no WebGPU the page says so in `gfxSupport`'s advice
+  (`nish/page/gfx`, which tells no WebGPU, no adapter and no device apart and
+  words what the viewer can do for their browser), disables every card and
+  marks it "Needs WebGPU", and a click on a card enabled again fetches no
+  module: the click reaches `run`'s support guard, so the check fails with
+  the guard deleted. No Chromium flag hides the API (macOS's Chromium
   answers an adapter without the WebGPU flags), so that run removes
   `navigator.gpu` before the page's scripts run.
 

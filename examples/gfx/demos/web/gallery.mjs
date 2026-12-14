@@ -9,8 +9,10 @@
 // data-max-pixel-ratio (gallery-list.mjs's `maxPixelRatio`) backs its canvas
 // at no more than that many device pixels a CSS pixel, at its start and on
 // every resize. Close, Escape or the demo's
-// own quit ends it. With no WebGPU adapter the
-// page says so and starts nothing: the adapter is asked before any module is
+// own quit ends it. Where nish/page/gfx's gfxSupport finds no WebGPU, no
+// adapter or no device, the page says which and what the viewer can do (the
+// library's advice, worded for the browser), greys every card with a "Needs
+// WebGPU" mark and starts nothing: support is asked before any module is
 // fetched.
 //
 // The ray tracer is built --threads (docs/wp89-gfx.md §21): its pieces
@@ -31,7 +33,7 @@
 // loads, starting a card moves the address to the demo's, and Close or Escape
 // moves it back to the gallery's, so an address can be shared and the back
 // button closes a demo.
-import { startGfx } from "../../../../runtime/page-gfx.mjs"
+import { gfxSupport, startGfx } from "../../../../runtime/page-gfx.mjs"
 
 const body = document.body
 const stage = document.getElementById("stage")
@@ -217,17 +219,14 @@ const end = () => {
   }
 }
 
-/** The adapter's answer, asked once: whether this browser can draw the demos. */
-const adapter = (async () => {
-  try {
-    return (await navigator.gpu?.requestAdapter()) != null
-  } catch {
-    return false
-  }
-})()
+/** nish/page/gfx's answer, asked once: whether this browser can draw the demos, and if not why. */
+const support = gfxSupport()
 
-const NO_WEBGPU =
-  "This browser has no WebGPU adapter, so the demos cannot run here. Try a recent Chrome or Edge, or Safari 26 or later, with hardware acceleration on."
+/** Says why no demo can run here: the reason on the body, for the cards' mark, and the advice in the notice. */
+const unsupported = (reason, advice) => {
+  body.dataset.webgpu = reason
+  say("no-webgpu", advice)
+}
 
 /** Starts the demo `name` full-window, its canvas backed at no more than `cap` device pixels a CSS pixel (0 for no cap). */
 const run = async (name, cap) => {
@@ -235,8 +234,9 @@ const run = async (name, cap) => {
   // Taken before the adapter is awaited: a second click while it settles is
   // a later start, and this one must not start a game beside it.
   const mine = starts
-  if (!(await adapter)) {
-    say("no-webgpu", NO_WEBGPU)
+  const can = await support
+  if (!can.ok) {
+    unsupported(can.reason, can.advice)
     return
   }
   if (mine !== starts) {
@@ -291,7 +291,7 @@ const run = async (name, cap) => {
   } catch (e) {
     end()
     if (e?.code === "no-adapter") {
-      say("no-webgpu", NO_WEBGPU)
+      unsupported(e.reason, e.advice)
     } else {
       say("error", `The ${name} demo did not start: ${e?.message ?? e}`)
     }
@@ -349,11 +349,11 @@ const opened = routed()
 if (opened !== null) {
   openDemo(opened)
 }
-adapter.then((ok) => {
-  if (!ok) {
+support.then((can) => {
+  if (!can.ok) {
     for (const card of cards) {
       card.disabled = true
     }
-    say("no-webgpu", NO_WEBGPU)
+    unsupported(can.reason, can.advice)
   }
 })
