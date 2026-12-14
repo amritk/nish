@@ -26,9 +26,9 @@
     },
     {
       "name": "trails",
-      "raw": 97115,
-      "gzip": 42594,
-      "gzipSha256": "e360020a52a2750a85627aebb9865b56c14aad928abb5f5d2e4354037ee929ae"
+      "raw": 97216,
+      "gzip": 43161,
+      "gzipSha256": "0dd1d7ed3afd17ccbd9825f5e0674477156ac0569425d8a6b4adf48672f38b21"
     }
   ],
   "inputs": {
@@ -47,9 +47,9 @@
     "examples/gfx/demos/nave-scene.ts": "7a067cf07852cfcbfa417f03112b71d7259560b734edc773103a021372587c94",
     "examples/gfx/demos/raytrace-kernel.ts": "914f54a9eb02419a5de953af5838e9e70ff52f5d4444180b024794579af34681",
     "examples/gfx/demos/raytrace-run.ts": "bc0ef53e45a0fd6adf34f24c8b30adbcf016d75e97ec3bc87c7a9b875cb3d8c1",
-    "examples/gfx/demos/trails-draw.ts": "5ba0f9dba9f9ffbc72f7920555cdef8d311050633961006a780eb09a2eb338bd",
-    "examples/gfx/demos/trails-game.ts": "867409096d6935a406ff1cde6d5bbb0065dba369065b819a2ab4cb9671f158da",
-    "examples/gfx/demos/trails-run.ts": "566b617b9473c7142f8ca756fc501853eed30697ccba3f4a745e684a1ec7e912",
+    "examples/gfx/demos/trails-draw.ts": "826a200b90b9fa21a958ba009d3bbee9e96bc8def93a43f927005c8db58c3df5",
+    "examples/gfx/demos/trails-game.ts": "b6aa3bebd50e5fd3b8ec60206a73832257d5b904923130035aaebece65eb3fff",
+    "examples/gfx/demos/trails-run.ts": "d61ab9be9e9b5e569febd97b6c0c72b48d6830abfc14d77adf8871bb5d7cba59",
     "examples/gfx/demos/web/_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
     "examples/gfx/demos/web/arena.ts": "9deef6224f037c6833e087ead8b33ae4ed9b2fa08bdb9f9976d055dcfe67f12f",
     "examples/gfx/demos/web/coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
@@ -101,7 +101,7 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "6b65c4fbeb7367869c8783bd194a74f9a05be8c02d1ac143e792eccf7c485ff9",
+    "index.html": "c5551ad987404bee8616e5930a7bf37f96b83d098a0d8a57b86e7b484683b98b",
     "gallery.mjs": "c31544c44d69bf7a1536042c6e8ab92b0638d2daab1c6c10d0b8d803c73f460e",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "385d487ecc425ef09e9bec4dbe4e4d854360dd1db93414e1119ece6a6d2254c8",
@@ -122,7 +122,7 @@
     "nave.mjs": "1752c0487d9d8bcd3b9485180bd05a735336a5e7ea41de2e09e93a0036c1015a",
     "arena.wasm": "7924ee62a12b366133bc84f63ebe15cf1279f663f71f602ff4a4f1a60ebca708",
     "arena.mjs": "d6fc534118ff5965ba5d8a659938bbd0ff46edb93cbeebd5186bb89b040f3495",
-    "trails.wasm": "39653ecb3e5c1d83d2b1fd65b7252ba3606d8cb10e910869a476d4742f1d4d02",
-    "trails.mjs": "370943c51fbae135f3d41db3f8da0f108678326aa30a617e1d010fb1f5a9216e"
+    "trails.wasm": "a5d8968d7bb748b1e8e2439ec787edf9bad0ea31a7a632269441218f1cf05269",
+    "trails.mjs": "59e48cee3f94c8668d1b196f720a957970bcbf42f0bc9fdf6ed8adde56740de0"
   }
 }
