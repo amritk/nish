@@ -490,3 +490,66 @@ export function setTerminalRestore() {
     "`setTerminalRestore` has no reading under Node: its bytes go out from the native runtime's exit, panic and signal paths, which Node does not run (docs/RUN_UNDER_NODE.md)"
   );
 }
+
+// The `…Result` bridges (#2889, #2981): the names the compiler calls while its
+// seed predates the flipped real names, each the real name's call.
+
+/** `renameSyncResult(from, to)`: what `renameSync` answers. */
+export function renameSyncResult(from, to) {
+  return renameSync(from, to);
+}
+
+/** `unlinkSyncResult(path)`: what `unlinkSync` answers. */
+export function unlinkSyncResult(path) {
+  return unlinkSync(path);
+}
+
+/** `mkdirSyncResult(path)`: what `mkdirSync` answers. */
+export function mkdirSyncResult(path) {
+  return mkdirSync(path);
+}
+
+/** `mkdirSyncModeResult(path, mode)`: what `mkdirSyncMode` answers. */
+export function mkdirSyncModeResult(path, mode) {
+  return mkdirSyncMode(path, mode);
+}
+
+/** `readdirSyncResult(path)`: what `readdirSync` answers. */
+export function readdirSyncResult(path) {
+  return readdirSync(path);
+}
+
+/** `realpathSyncResult(path)`: what `realpathSync` answers. */
+export function realpathSyncResult(path) {
+  return realpathSync(path);
+}
+
+/** `fileOpenResult(path)`: what `fileOpen` answers. */
+export function fileOpenResult(path) {
+  return fileOpen(path);
+}
+
+/** `fileReadAtResult(fd, buf, off, len, pos)`: what `fileReadAt` answers. */
+export function fileReadAtResult(fd, buf, off, len, pos) {
+  return fileReadAt(fd, buf, off, len, pos);
+}
+
+/** `fileSizeResult(fd)`: what `fileSize` answers. */
+export function fileSizeResult(fd) {
+  return fileSize(fd);
+}
+
+/** `fileCloseResult(fd)`: what `fileClose` answers. */
+export function fileCloseResult(fd) {
+  return fileClose(fd);
+}
+
+/** `lstatOwnerModeSyncResult(path)`: what `lstatOwnerModeSync` answers. */
+export function lstatOwnerModeSyncResult(path) {
+  return lstatOwnerModeSync(path);
+}
+
+/** `statMtimeSyncResult(path)`: what `statMtimeSync` answers. */
+export function statMtimeSyncResult(path) {
+  return statMtimeSync(path);
+}

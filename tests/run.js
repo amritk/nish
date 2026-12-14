@@ -75,8 +75,12 @@ import { standsAlone, typeCheckDeclarations, typeCheckProject } from "./typechec
 import { programs as corpusPrograms, extraArgs as corpusArgs } from "./self/corpus.js"
 import * as ciScope from "../scripts/ci-scope.mjs"
 import * as ciVerdict from "../scripts/ci-verdict.mjs"
-import { cwdFor } from "./differential/lib.js"
-import { ACCEPTED_ROWS as emitTsAcceptedRows, HOST as emitTsHost, NODE_FLAGS as emitTsNodeFlags } from "./differential/emit-ts.js"
+import {
+  ACCEPTED_ROWS as emitTsAcceptedRows,
+  HOST as emitTsHost,
+  NODE_FLAGS as emitTsNodeFlags,
+  WORK as emitTsWork,
+} from "./differential/emit-ts.js"
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
@@ -9913,6 +9917,22 @@ export const main = (): i32 => {
     corpus.stdout + corpus.stderr
   )
 
+  // The corpus runs in parallel, and its programs write by relative path, so
+  // what keeps one from reading a file another just truncated is that each
+  // side of each program runs in a working directory of its own (`scratchRoot`
+  // in tests/differential/emit-ts.js). This fails every run the isolation is
+  // gone, because the file below then lands somewhere other than its own
+  // run's directory. `io_spawn_to_inherit` writes a relative path; it was the
+  // frozen differential's last such program until #2981 changed its source.
+  const astray = ["native", "node"]
+    .map((side) => path.join(emitTsWork, "cases_io_spawn_to_inherit", `${side}-cwd`, "build", "io_spawn_to_inherit.err"))
+    .filter((file) => !fs.existsSync(file))
+  check(
+    "emit-ts: each program runs in a working directory of its own",
+    tally !== null && astray.length === 0,
+    `not written where its own run should have put it:\n${astray.join("\n")}`
+  )
+
   // What the corpus run just wrote, every program at once, under `tsc
   // --strict` (tests/emit-ts/tsconfig.json): the output is TypeScript a user
   // type-checks, not only text Node strips, and the runtime's `.d.ts` files are
@@ -17916,28 +17936,11 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and corpus programs write by relative path,
-  // so what keeps one from reading a file another just truncated is that every
-  // run has a working directory of its own (`cwdFor` in
-  // tests/differential/lib.js). The race it closed failed one run in twenty;
-  // this fails every run the isolation is gone, because each file below then
-  // lands somewhere other than its own run's directory. `io_spawn_to_inherit`
-  // is the only frozen program left that writes a file, and it writes a
-  // relative path: `io_nish_import` and its twin, which first needed the
-  // isolation, and `io_spawn_to`, whose source changed when
-  // `readFileSyncOrNull` went, are registered in unfrozen.txt and no longer
-  // run, and no rewriter is left to freeze another.
-  const scratch = [
-    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
-  ].flatMap(([name, file]) =>
-    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
-  )
-  const astray = scratch.filter((file) => !fs.existsSync(file))
-  check(
-    "differential: each program runs in a working directory of its own",
-    astray.length === 0,
-    `not written where its own run should have put it:\n${astray.join("\n")}`
-  )
+  // Whether each frozen run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js) is checked no longer here: since #2981 refused
+  // `io_spawn_to_inherit`'s bare `mkdirSync`, no frozen program writes a file,
+  // and no rewriter is left to freeze one. The same isolation in the
+  // `--emit-ts` runner, which still runs it, is checked in that section.
 
   // The smaller, unrewritten claim beside it: an f64-mode program run as the
   // TypeScript it is, under `node --experimental-strip-types` with
