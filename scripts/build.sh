@@ -1342,16 +1342,27 @@ case "$profile" in
     # with shared-memory threads runs simd128 too.
     if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -msimd128 -DNISH_WASM_THREADS); fi
     if [ "$debug" = 1 ]; then wasm_compile+=(-g); fi
+    # compiler-rt's `__multi3`, the 128-bit multiply: LLVM calls it on wasm32
+    # for an overflow-checked i64 multiply, an i128 one, and a 32x32 high
+    # product it folds back into one, and these links carry no compiler-rt
+    # (the wasi profile does). runtime-wasm.c's copy is compiled alone and
+    # handed to wasm-ld between --start-lib and --end-lib, as an archive
+    # member is: it is linked only when an object leaves `__multi3`
+    # undefined, so every other module links the bytes it always did, and a
+    # program that defines its own keeps it.
+    make_work
+    "$CC" "${wasm_compile[@]}" -DNISH_WASM_MULTI3_ONLY -c "$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-wasm.c" -o "$work/multi3.o"
+    multi3_lib=("-Wl,--start-lib,$work/multi3.o,--end-lib")
     if [ "$profile" = wasm ] && [ "$debug" = 1 ]; then
       wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
       "$CC" --target=wasm32-unknown-unknown -nostdlib \
         -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections \
-        "${objects[@]}" -o "$out"
+        "${objects[@]}" "${multi3_lib[@]}" -o "$out"
     elif [ "$profile" = wasm ]; then
       "$CC" "${wasm_compile[@]}" \
         ${tls[@]+"${tls[@]}"} \
         -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections \
-        "${inputs[@]}" -o "$out"
+        "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
     else
       # Panic sites (WP50 stage 3). For a program whose loader guards panics
       # the compiler tags each call of a runtime panic `!nish.site !{i32 N}`
@@ -1509,12 +1520,12 @@ case "$profile" in
         wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
         "$CC" --target=wasm32-unknown-unknown -nostdlib \
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections \
-          "${objects[@]}" -o "$out"
+          "${objects[@]}" "${multi3_lib[@]}" -o "$out"
       else
         "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
           ${tls[@]+"${tls[@]}"} \
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections \
-          "${host_inputs[@]}" -o "$out"
+          "${host_inputs[@]}" "${multi3_lib[@]}" -o "$out"
       fi
       if [ "${NISH_WASM_OPT:-1}" = 0 ]; then
         wasm_opt="no wasm-opt, NISH_WASM_OPT=0"

@@ -2169,7 +2169,7 @@ const DEALT_SECTIONS = {
   sandboxGrants: { name: "the sandbox dependency grants section", selected: true, tail: true },
   wasiLinks: { name: "the link programs' --profile wasi builds", selected: true, tail: true },
   wasmHost: {
-    name: "the wasm-host, vite, wasm-math, host-import, module-storage, panic and page sections",
+    name: "the wasm-host, vite, wasm-math, wasm-multi3, host-import, module-storage, panic and page sections",
     selected: true,
     tail: true,
   },
@@ -45703,6 +45703,118 @@ if (!only || "wasm-math".includes(only)) {
     // literal is f64: every one in an integer expression must still be i32.
     const f64Mode = compile(["--target", "wasm32", "--number-mode", "f64"], "f64mode.ll")
     check("wasm-math: std/math.ts's copies compile under --number-mode f64", f64Mode.status === 0, shown(f64Mode))
+  }
+}
+
+// ---- A checked i64 multiply on a page module -------------------------------------
+//
+// LLVM lowers `llvm.smul.with.overflow.i64` on wasm32 to compiler-rt's `__multi3`,
+// which neither page profile links, so before scripts/build.sh linked runtime-wasm.c's
+// a program multiplying two i64 parameters failed at wasm-ld on the undefined symbol.
+// Both profiles now link it with no runtime named, and every product and every
+// overflow agrees with BigInt's. It is linked as an archive member is, only when
+// called: a module with no such multiply has no `__multi3`, and a program that
+// brings its own keeps it.
+if (!only || "wasm-multi3".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-multi3: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "wasm-multi3")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    fs.writeFileSync(at("main.ts"), "export const mulI64 = (a: i64, b: i64): i64 => a * b\n")
+    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "-o", at("main.ll")], { cwd: root, encoding: "utf8" })
+    const ir = compiled.status === 0 ? fs.readFileSync(at("main.ll"), "utf8") : ""
+    check(
+      "wasm-multi3: an i64 multiply of two parameters compiles for wasm32 to llvm.smul.with.overflow.i64",
+      compiled.status === 0 && ir.includes("call { i64, i1 } @llvm.smul.with.overflow.i64("),
+      shown(compiled) || ir
+    )
+    if (compiled.status === 0) {
+      const host = wasmHostLink([at("main.ll")], ["-o", at("host.wasm"), "--profile", "wasm-host"])
+      const plain = wasmHostLink([at("main.ll")], ["-o", at("plain.wasm"), "--profile", "wasm"])
+      check("wasm-multi3: the module links with --profile wasm-host and with --profile wasm, no __multi3 given", host.status === 0 && plain.status === 0, `${shown(host)}\n${shown(plain)}`)
+      fs.writeFileSync(at("own.c"), "__int128 __multi3(__int128 a, __int128 b) { (void)b; return a; }\n")
+      const own = wasmHostLink([at("main.ll"), at("own.c")], ["-o", at("own.wasm"), "--profile", "wasm"])
+      // The stand-in answers `a`, so 3 * 5 is 3 (or a trap, if LLVM checks the overflow first).
+      const ownAnswer = (() => {
+        if (own.status !== 0) return null
+        try {
+          return new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(at("own.wasm"))), {}).exports.mulI64(3n, 5n)
+        } catch {
+          return "trap"
+        }
+      })()
+      check("wasm-multi3: a program that brings its own __multi3 links and calls its own, not runtime-wasm.c's", own.status === 0 && ownAnswer !== 15n, `${shown(own)}\nanswer: ${ownAnswer}`)
+      fs.writeFileSync(at("plain.ts"), "export const addI64 = (a: i64, b: i64): i64 => a + b\n")
+      const plainIr = spawnNish([at("plain.ts"), "--target", "wasm32", "-o", at("plain.ll")], { cwd: root, encoding: "utf8" })
+      const plainLinked = plainIr.status === 0 ? wasmHostLink([at("plain.ll")], ["-o", at("add.wasm"), "--profile", "wasm"]) : plainIr
+      const plainExports =
+        plainLinked.status === 0 ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(at("add.wasm")))).map((e) => e.name) : []
+      check(
+        "wasm-multi3: a module with no 128-bit multiply links no __multi3, even under --profile wasm's --export-all",
+        plainLinked.status === 0 && plainExports.includes("addI64") && !plainExports.includes("__multi3"),
+        `${shown(plainLinked)}\nexports: ${plainExports.join(", ")}`
+      )
+      if (host.status === 0 && plain.status === 0) {
+        fs.writeFileSync(
+          at("agree.mjs"),
+          [
+            "// Driven by tests/run.js's wasm-multi3 section: mulI64 in each module against BigInt.",
+            "// A trap leaves the instance's stack pointer where the call left it, so the",
+            "// next call gets a fresh instance.",
+            'import { readFileSync } from "node:fs"',
+            "",
+            "const MIN = -(1n << 63n)",
+            "const MAX = (1n << 63n) - 1n",
+            "const edges = [0n, 1n, -1n, 2n, -2n, MIN, MAX, 1n << 31n, -(1n << 32n), 3037000499n, 3037000500n, -3037000500n, 4294967296n, 4294967295n]",
+            "let seed = 12345n",
+            "const next = () => (seed = (seed * 6364136223846793005n + 1442695040888963407n) & ((1n << 64n) - 1n))",
+            "const pick = () => {",
+            "  const r = next()",
+            "  const v = BigInt.asIntN(64, next())",
+            "  return [v, v >> (r % 64n), edges[Number(r % BigInt(edges.length))], BigInt.asIntN(32, v)][Number(r % 4n)]",
+            "}",
+            "const pairs = edges.flatMap((a) => edges.map((b) => [a, b]))",
+            "for (let i = 0; i < 20000; i++) pairs.push([pick(), pick()])",
+            "let wrong = 0",
+            "let fitting = 0",
+            "for (const file of process.argv.slice(2)) {",
+            "  const module = new WebAssembly.Module(readFileSync(file))",
+            "  let m = new WebAssembly.Instance(module, {}).exports",
+            "  for (const [a, b] of pairs) {",
+            "    const want = a * b",
+            "    const fits = want >= MIN && want <= MAX",
+            "    let got = null",
+            "    try {",
+            "      got = m.mulI64(a, b)",
+            "    } catch {",
+            "      m = new WebAssembly.Instance(module, {}).exports",
+            "    }",
+            "    if (fits) fitting++",
+            "    if (fits ? got !== want : got !== null) wrong++",
+            "  }",
+            "}",
+            "console.log(JSON.stringify({ pairs: pairs.length, fitting, wrong }))",
+            "",
+          ].join("\n")
+        )
+        const run = spawnSync(process.execPath, [at("agree.mjs"), at("host.wasm"), at("plain.wasm")], { cwd: dir, encoding: "utf8" })
+        let result = null
+        try {
+          result = JSON.parse(run.stdout)
+        } catch {
+          result = null
+        }
+        check(
+          "wasm-multi3: in both modules mulI64 returns BigInt's product where it fits and traps where it overflows",
+          run.status === 0 && result !== null && result.wrong === 0 && result.fitting > 1000 && result.fitting < result.pairs * 2,
+          shown(run)
+        )
+      }
+    }
   }
 }
 
