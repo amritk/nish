@@ -15573,6 +15573,43 @@ int main(void) {
       )
     }
 
+    // seekRowid against a fresh cursor's cold sqlite3BtreeTableMoveto on
+    // tables of one, two and three levels (gaps, deleted runs, overflowing
+    // records, INT64_MIN and INT64_MAX): every present rowid, every gap and
+    // both ends in a seeded order, each followed by a near seek and a random
+    // next, previous, nextRowid or previousRowid on both cursors, comparing
+    // the answer, the cursor's page, cell and key, the rowid and the record's
+    // bytes. tests/runtime/sqlite-seek-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "seek-cold")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-seek-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8", timeout: 300_000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync(exe, [path.join(sqDir, "seek-cold.db")], { encoding: "utf8", timeout: 60_000 })
+          : null
+      check(
+        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match",
+        ran !== null && ran.status === 0 && ran.stdout === "20684\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // The adapter's own record decoding (row_of, field_value, the index
     // rowid's fast path and cursor_record) against corrupt records, under
     // AddressSanitizer: tests/link/std_sqlite_cursor_record/corrupt-record.c
