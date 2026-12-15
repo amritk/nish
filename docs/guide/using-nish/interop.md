@@ -186,6 +186,30 @@ $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
 stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
 
+### Profiling a wasm module
+
+The `wasm`, `wasm-host` and `wasi` profiles strip the module: no function
+names and no debug information, so a CPU profile shows each function as
+`wasm-function[N]`. Pass `-g` to `build.sh`, and compile the `.ll` with
+`nish -g` for your own source lines too, and the link keeps the module's
+`name` section and its DWARF:
+
+```console
+$ nish stats.ts --target wasm32 -g --emit-dts stats.d.ts -o stats.ll
+$ $NISH/scripts/build.sh -g stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host
+```
+
+Then `node --cpu-prof` on the page's code, or the browser's Performance
+panel, names each Nish function, and devtools can step through the `.ts`
+source. With `wasm-opt` on `PATH`, `-g` still runs it, as `wasm-opt -Oz -g`,
+which keeps the names and carries the DWARF through its passes, so you
+profile the code a plain build ships, functions it inlines included; the
+build line says `wasm-opt -Oz -g`. `--strip-target-features` runs as before.
+`--inline` writes the `-g` module's bytes, names and DWARF included. A `-g`
+module is several times larger, so ship the build without `-g`; without it,
+the module is the same bytes as before.
+
 With Vite, `nish/vite` does all of this in `vite build`:
 
 ```js
