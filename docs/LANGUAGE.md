@@ -5594,7 +5594,11 @@ export const main = (): i32 => {
   default. It is a scope in every other rule. Its tasks all run on new
   threads, a thread each, none on the thread that opened it; each thread's
   stack is `bytes` rounded up to the page, with a guard page below it, so a task that still overflows faults rather than
-  writing past it. **A `scopeWithStack` scope is joined by `s.join()`, which
+  writing past it. On the Windows target the runtime sets no guard page of
+  its own, and under Wine an overflow ends only that thread: `join()`
+  answers `Ok()` with the task's answer never stored (RT-W11 in
+  [docs/security/runtime.md](security/runtime.md)); size the stack for the
+  deepest task there. **A `scopeWithStack` scope is joined by `s.join()`, which
   answers `Result<void, i32>`**: `Ok()` when every task ran, and `Err` with the
   positive errno the system gave (`EAGAIN` when it is out of threads or of
   memory for a stack, `EINVAL` when it refuses the size) when a thread could
@@ -7133,7 +7137,10 @@ export const main = (): i32 => {
   process that reads the file answer `SQLITE_BUSY`; the program's other
   connections share the lock if they name `unix-excl` too. Under
   `--profile wasi` it answers `SQLITE_IOERR_LOCK`
-  ([docs/sqlite-vfs.md](sqlite-vfs.md)).
+  ([docs/sqlite-vfs.md](sqlite-vfs.md)). On the Windows target only `""` and
+  `unix` open: the other three are `SQLITE_MISUSE`, and a `file:` URI naming
+  one fails with `no such vfs` (SQL-W1 in
+  [docs/security/sqlite.md](security/sqlite.md)).
 - **`OPEN_URI` reads the name as a `file:` URI**, so its parameters reach
   SQLite: `file:app.db?vfs=unix-excl` opens the file on `unix-excl` too, and a
   URI's `vfs=` wins over the argument. An unknown VFS name in a URI fails the

@@ -158,6 +158,17 @@ function.
 
 **A claimed gain can be rerun from `main`.** A bench a PR cites for a before/after figure takes `--base <compiler>` (as `bench/json-fields/run.mjs` does). The PR body names the CPU model and both sides by commits `main` can reach. A claim made for each change separately needs a switch for each change, because a squash merge drops the commits that separated them.
 
+**A perf PR's body carries its own numbers.** For each claim, kept or
+rejected, the body gives the interleaved table itself: the rounds (5 or
+more), each side's median and spread, the A-vs-A band and the CPU target. A
+one-round run is never the evidence, and a pointer to `docs/BENCHMARKS.md`
+does not replace the table. The body also says "No API change" or links the
+migration note.
+
+**A settled follow-up links its answer.** A PR that settles a
+`docs/BENCHMARKS.md` follow-up bullet edits that bullet to link the new
+section.
+
 **A `std/` resource owns its native handle and closes with `using`.** With
 one owner it holds the object directly, a pointer natively and a `HostHandle`
 on `wasm32`, as a [handle class](docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr):

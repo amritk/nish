@@ -17281,14 +17281,22 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // crypt32 for the ROOT store, ws2_32 for Winsock and iphlpapi for the
     // DNS settings (S4) come with the runtime's objects, which link whole,
     // into every program.
+    // A threaded program (`--threads`, or an import of nish/threads) imports
+    // the same eight (S3b): winpthreads links statically, which
+    // runStdProgram checks of each threaded one it links.
+    const winDlls = "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll"
     const readobj = "llvm-readobj"
-    const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8", timeout: 60000 })
-    const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+    /** The DLLs `exe` imports, lowercased and sorted, with llvm-readobj's result. */
+    const importedDlls = (exe) => {
+      const imports = spawnSync(readobj, ["--coff-imports", exe], { encoding: "utf8", timeout: 60000 })
+      const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+      return { imports, dlls: dlls.join(" ") }
+    }
+    const probeImports = importedDlls(probeExe)
     check(
       `windows: ${probe}.exe imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
-      imports.status === 0 &&
-        dlls.join(" ") === "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll",
-      `${detail(imports)}\nimports: ${dlls.join(" ")}`
+      probeImports.imports.status === 0 && probeImports.dlls === winDlls,
+      `${detail(probeImports.imports)}\nimports: ${probeImports.dlls}`
     )
     const second = await linkCase(probe, path.join(winDir, "probe-again.exe"))
     // The entry holds every object build.sh writes for the triple
@@ -17367,9 +17375,9 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     )
 
     // What the Windows runtime does not have yet is refused before anything
-    // compiles, with status 2 and the flag named.
+    // compiles, with status 2 and the flag named. `--threads` was refused here
+    // until WP79 S3b; the threaded programs below link and run with it.
     for (const [flag, says] of [
-      ["--threads", `--link --target ${WINDOWS}: --threads is not yet ported to Windows`],
       ["--debug-arena", `--link --target ${WINDOWS}: --debug-arena is not yet ported to Windows`],
       ["--sandbox", `--sandbox confines a Linux process; ${WINDOWS} has no Landlock and no seccomp`],
     ]) {
@@ -17466,6 +17474,15 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // client round trip (net_tls_client_tcp), and fetch over http and https
     // against servers the program starts, one in a child it spawns of itself
     // (net_http_fetch, net_http_fetch_tls).
+    // Then WP79 S3b's: std_sqlite's file database round trip, in WAL mode,
+    // on SQLITE_OS_WIN; and on winpthreads, under `--threads`, a data-parallel
+    // reduction (par_reduce, whose args file names no `--threads`, so it is
+    // given here), SQLite compiled with SQLITE_THREADSAFE=2
+    // (sqlite_link_threads) and a connection used from a spawned thread
+    // (std_sqlite_with_record_threads), and scopeWithStack's sized stacks,
+    // which winpthreads takes with no guard size: a million-deep recursion on
+    // a 256 MiB stack (thread_stack_deep) and the 128 KiB minimum
+    // (thread_stack_minimum).
     const stdLinkPrograms = [
       "std_json_conformance",
       "std_json_equal",
@@ -17479,13 +17496,21 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       "net_tls_client_tcp",
       "net_http_fetch",
       "net_http_fetch_tls",
+      "std_sqlite",
+      ["par_reduce", "--threads"],
+      "sqlite_link_threads",
+      "std_sqlite_with_record_threads",
+      "thread_stack_deep",
+      "thread_stack_minimum",
     ]
     /** Link `tests/link/<name>/main.ts` for Windows, run it under Wine, keep its .exe when it matches. */
-    const runStdProgram = async (name) => {
+    const runStdProgram = async (entry) => {
+      const [name, ...extra] = typeof entry === "string" ? [entry] : entry
       const dir = path.join(linkDir, name)
       const exe = path.join(winDir, `${name}.exe`)
       const argsFile = path.join(dir, "args")
       const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+      args.push(...extra.filter((flag) => !args.includes(flag)))
       const linked = await spawnAsync(
         NISH,
         withAllowPanics(NISH, [path.join(dir, "main.ts"), ...args, "-o", path.join(winDir, `${name}-ir`) + "/", "--link", exe, "--target", WINDOWS]),
@@ -17495,6 +17520,15 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       if (linked.status !== 0) {
         return { name, ok: false, detail: `link: ${detail(linked)}` }
       }
+      // Threaded as the compiler decides it (src/compilation.ts): the flag, or
+      // an import of nish/threads, which turns the flag on.
+      const threaded =
+        args.includes("--threads") ||
+        fs
+          .readdirSync(dir)
+          .filter((file) => file.endsWith(".ts"))
+          .some((file) => /from\s+["']nish\/threads["']/.test(fs.readFileSync(path.join(dir, file), "utf8")))
+      const threads = threaded ? importedDlls(exe) : null
       const run = await inNativeLane(() => runNative(`link/${name}`, "wine", [exe], { cwd: root, env: winEnv }))
       const wantCode = Number(fs.readFileSync(path.join(dir, "expected.code"), "utf8").trim())
       const want = untrail(fs.readFileSync(path.join(dir, "expected.out"), "utf8").trim())
@@ -17506,6 +17540,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       return {
         name,
         ok,
+        threads,
         detail: `${run.death ?? ""}\n--- expected exit ${wantCode}\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
       }
     }
@@ -17532,6 +17567,8 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       { src: "windows-dns-config.ts", exe: "nish_dns_config.exe", what: "GetNetworkParams's nameservers and the SystemRoot hosts file reach dnsLoadSystem", onDriveC: true },
       // The Winsock port's guards, RT-W1 to RT-W9 in docs/security/runtime.md.
       { src: "windows-net.ts", exe: "nish_net.exe", what: "the Winsock port's guards hold (docs/security/runtime.md RT-W)" },
+      // openDatabase's VFS names on Windows, SQL-W1 in docs/security/sqlite.md.
+      { src: "windows-sqlite.ts", exe: "nish_sqlite.exe", what: "openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)" },
     ]
     /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
     const runWinHarness = async (h) => {
@@ -17583,7 +17620,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         const linked = await linkCase(name, exe)
         // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
         // `scripts/build.sh` refuses a module that calls a runtime unit with no
-        // Windows port (SQLite, the graphics shim) with "not yet ported" on
+        // Windows port (the graphics shim) with "not yet ported" on
         // stderr, which nish passes on as a failed link, status 3.
         const checkerRefused = linked.status === 1 && /"code":"NL2861"/.test(linked.stdout)
         const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
@@ -17649,6 +17686,13 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     }
     for (const r of stdRuns) {
       check(`windows: link/${r.name}: the .exe under Wine exits with expected.code and prints expected.out`, r.ok, r.detail)
+      if (r.threads) {
+        check(
+          `windows: ${r.name}.exe, threaded (--threads or an import of nish/threads), imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
+          r.threads.imports.status === 0 && r.threads.dlls === winDlls,
+          `${detail(r.threads.imports)}\nimports: ${r.threads.dlls}`
+        )
+      }
       if (r.ok) {
         manifest.push({ exe: `${r.name}.exe`, argv: [] })
       }
@@ -32461,7 +32505,13 @@ export const main = (): i32 => {
     const secretTs = path.join(mutDir, "src", "secret.ts")
     const live = fs.readFileSync(secretTs, "utf8")
     const edits = [
-      ["    checkSoleReferences(ctx, body, flow.sites)\n", ""],
+      // The whole `if` and the count it reads, not only its call: the seed
+      // refuses an empty block and an unread local.
+      ["  const before = ctx.sink.count()\n", ""],
+      [
+        "  if (ctx.sink.count() === before && flow.sites.length > 0) {\n    checkSoleReferences(ctx, body, flow.sites)\n  }\n",
+        "",
+      ],
       ["  const ref = results.refOf(need)\n", "  const ref = results.refOf(need).substring(0, 0)\n"],
       [
         "    if (named.kind === NodeKind.Conditional) {\n      this.expression(named.children[0], ROLE_READ, state)\n",
