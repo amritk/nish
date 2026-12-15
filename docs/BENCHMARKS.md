@@ -805,7 +805,7 @@ node bench/sqlite/run.mjs --no-rust
 
 #### The sqlite-feed's field mix, `main` at `ae8f4320` against this PR's squash commit
 
-`bench/json-fields` writes the object `bench/sqlite-feed`'s `before` writes, `{"id":…,"body":"…","created_at":"…","author":"…","like_count":…}`, twenty to a feed, from a pool of 64 posts drawn as `bench/sqlite/twin.c` draws them, with no database under it. `node bench/json-fields/run.mjs --validate` checks its bytes against `JSON.stringify`'s. The base side is `main` at `ae8f4320`. The build side is this PR's squash commit, whose bench code is the one every candidate below was timed with; the branch's only later change to `bench/json-fields/run.mjs` is two lint comments and a renamed comparator parameter.
+`bench/json-fields` writes the object `bench/sqlite-feed`'s `before` writes, `{"id":…,"body":"…","created_at":"…","author":"…","like_count":…}`, twenty to a feed, from a pool of 64 posts drawn as `bench/sqlite/twin.c` draws them, with no database under it. `node bench/json-fields/run.mjs --validate` checks its bytes against `JSON.stringify`'s. The base side is `main` at `ae8f4320`. The build side is this PR's squash commit. The candidates below were timed with branch commits a squash merge does not keep, and with the bench as it was added; the squash commit's `bench/json-fields/run.mjs` differs from that only by two lint comments and a renamed comparator parameter, which change nothing it does.
 
 **Where the strings go.** `nish_json_put_string` sends a string of more than 32 bytes to the long walk (AVX2 or base), one of 4 to 32 to `nish_json_put_short`, and a shorter one to `nish_json_put_tiny`. Counted over the pool:
 
@@ -822,13 +822,13 @@ On `main`, callgrind of a `-g` build for `--cpu x86-64-v3` at 2,000 feeds (40,00
 
 | Candidate | Base | Rounds | Build min / median (IQR), ns/object | Base min / median (IQR) | Band min / median | Instructions/object | Verdict |
 | --- | --- | ---: | --- | --- | --- | ---: | --- |
-| (d) no saved registers on the plain paths | `main` | 21 | 27.62 / 28.88 (1.40) | 28.57 / 29.81 (1.53) | 0.2% / 1.2% | 1,398.2 → 1,366.5 (−2.26%) | kept: 3.1% faster by median, 3.3% by min |
+| (d) three saved registers, not six, on the plain paths | `main` | 21 | 27.62 / 28.88 (1.40) | 28.57 / 29.81 (1.53) | 0.2% / 1.2% | 1,398.2 → 1,366.5 (−2.26%) | kept: 3.1% faster by median, 3.3% by min |
 | (a) a 33-to-64-byte path off the walk | (d) | 12 | 27.15 / 27.92 (0.84) | 27.49 / 27.85 (0.65) | 0.6% / 1.6% | 1,366.5 → 1,370.9 (+0.32%) | dropped: median x0.998, inside the band, and more instructions |
 | (b) call the AVX2 walk directly where the build has AVX2 | (d) | 12 | 26.89 / 27.58 (1.22) | 27.32 / 28.19 (1.78) | 0.8% / 0.5% | 1,366.5 → 1,370.3 (+0.28%) | kept: 2.2% faster by median, 1.6% by min |
 | (b), again | (d) | 21 | 26.64 / 27.65 (0.62) | 27.45 / 28.39 (0.85) | 0.0% / 0.8% | | 2.6% faster by median, 3.0% by min |
 | (c) whole 32-byte blocks, an overlapping back block, no scalar tail | | | | | | | already `main`'s form, nothing to change |
 
-(d) moves the escape handling into its own `noinline` `nish_json_put_escaped`, so `nish_json_put_short` and the AVX2 walk no longer push callee-saved registers on a string with no escape, and splits the AVX2 walk in two: an entry that copies a string over 32 bytes with no escape and room for it in whole 32-byte blocks and an overlapping back block, and `nish_json_put_avx2_walk` for every other string the long path gets. (b) adds about four instructions an object, a compare of the loaded pointer, and is still faster in both of its runs, so what it saves is the indirect call, not instructions. It needs `__AVX2__`, so builds without `--cpu x86-64-v3` and the `NISH_SIMD=base` `json-fields` row in `bench/instructions.json` do not see it.
+(d) moves the escape handling into its own `noinline` `nish_json_put_escaped`, so `nish_json_put_short` and the AVX2 entry push three callee-saved registers where `main`'s pushed six (the disassembly of the `--cpu x86-64-v3` build), and splits the AVX2 walk in two: an entry that copies a string over 32 bytes with no escape and room for it in whole 32-byte blocks and an overlapping back block, and `nish_json_put_avx2_walk` for every other string the long path gets. (b) adds about four instructions an object, a compare of the loaded pointer, and is still faster in both of its runs, so what it saves is the indirect call, not instructions. It needs `__AVX2__`, so builds without `--cpu x86-64-v3` and the `NISH_SIMD=base` `json-fields` row in `bench/instructions.json` do not see it.
 
 **Both kept, against `main`**, 21 rounds:
 
@@ -838,7 +838,7 @@ On `main`, callgrind of a `-g` build for `--cpu x86-64-v3` at 2,000 feeds (40,00
 | `main` | 28.29 | 28.88 | 0.50 |
 | `main`'s copy | 28.02 | 28.73 | 0.91 |
 
-The band is 0.9% by min and 0.5% by median. The build is 5.5% faster by median and 6.9% by min (x1.058), with byte-identical output. Instructions go from 1,398.2 to 1,370.3 an object (−2.0%). At `-Oz`, `runtime-bytes.c`'s `.text` grows from 5,062 to 5,442 bytes (`tests/runtime-budgets.js`, `docs/wp7-runtime.md`).
+The band is 0.9% by min and 0.5% by median. The build is 5.5% faster by median (x1.058) and 6.9% by min, with byte-identical output. Instructions go from 1,398.2 to 1,370.3 an object (−2.0%). At `-Oz`, `runtime-bytes.c`'s `.text` grows from 5,062 to 5,442 bytes (`tests/runtime-budgets.js`, `docs/wp7-runtime.md`).
 
 #### What the sqlite-feed copies
 

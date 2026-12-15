@@ -936,7 +936,7 @@ const RUNTIME_TERM_TEXT_BUDGET = 2048
  * `nish_run_avx2` 228 to 222, `nish_run_base` 8 to 5). The AVX2 walk takes an 8,192-byte
  * plain string from 13,004 Ir to 4,038.
  * **5,442 bytes** on 2026-12-15 with clang 18.1.3 on linux-x64 (5,120 to 5,504), with
- * the writer's plain paths kept free of saved registers (bench/json-fields): the AVX2
+ * the writer's plain paths down from six saved registers to three (bench/json-fields): the AVX2
  * walk split into a 239-byte entry that copies blocks with no stop and ends on one
  * overlapping block, handing a stop to the old walk, now `nish_json_put_avx2_walk`
  * 824; the 4- to 32-byte path 524 to 445, its escape out of line in

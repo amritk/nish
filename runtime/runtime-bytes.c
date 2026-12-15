@@ -739,7 +739,7 @@ static __attribute__((noinline)) int32_t nish_json_put_tiny(uint8_t *buf, int64_
 
 /* The escape of `s[i]` at `buf[o]`, then `s[i + 1, to)` and the closing
    quote the two-pass way: the short writer's path after its first stop, out
-   of line so that its plain path saves no register. */
+   of line so that its plain path saves three registers, not six. */
 static __attribute__((noinline)) int32_t nish_json_put_escaped(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i,
                                                               int64_t to) {
   o = nish_json_escape_byte(buf, o, cap, s[i]);
@@ -850,7 +850,7 @@ __attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2_walk
    are left, then one block ending at `to`, each loaded once for the copy and
    its stops. At the first stop, and for 32 bytes or fewer or too little room,
    the rest goes the AVX2 walk's way, out of line, so that this path, which
-   most strings take whole, saves few registers. */
+   most strings take whole, saves three registers, not the walk's six. */
 __attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s,
                                                                             int64_t i, int64_t to) {
   int64_t n = to - i, k = 0;

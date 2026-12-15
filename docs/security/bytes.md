@@ -222,10 +222,14 @@ writes against `generate.mjs`'s output from `JSON.stringify`.
 **The x86-64 short path and AVX2 walk end where they should.** The short
 path joins two overlapping loads into one mask of stops, and the AVX2 walk
 ends on one block that overlaps the last, shifting out the bytes it has
-already checked. Five mutants of `runtime-bytes.c` each move one of those
-boundaries by one byte, and byte-runs built against each must fail
-(`simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`, five
-checks; the two AVX2 ones skip on a CPU without AVX2).
+already checked. Six mutants of `runtime-bytes.c` each move one of those
+boundaries, or the start of the writer's direct AVX2 call, by one byte, and
+byte-runs built against each must fail
+(`simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`, six
+checks; the three AVX2 ones skip on a CPU without AVX2). The direct call is
+compiled only under `__AVX2__`, so its mutant, and
+`simd: byte-runs built for x86-64-v3 passes, the writer's direct AVX2 call included`,
+build byte-runs with `-march=x86-64-v3`.
 
 **No walk reads past `src + to`.** byte-runs places the source's end at a
 `PROT_NONE` page natively, so a block load past `to` faults. A read before
@@ -261,6 +265,7 @@ Tests:
 `byte-runs wasm32-wasi -msimd128` and
 `byte-runs aarch64 through binfmt, the NEON path`;
 `simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`;
+`simd: byte-runs built for x86-64-v3 passes, the writer's direct AVX2 call included`;
 `link/std_bytes_runs: exits with 0 and stdout matches expected.out`,
 `link/std_json_writer_lengths: exits with 0 and stdout matches expected.out`,
 `runtime.c, runtime-os.c, runtime-text.c, ... and runtime-region.c compile
