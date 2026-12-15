@@ -27953,6 +27953,10 @@ const DECLARED = [
       "tests/link/std_temporal_deny_panics/main.ts": ["exit"],
     }
   ),
+  ...byFinding(TEMPORAL_LAST_SITES)(
+    "a bench new after that change: `batches` is a const quotient by the literal SLOTS, a range the WP87 S5 prover reads and the seed's does not, so the candidate drops the overflow checks of `b * SLOTS + s` (twice, with `b < batches`) and of `batches * SLOTS` (twice), four multiplies and two adds, and the values after them renumber",
+    { "bench/json-fields/main.ts": ["main.ll"] }
+  ),
   // WP86 S3: YamlLineIndex column and byteColumn answer a Result.
   ...byFinding(WP86_S3_ERROR_CHECKS)(
     "the program calls `unwrapOr` on YamlLineIndex's column or byteColumn, which answer a Result with this change where the seed's answer an i32, so the reference refuses it",

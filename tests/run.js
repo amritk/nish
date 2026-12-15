@@ -25777,8 +25777,8 @@ if (dealtHere("simd")) {
         ["m = (v & 0xff) | (v >> 8) << (n - 8);", "m = (v & 0xff) | (v >> 8) << (n - 9);", "short path, 8..15 bytes: the back half's stops one byte early", false],
         ["m = (v & 0xf) | ((v >> 4) & 0xf) << (n - 4);", "m = (v & 0xf) | ((v >> 4) & 0xf) << (n - 5);", "short path, 4..7 bytes: the back half's stops one byte early", false],
         ["_mm_storel_epi64((__m128i *)(buf + o + n - 8), b);", "_mm_storel_epi64((__m128i *)(buf + o + n - 7), b);", "short path, 8..15 bytes: the back half stored one byte late", false],
-        // `+ (n - k < 32)` keeps the shift under 32, so the mutant stays defined C.
-        ["buf + o + n - 32, 32 - (n - k));", "buf + o + n - 32, 32 - (n - k) + (n - k < 32));", "AVX2 entry: the last block's first new byte shifted out of its stops", true],
+        // `+ (n - k > 1)` keeps the shift at most 31 (n - k == 1 leaves 31 as it is), so the mutant stays defined C.
+        ["buf + o + n - 32, 32 - (n - k));", "buf + o + n - 32, 32 - (n - k) + (n - k > 1));", "AVX2 entry: the last block's first new byte shifted out of its stops", true],
         ["buf + o + n - 32, 32 - (n - k));", "buf + o + n - 31, 32 - (n - k));", "AVX2 entry: the last block stored one byte late", true],
         [
           "if (f == nish_json_put_avx2) return nish_json_put_avx2(buf, o, cap, src, i, to);",
