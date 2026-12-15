@@ -82,6 +82,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { defaultJobs, pool, run as runAsync } from "../tests/pool.js"
 import { compileArgv, compilerFrom } from "./compiler.mjs"
 import { programsProblems, raisesProblems } from "../scripts/instruction-raises.mjs"
 import { BAND_EDGE, cgroupCpus, judge, readAcross, spreadOf, times3 } from "./par-reading.mjs"
@@ -618,10 +619,11 @@ const median = (xs) => {
 // ---- Instruction counts -------------------------------------------------------------------
 
 /**
- * Build the AWFY harness into `dir` exactly as the timing mode does: checked,
- * `--profile speed` and nothing else. Answers the executable's path.
+ * The build of the AWFY harness into `dir` exactly as the timing mode does it:
+ * checked, `--profile speed` and nothing else. Answers the executable's path
+ * and the `nish` arguments that build it.
  */
-const buildAwfy = (dir) => {
+const awfyBuild = (dir) => {
   const exe = path.join(dir, "awfy-harness")
   const args = [
     "bench/awfy/main.ts",
@@ -632,6 +634,12 @@ const buildAwfy = (dir) => {
     "--profile",
     "speed",
   ]
+  return { exe, args }
+}
+
+/** Builds the AWFY harness into `dir` ({@link awfyBuild}) and answers the executable's path. */
+const buildAwfy = (dir) => {
+  const { exe, args } = awfyBuild(dir)
   run(nishc.cmd, compileArgv(nishc, args), "awfy")
   return exe
 }
@@ -891,10 +899,10 @@ const change = (count, base) => (count - base) / base
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
-const countInstructions = (valgrind, exe, args, name) => {
+const countInstructions = async (valgrind, exe, args, name) => {
   const dir = path.dirname(exe)
   const out = path.join(dir, `${name}.cachegrind`)
-  const r = spawnSync(
+  const r = await runAsync(
     valgrind,
     [
       "--tool=cachegrind",
@@ -914,7 +922,6 @@ const countInstructions = (valgrind, exe, args, name) => {
         LD_PRELOAD: `./${FIXED_KEY}`,
       },
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
     }
   )
   if (r.status !== 0) {
@@ -937,7 +944,7 @@ const countInstructions = (valgrind, exe, args, name) => {
  * names (each crypto kernel once, at its own size and iterations); count each run, and print the counts against the baseline. `--check` fails on any count above it by more than the
  * tolerance, and `--update` writes the counts back. Answers the exit status.
  */
-const runInstructions = () => {
+const runInstructions = async () => {
   const valgrind = which("valgrind")
   if (!valgrind && !opts.counts) {
     fail("--instructions needs valgrind on PATH (Linux only; see bench/README.md)")
@@ -992,7 +999,7 @@ const runInstructions = () => {
   const runs = opts.runsGiven ? opts.runs : 1
   const rows = opts.counts
     ? injectedRows(baseline, names, wanted)
-    : countRows(valgrind, baseline, counted, wanted, runs)
+    : await countRows(valgrind, baseline, counted, wanted, runs)
   return reportInstructions(valgrind, baseline, names, rows, runs)
 }
 
@@ -1015,8 +1022,18 @@ const injectedRows = (baseline, names, wanted) => {
   return rows
 }
 
-/** Builds the wanted programs, runs each under cachegrind and answers one row a program. */
-const countRows = (valgrind, baseline, counted, wanted, runs) => {
+/**
+ * Builds the wanted programs, runs each under cachegrind and answers one row a
+ * program.
+ *
+ * The builds, and then the counts, run one per core: each build writes only
+ * its own binary and its own `-o` directory, and a count is one process whose
+ * instructions nothing beside it can move, so the rows are what a serial run
+ * answers. They were serial, and on a four-core CI runner that was most of the
+ * two and a half minutes this check took. A program's repeated runs under
+ * `--runs` stay one after another, because they write the same `.cachegrind`.
+ */
+const countRows = async (valgrind, baseline, counted, wanted, runs) => {
   const dir = path.join(outDir, "instructions")
   const src = path.join(dir, "src")
   fs.mkdirSync(src, { recursive: true })
@@ -1027,6 +1044,7 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
     "fixed-key"
   )
   const jobs = [] // { name, size, exe, args }
+  const builds = [] // { args, what }: a `nish` build, run once every one is listed
   process.stderr.write("instructions: building")
   const programs = [
     ...counted.filter((x) => wanted(x.name, "")),
@@ -1037,17 +1055,16 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
     const n = baseline.programs[b.name].n
     const ts = prepare(`${b.name}.ts`, String(n), src)
     const exe = path.join(dir, b.name)
-    run(
-      nishc.cmd,
-      compileArgv(nishc, [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"]),
-      `${b.name}/instructions`
-    )
+    builds.push({
+      args: [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"],
+      what: `${b.name}/instructions`,
+    })
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: [] })
-    process.stderr.write(".")
   }
   const awfy = AWFY.filter((b) => wanted(b.name, "awfy"))
   if (awfy.length > 0) {
-    const exe = buildAwfy(dir)
+    const { exe, args } = awfyBuild(dir)
+    builds.push({ args, what: "awfy" })
     for (const b of awfy) {
       const inner = baseline.programs[b.name].inner
       jobs.push({ name: b.name, size: `inner=${inner}`, exe, args: [b.name, "1", String(inner)] })
@@ -1059,9 +1076,8 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
   for (const b of CRYPTO_COUNTED.filter((x) => wanted(x.name, "crypto"))) {
     if (!cryptoExe.has(b.family)) {
       const exe = path.join(dir, `crypto-${b.family}`)
-      run(
-        nishc.cmd,
-        compileArgv(nishc, [
+      builds.push({
+        args: [
           rel(path.join(benchDir, b.main ?? path.join("crypto", b.family, "main.ts"))),
           "-o",
           `${rel(path.join(src, `crypto-${b.family}`))}${path.sep}`,
@@ -1069,11 +1085,10 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
           rel(exe),
           "--profile",
           "speed",
-        ]),
-        `crypto-${b.family}/instructions`
-      )
+        ],
+        what: `crypto-${b.family}/instructions`,
+      })
       cryptoExe.set(b.family, exe)
-      process.stderr.write(".")
     }
     const { size, iterations } = baseline.programs[b.name]
     jobs.push({
@@ -1086,9 +1101,8 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
   for (const b of ENTRY_COUNTED.filter((x) => wanted(x.name, x.group))) {
     const n = baseline.programs[b.name].n
     const exe = path.join(dir, b.name)
-    run(
-      nishc.cmd,
-      compileArgv(nishc, [
+    builds.push({
+      args: [
         b.entry,
         "-o",
         `${rel(path.join(src, b.name))}${path.sep}`,
@@ -1096,26 +1110,39 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
         rel(exe),
         "--profile",
         "speed",
-      ]),
-      `${b.name}/instructions`
-    )
+      ],
+      what: `${b.name}/instructions`,
+    })
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
+  }
+  const built = await pool(builds, defaultJobs(), async (b) => {
+    const r = await runAsync(nishc.cmd, compileArgv(nishc, b.args), { cwd: root, encoding: "utf8" })
     process.stderr.write(".")
+    return r
+  })
+  // Reported in the order they were listed, as the serial loop reported the first.
+  for (const [i, r] of built.entries()) {
+    if (r.status !== 0) {
+      const b = builds[i]
+      console.error(
+        `${b.what}: ${nishc.cmd} ${compileArgv(nishc, b.args).join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
+      )
+      process.exit(1)
+    }
   }
   process.stderr.write(" ok; counting")
 
-  const rows = []
-  for (const job of jobs) {
+  const rows = await pool(jobs, defaultJobs(), async (job) => {
     const counts = []
     for (let i = 0; i < runs; i++) {
-      counts.push(countInstructions(valgrind, job.exe, job.args, job.name))
+      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name))
     }
     const count = median(counts)
     const base = baseline.programs[job.name].instructions
     const spread = Math.max(...counts) - Math.min(...counts)
-    rows.push({ ...job, count, spread, base, change: change(count, base) })
     process.stderr.write(".")
-  }
+    return { ...job, count, spread, base, change: change(count, base) }
+  })
   process.stderr.write("\n")
   return rows
 }
@@ -1270,7 +1297,7 @@ if (opts.entries) {
   process.exit(0)
 }
 if (opts.instructions) {
-  process.exit(runInstructions())
+  process.exit(await runInstructions())
 }
 
 fs.mkdirSync(srcDir, { recursive: true })
