@@ -68,7 +68,7 @@ ovf.ok:
 ovf.ok.1:
   store i32 %22, i32* %19, align 4, !alias.scope !9, !noalias !8, !tbaa !16
   %24 = getelementptr inbounds %struct.Acc, %struct.Acc* %acc, i32 0, i32 0
-  %25 = load i32, i32* %24, align 4
+  %25 = load i32, i32* %24, align 4, !tbaa !4
   %26 = load i32, i32* %i.addr, align 4
   %27 = sext i32 %26 to i64
   %28 = bitcast i8* %3 to i32*
@@ -81,7 +81,7 @@ ovf.ok.1:
   br i1 %34, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  store i32 %33, i32* %24, align 4
+  store i32 %33, i32* %24, align 4, !tbaa !4
   br label %for.inc
 
 for.inc:

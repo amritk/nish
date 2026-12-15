@@ -192,7 +192,7 @@ bounds.ok:
   %8 = load i8*, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %9 = bitcast i8* %8 to %struct.nish_array**
   %10 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %9, i64 0
-  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !alias.scope !4, !noalias !3, !tbaa !14, !nonnull !15, !dereferenceable !16, !align !17
   store %struct.nish_array* %11, %struct.nish_array** %row.addr, align 8
   %12 = load i32, i32* %i.addr, align 4
   %13 = sub nsw i32 %n, 1
@@ -272,7 +272,7 @@ bounds.ok:
   %8 = load i8*, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %9 = bitcast i8* %8 to %struct.nish_array**
   %10 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %9, i64 0
-  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !alias.scope !4, !noalias !3, !tbaa !14, !nonnull !15, !dereferenceable !16, !align !17
   store %struct.nish_array* %11, %struct.nish_array** %row.addr, align 8
   %12 = load %struct.nish_array*, %struct.nish_array** %row.addr, align 8
   %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %12, i64 0, i32 0
@@ -326,7 +326,7 @@ forof.body:
   %32 = load i8*, i8** %31, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %33 = bitcast i8* %32 to %struct.nish_array**
   %34 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %33, i64 %27
-  %35 = load %struct.nish_array*, %struct.nish_array** %34, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %35 = load %struct.nish_array*, %struct.nish_array** %34, align 8, !alias.scope !4, !noalias !3, !tbaa !14, !nonnull !15, !dereferenceable !16, !align !17
   store %struct.nish_array* %35, %struct.nish_array** %row.addr.1, align 8
   %36 = load %struct.nish_array*, %struct.nish_array** %row.addr.1, align 8
   %37 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 0
@@ -388,7 +388,7 @@ bounds.ok.3:
   %57 = load i8*, i8** %56, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %58 = bitcast i8* %57 to %struct.nish_array**
   %59 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %58, i64 0
-  %60 = load %struct.nish_array*, %struct.nish_array** %59, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %60 = load %struct.nish_array*, %struct.nish_array** %59, align 8, !alias.scope !4, !noalias !3, !tbaa !14, !nonnull !15, !dereferenceable !16, !align !17
   %61 = call i8* @firstOf(%struct.nish_array* %60)
   store i8* %61, i8** %viaCall.addr, align 8
   br label %for.inc.2
@@ -499,7 +499,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!15, !16, !17, !18, !19}
+!llvm.module.flags = !{!18, !19, !20, !21, !22}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -515,8 +515,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !12 = !{!9, !8, i64 16}
 !13 = !{!"element ptr", !6, i64 0}
 !14 = !{!13, !13, i64 0}
-!15 = !{i32 8, !"cf-protection-branch", i32 1}
-!16 = !{i32 8, !"cf-protection-return", i32 1}
-!17 = !{i32 8, !"branch-target-enforcement", i32 1}
-!18 = !{i32 8, !"sign-return-address", i32 1}
-!19 = !{i32 4, !"probe-stack", !"inline-asm"}
+!15 = !{}
+!16 = !{i64 24}
+!17 = !{i64 8}
+!18 = !{i32 8, !"cf-protection-branch", i32 1}
+!19 = !{i32 8, !"cf-protection-return", i32 1}
+!20 = !{i32 8, !"branch-target-enforcement", i32 1}
+!21 = !{i32 8, !"sign-return-address", i32 1}
+!22 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -41,14 +41,14 @@ entry:
   %n1.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %0 = getelementptr inbounds %struct.Permute, %struct.Permute* %this, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 1)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !4
   %5 = icmp ne i32 %n, 0
   br i1 %5, label %if.then, label %if.end
 

@@ -21387,9 +21387,9 @@ declare void @nish_panic_index(i64 noundef, i64 noundef) #2
 define internal void @set(%struct.Flags* noundef nonnull align 8 dereferenceable(4) nocapture %f, i32 noundef %mask) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Flags, %struct.Flags* %f, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = or i32 %1, %mask
-  store i32 %2, i32* %0, align 4
+  store i32 %2, i32* %0, align 4, !tbaa !4
   ret void
 }
 
@@ -21397,7 +21397,7 @@ define internal void @clamp(%struct.nish_array* noundef nonnull align 8 derefere
 entry:
   %0 = sext i32 %i to i64
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
-  %2 = load i64, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %2 = load i64, i64* %1, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %3 = icmp ult i64 %0, %2
   br i1 %3, label %bounds.ok, label %bounds.fail
 
@@ -21407,22 +21407,22 @@ bounds.fail:
 
 bounds.ok:
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 2
-  %5 = load i8*, i8** %4, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %5 = load i8*, i8** %4, align 8, !alias.scope !8, !noalias !9, !tbaa !14
   %6 = bitcast i8* %5 to i32*
   %7 = getelementptr inbounds i32, i32* %6, i64 %0
-  %8 = load i32, i32* %7, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %8 = load i32, i32* %7, align 4, !alias.scope !9, !noalias !8, !tbaa !16
   %9 = and i32 %8, 255
-  store i32 %9, i32* %7, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  store i32 %9, i32* %7, align 4, !alias.scope !9, !noalias !8, !tbaa !16
   ret void
 }
 
 define internal void @shiftField(%struct.Flags* noundef nonnull align 8 dereferenceable(4) nocapture %f, i32 noundef %n) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Flags, %struct.Flags* %f, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = and i32 %n, 31
   %3 = shl i32 %1, %2
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !4
   ret void
 }
 
@@ -21430,26 +21430,29 @@ attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
 attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!14, !15, !16, !17, !18}
-!0 = !{!"nish array"}
-!1 = !{!"header", !0}
-!2 = !{!"elements", !0}
-!3 = !{!1}
-!4 = !{!2}
-!5 = !{!"nish TBAA"}
-!6 = !{!"omnipotent char", !5, i64 0}
-!7 = !{!"header i64", !6, i64 0}
-!8 = !{!"header ptr", !6, i64 0}
-!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
-!10 = !{!9, !7, i64 0}
-!11 = !{!9, !8, i64 16}
-!12 = !{!"element i32", !6, i64 0}
-!13 = !{!12, !12, i64 0}
-!14 = !{i32 8, !"cf-protection-branch", i32 1}
-!15 = !{i32 8, !"cf-protection-return", i32 1}
-!16 = !{i32 8, !"branch-target-enforcement", i32 1}
-!17 = !{i32 8, !"sign-return-address", i32 1}
-!18 = !{i32 4, !"probe-stack", !"inline-asm"}
+!llvm.module.flags = !{!17, !18, !19, !20, !21}
+!0 = !{!"nish TBAA"}
+!1 = !{!"omnipotent char", !0, i64 0}
+!2 = !{!"i32", !1, i64 0}
+!3 = !{!"Flags", !2, i64 0}
+!4 = !{!3, !2, i64 0}
+!5 = !{!"nish array"}
+!6 = !{!"header", !5}
+!7 = !{!"elements", !5}
+!8 = !{!6}
+!9 = !{!7}
+!10 = !{!"header i64", !1, i64 0}
+!11 = !{!"header ptr", !1, i64 0}
+!12 = !{!"array header", !10, i64 0, !10, i64 8, !11, i64 16}
+!13 = !{!12, !10, i64 0}
+!14 = !{!12, !11, i64 16}
+!15 = !{!"element i32", !1, i64 0}
+!16 = !{!15, !15, i64 0}
+!17 = !{i32 8, !"cf-protection-branch", i32 1}
+!18 = !{i32 8, !"cf-protection-return", i32 1}
+!19 = !{i32 8, !"branch-target-enforcement", i32 1}
+!20 = !{i32 8, !"sign-return-address", i32 1}
+!21 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
 <!-- cookbook:end expr-compound-target -->
 

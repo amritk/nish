@@ -64,9 +64,9 @@ entry:
   store float 0x4000000000000000, float* %9, align 4, !tbaa !7
   %10 = load %struct.Vec3*, %struct.Vec3** %v.addr, align 8
   %11 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %10, i32 0, i32 3
-  %12 = load i32, i32* %11, align 4
+  %12 = load i32, i32* %11, align 4, !tbaa !8
   %13 = add i32 %12, 1
-  store i32 %13, i32* %11, align 4
+  store i32 %13, i32* %11, align 4, !tbaa !8
   %14 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %Vec3.obj.1, i32 0, i32 0
   store float 0x0000000000000000, float* %14, align 4, !tbaa !5
   %15 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %Vec3.obj.1, i32 0, i32 1

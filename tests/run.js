@@ -2092,6 +2092,7 @@ const DEALT_SECTIONS = {
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
+  recordJson: { name: "the record_json section", selected: selects("record_json") },
   // Pinned so that ci.yml installs mingw-w64 and Wine, whose closure is too
   // large for every shard to download, in the one shard the windows section
   // runs in.
@@ -9388,6 +9389,44 @@ if (dealtHere("memAwfy")) {
     }
   } else {
     skip("mem_awfy: the peak resident set runs need clang")
+  }
+}
+
+// ---- record_json: bench/record-json.ts writes what JSON.stringify writes ----------
+//
+// The counted bench writes its records a byte at a time through a field
+// writer; its instruction count only means something if the bytes are JSON's.
+// Under `check` it prints one round, which must equal `JSON.stringify` of the
+// same records (bench/record-json/records.mjs), escapes and negative ids
+// included.
+if (dealtHere("recordJson")) {
+  if (has("clang")) {
+    const dir = path.join(buildDir, "record_json")
+    const exe = path.join(dir, "record-json")
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [
+        path.join("bench", "record-json.ts"),
+        ...fs.readFileSync(path.join(root, "bench", "record-json.args"), "utf8").trim().split(/\s+/),
+        "-o",
+        `${path.relative(root, dir)}${path.sep}`,
+        "--link",
+        path.relative(root, exe),
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+    const ran = built.status === 0 ? spawnSync(exe, ["check"], { encoding: "utf8", timeout: 60_000 }) : undefined
+    const { expectedJson } = await import(pathToFileURL(path.join(root, "bench", "record-json", "records.mjs")).href)
+    const expected = expectedJson()
+    check(
+      "record_json: bench/record-json.ts check prints JSON.stringify of its records, byte for byte",
+      ran !== undefined && ran.status === 0 && ran.stdout === expected,
+      built.status !== 0
+        ? String(built.stderr)
+        : `exit ${ran?.status}\n got: ${ran?.stdout.slice(0, 400)}\nwant: ${expected.slice(0, 400)}`
+    )
+  } else {
+    skip("record_json: linking bench/record-json.ts needs clang")
   }
 }
 
@@ -21892,13 +21931,14 @@ if (dealtHere("arrayChecks")) {
     // it the swap loads the field once and the length once. The two checks left are
     // `i`'s and `j`'s, and they must stay on: a swap with none passes nothing it
     // should. The field load is the one `load ptr` that carries `!tbaa` and no alias
-    // scope (elements and header fields carry both); the length is the header's
-    // `load i64`.
+    // scope (elements and header fields carry both), with the header facts a field's
+    // array pointer carries (`arrayLoadFacts`, src/attributes.ts); the length is the
+    // header's `load i64`.
     const reloadLl = caseLl("arr_field_reload")
     if (has("opt") && fs.existsSync(reloadLl)) {
       const o = spawnSync("opt", ["-O3", "-S", "-mtriple=x86_64-unknown-linux-gnu", reloadLl])
       const body = String(o.stdout).match(/define[^\n]*@Swap\.swap\b[\s\S]*?\n}/)?.[0] ?? ""
-      const fieldLoads = body.match(/= load ptr, ptr %\w+, align 8, !tbaa ![0-9]+\n/g) ?? []
+      const fieldLoads = body.match(/= load ptr, ptr %\w+, align 8, !tbaa ![0-9]+(?:, !nonnull[^\n]*)?\n/g) ?? []
       const lengthLoads = body.match(/= load i64, ptr %\w+, align 8, (?:!tbaa ![0-9]+, )?!alias\.scope/g) ?? []
       const checks = body.match(/call void @nish_panic_index\(/g) ?? []
       check(
@@ -21911,6 +21951,119 @@ if (dealtHere("arrayChecks")) {
         o.status === 0
           ? `field loads ${fieldLoads.length}, length loads ${lengthLoads.length}, checks ${checks.length}\n${body}`
           : String(o.stderr)
+      )
+    }
+
+    // A class field's array pointer carries the header facts only where the read
+    // is written inside a loop (`Emitter.inLoopSource`, src/emit.ts): `Out`'s
+    // `this.buf` reads sit in `room` and `byte`, outside any loop, so the case's
+    // golden `.ll` carries no `!nonnull` on them. Given the facts everywhere,
+    // inlined loops such as `Inflater.step` hoisted header loads that spilled.
+    const factsLl = caseLl("arr_field_header_facts")
+    if (fs.existsSync(factsLl)) {
+      const ll = fs.readFileSync(factsLl, "utf8")
+      const bodies = ["room", "byte"].map((m) => ll.match(new RegExp(`define[^\\n]*@Out\\.${m}\\b[\\s\\S]*?\\n}`))?.[0] ?? "")
+      check(
+        "arr_field_header_facts: a this.field read outside any loop carries no header facts",
+        bodies.every((b) => b !== "" && /= load %struct\.nish_array\*, /.test(b) && !/!nonnull/.test(b)),
+        bodies.join("\n")
+      )
+    }
+
+    // An interface field's array pointer gets none of those facts: the case's
+    // golden `.ll` pins its plain load, and this pins that no `!nonnull` reaches it.
+    const ifaceFactsLl = caseLl("arr_field_header_facts_interface")
+    if (fs.existsSync(ifaceFactsLl)) {
+      const body = fs.readFileSync(ifaceFactsLl, "utf8").match(/define[^\n]*@total\b[\s\S]*?\n}/)?.[0] ?? ""
+      check(
+        "arr_field_header_facts_interface: an interface field's array load carries no header facts",
+        body !== "" && /= load %struct\.nish_array\*, /.test(body) && !/!nonnull/.test(body),
+        body
+      )
+    }
+
+    // The plan's loop: an array held in a class field, read under `k < n && k <
+    // toI32(a.length)` with a call in the body. With the header facts on the loop's
+    // `this.field` loads (`loadField`, src/emit-classes.ts) and on an element load
+    // of an array type (`loadElement`, src/emit-arrays.ts), `opt -O2` loads each
+    // header and data pointer once, before the loop: the loop keeps no `load ptr`
+    // but an object element's own (one in `sumThings` and `sumBoxes`) and no bounds
+    // check. Without the field facts the `u8[]`, `i64[]` and `Thing[]` loops reload
+    // the data pointer after each call; without the element facts the `i64[][]`
+    // and `Thing[][]` rows' loops do.
+    const loopCallLl = caseLl("arr_field_loop_call")
+    if (has("opt") && fs.existsSync(loopCallLl)) {
+      const o = spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", loopCallLl])
+      const ir = String(o.stdout)
+      // The blocks of a function's one loop: those reachable from its header that
+      // reach the header back, the header being the first block that reaches itself.
+      const loopOf = (body) => {
+        const blocks = new Map()
+        let name = "entry"
+        for (const line of body.split("\n").slice(1)) {
+          const label = line.match(/^([\w.]+):/)
+          if (label) {
+            name = label[1]
+            blocks.set(name, [])
+            continue
+          }
+          if (!blocks.has(name)) blocks.set(name, [])
+          blocks.get(name).push(line)
+        }
+        const succ = (b) => [...(blocks.get(b) ?? []).join("\n").matchAll(/label %([\w.]+)/g)].map((m) => m[1])
+        const reach = (from) => {
+          const seen = new Set()
+          const todo = [from]
+          while (todo.length > 0) {
+            for (const s of succ(todo.pop())) {
+              if (!seen.has(s)) {
+                seen.add(s)
+                todo.push(s)
+              }
+            }
+          }
+          return seen
+        }
+        const header = [...blocks.keys()].find((b) => reach(b).has(b))
+        if (header === undefined) return ""
+        return [...reach(header)]
+          .filter((b) => reach(b).has(header))
+          .map((b) => blocks.get(b).join("\n"))
+          .join("\n")
+      }
+      const wanted = [
+        ["sumBytes", 0],
+        ["sumWide", 0],
+        ["sumThings", 1],
+        ["sumGrid", 0],
+        ["sumBoxes", 1],
+      ]
+      const found = wanted.map(([m, want]) => {
+        const body = ir.match(new RegExp(`define[^\\n]*@Holder\\.${m}\\b[\\s\\S]*?\\n}`))?.[0] ?? ""
+        const loop = loopOf(body)
+        const ptrs = (loop.match(/= load ptr, /g) ?? []).length
+        return { m, ok: loop !== "" && ptrs === want && !/@nish_panic_index\(/.test(loop), ptrs }
+      })
+      check(
+        "arr_field_loop_call: opt -O2 loads no field or row header and runs no bounds check in the loops",
+        o.status === 0 && found.every((f) => f.ok),
+        o.status === 0 ? found.map((f) => `${f.m}: load ptr ${f.ptrs}${f.ok ? "" : " (fails)"}`).join("\n") : String(o.stderr)
+      )
+    }
+
+    // A field compound assignment carries the field's `!tbaa` tag on its load and
+    // its store, as a plain field assignment does (src/emit-classes.ts). Untagged,
+    // `opt -O3` reloads `this.end` after the `u8` element store in `@Sink.fill`'s
+    // loop; tagged, it loads it once before the loop.
+    const compoundLl = caseLl("cls_field_compound_loop")
+    if (has("opt") && fs.existsSync(compoundLl)) {
+      const o = spawnSync("opt", ["-O3", "-S", "-mtriple=x86_64-unknown-linux-gnu", compoundLl])
+      const body = String(o.stdout).match(/define[^\n]*@Sink\.fill\b[\s\S]*?\n}/)?.[0] ?? ""
+      const loads = body.match(/= load i32, /g) ?? []
+      check(
+        "cls_field_compound_loop: opt -O3 keeps this.end in a register across the element store",
+        o.status === 0 && body !== "" && loads.length === 1,
+        o.status === 0 ? `load i32 ${loads.length}\n${body}` : String(o.stderr)
       )
     }
 

@@ -42,9 +42,9 @@ slow:
 define internal void @Cell.bump(%struct.Cell* noundef nonnull align 8 dereferenceable(16) nocapture %this, double noundef %by) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Cell, %struct.Cell* %this, i32 0, i32 0
-  %1 = load double, double* %0, align 8
+  %1 = load double, double* %0, align 8, !tbaa !5
   %2 = fadd double %1, %by
-  store double %2, double* %0, align 8
+  store double %2, double* %0, align 8, !tbaa !5
   ret void
 }
 

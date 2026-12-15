@@ -217,7 +217,7 @@ import { isWindowGuard } from "./window-contract"
 import { ContractBreak, contractViolation } from "./contract-violation"
 
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
-const ARRAY_HEADER_BYTES: i32 = 24
+export const ARRAY_HEADER_BYTES: i32 = 24
 
 /** One module and the parent links its analyses walk. */
 export class AnalysisUnit {

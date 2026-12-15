@@ -182,7 +182,7 @@ import isFaultGuard from "./fault-contract" -> function @isFaultGuard
 import isWindowGuard from "./window-contract" -> function @isWindowGuard
 import ContractBreak from "./contract-violation" -> struct ContractBreak
 import contractViolation from "./contract-violation" -> function @contractViolation
-const ARRAY_HEADER_BYTES: i32 = 24
+const ARRAY_HEADER_BYTES: i32 = 24 [exported]
 const ROOT_NONE: i32 = 0
 const ROOT_PARAM: i32 = 1
 const ROOT_OWN: i32 = 2
