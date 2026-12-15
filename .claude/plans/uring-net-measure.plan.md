@@ -17,7 +17,7 @@ stages:
         status: completed
       - id: behaviour
         content: Run net_ring, net_handler_ring and uring in each candidate worktree and record any behaviour change instead of a cost
-        status: pending
+        status: completed
       - id: bench
         content: Bench each candidate against main in one run each, and record the table with the commit main can reach
         status: pending
