@@ -331,10 +331,6 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
                                int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
-int32_t nish_uring_send_area(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t len,
-                             int64_t area, int64_t *queued);
-int32_t nish_uring_send_pair(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *a, int32_t alen,
-                             const uint8_t *b, int32_t blen, int64_t area);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_shutdown(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t how);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
@@ -1160,19 +1156,17 @@ static int32_t nr_fail_code(const struct nr_conn *c) {
 static int32_t nr_send(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot, const char *p, int64_t len) {
   if (nr_failed(c)) return nr_fail_code(c);
   if (c->wshut) return -32;
-  /* One lookup finds the slot, reads what it has queued and queues what
-     fits: the response's one copy, into the send chunks. */
-  const uint8_t *b = (const uint8_t *)p;
-  int32_t want = (int32_t)(len < NR_AREA ? len : NR_AREA);
-  int64_t q;
-  int32_t n = nish_uring_send_area(S->u, ring, slot, b, want, NR_AREA, &q);
+  int64_t q = nish_uring_queued(S->u, ring, slot);
   if (q < 0) return -9;
   if (q >= NR_AREA) {
     nr_pump(S);
     if (nr_failed(c)) return nr_fail_code(c);
-    n = nish_uring_send_area(S->u, ring, slot, b, want, NR_AREA, &q);
+    q = nish_uring_queued(S->u, ring, slot);
   }
-  if (n < 0) return n;
+  int64_t room = NR_AREA - q;
+  int32_t n = room <= 0 ? 0 : (int32_t)(len < room ? len : room);
+  int32_t r = n > 0 ? nish_uring_send(S->u, ring, slot, (const uint8_t *)p, n) : 0;
+  if (r < 0) return r;
   if (q + n >= NR_AREA && !c->wblocked) {
     c->wblocked = 1;
     if (nr_push(&S->pend, &S->npend, &S->pcap, (uint32_t)ring << 20 | (uint32_t)slot) != 0) c->wblocked = 0;
@@ -1938,12 +1932,6 @@ int32_t nish_net_write2(int32_t fd, const nish_array *a, int64_t aoff, int64_t a
     int32_t ring, slot;
     struct nr_conn *c = nr_decode(fd, &S, &ring, &slot);
     if (!c) return -9;
-    /* Both ranges fit with room to spare: one lookup queues them. */
-    if (alen > 0 && blen > 0 && alen < NR_AREA && blen < NR_AREA && !nr_failed(c) && !c->wshut) {
-      int32_t k = nish_uring_send_pair(S->u, ring, slot, (const uint8_t *)a->data + aoff, (int32_t)alen,
-                                       (const uint8_t *)b->data + boff, (int32_t)blen, NR_AREA);
-      if (k != 0) return k;
-    }
     int32_t n = nr_send(S, c, ring, slot, a->data + aoff, alen);
     if (n < 0 || n < alen || blen == 0) return n;
     int32_t m = nr_send(S, c, ring, slot, b->data + boff, blen);

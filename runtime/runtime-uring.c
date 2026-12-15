@@ -178,10 +178,6 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
                                int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
-int32_t nish_uring_send_area(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t len,
-                             int64_t area, int64_t *queued);
-int32_t nish_uring_send_pair(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *a, int32_t alen,
-                             const uint8_t *b, int32_t blen, int64_t area);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_full(const struct nish_uring_set *s);
@@ -1320,8 +1316,8 @@ static void ur_event(struct nish_uring_event *ev, int kind, int ring, uint32_t s
 }
 
 /* One completion. Answers 1 when it wrote an event. */
-static int ur_complete(struct nish_uring_set *s, int ri, struct ur_ring *r, const struct ur_cqe *c,
-                       struct nish_uring_event *ev) {
+static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c, struct nish_uring_event *ev) {
+  struct ur_ring *r = s->rings[ri];
   uint64_t ud = c->user_data;
   int res = c->res;
   if ((ud & 7) == UR_SEND) {
@@ -1468,23 +1464,17 @@ static int ur_complete(struct nish_uring_set *s, int ri, struct ur_ring *r, cons
 static int ur_reap(struct nish_uring_set *s, int ri, struct nish_uring_event *ev, int cap) {
   struct ur_ring *r = s->rings[ri];
   int n = 0;
-  uint32_t head = *r->cq_head, mask = *r->cq_mask;
-  uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
-  if (head != tail) r->stale_ms = 0;
-  /* The tail is read again only once the entries it showed are reaped: a
-   * handler that enters (an accept's top-up flush) can post more, and the
-   * reload finds them before the loop ends. */
-  while (n < cap) {
-    if (head == tail) {
-      tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
-      if (head == tail) break;
-    }
-    struct ur_cqe c = r->cqes[head & mask];
+  uint32_t head = *r->cq_head;
+  if (head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) r->stale_ms = 0;
+  for (;;) {
+    uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
+    if (head == tail || n >= cap) break;
+    struct ur_cqe c = r->cqes[head & *r->cq_mask];
     head++;
     /* Give the entry back before handling it, so a completion's handler that
      * flushes (an accept topping up) frees room in the CQ for what it makes. */
     __atomic_store_n(r->cq_head, head, __ATOMIC_RELEASE);
-    n += ur_complete(s, ri, r, &c, ev + n);
+    n += ur_complete(s, ri, &c, ev + n);
   }
   return n;
 }
@@ -2029,18 +2019,11 @@ static void ur_enqueue(struct nish_uring_set *s, struct ur_ring *r, uint32_t slo
  * its unsent bytes to the front if that makes room. What does not fit goes
  * into pool buffers chained behind it (NURING-51), every one taken before
  * any byte is copied, so -ENOMEM queues nothing. */
-static int32_t ur_send_in(struct nish_uring_set *s, struct ur_ring *r, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n) {
   struct ur_ring *r = ur_open_slot(s, ring, slot);
   if (!r) return -EBADF;
   if (n < 0) return -EINVAL;
   if (n == 0) return 0;
-  return ur_send_in(s, r, slot, p, n);
-}
-
-/* nish_uring_send's queueing once the slot is found open and n > 0: the one
- * copy of the caller's bytes, into the send chunks. */
-static int32_t ur_send_in(struct nish_uring_set *s, struct ur_ring *r, int32_t slot, const uint8_t *p, int32_t n) {
   uint32_t left = (uint32_t)n, room = 0;
   struct ur_send *t = r->sl[slot].last;
   if (t && !t->in_flight && t->how < 0) {
@@ -2090,39 +2073,6 @@ static int32_t ur_send_in(struct nish_uring_set *s, struct ur_ring *r, int32_t s
   r->sl[slot].qbytes += (uint32_t)n;
   ur_mark(r, (uint32_t)slot);
   return n;
-}
-
-/* nish_uring_send capped at `area` queued bytes, with the slot found once:
- * `*queued` gets the bytes queued before this call, or -1 when the slot is
- * not open, and at most area - *queued of the `len` bytes are queued. The
- * answer is nish_uring_send's for that many bytes, and -EBADF on a closed
- * slot only when len > 0. */
-int32_t nish_uring_send_area(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t len,
-                             int64_t area, int64_t *queued) {
-  struct ur_ring *r = ur_open_slot(s, ring, slot);
-  if (!r) {
-    *queued = -1;
-    return len > 0 ? -EBADF : 0;
-  }
-  int64_t q = r->sl[slot].qbytes;
-  *queued = q;
-  if (len <= 0 || q >= area) return len < 0 ? -EINVAL : 0;
-  int32_t n = area - q < len ? (int32_t)(area - q) : len;
-  return ur_send_in(s, r, slot, p, n);
-}
-
-/* Queue a then b (both lengths > 0) for (ring, slot) with one lookup, only
- * when the slot is open and both fit under `area` with room to spare. The
- * answer is alen + blen, alen when b's queueing failed, a's negative error,
- * or 0 when it did not apply and nothing was queued. */
-int32_t nish_uring_send_pair(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *a, int32_t alen,
-                             const uint8_t *b, int32_t blen, int64_t area) {
-  struct ur_ring *r = ur_open_slot(s, ring, slot);
-  if (!r || alen <= 0 || blen <= 0 || (int64_t)r->sl[slot].qbytes + alen + blen >= area) return 0;
-  int32_t n = ur_send_in(s, r, slot, a, alen);
-  if (n < 0) return n;
-  int32_t m = ur_send_in(s, r, slot, b, blen);
-  return m < 0 ? n : n + m;
 }
 
 /* Queue a shutdown of (ring, slot)'s `how` side (0 read, 1 write, 2 both)
@@ -2446,29 +2396,6 @@ int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, co
   (void)slot;
   (void)p;
   (void)n;
-  return -38;
-}
-int32_t nish_uring_send_area(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t len,
-                             int64_t area, int64_t *queued) {
-  (void)s;
-  (void)ring;
-  (void)slot;
-  (void)p;
-  (void)len;
-  (void)area;
-  *queued = -1;
-  return -38;
-}
-int32_t nish_uring_send_pair(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *a, int32_t alen,
-                             const uint8_t *b, int32_t blen, int64_t area) {
-  (void)s;
-  (void)ring;
-  (void)slot;
-  (void)a;
-  (void)alen;
-  (void)b;
-  (void)blen;
-  (void)area;
   return -38;
 }
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
