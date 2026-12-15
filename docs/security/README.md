@@ -68,9 +68,9 @@ the record that found it. The notes below the table name each such finding.
 | bcrypt | [crypto-bcrypt.md](crypto-bcrypt.md) | `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ¹⁸ |
 | Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
 | P-384 ECDSA verification | [crypto-p384.md](crypto-p384.md) | `std/crypto/p384.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ²⁰ |
-| PKI trust anchors | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki-roots.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 0 ²¹ |
+| PKI trust anchors | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki-roots.ts`, `std/crypto/pki-roots-host.ts`, `std/crypto/pki-roots-host.windows.ts`; `nishpki_store_read` in `runtime/runtime-os.c` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 ²¹ |
 | PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts` | 0 / 0 / 1 / 6 | 0 / 0 / 1 / 8 ²⁴ |
-| DNS stub resolver, its codec, `resolv.conf` and `hosts` | [dns.md](dns.md) | `std/net/dns.ts`, `std/net/dns-resolver.ts`, `std/net/dns-message.ts`, `std/net/dns-config.ts` | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ²² |
+| DNS stub resolver, its codec, `resolv.conf` and `hosts` | [dns.md](dns.md) | `std/net/dns.ts`, `std/net/dns-resolver.ts`, `std/net/dns-message.ts`, `std/net/dns-config.ts`, `std/net/dns-host.ts`, `std/net/dns-host.windows.ts`, `nishdns_config_read` in `runtime/runtime-net.c` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 1 ²² |
 | JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ²⁵ |
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
@@ -443,7 +443,10 @@ the record that found it. The notes below the table name each such finding.
     descriptor-based builtin would tighten, and the macOS Keychain the loader
     does not read. PKI-R8 (Low), the overflow check the uncapped `skipped`
     count kept, is fixed: the count stops at `PKI_ROOTS_MAX_SKIPPED`.
-    PKI-R1 to PKI-R5 are properties checked and found to hold.
+    PKI-R1 to PKI-R5 and PKI-R9 are properties checked and found to hold.
+    PKI-R10 (Low) is open: the Windows store reader's bounds have no failing
+    check. PKI-R11 (Low), the Windows store's trust settings, is accepted and
+    not counted.
 22. DNS-1 to DNS-4 (Low) are accepted, with the reason in their record, and
     are not counted: DNS-1 to DNS-3 are the trust a stub resolver places in
     its recursive server, as glibc's and musl's do, and DNS-4 is the second
@@ -453,6 +456,11 @@ the record that found it. The notes below the table name each such finding.
     candidate's NODATA masked by an earlier candidate's fallback error, and
     DNS-7 (Low), `resolveHost` discarding an answered family at its timeout,
     were found and fixed by the fallback-and-timeout stage.
+    DNS-8 (Medium), `dnsLoadSystem` reading the drive-rooted `/etc` paths on
+    Windows, was found and fixed by WP79 S4, which reads `GetNetworkParams`
+    and `%SystemRoot%`'s hosts file instead; DNS-9 (Low), its untested
+    limits (IPv4 servers only, the 64 KiB cap, the `C:\Windows` default), is
+    open.
 23. RSA-1, RSA-3 and RSA-4 (Low), the DigestInfo without its NULL refused,
     the key-size and exponent caps, and a message over 2^31 − 1 bytes
     panicking in the hash, are accepted, with the reason in their record, and

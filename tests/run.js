@@ -660,8 +660,15 @@ const stdImporter = (module, file) => {
 /** The file suffix of a wasm32 twin, the module a `--target wasm32` build reads in place of its sibling `.ts`. */
 const STD_TWIN_SUFFIX = ".wasm32.ts"
 
-/** Whether `module` (`std/<path>`) is a wasm32 twin (`std/gpu/buffer.wasm32.ts` stands in for `std/gpu/buffer.ts`). */
-const isStdTwin = (module) => module.endsWith(STD_TWIN_SUFFIX)
+/** The file suffix of a Windows twin, the module a `--target x86_64-w64-windows-gnu` build reads in its sibling's place. */
+const STD_WINDOWS_TWIN_SUFFIX = ".windows.ts"
+
+/** The twin suffix `module` ends with, or "" for a module that is no twin. */
+const stdTwinSuffix = (module) =>
+  [STD_TWIN_SUFFIX, STD_WINDOWS_TWIN_SUFFIX].find((suffix) => module.endsWith(suffix)) ?? ""
+
+/** Whether `module` (`std/<path>`) is a twin (`std/gpu/buffer.wasm32.ts` stands in for `std/gpu/buffer.ts`). */
+const isStdTwin = (module) => stdTwinSuffix(module) !== ""
 
 /**
  * The std/ host modules: each declares, for `--host`, the functions a page
@@ -681,15 +688,29 @@ const STD_HOST_MODULES = ["std/gpu/web.ts"]
  */
 const STD_IDENTITY_MODULES = ["std/threads.ts"]
 
-/** Whether `module` builds only for wasm32: a twin, or a host module the twins import. */
-const stdWasmOnly = (module) => isStdTwin(module) || STD_HOST_MODULES.includes(module)
+/** Whether `module` builds only for wasm32: a wasm32 twin, or a host module the twins import. */
+const stdWasmOnly = (module) => module.endsWith(STD_TWIN_SUFFIX) || STD_HOST_MODULES.includes(module)
 
 /** The flags a wasm-only std/ module is built with: the wasm32 target, with every host module's signatures. */
 const STD_WASM_ARGS = ["--target", "wasm32", ...STD_HOST_MODULES.flatMap((host) => ["--host", host])]
 
+/**
+ * The flags `module` is built with: a wasm-only module's, the Windows target
+ * for a Windows twin (compiled, never linked: only the windows section's
+ * runner has mingw-w64), and none for a native module.
+ */
+const stdTargetArgs = (module) =>
+  stdWasmOnly(module)
+    ? STD_WASM_ARGS
+    : module.endsWith(STD_WINDOWS_TWIN_SUFFIX)
+      ? ["--target", "x86_64-w64-windows-gnu"]
+      : []
+
+/** Whether `module` builds for one target only, and so always through an importer. */
+const stdTargetOnly = (module) => stdTargetArgs(module).length > 0
+
 /** The specifier a program imports `module` by: a twin is imported by its sibling's (`nish/gpu/buffer`). */
-const stdSpecifier = (module) =>
-  `nish/${module.slice("std/".length, -(isStdTwin(module) ? STD_TWIN_SUFFIX : ".ts").length)}`
+const stdSpecifier = (module) => `nish/${module.slice("std/".length, -(stdTwinSuffix(module) || ".ts").length)}`
 
 /**
  * Whether a `--json` compile was refused, and only for what its entry
@@ -8290,18 +8311,18 @@ if (dealtHere("performance")) {
     const files = stdModuleFiles()
     const importsOf = (module) =>
       [...fs.readFileSync(path.join(root, module), "utf8").matchAll(/^import[^"]*"(nish\/[^"]+)"/gm)].map((m) => m[1])
-    const orphans = files.filter((f) => isStdTwin(f) && !files.includes(f.slice(0, -STD_TWIN_SUFFIX.length) + ".ts"))
+    const orphans = files.filter((f) => isStdTwin(f) && !files.includes(f.slice(0, -stdTwinSuffix(f).length) + ".ts"))
     const hostIssues = STD_HOST_MODULES.flatMap((host) => {
       const spec = stdSpecifier(host)
       const importers = files.filter((f) => f !== host && importsOf(f).includes(spec))
       return [
         ...(files.includes(host) ? [] : [`${host} is not a std/ module`]),
-        ...(importers.some(isStdTwin) ? [] : [`no twin imports ${host}`]),
+        ...(importers.some((f) => f.endsWith(STD_TWIN_SUFFIX)) ? [] : [`no twin imports ${host}`]),
         ...importers.filter((f) => !stdWasmOnly(f)).map((f) => `native ${f} imports ${host}`),
       ]
     })
     check(
-      "performance gate: every std/ wasm32 twin has a sibling, and every host module is imported by a twin and by no native module",
+      "performance gate: every std/ twin (wasm32 or Windows) has a sibling, and every host module is imported by a twin and by no native module",
       orphans.length === 0 && hostIssues.length === 0,
       [...orphans.map((f) => `${f} has no sibling .ts`), ...hostIssues].join("\n")
     )
@@ -8325,14 +8346,14 @@ if (dealtHere("performance")) {
   // specifier, and a host module is read only under `--host`.
   const gateResults = await pool(gateRuns, defaultJobs(), async ({ source, mode }) => {
     const out = path.join(buildDir, "perf_gate", mode, source.replace(/[/.]/g, "_"))
-    const target = stdWasmOnly(source) ? STD_WASM_ARGS : []
+    const target = stdTargetArgs(source)
     const compile = (entry) =>
       spawnAsync(
         NISH,
         withAllowPanics(NISH, [entry, ...optOutArgs(source), ...target, "-o", `${out}/`, "--number-mode", mode, "--json"]),
         { cwd: root, encoding: "utf8" }
       )
-    if (stdWasmOnly(source)) {
+    if (stdTargetOnly(source)) {
       fs.mkdirSync(out, { recursive: true })
       return compile(stdImporter(source, path.join(out, "importer.ts")))
     }
@@ -8746,16 +8767,17 @@ if (dealtHere("stdPanics")) {
     const out = path.join(sweepDir, String(at))
     fs.mkdirSync(out, { recursive: true })
     // --allow-panics: the sweep counts sites, so it must build the module that has them.
-    // A wasm-only module (a twin, or a host module) is built for wasm32, the one
-    // target that reaches it, and always through an importer.
-    const target = stdWasmOnly(module) ? STD_WASM_ARGS : []
+    // A wasm-only module (a twin, or a host module) is built for wasm32, and a
+    // Windows twin for Windows, the one target that reaches it, and always
+    // through an importer.
+    const target = stdTargetArgs(module)
     const compile = (entry) =>
       spawnAsync(
         NISH,
         withAllowPanics(NISH, [entry, ...target, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`, "--json"]),
         { cwd: root, encoding: "utf8" }
       )
-    if (stdWasmOnly(module) || STD_IDENTITY_MODULES.includes(module)) {
+    if (stdTargetOnly(module) || STD_IDENTITY_MODULES.includes(module)) {
       return compile(stdImporter(module, path.join(out, "importer.ts")))
     }
     const direct = await compile(module)
@@ -9071,10 +9093,16 @@ if (dealtHere("stdPanics")) {
       if (names.length === 0) {
         return Promise.resolve({ status: "no value export", stdout: "", stderr: "" })
       }
+      // A Windows twin is never linked here: a link needs mingw-w64, which
+      // only the windows section's runner has, so it is in
+      // `closedWorld.unmeasured` and the windows section links its importers.
+      if (mode === "closed" && module.endsWith(STD_WINDOWS_TWIN_SUFFIX)) {
+        return Promise.resolve({ status: "a Windows twin, linked only by the windows section", stdout: "", stderr: "" })
+      }
       const out = path.join(closedDir, `${at}-${mode}`)
-      const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
       // A wasm-only module links for wasm32, the one target that reaches it.
-      const target = stdWasmOnly(module) ? STD_WASM_ARGS : []
+      const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
+      const target = stdTargetArgs(module)
       // --allow-panics: the sweep counts sites, so it must build the module that has them
       return spawnAsync(NISH, withAllowPanics(NISH, [main, ...target, "--emit-panics", `${out}.panics.json`, "-o", `${out}/`, ...link]), {
         cwd: root,
@@ -17097,25 +17125,63 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       first.status === 0 && magic === "MZ",
       detail(first)
     )
-    // docs/guide/using-nish/cross-compiling.md names these five as the DLLs
-    // the executable imports, every one of them on every Windows install.
+    // docs/guide/using-nish/cross-compiling.md names these seven as the DLLs
+    // the executable imports, every one of them on every Windows install:
+    // crypt32 for the ROOT store and ws2_32 for Winsock (S4) come with the
+    // runtime's objects, which link whole, into every program.
     const readobj = "llvm-readobj"
     const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8" })
     const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
     check(
-      `windows: ${probe}.exe imports only advapi32, bcrypt, kernel32, msvcrt and shell32`,
-      imports.status === 0 && dlls.join(" ") === "advapi32.dll bcrypt.dll kernel32.dll msvcrt.dll shell32.dll",
+      `windows: ${probe}.exe imports only advapi32, bcrypt, crypt32, kernel32, msvcrt, shell32 and ws2_32`,
+      imports.status === 0 &&
+        dlls.join(" ") === "advapi32.dll bcrypt.dll crypt32.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll",
       `${detail(imports)}\nimports: ${dlls.join(" ")}`
     )
     const second = await linkCase(probe, path.join(winDir, "probe-again.exe"))
+    // The entry holds every object build.sh writes for the triple
+    // (src/run-cache.ts's runtimeEntryUnits): one it leaves out fails every
+    // `--runtime-from` link on that missing object (runtime-net.o and
+    // runtime-async.o, S4), one it names that build.sh never wrote drops the
+    // entry. The objects build.sh writes are listed by running it.
+    const written = path.join(winDir, "runtime-objects")
+    fs.rmSync(written, { recursive: true, force: true })
+    const writes = spawnSync(
+      "bash",
+      [
+        path.join(root, "scripts", "build.sh"),
+        path.join(root, "runtime", "runtime.c"),
+        "--profile",
+        "debug",
+        "--target",
+        WINDOWS,
+        "--sysroot",
+        "/usr",
+        "--runtime-objects",
+        written,
+      ],
+      { cwd: root, encoding: "utf8", env: winEnv, timeout: 300_000 }
+    )
+    const objectsIn = (dir) =>
+      fs.existsSync(dir)
+        ? fs
+            .readdirSync(dir)
+            .filter((f) => f.endsWith(".o"))
+            .sort()
+            .join(" ")
+        : ""
+    const entryObjects = afterFirst.length === 1 ? objectsIn(path.join(cacheRoot, afterFirst[0])) : ""
     check(
-      `windows: the ${WINDOWS} runtime cache entry is kept, with its objects and no POSIX-only one, and a second link adds none`,
-      afterFirst.length === 1 &&
-        fs.existsSync(path.join(cacheRoot, afterFirst[0], "runtime-os.o")) &&
-        !fs.existsSync(path.join(cacheRoot, afterFirst[0], "runtime-net.o")) &&
+      `windows: the ${WINDOWS} runtime cache entry is kept with every object build.sh writes for it, runtime-net.o and runtime-async.o among them, and a second link adds none`,
+      writes.status === 0 &&
+        afterFirst.length === 1 &&
+        entryObjects === objectsIn(written) &&
+        entryObjects.split(" ").includes("runtime-net.o") &&
+        entryObjects.split(" ").includes("runtime-async.o") &&
+        !entryObjects.split(" ").includes("runtime-uring.o") &&
         second.status === 0 &&
         keptEntries().join(" ") === afterFirst.join(" "),
-      `${detail(second)}\nkept after the first link: ${afterFirst.join(" ")}\nafter the second: ${keptEntries().join(" ")}`
+      `${detail(writes)}\n${detail(second)}\nbuild.sh writes: ${objectsIn(written)}\nthe entry holds: ${entryObjects}\nkept after the first link: ${afterFirst.join(" ")}\nafter the second: ${keptEntries().join(" ")}`
     )
     // The prefix is made once, before the cases run side by side in it.
     // A name in a variable: knip reads a literal one as a binary to list.
@@ -17280,9 +17346,47 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         detail: `${run.death ?? ""}\n--- expected exit ${wantCode}\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
       }
     }
+    // The tests/nish/windows-*.ts programs that check a Windows port from
+    // inside a Windows program and answer by their exit status alone, run
+    // with no arguments: 0, or the number of the check that failed.
+    const winHarnesses = [
+      // The ROOT store reaches pkiLoadRootsFor; neither SSL_ variable is set.
+      { src: "windows-pki-roots.ts", exe: "nish_pki_roots.exe", what: "the ROOT store reaches pkiLoadRootsFor" },
+      // Windows's nameservers, read by nishdns_config_read, reach dnsLoadSystem.
+      // It runs from the prefix's C: drive, so a drive-rooted `/etc/hosts`
+      // would be C:\etc\hosts, which is missing, and not the host's own file
+      // that Wine shows on Z:.
+      { src: "windows-dns-config.ts", exe: "nish_dns_config.exe", what: "GetNetworkParams's nameservers and the SystemRoot hosts file reach dnsLoadSystem", onDriveC: true },
+    ]
+    /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
+    const runWinHarness = async (h) => {
+      const exe = path.join(winDir, h.exe)
+      const ir = path.join(winDir, `${h.exe}-ir`)
+      const linked = await spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [path.join(root, "tests", "nish", h.src), "-o", ir + "/", "--link", exe, "--target", WINDOWS]),
+        { cwd: root, encoding: "utf8", env: winEnv, timeout: 300_000, killSignal: "SIGKILL" }
+      )
+      fs.rmSync(ir, { recursive: true, force: true })
+      if (linked.status !== 0) {
+        return { ...h, ok: false, detail: `link: ${detail(linked)}` }
+      }
+      const env = { ...winEnv }
+      delete env.SSL_CERT_FILE
+      delete env.SSL_CERT_DIR
+      const driveC = path.join(winDir, "prefix", "drive_c")
+      const run = await inNativeLane(() => runNative(h.exe, "wine", [exe], h.onDriveC === true ? { env, cwd: driveC } : { env }))
+      const ok = run.death === null && run.status === 0
+      if (ok) {
+        fs.renameSync(exe, path.join(exeDir, h.exe))
+      }
+      fs.rmSync(exe, { force: true })
+      return { ...h, ok, detail: `${run.death ?? ""} ${detail(run)}` }
+    }
     let results
     let harness = null
     let stdRuns = []
+    let winRuns = []
     try {
       results = await pool(eligible, defaultJobs(), async (name) => {
         const exe = path.join(winDir, `${name}.exe`)
@@ -17324,6 +17428,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       })
       harness = await runSpawnHarness()
       stdRuns = await pool(stdLinkPrograms, defaultJobs(), runStdProgram)
+      winRuns = await pool(winHarnesses, defaultJobs(), runWinHarness)
     } finally {
       // cmd.exe exits at the end of its stdin; one that does not is killed.
       kept.stdin.end()
@@ -17358,13 +17463,22 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         manifest.push({ exe: `${r.name}.exe`, argv: [] })
       }
     }
+    for (const r of winRuns) {
+      check(`windows: tests/nish/${r.src} (${r.what}) links and exits 0 under Wine`, r.ok, r.detail)
+      if (r.ok) {
+        manifest.push({ exe: r.exe, argv: [] })
+      }
+    }
     // What the manifest holds when every program passed here: each case that
-    // linked (a file case aside), the harness and the std_ programs. A Wine
+    // linked (a file case aside), the harnesses and the std_ programs. A Wine
     // failure leaves its program out of `programs`, and run-manifest.mjs
     // fails on a manifest that holds fewer than `expected`, so the native job
     // never passes on a shortened list.
     const expectedPrograms =
-      results.filter((r) => !r.refused && !fileFixtureCases.includes(r.name)).length + 1 + stdLinkPrograms.length
+      results.filter((r) => !r.refused && !fileFixtureCases.includes(r.name)).length +
+      1 +
+      stdLinkPrograms.length +
+      winHarnesses.length
     fs.writeFileSync(
       path.join(exeDir, "manifest.json"),
       JSON.stringify({ expected: expectedPrograms, programs: manifest }, null, 2) + "\n"

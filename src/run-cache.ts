@@ -101,22 +101,17 @@ const runtimeUnits = (): string[] => [
  * The units a `--runtime-objects` build for `triple` writes, which are the
  * objects its cache entry holds: `runtimeUnits` for a POSIX target, and for
  * `x86_64-w64-windows-gnu` (WP79) the ones `scripts/build.sh` links there,
- * without the network, io_uring, terminal, sandbox, shared-memory and async
- * units it has no port of yet. Moving an object build.sh never wrote fails the
- * whole move, and the entry is then never kept.
+ * without the io_uring, terminal, sandbox and shared-memory units, which are
+ * POSIX only (the network and async units have a Winsock branch, S4). Moving
+ * an object build.sh never wrote fails the whole move, and the entry is then
+ * never kept; leaving out one it wrote makes every `--runtime-from` link fail
+ * on the missing object.
  */
 export const runtimeEntryUnits = (triple: string): string[] => {
   if (triple !== WINDOWS_TRIPLE) {
     return runtimeUnits()
   }
-  const posixOnly: string[] = [
-    "runtime-net.c",
-    "runtime-uring.c",
-    "runtime-term.c",
-    "runtime-sandbox.c",
-    "runtime-shm.c",
-    "runtime-async.c",
-  ]
+  const posixOnly: string[] = ["runtime-uring.c", "runtime-term.c", "runtime-sandbox.c", "runtime-shm.c"]
   const units: string[] = []
   for (const unit of runtimeUnits()) {
     if (posixOnly.indexOf(unit) < 0) {

@@ -80,6 +80,7 @@ typedef int nish_net_unused;
 #include <afunix.h>
 #include <windows.h>
 #include <bcrypt.h>
+#include <iphlpapi.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -998,6 +999,68 @@ int32_t nish_recv_fd(int32_t sock, nish_array *buf, int64_t off, int64_t len, ni
 int32_t nish_peer_credentials(int32_t fd, nish_array *out) {
   (void)fd;
   return out->len < 3 ? -22 : -95;
+}
+
+/* The cap on what `nishdns_config_read` writes: 64 KiB, far past the
+   `DNS_MAX_SERVERS` and `DNS_MAX_SEARCH_BYTES` a parse keeps (DNS-9). */
+#define NISHDNS_CONFIG_MAX ((uint64_t)65536)
+
+/* Appends `len` bytes of `text` at `*at`, or only counts them when `buf` is
+   NULL. */
+static void nishdns_put(uint8_t *buf, uint64_t *at, const char *text, size_t len) {
+  if (buf != NULL) memcpy(buf + *at, text, len);
+  *at += len;
+}
+
+/* Writes `info`'s servers and domain as resolv.conf lines into `buf`, which
+   holds what a counting call (`buf` NULL) answered, and answers the bytes. */
+static uint64_t nishdns_text(const FIXED_INFO *info, uint8_t *buf) {
+  uint64_t at = 0;
+  for (const IP_ADDR_STRING *s = &info->DnsServerList; s != NULL; s = s->Next) {
+    size_t len = strnlen(s->IpAddress.String, sizeof s->IpAddress.String);
+    if (len == 0) continue;
+    nishdns_put(buf, &at, "nameserver ", 11);
+    nishdns_put(buf, &at, s->IpAddress.String, len);
+    nishdns_put(buf, &at, "\n", 1);
+  }
+  size_t dlen = strnlen(info->DomainName, sizeof info->DomainName);
+  if (dlen > 0) {
+    nishdns_put(buf, &at, "search ", 7);
+    nishdns_put(buf, &at, info->DomainName, dlen);
+    nishdns_put(buf, &at, "\n", 1);
+  }
+  return at;
+}
+
+/* The resolver settings `GetNetworkParams` reports, as the resolv.conf text
+   `dnsParseResolvConf` reads, for `nish/net/dns-host` on Windows (WP79 S4,
+   docs/security/dns.md DNS-8): one `nameserver` line per IPv4 server in the
+   order Windows lists them, then `search` and the primary domain suffix when
+   there is one. It answers the bytes the text needs and writes only when all
+   of it fits in `n`, so a first call with `n` 0 sizes the buffer; past
+   `NISHDNS_CONFIG_MAX` it answers -27 (EFBIG) and writes nothing. A
+   `GetNetworkParams` that fails answers -5 (EIO), and a failed allocation
+   -12 (ENOMEM). */
+int32_t nishdns_config_read(uint8_t *buf, uint64_t n) {
+  ULONG size = 0;
+  DWORD r = GetNetworkParams(NULL, &size);
+  if (r != ERROR_BUFFER_OVERFLOW && r != ERROR_SUCCESS) return -5;
+  FIXED_INFO *info = NULL;
+  for (int attempt = 0; attempt < 2; attempt++) {
+    free(info);
+    info = (FIXED_INFO *)malloc(size == 0 ? sizeof(FIXED_INFO) : size);
+    if (info == NULL) return -12;
+    r = GetNetworkParams(info, &size);
+    if (r != ERROR_BUFFER_OVERFLOW) break;
+  }
+  if (r != ERROR_SUCCESS) {
+    free(info);
+    return -5;
+  }
+  uint64_t need = nishdns_text(info, NULL);
+  if (need <= NISHDNS_CONFIG_MAX && need <= n && buf != NULL) nishdns_text(info, buf);
+  free(info);
+  return need > NISHDNS_CONFIG_MAX ? -27 : (int32_t)need;
 }
 #else
 #if defined(__linux__)

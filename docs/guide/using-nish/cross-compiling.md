@@ -121,7 +121,7 @@ On Debian and Ubuntu that package puts mingw-w64 under
 `/usr/x86_64-w64-mingw32/`, so `NISH_SYSROOT` defaults to `/usr` and needs no
 setting. Elsewhere, set it to the directory holding `x86_64-w64-mingw32/`.
 The executable imports only DLLs every Windows install has (`KERNEL32`,
-`ADVAPI32`, `SHELL32`, `bcrypt` and `msvcrt`).
+`ADVAPI32`, `SHELL32`, `bcrypt`, `CRYPT32`, `WS2_32` and `msvcrt`).
 
 To run it on the Linux machine that built it, install Wine:
 
