@@ -1184,6 +1184,18 @@ case "$profile" in
         *.ll) if grep -qE '@nish_(round_init|print|wipe|platform|arch)\(' "$i"; then round_wanted=1; fi ;;
       esac
     done
+    # `--profile wasm` exports every function the link defines, so the four
+    # answers above and runtime-text.c's number reader are compiled only for IR
+    # that names them; a module that does not keeps main's bytes (#3178).
+    libc_wanted=0
+    parse_wanted=0
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll)
+          if grep -qE '@nish_(print|wipe|platform|arch)\(' "$i"; then libc_wanted=1; fi
+          if grep -q '@nish_parse_number(' "$i"; then parse_wanted=1; fi ;;
+      esac
+    done
     if [ "$text_wanted" = 1 ]; then round_wanted=1; fi
     # Under wasm-host a program whose loader guards panics (one with module
     # storage or a host module: the compiler ends its IR with a
@@ -1271,6 +1283,8 @@ case "$profile" in
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown -Oz -nostdlib -mbulk-memory -ffp-contract=off)
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
+    if [ "$libc_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_LIBC); fi
+    if [ "$parse_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_PARSE_NUMBER); fi
     # A threaded page also traces with simd (WP101 S4): -msimd128 lowers a nish:simd
     # vector to wasm's 128-bit lanes instead of one lane at a time. Every browser
     # with shared-memory threads runs simd128 too.

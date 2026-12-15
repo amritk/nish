@@ -1078,7 +1078,9 @@ int32_t nish_json_put_f64(uint8_t *buf, int32_t len, int32_t at, double v) {
   return at + n;
 }
 
-#ifdef NISH_TEXT_FREESTANDING
+/* Compiled only for IR that calls it (scripts/build.sh sets
+ * NISH_WASM_PARSE_NUMBER), since `--profile wasm` exports what it defines. */
+#if defined(NISH_TEXT_FREESTANDING) && defined(NISH_WASM_PARSE_NUMBER)
 /* ---- `parseFloat`, `Number` and `parseInt` on a wasm32 link with no libc
  * (#3178). runtime.c's `nish_parse_number` is three lines around `strtod` and
  * `strtoll`, which a freestanding link does not have, so a module that read a
