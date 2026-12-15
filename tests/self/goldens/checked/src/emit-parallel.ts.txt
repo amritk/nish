@@ -528,12 +528,12 @@ function taskFinish(emitter: Emitter, name: string, store: FunctionSig | null, p
   callee +11:3 IRFunction.emit -> @IRFunction.emit
   callee +12:3 IRFunction.emit -> @IRFunction.emit
 function lockWord(emitter: Emitter, info: StructInfo, name: string): FieldInfo -> @lockWord
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=120
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=112
   sharedWrite: via nish_exit
   escaping: name
   calls: StructInfo.field internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false
-  pointer info: size=184 writesThrough=false captured=false passedTo=StructInfo.field#0
+  pointer info: size=192 writesThrough=false captured=false passedTo=StructInfo.field#0
   stackSites=0 stackLocals=0
   local +0:9 field: FieldInfo | null (const)
   callee +0:17 StructInfo.field -> @StructInfo.field
@@ -712,7 +712,7 @@ function closeHandle(emitter: Emitter, info: StructInfo, object: string, nullabl
   escaping: object
   calls: Emitter.llvm IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock closeHandle closeNative internalErrorFor loadField lockWord nish_exit nish_panic_index nish_str_concat
   pointer emitter: size=448 writesThrough=true captured=false passedTo=Emitter.llvm#0 lockWord#0 loadField#0 closeHandle#0 closeNative#0
-  pointer info: size=184 writesThrough=true captured=true passedTo=lockWord#1 loadField#1
+  pointer info: size=192 writesThrough=true captured=true passedTo=lockWord#1 loadField#1
   stackSites=0 stackLocals=0
   local +0:7 done: IRBlock | null (let)
   local +2:11 open: IRBlock (const)

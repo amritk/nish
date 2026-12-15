@@ -1,4 +1,4 @@
-// NL2863: typed JSON's `ref` option names a class with no field `ref`.
+// NL2867: typed JSON's `ref` option names a class with no field `ref`.
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDecoder, jsonDecode } from "nish/json-typed";
 

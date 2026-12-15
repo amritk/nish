@@ -1368,6 +1368,8 @@ export class StructInfo {
   collected: boolean
   /** `nish/json-typed`'s `JsonNumber`, which typed JSON reads and writes as one number. */
   jsonNumber: boolean
+  /** `nish/json-typed`'s `JsonRaw`, which typed JSON reads and writes as any one value, verbatim. */
+  jsonRaw: boolean
   /** `nish/threads`'s `AtomicI32` or `AtomicI64`, whose methods the emitter writes (`markAtomicClass`). */
   atomic: boolean
   /**
@@ -1394,6 +1396,12 @@ export class StructInfo {
    * name.
    */
   jsonTag: string
+  /**
+   * Typed JSON: the field a union's variant is read and written as, from the
+   * `unwrap` of its `static readonly json`, so that the variant is picked by
+   * the JSON kind of its value; `""` for a variant picked by its tag key.
+   */
+  jsonUnwrap: string
   /**
    * WP53 §4a, WP89 S5a. A class that owns a native object is a handle class:
    * it declares a `CPtr` field or a `[Symbol.dispose]`, its owned fields are
@@ -1464,7 +1472,9 @@ export class StructInfo {
     this.collected = false
     this.jsonOptions = null
     this.jsonTag = ""
+    this.jsonUnwrap = ""
     this.jsonNumber = false
+    this.jsonRaw = false
     this.atomic = false
     this.handle = false
     this.owned = []

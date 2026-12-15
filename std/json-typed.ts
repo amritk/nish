@@ -196,6 +196,10 @@
  *  - `tag`, a string literal: what a variant of a tagged union writes as its
  *    tag, described below. Without it, or with `tag: ""`, the tag is the enum
  *    member's name, or for a string enum the member's string.
+ *  - `unwrap`, a string literal: the one field besides its tag that a variant
+ *    of a union is read and written as, alone, so that the union's decoder
+ *    picks the variant by the JSON kind of the value's first token. Every
+ *    variant of such a union is unwrapped, each a different kind.
  *  - `ref`, `true` or `false`: whether the class's `string | null` field
  *    `ref` reads the object's `$ref` key, described below. Without it, or
  *    with `ref: false`, `$ref` is a key like any other.
@@ -208,8 +212,8 @@
  *             the literal it must be (a module constant, an array for the
  *             object, a string for `optional`'s array); `presence` or one of
  *             its entries not an object literal of string literals
- *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`
- *             and `ref`
+ *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
+ *             `unwrap` and `ref`
  *     NL2495  a name that is not one of the class's fields; `presence` naming
  *             a field or a presence field the class does not declare
  *     NL2496  a rename to a value that is not a string
@@ -224,7 +228,12 @@
  *             recorded twice
  *     NL2722  a `tag` that is not a string literal
  *     NL2724  a `tag` on a class with no field whose type is one enum member
- *     NL2863  a `ref` that is not `true` or `false`, or on a class whose
+ *     NL2863  an `unwrap` that is not a string literal naming the one field a
+ *             class has besides its tag, or given with another option
+ *     NL2864  two unwrapped variants of one union whose values are one kind
+ *     NL2865  a union with some variants unwrapped and some not
+ *     NL2866  an unwrapped field of no one kind: `| null`, a union, a `JsonRaw`
+ *     NL2867  a `ref` that is not `true` or `false`, or on a class whose
  *             field `ref` is missing, not a `string | null` initialized to
  *             `null`, or made optional or renamed by another option
  *
@@ -638,6 +647,87 @@ export class JsonNumber {
     }
     this.bytes = bytes
     this.count = n
+    return true
+  }
+}
+
+/**
+ * Any one JSON value kept as the text it was written in: a field of this
+ * class accepts a string, a number, `true`, `false`, `null`, an array or an
+ * object, as Go's `json.RawMessage` does. `jsonDecode` copies the value's
+ * bytes, from its first byte to its last and with no blank around it, into
+ * the field, and `jsonEncode` writes them back unchanged. Use it for a field
+ * whose value is any JSON at all, such as a JSON Schema's `default`,
+ * `example`, `const` or `enum`.
+ *
+ * The value is read by the decoder's tokenizer, so it is checked as all of
+ * the input is: it is well formed, and it is held to every `JsonLimits`
+ * bound (depth, string, number and input length). The keys of an object
+ * inside it are not matched to anything, so a repeated key is kept as it
+ * was written, not refused. `parse` the text with `nish/json-value` to read
+ * it.
+ *
+ * A new one holds `null`. Decoding into one reuses its bytes, so an object
+ * decoded again with values no longer than before allocates nothing for
+ * them. `setBytes` sets it when the bytes are one JSON value and answers
+ * whether they were.
+ */
+export class JsonRaw {
+  /** The text is `bytes[0, count)`, one JSON value; the bytes past it are room. */
+  bytes: u8[]
+  /** How many of `bytes` are the value's text, `4` for the `null` a new one holds. */
+  count: i32 = 4
+
+  /** A raw value that holds `null`. */
+  constructor() {
+    this.bytes = [110, 117, 108, 108]
+  }
+
+  /**
+   * The value's text.
+   *
+   * @returns A new string of the text, exactly as it was decoded or set.
+   */
+  text(): string {
+    const bytes: u8[] = this.bytes
+    const count: i32 = this.count
+    if (count < 0 || count > toI32(bytes.length)) {
+      return ""
+    }
+    return String.fromBytes(bytes, 0, count)
+  }
+
+  /**
+   * Sets the text to `src[off, off + len)` when those bytes are one JSON
+   * value, blanks around it allowed, under the default `JsonLimits`; any
+   * other bytes leave the value as it was. The value's bytes are copied
+   * without the blanks.
+   *
+   * @param src The bytes that hold the new value.
+   * @param off Where it starts in `src`.
+   * @param len How many bytes of `src` it is.
+   * @returns `true` when the bytes were one JSON value and it is now the text.
+   */
+  setBytes(src: u8[], off: i32, len: i32): boolean {
+    const tok: JsonTokenizer = new JsonTokenizer(src, off, len, new JsonLimits())
+    const first: i32 = tok.next()
+    if (first < 0 || first === JSON_TOK_END) {
+      return false
+    }
+    const start: i32 = tok.tokStart
+    if (tok.skipValue() < 0) {
+      return false
+    }
+    const end: i32 = tok.tokEnd
+    if (tok.next() !== JSON_TOK_END) {
+      return false
+    }
+    const bytes: u8[] = []
+    for (let i: i32 = start; i >= 0 && i < end && i < toI32(src.length); i += 1) {
+      bytes.push(src[i])
+    }
+    this.bytes = bytes
+    this.count = toI32(bytes.length)
     return true
   }
 }
@@ -1322,6 +1412,90 @@ export class JsonDecoder {
   }
 
   /**
+   * The next value as a `JsonRaw`: its bytes, from its first token's start to
+   * its last token's end, copied into `r`'s bytes exactly as the input writes
+   * them. Any value is taken, and an array or object is read to its closer
+   * by the tokenizer, under its limits, so a malformed or too deep value is
+   * the tokenizer's error and `r` keeps the value it held. Its bytes are
+   * reused, and grown only for a longer value.
+   *
+   * @param r The raw value to copy the text into.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecode`, src/emit-json.ts.
+   */
+  raw(r: JsonRaw): void {
+    const k: i32 = this.take()
+    if (k < 0) {
+      return
+    }
+    const tok: JsonTokenizer = this.tok
+    const start: i32 = tok.tokStart
+    const last: i32 = tok.skipValue()
+    if (last < 0) {
+      this.fail(last, tok.errorAt)
+      return
+    }
+    const src: u8[] = tok.src
+    const bytes: u8[] = r.bytes
+    const end: i32 = tok.tokEnd
+    let copied: i32 = 0
+    for (let i: i32 = start; i >= 0 && i < end && i < toI32(src.length); i += 1) {
+      // Read into a local first: a push ends what the guard proved about `i`.
+      const b: u8 = src[i]
+      if (copied < toI32(bytes.length)) {
+        bytes[copied] = b
+      } else {
+        bytes.push(b)
+      }
+      // Byte `copied` now holds `b`, so `copied` is below the length and
+      // this always counts it; the test is what proves the `+ 1` fits.
+      if (copied < toI32(bytes.length)) {
+        copied += 1
+      }
+    }
+    r.count = copied
+  }
+
+  /**
+   * Looks at the next value's first token to pick the variant of a union
+   * picked by JSON kind, and holds the token back for that variant to read.
+   * The kinds are `1` a string, `2` a number, `3` `true` or `false`, `4` an
+   * array and `5` an object; `null` is none of them.
+   *
+   * @param kinds The kinds the union's variants take, bit `1 << kind` each.
+   * @returns The value's kind when one of the variants takes it; `0` with
+   *   `JSON_DECODE_TYPE` when none does, and `0` after any error.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeUnion`, src/emit-json.ts.
+   */
+  unionKind(kinds: i32): i32 {
+    const k: i32 = this.take()
+    if (k < 0) {
+      return 0
+    }
+    let kind: i32 = 0
+    if (k === JSON_TOK_STRING) {
+      kind = 1
+    } else if (k === JSON_TOK_NUMBER) {
+      kind = 2
+    } else if (k === JSON_TOK_TRUE || k === JSON_TOK_FALSE) {
+      kind = 3
+    } else if (k === JSON_TOK_ARRAY_BEGIN) {
+      kind = 4
+    } else if (k === JSON_TOK_OBJECT_BEGIN) {
+      kind = 5
+    }
+    if (kind === 0 || (kinds & (1 << kind)) === 0) {
+      this.wrongType()
+      return 0
+    }
+    this.held = true
+    return kind
+  }
+
+  /**
    * The next value as an `f64`: any number, the nearest double, and past the
    * double range an infinity.
    *
@@ -1886,6 +2060,17 @@ export const jsonEncodeU64 = (w: JsonWriter, v: u64): void => {
 export const jsonEncodeNumber = (w: JsonWriter, n: JsonNumber): void => {
   const start: i32 = 0
   w.raw(n.bytes, start, n.count)
+}
+
+/**
+ * Writes a `JsonRaw` as the text it holds, byte for byte.
+ *
+ * @param w The writer.
+ * @param r The raw value.
+ */
+export const jsonEncodeRaw = (w: JsonWriter, r: JsonRaw): void => {
+  const start: i32 = 0
+  w.raw(r.bytes, start, r.count)
 }
 
 /**

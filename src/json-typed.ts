@@ -496,13 +496,60 @@ const jsonReadTag = (ctx: CheckContext, info: StructInfo, value: Node): void => 
   info.jsonTag = wire
 }
 
-/** A `ref` option misused: NL2863's words after the detail. */
+/** `unwrap` misused: NL2863's words after the detail. */
+const jsonUnwrapMisuse = (ctx: CheckContext, info: StructInfo, node: Node, detail: string): void => {
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\`'s \`unwrap\` ${detail}: an unwrapped variant is read and written as one field's value alone, ` +
+      "so `unwrap` names, as a string literal, the one field a class has besides its tag, and the class gives no other option"
+  )
+}
+
+/** A `ref` option misused: NL2867's words after the detail. */
 const jsonRefMisuse = (ctx: CheckContext, info: StructInfo, node: Node, detail: string): void => {
   ctx.error(
     node,
     `\`${info.name}.${JSON_OPTIONS}\`'s \`ref\` ${detail}: \`ref: true\` reads the key \`$ref\` into the class's field \`ref\`, ` +
       "a `string | null` with an initializer that no other option renames, makes optional or makes a presence field"
   )
+}
+
+/**
+ * `unwrap: "field"`: the union's variant `info` is read and written as the
+ * value of `field` alone, and picked by that value's JSON kind, not by a tag
+ * key. Its other field is its tag, which stays off the wire.
+ */
+const jsonReadUnwrap = (ctx: CheckContext, info: StructInfo, value: Node): void => {
+  if (!jsonIsStringLiteral(value)) {
+    jsonUnwrapMisuse(ctx, info, value, "is not a string literal")
+    return
+  }
+  const name = jsonStringLiteral(value)
+  const field = jsonOptionField(ctx, info, value, "unwrap", name)
+  if (field === null) {
+    return
+  }
+  if (ctx.table.isEnumMemberType(field.type) || !jsonHasTag(ctx.table, info)) {
+    jsonUnwrapMisuse(
+      ctx,
+      info,
+      value,
+      `names \`${name}\`, and \`${info.name}\` has no other field whose type is one enum member`
+    )
+    return
+  }
+  for (const other of info.fields) {
+    if (other !== field && !ctx.table.isEnumMemberType(other.type)) {
+      jsonUnwrapMisuse(
+        ctx,
+        info,
+        value,
+        `names \`${name}\`, and \`${info.name}\` has another field, \`${other.name}\``
+      )
+      return
+    }
+  }
+  info.jsonUnwrap = name
 }
 
 /**
@@ -543,11 +590,14 @@ const jsonReadRef = (ctx: CheckContext, info: StructInfo, prop: Node): void => {
  * field's `jsonOptional`, and a recorded field's `jsonPresence`. Every misuse
  * is refused here, with the class, so a class that no call decodes is held to
  * the same rule as one that is.
- * `nish/json-typed`'s own `JsonNumber` is marked here too.
+ * `nish/json-typed`'s own `JsonNumber` and `JsonRaw` are marked here too.
  */
 export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
   if (info.kind === STRUCT_CLASS && info.name === "JsonNumber" && ctx.program.isJsonTyped()) {
     info.jsonNumber = true
+  }
+  if (info.kind === STRUCT_CLASS && info.name === "JsonRaw" && ctx.program.isJsonTyped()) {
+    info.jsonRaw = true
   }
   const decl = info.jsonOptions
   if (decl === null || ctx.errored) {
@@ -585,12 +635,13 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       option !== "optional" &&
       option !== "presence" &&
       option !== "tag" &&
+      option !== "unwrap" &&
       option !== "ref"
     ) {
       // The words after the option's name are NL2494's.
       ctx.error(
         prop,
-        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\` and \`ref\``
+        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\` and \`ref\``
       )
       return
     }
@@ -604,6 +655,8 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       jsonReadOptional(ctx, info, prop.children[0])
     } else if (option === "tag") {
       jsonReadTag(ctx, info, prop.children[0])
+    } else if (option === "unwrap") {
+      jsonReadUnwrap(ctx, info, prop.children[0])
     } else if (option === "ref") {
       jsonReadRef(ctx, info, prop)
     } else {
@@ -611,6 +664,10 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
     }
   }
   if (ctx.errored) {
+    return
+  }
+  if (given.has("unwrap") && given.size() > 1) {
+    jsonUnwrapMisuse(ctx, info, decl, "is given with another option")
     return
   }
   // A presence field has no key, so the other options cannot name it; read
@@ -920,6 +977,14 @@ const jsonValueOf = (
 export const jsonFieldOf = (program: CheckedProgram, table: TypeTable, field: FieldInfo): JsonField | null =>
   jsonValueOf(program, table, field, field.type)
 
+/**
+ * Whether a route reads and writes `field` of `info`: not a presence field,
+ * which a decoding sets and neither route reads, and not an unwrapped
+ * variant's tag, which its JSON kind stands for.
+ */
+export const jsonOnWire = (info: StructInfo, field: FieldInfo): boolean =>
+  !field.jsonOffWire && (info.jsonUnwrap.length === 0 || field.name === info.jsonUnwrap)
+
 /** `f` and, for a map, what it holds, and what that holds in turn: every value one field reaches. */
 const jsonValuesOf = (f: JsonField, out: JsonField[]): void => {
   let at: JsonField | null = f
@@ -947,13 +1012,12 @@ export const jsonClasses = (program: CheckedProgram, table: TypeTable, roots: St
   while (at < out.length) {
     const info = out[at]
     at = at + 1
-    // `JsonNumber` is read and written whole, as the number it holds.
-    if (info.jsonNumber) {
+    // `JsonNumber` and `JsonRaw` are read and written whole, as the text they hold.
+    if (info.jsonNumber || info.jsonRaw) {
       continue
     }
     for (const field of info.fields) {
-      // A presence field is off the wire: set by a decoding, read by neither route.
-      if (field.jsonOffWire) {
+      if (!jsonOnWire(info, field)) {
         continue
       }
       const f = jsonFieldOf(program, table, field)
@@ -982,12 +1046,11 @@ export const jsonClasses = (program: CheckedProgram, table: TypeTable, roots: St
 const jsonValues = (program: CheckedProgram, table: TypeTable, roots: StructInfo[]): JsonField[] => {
   const out: JsonField[] = []
   for (const info of jsonClasses(program, table, roots)) {
-    if (info.jsonNumber) {
+    if (info.jsonNumber || info.jsonRaw) {
       continue
     }
     for (const field of info.fields) {
-      // A presence field is off the wire: set by a decoding, read by neither route.
-      if (field.jsonOffWire) {
+      if (!jsonOnWire(info, field)) {
         continue
       }
       const f = jsonFieldOf(program, table, field)
@@ -1096,15 +1159,144 @@ const jsonNotClassVariant = (table: TypeTable, name: string, union: i32, variant
 const jsonTagField = (table: TypeTable, info: StructInfo, union: i32): FieldInfo | null =>
   info.field(table.tagNameOf(union))
 
+/** A JSON kind an unwrapped variant's value is: a string. The decoder's `unionKind` numbers them alike. */
+const JSON_KIND_STRING: i32 = 1
+/** A number, a numeric enum's member or a `JsonNumber`. */
+const JSON_KIND_NUMBER: i32 = 2
+/** `true` or `false`. */
+const JSON_KIND_BOOLEAN: i32 = 3
+/** An array, of any element. */
+const JSON_KIND_ARRAY: i32 = 4
+/** An object: a class or a `Map`. */
+const JSON_KIND_OBJECT: i32 = 5
+
+/** The words for the JSON kind `kind` in a message. */
+const jsonKindWords = (kind: i32): string => {
+  if (kind === JSON_KIND_STRING) {
+    return "a string"
+  }
+  if (kind === JSON_KIND_NUMBER) {
+    return "a number"
+  }
+  if (kind === JSON_KIND_BOOLEAN) {
+    return "`true` or `false`"
+  }
+  return kind === JSON_KIND_ARRAY ? "an array" : "an object"
+}
+
+/**
+ * The JSON kind the unwrapped variant `info`'s value is written as, one of
+ * `JSON_KIND_*`; `0` when its field's type is no one kind (`| null`, a union,
+ * a `JsonRaw`) or is not one the route reads, which `jsonRefusal` names.
+ * A field whose class is unwrapped in turn is written as that class's field
+ * is, so its kind is followed down, at most `JSON_UNWRAP_DEPTH` classes: a
+ * chain that long, or one that comes back to a class, is no one kind.
+ */
+export const jsonUnwrapKind = (program: CheckedProgram, table: TypeTable, info: StructInfo): i32 =>
+  jsonUnwrapKindAt(program, table, info, 0)
+
+/** How many unwrapped classes `jsonUnwrapKind` follows before it gives up. */
+const JSON_UNWRAP_DEPTH: i32 = 16
+
+/** `jsonUnwrapKind` for `info`, reached through `depth` unwrapped classes. */
+const jsonUnwrapKindAt = (program: CheckedProgram, table: TypeTable, info: StructInfo, depth: i32): i32 => {
+  const field = info.field(info.jsonUnwrap)
+  const f: JsonField | null = field === null ? null : jsonFieldOf(program, table, field)
+  if (f === null || f.nullable) {
+    return 0
+  }
+  if (f.kind === JSON_FIELD_SCALAR) {
+    if (f.scalar === T_STRING) {
+      return JSON_KIND_STRING
+    }
+    return f.scalar === T_BOOL ? JSON_KIND_BOOLEAN : JSON_KIND_NUMBER
+  }
+  if (f.kind === JSON_FIELD_ENUM) {
+    return table.enumStrings(f.enumType) !== null ? JSON_KIND_STRING : JSON_KIND_NUMBER
+  }
+  if (
+    f.kind === JSON_FIELD_ARRAY ||
+    f.kind === JSON_FIELD_CLASS_ARRAY ||
+    f.kind === JSON_FIELD_ENUM_ARRAY ||
+    f.kind === JSON_FIELD_UNION_ARRAY
+  ) {
+    return JSON_KIND_ARRAY
+  }
+  if (f.kind === JSON_FIELD_MAP) {
+    return JSON_KIND_OBJECT
+  }
+  const cls = f.cls
+  if (f.kind !== JSON_FIELD_CLASS || cls === null || cls.jsonRaw) {
+    return 0
+  }
+  if (cls.jsonUnwrap !== "") {
+    return depth < JSON_UNWRAP_DEPTH ? jsonUnwrapKindAt(program, table, cls, depth + 1) : 0
+  }
+  return cls.jsonNumber ? JSON_KIND_NUMBER : JSON_KIND_OBJECT
+}
+
+/**
+ * Why the unwrapped variants of `union` cannot be told apart by the JSON
+ * kind of their value: a variant beside them that is picked by its tag, a
+ * value of no one kind, or two of one kind. `""` when they can.
+ */
+const jsonKindUnionRefusal = (
+  program: CheckedProgram,
+  table: TypeTable,
+  union: i32,
+  variants: StructInfo[]
+): string => {
+  const owners: string[] = ["", "", "", "", "", ""]
+  for (const info of variants) {
+    if (info.jsonUnwrap.length === 0) {
+      // The words after the type are NL2865's in `src/codes.ts`.
+      return (
+        `\`${info.name}\` is picked by its tag in \`${table.typeName(union)}\`, whose other variants are unwrapped: ` +
+        "a decoder picks a union's variant either by the JSON kind of its value or by its tag key, so every variant of a union is unwrapped or none is"
+      )
+    }
+    const field = info.field(info.jsonUnwrap)
+    if (field === null || jsonFieldOf(program, table, field) === null) {
+      // `jsonRefusal` names the field's type.
+      continue
+    }
+    const kind = jsonUnwrapKind(program, table, info)
+    if (kind === 0) {
+      // The words after the type are NL2866's in `src/codes.ts`.
+      return (
+        `\`${info.name}\` unwraps \`${field.name}\`, which is \`${table.typeName(field.type)}\`: ` +
+        "an unwrapped variant is picked by the JSON kind of its value, so its field is a string, a number, a `boolean`, an enum, an array, a class or a `Map`, " +
+        "with no `| null`, and not a union or a `JsonRaw`, whose kind is not one"
+      )
+    }
+    if (kind >= 0 && kind < owners.length) {
+      if (owners[kind].length > 0) {
+        // The words after the kind are NL2864's in `src/codes.ts`.
+        return (
+          `\`${owners[kind]}\` and \`${info.name}\` are both written in \`${table.typeName(union)}\` as ${jsonKindWords(kind)}: ` +
+          "a decoder picks an unwrapped variant by the JSON kind of the value's first token, so each variant of a union is a different kind"
+        )
+      }
+      owners[kind] = info.name
+    }
+  }
+  return ""
+}
+
 /**
  * Why the variants of `union` cannot share one wire: two that write their tag
- * as the same string, or two that write it under different keys. `""` when
- * they can.
+ * as the same string, or two that write it under different keys; for a union
+ * whose variants are unwrapped, `jsonKindUnionRefusal`'s. `""` when they can.
  */
 const jsonUnionRefusal = (program: CheckedProgram, table: TypeTable, union: i32): string => {
   const variants = jsonVariantsOf(program, table, union)
   if (variants === null) {
     return ""
+  }
+  for (const info of variants) {
+    if (info.jsonUnwrap.length > 0) {
+      return jsonKindUnionRefusal(program, table, union, variants)
+    }
   }
   const tags = new StringMap()
   let firstKey = ""
@@ -1200,12 +1392,11 @@ export const jsonRefusal = (
   const decode = role !== JSON_ENCODE
   const classes = jsonClasses(program, table, roots)
   for (const info of classes) {
-    if (info.jsonNumber) {
+    if (info.jsonNumber || info.jsonRaw) {
       continue
     }
     for (const field of info.fields) {
-      // A presence field is off the wire: set by a decoding, read by neither route.
-      if (field.jsonOffWire) {
+      if (!jsonOnWire(info, field)) {
         continue
       }
       const f = jsonFieldOf(program, table, field)
@@ -1340,16 +1531,34 @@ const jsonMapMethods = (role: i32): string[] =>
 
 /**
  * Adds to `names` the `JsonDecoder` methods the code written for a union's
- * object calls: to find its tag, and to read on past it. Added one by one, so
- * a loop that calls it leaves nothing behind.
+ * object calls: to find its tag, and to read on past it; for a union whose
+ * `variants` are unwrapped, the one that reads its value's kind. Added one by
+ * one, so a loop that calls it leaves nothing behind.
  */
-const jsonAddUnionMethods = (names: StringSet): void => {
+const jsonAddUnionMethods = (names: StringSet, variants: StructInfo[]): void => {
+  if (variants.length > 0 && variants[0].jsonUnwrap.length > 0) {
+    names.add("unionKind")
+    return
+  }
   names.add("unionTag")
   names.add("unknownTag")
   names.add("enterUnion")
   names.add("keyLength")
   names.add("keyByte")
   names.add("keyIs")
+}
+
+/**
+ * Adds to `names` what reads or writes the class `info` when it is one of
+ * `nish/json-typed`'s leaves: a `JsonNumber`'s number or a `JsonRaw`'s value.
+ */
+const jsonAddLeafMethod = (names: StringSet, decode: boolean, info: StructInfo): void => {
+  if (info.jsonNumber) {
+    names.add(decode ? "number" : "jsonEncodeNumber")
+  }
+  if (info.jsonRaw) {
+    names.add(decode ? "raw" : "jsonEncodeRaw")
+  }
 }
 
 /**
@@ -1367,7 +1576,7 @@ const jsonRouteNames = (
   const names = new StringSet()
   const decode = role !== JSON_ENCODE
   if (decode && union) {
-    jsonAddUnionMethods(names)
+    jsonAddUnionMethods(names, roots)
   }
   if (!decode && union) {
     // A union's encoding writes `null` for a tag no variant has.
@@ -1393,19 +1602,15 @@ const jsonRouteNames = (
     }
   }
   for (const root of roots) {
-    if (root.jsonNumber) {
-      names.add(decode ? "number" : "jsonEncodeNumber")
-    }
+    jsonAddLeafMethod(names, decode, root)
   }
   for (const f of jsonValues(program, table, roots)) {
     const cls = f.cls
-    if (cls !== null && cls.jsonNumber) {
-      names.add(decode ? "number" : "jsonEncodeNumber")
+    if (cls !== null) {
+      jsonAddLeafMethod(names, decode, cls)
     }
     for (const variant of f.variants) {
-      if (variant.jsonNumber) {
-        names.add(decode ? "number" : "jsonEncodeNumber")
-      }
+      jsonAddLeafMethod(names, decode, variant)
     }
     const isUnion = f.kind === JSON_FIELD_UNION || f.kind === JSON_FIELD_UNION_ARRAY
     const holdsObject =
@@ -1422,7 +1627,7 @@ const jsonRouteNames = (
     }
     if (decode) {
       if (isUnion) {
-        jsonAddUnionMethods(names)
+        jsonAddUnionMethods(names, f.variants)
       }
       if (isEnum && table.enumStrings(f.enumType) !== null) {
         // A string enum's string is matched as a key is.

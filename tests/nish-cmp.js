@@ -30345,6 +30345,23 @@ const DECLARED = [
     changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
     why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
   },
+  // #3170: nish/json-typed gains JsonRaw, JsonDecoder.raw and unionKind, and the `unwrap` option.
+  ...[
+    { program: "bench/json-feed.ts", file: "json-feed.h" },
+    { program: "bench/json-feed.ts", file: "json-typed.ll" },
+    { program: "docs/cookbook/json-union.ts", file: "json-union.ll" },
+  ].map(({ program, file }) => ({
+    program,
+    file,
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "nish/json-typed declares the new JsonRaw class and JsonDecoder's raw and unionKind methods, so the module itself gains their bodies, and a module or header that links it gains %struct.JsonRaw and their declarations, the types and values after them renumbering; the bodies a class without `unwrap` or a JsonRaw field reaches are unchanged",
+  })),
+  ...["docs/cookbook/json-kind-union.ts", "tests/link/json_kind_union/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
+  })),
   // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
   {
     program: "tests/link/json_ref/main.ts",

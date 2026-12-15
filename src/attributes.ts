@@ -5818,7 +5818,12 @@ const decodesNumbers = (program: CheckedProgram, table: TypeTable, sig: Function
     return false
   }
   const roots = jsonRootsOf(program, table, instance.typeArgs[0])
-  if (roots.length !== 1 || roots[0].jsonNumber || table.isNullable(instance.typeArgs[0])) {
+  if (
+    roots.length !== 1 ||
+    roots[0].jsonNumber ||
+    roots[0].jsonRaw ||
+    table.isNullable(instance.typeArgs[0])
+  ) {
     return false
   }
   for (const field of roots[0].fields) {
