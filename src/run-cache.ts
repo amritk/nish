@@ -136,7 +136,8 @@ export const runtimeEntryUnits = (triple: string): string[] => {
  */
 const sqliteFiles = (root: string): string[] => {
   const files: string[] = []
-  const names = readdirSync(`${root}/runtime/sqlite`)
+  const namesRead = readdirSyncResult(`${root}/runtime/sqlite`)
+  const names: string[] | null = namesRead.isOk() ? namesRead.value : null
   if (names !== null) {
     for (const name of names) {
       if (!name.startsWith(".") && (name.endsWith(".c") || name.endsWith(".h"))) {
@@ -605,7 +606,8 @@ export const sqliteFingerprint = (root: string, sqliteFlags: string): string => 
 const gfxFingerprint = (root: string): string => {
   const key = new StringBuilder()
   const units: string[] = []
-  const names = readdirSync(`${root}/runtime/gfx`)
+  const namesRead = readdirSyncResult(`${root}/runtime/gfx`)
+  const names: string[] | null = namesRead.isOk() ? namesRead.value : null
   if (names !== null) {
     for (const name of names) {
       if (!name.startsWith(".") && (name.endsWith(".c") || name.endsWith(".h"))) {
@@ -619,7 +621,8 @@ const gfxFingerprint = (root: string): string => {
     key.add(`gfx-prefix ${prefix.length}\n${prefix}\n`)
     key.add(`gfx-stamp ${fileFingerprint(`${prefix}/.fetched`)}\n`)
   } else {
-    const platforms = readdirSync(`${root}/build/gfx`)
+    const platformsRead = readdirSyncResult(`${root}/build/gfx`)
+    const platforms: string[] | null = platformsRead.isOk() ? platformsRead.value : null
     if (platforms !== null) {
       addGfxStamps(key, `${root}/build/gfx`, platforms, 0)
     }

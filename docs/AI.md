@@ -2953,29 +2953,32 @@ a `\u` escape `nish/json` decodes) is one unit per byte, and counts its bytes.
 contents, or `Err` of the positive errno, `2` missing, `21` a directory),
 `readBytesSync(path)`
 (`Result<u8[], i32>`, the bytes as they are on disk), and a file a window at a
-time: `fileOpen(path)` (an `i32` descriptor for a regular file, or a negative
-Linux errno: `-2` missing, `-13` denied, `-21` a directory, `-22` not a
-regular file), `fileReadAt(fd, buf, off, len, pos)` (at most `len` bytes from
-`i64` byte `pos` into `buf[off, off + len)`, a `u8[]`; the count, `0` at the
-end, short reads allowed so loop; the window panics like `netRead`'s),
-`fileSize(fd)` (an `i64`, which can change between calls), `fileClose(fd)`
-(never call it twice: the number may name another file by then); all four
+time: `fileOpen(path)` (`Result<i32, i32>`: `Ok` of a descriptor for a
+regular file, or `Err` of the positive Linux errno: `2` missing, `13` denied,
+`21` a directory, `22` not a regular file), `fileReadAt(fd, buf, off, len,
+pos)` (`Result<i32, i32>`: at most `len` bytes from `i64` byte `pos` into
+`buf[off, off + len)`, a `u8[]`; `Ok` of the count, `Ok(0)` at the end, short
+reads allowed so loop; the window panics like `netRead`'s),
+`fileSize(fd)` (`Result<i64, i32>`, which can change between calls),
+`fileClose(fd)` (`Result<void, i32>`, `Err(9)` for a closed descriptor; never
+call it twice: the number may name another file by then); all four
 `fs.read`, refused on freestanding `wasm32` (NL2718) but not under
 `--profile wasi`; `writeFileSync(path, data)` and
 `appendFileSync(path, data)` (`Result<void, i32>`: `Ok()`, or `Err` of the
 positive errno; drop neither, as no `Result` may be dropped), `writeFileSync(path, bytes)` (a `u8[]` as
-it is; `Result<void, i32>`), `renameSync(from, to)` (`0` or
-a negative errno; atomic on one filesystem, `-18` across two, so write the
-temporary beside the target), `unlinkSync(path)` (`0` or a negative errno; a
-directory is refused), `writeFileSync(path, data, mode)` (the file left
+it is; `Result<void, i32>`), `renameSync(from, to)` (`Result<void, i32>`; atomic on
+one filesystem, `Err(18)` across two, so write the temporary beside the
+target), `unlinkSync(path)` (`Result<void, i32>`; a directory is `Err(21)` or
+`Err(1)`), `writeFileSync(path, data, mode)` (the file left
 at exactly `mode`, `0..0o777`, set before the first byte and written in place;
 a symbolic link refused; `Result<void, i32>`), `createFileSync(path, data, mode)`
 (the same, but `Err(17)` when the name exists: a lock file), `mkdirSyncMode(path, mode)`
-(`0`, `-17` when it exists, the umask applies), `writeBytes(bytes, off, len)` (a `u8[]` range to stdout
+(`Result<void, i32>`, `Err(17)` when it exists, the umask applies), `writeBytes(bytes, off, len)` (a `u8[]` range to stdout
 as it is, the length or a negative errno; the range panics like
-`netWrite`'s), `mkdirSync(path)` (one level, `boolean`),
-`isDirectorySync(path)`, `readdirSync(path)` (`string[] | null`, sorted by
-bytes, no `.`/`..`), `spawnSync(argv)`, `spawnSyncTo(argv, outPath, errPath)`,
+`netWrite`'s), `mkdirSync(path)` (one level, `Result<void, i32>`: `Ok` when a
+directory is there afterwards, an existing one included, `Err(17)` for a plain
+file), `isDirectorySync(path)`, `readdirSync(path)` (`Result<string[], i32>`,
+sorted by bytes, no `.`/`..`), `spawnSync(argv)`, `spawnSyncTo(argv, outPath, errPath)`,
 `spawnPiped(argv, stdin, stdout, stderr)` (stdin from a `u8[]`, both outputs
 appended to `u8[]`s, the status; `-2` past 16 MiB; the way to hand a child a
 secret, never argv or the environment),
@@ -2983,29 +2986,24 @@ secret, never argv or the environment),
 deadline in milliseconds, negative for none: `-3` when it passes, the child
 killed and its bytes so far kept; only the child's pid is killed),
 `getenv(name)` (`string | null` — unset and empty are different answers),
-`realpathSync(path)` (`string | null`; symbolic links resolved, absolute, and
-`null` when it does not resolve),
+`realpathSync(path)` (`Result<string, i32>`; symbolic links resolved,
+absolute, and `Err` of the errno when it does not resolve),
 `monotonicNanos()` (`i64`; elapsed time only), `wallClockNanos()` (`i64`,
 nanoseconds since the Unix epoch; the wall clock, which can step), and, for checking a path before
-trusting it, `lstatOwnerModeSync(path)` (an `i64`: the owner's uid in the high
-32 bits, `st_mode` in the low 32, `-1` when it does not resolve; a symbolic
-link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
+trusting it, `lstatOwnerModeSync(path)` (`Result<i64, i32>`: the owner's uid in the
+high 32 bits, `st_mode` in the low 32, `Err` of the errno when it does not
+resolve; a symbolic link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
 (`boolean`). `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode`
 and `createFileExclusiveSync` are gone, and a call to one is refused: write
 `readBytesSync`, the byte and mode forms of `writeFileSync`, and
-`createFileSync`. `renameSyncResult(from, to)`, `unlinkSyncResult(path)`,
-`mkdirSyncResult(path)`, `mkdirSyncModeResult(path, mode)` (each
-`Result<void, i32>`), `readdirSyncResult(path)` (`Result<string[], i32>`) and
-`realpathSyncResult(path)` (`Result<string, i32>`) are those six calls with
-`Err` of the positive errno; they are deprecated bridges for the rolling
-freeze, so reach for them only where a `Result` is wanted before the twin
-answers one; `mkdirSyncResult` is `Ok` when the directory already exists. The same holds for
-`fileOpenResult(path)` (`Result<i32, i32>`), `fileReadAtResult(fd, buf, off,
-len, pos)` (`Result<i32, i32>`), `fileSizeResult(fd)` (`Result<i64, i32>`),
-`fileCloseResult(fd)` (`Result<void, i32>`), `lstatOwnerModeSyncResult(path)`
-(`Result<i64, i32>`) and `statMtimeSyncResult(path)` (`Result<f64, i32>`):
-their twins with `Err` of the positive errno (`Err(9)` for a closed
-descriptor, `Err(2)` for a missing path).
+`createFileSync`. These twelve calls (`renameSync`, `unlinkSync`,
+`mkdirSync`, `mkdirSyncMode`, `readdirSync`, `realpathSync`, the four file
+window calls, `lstatOwnerModeSync`, `statMtimeSync`) answer a `Result` whose
+`Err` is a positive errno, and a dropped one is refused: write
+`renameSync(tmp, dest).orReturn();` inside a function that answers a
+`Result`, or read `.value` after `isOk()`. Their `…Result` names
+(`renameSyncResult`, `fileOpenResult`, …) are deprecated aliases kept for the
+rolling freeze; call the plain name.
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are
@@ -3014,8 +3012,8 @@ bytes a call, from the kernel's CSPRNG; it answers a `Result<u8[], i32>` that
 must be handled: `Ok` holds the same array, filled, `Err` an errno, 22 past
 65,536 bytes or the failing source's own; it never exits, so a program built
 without `--allow-panics` calls it),
-`statMtimeSync(path)` (an `f64` of milliseconds, **NaN** — not `null` — when the
-path cannot be stat'd, so test `m !== m`), and `signalFd()` / `readSignal(fd)`:
+`statMtimeSync(path)` (`Result<f64, i32>`: `Ok` of milliseconds, `Err` of the
+errno when the path cannot be stat'd), and `signalFd()` / `readSignal(fd)`:
 call `signalFd()` once at the top of `main`, then `readSignal(fd)` blocks until
 SIGTERM or SIGINT and answers 15 or 2. None of them exists on a wasm target.
 

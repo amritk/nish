@@ -245,7 +245,7 @@ const staticReadAll = (fd: i32, into: u8[], size: i32): boolean => {
     if (at < 0 || at > size || size > toI32(into.length)) {
       return false
     }
-    const n: i32 = fileReadAt(fd, into, at, size - at, pos)
+    const n: i32 = fileReadAt(fd, into, at, size - at, pos).unwrapOr(toI32(-1))
     if (n <= 0) {
       return false
     }
@@ -646,8 +646,7 @@ export class StaticFiles {
       limits.maxPath <= STATIC_MAX_PATH &&
       limits.maxCachedBytes >= 0 &&
       limits.maxCachedBytes <= 1073741824
-    const real: string | null = ok ? realpathSync(root) : null
-    this.root = real === null ? "" : real
+    this.root = ok ? realpathSync(root).unwrapOr("") : ""
     this.under = this.root.endsWith("/") ? this.root : this.root + "/"
     // A copy, so a program that changes its limits later cannot outgrow the arrays sized here.
     const own = new StaticLimits()
@@ -977,8 +976,8 @@ export class StaticFiles {
     }
     this.pathLength = m
     const base: string = this.under + String.fromBytes(path, 0, m)
-    const real: string | null = realpathSync(base)
-    if (real === null) {
+    const real: string = realpathSync(base).unwrapOr("")
+    if (real.length === 0) {
       return STATIC_NOT_FOUND
     }
     if (!real.startsWith(this.under)) {
@@ -988,8 +987,8 @@ export class StaticFiles {
     // Each time is read before its file is opened: a file renamed over it in
     // between is then served once under the older time, and the next request
     // sees the newer one and reads it again, never the reverse.
-    let mtime: f64 = statMtimeSync(real)
-    let fd: i32 = fileOpen(real)
+    let mtime: f64 = statMtimeSync(real).unwrapOr(toF64(0))
+    let fd: i32 = fileOpen(real).unwrapOr(toI32(-1))
     if (fd < 0) {
       return STATIC_NOT_FOUND
     }
@@ -1001,12 +1000,12 @@ export class StaticFiles {
         const coding: i32 = (pass === 0) === brFirst ? STATIC_BR : STATIC_GZIP
         const q: i32 = coding === STATIC_BR ? this.qBr : this.qGzip
         if (this.coding === STATIC_IDENTITY && q > 0 && q >= this.qIdentity) {
-          const sibling: string | null = realpathSync(base + (coding === STATIC_BR ? ".br" : ".gz"))
-          if (sibling !== null && sibling.startsWith(this.under)) {
-            const otherTime: f64 = statMtimeSync(sibling)
-            const other: i32 = fileOpen(sibling)
+          const sibling: string = realpathSync(base + (coding === STATIC_BR ? ".br" : ".gz")).unwrapOr("")
+          if (sibling.length > 0 && sibling.startsWith(this.under)) {
+            const otherTime: f64 = statMtimeSync(sibling).unwrapOr(toF64(0))
+            const other: i32 = fileOpen(sibling).unwrapOr(toI32(-1))
             if (other >= 0) {
-              fileClose(fd)
+              fileClose(fd).isOk()
               fd = other
               mtime = otherTime
               this.coding = coding
@@ -1016,7 +1015,7 @@ export class StaticFiles {
       }
     }
     this.fd = fd
-    this.size = fileSize(fd)
+    this.size = fileSize(fd).unwrapOr(toI64(-1))
     // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
     this.mtime = mtime === mtime ? mtime : 0
     if (this.size < 0) {
@@ -1387,7 +1386,7 @@ export class StaticFiles {
     if (n < 0 || n > toI32(chunk.length)) {
       return 0
     }
-    const got: i32 = fileReadAt(this.fd, chunk, 0, n, pos)
+    const got: i32 = fileReadAt(this.fd, chunk, 0, n, pos).unwrapOr(toI32(-1))
     for (let k: i32 = 0; k < n && k < toI32(chunk.length); k++) {
       if (k >= got) {
         chunk[k] = 0
@@ -1399,7 +1398,7 @@ export class StaticFiles {
   /** Closes the file the plan opened, if any. @internal */
   staticClose(): void {
     if (this.fd >= 0) {
-      fileClose(this.fd)
+      fileClose(this.fd).isOk()
       this.fd = -1
     }
   }

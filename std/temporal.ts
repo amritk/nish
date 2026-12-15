@@ -7135,8 +7135,8 @@ const temporalLocalZone = (): TemporalZone => {
       return zone
     }
   }
-  const link: string | null = realpathSync("/etc/localtime")
-  if (link !== null) {
+  const link: string = realpathSync("/etc/localtime").unwrapOr("")
+  if (link.length > 0) {
     // The last `/zoneinfo/` in the path. `indexOf` answers -1 or a start
     // inside `link`, which bounds `next + 1`; the name is what follows the
     // match's 10 bytes.

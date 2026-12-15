@@ -141,53 +141,41 @@ export function readBytesSync(path) {
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
 
-export function fileOpen(path) {
-  return host.call("fileOpen", [path]);
-}
-
 /**
- * `fileReadAt(fd, buf, off, len, pos)`: the window checked as the compiled
- * call checks it, `0 <= off <= off + len <= buf.length`, through the slice
- * panic, then the host's positional read.
+ * The window `fileReadAt(fd, buf, off, len, pos)` reads, checked as the
+ * compiled call checks it, `0 <= off <= off + len <= buf.length`, through the
+ * slice panic, then the host's positional read: a count or a negative errno.
  */
-export function fileReadAt(fd, buf, off, len, pos) {
+function readWindow(fd, buf, off, len, pos) {
   const from = toIndex(off);
   const to = from + toIndex(len);
   if (!(from >= 0 && from <= to && to <= buf.length)) panicSlice(from, to, buf.length);
   return host.call("fileReadAt", [fd, buf, from, to - from, BigInt(pos)]);
 }
 
-export function fileSize(fd) {
-  return host.call("fileSize", [fd]);
-}
+// The descriptor calls (#2889, #2981): each host call's negative errno made
+// `Err` and anything else `Ok`. The `…Result` name is the same function.
 
-export function fileClose(fd) {
-  return host.call("fileClose", [fd]);
-}
-
-// The Result-shaped bridges for the descriptor calls (#2889): the same host
-// calls, the negative errno made `Err` and anything else `Ok`.
-
-/** `fileOpenResult(path)`: `Ok` with the descriptor, or `Err(errno)`. */
-export function fileOpenResult(path) {
+/** `fileOpen(path)`: `Ok` with the descriptor, or `Err(errno)`. */
+export function fileOpen(path) {
   const r = host.call("fileOpen", [path]);
   return r < 0 ? Err(-r) : Ok(r);
 }
 
-/** `fileReadAtResult(fd, buf, off, len, pos)`: `Ok` with the count, or `Err(errno)`; the window as `fileReadAt` checks it. */
-export function fileReadAtResult(fd, buf, off, len, pos) {
-  const r = fileReadAt(fd, buf, off, len, pos);
+/** `fileReadAt(fd, buf, off, len, pos)`: `Ok` with the count, or `Err(errno)`; the window checked as `readWindow` checks it. */
+export function fileReadAt(fd, buf, off, len, pos) {
+  const r = readWindow(fd, buf, off, len, pos);
   return r < 0 ? Err(-r) : Ok(r);
 }
 
-/** `fileSizeResult(fd)`: `Ok` with the size, or `Err(errno)`. */
-export function fileSizeResult(fd) {
+/** `fileSize(fd)`: `Ok` with the size, or `Err(errno)`. */
+export function fileSize(fd) {
   const r = host.call("fileSize", [fd]);
   return r < 0n ? Err(Number(-r)) : Ok(r);
 }
 
-/** `fileCloseResult(fd)`: `Ok`, or `Err(errno)`. */
-export function fileCloseResult(fd) {
+/** `fileClose(fd)`: `Ok`, or `Err(errno)`. */
+export function fileClose(fd) {
   return statusResult(host.call("fileClose", [fd]));
 }
 
@@ -223,66 +211,42 @@ export function appendFileSync(path, data) {
   return statusResult(host.call("appendFileSync", [path, data]));
 }
 
-export function renameSync(from, to) {
-  return host.call("renameSync", [from, to]);
-}
-
-export function unlinkSync(path) {
-  return host.call("unlinkSync", [path]);
-}
-
-export function mkdirSyncMode(path, mode) {
-  return host.call("mkdirSyncMode", [path, mode]);
-}
-
-export function mkdirSync(path) {
-  return host.call("mkdirSync", [path]);
-}
-
 export function isDirectorySync(path) {
   return host.call("isDirectorySync", [path]);
 }
 
-export function readdirSync(path) {
-  return host.call("readdirSync", [path]);
-}
-
-export function realpathSync(path) {
-  return host.call("realpathSync", [path]);
-}
-
-// The path bridges (#2888): each twin's host call, its answer made the
-// `Result` the native builtin gives. The listing and the path come back as
+// The path calls (#2888, #2981): each host call's answer made the `Result`
+// the native builtin gives; the `…Result` name is the same function. The listing and the path come back as
 // they are or as a negative errno, as `readBytesSync`'s bytes do.
 
-/** `renameSyncResult(from, to)`: `Ok`, or `Err(errno)`. */
-export function renameSyncResult(from, to) {
+/** `renameSync(from, to)`: `Ok`, or `Err(errno)`. */
+export function renameSync(from, to) {
   return statusResult(host.call("renameSync", [from, to]));
 }
 
-/** `unlinkSyncResult(path)`: `Ok`, or `Err(errno)`. */
-export function unlinkSyncResult(path) {
+/** `unlinkSync(path)`: `Ok`, or `Err(errno)`. */
+export function unlinkSync(path) {
   return statusResult(host.call("unlinkSync", [path]));
 }
 
-/** `mkdirSyncResult(path)`: `Ok` when a directory is there afterwards, or `Err(errno)`. */
-export function mkdirSyncResult(path) {
+/** `mkdirSync(path)`: `Ok` when a directory is there afterwards, or `Err(errno)`. */
+export function mkdirSync(path) {
   return statusResult(host.call("mkdirSyncResult", [path]));
 }
 
-/** `mkdirSyncModeResult(path, mode)`: `Ok`, or `Err(errno)`. */
-export function mkdirSyncModeResult(path, mode) {
+/** `mkdirSyncMode(path, mode)`: `Ok`, or `Err(errno)`. */
+export function mkdirSyncMode(path, mode) {
   return statusResult(host.call("mkdirSyncMode", [path, mode]));
 }
 
-/** `readdirSyncResult(path)`: `Ok` with the sorted listing, or `Err(errno)`. */
-export function readdirSyncResult(path) {
+/** `readdirSync(path)`: `Ok` with the sorted listing, or `Err(errno)`. */
+export function readdirSync(path) {
   const r = host.call("readdirSyncResult", [path]);
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
 
-/** `realpathSyncResult(path)`: `Ok` with the resolved path, or `Err(errno)`. */
-export function realpathSyncResult(path) {
+/** `realpathSync(path)`: `Ok` with the resolved path, or `Err(errno)`. */
+export function realpathSync(path) {
   const r = host.call("realpathSyncResult", [path]);
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
@@ -350,22 +314,14 @@ export function wallClockNanos() {
   return host.call("wallClockNanos", []);
 }
 
+/** `statMtimeSync(path)` (#2889): `Ok` with `mtimeMs`, or `Err(errno)`; the host answers the errno as a negative bigint. */
 export function statMtimeSync(path) {
-  return host.call("statMtimeSync", [path]);
-}
-
-export function lstatOwnerModeSync(path) {
-  return host.call("lstatOwnerModeSync", [path]);
-}
-
-/** `statMtimeSyncResult(path)` (#2889): `Ok` with `mtimeMs`, or `Err(errno)`; the host answers the errno as a negative bigint. */
-export function statMtimeSyncResult(path) {
   const r = host.call("statMtimeSyncResult", [path]);
   return typeof r === "bigint" ? Err(Number(-r)) : Ok(r);
 }
 
-/** `lstatOwnerModeSyncResult(path)` (#2889): `Ok` with the owner-and-mode word, or `Err(errno)`. */
-export function lstatOwnerModeSyncResult(path) {
+/** `lstatOwnerModeSync(path)` (#2889): `Ok` with the owner-and-mode word, or `Err(errno)`. */
+export function lstatOwnerModeSync(path) {
   const r = host.call("lstatOwnerModeSyncResult", [path]);
   return typeof r === "number" ? Err(-r) : Ok(r);
 }
@@ -533,4 +489,67 @@ export function setTerminalRestore() {
   throw new Error(
     "`setTerminalRestore` has no reading under Node: its bytes go out from the native runtime's exit, panic and signal paths, which Node does not run (docs/RUN_UNDER_NODE.md)"
   );
+}
+
+// The `…Result` bridges (#2889, #2981): the names the compiler calls while its
+// seed predates the flipped real names, each the real name's call.
+
+/** `renameSyncResult(from, to)`: what `renameSync` answers. */
+export function renameSyncResult(from, to) {
+  return renameSync(from, to);
+}
+
+/** `unlinkSyncResult(path)`: what `unlinkSync` answers. */
+export function unlinkSyncResult(path) {
+  return unlinkSync(path);
+}
+
+/** `mkdirSyncResult(path)`: what `mkdirSync` answers. */
+export function mkdirSyncResult(path) {
+  return mkdirSync(path);
+}
+
+/** `mkdirSyncModeResult(path, mode)`: what `mkdirSyncMode` answers. */
+export function mkdirSyncModeResult(path, mode) {
+  return mkdirSyncMode(path, mode);
+}
+
+/** `readdirSyncResult(path)`: what `readdirSync` answers. */
+export function readdirSyncResult(path) {
+  return readdirSync(path);
+}
+
+/** `realpathSyncResult(path)`: what `realpathSync` answers. */
+export function realpathSyncResult(path) {
+  return realpathSync(path);
+}
+
+/** `fileOpenResult(path)`: what `fileOpen` answers. */
+export function fileOpenResult(path) {
+  return fileOpen(path);
+}
+
+/** `fileReadAtResult(fd, buf, off, len, pos)`: what `fileReadAt` answers. */
+export function fileReadAtResult(fd, buf, off, len, pos) {
+  return fileReadAt(fd, buf, off, len, pos);
+}
+
+/** `fileSizeResult(fd)`: what `fileSize` answers. */
+export function fileSizeResult(fd) {
+  return fileSize(fd);
+}
+
+/** `fileCloseResult(fd)`: what `fileClose` answers. */
+export function fileCloseResult(fd) {
+  return fileClose(fd);
+}
+
+/** `lstatOwnerModeSyncResult(path)`: what `lstatOwnerModeSync` answers. */
+export function lstatOwnerModeSyncResult(path) {
+  return lstatOwnerModeSync(path);
+}
+
+/** `statMtimeSyncResult(path)`: what `statMtimeSync` answers. */
+export function statMtimeSyncResult(path) {
+  return statMtimeSync(path);
 }

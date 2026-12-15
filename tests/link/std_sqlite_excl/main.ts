@@ -25,8 +25,7 @@ const EXCL: string = "file:build/test/std_sqlite_excl.db?vfs=unix-excl";
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 const remove = (): void => {

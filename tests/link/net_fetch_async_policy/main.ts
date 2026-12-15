@@ -160,8 +160,7 @@ async function child(port: i32): Promise<i32> {
 }
 
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null
-  return exe !== null ? exe : process.argv[0]
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0]
 };
 
 const argDecimal = (s: string): i32 => {

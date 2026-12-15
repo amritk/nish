@@ -8,8 +8,8 @@
 import { failed } from "./lib";
 
 export const main = (): number => {
-  mkdirSync("build");
-  mkdirSync("build/rt_sec_wasm_arena");
+  mkdirSync("build").isOk();
+  mkdirSync("build/rt_sec_wasm_arena").isOk();
   const dir = "tests/link/rt_sec_wasm_arena";
   const work = "build/rt_sec_wasm_arena";
   const wasm = `${work}/probe.wasm`;

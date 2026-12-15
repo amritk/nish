@@ -861,10 +861,11 @@ const setupDrawn = (r: Rng): Setup => {
  * then under every cut; how many were read, or -1 when `dir` cannot be read.
  */
 const inputCases = (tally: Tally, dir: string): i32 => {
-  const files: string[] | null = readdirSync(dir)
-  if (files === null) {
+  const listed = readdirSync(dir)
+  if (listed.isErr()) {
     return -1
   }
+  const files: string[] = listed.value
   // readdirSync's order is the file system's: sort, so the fingerprint is the same everywhere.
   const sorted: string[] = []
   for (let i: i32 = 0; i < toI32(files.length); i++) {

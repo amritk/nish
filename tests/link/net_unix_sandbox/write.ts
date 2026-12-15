@@ -10,6 +10,6 @@ export const main = (): number => {
   console.log(`pathname ${fd >= 0} ${client >= 0}`)
   netClose(client)
   netClose(fd)
-  console.log(`unlink ${unlinkSync("write.sock")}`)
+  console.log(`unlink ${unlinkSync("write.sock").isOk()}`)
   return 0
 }
