@@ -20,7 +20,7 @@ const skipOdd = (rounds: i32): Box => {
   while (true) {
     i++;
     const s = piece(i);
-    if (i % 2 === 1) {
+    if (i % 2 !== 0) {
       continue;
     }
     if (i > rounds) {

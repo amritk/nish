@@ -37,7 +37,7 @@ function checkCountedLoop(ctx: CheckContext, loop: Node): void -> @checkCountedL
   callee +18:5 checkSearch -> @checkSearch
 function countedLocal(ctx: CheckContext, loop: Node): Local | null -> @countedLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: binds boundLocal isOne nish_panic_index nish_str_eq
+  calls: binds boundLocal nish_panic_index nish_str_eq simd_hints$.isOne
   pointer ctx: size=464 writesThrough=false captured=false passedTo=boundLocal#0 binds#0 binds#0 binds#0
   pointer loop: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -48,11 +48,11 @@ function countedLocal(ctx: CheckContext, loop: Node): Local | null -> @countedLo
   local +9:9 step: Node (const)
   callee +11:34 binds -> @binds
   callee +13:41 binds -> @binds
-  callee +17:12 isOne -> @isOne
+  callee +17:12 isOne -> @simd_hints$.isOne
   local +20:11 sum: Node (const)
   local +21:11 adds: boolean (const)
   callee +22:20 binds -> @binds
-  callee +22:60 isOne -> @isOne
+  callee +22:60 isOne -> @simd_hints$.isOne
 function lengthBound(ctx: CheckContext, cond: Node, counter: Local): Local | null -> @lengthBound
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: binds identLocal nish_panic_index nish_str_eq
@@ -172,7 +172,7 @@ function binds(ctx: CheckContext, e: Node, local: Local): boolean -> @binds
   stackSites=0 stackLocals=0
   local +0:9 bound: Local | null (const)
   callee +0:17 identLocal -> @identLocal
-function isOne(e: Node): boolean -> @isOne
+function isOne(e: Node): boolean -> @simd_hints$.isOne
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   pointer e: size=40 writesThrough=false captured=false
