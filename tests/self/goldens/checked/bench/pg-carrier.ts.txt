@@ -10043,14 +10043,12 @@ import fixedDeflateRun from "nish/compress/deflate" -> function @nish.fixedDefla
 import fixedDeflateTables from "nish/compress/deflate" -> function @nish.fixedDeflateTables
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
-import uncheckedSet from "nish:unsafe" -> builtin uncheckedSet
 unsafe import 69:10 uncheckedGet from "nish:unsafe"
-unsafe import 69:24 uncheckedSet from "nish:unsafe"
-unsafe call 457:9 uncheckedGet (node 1905)
-unsafe call 458:10 uncheckedGet (node 1916)
-unsafe call 459:10 uncheckedGet (node 1932)
-unsafe call 460:10 uncheckedGet (node 1948)
-unsafe call 494:31 uncheckedGet (node 2286)
+unsafe call 457:9 uncheckedGet (node 1903)
+unsafe call 458:10 uncheckedGet (node 1914)
+unsafe call 459:10 uncheckedGet (node 1930)
+unsafe call 460:10 uncheckedGet (node 1946)
+unsafe call 494:31 uncheckedGet (node 2284)
 const GZIP_ERR_HEADER: i32 = -9 [exported]
 const GZIP_ERR_CRC: i32 = -10 [exported]
 const GZIP_ERR_SIZE: i32 = -11 [exported]
