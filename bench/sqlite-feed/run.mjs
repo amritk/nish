@@ -257,7 +257,7 @@ const reference = (file) => {
 
 /** What `bin print file 1` writes: one feed's bytes in the `after` form. */
 const printed = (bin, file) => {
-  const r = spawnSync(bin, ["print", file, "1"], { cwd: root, maxBuffer: 1 << 26 })
+  const r = spawnSync(bin, ["print", file, "1"], { cwd: root, maxBuffer: 1 << 26, timeout: 600000 })
   if (r.status !== 0) {
     fail(`${path.basename(bin)} print ${path.basename(file)} failed (exit ${r.status})`)
   }
@@ -288,7 +288,7 @@ if (baseSpec !== null) {
       [exe, "build"],
       [base, "base"],
     ]) {
-      const c = spawnSync(bin, ["check", file, "1"], { cwd: root, encoding: "utf8" })
+      const c = spawnSync(bin, ["check", file, "1"], { cwd: root, encoding: "utf8", timeout: 600000 })
       if (c.status !== 0) {
         fail(`${name}, before: the ${side}'s before and after differ: ${c.stdout.trim()}${c.stderr}`)
       }
