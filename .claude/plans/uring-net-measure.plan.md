@@ -9,7 +9,7 @@ stages:
     title: uring measure S1 — the candidate harness and each setup flag alone
     goal: bench/http-server-ring/candidate.sh builds any patch in bench/http-server-ring/candidates/ against a worktree of HEAD, and docs/BENCHMARKS.md records each io_uring setup flag turned off alone (and COOP_TASKRUN turned on) against main at 10,000 connections, with its noise band, enters by cause and syscall mix.
     verification: bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 --designs "ring ring-copy ref" --compiler <candidate> --ref-compiler build/nish --cpu x86-64-v3 --uring-stats per candidate, node tests/run.js net_ring in each candidate worktree, then npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
-    status: in_progress
+    status: completed
     issue: 3230
     todos:
       - id: harness
@@ -25,15 +25,15 @@ stages:
     title: uring measure S2 — the EXT_ARG wait
     goal: docs/BENCHMARKS.md records a candidate whose nish_uring_wait_direct answers -EOPNOTSUPP, so waits sleep on nish_uring_fd, against main at the default rate and with --batch, with the strace mix of epoll_wait, eventfd reads and io_uring_enter.
     verification: the S1 bench command with candidate wait-no-ext-arg, with and without --batch, then node docs/check-links.mjs
-    status: pending
+    status: completed
     issue: 3230
     todos:
       - id: wait-patch
         content: Add candidates/wait-no-ext-arg.patch
-        status: pending
+        status: completed
       - id: wait-bench
         content: Bench it at the default rate and with --batch and record it
-        status: pending
+        status: completed
   - id: measure-files
     title: uring measure S3 — registered socket files and the nish_net_write copy
     goal: docs/BENCHMARKS.md records a candidate that accepts into plain descriptors against main, and the callgrind share of nish_uring_send's copy at --body 102, 4 KiB and 64 KiB with a bench-only candidate that sends from the caller's buffer; #3230 closes and #3189 gets its final note.
