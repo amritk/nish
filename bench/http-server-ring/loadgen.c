@@ -610,7 +610,9 @@ static long listen_queue(int port, long *limit) {
 
 /* With LOADGEN_PERF set to a perf binary, `perf stat` on the server pids
  * over one window, written to LOADGEN_PERF_OUT.<phase> (csv): the window's
- * io_uring_enter calls, completions, accepts submitted, faults and switches.
+ * io_uring_enter calls, completions, accepts submitted, faults and switches,
+ * or the events LOADGEN_PERF_EVENTS lists; with LOADGEN_PERF_RECORD set
+ * too, a `perf record` of those events into the same path.
  * perf starts with its counters off (-D -1) and counts only between
  * perf_on and perf_off, which the window's edges bracket, so its counts
  * and the window's answers cover the same span, to within one round trip
