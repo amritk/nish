@@ -1979,6 +1979,56 @@ median over the rounds, with the lowest and highest beside it. When `strace`
 is installed, one more run of `stream` and `idle` under `strace -f -c` counts
 the system calls a message costs: a busy ring's target is 0.
 
+## Ring per-request cost
+
+`http-server-ring/run.sh` serves HttpArena's latency route from
+`http-server-ring/server.ts`, one `nish/net/http-server` process, at a
+fixed rate over keep-alive connections, and splits what each answer costs
+the server. Each design runs in every round, at every rate, in an order
+rotated by one each round. `ring` opens its listener on io_uring slots,
+`epoll` on descriptors, and `ring-copy` and `epoll-copy` run a byte-identical
+copy of the same build: the gap between a design and its copy is that
+design's noise band. With `--ref-compiler <nish>`, design `ref` is the same
+`server.ts` built by that compiler from its own `runtime/` and `std/`, so
+`ref` is the before and `ring` the after of one interleaved run. Linux only.
+
+Per answer, each a median over rounds with the lowest and highest beside it:
+
+- `srv_us`, `user_us` and `sys_us`: the server's CPU, its user time and its
+  system time, from `/proc/<pid>/stat` (tick-grained) over the window;
+- `enters_req`: `io_uring_enter` calls, from the runtime's own counter
+  (`NISH_URING_STATS=1`, read at the window's edges by `loadgen -s`), so a
+  timed window carries no tracer. `n/a` on epoll.
+
+Before the rounds, every design answers one pipelined script (a GET, a POST
+whose body is past one receive buffer, a 404 and a GET with
+`Connection: close`), and the run fails unless each design's bytes match the
+reference's (`ref` when it runs, else the first design) with the `Date`
+value blanked.
+
+After the rounds, unless `--no-syscalls`, each ring design serves one more
+window under `strace -f`, never a timed one. Its table counts, per answer,
+every system call between `loadgen`'s two `SIGUSR1` marks (`syscalls_req`),
+`io_uring_enter` alone (`uring_req`) and the counter over the same window
+(`enters_req`), with the six most frequent calls. `uring_req` matching
+`enters_req` is the check that the counter sees every enter. strace slows
+the server, so a traced window batches less than a timed one and its figures
+are its own. It needs `strace`; without it the run stops unless
+`--no-syscalls` is given.
+
+`--cpu LEVEL` builds every server, the reference's included, for that
+x86-64 level (`nish --cpu`).
+
+```bash
+npm run build
+bash bench/http-server-ring/run.sh --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3
+bash bench/http-server-ring/run.sh --quick --conns 10000 --rates 20000 --designs "ring ring-copy"
+```
+
+The baseline is in `docs/BENCHMARKS.md` under "io_uring under the
+http-server façade (WP71 S3)".
+
 ## Connection bursts on a ring listener
 
 `http-server-ring/burst.sh` measures what the `http-server-ring` server pays
@@ -2042,7 +2092,7 @@ once while `http-server-ring/reqs.c` sends N1 keep-alive requests of
 `GET /baseline11?a=1&b=2` over C connections, and once for N2 requests. Per
 request is `(Ir at N2 - Ir at N1) / (N2 - N1)`, so start-up, the accepts and
 the shutdown cancel out. Linux only, and it needs `valgrind`. It prints four
-lines, each per request:
+lines and a ranking, each per request:
 
 - `process`: every instruction the server retires;
 - `runtime`: the self cost (inlined code included, callees' cost not) of every
@@ -2052,6 +2102,11 @@ lines, each per request:
   outside the two files (libc's `malloc`, `free` and `syscall`), each listed;
 - `malloc+free`: every call to `malloc`, `free`, `calloc`, `realloc`,
   `posix_memalign` or `aligned_alloc` from anywhere in the process.
+- `top N`: the `--top` (default 15) functions of the whole process with the
+  highest self cost, each named by the file that defines it, with what was
+  inlined into it counted in.
+
+`--cpu LEVEL` builds the server for that x86-64 level (`nish --cpu`).
 
 Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also
 gives a cycle estimate: Ir + 10 × (L1 misses + mispredicted branches) + 100 ×
