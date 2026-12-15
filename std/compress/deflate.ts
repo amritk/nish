@@ -2623,7 +2623,7 @@ export const fixedDeflateRun = (
   len: i32,
   out: u8[],
   at: i32,
-  room: i32,
+  room: i32
 ): i32 => {
   if (!deflateWindow(src, off, len) || !deflateWindow(out, at, room)) {
     return DEFLATE_ERR_WINDOW

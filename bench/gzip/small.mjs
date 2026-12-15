@@ -86,7 +86,9 @@ for (let r = 0; r < rounds; r++) {
 const spread = (xs) => `${(Math.min(...xs) / 1000).toFixed(2)}–${(Math.max(...xs) / 1000).toFixed(2)}`
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 console.log(`${rounds} rounds of ${calls} calls${cpu === null ? "" : `, --cpu ${cpu}`}; median\n`)
-console.log("| body | DEFLATE_FAST µs | size | fixed µs (spread) | size | fixed time | fixed size | zlib -1 size |")
+console.log(
+  "| body | DEFLATE_FAST µs | size | fixed µs (spread) | size | fixed time | fixed size | zlib -1 size |"
+)
 console.log("| --- | --- | --- | --- | --- | --- | --- | --- |")
 for (const file of files) {
   const text = fs.readFileSync(file)

@@ -66,7 +66,7 @@ import {
   fixedDeflateTables,
 } from "nish/compress/deflate"
 import { copyBytes } from "nish/bytes"
-import { uncheckedGet, uncheckedSet } from "nish:unsafe"
+import { uncheckedGet } from "nish:unsafe"
 
 /** A gzip header that is not one: the wrong magic, a method other than DEFLATE, a reserved flag, or a bad header CRC. */
 export const GZIP_ERR_HEADER: i32 = -9

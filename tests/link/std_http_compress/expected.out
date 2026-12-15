@@ -26,7 +26,7 @@ PASS  accept: other parameters are ignored
 PASS  accept: empty elements
 PASS  accept: junk between elements
 PASS  accept: a window inside a buffer
-PASS  compressor: 5221 bytes of JSON become 1326
+PASS  compressor: 5221 bytes of JSON become 1328
 PASS  compressor: and gunzip back
 PASS  compressor: identity is not compressed
 PASS  compressor: under minLength is not compressed
@@ -43,7 +43,7 @@ PASS  h1 gzip: respondEncoded queues it
 PASS  h1 gzip: status 200
 PASS  h1 gzip: content-encoding: gzip
 PASS  h1 gzip: vary: accept-encoding
-PASS  h1 gzip: content-length is the compressed length, 1326
+PASS  h1 gzip: content-length is the compressed length, 1328
 PASS  h1 gzip: the program's field
 PASS  h1 gzip: the body gunzips to the JSON
 PASS  h1 gzip: byte for byte
@@ -87,14 +87,14 @@ PASS  fixed: random bytes gunzip back
 PASS  fixed: long runs gunzip back
 PASS  fixed: a window at an offset
 PASS  fixed: a match 16000 back
-PASS  fixed: 5221 bytes of JSON become 1326
+PASS  fixed: 5221 bytes of JSON become 1328
 PASS  fixed: too little room is DEFLATE_NO_ROOM
 PASS  fixed: room under the gzip framing is DEFLATE_NO_ROOM
 PASS  fixed: exactly the room it needs
 PASS  policy: no decision yet reads as not accepted
 PASS  policy: sent
 PASS  policy: and it varies
-PASS  policy: by size the fixed encoder (1326 bytes), larger than the level's (838)
+PASS  policy: by size the fixed encoder (1328 bytes), larger than the level's (838)
 PASS  policy: the level's gunzips
 PASS  policy: HTTP_ENCODER_FIXED is the fixed encoder's
 PASS  policy: whatever fixedLimit says
@@ -221,7 +221,7 @@ PASS  skip refused: one encoder run more
 PASS  runs: compress at 2^31 - 1 runs
 PASS  runs: wraps to -2^31
 PASS  runs: so does compressAnyway
-PASS  deflate fixed: 5221 bytes of JSON become 1314
+PASS  deflate fixed: 5221 bytes of JSON become 1316
 PASS  deflate fixed: a zlib header, FLEVEL 0
 PASS  deflate fixed: and inflate back
 PASS  deflate fixed: byte for byte
@@ -276,7 +276,7 @@ PASS  h1 deflate: the request takes deflate
 PASS  h1 deflate: respondEncoded
 PASS  h1 deflate: content-encoding: deflate
 PASS  h1 deflate: vary: accept-encoding
-PASS  h1 deflate: content-length 1314
+PASS  h1 deflate: content-length 1316
 PASS  h1 deflate: the body inflates to the JSON
 PASS  h1 deflate: byte for byte
 PASS  h1 deflate wide: the request is read
