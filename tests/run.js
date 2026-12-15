@@ -17125,17 +17125,18 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       first.status === 0 && magic === "MZ",
       detail(first)
     )
-    // docs/guide/using-nish/cross-compiling.md names these seven as the DLLs
+    // docs/guide/using-nish/cross-compiling.md names these eight as the DLLs
     // the executable imports, every one of them on every Windows install:
-    // crypt32 for the ROOT store and ws2_32 for Winsock (S4) come with the
-    // runtime's objects, which link whole, into every program.
+    // crypt32 for the ROOT store, ws2_32 for Winsock and iphlpapi for the
+    // DNS settings (S4) come with the runtime's objects, which link whole,
+    // into every program.
     const readobj = "llvm-readobj"
-    const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8" })
+    const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8", timeout: 60000 })
     const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
     check(
-      `windows: ${probe}.exe imports only advapi32, bcrypt, crypt32, kernel32, msvcrt, shell32 and ws2_32`,
+      `windows: ${probe}.exe imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
       imports.status === 0 &&
-        dlls.join(" ") === "advapi32.dll bcrypt.dll crypt32.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll",
+        dlls.join(" ") === "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll",
       `${detail(imports)}\nimports: ${dlls.join(" ")}`
     )
     const second = await linkCase(probe, path.join(winDir, "probe-again.exe"))
