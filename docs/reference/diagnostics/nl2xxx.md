@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 854 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 855 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8948,7 +8948,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence` and `tag`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag` and `ref`
 ```
 
 ## NL2495
@@ -16262,4 +16262,36 @@ The message of an error contains:
 
 ```log
 ` is not yet ported to `x86_64-w64-windows-gnu` (WP79 …
+```
+
+## NL2863
+
+The message of an error contains:
+
+```log
+…: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
+```
+
+[`nl2863_json_ref.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2863_json_ref.ts):
+
+```ts
+// NL2863: typed JSON's `ref` option names a class with no field `ref`.
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true };
+  type: string = "";
+}
+
+export const main = (): i32 => {
+  const src = new Array<u8>(2);
+  const d = new JsonDecoder(src, 0, 2, new JsonLimits());
+  jsonDecode(d, new Schema());
+  return d.failed;
+};
+```
+
+```log
+`Schema.json`'s `ref` is `true`, and `Schema` has no field `ref`: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
 ```

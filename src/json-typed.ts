@@ -496,6 +496,47 @@ const jsonReadTag = (ctx: CheckContext, info: StructInfo, value: Node): void => 
   info.jsonTag = wire
 }
 
+/** A `ref` option misused: NL2863's words after the detail. */
+const jsonRefMisuse = (ctx: CheckContext, info: StructInfo, node: Node, detail: string): void => {
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\`'s \`ref\` ${detail}: \`ref: true\` reads the key \`$ref\` into the class's field \`ref\`, ` +
+      "a `string | null` with an initializer that no other option renames, makes optional or makes a presence field"
+  )
+}
+
+/**
+ * `ref: true`: the field `ref` is read from the key `$ref`, and a missing one
+ * leaves it `null`, so `jsonResolveRef` can follow it after the decode. It
+ * only sets the field's key and makes it optional, which the decoder already
+ * reads, so a class without it compiles to the code it did before.
+ */
+const jsonReadRef = (ctx: CheckContext, info: StructInfo, prop: Node): void => {
+  const value = prop.children[0]
+  if (value.kind === NodeKind.False) {
+    return
+  }
+  if (value.kind !== NodeKind.True) {
+    jsonRefMisuse(ctx, info, value, "is not `true` or `false`")
+    return
+  }
+  const field = info.field("ref")
+  if (field === null) {
+    jsonRefMisuse(ctx, info, prop, `is \`true\`, and \`${info.name}\` has no field \`ref\``)
+    return
+  }
+  const type = field.type
+  if (!ctx.table.isNullable(type) || ctx.table.stripNull(type) !== T_STRING) {
+    jsonRefMisuse(ctx, info, prop, `is \`true\`, and the field \`ref\` is a \`${ctx.table.typeName(type)}\``)
+    return
+  }
+  if (field.initializer === null) {
+    jsonRefMisuse(ctx, info, prop, "is `true`, and the field `ref` has no initializer")
+    return
+  }
+  field.jsonRef = true
+}
+
 /**
  * Read the class's `static readonly json`, now that its fields are known, and
  * write what it says into them: a renamed field's `wireName`, an optional
@@ -539,11 +580,11 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       continue
     }
     const option = prop.text
-    if (option !== "rename" && option !== "optional" && option !== "presence" && option !== "tag") {
+    if (option !== "rename" && option !== "optional" && option !== "presence" && option !== "tag" && option !== "ref") {
       // The words after the option's name are NL2494's.
       ctx.error(
         prop,
-        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\` and \`tag\``
+        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\` and \`ref\``
       )
       return
     }
@@ -557,6 +598,8 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       jsonReadOptional(ctx, info, prop.children[0])
     } else if (option === "tag") {
       jsonReadTag(ctx, info, prop.children[0])
+    } else if (option === "ref") {
+      jsonReadRef(ctx, info, prop)
     } else {
       jsonReadPresence(ctx, info, prop.children[0])
     }
@@ -576,6 +619,18 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
         `names \`${field.name}\` as a presence field, and the class's options also ${what}`
       )
       return
+    }
+  }
+  // The ref field's key is `$ref` and it is optional; read once every option
+  // is, so another option naming it is refused whichever comes first.
+  for (const field of info.fields) {
+    if (field.jsonRef) {
+      if (field.jsonOptional || field.wireName !== field.name || field.jsonOffWire) {
+        jsonRefMisuse(ctx, info, decl, "is `true`, and the class's other options also name the field `ref`")
+        return
+      }
+      field.wireName = "$ref"
+      field.jsonOptional = true
     }
   }
   // A key names one field: no two fields' keys may be equal, a renamed one's
