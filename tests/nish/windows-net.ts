@@ -5,7 +5,9 @@
 // check 7's pair is the loopback TCP fallback; natively it is AF_UNIX. The
 // answer is the exit status: 0,
 // or the number of the first check that failed, with a line on stderr naming
-// it, so each RT-W row cites the number that fails without its guard.
+// it, so each RT-W row cites the number that fails without its guard. RT-W9
+// is the exception: its checks reach a kernel that tells its guards apart only
+// natively, so the record lists those guards as untested.
 
 import {
   netAddress,
@@ -97,7 +99,9 @@ export const main = (): number => {
 
   // 8 (RT-W9): a number with both low bits set is a loop id's form, and the
   // kernel ignores those bits, so `fds[0] | 3` names the same socket as
-  // `fds[0]`: the write is refused, -9, before Winsock sees the number.
+  // `fds[0]`: the write is refused, -9, before Winsock sees the number. Only
+  // a native kernel fails this check without the guard: Wine keeps a handle's
+  // low bits and refuses `fds[0] | 3` itself.
   const aliased = netWrite(fds[0] | 3, data, 0, 3);
   if (aliased !== -9) {
     return fail(8, `a write to socket ${fds[0]} | 3 answered ${aliased}; want -9`);

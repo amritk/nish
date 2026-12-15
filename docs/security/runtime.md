@@ -750,12 +750,14 @@ number given.
 
 Read from the code, not yet under a failing check (open findings):
 
-- **RT-W9, Winsock's start.** Every export that takes a socket starts
-  Winsock (`nish_wsa`, once per process) before its first Winsock call, and
-  `nish:async`'s waits do the same before `getsockopt` and `WSAPoll`
-  (`nish_async_wsa`), so a program whose first call takes a descriptor it
-  never opened answers -9, not `WSANOTINITIALISED` read as -5;
-  `WSANOTINITIALISED` itself maps to -9. Wine 9 does not answer
+- **RT-W9, Winsock's start.** Every export that takes a socket, except
+  `nish_net_close`, starts Winsock (`nish_wsa`, once per process) before its
+  first Winsock call, and `nish:async`'s waits do the same before
+  `getsockopt` and `WSAPoll` (`nish_async_wsa`), so a program whose first call
+  takes a descriptor it never opened answers -9, not `WSANOTINITIALISED` read
+  as -5; `WSANOTINITIALISED` itself maps to -9. `nish_net_close` calls
+  `closesocket` without the start; before one, that answers
+  `WSANOTINITIALISED`, so its answer is the same -9. Wine 9 does not answer
   `WSANOTINITIALISED`, so no local run fails without the start; check 2 is the
   first Winsock call in `tests/nish/windows-net.ts` and reaches it under the
   `windows-native` job, which was not run with the start removed.
@@ -765,7 +767,9 @@ Read from the code, not yet under a failing check (open findings):
   `nish_net_sock` answers 0 for it, and `nish_net_read`, `nish_net_write`,
   `nish_net_write2`, `nish_net_shutdown`, `nish_poll_ctl` and every other
   export of `runtime-net.c` that takes a socket answer -9 before their first
-  Winsock call; `nish:async`'s `nish_async_wait_fd` (and
+  Winsock call, except `nish_net_mss`, which answers its failure value -1,
+  and `nish_net_close`, which closes the poll loop of that id (0) or answers
+  -9 when there is none; `nish:async`'s `nish_async_wait_fd` (and
   `nish_async_wait_fd_within`, which calls it) answers the wait `false`
   before `getsockopt`. Check 8 of `tests/nish/windows-net.ts` (a write to a
   stream pair's end `| 3` answers -9) passes under
