@@ -57,7 +57,7 @@ function JsonField.constructor(this: JsonField, field: FieldInfo | null, type: i
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: field kind nullable type
   pointer this: size=64 writesThrough=true captured=false
-  pointer field: size=112 writesThrough=true captured=true
+  pointer field: size=120 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function noteJsonOptions(ctx: CheckContext, owner: StructInfo, decl: Node): void -> @noteJsonOptions [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -195,8 +195,8 @@ function jsonPresenceFlagIs(ctx: CheckContext, info: StructInfo, to: Node, field
   pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonPresenceMisuse#0
   pointer info: size=184 writesThrough=false captured=false passedTo=jsonPresenceMisuse#1
   pointer to: size=40 writesThrough=false captured=false passedTo=jsonPresenceMisuse#2
-  pointer field: size=112 writesThrough=false captured=false
-  pointer flag: size=112 writesThrough=false captured=false
+  pointer field: size=120 writesThrough=false captured=false
+  pointer flag: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 what: string (const)
   callee +0:44 TypeTable.typeName -> @TypeTable.typeName
@@ -256,12 +256,40 @@ function jsonReadTag(ctx: CheckContext, info: StructInfo, value: Node): void -> 
   callee -16:5 CheckContext.error -> @CheckContext.error
   callee -9:8 jsonHasTag -> @jsonHasTag
   callee -7:5 CheckContext.error -> @CheckContext.error
+function jsonRefMisuse(ctx: CheckContext, info: StructInfo, node: Node, detail: string): void -> @jsonRefMisuse
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  calls: CheckContext.error nish_str_concat
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer info: size=184 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
+  stackSites=0 stackLocals=0
+  callee +0:3 CheckContext.error -> @CheckContext.error
+function jsonReadRef(ctx: CheckContext, info: StructInfo, prop: Node): void -> @jsonReadRef
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: StructInfo.field TypeTable.isNullable TypeTable.stripNull TypeTable.typeName jsonRefMisuse nish_panic_index nish_str_concat
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonRefMisuse#0 jsonRefMisuse#0 jsonRefMisuse#0 jsonRefMisuse#0
+  pointer info: size=184 writesThrough=false captured=false passedTo=jsonRefMisuse#1 StructInfo.field#0 jsonRefMisuse#1 jsonRefMisuse#1 jsonRefMisuse#1
+  pointer prop: size=40 writesThrough=false captured=false passedTo=jsonRefMisuse#2 jsonRefMisuse#2 jsonRefMisuse#2
+  stackSites=0 stackLocals=0
+  local -22:9 value: Node (const)
+  callee -17:5 jsonRefMisuse -> @jsonRefMisuse
+  local -14:9 field: FieldInfo | null (const)
+  callee -14:17 StructInfo.field -> @StructInfo.field
+  callee -12:5 jsonRefMisuse -> @jsonRefMisuse
+  local -9:9 type: i32 (const)
+  callee -8:8 TypeTable.isNullable -> @TypeTable.isNullable
+  callee -8:38 TypeTable.stripNull -> @TypeTable.stripNull
+  callee -7:5 jsonRefMisuse -> @jsonRefMisuse
+  callee -7:81 TypeTable.typeName -> @TypeTable.typeName
+  callee -3:5 jsonRefMisuse -> @jsonRefMisuse
 function checkJsonOptions(ctx: CheckContext, info: StructInfo): void -> @checkJsonOptions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CheckContext.error CheckedProgram.isJsonTyped StringSet.add StringSet.constructor TypeTable.typeName jsonDuplicate jsonNotLiteral jsonOptionsShapeMessage jsonPresenceMisuse jsonReadOptional jsonReadPresence jsonReadRename jsonReadTag jsonSpread nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 jsonNotLiteral#0 jsonSpread#0 CheckContext.error#0 jsonDuplicate#0 jsonReadRename#0 jsonReadOptional#0 jsonReadTag#0 jsonReadPresence#0 jsonPresenceMisuse#0 jsonDuplicate#0
-  pointer info: size=184 writesThrough=true captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonDuplicate#1 jsonReadRename#1 jsonReadOptional#1 jsonReadTag#1 jsonReadPresence#1 jsonPresenceMisuse#1 jsonDuplicate#1
+  calls: CheckContext.error CheckedProgram.isJsonTyped StringSet.add StringSet.constructor TypeTable.typeName jsonDuplicate jsonNotLiteral jsonOptionsShapeMessage jsonPresenceMisuse jsonReadOptional jsonReadPresence jsonReadRef jsonReadRename jsonReadTag jsonRefMisuse jsonSpread nish_panic_index nish_str_concat nish_str_eq
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 jsonNotLiteral#0 jsonSpread#0 CheckContext.error#0 jsonDuplicate#0 jsonReadRename#0 jsonReadOptional#0 jsonReadTag#0 jsonReadRef#0 jsonReadPresence#0 jsonPresenceMisuse#0 jsonRefMisuse#0 jsonDuplicate#0
+  pointer info: size=184 writesThrough=true captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonDuplicate#1 jsonReadRename#1 jsonReadOptional#1 jsonReadTag#1 jsonReadRef#1 jsonReadPresence#1 jsonPresenceMisuse#1 jsonRefMisuse#1 jsonDuplicate#1
   stackSites=2 stackLocals=2
   callee -1:67 CheckedProgram.isJsonTyped -> @CheckedProgram.isJsonTyped
   local +2:9 decl: Node | null (const)
@@ -281,17 +309,20 @@ function checkJsonOptions(ctx: CheckContext, info: StructInfo): void -> @checkJs
   callee +46:7 jsonReadRename -> @jsonReadRename
   callee +48:7 jsonReadOptional -> @jsonReadOptional
   callee +50:7 jsonReadTag -> @jsonReadTag
-  callee +52:7 jsonReadPresence -> @jsonReadPresence
-  local +60:14 field: FieldInfo (const)
-  local +62:13 what: string (const)
-  callee +63:7 jsonPresenceMisuse -> @jsonPresenceMisuse
-  local +74:9 keys: StringSet (const)
-  callee +74:16 new StringSet -> @StringSet.constructor
-  local +75:14 field: FieldInfo (const)
-  callee +76:32 StringSet.add -> @StringSet.add
-  local +77:11 other: string (let)
-  local +78:18 f: FieldInfo (const)
-  callee +83:7 jsonDuplicate -> @jsonDuplicate
+  callee +52:7 jsonReadRef -> @jsonReadRef
+  callee +54:7 jsonReadPresence -> @jsonReadPresence
+  local +62:14 field: FieldInfo (const)
+  local +64:13 what: string (const)
+  callee +65:7 jsonPresenceMisuse -> @jsonPresenceMisuse
+  local +76:14 field: FieldInfo (const)
+  callee +79:9 jsonRefMisuse -> @jsonRefMisuse
+  local +88:9 keys: StringSet (const)
+  callee +88:16 new StringSet -> @StringSet.constructor
+  local +89:14 field: FieldInfo (const)
+  callee +90:32 StringSet.add -> @StringSet.add
+  local +91:11 other: string (let)
+  local +92:18 f: FieldInfo (const)
+  callee +97:7 jsonDuplicate -> @jsonDuplicate
 function jsonRouteRole(template: TemplateInfo): i32 -> @jsonRouteRole [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isJsonTyped nish_str_eq
@@ -372,7 +403,7 @@ function jsonTagsVariant(table: TypeTable, info: StructInfo, field: FieldInfo): 
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer table: size=176 writesThrough=false captured=false
   pointer info: size=184 writesThrough=false captured=false
-  pointer field: size=112 writesThrough=false captured=false
+  pointer field: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 u: i32 (let)
   local +2:11 variants: i32[] (const)
@@ -383,7 +414,7 @@ function jsonWireTag(table: TypeTable, info: StructInfo, field: FieldInfo): stri
   calls: TypeTable.enumStrings TypeTable.memberValue TypeTable.nameOf jsonTagsVariant nish_panic_index
   pointer table: size=176 writesThrough=false captured=false passedTo=jsonTagsVariant#0 TypeTable.enumStrings#0 TypeTable.memberValue#0 TypeTable.nameOf#0
   pointer info: size=184 writesThrough=false captured=false passedTo=jsonTagsVariant#1
-  pointer field: size=112 writesThrough=false captured=false passedTo=jsonTagsVariant#2
+  pointer field: size=120 writesThrough=false captured=false passedTo=jsonTagsVariant#2
   stackSites=0 stackLocals=0
   callee +0:34 jsonTagsVariant -> @jsonTagsVariant
   local +3:9 texts: string[] | null (const)
@@ -397,7 +428,7 @@ function jsonValueOf(program: CheckedProgram, table: TypeTable, field: FieldInfo
   calls: JsonField.constructor TypeTable.isArray TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isNullable TypeTable.isReadonlyArray TypeTable.isUnion TypeTable.refOf TypeTable.stripNull jsonClassOf jsonIsUnionTag jsonMapOf jsonScalar jsonValueOf jsonVariantsOf nish_alloc_struct nish_panic_index
   pointer program: size=936 writesThrough=false captured=false passedTo=jsonVariantsOf#0 jsonVariantsOf#0 jsonClassOf#0 jsonMapOf#0 jsonValueOf#0 jsonClassOf#0
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 TypeTable.stripNull#0 TypeTable.isEnumMemberType#0 jsonIsUnionTag#0 TypeTable.isUnion#0 jsonVariantsOf#1 TypeTable.isEnum#0 TypeTable.isArray#0 TypeTable.isReadonlyArray#0 TypeTable.refOf#0 TypeTable.isEnum#0 TypeTable.isUnion#0 jsonVariantsOf#1 jsonClassOf#1 jsonMapOf#1 jsonValueOf#1 jsonClassOf#1
-  pointer field: size=112 writesThrough=true captured=true passedTo=JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1
+  pointer field: size=120 writesThrough=true captured=true passedTo=JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1 JsonField.constructor#1
   stackSites=0 stackLocals=0
   local +0:9 nullable: boolean (const)
   callee +0:20 TypeTable.isNullable -> @TypeTable.isNullable
@@ -455,7 +486,7 @@ function jsonFieldOf(program: CheckedProgram, table: TypeTable, field: FieldInfo
   calls: jsonValueOf
   pointer program: size=936 writesThrough=false captured=false passedTo=jsonValueOf#0
   pointer table: size=176 writesThrough=false captured=false passedTo=jsonValueOf#1
-  pointer field: size=112 writesThrough=true captured=true passedTo=jsonValueOf#2
+  pointer field: size=120 writesThrough=true captured=true passedTo=jsonValueOf#2
   stackSites=0 stackLocals=0
   callee +0:3 jsonValueOf -> @jsonValueOf
 function jsonValuesOf(f: JsonField, out: JsonField[]): void -> @jsonValuesOf

@@ -38,7 +38,7 @@ function failureSeamOf(program: CheckedProgram, sig: FunctionSig): i32 -> @failu
   callee +13:10 isFailureModule -> @isFailureModule
   callee +14:7 genericSeam -> @genericSeam
 function fieldOf(emitter: Emitter, info: StructInfo, name: string): FieldInfo -> @fieldOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=112
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=120
   sharedWrite: via nish_exit
   escaping: name
   calls: StructInfo.field internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
