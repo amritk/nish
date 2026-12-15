@@ -100,8 +100,17 @@ export const main = (): i32 => {
   const minEvents: i32 = argv.length >= 6 ? argNumber(argv[4]) : 1
   const maxWaitUs: i32 = argv.length >= 6 ? argNumber(argv[5]) : 0
   const bodyBytes: i32 = argv.length === 7 ? argNumber(argv[6]) : 0
-  if (port < 0 || slots < 0 || minEvents < 1 || minEvents > 65536 || maxWaitUs < 0 || maxWaitUs > 1000000 || bodyBytes < 0 || bodyBytes > 1048576) {
-    console.log("usage: server <port> <slots> <ring 0|1|2> [<minEvents> <maxWaitUs>]")
+  if (
+    port < 0 ||
+    slots < 0 ||
+    minEvents < 1 ||
+    minEvents > 65536 ||
+    maxWaitUs < 0 ||
+    maxWaitUs > 1000000 ||
+    bodyBytes < 0 ||
+    bodyBytes > 1048576
+  ) {
+    console.log("usage: server <port> <slots> <ring 0|1|2> [<minEvents> <maxWaitUs> [<bodyBytes>]]")
     return 2
   }
   const listener: i32 = tcpListenFlags(
