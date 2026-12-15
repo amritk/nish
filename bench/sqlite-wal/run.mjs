@@ -12,6 +12,9 @@
 //     --pairs N     timed rounds of every column (default 7)
 //     --commits N   commits a timed commit run makes, and the counting run
 //                   (default 3000)
+//     --dir PATH    where the commit runs write their databases (default
+//                   build/bench/sqlite-wal/db; a tmpfs such as /dev/shm takes
+//                   the disk's scatter out of the commit figures)
 //
 // Every build is clang with scripts/build.sh's SQLite -D options (read from
 // that file, with SQLITE_THREADSAFE=0, its single-thread value) and its speed
@@ -69,6 +72,9 @@ const argValue = (name, fallback) => {
 const validateOnly = process.argv.includes("--validate")
 const pairs = argValue("--pairs", 7)
 const commits = argValue("--commits", 3000)
+const dirAt = process.argv.indexOf("--dir")
+const dbRoot =
+  dirAt < 0 ? path.join(outDir, "db") : path.resolve(process.argv[dirAt + 1] ?? fail("--dir takes a path"))
 
 /** The words of the shell block in build.sh that starts with `start` and ends with `end`. */
 const buildShWords = (start, end) => {
@@ -206,7 +212,7 @@ const field = (out, key) => {
 }
 
 const dbDir = (name) => {
-  const d = path.join(outDir, "db", name)
+  const d = path.join(dbRoot, "sqlite-wal", name)
   fs.mkdirSync(d, { recursive: true })
   return d
 }
