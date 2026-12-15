@@ -2,8 +2,9 @@
 // challenge's schema and queries: the same loop through the module (main.ts),
 // through SQLite's own C API (twin.c) and through rusqlite (twin.rs), on the
 // same database, and how much of a difference this machine can see at all.
-// feed-cursor-walk's twin is twin-cursor.c, which calls SQLite's B-tree
-// functions directly, as the module's adapter does, without the adapter.
+// feed-cursor-walk's and walk-seek-random's twin is twin-cursor.c, which
+// calls SQLite's B-tree functions directly, as the module's adapter does,
+// without the adapter.
 //
 //   npm run build && node bench/sqlite/run.mjs [--validate | --instructions] [--rounds N] [--no-rust] [--variant V | --base REV] [--only W,...] [--compiler <nish>]
 //     --validate  one run of each side at small counts: rows, checksums and
@@ -213,6 +214,10 @@ if (baseRev !== null) {
 // (`same`), and each reports ns per row (`perRow`). They time Cursor calls
 // alone, so they also run on the --threads build (`mt`), where every call
 // takes the connection's mutex.
+// walk-seek-random is 20 `Cursor.seekRowid` calls a call on users, each id
+// from a fixed-seed generator over twice the table's ids (half found, spread
+// over the whole table): it reports ns per seek (`perRow`) and runs on
+// twin-cursor.c too (`cursorTwin`), with no `same`.
 /** A walk's name at its width. */
 const walkName = (name, wide) => (wide ? `${name}-wide` : name)
 /** A walk's calls: 200 of 5,000 rows or 20,000 of 20, 5 to validate. */
@@ -250,6 +255,7 @@ const ALL_WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
   { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", cursorTwin: true },
+  { name: "walk-seek-random", count: validate ? 50 : 20000, cursorTwin: true, perRow: 20 },
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
@@ -729,7 +735,7 @@ if (spec?.native === true) {
   nishSide.push(3)
   against = { variant: 3, base: 0, copy: 1 }
 }
-// The C cursor twins run feed-cursor-walk alone, beside the Nish builds of
+// The C cursor twins run feed-cursor-walk and walk-seek-random alone, beside the Nish builds of
 // their threading mode: the build, its copy and a variant, and the --threads
 // build.
 const cursorSt = bins.push(twinCursor) - 1

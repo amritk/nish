@@ -1,12 +1,12 @@
-/* The C twin of bench/sqlite/main.ts's feed-cursor-walk: the same walk of
- * the feed through SQLite's B-tree cursors, written against the B-tree's own
+/* The C twin of bench/sqlite/main.ts's feed-cursor-walk and
+ * walk-seek-random: the same walk of the feed through SQLite's B-tree cursors, written against the B-tree's own
  * functions instead of through nish/sqlite's cursor adapter
  * (runtime/sqlite/nish-sqlite.c). SQLite's B-tree functions are static in
  * the amalgamation, so this file includes runtime/sqlite/sqlite3.c and is
  * built as one unit with it, as the adapter is. `bench/sqlite/run.mjs`
  * builds it with the flags it builds twin.c with.
  *
- *   twin-cursor feed-cursor-walk <db> <count>
+ *   twin-cursor feed-cursor-walk|walk-seek-random <db> <count>
  *
  * It prints `rows R checksum S failed F count N ns T`, the line main.ts
  * prints for the same arguments and the line `feed` prints on both sides: a
@@ -15,7 +15,10 @@
  * body, created_at and author's username copied into one reused buffer, and
  * its likes counted by a GE seek of the likes index on its id and a step per
  * like. The read transaction and the four cursors are opened once, before
- * the timed loop, as main.ts opens them.
+ * the timed loop, as main.ts opens them. A walk-seek-random call is main.ts's
+ * seekRandom: 20 ids from the same xorshift state, each sought on users by
+ * sqlite3BtreeTableMoveto, a hit's rowid and username folded; it opens only
+ * the users cursor.
  *
  * Each move is the B-tree call the adapter makes for it (sqlite3BtreeFirst,
  * sqlite3BtreeNext, sqlite3BtreeTableMoveto, sqlite3BtreeIndexMoveto), and
@@ -352,9 +355,39 @@ static int walk_feed(cursor *ix, cursor *post, cursor *user, cursor *like, Unpac
   return ok && rc == SQLITE_OK ? rows : -1;
 }
 
+/* The seeks a walk-seek-random call makes, and the users it draws ids over
+ * (twice the table's 50,000, so half the seeks miss). */
+#define SEEKS 20
+#define USERS 50000
+
+/* main.ts's seekRandom: SEEKS ids from the xorshift state *x sought on users,
+ * a hit's rowid and username folded. The rows found, or -1 when a seek or
+ * read failed. */
+static int seek_random(cursor *user, uint32_t *x, uint32_t *sum) {
+  int rows = 0, ok = 1;
+  for (int j = 0; j < SEEKS; j++) {
+    *x ^= *x << 13;
+    *x ^= *x >> 17;
+    *x ^= *x << 5;
+    int64_t id = (int64_t)(*x % (uint32_t)(2 * USERS)) + 1;
+    int res = -1;
+    int rc = sqlite3BtreeTableMoveto(user->bt, id, 0, &res);
+    if (rc != SQLITE_OK) {
+      moved(user, rc, 0);
+      ok = 0;
+    } else if (moved(user, rc, res == 0)) {
+      rows += 1;
+      *sum = fold(*sum, (uint32_t)id);
+      if (fold_text(sum, user, 1, ROWID_ALIAS) != 0) ok = 0;
+    }
+  }
+  return ok ? rows : -1;
+}
+
 int main(int argc, char **argv) {
-  if (argc != 4 || strcmp(argv[1], "feed-cursor-walk") != 0) {
-    fprintf(stderr, "usage: twin-cursor feed-cursor-walk <db> <count>\n");
+  int seek = argc == 4 && strcmp(argv[1], "walk-seek-random") == 0;
+  if (argc != 4 || (!seek && strcmp(argv[1], "feed-cursor-walk") != 0)) {
+    fprintf(stderr, "usage: twin-cursor feed-cursor-walk|walk-seek-random <db> <count>\n");
     return 2;
   }
   int count = atoi(argv[3]);
@@ -388,10 +421,10 @@ int main(int argc, char **argv) {
   cursor_open(db, btree, "likes_post_id_idx", likeki, 1, 2, &like);
 
   int rows = 0, failed = 0;
-  uint32_t sum = 0;
+  uint32_t sum = 0, x = 2463534242u;
   int64_t t0 = nanos();
   for (int i = 0; i < count; i++) {
-    int n = walk_feed(&ix, &post, &user, &like, key, &sum);
+    int n = seek ? seek_random(&user, &x, &sum) : walk_feed(&ix, &post, &user, &like, key, &sum);
     if (n < 0)
       failed++;
     else
