@@ -431,8 +431,8 @@ the record that found it. The notes below the table name each such finding.
     reason in their record, and are not counted. COMP-1 to COMP-7, COMP-10 and
     COMP-16 (the Adler-32 kernels' window and sums) are properties checked and
     found to hold, as are COMP-14 and COMP-23 (the small-body encoder and
-    `gzipInto`); COMP-24 (None), the guards under those two that no check pins
-    one at a time, is an open test gap and is not counted. COMP-20 (Low), an `HttpCompressor` built with a
+    `gzipInto`); COMP-24 (None), the guards and bounds under those two that no
+    check pins one at a time, is an open test gap and is not counted. COMP-20 (Low), an `HttpCompressor` built with a
     `maxLength` past `compressBound`'s largest input declining every body
     instead of refusing the length, is open. COMP-21 (Low), deflate's
     sums cast through `u32` to wrap instead of being proven or refused, was
