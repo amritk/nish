@@ -67,7 +67,7 @@ The tag of `data[off .. off + len)` under `key`, written at `out[at .. at + key.
 
 <scalar-card title="hmac​Keyed​Verify" icon="phosphor/regular/function" href="#hmackeyedverify">
 
-Whether `tag[tagAt .. tagAt + key.size())` is the tag of `data[off .. off + len)` under `key`, compared in constant time and the computed tag wiped, since it is the one tag a forger needs.
+Whether `tag[tagAt .. tagAt + key.size())` is the tag of `data[off .. off + len)` under `key`, compared in constant time and the key's scratch, which holds the computed tag, wiped, since that is the one tag a forger needs.
 
 </scalar-card>
 
@@ -221,9 +221,9 @@ allocated (see "Caller-owned scratch" below).
 `HmacKey` keys a `Secret<u8[]>` once, for a key MACed with many times (a
 JWT verifier's HS key): it keeps the inner and outer midstates (RFC 2104
 §4) as a `Secret<u64[]>`, and `hmacKeyedVerify` / `hmacKeyedInto` copy them
-into the key's own hashers per message instead of absorbing the key again.
-Each call wipes the copy, the hashers and the inner digest before it
-answers; `HmacKey.wipe()` zeroes the pads (see "A key held keyed" below).
+into the key's hashers per message, finishing the tag in a scratch it owns.
+Each call wipes the copy, the hashers and the scratch before it answers;
+`HmacKey.wipe()` zeroes the pads (see "A key held keyed" below).
 
 `pbkdf2HmacSha256` is PBKDF2 with HMAC-SHA-256 (RFC 8018 §5.2), the key
 derivation SCRAM-SHA-256 runs over a password: the password goes in as a
@@ -282,9 +282,9 @@ The hasher overwritten with `from`'s position.
 
 The tag of `data[off .. off + len)` under `key`, written at
 `out[at .. at + key.size())`. A wiped key, or a window outside its array,
-writes nothing and answers `false` before anything is read. It runs in an
-arena block of its own and stores nothing, so a tag leaves the arena where
-it was.
+writes nothing and answers `false` before anything is read. It finishes the
+tag in the key's scratch and wipes it after the copy out; it stores
+nothing, so a tag leaves the arena where it was.
 
 ```ts
 const hmacKeyedInto: (
@@ -344,9 +344,9 @@ Where the tag starts in `out`.
 
 Whether `tag[tagAt .. tagAt + key.size())` is the tag of
 `data[off .. off + len)` under `key`, compared in constant time and the
-computed tag wiped, since it is the one tag a forger needs. A message or
-tag window that does not fit answers `false`. It runs in an arena block of
-its own and stores nothing.
+key's scratch, which holds the computed tag, wiped, since that is the one
+tag a forger needs. A message or
+tag window that does not fit answers `false`. It stores nothing.
 
 ```ts
 const hmacKeyedVerify: (
@@ -778,8 +778,9 @@ The tags are `hmacSha256`'s, `hmacSha384`'s and `hmacSha512`'s for the same
 key. The key itself is read only inside `exposeWith`, and the hashers that
 keyed it are wiped; the caller still owns and wipes the `Secret` it passed.
 
-The key also owns two hashers of its family, made once, that each tag is
-computed in and that are wiped before the tag call returns. One key is
+The key also owns two hashers of its family and a 64-byte scratch, made
+once, that each tag is computed in and that are wiped before the tag call
+returns. One key is
 therefore used by one computation at a time, as a `Sha256` is.
 
 ```ts
@@ -790,7 +791,7 @@ class HmacKey
 | --- | --- |
 | `new HmacKey(hash: HmacHash, key: Secret<u8[]>)` | Absorbs `key`'s two pad blocks for `hash` and keeps the chaining values. |
 | `size(): i32` | The tag length in bytes. |
-| `wipe(): void` | Zero both keyed chaining values and the work hashers; the key MACs nothing after. |
+| `wipe(): void` | Zero both keyed chaining values, the work hashers and the scratch; the key MACs nothing after. |
 
 ### HmacSha256
 
