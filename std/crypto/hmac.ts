@@ -1470,6 +1470,13 @@ export class HmacKey {
   /** @internal Read by `hmacKeyedInto`, `hmacKeyedVerify` and their helpers. */
   readonly outer512: Sha512
   /**
+   * Where each tag is finished: the inner digest at 0, the tag at
+   * `SHA512_SIZE`; wiped after each tag and by `wipe()`.
+   *
+   * @internal Read by `hmacKeyedInto`, `hmacKeyedVerify` and their helpers.
+   */
+  readonly scratch: u8[]
+  /**
    * Which HMAC the key computes.
    *
    * @internal Read by `hmacKeyedInto`, `hmacKeyedVerify` and their helpers.
@@ -1498,6 +1505,7 @@ export class HmacKey {
     this.outer256 = new Sha256()
     this.inner512 = new Sha512()
     this.outer512 = new Sha512()
+    this.scratch = new Array<u8>(SHA512_SIZE + SHA512_SIZE)
     hmacWipeSha256(this.inner256)
     hmacWipeSha256(this.outer256)
     hmacWipeSha512(this.inner512)
@@ -1522,6 +1530,7 @@ export class HmacKey {
     hmacWipeSha256(this.outer256)
     hmacWipeSha512(this.inner512)
     hmacWipeSha512(this.outer512)
+    wipe(this.scratch)
   }
 }
 
@@ -1566,8 +1575,9 @@ const hmacResume512 = (h: Sha512, mid: u64[], at: i32): void => {
  * wipes: the midstates copied out of their `Secret`, both hashers resumed, fed
  * and finished, and the copy, the inner digest and both hashers wiped after.
  */
-const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): u8[] => {
+const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): void => {
   const mid: u64[] = expose(key.pads, hmacCopyWords)
+  const scratch: u8[] = key.scratch
   if (key.hash === HmacHash.Sha256) {
     const inner: Sha256 = key.inner256
     const outer: Sha256 = key.outer256
@@ -1575,13 +1585,12 @@ const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): u8[] => {
     hmacResume256(outer, mid, HMAC_WORDS)
     wipe(mid)
     inner.update(data, off, len)
-    const digest: u8[] = inner.digest()
-    outer.update(digest, HMAC_FROM, SHA256_SIZE)
-    const tag: u8[] = outer.digest()
-    wipe(digest)
+    inner.digestInto(scratch, HMAC_FROM)
+    outer.update(scratch, HMAC_FROM, SHA256_SIZE)
+    outer.digestInto(scratch, SHA512_SIZE)
     hmacWipeSha256(inner)
     hmacWipeSha256(outer)
-    return tag
+    return
   }
   const size: i32 = key.hash === HmacHash.Sha384 ? SHA384_SIZE : SHA512_SIZE
   const inner: Sha512 = key.inner512
@@ -1593,10 +1602,15 @@ const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): u8[] => {
   const digest: u8[] = inner.digest()
   outer.update(digest, HMAC_FROM, size)
   const tag: u8[] = outer.digest()
+  let p: i32 = SHA512_SIZE
+  for (let i: i32 = 0; i < size && i < toI32(tag.length) && p >= 0 && p < toI32(scratch.length); i += 1) {
+    scratch[p] = tag[i]
+    p += 1
+  }
   wipe(digest)
+  wipe(tag)
   hmacWipeSha512(inner)
   hmacWipeSha512(outer)
-  return tag
 }
 
 /**
@@ -1625,11 +1639,14 @@ export const hmacKeyedInto = (key: HmacKey, data: u8[], off: i32, len: i32, out:
     return false
   }
   using _scope = arena()
-  const tag: u8[] = hmacKeyedTag(key, data, off, len)
+  hmacKeyedTag(key, data, off, len)
+  const tag: u8[] = key.scratch
   let p: i32 = at
-  for (let i: i32 = 0; i < size && i < toI32(tag.length) && p >= 0 && p < toI32(out.length); i += 1) {
-    out[p] = tag[i]
+  let q: i32 = SHA512_SIZE
+  for (let i: i32 = 0; i < size && q >= 0 && q < toI32(tag.length) && p >= 0 && p < toI32(out.length); i += 1) {
+    out[p] = tag[q]
     p += 1
+    q += 1
   }
   wipe(tag)
   return true
@@ -1667,8 +1684,9 @@ export const hmacKeyedVerify = (
     return false
   }
   using _scope = arena()
-  const mine: u8[] = hmacKeyedTag(key, data, off, len)
-  const ok: boolean = timingSafeEqualAt(mine, HMAC_FROM, tag, tagAt, size)
+  hmacKeyedTag(key, data, off, len)
+  const mine: u8[] = key.scratch
+  const ok: boolean = timingSafeEqualAt(mine, SHA512_SIZE, tag, tagAt, size)
   wipe(mine)
   return ok
 }
