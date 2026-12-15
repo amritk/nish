@@ -1332,8 +1332,8 @@ export const pbkdf2HmacSha256 = (
 // copy, wipes the copy, feeds and finishes them and wipes them. A SHA-256
 // tag finishes its inner digest and its tag in the key's own scratch, wiped
 // before each call answers; what a tag allocates — the copy, and the SHA-512
-// family's two digests — dies inside the arena block of `hmacKeyedInto` and
-// `hmacKeyedVerify`. That is the shape
+// family's two digests — dies in the arena scope the compiler gives
+// `hmacKeyedTag`, which answers nothing. That is the shape
 // `p256SignSha256Into` has (`std/crypto/p256.ts`): a plain copy of a secret
 // step's answer, used in caller-owned scratch and wiped before return.
 
@@ -1442,7 +1442,7 @@ const hmacMidstates512 = (out: u64[], inner: u64[], outer: u64[]): void => {
  * key. The key itself is read only inside `exposeWith`, and the hashers that
  * keyed it are wiped; the caller still owns and wipes the `Secret` it passed.
  *
- * The key also owns two hashers of its family and a 128-byte scratch, made
+ * The key also owns two hashers of its family and a 64-byte scratch, made
  * once, that each tag is computed in and that are wiped before the tag call
  * returns. One key is
  * therefore used by one computation at a time, as a `Sha256` is.
@@ -1473,8 +1473,8 @@ export class HmacKey {
   /** @internal Read by `hmacKeyedInto`, `hmacKeyedVerify` and their helpers. */
   readonly outer512: Sha512
   /**
-   * Where each tag is finished: the inner digest at 0, the tag at
-   * `SHA512_SIZE`; wiped after each tag and by `wipe()`.
+   * Where each tag is finished: the tag at 0, a SHA-256 inner digest at
+   * `SHA256_SIZE`; wiped after each tag and by `wipe()`.
    *
    * @internal Read by `hmacKeyedInto`, `hmacKeyedVerify` and their helpers.
    */
@@ -1508,7 +1508,7 @@ export class HmacKey {
     this.outer256 = new Sha256()
     this.inner512 = new Sha512()
     this.outer512 = new Sha512()
-    this.scratch = new Array<u8>(SHA512_SIZE + SHA512_SIZE)
+    this.scratch = new Array<u8>(SHA512_SIZE)
     hmacWipeSha256(this.inner256)
     hmacWipeSha256(this.outer256)
     hmacWipeSha512(this.inner512)
@@ -1575,7 +1575,7 @@ const hmacResume512 = (h: Sha512, mid: u64[], at: i32): void => {
 /**
  * The tag of `data[off .. off + len)`, a window both callers check first (so
  * no `update` here answers `false`), under `key`, written at
- * `key.scratch[SHA512_SIZE ..]`, which the caller wipes: the midstates copied
+ * the start of `key.scratch`, which the caller wipes: the midstates copied
  * out of their `Secret`, both hashers resumed, fed and finished, and the copy,
  * the inner digest and both hashers wiped after.
  */
@@ -1589,9 +1589,9 @@ const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): void => {
     hmacResume256(outer, mid, HMAC_WORDS)
     wipe(mid)
     inner.update(data, off, len)
-    inner.digestInto(scratch, HMAC_FROM)
-    outer.update(scratch, HMAC_FROM, SHA256_SIZE)
-    outer.digestInto(scratch, SHA512_SIZE)
+    inner.digestInto(scratch, SHA256_SIZE)
+    outer.update(scratch, SHA256_SIZE, SHA256_SIZE)
+    outer.digestInto(scratch, HMAC_FROM)
     hmacWipeSha256(inner)
     hmacWipeSha256(outer)
     return
@@ -1606,7 +1606,7 @@ const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): void => {
   const digest: u8[] = inner.digest()
   outer.update(digest, HMAC_FROM, size)
   const tag: u8[] = outer.digest()
-  let p: i32 = SHA512_SIZE
+  let p: i32 = HMAC_FROM
   for (let i: i32 = 0; i < size && i < toI32(tag.length) && p >= 0 && p < toI32(scratch.length); i += 1) {
     scratch[p] = tag[i]
     p += 1
@@ -1621,9 +1621,8 @@ const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): void => {
  * The tag of `data[off .. off + len)` under `key`, written at
  * `out[at .. at + key.size())`. A wiped key, or a window outside its array,
  * writes nothing and answers `false` before anything is read. It finishes the
- * tag in the key's scratch and wipes it after the copy out; it runs in an
- * arena block of its own and stores nothing, so a tag leaves the arena where
- * it was.
+ * tag in the key's scratch and wipes it after the copy out; it stores
+ * nothing, so a tag leaves the arena where it was.
  *
  * @param key The absorbed key; a wiped one writes no tag.
  * @param data The buffer holding the message.
@@ -1643,11 +1642,10 @@ export const hmacKeyedInto = (key: HmacKey, data: u8[], off: i32, len: i32, out:
   ) {
     return false
   }
-  using _scope = arena()
   hmacKeyedTag(key, data, off, len)
   const tag: u8[] = key.scratch
   let p: i32 = at
-  let q: i32 = SHA512_SIZE
+  let q: i32 = HMAC_FROM
   for (
     let i: i32 = 0;
     i < size && q >= 0 && q < toI32(tag.length) && p >= 0 && p < toI32(out.length);
@@ -1666,8 +1664,7 @@ export const hmacKeyedInto = (key: HmacKey, data: u8[], off: i32, len: i32, out:
  * `data[off .. off + len)` under `key`, compared in constant time and the
  * key's scratch, which holds the computed tag, wiped, since that is the one
  * tag a forger needs. A message or
- * tag window that does not fit answers `false`. It runs in an arena block of
- * its own and stores nothing.
+ * tag window that does not fit answers `false`. It stores nothing.
  *
  * @param key The absorbed key; a wiped one answers `false`.
  * @param data The buffer holding the message.
@@ -1693,10 +1690,9 @@ export const hmacKeyedVerify = (
   ) {
     return false
   }
-  using _scope = arena()
   hmacKeyedTag(key, data, off, len)
   const mine: u8[] = key.scratch
-  const ok: boolean = timingSafeEqualAt(mine, SHA512_SIZE, tag, tagAt, size)
+  const ok: boolean = timingSafeEqualAt(mine, HMAC_FROM, tag, tagAt, size)
   wipe(mine)
   return ok
 }
