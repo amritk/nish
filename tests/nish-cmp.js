@@ -14425,6 +14425,9 @@ const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
 /** The release-note words of the change that adds `readBytesSync`, `createFileSync` and the byte and mode forms of `writeFileSync`. */
 const FILE_RESULT_FORMS = "add Result-shaped byte, mode and exclusive-create file builtins"
 
+/** The release-note words of the change that removes `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and `createFileExclusiveSync`. */
+const FILE_TWINS_GONE = "remove the four file twins in favour of the Result file forms"
+
 /** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
 const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
 
@@ -14884,7 +14887,68 @@ const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 /** The await bounds fix's release-note words: the squash subject carries them verbatim. */
 const AWAIT_FORGETS = "forget array lengths at an await"
+/** The flip-real-names stage's release-note words, as in its subject. */
+const FLIP_REAL_NAMES = "Move src to the file bridges and flip the twelve real names to Result"
+
+/**
+ * The twelve file builtins (renameSync, unlinkSync, mkdirSync, mkdirSyncMode,
+ * readdirSync, realpathSync, fileOpen, fileReadAt, fileSize, fileClose,
+ * lstatOwnerModeSync, statMtimeSync) now answer their bridge's Result, so a
+ * program that reads that Result compiles only here, and nish/temporal-tzdata,
+ * which lists the zoneinfo tree through readdirSync, lays out the Result.
+ */
+const FLIP_REAL_NAMES_DECLARED = [
+  ...[
+    ["tests/cases/caps_fs_mode.ts", "the program reads the Result mkdirSyncMode and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/caps_fs_replace.ts", "the program reads the Result renameSync and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/cg_sec_readdir_pass_unwrap.ts", "the program unwraps the Result readdirSync now answers, where the release answers string[] | null, so the release refuses it: Cannot call `unwrapOr` on `string[] | null`"],
+    ["tests/cases/cg_sec_readdir_pass_value.ts", "the program reads the Result mkdirSync and readdirSync now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/io_mkdir_mode.ts", "the program reads the Result mkdirSyncMode now answers, where the release answers no Result, so the release refuses it: Argument 1 of `answer`: expected Result<void, i32>, got i32"],
+    ["tests/cases/io_realpath.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot read property `ok` of `string | null`"],
+    ["tests/cases/io_spawn_to.ts", "the program reads the Result unlinkSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/io_spawn_to_inherit.ts", "the program reads the Result unlinkSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/net_unix_scm.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/os_mtime.ts", "the program reads the Result statMtimeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on f64"],
+    ["tests/cases/os_mtime_import.ts", "the program reads the Result statMtimeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on f64"],
+    ["docs/cookbook/builtin-driver.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["docs/cookbook/builtin-host.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on boolean"],
+    ["docs/cookbook/builtin-owner.ts", "the program reads the Result lstatOwnerModeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on i64"],
+    ["docs/cookbook/builtin-process.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on boolean"],
+    ["docs/cookbook/builtin-realpath.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["docs/cookbook/builtin-replace-bytes.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["docs/cookbook/builtin-secret-file.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/link/async_cancel/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_fd_reuse/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_late_completion/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_region_per_task/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_region_recycle/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_slab_flat/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/net_fetch_async_policy/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_http_fetch/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_http_fetch_f64/main.ts", "the shared checks module reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_outbound/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_outbound_f64/main.ts", "the shared checks module reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_prefork/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_channels/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_no_restart/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_pin/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_unix_exchange/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/rt_sec_path_nul/main.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["tests/link/rt_sec_wasm_arena/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/std_compress_gzip_files/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/std_json_value/main.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["tests/link/web_frameworks_entry/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+  ].map(([program, why]) => ({ program, file: "exit", changelog: FLIP_REAL_NAMES, why })),
+  ...["tests/link/std_temporal/main.ts", "tests/link/std_temporal_of_errs/main.ts", "tests/link/std_temporal_zoned/main.ts"].map((program) => ({
+    program,
+    file: "temporal-tzdata.ll",
+    changelog: FLIP_REAL_NAMES,
+    why: "nish/temporal-tzdata lists the zoneinfo tree through readdirSync, which now answers Result<string[], i32>, so the module declares %struct.nish_result.arr.str.i32 and reads the Result where it tested for null",
+  })),
+]
+
 const DECLARED = [
+  ...FLIP_REAL_NAMES_DECLARED,
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
   {
@@ -30111,6 +30175,96 @@ const DECLARED = [
     why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
   },
   {
+    program: "tests/link/fs_file_twins_gone/main.ts",
+    file: "exit",
+    changelog: FILE_TWINS_GONE,
+    why: "a negative new in this change: it calls or imports a removed file twin, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "tests/link/fs_file_twins_gone_import/main.ts",
+    file: "exit",
+    changelog: FILE_TWINS_GONE,
+    why: "a negative new in this change: it calls or imports a removed file twin, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "docs/cookbook/builtin-temporal.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "bench/temporal-tzif.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/differential/corpus/temporal_global.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/caps_temporal_now/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/caps_temporal_zone/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_of_errs/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_tzif/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_zoned/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global_shadow/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global_until_options/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "std/net/dns.ts reads /etc/resolv.conf and /etc/hosts with readBytesSync's Result where it called readFileBytesSync, so the module lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "std/net/dns.ts reads /etc/resolv.conf and /etc/hosts with readBytesSync's Result where it called readFileBytesSync, so the module lowers to a Result read instead of the nullable one",
+  },
+  {
     program: "tests/link/par_owned_ctor/main.ts",
     file: "exit",
     changelog: OWNED_MEMORY,
@@ -30251,6 +30405,163 @@ const DECLARED = [
     file: "main.ll",
     changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
     why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
+  },
+  // #3170: nish/json-typed gains JsonRaw, JsonDecoder.raw and unionKind, and the `unwrap` option.
+  ...[
+    { program: "bench/json-feed.ts", file: "json-feed.h" },
+    { program: "bench/json-feed.ts", file: "json-typed.ll" },
+    { program: "docs/cookbook/json-union.ts", file: "json-union.ll" },
+  ].map(({ program, file }) => ({
+    program,
+    file,
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "nish/json-typed declares the new JsonRaw class and JsonDecoder's raw and unionKind methods, so the module itself gains their bodies, and a module or header that links it gains %struct.JsonRaw and their declarations, the types and values after them renumbering; the bodies a class without `unwrap` or a JsonRaw field reaches are unchanged",
+  })),
+  ...["docs/cookbook/json-kind-union.ts", "tests/link/json_kind_union/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
+  })),
+  // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "exit",
+    changelog: "follow a `$ref` in typed JSON",
+    why: "a case new in this change: its classes set `static readonly json = { ref: true }`, an option the reference's typed JSON does not have, so the reference refuses it",
+  },
+  {
+    program: "tests/link/bounds_length_guard/main.ts",
+    file: "exit",
+    changelog: "prove a range bound read off another holder's length",
+    why: "a case new in this change: it slices by another string's or array's length under `if (p.length <= s.length)`, which the reference's prover cannot read, so it refuses the slice under --deny-panics",
+  },
+  // #3177: an array slice of numbers or booleans copies in one memcpy into an exactly sized result.
+  ...["cost", "mixed", "refused", "reuse"].map((name) => ({
+    program: `tests/link/net_http_server_h2c_lazy_${name}/main.ts`,
+    file: "net_tls_record_common_bytes.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a wasm32 program: its byte slices now copy in one memcpy into a result allocated at its final length; a default run hides this behind the sidecar build both compilers refuse",
+  })),
+  {
+    program: "tests/cases/arr_map_f64.ts",
+    file: "arr_map_f64.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_bounds.ts",
+    file: "arr_slice_bounds.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_bulk.ts",
+    file: "arr_slice_bulk.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a case new in this change: its u8, i32 and boolean slices lower to one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_saturate.ts",
+    file: "arr_slice_saturate.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/deny_panics_ranges.ts",
+    file: "deny_panics_ranges.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/deny_panics_ranges_shapes.ts",
+    file: "deny_panics_ranges_shapes.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/perf_collections_loop.ts",
+    file: "perf_collections_loop.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/perf_collections_quiet.ts",
+    file: "perf_collections_quiet.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "bench/std-regex.ts",
+    file: "regex.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/compress_stream_window/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_p384/main.ts",
+    file: "suite.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_sha1/main.ts",
+    file: "checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_sha1_f64/main.ts",
+    file: "checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_http2_frame_f64/main.ts",
+    file: "net_http2_frame_checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_proto_classes/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_f64/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_forged/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_soak/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/std_array_slice_proven/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
   },
 ]
 

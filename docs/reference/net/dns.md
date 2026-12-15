@@ -22,7 +22,7 @@ import { DnsClient, resolveHost } from "nish/net/dns"
 import { DNS_RESOLVE_MAX_ADDRESSES, DNS_RESOLVE_PENDING, DnsResolver } from "nish/net/dns-resolver"
 import { DnsConfig, dnsParseResolvConf } from "nish/net/dns-config"
 import { DNS_ADDRESS_BYTES } from "nish/net/dns-message"
-import { readFileBytesSync } from "nish:fs"
+import { readBytesSync } from "nish:fs"
 import { pollCreate, pollWait } from "nish:net"
 import { monotonicNanos } from "nish:process"
 
@@ -34,7 +34,7 @@ const count: i32 = resolveHost("example.com", 2000, 443, out, ttls)
 
 // A server: the lookup rides the loop it already runs.
 const config: DnsConfig = new DnsConfig()
-const resolv: u8[] = readFileBytesSync("/etc/resolv.conf") ?? new Array<u8>(0)
+const resolv: u8[] = readBytesSync("/etc/resolv.conf").unwrapOr(new Array<u8>(0))
 dnsParseResolvConf(resolv, 0, toI32(resolv.length), config)
 const loop: i32 = pollCreate()
 const client: DnsClient = new DnsClient(new DnsResolver(config, null, 4), loop, 1000)

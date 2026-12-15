@@ -134,19 +134,39 @@ wine ./app.exe
 
 ### What a Windows build has yet
 
-This first port carries the core runtime: memory, strings, `console` output,
-`process.exit`, the clock (`Date.now`, `monotonicNanos`, `wallClockNanos`)
-and randomness (`crypto.getRandomValues`, `Math.random`). A program that reaches anything else is refused when
-it compiles, with exit status 2 and the chain of calls that reaches it:
+A Windows build carries the core runtime (memory, strings, `console` output,
+`process.exit`, the clock and randomness) and the operating system:
 
-- **Files, the environment, the terminal and child processes** are not yet
-  ported, nor is a file's modification time:
+- **Files and directories** take and give UTF-8 paths, with `/` or `\`
+  between components and a drive letter at the front (`C:/data`). A path past
+  the old 260-character limit works without any setting. A private mode (`0o600`,
+  `0o700`) gives the file an access list that only your user can read; the
+  other mode bits mean nothing on Windows. A symbolic link or junction as the
+  last component of a path a no-follow call opens fails with `ELOOP`, as on
+  Linux.
+- **The environment and the terminal** read the Windows environment and the
+  console: raw mode, the window size and key reads go through the Windows
+  console API.
+- **Child processes** (`spawnSync`, `spawn`, `spawnPiped` and the rest) start
+  the program directly, never through `cmd.exe`, with each argument quoted so
+  the child's C runtime reads back exactly the array you passed. A `.bat` or
+  `.cmd` file is refused (it would run under `cmd.exe`, which parses its
+  arguments again), and a name not found on `PATH` fails as it does on Linux.
+  The current directory is searched only when `PATH` names it. `kill` with signal
+  9 or 15 ends the child, which then exits with `128 + signal`, as a shell
+  reports it on Linux.
+
+A program that reaches anything else is refused when it compiles, with exit
+status 2 and the chain of calls that reaches it:
+
+- **The network and `nish:async`** are not yet ported (WP79 S4):
 
   ```log
-  `readFileSync` is not yet ported to `x86_64-w64-windows-gnu` (WP79 S3 ports it)
+  `async.sleep` is not yet ported to `x86_64-w64-windows-gnu` (WP79 S4 ports it)
   ```
 
-- **The network and `nish:async`** are not yet ported either (WP79 S4).
+- **SQLite** (`std/sqlite.ts`) is refused when the program links, and the
+  data-parallel forms with `--threads` (below); WP79 S3b ports both.
 - **What Windows does not have** is refused for good: POSIX signals, user ids
   and mode bits, handing a child the program's descriptors, and passing
   descriptors over a Unix socket. So is an import of `nish/sync/shm`,

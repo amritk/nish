@@ -17,7 +17,8 @@
 // larger string is built, and in a loop that is memory every pass leaves
 // behind (the NL9011 performance warning); pushed, it is part of the report.
 
-import { writeTextFile } from "./files"
+import { realPath, writeTextFile } from "./files"
+import { bridgeTwin } from "./builtins"
 import { FactsTable, FunctionFacts } from "./attributes"
 import { CLI } from "./branding"
 import {
@@ -408,7 +409,7 @@ export class LiteralReach {
  */
 const reachArguments = (name: string, c: i32): i32 => {
   if (c === capabilityIndex("fs.read") || c === capabilityIndex("fs.write")) {
-    return name === "renameSync" ? 3 : 1
+    return bridgeTwin(name) === "renameSync" ? 3 : 1
   }
   if (c === capabilityIndex("process.spawn")) {
     return name === "spawnSync" ||
@@ -567,7 +568,7 @@ export const findProgram = (name: string, base: string): string | null => {
  * probe that cannot start answers null.
  */
 const executableFile = (path: string): string | null => {
-  const real = realpathSync(path)
+  const real = realPath(path)
   if (real === null || isDirectorySync(real)) {
     return null
   }
@@ -596,8 +597,12 @@ const littleEndian = (bytes: u8[], at: i32, count: i32): i32 => {
  * kernel opens that file for execution too (docs/wp37-os-sandbox.md §2a).
  */
 export const programInterpreter = (program: string): string | null => {
-  const bytes = readFileBytesSync(program)
-  if (bytes === null || bytes.length < 4) {
+  const read = readBytesSync(program)
+  if (read.isErr()) {
+    return null
+  }
+  const bytes = read.value
+  if (bytes.length < 4) {
     return null
   }
   if (bytes[0] === 35 && bytes[1] === 33) {
@@ -632,7 +637,7 @@ export const programInterpreter = (program: string): string | null => {
       if (from < 0 || length <= 1 || from + length > bytes.length) {
         return null
       }
-      return realpathSync(String.fromBytes(bytes, from, from + length - 1))
+      return realPath(String.fromBytes(bytes, from, from + length - 1))
     }
     k = k + 1
   }

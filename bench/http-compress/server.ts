@@ -17,7 +17,7 @@
 // Usage: server <port> <setting> <body>... It prints `listening <port>` once
 // it listens and serves until it is killed.
 import { pollAdd, pollCreate, pollModify, pollWait, tcpListenFlags } from "nish:net"
-import { readFileBytesSync } from "nish:fs"
+import { readBytesSync } from "nish:fs"
 import { DEFLATE_FAST } from "nish/compress/deflate"
 import { HTTP_ENCODER_LEVEL, HttpCompressor } from "nish/net/http-compress"
 import {
@@ -70,12 +70,12 @@ export const main = (): i32 => {
   const setting: string = process.argv[2]
   const bodies: u8[][] = []
   for (let f: i32 = 3; f < process.argv.length; f++) {
-    const read: u8[] | null = readFileBytesSync(process.argv[f])
-    if (read === null) {
+    const read: Result<u8[], i32> = readBytesSync(process.argv[f])
+    if (read.isErr()) {
       console.error(`cannot read ${process.argv[f]}`)
       return 1
     }
-    bodies.push(read)
+    bodies.push(read.value)
   }
   const compress: boolean = setting !== "none"
   const enc: HttpCompressor = new HttpCompressor(DEFLATE_FAST, setting === "threshold" ? 1024 : 0, 65536)

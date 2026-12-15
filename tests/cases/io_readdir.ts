@@ -5,10 +5,10 @@
 // recursive. `b.txt` is written before `a.txt` on purpose: the order below is the
 // listing's own, not the order the file system happened to store them in.
 export const main = (): number => {
-  mkdirSync("build");
+  mkdirSync("build").isOk();
   const dir = "build/io_readdir";
-  mkdirSync(dir);
-  mkdirSync(`${dir}/sub`);
+  mkdirSync(dir).isOk();
+  mkdirSync(`${dir}/sub`).isOk();
   if (writeFileSync(`${dir}/b.txt`, "b").isErr()) {
     return 1;
   }
@@ -19,21 +19,22 @@ export const main = (): number => {
     return 1;
   }
 
-  const entries = readdirSync(dir);
-  if (entries === null) {
-    console.log("unreadable");
+  const listed = readdirSync(dir);
+  if (listed.isErr()) {
+    console.log(`unreadable: err ${listed.error}`);
     return 1;
   }
+  const entries = listed.value;
   // A dotfile is an entry, so the count is four and `.hidden` sorts first.
   console.log(`${entries.length}: ${entries.join(",")}`);
 
-  // An empty directory is an empty array, which is not the `null` that
-  // io_readdir_null.ts pins.
+  // An empty directory is `Ok` with an empty array, which is not the `Err`
+  // that io_readdir_null.ts pins.
   const empty = readdirSync(`${dir}/sub`);
-  if (empty === null) {
-    console.log("sub unreadable");
+  if (empty.isErr()) {
+    console.log(`sub unreadable: err ${empty.error}`);
     return 1;
   }
-  console.log(`empty: ${empty.length}`);
+  console.log(`empty: ${empty.value.length}`);
   return 0;
 };

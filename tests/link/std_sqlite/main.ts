@@ -21,7 +21,7 @@ import {
   openDatabase,
   sqliteVersion,
 } from "nish/sqlite";
-import { readFileBytesSync } from "nish:fs";
+import { readBytesSync } from "nish:fs";
 import { spawnSync } from "nish:process";
 
 const opens = (t: Suite): void => {
@@ -49,7 +49,7 @@ const opens = (t: Suite): void => {
   } else {
     t.fail("open: READONLY of a missing file is CANTOPEN", "it opened");
   }
-  t.ok("open: READONLY makes no file", readFileBytesSync(absent) === null);
+  t.ok("open: READONLY makes no file", readBytesSync(absent).isErr());
   const ro = openDatabase(":memory:", OPEN_READONLY);
   if (ro.isOk()) {
     t.pass("open: READONLY");
@@ -295,7 +295,7 @@ const files = (t: Suite): void => {
     t.ok("close: the file again", again.value.close().isOk());
   }
   spawnSync(["rm", "-f", path, `${path}-wal`, `${path}-shm`]);
-  t.ok("the file database is removed", readFileBytesSync(path) === null);
+  t.ok("the file database is removed", readBytesSync(path).isErr());
 };
 
 /** One statement prepared once and run 1,000 times, rebound each time. */

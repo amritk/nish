@@ -136,6 +136,7 @@ cases/arr_ref_alias_dead added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_replace added after R6: no rewriter to freeze it with
 cases/arr_slice added after R6: no rewriter to freeze it with
 cases/arr_slice_bounds added after R6: no rewriter to freeze it with
+cases/arr_slice_bulk added after R6: no rewriter to freeze it with
 cases/arr_slice_saturate added after R6: no rewriter to freeze it with
 cases/arr_some_every added after R6: no rewriter to freeze it with
 cases/arr_sort_capture added after R6: no rewriter to freeze it with
@@ -433,10 +434,12 @@ cases/io_nish_rename stale since R6: tests/cases/io_nish_rename.ts changed since
 cases/io_path_bridges added after R6: no rewriter to freeze it with
 cases/io_readdir stale since R6: tests/cases/io_readdir.ts changed since the rewrite was frozen (eb6adf0a6fd3a518 -> e7016a0216eac882)
 cases/io_readdir_null stale since R6: tests/cases/io_readdir_null.ts changed since the rewrite was frozen (6973202bc540e697 -> b6fc0f2a76118b88)
+cases/io_realpath stale since R6: tests/cases/io_realpath.ts changed since the rewrite was frozen (07e3d088a017ffd8 -> f4691f0198015c3a)
 cases/io_rename added after R6: no rewriter to freeze it with
 cases/io_spawn_piped added after R6: no rewriter to freeze it with
 cases/io_spawn_piped_within added after R6: no rewriter to freeze it with
 cases/io_spawn_to stale since R6: tests/cases/io_spawn_to.ts changed since the rewrite was frozen (838e303ec96a1255 -> 17b095337def9857)
+cases/io_spawn_to_inherit stale since R6: tests/cases/io_spawn_to_inherit.ts changed since the rewrite was frozen (b0661455f49c0b56 -> 17cd710eb40bd939)
 cases/io_streams stale since R6: tests/cases/io_streams.ts changed since the rewrite was frozen (003f7fca9eafb5db -> 06396c589ab83b79)
 cases/io_unlink added after R6: no rewriter to freeze it with
 cases/io_write_bytes added after R6: no rewriter to freeze it with

@@ -48,12 +48,13 @@ function runtimeEntryUnits(triple: string): string[] -> @runtimeEntryUnits [expo
   callee +11:22 runtimeUnits -> @runtimeUnits
 function sqliteFiles(root: string): string[] -> @sqliteFiles
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
-  calls: nish_array_grow nish_readdir nish_str_at nish_str_concat
+  sharedWrite: via nish_readdir_list
+  calls: nish_array_grow nish_readdir_list nish_str_at nish_str_concat
   stackSites=0 stackLocals=0
   local +0:9 files: string[] (const)
-  local +1:9 names: string[] | null (const)
-  local +3:16 name: string (const)
+  local +1:9 namesRead: Result<string[], i32> (const)
+  local +2:9 names: string[] | null (const)
+  local +4:16 name: string (const)
 function sqliteUnits(root: string): string[] -> @sqliteUnits [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via sqliteFiles
@@ -301,22 +302,24 @@ function sqliteFingerprint(root: string, sqliteFlags: string): string -> @sqlite
   callee +6:10 StringBuilder.toText -> @StringBuilder.toText
 function gfxFingerprint(root: string): string -> @gfxFingerprint
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText addGfxStamps addUnitFingerprints fileFingerprint nish_array_grow nish_getenv nish_readdir nish_str_at nish_str_concat nish_str_from_i32
+  sharedWrite: via nish_readdir_list
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText addGfxStamps addUnitFingerprints fileFingerprint nish_array_grow nish_getenv nish_readdir_list nish_str_at nish_str_concat nish_str_from_i32
   stackSites=2 stackLocals=2
   local +0:9 key: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
   local +1:9 units: string[] (const)
-  local +2:9 names: string[] | null (const)
-  local +4:16 name: string (const)
-  callee +10:3 addUnitFingerprints -> @addUnitFingerprints
-  local +11:9 prefix: string | null (const)
-  callee +13:5 StringBuilder.add -> @StringBuilder.add
+  local +2:9 namesRead: Result<string[], i32> (const)
+  local +3:9 names: string[] | null (const)
+  local +5:16 name: string (const)
+  callee +11:3 addUnitFingerprints -> @addUnitFingerprints
+  local +12:9 prefix: string | null (const)
   callee +14:5 StringBuilder.add -> @StringBuilder.add
-  callee +14:26 fileFingerprint -> @fileFingerprint
-  local +16:11 platforms: string[] | null (const)
-  callee +18:7 addGfxStamps -> @addGfxStamps
-  callee +21:10 StringBuilder.toText -> @StringBuilder.toText
+  callee +15:5 StringBuilder.add -> @StringBuilder.add
+  callee +15:26 fileFingerprint -> @fileFingerprint
+  local +17:11 platformsRead: Result<string[], i32> (const)
+  local +18:11 platforms: string[] | null (const)
+  callee +20:7 addGfxStamps -> @addGfxStamps
+  callee +23:10 StringBuilder.toText -> @StringBuilder.toText
 function addGfxStamps(key: StringBuilder, dir: string, platforms: string[], at: i32): void -> @addGfxStamps
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringBuilder.add

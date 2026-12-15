@@ -150,7 +150,7 @@ const makeDir = (now: i64): string => {
   const root: string = tempRoot()
   for (let attempt: i32 = 0; attempt < 8; attempt++) {
     const dir: string = `${root}/nish-break-sound-${now}-${attempt}`
-    if (mkdirSyncMode(dir, 0o700) === 0) {
+    if (mkdirSyncModeResult(dir, 0o700).isOk()) {
       return dir
     }
   }
@@ -187,7 +187,7 @@ export const prepareSound = (s: BreakSound, now: i64): boolean => {
 /** Write every sound's WAV file into `dir`; false if one could not be written. */
 const writeSounds = (dir: string): boolean => {
   for (let id: i32 = 0; id < SOUND_COUNT; id++) {
-    if (writeFileBytesSync(soundFile(dir, id), wavBytes(soundSamples(id))) < 0) {
+    if (writeFileSync(soundFile(dir, id), wavBytes(soundSamples(id))).isErr()) {
       return false
     }
   }
@@ -245,7 +245,7 @@ export const closeSound = (s: BreakSound): void => {
     return
   }
   for (let id: i32 = 0; id < SOUND_COUNT; id++) {
-    unlinkSync(soundFile(s.dir, id))
+    unlinkSyncResult(soundFile(s.dir, id)).isOk()
   }
   const argv: string[] = []
   argv.push("rmdir")

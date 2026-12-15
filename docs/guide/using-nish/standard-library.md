@@ -122,28 +122,30 @@ const size = (path: string): Result<number, i32> => {
 `nish:fs` is where a program replaces a file in one step: write the new
 contents beside the target, then `renameSync` the temporary over it, so a
 reader sees the old file or the new one and never half of either.
-`renameSync` and `unlinkSync` answer a number instead of exiting: `0` on
-success and a negative errno on failure, such as `-2` for a missing path or
-`-18` when the two names are on different filesystems, so the program decides
-what to say. `readFileSync`, `readBytesSync`, `writeFileSync` (every form)
-and `createFileSync` answer a `Result` with a positive errno instead (`Err(2)`
-for a missing path), which the program must handle.
+`renameSync` and `unlinkSync` answer a `Result<void, i32>` instead of
+exiting: `Ok` on success and `Err` of the positive errno on failure, such as
+`Err(2)` for a missing path or `Err(18)` when the two names are on different
+filesystems, so the program decides what to say. `readFileSync`,
+`readBytesSync`, `writeFileSync` (every form) and `createFileSync` answer a
+`Result` the same way, and the program must handle every one of them: a
+dropped `Result` is refused.
 
-`renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are the
-same six calls as `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`,
-`readdirSync` and `realpathSync`, answering a `Result` with a positive errno
-where the twin answers a negative number, `false` or `null`:
+`mkdirSync`, `mkdirSyncMode`, `readdirSync` and `realpathSync` answer a
+`Result` too. `mkdirSync` is `Ok` when a directory is there afterwards, one
+that already existed included, and `Err(17)` for a plain file; `readdirSync`
+answers `Ok` of the names sorted by their UTF-8 bytes, and `realpathSync`
+`Ok` of the resolved path:
 
 ```ts
 const listing = (dir: string): Result<string[], i32> => {
-  mkdirSyncResult(dir).orReturn()
-  return readdirSyncResult(dir)
+  mkdirSync(dir).orReturn()
+  return readdirSync(dir)
 }
 ```
 
-They are deprecated from the start, bridges for the rolling freeze: once each
-twin answers a `Result` itself, use the twin.
+Until #2981 these six answered a negative number, `false` or `null`. Their
+`…Result` names (`renameSyncResult`, `mkdirSyncResult`, …) still compile as
+deprecated aliases kept for the rolling freeze; call the plain name.
 
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
@@ -172,37 +174,42 @@ export const main = (): number => {
 ```
 
 The older `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and
-`createFileExclusiveSync` still compile but are deprecated: they answer
-`null` or a negative number where these answer a `Result`.
+`createFileExclusiveSync` are gone: the compiler refuses a call to one and
+names the form above that replaces it.
 
 A file too big to hold whole is read a window at a time. `fileOpen(path)`
-answers an `i32` descriptor for a regular file, or a negative errno (`-2`
-missing, `-21` a directory); `fileReadAt(fd, buf, off, len, pos)` reads at
-most `len` bytes from byte `pos` (an `i64`) into `buf` at `off` and answers
-the count, `0` at the end; `fileClose(fd)` gives the descriptor back, once.
-The buffer is yours, so memory stays the size of the window:
+answers `Ok` of an `i32` descriptor for a regular file, or `Err` of the
+positive errno (`Err(2)` missing, `Err(21)` a directory);
+`fileReadAt(fd, buf, off, len, pos)` reads at most `len` bytes from byte `pos`
+(an `i64`) into `buf` at `off` and answers `Ok` of the count, `Ok(0)` at the
+end; `fileClose(fd)` gives the descriptor back, once, and answers `Err(9)` for
+one already closed. The buffer is yours, so memory stays the size of the
+window:
 
 ```ts
 export const main = (): number => {
-  const fd = fileOpen("big.log");
-  if (fd < 0) {
-    console.log(`open failed: ${fd}`);
+  const opened = fileOpen("big.log");
+  if (opened.isErr()) {
+    console.log(`open failed: ${opened.error}`);
     return 1;
   }
+  const fd = opened.value;
   const buf: u8[] = new Array<u8>(65536);
   let pos: i64 = toI64(0);
   while (true) {
-    const n = fileReadAt(fd, buf, 0, buf.length, pos);
-    if (n < 0) {
-      console.log(`read failed: ${n}`);
+    const read = fileReadAt(fd, buf, 0, buf.length, pos);
+    if (read.isErr()) {
+      console.log(`read failed: ${read.error}`);
       break;
     }
-    if (n === 0) {
+    if (read.value === 0) {
       break;
     }
-    pos = pos + toI64(n);
+    pos = pos + toI64(read.value);
   }
-  fileClose(fd);
+  if (fileClose(fd).isErr()) {
+    console.log("close failed");
+  }
   console.log(`read ${pos} bytes`);
   return 0;
 };
@@ -214,26 +221,24 @@ HTTP this way. All four need `fs.read`, work natively, under Node and under
 `--profile wasi`, and are refused on freestanding `wasm32` (NL2718); see
 [File I/O](../../reference/language/builtins.md#a-file-a-window-at-a-time).
 
-`fileOpenResult`, `fileReadAtResult`, `fileSizeResult` and `fileCloseResult`
-are the same four calls answering a `Result` with a positive errno where the
-twin answers a negative errno, and `fileCloseResult` on a descriptor already
-closed is `Err(9)`. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` do
-the same for `lstatOwnerModeSync` and `statMtimeSync`, which answer `-1` and
-`NaN` without saying why. Every one of them must be handled, the close's
-included:
+`fileSize(fd)` answers a `Result<i64, i32>`, and `lstatOwnerModeSync` and
+`statMtimeSync` answer `Result<i64, i32>` and `Result<f64, i32>`, `Err` of
+the errno where they answered `-1` and `NaN` before #2981. Every one of them
+must be handled, the close's included:
 
 <!-- nish:ok -->
 ```ts
 const size = (path: string): Result<i64, i32> => {
-  const fd = fileOpenResult(path).orReturn()
-  const n = fileSizeResult(fd)
-  fileCloseResult(fd).orReturn()
+  const fd = fileOpen(path).orReturn()
+  const n = fileSize(fd)
+  fileClose(fd).orReturn()
   return n
 }
 ```
 
-Like the path bridges they are deprecated from the start: once each twin
-answers a `Result` itself, use the twin.
+Their `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) still
+compile as deprecated aliases kept for the rolling freeze; call the plain
+name.
 
 Writing a secret to disk, a key or a token, takes three things
 `writeFileSync` does not give. `writeFileSync(path, data, 0o600)` leaves
@@ -251,9 +256,9 @@ reader then sees the old secret or the new one, never half of either.
 of any number of processes racing for one path exactly one wins: a lock file,
 released with `unlinkSync`. `mkdirSyncMode(path, 0o700)` makes a directory only
 you can enter; the umask still applies to a directory, which only ever narrows
-it, and answers a negative number rather than a `Result`. A mode past
-`0o777`, the setuid, setgid and sticky bits included, is `Err(22)` (`-22`
-from `mkdirSyncMode`) and nothing is made. Neither the mode form nor
+it, and it answers `Err(17)` when the path already exists. A mode past
+`0o777`, the setuid, setgid and sticky bits included, is `Err(22)` and
+nothing is made. Neither the mode form nor
 `createFileSync` works under `--profile wasi`, where each answers ENOSYS. The numbers are the platform's errno values (Linux's
 shown).
 
@@ -264,7 +269,7 @@ shown).
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
-| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, tagged unions, and lossless numbers |
+| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
@@ -819,8 +824,8 @@ register and no schema to write: the compiler writes the code from the class's
 fields at each call. A field can be an `i32`, `u32`, `i64`, `u64`, `f64`,
 `boolean`, `string`, an `enum` of either kind, another class, an array of any of those,
 a `Map` with `string` keys whose values are any of those, or a `string`, a
-class, an array or a map with `| null`; and a `JsonNumber`, which keeps a
-number's text exactly.
+class, an array or a map with `| null`; a `JsonNumber`, which keeps a
+number's text exactly; and a `JsonRaw`, which keeps any value's text.
 
 <!-- nish:ok -->
 ```ts
@@ -1129,6 +1134,82 @@ export const main = (): i32 => {
 };
 ```
 
+### Following a `$ref`
+
+An OpenAPI document points from one schema to another with
+`{ "$ref": "#/components/schemas/Pet" }`. By default `$ref` is a key like any
+other, so a class with no field for it refuses it as unknown. The option
+`ref: true` gives it a field: the class's `ref`, a `string | null` initialized
+to `null`, reads `$ref` (optional) and is written back as `"$ref"`.
+
+Decoding still reads the input once and keeps the ref as text. Once the whole
+document is decoded, `jsonResolveRef` follows the ref through a table you name,
+and on through that entry's own ref, to the first schema that has none. It
+answers the table's own object, so nothing is copied:
+
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode, jsonResolveRef } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true, optional: ["type"] };
+  ref: string | null = null;
+  type: string | null = null;
+}
+
+class Components {
+  schemas: Map<string, Schema>;
+
+  constructor() {
+    this.schemas = new Map<string, Schema>();
+  }
+}
+
+const bytesOf = (s: string): u8[] => {
+  const out = new Array<u8>(toI32(s.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(s.length); i += 1) {
+    out[i] = toU8(s.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(
+    `{"schemas":{"Pet":{"type":"object"},"Animal":{"$ref":"#/components/schemas/Pet"}}}`,
+  );
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const c = new Components();
+  if (jsonDecode(d, c) !== 0) {
+    return 1;
+  }
+  const animal = c.schemas.get("Animal");
+  if (animal === undefined) {
+    return 1;
+  }
+  const pet = jsonResolveRef(c.schemas, "#/components/schemas", animal,
+    (s: Schema): string | null => s.ref);
+  if (pet.ok) {
+    const type = pet.value.type;
+    if (type !== null) {
+      console.log(type); // object
+    }
+  }
+  return 0;
+};
+```
+
+A ref is accepted only as the prefix, a `/` and one entry name, where `~1`
+reads as `/` and `~0` as `~`. Every other ref answers an `Err` with its code,
+and nothing outside the table is read:
+
+| Code | The ref |
+| --- | --- |
+| `JSON_DECODE_REF_EXTERNAL` | does not start with `#`: another file or a URL, which is never fetched |
+| `JSON_DECODE_REF_POINTER` | points elsewhere in the document, more than one level down, or holds a percent-escape or a bad `~` |
+| `JSON_DECODE_REF_MISSING` | names an entry the table does not have |
+| `JSON_DECODE_REF_CYCLE` | leads back to an entry the chain has already passed |
+| `JSON_DECODE_REF_DEPTH` | has not ended after `JSON_REF_MAX_HOPS` (32) hops |
+
 ### Tagged unions
 
 A field, an array element or a whole document can be a
@@ -1206,6 +1287,114 @@ A recursive union, such as an expression tree whose variants hold other
 expressions, works too: each union gets one decoding and one encoding
 function that every use calls. A `Map<string, Expr>` field holds a union as
 its values, and each value is decoded and encoded through that same function.
+
+### Values told apart by their JSON kind
+
+Some formats put different kinds of value in one field with no tag at all. A
+JSON Schema's `type` is `"string"` or `["string", "null"]`, and its
+`additionalProperties` is `true` or a schema. Give each variant
+`unwrap`, naming the one field it has besides its tag: the variant is then read
+and written as that field's value alone, and the union's decoder picks the
+variant from the value's first character, `"` for a string, `[` for an array,
+`{` for an object, `t` or `f` for a `boolean`, and `-` or a digit for a number.
+Each variant must be a different kind, and either every variant of a union is
+unwrapped or none is. `null` is no variant's kind: make the field `| null`.
+
+<!-- nish:ok -->
+```ts
+import { JsonWriter } from "nish/json";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecodeUnion, jsonEncode } from "nish/json-typed";
+
+enum TypeKind {
+  One,
+  Many,
+}
+
+class TypeOne {
+  static readonly json = { unwrap: "name" };
+  readonly kind: TypeKind.One = TypeKind.One;
+  name: string = "";
+}
+
+class TypeMany {
+  static readonly json = { unwrap: "names" };
+  readonly kind: TypeKind.Many = TypeKind.Many;
+  names: string[] = [];
+}
+
+type SchemaType = TypeOne | TypeMany;
+
+const none = (): SchemaType => new TypeOne();
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`["string","null"]`);
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const t = jsonDecodeUnion(d, none());
+  if (d.failed !== 0) {
+    return 1;
+  }
+  if (t.kind === TypeKind.Many) {
+    console.log(t.names.length); // 2
+  }
+  const w = new JsonWriter(new Array<u8>(64), 0);
+  jsonEncode(w, t);
+  console.log(w.text()); // ["string","null"]
+  return 0;
+};
+```
+
+A value of a kind no variant takes is `JSON_DECODE_TYPE`.
+
+### Any value: `JsonRaw`
+
+A `JsonRaw` field takes any one JSON value, of any kind, and keeps it as the
+text it was written in, like Go's `json.RawMessage`: use it for a schema's
+`default`, `example`, `const` or `enum`. The value is still checked: malformed
+text and anything past your `JsonLimits` fail the decode as they would
+anywhere else. A repeated key inside it is kept, not refused. Read it with
+`text()`, and parse that with `nish/json-value` when you need to look inside;
+set it with `setBytes`, which answers whether the bytes are one JSON value.
+
+<!-- nish:ok -->
+```ts
+import { JsonWriter } from "nish/json";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, JsonRaw, jsonDecode, jsonEncode } from "nish/json-typed";
+
+class Property {
+  static readonly json = { rename: { fallback: "default" } };
+  name: string = "";
+  fallback: JsonRaw = new JsonRaw();
+}
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`{"name":"tags","default":["a", {"b": 1}]}`);
+  const p = new Property();
+  const code = jsonDecode(new JsonDecoder(body, 0, toI32(body.length), new JsonLimits()), p);
+  console.log(p.fallback.text()); // ["a", {"b": 1}]
+  const w = new JsonWriter(new Array<u8>(128), 0);
+  jsonEncode(w, p);
+  console.log(w.text()); // {"name":"tags","default":["a", {"b": 1}]}
+  return code;
+};
+```
 
 All three calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in

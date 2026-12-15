@@ -13,6 +13,7 @@ import {
   FLUID_STEPS_PER_SECOND,
   fluidRunFit,
   fluidRunFrame,
+  fluidRunGridLines,
   fluidRunScene,
   fluidRunSetup,
   fluidRunTick,
@@ -59,6 +60,14 @@ export const draw = (alpha: f64): void => {
 export const pageSize = (width: i32, height: i32): void => {
   demoPageSize(width, height)
 }
+
+/**
+ * The figures the gallery's info display shows for this demo, which
+ * nish/page/gfx asks for only while the display shows.
+ *
+ * @returns the velocity and dye grids, as "label: value" lines
+ */
+export const pageInfo = (): string => fluidRunGridLines()
 
 /**
  * Starts the demo in the page, which draws the frames itself.

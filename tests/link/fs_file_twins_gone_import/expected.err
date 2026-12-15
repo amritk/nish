@@ -1,0 +1,1 @@
+main.ts:3:25: error: Module `nish:fs` has no export `writeFileBytesSync`: it was removed; use `writeFileSync(path, bytes)`

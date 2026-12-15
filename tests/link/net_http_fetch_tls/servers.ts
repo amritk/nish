@@ -17,8 +17,7 @@ import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/se
 import { expiredLeaf, goodLeaf, strangerLeaf, strangerRoot, wrongHostLeaf } from "./certs";
 
 export const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 export const asciiBytes = (s: string): u8[] => {

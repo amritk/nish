@@ -1,0 +1,1 @@
+`Result<void, i32>` must be handled, not discarded

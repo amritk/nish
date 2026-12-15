@@ -39,7 +39,10 @@ const byte = (): u8[] => [42];
 /** The entries of /proc/self/fd, or -1 where there is no such directory. */
 const openFds = (): i32 => {
   const names = readdirSync("/proc/self/fd");
-  return names !== null ? names.length : -1;
+  if (names.isErr()) {
+    return -1;
+  }
+  return names.value.length;
 };
 
 /** A path of exactly `n` bytes in the test's directory. */
@@ -87,7 +90,7 @@ const cycle = (): i32 => {
     netClose(client);
   }
   netClose(listener);
-  unlinkSync(CYCLE);
+  unlinkSync(CYCLE).isOk();
   return answer;
 };
 
@@ -99,7 +102,7 @@ const idle = (): i32 => {
   }
   const answer = unixAccept(listener);
   netClose(listener);
-  unlinkSync(IDLE);
+  unlinkSync(IDLE).isOk();
   return answer;
 };
 
@@ -216,11 +219,11 @@ const attempt = (k: i32, live: i32): i32 => {
 };
 
 export const main = (): i32 => {
-  mkdirSync(DIR);
-  unlinkSync(LIVE);
-  unlinkSync(DEAD);
-  unlinkSync(CYCLE);
-  unlinkSync(IDLE);
+  mkdirSync(DIR).isOk();
+  unlinkSync(LIVE).isOk();
+  unlinkSync(DEAD).isOk();
+  unlinkSync(CYCLE).isOk();
+  unlinkSync(IDLE).isOk();
   if (writeFileSync(FILE, "keep").isErr()) {
     return 1;
   }
@@ -237,9 +240,9 @@ export const main = (): i32 => {
     console.log(`attempt ${k}: ${answer}, descriptors ${change >= 0 ? "+" : ""}${change}`);
   }
   netClose(live);
-  unlinkSync(LIVE);
-  unlinkSync(DEAD);
-  unlinkSync(FILE);
+  unlinkSync(LIVE).isOk();
+  unlinkSync(DEAD).isOk();
+  unlinkSync(FILE).isOk();
   const change = openFds() - start;
   console.log(`tearDown, descriptors ${change >= 0 ? "+" : ""}${change}`);
   return 0;

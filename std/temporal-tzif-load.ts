@@ -84,9 +84,9 @@ export const tzifLoad = (id: string): TzifZone | null => {
   if (path === null) {
     return null
   }
-  const bytes: u8[] | null = readFileBytesSync(path)
-  if (bytes === null) {
+  const bytes: Result<u8[], i32> = readBytesSync(path)
+  if (bytes.isErr()) {
     return null
   }
-  return tzifParse(bytes)
+  return tzifParse(bytes.value)
 }

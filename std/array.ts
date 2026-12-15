@@ -300,7 +300,10 @@ export const sliceFrom = <T>(xs: readonly T[], start: number): T[] => slice(xs, 
  */
 export const sliceAll = <T>(xs: readonly T[]): T[] => {
   const out: T[] = []
-  for (let i: i32 = 0; i >= 0 && i < toI32(xs.length); i++) {
+  // `n` is the bound the compiler copies the loop up to in one `memcpy`
+  // where `T` is a number or a boolean (`src/emit-arrays.ts`, `appendRangeOf`).
+  const n = toI32(xs.length)
+  for (let i: i32 = 0; i >= 0 && i < n && i < toI32(xs.length); i++) {
     out.push(xs[i])
   }
   return out

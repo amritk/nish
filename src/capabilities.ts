@@ -322,7 +322,6 @@ export const builtinCapability = (name: string): i32 => {
   }
   if (
     name === "readFileSync" ||
-    name === "readFileBytesSync" ||
     name === "readBytesSync" ||
     name === "readdirSync" ||
     name === "realpathSync" ||
@@ -351,11 +350,8 @@ export const builtinCapability = (name: string): i32 => {
     name === "writeFileSync" ||
     name === "appendFileSync" ||
     name === "mkdirSync" ||
-    name === "writeFileBytesSync" ||
     name === "renameSync" ||
     name === "unlinkSync" ||
-    name === "writeFileSyncMode" ||
-    name === "createFileExclusiveSync" ||
     name === "createFileSync" ||
     name === "mkdirSyncMode" ||
     name === "renameSyncResult" ||
@@ -455,35 +451,18 @@ export const windowsRefusal = (name: string): string => {
 }
 
 /**
- * WP79 S2: the stage that ports `name` to `x86_64-w64-windows-gnu`, or `""`
- * when this one has (`docs/wp79-windows-target.md` §3.1). Keyed by the
- * capability the builtin carries, so a builtin added to `builtinCapability`
- * lands on a stage without a row here: only the ones S2's runtime answers for
- * are ported, and every other label waits on S3 or S4. The `nish:async`
- * calls carry no label and wait on S4 with the network.
+ * WP79: the stage that ports `name` to `x86_64-w64-windows-gnu`, or `""`
+ * when one has (`docs/wp79-windows-target.md` §3.1). S2 ported the core
+ * runtime and S3 the files, environment, terminal and processes, so every
+ * label but the network's is answered; the `nish:async` calls carry no label
+ * and wait on S4 with the network. A builtin added to `builtinCapability`
+ * under the network label lands on S4 without a row here.
  */
 export const windowsPortStage = (name: string): string => {
-  if (name.startsWith("async.")) {
+  if (name.startsWith("async.") || builtinCapability(name) === CAP_NET) {
     return "S4"
   }
-  const label = builtinCapability(name)
-  if (label === CAP_NET) {
-    return "S4"
-  }
-  if (label === CAP_CLOCK) {
-    return name === "statMtimeSync" || name === "statMtimeSyncResult" ? "S3" : ""
-  }
-  if (
-    label === CAP_NONE ||
-    label === CAP_UNLABELLED ||
-    label === CAP_UNSAFE ||
-    label === CAP_ENTROPY ||
-    label === CAP_EXIT ||
-    label === CAP_FFI
-  ) {
-    return ""
-  }
-  return "S3"
+  return ""
 }
 
 /**

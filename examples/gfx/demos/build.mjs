@@ -13,6 +13,10 @@
 //                      nish/page/gfx under nish/
 // <out>/index.html     web/index.html with a card per demo, each showing its
 //                      screenshot and stating its module's size raw and gzipped
+// <out>/<demo>.html    the same page as the demo's own, which Cloudflare serves
+//                      at /<demo>: its title, description and link preview
+//                      name the demo, and gallery.mjs opens the demo its path
+//                      names, so each demo has an address to share
 // <out>/shots/         web/shots/<demo>.jpg, each demo as it draws, taken by
 //                      shoot.mjs from a built gallery
 // <out>/_headers       web/_headers: the response headers Cloudflare
@@ -111,6 +115,7 @@ const COPIED = [
 /** Every file a build serves, relative to --out. */
 const SERVED = [
   "index.html",
+  ...DEMOS.map(({ name }) => `${name}.html`),
   "gallery.mjs",
   ...COPIED.map(([name]) => name),
   ...PAGE.map((f) => `nish/${f}`),
@@ -275,6 +280,43 @@ const PAGE_FROM = '"../../../../runtime/page-gfx.mjs"'
 // Where the template takes the cards.
 const CARDS = "<!-- CARDS -->"
 
+/** Where the gallery is deployed (wrangler.jsonc): a link preview's image needs a whole URL. */
+const SITE = "https://demos.nishlang.com"
+// The template's title and description, which a demo's page replaces.
+const TITLE = "<title>Demos · Nish</title>"
+const DESCRIPTION = /<meta name="description" content="[^"]*">/
+
+/** `text` safe in an HTML attribute or element. */
+const escaped = (text) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+/**
+ * The link preview of the page at `url`: its title, line and screenshot as
+ * Open Graph and Twitter card tags.
+ */
+const preview = (url, title, line, shot) =>
+  [
+    `<link rel="canonical" href="${url}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:title" content="${escaped(title)}">`,
+    `<meta property="og:description" content="${escaped(line)}">`,
+    `<meta property="og:image" content="${SITE}/${shot}">`,
+    `<meta property="og:image:width" content="${SHOT.width}">`,
+    `<meta property="og:image:height" content="${SHOT.height}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+  ].join("\n")
+
+/** The page `html`, the gallery's, as the demo `demo`'s own page. */
+const demoPage = (html, { name, title, line }) =>
+  html
+    .replace(TITLE, () => `<title>${escaped(title)} · Demos · Nish</title>`)
+    .replace(
+      DESCRIPTION,
+      () =>
+        `<meta name="description" content="${escaped(line)}">\n${preview(`${SITE}/${name}`, `${title} · Nish`, line, `shots/${name}.jpg`)}`
+    )
+
 /** Where a demo's page entry is on GitHub. */
 const SOURCE = "https://github.com/amritk/nish/blob/main/examples/gfx/demos/web"
 
@@ -292,7 +334,7 @@ const card = ({ name, title, hue, line, threads, maxPixelRatio }, raw, gzip) =>
     `<span class="size" data-raw="${raw}" data-gzip="${gzip}">${sizeText(raw, gzip)}</span>`,
     ...(threads ? [`<span class="threads" data-threads="">wasm threads: shown when it runs</span>`] : []),
     "</button>",
-    `<a class="source" href="${SOURCE}/${name}.ts">${name}.ts</a>`,
+    `<p class="tile-links"><a class="source" href="${SOURCE}/${name}.ts">${name}.ts</a><a class="share" href="${name}" title="This demo's own address, to share">/${name}</a></p>`,
     "</article>",
   ].join("\n")
 
@@ -305,6 +347,12 @@ const build = (dir) => {
   const template = fs.readFileSync(path.join(web, "index.html"), "utf8")
   if (template.split(CARDS).length !== 2) {
     fail(`web/index.html must hold ${CARDS} once; update build.mjs to match`)
+  }
+  if (
+    template.split(TITLE).length !== 2 ||
+    (template.match(new RegExp(DESCRIPTION, "g")) ?? []).length !== 1
+  ) {
+    fail(`web/index.html must hold ${TITLE} and one description once; update build.mjs to match`)
   }
   // No compiler version: the release bump moves VERSION and rebuilds only
   // what its workflow names, so a version here would make every release's
@@ -368,10 +416,19 @@ const build = (dir) => {
     fs.copyFileSync(file, path.join(dir, name))
   }
   const cards = DEMOS.map((demo, i) => card(demo, record.demos[i].raw, record.demos[i].gzip)).join("\n")
+  const page = template.replace(CARDS, () => cards)
+  // The gallery's own preview shows its first demo's screenshot.
+  const shown = `shots/${DEMOS[0].name}.jpg`
   fs.writeFileSync(
     path.join(dir, "index.html"),
-    template.replace(CARDS, () => cards)
+    page.replace(
+      DESCRIPTION,
+      (tag) => `${tag}\n${preview(`${SITE}/`, "Demos · Nish", /content="([^"]*)"/.exec(tag)[1], shown)}`
+    )
   )
+  for (const demo of DEMOS) {
+    fs.writeFileSync(path.join(dir, `${demo.name}.html`), demoPage(page, demo))
+  }
   record.outputs = Object.fromEntries(
     SERVED.map((name) => [name, sha256(fs.readFileSync(path.join(dir, name)))])
   )

@@ -114,7 +114,10 @@ is freestanding — no C library — yet `Math.sin`, `cos`, `exp`, `log`, `pow`
 and a float `%` still work: the compiler copies Nish's own versions into the
 module, about 0.6 to 2.3 KB each (raw; 0.4 to 1.3 KB gzipped), and only into a
 module that calls them. Their answers match a browser's `Math` or differ from it in
-the last bit only, and `%` is exact. An export may return a `string`, which the
+the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
+`parseInt`, and so the numbers typed JSON decodes, read the same bits as a
+native build does, correctly rounded; `process.platform` and `process.arch`
+answer `"unknown"`. An export may return a `string`, which the
 loader decodes into a JS string, and a host import may take one (see
 [Strings and the page](#strings-and-the-page) below). Functions that *take* a string, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
@@ -182,6 +185,30 @@ $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
 stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
+
+### Profiling a wasm module
+
+The `wasm`, `wasm-host` and `wasi` profiles strip the module: no function
+names and no debug information, so a CPU profile shows each function as
+`wasm-function[N]`. Pass `-g` to `build.sh`, and compile the `.ll` with
+`nish -g` for your own source lines too, and the link keeps the module's
+`name` section and its DWARF:
+
+```console
+$ nish stats.ts --target wasm32 -g --emit-dts stats.d.ts -o stats.ll
+$ $NISH/scripts/build.sh -g stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host
+```
+
+Then `node --cpu-prof` on the page's code, or the browser's Performance
+panel, names each Nish function, and devtools can step through the `.ts`
+source. With `wasm-opt` on `PATH`, `-g` still runs it, as `wasm-opt -Oz -g`,
+which keeps the names and carries the DWARF through its passes, so you
+profile the code a plain build ships, functions it inlines included; the
+build line says `wasm-opt -Oz -g`. `--strip-target-features` runs as before.
+`--inline` writes the `-g` module's bytes, names and DWARF included. A `-g`
+module is several times larger, so ship the build without `-g`; without it,
+the module is the same bytes as before.
 
 With Vite, `nish/vite` does all of this in `vite build`:
 

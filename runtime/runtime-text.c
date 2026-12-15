@@ -1077,3 +1077,301 @@ int32_t nish_json_put_f64(uint8_t *buf, int32_t len, int32_t at, double v) {
   memcpy(buf + at, out, (size_t)n);
   return at + n;
 }
+
+/* Compiled only for IR that calls it (scripts/build.sh sets
+ * NISH_WASM_PARSE_NUMBER), since `--profile wasm` exports what it defines. */
+#if defined(NISH_TEXT_FREESTANDING) && defined(NISH_WASM_PARSE_NUMBER)
+/* ---- `parseFloat`, `Number` and `parseInt` on a wasm32 link with no libc
+ * (#3178). runtime.c's `nish_parse_number` is three lines around `strtod` and
+ * `strtoll`, which a freestanding link does not have, so a module that read a
+ * number from a string (`std/json-tokenizer.ts`'s slow path, `std/yaml.ts`)
+ * compiled and then failed at wasm-ld. This is the same function without
+ * libc: the same modes, the same whitespace and the same pre-check, and an
+ * answer correctly rounded as glibc's `strtod` is, so a wasm module and a
+ * native program read every string to the same bits (tests/run.js,
+ * `wasm-parse-number`). It lives here rather than as a page import so the
+ * module stays whole: no host has to supply a parser, and no host's parser
+ * can answer differently.
+ *
+ * The decimal path keeps up to 800 significant digits and a flag for any
+ * nonzero digit dropped past them, then scales the decimal by powers of two
+ * until it lies in [0.5, 1) and reads off 53 bits, rounding half to even with
+ * the flag as the sticky bit. A double's exact halfway points need fewer than
+ * 800 digits, so the flag decides only ties it can decide. Up to 15 digits
+ * with a power of ten up to 22 take the one correctly rounded multiply or
+ * divide instead. The hex path (`0x1.8p1`, as `strtod` reads it) keeps 60
+ * bits and a sticky bit. Native builds keep runtime.c's `strtod`; this
+ * compiles only into the freestanding link. */
+#define NISH_PN_DIGITS 800
+#define NISH_PN_INF 0x7FF0000000000000ull
+/* The value 0.d[0]d[1]...d[nd-1] x 10^dp. */
+typedef struct {
+  int64_t dp;
+  int32_t nd;
+  int32_t trunc;
+  uint8_t d[NISH_PN_DIGITS];
+} nish_pn_decimal;
+
+static void nish_pn_trim(nish_pn_decimal *a) {
+  while (a->nd > 0 && a->d[a->nd - 1] == 0) a->nd--;
+  if (a->nd == 0) a->dp = 0;
+}
+
+/* Divides by 2^k, 1 <= k <= 60: n stays below 10 x 2^k, inside 64 bits. */
+static void nish_pn_right(nish_pn_decimal *a, unsigned k) {
+  int32_t r = 0, w = 0;
+  uint64_t n = 0, mask = (1ull << k) - 1;
+  while ((n >> k) == 0) {
+    if (r >= a->nd) {
+      while ((n >> k) == 0) {
+        n *= 10;
+        r++;
+      }
+      break;
+    }
+    n = n * 10 + a->d[r++];
+  }
+  a->dp -= r - 1;
+  for (; r < a->nd; r++) {
+    a->d[w++] = (uint8_t)(n >> k);
+    n = (n & mask) * 10 + a->d[r];
+  }
+  while (n > 0) {
+    uint8_t dig = (uint8_t)(n >> k);
+    if (w < NISH_PN_DIGITS)
+      a->d[w++] = dig;
+    else if (dig)
+      a->trunc = 1;
+    n = (n & mask) * 10;
+  }
+  a->nd = w;
+  nish_pn_trim(a);
+}
+
+/* Multiplies by 2^k, 1 <= k <= 60, least significant digit first. */
+static void nish_pn_left(nish_pn_decimal *a, unsigned k) {
+  uint8_t t[NISH_PN_DIGITS + 20];
+  int32_t m = 0, w = 0;
+  uint64_t n = 0;
+  for (int32_t r = a->nd - 1; r >= 0; r--) {
+    n += (uint64_t)a->d[r] << k;
+    t[m++] = (uint8_t)(n % 10);
+    n /= 10;
+  }
+  for (; n > 0; n /= 10) t[m++] = (uint8_t)(n % 10);
+  a->dp += m - a->nd;
+  for (int32_t i = m - 1; i >= 0; i--) {
+    if (w < NISH_PN_DIGITS)
+      a->d[w++] = t[i];
+    else if (t[i])
+      a->trunc = 1;
+  }
+  a->nd = w;
+  nish_pn_trim(a);
+}
+
+static void nish_pn_shift(nish_pn_decimal *a, int64_t k) {
+  if (a->nd == 0) return;
+  for (; k > 60; k -= 60) nish_pn_left(a, 60);
+  if (k > 0) nish_pn_left(a, (unsigned)k);
+  for (; k < -60; k += 60) nish_pn_right(a, 60);
+  if (k < 0) nish_pn_right(a, (unsigned)-k);
+}
+
+/* The bits of the double nearest a's value, which is not negative. */
+static uint64_t nish_pn_decimal_bits(nish_pn_decimal *a) {
+  int64_t e = 0;
+  uint64_t m = 0;
+  int32_t i;
+  if (a->nd == 0 || a->dp < -330) return 0;
+  if (a->dp > 310) return NISH_PN_INF;
+  /* Bring the value into [0.5, 1). 2^(3n) < 10^n, and 2^60 < 10^19, so no
+     left step carries a value below 1 up to 1 or past it. */
+  while (a->dp > 0) {
+    unsigned k = a->dp >= 18 ? 60 : (unsigned)(a->dp * 3);
+    nish_pn_right(a, k);
+    e += k;
+  }
+  while (a->dp < 0 || (a->dp == 0 && a->d[0] < 5)) {
+    unsigned k = a->dp < -18 ? 60 : a->dp == 0 ? 1 : (unsigned)(-a->dp * 3);
+    nish_pn_left(a, k);
+    e -= k;
+  }
+  /* value = D x 2^e with D in [0.5, 1): the double's exponent is e - 1. */
+  e -= 1;
+  if (e > 1023) return NISH_PN_INF;
+  if (e < -1022) {
+    nish_pn_shift(a, -(-1022 - e));
+    e = -1022;
+  }
+  nish_pn_shift(a, 53);
+  for (i = 0; i < a->dp && i < a->nd; i++) m = m * 10 + a->d[i];
+  for (; i < a->dp; i++) m *= 10;
+  if (a->dp >= 0 && a->dp < a->nd) {
+    int32_t p = (int32_t)a->dp;
+    if (a->d[p] == 5 && p + 1 == a->nd)
+      m += a->trunc || (p > 0 && (a->d[p - 1] & 1));
+    else
+      m += a->d[p] >= 5;
+  }
+  if (m == 1ull << 53) {
+    m >>= 1;
+    if (++e > 1023) return NISH_PN_INF;
+  }
+  /* Below 2^52 only at e == -1022: a subnormal, whose bits are m. */
+  if (m < 1ull << 52) return m;
+  return ((uint64_t)(e + 1023) << 52) | (m & ((1ull << 52) - 1));
+}
+
+/* The bits of the double nearest m x 2^e, plus a little when sticky. */
+static uint64_t nish_pn_binary_bits(uint64_t m, int64_t e, int sticky) {
+  int64_t top, drop;
+  uint64_t q, up;
+  if (m == 0) return 0;
+  int s = __builtin_clzll(m);
+  m <<= s;
+  e -= s;
+  top = e + 63;
+  if (top > 1023) return NISH_PN_INF;
+  drop = top >= -1022 ? 11 : 11 + (-1022 - top);
+  if (drop > 64) return 0;
+  if (drop == 64) {
+    q = 0;
+    up = m > 1ull << 63 || (m == 1ull << 63 && sticky);
+  } else {
+    uint64_t r = m & ((1ull << drop) - 1), half = 1ull << (drop - 1);
+    q = m >> drop;
+    up = r > half || (r == half && (sticky || (q & 1)));
+  }
+  q += up;
+  if (top < -1022) return q; /* a subnormal, or 2^-1022 itself after the carry */
+  if (q == 1ull << 53) {
+    q >>= 1;
+    if (++top > 1023) return NISH_PN_INF;
+  }
+  return ((uint64_t)(top + 1023) << 52) | (q & ((1ull << 52) - 1));
+}
+
+static int nish_pn_space(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+static int nish_pn_digit(const char *c, const char *stop) { return c < stop && *c >= '0' && *c <= '9'; }
+static int nish_pn_hex(const char *c, const char *stop) {
+  if (c >= stop) return -1;
+  if (*c >= '0' && *c <= '9') return *c - '0';
+  if ((*c | 0x20) >= 'a' && (*c | 0x20) <= 'f') return (*c | 0x20) - 'a' + 10;
+  return -1;
+}
+
+/* An exponent's digits after `c` (the `e` or `p`), added to *to; answers
+   where the literal ends, `c` itself when no digit follows. */
+static const char *nish_pn_exponent(const char *c, const char *stop, int64_t *to) {
+  const char *x = c + 1;
+  int neg = 0;
+  int64_t e = 0;
+  if (x < stop && (*x == '+' || *x == '-')) neg = *x++ == '-';
+  if (!nish_pn_digit(x, stop)) return c;
+  for (; nish_pn_digit(x, stop); x++)
+    if (e < 1000000000000ll) e = e * 10 + (*x - '0');
+  *to += neg ? -e : e;
+  return x;
+}
+
+static const double nish_pn_tens[23] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
+                                        1e8,  1e9,  1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
+                                        1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+
+double nish_parse_number(const nish_str *s, int32_t mode) {
+  const char *p = s->data, *stop = s->data + s->len, *q, *c, *end;
+  uint64_t bits;
+  double v;
+  while (p < stop && nish_pn_space(*p)) p++;
+  if (mode == 2) {
+    /* strtoll's base 10: a sign and digits, held at the int64 range. */
+    int neg = 0;
+    uint64_t n = 0, lim;
+    if (p < stop && (*p == '+' || *p == '-')) neg = *p++ == '-';
+    lim = neg ? 1ull << 63 : (1ull << 63) - 1;
+    for (; nish_pn_digit(p, stop); p++) {
+      unsigned d = (unsigned)(*p - '0');
+      n = n > (lim - d) / 10 ? lim : n * 10 + d;
+    }
+    v = (double)n;
+    return neg && n ? -v : v;
+  }
+  q = p + (p < stop && (*p == '+' || *p == '-'));
+  if (!(nish_pn_digit(q, stop) || (q < stop && *q == '.') ||
+        (stop - q >= 8 && memcmp(q, "Infinity", 8) == 0)))
+    return mode && p == stop ? 0 : __builtin_nan("");
+  if (*q == 'I') {
+    bits = NISH_PN_INF;
+    end = q + 8;
+  } else if (*q == '0' && stop - q >= 3 && (q[1] | 0x20) == 'x' &&
+             (nish_pn_hex(q + 2, stop) >= 0 || (q[2] == '.' && nish_pn_hex(q + 3, stop) >= 0))) {
+    uint64_t m = 0;
+    int64_t e = 0;
+    int sticky = 0, dot = 0, h;
+    for (c = q + 2; c < stop; c++) {
+      if (*c == '.') {
+        if (dot) break;
+        dot = 1;
+        continue;
+      }
+      if ((h = nish_pn_hex(c, stop)) < 0) break;
+      if (m < 1ull << 60) {
+        m = m * 16 + (uint64_t)h;
+        e -= dot ? 4 : 0;
+      } else {
+        sticky |= h != 0;
+        e += dot ? 0 : 4;
+      }
+    }
+    end = c < stop && (*c | 0x20) == 'p' ? nish_pn_exponent(c, stop, &e) : c;
+    bits = nish_pn_binary_bits(m, e, sticky);
+  } else {
+    nish_pn_decimal a;
+    int64_t count = 0;
+    int dot = 0, digits = 0;
+    a.dp = 0;
+    a.nd = 0;
+    a.trunc = 0;
+    for (c = q; c < stop; c++) {
+      if (*c == '.') {
+        if (dot) break;
+        dot = 1;
+        a.dp = count;
+        continue;
+      }
+      if (*c < '0' || *c > '9') break;
+      digits = 1;
+      if (*c == '0' && count == 0) {
+        a.dp -= dot;
+        continue;
+      }
+      if (a.nd < NISH_PN_DIGITS)
+        a.d[a.nd++] = (uint8_t)(*c - '0');
+      else if (*c != '0')
+        a.trunc = 1;
+      count++;
+    }
+    if (!digits) return __builtin_nan("");
+    if (!dot) a.dp = count;
+    end = c < stop && (*c | 0x20) == 'e' ? nish_pn_exponent(c, stop, &a.dp) : c;
+    nish_pn_trim(&a);
+    int64_t ten = a.dp - a.nd;
+    if (!a.trunc && a.nd <= 15 && ten >= -22 && ten <= 22) {
+      uint64_t m = 0;
+      for (int32_t i = 0; i < a.nd; i++) m = m * 10 + a.d[i];
+      v = ten >= 0 ? (double)m * nish_pn_tens[ten] : (double)m / nish_pn_tens[-ten];
+      memcpy(&bits, &v, sizeof bits);
+    } else {
+      bits = nish_pn_decimal_bits(&a);
+    }
+  }
+  if (*p == '-') bits |= 1ull << 63;
+  memcpy(&v, &bits, sizeof v);
+  if (mode) {
+    while (end < stop && nish_pn_space(*end)) end++;
+    if (end != stop) return __builtin_nan("");
+  }
+  return v;
+}
+#endif

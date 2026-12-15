@@ -7,7 +7,8 @@
 # first load, with no service worker and no reload. CORP lets the page's own
 # modules load under COEP.
 #
-# The page and its manifest change with every rebuild and are revalidated; a
+# The pages (the gallery and each demo's own, at /<demo> and /<demo>.html) and
+# the manifest change with every rebuild and are revalidated; a
 # module, a script (nish/*.mjs too: a splat matches slashes) and a screenshot
 # are cached for an hour and served stale while they revalidate, since their
 # names carry no hash. A path matching two rules gets both rules' headers, so
@@ -23,7 +24,22 @@
 /
   Cache-Control: no-cache
 
-/index.html
+/*.html
+  Cache-Control: no-cache
+
+/fluid
+  Cache-Control: no-cache
+
+/raytrace
+  Cache-Control: no-cache
+
+/nave
+  Cache-Control: no-cache
+
+/arena
+  Cache-Control: no-cache
+
+/trails
   Cache-Control: no-cache
 
 /manifest.json

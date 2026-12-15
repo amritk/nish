@@ -171,6 +171,49 @@ check(
   JSON.stringify(unstated(html, wrong))
 )
 
+// ---- each demo has its own page ---------------------------------------------
+
+/**
+ * What is wrong with `page`, served as the demo `demo`'s own: it must be the
+ * gallery `gallery` with only its head's title and description changed, name
+ * the demo in its title, and preview it at its own address.
+ */
+const pageFaults = (page, gallery, { name, title }) => {
+  const faults = []
+  const head = (text) => text.slice(0, text.indexOf("</head>"))
+  if (page === null) {
+    return [`${name}.html is missing`]
+  }
+  if (page.slice(page.indexOf("</head>")) !== gallery.slice(gallery.indexOf("</head>"))) {
+    faults.push(`${name}.html's body is not the gallery's`)
+  }
+  if (!head(page).includes(`<title>${title} · Demos · Nish</title>`)) {
+    faults.push(`${name}.html's title does not name ${title}`)
+  }
+  for (const tag of [
+    `<meta property="og:url" content="https://demos.nishlang.com/${name}">`,
+    `<meta property="og:image" content="https://demos.nishlang.com/shots/${name}.jpg">`,
+  ]) {
+    if (!head(page).includes(tag)) {
+      faults.push(`${name}.html has no ${tag}`)
+    }
+  }
+  return faults
+}
+const readOr = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null)
+const pageFaultsAll = DEMOS.flatMap((demo) => pageFaults(readOr(path.join(out, `${demo.name}.html`)), html, demo))
+check(
+  "gfx-demos: each demo has its own page, <name>.html: the gallery with a title and link preview naming the demo",
+  pageFaultsAll.length === 0,
+  pageFaultsAll.join("; ")
+)
+const misnamed = pageFaults(readOr(path.join(out, `${DEMOS[1].name}.html`)), html, DEMOS[0])
+check(
+  `gfx-demos: the page check refuses ${DEMOS[1].name}.html as ${DEMOS[0].name}'s own (its twin)`,
+  misnamed.length === 3,
+  misnamed.join("; ")
+)
+
 // ---- each demo runs ---------------------------------------------------------
 
 /**
@@ -450,8 +493,10 @@ const serving =
     if (noWorker && pathname === "/coi-sw.js") {
       return null
     }
+    // Cloudflare's assets serve /<name> from <name>.html (html_handling's default).
     const rel = pathname === "/" ? "index.html" : pathname.slice(1)
-    const file = path.resolve(out, rel)
+    const asHtml = path.extname(rel) === "" && fs.existsSync(path.resolve(out, `${rel}.html`))
+    const file = path.resolve(out, asHtml ? `${rel}.html` : rel)
     return file.startsWith(`${out}${path.sep}`) ? { file, headers: bare ? {} : served(pathname) } : null
   }
 const route = serving()
@@ -583,6 +628,74 @@ if (adapter) {
       ran.threads?.text === "wasm threads: 3 (the page and 2 workers)" &&
       drawn(ran.pixels ?? []).ok,
     JSON.stringify({ ...traced, value: { ...ran, pixels: ran.pixels?.length } })
+  )
+  // A demo's own address opens it as the page loads, before any click, so the
+  // stand-in context that `starts` sets up in its expression is set up here
+  // ahead of the page's scripts. Close moves the address back to the
+  // gallery's, Back opens the demo again, and a card moves it to its own.
+  const OWN_CONTEXT = `(() => {
+    globalThis.nishPresents = 0;
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind) {
+      if (kind !== "webgpu") return real.call(this, kind);
+      const canvas = this;
+      let texture = null;
+      return {
+        configure({ device, format }) {
+          texture = device.createTexture({ size: [canvas.width, canvas.height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+        },
+        unconfigure() {},
+        getCurrentTexture() { globalThis.nishPresents += 1; return texture; },
+      };
+    };
+  })()`
+  const ROUTED = `(async () => {
+    const wait = async (done, ms) => {
+      const until = performance.now() + ms;
+      while (!done() && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
+      return done();
+    };
+    const at = () => ({ state: document.body.dataset.state, demo: document.body.dataset.demo, path: location.pathname, title: document.title,
+      canvas: document.querySelector("#stage canvas") !== null });
+    await wait(() => globalThis.nishPresents >= 10 || document.body.dataset.state === "error", 60000);
+    const opened = at();
+    document.getElementById("close").click();
+    await wait(() => document.body.dataset.state === "idle" && document.querySelector("#stage canvas") === null, 2000);
+    const closed = at();
+    const presents = globalThis.nishPresents;
+    history.back();
+    await wait(() => globalThis.nishPresents >= presents + 10 || document.body.dataset.state === "error", 60000);
+    const back = at();
+    document.getElementById("close").click();
+    await wait(() => document.body.dataset.state === "idle", 2000);
+    document.querySelector('.card[data-demo="nave"]').click();
+    const carded = at();
+    return { opened, closed, back, carded };
+  })()`
+  const routed = await inChromium({ route, at: "/arena", init: OWN_CONTEXT, expression: ROUTED, timeoutMs: 120000, chromium })
+  const r = routed.value ?? {}
+  check(
+    "gfx-demos: /arena, the arena demo's own address, opens it as the page loads with its own title, fetching only arena.wasm",
+    routed.error === undefined &&
+      r.opened?.state === "running" &&
+      r.opened?.demo === "arena" &&
+      r.opened?.path === "/arena" &&
+      r.opened?.title === "Arena · Demos · Nish" &&
+      routed.requested.includes("/arena.wasm") &&
+      !routed.requested.some((p) => p.endsWith(".wasm") && p !== "/arena.wasm" && p !== "/nave.wasm"),
+    JSON.stringify(routed)
+  )
+  check(
+    "gfx-demos: Close on /arena moves the address to /, Back opens arena again, and the nave card moves it to /nave",
+    r.closed?.path === "/" &&
+      r.closed?.title === "Demos · Nish" &&
+      r.closed?.canvas === false &&
+      r.back?.path === "/arena" &&
+      r.back?.state === "running" &&
+      r.back?.demo === "arena" &&
+      r.carded?.path === "/nave" &&
+      r.carded?.title === "Nave · Demos · Nish",
+    JSON.stringify(r)
   )
   // The arena card hears a gamepad and rumbles it: the page's
   // navigator.getGamepads gives one connected pad and its vibrationActuator
@@ -807,15 +920,36 @@ check(
   JSON.stringify(cappedCards(html.replace(TRAILS_CAP, "")))
 )
 
-// With no WebGPU the page says so, disables the cards, and a click fetches no
-// module. A disabled card's click runs nothing, so each card is enabled again
-// before it is clicked: the click reaches run(), and its adapter guard is what
+// Its twin: the gallery's own address opens no demo and fetches no module.
+const QUIET = `(async () => {
+  await new Promise((r) => setTimeout(r, 1500));
+  return { state: document.body.dataset.state, canvas: document.querySelector("#stage canvas") !== null, path: location.pathname };
+})()`
+if (chromium !== null) {
+  const quiet = await inChromium({ route, expression: QUIET, chromium })
+  check(
+    "gfx-demos: /, the gallery's own address, opens no demo and fetches no module",
+    quiet.error === undefined &&
+      quiet.value?.state === "idle" &&
+      quiet.value?.canvas === false &&
+      quiet.value?.path === "/" &&
+      !quiet.requested.some((p) => p.endsWith(".wasm") || /^\/(?!gallery)\w+\.mjs$/.test(p)),
+    JSON.stringify(quiet)
+  )
+}
+
+// With no WebGPU the page says so in nish/page/gfx's words, disables the cards
+// and marks each "Needs WebGPU", and a click fetches no module. A disabled
+// card's click runs nothing, so each card is enabled again before it is
+// clicked: the click reaches run(), and its support guard is what
 // keeps the module unfetched (startGfx fetches the module before it asks for
 // an adapter, so without the guard each click requests a .wasm).
 const NONE = `(async () => {
   const until = performance.now() + 5000;
   while (document.body.dataset.state === "idle" && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
   const disabled = [...document.querySelectorAll(".card")].every((c) => c.disabled);
+  // Read while the cards are still disabled: the mark is on a disabled card.
+  const mark = getComputedStyle(document.querySelector(".card .shot"), "::before").content;
   for (const card of document.querySelectorAll(".card")) {
     card.disabled = false;
     card.click();
@@ -825,6 +959,8 @@ const NONE = `(async () => {
     gpu: navigator.gpu === undefined ? "none" : String(await navigator.gpu.requestAdapter()),
     state: document.body.dataset.state,
     notice: document.getElementById("notice").textContent,
+    reason: document.body.dataset.webgpu,
+    mark,
     disabled,
     cards: document.querySelectorAll(".card").length,
     canvas: document.querySelector("#stage canvas") !== null,
@@ -834,11 +970,13 @@ if (chromium !== null) {
   const none = await inChromium({ route, expression: NONE, webgpu: false, chromium })
   const value = none.value ?? {}
   check(
-    "gfx-demos: with no WebGPU the page says so, disables every card, and a click on a card enabled again fetches no module",
+    "gfx-demos: with no WebGPU the page says so, disables and marks every card, and a click on a card enabled again fetches no module",
     none.error === undefined &&
       value.gpu === "none" &&
       value.state === "no-webgpu" &&
-      value.notice.includes("no WebGPU adapter") &&
+      value.reason === "no-webgpu" &&
+      value.notice.startsWith("This browser has no WebGPU, so this page cannot run here.") &&
+      value.mark === '"Needs WebGPU"' &&
       value.disabled === true &&
       value.cards === DEMOS.length &&
       value.canvas === false &&
@@ -863,8 +1001,10 @@ const headerFaults = (text) => {
   } catch (error) {
     return [String(error.message)]
   }
+  const routes = DEMOS.map(({ name }) => `/${name}`)
   const paths = [
     "/",
+    ...routes,
     ...fs
       .readdirSync(out, { recursive: true })
       .filter((name) => fs.statSync(path.join(out, name)).isFile() && name !== "_headers")
@@ -883,7 +1023,8 @@ const headerFaults = (text) => {
     if ((got.get("cache-control")?.length ?? 0) > 1) {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}`)
     }
-    if (["/", "/index.html", "/manifest.json"].includes(pathname) && one("cache-control") !== "no-cache") {
+    const page = pathname === "/" || pathname.endsWith(".html") || routes.includes(pathname)
+    if ((page || pathname === "/manifest.json") && one("cache-control") !== "no-cache") {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, not no-cache`)
     }
   }
@@ -892,7 +1033,7 @@ const headerFaults = (text) => {
 const headersText = fs.readFileSync(path.join(out, "_headers"), "utf8")
 const faults = headerFaults(headersText)
 check(
-  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and the page no-cache",
+  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache",
   faults.length === 0,
   faults.join("; ")
 )
@@ -902,6 +1043,13 @@ const brokenHeaders = headersText
   .replace(/^\s+Cross-Origin-Embedder-Policy:.*\n/m, "")
   .concat("\n/nish/*\n  Cache-Control: no-store\n")
 const brokenFaults = headerFaults(brokenHeaders)
+// And a _headers that forgets a demo's address leaves its page cached.
+const unrouted = headerFaults(headersText.replace(/^\/nave\n\s+Cache-Control:.*\n/m, ""))
+check(
+  "gfx-demos: a _headers with no rule for /nave is refused, naming the page it leaves cached",
+  unrouted.some((f) => f.startsWith("/nave: Cache-Control")) && unrouted.length === 1,
+  unrouted.join("; ")
+)
 check(
   "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both",
   brokenFaults.some((f) => f.startsWith("/: COEP")) &&

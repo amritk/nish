@@ -26,7 +26,13 @@ runs a [`nish/page/game`](browser-games.md) game in a window with a frame of
 pixels.
 
 The [gfx demos gallery](https://demos.nishlang.com/) runs the `examples/gfx`
-demos in the browser, each with its WebAssembly size on its card.
+demos in the browser, each with its WebAssembly size on its card. Each demo
+also has its own address to share, such as
+[demos.nishlang.com/fluid](https://demos.nishlang.com/fluid), which opens it
+straight away; Close returns to the gallery's. Its Info
+button, or the I key, shows how the running demo runs: its frame rate and
+worst frame, its canvas's sizes, its scales, its steps, its GPU and its
+threads ([How a game runs](#how-a-game-runs)).
 
 ## The loop
 
@@ -1255,6 +1261,34 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
 
+### When the browser cannot run it
+
+A game in a page needs WebGPU, and not every browser that visits has it.
+`gfxSupport` asks before any module is fetched, the same way `startGfx`
+does, and answers why not: `"insecure"` (the page was served over plain
+http from an address other than localhost, and browsers give WebGPU only to
+a secure page), `"no-webgpu"` (the browser has no WebGPU, or has it switched
+off), `"no-adapter"` (it has WebGPU but no GPU answered:
+hardware acceleration off, or the GPU or its driver blocked) or
+`"no-device"` (the adapter would not open a device). Its `advice` is a
+sentence or two to show the viewer, worded for their browser: Firefox on
+Linux, for one, is told the `about:config` setting that turns WebGPU on, and
+Chrome the `chrome://flags` entry.
+
+```js
+import { gfxSupport, startGfx } from "nish/page/gfx";
+
+const support = await gfxSupport();
+if (support.ok) {
+  await startGfx(document.querySelector("canvas"), "square.wasm");
+} else {
+  document.querySelector("#notice").textContent = support.advice;
+}
+```
+
+`startGfx` rejecting with `"no-adapter"` carries the same `reason` and
+`advice`, so a page that skips the check can still say why.
+
 A game that imports [`nish/host/socket`](standard-library.md#nishhostsocket)
 has one WebSocket under `startGfx` as under `startGame`, with nothing more in
 the page, and `stop()` closes it. The timing differs: `startGame` carries
@@ -1318,6 +1352,40 @@ the gallery's
 does when it is served without them. A piece runs on a worker, which has no page: it may not call a GPU
 or other page function, and one that does throws. A panic on a worker is
 raised on the page's thread, at the end of the range that ran it.
+
+### How a game runs
+
+`info()` on the game `startGfx` returns is a snapshot of how it runs, for a
+stats display of your own. It reads what the frame loop already keeps and
+changes nothing, so it costs the frames nothing until a page calls it; the
+gallery's Info display calls it twice a second while it shows, and not at
+all while it is hidden.
+
+```js
+const game = await startGfx(canvas, "game.wasm");
+const { fps, worstMs, width, height, ratio, adapter, threads, game: own } = game.info();
+```
+
+It answers `fps` (1000 over a smoothed mean of the gaps between frames) and
+`worstMs` (the longest gap in the last second); `steps`, the fixed steps the
+last frame ran, and `stepsPerSecond`; `width` and `height`, the canvas's
+backing in device pixels, `cssWidth` and `cssHeight`, its box in CSS pixels,
+and `ratio`, the device pixel ratio; `divisor`, the render divisor, and
+`scale`, the dynamic-resolution scale (`null` without dynamic resolution);
+`framesInFlight` and `inFlight`, the most frames on the GPU at once and
+those there now; `adapter`, the WebGPU adapter's name, or `null` where the
+browser withholds it, as many do; and `threads`, the threads the game runs on.
+
+`game` holds the module's own figures. A module that exports
+`pageInfo(): string` is asked for it inside `info()`, never by the loop, and
+each `label: value` line of its answer is one `{ label, value }` entry; a line
+with no label is skipped, and at most 16 entries of at most 80 characters are
+kept. The gallery's fluid demo names its grids this way:
+
+```ts
+export const pageInfo = (): string =>
+  `velocity grid: ${cellsX()}x${cellsY()}\ndye grid: ${dyeSide(cellsX())}x${dyeSide(cellsY())}`
+```
 
 ## Sound
 

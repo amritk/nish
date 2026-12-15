@@ -22,7 +22,7 @@ const DIR: string = "build/test/";
 /** `name` in the test's directory, with whatever an earlier run left there removed. */
 const fresh = (name: string): string => {
   const path = DIR + name;
-  unlinkSync(path);
+  unlinkSync(path).isOk();
   return path;
 };
 
@@ -51,7 +51,7 @@ export const run = (): i32 => {
   const again = unixListen(plain, 4, NET_UNIX_UNLINK_STALE);
   console.log(`dead stale ${again >= 0} mode ${modeOf(plain)}`);
   netClose(again);
-  unlinkSync(plain);
+  unlinkSync(plain).isOk();
 
   const shared = fresh("nup-shared.sock");
   const group = unixListenMode(shared, 4, 0, 0o660);
@@ -60,21 +60,21 @@ export const run = (): i32 => {
   console.log(`connect ${peer >= 0}`);
   netClose(peer);
   netClose(group);
-  unlinkSync(shared);
+  unlinkSync(shared).isOk();
 
   const regular = fresh("nup-regular.sock");
   console.log(`regular written ${writeFileSync(regular, "keep").isOk()}`);
   console.log(`regular stale ${unixListen(regular, 4, NET_UNIX_UNLINK_STALE)} size ${sizeOf(regular)}`);
-  unlinkSync(regular);
+  unlinkSync(regular).isOk();
 
   const missing = fresh("nup-missing.sock");
   console.log(`missing connect ${unixConnect(missing)}`);
   const fits = longPath(107);
-  unlinkSync(fits);
+  unlinkSync(fits).isOk();
   const edge = unixListen(fits, 4, 0);
   console.log(`107 bytes ${edge >= 0} mode ${modeOf(fits)}`);
   netClose(edge);
-  unlinkSync(fits);
+  unlinkSync(fits).isOk();
   const long = longPath(108);
   console.log(`108 bytes ${unixListen(long, 4, 0)} mode ${modeOf(long)}`);
   console.log(`108 bytes ${unixListenMode(long, 4, 0, 0o600)} mode ${modeOf(long)}`);

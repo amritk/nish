@@ -1,0 +1,1 @@
+main.ts:29:22: error: `Name` unwraps `name`, which is `string | null`: an unwrapped variant is picked by the JSON kind of its value, so its field is a string, a number, a `boolean`, an enum, an array, a class or a `Map`, with no `| null`, and not a union or a `JsonRaw`, whose kind is not one

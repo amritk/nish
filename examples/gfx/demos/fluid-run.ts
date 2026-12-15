@@ -594,6 +594,15 @@ export const fluidRunDrive = (): void => {
 }
 
 /**
+ * The grids for a page's stats display, as "label: value" lines: the
+ * velocity grid's cells and the dye grid's, FLUID_DYE times finer a side.
+ *
+ * @returns two lines
+ */
+export const fluidRunGridLines = (): string =>
+  `velocity grid: ${cellsX()}x${cellsY()}\ndye grid: ${dyeSide(cellsX())}x${dyeSide(cellsY())}`
+
+/**
  * The `--held` line: the scenes, the stirs by kind, the longest segment a
  * stir covered, the dispatches the demo counted, the bytes setup asked
  * gfxStorage for, all together and the most for one, and the storages and

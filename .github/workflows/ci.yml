@@ -52,7 +52,8 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       fuzz-smoke and postgres-live then skip their steps and still report.
+#       fuzz-smoke, postgres-live and windows-native then skip their steps
+#       and still report.
 #       A pull request also defers simd-arm64, sha256-macos, gfx-macos,
 #       gfx-windows-link, gfx-windows and postgres-live, unless it changes
 #       the code only that job runs, and the aarch64 rows of bootstrap and
@@ -223,6 +224,7 @@ jobs:
       gfx: ${{ steps.scope.outputs.gfx }}
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
       gfx_windows: ${{ steps.scope.outputs.gfx_windows }}
+      windows: ${{ steps.scope.outputs.windows }}
       # `native` on a pull request without ci:full and on the Release PR's
       # reused merge: `bootstrap` and `nish-cmp-elision` take only the
       # x86_64-linux seed row (the `seeds` job's `rows_native` and
@@ -632,6 +634,33 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: node scripts/ci-test-summary.mjs "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/test.status"
+
+      # WP79 S3: every .exe the windows section linked and passed under Wine,
+      # with the manifest that section writes and the script that runs it, for
+      # the windows-native job. Only the windows section's shard has them; it
+      # uploads after a red Test step too, since the manifest lists only the
+      # programs that passed. The fixture directories the programs read go
+      # with them, at their paths from the repository root: the native job
+      # checks nothing out, since Git for Windows refuses the whole tree over
+      # one reserved name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or
+      # not.
+      - name: Upload the Windows executables
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.suite.outputs.suite != 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-exe
+          path: |
+            build/windows-exe/
+            tests/windows/run-manifest.mjs
+            tests/cases/
+            tests/fuzz/corpus/json-value/
+            tests/json-conformance/
+            tests/json-schema-suite/
+            tests/json-schema-suite-format/
+            tests/json-suite/
+            tests/yaml-suite/
+          if-no-files-found: error
+          retention-days: 3
 
       # What this run kept, for the next push of this pull request, or, from
       # main, for every pull request's first; nothing restores another event's
@@ -2381,6 +2410,49 @@ jobs:
         shell: bash
         run: node gfx-windows/tests/gfx/windows-readback.mjs gfx-windows/build/test/gfx-windows
 
+  # WP79 S3: the .exe files the `test` job's windows section linked for
+  # x86_64-w64-windows-gnu and passed under Wine, run on a real Windows. It
+  # builds nothing: tests/windows/run-manifest.mjs runs each program the
+  # manifest lists, bounded, and judges it by its exit status, the spawn,
+  # DACL and reparse harness (tests/nish/windows-spawn.ts) with `--native`, which
+  # adds the checks Wine cannot answer, and the std_ tests/link programs that
+  # read files. It checks nothing out: Git for Windows refuses to check out
+  # any tree holding a reserved device name (tests/link/ffi_nul_guarded/nul.ts),
+  # inside a sparse cone or not, so the artifact carries tests/cases and the
+  # fixture directories those programs read, and the programs run from its
+  # root, where those paths resolve as they do from the repository's.
+  windows-native:
+    name: windows (windows-latest, native)
+    needs: [scope, test]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.scope.outputs.windows == 'false' || needs.scope.outputs.suite == 'false') && 'ubuntu-latest' || 'windows-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Say why this job was not selected
+        if: needs.scope.outputs.windows == 'false' || needs.scope.outputs.suite == 'false'
+        env:
+          WHY: ${{ needs.scope.outputs.why }}
+        run: |
+          echo "### Not selected: the windows lane" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the windows lane (or the test suite whose shard builds its programs) off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        with:
+          node-version: 26.13.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        with:
+          name: windows-exe
+          path: ${{ runner.temp }}/windows-exe
+
+      - name: Run every program natively
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        shell: bash
+        working-directory: ${{ runner.temp }}/windows-exe
+        run: node tests/windows/run-manifest.mjs build/windows-exe
+
   # Every fuzz target in tests/fuzz/targets/ built under
   # -fsanitize=fuzzer,address,undefined, replayed over its seed corpus and
   # regressions, then fuzzed for 30 seconds from a fixed -seed, one target per
@@ -2750,6 +2822,7 @@ jobs:
       - gfx-macos
       - gfx-windows-link
       - gfx-windows
+      - windows-native
       - fuzz-smoke
       - postgres-live
       - lint

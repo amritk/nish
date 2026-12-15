@@ -93,12 +93,12 @@ const tzdataFolded = (id: string): string | null => {
   const found: string[] = []
   for (const part of parts) {
     const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
-    const entries: string[] | null = readdirSync(dir)
-    if (entries === null) {
+    const listed = readdirSync(dir)
+    if (listed.isErr()) {
       return null
     }
     let match: string | null = null
-    for (const e of entries) {
+    for (const e of listed.value) {
       if (match === null && tzdataSameFolded(e, part)) {
         match = e
       }

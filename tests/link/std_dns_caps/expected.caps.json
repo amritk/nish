@@ -33,7 +33,7 @@
                 "fs.read": [
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
                   { "function": "resolveHost", "at": "std/net/dns.ts:730:3", "calls": "dnsLoadSystem" },
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:31", "calls": "readFileBytesSync" }
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:37", "calls": "readBytesSync" }
                 ],
                 "net": [
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
@@ -70,7 +70,7 @@
                   { "function": "main", "at": "main.ts:33:28", "calls": "blocking" },
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
                   { "function": "resolveHost", "at": "std/net/dns.ts:730:3", "calls": "dnsLoadSystem" },
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:31", "calls": "readFileBytesSync" }
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:37", "calls": "readBytesSync" }
                 ],
                 "net": [
                   { "function": "main", "at": "main.ts:33:10", "calls": "onLoop" },
@@ -1574,14 +1574,14 @@
               "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:31", "calls": "readFileBytesSync" }
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:37", "calls": "readBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/net/dns.ts:747:31", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns.ts:747:37", "allowed": true },
                 { "kind": "call", "at": "std/net/dns.ts:749:7", "callee": "dnsParseResolvConf", "via": "panic" },
                 { "kind": "call", "at": "std/net/dns.ts:751:7", "callee": "dnsParseResolvConf", "via": "panic" },
-                { "kind": "oom", "at": "std/net/dns.ts:754:34", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns.ts:754:40", "allowed": true },
                 { "kind": "call", "at": "std/net/dns.ts:756:5", "callee": "dnsParseHosts", "via": "panic" }
               ]
             },
@@ -1646,7 +1646,7 @@
                 ],
                 "fs.read": [
                   { "function": "resolveHost", "at": "std/net/dns.ts:730:3", "calls": "dnsLoadSystem" },
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:31", "calls": "readFileBytesSync" }
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:747:37", "calls": "readBytesSync" }
                 ],
                 "net": [
                   { "function": "resolveHost", "at": "std/net/dns.ts:731:10", "calls": "dnsLookupWith" },

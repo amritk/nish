@@ -239,6 +239,10 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * across the six against the file's +159. `src/` still calls the old names under the
  * rolling freeze, so both entries stay. The budget is the next 256-byte boundary,
  * leaving 145.
+ *
+ * **5,972 bytes** on 2026-12-11, same toolchain, from 5,999: `readFileBytesSync` is
+ * gone (#2604), and `nish_read_file_bytes` with it, -27. Its replacement
+ * `readBytesSync` was already `nish_read_bytes`. The ceiling stands, leaving 172.
  */
 const RUNTIME_OS_TEXT_BUDGET = 6144
 /**

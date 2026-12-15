@@ -58,7 +58,7 @@
 // (`tests/cases/dump_ast.stdout` is stage0's, `tests/self/dump-ast.golden`
 // this one's) because there is nothing between them to be an oracle.
 
-import { writeTextFile } from "./files"
+import { realPath, writeTextFile } from "./files"
 import { astText } from "./ast-text"
 import { playBreak } from "./break"
 import { capabilitySummary, writeCapabilityReport } from "./capability-report"
@@ -141,7 +141,7 @@ const usageText = (fd: i32): string => {
     guide = "docs/AI.md in the nish package (its root was not found or was refused)"
     const root = findPackage().root
     if (root.length > 0) {
-      const card = realpathSync(`${root}/docs/AI.md`)
+      const card = realPath(`${root}/docs/AI.md`)
       guide = card !== null ? card : `docs/AI.md in the nish package (not in ${root})`
     }
   }
@@ -194,7 +194,7 @@ const makeDirectory = (dir: string): boolean => {
   if (parent !== dir && !makeDirectory(parent)) {
     return false
   }
-  return mkdirSync(dir)
+  return mkdirSyncResult(dir).isOk()
 }
 
 /**
@@ -208,7 +208,7 @@ const scratchName = (parent: string, attempt: i32, suffix: string): string =>
 
 /**
  * A new directory under `parent` that this process made and no other shares:
- * `mkdir` refuses a name already there (-17), so of two processes that pick
+ * `mkdir` refuses a name already there (EEXIST, 17), so of two processes that pick
  * one name exactly one gets it and the other tries the next. "" when none
  * could be made.
  */
@@ -218,11 +218,11 @@ const makeScratchDirectory = (parent: string): string => {
   }
   for (let attempt: i32 = 0; attempt < 16; attempt++) {
     const dir = scratchName(parent, attempt, "")
-    const made = mkdirSyncMode(dir, 0o700)
-    if (made === 0) {
+    const made = mkdirSyncModeResult(dir, 0o700)
+    if (made.isOk()) {
       return dir
     }
-    if (made !== -17) {
+    if (made.error !== 17) {
       return ""
     }
   }
@@ -237,11 +237,11 @@ const makeScratchDirectory = (parent: string): string => {
 const makeScratchFile = (parent: string, suffix: string): string => {
   for (let attempt: i32 = 0; attempt < 16; attempt++) {
     const file = scratchName(parent, attempt, suffix)
-    const made = createFileExclusiveSync(file, "", 0o600)
-    if (made === 0) {
+    const made = createFileSync(file, "", 0o600)
+    if (made.isOk()) {
       return file
     }
-    if (made !== -17) {
+    if (made.error !== 17) {
       return ""
     }
   }
@@ -621,10 +621,11 @@ const pgoProblem = (
   if (kind !== 0) {
     return `--pgo-use: the type of \`${use}\` could not be checked, because \`/bin/sh\` did not answer; the profile is refused`
   }
-  const bytes = readFileBytesSync(real)
-  if (bytes === null) {
+  const read = readBytesSync(real)
+  if (read.isErr()) {
     return `--pgo-use: \`${use}\` cannot be read; check its permissions`
   }
+  const bytes = read.value
   if (startsWithMagic(bytes, RAW_PROFILE_MAGIC)) {
     return `--pgo-use: \`${use}\` is a raw profile a --pgo-generate binary wrote; merge it first: \`llvm-profdata merge -o <file>.profdata ${use}\``
   }
@@ -712,7 +713,7 @@ const capabilityScopes = (scopes: string[], whole: i32, opts: Options): i32 => {
       )
       return -1
     }
-    const real: string | null = dir.length === 0 ? null : realpathSync(dir)
+    const real: string | null = dir.length === 0 ? null : realPath(dir)
     if (real === null || !isDirectorySync(real)) {
       console.error(
         `compile: \`${entry}\` names no directory; a scope is a directory that exists when the program is built`
@@ -773,7 +774,7 @@ const noticeSuppressed = (status: number): boolean => {
  */
 const upgrade = (): number => {
   const self = selfPath()
-  const real = self.length === 0 ? "" : realpathSync(self)
+  const real = self.length === 0 ? "" : realPath(self)
   const plan = planUpgrade(process.argv, 2, real === null ? self : real)
   if (plan.status >= 0) {
     return plan.status
@@ -815,10 +816,10 @@ const commandMain = (): number => {
   // riddle the near-miss words get. It plays the brick breaker in
   // `src/break*.ts`, and refuses a pipe with exit 1. A file named `break` in
   // the working directory wins, as any other file would.
-  if (process.argv.length === 2 && process.argv[1] === "break" && realpathSync("break") === null) {
+  if (process.argv.length === 2 && process.argv[1] === "break" && realPath("break") === null) {
     return playBreak()
   }
-  if (process.argv.length === 2 && nearMiss(process.argv[1]) && realpathSync(process.argv[1]) === null) {
+  if (process.argv.length === 2 && nearMiss(process.argv[1]) && realPath(process.argv[1]) === null) {
     console.error(`no file named ${process.argv[1]}. every loop needs one, though.`)
     return 1
   }
@@ -1388,7 +1389,7 @@ const commandMain = (): number => {
   // lets the last `--pgo-*` win and drops them under debug and wasi; a flag
   // that does nothing is refused here instead.
   const pgoFlag = pgoUse.length > 0 ? "--pgo-use" : "--pgo-generate"
-  const pgoReal: string | null = pgoUse.length > 0 ? realpathSync(pgoUse) : null
+  const pgoReal: string | null = pgoUse.length > 0 ? realPath(pgoUse) : null
   if (pgoGenerate || pgoUse.length > 0) {
     const problem = pgoProblem(pgoFlag, pgoGenerate, pgoUse, pgoReal, link, profile, opts.target)
     if (problem.length > 0) {
@@ -1838,12 +1839,12 @@ const commandMain = (): number => {
     // Paths are compared, not inodes, so a hard link to a source in the
     // output directory is not caught: nothing here reads a file's inode.
     for (const file of ts.files) {
-      const target = realpathSync(joinPath([opts.emitTs, file.path]))
+      const target = realPath(joinPath([opts.emitTs, file.path]))
       if (target === null) {
         continue
       }
       for (const unit of compilation.modules) {
-        const source = realpathSync(unit.path)
+        const source = realPath(unit.path)
         if (source !== null && source === target) {
           console.error(
             `compile: --emit-ts would write over ${unit.path}, a module of the program; write it to another directory`
@@ -1948,8 +1949,10 @@ const commandMain = (): number => {
     return 1
   }
 
+  // `planOutputs` answers one path per stem, so the two lengths agree; the
+  // loop names both so `src/bounds.ts` proves each index.
   let i = 0
-  while (i < emitted.length) {
+  while (i < emitted.length && i < outputs.length) {
     const file = outputs[i]
     if (!makeDirectoryFor(file)) {
       return 1
@@ -2190,13 +2193,13 @@ const packageRootCandidates = (): string[] => {
     // Only when it differs, so the ordinary install — a real path, no link in
     // it — keeps naming one directory in the diagnostic and keeps answering the
     // relative spelling it was invoked with.
-    const real = realpathSync(invoked)
+    const real = realPath(invoked)
     if (real !== null) {
       const throughLink = `${dirname(real)}/..`
       if (throughLink !== asInvoked) {
         candidates.push(throughLink)
       }
-      const here = realpathSync(".")
+      const here = realPath(".")
       if (here !== null && real.startsWith(`${here}/`)) {
         candidates.push(".")
       }
@@ -2348,13 +2351,13 @@ const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
   const root = compilation.rootManifest()
   let granted = new LinkManifest()
   const skip: string[] = []
-  const library = realpathSync(compilation.libraryRoot())
+  const library = realPath(compilation.libraryRoot())
   if (library !== null) {
     skip.push(library)
   }
   if (root !== null) {
     const rootDir = dirname(root.path)
-    const realRoot = realpathSync(rootDir.length === 0 ? "." : rootDir)
+    const realRoot = realPath(rootDir.length === 0 ? "." : rootDir)
     if (realRoot !== null) {
       skip.push(realRoot)
     }
@@ -2389,7 +2392,7 @@ const readDependencyLinks = (
     return
   }
   const dependency = packages[at]
-  const real = realpathSync(dependency.dir)
+  const real = realPath(dependency.dir)
   const path = joinPath([dependency.dir, "package.json"])
   const read = readFileSync(path)
   if (real !== null && skip.indexOf(real) < 0 && read.isOk()) {
@@ -2510,7 +2513,7 @@ const addLinkRequest = (
   ) {
     const entry = asked.sources.entries[i]
     if (grant.sources.entries.indexOf(entry) >= 0) {
-      const real = realpathSync(joinPath([dir, entry]))
+      const real = realPath(joinPath([dir, entry]))
       if (realDir === null || real === null || !real.startsWith(`${realDir}/`) || !real.endsWith(".c")) {
         compilation.sink.report(
           source,
@@ -2732,7 +2735,7 @@ const cachedBinary = (
  * worked on, rather than from an install: a checkout has the compiler's own
  * sources beside its library.
  */
-const isCheckout = (pkg: PackageSearch): boolean => realpathSync(`${pkg.root}/src/compile.ts`) !== null
+const isCheckout = (pkg: PackageSearch): boolean => realPath(`${pkg.root}/src/compile.ts`) !== null
 
 /** A program of the compiler's own, built into the run cache: its directory and binary, or the status that failed. */
 class CachedTool {
@@ -2789,8 +2792,8 @@ const cachedTool = (
   if (written.isErr() || written.value !== source) {
     // Beside it and renamed over it, so a run compiling it at the same time never reads half a file.
     const temp = `${file}.${wallClockNanos()}.tmp`
-    if (writeFileSyncMode(temp, source, 0o600) < 0 || renameSync(temp, file) < 0) {
-      unlinkSync(temp)
+    if (writeFileSync(temp, source, 0o600).isErr() || renameSyncResult(temp, file).isErr()) {
+      unlinkSyncResult(temp).isOk()
       return toolFailed(tool, `${name}: cannot write ${file}`, json)
     }
   }
@@ -3278,7 +3281,7 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
   // build.sh compiles the runtime and SQLite from inside `runtime/`, so a
   // relative sysroot would name another directory there: it is made absolute
   // here, once, and the cache keys hold the same path the compiles read.
-  const real = realpathSync(sysroot)
+  const real = realPath(sysroot)
   if (real === null || !isDirectorySync(real)) {
     return new CrossLink("", "", `${needs}; ${sysroot} is not a directory`)
   }
@@ -3447,7 +3450,7 @@ const cachedRuntime = (
   const versionRead = readFileSync(probe)
   const forget: string[] = ["rm", "-f", "--", probe]
   spawnSync(forget)
-  const runtimeDir = realpathSync(`${root}/runtime`)
+  const runtimeDir = realPath(`${root}/runtime`)
   if (answered !== 0 || versionRead.isErr() || runtimeDir === null) {
     return none
   }
@@ -3490,7 +3493,7 @@ const cachedRuntime = (
   if (!sqlite || runtime.length === 0) {
     return new CachedObjects(runtime, "", key)
   }
-  const sqliteDir = realpathSync(`${root}/runtime/sqlite`)
+  const sqliteDir = realPath(`${root}/runtime/sqlite`)
   if (sqliteDir === null) {
     return new CachedObjects(runtime, "", key)
   }

@@ -12,6 +12,7 @@
 
 import { attachOverloads } from "./overloads"
 import { recordAccumulation } from "./accumulate"
+import { removedFileTwin } from "./builtins"
 import {
   checkExportedLayouts,
   aliasType,
@@ -1747,7 +1748,9 @@ export class Checker {
     if (exported === null) {
       this.ctx.error(
         imp.node,
-        `Module \`${imp.specifier}\` has no export \`${imp.importedName}\` (it exports ${nishModuleExports(imp.specifier)})`
+        removedFileTwin(imp.importedName) !== ""
+          ? `Module \`${imp.specifier}\` has no export \`${imp.importedName}\`: it was removed; ${removedFileTwin(imp.importedName)}`
+          : `Module \`${imp.specifier}\` has no export \`${imp.importedName}\` (it exports ${nishModuleExports(imp.specifier)})`
       )
       return
     }
@@ -3890,8 +3893,7 @@ const isLocalRef = (ctx: CheckContext, expr: Node, local: Local): boolean => {
 // warning nobody can act on is worse than no warning.
 
 /** The builtins that hand back freshly allocated memory by plain identifier. */
-const perfIsReadBuiltin = (name: string): boolean =>
-  name === "readFileSync" || name === "readFileBytesSync" || name === "readBytesSync"
+const perfIsReadBuiltin = (name: string): boolean => name === "readFileSync" || name === "readBytesSync"
 
 /**
  * `expr` allocates from the arena in a way the checker can see for itself: a

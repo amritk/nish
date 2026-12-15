@@ -1,0 +1,2 @@
+switch i32 %0, label %json.failed [ i32 1, label %json.variant i32 4, label %json.variant.1 ]
+switch i32 %0, label %json.failed [ i32 3, label %json.variant i32 5, label %json.variant.1 ]

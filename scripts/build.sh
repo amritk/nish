@@ -109,7 +109,11 @@
 # Debug info (WP10): `-g` compiles every input with -g and skips the strip
 # step of the speed/size/napi profiles, so the DWARF that `nish -g`
 # put in the .ll (line table, variables) reaches the binary. `nish
-# --link -g` passes it through automatically.
+# --link -g` passes it through automatically. On the wasm, wasm-host and
+# wasi profiles it drops -Wl,--strip-all and links objects compiled with
+# -c, so clang's own wasm-opt run (which drops the `name` section) never
+# happens; the module keeps its `name` section and DWARF, and wasm-host's
+# own wasm-opt pass runs with -g (#3176).
 #
 # Build id: every native ELF binary carries an NT_GNU_BUILD_ID note
 # (--build-id=sha1). A -g link hashes other bytes than a plain one, so strip
@@ -414,7 +418,8 @@ halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-h
 # Windows (WP79 S2) links the halves its runtime has. The network, io_uring,
 # terminal, sandbox and shared-memory halves are POSIX through and through,
 # and the compiler refuses every builtin that reaches them on that triple
-# (src/capabilities.ts), so no Windows module calls into one.
+# (src/capabilities.ts), so no Windows module calls into one. The terminal
+# builtins' console form (S3) is in runtime-os.c.
 if [ "$windows" = 1 ]; then
   halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-bytes.c runtime-region.c"
 fi
@@ -506,7 +511,7 @@ gfx_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishgfx_' "${lls[@]}"; then
   gfx_wanted=1
 fi
-# The async executor and SQLite are not yet ported to Windows
+# The async executor (WP79 S4) and SQLite (S3b) are not yet ported to Windows
 # (docs/wp79-windows-target.md), so a module that needs one is refused by name
 # rather than failing at the link on an undefined symbol.
 if [ "$windows" = 1 ]; then
@@ -622,9 +627,10 @@ esac
 if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cross_sysroot"); fi
 # Windows links a PE through lld's mingw driver: --gc-sections and -s are all
 # it shares with the ELF line above (no --as-needed, -O2, -fno-plt or build-id
-# note, which are ELF's). The runtime's entropy comes from bcrypt.dll, whose
-# import library mingw-w64 ships; clang's mingw driver names shell32 (argv)
-# and kernel32 on every link already.
+# note, which are ELF's). The runtime's entropy comes from bcrypt.dll and the
+# owner-only DACL of a private file (S3) from advapi32.dll, whose import
+# libraries mingw-w64 ships; clang's mingw driver names shell32 (argv) and
+# kernel32 on every link already.
 if [ "$windows" = 1 ]; then
   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
   gc=(-Wl,--gc-sections); strip_flag=(-s); elf=()
@@ -636,7 +642,7 @@ if [ "$windows" = 1 ]; then
   # otherwise resolves to libssp-0.dll, a DLL no Windows install carries; the
   # .exe takes libssp and libgcc in, and imports only system DLLs.
   common=("${kept[@]}" -static)
-  syslibs=(-lbcrypt -lm)
+  syslibs=(-lbcrypt -ladvapi32 -lm)
 fi
 
 # -g: compile everything with debug info and never strip, whatever the profile,
@@ -838,6 +844,35 @@ trap 'exit 143' TERM
 make_work() {
   [ -n "$work" ] || work=$(mktemp -d "${TMPDIR:-/tmp}/nish-link.XXXXXX")
 }
+# -g on a wasm profile (wasm, wasm-host, wasi). The link keeps the `name`
+# section and the DWARF (no --strip-all), but clang starts binaryen's wasm-opt
+# itself after any wasm link that carries an -O flag, when wasm-opt is on PATH,
+# and that run, told no -g, drops the `name` section. So a -g build compiles
+# each input alone, `wasm_objects <compile flags...> -- <inputs...>`, and links
+# the objects with no -O flag, as NISH_WASM_OPT=0 does: what clang compiles in
+# a one-step link is compiled here (.ll, .c, .bc, .s, ...), and what it hands
+# straight to wasm-ld (.o, .a) passes through. Sets `objects`.
+wasm_objects() {
+  local flags=()
+  while [ "$1" != -- ]; do flags+=("$1"); shift; done
+  shift
+  make_work
+  objects=()
+  local i object
+  for i in "$@"; do
+    case "$i" in
+      *.o|*.a) objects+=("$i") ;;
+      *)
+        object="$work/wasm-${#objects[@]}.o"
+        "$CC" "${flags[@]}" -c "$i" -o "$object"
+        objects+=("$object") ;;
+    esac
+  done
+}
+# What a wasm link strips: everything but what runs, unless -g keeps the names
+# and the DWARF for a profiler or a debugger.
+wasm_strip=("-Wl,--strip-all")
+if [ "$debug" = 1 ]; then wasm_strip=(); fi
 # A CC named by a relative path is named from here, not from a unit's directory.
 case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
 
@@ -1175,6 +1210,7 @@ case "$profile" in
       inputs+=("$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-bytes.c")
     fi
     # IR that builds a string (`+`, a template, `String(x)`, a number's digits)
+    # or reads a number from one (`parseFloat`, `Number`, `parseInt`, #3178)
     # calls runtime-text.c, which compiles freestanding for wasm32 (WP50 stage 4).
     # It is added the same way, only for such IR and only when the caller has not
     # named it; it allocates through runtime-wasm.c's arena, so that is linked too.
@@ -1183,7 +1219,7 @@ case "$profile" in
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         */runtime-text.c|runtime-text.c) text_named=1 ;;
-        *.ll) if grep -qE '@nish_(str_|f64_format|json_put_f64)' "$i"; then text_wanted=1; fi ;;
+        *.ll) if grep -qE '@nish_(str_|f64_format|json_put_f64|parse_number)' "$i"; then text_wanted=1; fi ;;
       esac
     done
     if [ "$text_wanted" = 1 ] && [ "$text_named" = 0 ]; then
@@ -1191,13 +1227,28 @@ case "$profile" in
     fi
     # IR compiled for the host rounds through runtime-simd.c's `nish_floor` and its
     # kin behind the constructor `nish_round_init` (#943). runtime-wasm.c has their
-    # wasm32 bodies, and it is added the same way when such IR does not name it.
+    # wasm32 bodies, and it is added the same way when such IR does not name it;
+    # so too for the four freestanding answers it gives in libc's place (#3178):
+    # `console.log`'s `nish_print`, `secureZero`'s `nish_wipe`, and
+    # `process.platform` and `process.arch`.
     wasm_named=0
     round_wanted=0
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         */runtime-wasm.c|runtime-wasm.c) wasm_named=1 ;;
-        *.ll) if grep -q '@nish_round_init' "$i"; then round_wanted=1; fi ;;
+        *.ll) if grep -qE '@nish_(round_init|print|wipe|platform|arch)\(' "$i"; then round_wanted=1; fi ;;
+      esac
+    done
+    # `--profile wasm` exports every function the link defines, so the four
+    # answers above and runtime-text.c's number reader are compiled only for IR
+    # that names them; a module that does not keeps main's bytes (#3178).
+    libc_wanted=0
+    parse_wanted=0
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll)
+          if grep -qE '@nish_(print|wipe|platform|arch)\(' "$i"; then libc_wanted=1; fi
+          if grep -q '@nish_parse_number(' "$i"; then parse_wanted=1; fi ;;
       esac
     done
     if [ "$text_wanted" = 1 ]; then round_wanted=1; fi
@@ -1287,11 +1338,19 @@ case "$profile" in
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown -Oz -nostdlib -mbulk-memory -ffp-contract=off)
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
+    if [ "$libc_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_LIBC); fi
+    if [ "$parse_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_PARSE_NUMBER); fi
     # A threaded page also traces with simd (WP101 S4): -msimd128 lowers a nish:simd
     # vector to wasm's 128-bit lanes instead of one lane at a time. Every browser
     # with shared-memory threads runs simd128 too.
     if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -msimd128 -DNISH_WASM_THREADS); fi
-    if [ "$profile" = wasm ]; then
+    if [ "$debug" = 1 ]; then wasm_compile+=(-g); fi
+    if [ "$profile" = wasm ] && [ "$debug" = 1 ]; then
+      wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
+      "$CC" --target=wasm32-unknown-unknown -nostdlib \
+        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections \
+        "${objects[@]}" -o "$out"
+    elif [ "$profile" = wasm ]; then
       "$CC" "${wasm_compile[@]}" \
         ${tls[@]+"${tls[@]}"} \
         -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections \
@@ -1442,43 +1501,36 @@ case "$profile" in
       # objects linked with no -O flag, so clang starts no wasm-opt and the
       # module is byte for byte the one a machine without binaryen links.
       # That is the build the size guard pins.
+      # -g links the same way as NISH_WASM_OPT=0 (see `wasm_objects`), then,
+      # under NISH_WASM_OPT=1, runs the pass below told -g: binaryen then keeps
+      # the `name` section and carries the DWARF through its passes.
       case "${NISH_WASM_OPT:-1}" in
-        0)
-          make_work
-          host_objects=()
-          for i in "${host_inputs[@]}"; do
-            # What clang compiles in a one-step link is compiled here (.ll, .c,
-            # .bc, .s, ...); what it hands straight to wasm-ld passes through.
-            case "$i" in
-              *.o|*.a) host_objects+=("$i") ;;
-              *)
-                object="$work/host-${#host_objects[@]}.o"
-                "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
-                  ${tls[@]+"${tls[@]}"} -c "$i" -o "$object"
-                host_objects+=("$object") ;;
-            esac
-          done
-          "$CC" --target=wasm32-unknown-unknown -nostdlib \
-            -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections \
-            "${host_objects[@]}" -o "$out"
-          wasm_opt="no wasm-opt, NISH_WASM_OPT=0" ;;
-        1)
-          "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
-            ${tls[@]+"${tls[@]}"} \
-            -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections \
-            "${host_inputs[@]}" -o "$out"
-          if command -v wasm-opt >/dev/null 2>&1; then
-            if [ "$wasm_threads" = 1 ]; then
-              wasm-opt -Oz --enable-bulk-memory --enable-threads --enable-simd --strip-target-features "$out" -o "$out"
-            else
-              wasm-opt -Oz --enable-bulk-memory --strip-target-features "$out" -o "$out"
-            fi
-            wasm_opt="wasm-opt -Oz"
-          else
-            wasm_opt="no wasm-opt"
-          fi ;;
+        0|1) ;;
         *) echo "error: NISH_WASM_OPT must be 0 or 1, not '$NISH_WASM_OPT'" >&2; exit 2 ;;
       esac
+      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ]; then
+        wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
+        "$CC" --target=wasm32-unknown-unknown -nostdlib \
+          -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections \
+          "${objects[@]}" -o "$out"
+      else
+        "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
+          ${tls[@]+"${tls[@]}"} \
+          -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections \
+          "${host_inputs[@]}" -o "$out"
+      fi
+      if [ "${NISH_WASM_OPT:-1}" = 0 ]; then
+        wasm_opt="no wasm-opt, NISH_WASM_OPT=0"
+      elif command -v wasm-opt >/dev/null 2>&1; then
+        wasm_opt_flags=(-Oz --enable-bulk-memory)
+        if [ "$wasm_threads" = 1 ]; then wasm_opt_flags+=(--enable-threads --enable-simd); fi
+        if [ "$debug" = 1 ]; then wasm_opt_flags+=(-g); fi
+        wasm-opt "${wasm_opt_flags[@]}" --strip-target-features "$out" -o "$out"
+        wasm_opt="wasm-opt -Oz"
+        if [ "$debug" = 1 ]; then wasm_opt="wasm-opt -Oz -g"; fi
+      else
+        wasm_opt="no wasm-opt"
+      fi
       if [ -n "$inline_to" ]; then
         # Decimal, one array literal: of the inline forms the smallest after
         # compression (docs/wp50-wasm-host.md, Q10). od prints each byte as an
@@ -1530,10 +1582,17 @@ case "$profile" in
     # takes dot-file locking, no mmap and no WAL shared memory.
     sqlite_objects --target=wasm32-wasi --sysroot="$sysroot" -Oz -DNDEBUG -ffp-contract=off \
       ${tls[@]+"${tls[@]}"} -ffunction-sections -fdata-sections
-    "$CC" -Wno-override-module --target=wasm32-wasi --sysroot="$sysroot" -Oz -DNDEBUG -ffp-contract=off \
-      ${tls[@]+"${tls[@]}"} \
-      -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--strip-all \
-      "${inputs[@]}" ${libs[@]+"${libs[@]}"} -o "$out" ;;
+    if [ "$debug" = 1 ]; then
+      wasm_objects -Wno-override-module --target=wasm32-wasi --sysroot="$sysroot" -Oz -DNDEBUG -ffp-contract=off \
+        ${tls[@]+"${tls[@]}"} -ffunction-sections -fdata-sections -g -- "${inputs[@]}"
+      "$CC" --target=wasm32-wasi --sysroot="$sysroot" -Wl,--gc-sections \
+        "${objects[@]}" ${libs[@]+"${libs[@]}"} -o "$out"
+    else
+      "$CC" -Wno-override-module --target=wasm32-wasi --sysroot="$sysroot" -Oz -DNDEBUG -ffp-contract=off \
+        ${tls[@]+"${tls[@]}"} \
+        -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--strip-all \
+        "${inputs[@]}" ${libs[@]+"${libs[@]}"} -o "$out"
+    fi ;;
   napi)
     # Node ships its C headers next to the binary: <prefix>/bin/node and
     # <prefix>/include/node/node_api.h (official tarballs, nvm, fnm, volta).

@@ -72,6 +72,7 @@ import {
   cryptoRefusal,
   dateRefusal,
   isBuiltinFunction,
+  removedFileTwin,
 } from "./builtins"
 import { BuiltinExport, isSimdExport, isSimdOp, netOption } from "./nish-modules"
 import { checkResultConstructor, isResultConstructor, narrowResultTest } from "./result"
@@ -4432,6 +4433,13 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
     // so only the names no program would mean otherwise point at the import.
     if (local === null && isSimdExport(callee.text) && !isSimdOp(callee.text)) {
       return ctx.errorType(callee, simdImportMessage(callee.text))
+    }
+    // A removed file twin names the `Result` form that replaced it.
+    if (local === null && removedFileTwin(callee.text) !== "") {
+      return ctx.errorType(
+        callee,
+        `Unknown function \`${callee.text}\`: it was removed; ${removedFileTwin(callee.text)}`
+      )
     }
     ctx.errorFix(
       callee,

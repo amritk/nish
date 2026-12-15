@@ -60,12 +60,6 @@ How the connection of a `tcpConnect` went, asked once `fd` is writable.
 
 </scalar-card>
 
-<scalar-card title="create​File​Exclusive​Sync" icon="phosphor/regular/function" href="#createfileexclusivesync">
-
-`data` in a new file of exactly `mode` (set as for `writeFileSyncMode`), created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any name is, a dangling symbolic link included, which is never followed.
-
-</scalar-card>
-
 <scalar-card title="create​File​Sync" icon="phosphor/regular/function" href="#createfilesync">
 
 `data` in a new file of exactly `mode` (set as the mode form of `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT | O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link included, which is never followed, and the file there keeps its bytes.
@@ -116,7 +110,7 @@ Close a descriptor `fileOpen` gave.
 
 <scalar-card title="file​Close​Result" icon="phosphor/regular/function" href="#filecloseresult">
 
-`fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is closed, else `Err` of the positive errno (`Err(9)` EBADF for one already closed, unless its number has been handed out again since).
+`fileClose` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -128,7 +122,7 @@ Open a regular file to read a window at a time (WP44): read-only, close-on-exec 
 
 <scalar-card title="file​Open​Result" icon="phosphor/regular/function" href="#fileopenresult">
 
-`fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor, else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory, `Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES).
+`fileOpen` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -140,7 +134,7 @@ Read up to `len` bytes from byte `pos` of the file into `buf[off .. off + len)`,
 
 <scalar-card title="file​Read​At​Result" icon="phosphor/regular/function" href="#filereadatresult">
 
-`fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into `buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err` of the positive errno (`Err(9)` EBADF for a closed or negative descriptor, `Err(22)` EINVAL for a negative `pos`).
+`fileReadAt` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -152,7 +146,7 @@ The file's size in bytes now, from `fstat`: a file may grow or shrink between th
 
 <scalar-card title="file​Size​Result" icon="phosphor/regular/function" href="#filesizeresult">
 
-`fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now, from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed descriptor).
+`fileSize` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -200,13 +194,13 @@ Send `sig` to `pid`.
 
 <scalar-card title="lstat​Owner​Mode​Sync" icon="phosphor/regular/function" href="#lstatownermodesync">
 
-One `lstat` of `path`, so a symbolic link answers for itself and not for what it names: the owner's uid in the high 32 bits and `st_mode` (the file type and the permission bits) in the low 32, or -1 when the path does not resolve or holds a NUL (#386).
+One `lstat` of `path`, so a symbolic link answers for itself and not for what it names: the owner's uid in the high 32 bits and `st_mode` (the file type and the permission bits) in the low 32 (#386).
 
 </scalar-card>
 
 <scalar-card title="lstat​Owner​Mode​Sync​Result" icon="phosphor/regular/function" href="#lstatownermodesyncresult">
 
-`lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) | st_mode` from one `lstat`, which does not follow a final symbolic link, else `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)` EACCES), where `lstatOwnerModeSync` answers -1 for all of them.
+`lstatOwnerModeSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -230,13 +224,13 @@ One directory, not recursive, mode `0777 & ~umask`, exactly like Node's `fs.mkdi
 
 <scalar-card title="mkdir​Sync​Mode​Result" icon="phosphor/regular/function" href="#mkdirsyncmoderesult">
 
-`mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path already there, a directory included, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`).
+`mkdirSyncMode` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
 <scalar-card title="mkdir​Sync​Result" icon="phosphor/regular/function" href="#mkdirsyncresult">
 
-`mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory exists at `path` once the call returns, whether this call made it or it was already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)` EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent, `Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
+`mkdirSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -396,12 +390,6 @@ The `NUL`-terminated bytes at `p`, copied into a new string of the program's own
 
 </scalar-card>
 
-<scalar-card title="read​File​Bytes​Sync" icon="phosphor/regular/function" href="#readfilebytessync">
-
-The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, a byte of 0x80 or above and an invalid sequence all come back unchanged, and `length` is the file's size — or `null` for exactly the paths `readFileSync` answers an `Err` for: missing, a directory, a parent that cannot be searched.
-
-</scalar-card>
-
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
 The whole file as one string, or the errno of the read that failed: `Err(2)` (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a directory, `Err(20)` (ENOTDIR) for a parent that is not a directory.
@@ -434,19 +422,19 @@ The directory's entries, sorted ascending by bytes (not by the file system's ord
 
 <scalar-card title="readdir​Sync​Result" icon="phosphor/regular/function" href="#readdirsyncresult">
 
-`readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries sorted by bytes, without `.` or `..`, else `Err` of the errno of the `opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`).
+`readdirSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
 <scalar-card title="realpath​Sync" icon="phosphor/regular/function" href="#realpathsync">
 
-`path` with every symbolic link resolved and every `.`, `..` and repeated separator removed, as an absolute path — or `null` when it does not resolve, a path that does not exist included.
+`path` with every symbolic link resolved and every `.`, `..` and repeated separator removed, as an absolute path.
 
 </scalar-card>
 
 <scalar-card title="realpath​Sync​Result" icon="phosphor/regular/function" href="#realpathsyncresult">
 
-`realpathSync`'s resolved path, answered as a `Result`: `Ok` of the absolute path with every symbolic link, `.`, `..` and repeated separator resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)` ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR, `Err(40)` ELOOP).
+`realpathSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -464,7 +452,7 @@ Read at most `len` bytes into `buf[off..]` from the Unix socket `sock`, and the 
 
 <scalar-card title="rename​Sync​Result" icon="phosphor/regular/function" href="#renamesyncresult">
 
-`renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has the name `to`, else `Err` of the positive errno `renameSync` answers negated (`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems, `Err(22)` EINVAL for a NUL in either path).
+`renameSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -560,7 +548,7 @@ The modification time of `path` in milliseconds since the epoch, with the sub-mi
 
 <scalar-card title="stat​Mtime​Sync​Result" icon="phosphor/regular/function" href="#statmtimesyncresult">
 
-`statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification time in milliseconds since the epoch, the same digits `statMtimeSync` prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where `statMtimeSync` answers NaN for all of them.
+`statMtimeSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -728,7 +716,7 @@ Two connected sockets into `fds[0]` and `fds[1]`, non-blocking and close-on-exec
 
 <scalar-card title="unlink​Sync​Result" icon="phosphor/regular/function" href="#unlinksyncresult">
 
-`unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path, `Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a NUL in `path`).
+`unlinkSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -786,21 +774,9 @@ Wait for stdin to be readable, or `timeoutMs` milliseconds to pass: the frame cl
 
 </scalar-card>
 
-<scalar-card title="write​File​Bytes​Sync" icon="phosphor/regular/function" href="#writefilebytessync">
-
-The file's contents replaced by `bytes`, created at 0644 when missing, the array's bytes written as they are: `readFileBytesSync`'s other half.
-
-</scalar-card>
-
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
 The file's contents replaced by `data`, created at 0644 when missing.
-
-</scalar-card>
-
-<scalar-card title="write​File​Sync​Mode" icon="phosphor/regular/function" href="#writefilesyncmode">
-
-`writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600` for a secret) before a byte of `data` is in it, whatever the umask or a file already there had.
 
 </scalar-card>
 
@@ -1227,50 +1203,6 @@ the connecting socket.
 
 </scalar-field>
 
-### createFileExclusiveSync
-
-`data` in a new file of exactly `mode` (set as for `writeFileSyncMode`),
-created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any
-name is, a dangling symbolic link included, which is never followed. Of
-several processes racing for one path exactly one succeeds, so it takes a
-lock: create it, and `unlinkSync` it to release. A write that fails after the
-create removes the file, so a failed create never leaves a half-written lock
-behind. Never an exit and never a panic. A `wasm32` build refuses it, and a
-WASI build answers `-ENOSYS`. Capability: fs.write.
-
-```ts
-const createFileExclusiveSync: (
-  path: string,
-  data: string,
-  mode: i32,
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to create.
-
-</scalar-field>
-
-<scalar-field name="data" type="string" required>
-
-its contents.
-
-</scalar-field>
-
-<scalar-field name="mode" type="i32" required>
-
-the file's mode, 0..0o777.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-the byte count, or a negative errno as for `writeFileSyncMode`, `-17`
-  when something is already at `path`.
-
-</scalar-field>
-
 ### createFileSync
 
 `data` in a new file of exactly `mode` (set as the mode form of
@@ -1508,11 +1440,12 @@ the same 64 bits as an `i64`.
 
 ### fileClose
 
-Close a descriptor `fileOpen` gave. A second close answers `-9`, unless the
-number has been handed out again since, so close once. Capability: fs.read.
+Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
+the number has been handed out again since, so close once. A result the
+program drops is refused. Capability: fs.read.
 
 ```ts
-const fileClose: (fd: i32) => i32
+const fileClose: (fd: i32) => Result<void, i32>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -1521,18 +1454,17 @@ a descriptor from `fileOpen`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`0`, or a negative errno (`-9` EBADF).
+`Ok`, or `Err` of a positive errno (`Err(9)` EBADF).
 
 </scalar-field>
 
 ### fileCloseResult
 
-`fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is
-closed, else `Err` of the positive errno (`Err(9)` EBADF for one already
-closed, unless its number has been handed out again since). The result must
-be handled. Capability: fs.read.
+`fileClose` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const fileCloseResult: (fd: i32) => Result<void, i32>
@@ -1540,13 +1472,13 @@ const fileCloseResult: (fd: i32) => Result<void, i32>
 
 <scalar-field name="fd" type="i32" required>
 
-a descriptor from `fileOpenResult` or `fileOpen`.
+a descriptor from `fileOpen`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`Ok`, or `Err` of a positive errno.
+what `fileClose` returns.
 
 </scalar-field>
 
@@ -1554,13 +1486,14 @@ a descriptor from `fileOpenResult` or `fileOpen`.
 
 Open a regular file to read a window at a time (WP44): read-only,
 close-on-exec and non-blocking, so a FIFO or a device never waits. A
-directory is refused with `-21` and any other kind that is not a regular
-file with `-22`, the descriptor closed again first. Pair it with `fileClose`
-in a `try`/`finally`. A freestanding `wasm32` build refuses the call (NL2718);
-`--profile wasi` reads through WASI. Capability: fs.read.
+directory is refused with `Err(21)` and any other kind that is not a regular
+file with `Err(22)`, the descriptor closed again first. Pair it with
+`fileClose` in a `try`/`finally`. A result the program drops is refused. A
+freestanding `wasm32` build refuses the call (NL2718); `--profile wasi` reads
+through WASI. Capability: fs.read.
 
 ```ts
-const fileOpen: (path: string) => i32
+const fileOpen: (path: string) => Result<i32, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -1569,23 +1502,20 @@ the file to open; a NUL in it is refused as a missing path is.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
 
-a descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
-  `-13` EACCES, `-20` ENOTDIR, `-21` EISDIR, `-22` EINVAL for a FIFO or
-  device, `-6` ENXIO for a socket, `-23` ENFILE, `-24` EMFILE, `-36`
-  ENAMETOOLONG, `-40` ELOOP; anything else is `-5` EIO.
+`Ok` of a descriptor (`>= 0`), or `Err` of a positive Linux errno:
+  `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
+  or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
+  ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
 
 </scalar-field>
 
 ### fileOpenResult
 
-`fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor,
-else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT
-for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory,
-`Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES). The result must be
-handled. A freestanding `wasm32` build refuses it; `--profile wasi` opens
-through WASI. Capability: fs.read.
+`fileOpen` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const fileOpenResult: (path: string) => Result<i32, i32>
@@ -1593,13 +1523,13 @@ const fileOpenResult: (path: string) => Result<i32, i32>
 
 <scalar-field name="path" type="string" required>
 
-the file to open.
+the file to open; a NUL in it is refused as a missing path is.
 
 </scalar-field>
 
 <scalar-field name="returns" type="Result&lt;i32, i32&gt;">
 
-`Ok` of a descriptor, or `Err` of a positive errno.
+what `fileOpen` returns.
 
 </scalar-field>
 
@@ -1608,7 +1538,8 @@ the file to open.
 Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
 len)`, without moving any shared offset (`pread`). The window is checked as
 `buf.slice` checks it and panics the same way when it falls outside `buf`.
-The array is never grown: memory follows the window. Capability: fs.read.
+The array is never grown: memory follows the window. A result the program
+drops is refused. Capability: fs.read.
 
 ```ts
 const fileReadAt: (
@@ -1617,7 +1548,7 @@ const fileReadAt: (
   off: i32,
   len: i32,
   pos: i64,
-) => i32
+) => Result<i32, i32>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -1650,24 +1581,21 @@ the file offset to read from, an `i64`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
 
-the bytes read, `0` at end of file (and for a `len` of `0`, even on
-  a closed or negative descriptor), or a negative errno: `-22`
-  EINVAL for a negative `pos` or one where `pos + len` overflows, `-9` EBADF
-  for a closed or negative descriptor, `-21` EISDIR, `-29` ESPIPE; anything
-  else is `-5` EIO.
+`Ok` of the bytes read, `Ok(0)` at end of file (and for a `len` of
+  `0`, even on a closed or negative descriptor), or `Err` of a positive errno:
+  `22` EINVAL for a negative `pos` or one where `pos + len` overflows, `9`
+  EBADF for a closed or negative descriptor, `21` EISDIR, `29` ESPIPE;
+  anything else is `5` EIO.
 
 </scalar-field>
 
 ### fileReadAtResult
 
-`fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into
-`buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err`
-of the positive errno (`Err(9)` EBADF for a closed or negative descriptor,
-`Err(22)` EINVAL for a negative `pos`). The window is checked as
-`fileReadAt` checks it and panics the same way when it falls outside `buf`.
-The result must be handled. Capability: fs.read.
+`fileReadAt` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const fileReadAtResult: (
@@ -1681,7 +1609,7 @@ const fileReadAtResult: (
 
 <scalar-field name="fd" type="i32" required>
 
-a descriptor from `fileOpenResult` or `fileOpen`.
+a descriptor from `fileOpen`.
 
 </scalar-field>
 
@@ -1711,17 +1639,18 @@ the file offset to read from, an `i64`.
 
 <scalar-field name="returns" type="Result&lt;i32, i32&gt;">
 
-`Ok` of the count read, or `Err` of a positive errno.
+what `fileReadAt` returns.
 
 </scalar-field>
 
 ### fileSize
 
 The file's size in bytes now, from `fstat`: a file may grow or shrink between
-this and a read, which then answers what is there. Capability: fs.read.
+this and a read, which then answers what is there. A result the program drops
+is refused. Capability: fs.read.
 
 ```ts
-const fileSize: (fd: i32) => i64
+const fileSize: (fd: i32) => Result<i64, i32>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -1730,18 +1659,18 @@ a descriptor from `fileOpen`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i64">
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
 
-the size, an `i64` past 2^31 when the file is, or a negative errno
-  (`-9` EBADF for a closed descriptor).
+`Ok` of the size, an `i64` past 2^31 when the file is, or `Err` of a
+  positive errno (`Err(9)` EBADF for a closed descriptor).
 
 </scalar-field>
 
 ### fileSizeResult
 
-`fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now,
-from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed
-descriptor). The result must be handled. Capability: fs.read.
+`fileSize` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const fileSizeResult: (fd: i32) => Result<i64, i32>
@@ -1749,13 +1678,13 @@ const fileSizeResult: (fd: i32) => Result<i64, i32>
 
 <scalar-field name="fd" type="i32" required>
 
-a descriptor from `fileOpenResult` or `fileOpen`.
+a descriptor from `fileOpen`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="Result&lt;i64, i32&gt;">
 
-`Ok` of the size, or `Err` of a positive errno.
+what `fileSize` returns.
 
 </scalar-field>
 
@@ -1946,27 +1875,25 @@ the process signalled; 0 or below is -22, because `kill(2)` reads
 
 One `lstat` of `path`, so a symbolic link answers for itself and not for what
 it names: the owner's uid in the high 32 bits and `st_mode` (the file type
-and the permission bits) in the low 32, or -1 when the path does not resolve
-or holds a NUL (#386). Both come out of one `lstat`, so they describe the
-same file however the path changes in between.
+and the permission bits) in the low 32 (#386). Both come out of one `lstat`,
+so they describe the same file however the path changes in between.
 
-Take them apart with `(om >> 32) & 0xffffffff` (the owner) and `om & 0xfff`
-(the permission bits) or `om & 0xf000` (the type: `0x8000` a regular file,
-`0x4000` a directory, `0xa000` a symbolic link). The mask on the owner is not
-optional: a uid of 2^31 or more fills bit 63, which `>>` on an `i64` copies
-down, so `om >> 32` alone answers a negative owner that never equals
-`geteuid()`.
+Take the `Ok` value apart with `(om >> 32) & 0xffffffff` (the owner) and
+`om & 0xfff` (the permission bits) or `om & 0xf000` (the type: `0x8000` a
+regular file, `0x4000` a directory, `0xa000` a symbolic link). The mask on the
+owner is not optional: a uid of 2^31 or more fills bit 63, which `>>` on an
+`i64` copies down, so `om >> 32` alone answers a negative owner that never
+equals `geteuid()`.
 
-The answer is an `i64` in both number modes, and an `i32` variable is refused
-rather than truncated (`` Cannot initialize i32 variable `om` with i64 ``).
-It takes a `string` path and exactly one argument. A wasm32 build is refused,
-with `` `lstatOwnerModeSync` reaches the operating system, and a wasm32 build
-has none to reach ``. Under Node the runtime shim packs `fs.lstatSync`'s
-`uid` and `mode` the same way as a BigInt. It is a global, not a `nish:`
-export. Capability: fs.read.
+The `Ok` value is an `i64` in both number modes. It takes a `string` path and
+exactly one argument, and a result the program drops is refused. A wasm32
+build is refused, with `` `lstatOwnerModeSync` reaches the operating system,
+and a wasm32 build has none to reach ``. Under Node the runtime shim packs
+`fs.lstatSync`'s `uid` and `mode` the same way as a BigInt. It is a global,
+not a `nish:` export. Capability: fs.read.
 
 ```ts
-const lstatOwnerModeSync: (path: string) => i64
+const lstatOwnerModeSync: (path: string) => Result<i64, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -1975,20 +1902,19 @@ the path to stat, not followed through a final link.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i64">
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
 
-`(uid << 32) | st_mode`, or -1.
+`Ok` of `(uid << 32) | st_mode`, or `Err` of the errno the `lstat`
+  set: `Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)`
+  ENOTDIR for a plain file as a parent, `Err(13)` EACCES.
 
 </scalar-field>
 
 ### lstatOwnerModeSyncResult
 
-`lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) |
-st_mode` from one `lstat`, which does not follow a final symbolic link, else
-`Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
-holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
-EACCES), where `lstatOwnerModeSync` answers -1 for all of them. The result
-must be handled. A `wasm32` build refuses it. Capability: fs.read.
+`lstatOwnerModeSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const lstatOwnerModeSyncResult: (
@@ -2004,7 +1930,7 @@ the path to stat, not followed through a final link.
 
 <scalar-field name="returns" type="Result&lt;i64, i32&gt;">
 
-`Ok` of the owner-and-mode word, or `Err` of a positive errno.
+what `lstatOwnerModeSync` returns.
 
 </scalar-field>
 
@@ -2035,12 +1961,13 @@ never: the program ends.
 
 One directory, not recursive, mode `0777 & ~umask`, exactly like Node's
 `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a
-reason to create it. Answers a value where it could have exited, so a program
-can turn the failure into its own diagnostic. `isDirectorySync` is the `stat`
-half of it. Capability: fs.write.
+reason to create it. `Ok` when a directory exists at `path` once the call
+returns, whether this call made it or it was already there. A result the
+program drops is refused. `isDirectorySync` is the `stat` half of it.
+Capability: fs.write.
 
 ```ts
-const mkdirSync: (path: string) => boolean
+const mkdirSync: (path: string) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -2049,11 +1976,11 @@ the directory to make.
 
 </scalar-field>
 
-<scalar-field name="returns" type="boolean">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`true` when a directory exists at `path` once the call returns,
-  whether this call created it or it was already there; `false` for every
-  other outcome, a plain file at `path` included.
+`Ok`, or `Err` of the errno of the `mkdir` that failed: `Err(17)`
+  EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent or a
+  NUL in `path`, `Err(13)` EACCES.
 
 </scalar-field>
 
@@ -2061,12 +1988,17 @@ the directory to make.
 
 `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
 under any umask that leaves the owner's bits, as every usual one does; a
-wider mode may come out narrower). A path already there is -17 EEXIST and its
-mode is left as it was, never changed. Never a panic. A `wasm32` build refuses
-it, and a WASI build answers `-ENOSYS`. Capability: fs.write.
+wider mode may come out narrower). `Ok` only when this call made it: a path
+already there, a directory included, is `Err(17)` EEXIST and its mode is left
+as it was, never changed. Never a panic, and a result the program drops is
+refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ENOSYS. Capability: fs.write.
 
 ```ts
-const mkdirSyncMode: (path: string, mode: i32) => i32
+const mkdirSyncMode: (
+  path: string,
+  mode: i32,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -2081,9 +2013,10 @@ its mode before the umask, 0..0o777.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-0, or a negative errno: `-2` ENOENT for a missing parent; -22 for a
+`Ok`, or `Err` of a positive errno: `Err(17)` EEXIST for any path
+  already there, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a
   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
   in `path`.
 
@@ -2091,11 +2024,9 @@ its mode before the umask, 0..0o777.
 
 ### mkdirSyncModeResult
 
-`mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call
-made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path
-already there, a directory included, `Err(2)` ENOENT for a missing parent,
-`Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`). The result
-must be handled. A `wasm32` build refuses it. Capability: fs.write.
+`mkdirSyncMode` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const mkdirSyncModeResult: (
@@ -2118,18 +2049,15 @@ its mode before the umask, 0..0o777.
 
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`Ok`, or `Err` of a positive errno.
+what `mkdirSyncMode` returns.
 
 </scalar-field>
 
 ### mkdirSyncResult
 
-`mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory
-exists at `path` once the call returns, whether this call made it or it was
-already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)`
-EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent,
-`Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
-The result must be handled. Capability: fs.write.
+`mkdirSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const mkdirSyncResult: (path: string) => Result<void, i32>
@@ -2143,7 +2071,7 @@ the directory to make.
 
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`Ok`, or `Err` of a positive errno.
+what `mkdirSync` returns.
 
 </scalar-field>
 
@@ -3164,34 +3092,6 @@ a copy of the bytes before the first `NUL`.
 
 </scalar-field>
 
-### readFileBytesSync
-
-The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
-a byte of 0x80 or above and an invalid sequence all come back unchanged, and
-`length` is the file's size — or `null` for exactly the paths
-`readFileSync` answers an `Err` for: missing, a directory, a parent that
-cannot be searched. The array is an ordinary arena
-`u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
-longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
-I/O and so no `readFileBytesSync`. Under Node the answer is
-`Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
-
-```ts
-const readFileBytesSync: (path: string) => u8[] | null
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to read.
-
-</scalar-field>
-
-<scalar-field name="returns" type="u8[] | null">
-
-its bytes, or `null`.
-
-</scalar-field>
-
 ### readFileSync
 
 The whole file as one string, or the errno of the read that failed: `Err(2)`
@@ -3360,17 +3260,14 @@ The directory's entries, sorted ascending by bytes (not by the file system's
 order, which neither `readdir(3)` nor Node's `fs.readdirSync` sorts) and
 without `.` or `..`; every other dotfile is an entry. The sort is by bytes
 like every string comparison here, so it agrees with Node's `.sort()` for
-ASCII names and can differ for names that are not. `null` when the directory
-cannot be read at all — a missing path, a plain file, a parent that cannot be
-searched.
-
-An empty directory is an empty array, so the null check is about the
-directory and not about its contents. A WASI build always answers `null`:
-`fd_readdir` lists a preopened directory rather than a path, which is a
-different contract. Capability: fs.read.
+ASCII names and can differ for names that are not. An empty directory is `Ok`
+of an empty array, so an `Err` is about the directory and not about its
+contents. A result the program drops is refused. A WASI build answers `Err`
+of WASI's ENOSYS (52): `fd_readdir` lists a preopened directory rather than a
+path, which is a different contract. Capability: fs.read.
 
 ```ts
-const readdirSync: (path: string) => string[] | null
+const readdirSync: (path: string) => Result<string[], i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -3379,21 +3276,19 @@ the directory to list.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string[] | null">
+<scalar-field name="returns" type="Result&lt;string[], i32&gt;">
 
-the entry names, or `null`.
+`Ok` of the entry names, or `Err` of the errno of the `opendir` that
+  failed: `Err(2)` ENOENT for a missing path or a NUL in it, `Err(20)` ENOTDIR
+  for a plain file, `Err(13)` EACCES.
 
 </scalar-field>
 
 ### readdirSyncResult
 
-`readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries
-sorted by bytes, without `.` or `..`, else `Err` of the errno of the
-`opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR
-for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`). An empty
-directory is `Ok` of an empty array. A WASI build answers `Err` of WASI's
-ENOSYS (52), as `readdirSync` answers `null` there. The result must be
-handled. Capability: fs.read.
+`readdirSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const readdirSyncResult: (
@@ -3409,22 +3304,20 @@ the directory to list.
 
 <scalar-field name="returns" type="Result&lt;string[], i32&gt;">
 
-`Ok` of the entry names, or `Err` of a positive errno.
+what `readdirSync` returns.
 
 </scalar-field>
 
 ### realpathSync
 
 `path` with every symbolic link resolved and every `.`, `..` and repeated
-separator removed, as an absolute path — or `null` when it does not resolve,
-a path that does not exist included. Every component but the last must exist
-for POSIX `realpath` to answer at all, so "does not resolve" is one answer
-rather than several. The bytes are copied into the arena, so the result is an
-ordinary string, narrowed with `if (p !== null)` like any other nullable.
-Capability: fs.read.
+separator removed, as an absolute path. Every component but the last must
+exist for POSIX `realpath` to answer at all. The bytes are copied into the
+arena, so the `Ok` value is an ordinary string. A result the program drops is
+refused. Capability: fs.read.
 
 ```ts
-const realpathSync: (path: string) => string | null
+const realpathSync: (path: string) => Result<string, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -3433,19 +3326,19 @@ the path to resolve.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string | null">
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
-the resolved path, or `null`.
+`Ok` of the resolved path, or `Err` of the errno of the `realpath`
+  that failed: `Err(2)` ENOENT for a path that does not exist or holds a NUL,
+  `Err(20)` ENOTDIR, `Err(40)` ELOOP.
 
 </scalar-field>
 
 ### realpathSyncResult
 
-`realpathSync`'s resolved path, answered as a `Result`: `Ok` of the
-absolute path with every symbolic link, `.`, `..` and repeated separator
-resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)`
-ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR,
-`Err(40)` ELOOP). The result must be handled. Capability: fs.read.
+`realpathSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const realpathSyncResult: (
@@ -3461,7 +3354,7 @@ the path to resolve.
 
 <scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
-`Ok` of the resolved path, or `Err` of a positive errno.
+what `realpathSync` returns.
 
 </scalar-field>
 
@@ -3540,10 +3433,14 @@ the bytes read, 0 at the end of the stream, -11 when nothing is waiting, or a
 `rename(2)`: `from` takes the name `to`, replacing a file already there in
 one step on one file system, so a reader sees the old file or the new one and
 never neither — write a temporary next to the target, then rename it over.
-Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+Never a panic, and a result the program drops is refused. A `wasm32` build
+refuses it. Capability: fs.write.
 
 ```ts
-const renameSync: (from: string, to: string) => i32
+const renameSync: (
+  from: string,
+  to: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="from" type="string" required>
@@ -3558,22 +3455,21 @@ the name it takes.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-0, or a negative errno: `-2` ENOENT for a missing `from`, `-18`
-  EXDEV when the two are on different file systems (nothing is copied: write
-  the temporary in the target's directory), `-21` EISDIR or `-20` ENOTDIR for
-  a file against a directory, `-22` EINVAL for a NUL in either path.
+`Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+  `from`, `Err(18)` EXDEV when the two are on different file systems (nothing
+  is copied: write the temporary in the target's directory), `Err(21)` EISDIR
+  or `Err(20)` ENOTDIR for a file against a directory, `Err(22)` EINVAL for a
+  NUL in either path.
 
 </scalar-field>
 
 ### renameSyncResult
 
-`renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has
-the name `to`, else `Err` of the positive errno `renameSync` answers negated
-(`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems,
-`Err(22)` EINVAL for a NUL in either path). The result must be handled. A
-`wasm32` build refuses it. Capability: fs.write.
+`renameSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const renameSyncResult: (
@@ -3596,7 +3492,7 @@ the name it takes.
 
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`Ok`, or `Err` of a positive errno.
+what `renameSync` returns.
 
 </scalar-field>
 
@@ -4212,14 +4108,12 @@ The modification time of `path` in milliseconds since the epoch, with the
 sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs`
 is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print
 the same digits. `stat` follows a symbolic link, and a directory has a time of
-its own. An `f64` has no `null`, so a path that cannot be stat'd answers NaN,
-JavaScript's own answer for a time that is not one; test it with `m !== m`. A
-`wasm32` build and the `wasi` profile have no host to reach and refuse it
-(NL2404). Under Node it is `fs.statSync(path, { throwIfNoEntry: false
-})?.mtimeMs`, or NaN. Also exported by `nish:fs`. Capability: clock.
+its own. A result the program drops is refused. A `wasm32` build and the
+`wasi` profile have no host to reach and refuse it (NL2404). Also exported by
+`nish:fs`. Capability: clock.
 
 ```ts
-const statMtimeSync: (path: string) => f64
+const statMtimeSync: (path: string) => Result<f64, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -4228,22 +4122,19 @@ the file to stat.
 
 </scalar-field>
 
-<scalar-field name="returns" type="f64">
+<scalar-field name="returns" type="Result&lt;f64, i32&gt;">
 
-milliseconds since the epoch, or NaN when it cannot be stat'd —
-  missing, or a parent that cannot be searched.
+`Ok` of milliseconds since the epoch, or `Err` of the errno the
+  `stat` set: `Err(2)` ENOENT for a missing path or one holding a NUL,
+  `Err(20)` ENOTDIR, `Err(13)` EACCES.
 
 </scalar-field>
 
 ### statMtimeSyncResult
 
-`statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification
-time in milliseconds since the epoch, the same digits `statMtimeSync`
-prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing
-path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where
-`statMtimeSync` answers NaN for all of them. `stat` follows a symbolic link.
-The result must be handled. A `wasm32` build and the `wasi` profile refuse
-it. Capability: clock.
+`statMtimeSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const statMtimeSyncResult: (
@@ -4259,7 +4150,7 @@ the file to stat.
 
 <scalar-field name="returns" type="Result&lt;f64, i32&gt;">
 
-`Ok` of milliseconds since the epoch, or `Err` of a positive errno.
+what `statMtimeSync` returns.
 
 </scalar-field>
 
@@ -5305,10 +5196,11 @@ at least 2 slots, receiving the pair.
 
 `unlink(2)`: the name `path` removed, and a symbolic link itself rather than
 what it names. A directory is refused, not removed, with no fallback to
-`rmdir`. Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+`rmdir`. Never a panic, and a result the program drops is refused. A `wasm32`
+build refuses it. Capability: fs.write.
 
 ```ts
-const unlinkSync: (path: string) => i32
+const unlinkSync: (path: string) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -5317,21 +5209,19 @@ the name to remove.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-0, or a negative errno: `-2` ENOENT for a missing path, `-21` EISDIR
-  on Linux or `-1` EPERM where the kernel answers so, for a directory, `-22`
-  EINVAL for a NUL in `path`.
+`Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+  path, `Err(21)` EISDIR on Linux or `Err(1)` EPERM where the kernel answers
+  so, for a directory, `Err(22)` EINVAL for a NUL in `path`.
 
 </scalar-field>
 
 ### unlinkSyncResult
 
-`unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is
-gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path,
-`Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a
-NUL in `path`). The result must be handled. A `wasm32` build refuses it.
-Capability: fs.write.
+`unlinkSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
 const unlinkSyncResult: (path: string) => Result<void, i32>
@@ -5345,7 +5235,7 @@ the name to remove.
 
 <scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`Ok`, or `Err` of a positive errno.
+what `unlinkSync` returns.
 
 </scalar-field>
 
@@ -5622,41 +5512,6 @@ the text written.
 
 </scalar-field>
 
-### writeFileBytesSync
-
-The file's contents replaced by `bytes`, created at 0644 when missing, the
-array's bytes written as they are: `readFileBytesSync`'s other half. A
-symbolic link as the last component is refused, as for `writeFileSync`.
-Never an exit and never a panic. A `wasm32` build refuses it.
-Capability: fs.write.
-
-```ts
-const writeFileBytesSync: (
-  path: string,
-  bytes: readonly u8[],
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to write.
-
-</scalar-field>
-
-<scalar-field name="bytes" type="readonly u8[]" required>
-
-its new contents.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
-  for a missing directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the
-  refused link, `-22` EINVAL for a NUL in `path`.
-
-</scalar-field>
-
 ### writeFileSync
 
 The file's contents replaced by `data`, created at 0644 when missing. A
@@ -5775,62 +5630,6 @@ the file's mode, 0..0o777.
   outside 0..0o777, the setuid, setgid and sticky bits included (they are
   refused, not applied), or a NUL in `path`; `2` (ENOENT) for a missing
   directory; `13` (EACCES); `40` (ELOOP) for the refused link.
-
-</scalar-field>
-
-### writeFileSyncMode
-
-`writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600`
-for a secret) before a byte of `data` is in it, whatever the umask or a file
-already there had. The open passes `mode` and an `fchmod(2)` sets it before
-the first byte is written, so the umask cannot widen it, a file that already
-existed at 0644 is narrowed before it holds the new contents, and no reader
-that opens it afterwards finds the secret under the old mode.
-
-A descriptor opened before, while the file was wider, is not revoked and
-still reads what is written. A symbolic link at the path is refused (-40),
-its target untouched. The file is truncated and written in place, so a crash
-or a failed write leaves it empty or partial, and a file this process may
-write but does not own is emptied before the mode change answers -1
-(`EPERM`).
-
-For a file that must be the old one or the new one, write a temporary name
-beside the target with this and move it over with `renameSync`. Never an exit
-and never a panic. A `wasm32` build refuses it, and a WASI build answers
-`-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
-
-```ts
-const writeFileSyncMode: (
-  path: string,
-  data: string,
-  mode: i32,
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to write.
-
-</scalar-field>
-
-<scalar-field name="data" type="string" required>
-
-its new contents.
-
-</scalar-field>
-
-<scalar-field name="mode" type="i32" required>
-
-the file's mode, 0..0o777.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-the byte count, or a negative errno: -22 for a mode outside
-  0..0o777, the setuid, setgid and sticky bits included (they are refused, not
-  applied), or a NUL in `path`; `-2` ENOENT for a missing directory; `-13`
-  EACCES; -40 for the refused link.
 
 </scalar-field>
 
@@ -6325,7 +6124,7 @@ interface StringConstructor
 
 | Member | |
 | --- | --- |
-| `fromBytes(bytes: readonly u8[], start: number, end: number): string` | The bytes of `bytes[start..end)` as one string, with one range check, one allocation and one copy. The range is `s.slice`'s, `0 <= start <= end <= bytes.length`, checked once after all three arguments are evaluated; anything else panics with `slice out of range: [start, end) of length len` and exits 1. `bytes` is a `u8[]` reached any way an array is, `readonly` or not; a wider element or a `u8[] \| null` is refused (NL2268). Both ends are required (NL2060) and are numbers (NL2058).<br><br>Nothing validates the bytes as UTF-8: a multi-byte character copied whole is that character, and a range that cuts one is bytes that are not a valid string. Natively the string's bytes are the array's, so `write` or `writeFileSync` sends any bytes back out unchanged; bytes that are not text go out through `writeBytes` and `writeFileBytesSync`, which agree on every host. Capability: none. |
+| `fromBytes(bytes: readonly u8[], start: number, end: number): string` | The bytes of `bytes[start..end)` as one string, with one range check, one allocation and one copy. The range is `s.slice`'s, `0 <= start <= end <= bytes.length`, checked once after all three arguments are evaluated; anything else panics with `slice out of range: [start, end) of length len` and exits 1. `bytes` is a `u8[]` reached any way an array is, `readonly` or not; a wider element or a `u8[] \| null` is refused (NL2268). Both ends are required (NL2060) and are numbers (NL2058).<br><br>Nothing validates the bytes as UTF-8: a multi-byte character copied whole is that character, and a range that cuts one is bytes that are not a valid string. Natively the string's bytes are the array's, so `write` or `writeFileSync` sends any bytes back out unchanged; bytes that are not text go out through `writeBytes` and `writeFileSync(path, bytes)`, which agree on every host. Capability: none. |
 | `fromCharCode(...codes: number[]): string` | The one-byte string of `c & 0xFF`, the inverse of `charCodeAt`. One argument. A value above 127 makes a byte that is not valid UTF-8 on its own; nothing validates it. Under Node it is one UTF-16 unit, so ASCII agrees and a byte above 127 does not. Capability: none. |
 
 ### SymbolConstructor

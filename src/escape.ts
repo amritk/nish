@@ -58,6 +58,7 @@ import {
   unwrapParens,
   unwrapStringPassthrough,
 } from "./emit-util"
+import { bridgeTwin, isFdBridge, isPathBridge } from "./builtins"
 import { FLAG_USING, Node, NodeKind } from "./nodes"
 import { literalLength } from "./emit-arrays"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
@@ -125,7 +126,6 @@ const isSpawnPipedArity = (name: string, call: Node): boolean => {
  */
 const isAllocatingBuiltin = (name: string): boolean =>
   name === "readFileSync" ||
-  name === "readFileBytesSync" ||
   name === "readBytesSync" ||
   name === "getenv" ||
   name === "readdirSync" ||
@@ -145,6 +145,23 @@ const isAllocatingBuiltin = (name: string): boolean =>
  * entry in `isAllocatingBuiltin`.
  */
 const answersFreshElements = (name: string): boolean => name === "readdirSync" || name === "readdirSyncResult"
+
+/**
+ * Whether the builtin `name` is a file call answering a `Result<void, i32>`
+ * under either of its names (#2981): `renameSync`, `unlinkSync`, `mkdirSync`,
+ * `mkdirSyncMode` and `fileClose`, and their `…Result` bridges.
+ */
+const isVoidFileResult = (name: string): boolean => {
+  const twin = bridgeTwin(name)
+  return (
+    (isPathBridge(name) || isFdBridge(name)) &&
+    (twin === "renameSync" ||
+      twin === "unlinkSync" ||
+      twin === "mkdirSync" ||
+      twin === "mkdirSyncMode" ||
+      twin === "fileClose")
+  )
+}
 
 /**
  * Whether `expr` is a call that answers a `Result` whose payload may be memory
@@ -698,7 +715,7 @@ class EscapeAnalysis {
       // `mem_readdir_scope`), which is why the list is named above with the rule
       // for extending it written beside it. Under a `nish:` import the
       // identifier is the local name, so the builtin is the one the checker
-      // recorded: `import { readFileBytesSync as bytesOf }` is the same
+      // recorded: `import { readBytesSync as bytesOf }` is the same
       // allocation spelled differently (`mem_read_import_scope`).
       const builtin = builtinNameOf(program, call)
       if (isAllocatingBuiltin(builtin)) {
@@ -712,11 +729,7 @@ class EscapeAnalysis {
         (builtin === "writeFileSync" ||
           builtin === "appendFileSync" ||
           builtin === "createFileSync" ||
-          builtin === "renameSyncResult" ||
-          builtin === "unlinkSyncResult" ||
-          builtin === "mkdirSyncResult" ||
-          builtin === "mkdirSyncModeResult" ||
-          builtin === "fileCloseResult") &&
+          isVoidFileResult(builtin)) &&
         this.table.isResult(program.nodeTypes[call.id])
       ) {
         this.sites.push(new Site(call, true))
@@ -2328,6 +2341,21 @@ class PassWalk {
     if (isListingCall(this.unit.program, this.facts, e)) {
       return true
     }
+    // A listing's `Result` hands the same array out through `.value` and its
+    // methods (#2981), so `names.value[0]` is as new as `names[0]` was.
+    if (
+      e.kind === NodeKind.Member &&
+      e.text === "value" &&
+      this.table.isResult(this.unit.program.nodeTypes[e.children[0].id])
+    ) {
+      return this.isPassListing(e.children[0])
+    }
+    if (e.kind === NodeKind.Call) {
+      const method = resultMethodName(this.unit.program, this.table, e)
+      if (method === "unwrapOr" || method === "expect" || method === "orReturn") {
+        return this.isPassListing(e.children[0].children[0])
+      }
+    }
     const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
     return local !== null && holdsLocal(this.listingLocals, local)
   }
@@ -2392,7 +2420,7 @@ class PassWalk {
       return false
     }
     if (e.kind === NodeKind.Member) {
-      return true
+      return !this.isPassListing(e)
     }
     if (e.kind === NodeKind.Index) {
       // An element of a listing's element (`rows[i][j]`) is as new as the listing.

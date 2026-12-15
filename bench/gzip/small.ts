@@ -5,7 +5,7 @@
 // gunzip back to its input. Prints one row per file and encoder: the input
 // size, the compressed size, the nanoseconds and the calls; `small.mjs`
 // reads the lines.
-import { readFileBytesSync } from "nish:fs"
+import { readBytesSync } from "nish:fs"
 import { monotonicNanos } from "nish:process"
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate"
 import { GzipCompressor, GzipDecompressor, GzipFixedCompressor, gzipFixedBound } from "nish/compress/gzip"
@@ -31,12 +31,12 @@ export const main = (): number => {
   const fixed = new GzipFixedCompressor()
   const gunzip = new GzipDecompressor()
   for (let f: i32 = 2; f < process.argv.length; f++) {
-    const read: u8[] | null = readFileBytesSync(process.argv[f])
-    if (read === null) {
+    const read: Result<u8[], i32> = readBytesSync(process.argv[f])
+    if (read.isErr()) {
       console.log(`cannot read ${process.argv[f]}`)
       return 1
     }
-    const body: u8[] = read
+    const body: u8[] = read.value
     const n: i32 = toI32(body.length)
     const out: u8[] = new Array<u8>(compressBound(n) + gzipFixedBound(n))
     let end: i32 = 0

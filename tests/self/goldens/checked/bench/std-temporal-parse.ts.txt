@@ -3933,14 +3933,14 @@ function temporalLocalNamed(id: string): TemporalZone | null -> @nish.temporalLo
 function temporalLocalZone(): TemporalZone -> @nish.temporalLocalZone
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish_getenv
-  calls: nish.TemporalZone.constructor nish.temporalCharAt nish.temporalLocalNamed nish_alloc_struct nish_getenv nish_realpath nish_str_index_of nish_str_index_of_from nish_str_new
+  calls: nish.TemporalZone.constructor nish.temporalCharAt nish.temporalLocalNamed nish_alloc_struct nish_getenv nish_realpath_into nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 tz: string | null (const)
   local +2:11 colon: boolean (const)
   callee +2:45 temporalCharAt -> @nish.temporalCharAt
   local +3:11 zone: TemporalZone | null (const)
   callee +3:39 temporalLocalNamed -> @nish.temporalLocalNamed
-  local +8:9 link: string | null (const)
+  local +8:9 link: string (const)
   local +13:11 length: i32 (const)
   local +14:9 at: i32 (let)
   local +15:9 next: i32 (let)
@@ -4788,7 +4788,7 @@ function tzdataFolded(id: string): string | null -> @nish.tzdataFolded
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: id
-  calls: nish.tzdataCharAt nish.tzdataSameFolded nish_alloc_struct nish_array_grow nish_getenv nish_readdir nish_str_concat nish_str_new
+  calls: nish.tzdataCharAt nish.tzdataSameFolded nish_alloc_struct nish_array_grow nish_getenv nish_readdir_list nish_str_concat nish_str_new
   stackSites=2 stackLocals=2
   local -11:9 env: string | null (const)
   local -10:9 root: string (const)
@@ -4800,7 +4800,7 @@ function tzdataFolded(id: string): string | null -> @nish.tzdataFolded
   local +4:9 found: string[] (const)
   local +5:14 part: string (const)
   local +6:11 dir: string (const)
-  local +7:11 entries: string[] | null (const)
+  local +7:11 listed: Result<string[], i32> (const)
   local +11:9 match: string | null (let)
   local +12:16 e: string (const)
   callee +13:29 tzdataSameFolded -> @nish.tzdataSameFolded
@@ -4851,14 +4851,14 @@ function tzifPathFor(id: string): string | null -> @nish.tzifPathFor [exported]
   callee +18:17 tzifLoadIdByte -> @nish.tzifLoadIdByte
   local +22:9 dir: string | null (const)
 function tzifLoad(id: string): TzifZone | null -> @nish.tzifLoad [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tzifPathFor
   escaping: id
-  calls: nish.tzifParse nish.tzifPathFor nish_read_file_bytes
+  calls: nish.tzifParse nish.tzifPathFor nish_read_bytes
   stackSites=0 stackLocals=0
   local +0:9 path: string | null (const)
   callee +0:31 tzifPathFor -> @nish.tzifPathFor
-  local +4:9 bytes: u8[] | null (const)
+  local +4:9 bytes: Result<u8[], i32> (const)
   callee +8:10 tzifParse -> @nish.tzifParse
 import durationFromOrNull from "nish/temporal" -> function @nish.durationFromOrNull
 import instantFromOrNull from "nish/temporal" -> function @nish.instantFromOrNull

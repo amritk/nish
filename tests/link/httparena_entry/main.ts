@@ -122,7 +122,7 @@ import {
   udpRecvFrom,
   udpSendTo,
 } from "nish:net";
-import { mkdirSync, writeFileBytesSync, writeFileSync } from "nish:fs";
+import { mkdirSync, writeFileSync } from "nish:fs";
 import { kill, platform, spawn, waitPid } from "nish:process";
 import { GzipFixedCompressor, gzipDecompress, gzipFixedBound } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
@@ -933,13 +933,15 @@ const put = (t: Suite, path: string, text: string): void => {
 
 /** Writes the static root: reset.css with a gzip and a stand-in br sibling, app.js and manifest.json. */
 const writeStaticRoot = (t: Suite): void => {
-  mkdirSync(STATIC_ROOT);
+  mkdirSync(STATIC_ROOT).isOk();
   put(t, `${STATIC_ROOT}/reset.css`, RESET_CSS);
   const css: u8[] = ascii(RESET_CSS);
   const room: i32 = gzipFixedBound(toI32(css.length));
   const packed: u8[] = new Array<u8>(room);
   const end: i32 = new GzipFixedCompressor().compress(css, ZERO, toI32(css.length), packed, ZERO, room);
-  writeFileBytesSync(`${STATIC_ROOT}/reset.css.gz`, packed.slice(0, end > 0 ? end : 0));
+  if (writeFileSync(`${STATIC_ROOT}/reset.css.gz`, packed.slice(0, end > 0 ? end : 0)).isErr()) {
+    t.ok(`${STATIC_ROOT}/reset.css.gz is written`, false);
+  }
   put(t, `${STATIC_ROOT}/reset.css.br`, RESET_BR);
   put(t, `${STATIC_ROOT}/app.js`, "console.log(1);\n");
   put(t, `${STATIC_ROOT}/manifest.json`, '{"name":"arena"}\n');
@@ -960,14 +962,16 @@ const h2Ask = (port: i32, request: u8[], tls: boolean = false): H2Answer => {
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 /** This process's pid on Linux, from `/proc/self`; 0 elsewhere. */
 const selfPid = (): i32 => {
   const self = realpathSync("/proc/self");
-  return self !== null ? parseInt(self.substring(6)) : 0;
+  if (self.isErr()) {
+    return 0;
+  }
+  return parseInt(self.value.substring(6));
 };
 
 /** Send `text` to the driver's UDP `port`. */
@@ -1073,7 +1077,7 @@ export const main = (): i32 => {
     exitStatus(pg, 0);
     return t.done();
   }
-  mkdirSync(CERTS);
+  mkdirSync(CERTS).isOk();
   put(t, `${CERTS}/server.crt`, rsaCertPem());
   put(t, `${CERTS}/server.key`, rsaKeyPkcs8());
   writeStaticRoot(t);

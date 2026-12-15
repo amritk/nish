@@ -325,19 +325,25 @@ const writeNoticeCache = (path: string, nowMs: i64, newer: string): boolean => {
   }
   const dir = dirname(path)
   const parent = dirname(dir)
-  mkdirSync(dirname(parent))
-  mkdirSync(parent)
-  const made = mkdirSyncMode(dir, 0o700)
-  if (made !== 0 && made !== -17) {
+  // The two levels above are made when missing and need not be private: a
+  // failure here shows as the `mkdir` below failing.
+  mkdirSyncResult(dirname(parent)).isOk()
+  mkdirSyncResult(parent).isOk()
+  const made = mkdirSyncModeResult(dir, 0o700)
+  const existed = made.isErr() && made.error === 17
+  if (made.isErr() && !existed) {
     return false
   }
   const privateDir: string[] = ["/bin/chmod", "700", "--", dir]
-  if (made === -17 && spawnSyncTo(privateDir, "/dev/null", "/dev/null") !== 0) {
+  if (existed && spawnSyncTo(privateDir, "/dev/null", "/dev/null") !== 0) {
     return false
   }
   const temp = `${path}.${wallClockNanos()}.tmp`
-  if (writeFileSyncMode(temp, formatNoticeCache(nowMs, newer), 0o600) < 0 || renameSync(temp, path) < 0) {
-    unlinkSync(temp)
+  if (
+    writeFileSync(temp, formatNoticeCache(nowMs, newer), 0o600).isErr() ||
+    renameSyncResult(temp, path).isErr()
+  ) {
+    unlinkSyncResult(temp).isOk()
     return false
   }
   return true
