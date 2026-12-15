@@ -15702,6 +15702,25 @@ const FLIP_REAL_NAMES_DECLARED = [
 
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
+  // GfxActionMap.update reads each step's key and mouse presses, so a tap
+  // within one step presses its action. All but trails-draw.ts are wasm32
+  // programs a default run reports as refused by both for their sidecars.
+  ...[
+    "bench/gfx-arena/main.ts",
+    "examples/gfx/demos/arena-draw.ts",
+    "examples/gfx/demos/arena-run.ts",
+    "examples/gfx/demos/arena.ts",
+    "examples/gfx/demos/trails-draw.ts",
+    "examples/gfx/demos/trails-run.ts",
+    "examples/gfx/demos/trails.ts",
+    "examples/gfx/demos/web/arena.ts",
+    "examples/gfx/demos/web/trails.ts",
+  ].map((program) => ({
+    program,
+    file: "actions.ll",
+    changelog: "Latch a tap that goes down and up within one step in GfxActionMap",
+    why: "std/gfx/actions.ts's update scans the step's key and mouse presses (gfxBindingPressed), so the nish/gfx/actions module every program reaching it writes changes; its own module does not move",
+  })),
   // Diagnostics S4: each negative provokes one of the new rules (NL2868 to
   // NL2872), which the reference does not have.
   ...[
