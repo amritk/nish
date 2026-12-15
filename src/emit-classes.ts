@@ -665,7 +665,10 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   // may have moved the element the receiver is.
   const ptr = structFieldPointer(emitter, info, kept.address, field)
   const ty = emitter.llvm(field.type)
-  const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}`)
+  // Tagged as loadField and storeField tag a plain access, so `this.end += 1`
+  // does not make every other field and array header look clobbered.
+  const tbaa = fieldTbaa(emitter, info, field)
+  const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
   let value = ""
   if (isBitwiseAssignment(expr.text)) {
     value = emitBitwiseCombine(emitter, expr.text, field.type, old, expr.children[1])
@@ -687,7 +690,7 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   if (kept.base !== null || kept.dropped) {
     store = structFieldPointer(emitter, info, retakeReceiver(emitter, kept), field)
   }
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}`)
+  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}${tbaa}`)
   finishReceiver(emitter, kept)
   return value
 }
