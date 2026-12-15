@@ -737,9 +737,20 @@ static __attribute__((noinline)) int32_t nish_json_put_tiny(uint8_t *buf, int64_
   return nish_json_close(buf, o, cap);
 }
 
+/* The escape of `s[i]` at `buf[o]`, then `s[i + 1, to)` and the closing
+   quote the two-pass way: the short writer's path after its first stop, out
+   of line so that its plain path saves no register. */
+static __attribute__((noinline)) int32_t nish_json_put_escaped(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i,
+                                                              int64_t to) {
+  o = nish_json_escape_byte(buf, o, cap, s[i]);
+  if (o < 0) return -1;
+  return nish_json_put_rest(buf, o, cap, s, i + 1, to);
+}
+
 /* A string of 4 to 32 bytes, copied whole as two blocks or moves that may
-   overlap; one mask of its stops says how much of the copy is right. The
-   bytes after its first stop go the two-pass way. */
+   overlap, each loaded once for both the copy and one mask of its stops,
+   which says how much of the copy is right. The bytes after its first stop
+   go the two-pass way, out of line. */
 static __attribute__((noinline)) int32_t nish_json_put_short(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i,
                                                             int64_t to) {
   int64_t n = to - i;
@@ -750,15 +761,23 @@ static __attribute__((noinline)) int32_t nish_json_put_short(uint8_t *buf, int64
     _mm_storeu_si128((__m128i *)(buf + o), a);
     _mm_storeu_si128((__m128i *)(buf + o + n - 16), b);
     m = nish_plain_stops_v(a) | nish_plain_stops_v(b) << (n - 16);
+  } else if (n >= 8) {
+    __m128i a = _mm_loadl_epi64((const __m128i *)(s + i)), b = _mm_loadl_epi64((const __m128i *)(s + to - 8));
+    _mm_storel_epi64((__m128i *)(buf + o), a);
+    _mm_storel_epi64((__m128i *)(buf + o + n - 8), b);
+    unsigned v = nish_plain_stops_v(_mm_unpacklo_epi64(a, b));
+    m = (v & 0xff) | (v >> 8) << (n - 8);
   } else {
-    nish_json_copy(buf + o, s + i, n);
-    m = nish_json_stops_short(s + i, n);
+    uint32_t a, b;
+    __builtin_memcpy(&a, s + i, 4);
+    __builtin_memcpy(&b, s + to - 4, 4);
+    __builtin_memcpy(buf + o, &a, 4);
+    __builtin_memcpy(buf + o + n - 4, &b, 4);
+    unsigned v = nish_plain_stops_v(_mm_unpacklo_epi32(_mm_cvtsi32_si128((int)a), _mm_cvtsi32_si128((int)b)));
+    m = (v & 0xf) | ((v >> 4) & 0xf) << (n - 4);
   }
   if (m == 0) return nish_json_close(buf, o + n, cap);
-  i += __builtin_ctz(m);
-  o = nish_json_escape_byte(buf, o + __builtin_ctz(m), cap, s[i]);
-  if (o < 0) return -1;
-  return nish_json_put_rest(buf, o, cap, s, i + 1, to);
+  return nish_json_put_escaped(buf, o + __builtin_ctz(m), cap, s, i + __builtin_ctz(m), to);
 }
 
 /* Copies the 32 bytes at `s` to `d` and answers the mask of their stops,
@@ -777,8 +796,8 @@ __attribute__((target("avx2"))) static inline unsigned nish_json_stops32(const u
    it is not, they are a 16-byte block if 16 are left, then one block ending
    at `to` when the run is 16 bytes long, and the short or tiny writer's way
    when it is not. */
-__attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s,
-                                                                            int64_t i, int64_t to) {
+__attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2_walk(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s,
+                                                                                 int64_t i, int64_t to) {
   int64_t run = i;
   for (;;) {
     int64_t left = to - i, k = 0;
@@ -825,6 +844,25 @@ __attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2(uint
     if (o < 0) return -1;
     run = ++i;
   }
+}
+
+/* A string over 32 bytes the AVX2 way: 32-byte blocks while more than 32
+   are left, then one block ending at `to`, each loaded once for the copy and
+   its stops. At its first stop the rest goes the AVX2 walk's way, out of
+   line, so that this path, which most strings take whole, saves no
+   register. */
+__attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s,
+                                                                            int64_t i, int64_t to) {
+  int64_t n = to - i, k = 0;
+  unsigned m;
+  if (cap - o < n) return -1;
+  for (; n - k > 32; k += 32) {
+    m = nish_json_stops32(s + i + k, buf + o + k, 0);
+    if (m != 0) return nish_json_put_avx2_walk(buf, o + k, cap, s, i + k, to);
+  }
+  m = nish_json_stops32(s + to - 32, buf + o + n - 32, 32 - (n - k));
+  if (m == 0) return nish_json_close(buf, o + n, cap);
+  return nish_json_put_avx2_walk(buf, o + k, cap, s, i + k, to);
 }
 
 /* The walk a string over 32 bytes takes: at first the one that asks the run
