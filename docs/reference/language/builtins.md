@@ -604,8 +604,11 @@ gives `0`). Under [`--deterministic`](#--deterministic) a string goes to
 `std/math.ts`'s `parseFloatExact` instead, which reads a `0x` integer the
 same on every target.
 
-- *Lowering:* `strtod`.
-- *Tests:* `parse_numbers`.
+- *Lowering:* `strtod` natively; on `--target wasm32`, which has no C
+  library, a freestanding reader in `runtime/runtime-text.c` that rounds
+  correctly as `strtod` does and answers the same bits for every input,
+  hex included.
+- *Tests:* `parse_numbers`; `tests/run.js` `wasm-parse-number`.
 
 The string parsers accept only ASCII whitespace (` \t\n\v\f\r`), not the
 Unicode spaces JavaScript also trims. `Number(s)` trims it on both sides and
@@ -1182,7 +1185,8 @@ that caller. This builtin is the store that stays (#385).
 - **The lowering is one call**, `call void @nish_wipe(%struct.nish_array* %key)`,
   declared `nounwind willreturn` and `nocapture` without `readonly` and with no
   memory attribute, so LLVM may not treat it as a store it can drop.
-  `nish_wipe` in `runtime/runtime.c` writes each byte through a `volatile`
+  `nish_wipe` in `runtime/runtime.c` (and in `runtime/runtime-wasm.c` for a
+  `--target wasm32` build) writes each byte through a `volatile`
   pointer, which the C standard makes behaviour no optimisation may remove
   even once LTO has inlined the body, and is `noinline` besides, so the call
   stays visible in a disassembly. [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#securezero)
@@ -1881,7 +1885,7 @@ as UTF-8 byte strings. It is read-only.
 **`process.platform: string`** is the operating system the **program** is
 running on, spelled as Node spells it: `"linux"`, `"darwin"`, or
 `"unknown"` for anything this compiler has no target triple for (every WASI
-build included).
+build included, and every `--target wasm32` build).
 
 - *Tests:* `io_host`; `reject_platform_assign`
   (`` Cannot assign to `process.platform` ``).
