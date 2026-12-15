@@ -227,8 +227,8 @@ The bands, each copy against its own build:
 What the run shows:
 
 - **Under avx2 at x86-64-v3, the cut does not move verify.**
-  - At 507 B, `base v3 avx2` is −0.14% from `v3 avx2`, and the copy of the
-    same bytes is −0.13%: the two cannot be told apart.
+  - At 507 B, `base v3 avx2` is −0.141% from `v3 avx2`, and the copy of
+    the same bytes is −0.135%: the two cannot be told apart.
   - At 148 B, main is 0.6% slower. That is outside the ±0.1% band, but
     main's column spread 17.8% over its 22 rounds, against 11.2% for
     `v3 avx2`, and the result was not repeated.
@@ -292,7 +292,7 @@ Ideas weighed and left unbuilt, so they carry no measurement:
 
 | idea | measured | why dropped |
 | --- | --- | --- |
-| `HmacKey` owns a 64-byte scratch, and a keyed tag, copy or verify finishes in it instead of allocating a digest per call (commit 94ed8b644, [`hmac-scratch.patch`](hmac-scratch.patch)) | See the table above. Under `NISH_SHA256=avx2` at x86-64-v3, it moved verify −0.14% at 507 B, where the copy moved −0.13%, and −0.6% at 148 B, where main's column spread 17.8%. At the default build, main was 2.5% and 4.0% faster. Under callgrind with soft SHA-256 (`node bench/run.mjs --instructions`), it counted 84,212 more instructions on `crypto-jwt-verify`: +0.031%, 7 a verify. | No gain clears the band, and the instruction count rises. `hmac.ts` and `jwt.ts` stay as on main. |
+| `HmacKey` owns a 64-byte scratch, and a keyed tag, copy or verify finishes in it instead of allocating a digest per call (commit 94ed8b644, [`hmac-scratch.patch`](hmac-scratch.patch)) | See the table above. Under `NISH_SHA256=avx2` at x86-64-v3, it moved verify +0.14% at 507 B, inside the copy's ±0.135%, and −0.6% at 148 B, where main's column spread 17.8%. At the default build, main was 2.5% and 4.0% faster. Under callgrind with soft SHA-256 (`node bench/run.mjs --instructions`), it counted 84,212 more instructions on `crypto-jwt-verify`: +0.031%, 7 a verify. | No gain clears the band, and the instruction count rises. `hmac.ts` and `jwt.ts` stay as on main. |
 
 The profile this was aimed at puts `nish_sha256_block_avx2` at 0.27% of the
 machine and `jwtDecode` at 0.06%. The projected machine share of a cut is
