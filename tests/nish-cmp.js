@@ -14901,6 +14901,7 @@ const FLIP_REAL_NAMES_DECLARED = [
   ...[
     ["tests/cases/caps_fs_mode.ts", "the program reads the Result mkdirSyncMode and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
     ["tests/cases/caps_fs_replace.ts", "the program reads the Result renameSync and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/cg_sec_readdir_pass_unwrap.ts", "the program unwraps the Result readdirSync now answers, where the release answers string[] | null, so the release refuses it: Cannot call `unwrapOr` on `string[] | null`"],
     ["tests/cases/cg_sec_readdir_pass_value.ts", "the program reads the Result mkdirSync and readdirSync now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
     ["tests/cases/io_mkdir_mode.ts", "the program reads the Result mkdirSyncMode now answers, where the release answers no Result, so the release refuses it: Argument 1 of `answer`: expected Result<void, i32>, got i32"],
     ["tests/cases/io_realpath.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot read property `ok` of `string | null`"],

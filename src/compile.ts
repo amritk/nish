@@ -1949,8 +1949,10 @@ const commandMain = (): number => {
     return 1
   }
 
+  // `planOutputs` answers one path per stem, so the two lengths agree; the
+  // loop names both so `src/bounds.ts` proves each index.
   let i = 0
-  while (i < emitted.length) {
+  while (i < emitted.length && i < outputs.length) {
     const file = outputs[i]
     if (!makeDirectoryFor(file)) {
       return 1

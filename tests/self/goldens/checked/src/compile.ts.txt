@@ -4371,12 +4371,12 @@ function commandMain(): i32 -> @commandMain
   local +1132:14 module: EmittedModule (const)
   local +1136:9 outputs: string[] (const)
   callee +1136:19 planOutputs -> @planOutputs
-  local +1141:7 i: i32 (let)
-  local +1143:11 file: string (const)
-  callee +1144:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +1147:5 writeTextFile -> @writeTextFile
-  callee +1153:22 writeSidecars -> @writeSidecars
-  callee +1159:10 linkProgram -> @linkProgram
+  local +1143:7 i: i32 (let)
+  local +1145:11 file: string (const)
+  callee +1146:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +1149:5 writeTextFile -> @writeTextFile
+  callee +1155:22 writeSidecars -> @writeSidecars
+  callee +1161:10 linkProgram -> @linkProgram
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
