@@ -605,6 +605,28 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   the old deal's shards carry 546 to 917 s of the table and the new deal's
   742 s each.
 
+  Four days later the shards again reached their summaries at 8.3 to 17.2,
+  7.8 to 17.6 and 10.7 to 22.4 minutes on `main`'s runs 49589267826,
+  49578092711 and 49545381032, and the table was refitted from them.
+  `shardOne` had grown from 260 s to 364 s, `netLimits` 125 s to 232 s,
+  `stdPanics` 144 s to 190 s and `selfHosting` 413 s to 444 s, while
+  `gfxDemos` fell from 359 s to 127 s and `wasiLinks` 138 s to 52 s, and 61
+  link programs had no cost. Under the new median costs the old deal's shards
+  carry 457 to 996 s and the new deal's 754 s each. The same runs showed
+  four checks starting one child at a time on a 4-core runner: on 49589267826
+  the checked goldens took 279 s, the `bench/crypto/run.mjs --validate`
+  check 223 s, the instruction counts 156 s and the reject oracle 62 s. Each
+  now runs its children through `tests/pool.js` and reads their results in
+  input order, so its output is unchanged: `tests/self/goldens.js` and
+  `tests/self/reject-oracle.js` (`--jobs N`, 1 for the old serial run), the
+  builds and valgrind runs of `bench/run.mjs --instructions`, and the family
+  builds of `bench/crypto/run.mjs --validate`, whose timing mode still builds
+  serially. In a 4-core cloud container the goldens took 157 s against 396 s
+  serial, the instruction counts 74 s against 191 s, the crypto validation
+  120 s against 213 s and the reject oracle 91 s against 102 s. The table
+  above still carries the serial costs of `selfHosting`, `bench` and
+  `cryptoBench`: those shards finish early until the next refit reads them.
+
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
   rather than running their section again, so those sections stay in shard
