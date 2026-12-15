@@ -910,7 +910,7 @@ static void move_dump(struct nish_uring_set *s, int client) {
             ev[i].ring, ev[i].slot, ev[i].res);
   if (n <= 0) fprintf(stderr, "uring-test: a wait of 0 after the timeout answered %d\n", n);
   for (int ri = 0; ri < s->nrings; ri++) {
-    int rc = ur_enter(s->rings[ri], 0, 0, UR_ENTER_GETEVENTS);
+    int rc = ur_enter(s->rings[ri], 0, 0, UR_ENTER_GETEVENTS, UR_EC_SUBMIT);
     int k = ur_service(s, ri, ev, EVENTS_MAX);
     fprintf(stderr, "uring-test: ring %d entered with GETEVENTS (%d) and gave %d events%s\n", ri, rc, k,
             k > 0 && ev[0].kind == NISH_URING_ACCEPTED ? ", an accept first" : "");

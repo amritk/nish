@@ -160,6 +160,10 @@ struct nish_uring_stats {
   int64_t parked_rearms; /* wakes of parked recvs, oldest first, within the free buffers;
                             * one that found the SQ full and parked again counts too */
   int64_t taskrun_stale; /* enters for IORING_SQ_TASKRUN that found no task work (`ur_due`) */
+  /* `enters` by cause, summing to it: a flush that only submits, a wait
+   * (direct, or the test hook's), a re-entry for IORING_SQ_TASKRUN, one for
+   * IORING_SQ_CQ_OVERFLOW, and one after an eventfd wake (`nish_uring_wait`). */
+  int64_t enters_submit, enters_wait, enters_taskrun, enters_overflow, enters_wake;
 };
 
 struct nish_uring_set;
@@ -422,6 +426,7 @@ struct ur_ring {
   size_t ring_len, sqes_len;
   uint32_t sq_entries, sq_local_tail, to_submit;
   int64_t enters; /* io_uring_enter calls, for the stats' `enters` */
+  int64_t by[5];  /* `enters` by cause, UR_EC_* */
   /* When an enter for IORING_SQ_TASKRUN last found the flag stale, or 0
    * (`ur_due`). */
   int64_t stale_ms;
@@ -540,8 +545,12 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
 
-static int ur_enter(struct ur_ring *r, uint32_t submit, uint32_t wait, uint32_t flags) {
+/* Why an enter was made, for the stats' `enters_*` (`uring-enters`). */
+enum { UR_EC_SUBMIT, UR_EC_WAIT, UR_EC_TASKRUN, UR_EC_OVERFLOW, UR_EC_WAKE };
+
+static int ur_enter(struct ur_ring *r, uint32_t submit, uint32_t wait, uint32_t flags, int cause) {
   r->enters++;
+  r->by[cause]++;
   return ur_errno(syscall(__NR_io_uring_enter, r->fd, submit, wait, flags, NULL, 0));
 }
 
@@ -688,7 +697,7 @@ int32_t nish_uring_probe(void) {
  * completions overflow) leaves them queued for the next call to retry. */
 static int ur_flush(struct ur_ring *r) {
   while (r->to_submit) {
-    int rc = ur_enter(r, r->to_submit, 0, UR_ENTER_GETEVENTS);
+    int rc = ur_enter(r, r->to_submit, 0, UR_ENTER_GETEVENTS, UR_EC_SUBMIT);
     if (rc == -EINTR) continue;
     if (rc < 0) return rc;
     if (rc == 0) return -EAGAIN;
@@ -1080,7 +1089,7 @@ int32_t nish_uring_test_submit_fd(int32_t i, int32_t op, int32_t flags, int32_t 
   e->fd = fd;
   e->user_data = 1;
   int rc;
-  do rc = ur_enter(r, r->to_submit, 1, UR_ENTER_GETEVENTS);
+  do rc = ur_enter(r, r->to_submit, 1, UR_ENTER_GETEVENTS, UR_EC_WAIT);
   while (rc == -EINTR);
   if (rc < 0) return rc;
   r->to_submit = 0;
@@ -1536,7 +1545,7 @@ static int ur_service(struct nish_uring_set *s, int ri, struct nish_uring_event 
       mark = *r->cq_head;
       if (flags & UR_SQ_TASKRUN) s->stats.taskrun_reentries++;
       if (flags & UR_SQ_CQ_OVERFLOW) s->stats.overflow_drains++;
-      rc = ur_enter(r, 0, 0, UR_ENTER_GETEVENTS);
+      rc = ur_enter(r, 0, 0, UR_ENTER_GETEVENTS, (flags & UR_SQ_TASKRUN) ? UR_EC_TASKRUN : UR_EC_OVERFLOW);
       if (rc < 0 && rc != -EINTR && rc != -EBUSY && rc != -EAGAIN) break;
       continue;
     }
@@ -1845,7 +1854,7 @@ again:;
     struct ur_ring *r = s->rings[ri];
     uint64_t v;
     (void)!read(r->efd, &v, sizeof v);
-    (void)ur_enter(r, 0, 0, UR_ENTER_GETEVENTS);
+    (void)ur_enter(r, 0, 0, UR_ENTER_GETEVENTS, UR_EC_WAKE);
     n += ur_service(s, (int)ri, ev + n, cap - n);
   }
   for (int ri = 0; ri < s->nused && n < cap; ri++)
@@ -1953,6 +1962,7 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
   if (want > s->cq_entries) want = s->cq_entries;
   s->stats.direct_waits++;
   r->enters++;
+  r->by[UR_EC_WAIT]++;
   int rc = ur_errno(syscall(__NR_io_uring_enter, r->fd, r->to_submit, want, UR_ENTER_GETEVENTS | UR_ENTER_EXT_ARG,
                             &arg, sizeof arg));
   if (rc > 0) r->to_submit -= (uint32_t)rc > r->to_submit ? r->to_submit : (uint32_t)rc;
@@ -2297,10 +2307,16 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token) {
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st) {
   *st = s->stats;
   st->enters = 0;
+  st->enters_submit = st->enters_wait = st->enters_taskrun = st->enters_overflow = st->enters_wake = 0;
   st->parked = 0;
   st->parked_peak = 0;
   for (int i = 0; i < s->nrings; i++) {
     st->enters += s->rings[i]->enters;
+    st->enters_submit += s->rings[i]->by[UR_EC_SUBMIT];
+    st->enters_wait += s->rings[i]->by[UR_EC_WAIT];
+    st->enters_taskrun += s->rings[i]->by[UR_EC_TASKRUN];
+    st->enters_overflow += s->rings[i]->by[UR_EC_OVERFLOW];
+    st->enters_wake += s->rings[i]->by[UR_EC_WAKE];
     st->parked += s->rings[i]->nparked;
     if (s->rings[i]->ppeak > st->parked_peak) st->parked_peak = s->rings[i]->ppeak;
   }

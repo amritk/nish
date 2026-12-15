@@ -342,6 +342,7 @@ struct nish_uring_stats {
   int64_t rings, live, accepting, slots, taskrun_reentries, overflow_drains, nobufs_rearms, send_requeues;
   int64_t accept_errors, accept_pauses, bound_violations, max_accepting_rings, direct_waits, sends;
   int64_t pool_new, pool_held, pool_cached, enters, parked, parked_peak, parked_rearms, taskrun_stale;
+  int64_t enters_submit, enters_wait, enters_taskrun, enters_overflow, enters_wake;
 };
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
 int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
@@ -915,6 +916,11 @@ static void nr_stats_print(const struct nr_set *S, const char *why) {
           (long long)S->windows, (long long)S->window_waits, (long long)st.nobufs_rearms,
           (long long)st.parked, (long long)st.parked_peak, (long long)st.parked_rearms,
           (long long)st.taskrun_stale);
+  /* The same enters by cause, on a line of their own so `uring-stats` keeps
+     its fields. */
+  dprintf(2, "uring-enters %s port=%d enters=%lld submit=%lld wait=%lld taskrun=%lld overflow=%lld wake=%lld\n", why,
+          (int)S->port, (long long)st.enters, (long long)st.enters_submit, (long long)st.enters_wait,
+          (long long)st.enters_taskrun, (long long)st.enters_overflow, (long long)st.enters_wake);
 }
 
 static void nr_pump_all(void) {
