@@ -5763,7 +5763,7 @@ NO_SQARRAY's user time is 11.5% under the base's, inside the 11.7% that the same
 | NO_SQARRAY | 0.741 | 0.739 | 0.685 |
 | ring fds | 0.764 | 0.770 | 0.769 |
 
-Each figure is one window, untimed and slowed by `strace`, so it has no spread, and it sits 15% to 42% above the same design's counter median in the timed rounds (0.741 against 0.522 to 0.573 in the NO_SQARRAY run, 0.764 to 0.770 against 0.648 to 0.715 in the other): the two count different windows, not the same one twice. The traced windows show no flag making the server enter less; the counter's medians put each candidate's `ring` within its own copy's distance of `ref` (0.565 and 0.522 against 0.573; 0.665 and 0.648 against 0.715), with every spread overlapping.
+Each figure is one window, untimed and slowed by `strace`, so it has no spread, and it sits 8% to 42% above the same side's counter median in the timed rounds of its run (`ref`'s 0.769 against 0.715 in the registered-descriptor run at the low end, `ring-copy`'s 0.739 against 0.522 in the NO_SQARRAY run at the high end): the two count different windows, not the same one twice. The traced windows show no flag making the server enter less; the counter's medians put each candidate's `ring` within its own copy's distance of `ref` (0.565 and 0.522 against 0.573; 0.665 and 0.648 against 0.715), with every spread overlapping.
 
 **Why each enter is made.** The `uring-enters` line of the registered-descriptor run's traced `ring` server (the cause of each enter does not depend on how the ring is named) read, at its last print, `enters=344163 submit=172027 wait=1477 taskrun=170659 overflow=0 wake=0`, and `uring-stats` read `taskrun_stale=1`. The strace log of the same process held 344,677 `io_uring_enter` calls, of which 171,165 submitted nothing and waited for nothing (the task-work pass), 1,472 waited for one completion (`nish_uring_wait_direct`), and every other one submitted at least one SQE. So half the enters a request submit, and every one of those carries SQEs, since `ur_flush` enters only while SQEs wait. The other half run task work the kernel flagged; the flag was stale (up over an empty list) once in 170,659. Waits are 0.4%. No enter that submits nothing and runs nothing is left to cut; the one way to fold the task-work pass into the flush is the cut above, which changed behaviour. Deferring the flush into the next wait was not tried, as it delays every response until the loop sleeps.
 
@@ -5777,4 +5777,51 @@ Each figure is one window, untimed and slowed by `strace`, so it has no spread, 
 | `runtime-net.c:nr_pump` | 159.9 | 159.9 |
 | `nish_uring_wait_direct` | 9.6 | 9.7 |
 
-The two process rows differ by one instruction in 9,454, which is noise, not a measure of the counter: its one increment an enter (0.52 to 0.72 enters a request by the counter's medians) is below what this run resolves. The figures were taken on `96ad03cb`, before the five counts became one array (`f12caac5`); that reshape changes only `nish_uring_stats` and `nr_stats_print`, which run when the stats are printed, and `callgrind.sh` does not set `NISH_URING_STATS`, so the measured path is the same code. the twelve costliest functions are the same twelve, at the same counts to the instruction outside `nr_pump`.
+The two process rows differ by one instruction in 9,454, which is noise, not a measure of the counter: its one increment an enter (0.52 to 0.72 enters a request by the counter's medians) is below what this run resolves. The figures were taken on `96ad03cb`, before the five counts became one array (`f12caac5`); that reshape changes only `nish_uring_stats` and `nr_stats_print`, which run when the stats are printed, and `callgrind.sh` does not set `NISH_URING_STATS`, so the measured path is the same code. The twelve costliest functions are the same twelve, at the same counts to the instruction outside `nr_pump`.
+
+<!-- sqlite-feed-base:begin -->
+
+## The sqlite-feed copies, timed against 93e32903 (#3215)
+
+`node bench/sqlite-feed/run.mjs --base <nish>` builds the base checkout's own `bench/sqlite-feed` sources with that checkout's compiler, checks that the base writes the build's bytes on each database in both forms (and fails naming the database and form if not), then times build, base and a byte-identical copy of the base in the same rounds, in an order that turns each round. Each round is one process per side, database and form, and gives one ns-per-feed figure (its total over `count` feeds); min, median and IQR are over the timed rounds. The band is the base copy against the base.
+
+Run on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores, `--cpu x86-64-v3`), 24 timed rounds after a warm-up, so 24 build/base pairs per row. Build: `main` at 5be2244a, with `bench/sqlite-feed/run.mjs` as of the commit that adds this section, so its compiler and `bench/sqlite-feed/main.ts` are `main`'s. Base: 93e32903, built in its own worktree by `npm run build` with the 0.66.0 seed (`NISH_BOOTSTRAP`), so with its own `src/`, `std/` and runtime. `bench/sqlite-feed/` other than `run.mjs` is the same at both commits, so the difference is the compiler, `std/` and runtime between them: cc6483b3 (#3195) and 5be2244a. Bench code: `bench/sqlite-feed/run.mjs` as of the commit that adds this section. The base wrote the build's 4,793 bytes on `feed.db` and 356,207 on `overflow.db` in both forms.
+
+ns per feed (20 posts):
+
+| Database | Form | Side | Min | Median | IQR |
+| --- | --- | --- | ---: | ---: | ---: |
+| `feed.db` | `before` | build | 4,398.2 | 4,524.6 | 266.5 |
+| `feed.db` | `before` | base | 4,475.2 | 4,543.5 | 130.7 |
+| `feed.db` | `before` | base copy | 4,482.9 | 4,637.8 | 145.0 |
+| `feed.db` | `after` | build | 4,619.4 | 4,817.3 | 243.3 |
+| `feed.db` | `after` | base | 4,721.1 | 4,853.8 | 537.3 |
+| `feed.db` | `after` | base copy | 4,718.9 | 4,832.0 | 166.4 |
+| `overflow.db` | `before` | build | 300,809 | 306,889 | 10,730 |
+| `overflow.db` | `before` | base | 302,008 | 306,066 | 9,218.9 |
+| `overflow.db` | `before` | base copy | 301,003 | 306,771 | 5,484.3 |
+| `overflow.db` | `after` | build | 295,122 | 298,296 | 9,747.2 |
+| `overflow.db` | `after` | base | 295,223 | 302,102 | 8,201.2 |
+| `overflow.db` | `after` | base copy | 296,029 | 302,574 | 7,342.6 |
+
+| Database | Form | Build/base, min | Build/base, median | Band (copy/base), min | Band, median |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `feed.db` | `before` | −1.7% | −0.4% | +0.2% | +2.1% |
+| `feed.db` | `after` | −2.2% | −0.8% | −0.0% | −0.4% |
+| `overflow.db` | `before` | −0.4% | +0.3% | −0.3% | +0.2% |
+| `overflow.db` | `after` | −0.0% | −1.3% | +0.3% | +0.2% |
+
+Verdict on the earlier reading (`after` about 1.5% slower by min, `before` 1.3–2.9% faster by min, medians mixed), each change set against the size of its row's band for the same statistic. **`after` slower: not reproduced.** No `after` figure is slower: by min `feed.db` is 2.2% faster, past its band (0.0%), and `overflow.db` −0.0%, inside its band (0.3%); by median they are 0.8% and 1.3% faster, past their bands (0.4% and 0.2%). **`before` faster by min: reproduced on `feed.db` only.** Its min is 1.7% faster, past its band (0.2%) and inside the earlier 1.3–2.9%, while its median (−0.4%) is inside a band of 2.1%. On `overflow.db` the min is 0.4% faster against a band of 0.3% and the median 0.3% slower against 0.2%: each is 0.1 points past its band, in opposite directions, so this run does not resolve a change there. **Medians mixed: reproduced**, three faster and `overflow.db` `before` slower. The band is one copy against one base over 24 rounds, a single A-vs-A reading, so a margin of 0.1 points past it is weak evidence either way.
+
+Reproduce, from `main`:
+
+```sh
+bash scripts/fetch-seed.sh
+git worktree add ../base 93e32903
+seed=$PWD/build/seed/bin/nish
+(cd ../base && npm ci && NISH_BOOTSTRAP=$seed npm run build)
+npm run build
+node bench/sqlite-feed/run.mjs --validate
+node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24 --base ../base/build/nish
+```
+<!-- sqlite-feed-base:end -->

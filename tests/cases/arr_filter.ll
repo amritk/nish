@@ -50,7 +50,7 @@ slow:
 define hidden noundef zeroext i1 @isOdd$(i32 noundef %x) #0 {
 entry:
   %0 = srem i32 %x, 2
-  %1 = icmp eq i32 %0, 1
+  %1 = icmp ne i32 %0, 0
   ret i1 %1
 }
 

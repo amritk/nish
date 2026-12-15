@@ -4,21 +4,38 @@
 // read in place by `Cursor.withRecord` (`after`), on the challenge's seeded
 // database and on a copy whose 40 newest bodies spill to overflow pages.
 //
-//   npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--compiler <nish>]
+//   npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--cpu <cpu>] [--compiler <nish>] [--base <nish>]
 //     --validate  nothing is timed: each database's two answers must be the
 //                 same bytes (main.ts `check`), the answer must be the one the
 //                 challenge's reference query gives (SPEC.md, run by
 //                 node:sqlite and compared as parsed JSON), and both forms must
 //                 print the same rows, checksum and length at small counts
-//     --rounds N  timed rounds, rounded up to an even number (default 12),
-//                 after one uncounted warm-up round
+//     --rounds N  timed rounds, rounded up to a multiple of the binaries so
+//                 each goes first equally often (default 12), after one
+//                 uncounted warm-up round
+//     --cpu <cpu> passed to every build (`--cpu x86-64-v3` is how the records
+//                 in docs/BENCHMARKS.md were taken)
+//     --base <nish>  also build the bench with this compiler, another
+//                 checkout's (say `main`'s), and time it in the same rounds.
+//                 The base side is that checkout's own bench/sqlite-feed
+//                 sources, built by its compiler, which links the runtime of
+//                 its own checkout: a change to the bench's .ts, to std/ or
+//                 src/, or to runtime/ is each timed against main with
+//                 --base alone. The checkout is the nearest directory above
+//                 the compiler that holds bench/sqlite-feed/main.ts. Before
+//                 anything is timed, the base's answer must be the build's
+//                 byte for byte on each database (main.ts `print`, the
+//                 `after` form) and each side's two forms each other's (main.ts
+//                 `check`), so both forms of both sides write the same bytes
 //
 // main.ts is built with `--link` (the speed profile) and copied byte for
 // byte; each round runs every workload on the build and on its copy, in an
 // order that rotates by round. The copy's difference from the build is the
 // noise band: a difference between the forms inside it is one this machine
-// cannot see. The report is ns per feed, min, median and interquartile range
-// over the rounds.
+// cannot see. With --base, the copy is the base's and the band is the base
+// against its own byte-identical copy. The report is ns per feed, min, median
+// and interquartile range over the rounds, under a header naming the CPU and
+// each checkout's commit.
 //
 // The database is the challenge's schema.sql (bench/sqlite/schema.sql) filled
 // by bench/sqlite/twin.c's `seed`, the challenge's generator ported, with its
@@ -36,8 +53,10 @@
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 
+import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
 
 const root = path.resolve(import.meta.dirname, "..", "..")
@@ -54,10 +73,16 @@ const fail = (msg) => {
 
 let rounds = 12
 let validate = false
+let cpu = null
+let baseSpec = null
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
     rounds = Number(argv[++i])
+  } else if (argv[i] === "--cpu" && argv[i + 1] !== undefined) {
+    cpu = argv[++i]
+  } else if (argv[i] === "--base" && argv[i + 1] !== undefined) {
+    baseSpec = path.resolve(argv[++i])
   } else if (argv[i] === "--validate") {
     validate = true
   } else {
@@ -67,7 +92,6 @@ for (let i = 2; i < argv.length; i++) {
 if (!Number.isInteger(rounds) || rounds < 1) {
   fail("--rounds takes a positive integer")
 }
-rounds += rounds % 2
 
 const run = (cmd, args, what) => {
   const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 })
@@ -77,23 +101,59 @@ const run = (cmd, args, what) => {
   return r.stdout
 }
 
+/** The checkout `compiler` (a path) sits in: the nearest directory above it with this bench. */
+const checkoutOf = (compiler) => {
+  for (let dir = path.dirname(compiler); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, "bench", "sqlite-feed", "main.ts"))) {
+      return dir
+    }
+    if (path.dirname(dir) === dir) {
+      return null
+    }
+  }
+}
+
 fs.mkdirSync(outDir, { recursive: true })
 const exe = path.join(outDir, "nish")
-const copy = path.join(outDir, "nish-copy")
+const base = path.join(outDir, "nish-base")
+// The binary the band copies: the base with --base, else the build.
+const banded = baseSpec === null ? exe : base
+const copy = path.join(outDir, baseSpec === null ? "nish-copy" : "nish-base-copy")
 const seeder = path.join(outDir, "seeder")
-for (const f of [exe, copy]) {
+for (const f of [exe, base, path.join(outDir, "nish-copy"), path.join(outDir, "nish-base-copy")]) {
   fs.rmSync(f, { force: true })
+  fs.rmSync(`${f}.ir`, { recursive: true, force: true })
 }
-const ir = `${exe}.ir`
-fs.rmSync(ir, { recursive: true, force: true })
-run(
-  nishc.cmd,
-  compileArgv(nishc, [path.join(here, "main.ts"), "-o", `${ir}${path.sep}`, "--link", exe]),
-  "the Nish build"
-)
-fs.copyFileSync(exe, copy)
-if (!fs.readFileSync(exe).equals(fs.readFileSync(copy))) {
-  fail("nish-copy is not byte-identical to nish")
+/** Build `checkout`'s bench/sqlite-feed/main.ts with `compiler` into `bin`. */
+const build = (compiler, checkout, bin, what) =>
+  run(
+    compiler.cmd,
+    compileArgv(compiler, [
+      path.join(checkout, "bench", "sqlite-feed", "main.ts"),
+      "-o",
+      `${bin}.ir${path.sep}`,
+      "--link",
+      bin,
+      ...(cpu === null ? [] : ["--cpu", cpu]),
+    ]),
+    what
+  )
+build(nishc, root, exe, "the Nish build")
+let baseRoot = null
+if (baseSpec !== null) {
+  const baseCompiler = resolveSeed(baseSpec)
+  if (baseCompiler.error !== undefined) {
+    fail(`--base: ${baseCompiler.error}`)
+  }
+  baseRoot = checkoutOf(baseSpec)
+  if (baseRoot === null) {
+    fail(`--base: no directory above ${baseSpec} holds bench/sqlite-feed/main.ts`)
+  }
+  build(baseCompiler, baseRoot, base, "the base build")
+}
+fs.copyFileSync(banded, copy)
+if (!fs.readFileSync(banded).equals(fs.readFileSync(copy))) {
+  fail(`${path.basename(copy)} is not byte-identical to ${path.basename(banded)}`)
 }
 
 // The seeder: bench/sqlite's twin.c on SQLite as a build without --threads
@@ -195,26 +255,65 @@ const reference = (file) => {
   }
 }
 
+/** What `bin print file 1` writes: one feed's bytes in the `after` form. */
+const printed = (bin, file) => {
+  const r = spawnSync(bin, ["print", file, "1"], { cwd: root, maxBuffer: 1 << 26, timeout: 600000 })
+  if (r.status !== 0) {
+    fail(`${path.basename(bin)} print ${path.basename(file)} failed (exit ${r.status})`)
+  }
+  return r.stdout
+}
+
+// Index 0 is the build; then the banded binary (the base, with --base) and its copy.
+const bins = baseSpec === null ? [exe, copy] : [exe, base, copy]
+const labels = baseSpec === null ? ["build", "build copy"] : ["build", "base", "base copy"]
+
+if (baseSpec !== null) {
+  // The base's `after` bytes are the build's, and its `before` bytes its
+  // `after` bytes (`check`), on each database: every form writes the same feed.
+  for (const file of [db, overflowDb]) {
+    const name = path.basename(file)
+    const ours = printed(exe, file)
+    const theirs = printed(base, file)
+    if (!theirs.equals(ours)) {
+      let k = 0
+      while (k < theirs.length && k < ours.length && theirs[k] === ours[k]) {
+        k++
+      }
+      fail(
+        `${name}, after: the base wrote ${theirs.length} bytes and the build ${ours.length}, differing at byte ${k}`
+      )
+    }
+    for (const [bin, side] of [
+      [exe, "build"],
+      [base, "base"],
+    ]) {
+      const c = spawnSync(bin, ["check", file, "1"], { cwd: root, encoding: "utf8", timeout: 600000 })
+      if (c.status !== 0) {
+        fail(`${name}, before: the ${side}'s before and after differ: ${c.stdout.trim()}${c.stderr}`)
+      }
+    }
+    console.log(`${name}: the base writes the build's ${ours.length} bytes in both forms`)
+  }
+}
+
 if (validate) {
   for (const file of [db, overflowDb]) {
     const name = path.basename(file)
     console.log(`${name}: ${run(exe, ["check", file, "1"], `check ${name}`).trim()}`)
-    const r = spawnSync(exe, ["print", file, "1"], { cwd: root, maxBuffer: 1 << 26 })
-    if (r.status !== 0) {
-      fail(`print ${name} failed (exit ${r.status})`)
-    }
-    const got = JSON.stringify(JSON.parse(r.stdout.toString("utf8")))
+    const bytes = printed(exe, file)
+    const got = JSON.stringify(JSON.parse(bytes.toString("utf8")))
     const ref = JSON.stringify(reference(file))
     if (got !== ref) {
       fail(`${name}: the answer is not the reference query's`)
     }
-    console.log(`${name}: ${r.stdout.length} bytes, the reference query's feed`)
+    console.log(`${name}: ${bytes.length} bytes, the reference query's feed`)
   }
   const seen = new Map()
   for (const w of WORKLOADS) {
-    const answers = [exe, copy].map((bin) => runOnce(bin, w).answer)
-    if (answers[0] !== answers[1]) {
-      fail(`${w.name}: the build and its copy disagree: ${answers.join(" / ")}`)
+    const answers = bins.map((bin) => runOnce(bin, w).answer)
+    if (answers.some((a) => a !== answers[0])) {
+      fail(`${w.name}: ${labels.join(", ")} disagree: ${answers.join(" / ")}`)
     }
     if (w.same !== undefined && answers[0] !== seen.get(w.same)) {
       fail(`${w.name} printed ${answers[0]}, not ${w.same}'s ${seen.get(w.same)}`)
@@ -242,12 +341,24 @@ const iqr = (xs) => {
   return at(0.75) - at(0.25)
 }
 
-const bins = [exe, copy]
-const labels = ["nish", "nish copy"]
+/** `checkout`'s commit, marked when its tracked files differ from it. */
+const commitOf = (checkout) => {
+  const git = (args) => spawnSync("git", ["-C", checkout, ...args], { encoding: "utf8", timeout: 60000 })
+  const head = git(["rev-parse", "--short=8", "HEAD"])
+  if (head.status !== 0) {
+    return "(not a git checkout)"
+  }
+  const changed = git(["status", "--porcelain", "--untracked-files=no"]).stdout.trim() !== ""
+  return `${head.stdout.trim()}${changed ? " with uncommitted changes" : ""}`
+}
+
 const times = WORKLOADS.map(() => bins.map(() => []))
 const answers = new Map()
-for (let round = 0; round <= rounds; round++) {
-  // Workloads in order, the two binaries alternating which goes first.
+// Round 0 warms every binary and is not counted. The order turns each round,
+// and the timed rounds are a multiple of the binaries, so each goes first
+// equally often.
+const timed = Math.ceil(rounds / bins.length) * bins.length
+for (let round = 0; round <= timed; round++) {
   for (const [wi, w] of WORKLOADS.entries()) {
     for (let j = 0; j < bins.length; j++) {
       const k = (j + round) % bins.length
@@ -265,26 +376,47 @@ for (let round = 0; round <= rounds; round++) {
 }
 
 const fmt = (ns) => (ns >= 10000 ? ns.toFixed(0) : ns.toFixed(1))
-console.log(`bench/sqlite-feed: ${rounds} rounds after a warm-up, ns per feed (20 posts)`)
-console.log("workload          side       count      min   median      IQR")
+const pct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`
+console.log(
+  `bench/sqlite-feed: ${timed} rounds after a warm-up, ns per feed (20 posts)${cpu === null ? "" : `, --cpu ${cpu}`}`
+)
+console.log(`cpu: ${os.cpus()[0]?.model.trim() ?? "unknown"}`)
+console.log(`build: ${commitOf(root)} (${root})`)
+if (baseRoot !== null) {
+  console.log(`base:  ${commitOf(baseRoot)} (${baseRoot})`)
+}
+console.log("")
+console.log("database     form    side        count      min   median      IQR")
 for (const [wi, w] of WORKLOADS.entries()) {
   for (const [k, label] of labels.entries()) {
     const xs = times[wi][k]
     console.log(
-      `${w.name.padEnd(17)} ${label.padEnd(10)} ${String(w.count).padStart(5)} ${fmt(Math.min(...xs)).padStart(8)} ${fmt(median(xs)).padStart(8)} ${fmt(iqr(xs)).padStart(8)}`
+      `${path.basename(w.db).padEnd(12)} ${w.mode.padEnd(7)} ${label.padEnd(10)} ${String(w.count).padStart(6)} ${fmt(Math.min(...xs)).padStart(8)} ${fmt(median(xs)).padStart(8)} ${fmt(iqr(xs)).padStart(8)}`
     )
   }
 }
 console.log("")
-console.log("form              after/before   noise band (copy/build, before; after)")
-for (const shape of ["feed", "overflow"]) {
-  const b = WORKLOADS.findIndex((w) => w.name === `${shape}-before`)
-  const a = WORKLOADS.findIndex((w) => w.name === `${shape}-after`)
-  const ratio = median(times[a][0]) / median(times[b][0])
-  const noise = (wi) => (median(times[wi][1]) / median(times[wi][0]) - 1) * 100
-  console.log(
-    `${shape.padEnd(17)} ${ratio.toFixed(3).padStart(12)}   ${noise(b) >= 0 ? "+" : ""}${noise(b).toFixed(1)}%; ${noise(a) >= 0 ? "+" : ""}${noise(a).toFixed(1)}%`
-  )
+// The band: the banded binary's copy against it, by min and by median.
+const band = (wi, f) => f(times[wi][bins.length - 1]) / f(times[wi][bins.length - 2]) - 1
+const min = (xs) => Math.min(...xs)
+if (baseSpec === null) {
+  console.log("database     after/before (median)   noise band, copy/build (before; after, median)")
+  for (const file of [db, overflowDb]) {
+    const b = WORKLOADS.findIndex((w) => w.db === file && w.mode === "before")
+    const a = WORKLOADS.findIndex((w) => w.db === file && w.mode === "after")
+    const ratio = median(times[a][0]) / median(times[b][0])
+    console.log(
+      `${path.basename(file).padEnd(12)} ${ratio.toFixed(3).padStart(20)}   ${pct(band(b, median))}; ${pct(band(a, median))}`
+    )
+  }
+} else {
+  console.log("database     form    build/base: min   median    band, base copy/base: min   median")
+  for (const [wi, w] of WORKLOADS.entries()) {
+    const change = (f) => pct(f(times[wi][0]) / f(times[wi][1]) - 1)
+    console.log(
+      `${path.basename(w.db).padEnd(12)} ${w.mode.padEnd(7)} ${change(min).padStart(15)} ${change(median).padStart(8)} ${pct(band(wi, min)).padStart(29)} ${pct(band(wi, median)).padStart(8)}`
+    )
+  }
 }
 for (const [key, a] of answers) {
   console.log(`${key}: ${a}`)

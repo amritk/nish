@@ -1,0 +1,1 @@
+This `switch` names no `case` for `Kind.Square` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do

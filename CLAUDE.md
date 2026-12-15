@@ -151,6 +151,8 @@ says so. A claimed gain names its callers, found with `git grep` through
 every wrapper, and a stage's gate names a bench that reaches the changed
 function.
 
+**A claimed gain can be rerun from `main`.** A bench a PR cites for a before/after figure takes `--base <compiler>` (as `bench/json-fields/run.mjs` does). The PR body names the CPU model and both sides by commits `main` can reach. A claim made for each change separately needs a switch for each change, because a squash merge drops the commits that separated them.
+
 **A `std/` resource owns its native handle and closes with `using`.** With
 one owner it holds the object directly, a pointer natively and a `HostHandle`
 on `wasm32`, as a [handle class](docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr):

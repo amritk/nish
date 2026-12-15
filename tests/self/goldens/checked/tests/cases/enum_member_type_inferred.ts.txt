@@ -13,7 +13,9 @@ function test(): i32 -> @test [exported]
   sharedWrite: +0:3
   calls: Box$em.p1.en$Kind.constructor Box$em.p1.en$Kind.with array id$em.p1.en$Kind nish_array_grow nish_panic_index nish_panic_overflow tag$i32 wrap$em.p1.en$Kind
   stackSites=4 stackLocals=3
-  local -8:9 a: Kind.Array (const)
+  local -9:9 a: Kind.Array (const)
+  callee -9:25 array -> @array
+  local -8:9 b: Kind.Array (const)
   callee -8:25 array -> @array
   local -7:9 c: boolean (const)
   local -6:7 t: Kind.Array (let)
