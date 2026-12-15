@@ -822,19 +822,28 @@ const STD_COUNTED = [
 ]
 
 /**
- * The nish/gfx program counted with nothing drawn, gfx-raytrace alone now:
- * it is its `entry`, compiled where it stands (it imports its demo's kernel
- * by a relative path, so it is not copied as `bench/<name>.ts` is), and run
- * with `args` built from the `n` bench/instructions.json names. The count
- * takes in the seeding and the process's start, a small part of it.
- * `--only gfx` names every row the list holds.
+ * The programs counted from a directory's `main.ts`: each is its `entry`,
+ * compiled where it stands (gfx-raytrace imports its demo's kernel by a
+ * relative path, so it is not copied as `bench/<name>.ts` is), and run with
+ * `args` built from the `n` bench/instructions.json names. The count takes in
+ * the program's set-up and the process's start, a small part of it.
+ * `--only <group>` names every row of that group: `gfx` the nish/gfx program
+ * counted with nothing drawn, `json` the JSON field-mix writer.
  */
-const GFX_COUNTED = [
+const ENTRY_COUNTED = [
   {
     name: "gfx-raytrace",
+    group: "gfx",
     entry: "bench/gfx-raytrace/main.ts",
     what: "tracing n samples a pixel of a 160x90 ray tracer frame",
     args: (n) => ["--size", "160x90", "--samples", String(n)],
+  },
+  {
+    name: "json-fields",
+    group: "json",
+    entry: "bench/json-fields/main.ts",
+    what: "n feeds of twenty posts, each body, timestamp and author through jsonPutString and each key through copyBytes",
+    args: (n) => [String(n)],
   },
 ]
 
@@ -858,7 +867,7 @@ const countedEntries = () => {
       args: [],
     })),
     ...STD_COUNTED.map(own),
-    ...GFX_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
+    ...ENTRY_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
   ]
 }
 
@@ -1068,7 +1077,7 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
       args: [b.kernel, String(size), String(iterations)],
     })
   }
-  for (const b of GFX_COUNTED.filter((x) => wanted(x.name, "gfx"))) {
+  for (const b of ENTRY_COUNTED.filter((x) => wanted(x.name, x.group))) {
     const n = baseline.programs[b.name].n
     const exe = path.join(dir, b.name)
     run(
