@@ -5451,7 +5451,7 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional`, `presence`, `tag` and `unwrap` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap` and `ref` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
@@ -5461,6 +5461,7 @@ export const main = (): i32 => {
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
   | a presence field that is not a `boolean`, is `readonly`, is the field it records, records two fields, is recorded by a presence field of its own or is renamed or made optional; a field recorded twice | NL2592 | `json_reject_presence_not_boolean`, `json_reject_presence_readonly`, `json_reject_presence_itself`, `json_reject_presence_shared`, `json_reject_presence_of_presence`, `json_reject_presence_recorded`, `json_reject_presence_renamed`, `json_reject_presence_optional`, `reject_json_presence_twice` |
+  | `ref` that is not `true` or `false`, or `ref: true` on a class with no field `ref`, whose `ref` is not a `string \| null`, has no initializer, or is renamed or made optional by another option | NL2867 | `json_reject_ref_not_boolean`, `json_reject_ref_no_field`, `json_reject_ref_type`, `json_reject_ref_no_initializer`, `json_reject_ref_optional`, `json_reject_ref_renamed`, `tests/link/json_ref_refused` |
 
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
@@ -5513,6 +5514,35 @@ export const main = (): i32 => {
   that is not `| null` is `JSON_DECODE_TYPE`, so the patch is refused before
   any of it is applied (`examples/merge-patch.ts`,
   `tests/link/json_merge_patch`).
+- **`ref` follows a `$ref`.** `$ref` is an ordinary key unless a class asks
+  otherwise. `ref: true` reads it into the class's field `ref`, a
+  `string | null` with an initializer, which a value without the key leaves
+  `null`:
+
+  ```typescript
+  class Schema {
+    static readonly json = { ref: true, optional: ["type"] };
+    ref: string | null = null;
+    type: string = "";
+  }
+  ```
+
+  The decode stays one pass and stores the ref's text: it follows nothing,
+  copies nothing and inlines nothing, because a ref may name a schema the
+  input has not reached yet. `jsonResolveRef(table, base, value, refOf)` then
+  follows the chain lazily: `refOf` reads a value's ref (`(s: Schema) =>
+  s.ref`), and each ref must be `base`, a `/` and one name, unescaped by the
+  JSON Pointer rules (`~1` is `/`, `~0` is `~`), which `table` must hold. It
+  answers the first value with no ref, or a `Result` error: a ref that does
+  not start with `#` is `JSON_DECODE_REF_EXTERNAL` (nothing is ever fetched);
+  one that is not `base` and one name, or holds a `%` or a bad `~`, is
+  `JSON_DECODE_REF_POINTER`; a name the table lacks is
+  `JSON_DECODE_REF_MISSING`; a chain that names an entry twice is
+  `JSON_DECODE_REF_CYCLE`; and one still a ref after `JSON_REF_MAX_HOPS` (32)
+  hops is `JSON_DECODE_REF_DEPTH`. The ref field encodes as `"$ref"`, `null`
+  where there is none. Only the key changes, so a class without `ref` compiles
+  to the code it did before (`tests/link/json_ref`, an OpenAPI document with a
+  loop and a ref to another file). Its misuses are NL2867, in the table above.
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction

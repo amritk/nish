@@ -11,9 +11,15 @@ import {
   JSON_DECODE_MISSING,
   JSON_DECODE_OK,
   JSON_DECODE_RANGE,
+  JSON_DECODE_REF_CYCLE,
+  JSON_DECODE_REF_DEPTH,
+  JSON_DECODE_REF_EXTERNAL,
+  JSON_DECODE_REF_MISSING,
+  JSON_DECODE_REF_POINTER,
   JSON_DECODE_TAG,
   JSON_DECODE_TYPE,
   JSON_DECODE_UNKNOWN,
+  JSON_REF_MAX_HOPS,
   JsonDecoder,
   JsonNumber,
   JsonRaw,
@@ -37,6 +43,7 @@ import {
   jsonEncodeU64,
   jsonEncodeU64Array,
   jsonEncodeU64ArrayOrNull,
+  jsonResolveRef,
 } from "nish/json-typed";
 ```
 
@@ -178,6 +185,12 @@ Writes an array whose every element is a `u64`, each as `jsonEncodeU64` writes i
 <scalar-card title="json​Encode​U64​Array​Or​Null" icon="phosphor/regular/function" href="#jsonencodeu64arrayornull">
 
 Writes `null`, or the array as `jsonEncodeU64Array` writes it.
+
+</scalar-card>
+
+<scalar-card title="json​Resolve​Ref" icon="phosphor/regular/function" href="#jsonresolveref">
+
+Follow the `$ref` of a decoded value to the table entry it names, and on through that entry's own `$ref`, to the first value that has none.
 
 </scalar-card>
 
@@ -393,7 +406,7 @@ is not a field: it has no slot, the class's layout is what it would be
 without it, and the program cannot read it. It is the one `static` member a
 class may declare. A class without it is decoded exactly as before. Its
 options are checked where the class is declared, whether or not any call
-decodes the class. There are three, each a literal and none a default
+decodes the class. There are five, each a literal and none a default
 other than being absent:
 
 - `rename`, an object mapping a field to its key on the wire, a string
@@ -416,6 +429,9 @@ other than being absent:
   of a union is read and written as, alone, so that the union's decoder
   picks the variant by the JSON kind of the value's first token. Every
   variant of such a union is unwrapped, each a different kind.
+- `ref`, `true` or `false`: whether the class's `string | null` field
+  `ref` reads the object's `$ref` key, described below. Without it, or
+  with `ref: false`, `$ref` is a key like any other.
 
 </scalar-detail>
 
@@ -428,8 +444,8 @@ NL2493  options, `rename`, a key or an `optional` entry not written as
         the literal it must be (a module constant, an array for the
         object, a string for `optional`'s array); `presence` or one of
         its entries not an object literal of string literals
-NL2494  an option other than `rename`, `optional`, `presence`, `tag` and
-        `unwrap`
+NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
+        `unwrap` and `ref`
 NL2495  a name that is not one of the class's fields; `presence` naming
         a field or a presence field the class does not declare
 NL2496  a rename to a value that is not a string
@@ -449,6 +465,9 @@ NL2863  an `unwrap` that is not a string literal naming the one field a
 NL2864  two unwrapped variants of one union whose values are one kind
 NL2865  a union with some variants unwrapped and some not
 NL2866  an unwrapped field of no one kind: `| null`, a union, a `JsonRaw`
+NL2867  a `ref` that is not `true` or `false`, or on a class whose
+        field `ref` is missing, not a `string | null` initialized to
+        `null`, or made optional or renamed by another option
 ```
 
 A spread in the literal is refused (NL2711), a computed key as it is
@@ -499,6 +518,18 @@ Each object sets its own, so a nested class or an array element answers for
 its own keys. A decoding that fails may set some of them and not others (when
 the input is not an object, none), so read them only when `jsonDecode`
 answered `JSON_DECODE_OK`.
+
+<scalar-detail title="Following a `$ref`">
+
+With `ref: true` the field `ref` reads the key
+`$ref`, optional, and is written back as `"$ref"`. Decoding stays one pass
+and keeps the ref as text; `jsonResolveRef` follows it later, against a
+table the caller names (an OpenAPI document's `components.schemas`), to the
+table's own object, with a hop cap and a loop check that each answer a
+`JSON_DECODE_REF_*` code. A ref to another document is refused, never
+fetched.
+
+</scalar-detail>
 
 <scalar-detail title="A merge patch (RFC 7396)">
 
@@ -1159,6 +1190,74 @@ The elements, or `null`.
 
 </scalar-field>
 
+### jsonResolveRef
+
+Follow the `$ref` of a decoded value to the table entry it names, and on
+through that entry's own `$ref`, to the first value that has none. Nothing
+is copied or inlined: the answer is the table's own object, so every ref to
+one entry answers the same object. Only the table is read; a ref to
+another document is refused, never fetched.
+
+<scalar-code-group>
+
+```ts example.ts
+const pet = jsonResolveRef(schemas, "#/components/schemas", field,
+  (s: Schema): string | null => s.ref)
+```
+
+</scalar-code-group>
+
+A ref is accepted only as `base`, a `/` and one entry name, a JSON Pointer
+token, so `~1` reads as `/` and `~0` as `~`; a percent-escape is refused.
+
+```ts
+const jsonResolveRef: <T>(
+  table: Map<string, T>,
+  base: string,
+  value: T,
+  refOf: (value: T) => string | null,
+) => Result<T, i32>
+```
+
+<scalar-field name="table" type="Map&lt;string, T&gt;" required>
+
+The entries a ref may name, by their unescaped names: an
+  OpenAPI document's `components.schemas`, decoded. It is not changed.
+
+</scalar-field>
+
+<scalar-field name="base" type="string" required>
+
+The prefix every ref into `table` starts with, as written in
+  the refs, such as `"#/components/schemas"`, with no trailing `/`.
+
+</scalar-field>
+
+<scalar-field name="value" type="T" required>
+
+The value whose ref is followed; a value whose ref is `null`
+  is its own answer.
+
+</scalar-field>
+
+<scalar-field name="refOf" type="(value: T) =&gt; string | null" required>
+
+Reads a value's ref: the field a class's `ref: true` option
+  decodes `$ref` into, `null` when the object had no `$ref`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;T, i32&gt;">
+
+`Ok` of the first value along the chain whose ref is `null`, or
+  `Err` of `JSON_DECODE_REF_EXTERNAL` for a ref that does not start with
+  `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name,
+  `JSON_DECODE_REF_MISSING` for a name the table lacks,
+  `JSON_DECODE_REF_CYCLE` for a chain that names an entry twice, or
+  `JSON_DECODE_REF_DEPTH` past `JSON_REF_MAX_HOPS` hops.
+
+</scalar-field>
+
 ## Classes
 
 ### JsonDecoder
@@ -1284,6 +1383,16 @@ class JsonRaw
 | `setBytes(src: u8[], off: i32, len: i32): boolean` | Sets the text to `src[off, off + len)` when those bytes are one JSON value, blanks around it allowed, under the default `JsonLimits`; any other bytes leave the value as it was. The value's bytes are copied without the blanks. |
 | `text(): string` | The value's text. |
 
+## Limits
+
+<scalar-card title="32" icon="phosphor/regular/hash">
+
+`JSON_REF_MAX_HOPS: i32`
+
+The most refs `jsonResolveRef` follows from one value before it answers `JSON_DECODE_REF_DEPTH`.
+
+</scalar-card>
+
 ## Constants
 
 <scalar-grid cols="2">
@@ -1333,6 +1442,51 @@ Nothing has failed.
 A number its field cannot hold: a fraction or an exponent for an integer
 field, a value outside its range, or a negative number, `-0` included, for
 a `u64`. `errorAt` is the number.
+
+</scalar-card>
+
+<scalar-card title="-43" icon="phosphor/regular/hash">
+
+`JSON_DECODE_REF_CYCLE: i32`
+
+A chain of refs that names an entry it has already passed: a loop, which would never end.
+
+</scalar-card>
+
+<scalar-card title="-44" icon="phosphor/regular/hash">
+
+`JSON_DECODE_REF_DEPTH: i32`
+
+A chain of refs that has not ended after `JSON_REF_MAX_HOPS` hops, a loop
+longer than that included.
+
+</scalar-card>
+
+<scalar-card title="-40" icon="phosphor/regular/hash">
+
+`JSON_DECODE_REF_EXTERNAL: i32`
+
+A `$ref` that does not start with `#`: it names another document, a file
+or a URL, and `jsonResolveRef` never reads anything but the table it is
+given. The ref is left as text, and the caller may follow it itself.
+
+</scalar-card>
+
+<scalar-card title="-42" icon="phosphor/regular/hash">
+
+`JSON_DECODE_REF_MISSING: i32`
+
+A ref whose entry name is not a key of the table.
+
+</scalar-card>
+
+<scalar-card title="-41" icon="phosphor/regular/hash">
+
+`JSON_DECODE_REF_POINTER: i32`
+
+A `#` ref that is not the table's prefix and then exactly one entry name:
+a pointer to elsewhere in the document, one more than one level deeper, one
+with a percent-escape, or one whose `~` is not `~0` or `~1`.
 
 </scalar-card>
 
