@@ -1,14 +1,18 @@
 // Small JSON bodies, the HTTP response case: each file named on the command
 // line gzipped by a reused `GzipCompressor` at `DEFLATE_FAST` (dynamic
-// Huffman, 32 KB window) and by a reused `GzipFixedCompressor` (fixed
-// Huffman, 16 KB window, no state between calls), every output checked to
-// gunzip back to its input. Prints one row per file and encoder: the input
-// size, the compressed size, the nanoseconds and the calls; `small.mjs`
-// reads the lines.
-import { readBytesSync } from "nish:fs"
+// Huffman, 32 KB window), by a reused `GzipFixedCompressor` (fixed Huffman,
+// 32 KB window, a hash table it keeps between calls and skips clearing by
+// moving its key base) and by `gzipInto` itself, the shipped one-shot call
+// with its tables in module storage, into one `dst` reused across calls.
+// Every output is checked to gunzip back to its input, and `gzipInto`'s is
+// written to `<file>.nish.gz` so `small.mjs` can compare it byte for byte
+// with the C twin's. Prints one row per file and encoder: the input size, the
+// compressed size, the nanoseconds and the calls; `small.mjs` reads the
+// lines.
+import { readBytesSync, writeFileSync } from "nish:fs"
 import { monotonicNanos } from "nish:process"
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate"
-import { GzipCompressor, GzipDecompressor, GzipFixedCompressor, gzipFixedBound } from "nish/compress/gzip"
+import { GzipCompressor, GzipDecompressor, GzipFixedCompressor, gzipFixedBound, gzipInto } from "nish/compress/gzip"
 
 /** Panics unless `out[0 .. end)` gunzips to `body`. */
 const check = (gunzip: GzipDecompressor, body: u8[], out: u8[], end: i32, what: string): void => {
@@ -61,6 +65,23 @@ export const main = (): number => {
     ns = monotonicNanos() - started
     check(gunzip, body, out, end, "fixed")
     console.log(`fixed ${n} ${end} ${ns} ${calls}`)
+    const dst: u8[] = new Array<u8>(gzipFixedBound(n))
+    for (let i: i32 = 0; i < 200; i++) {
+      end = gzipInto(body, 0, n, dst, 0)
+    }
+    started = monotonicNanos()
+    for (let i: i32 = 0; i < calls; i++) {
+      end = gzipInto(body, 0, n, dst, 0)
+    }
+    ns = monotonicNanos() - started
+    if (end < 0) {
+      panic(`into: gzipInto answered ${end} for ${n} bytes`)
+    }
+    check(gunzip, body, dst, end, "into")
+    if (writeFileSync(`${process.argv[f]}.nish.gz`, dst.slice(0, end)).isErr()) {
+      panic(`into: cannot write ${process.argv[f]}.nish.gz`)
+    }
+    console.log(`into ${n} ${end} ${ns} ${calls}`)
   }
   return 0
 }
