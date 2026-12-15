@@ -234,6 +234,9 @@ void nish_uring_destroy(struct nish_uring_set *s);
 #define UR_SQ_TASKRUN (1u << 2)
 #define UR_ENTER_GETEVENTS (1u << 0)
 #define UR_ENTER_EXT_ARG (1u << 3)
+#define UR_ENTER_REGISTERED_RING (1u << 4)
+#define UR_REGISTER_RING_FDS 20
+#define UR_UNREGISTER_RING_FDS 21
 #define UR_SQE_FIXED_FILE (1u << 0)
 #define UR_SQE_BUFFER_SELECT (1u << 5)
 #define UR_SQE_CQE_SKIP_SUCCESS (1u << 6)
@@ -419,6 +422,12 @@ struct ur_slot {
 
 struct ur_ring {
   int fd, efd;
+  /* The ring's index in its owner thread's registered rings
+   * (IORING_REGISTER_RING_FDS), or -1: an enter that names it skips the
+   * kernel's descriptor lookup. Only an unrestricted ring has one, and only
+   * the thread that registered it (`reg_owner`) enters by it (NURING-69). */
+  int reg;
+  const char *reg_owner;
   uint32_t *sq_head, *sq_tail, *sq_mask, *sq_flags;
   uint32_t *cq_head, *cq_tail, *cq_mask;
   struct ur_sqe *sqes;
@@ -549,10 +558,27 @@ static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_
 /* Why an enter was made, for the stats' `enters_*` (`uring-enters`). */
 enum { UR_EC_SUBMIT, UR_EC_WAIT, UR_EC_TASKRUN, UR_EC_OVERFLOW, UR_EC_WAKE };
 
+/* A registered index is the thread's own: one per thread, its address
+ * standing for the thread. */
+static _Thread_local char ur_thread_mark;
+
+/* io_uring_enter on `r`: by its registered index from the thread that
+ * registered it, else by descriptor. An index the kernel no longer knows
+ * (EBADF, or EINVAL with no registration at all) is dropped and the enter
+ * made again by descriptor, so a refusal costs one enter once. */
+static int ur_sys_enter(struct ur_ring *r, uint32_t submit, uint32_t wait, uint32_t flags, void *arg, size_t sz) {
+  if (r->reg >= 0 && r->reg_owner == &ur_thread_mark) {
+    long rc = syscall(__NR_io_uring_enter, r->reg, submit, wait, flags | UR_ENTER_REGISTERED_RING, arg, sz);
+    if (rc >= 0 || (errno != EBADF && errno != EINVAL)) return ur_errno(rc);
+    r->reg = -1;
+  }
+  return ur_errno(syscall(__NR_io_uring_enter, r->fd, submit, wait, flags, arg, sz));
+}
+
 static int ur_enter(struct ur_ring *r, uint32_t submit, uint32_t wait, uint32_t flags, int cause) {
   r->enters++;
   r->by[cause]++;
-  return ur_errno(syscall(__NR_io_uring_enter, r->fd, submit, wait, flags, NULL, 0));
+  return ur_sys_enter(r, submit, wait, flags, NULL, 0);
 }
 
 static int ur_register(int fd, unsigned op, void *arg, unsigned nr) {
@@ -793,7 +819,34 @@ static void ur_arm1(struct ur_ring *r, uint32_t slot) {
   r->sl[slot].st |= ST_ARMED;
 }
 
+/* The registration's update record: `offset` the index, or -1U to have the
+ * kernel pick one and write it back; `data` the ring's descriptor. */
+struct ur_rsrc_update {
+  uint32_t offset, resv;
+  uint64_t data;
+};
+
+/* Register `r`'s descriptor in the calling thread's registered rings, so its
+ * enters skip the descriptor lookup. A refusal (a kernel before 5.18, the
+ * thread's 16 indices taken, `--sandbox`'s filter) leaves it entering by
+ * descriptor, as before. */
+static void ur_register_ring(struct ur_ring *r) {
+  struct ur_rsrc_update u = {(uint32_t)-1, 0, (uint64_t)(uint32_t)r->fd};
+  if (ur_register(r->fd, UR_REGISTER_RING_FDS, &u, 1) == 1 && u.offset < 16) {
+    r->reg = (int)u.offset;
+    r->reg_owner = &ur_thread_mark;
+  }
+}
+
 static void ur_free_ring(struct ur_ring *r) {
+  /* The index holds a reference to the ring until it is dropped, which only
+     its own thread can do: from another, the ring's memory stays until that
+     thread exits (NURING-69). */
+  if (r->reg >= 0 && r->reg_owner == &ur_thread_mark) {
+    struct ur_rsrc_update u = {(uint32_t)r->reg, 0, 0};
+    (void)ur_register(r->fd, UR_UNREGISTER_RING_FDS, &u, 1);
+  }
+  r->reg = -1;
   if (r->efd >= 0) close(r->efd);
   /* A pooled ring's number stays a restricted ring's: `dup3` drops the ring
      and puts the keeper there in one step, which the filter allows from the
@@ -874,6 +927,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   if (!r) return -ENOMEM;
   r->fd = -1;
   r->efd = -1;
+  r->reg = -1;
   r->pool_cap = UR_SENDPOOL_MIN;
   int rc = 0;
   struct ur_params p;
@@ -984,7 +1038,8 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   if (restricted) {
     rc = ur_register(r->fd, UR_REGISTER_ENABLE_RINGS, NULL, 0);
     if (rc < 0) goto fail;
-  }
+  } else
+    ur_register_ring(r);
   *out = r;
   return 0;
 fail:
@@ -1972,8 +2027,7 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
   s->stats.direct_waits++;
   r->enters++;
   r->by[UR_EC_WAIT]++;
-  int rc = ur_errno(syscall(__NR_io_uring_enter, r->fd, r->to_submit, want, UR_ENTER_GETEVENTS | UR_ENTER_EXT_ARG,
-                            &arg, sizeof arg));
+  int rc = ur_sys_enter(r, r->to_submit, want, UR_ENTER_GETEVENTS | UR_ENTER_EXT_ARG, &arg, sizeof arg);
   if (rc > 0) r->to_submit -= (uint32_t)rc > r->to_submit ? r->to_submit : (uint32_t)rc;
   if (rc >= 0 || rc == -ETIME || rc == -EINTR || rc == -EBUSY || rc == -EAGAIN) return 1;
   return rc;

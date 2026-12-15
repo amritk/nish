@@ -61192,4 +61192,89 @@ if (!only || "gfx_mat4_alloc".includes(only)) {
   )
 }
 
+// --- sandbox: an enter by registered index is killed (NURING-69) ---
+// runtime-uring.c enters an unrestricted ring by the index
+// IORING_REGISTER_RING_FDS gave it. Under --sandbox with net granted and
+// process.spawn withheld, the filter lets io_uring_enter through only on a
+// premade ring's descriptor in its first argument; with
+// IORING_ENTER_REGISTERED_RING (bit 4 of the fourth) that argument is an index
+// into the thread's registered rings, not a descriptor, so the filter kills
+// any enter that sets the bit, even one whose index equals a premade ring's
+// number. The driver here enters premade ring 0's number both ways: by
+// descriptor it reaches the kernel, by index it dies of SIGSYS, and without
+// --sandbox the same index enter reaches the kernel (the control).
+if (!only || "sandbox".includes(only)) {
+  const fixtures = path.join(linkDir, "sandbox_fixtures")
+  const dir = path.join(buildDir, "sandbox_registered_ring")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const driver = path.join(dir, "driver.c")
+  fs.writeFileSync(
+    driver,
+    "#include <errno.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <string.h>\n#include <unistd.h>\n#include <sys/syscall.h>\n" +
+      "extern int32_t nish_uring_test_fd(int32_t i) __attribute__((weak));\n" +
+      "int sb_probe(const char *op, const char *path) {\n" +
+      "  (void)path;\n" +
+      '  if (strcmp(op, "setup") == 0) {\n' +
+      "    unsigned char params[120] = {0};\n" +
+      "    long fd = syscall(425, 4, params);\n" +
+      '    return printf("setup: %s\\n", fd < 0 ? strerror(errno) : "ok"), fd < 0;\n' +
+      "  }\n" +
+      '  int at = nish_uring_test_fd == NULL ? -1 : nish_uring_test_fd(0);\n' +
+      '  unsigned flags = strcmp(op, "registered-enter") == 0 ? (1u << 4) | 1u : strcmp(op, "fd-enter") == 0 ? 1u : 0u;\n' +
+      '  if (flags == 0) return printf("%s: unknown\\n", op), 1;\n' +
+      '  printf("%s: start\\n", op);\n' +
+      "  fflush(stdout);\n" +
+      "  long r = syscall(426, at, 0, 0, flags, NULL, 0);\n" +
+      '  if (r < 0) printf("%s: errno %d\\n", op, errno);\n' +
+      '  else printf("%s: ok\\n", op);\n' +
+      "  return 0;\n" +
+      "}\n"
+  )
+  const build = (name, flags) => {
+    const ll = path.join(dir, `${name}.ll`)
+    const exe = path.join(dir, name)
+    const c = spawnNish([path.join(fixtures, "ring.ts"), ...flags, "-o", ll], { cwd: root, encoding: "utf8" })
+    const l = c.status === 0 ? linkNative(exe, ll, { driver, defines: ["-DNISH_URING_TEST_HOOKS"] }) : c
+    if (l.status !== 0) check(`sandbox: ring.ts ${flags.join(" ")} links with the registered-enter driver`, false, shown(l))
+    return l.status === 0 ? exe : null
+  }
+  const run = (exe, op) => (exe === null ? null : spawnSync(exe, [op], { cwd: dir, encoding: "utf8", timeout: 60000 }))
+  const said = (r) => (r === null ? "not built" : shown(r))
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("sandbox: the registered-enter checks need Linux and clang")
+  } else {
+    const plain = build("plain", [])
+    const control = run(plain, "registered-enter")
+    check(
+      "sandbox: without --sandbox an io_uring_enter by registered index reaches the kernel (the control)",
+      control !== null && control.status === 0 && control.signal === null && /^registered-enter: start\nregistered-enter: (ok|errno \d+)\n$/.test(control.stdout),
+      said(control)
+    )
+    const probe = run(plain, "setup")
+    if (probe === null || probe.status !== 0) {
+      skip(`sandbox: this kernel refuses io_uring_setup unconfined; the registered-enter checks did not run (${said(probe).trim()})`)
+    } else {
+      for (const [mode, flag] of [
+        ["strict", "--sandbox"],
+        ["best-effort", "--sandbox=best-effort"],
+      ]) {
+        const exe = build(mode, [flag])
+        const byFd = run(exe, "fd-enter")
+        check(
+          `sandbox: an io_uring_enter on premade ring 0's descriptor reaches the kernel (${mode})`,
+          byFd !== null && byFd.status === 0 && byFd.stdout === "fd-enter: start\nfd-enter: ok\n",
+          said(byFd)
+        )
+        const byIndex = run(exe, "registered-enter")
+        check(
+          `sandbox: an io_uring_enter with IORING_ENTER_REGISTERED_RING dies of SIGSYS, even on a premade ring's number (${mode})`,
+          byIndex !== null && byIndex.signal === "SIGSYS" && byIndex.stdout === "registered-enter: start\n",
+          said(byIndex)
+        )
+      }
+    }
+  }
+}
+
 summarise()

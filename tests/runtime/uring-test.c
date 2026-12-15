@@ -138,6 +138,7 @@ static int test_accept_res(int res);
 #define UR_ACCEPT_RES(res) test_accept_res(res)
 /* `reserve` answers the prefault's madvise with an errno of its choosing:
  * EINVAL, as a kernel before MADV_POPULATE_WRITE does, or ENOMEM. */
+#include <pthread.h>
 #include <stddef.h>
 static int test_madvise(void *p, size_t len, int advice);
 #define UR_SYS_MADVISE(p, len, advice) test_madvise(p, len, advice)
@@ -246,7 +247,8 @@ enum hook {
   HOOK_NO_SEND,
   HOOK_NO_EXT_ARG,
   HOOK_PBUF_RESV,
-  HOOK_NO_SQARRAY
+  HOOK_NO_SQARRAY,
+  HOOK_NO_RING_FDS
 };
 static enum hook hook;
 static int setup_calls;
@@ -314,6 +316,10 @@ static long test_register(int fd, unsigned op, void *arg, unsigned nr) {
     pbuf_resv_passed++;
     memset(reg.resv, 0, sizeof reg.resv);
     return syscall(__NR_io_uring_register, fd, op, &reg, nr);
+  }
+  if (hook == HOOK_NO_RING_FDS && op == UR_REGISTER_RING_FDS) {
+    errno = EINVAL;
+    return -1;
   }
   long rc = syscall(__NR_io_uring_register, fd, op, arg, nr);
   if (rc >= 0 && hook == HOOK_NO_SEND && op == UR_REGISTER_PROBE)
@@ -879,6 +885,101 @@ static int fallback_sqarray(int premade, enum hook h) {
   return WEXITSTATUS(status);
 }
 
+/* The registered ring (NURING-69): a set's own ring enters by its index in
+ * the thread's registered rings and a premade one never has one; a refused
+ * registration (`h` HOOK_NO_RING_FDS) or an index dropped behind the layer's
+ * back (`drop`) leaves it entering by descriptor; and the destroy drops the
+ * index, so an enter by it after finds none. */
+/* Another thread enters a set's ring while it holds a registered ring of its
+ * own at the same index: the layer must enter by descriptor there, exactly as
+ * a raw enter of the descriptor answers, never by the index, which in this
+ * thread names the other ring (NURING-69's owner check). */
+struct ringfd_other {
+  struct ur_ring *r;
+  int listener, own, layer, raw, err;
+};
+
+static void *ringfd_other_thread(void *p) {
+  struct ringfd_other *o = p;
+  struct nish_uring_set *s = NULL;
+  struct nish_uring_opts op = {8, 1, 0, 0, 0, 0, 0};
+  if (nish_uring_open(&s, o->listener, &op) != 0 || s == NULL) {
+    o->err = 1;
+    return NULL;
+  }
+  o->own = s->rings[0]->reg;
+  o->layer = ur_sys_enter(o->r, 1, 0, 0, NULL, 0);
+  long rc = syscall(__NR_io_uring_enter, o->r->fd, 1, 0, 0, NULL, 0);
+  o->raw = rc < 0 ? -errno : (int)rc;
+  nish_uring_destroy(s);
+  return NULL;
+}
+
+static int fallback_ringfd(int premade, enum hook h, int drop) {
+  fflush(NULL);
+  pid_t pid = fork();
+  if (pid < 0) return fail("fork");
+  if (pid == 0) {
+    hook = h;
+    int l = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    socklen_t al = sizeof a;
+    if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 8) != 0 ||
+        getsockname(l, (struct sockaddr *)&a, &al) != 0)
+      _exit(fail("listener"));
+    int32_t fds[65];
+    if (premade && nish_uring_premake(1, 8, fds) != 1) _exit(fail("the premade ring was not made"));
+    struct nish_uring_set *s = NULL;
+    struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
+    if (nish_uring_open(&s, l, &o) != 0 || s == NULL) _exit(fail("a set for the registered-ring case"));
+    struct ur_ring *r = s->rings[0];
+    int reg = r->reg;
+    if ((premade || h == HOOK_NO_RING_FDS) && reg != -1)
+      _exit(fail("a premade ring, or one whose registration was refused, has a registered index"));
+    if (!premade && h == HOOK_NONE && reg < 0) {
+      struct ur_rsrc_update u = {(uint32_t)-1, 0, (uint64_t)(uint32_t)r->fd};
+      if (syscall(__NR_io_uring_register, r->fd, UR_REGISTER_RING_FDS, &u, 1) == 1)
+        _exit(fail("a set's own ring was not registered, and the kernel registers rings"));
+      printf("note: this kernel registers no ring descriptor\n");
+    }
+    if (drop && reg >= 0) {
+      struct ur_rsrc_update u = {(uint32_t)reg, 0, 0};
+      if (syscall(__NR_io_uring_register, r->fd, UR_UNREGISTER_RING_FDS, &u, 1) != 1) _exit(fail("unregister"));
+    }
+    int c = socket(AF_INET, SOCK_STREAM, 0);
+    if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) != 0 || write(c, "ping", 4) != 4) _exit(fail("client"));
+    struct nish_uring_event ev[EVENTS_MAX];
+    int got = 0;
+    for (int i = 0; i < 200 && !got; i++) {
+      int n = nish_uring_wait(s, 10, ev, EVENTS_MAX);
+      for (int k = 0; k < n; k++)
+        if (ev[k].kind == NISH_URING_DATA && ev[k].res == 4 && memcmp(ev[k].data, "ping", 4) == 0) got = 1;
+    }
+    if (!got) _exit(fail("a set entering by registered index or descriptor received nothing"));
+    if (drop && reg >= 0 && r->reg != -1) _exit(fail("an index the kernel dropped was still entered by"));
+    if (!drop && r->reg != reg) _exit(fail("a registered index was dropped with the kernel still holding it"));
+    if (!premade && h == HOOK_NONE && !drop && reg >= 0) {
+      struct ringfd_other o = {r, l, -1, 0, 0, 0};
+      pthread_t t;
+      if (pthread_create(&t, NULL, ringfd_other_thread, &o) != 0 || pthread_join(t, NULL) != 0) _exit(fail("thread"));
+      if (o.err) _exit(fail("a second thread's set"));
+      if (o.own == reg && o.layer != o.raw)
+        _exit(fail("another thread entered a set's ring by an index that names its own ring there"));
+      if (r->reg != reg) _exit(fail("another thread's enter dropped the owner's registered index"));
+    }
+    close(c);
+    nish_uring_destroy(s);
+    if (reg >= 0 && !drop && syscall(__NR_io_uring_enter, reg, 0, 0, UR_ENTER_REGISTERED_RING, NULL, 0) != -1)
+      _exit(fail("a destroyed set's registered index still enters a ring"));
+    close(l);
+    _exit(0);
+  }
+  int status;
+  if (waitpid(pid, &status, 0) != pid) return fail("waitpid");
+  if (!WIFEXITED(status)) return fail("the registered-ring case died of a signal");
+  return WEXITSTATUS(status);
+}
+
 static int fallback(void) {
   /* The cases a refused setup answers need no io_uring underneath. */
   static const int refused[][4] = {
@@ -918,6 +1019,9 @@ static int fallback(void) {
   for (int premade = 0; premade < 2; premade++) {
     rc = fallback_sqarray(premade, HOOK_NONE);
     if (rc == 0) rc = fallback_sqarray(premade, HOOK_NO_SQARRAY);
+    if (rc == 0) rc = fallback_ringfd(premade, HOOK_NONE, 0);
+    if (rc == 0) rc = fallback_ringfd(premade, HOOK_NO_RING_FDS, 0);
+    if (rc == 0) rc = fallback_ringfd(premade, HOOK_NONE, 1);
     if (rc != 0) return rc;
   }
   if (no_seccomp) {
