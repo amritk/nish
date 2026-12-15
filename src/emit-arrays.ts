@@ -2235,7 +2235,11 @@ const isRangeGuard = (emitter: Emitter, test: Node, name: string, src: string): 
 const appendRangeOf = (emitter: Emitter, stmt: Node): AppendRange | null => {
   const init = stmt.children[0]
   const whole = stmt.children[1]
-  if (init.kind !== NodeKind.Var || init.children[0].children.length !== 1 || whole.kind !== NodeKind.Binary) {
+  if (
+    init.kind !== NodeKind.Var ||
+    init.children[0].children.length !== 1 ||
+    whole.kind !== NodeKind.Binary
+  ) {
     return null
   }
   const declared = init.children[0].children[0].children[0]
@@ -2432,9 +2436,7 @@ export const emitAppendRange = (emitter: Emitter, stmt: Node, end: IRBlock): boo
 
   fn.placeBlock(grow)
   storeHeaderField(emitter, dst, 0, cap, "i64")
-  fn.emit(
-    `call void ${emitter.useRuntime("nish_array_grow")}(${HEADER_PTR} ${dst}, i64 ${size})`
-  )
+  fn.emit(`call void ${emitter.useRuntime("nish_array_grow")}(${HEADER_PTR} ${dst}, i64 ${size})`)
   fn.emit(`br label %${growTest.label}`)
 
   fn.placeBlock(copy)
