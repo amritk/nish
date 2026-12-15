@@ -1310,8 +1310,13 @@ export const SQLITE_BUILD_DEFINES = [
  * frame writes into a per-thread buffer and flushes it at a barrier, an unlock, a sync, a
  * read, a truncate, a size query, a close and a commit frame's page (docs/sqlite-vfs.md).
  * Raised to the next 256-byte boundary.
+ * Measured **13,680 bytes** on 2026-12-15 (567,919 for the unit), over that 13,460, once
+ * `countRange` compares an integer first key in place instead of through
+ * `sqlite3VdbeRecordCompare` (docs/sqlite-cursor.md): `nishsqlite_cursor_count_range`
+ * 653 → 873, the header and serial-type guards and the signed compare inlined into its
+ * walk. Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 13568
+const RUNTIME_SQLITE_TEXT_BUDGET = 13824
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
