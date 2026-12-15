@@ -86,9 +86,9 @@ entry:
 define internal noundef i64 @field(%struct.Holder* noundef nonnull readonly align 8 dereferenceable(8) nocapture %h) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !4
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !4, !nonnull !18, !dereferenceable !19, !align !20
   %2 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
-  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !4
+  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !4, !nonnull !18, !dereferenceable !19, !align !20
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
   %5 = load i64, i64* %4, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %6 = trunc i64 %5 to i32
@@ -254,7 +254,7 @@ attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!18, !19, !20, !21, !22}
+!llvm.module.flags = !{!21, !22, !23, !24, !25}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -273,8 +273,11 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !15 = !{!12, !11, i64 16}
 !16 = !{!"element i8", !1, i64 0}
 !17 = !{!16, !16, i64 0}
-!18 = !{i32 8, !"cf-protection-branch", i32 1}
-!19 = !{i32 8, !"cf-protection-return", i32 1}
-!20 = !{i32 8, !"branch-target-enforcement", i32 1}
-!21 = !{i32 8, !"sign-return-address", i32 1}
-!22 = !{i32 4, !"probe-stack", !"inline-asm"}
+!18 = !{}
+!19 = !{i64 24}
+!20 = !{i64 8}
+!21 = !{i32 8, !"cf-protection-branch", i32 1}
+!22 = !{i32 8, !"cf-protection-return", i32 1}
+!23 = !{i32 8, !"branch-target-enforcement", i32 1}
+!24 = !{i32 8, !"sign-return-address", i32 1}
+!25 = !{i32 4, !"probe-stack", !"inline-asm"}

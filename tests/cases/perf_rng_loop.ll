@@ -108,7 +108,7 @@ rng.ok.2:
   store i32 %28, i32* %top.addr, align 4
   %31 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %32 = getelementptr inbounds %struct.Tally, %struct.Tally* %31, i32 0, i32 0
-  %33 = load i32, i32* %32, align 4
+  %33 = load i32, i32* %32, align 4, !tbaa !17
   %34 = add nsw i32 %33, 1
   %35 = icmp ult i32 %34, 1001
   br i1 %35, label %rng.ok.3, label %rng.fail.3
@@ -118,7 +118,7 @@ rng.fail.3:
   unreachable
 
 rng.ok.3:
-  store i32 %34, i32* %32, align 4
+  store i32 %34, i32* %32, align 4, !tbaa !17
   %36 = load i32, i32* %k.addr, align 4
   %37 = add nsw i32 %36, 1
   %38 = sub i32 %37, 1

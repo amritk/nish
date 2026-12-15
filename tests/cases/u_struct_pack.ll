@@ -33,9 +33,9 @@ entry:
   store i8 250, i8* %6, align 1, !tbaa !5
   %7 = load %struct.Pixel*, %struct.Pixel** %p.addr, align 8
   %8 = getelementptr inbounds %struct.Pixel, %struct.Pixel* %7, i32 0, i32 0
-  %9 = load i8, i8* %8, align 1
+  %9 = load i8, i8* %8, align 1, !tbaa !5
   %10 = add i8 %9, 10
-  store i8 %10, i8* %8, align 1
+  store i8 %10, i8* %8, align 1, !tbaa !5
   %11 = load %struct.Pixel*, %struct.Pixel** %p.addr, align 8
   %12 = getelementptr inbounds %struct.Pixel, %struct.Pixel* %11, i32 0, i32 4
   store i32 4000000000, i32* %12, align 4, !tbaa !9

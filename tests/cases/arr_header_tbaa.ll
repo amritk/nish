@@ -74,7 +74,7 @@ define void @Towers.pushDisk(%struct.Towers* noundef nonnull readonly align 8 de
 entry:
   %top.addr = alloca %struct.Disk*, align 8
   %0 = getelementptr inbounds %struct.Towers, %struct.Towers* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %2 = sext i32 %pile to i64
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !12, !noalias !13, !tbaa !17
@@ -90,7 +90,7 @@ bounds.ok:
   %7 = load i8*, i8** %6, align 8, !alias.scope !12, !noalias !13, !tbaa !19
   %8 = bitcast i8* %7 to %struct.Disk**
   %9 = getelementptr inbounds %struct.Disk*, %struct.Disk** %8, i64 %2
-  %10 = load %struct.Disk*, %struct.Disk** %9, align 8, !alias.scope !13, !noalias !12, !tbaa !22
+  %10 = load %struct.Disk*, %struct.Disk** %9, align 8, !alias.scope !13, !noalias !12, !tbaa !25
   store %struct.Disk* %10, %struct.Disk** %top.addr, align 8
   %11 = load %struct.Disk*, %struct.Disk** %top.addr, align 8
   %12 = icmp ne %struct.Disk* %11, null
@@ -118,13 +118,13 @@ if.end:
   %21 = getelementptr inbounds %struct.Disk, %struct.Disk* %disk, i32 0, i32 1
   store %struct.Disk* %20, %struct.Disk** %21, align 8, !tbaa !5
   %22 = getelementptr inbounds %struct.Towers, %struct.Towers* %this, i32 0, i32 0
-  %23 = load %struct.nish_array*, %struct.nish_array** %22, align 8, !tbaa !20
+  %23 = load %struct.nish_array*, %struct.nish_array** %22, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %24 = sext i32 %pile to i64
   %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
   %26 = load i8*, i8** %25, align 8, !alias.scope !12, !noalias !13, !tbaa !19
   %27 = bitcast i8* %26 to %struct.Disk**
   %28 = getelementptr inbounds %struct.Disk*, %struct.Disk** %27, i64 %24
-  store %struct.Disk* %disk, %struct.Disk** %28, align 8, !alias.scope !13, !noalias !12, !tbaa !22
+  store %struct.Disk* %disk, %struct.Disk** %28, align 8, !alias.scope !13, !noalias !12, !tbaa !25
   ret void
 }
 
@@ -132,7 +132,7 @@ define noundef nonnull align 8 dereferenceable(16) %struct.Disk* @Towers.popDisk
 entry:
   %top.addr = alloca %struct.Disk*, align 8
   %0 = getelementptr inbounds %struct.Towers, %struct.Towers* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %2 = sext i32 %pile to i64
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !12, !noalias !13, !tbaa !17
@@ -148,7 +148,7 @@ bounds.ok:
   %7 = load i8*, i8** %6, align 8, !alias.scope !12, !noalias !13, !tbaa !19
   %8 = bitcast i8* %7 to %struct.Disk**
   %9 = getelementptr inbounds %struct.Disk*, %struct.Disk** %8, i64 %2
-  %10 = load %struct.Disk*, %struct.Disk** %9, align 8, !alias.scope !13, !noalias !12, !tbaa !22
+  %10 = load %struct.Disk*, %struct.Disk** %9, align 8, !alias.scope !13, !noalias !12, !tbaa !25
   store %struct.Disk* %10, %struct.Disk** %top.addr, align 8
   %11 = load %struct.Disk*, %struct.Disk** %top.addr, align 8
   %12 = icmp eq %struct.Disk* %11, null
@@ -160,7 +160,7 @@ if.then:
 
 if.end:
   %13 = getelementptr inbounds %struct.Towers, %struct.Towers* %this, i32 0, i32 0
-  %14 = load %struct.nish_array*, %struct.nish_array** %13, align 8, !tbaa !20
+  %14 = load %struct.nish_array*, %struct.nish_array** %13, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %15 = sext i32 %pile to i64
   %16 = load %struct.Disk*, %struct.Disk** %top.addr, align 8
   %17 = getelementptr inbounds %struct.Disk, %struct.Disk* %16, i32 0, i32 1
@@ -169,7 +169,7 @@ if.end:
   %20 = load i8*, i8** %19, align 8, !alias.scope !12, !noalias !13, !tbaa !19
   %21 = bitcast i8* %20 to %struct.Disk**
   %22 = getelementptr inbounds %struct.Disk*, %struct.Disk** %21, i64 %15
-  store %struct.Disk* %18, %struct.Disk** %22, align 8, !alias.scope !13, !noalias !12, !tbaa !22
+  store %struct.Disk* %18, %struct.Disk** %22, align 8, !alias.scope !13, !noalias !12, !tbaa !25
   %23 = load %struct.Disk*, %struct.Disk** %top.addr, align 8
   %24 = getelementptr inbounds %struct.Disk, %struct.Disk* %23, i32 0, i32 1
   store %struct.Disk* null, %struct.Disk** %24, align 8, !tbaa !5
@@ -182,14 +182,14 @@ entry:
   %0 = call %struct.Disk* @Towers.popDiskFrom(%struct.Towers* %this, i32 %fromPile)
   call void @Towers.pushDisk(%struct.Towers* %this, %struct.Disk* %0, i32 %toPile)
   %1 = getelementptr inbounds %struct.Towers, %struct.Towers* %this, i32 0, i32 1
-  %2 = load i32, i32* %1, align 4
+  %2 = load i32, i32* %1, align 4, !tbaa !8
   %3 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %2, i32 1)
   %4 = extractvalue { i32, i1 } %3, 0
   %5 = extractvalue { i32, i1 } %3, 1
   br i1 %5, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %4, i32* %1, align 4
+  store i32 %4, i32* %1, align 4, !tbaa !8
   ret void
 
 ovf.fail:
@@ -223,7 +223,7 @@ entry:
   call void @Towers.moveTopDisk(%struct.Towers* %8, i32 1, i32 2)
   %9 = load %struct.Towers*, %struct.Towers** %t.addr, align 8
   %10 = getelementptr inbounds %struct.Towers, %struct.Towers* %9, i32 0, i32 0
-  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !20
+  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
   %13 = load i64, i64* %12, align 8, !alias.scope !12, !noalias !13, !tbaa !17
   %14 = icmp ult i64 2, %13
@@ -238,7 +238,7 @@ bounds.ok:
   %16 = load i8*, i8** %15, align 8, !alias.scope !12, !noalias !13, !tbaa !19
   %17 = bitcast i8* %16 to %struct.Disk**
   %18 = getelementptr inbounds %struct.Disk*, %struct.Disk** %17, i64 2
-  %19 = load %struct.Disk*, %struct.Disk** %18, align 8, !alias.scope !13, !noalias !12, !tbaa !22
+  %19 = load %struct.Disk*, %struct.Disk** %18, align 8, !alias.scope !13, !noalias !12, !tbaa !25
   store %struct.Disk* %19, %struct.Disk** %top.addr, align 8
   %20 = load %struct.Disk*, %struct.Disk** %top.addr, align 8
   %21 = icmp eq %struct.Disk* %20, null
@@ -275,7 +275,7 @@ ovf.ok.1:
 ovf.ok.2:
   %37 = load %struct.Towers*, %struct.Towers** %t.addr, align 8
   %38 = getelementptr inbounds %struct.Towers, %struct.Towers* %37, i32 0, i32 0
-  %39 = load %struct.nish_array*, %struct.nish_array** %38, align 8, !tbaa !20
+  %39 = load %struct.nish_array*, %struct.nish_array** %38, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %39, i64 0, i32 0
   %41 = load i64, i64* %40, align 8, !alias.scope !12, !noalias !13, !tbaa !17
   %42 = trunc i64 %41 to i32
@@ -301,7 +301,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!23, !24, !25, !26, !27}
+!llvm.module.flags = !{!26, !27, !28, !29, !30}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -323,10 +323,13 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !18 = !{!16, !14, i64 8}
 !19 = !{!16, !15, i64 16}
 !20 = !{!7, !3, i64 0}
-!21 = !{!"element ptr", !1, i64 0}
-!22 = !{!21, !21, i64 0}
-!23 = !{i32 8, !"cf-protection-branch", i32 1}
-!24 = !{i32 8, !"cf-protection-return", i32 1}
-!25 = !{i32 8, !"branch-target-enforcement", i32 1}
-!26 = !{i32 8, !"sign-return-address", i32 1}
-!27 = !{i32 4, !"probe-stack", !"inline-asm"}
+!21 = !{}
+!22 = !{i64 24}
+!23 = !{i64 8}
+!24 = !{!"element ptr", !1, i64 0}
+!25 = !{!24, !24, i64 0}
+!26 = !{i32 8, !"cf-protection-branch", i32 1}
+!27 = !{i32 8, !"cf-protection-return", i32 1}
+!28 = !{i32 8, !"branch-target-enforcement", i32 1}
+!29 = !{i32 8, !"sign-return-address", i32 1}
+!30 = !{i32 4, !"probe-stack", !"inline-asm"}

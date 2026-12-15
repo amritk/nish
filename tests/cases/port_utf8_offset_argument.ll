@@ -57,7 +57,7 @@ entry:
   %5 = getelementptr inbounds %struct.Ruler, %struct.Ruler* %this, i32 0, i32 0
   store %struct.nish_array* %1, %struct.nish_array** %5, align 8, !tbaa !15
   %6 = getelementptr inbounds %struct.Ruler, %struct.Ruler* %this, i32 0, i32 0
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
   %9 = load i64, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 1
@@ -74,7 +74,7 @@ push.store:
   %14 = load i8*, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %15 = bitcast i8* %14 to i32*
   %16 = getelementptr inbounds i32, i32* %15, i64 %9
-  store i32 %width, i32* %16, align 4, !alias.scope !4, !noalias !3, !tbaa !17
+  store i32 %width, i32* %16, align 4, !alias.scope !4, !noalias !3, !tbaa !20
   %17 = add i64 %9, 1
   store i64 %17, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %18 = trunc i64 %17 to i32
@@ -156,7 +156,7 @@ entry:
   call void @Ruler.show(%struct.Ruler* %11, i32 %14)
   %15 = load %struct.Ruler*, %struct.Ruler** %ruler.addr, align 8
   %16 = getelementptr inbounds %struct.Ruler, %struct.Ruler* %15, i32 0, i32 0
-  %17 = load %struct.nish_array*, %struct.nish_array** %16, align 8, !tbaa !15
+  %17 = load %struct.nish_array*, %struct.nish_array** %16, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 0
   %19 = load i64, i64* %18, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %20 = trunc i64 %19 to i32
@@ -188,7 +188,7 @@ attributes #3 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!18, !19, !20, !21, !22}
+!llvm.module.flags = !{!21, !22, !23, !24, !25}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -205,10 +205,13 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !13 = !{!"ptr", !6, i64 0}
 !14 = !{!"Ruler", !13, i64 0}
 !15 = !{!14, !13, i64 0}
-!16 = !{!"element i32", !6, i64 0}
-!17 = !{!16, !16, i64 0}
-!18 = !{i32 8, !"cf-protection-branch", i32 1}
-!19 = !{i32 8, !"cf-protection-return", i32 1}
-!20 = !{i32 8, !"branch-target-enforcement", i32 1}
-!21 = !{i32 8, !"sign-return-address", i32 1}
-!22 = !{i32 4, !"probe-stack", !"inline-asm"}
+!16 = !{}
+!17 = !{i64 24}
+!18 = !{i64 8}
+!19 = !{!"element i32", !6, i64 0}
+!20 = !{!19, !19, i64 0}
+!21 = !{i32 8, !"cf-protection-branch", i32 1}
+!22 = !{i32 8, !"cf-protection-return", i32 1}
+!23 = !{i32 8, !"branch-target-enforcement", i32 1}
+!24 = !{i32 8, !"sign-return-address", i32 1}
+!25 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -266,7 +266,7 @@ for.end:
 define internal void @remember(%struct.Log* noundef nonnull readonly align 8 dereferenceable(16) nocapture %log, i8* noundef nonnull noalias readonly align 8 %s) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Log, %struct.Log* %log, i32 0, i32 1
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !16
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !16, !nonnull !21, !dereferenceable !22, !align !23
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
@@ -328,7 +328,7 @@ for.end:
 define internal void @note(%struct.Log* noundef nonnull readonly align 8 dereferenceable(16) nocapture %log, i32 noundef %i) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Log, %struct.Log* %log, i32 0, i32 1
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !16
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !16, !nonnull !21, !dereferenceable !22, !align !23
   %2 = call i64 @nish_arena_mark()
   %3 = call i8* @word(i32 %i)
   %4 = call i8* @nish_arena_keep(i64 %2, i8* %3)
@@ -673,7 +673,7 @@ bounds.ok.3:
   %80 = call i8* @nish_str_concat(i8* %79, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
   %81 = load %struct.Log*, %struct.Log** %log.addr, align 8
   %82 = getelementptr inbounds %struct.Log, %struct.Log* %81, i32 0, i32 1
-  %83 = load %struct.nish_array*, %struct.nish_array** %82, align 8, !tbaa !16
+  %83 = load %struct.nish_array*, %struct.nish_array** %82, align 8, !tbaa !16, !nonnull !21, !dereferenceable !22, !align !23
   %84 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %83, i64 0, i32 0
   %85 = load i64, i64* %84, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %86 = icmp ult i64 0, %85
@@ -693,7 +693,7 @@ bounds.ok.4:
   %93 = call i8* @nish_str_concat(i8* %92, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
   %94 = load %struct.Log*, %struct.Log** %log.addr, align 8
   %95 = getelementptr inbounds %struct.Log, %struct.Log* %94, i32 0, i32 1
-  %96 = load %struct.nish_array*, %struct.nish_array** %95, align 8, !tbaa !16
+  %96 = load %struct.nish_array*, %struct.nish_array** %95, align 8, !tbaa !16, !nonnull !21, !dereferenceable !22, !align !23
   %97 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %96, i64 0, i32 0
   %98 = load i64, i64* %97, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %99 = icmp ult i64 49, %98
@@ -716,7 +716,7 @@ bounds.ok.5:
   %108 = call i8* @nish_str_concat(i8* %107, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
   %109 = load %struct.Log*, %struct.Log** %noted.addr, align 8
   %110 = getelementptr inbounds %struct.Log, %struct.Log* %109, i32 0, i32 1
-  %111 = load %struct.nish_array*, %struct.nish_array** %110, align 8, !tbaa !16
+  %111 = load %struct.nish_array*, %struct.nish_array** %110, align 8, !tbaa !16, !nonnull !21, !dereferenceable !22, !align !23
   %112 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %111, i64 0, i32 0
   %113 = load i64, i64* %112, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %114 = icmp ult i64 0, %113
@@ -736,7 +736,7 @@ bounds.ok.6:
   %121 = call i8* @nish_str_concat(i8* %120, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
   %122 = load %struct.Log*, %struct.Log** %noted.addr, align 8
   %123 = getelementptr inbounds %struct.Log, %struct.Log* %122, i32 0, i32 1
-  %124 = load %struct.nish_array*, %struct.nish_array** %123, align 8, !tbaa !16
+  %124 = load %struct.nish_array*, %struct.nish_array** %123, align 8, !tbaa !16, !nonnull !21, !dereferenceable !22, !align !23
   %125 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %124, i64 0, i32 0
   %126 = load i64, i64* %125, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %127 = icmp ult i64 49, %126
@@ -776,7 +776,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!21, !22, !23, !24, !25}
+!llvm.module.flags = !{!24, !25, !26, !27, !28}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -798,8 +798,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !18 = !{!17, !17, i64 0}
 !19 = !{!"element i32", !1, i64 0}
 !20 = !{!19, !19, i64 0}
-!21 = !{i32 8, !"cf-protection-branch", i32 1}
-!22 = !{i32 8, !"cf-protection-return", i32 1}
-!23 = !{i32 8, !"branch-target-enforcement", i32 1}
-!24 = !{i32 8, !"sign-return-address", i32 1}
-!25 = !{i32 4, !"probe-stack", !"inline-asm"}
+!21 = !{}
+!22 = !{i64 24}
+!23 = !{i64 8}
+!24 = !{i32 8, !"cf-protection-branch", i32 1}
+!25 = !{i32 8, !"cf-protection-return", i32 1}
+!26 = !{i32 8, !"branch-target-enforcement", i32 1}
+!27 = !{i32 8, !"sign-return-address", i32 1}
+!28 = !{i32 4, !"probe-stack", !"inline-asm"}

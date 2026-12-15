@@ -47,9 +47,9 @@ entry:
   store %struct.Meter* %Meter.obj, %struct.Meter** %meter.addr, align 8
   %9 = load %struct.Meter*, %struct.Meter** %meter.addr, align 8
   %10 = getelementptr inbounds %struct.Meter, %struct.Meter* %9, i32 0, i32 0
-  %11 = load i32, i32* %10, align 4
+  %11 = load i32, i32* %10, align 4, !tbaa !4
   %12 = add i32 %11, 2
-  store i32 %12, i32* %10, align 4
+  store i32 %12, i32* %10, align 4, !tbaa !4
   store i8 0, i8* %down.addr, align 1
   %13 = load i8, i8* %down.addr, align 1
   %14 = sub i8 %13, 1

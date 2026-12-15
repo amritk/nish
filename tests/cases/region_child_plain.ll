@@ -106,11 +106,11 @@ entry:
 define hidden noundef i32 @grow$(%struct.Box* noundef nonnull align 8 dereferenceable(16) nocapture %root) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 1
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %2 = call i8* @nish_alloc_struct(i64 8)
   %3 = bitcast i8* %2 to %struct.Item*
   %4 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 1
-  %5 = load %struct.nish_array*, %struct.nish_array** %4, align 8, !tbaa !20
+  %5 = load %struct.nish_array*, %struct.nish_array** %4, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
   %7 = load i64, i64* %6, align 8, !alias.scope !10, !noalias !11, !tbaa !15
   %8 = trunc i64 %7 to i32
@@ -138,9 +138,9 @@ push.store:
   store i64 %20, i64* %11, align 8, !alias.scope !10, !noalias !11, !tbaa !15
   %21 = trunc i64 %20 to i32
   %22 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 1
-  %23 = load %struct.nish_array*, %struct.nish_array** %22, align 8, !tbaa !20
+  %23 = load %struct.nish_array*, %struct.nish_array** %22, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %24 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 1
-  %25 = load %struct.nish_array*, %struct.nish_array** %24, align 8, !tbaa !20
+  %25 = load %struct.nish_array*, %struct.nish_array** %24, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 0
   %27 = load i64, i64* %26, align 8, !alias.scope !10, !noalias !11, !tbaa !15
   %28 = trunc i64 %27 to i32
@@ -164,7 +164,7 @@ bounds.ok:
   %39 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 0
   store %struct.Item* %38, %struct.Item** %39, align 8, !tbaa !6
   %40 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 1
-  %41 = load %struct.nish_array*, %struct.nish_array** %40, align 8, !tbaa !20
+  %41 = load %struct.nish_array*, %struct.nish_array** %40, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %42 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %41, i64 0, i32 0
   %43 = load i64, i64* %42, align 8, !alias.scope !10, !noalias !11, !tbaa !15
   %44 = trunc i64 %43 to i32
@@ -176,7 +176,7 @@ entry:
   %item.addr = alloca %struct.Item*, align 8
   %forof.idx = alloca i64, align 8
   %0 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 1
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -213,7 +213,7 @@ forof.end:
   %19 = load i8*, i8** %18, align 8, !tbaa !4
   call void @nish_print(i8* %19)
   %20 = getelementptr inbounds %struct.Box, %struct.Box* %root, i32 0, i32 1
-  %21 = load %struct.nish_array*, %struct.nish_array** %20, align 8, !tbaa !20
+  %21 = load %struct.nish_array*, %struct.nish_array** %20, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !10, !noalias !11, !tbaa !15
   %24 = trunc i64 %23 to i32
@@ -377,7 +377,7 @@ attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!21, !22, !23, !24, !25}
+!llvm.module.flags = !{!24, !25, !26, !27, !28}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -399,8 +399,11 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !18 = !{!"element ptr", !1, i64 0}
 !19 = !{!18, !18, i64 0}
 !20 = !{!5, !2, i64 8}
-!21 = !{i32 8, !"cf-protection-branch", i32 1}
-!22 = !{i32 8, !"cf-protection-return", i32 1}
-!23 = !{i32 8, !"branch-target-enforcement", i32 1}
-!24 = !{i32 8, !"sign-return-address", i32 1}
-!25 = !{i32 4, !"probe-stack", !"inline-asm"}
+!21 = !{}
+!22 = !{i64 24}
+!23 = !{i64 8}
+!24 = !{i32 8, !"cf-protection-branch", i32 1}
+!25 = !{i32 8, !"cf-protection-return", i32 1}
+!26 = !{i32 8, !"branch-target-enforcement", i32 1}
+!27 = !{i32 8, !"sign-return-address", i32 1}
+!28 = !{i32 4, !"probe-stack", !"inline-asm"}

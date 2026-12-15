@@ -64,14 +64,14 @@ ovf.fail:
 define internal void @bump(%struct.Counter* noundef nonnull align 8 dereferenceable(4) nocapture %c, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs, i32 noundef %k) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Counter, %struct.Counter* %c, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 %k)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !4
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 2
   %6 = load i8*, i8** %5, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %7 = bitcast i8* %6 to i32*

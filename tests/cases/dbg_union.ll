@@ -122,8 +122,8 @@ entry:
   call void @llvm.dbg.declare(metadata %struct.Sheet** %sheet.addr, metadata !99, metadata !DIExpression()), !dbg !92
   %6 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !100
   %7 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %6, i32 0, i32 1, !dbg !100
-  %8 = load %struct.nish_array*, %struct.nish_array** %7, align 8, !tbaa !53, !dbg !100
-  %9 = load %union.tagged*, %union.tagged** %local.addr, align 8, !dbg !101
+  %8 = load %struct.nish_array*, %struct.nish_array** %7, align 8, !tbaa !53, !nonnull !101, !dereferenceable !102, !align !103, !dbg !100
+  %9 = load %union.tagged*, %union.tagged** %local.addr, align 8, !dbg !104
   %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 0, !dbg !100
   %11 = load i64, i64* %10, align 8, !alias.scope !45, !noalias !46, !tbaa !50, !dbg !100
   %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 1, !dbg !100
@@ -140,43 +140,43 @@ push.store:
   %16 = load i8*, i8** %15, align 8, !alias.scope !45, !noalias !46, !tbaa !52, !dbg !100
   %17 = bitcast i8* %16 to %union.tagged**, !dbg !100
   %18 = getelementptr inbounds %union.tagged*, %union.tagged** %17, i64 %11, !dbg !100
-  store %union.tagged* %9, %union.tagged** %18, align 8, !alias.scope !46, !noalias !45, !tbaa !103, !dbg !100
+  store %union.tagged* %9, %union.tagged** %18, align 8, !alias.scope !46, !noalias !45, !tbaa !106, !dbg !100
   %19 = add i64 %11, 1, !dbg !100
   store i64 %19, i64* %10, align 8, !alias.scope !45, !noalias !46, !tbaa !50, !dbg !100
   %20 = trunc i64 %19 to i32, !dbg !100
-  %21 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !104
-  %22 = load %union.tagged*, %union.tagged** %local.addr, align 8, !dbg !105
-  %23 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %21, i32 0, i32 2, !dbg !104
-  store %union.tagged* %22, %union.tagged** %23, align 8, !tbaa !56, !dbg !104
-  %24 = load %union.tagged*, %union.tagged** %local.addr, align 8, !dbg !109
-  %25 = call i32 @tagOf(%union.tagged* %24), !dbg !108
-  %26 = call i8* @nish_str_from_i32(i32 %25), !dbg !107
-  %27 = call i8* @nish_str_concat(i8* %26, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !107
-  %28 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !111
-  %29 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %28, i32 0, i32 0, !dbg !111
-  %30 = load %union.tagged*, %union.tagged** %29, align 8, !tbaa !39, !dbg !111
-  %31 = call i32 @tagOf(%union.tagged* %30), !dbg !110
-  %32 = call i8* @nish_str_from_i32(i32 %31), !dbg !107
-  %33 = call i8* @nish_str_concat(i8* %27, i8* %32), !dbg !107
-  %34 = call i8* @nish_str_concat(i8* %33, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !107
-  %35 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !112
-  %36 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %35, i32 0, i32 1, !dbg !112
-  %37 = load %struct.nish_array*, %struct.nish_array** %36, align 8, !tbaa !53, !dbg !112
-  %38 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %37, i64 0, i32 0, !dbg !112
-  %39 = load i64, i64* %38, align 8, !alias.scope !45, !noalias !46, !tbaa !50, !dbg !112
-  %40 = trunc i64 %39 to i32, !dbg !112
-  %41 = call i8* @nish_str_from_i32(i32 %40), !dbg !107
-  %42 = call i8* @nish_str_concat(i8* %34, i8* %41), !dbg !107
-  %43 = call i8* @nish_str_concat(i8* %42, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !107
-  %44 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !113
-  %45 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %44, i32 0, i32 2, !dbg !113
-  %46 = load %union.tagged*, %union.tagged** %45, align 8, !tbaa !56, !dbg !113
-  %47 = icmp eq %union.tagged* %46, null, !dbg !113
-  %48 = select i1 %47, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*), !dbg !107
-  %49 = call i8* @nish_str_concat(i8* %43, i8* %48), !dbg !107
-  call void @nish_print(i8* %49), !dbg !106
-  call void @nish_arena_release(i64 %arena.mark), !dbg !115
-  ret i32 0, !dbg !115
+  %21 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !107
+  %22 = load %union.tagged*, %union.tagged** %local.addr, align 8, !dbg !108
+  %23 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %21, i32 0, i32 2, !dbg !107
+  store %union.tagged* %22, %union.tagged** %23, align 8, !tbaa !56, !dbg !107
+  %24 = load %union.tagged*, %union.tagged** %local.addr, align 8, !dbg !112
+  %25 = call i32 @tagOf(%union.tagged* %24), !dbg !111
+  %26 = call i8* @nish_str_from_i32(i32 %25), !dbg !110
+  %27 = call i8* @nish_str_concat(i8* %26, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !110
+  %28 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !114
+  %29 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %28, i32 0, i32 0, !dbg !114
+  %30 = load %union.tagged*, %union.tagged** %29, align 8, !tbaa !39, !dbg !114
+  %31 = call i32 @tagOf(%union.tagged* %30), !dbg !113
+  %32 = call i8* @nish_str_from_i32(i32 %31), !dbg !110
+  %33 = call i8* @nish_str_concat(i8* %27, i8* %32), !dbg !110
+  %34 = call i8* @nish_str_concat(i8* %33, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !110
+  %35 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !115
+  %36 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %35, i32 0, i32 1, !dbg !115
+  %37 = load %struct.nish_array*, %struct.nish_array** %36, align 8, !tbaa !53, !nonnull !101, !dereferenceable !102, !align !103, !dbg !115
+  %38 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %37, i64 0, i32 0, !dbg !115
+  %39 = load i64, i64* %38, align 8, !alias.scope !45, !noalias !46, !tbaa !50, !dbg !115
+  %40 = trunc i64 %39 to i32, !dbg !115
+  %41 = call i8* @nish_str_from_i32(i32 %40), !dbg !110
+  %42 = call i8* @nish_str_concat(i8* %34, i8* %41), !dbg !110
+  %43 = call i8* @nish_str_concat(i8* %42, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !110
+  %44 = load %struct.Sheet*, %struct.Sheet** %sheet.addr, align 8, !dbg !116
+  %45 = getelementptr inbounds %struct.Sheet, %struct.Sheet* %44, i32 0, i32 2, !dbg !116
+  %46 = load %union.tagged*, %union.tagged** %45, align 8, !tbaa !56, !dbg !116
+  %47 = icmp eq %union.tagged* %46, null, !dbg !116
+  %48 = select i1 %47, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*), !dbg !110
+  %49 = call i8* @nish_str_concat(i8* %43, i8* %48), !dbg !110
+  call void @nish_print(i8* %49), !dbg !109
+  call void @nish_arena_release(i64 %arena.mark), !dbg !118
+  ret i32 0, !dbg !118
 }
 
 attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
@@ -186,7 +186,7 @@ attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.dbg.cu = !{!0}
-!llvm.module.flags = !{!2, !3, !117, !118, !119, !120, !121}
+!llvm.module.flags = !{!2, !3, !120, !121, !122, !123, !124}
 !0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, producer: "nish <version>", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)
 !1 = !DIFile(filename: "<root>/tests/cases/dbg_union.ts", directory: ".")
 !2 = !{i32 7, !"Dwarf Version", i32 5}
@@ -288,24 +288,27 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !98 = !{!96, !95, i64 4}
 !99 = !DILocalVariable(name: "sheet", scope: !86, file: !1, line: 42, type: !5)
 !100 = !DILocation(line: 43, column: 3, scope: !86)
-!101 = !DILocation(line: 43, column: 19, scope: !86)
-!102 = !{!"element ptr", !36, i64 0}
-!103 = !{!102, !102, i64 0}
-!104 = !DILocation(line: 44, column: 3, scope: !86)
-!105 = !DILocation(line: 44, column: 17, scope: !86)
-!106 = !DILocation(line: 45, column: 3, scope: !86)
-!107 = !DILocation(line: 45, column: 15, scope: !86)
-!108 = !DILocation(line: 45, column: 18, scope: !86)
-!109 = !DILocation(line: 45, column: 24, scope: !86)
-!110 = !DILocation(line: 45, column: 34, scope: !86)
-!111 = !DILocation(line: 45, column: 40, scope: !86)
-!112 = !DILocation(line: 45, column: 56, scope: !86)
-!113 = !DILocation(line: 45, column: 77, scope: !86)
-!114 = !DILocation(line: 45, column: 93, scope: !86)
-!115 = !DILocation(line: 46, column: 3, scope: !86)
-!116 = !DILocation(line: 46, column: 10, scope: !86)
-!117 = !{i32 8, !"cf-protection-branch", i32 1}
-!118 = !{i32 8, !"cf-protection-return", i32 1}
-!119 = !{i32 8, !"branch-target-enforcement", i32 1}
-!120 = !{i32 8, !"sign-return-address", i32 1}
-!121 = !{i32 4, !"probe-stack", !"inline-asm"}
+!101 = !{}
+!102 = !{i64 24}
+!103 = !{i64 8}
+!104 = !DILocation(line: 43, column: 19, scope: !86)
+!105 = !{!"element ptr", !36, i64 0}
+!106 = !{!105, !105, i64 0}
+!107 = !DILocation(line: 44, column: 3, scope: !86)
+!108 = !DILocation(line: 44, column: 17, scope: !86)
+!109 = !DILocation(line: 45, column: 3, scope: !86)
+!110 = !DILocation(line: 45, column: 15, scope: !86)
+!111 = !DILocation(line: 45, column: 18, scope: !86)
+!112 = !DILocation(line: 45, column: 24, scope: !86)
+!113 = !DILocation(line: 45, column: 34, scope: !86)
+!114 = !DILocation(line: 45, column: 40, scope: !86)
+!115 = !DILocation(line: 45, column: 56, scope: !86)
+!116 = !DILocation(line: 45, column: 77, scope: !86)
+!117 = !DILocation(line: 45, column: 93, scope: !86)
+!118 = !DILocation(line: 46, column: 3, scope: !86)
+!119 = !DILocation(line: 46, column: 10, scope: !86)
+!120 = !{i32 8, !"cf-protection-branch", i32 1}
+!121 = !{i32 8, !"cf-protection-return", i32 1}
+!122 = !{i32 8, !"branch-target-enforcement", i32 1}
+!123 = !{i32 8, !"sign-return-address", i32 1}
+!124 = !{i32 4, !"probe-stack", !"inline-asm"}

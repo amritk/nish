@@ -92,7 +92,7 @@ while.body:
   store i32 %4, i32* %5, align 4
   store %struct.P* %P.obj, %struct.P** %p.addr, align 8
   %6 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %8 = load %struct.P*, %struct.P** %p.addr, align 8
   %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
   %10 = load i64, i64* %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -131,7 +131,7 @@ entry:
 
 while.cond:
   %0 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = trunc i64 %3 to i32
@@ -140,7 +140,7 @@ while.cond:
 
 while.body:
   %6 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
   %9 = load i64, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %10 = sub i64 %9, 1
@@ -158,7 +158,7 @@ while.end:
 define internal noundef i32 @Bag.grown(%struct.Bag* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp ult i64 0, %3
@@ -190,7 +190,7 @@ retake.store:
 
 retake.done:
   %18 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %19 = load %struct.nish_array*, %struct.nish_array** %18, align 8, !tbaa !15
+  %19 = load %struct.nish_array*, %struct.nish_array** %18, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %19, i64 0, i32 0
   %21 = load i64, i64* %20, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %22 = icmp ult i64 0, %21
@@ -214,7 +214,7 @@ bounds.ok.1:
 
 ovf.ok:
   %32 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %33 = load %struct.nish_array*, %struct.nish_array** %32, align 8, !tbaa !15
+  %33 = load %struct.nish_array*, %struct.nish_array** %32, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %33, i64 0, i32 0
   %35 = load i64, i64* %34, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %36 = trunc i64 %35 to i32
@@ -235,7 +235,7 @@ ovf.fail:
 define internal noundef i32 @Bag.shift(%struct.Bag* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp ult i64 0, %3
@@ -275,7 +275,7 @@ retake.store:
 
 retake.done:
   %23 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %24 = load %struct.nish_array*, %struct.nish_array** %23, align 8, !tbaa !15
+  %24 = load %struct.nish_array*, %struct.nish_array** %23, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 0
   %26 = load i64, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %27 = icmp ult i64 0, %26
@@ -309,7 +309,7 @@ entry:
   store i32 3, i32* %1, align 4
   store %struct.P* %P.obj, %struct.P** %p.addr, align 8
   %2 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15
+  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %4 = load %struct.P*, %struct.P** %p.addr, align 8
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
   %6 = load i64, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -340,7 +340,7 @@ define internal noundef i32 @Bag.popped(%struct.Bag* noundef nonnull readonly al
 entry:
   %refilled.addr = alloca i32, align 4
   %0 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp eq i64 %3, 0
@@ -367,7 +367,7 @@ retake.dropped:
 
 retake.done:
   %12 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %13 = load %struct.nish_array*, %struct.nish_array** %12, align 8, !tbaa !15
+  %13 = load %struct.nish_array*, %struct.nish_array** %12, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 0
   %15 = load i64, i64* %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %16 = icmp ult i64 0, %15
@@ -386,7 +386,7 @@ bounds.ok:
   %22 = load i32, i32* %21, align 4
   store i32 %22, i32* %refilled.addr, align 4
   %23 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %24 = load %struct.nish_array*, %struct.nish_array** %23, align 8, !tbaa !15
+  %24 = load %struct.nish_array*, %struct.nish_array** %23, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 0
   %26 = load i64, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %27 = sub i64 %26, 1
@@ -412,7 +412,7 @@ retake.done.1:
 
 ovf.ok:
   %38 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %39 = load %struct.nish_array*, %struct.nish_array** %38, align 8, !tbaa !15
+  %39 = load %struct.nish_array*, %struct.nish_array** %38, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %39, i64 0, i32 0
   %41 = load i64, i64* %40, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %42 = icmp ult i64 0, %41
@@ -442,7 +442,7 @@ ovf.ok.1:
 
 ovf.ok.2:
   %55 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %56 = load %struct.nish_array*, %struct.nish_array** %55, align 8, !tbaa !15
+  %56 = load %struct.nish_array*, %struct.nish_array** %55, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %57 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %56, i64 0, i32 0
   %58 = load i64, i64* %57, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %59 = trunc i64 %58 to i32
@@ -463,7 +463,7 @@ ovf.fail:
 define internal noundef i32 @Bag.drained(%struct.Bag* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp ult i64 0, %3
@@ -495,7 +495,7 @@ retake.store:
 
 retake.done:
   %18 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %19 = load %struct.nish_array*, %struct.nish_array** %18, align 8, !tbaa !15
+  %19 = load %struct.nish_array*, %struct.nish_array** %18, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %19, i64 0, i32 0
   %21 = load i64, i64* %20, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %22 = trunc i64 %21 to i32
@@ -546,7 +546,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!16, !17, !18, !19, !20}
+!llvm.module.flags = !{!19, !20, !21, !22, !23}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -563,8 +563,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !13 = !{!"ptr", !6, i64 0}
 !14 = !{!"Bag", !13, i64 0}
 !15 = !{!14, !13, i64 0}
-!16 = !{i32 8, !"cf-protection-branch", i32 1}
-!17 = !{i32 8, !"cf-protection-return", i32 1}
-!18 = !{i32 8, !"branch-target-enforcement", i32 1}
-!19 = !{i32 8, !"sign-return-address", i32 1}
-!20 = !{i32 4, !"probe-stack", !"inline-asm"}
+!16 = !{}
+!17 = !{i64 24}
+!18 = !{i64 8}
+!19 = !{i32 8, !"cf-protection-branch", i32 1}
+!20 = !{i32 8, !"cf-protection-return", i32 1}
+!21 = !{i32 8, !"branch-target-enforcement", i32 1}
+!22 = !{i32 8, !"sign-return-address", i32 1}
+!23 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -94,7 +94,7 @@ land.rhs:
   %17 = load i32, i32* %i.addr, align 4
   %18 = load %struct.H*, %struct.H** %h.addr, align 8
   %19 = getelementptr inbounds %struct.H, %struct.H* %18, i32 0, i32 0
-  %20 = load %struct.nish_array*, %struct.nish_array** %19, align 8, !tbaa !4
+  %20 = load %struct.nish_array*, %struct.nish_array** %19, align 8, !tbaa !4, !nonnull !18, !dereferenceable !19, !align !20
   %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
   %22 = load i64, i64* %21, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %23 = trunc i64 %22 to i32
@@ -151,7 +151,7 @@ if.end.1:
 for.inc:
   %44 = load %struct.H*, %struct.H** %h.addr, align 8
   %45 = getelementptr inbounds %struct.H, %struct.H* %44, i32 0, i32 0
-  %46 = load %struct.nish_array*, %struct.nish_array** %45, align 8, !tbaa !4
+  %46 = load %struct.nish_array*, %struct.nish_array** %45, align 8, !tbaa !4, !nonnull !18, !dereferenceable !19, !align !20
   %47 = load i32, i32* %i.addr, align 4
   %48 = sext i32 %47 to i64
   %49 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %46, i64 0, i32 0
@@ -201,7 +201,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!18, !19, !20, !21, !22}
+!llvm.module.flags = !{!21, !22, !23, !24, !25}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -220,8 +220,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !15 = !{!12, !11, i64 16}
 !16 = !{!"element i32", !1, i64 0}
 !17 = !{!16, !16, i64 0}
-!18 = !{i32 8, !"cf-protection-branch", i32 1}
-!19 = !{i32 8, !"cf-protection-return", i32 1}
-!20 = !{i32 8, !"branch-target-enforcement", i32 1}
-!21 = !{i32 8, !"sign-return-address", i32 1}
-!22 = !{i32 4, !"probe-stack", !"inline-asm"}
+!18 = !{}
+!19 = !{i64 24}
+!20 = !{i64 8}
+!21 = !{i32 8, !"cf-protection-branch", i32 1}
+!22 = !{i32 8, !"cf-protection-return", i32 1}
+!23 = !{i32 8, !"branch-target-enforcement", i32 1}
+!24 = !{i32 8, !"sign-return-address", i32 1}
+!25 = !{i32 4, !"probe-stack", !"inline-asm"}

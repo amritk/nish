@@ -156,7 +156,7 @@ cond.end:
 ovf.ok.2:
   %40 = load %struct.Mixed*, %struct.Mixed** %mixed.addr, align 8
   %41 = getelementptr inbounds %struct.Mixed, %struct.Mixed* %40, i32 0, i32 4
-  %42 = load %struct.nish_array*, %struct.nish_array** %41, align 8
+  %42 = load %struct.nish_array*, %struct.nish_array** %41, align 8, !nonnull !13, !dereferenceable !14, !align !15
   %43 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %42, i64 0, i32 0
   %44 = load i64, i64* %43, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %45 = trunc i64 %44 to i32
@@ -181,7 +181,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!13, !14, !15, !16, !17}
+!llvm.module.flags = !{!16, !17, !18, !19, !20}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -195,8 +195,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !10 = !{!9, !7, i64 0}
 !11 = !{!9, !7, i64 8}
 !12 = !{!9, !8, i64 16}
-!13 = !{i32 8, !"cf-protection-branch", i32 1}
-!14 = !{i32 8, !"cf-protection-return", i32 1}
-!15 = !{i32 8, !"branch-target-enforcement", i32 1}
-!16 = !{i32 8, !"sign-return-address", i32 1}
-!17 = !{i32 4, !"probe-stack", !"inline-asm"}
+!13 = !{}
+!14 = !{i64 24}
+!15 = !{i64 8}
+!16 = !{i32 8, !"cf-protection-branch", i32 1}
+!17 = !{i32 8, !"cf-protection-return", i32 1}
+!18 = !{i32 8, !"branch-target-enforcement", i32 1}
+!19 = !{i32 8, !"sign-return-address", i32 1}
+!20 = !{i32 4, !"probe-stack", !"inline-asm"}

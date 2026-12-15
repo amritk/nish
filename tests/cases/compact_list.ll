@@ -287,14 +287,14 @@ if.then:
 if.then.1:
   %48 = load %struct.Cell*, %struct.Cell** %second.addr, align 8
   %49 = getelementptr inbounds %struct.Cell, %struct.Cell* %48, i32 0, i32 0
-  %50 = load i32, i32* %49, align 4
+  %50 = load i32, i32* %49, align 4, !tbaa !5
   %51 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %50, i32 10)
   %52 = extractvalue { i32, i1 } %51, 0
   %53 = extractvalue { i32, i1 } %51, 1
   br i1 %53, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  store i32 %52, i32* %49, align 4
+  store i32 %52, i32* %49, align 4, !tbaa !5
   %54 = load %struct.Cell*, %struct.Cell** %second.addr, align 8
   %55 = getelementptr inbounds %struct.Cell, %struct.Cell* %54, i32 0, i32 0
   %56 = load i32, i32* %55, align 4, !tbaa !5

@@ -107,7 +107,7 @@ entry:
 define internal noundef i8 @Slots.first(%struct.Slots* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Slots, %struct.Slots* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp ult i64 0, %3
@@ -129,7 +129,7 @@ bounds.ok:
 define internal noundef nonnull align 8 i8* @Slots.text(%struct.Slots* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Slots, %struct.Slots* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !20, !nonnull !21, !dereferenceable !22, !align !23
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp ule i64 0, 4
@@ -250,7 +250,7 @@ entry:
   store %struct.Packet* %Packet.obj, %struct.Packet** %p.addr, align 8
   %0 = load %struct.Packet*, %struct.Packet** %p.addr, align 8
   %1 = getelementptr inbounds %struct.Packet, %struct.Packet* %0, i32 0, i32 0
-  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !17
+  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !17, !nonnull !21, !dereferenceable !22, !align !23
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %5 = icmp ule i64 0, 2
@@ -271,7 +271,7 @@ bytes.ok:
   call void @nish_print(i8* %12)
   %13 = load %struct.Packet*, %struct.Packet** %p.addr, align 8
   %14 = getelementptr inbounds %struct.Packet, %struct.Packet* %13, i32 0, i32 1
-  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !18
+  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !18, !nonnull !21, !dereferenceable !22, !align !23
   %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0
   %17 = load i64, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %18 = icmp ule i64 1, 2
@@ -478,7 +478,7 @@ attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!21, !22, !23, !24, !25}
+!llvm.module.flags = !{!24, !25, !26, !27, !28}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -500,8 +500,11 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !18 = !{!16, !15, i64 8}
 !19 = !{!"Slots", !15, i64 0}
 !20 = !{!19, !15, i64 0}
-!21 = !{i32 8, !"cf-protection-branch", i32 1}
-!22 = !{i32 8, !"cf-protection-return", i32 1}
-!23 = !{i32 8, !"branch-target-enforcement", i32 1}
-!24 = !{i32 8, !"sign-return-address", i32 1}
-!25 = !{i32 4, !"probe-stack", !"inline-asm"}
+!21 = !{}
+!22 = !{i64 24}
+!23 = !{i64 8}
+!24 = !{i32 8, !"cf-protection-branch", i32 1}
+!25 = !{i32 8, !"cf-protection-return", i32 1}
+!26 = !{i32 8, !"branch-target-enforcement", i32 1}
+!27 = !{i32 8, !"sign-return-address", i32 1}
+!28 = !{i32 4, !"probe-stack", !"inline-asm"}

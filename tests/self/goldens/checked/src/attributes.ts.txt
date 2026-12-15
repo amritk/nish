@@ -144,6 +144,7 @@ import T_U8 from "./types" -> const T_U8
 import T_VOID from "./types" -> const T_VOID
 import TypeTable from "./types" -> struct TypeTable
 import isWasmBuild from "./visibility" -> function @isWasmBuild
+import Emitter from "./emit" -> struct Emitter
 import fusedCalleesOf from "./emit-map" -> function @fusedCalleesOf
 import isMapRoute from "./emit-map" -> function @isMapRoute
 import mapIntrinsicOf from "./emit-map" -> function @mapIntrinsicOf
@@ -4610,6 +4611,20 @@ function functionAttributes(f: FunctionFacts): string[] -> @functionAttributes [
   pointer f: size=512 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 attrs: string[] (const)
+function arrayLoadFacts(emitter: Emitter, type: i32): string -> @arrayLoadFacts [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.metadata
+  escaping: type
+  calls: Emitter.metadata TypeTable.isArray nish_str_concat nish_str_from_i32
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=Emitter.metadata#0 Emitter.metadata#0 Emitter.metadata#0
+  stackSites=0 stackLocals=0
+  callee +0:44 TypeTable.isArray -> @TypeTable.isArray
+  local +3:9 none: string (const)
+  callee +3:16 Emitter.metadata -> @Emitter.metadata
+  local +4:9 bytes: string (const)
+  callee +4:17 Emitter.metadata -> @Emitter.metadata
+  local +5:9 align: string (const)
+  callee +5:17 Emitter.metadata -> @Emitter.metadata
 function paramAttributes(table: TypeTable, name: string, type: i32, f: FunctionFacts, abi: i32): string[] -> @paramAttributes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: abi name type

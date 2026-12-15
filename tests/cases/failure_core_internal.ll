@@ -98,9 +98,9 @@ cond.end:
   call void @nish_print(i8* %27)
   %28 = load %struct.Failure$en$AppCode*, %struct.Failure$en$AppCode** %f.addr, align 8
   %29 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %28, i32 0, i32 6
-  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8
+  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !nonnull !0, !dereferenceable !1, !align !2
   %31 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %30, i64 0, i32 0
-  %32 = load i64, i64* %31, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %32 = load i64, i64* %31, align 8, !alias.scope !6, !noalias !7, !tbaa !13
   %33 = trunc i64 %32 to i32
   %34 = call i8* @nish_str_from_i32(i32 %33)
   %35 = call i8* @nish_str_concat(i8* %34, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*))
@@ -158,11 +158,11 @@ entry:
   %2 = call i8* @nish_alloc_struct(i64 24)
   %3 = bitcast i8* %2 to %struct.nish_array*
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
-  store i64 0, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  store i64 0, i64* %4, align 8, !alias.scope !6, !noalias !7, !tbaa !13
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 1
-  store i64 0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  store i64 0, i64* %5, align 8, !alias.scope !6, !noalias !7, !tbaa !14
   %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
-  store i8* null, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store i8* null, i8** %6, align 8, !alias.scope !6, !noalias !7, !tbaa !15
   call void @nish.Failure$en$AppCode.constructor(%struct.Failure$en$AppCode* %1, i32 %code, i8* %message, %struct.Error* null, i1 %shown, i8* %location, %struct.nish_array* %3, i1 false, double 0x0000000000000000)
   ret %struct.Failure$en$AppCode* %1
 }
@@ -183,22 +183,25 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!13, !14, !15, !16, !17}
-!0 = !{!"nish array"}
-!1 = !{!"header", !0}
-!2 = !{!"elements", !0}
-!3 = !{!1}
-!4 = !{!2}
-!5 = !{!"nish TBAA"}
-!6 = !{!"omnipotent char", !5, i64 0}
-!7 = !{!"header i64", !6, i64 0}
-!8 = !{!"header ptr", !6, i64 0}
-!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
-!10 = !{!9, !7, i64 0}
-!11 = !{!9, !7, i64 8}
-!12 = !{!9, !8, i64 16}
-!13 = !{i32 8, !"cf-protection-branch", i32 1}
-!14 = !{i32 8, !"cf-protection-return", i32 1}
-!15 = !{i32 8, !"branch-target-enforcement", i32 1}
-!16 = !{i32 8, !"sign-return-address", i32 1}
-!17 = !{i32 4, !"probe-stack", !"inline-asm"}
+!llvm.module.flags = !{!16, !17, !18, !19, !20}
+!0 = !{}
+!1 = !{i64 24}
+!2 = !{i64 8}
+!3 = !{!"nish array"}
+!4 = !{!"header", !3}
+!5 = !{!"elements", !3}
+!6 = !{!4}
+!7 = !{!5}
+!8 = !{!"nish TBAA"}
+!9 = !{!"omnipotent char", !8, i64 0}
+!10 = !{!"header i64", !9, i64 0}
+!11 = !{!"header ptr", !9, i64 0}
+!12 = !{!"array header", !10, i64 0, !10, i64 8, !11, i64 16}
+!13 = !{!12, !10, i64 0}
+!14 = !{!12, !10, i64 8}
+!15 = !{!12, !11, i64 16}
+!16 = !{i32 8, !"cf-protection-branch", i32 1}
+!17 = !{i32 8, !"cf-protection-return", i32 1}
+!18 = !{i32 8, !"branch-target-enforcement", i32 1}
+!19 = !{i32 8, !"sign-return-address", i32 1}
+!20 = !{i32 4, !"probe-stack", !"inline-asm"}

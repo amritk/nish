@@ -9,6 +9,7 @@ import emitPackedResult from "./emit-result" -> function @emitPackedResult
 import emitResultReturningCall from "./emit-result" -> function @emitResultReturningCall
 import resultTypeDecl from "./emit-result" -> function @resultTypeDecl
 import fieldTbaa from "./tbaa" -> function @fieldTbaa
+import arrayLoadFacts from "./attributes" -> function @arrayLoadFacts
 import emitArrayLength from "./emit-arrays" -> function @emitArrayLength
 import emitArrayMethodCall from "./emit-arrays" -> function @emitArrayMethodCall
 import emitBoxedArrayAssignment from "./emit-arrays" -> function @emitBoxedArrayAssignment
@@ -41,6 +42,7 @@ import isGuardedAccess from "./parallel" -> function @isGuardedAccess
 import Node from "./nodes" -> struct Node
 import FieldInfo from "./program" -> struct FieldInfo
 import FunctionSig from "./program" -> struct FunctionSig
+import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
 import ARRAY_TYPE from "./runtime" -> const ARRAY_TYPE
 import irEscape from "./strings" -> function @irEscape
@@ -50,8 +52,8 @@ import T_I32 from "./types" -> const T_I32
 import T_STRING from "./types" -> const T_STRING
 import T_VOID from "./types" -> const T_VOID
 import UNION_TYPE from "./types" -> const UNION_TYPE
-unsafe import 49:10 wrappingSub from "nish:unsafe"
-unsafe call 276:13 wrappingSub (node 1359)
+unsafe import 50:10 wrappingSub from "nish:unsafe"
+unsafe call 279:13 wrappingSub (node 1403)
 const FAILURE_TAG: string = "std.Failure" [exported]
 function structInfoOf(emitter: Emitter, type: i32): StructInfo -> @structInfoOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=192
@@ -85,10 +87,10 @@ function loadField(emitter: Emitter, info: StructInfo, receiver: string, field: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
   escaping: receiver
-  calls: Emitter.alignSuffix Emitter.llvm IRFunction.emitValue decodeLink fieldTbaa nish_str_concat structFieldPointer
-  pointer emitter: size=448 writesThrough=true captured=false passedTo=Emitter.llvm#0 structFieldPointer#0 fieldTbaa#0 decodeLink#0 Emitter.alignSuffix#0
+  calls: Emitter.alignSuffix Emitter.llvm FieldInfo.inline IRFunction.emitValue arrayLoadFacts decodeLink fieldTbaa nish_str_concat structFieldPointer
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=Emitter.llvm#0 structFieldPointer#0 fieldTbaa#0 decodeLink#0 arrayLoadFacts#0 Emitter.alignSuffix#0
   pointer info: size=192 writesThrough=true captured=true passedTo=structFieldPointer#1 fieldTbaa#1
-  pointer field: size=112 writesThrough=false captured=false passedTo=structFieldPointer#3 fieldTbaa#2
+  pointer field: size=112 writesThrough=false captured=false passedTo=structFieldPointer#3 fieldTbaa#2 FieldInfo.inline#0
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
   callee +0:14 Emitter.llvm -> @Emitter.llvm
@@ -98,8 +100,12 @@ function loadField(emitter: Emitter, info: StructInfo, receiver: string, field: 
   callee +2:16 fieldTbaa -> @fieldTbaa
   callee +4:12 decodeLink -> @decodeLink
   callee +4:36 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +6:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +6:59 Emitter.alignSuffix -> @Emitter.alignSuffix
+  local +6:9 shared: boolean (const)
+  callee +6:82 FieldInfo.inline -> @FieldInfo.inline
+  local +7:9 facts: string (const)
+  callee +7:31 arrayLoadFacts -> @arrayLoadFacts
+  callee +8:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +8:59 Emitter.alignSuffix -> @Emitter.alignSuffix
 function storeField(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo, value: string): void -> @storeField [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
@@ -522,8 +528,8 @@ function emitMethodCall(emitter: Emitter, expr: Node): string -> @emitMethodCall
 function emitFieldAssignment(emitter: Emitter, expr: Node): string -> @emitFieldAssignment [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via structInfoOf
-  calls: Emitter.alignSuffix Emitter.emitExpression Emitter.llvm Emitter.typeOf FieldInfo.inline IRFunction.emit IRFunction.emitValue StructInfo.field TypeTable.stripNull compoundIntegerOpcode emitBitwiseCombine emitBoxedArrayAssignment emitFloatArithmetic emitInlineArrayAssignment emitIntBinary emitRangedStore emitStoreReceiver finishReceiver guardKeep internalErrorFor isBitwiseAssignment isFloat isGuardedAccess loadField nish_exit nish_panic_index nish_str_concat nish_str_eq retakeReceiver storeField structFieldPointer structInfoOf withoutEquals
-  pointer emitter: size=448 writesThrough=true captured=false passedTo=structInfoOf#0 Emitter.typeOf#0 emitInlineArrayAssignment#0 emitBoxedArrayAssignment#0 emitStoreReceiver#0 Emitter.emitExpression#0 retakeReceiver#0 loadField#0 storeField#0 guardKeep#0 finishReceiver#0 storeField#0 finishReceiver#0 structFieldPointer#0 Emitter.llvm#0 Emitter.alignSuffix#0 emitBitwiseCombine#0 Emitter.emitExpression#0 emitFloatArithmetic#0 emitIntBinary#0 emitRangedStore#0 structFieldPointer#0 retakeReceiver#0 Emitter.alignSuffix#0 finishReceiver#0
+  calls: Emitter.alignSuffix Emitter.emitExpression Emitter.llvm Emitter.typeOf FieldInfo.inline IRFunction.emit IRFunction.emitValue StructInfo.field TypeTable.stripNull compoundIntegerOpcode emitBitwiseCombine emitBoxedArrayAssignment emitFloatArithmetic emitInlineArrayAssignment emitIntBinary emitRangedStore emitStoreReceiver fieldTbaa finishReceiver guardKeep internalErrorFor isBitwiseAssignment isFloat isGuardedAccess loadField nish_exit nish_panic_index nish_str_concat nish_str_eq retakeReceiver storeField structFieldPointer structInfoOf withoutEquals
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=structInfoOf#0 Emitter.typeOf#0 emitInlineArrayAssignment#0 emitBoxedArrayAssignment#0 emitStoreReceiver#0 Emitter.emitExpression#0 retakeReceiver#0 loadField#0 storeField#0 guardKeep#0 finishReceiver#0 storeField#0 finishReceiver#0 structFieldPointer#0 Emitter.llvm#0 fieldTbaa#0 Emitter.alignSuffix#0 emitBitwiseCombine#0 Emitter.emitExpression#0 emitFloatArithmetic#0 emitIntBinary#0 emitRangedStore#0 structFieldPointer#0 retakeReceiver#0 Emitter.alignSuffix#0 finishReceiver#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitInlineArrayAssignment#1 emitBoxedArrayAssignment#1 emitFloatArithmetic#5 emitIntBinary#5 emitRangedStore#1
   stackSites=0 stackLocals=0
   local +0:9 target: Node (const)
@@ -556,26 +562,28 @@ function emitFieldAssignment(emitter: Emitter, expr: Node): string -> @emitField
   callee +42:15 structFieldPointer -> @structFieldPointer
   local +43:9 ty: string (const)
   callee +43:14 Emitter.llvm -> @Emitter.llvm
-  local +44:9 old: string (const)
-  callee +44:15 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +44:64 Emitter.alignSuffix -> @Emitter.alignSuffix
-  local +45:7 value: string (let)
-  callee +46:7 isBitwiseAssignment -> @isBitwiseAssignment
-  callee +47:13 emitBitwiseCombine -> @emitBitwiseCombine
-  local +49:11 rhs: string (const)
-  callee +49:17 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +50:13 isFloat -> @isFloat
-  callee +51:9 emitFloatArithmetic -> @emitFloatArithmetic
-  callee +51:38 withoutEquals -> @withoutEquals
-  callee +52:9 emitIntBinary -> @emitIntBinary
-  callee +54:11 compoundIntegerOpcode -> @compoundIntegerOpcode
-  callee +61:3 emitRangedStore -> @emitRangedStore
-  local +62:7 store: string (let)
-  callee +64:13 structFieldPointer -> @structFieldPointer
-  callee +64:47 retakeReceiver -> @retakeReceiver
-  callee +66:3 IRFunction.emit -> @IRFunction.emit
-  callee +66:59 Emitter.alignSuffix -> @Emitter.alignSuffix
-  callee +67:3 finishReceiver -> @finishReceiver
+  local +46:9 tbaa: string (const)
+  callee +46:16 fieldTbaa -> @fieldTbaa
+  local +47:9 old: string (const)
+  callee +47:15 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +47:64 Emitter.alignSuffix -> @Emitter.alignSuffix
+  local +48:7 value: string (let)
+  callee +49:7 isBitwiseAssignment -> @isBitwiseAssignment
+  callee +50:13 emitBitwiseCombine -> @emitBitwiseCombine
+  local +52:11 rhs: string (const)
+  callee +52:17 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +53:13 isFloat -> @isFloat
+  callee +54:9 emitFloatArithmetic -> @emitFloatArithmetic
+  callee +54:38 withoutEquals -> @withoutEquals
+  callee +55:9 emitIntBinary -> @emitIntBinary
+  callee +57:11 compoundIntegerOpcode -> @compoundIntegerOpcode
+  callee +64:3 emitRangedStore -> @emitRangedStore
+  local +65:7 store: string (let)
+  callee +67:13 structFieldPointer -> @structFieldPointer
+  callee +67:47 retakeReceiver -> @retakeReceiver
+  callee +69:3 IRFunction.emit -> @IRFunction.emit
+  callee +69:59 Emitter.alignSuffix -> @Emitter.alignSuffix
+  callee +70:3 finishReceiver -> @finishReceiver
 function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclarations [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rootClosureStructs

@@ -939,13 +939,13 @@ entry:
 define internal noundef i64 @nish.Set$i32.probe(%struct.Set$i32* noundef nonnull readonly align 8 dereferenceable(48) nocapture %this, i32 noundef %key) #3 {
 entry:
   %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !22
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !22, !nonnull !25, !dereferenceable !26, !align !27
   %2 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2
   %3 = load i32, i32* %2, align 4, !tbaa !19
   %4 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %5 = load %struct.nish_array*, %struct.nish_array** %4, align 8, !tbaa !24
+  %5 = load %struct.nish_array*, %struct.nish_array** %4, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   %6 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !23
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !23, !nonnull !25, !dereferenceable !26, !align !27
   %8 = call i64 @nish.probeTable$i32(%struct.nish_array* %1, i32 %3, %struct.nish_array* %5, %struct.nish_array* %7, i32 %key)
   ret i64 %8
 }
@@ -982,11 +982,11 @@ if.then:
 
 if.end:
   %3 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1
-  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !22
+  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !22, !nonnull !25, !dereferenceable !26, !align !27
   %5 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2
   %6 = load i32, i32* %5, align 4, !tbaa !19
   %7 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %8 = load %struct.nish_array*, %struct.nish_array** %7, align 8, !tbaa !24
+  %8 = load %struct.nish_array*, %struct.nish_array** %7, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   %9 = load i64, i64* %found.addr, align 8
   call void @nish.killEntry(%struct.nish_array* %4, i32 %6, %struct.nish_array* %8, i64 %9)
   call void @nish.Set$i32.dropOne(%struct.Set$i32* %this)
@@ -1006,7 +1006,7 @@ entry:
 define internal noundef i32 @nish.Set$i32.walkNext(%struct.Set$i32* noundef nonnull readonly align 8 dereferenceable(48) nocapture %this, i32 noundef %from) #3 {
 entry:
   %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !24
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   %2 = call i32 @nish.nextLive(%struct.nish_array* %1, i32 %from)
   ret i32 %2
 }
@@ -1027,7 +1027,7 @@ entry:
   %0 = sub nsw i64 -1, %absent
   store i64 %0, i64* %packed.addr, align 8
   %1 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4
-  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !23
+  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !23, !nonnull !25, !dereferenceable !26, !align !27
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 1
@@ -1049,7 +1049,7 @@ push.store:
   store i64 %12, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %13 = trunc i64 %12 to i32
   %14 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !24
+  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   %16 = load i64, i64* %packed.addr, align 8
   %17 = trunc i64 %16 to i32
   %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0
@@ -1074,14 +1074,14 @@ push.store.1:
   %28 = trunc i64 %27 to i32
   call void @nish.Set$i32.addOne(%struct.Set$i32* %this)
   %29 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1
-  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !22
+  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !22, !nonnull !25, !dereferenceable !26, !align !27
   %31 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2
   %32 = load i32, i32* %31, align 4, !tbaa !19
   %33 = load i64, i64* %packed.addr, align 8
   %34 = ashr i64 %33, 32
   %35 = trunc i64 %34 to i32
   %36 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %37 = load %struct.nish_array*, %struct.nish_array** %36, align 8, !tbaa !24
+  %37 = load %struct.nish_array*, %struct.nish_array** %36, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   %38 = call i1 @nish.fileAppended(%struct.nish_array* %30, i32 %32, i32 %35, %struct.nish_array* %37)
   %39 = xor i1 %38, true
   br i1 %39, label %if.then, label %if.end
@@ -1174,7 +1174,7 @@ entry:
   %walking.addr = alloca i1, align 1
   %slots.addr = alloca %struct.nish_array*, align 8
   %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !23
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !23, !nonnull !25, !dereferenceable !26, !align !27
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = trunc i64 %3 to i32
@@ -1184,7 +1184,7 @@ entry:
   %7 = icmp ugt i32 %6, 0
   store i1 %7, i1* %walking.addr, align 1
   %8 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1
-  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !22
+  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !22, !nonnull !25, !dereferenceable !26, !align !27
   %10 = load i1, i1* %walking.addr, align 1
   br i1 %10, label %cond.true, label %cond.false
 
@@ -1219,12 +1219,12 @@ land.end:
 
 if.then:
   %24 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4
-  %25 = load %struct.nish_array*, %struct.nish_array** %24, align 8, !tbaa !23
+  %25 = load %struct.nish_array*, %struct.nish_array** %24, align 8, !tbaa !23, !nonnull !25, !dereferenceable !26, !align !27
   %26 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %27 = load %struct.nish_array*, %struct.nish_array** %26, align 8, !tbaa !24
+  %27 = load %struct.nish_array*, %struct.nish_array** %26, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   call void @nish.compactEntries$i32(%struct.nish_array* %25, %struct.nish_array* %27)
   %28 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %29 = load %struct.nish_array*, %struct.nish_array** %28, align 8, !tbaa !24
+  %29 = load %struct.nish_array*, %struct.nish_array** %28, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   call void @nish.compactHashes(%struct.nish_array* %29)
   br label %if.end
 
@@ -1241,7 +1241,7 @@ if.end:
   store i32 %36, i32* %37, align 4, !tbaa !19
   %38 = load %struct.nish_array*, %struct.nish_array** %slots.addr, align 8
   %39 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5
-  %40 = load %struct.nish_array*, %struct.nish_array** %39, align 8, !tbaa !24
+  %40 = load %struct.nish_array*, %struct.nish_array** %39, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   call void @nish.refile(%struct.nish_array* %38, %struct.nish_array* %40)
   ret void
 }
@@ -1249,7 +1249,7 @@ if.end:
 define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.Set$i32.walkKeys(%struct.Set$i32* noundef nonnull readonly align 8 dereferenceable(48) nocapture %this) #4 {
 entry:
   %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !23
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !23, !nonnull !25, !dereferenceable !26, !align !27
   ret %struct.nish_array* %1
 }
 
@@ -1890,7 +1890,7 @@ attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #6 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!25, !26, !27, !28, !29}
+!llvm.module.flags = !{!28, !29, !30, !31, !32}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -1916,8 +1916,11 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !22 = !{!17, !16, i64 8}
 !23 = !{!17, !16, i64 24}
 !24 = !{!17, !16, i64 32}
-!25 = !{i32 8, !"cf-protection-branch", i32 1}
-!26 = !{i32 8, !"cf-protection-return", i32 1}
-!27 = !{i32 8, !"branch-target-enforcement", i32 1}
-!28 = !{i32 8, !"sign-return-address", i32 1}
-!29 = !{i32 4, !"probe-stack", !"inline-asm"}
+!25 = !{}
+!26 = !{i64 24}
+!27 = !{i64 8}
+!28 = !{i32 8, !"cf-protection-branch", i32 1}
+!29 = !{i32 8, !"cf-protection-return", i32 1}
+!30 = !{i32 8, !"branch-target-enforcement", i32 1}
+!31 = !{i32 8, !"sign-return-address", i32 1}
+!32 = !{i32 4, !"probe-stack", !"inline-asm"}

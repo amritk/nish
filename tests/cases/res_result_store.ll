@@ -184,7 +184,7 @@ bounds.ok:
   call void @Stack$res.i32.str.drop(%struct.Stack$res.i32.str* %49)
   %50 = load %struct.Stack$res.i32.str*, %struct.Stack$res.i32.str** %s.addr, align 8
   %51 = getelementptr inbounds %struct.Stack$res.i32.str, %struct.Stack$res.i32.str* %50, i32 0, i32 0
-  %52 = load %struct.nish_array*, %struct.nish_array** %51, align 8, !tbaa !17
+  %52 = load %struct.nish_array*, %struct.nish_array** %51, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
   %53 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %52, i64 0, i32 0
   %54 = load i64, i64* %53, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %55 = trunc i64 %54 to i32
@@ -192,7 +192,7 @@ bounds.ok:
   %57 = call i8* @nish_str_concat(i8* %56, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
   %58 = load %struct.Stack$res.i32.str*, %struct.Stack$res.i32.str** %s.addr, align 8
   %59 = getelementptr inbounds %struct.Stack$res.i32.str, %struct.Stack$res.i32.str* %58, i32 0, i32 0
-  %60 = load %struct.nish_array*, %struct.nish_array** %59, align 8, !tbaa !17
+  %60 = load %struct.nish_array*, %struct.nish_array** %59, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
   %61 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %60, i64 0, i32 0
   %62 = load i64, i64* %61, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %63 = icmp ult i64 0, %62
@@ -235,7 +235,7 @@ entry:
 define internal void @Stack$res.i32.str.push(%struct.Stack$res.i32.str* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this, %struct.nish_result.i32.str* noundef nonnull align 8 dereferenceable(16) %item) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Stack$res.i32.str, %struct.Stack$res.i32.str* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !17
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
@@ -262,7 +262,7 @@ push.store:
 define internal void @Stack$res.i32.str.drop(%struct.Stack$res.i32.str* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Stack$res.i32.str, %struct.Stack$res.i32.str* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !17
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = icmp eq i64 %3, 0
@@ -296,7 +296,7 @@ attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!18, !19, !20, !21, !22}
+!llvm.module.flags = !{!21, !22, !23, !24, !25}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -315,8 +315,11 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !15 = !{!"ptr", !6, i64 0}
 !16 = !{!"Stack$res.i32.str", !15, i64 0}
 !17 = !{!16, !15, i64 0}
-!18 = !{i32 8, !"cf-protection-branch", i32 1}
-!19 = !{i32 8, !"cf-protection-return", i32 1}
-!20 = !{i32 8, !"branch-target-enforcement", i32 1}
-!21 = !{i32 8, !"sign-return-address", i32 1}
-!22 = !{i32 4, !"probe-stack", !"inline-asm"}
+!18 = !{}
+!19 = !{i64 24}
+!20 = !{i64 8}
+!21 = !{i32 8, !"cf-protection-branch", i32 1}
+!22 = !{i32 8, !"cf-protection-return", i32 1}
+!23 = !{i32 8, !"branch-target-enforcement", i32 1}
+!24 = !{i32 8, !"sign-return-address", i32 1}
+!25 = !{i32 4, !"probe-stack", !"inline-asm"}

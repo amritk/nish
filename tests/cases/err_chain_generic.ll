@@ -2305,7 +2305,7 @@ cond.end.1:
   %45 = call i8* @nish_str_concat(i8* %43, i8* %44)
   %46 = call i8* @nish_str_concat(i8* %45, i8* bitcast ({ i64, [12 x i8] }* @.str.35 to i8*))
   %47 = getelementptr inbounds %struct.Failure$str, %struct.Failure$str* %failure, i32 0, i32 6
-  %48 = load %struct.nish_array*, %struct.nish_array** %47, align 8
+  %48 = load %struct.nish_array*, %struct.nish_array** %47, align 8, !nonnull !22, !dereferenceable !23, !align !24
   %49 = call i64 @nish_arena_mark()
   %50 = call i8* @nish.contextJson(%struct.nish_array* %48)
   %51 = call i8* @nish_arena_keep(i64 %49, i8* %50)
@@ -2801,7 +2801,7 @@ attributes #4 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #5 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
 attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!22, !23, !24, !25, !26}
+!llvm.module.flags = !{!25, !26, !27, !28, !29}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -2824,8 +2824,11 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !19 = !{!"FailureField", !11, i64 0, !11, i64 8}
 !20 = !{!19, !11, i64 0}
 !21 = !{!19, !11, i64 8}
-!22 = !{i32 8, !"cf-protection-branch", i32 1}
-!23 = !{i32 8, !"cf-protection-return", i32 1}
-!24 = !{i32 8, !"branch-target-enforcement", i32 1}
-!25 = !{i32 8, !"sign-return-address", i32 1}
-!26 = !{i32 4, !"probe-stack", !"inline-asm"}
+!22 = !{}
+!23 = !{i64 24}
+!24 = !{i64 8}
+!25 = !{i32 8, !"cf-protection-branch", i32 1}
+!26 = !{i32 8, !"cf-protection-return", i32 1}
+!27 = !{i32 8, !"branch-target-enforcement", i32 1}
+!28 = !{i32 8, !"sign-return-address", i32 1}
+!29 = !{i32 4, !"probe-stack", !"inline-asm"}

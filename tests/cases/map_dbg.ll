@@ -713,247 +713,247 @@ entry:
   call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !395, metadata !DIExpression()), !dbg !394
   call void @llvm.dbg.value(metadata i32 %key, metadata !396, metadata !DIExpression()), !dbg !394
   %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1, !dbg !399
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !384, !dbg !399
-  %2 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2, !dbg !400
-  %3 = load i32, i32* %2, align 4, !tbaa !379, !dbg !400
-  %4 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !401
-  %5 = load %struct.nish_array*, %struct.nish_array** %4, align 8, !tbaa !390, !dbg !401
-  %6 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !402
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !387, !dbg !402
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !384, !nonnull !400, !dereferenceable !401, !align !402, !dbg !399
+  %2 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2, !dbg !403
+  %3 = load i32, i32* %2, align 4, !tbaa !379, !dbg !403
+  %4 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !404
+  %5 = load %struct.nish_array*, %struct.nish_array** %4, align 8, !tbaa !390, !nonnull !400, !dereferenceable !401, !align !402, !dbg !404
+  %6 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !405
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !387, !nonnull !400, !dereferenceable !401, !align !402, !dbg !405
   %8 = call i64 @nish.probeTable$i32(%struct.nish_array* %1, i32 %3, %struct.nish_array* %5, %struct.nish_array* %7, i32 %key), !dbg !398
   ret i64 %8, !dbg !397
 }
 
-define internal noundef zeroext i1 @nish.Set$i32.has(%struct.Set$i32* noundef nonnull readonly align 8 dereferenceable(48) nocapture %this, i32 noundef %key) #3 !dbg !406 {
+define internal noundef zeroext i1 @nish.Set$i32.has(%struct.Set$i32* noundef nonnull readonly align 8 dereferenceable(48) nocapture %this, i32 noundef %key) #3 !dbg !409 {
 entry:
-  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !408, metadata !DIExpression()), !dbg !407
-  call void @llvm.dbg.value(metadata i32 %key, metadata !409, metadata !DIExpression()), !dbg !407
-  %0 = call i64 @nish.Set$i32.probe(%struct.Set$i32* %this, i32 %key), !dbg !411
-  %1 = icmp sge i64 %0, 0, !dbg !411
-  ret i1 %1, !dbg !410
+  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !411, metadata !DIExpression()), !dbg !410
+  call void @llvm.dbg.value(metadata i32 %key, metadata !412, metadata !DIExpression()), !dbg !410
+  %0 = call i64 @nish.Set$i32.probe(%struct.Set$i32* %this, i32 %key), !dbg !414
+  %1 = icmp sge i64 %0, 0, !dbg !414
+  ret i1 %1, !dbg !413
 }
 
-define internal noundef nonnull align 8 dereferenceable(48) %struct.Set$i32* @nish.Set$i32.add(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) %this, i32 noundef %key) #0 !dbg !416 {
+define internal noundef nonnull align 8 dereferenceable(48) %struct.Set$i32* @nish.Set$i32.add(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) %this, i32 noundef %key) #0 !dbg !419 {
 entry:
   %found.addr = alloca i64, align 8
-  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !418, metadata !DIExpression()), !dbg !417
-  call void @llvm.dbg.value(metadata i32 %key, metadata !419, metadata !DIExpression()), !dbg !417
-  %0 = call i64 @nish.Set$i32.probe(%struct.Set$i32* %this, i32 %key), !dbg !421
-  store i64 %0, i64* %found.addr, align 8, !dbg !420
-  call void @llvm.dbg.declare(metadata i64* %found.addr, metadata !423, metadata !DIExpression()), !dbg !420
-  %1 = load i64, i64* %found.addr, align 8, !dbg !425
-  %2 = icmp slt i64 %1, 0, !dbg !425
-  br i1 %2, label %if.then, label %if.end, !dbg !424
+  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !421, metadata !DIExpression()), !dbg !420
+  call void @llvm.dbg.value(metadata i32 %key, metadata !422, metadata !DIExpression()), !dbg !420
+  %0 = call i64 @nish.Set$i32.probe(%struct.Set$i32* %this, i32 %key), !dbg !424
+  store i64 %0, i64* %found.addr, align 8, !dbg !423
+  call void @llvm.dbg.declare(metadata i64* %found.addr, metadata !426, metadata !DIExpression()), !dbg !423
+  %1 = load i64, i64* %found.addr, align 8, !dbg !428
+  %2 = icmp slt i64 %1, 0, !dbg !428
+  br i1 %2, label %if.then, label %if.end, !dbg !427
 
 if.then:
-  %3 = load i64, i64* %found.addr, align 8, !dbg !429
-  call void @nish.Set$i32.insertAt(%struct.Set$i32* %this, i64 %3, i32 %key), !dbg !428
-  br label %if.end, !dbg !424
+  %3 = load i64, i64* %found.addr, align 8, !dbg !432
+  call void @nish.Set$i32.insertAt(%struct.Set$i32* %this, i64 %3, i32 %key), !dbg !431
+  br label %if.end, !dbg !427
 
 if.end:
-  ret %struct.Set$i32* %this, !dbg !431
+  ret %struct.Set$i32* %this, !dbg !434
 }
 
-define internal void @nish.Set$i32.insertAt(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) nocapture %this, i64 noundef %absent, i32 noundef %key) #0 !dbg !435 {
+define internal void @nish.Set$i32.insertAt(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) nocapture %this, i64 noundef %absent, i32 noundef %key) #0 !dbg !438 {
 entry:
   %packed.addr = alloca i64, align 8
-  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !437, metadata !DIExpression()), !dbg !436
-  call void @llvm.dbg.value(metadata i64 %absent, metadata !438, metadata !DIExpression()), !dbg !436
-  call void @llvm.dbg.value(metadata i32 %key, metadata !439, metadata !DIExpression()), !dbg !436
-  %0 = sub nsw i64 -1, %absent, !dbg !441
-  store i64 %0, i64* %packed.addr, align 8, !dbg !440
-  call void @llvm.dbg.declare(metadata i64* %packed.addr, metadata !443, metadata !DIExpression()), !dbg !440
-  %1 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !444
-  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !387, !dbg !444
-  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0, !dbg !444
-  %4 = load i64, i64* %3, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !444
-  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 1, !dbg !444
-  %6 = load i64, i64* %5, align 8, !alias.scope !141, !noalias !142, !tbaa !248, !dbg !444
-  %7 = icmp eq i64 %4, %6, !dbg !444
-  br i1 %7, label %push.grow, label %push.store, !dbg !444
+  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !440, metadata !DIExpression()), !dbg !439
+  call void @llvm.dbg.value(metadata i64 %absent, metadata !441, metadata !DIExpression()), !dbg !439
+  call void @llvm.dbg.value(metadata i32 %key, metadata !442, metadata !DIExpression()), !dbg !439
+  %0 = sub nsw i64 -1, %absent, !dbg !444
+  store i64 %0, i64* %packed.addr, align 8, !dbg !443
+  call void @llvm.dbg.declare(metadata i64* %packed.addr, metadata !446, metadata !DIExpression()), !dbg !443
+  %1 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !447
+  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !387, !nonnull !400, !dereferenceable !401, !align !402, !dbg !447
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0, !dbg !447
+  %4 = load i64, i64* %3, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !447
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 1, !dbg !447
+  %6 = load i64, i64* %5, align 8, !alias.scope !141, !noalias !142, !tbaa !248, !dbg !447
+  %7 = icmp eq i64 %4, %6, !dbg !447
+  br i1 %7, label %push.grow, label %push.store, !dbg !447
 
 push.grow:
-  call void @nish_array_grow(%struct.nish_array* %2, i64 4), !dbg !444
-  br label %push.store, !dbg !444
+  call void @nish_array_grow(%struct.nish_array* %2, i64 4), !dbg !447
+  br label %push.store, !dbg !447
 
 push.store:
-  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 2, !dbg !444
-  %9 = load i8*, i8** %8, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !444
-  %10 = bitcast i8* %9 to i32*, !dbg !444
-  %11 = getelementptr inbounds i32, i32* %10, i64 %4, !dbg !444
-  store i32 %key, i32* %11, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !444
-  %12 = add i64 %4, 1, !dbg !444
-  store i64 %12, i64* %3, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !444
-  %13 = trunc i64 %12 to i32, !dbg !444
-  %14 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !446
-  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !390, !dbg !446
-  %16 = load i64, i64* %packed.addr, align 8, !dbg !448
-  %17 = trunc i64 %16 to i32, !dbg !447
-  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0, !dbg !446
-  %19 = load i64, i64* %18, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !446
-  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 1, !dbg !446
-  %21 = load i64, i64* %20, align 8, !alias.scope !141, !noalias !142, !tbaa !248, !dbg !446
-  %22 = icmp eq i64 %19, %21, !dbg !446
-  br i1 %22, label %push.grow.1, label %push.store.1, !dbg !446
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 2, !dbg !447
+  %9 = load i8*, i8** %8, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !447
+  %10 = bitcast i8* %9 to i32*, !dbg !447
+  %11 = getelementptr inbounds i32, i32* %10, i64 %4, !dbg !447
+  store i32 %key, i32* %11, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !447
+  %12 = add i64 %4, 1, !dbg !447
+  store i64 %12, i64* %3, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !447
+  %13 = trunc i64 %12 to i32, !dbg !447
+  %14 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !449
+  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !390, !nonnull !400, !dereferenceable !401, !align !402, !dbg !449
+  %16 = load i64, i64* %packed.addr, align 8, !dbg !451
+  %17 = trunc i64 %16 to i32, !dbg !450
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0, !dbg !449
+  %19 = load i64, i64* %18, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !449
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 1, !dbg !449
+  %21 = load i64, i64* %20, align 8, !alias.scope !141, !noalias !142, !tbaa !248, !dbg !449
+  %22 = icmp eq i64 %19, %21, !dbg !449
+  br i1 %22, label %push.grow.1, label %push.store.1, !dbg !449
 
 push.grow.1:
-  call void @nish_array_grow(%struct.nish_array* %15, i64 4), !dbg !446
-  br label %push.store.1, !dbg !446
+  call void @nish_array_grow(%struct.nish_array* %15, i64 4), !dbg !449
+  br label %push.store.1, !dbg !449
 
 push.store.1:
-  %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 2, !dbg !446
-  %24 = load i8*, i8** %23, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !446
-  %25 = bitcast i8* %24 to i32*, !dbg !446
-  %26 = getelementptr inbounds i32, i32* %25, i64 %19, !dbg !446
-  store i32 %17, i32* %26, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !446
-  %27 = add i64 %19, 1, !dbg !446
-  store i64 %27, i64* %18, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !446
-  %28 = trunc i64 %27 to i32, !dbg !446
-  call void @nish.Set$i32.addOne(%struct.Set$i32* %this), !dbg !449
-  %29 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1, !dbg !453
-  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !384, !dbg !453
-  %31 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2, !dbg !454
-  %32 = load i32, i32* %31, align 4, !tbaa !379, !dbg !454
-  %33 = load i64, i64* %packed.addr, align 8, !dbg !456
-  %34 = ashr i64 %33, 32, !dbg !456
-  %35 = trunc i64 %34 to i32, !dbg !455
-  %36 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !457
-  %37 = load %struct.nish_array*, %struct.nish_array** %36, align 8, !tbaa !390, !dbg !457
-  %38 = call i1 @nish.fileAppended(%struct.nish_array* %30, i32 %32, i32 %35, %struct.nish_array* %37), !dbg !452
-  %39 = xor i1 %38, true, !dbg !451
-  br i1 %39, label %if.then, label %if.end, !dbg !450
+  %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 2, !dbg !449
+  %24 = load i8*, i8** %23, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !449
+  %25 = bitcast i8* %24 to i32*, !dbg !449
+  %26 = getelementptr inbounds i32, i32* %25, i64 %19, !dbg !449
+  store i32 %17, i32* %26, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !449
+  %27 = add i64 %19, 1, !dbg !449
+  store i64 %27, i64* %18, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !449
+  %28 = trunc i64 %27 to i32, !dbg !449
+  call void @nish.Set$i32.addOne(%struct.Set$i32* %this), !dbg !452
+  %29 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1, !dbg !456
+  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !384, !nonnull !400, !dereferenceable !401, !align !402, !dbg !456
+  %31 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2, !dbg !457
+  %32 = load i32, i32* %31, align 4, !tbaa !379, !dbg !457
+  %33 = load i64, i64* %packed.addr, align 8, !dbg !459
+  %34 = ashr i64 %33, 32, !dbg !459
+  %35 = trunc i64 %34 to i32, !dbg !458
+  %36 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !460
+  %37 = load %struct.nish_array*, %struct.nish_array** %36, align 8, !tbaa !390, !nonnull !400, !dereferenceable !401, !align !402, !dbg !460
+  %38 = call i1 @nish.fileAppended(%struct.nish_array* %30, i32 %32, i32 %35, %struct.nish_array* %37), !dbg !455
+  %39 = xor i1 %38, true, !dbg !454
+  br i1 %39, label %if.then, label %if.end, !dbg !453
 
 if.then:
-  call void @nish.Set$i32.rebuild(%struct.Set$i32* %this), !dbg !459
-  br label %if.end, !dbg !450
+  call void @nish.Set$i32.rebuild(%struct.Set$i32* %this), !dbg !462
+  br label %if.end, !dbg !453
 
 if.end:
-  ret void, !dbg !436
+  ret void, !dbg !439
 }
 
-define internal void @nish.Set$i32.addOne(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) nocapture %this) #2 !dbg !460 {
+define internal void @nish.Set$i32.addOne(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) nocapture %this) #2 !dbg !463 {
 entry:
   %live.addr = alloca i32, align 4
   %size.addr = alloca i32, align 4
-  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !462, metadata !DIExpression()), !dbg !461
-  %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !464
-  %1 = load i32, i32* %0, align 4, !tbaa !380, !dbg !464
-  store i32 %1, i32* %live.addr, align 4, !dbg !463
-  call void @llvm.dbg.declare(metadata i32* %live.addr, metadata !465, metadata !DIExpression()), !dbg !463
-  %2 = load i32, i32* %live.addr, align 4, !dbg !467
-  %3 = icmp slt i32 %2, 2147483647, !dbg !467
-  br i1 %3, label %if.then, label %if.end, !dbg !466
+  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !465, metadata !DIExpression()), !dbg !464
+  %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !467
+  %1 = load i32, i32* %0, align 4, !tbaa !380, !dbg !467
+  store i32 %1, i32* %live.addr, align 4, !dbg !466
+  call void @llvm.dbg.declare(metadata i32* %live.addr, metadata !468, metadata !DIExpression()), !dbg !466
+  %2 = load i32, i32* %live.addr, align 4, !dbg !470
+  %3 = icmp slt i32 %2, 2147483647, !dbg !470
+  br i1 %3, label %if.then, label %if.end, !dbg !469
 
 if.then:
-  %4 = load i32, i32* %live.addr, align 4, !dbg !471
-  %5 = add nsw i32 %4, 1, !dbg !471
-  %6 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !470
-  store i32 %5, i32* %6, align 4, !tbaa !380, !dbg !470
-  br label %if.end, !dbg !466
+  %4 = load i32, i32* %live.addr, align 4, !dbg !474
+  %5 = add nsw i32 %4, 1, !dbg !474
+  %6 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !473
+  store i32 %5, i32* %6, align 4, !tbaa !380, !dbg !473
+  br label %if.end, !dbg !469
 
 if.end:
-  %7 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 0, !dbg !474
-  %8 = load i32, i32* %7, align 4, !tbaa !50, !dbg !474
-  store i32 %8, i32* %size.addr, align 4, !dbg !473
-  call void @llvm.dbg.declare(metadata i32* %size.addr, metadata !475, metadata !DIExpression()), !dbg !473
-  %9 = load i32, i32* %size.addr, align 4, !dbg !477
-  %10 = icmp slt i32 %9, 2147483647, !dbg !477
-  br i1 %10, label %if.then.1, label %if.end.1, !dbg !476
+  %7 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 0, !dbg !477
+  %8 = load i32, i32* %7, align 4, !tbaa !50, !dbg !477
+  store i32 %8, i32* %size.addr, align 4, !dbg !476
+  call void @llvm.dbg.declare(metadata i32* %size.addr, metadata !478, metadata !DIExpression()), !dbg !476
+  %9 = load i32, i32* %size.addr, align 4, !dbg !480
+  %10 = icmp slt i32 %9, 2147483647, !dbg !480
+  br i1 %10, label %if.then.1, label %if.end.1, !dbg !479
 
 if.then.1:
-  %11 = load i32, i32* %size.addr, align 4, !dbg !481
-  %12 = add nsw i32 %11, 1, !dbg !481
-  %13 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 0, !dbg !480
-  store i32 %12, i32* %13, align 4, !tbaa !50, !dbg !480
-  br label %if.end.1, !dbg !476
+  %11 = load i32, i32* %size.addr, align 4, !dbg !484
+  %12 = add nsw i32 %11, 1, !dbg !484
+  %13 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 0, !dbg !483
+  store i32 %12, i32* %13, align 4, !tbaa !50, !dbg !483
+  br label %if.end.1, !dbg !479
 
 if.end.1:
-  ret void, !dbg !461
+  ret void, !dbg !464
 }
 
-define internal void @nish.Set$i32.rebuild(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) nocapture %this) #0 !dbg !483 {
+define internal void @nish.Set$i32.rebuild(%struct.Set$i32* noundef nonnull align 8 dereferenceable(48) nocapture %this) #0 !dbg !486 {
 entry:
   %used.addr = alloca i32, align 4
   %walking.addr = alloca i1, align 1
   %slots.addr = alloca %struct.nish_array*, align 8
-  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !485, metadata !DIExpression()), !dbg !484
-  %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !488
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !387, !dbg !488
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0, !dbg !488
-  %3 = load i64, i64* %2, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !488
-  %4 = trunc i64 %3 to i32, !dbg !488
-  store i32 %4, i32* %used.addr, align 4, !dbg !486
-  call void @llvm.dbg.declare(metadata i32* %used.addr, metadata !489, metadata !DIExpression()), !dbg !486
-  %5 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 6, !dbg !491
-  %6 = load i32, i32* %5, align 4, !tbaa !381, !dbg !491
-  %7 = icmp ugt i32 %6, 0, !dbg !491
-  store i1 %7, i1* %walking.addr, align 1, !dbg !490
-  call void @llvm.dbg.declare(metadata i1* %walking.addr, metadata !493, metadata !DIExpression()), !dbg !490
-  %8 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1, !dbg !496
-  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !384, !dbg !496
-  %10 = load i1, i1* %walking.addr, align 1, !dbg !497
-  br i1 %10, label %cond.true, label %cond.false, !dbg !497
+  call void @llvm.dbg.value(metadata %struct.Set$i32* %this, metadata !488, metadata !DIExpression()), !dbg !487
+  %0 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !491
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !387, !nonnull !400, !dereferenceable !401, !align !402, !dbg !491
+  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0, !dbg !491
+  %3 = load i64, i64* %2, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !491
+  %4 = trunc i64 %3 to i32, !dbg !491
+  store i32 %4, i32* %used.addr, align 4, !dbg !489
+  call void @llvm.dbg.declare(metadata i32* %used.addr, metadata !492, metadata !DIExpression()), !dbg !489
+  %5 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 6, !dbg !494
+  %6 = load i32, i32* %5, align 4, !tbaa !381, !dbg !494
+  %7 = icmp ugt i32 %6, 0, !dbg !494
+  store i1 %7, i1* %walking.addr, align 1, !dbg !493
+  call void @llvm.dbg.declare(metadata i1* %walking.addr, metadata !496, metadata !DIExpression()), !dbg !493
+  %8 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1, !dbg !499
+  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !384, !nonnull !400, !dereferenceable !401, !align !402, !dbg !499
+  %10 = load i1, i1* %walking.addr, align 1, !dbg !500
+  br i1 %10, label %cond.true, label %cond.false, !dbg !500
 
 cond.true:
-  %11 = load i32, i32* %used.addr, align 4, !dbg !498
-  br label %cond.end, !dbg !497
+  %11 = load i32, i32* %used.addr, align 4, !dbg !501
+  br label %cond.end, !dbg !500
 
 cond.false:
-  %12 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !499
-  %13 = load i32, i32* %12, align 4, !tbaa !380, !dbg !499
-  br label %cond.end, !dbg !497
+  %12 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !502
+  %13 = load i32, i32* %12, align 4, !tbaa !380, !dbg !502
+  br label %cond.end, !dbg !500
 
 cond.end:
-  %14 = phi i32 [ %11, %cond.true ], [ %13, %cond.false ], !dbg !497
-  %15 = load i32, i32* %used.addr, align 4, !dbg !500
-  %16 = call %struct.nish_array* @nish.rebuiltSlots(%struct.nish_array* %9, i32 %14, i32 %15), !dbg !495
-  store %struct.nish_array* %16, %struct.nish_array** %slots.addr, align 8, !dbg !494
-  call void @llvm.dbg.declare(metadata %struct.nish_array** %slots.addr, metadata !501, metadata !DIExpression()), !dbg !494
-  %17 = load i1, i1* %walking.addr, align 1, !dbg !504
-  %18 = xor i1 %17, true, !dbg !503
-  br i1 %18, label %land.rhs, label %land.end, !dbg !503
+  %14 = phi i32 [ %11, %cond.true ], [ %13, %cond.false ], !dbg !500
+  %15 = load i32, i32* %used.addr, align 4, !dbg !503
+  %16 = call %struct.nish_array* @nish.rebuiltSlots(%struct.nish_array* %9, i32 %14, i32 %15), !dbg !498
+  store %struct.nish_array* %16, %struct.nish_array** %slots.addr, align 8, !dbg !497
+  call void @llvm.dbg.declare(metadata %struct.nish_array** %slots.addr, metadata !504, metadata !DIExpression()), !dbg !497
+  %17 = load i1, i1* %walking.addr, align 1, !dbg !507
+  %18 = xor i1 %17, true, !dbg !506
+  br i1 %18, label %land.rhs, label %land.end, !dbg !506
 
 land.rhs:
-  %19 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !505
-  %20 = load i32, i32* %19, align 4, !tbaa !380, !dbg !505
-  %21 = load i32, i32* %used.addr, align 4, !dbg !506
-  %22 = icmp slt i32 %20, %21, !dbg !505
-  br label %land.end, !dbg !503
+  %19 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 3, !dbg !508
+  %20 = load i32, i32* %19, align 4, !tbaa !380, !dbg !508
+  %21 = load i32, i32* %used.addr, align 4, !dbg !509
+  %22 = icmp slt i32 %20, %21, !dbg !508
+  br label %land.end, !dbg !506
 
 land.end:
-  %23 = phi i1 [ false, %cond.end ], [ %22, %land.rhs ], !dbg !503
-  br i1 %23, label %if.then, label %if.end, !dbg !502
+  %23 = phi i1 [ false, %cond.end ], [ %22, %land.rhs ], !dbg !506
+  br i1 %23, label %if.then, label %if.end, !dbg !505
 
 if.then:
-  %24 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !509
-  %25 = load %struct.nish_array*, %struct.nish_array** %24, align 8, !tbaa !387, !dbg !509
-  %26 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !510
-  %27 = load %struct.nish_array*, %struct.nish_array** %26, align 8, !tbaa !390, !dbg !510
-  call void @nish.compactEntries$i32(%struct.nish_array* %25, %struct.nish_array* %27), !dbg !508
-  %28 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !512
-  %29 = load %struct.nish_array*, %struct.nish_array** %28, align 8, !tbaa !390, !dbg !512
-  call void @nish.compactHashes(%struct.nish_array* %29), !dbg !511
-  br label %if.end, !dbg !502
+  %24 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 4, !dbg !512
+  %25 = load %struct.nish_array*, %struct.nish_array** %24, align 8, !tbaa !387, !nonnull !400, !dereferenceable !401, !align !402, !dbg !512
+  %26 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !513
+  %27 = load %struct.nish_array*, %struct.nish_array** %26, align 8, !tbaa !390, !nonnull !400, !dereferenceable !401, !align !402, !dbg !513
+  call void @nish.compactEntries$i32(%struct.nish_array* %25, %struct.nish_array* %27), !dbg !511
+  %28 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !515
+  %29 = load %struct.nish_array*, %struct.nish_array** %28, align 8, !tbaa !390, !nonnull !400, !dereferenceable !401, !align !402, !dbg !515
+  call void @nish.compactHashes(%struct.nish_array* %29), !dbg !514
+  br label %if.end, !dbg !505
 
 if.end:
-  %30 = load %struct.nish_array*, %struct.nish_array** %slots.addr, align 8, !dbg !514
-  %31 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1, !dbg !513
-  store %struct.nish_array* %30, %struct.nish_array** %31, align 8, !tbaa !384, !dbg !513
-  %32 = load %struct.nish_array*, %struct.nish_array** %slots.addr, align 8, !dbg !517
-  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 0, !dbg !517
-  %34 = load i64, i64* %33, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !517
-  %35 = trunc i64 %34 to i32, !dbg !517
-  %36 = sub nsw i32 %35, 1, !dbg !516
-  %37 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2, !dbg !515
-  store i32 %36, i32* %37, align 4, !tbaa !379, !dbg !515
-  %38 = load %struct.nish_array*, %struct.nish_array** %slots.addr, align 8, !dbg !520
-  %39 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !521
-  %40 = load %struct.nish_array*, %struct.nish_array** %39, align 8, !tbaa !390, !dbg !521
-  call void @nish.refile(%struct.nish_array* %38, %struct.nish_array* %40), !dbg !519
-  ret void, !dbg !484
+  %30 = load %struct.nish_array*, %struct.nish_array** %slots.addr, align 8, !dbg !517
+  %31 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 1, !dbg !516
+  store %struct.nish_array* %30, %struct.nish_array** %31, align 8, !tbaa !384, !dbg !516
+  %32 = load %struct.nish_array*, %struct.nish_array** %slots.addr, align 8, !dbg !520
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 0, !dbg !520
+  %34 = load i64, i64* %33, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !520
+  %35 = trunc i64 %34 to i32, !dbg !520
+  %36 = sub nsw i32 %35, 1, !dbg !519
+  %37 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 2, !dbg !518
+  store i32 %36, i32* %37, align 4, !tbaa !379, !dbg !518
+  %38 = load %struct.nish_array*, %struct.nish_array** %slots.addr, align 8, !dbg !523
+  %39 = getelementptr inbounds %struct.Set$i32, %struct.Set$i32* %this, i32 0, i32 5, !dbg !524
+  %40 = load %struct.nish_array*, %struct.nish_array** %39, align 8, !tbaa !390, !nonnull !400, !dereferenceable !401, !align !402, !dbg !524
+  call void @nish.refile(%struct.nish_array* %38, %struct.nish_array* %40), !dbg !522
+  ret void, !dbg !487
 }
 
-define internal noundef i64 @nish.probeTable$i32(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %slots, i32 noundef %mask, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %hashes, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %keys, i32 noundef %key) #3 !dbg !524 {
+define internal noundef i64 @nish.probeTable$i32(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %slots, i32 noundef %mask, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %hashes, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %keys, i32 noundef %key) #3 !dbg !527 {
 entry:
   %h.addr = alloca i32, align 4
   %low.addr = alloca i32, align 4
@@ -962,320 +962,320 @@ entry:
   %b.addr = alloca i32, align 4
   %word.addr = alloca i32, align 4
   %at.addr = alloca i32, align 4
-  call void @llvm.dbg.value(metadata %struct.nish_array* %slots, metadata !526, metadata !DIExpression()), !dbg !525
-  call void @llvm.dbg.value(metadata i32 %mask, metadata !527, metadata !DIExpression()), !dbg !525
-  call void @llvm.dbg.value(metadata %struct.nish_array* %hashes, metadata !528, metadata !DIExpression()), !dbg !525
-  call void @llvm.dbg.value(metadata %struct.nish_array* %keys, metadata !529, metadata !DIExpression()), !dbg !525
-  call void @llvm.dbg.value(metadata i32 %key, metadata !530, metadata !DIExpression()), !dbg !525
-  %0 = zext i32 %key to i64, !dbg !532
-  %1 = load i64, i64* getelementptr inbounds ([2 x i64], [2 x i64]* @nish_int_hash_key, i64 0, i64 0), align 8, !dbg !532
-  %2 = load i64, i64* getelementptr inbounds ([2 x i64], [2 x i64]* @nish_int_hash_key, i64 0, i64 1), align 8, !dbg !532
-  %3 = mul i64 %0, %1, !dbg !532
-  %4 = add i64 %3, %2, !dbg !532
-  %5 = lshr i64 %4, 32, !dbg !532
-  %6 = trunc i64 %5 to i32, !dbg !532
-  %7 = icmp eq i32 %6, 0, !dbg !532
-  %8 = select i1 %7, i32 1, i32 %6, !dbg !532
-  store i32 %8, i32* %h.addr, align 4, !dbg !531
-  call void @llvm.dbg.declare(metadata i32* %h.addr, metadata !534, metadata !DIExpression()), !dbg !531
-  store i32 %mask, i32* %low.addr, align 4, !dbg !535
-  call void @llvm.dbg.declare(metadata i32* %low.addr, metadata !538, metadata !DIExpression()), !dbg !535
-  %9 = load i32, i32* %h.addr, align 4, !dbg !540
-  %10 = load i32, i32* %low.addr, align 4, !dbg !542
-  %11 = xor i32 %10, -1, !dbg !541
-  %12 = and i32 %9, %11, !dbg !540
-  store i32 %12, i32* %fingerprint.addr, align 4, !dbg !539
-  call void @llvm.dbg.declare(metadata i32* %fingerprint.addr, metadata !543, metadata !DIExpression()), !dbg !539
-  %13 = load i32, i32* %h.addr, align 4, !dbg !547
-  %14 = call i32 @nish.homeBucket(i32 %13, i32 %mask), !dbg !546
-  store i32 %14, i32* %bucket.addr, align 4, !dbg !544
-  call void @llvm.dbg.declare(metadata i32* %bucket.addr, metadata !549, metadata !DIExpression()), !dbg !544
-  %15 = load i32, i32* %bucket.addr, align 4, !dbg !552
-  store i32 %15, i32* %b.addr, align 4, !dbg !550
-  call void @llvm.dbg.declare(metadata i32* %b.addr, metadata !553, metadata !DIExpression()), !dbg !550
-  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %slots, i64 0, i32 0, !dbg !554
-  %17 = load i64, i64* %16, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !554
-  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %slots, i64 0, i32 2, !dbg !554
-  %19 = load i8*, i8** %18, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !554
-  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 0, !dbg !554
-  %21 = load i64, i64* %20, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !554
-  %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 2, !dbg !554
-  %23 = load i8*, i8** %22, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !554
-  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %keys, i64 0, i32 0, !dbg !554
-  %25 = load i64, i64* %24, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !554
-  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %keys, i64 0, i32 2, !dbg !554
-  %27 = load i8*, i8** %26, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !554
-  br label %while.cond, !dbg !554
+  call void @llvm.dbg.value(metadata %struct.nish_array* %slots, metadata !529, metadata !DIExpression()), !dbg !528
+  call void @llvm.dbg.value(metadata i32 %mask, metadata !530, metadata !DIExpression()), !dbg !528
+  call void @llvm.dbg.value(metadata %struct.nish_array* %hashes, metadata !531, metadata !DIExpression()), !dbg !528
+  call void @llvm.dbg.value(metadata %struct.nish_array* %keys, metadata !532, metadata !DIExpression()), !dbg !528
+  call void @llvm.dbg.value(metadata i32 %key, metadata !533, metadata !DIExpression()), !dbg !528
+  %0 = zext i32 %key to i64, !dbg !535
+  %1 = load i64, i64* getelementptr inbounds ([2 x i64], [2 x i64]* @nish_int_hash_key, i64 0, i64 0), align 8, !dbg !535
+  %2 = load i64, i64* getelementptr inbounds ([2 x i64], [2 x i64]* @nish_int_hash_key, i64 0, i64 1), align 8, !dbg !535
+  %3 = mul i64 %0, %1, !dbg !535
+  %4 = add i64 %3, %2, !dbg !535
+  %5 = lshr i64 %4, 32, !dbg !535
+  %6 = trunc i64 %5 to i32, !dbg !535
+  %7 = icmp eq i32 %6, 0, !dbg !535
+  %8 = select i1 %7, i32 1, i32 %6, !dbg !535
+  store i32 %8, i32* %h.addr, align 4, !dbg !534
+  call void @llvm.dbg.declare(metadata i32* %h.addr, metadata !537, metadata !DIExpression()), !dbg !534
+  store i32 %mask, i32* %low.addr, align 4, !dbg !538
+  call void @llvm.dbg.declare(metadata i32* %low.addr, metadata !541, metadata !DIExpression()), !dbg !538
+  %9 = load i32, i32* %h.addr, align 4, !dbg !543
+  %10 = load i32, i32* %low.addr, align 4, !dbg !545
+  %11 = xor i32 %10, -1, !dbg !544
+  %12 = and i32 %9, %11, !dbg !543
+  store i32 %12, i32* %fingerprint.addr, align 4, !dbg !542
+  call void @llvm.dbg.declare(metadata i32* %fingerprint.addr, metadata !546, metadata !DIExpression()), !dbg !542
+  %13 = load i32, i32* %h.addr, align 4, !dbg !550
+  %14 = call i32 @nish.homeBucket(i32 %13, i32 %mask), !dbg !549
+  store i32 %14, i32* %bucket.addr, align 4, !dbg !547
+  call void @llvm.dbg.declare(metadata i32* %bucket.addr, metadata !552, metadata !DIExpression()), !dbg !547
+  %15 = load i32, i32* %bucket.addr, align 4, !dbg !555
+  store i32 %15, i32* %b.addr, align 4, !dbg !553
+  call void @llvm.dbg.declare(metadata i32* %b.addr, metadata !556, metadata !DIExpression()), !dbg !553
+  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %slots, i64 0, i32 0, !dbg !557
+  %17 = load i64, i64* %16, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !557
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %slots, i64 0, i32 2, !dbg !557
+  %19 = load i8*, i8** %18, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !557
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 0, !dbg !557
+  %21 = load i64, i64* %20, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !557
+  %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 2, !dbg !557
+  %23 = load i8*, i8** %22, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !557
+  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %keys, i64 0, i32 0, !dbg !557
+  %25 = load i64, i64* %24, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !557
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %keys, i64 0, i32 2, !dbg !557
+  %27 = load i8*, i8** %26, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !557
+  br label %while.cond, !dbg !557
 
 while.cond:
-  %28 = load i32, i32* %b.addr, align 4, !dbg !558
-  %29 = icmp sge i32 %28, 0, !dbg !558
-  br i1 %29, label %land.rhs, label %land.end, !dbg !558
+  %28 = load i32, i32* %b.addr, align 4, !dbg !561
+  %29 = icmp sge i32 %28, 0, !dbg !561
+  br i1 %29, label %land.rhs, label %land.end, !dbg !561
 
 land.rhs:
-  %30 = load i32, i32* %b.addr, align 4, !dbg !560
-  %31 = trunc i64 %17 to i32, !dbg !555
-  %32 = icmp slt i32 %30, %31, !dbg !560
-  br label %land.end, !dbg !558
+  %30 = load i32, i32* %b.addr, align 4, !dbg !563
+  %31 = trunc i64 %17 to i32, !dbg !558
+  %32 = icmp slt i32 %30, %31, !dbg !563
+  br label %land.end, !dbg !561
 
 land.end:
-  %33 = phi i1 [ false, %while.cond ], [ %32, %land.rhs ], !dbg !558
-  br i1 %33, label %while.body, label %while.end, !dbg !554
+  %33 = phi i1 [ false, %while.cond ], [ %32, %land.rhs ], !dbg !561
+  br i1 %33, label %while.body, label %while.end, !dbg !557
 
 while.body:
-  %34 = load i32, i32* %b.addr, align 4, !dbg !565
-  %35 = sext i32 %34 to i64, !dbg !564
-  %36 = bitcast i8* %19 to i32*, !dbg !564
-  %37 = getelementptr inbounds i32, i32* %36, i64 %35, !dbg !564
-  %38 = load i32, i32* %37, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !564
-  store i32 %38, i32* %word.addr, align 4, !dbg !563
-  call void @llvm.dbg.declare(metadata i32* %word.addr, metadata !566, metadata !DIExpression()), !dbg !563
-  %39 = load i32, i32* %word.addr, align 4, !dbg !568
-  %40 = icmp eq i32 %39, 0, !dbg !568
-  br i1 %40, label %if.then, label %if.end, !dbg !567
+  %34 = load i32, i32* %b.addr, align 4, !dbg !568
+  %35 = sext i32 %34 to i64, !dbg !567
+  %36 = bitcast i8* %19 to i32*, !dbg !567
+  %37 = getelementptr inbounds i32, i32* %36, i64 %35, !dbg !567
+  %38 = load i32, i32* %37, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !567
+  store i32 %38, i32* %word.addr, align 4, !dbg !566
+  call void @llvm.dbg.declare(metadata i32* %word.addr, metadata !569, metadata !DIExpression()), !dbg !566
+  %39 = load i32, i32* %word.addr, align 4, !dbg !571
+  %40 = icmp eq i32 %39, 0, !dbg !571
+  br i1 %40, label %if.then, label %if.end, !dbg !570
 
 if.then:
-  %41 = load i32, i32* %b.addr, align 4, !dbg !573
-  %42 = load i32, i32* %h.addr, align 4, !dbg !574
-  %43 = tail call i64 @nish.absentAt(i32 %41, i32 %42), !dbg !572
-  ret i64 %43, !dbg !571
+  %41 = load i32, i32* %b.addr, align 4, !dbg !576
+  %42 = load i32, i32* %h.addr, align 4, !dbg !577
+  %43 = tail call i64 @nish.absentAt(i32 %41, i32 %42), !dbg !575
+  ret i64 %43, !dbg !574
 
 if.end:
-  %44 = load i32, i32* %word.addr, align 4, !dbg !577
-  %45 = load i32, i32* %low.addr, align 4, !dbg !579
-  %46 = xor i32 %45, -1, !dbg !578
-  %47 = and i32 %44, %46, !dbg !577
-  %48 = load i32, i32* %fingerprint.addr, align 4, !dbg !580
-  %49 = icmp eq i32 %47, %48, !dbg !576
-  br i1 %49, label %if.then.1, label %if.end.1, !dbg !575
+  %44 = load i32, i32* %word.addr, align 4, !dbg !580
+  %45 = load i32, i32* %low.addr, align 4, !dbg !582
+  %46 = xor i32 %45, -1, !dbg !581
+  %47 = and i32 %44, %46, !dbg !580
+  %48 = load i32, i32* %fingerprint.addr, align 4, !dbg !583
+  %49 = icmp eq i32 %47, %48, !dbg !579
+  br i1 %49, label %if.then.1, label %if.end.1, !dbg !578
 
 if.then.1:
-  %50 = load i32, i32* %word.addr, align 4, !dbg !585
-  %51 = load i32, i32* %low.addr, align 4, !dbg !586
-  %52 = and i32 %50, %51, !dbg !585
-  %53 = sub i32 %52, 1, !dbg !584
-  store i32 %53, i32* %at.addr, align 4, !dbg !582
-  call void @llvm.dbg.declare(metadata i32* %at.addr, metadata !588, metadata !DIExpression()), !dbg !582
-  %54 = load i32, i32* %at.addr, align 4, !dbg !590
-  %55 = icmp sge i32 %54, 0, !dbg !590
-  br i1 %55, label %land.rhs.4, label %land.end.4, !dbg !590
+  %50 = load i32, i32* %word.addr, align 4, !dbg !588
+  %51 = load i32, i32* %low.addr, align 4, !dbg !589
+  %52 = and i32 %50, %51, !dbg !588
+  %53 = sub i32 %52, 1, !dbg !587
+  store i32 %53, i32* %at.addr, align 4, !dbg !585
+  call void @llvm.dbg.declare(metadata i32* %at.addr, metadata !591, metadata !DIExpression()), !dbg !585
+  %54 = load i32, i32* %at.addr, align 4, !dbg !593
+  %55 = icmp sge i32 %54, 0, !dbg !593
+  br i1 %55, label %land.rhs.4, label %land.end.4, !dbg !593
 
 land.rhs.4:
-  %56 = load i32, i32* %at.addr, align 4, !dbg !592
-  %57 = trunc i64 %21 to i32, !dbg !556
-  %58 = icmp slt i32 %56, %57, !dbg !592
-  br label %land.end.4, !dbg !590
+  %56 = load i32, i32* %at.addr, align 4, !dbg !595
+  %57 = trunc i64 %21 to i32, !dbg !559
+  %58 = icmp slt i32 %56, %57, !dbg !595
+  br label %land.end.4, !dbg !593
 
 land.end.4:
-  %59 = phi i1 [ false, %if.then.1 ], [ %58, %land.rhs.4 ], !dbg !590
-  br i1 %59, label %land.rhs.3, label %land.end.3, !dbg !590
+  %59 = phi i1 [ false, %if.then.1 ], [ %58, %land.rhs.4 ], !dbg !593
+  br i1 %59, label %land.rhs.3, label %land.end.3, !dbg !593
 
 land.rhs.3:
-  %60 = load i32, i32* %at.addr, align 4, !dbg !595
-  %61 = sext i32 %60 to i64, !dbg !594
-  %62 = bitcast i8* %23 to i32*, !dbg !594
-  %63 = getelementptr inbounds i32, i32* %62, i64 %61, !dbg !594
-  %64 = load i32, i32* %63, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !594
-  %65 = load i32, i32* %h.addr, align 4, !dbg !596
-  %66 = icmp eq i32 %64, %65, !dbg !594
-  br label %land.end.3, !dbg !590
+  %60 = load i32, i32* %at.addr, align 4, !dbg !598
+  %61 = sext i32 %60 to i64, !dbg !597
+  %62 = bitcast i8* %23 to i32*, !dbg !597
+  %63 = getelementptr inbounds i32, i32* %62, i64 %61, !dbg !597
+  %64 = load i32, i32* %63, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !597
+  %65 = load i32, i32* %h.addr, align 4, !dbg !599
+  %66 = icmp eq i32 %64, %65, !dbg !597
+  br label %land.end.3, !dbg !593
 
 land.end.3:
-  %67 = phi i1 [ false, %land.end.4 ], [ %66, %land.rhs.3 ], !dbg !590
-  br i1 %67, label %land.rhs.2, label %land.end.2, !dbg !590
+  %67 = phi i1 [ false, %land.end.4 ], [ %66, %land.rhs.3 ], !dbg !593
+  br i1 %67, label %land.rhs.2, label %land.end.2, !dbg !593
 
 land.rhs.2:
-  %68 = load i32, i32* %at.addr, align 4, !dbg !597
-  %69 = trunc i64 %25 to i32, !dbg !557
-  %70 = icmp slt i32 %68, %69, !dbg !597
-  br label %land.end.2, !dbg !590
+  %68 = load i32, i32* %at.addr, align 4, !dbg !600
+  %69 = trunc i64 %25 to i32, !dbg !560
+  %70 = icmp slt i32 %68, %69, !dbg !600
+  br label %land.end.2, !dbg !593
 
 land.end.2:
-  %71 = phi i1 [ false, %land.end.3 ], [ %70, %land.rhs.2 ], !dbg !590
-  br i1 %71, label %land.rhs.1, label %land.end.1, !dbg !590
+  %71 = phi i1 [ false, %land.end.3 ], [ %70, %land.rhs.2 ], !dbg !593
+  br i1 %71, label %land.rhs.1, label %land.end.1, !dbg !593
 
 land.rhs.1:
-  %72 = load i32, i32* %at.addr, align 4, !dbg !601
-  %73 = sext i32 %72 to i64, !dbg !600
-  %74 = bitcast i8* %27 to i32*, !dbg !600
-  %75 = getelementptr inbounds i32, i32* %74, i64 %73, !dbg !600
-  %76 = load i32, i32* %75, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !600
-  %77 = icmp eq i32 %76, %key, !dbg !599
-  br label %land.end.1, !dbg !590
+  %72 = load i32, i32* %at.addr, align 4, !dbg !604
+  %73 = sext i32 %72 to i64, !dbg !603
+  %74 = bitcast i8* %27 to i32*, !dbg !603
+  %75 = getelementptr inbounds i32, i32* %74, i64 %73, !dbg !603
+  %76 = load i32, i32* %75, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !603
+  %77 = icmp eq i32 %76, %key, !dbg !602
+  br label %land.end.1, !dbg !593
 
 land.end.1:
-  %78 = phi i1 [ false, %land.end.2 ], [ %77, %land.rhs.1 ], !dbg !590
-  br i1 %78, label %if.then.2, label %if.end.2, !dbg !589
+  %78 = phi i1 [ false, %land.end.2 ], [ %77, %land.rhs.1 ], !dbg !593
+  br i1 %78, label %if.then.2, label %if.end.2, !dbg !592
 
 if.then.2:
-  %79 = load i32, i32* %b.addr, align 4, !dbg !606
-  %80 = load i32, i32* %at.addr, align 4, !dbg !607
-  %81 = tail call i64 @nish.foundAt(i32 %79, i32 %80), !dbg !605
-  ret i64 %81, !dbg !604
+  %79 = load i32, i32* %b.addr, align 4, !dbg !609
+  %80 = load i32, i32* %at.addr, align 4, !dbg !610
+  %81 = tail call i64 @nish.foundAt(i32 %79, i32 %80), !dbg !608
+  ret i64 %81, !dbg !607
 
 if.end.2:
-  br label %if.end.1, !dbg !575
+  br label %if.end.1, !dbg !578
 
 if.end.1:
-  %82 = load i32, i32* %bucket.addr, align 4, !dbg !610
-  %83 = add i32 %82, 1, !dbg !610
-  %84 = load i32, i32* %low.addr, align 4, !dbg !612
-  %85 = and i32 %83, %84, !dbg !609
-  store i32 %85, i32* %bucket.addr, align 4, !dbg !608
-  %86 = load i32, i32* %bucket.addr, align 4, !dbg !615
-  store i32 %86, i32* %b.addr, align 4, !dbg !613
-  br label %while.cond, !dbg !554
+  %82 = load i32, i32* %bucket.addr, align 4, !dbg !613
+  %83 = add i32 %82, 1, !dbg !613
+  %84 = load i32, i32* %low.addr, align 4, !dbg !615
+  %85 = and i32 %83, %84, !dbg !612
+  store i32 %85, i32* %bucket.addr, align 4, !dbg !611
+  %86 = load i32, i32* %bucket.addr, align 4, !dbg !618
+  store i32 %86, i32* %b.addr, align 4, !dbg !616
+  br label %while.cond, !dbg !557
 
 while.end:
-  %87 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %slots, i64 0, i32 0, !dbg !619
-  %88 = load i64, i64* %87, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !619
-  %89 = trunc i64 %88 to i32, !dbg !619
-  %90 = load i32, i32* %h.addr, align 4, !dbg !620
-  %91 = tail call i64 @nish.absentAt(i32 %89, i32 %90), !dbg !617
-  ret i64 %91, !dbg !616
+  %87 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %slots, i64 0, i32 0, !dbg !622
+  %88 = load i64, i64* %87, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !622
+  %89 = trunc i64 %88 to i32, !dbg !622
+  %90 = load i32, i32* %h.addr, align 4, !dbg !623
+  %91 = tail call i64 @nish.absentAt(i32 %89, i32 %90), !dbg !620
+  ret i64 %91, !dbg !619
 }
 
-define internal void @nish.compactEntries$i32(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %items, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %hashes) #0 !dbg !623 {
+define internal void @nish.compactEntries$i32(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %items, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %hashes) #0 !dbg !626 {
 entry:
   %used.addr = alloca i32, align 4
   %to.addr = alloca i32, align 4
   %from.addr = alloca i32, align 4
-  call void @llvm.dbg.value(metadata %struct.nish_array* %items, metadata !625, metadata !DIExpression()), !dbg !624
-  call void @llvm.dbg.value(metadata %struct.nish_array* %hashes, metadata !626, metadata !DIExpression()), !dbg !624
-  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !629
-  %1 = load i64, i64* %0, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !629
-  %2 = trunc i64 %1 to i32, !dbg !629
-  store i32 %2, i32* %used.addr, align 4, !dbg !627
-  call void @llvm.dbg.declare(metadata i32* %used.addr, metadata !630, metadata !DIExpression()), !dbg !627
-  store i32 0, i32* %to.addr, align 4, !dbg !631
-  call void @llvm.dbg.declare(metadata i32* %to.addr, metadata !633, metadata !DIExpression()), !dbg !631
-  store i32 0, i32* %from.addr, align 4, !dbg !634
-  call void @llvm.dbg.declare(metadata i32* %from.addr, metadata !636, metadata !DIExpression()), !dbg !634
-  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 0, !dbg !634
-  %4 = load i64, i64* %3, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !634
-  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 2, !dbg !634
-  %6 = load i8*, i8** %5, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !634
-  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !634
-  %8 = load i64, i64* %7, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !634
-  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 2, !dbg !634
-  %10 = load i8*, i8** %9, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !634
-  br label %for.cond, !dbg !634
+  call void @llvm.dbg.value(metadata %struct.nish_array* %items, metadata !628, metadata !DIExpression()), !dbg !627
+  call void @llvm.dbg.value(metadata %struct.nish_array* %hashes, metadata !629, metadata !DIExpression()), !dbg !627
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !632
+  %1 = load i64, i64* %0, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !632
+  %2 = trunc i64 %1 to i32, !dbg !632
+  store i32 %2, i32* %used.addr, align 4, !dbg !630
+  call void @llvm.dbg.declare(metadata i32* %used.addr, metadata !633, metadata !DIExpression()), !dbg !630
+  store i32 0, i32* %to.addr, align 4, !dbg !634
+  call void @llvm.dbg.declare(metadata i32* %to.addr, metadata !636, metadata !DIExpression()), !dbg !634
+  store i32 0, i32* %from.addr, align 4, !dbg !637
+  call void @llvm.dbg.declare(metadata i32* %from.addr, metadata !639, metadata !DIExpression()), !dbg !637
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 0, !dbg !637
+  %4 = load i64, i64* %3, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !637
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %hashes, i64 0, i32 2, !dbg !637
+  %6 = load i8*, i8** %5, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !637
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !637
+  %8 = load i64, i64* %7, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !637
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 2, !dbg !637
+  %10 = load i8*, i8** %9, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !637
+  br label %for.cond, !dbg !637
 
 for.cond:
-  %11 = load i32, i32* %from.addr, align 4, !dbg !639
-  %12 = load i32, i32* %used.addr, align 4, !dbg !640
-  %13 = icmp slt i32 %11, %12, !dbg !639
-  br i1 %13, label %land.rhs, label %land.end, !dbg !639
+  %11 = load i32, i32* %from.addr, align 4, !dbg !642
+  %12 = load i32, i32* %used.addr, align 4, !dbg !643
+  %13 = icmp slt i32 %11, %12, !dbg !642
+  br i1 %13, label %land.rhs, label %land.end, !dbg !642
 
 land.rhs:
-  %14 = load i32, i32* %from.addr, align 4, !dbg !641
-  %15 = trunc i64 %4 to i32, !dbg !637
-  %16 = icmp slt i32 %14, %15, !dbg !641
-  br label %land.end, !dbg !639
+  %14 = load i32, i32* %from.addr, align 4, !dbg !644
+  %15 = trunc i64 %4 to i32, !dbg !640
+  %16 = icmp slt i32 %14, %15, !dbg !644
+  br label %land.end, !dbg !642
 
 land.end:
-  %17 = phi i1 [ false, %for.cond ], [ %16, %land.rhs ], !dbg !639
-  br i1 %17, label %for.body, label %for.end, !dbg !634
+  %17 = phi i1 [ false, %for.cond ], [ %16, %land.rhs ], !dbg !642
+  br i1 %17, label %for.body, label %for.end, !dbg !637
 
 for.body:
-  %18 = load i32, i32* %from.addr, align 4, !dbg !646
-  %19 = sext i32 %18 to i64, !dbg !645
-  %20 = bitcast i8* %6 to i32*, !dbg !645
-  %21 = getelementptr inbounds i32, i32* %20, i64 %19, !dbg !645
-  %22 = load i32, i32* %21, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !645
-  %23 = icmp ne i32 %22, 0, !dbg !645
-  br i1 %23, label %land.rhs.3, label %land.end.3, !dbg !645
+  %18 = load i32, i32* %from.addr, align 4, !dbg !649
+  %19 = sext i32 %18 to i64, !dbg !648
+  %20 = bitcast i8* %6 to i32*, !dbg !648
+  %21 = getelementptr inbounds i32, i32* %20, i64 %19, !dbg !648
+  %22 = load i32, i32* %21, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !648
+  %23 = icmp ne i32 %22, 0, !dbg !648
+  br i1 %23, label %land.rhs.3, label %land.end.3, !dbg !648
 
 land.rhs.3:
-  %24 = load i32, i32* %to.addr, align 4, !dbg !648
-  %25 = icmp sge i32 %24, 0, !dbg !648
-  br label %land.end.3, !dbg !645
+  %24 = load i32, i32* %to.addr, align 4, !dbg !651
+  %25 = icmp sge i32 %24, 0, !dbg !651
+  br label %land.end.3, !dbg !648
 
 land.end.3:
-  %26 = phi i1 [ false, %for.body ], [ %25, %land.rhs.3 ], !dbg !645
-  br i1 %26, label %land.rhs.2, label %land.end.2, !dbg !645
+  %26 = phi i1 [ false, %for.body ], [ %25, %land.rhs.3 ], !dbg !648
+  br i1 %26, label %land.rhs.2, label %land.end.2, !dbg !648
 
 land.rhs.2:
-  %27 = load i32, i32* %to.addr, align 4, !dbg !650
-  %28 = load i32, i32* %used.addr, align 4, !dbg !651
-  %29 = icmp slt i32 %27, %28, !dbg !650
-  br label %land.end.2, !dbg !645
+  %27 = load i32, i32* %to.addr, align 4, !dbg !653
+  %28 = load i32, i32* %used.addr, align 4, !dbg !654
+  %29 = icmp slt i32 %27, %28, !dbg !653
+  br label %land.end.2, !dbg !648
 
 land.end.2:
-  %30 = phi i1 [ false, %land.end.3 ], [ %29, %land.rhs.2 ], !dbg !645
-  br i1 %30, label %land.rhs.1, label %land.end.1, !dbg !645
+  %30 = phi i1 [ false, %land.end.3 ], [ %29, %land.rhs.2 ], !dbg !648
+  br i1 %30, label %land.rhs.1, label %land.end.1, !dbg !648
 
 land.rhs.1:
-  %31 = load i32, i32* %from.addr, align 4, !dbg !652
-  %32 = trunc i64 %8 to i32, !dbg !638
-  %33 = icmp slt i32 %31, %32, !dbg !652
-  br label %land.end.1, !dbg !645
+  %31 = load i32, i32* %from.addr, align 4, !dbg !655
+  %32 = trunc i64 %8 to i32, !dbg !641
+  %33 = icmp slt i32 %31, %32, !dbg !655
+  br label %land.end.1, !dbg !648
 
 land.end.1:
-  %34 = phi i1 [ false, %land.end.2 ], [ %33, %land.rhs.1 ], !dbg !645
-  br i1 %34, label %if.then, label %if.end, !dbg !644
+  %34 = phi i1 [ false, %land.end.2 ], [ %33, %land.rhs.1 ], !dbg !648
+  br i1 %34, label %if.then, label %if.end, !dbg !647
 
 if.then:
-  %35 = load i32, i32* %to.addr, align 4, !dbg !656
-  %36 = sext i32 %35 to i64, !dbg !655
-  %37 = load i32, i32* %from.addr, align 4, !dbg !658
-  %38 = sext i32 %37 to i64, !dbg !657
-  %39 = bitcast i8* %10 to i32*, !dbg !657
-  %40 = getelementptr inbounds i32, i32* %39, i64 %38, !dbg !657
-  %41 = load i32, i32* %40, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !657
-  %42 = bitcast i8* %10 to i32*, !dbg !655
-  %43 = getelementptr inbounds i32, i32* %42, i64 %36, !dbg !655
-  store i32 %41, i32* %43, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !655
-  %44 = load i32, i32* %to.addr, align 4, !dbg !659
-  %45 = add nsw i32 %44, 1, !dbg !659
-  store i32 %45, i32* %to.addr, align 4, !dbg !659
-  br label %if.end, !dbg !644
+  %35 = load i32, i32* %to.addr, align 4, !dbg !659
+  %36 = sext i32 %35 to i64, !dbg !658
+  %37 = load i32, i32* %from.addr, align 4, !dbg !661
+  %38 = sext i32 %37 to i64, !dbg !660
+  %39 = bitcast i8* %10 to i32*, !dbg !660
+  %40 = getelementptr inbounds i32, i32* %39, i64 %38, !dbg !660
+  %41 = load i32, i32* %40, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !660
+  %42 = bitcast i8* %10 to i32*, !dbg !658
+  %43 = getelementptr inbounds i32, i32* %42, i64 %36, !dbg !658
+  store i32 %41, i32* %43, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !658
+  %44 = load i32, i32* %to.addr, align 4, !dbg !662
+  %45 = add nsw i32 %44, 1, !dbg !662
+  store i32 %45, i32* %to.addr, align 4, !dbg !662
+  br label %if.end, !dbg !647
 
 if.end:
-  br label %for.inc, !dbg !634
+  br label %for.inc, !dbg !637
 
 for.inc:
-  %46 = load i32, i32* %from.addr, align 4, !dbg !660
-  %47 = add nsw i32 %46, 1, !dbg !660
-  store i32 %47, i32* %from.addr, align 4, !dbg !660
-  br label %for.cond, !dbg !634
+  %46 = load i32, i32* %from.addr, align 4, !dbg !663
+  %47 = add nsw i32 %46, 1, !dbg !663
+  store i32 %47, i32* %from.addr, align 4, !dbg !663
+  br label %for.cond, !dbg !637
 
 for.end:
-  br label %while.cond, !dbg !661
+  br label %while.cond, !dbg !664
 
 while.cond:
-  %48 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !663
-  %49 = load i64, i64* %48, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !663
-  %50 = trunc i64 %49 to i32, !dbg !663
-  %51 = load i32, i32* %to.addr, align 4, !dbg !664
-  %52 = icmp sgt i32 %50, %51, !dbg !662
-  br i1 %52, label %land.rhs.4, label %land.end.4, !dbg !662
+  %48 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !666
+  %49 = load i64, i64* %48, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !666
+  %50 = trunc i64 %49 to i32, !dbg !666
+  %51 = load i32, i32* %to.addr, align 4, !dbg !667
+  %52 = icmp sgt i32 %50, %51, !dbg !665
+  br i1 %52, label %land.rhs.4, label %land.end.4, !dbg !665
 
 land.rhs.4:
-  %53 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !665
-  %54 = load i64, i64* %53, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !665
-  %55 = trunc i64 %54 to i32, !dbg !665
-  %56 = icmp sgt i32 %55, 0, !dbg !665
-  br label %land.end.4, !dbg !662
+  %53 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !668
+  %54 = load i64, i64* %53, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !668
+  %55 = trunc i64 %54 to i32, !dbg !668
+  %56 = icmp sgt i32 %55, 0, !dbg !668
+  br label %land.end.4, !dbg !665
 
 land.end.4:
-  %57 = phi i1 [ false, %while.cond ], [ %56, %land.rhs.4 ], !dbg !662
-  br i1 %57, label %while.body, label %while.end, !dbg !661
+  %57 = phi i1 [ false, %while.cond ], [ %56, %land.rhs.4 ], !dbg !665
+  br i1 %57, label %while.body, label %while.end, !dbg !664
 
 while.body:
-  %58 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !668
-  %59 = load i64, i64* %58, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !668
-  %60 = sub i64 %59, 1, !dbg !668
-  store i64 %60, i64* %58, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !668
-  %61 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 2, !dbg !668
-  %62 = load i8*, i8** %61, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !668
-  %63 = bitcast i8* %62 to i32*, !dbg !668
-  %64 = getelementptr inbounds i32, i32* %63, i64 %60, !dbg !668
-  %65 = load i32, i32* %64, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !668
-  br label %while.cond, !dbg !661
+  %58 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 0, !dbg !671
+  %59 = load i64, i64* %58, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !671
+  %60 = sub i64 %59, 1, !dbg !671
+  store i64 %60, i64* %58, align 8, !alias.scope !141, !noalias !142, !tbaa !146, !dbg !671
+  %61 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %items, i64 0, i32 2, !dbg !671
+  %62 = load i8*, i8** %61, align 8, !alias.scope !141, !noalias !142, !tbaa !147, !dbg !671
+  %63 = bitcast i8* %62 to i32*, !dbg !671
+  %64 = getelementptr inbounds i32, i32* %63, i64 %60, !dbg !671
+  %65 = load i32, i32* %64, align 4, !alias.scope !142, !noalias !141, !tbaa !157, !dbg !671
+  br label %while.cond, !dbg !664
 
 while.end:
-  ret void, !dbg !624
+  ret void, !dbg !627
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
@@ -1287,7 +1287,7 @@ attributes #5 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.dbg.cu = !{!0}
-!llvm.module.flags = !{!2, !3, !669, !670, !671, !672, !673}
+!llvm.module.flags = !{!2, !3, !672, !673, !674, !675, !676}
 !0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, producer: "nish <version>", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)
 !1 = !DIFile(filename: "<root>/tests/cases/map_dbg.ts", directory: ".")
 !2 = !{i32 7, !"Dwarf Version", i32 5}
@@ -1688,277 +1688,280 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !397 = !DILocation(line: 644, column: 5, scope: !393)
 !398 = !DILocation(line: 644, column: 12, scope: !393)
 !399 = !DILocation(line: 644, column: 23, scope: !393)
-!400 = !DILocation(line: 644, column: 35, scope: !393)
-!401 = !DILocation(line: 644, column: 46, scope: !393)
-!402 = !DILocation(line: 644, column: 64, scope: !393)
-!403 = !DILocation(line: 644, column: 80, scope: !393)
-!404 = !{!328, !12, !4}
-!405 = !DISubroutineType(types: !404)
-!406 = distinct !DISubprogram(name: "Set<i32>.has", linkageName: "nish.Set$i32.has", scope: !13, file: !13, line: 654, type: !405, scopeLine: 654, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
-!407 = !DILocation(line: 654, column: 3, scope: !406)
-!408 = !DILocalVariable(name: "this", arg: 1, scope: !406, file: !13, line: 654, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
-!409 = !DILocalVariable(name: "key", arg: 2, scope: !406, file: !13, line: 654, type: !4)
-!410 = !DILocation(line: 655, column: 5, scope: !406)
-!411 = !DILocation(line: 655, column: 12, scope: !406)
-!412 = !DILocation(line: 655, column: 23, scope: !406)
-!413 = !DILocation(line: 655, column: 31, scope: !406)
-!414 = !{!12, !12, !4}
-!415 = !DISubroutineType(types: !414)
-!416 = distinct !DISubprogram(name: "Set<i32>.add", linkageName: "nish.Set$i32.add", scope: !13, file: !13, line: 664, type: !415, scopeLine: 664, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
-!417 = !DILocation(line: 664, column: 3, scope: !416)
-!418 = !DILocalVariable(name: "this", arg: 1, scope: !416, file: !13, line: 664, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
-!419 = !DILocalVariable(name: "key", arg: 2, scope: !416, file: !13, line: 664, type: !4)
-!420 = !DILocation(line: 665, column: 5, scope: !416)
-!421 = !DILocation(line: 665, column: 19, scope: !416)
-!422 = !DILocation(line: 665, column: 30, scope: !416)
-!423 = !DILocalVariable(name: "found", scope: !416, file: !13, line: 665, type: !16)
-!424 = !DILocation(line: 666, column: 5, scope: !416)
-!425 = !DILocation(line: 666, column: 9, scope: !416)
-!426 = !DILocation(line: 666, column: 17, scope: !416)
-!427 = !DILocation(line: 666, column: 20, scope: !416)
-!428 = !DILocation(line: 667, column: 7, scope: !416)
-!429 = !DILocation(line: 667, column: 21, scope: !416)
-!430 = !DILocation(line: 667, column: 28, scope: !416)
-!431 = !DILocation(line: 669, column: 5, scope: !416)
-!432 = !DILocation(line: 669, column: 12, scope: !416)
-!433 = !{null, !12, !16, !4}
-!434 = !DISubroutineType(types: !433)
-!435 = distinct !DISubprogram(name: "Set<i32>.insertAt", linkageName: "nish.Set$i32.insertAt", scope: !13, file: !13, line: 731, type: !434, scopeLine: 731, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
-!436 = !DILocation(line: 731, column: 3, scope: !435)
-!437 = !DILocalVariable(name: "this", arg: 1, scope: !435, file: !13, line: 731, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
-!438 = !DILocalVariable(name: "absent", arg: 2, scope: !435, file: !13, line: 731, type: !16)
-!439 = !DILocalVariable(name: "key", arg: 3, scope: !435, file: !13, line: 731, type: !4)
-!440 = !DILocation(line: 732, column: 5, scope: !435)
-!441 = !DILocation(line: 732, column: 20, scope: !435)
-!442 = !DILocation(line: 732, column: 25, scope: !435)
-!443 = !DILocalVariable(name: "packed", scope: !435, file: !13, line: 732, type: !16)
-!444 = !DILocation(line: 733, column: 5, scope: !435)
-!445 = !DILocation(line: 733, column: 25, scope: !435)
-!446 = !DILocation(line: 734, column: 5, scope: !435)
-!447 = !DILocation(line: 734, column: 27, scope: !435)
-!448 = !DILocation(line: 734, column: 33, scope: !435)
-!449 = !DILocation(line: 735, column: 5, scope: !435)
-!450 = !DILocation(line: 738, column: 5, scope: !435)
-!451 = !DILocation(line: 738, column: 9, scope: !435)
-!452 = !DILocation(line: 738, column: 10, scope: !435)
-!453 = !DILocation(line: 738, column: 23, scope: !435)
-!454 = !DILocation(line: 738, column: 35, scope: !435)
-!455 = !DILocation(line: 738, column: 46, scope: !435)
-!456 = !DILocation(line: 738, column: 52, scope: !435)
-!457 = !DILocation(line: 738, column: 67, scope: !435)
-!458 = !DILocation(line: 738, column: 86, scope: !435)
-!459 = !DILocation(line: 739, column: 7, scope: !435)
-!460 = distinct !DISubprogram(name: "Set<i32>.addOne", linkageName: "nish.Set$i32.addOne", scope: !13, file: !13, line: 744, type: !375, scopeLine: 744, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
-!461 = !DILocation(line: 744, column: 3, scope: !460)
-!462 = !DILocalVariable(name: "this", arg: 1, scope: !460, file: !13, line: 744, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
-!463 = !DILocation(line: 745, column: 5, scope: !460)
-!464 = !DILocation(line: 745, column: 18, scope: !460)
-!465 = !DILocalVariable(name: "live", scope: !460, file: !13, line: 745, type: !4)
-!466 = !DILocation(line: 746, column: 5, scope: !460)
-!467 = !DILocation(line: 746, column: 9, scope: !460)
-!468 = !DILocation(line: 746, column: 16, scope: !460)
-!469 = !DILocation(line: 746, column: 28, scope: !460)
-!470 = !DILocation(line: 747, column: 7, scope: !460)
-!471 = !DILocation(line: 747, column: 19, scope: !460)
-!472 = !DILocation(line: 747, column: 26, scope: !460)
-!473 = !DILocation(line: 749, column: 5, scope: !460)
-!474 = !DILocation(line: 749, column: 18, scope: !460)
-!475 = !DILocalVariable(name: "size", scope: !460, file: !13, line: 749, type: !4)
-!476 = !DILocation(line: 750, column: 5, scope: !460)
-!477 = !DILocation(line: 750, column: 9, scope: !460)
-!478 = !DILocation(line: 750, column: 16, scope: !460)
-!479 = !DILocation(line: 750, column: 28, scope: !460)
-!480 = !DILocation(line: 751, column: 7, scope: !460)
-!481 = !DILocation(line: 751, column: 19, scope: !460)
-!482 = !DILocation(line: 751, column: 26, scope: !460)
-!483 = distinct !DISubprogram(name: "Set<i32>.rebuild", linkageName: "nish.Set$i32.rebuild", scope: !13, file: !13, line: 767, type: !375, scopeLine: 767, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
-!484 = !DILocation(line: 767, column: 3, scope: !483)
-!485 = !DILocalVariable(name: "this", arg: 1, scope: !483, file: !13, line: 767, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
-!486 = !DILocation(line: 768, column: 5, scope: !483)
-!487 = !DILocation(line: 768, column: 18, scope: !483)
-!488 = !DILocation(line: 768, column: 24, scope: !483)
-!489 = !DILocalVariable(name: "used", scope: !483, file: !13, line: 768, type: !4)
-!490 = !DILocation(line: 769, column: 5, scope: !483)
-!491 = !DILocation(line: 769, column: 21, scope: !483)
-!492 = !DILocation(line: 769, column: 34, scope: !483)
-!493 = !DILocalVariable(name: "walking", scope: !483, file: !13, line: 769, type: !328)
-!494 = !DILocation(line: 770, column: 5, scope: !483)
-!495 = !DILocation(line: 770, column: 19, scope: !483)
-!496 = !DILocation(line: 770, column: 32, scope: !483)
-!497 = !DILocation(line: 770, column: 44, scope: !483)
-!498 = !DILocation(line: 770, column: 54, scope: !483)
-!499 = !DILocation(line: 770, column: 61, scope: !483)
-!500 = !DILocation(line: 770, column: 72, scope: !483)
-!501 = !DILocalVariable(name: "slots", scope: !483, file: !13, line: 770, type: !23)
-!502 = !DILocation(line: 771, column: 5, scope: !483)
-!503 = !DILocation(line: 771, column: 9, scope: !483)
-!504 = !DILocation(line: 771, column: 10, scope: !483)
-!505 = !DILocation(line: 771, column: 21, scope: !483)
-!506 = !DILocation(line: 771, column: 33, scope: !483)
-!507 = !DILocation(line: 771, column: 39, scope: !483)
-!508 = !DILocation(line: 772, column: 7, scope: !483)
-!509 = !DILocation(line: 772, column: 22, scope: !483)
-!510 = !DILocation(line: 772, column: 38, scope: !483)
-!511 = !DILocation(line: 773, column: 7, scope: !483)
-!512 = !DILocation(line: 773, column: 21, scope: !483)
-!513 = !DILocation(line: 775, column: 5, scope: !483)
-!514 = !DILocation(line: 775, column: 18, scope: !483)
-!515 = !DILocation(line: 776, column: 5, scope: !483)
-!516 = !DILocation(line: 776, column: 17, scope: !483)
-!517 = !DILocation(line: 776, column: 23, scope: !483)
-!518 = !DILocation(line: 776, column: 39, scope: !483)
-!519 = !DILocation(line: 777, column: 5, scope: !483)
-!520 = !DILocation(line: 777, column: 12, scope: !483)
-!521 = !DILocation(line: 777, column: 19, scope: !483)
-!522 = !{!16, !23, !4, !23, !33, !4}
-!523 = !DISubroutineType(types: !522)
-!524 = distinct !DISubprogram(name: "probeTable<i32>", linkageName: "nish.probeTable$i32", scope: !13, file: !13, line: 113, type: !523, scopeLine: 113, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
-!525 = !DILocation(line: 113, column: 1, scope: !524)
-!526 = !DILocalVariable(name: "slots", arg: 1, scope: !524, file: !13, line: 113, type: !23)
-!527 = !DILocalVariable(name: "mask", arg: 2, scope: !524, file: !13, line: 113, type: !4)
-!528 = !DILocalVariable(name: "hashes", arg: 3, scope: !524, file: !13, line: 113, type: !23)
-!529 = !DILocalVariable(name: "keys", arg: 4, scope: !524, file: !13, line: 113, type: !33)
-!530 = !DILocalVariable(name: "key", arg: 5, scope: !524, file: !13, line: 113, type: !4)
-!531 = !DILocation(line: 114, column: 3, scope: !524)
-!532 = !DILocation(line: 114, column: 13, scope: !524)
-!533 = !DILocation(line: 114, column: 21, scope: !524)
-!534 = !DILocalVariable(name: "h", scope: !524, file: !13, line: 114, type: !19)
-!535 = !DILocation(line: 115, column: 3, scope: !524)
-!536 = !DILocation(line: 115, column: 15, scope: !524)
-!537 = !DILocation(line: 115, column: 21, scope: !524)
-!538 = !DILocalVariable(name: "low", scope: !524, file: !13, line: 115, type: !19)
-!539 = !DILocation(line: 116, column: 3, scope: !524)
-!540 = !DILocation(line: 116, column: 23, scope: !524)
-!541 = !DILocation(line: 116, column: 27, scope: !524)
-!542 = !DILocation(line: 116, column: 28, scope: !524)
-!543 = !DILocalVariable(name: "fingerprint", scope: !524, file: !13, line: 116, type: !19)
-!544 = !DILocation(line: 117, column: 3, scope: !524)
-!545 = !DILocation(line: 117, column: 16, scope: !524)
-!546 = !DILocation(line: 117, column: 22, scope: !524)
-!547 = !DILocation(line: 117, column: 33, scope: !524)
-!548 = !DILocation(line: 117, column: 36, scope: !524)
-!549 = !DILocalVariable(name: "bucket", scope: !524, file: !13, line: 117, type: !19)
-!550 = !DILocation(line: 124, column: 3, scope: !524)
-!551 = !DILocation(line: 124, column: 11, scope: !524)
-!552 = !DILocation(line: 124, column: 17, scope: !524)
-!553 = !DILocalVariable(name: "b", scope: !524, file: !13, line: 124, type: !4)
-!554 = !DILocation(line: 125, column: 3, scope: !524)
-!555 = !DILocation(line: 125, column: 30, scope: !524)
-!556 = !DILocation(line: 134, column: 20, scope: !524)
-!557 = !DILocation(line: 136, column: 20, scope: !524)
-!558 = !DILocation(line: 125, column: 10, scope: !524)
-!559 = !DILocation(line: 125, column: 15, scope: !524)
-!560 = !DILocation(line: 125, column: 20, scope: !524)
-!561 = !DILocation(line: 125, column: 24, scope: !524)
-!562 = !DILocation(line: 125, column: 45, scope: !524)
-!563 = !DILocation(line: 126, column: 5, scope: !524)
-!564 = !DILocation(line: 126, column: 18, scope: !524)
-!565 = !DILocation(line: 126, column: 24, scope: !524)
-!566 = !DILocalVariable(name: "word", scope: !524, file: !13, line: 126, type: !19)
-!567 = !DILocation(line: 127, column: 5, scope: !524)
-!568 = !DILocation(line: 127, column: 9, scope: !524)
-!569 = !DILocation(line: 127, column: 18, scope: !524)
-!570 = !DILocation(line: 127, column: 21, scope: !524)
-!571 = !DILocation(line: 128, column: 7, scope: !524)
-!572 = !DILocation(line: 128, column: 14, scope: !524)
-!573 = !DILocation(line: 128, column: 23, scope: !524)
-!574 = !DILocation(line: 128, column: 26, scope: !524)
-!575 = !DILocation(line: 130, column: 5, scope: !524)
-!576 = !DILocation(line: 130, column: 9, scope: !524)
-!577 = !DILocation(line: 130, column: 10, scope: !524)
-!578 = !DILocation(line: 130, column: 17, scope: !524)
-!579 = !DILocation(line: 130, column: 18, scope: !524)
-!580 = !DILocation(line: 130, column: 27, scope: !524)
-!581 = !DILocation(line: 130, column: 40, scope: !524)
-!582 = !DILocation(line: 131, column: 7, scope: !524)
-!583 = !DILocation(line: 131, column: 18, scope: !524)
-!584 = !DILocation(line: 131, column: 24, scope: !524)
-!585 = !DILocation(line: 131, column: 25, scope: !524)
-!586 = !DILocation(line: 131, column: 32, scope: !524)
-!587 = !DILocation(line: 131, column: 39, scope: !524)
-!588 = !DILocalVariable(name: "at", scope: !524, file: !13, line: 131, type: !4)
-!589 = !DILocation(line: 132, column: 7, scope: !524)
-!590 = !DILocation(line: 133, column: 9, scope: !524)
-!591 = !DILocation(line: 133, column: 15, scope: !524)
-!592 = !DILocation(line: 134, column: 9, scope: !524)
-!593 = !DILocation(line: 134, column: 14, scope: !524)
-!594 = !DILocation(line: 135, column: 9, scope: !524)
-!595 = !DILocation(line: 135, column: 16, scope: !524)
-!596 = !DILocation(line: 135, column: 24, scope: !524)
-!597 = !DILocation(line: 136, column: 9, scope: !524)
-!598 = !DILocation(line: 136, column: 14, scope: !524)
-!599 = !DILocation(line: 137, column: 9, scope: !524)
-!600 = !DILocation(line: 137, column: 17, scope: !524)
-!601 = !DILocation(line: 137, column: 22, scope: !524)
-!602 = !DILocation(line: 137, column: 27, scope: !524)
-!603 = !DILocation(line: 138, column: 9, scope: !524)
-!604 = !DILocation(line: 139, column: 9, scope: !524)
-!605 = !DILocation(line: 139, column: 16, scope: !524)
-!606 = !DILocation(line: 139, column: 24, scope: !524)
-!607 = !DILocation(line: 139, column: 27, scope: !524)
-!608 = !DILocation(line: 142, column: 5, scope: !524)
-!609 = !DILocation(line: 142, column: 14, scope: !524)
-!610 = !DILocation(line: 142, column: 15, scope: !524)
-!611 = !DILocation(line: 142, column: 24, scope: !524)
-!612 = !DILocation(line: 142, column: 29, scope: !524)
-!613 = !DILocation(line: 143, column: 5, scope: !524)
-!614 = !DILocation(line: 143, column: 9, scope: !524)
-!615 = !DILocation(line: 143, column: 15, scope: !524)
-!616 = !DILocation(line: 145, column: 3, scope: !524)
-!617 = !DILocation(line: 145, column: 10, scope: !524)
-!618 = !DILocation(line: 145, column: 19, scope: !524)
-!619 = !DILocation(line: 145, column: 25, scope: !524)
-!620 = !DILocation(line: 145, column: 40, scope: !524)
-!621 = !{null, !33, !23}
-!622 = !DISubroutineType(types: !621)
-!623 = distinct !DISubprogram(name: "compactEntries<i32>", linkageName: "nish.compactEntries$i32", scope: !13, file: !13, line: 170, type: !622, scopeLine: 170, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
-!624 = !DILocation(line: 170, column: 1, scope: !623)
-!625 = !DILocalVariable(name: "items", arg: 1, scope: !623, file: !13, line: 170, type: !33)
-!626 = !DILocalVariable(name: "hashes", arg: 2, scope: !623, file: !13, line: 170, type: !23)
-!627 = !DILocation(line: 171, column: 3, scope: !623)
-!628 = !DILocation(line: 171, column: 16, scope: !623)
-!629 = !DILocation(line: 171, column: 22, scope: !623)
-!630 = !DILocalVariable(name: "used", scope: !623, file: !13, line: 171, type: !4)
-!631 = !DILocation(line: 172, column: 3, scope: !623)
-!632 = !DILocation(line: 172, column: 17, scope: !623)
-!633 = !DILocalVariable(name: "to", scope: !623, file: !13, line: 172, type: !4)
-!634 = !DILocation(line: 173, column: 3, scope: !623)
-!635 = !DILocation(line: 173, column: 24, scope: !623)
-!636 = !DILocalVariable(name: "from", scope: !623, file: !13, line: 173, type: !4)
-!637 = !DILocation(line: 173, column: 55, scope: !623)
-!638 = !DILocation(line: 174, column: 68, scope: !623)
-!639 = !DILocation(line: 173, column: 27, scope: !623)
-!640 = !DILocation(line: 173, column: 34, scope: !623)
-!641 = !DILocation(line: 173, column: 42, scope: !623)
-!642 = !DILocation(line: 173, column: 49, scope: !623)
-!643 = !DILocation(line: 173, column: 79, scope: !623)
-!644 = !DILocation(line: 174, column: 5, scope: !623)
-!645 = !DILocation(line: 174, column: 9, scope: !623)
-!646 = !DILocation(line: 174, column: 16, scope: !623)
-!647 = !DILocation(line: 174, column: 26, scope: !623)
-!648 = !DILocation(line: 174, column: 31, scope: !623)
-!649 = !DILocation(line: 174, column: 37, scope: !623)
-!650 = !DILocation(line: 174, column: 42, scope: !623)
-!651 = !DILocation(line: 174, column: 47, scope: !623)
-!652 = !DILocation(line: 174, column: 55, scope: !623)
-!653 = !DILocation(line: 174, column: 62, scope: !623)
-!654 = !DILocation(line: 174, column: 83, scope: !623)
-!655 = !DILocation(line: 175, column: 7, scope: !623)
-!656 = !DILocation(line: 175, column: 13, scope: !623)
-!657 = !DILocation(line: 175, column: 19, scope: !623)
-!658 = !DILocation(line: 175, column: 25, scope: !623)
-!659 = !DILocation(line: 176, column: 7, scope: !623)
-!660 = !DILocation(line: 173, column: 71, scope: !623)
-!661 = !DILocation(line: 179, column: 3, scope: !623)
-!662 = !DILocation(line: 179, column: 10, scope: !623)
-!663 = !DILocation(line: 179, column: 16, scope: !623)
-!664 = !DILocation(line: 179, column: 32, scope: !623)
-!665 = !DILocation(line: 179, column: 38, scope: !623)
-!666 = !DILocation(line: 179, column: 53, scope: !623)
-!667 = !DILocation(line: 179, column: 56, scope: !623)
-!668 = !DILocation(line: 180, column: 5, scope: !623)
-!669 = !{i32 8, !"cf-protection-branch", i32 1}
-!670 = !{i32 8, !"cf-protection-return", i32 1}
-!671 = !{i32 8, !"branch-target-enforcement", i32 1}
-!672 = !{i32 8, !"sign-return-address", i32 1}
-!673 = !{i32 4, !"probe-stack", !"inline-asm"}
+!400 = !{}
+!401 = !{i64 24}
+!402 = !{i64 8}
+!403 = !DILocation(line: 644, column: 35, scope: !393)
+!404 = !DILocation(line: 644, column: 46, scope: !393)
+!405 = !DILocation(line: 644, column: 64, scope: !393)
+!406 = !DILocation(line: 644, column: 80, scope: !393)
+!407 = !{!328, !12, !4}
+!408 = !DISubroutineType(types: !407)
+!409 = distinct !DISubprogram(name: "Set<i32>.has", linkageName: "nish.Set$i32.has", scope: !13, file: !13, line: 654, type: !408, scopeLine: 654, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
+!410 = !DILocation(line: 654, column: 3, scope: !409)
+!411 = !DILocalVariable(name: "this", arg: 1, scope: !409, file: !13, line: 654, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
+!412 = !DILocalVariable(name: "key", arg: 2, scope: !409, file: !13, line: 654, type: !4)
+!413 = !DILocation(line: 655, column: 5, scope: !409)
+!414 = !DILocation(line: 655, column: 12, scope: !409)
+!415 = !DILocation(line: 655, column: 23, scope: !409)
+!416 = !DILocation(line: 655, column: 31, scope: !409)
+!417 = !{!12, !12, !4}
+!418 = !DISubroutineType(types: !417)
+!419 = distinct !DISubprogram(name: "Set<i32>.add", linkageName: "nish.Set$i32.add", scope: !13, file: !13, line: 664, type: !418, scopeLine: 664, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
+!420 = !DILocation(line: 664, column: 3, scope: !419)
+!421 = !DILocalVariable(name: "this", arg: 1, scope: !419, file: !13, line: 664, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
+!422 = !DILocalVariable(name: "key", arg: 2, scope: !419, file: !13, line: 664, type: !4)
+!423 = !DILocation(line: 665, column: 5, scope: !419)
+!424 = !DILocation(line: 665, column: 19, scope: !419)
+!425 = !DILocation(line: 665, column: 30, scope: !419)
+!426 = !DILocalVariable(name: "found", scope: !419, file: !13, line: 665, type: !16)
+!427 = !DILocation(line: 666, column: 5, scope: !419)
+!428 = !DILocation(line: 666, column: 9, scope: !419)
+!429 = !DILocation(line: 666, column: 17, scope: !419)
+!430 = !DILocation(line: 666, column: 20, scope: !419)
+!431 = !DILocation(line: 667, column: 7, scope: !419)
+!432 = !DILocation(line: 667, column: 21, scope: !419)
+!433 = !DILocation(line: 667, column: 28, scope: !419)
+!434 = !DILocation(line: 669, column: 5, scope: !419)
+!435 = !DILocation(line: 669, column: 12, scope: !419)
+!436 = !{null, !12, !16, !4}
+!437 = !DISubroutineType(types: !436)
+!438 = distinct !DISubprogram(name: "Set<i32>.insertAt", linkageName: "nish.Set$i32.insertAt", scope: !13, file: !13, line: 731, type: !437, scopeLine: 731, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
+!439 = !DILocation(line: 731, column: 3, scope: !438)
+!440 = !DILocalVariable(name: "this", arg: 1, scope: !438, file: !13, line: 731, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
+!441 = !DILocalVariable(name: "absent", arg: 2, scope: !438, file: !13, line: 731, type: !16)
+!442 = !DILocalVariable(name: "key", arg: 3, scope: !438, file: !13, line: 731, type: !4)
+!443 = !DILocation(line: 732, column: 5, scope: !438)
+!444 = !DILocation(line: 732, column: 20, scope: !438)
+!445 = !DILocation(line: 732, column: 25, scope: !438)
+!446 = !DILocalVariable(name: "packed", scope: !438, file: !13, line: 732, type: !16)
+!447 = !DILocation(line: 733, column: 5, scope: !438)
+!448 = !DILocation(line: 733, column: 25, scope: !438)
+!449 = !DILocation(line: 734, column: 5, scope: !438)
+!450 = !DILocation(line: 734, column: 27, scope: !438)
+!451 = !DILocation(line: 734, column: 33, scope: !438)
+!452 = !DILocation(line: 735, column: 5, scope: !438)
+!453 = !DILocation(line: 738, column: 5, scope: !438)
+!454 = !DILocation(line: 738, column: 9, scope: !438)
+!455 = !DILocation(line: 738, column: 10, scope: !438)
+!456 = !DILocation(line: 738, column: 23, scope: !438)
+!457 = !DILocation(line: 738, column: 35, scope: !438)
+!458 = !DILocation(line: 738, column: 46, scope: !438)
+!459 = !DILocation(line: 738, column: 52, scope: !438)
+!460 = !DILocation(line: 738, column: 67, scope: !438)
+!461 = !DILocation(line: 738, column: 86, scope: !438)
+!462 = !DILocation(line: 739, column: 7, scope: !438)
+!463 = distinct !DISubprogram(name: "Set<i32>.addOne", linkageName: "nish.Set$i32.addOne", scope: !13, file: !13, line: 744, type: !375, scopeLine: 744, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
+!464 = !DILocation(line: 744, column: 3, scope: !463)
+!465 = !DILocalVariable(name: "this", arg: 1, scope: !463, file: !13, line: 744, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
+!466 = !DILocation(line: 745, column: 5, scope: !463)
+!467 = !DILocation(line: 745, column: 18, scope: !463)
+!468 = !DILocalVariable(name: "live", scope: !463, file: !13, line: 745, type: !4)
+!469 = !DILocation(line: 746, column: 5, scope: !463)
+!470 = !DILocation(line: 746, column: 9, scope: !463)
+!471 = !DILocation(line: 746, column: 16, scope: !463)
+!472 = !DILocation(line: 746, column: 28, scope: !463)
+!473 = !DILocation(line: 747, column: 7, scope: !463)
+!474 = !DILocation(line: 747, column: 19, scope: !463)
+!475 = !DILocation(line: 747, column: 26, scope: !463)
+!476 = !DILocation(line: 749, column: 5, scope: !463)
+!477 = !DILocation(line: 749, column: 18, scope: !463)
+!478 = !DILocalVariable(name: "size", scope: !463, file: !13, line: 749, type: !4)
+!479 = !DILocation(line: 750, column: 5, scope: !463)
+!480 = !DILocation(line: 750, column: 9, scope: !463)
+!481 = !DILocation(line: 750, column: 16, scope: !463)
+!482 = !DILocation(line: 750, column: 28, scope: !463)
+!483 = !DILocation(line: 751, column: 7, scope: !463)
+!484 = !DILocation(line: 751, column: 19, scope: !463)
+!485 = !DILocation(line: 751, column: 26, scope: !463)
+!486 = distinct !DISubprogram(name: "Set<i32>.rebuild", linkageName: "nish.Set$i32.rebuild", scope: !13, file: !13, line: 767, type: !375, scopeLine: 767, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
+!487 = !DILocation(line: 767, column: 3, scope: !486)
+!488 = !DILocalVariable(name: "this", arg: 1, scope: !486, file: !13, line: 767, type: !12, flags: DIFlagArtificial | DIFlagObjectPointer)
+!489 = !DILocation(line: 768, column: 5, scope: !486)
+!490 = !DILocation(line: 768, column: 18, scope: !486)
+!491 = !DILocation(line: 768, column: 24, scope: !486)
+!492 = !DILocalVariable(name: "used", scope: !486, file: !13, line: 768, type: !4)
+!493 = !DILocation(line: 769, column: 5, scope: !486)
+!494 = !DILocation(line: 769, column: 21, scope: !486)
+!495 = !DILocation(line: 769, column: 34, scope: !486)
+!496 = !DILocalVariable(name: "walking", scope: !486, file: !13, line: 769, type: !328)
+!497 = !DILocation(line: 770, column: 5, scope: !486)
+!498 = !DILocation(line: 770, column: 19, scope: !486)
+!499 = !DILocation(line: 770, column: 32, scope: !486)
+!500 = !DILocation(line: 770, column: 44, scope: !486)
+!501 = !DILocation(line: 770, column: 54, scope: !486)
+!502 = !DILocation(line: 770, column: 61, scope: !486)
+!503 = !DILocation(line: 770, column: 72, scope: !486)
+!504 = !DILocalVariable(name: "slots", scope: !486, file: !13, line: 770, type: !23)
+!505 = !DILocation(line: 771, column: 5, scope: !486)
+!506 = !DILocation(line: 771, column: 9, scope: !486)
+!507 = !DILocation(line: 771, column: 10, scope: !486)
+!508 = !DILocation(line: 771, column: 21, scope: !486)
+!509 = !DILocation(line: 771, column: 33, scope: !486)
+!510 = !DILocation(line: 771, column: 39, scope: !486)
+!511 = !DILocation(line: 772, column: 7, scope: !486)
+!512 = !DILocation(line: 772, column: 22, scope: !486)
+!513 = !DILocation(line: 772, column: 38, scope: !486)
+!514 = !DILocation(line: 773, column: 7, scope: !486)
+!515 = !DILocation(line: 773, column: 21, scope: !486)
+!516 = !DILocation(line: 775, column: 5, scope: !486)
+!517 = !DILocation(line: 775, column: 18, scope: !486)
+!518 = !DILocation(line: 776, column: 5, scope: !486)
+!519 = !DILocation(line: 776, column: 17, scope: !486)
+!520 = !DILocation(line: 776, column: 23, scope: !486)
+!521 = !DILocation(line: 776, column: 39, scope: !486)
+!522 = !DILocation(line: 777, column: 5, scope: !486)
+!523 = !DILocation(line: 777, column: 12, scope: !486)
+!524 = !DILocation(line: 777, column: 19, scope: !486)
+!525 = !{!16, !23, !4, !23, !33, !4}
+!526 = !DISubroutineType(types: !525)
+!527 = distinct !DISubprogram(name: "probeTable<i32>", linkageName: "nish.probeTable$i32", scope: !13, file: !13, line: 113, type: !526, scopeLine: 113, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
+!528 = !DILocation(line: 113, column: 1, scope: !527)
+!529 = !DILocalVariable(name: "slots", arg: 1, scope: !527, file: !13, line: 113, type: !23)
+!530 = !DILocalVariable(name: "mask", arg: 2, scope: !527, file: !13, line: 113, type: !4)
+!531 = !DILocalVariable(name: "hashes", arg: 3, scope: !527, file: !13, line: 113, type: !23)
+!532 = !DILocalVariable(name: "keys", arg: 4, scope: !527, file: !13, line: 113, type: !33)
+!533 = !DILocalVariable(name: "key", arg: 5, scope: !527, file: !13, line: 113, type: !4)
+!534 = !DILocation(line: 114, column: 3, scope: !527)
+!535 = !DILocation(line: 114, column: 13, scope: !527)
+!536 = !DILocation(line: 114, column: 21, scope: !527)
+!537 = !DILocalVariable(name: "h", scope: !527, file: !13, line: 114, type: !19)
+!538 = !DILocation(line: 115, column: 3, scope: !527)
+!539 = !DILocation(line: 115, column: 15, scope: !527)
+!540 = !DILocation(line: 115, column: 21, scope: !527)
+!541 = !DILocalVariable(name: "low", scope: !527, file: !13, line: 115, type: !19)
+!542 = !DILocation(line: 116, column: 3, scope: !527)
+!543 = !DILocation(line: 116, column: 23, scope: !527)
+!544 = !DILocation(line: 116, column: 27, scope: !527)
+!545 = !DILocation(line: 116, column: 28, scope: !527)
+!546 = !DILocalVariable(name: "fingerprint", scope: !527, file: !13, line: 116, type: !19)
+!547 = !DILocation(line: 117, column: 3, scope: !527)
+!548 = !DILocation(line: 117, column: 16, scope: !527)
+!549 = !DILocation(line: 117, column: 22, scope: !527)
+!550 = !DILocation(line: 117, column: 33, scope: !527)
+!551 = !DILocation(line: 117, column: 36, scope: !527)
+!552 = !DILocalVariable(name: "bucket", scope: !527, file: !13, line: 117, type: !19)
+!553 = !DILocation(line: 124, column: 3, scope: !527)
+!554 = !DILocation(line: 124, column: 11, scope: !527)
+!555 = !DILocation(line: 124, column: 17, scope: !527)
+!556 = !DILocalVariable(name: "b", scope: !527, file: !13, line: 124, type: !4)
+!557 = !DILocation(line: 125, column: 3, scope: !527)
+!558 = !DILocation(line: 125, column: 30, scope: !527)
+!559 = !DILocation(line: 134, column: 20, scope: !527)
+!560 = !DILocation(line: 136, column: 20, scope: !527)
+!561 = !DILocation(line: 125, column: 10, scope: !527)
+!562 = !DILocation(line: 125, column: 15, scope: !527)
+!563 = !DILocation(line: 125, column: 20, scope: !527)
+!564 = !DILocation(line: 125, column: 24, scope: !527)
+!565 = !DILocation(line: 125, column: 45, scope: !527)
+!566 = !DILocation(line: 126, column: 5, scope: !527)
+!567 = !DILocation(line: 126, column: 18, scope: !527)
+!568 = !DILocation(line: 126, column: 24, scope: !527)
+!569 = !DILocalVariable(name: "word", scope: !527, file: !13, line: 126, type: !19)
+!570 = !DILocation(line: 127, column: 5, scope: !527)
+!571 = !DILocation(line: 127, column: 9, scope: !527)
+!572 = !DILocation(line: 127, column: 18, scope: !527)
+!573 = !DILocation(line: 127, column: 21, scope: !527)
+!574 = !DILocation(line: 128, column: 7, scope: !527)
+!575 = !DILocation(line: 128, column: 14, scope: !527)
+!576 = !DILocation(line: 128, column: 23, scope: !527)
+!577 = !DILocation(line: 128, column: 26, scope: !527)
+!578 = !DILocation(line: 130, column: 5, scope: !527)
+!579 = !DILocation(line: 130, column: 9, scope: !527)
+!580 = !DILocation(line: 130, column: 10, scope: !527)
+!581 = !DILocation(line: 130, column: 17, scope: !527)
+!582 = !DILocation(line: 130, column: 18, scope: !527)
+!583 = !DILocation(line: 130, column: 27, scope: !527)
+!584 = !DILocation(line: 130, column: 40, scope: !527)
+!585 = !DILocation(line: 131, column: 7, scope: !527)
+!586 = !DILocation(line: 131, column: 18, scope: !527)
+!587 = !DILocation(line: 131, column: 24, scope: !527)
+!588 = !DILocation(line: 131, column: 25, scope: !527)
+!589 = !DILocation(line: 131, column: 32, scope: !527)
+!590 = !DILocation(line: 131, column: 39, scope: !527)
+!591 = !DILocalVariable(name: "at", scope: !527, file: !13, line: 131, type: !4)
+!592 = !DILocation(line: 132, column: 7, scope: !527)
+!593 = !DILocation(line: 133, column: 9, scope: !527)
+!594 = !DILocation(line: 133, column: 15, scope: !527)
+!595 = !DILocation(line: 134, column: 9, scope: !527)
+!596 = !DILocation(line: 134, column: 14, scope: !527)
+!597 = !DILocation(line: 135, column: 9, scope: !527)
+!598 = !DILocation(line: 135, column: 16, scope: !527)
+!599 = !DILocation(line: 135, column: 24, scope: !527)
+!600 = !DILocation(line: 136, column: 9, scope: !527)
+!601 = !DILocation(line: 136, column: 14, scope: !527)
+!602 = !DILocation(line: 137, column: 9, scope: !527)
+!603 = !DILocation(line: 137, column: 17, scope: !527)
+!604 = !DILocation(line: 137, column: 22, scope: !527)
+!605 = !DILocation(line: 137, column: 27, scope: !527)
+!606 = !DILocation(line: 138, column: 9, scope: !527)
+!607 = !DILocation(line: 139, column: 9, scope: !527)
+!608 = !DILocation(line: 139, column: 16, scope: !527)
+!609 = !DILocation(line: 139, column: 24, scope: !527)
+!610 = !DILocation(line: 139, column: 27, scope: !527)
+!611 = !DILocation(line: 142, column: 5, scope: !527)
+!612 = !DILocation(line: 142, column: 14, scope: !527)
+!613 = !DILocation(line: 142, column: 15, scope: !527)
+!614 = !DILocation(line: 142, column: 24, scope: !527)
+!615 = !DILocation(line: 142, column: 29, scope: !527)
+!616 = !DILocation(line: 143, column: 5, scope: !527)
+!617 = !DILocation(line: 143, column: 9, scope: !527)
+!618 = !DILocation(line: 143, column: 15, scope: !527)
+!619 = !DILocation(line: 145, column: 3, scope: !527)
+!620 = !DILocation(line: 145, column: 10, scope: !527)
+!621 = !DILocation(line: 145, column: 19, scope: !527)
+!622 = !DILocation(line: 145, column: 25, scope: !527)
+!623 = !DILocation(line: 145, column: 40, scope: !527)
+!624 = !{null, !33, !23}
+!625 = !DISubroutineType(types: !624)
+!626 = distinct !DISubprogram(name: "compactEntries<i32>", linkageName: "nish.compactEntries$i32", scope: !13, file: !13, line: 170, type: !625, scopeLine: 170, flags: DIFlagPrototyped, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
+!627 = !DILocation(line: 170, column: 1, scope: !626)
+!628 = !DILocalVariable(name: "items", arg: 1, scope: !626, file: !13, line: 170, type: !33)
+!629 = !DILocalVariable(name: "hashes", arg: 2, scope: !626, file: !13, line: 170, type: !23)
+!630 = !DILocation(line: 171, column: 3, scope: !626)
+!631 = !DILocation(line: 171, column: 16, scope: !626)
+!632 = !DILocation(line: 171, column: 22, scope: !626)
+!633 = !DILocalVariable(name: "used", scope: !626, file: !13, line: 171, type: !4)
+!634 = !DILocation(line: 172, column: 3, scope: !626)
+!635 = !DILocation(line: 172, column: 17, scope: !626)
+!636 = !DILocalVariable(name: "to", scope: !626, file: !13, line: 172, type: !4)
+!637 = !DILocation(line: 173, column: 3, scope: !626)
+!638 = !DILocation(line: 173, column: 24, scope: !626)
+!639 = !DILocalVariable(name: "from", scope: !626, file: !13, line: 173, type: !4)
+!640 = !DILocation(line: 173, column: 55, scope: !626)
+!641 = !DILocation(line: 174, column: 68, scope: !626)
+!642 = !DILocation(line: 173, column: 27, scope: !626)
+!643 = !DILocation(line: 173, column: 34, scope: !626)
+!644 = !DILocation(line: 173, column: 42, scope: !626)
+!645 = !DILocation(line: 173, column: 49, scope: !626)
+!646 = !DILocation(line: 173, column: 79, scope: !626)
+!647 = !DILocation(line: 174, column: 5, scope: !626)
+!648 = !DILocation(line: 174, column: 9, scope: !626)
+!649 = !DILocation(line: 174, column: 16, scope: !626)
+!650 = !DILocation(line: 174, column: 26, scope: !626)
+!651 = !DILocation(line: 174, column: 31, scope: !626)
+!652 = !DILocation(line: 174, column: 37, scope: !626)
+!653 = !DILocation(line: 174, column: 42, scope: !626)
+!654 = !DILocation(line: 174, column: 47, scope: !626)
+!655 = !DILocation(line: 174, column: 55, scope: !626)
+!656 = !DILocation(line: 174, column: 62, scope: !626)
+!657 = !DILocation(line: 174, column: 83, scope: !626)
+!658 = !DILocation(line: 175, column: 7, scope: !626)
+!659 = !DILocation(line: 175, column: 13, scope: !626)
+!660 = !DILocation(line: 175, column: 19, scope: !626)
+!661 = !DILocation(line: 175, column: 25, scope: !626)
+!662 = !DILocation(line: 176, column: 7, scope: !626)
+!663 = !DILocation(line: 173, column: 71, scope: !626)
+!664 = !DILocation(line: 179, column: 3, scope: !626)
+!665 = !DILocation(line: 179, column: 10, scope: !626)
+!666 = !DILocation(line: 179, column: 16, scope: !626)
+!667 = !DILocation(line: 179, column: 32, scope: !626)
+!668 = !DILocation(line: 179, column: 38, scope: !626)
+!669 = !DILocation(line: 179, column: 53, scope: !626)
+!670 = !DILocation(line: 179, column: 56, scope: !626)
+!671 = !DILocation(line: 180, column: 5, scope: !626)
+!672 = !{i32 8, !"cf-protection-branch", i32 1}
+!673 = !{i32 8, !"cf-protection-return", i32 1}
+!674 = !{i32 8, !"branch-target-enforcement", i32 1}
+!675 = !{i32 8, !"sign-return-address", i32 1}
+!676 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -1673,7 +1673,7 @@ cond.end.1:
   %45 = call i8* @nish_str_concat(i8* %43, i8* %44)
   %46 = call i8* @nish_str_concat(i8* %45, i8* bitcast ({ i64, [12 x i8] }* @.str.39 to i8*))
   %47 = getelementptr inbounds %struct.Failure$str, %struct.Failure$str* %failure, i32 0, i32 6
-  %48 = load %struct.nish_array*, %struct.nish_array** %47, align 8
+  %48 = load %struct.nish_array*, %struct.nish_array** %47, align 8, !nonnull !19, !dereferenceable !20, !align !21
   %49 = call i64 @nish_arena_mark()
   %50 = call i8* @nish.contextJson(%struct.nish_array* %48)
   %51 = call i8* @nish_arena_keep(i64 %49, i8* %50)
@@ -1772,7 +1772,7 @@ entry:
   store i8* null, i8** %4, align 8, !alias.scope !9, !noalias !10, !tbaa !15
   store %struct.nish_array* %1, %struct.nish_array** %context.addr, align 8
   %5 = getelementptr inbounds %struct.Failure$en$IoCode, %struct.Failure$en$IoCode* %e, i32 0, i32 6
-  %6 = load %struct.nish_array*, %struct.nish_array** %5, align 8
+  %6 = load %struct.nish_array*, %struct.nish_array** %5, align 8, !nonnull !19, !dereferenceable !20, !align !21
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -1897,7 +1897,7 @@ entry:
   store i8* null, i8** %4, align 8, !alias.scope !9, !noalias !10, !tbaa !15
   store %struct.nish_array* %1, %struct.nish_array** %context.addr, align 8
   %5 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %e, i32 0, i32 6
-  %6 = load %struct.nish_array*, %struct.nish_array** %5, align 8
+  %6 = load %struct.nish_array*, %struct.nish_array** %5, align 8, !nonnull !19, !dereferenceable !20, !align !21
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -2340,7 +2340,7 @@ entry:
   %10 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %e, i32 0, i32 5
   %11 = load i8*, i8** %10, align 8
   %12 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %e, i32 0, i32 6
-  %13 = load %struct.nish_array*, %struct.nish_array** %12, align 8
+  %13 = load %struct.nish_array*, %struct.nish_array** %12, align 8, !nonnull !19, !dereferenceable !20, !align !21
   %14 = call double @nish_date_now()
   call void @nish.Failure$en$AppCode.constructor(%struct.Failure$en$AppCode* %1, i32 %3, i8* %5, %struct.Error* %7, i1 %9, i8* %11, %struct.nish_array* %13, i1 true, double %14)
   ret %struct.Failure$en$AppCode* %1
@@ -2374,7 +2374,7 @@ attributes #4 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #5 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
 attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!19, !20, !21, !22, !23}
+!llvm.module.flags = !{!22, !23, !24, !25, !26}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -2394,8 +2394,11 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !16 = !{!"element ptr", !1, i64 0}
 !17 = !{!16, !16, i64 0}
 !18 = !{!13, !11, i64 8}
-!19 = !{i32 8, !"cf-protection-branch", i32 1}
-!20 = !{i32 8, !"cf-protection-return", i32 1}
-!21 = !{i32 8, !"branch-target-enforcement", i32 1}
-!22 = !{i32 8, !"sign-return-address", i32 1}
-!23 = !{i32 4, !"probe-stack", !"inline-asm"}
+!19 = !{}
+!20 = !{i64 24}
+!21 = !{i64 8}
+!22 = !{i32 8, !"cf-protection-branch", i32 1}
+!23 = !{i32 8, !"cf-protection-return", i32 1}
+!24 = !{i32 8, !"branch-target-enforcement", i32 1}
+!25 = !{i32 8, !"sign-return-address", i32 1}
+!26 = !{i32 4, !"probe-stack", !"inline-asm"}

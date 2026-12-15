@@ -23,9 +23,9 @@ entry:
   store %struct.Window* %Window.obj, %struct.Window** %w.addr, align 8
   %0 = load %struct.Window*, %struct.Window** %w.addr, align 8
   %1 = getelementptr inbounds %struct.Window, %struct.Window* %0, i32 0, i32 0
-  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !4
+  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !4, !nonnull !5, !dereferenceable !6, !align !7
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0
-  %4 = load i64, i64* %3, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %4 = load i64, i64* %3, align 8, !alias.scope !11, !noalias !12, !tbaa !16
   %5 = trunc i64 %4 to i32
   ret i32 %5
 }
@@ -33,7 +33,7 @@ entry:
 define noundef i32 @touch(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %rows, i32 noundef %v) #2 {
 entry:
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %rows, i64 0, i32 0
-  %1 = load i64, i64* %0, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %1 = load i64, i64* %0, align 8, !alias.scope !11, !noalias !12, !tbaa !16
   %2 = icmp ult i64 0, %1
   br i1 %2, label %bounds.ok, label %bounds.fail
 
@@ -43,12 +43,12 @@ bounds.fail:
 
 bounds.ok:
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %rows, i64 0, i32 2
-  %4 = load i8*, i8** %3, align 8, !alias.scope !8, !noalias !9, !tbaa !14
+  %4 = load i8*, i8** %3, align 8, !alias.scope !11, !noalias !12, !tbaa !17
   %5 = bitcast i8* %4 to %struct.nish_array**
   %6 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %5, i64 0
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !alias.scope !9, !noalias !8, !tbaa !16
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !alias.scope !12, !noalias !11, !tbaa !19, !nonnull !5, !dereferenceable !6, !align !7
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
-  %9 = load i64, i64* %8, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %9 = load i64, i64* %8, align 8, !alias.scope !11, !noalias !12, !tbaa !16
   %10 = icmp ult i64 0, %9
   br i1 %10, label %bounds.ok.1, label %bounds.fail.1
 
@@ -58,12 +58,12 @@ bounds.fail.1:
 
 bounds.ok.1:
   %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 2
-  %12 = load i8*, i8** %11, align 8, !alias.scope !8, !noalias !9, !tbaa !14
+  %12 = load i8*, i8** %11, align 8, !alias.scope !11, !noalias !12, !tbaa !17
   %13 = bitcast i8* %12 to i32*
   %14 = getelementptr inbounds i32, i32* %13, i64 0
-  store i32 %v, i32* %14, align 4, !alias.scope !9, !noalias !8, !tbaa !18
+  store i32 %v, i32* %14, align 4, !alias.scope !12, !noalias !11, !tbaa !21
   %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %rows, i64 0, i32 0
-  %16 = load i64, i64* %15, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %16 = load i64, i64* %15, align 8, !alias.scope !11, !noalias !12, !tbaa !16
   %17 = trunc i64 %16 to i32
   ret i32 %17
 }
@@ -73,28 +73,31 @@ attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #2 = { nounwind "probe-stack"="inline-asm" }
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!19, !20, !21, !22, !23}
+!llvm.module.flags = !{!22, !23, !24, !25, !26}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
 !3 = !{!"Window", !2, i64 0}
 !4 = !{!3, !2, i64 0}
-!5 = !{!"nish array"}
-!6 = !{!"header", !5}
-!7 = !{!"elements", !5}
-!8 = !{!6}
-!9 = !{!7}
-!10 = !{!"header i64", !1, i64 0}
-!11 = !{!"header ptr", !1, i64 0}
-!12 = !{!"array header", !10, i64 0, !10, i64 8, !11, i64 16}
-!13 = !{!12, !10, i64 0}
-!14 = !{!12, !11, i64 16}
-!15 = !{!"element ptr", !1, i64 0}
-!16 = !{!15, !15, i64 0}
-!17 = !{!"element i32", !1, i64 0}
-!18 = !{!17, !17, i64 0}
-!19 = !{i32 8, !"cf-protection-branch", i32 1}
-!20 = !{i32 8, !"cf-protection-return", i32 1}
-!21 = !{i32 8, !"branch-target-enforcement", i32 1}
-!22 = !{i32 8, !"sign-return-address", i32 1}
-!23 = !{i32 4, !"probe-stack", !"inline-asm"}
+!5 = !{}
+!6 = !{i64 24}
+!7 = !{i64 8}
+!8 = !{!"nish array"}
+!9 = !{!"header", !8}
+!10 = !{!"elements", !8}
+!11 = !{!9}
+!12 = !{!10}
+!13 = !{!"header i64", !1, i64 0}
+!14 = !{!"header ptr", !1, i64 0}
+!15 = !{!"array header", !13, i64 0, !13, i64 8, !14, i64 16}
+!16 = !{!15, !13, i64 0}
+!17 = !{!15, !14, i64 16}
+!18 = !{!"element ptr", !1, i64 0}
+!19 = !{!18, !18, i64 0}
+!20 = !{!"element i32", !1, i64 0}
+!21 = !{!20, !20, i64 0}
+!22 = !{i32 8, !"cf-protection-branch", i32 1}
+!23 = !{i32 8, !"cf-protection-return", i32 1}
+!24 = !{i32 8, !"branch-target-enforcement", i32 1}
+!25 = !{i32 8, !"sign-return-address", i32 1}
+!26 = !{i32 4, !"probe-stack", !"inline-asm"}

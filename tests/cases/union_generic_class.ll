@@ -391,7 +391,7 @@ entry:
 define internal void @Stack$un2.$Circle.$Square.push(%struct.Stack$un2.$Circle.$Square* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this, %union.tagged* noundef %item) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Stack$un2.$Circle.$Square, %struct.Stack$un2.$Circle.$Square* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !26
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !26, !nonnull !27, !dereferenceable !28, !align !29
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !17, !noalias !18, !tbaa !22
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
@@ -408,7 +408,7 @@ push.store:
   %8 = load i8*, i8** %7, align 8, !alias.scope !17, !noalias !18, !tbaa !24
   %9 = bitcast i8* %8 to %union.tagged**
   %10 = getelementptr inbounds %union.tagged*, %union.tagged** %9, i64 %3
-  store %union.tagged* %item, %union.tagged** %10, align 8, !alias.scope !18, !noalias !17, !tbaa !28
+  store %union.tagged* %item, %union.tagged** %10, align 8, !alias.scope !18, !noalias !17, !tbaa !31
   %11 = add i64 %3, 1
   store i64 %11, i64* %2, align 8, !alias.scope !17, !noalias !18, !tbaa !22
   %12 = trunc i64 %11 to i32
@@ -418,7 +418,7 @@ push.store:
 define internal noundef %union.tagged* @Stack$un2.$Circle.$Square.at(%struct.Stack$un2.$Circle.$Square* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this, i32 noundef %i) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Stack$un2.$Circle.$Square, %struct.Stack$un2.$Circle.$Square* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !26
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !26, !nonnull !27, !dereferenceable !28, !align !29
   %2 = sext i32 %i to i64
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !17, !noalias !18, !tbaa !22
@@ -434,14 +434,14 @@ bounds.ok:
   %7 = load i8*, i8** %6, align 8, !alias.scope !17, !noalias !18, !tbaa !24
   %8 = bitcast i8* %7 to %union.tagged**
   %9 = getelementptr inbounds %union.tagged*, %union.tagged** %8, i64 %2
-  %10 = load %union.tagged*, %union.tagged** %9, align 8, !alias.scope !18, !noalias !17, !tbaa !28
+  %10 = load %union.tagged*, %union.tagged** %9, align 8, !alias.scope !18, !noalias !17, !tbaa !31
   ret %union.tagged* %10
 }
 
 define internal noundef i32 @Stack$un2.$Circle.$Square.size(%struct.Stack$un2.$Circle.$Square* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this) #2 {
 entry:
   %0 = getelementptr inbounds %struct.Stack$un2.$Circle.$Square, %struct.Stack$un2.$Circle.$Square* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !26
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !26, !nonnull !27, !dereferenceable !28, !align !29
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !17, !noalias !18, !tbaa !22
   %4 = trunc i64 %3 to i32
@@ -463,7 +463,7 @@ attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #5 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!29, !30, !31, !32, !33}
+!llvm.module.flags = !{!32, !33, !34, !35, !36}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -491,10 +491,13 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !24 = !{!21, !20, i64 16}
 !25 = !{!"Stack$un2.$Circle.$Square", !9, i64 0}
 !26 = !{!25, !9, i64 0}
-!27 = !{!"element ptr", !1, i64 0}
-!28 = !{!27, !27, i64 0}
-!29 = !{i32 8, !"cf-protection-branch", i32 1}
-!30 = !{i32 8, !"cf-protection-return", i32 1}
-!31 = !{i32 8, !"branch-target-enforcement", i32 1}
-!32 = !{i32 8, !"sign-return-address", i32 1}
-!33 = !{i32 4, !"probe-stack", !"inline-asm"}
+!27 = !{}
+!28 = !{i64 24}
+!29 = !{i64 8}
+!30 = !{!"element ptr", !1, i64 0}
+!31 = !{!30, !30, i64 0}
+!32 = !{i32 8, !"cf-protection-branch", i32 1}
+!33 = !{i32 8, !"cf-protection-return", i32 1}
+!34 = !{i32 8, !"branch-target-enforcement", i32 1}
+!35 = !{i32 8, !"sign-return-address", i32 1}
+!36 = !{i32 4, !"probe-stack", !"inline-asm"}

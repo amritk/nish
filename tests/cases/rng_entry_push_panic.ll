@@ -57,7 +57,7 @@ entry:
 define internal void @Digits.add(%struct.Digits* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this, i32 noundef %raw) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Digits, %struct.Digits* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %2 = icmp ult i32 %raw, 10
   br i1 %2, label %rng.ok, label %rng.fail
 
@@ -82,7 +82,7 @@ push.store:
   %9 = load i8*, i8** %8, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %10 = bitcast i8* %9 to i32*
   %11 = getelementptr inbounds i32, i32* %10, i64 %4
-  store i32 %raw, i32* %11, align 4, !alias.scope !4, !noalias !3, !tbaa !17
+  store i32 %raw, i32* %11, align 4, !alias.scope !4, !noalias !3, !tbaa !20
   %12 = add i64 %4, 1
   store i64 %12, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %13 = trunc i64 %12 to i32
@@ -100,7 +100,7 @@ entry:
   call void @Digits.add(%struct.Digits* %0, i32 3)
   %1 = load %struct.Digits*, %struct.Digits** %d.addr, align 8
   %2 = getelementptr inbounds %struct.Digits, %struct.Digits* %1, i32 0, i32 0
-  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15
+  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
   %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %6 = icmp ult i64 0, %5
@@ -115,14 +115,14 @@ bounds.ok:
   %8 = load i8*, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %9 = bitcast i8* %8 to i32*
   %10 = getelementptr inbounds i32, i32* %9, i64 0
-  %11 = load i32, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !17
+  %11 = load i32, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !20
   %12 = call i8* @nish_str_from_i32(i32 %11)
   call void @nish_print(i8* %12)
   %13 = load %struct.Digits*, %struct.Digits** %d.addr, align 8
   call void @Digits.add(%struct.Digits* %13, i32 12)
   %14 = load %struct.Digits*, %struct.Digits** %d.addr, align 8
   %15 = getelementptr inbounds %struct.Digits, %struct.Digits* %14, i32 0, i32 0
-  %16 = load %struct.nish_array*, %struct.nish_array** %15, align 8, !tbaa !15
+  %16 = load %struct.nish_array*, %struct.nish_array** %15, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
   %18 = load i64, i64* %17, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %19 = trunc i64 %18 to i32
@@ -145,7 +145,7 @@ attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!18, !19, !20, !21, !22}
+!llvm.module.flags = !{!21, !22, !23, !24, !25}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -162,10 +162,13 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !13 = !{!"ptr", !6, i64 0}
 !14 = !{!"Digits", !13, i64 0}
 !15 = !{!14, !13, i64 0}
-!16 = !{!"element i32", !6, i64 0}
-!17 = !{!16, !16, i64 0}
-!18 = !{i32 8, !"cf-protection-branch", i32 1}
-!19 = !{i32 8, !"cf-protection-return", i32 1}
-!20 = !{i32 8, !"branch-target-enforcement", i32 1}
-!21 = !{i32 8, !"sign-return-address", i32 1}
-!22 = !{i32 4, !"probe-stack", !"inline-asm"}
+!16 = !{}
+!17 = !{i64 24}
+!18 = !{i64 8}
+!19 = !{!"element i32", !6, i64 0}
+!20 = !{!19, !19, i64 0}
+!21 = !{i32 8, !"cf-protection-branch", i32 1}
+!22 = !{i32 8, !"cf-protection-return", i32 1}
+!23 = !{i32 8, !"branch-target-enforcement", i32 1}
+!24 = !{i32 8, !"sign-return-address", i32 1}
+!25 = !{i32 4, !"probe-stack", !"inline-asm"}

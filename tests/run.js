@@ -21875,13 +21875,14 @@ if (dealtHere("arrayChecks")) {
     // it the swap loads the field once and the length once. The two checks left are
     // `i`'s and `j`'s, and they must stay on: a swap with none passes nothing it
     // should. The field load is the one `load ptr` that carries `!tbaa` and no alias
-    // scope (elements and header fields carry both); the length is the header's
-    // `load i64`.
+    // scope (elements and header fields carry both), with the header facts a field's
+    // array pointer carries (`arrayLoadFacts`, src/attributes.ts); the length is the
+    // header's `load i64`.
     const reloadLl = caseLl("arr_field_reload")
     if (has("opt") && fs.existsSync(reloadLl)) {
       const o = spawnSync("opt", ["-O3", "-S", "-mtriple=x86_64-unknown-linux-gnu", reloadLl])
       const body = String(o.stdout).match(/define[^\n]*@Swap\.swap\b[\s\S]*?\n}/)?.[0] ?? ""
-      const fieldLoads = body.match(/= load ptr, ptr %\w+, align 8, !tbaa ![0-9]+\n/g) ?? []
+      const fieldLoads = body.match(/= load ptr, ptr %\w+, align 8, !tbaa ![0-9]+(?:, !nonnull[^\n]*)?\n/g) ?? []
       const lengthLoads = body.match(/= load i64, ptr %\w+, align 8, (?:!tbaa ![0-9]+, )?!alias\.scope/g) ?? []
       const checks = body.match(/call void @nish_panic_index\(/g) ?? []
       check(
@@ -21894,6 +21895,52 @@ if (dealtHere("arrayChecks")) {
         o.status === 0
           ? `field loads ${fieldLoads.length}, length loads ${lengthLoads.length}, checks ${checks.length}\n${body}`
           : String(o.stderr)
+      )
+    }
+
+    // A class field's array pointer carries `!nonnull`, `!dereferenceable !{i64 24}`
+    // and `!align !{i64 8}` (`arrayLoadFacts`, src/attributes.ts): the header can be
+    // read wherever the field can, so `opt -O3` hoists the header's data pointer out
+    // of `@Out.escaped`'s loop instead of reloading it at every inlined `byte()`
+    // site. Without the facts the function keeps eleven `load ptr`s, one per site;
+    // with them, five.
+    const factsLl = caseLl("arr_field_header_facts")
+    if (has("opt") && fs.existsSync(factsLl)) {
+      const o = spawnSync("opt", ["-O3", "-S", "-mtriple=x86_64-unknown-linux-gnu", factsLl])
+      const body = String(o.stdout).match(/define[^\n]*@Out\.escaped\b[\s\S]*?\n}/)?.[0] ?? ""
+      const loads = body.match(/= load ptr, /g) ?? []
+      check(
+        "arr_field_header_facts: opt -O3 hoists the field array's data pointer out of the escaped loop",
+        o.status === 0 && body !== "" && loads.length > 0 && loads.length <= 6,
+        o.status === 0 ? `load ptr ${loads.length}\n${body}` : String(o.stderr)
+      )
+    }
+
+    // An interface field's array pointer gets none of those facts: the case's
+    // golden `.ll` pins its plain load, and this pins that no `!nonnull` reaches it.
+    const ifaceFactsLl = caseLl("arr_field_header_facts_interface")
+    if (fs.existsSync(ifaceFactsLl)) {
+      const body = fs.readFileSync(ifaceFactsLl, "utf8").match(/define[^\n]*@total\b[\s\S]*?\n}/)?.[0] ?? ""
+      check(
+        "arr_field_header_facts_interface: an interface field's array load carries no header facts",
+        body !== "" && /= load %struct\.nish_array\*, /.test(body) && !/!nonnull/.test(body),
+        body
+      )
+    }
+
+    // A field compound assignment carries the field's `!tbaa` tag on its load and
+    // its store, as a plain field assignment does (src/emit-classes.ts). Untagged,
+    // `opt -O3` reloads `this.end` after the `u8` element store in `@Sink.fill`'s
+    // loop; tagged, it loads it once before the loop.
+    const compoundLl = caseLl("cls_field_compound_loop")
+    if (has("opt") && fs.existsSync(compoundLl)) {
+      const o = spawnSync("opt", ["-O3", "-S", "-mtriple=x86_64-unknown-linux-gnu", compoundLl])
+      const body = String(o.stdout).match(/define[^\n]*@Sink\.fill\b[\s\S]*?\n}/)?.[0] ?? ""
+      const loads = body.match(/= load i32, /g) ?? []
+      check(
+        "cls_field_compound_loop: opt -O3 keeps this.end in a register across the element store",
+        o.status === 0 && body !== "" && loads.length === 1,
+        o.status === 0 ? `load i32 ${loads.length}\n${body}` : String(o.stderr)
       )
     }
 
