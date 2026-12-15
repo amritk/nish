@@ -5779,6 +5779,83 @@ Each figure is one window, untimed and slowed by `strace`, so it has no spread, 
 
 The two process rows differ by one instruction in 9,454, which is noise, not a measure of the counter: its one increment an enter (0.52 to 0.72 enters a request by the counter's medians) is below what this run resolves. The figures were taken on `96ad03cb`, before the five counts became one array (`f12caac5`); that reshape changes only `nish_uring_stats` and `nr_stats_print`, which run when the stats are printed, and `callgrind.sh` does not set `NISH_URING_STATS`, so the measured path is the same code. The twelve costliest functions are the same twelve, at the same counts to the instruction outside `nr_pump`.
 
+## The ring's setup flags, each alone (#3230)
+
+`ur_setup_flags` (`runtime/runtime-uring.c`) makes every ring with `IORING_SETUP_SINGLE_ISSUER | DEFER_TASKRUN | TASKRUN_FLAG | SUBMIT_ALL` (and `CQSIZE` when it sizes the completion queue), and tries once more with `COOP_TASKRUN` added when the kernel answers `-EINVAL`. Each flag was turned off alone, and `COOP_TASKRUN` turned on, by a one-line patch in `bench/http-server-ring/candidates/` that `bench/http-server-ring/candidate.sh` applies to a worktree of `HEAD`. None is kept: `main`'s flags do not change.
+
+| candidate | `uint32_t f` in the patch | `net_ring` | `net_handler_ring` | `uring` |
+| --- | --- | ---: | ---: | ---: |
+| `setup-no-defer` | `SINGLE_ISSUER \| TASKRUN_FLAG \| SUBMIT_ALL` | 57 / 0 | 19 / 0 | 62 / 1 |
+| `setup-no-defer-no-single` | `TASKRUN_FLAG \| SUBMIT_ALL` | 57 / 0 | 19 / 0 | 62 / 1 |
+| `setup-no-single` | `DEFER_TASKRUN \| TASKRUN_FLAG \| SUBMIT_ALL` | not run | not run | not run |
+| `setup-no-taskrun-flag` | `SINGLE_ISSUER \| DEFER_TASKRUN \| SUBMIT_ALL` | 48 / 9 | 18 / 1 | 54 / 9 |
+| `setup-no-submit-all` | `SINGLE_ISSUER \| DEFER_TASKRUN \| TASKRUN_FLAG` | 57 / 0 | 19 / 0 | 63 / 0 |
+| `setup-coop` | `main`'s four `\| COOP_TASKRUN` | 57 / 0 | 19 / 0 | 62 / 1 |
+
+The three test columns are `node tests/run.js <section>` in each candidate's worktree, passed / failed. What each one changed:
+
+- **`SINGLE_ISSUER` off alone is refused.** The kernel takes `DEFER_TASKRUN` only beside `SINGLE_ISSUER`, so both tries answer `-EINVAL` and no ring is made: `run.sh --quick --designs ring` stopped with `ring did not start as asked: listening 25294 rings -22`. Its cost is read as `setup-no-defer-no-single` against `setup-no-defer`, below.
+- **`TASKRUN_FLAG` off changes behaviour.** Under `DEFER_TASKRUN` the kernel runs a ring's task work only when it is entered with `GETEVENTS`, and without `TASKRUN_FLAG` it never raises `IORING_SQ_TASKRUN`, so `ur_service` cannot see that work waits and a `pollWait` that does not sleep misses the completions behind it. Among the 9 `net_ring` failures, "net_ring: a full set answers -23, a closed handle -9, and the freed slot is taken again" failed with `pollWait answered 0 with 42 accepted and no -23`, and the three checks that serve 3,000 connections (two of them NURING-57 and NURING-62) failed with it; `uring`'s 9 include `nowake` (NURING-8), `taskrun`, `netwrite` (NURING-40) and `viewcap` (NURING-63). Its bench figures below are shown, not read as a cost.
+- **`DEFER_TASKRUN` off** (with and without `SINGLE_ISSUER`) fails one `uring` check, "uring: runtime-uring.c taskrun1: the same burst with taskrun_worth 1, entering again while any entry reaps a completion, is taken by one wait too", which counts the enters a burst takes under deferred task work; the serving checks pass.
+- **`COOP_TASKRUN` on** fails one `uring` check, "uring: runtime-uring.c fallback: …", which drives the `-EINVAL` retry and finds the flag already set; the serving checks pass.
+- **`SUBMIT_ALL` off** passes every check.
+
+**How each was measured.** The base is `main` at `d9f7abee`, built into `build/nish` and run as design `ref`. Each candidate is `d9f7abee` with its patch, run as `ring` and its copy twin `ring-copy` (the same binary twice, so `ring` against `ring-copy` is the band). The patches touch only `runtime/`. One 4-core KVM container (Intel(R) Xeon(R) Processor @ 2.30GHz) on kernel 6.18.44, on 2026-12-15. Before the rounds of each run, all three designs answered the identity script (392 bytes) byte for byte as `ref` did. Each run was:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler build/nish --cpu x86-64-v3 --uring-stats
+```
+
+The five runs in the first table used `d9f7abee`'s `run.sh`; the second `setup-no-defer` run used the `run.sh` of the commit that adds this section, which also prints each window's enters by cause (`by_submit`, `by_wait`, `by_taskrun`, `by_overflow`, `by_wake`) and a per-request median of each. Medians per answer over five rounds (lowest to highest), the counter's enters a request, and the one untimed window under `strace -f`, in which every system call was `io_uring_enter`:
+
+| run | design | srv µs | user µs | sys µs | p99 ms | enters (counter) | enters (strace) |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: |
+| no-defer | ring | 8.95 (8.65–9.15) | 1.27 (1.13–1.67) | 7.53 (7.20–7.85) | 0.372 | 0.353 | 0.677 |
+| no-defer | ring-copy | 9.12 (8.43–10.45) | 1.65 (1.20–1.80) | 7.47 (7.23–8.67) | 0.364 | 0.357 | 0.687 |
+| no-defer | ref | 8.83 (8.63–9.12) | 1.33 (1.10–1.50) | 7.62 (7.30–7.73) | 0.364 | 0.425 | 0.757 |
+| no-defer, again | ring | 9.23 (8.55–9.65) | 1.55 (1.28–1.80) | 7.85 (7.25–8.00) | 0.404 | 0.366 | 0.727 |
+| no-defer, again | ring-copy | 9.25 (8.95–9.90) | 1.27 (1.07–1.57) | 7.97 (7.60–8.82) | 0.404 | 0.366 | 0.729 |
+| no-defer, again | ref | 8.90 (8.68–9.13) | 1.28 (1.18–1.67) | 7.55 (7.25–7.63) | 0.380 | 0.429 | 0.741 |
+| no-defer-no-single | ring | 9.02 (8.65–9.32) | 1.12 (1.02–1.32) | 7.82 (7.62–8.20) | 0.364 | 0.356 | 0.682 |
+| no-defer-no-single | ring-copy | 8.95 (8.55–9.25) | 1.20 (0.90–1.75) | 7.70 (7.25–8.35) | 0.364 | 0.351 | 0.680 |
+| no-defer-no-single | ref | 8.65 (8.23–9.05) | 1.27 (1.15–1.72) | 7.37 (6.90–7.80) | 0.356 | 0.415 | 0.759 |
+| no-taskrun-flag | ring | 9.15 (8.35–10.35) | 1.35 (1.22–1.60) | 7.82 (7.13–8.75) | 0.412 | 0.350 | 0.712 |
+| no-taskrun-flag | ring-copy | 8.32 (8.25–9.73) | 1.15 (1.10–1.83) | 7.22 (7.07–8.08) | 0.396 | 0.337 | 0.743 |
+| no-taskrun-flag | ref | 8.70 (8.55–9.38) | 1.17 (1.02–1.65) | 7.67 (7.42–7.73) | 0.380 | 0.423 | 0.732 |
+| no-submit-all | ring | 9.25 (9.15–9.70) | 1.25 (1.23–1.78) | 7.93 (7.55–8.45) | 0.460 | 0.435 | 0.775 |
+| no-submit-all | ring-copy | 9.00 (8.52–9.43) | 1.23 (1.10–1.92) | 7.42 (7.05–8.20) | 0.412 | 0.425 | 0.756 |
+| no-submit-all | ref | 9.25 (8.75–10.10) | 1.55 (1.27–1.88) | 7.75 (7.30–8.55) | 0.420 | 0.435 | 0.769 |
+| coop | ring | 9.42 (8.37–9.65) | 1.27 (1.17–1.68) | 7.95 (7.20–8.15) | 0.420 | 0.438 | 0.795 |
+| coop | ring-copy | 9.45 (8.98–9.60) | 1.28 (1.10–1.50) | 7.97 (7.55–8.50) | 0.388 | 0.442 | 0.786 |
+| coop | ref | 9.30 (8.60–9.70) | 1.30 (0.95–1.57) | 8.00 (7.32–8.62) | 0.452 | 0.435 | 0.764 |
+
+The band and each candidate against `main`, as `run.sh` printed them (`band` is ring-copy against ring, the other ring against ref):
+
+| run | band srv | band user | band sys | band p99 | ring vs ref srv | ring vs ref user | ring vs ref sys | ring vs ref p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| no-defer | +1.9% | +29.9% | −0.8% | −2.2% | +1.4% | −4.5% | −1.2% | +2.2% |
+| no-defer, again | +0.2% | −18.1% | +1.5% | 0.0% | +3.7% | +21.1% | +4.0% | +6.3% |
+| no-defer-no-single | −0.8% | +7.1% | −1.5% | 0.0% | +4.3% | −11.8% | +6.1% | +2.2% |
+| no-taskrun-flag | −9.1% | −14.8% | −7.7% | −3.9% | +5.2% | +15.4% | +2.0% | +8.4% |
+| no-submit-all | −2.7% | −1.6% | −6.4% | −10.4% | 0.0% | −19.4% | +2.3% | +9.5% |
+| coop | +0.3% | +0.8% | +0.3% | −7.6% | +1.3% | −2.3% | −0.6% | −7.1% |
+
+**`DEFER_TASKRUN` off makes fewer enters and costs no less CPU.** By the counter, `ring` made 16.9% fewer enters a request than `ref` in the first run (0.353 against 0.425) and 14.7% fewer in the second (0.366 against 0.429). The traced windows agree in direction but not in size: 10.6% fewer in the first run (0.677 against 0.757) and 1.9% in the second (0.727 against 0.741), each one untimed window with no spread. The second run's causes, medians per request:
+
+| design | submit | wait | taskrun | overflow | wake |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ring | 0.2151 | 0.1296 | 0.0215 | 0 | 0 |
+| ring-copy | 0.2150 | 0.1302 | 0.0213 | 0 | 0 |
+| ref | 0.2113 | 0.1236 | 0.0953 | 0 | 0 |
+
+So the enters that go are the task-work passes: `ref` makes one for every 10.5 answers and the candidate one for every 46.5, while its submit and wait enters are within 6% of `ref`'s (submit 1.8% and wait 4.9% above, for `ring`). Without `DEFER_TASKRUN` the kernel runs task work on its own, at the next return to user space, rather than in an enter the layer makes, so the work is not saved, only moved out of the enters the counter sees. Server CPU per request did not fall: `ring` was 1.4% and 3.7% above `ref` in the two runs, and `ring-copy` 3.3% and 3.9% (9.12 against 8.83; 9.25 against 8.90), every spread overlapping `ref`'s. Turning `SINGLE_ISSUER` off too moved nothing past that: `no-defer-no-single`'s `ring` made 0.356 enters a request against `no-defer`'s 0.353 and 0.366, and its server CPU sits 4.3% above its own run's `ref`, against 1.4% and 3.7% for `DEFER_TASKRUN` off alone, every spread overlapping `ref`'s.
+
+**The other flags.** `SUBMIT_ALL` off and `COOP_TASKRUN` on leave enters within 2.4% of `ref` for both twins (`ring` 0.435 and 0.438 against 0.435 and 0.435), and `ring`'s server CPU 0.0% and 1.3% above `ref`'s, both inside their bands (2.7% and 0.3% in srv µs, with spreads overlapping `ref`'s). `SUBMIT_ALL` only changes what happens when one SQE of a batch fails to submit, which this load does not provoke. `TASKRUN_FLAG` off is a change in behaviour, above, so its row is not read as a cost.
+
+None of the five beats its band in server CPU, so none gets a follow-up issue.
+
 <!-- sqlite-feed-base:begin -->
 
 ## The sqlite-feed copies, timed against 93e32903 (#3215)

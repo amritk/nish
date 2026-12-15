@@ -50,7 +50,9 @@
 # server already runs with NISH_URING_STATS=1 and is signalled at both edges
 # of the window, by loadgen -s) nobufs_s, the -ENOBUFS completions a second
 # over the window, and parked_peak, the longest its parked FIFO grew since
-# the server started (docs/security/net-uring.md, NURING-61). The epoll
+# the server started (docs/security/net-uring.md, NURING-61), and by_submit,
+# by_wait, by_taskrun, by_overflow and by_wake, the enters the window made for
+# each cause (the summary prints each per request). The epoll
 # designs are not signalled: SIGUSR1 would end them.
 #
 # The load is loadgen.c here, a copy of bench/fd-limit/loadgen.c that sends
@@ -241,7 +243,9 @@ stop() {
   pid=""
 }
 # The two `uring-stats` lines loadgen -U asked for, as nobufs_s and
-# parked_peak; n/a where the server printed fewer or lacks the field.
+# parked_peak, and the two `uring-enters` lines as the window's enters by
+# cause (by_submit, by_wait, by_taskrun, by_overflow, by_wake); n/a where the
+# server printed fewer or lacks the field.
 uring_fields() {
   for _ in $(seq 40); do
     if [ "$(grep -c '^uring-stats signal' "$out/server.log")" -ge 2 ]; then break; fi
@@ -252,7 +256,12 @@ uring_fields() {
     const kv = (l) => Object.fromEntries((l ?? "").split(" ").filter((t) => t.includes("=")).map((t) => t.split("=")))
     const [a, b] = [kv(lines[0]), kv(lines[1])]
     const nb = a.nobufs !== undefined && b.nobufs !== undefined ? ((b.nobufs - a.nobufs) / Number(process.argv[2])).toFixed(0) : "n/a"
-    process.stdout.write(`nobufs_s=${nb} parked_peak=${b.parked_peak ?? "n/a"}`)
+    // The enters by cause over the window, from the uring-enters line printed
+    // beside each uring-stats one.
+    const en = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter((l) => l.startsWith("uring-enters signal"))
+    const [c, d] = [kv(en[0]), kv(en[1])]
+    const by = ["submit", "wait", "taskrun", "overflow", "wake"].map((k) => `by_${k}=${c[k] !== undefined && d[k] !== undefined ? d[k] - c[k] : "n/a"}`)
+    process.stdout.write(`nobufs_s=${nb} parked_peak=${b.parked_peak ?? "n/a"} ${by.join(" ")}`)
   ' "$out/server.log" "$seconds"
 }
 
@@ -426,6 +435,12 @@ for (const rate of rates) {
     const rw = median(rs.map((r) => Number(r.answered) / Number(r.windows)))
     const rws = Number.isFinite(rw) ? rw.toFixed(1) : "n/a"
     console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${med[d].user.toFixed(2).padStart(11)}  ${med[d].sys.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${rws.padStart(7)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}${rs.some((r) => r.nobufs_s !== undefined) ? "  " + m("nobufs_s").toFixed(0).padStart(12) : ""}`)
+  }
+  // With --uring-stats, each design's enters per request by cause.
+  for (const [d, rs] of Object.entries(by)) {
+    if (!rs.some((r) => r.by_submit !== undefined)) continue
+    const per = (k) => median(rs.map((r) => Number(r[k]) / Number(r.answered)))
+    console.log(`enters_by ${d}: ${["submit", "wait", "taskrun", "overflow", "wake"].map((k) => `${k} ${per("by_" + k).toFixed(4)}`).join(", ")} per request`)
   }
   // The spread over rounds of each design's user and sys µs per request,
   // lowest to highest: what one round can move by on its own.
