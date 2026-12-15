@@ -865,7 +865,8 @@ function sliceAll<i32>(xs: readonly i32[]): i32[] -> @nish.sliceAll$i32 [exporte
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: i32[] (const)
-  local +1:12 i: i32 (let)
+  local +3:9 n: i32 (const)
+  local +4:12 i: i32 (let)
 function filter<i32, (x) => ...>(xs: readonly i32[], pred: void): i32[] -> @nish.filter$i32$fn.17.keptFilter$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: keptFilter$arrow0 nish_array_grow

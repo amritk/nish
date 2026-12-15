@@ -4147,21 +4147,21 @@ function loopBody(loop: Node): Node -> @bounds$.loopBody
   calls: nish_panic_index
   pointer loop: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function conjunctsOf(expr: Node, out: Node[]): void -> @conjunctsOf
+function conjunctsOf(expr: Node, out: Node[]): void -> @bounds$.conjunctsOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: conjunctsOf nish_array_grow nish_panic_index nish_str_eq unwrapBoundsParens
+  calls: bounds$.conjunctsOf nish_array_grow nish_panic_index nish_str_eq unwrapBoundsParens
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=conjunctsOf#1 conjunctsOf#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=bounds$.conjunctsOf#1 bounds$.conjunctsOf#1
   stackSites=0 stackLocals=0
   local -6:9 e: Node (const)
   callee -6:13 unwrapBoundsParens -> @unwrapBoundsParens
-  callee -4:5 conjunctsOf -> @conjunctsOf
-  callee -3:5 conjunctsOf -> @conjunctsOf
+  callee -4:5 conjunctsOf -> @bounds$.conjunctsOf
+  callee -3:5 conjunctsOf -> @bounds$.conjunctsOf
 function passBound(walk: BoundsWalk, state: State, loop: Node, effects: Effects): i64 -> @passBound
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via conjunctsOf
-  calls: TypeTable.baseOf bounds$.loopBody bounds$.loopCondition conjunctsOf contains containsKind indexLocal literalValue maxIndexOf minValueOf nish_panic_index nish_panic_overflow nish_str_eq stepsByOne stepsEveryPass writesVariable
+  sharedWrite: via bounds$.conjunctsOf
+  calls: TypeTable.baseOf bounds$.conjunctsOf bounds$.loopBody bounds$.loopCondition contains containsKind indexLocal literalValue maxIndexOf minValueOf nish_panic_index nish_panic_overflow nish_str_eq stepsByOne stepsEveryPass writesVariable
   pointer walk: size=216 writesThrough=false captured=false
   pointer state: size=208 writesThrough=false captured=false passedTo=maxIndexOf#0 maxIndexOf#0 minValueOf#0
   pointer loop: size=40 writesThrough=false captured=false passedTo=bounds$.loopCondition#0 bounds$.loopBody#0 bounds$.loopBody#0
@@ -4169,7 +4169,7 @@ function passBound(walk: BoundsWalk, state: State, loop: Node, effects: Effects)
   stackSites=1 stackLocals=1
   local +0:9 ctx: CheckContext (const)
   local +1:9 conjuncts: Node[] (const)
-  callee +2:3 conjunctsOf -> @conjunctsOf
+  callee +2:3 conjunctsOf -> @bounds$.conjunctsOf
   callee +2:15 loopCondition -> @bounds$.loopCondition
   local +3:7 best: i64 (let)
   local +4:14 cond: Node (const)

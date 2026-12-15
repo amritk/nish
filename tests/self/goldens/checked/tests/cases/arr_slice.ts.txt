@@ -17,7 +17,8 @@ function sliceAll<i32>(xs: readonly i32[]): i32[] -> @nish.sliceAll$i32 [exporte
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: i32[] (const)
-  local +1:12 i: i32 (let)
+  local +3:9 n: i32 (const)
+  local +4:12 i: i32 (let)
 function sliceFrom<i32>(xs: readonly i32[], start: i32): i32[] -> @nish.sliceFrom$i32 [exported instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: start

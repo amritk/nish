@@ -49,7 +49,7 @@ function isBelowZero(node: Node, name: string): boolean -> @isBelowZero
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 windowIsName -> @windowIsName
-function isLengthOf(program: CheckedProgram, node: Node, buf: string): boolean -> @isLengthOf
+function isLengthOf(program: CheckedProgram, node: Node, buf: string): boolean -> @window_contract$.isLengthOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via shadowsGuardName
   escaping: buf
@@ -93,8 +93,8 @@ function takesArgumentsAsWritten(sig: FunctionSig): boolean -> @window_contract$
 function noteWindowGuard(program: CheckedProgram, table: TypeTable, sig: FunctionSig): void -> @noteWindowGuard
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: FunctionSig.body FunctionSig.definedIn isLengthOf isWindowTest namesParam nish_panic_index nish_str_eq window_contract$.isPanicBlock window_contract$.paramAt window_contract$.takesArgumentsAsWritten
-  pointer program: size=936 writesThrough=true captured=false passedTo=window_contract$.isPanicBlock#0 isLengthOf#0
+  calls: FunctionSig.body FunctionSig.definedIn isWindowTest namesParam nish_panic_index nish_str_eq window_contract$.isLengthOf window_contract$.isPanicBlock window_contract$.paramAt window_contract$.takesArgumentsAsWritten
+  pointer program: size=936 writesThrough=true captured=false passedTo=window_contract$.isPanicBlock#0 window_contract$.isLengthOf#0
   pointer table: size=176 writesThrough=false captured=false passedTo=window_contract$.paramAt#0 window_contract$.paramAt#0 window_contract$.paramAt#0
   pointer sig: size=336 writesThrough=true captured=false passedTo=FunctionSig.definedIn#0 window_contract$.takesArgumentsAsWritten#0 FunctionSig.body#0 namesParam#0 window_contract$.paramAt#1 window_contract$.paramAt#1 window_contract$.paramAt#1
   stackSites=0 stackLocals=0
@@ -118,7 +118,7 @@ function noteWindowGuard(program: CheckedProgram, table: TypeTable, sig: Functio
   local -22:9 diff: Node (const)
   local -14:9 off: Node (const)
   callee -12:5 namesParam -> @namesParam
-  callee -11:6 isLengthOf -> @isLengthOf
+  callee -11:6 isLengthOf -> @window_contract$.isLengthOf
   callee -10:6 isWindowTest -> @isWindowTest
   local -6:9 b: i32 (const)
   callee -6:13 paramAt -> @window_contract$.paramAt
