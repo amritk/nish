@@ -154,15 +154,39 @@ A Windows build carries the core runtime (memory, strings, `console` output,
   The current directory is searched only when `PATH` names it. `kill` with signal
   9 or 15 ends the child, which then exits with `128 + signal`, as a shell
   reports it on Linux.
+- **The network** (`nish:net`, and `std/net` above it: `serve`, `fetch`,
+  TLS, Postgres) runs on Winsock, and a failure answers the same Linux error
+  number it does on Linux (`-111` for a refused connection, `-11` for one that
+  would block). TCP, UDP and Unix-domain stream sockets work, with these
+  differences:
+  - The `poll*` calls wait with `WSAPoll`. It looks at every socket in the
+    set on each wait, so a server's cost per wait grows with its open
+    connections, and its timeout is whole milliseconds, so `pollWaitBatchUs`
+    rounds up. A server that holds tens of thousands of connections belongs
+    on Linux.
+  - `udpSendBatch` and `udpRecvBatch` send and receive one datagram at a
+    time: the same results, without Linux's batching and segmentation
+    offload, which answer `-95` here as on macOS.
+  - `unixSocketPair` builds its pair from a listener on a fresh random path
+    in the temporary directory, which it deletes once the pair is connected.
+    A `@name` (abstract) Unix path, `SO_REUSEPORT` (flag 1 of
+    `tcpListenFlags`, and any flag of `udpBind`) and a `NET_UNIX_SEQPACKET`
+    pair answer `-95`.
+  - A descriptor that is not a socket answers `-9`, as a closed one does,
+    where Linux answers `-88`: on Windows every descriptor the network calls
+    take is a socket or a poll loop.
+  - `pollWait` may report a connection the program shut itself with
+    `netShutdown(fd, 2)` as writable only, where Linux also reports it
+    readable and hung up.
+- **`nish:async`**: tasks, timers and `await` on a socket run on the same
+  `WSAPoll` wait.
+- **Certificates and DNS**: with neither `SSL_CERT_FILE` nor `SSL_CERT_DIR`
+  set, `https` trusts the roots in Windows' own `ROOT` certificate store. The
+  resolver asks the nameservers Windows is configured with and reads the
+  `hosts` file under `%SystemRoot%\System32\drivers\etc`.
 
 A program that reaches anything else is refused when it compiles, with exit
 status 2 and the chain of calls that reaches it:
-
-- **The network and `nish:async`** are not yet ported (WP79 S4):
-
-  ```log
-  `async.sleep` is not yet ported to `x86_64-w64-windows-gnu` (WP79 S4 ports it)
-  ```
 
 - **SQLite** (`std/sqlite.ts`) is refused when the program links, and the
   data-parallel forms with `--threads` (below); WP79 S3b ports both.

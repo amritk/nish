@@ -2,8 +2,9 @@
 
 **Status: S1, this note, is the design. S2 (the core runtime) and S3 (files,
 the environment, the terminal and child processes) are built; S3b (threads and
-SQLite) and S4 (the network and `nish:async`) are not. Where S3 differs from
-this design, §7 says so.** The anchors are at
+SQLite) is not. S4 (the network, `nish:async` and the TLS roots) is built:
+its builtins compile for the triple and its programs run under Wine and on
+`windows-latest`. Where S3 differs from this design, §7 says so.** The anchors are at
 `720fbd8f`. Tracking issue: #3054.
 
 A Nish program builds for four native triples and two wasm32 ones
@@ -172,8 +173,10 @@ with an `expected.err`:
   does not have ``", for every entry of §3.2.
 - **not ported yet**: "`` `X` is not yet ported to `x86_64-w64-windows-gnu`
   (WP79 S<n> ports it) ``", for every entry of §3.1 whose stage has not
-  landed. Each stage turns its entries off; when S4 lands no builtin answers
-  it, and the code stays in the registry for the next stage-by-stage port.
+  landed. Each stage turns its entries off. S4 turned off the last ones (the
+  network and `nish:async`), so no builtin answers it any more: the code
+  stays in the registry, listed as retired in
+  `tests/wordings/unreachable.txt`, for the next stage-by-stage port.
 
 Both are reported the way a wasm32 build reports a builtin that reaches the
 operating system today: `src/capabilities.ts` gives each builtin a
@@ -186,11 +189,13 @@ inside `std/`. S2 adds one table, keyed by builtin name like
 
 A `std/` module whose native code reaches a refused builtin but has a Windows
 answer gets a twin, as a wasm build compiles `<name>.wasm32.ts` in place of
-`<name>.ts` today (`src/module-twins.ts`, `src/std-modules.ts`): S2 adds
-`<name>.windows.ts`, compiled in place of `<name>.ts` for the Windows triple.
-The first is S4's `std/crypto/pki-roots.windows.ts`, whose
-`pkiLoadSystemRoots` reads the system store (§4.8) instead of asking
-`lstatOwnerModeSync` about files under `/etc/ssl`. A twin keeps its module's
+`<name>.ts` today (`src/module-twins.ts`, `src/std-modules.ts`):
+`<name>.windows.ts` is compiled in place of `<name>.ts` for the Windows triple.
+S2 planned the mechanism and S4 added it, with its first two twins:
+`std/crypto/pki-roots-host.windows.ts`, whose loader reads the system store
+(§4.8) instead of asking `lstatOwnerModeSync` about files under `/etc/ssl`,
+and `std/net/dns-host.windows.ts`, which reads the nameservers from
+`GetNetworkParams` and the hosts file under `%SystemRoot%`. A twin keeps its module's
 exports and signatures, so a caller never branches on the platform.
 
 ## 4. Semantics

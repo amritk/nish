@@ -263,6 +263,6 @@ IR yourself.
 Not natively yet: `scripts/build.sh` is bash and the runtime is built with a
 POSIX clang. Use WSL with Ubuntu ([INSTALL.md](INSTALL.md#windows)). The
 compiler on Linux can build a Windows executable, for programs that use
-files, the environment, the terminal and child processes but not yet the
-network, `nish:async`, SQLite or threads
+files, the environment, the terminal, child processes, the network and
+`nish:async` but not yet SQLite or threads
 ([Cross-compiling](guide/using-nish/cross-compiling.md#windows)).

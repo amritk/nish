@@ -16980,7 +16980,7 @@ exec clang "$@"
 // that leave it the same program is linked for Windows and run under Wine: its
 // stdout, byte for byte, and its exit status must be the `.out`
 // and the 0 the native run gives. A case the checker refuses for Windows
-// (NL2861, NL2862: what has no Windows port yet), or that calls a runtime
+// (NL2861: what Windows does not have), or that calls a runtime
 // unit `scripts/build.sh` has not ported, is counted and named, not failed;
 // any other refusal or link failure is a FAIL. Dealt with the SQLite link
 // section, after cross_link, the other cross link.
@@ -17059,9 +17059,46 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // Cases whose fixtures are POSIX special files that Windows has no form
     // of: `tests/run.js` makes them with `mkfifo` and a Unix socket bind.
     const posixFixtures = new Map([["file_open_errors", "a FIFO and a Unix socket"]])
+    // Cases that test a socket option Windows has no form of: Winsock shares
+    // no port between listeners, so `SO_REUSEPORT` answers -95 there and the
+    // case's second listener never binds. tests/nish/windows-net.ts pins -95.
+    const posixSockets = new Map([["net_tcp_reuseport", "SO_REUSEPORT"]])
+    // Lines of a case's .out that Windows answers differently by design, each
+    // as [0-based line, Linux's answer, Windows' answer] with the reason: the
+    // Linux answer is checked too, so a changed .out fails here rather than
+    // being overwritten. docs/guide/using-nish/cross-compiling.md lists them.
+    const windowsAnswers = new Map([
+      [
+        "net_loop_calls",
+        {
+          why: "WSAPoll reports a connection shut on both sides by its own end as writable only",
+          lines: [[18, "9 7", "9 2"]],
+        },
+      ],
+      [
+        "net_udp_calls",
+        {
+          why: "udpBind flag 1 (SO_REUSEPORT) is -95, so both binds fail and their closes answer -9 each",
+          lines: [
+            [18, "true", "false"],
+            [21, "0", "-18"],
+          ],
+        },
+      ],
+    ])
+    const windowsWant = (name, linux) => {
+      const differ = windowsAnswers.get(name)
+      if (!differ) return linux
+      const lines = linux.split("\n")
+      for (const [at, was, now] of differ.lines) {
+        if (lines[at] !== was) return `${linux}\n(tests/run.js windowsAnswers: line ${at} of ${name}.out is no longer ${was})`
+        lines[at] = now
+      }
+      return lines.join("\n")
+    }
     const eligible = (only && "windows".includes(only) ? cases : selectedCases).filter((name) => {
       const side = (ext) => path.join(casesDir, `${name}.${ext}`)
-      if (posixFfi.has(name) || posixPrograms.has(name) || posixFixtures.has(name)) {
+      if (posixFfi.has(name) || posixPrograms.has(name) || posixFixtures.has(name) || posixSockets.has(name)) {
         return false
       }
       if (!fs.existsSync(side("out")) || fs.existsSync(side("c")) || fs.existsSync(side("env"))) {
@@ -17309,6 +17346,12 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // linked for the triple and judged by its expected.code and expected.out
     // from the repository root, where they find their fixtures under tests/.
     // std_compress_gzip_files is left out: it spawns POSIX `gzip`.
+    // After them, WP79 S4's gate, each over loopback inside the one program:
+    // an HTTP/1.1 server built with serve (net_serve, whose wake pair is
+    // unixSocketPair), a PgAsyncPool's wake pair (std_postgres_async), a TLS
+    // client round trip (net_tls_client_tcp), and fetch over http and https
+    // against servers the program starts, one in a child it spawns of itself
+    // (net_http_fetch, net_http_fetch_tls).
     const stdLinkPrograms = [
       "std_json_conformance",
       "std_json_equal",
@@ -17317,6 +17360,11 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       "std_json_typed",
       "std_json_value",
       "std_yaml_conformance",
+      "net_serve",
+      "std_postgres_async",
+      "net_tls_client_tcp",
+      "net_http_fetch",
+      "net_http_fetch_tls",
     ]
     /** Link `tests/link/<name>/main.ts` for Windows, run it under Wine, keep its .exe when it matches. */
     const runStdProgram = async (name) => {
@@ -17358,6 +17406,10 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       // would be C:\etc\hosts, which is missing, and not the host's own file
       // that Wine shows on Z:.
       { src: "windows-dns-config.ts", exe: "nish_dns_config.exe", what: "GetNetworkParams's nameservers and the SystemRoot hosts file reach dnsLoadSystem", onDriveC: true },
+      // The Winsock port's guards, RT-W1 to RT-W8 in docs/security/runtime.md.
+      // Wine 9 has no AF_UNIX: `--wine` lets its stream pair answer -97, which
+      // the native run (no argument) does not.
+      { src: "windows-net.ts", exe: "nish_net.exe", what: "the Winsock port's guards hold (docs/security/runtime.md RT-W)", wineArgs: ["--wine"] },
     ]
     /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
     const runWinHarness = async (h) => {
@@ -17376,7 +17428,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       delete env.SSL_CERT_FILE
       delete env.SSL_CERT_DIR
       const driveC = path.join(winDir, "prefix", "drive_c")
-      const run = await inNativeLane(() => runNative(h.exe, "wine", [exe], h.onDriveC === true ? { env, cwd: driveC } : { env }))
+      const run = await inNativeLane(() => runNative(h.exe, "wine", [exe, ...(h.wineArgs ?? [])], h.onDriveC === true ? { env, cwd: driveC } : { env }))
       const ok = run.death === null && run.status === 0
       if (ok) {
         fs.renameSync(exe, path.join(exeDir, h.exe))
@@ -17394,9 +17446,9 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         const linked = await linkCase(name, exe)
         // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
         // `scripts/build.sh` refuses a module that calls a runtime unit with no
-        // Windows port (the async executor) with "not yet ported" on stderr,
-        // which nish passes on as a failed link, status 3.
-        const checkerRefused = linked.status === 1 && /"code":"NL286[12]"/.test(linked.stdout)
+        // Windows port (SQLite, the graphics shim) with "not yet ported" on
+        // stderr, which nish passes on as a failed link, status 3.
+        const checkerRefused = linked.status === 1 && /"code":"NL2861"/.test(linked.stdout)
         const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
         if (checkerRefused || unitRefused) {
           return { name, refused: true }
@@ -17410,7 +17462,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         // which Windows has no program for: clear `<name>.*` here instead.
         clearCaseState(name)
         const run = await inNativeLane(() => runNative(name, "wine", [exe, ...argv], { env: winEnv }))
-        const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
+        const want = windowsWant(name, untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")))
         const ok = run.death === null && run.status === 0 && winStdout(run) === want
         // A case that passed here is run again natively by CI's
         // windows-native job, from the manifest written below.
@@ -17537,7 +17589,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       coreMissed.length === 0,
       `not run and matched: ${coreMissed.join(" ")}${coreMissed.some((n) => refused.includes(n)) ? " (refused)" : ""}`
     )
-    console.log(`      windows: ${refused.length} cases refused for ${WINDOWS} (NL2861, NL2862, an unported unit): ${refused.join(" ")}`)
+    console.log(`      windows: ${refused.length} cases refused for ${WINDOWS} (NL2861, an unported unit): ${refused.join(" ")}`)
     console.log(
       `      windows: ${posixFfi.size} cases not run, their FFI declares POSIX libc functions mingw-w64 lacks: ${[...posixFfi].map(([n, fns]) => `${n} (${fns})`).join(" ")}`
     )
@@ -17547,7 +17599,13 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     console.log(
       `      windows: ${posixFixtures.size} cases not run, their fixtures are POSIX special files: ${[...posixFixtures].map(([n, f]) => `${n} (${f})`).join(" ")}`
     )
-    const unlisted = [...posixFfi.keys(), ...posixPrograms.keys(), ...posixFixtures.keys()].filter((n) => !cases.includes(n))
+    console.log(
+      `      windows: ${posixSockets.size} cases not run, they test a socket option Windows lacks: ${[...posixSockets].map(([n, o]) => `${n} (${o})`).join(" ")}`
+    )
+    console.log(
+      `      windows: ${windowsAnswers.size} cases compared with Windows' own answers on some lines: ${[...windowsAnswers].map(([n, d]) => `${n} (${d.why})`).join("; ")}`
+    )
+    const unlisted = [...posixFfi.keys(), ...posixPrograms.keys(), ...posixFixtures.keys(), ...posixSockets.keys(), ...windowsAnswers.keys()].filter((n) => !cases.includes(n))
     check(`windows: every case the POSIX lists name exists`, unlisted.length === 0, unlisted.join(" "))
   }
 }

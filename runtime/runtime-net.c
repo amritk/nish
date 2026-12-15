@@ -71,7 +71,7 @@ typedef int nish_net_unused;
    and answered -24, so every descriptor a program holds names a handle. A
    poll loop is no kernel object but an entry in `nish_loops`, named
    `(index << 2) | 3`, a value no handle takes, so `netClose` tells the two
-   apart and a loop id passed where a socket belongs is `WSAENOTSOCK`
+   apart and a loop id passed where a socket belongs is `WSAENOTSOCK`, -9
    (docs/security/runtime.md, RT-W1). docs/wp79-windows-target.md §3. */
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -114,7 +114,10 @@ static const unsigned char nish_mapped_prefix[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 
 /* A Winsock error as the language answers it: the Linux number of the same
    condition, so std/net's loops branch on one set of values everywhere. A
    non-blocking connect that has started is `WSAEWOULDBLOCK` here, and the
-   callers that expect it test for it before this. Anything unlisted is -5. */
+   callers that expect it test for it before this. `WSAENOTSOCK` is -9, not
+   Linux's -88: a descriptor here is a socket or a loop id, so a value that is
+   neither is one closed or never opened, which Linux answers -9. Anything
+   unlisted is -5. */
 static int32_t nish_net_err(int e) {
   switch (e) {
   case WSAEWOULDBLOCK: return -11;
@@ -125,7 +128,7 @@ static int32_t nish_net_err(int e) {
   case WSAEADDRINUSE: return -98;
   case WSAECONNREFUSED: return -111;
   case WSAETIMEDOUT: return -110;
-  case WSAENOTSOCK: return -88;
+  case WSAENOTSOCK: return -9;
   case WSAENOTCONN: return -107;
   case WSAEINVAL: return -22;
   case WSAEAFNOSUPPORT: return -97;
@@ -454,7 +457,7 @@ static void nish_poll_drop(nish_poll_loop *L, int32_t i) {
 
 /* `pollAdd`, `pollModify` and `pollRemove`, with epoll's answers: an added
    socket already there is -17, a modified or removed one that is not is -2,
-   an `events` outside 0..3 is -22 and a descriptor that is no socket -88. */
+   an `events` outside 0..3 is -22 and a descriptor that is no socket -9. */
 static int32_t nish_poll_ctl(int32_t loop, int op, int32_t fd, int32_t events, int32_t token) {
   if (op != NISH_POLL_REMOVE && (uint32_t)events > 3) return -22;
   SOCKET s = NISH_SOCK(fd);
@@ -702,9 +705,15 @@ static int nish_net_family(SOCKET s) {
   return getsockname(s, &me.sa, &n) == 0 ? me.sa.sa_family : AF_INET6;
 }
 
-/* One datagram to the 18-byte address at `p`, through `s` of family `af`. */
+/* One datagram to the 18-byte address at `p`, through `s` of family `af`.
+   An IPv6 destination from an IPv4 socket is `WSAEAFNOSUPPORT`, -97, before
+   any `sendto`, as Linux answers it; Winsock's own answer varies. */
 static int nish_net_send_one(SOCKET s, int af, const char *data, int64_t len, const unsigned char *p) {
   int v4 = af == AF_INET && memcmp(p, nish_mapped_prefix, 12) == 0;
+  if (af == AF_INET && !v4) {
+    WSASetLastError(WSAEAFNOSUPPORT);
+    return -1;
+  }
   nish_sockaddr sa;
   int n = nish_net_sockaddr(&sa, p, (p[16] << 8) | p[17], v4);
   return sendto(s, data, len > INT_MAX ? INT_MAX : (int)len, 0, &sa.sa, n);
