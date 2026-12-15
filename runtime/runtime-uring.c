@@ -1583,16 +1583,7 @@ static int ur_service(struct nish_uring_set *s, int ri, struct nish_uring_event 
   ur_send_marked(s, r);
   for (int guard = 0; guard < 1 << 16; guard++) {
     n += ur_reap(s, ri, ev + n, cap - n);
-    /* A flush that submits enters with GETEVENTS, which runs the ring's
-     * deferred task work as a TASKRUN enter would: it counts as this pass's
-     * enter, so a flag the kernel raised before it asks for no second one
-     * unless the flush brought taskrun_worth completions back. */
-    uint32_t queued = r->to_submit;
     int rc = ur_flush(r);
-    if (queued && !entered && rc == 0) {
-      entered++;
-      mark = *r->cq_head;
-    }
     if (n >= cap) break;
     uint32_t up = UR_SQ_FLAGS(r);
     if (!(up & UR_SQ_TASKRUN)) r->stale_ms = 0;
