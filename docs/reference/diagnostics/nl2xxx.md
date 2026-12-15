@@ -16264,6 +16264,8 @@ The message of an error contains:
 ` is not yet ported to `x86_64-w64-windows-gnu` (WP79 …
 ```
 
+**Retired**: `... is not yet ported to `x86_64-w64-windows-gnu` (WP79 S&lt;n> ports it)`, the stage-by-stage refusal WP79 answered; S4 ported the last label, the network and `nish:async`, so every builtin links for Windows or is refused for good by NL2861 (tests/link/windows_signal_refused)
+
 ## NL2863
 
 The message of an error contains:
