@@ -170,6 +170,12 @@ concurrency:
 env:
   # The quic-interop-runner at a fixed commit, and the images it drives.
   RUNNER_COMMIT: 740c05a10b61d65e8abd3ad38d60898004d335d9
+  # The GitHub owners whose quic-interop-runner that commit is fetched from,
+  # tried in order. The upstream, quic-interop/quic-interop-runner, stopped
+  # resolving on 2026-12-12 (#3097); these forks of it serve the same commit.
+  # A fetch by commit id takes only that commit's objects, which git checks
+  # against the id, so a fork can be missing but never serve other content.
+  RUNNER_OWNERS: quic-interop larseggert tquic-group GlenDC
   SIMULATOR: martenseemann/quic-network-simulator@sha256:c23d82a55caffe681b1bdae65d4d30d23e1283141a414a7f02ee56cf15f9c6b9
   QUIC_GO: martenseemann/quic-go-interop@sha256:6743eea41cb8d525686eb8f2437e3ac45835740ec87c62728f645cd89e85ab88
   NGTCP2: ghcr.io/ngtcp2/ngtcp2-interop@sha256:bd635531dbe210e5d7138a08dc61c2da2d702670ff718e440b961860f5e18235
@@ -386,7 +392,23 @@ jobs:
         timeout-minutes: 5
         run: |
           git init -q "$RUNNER_TEMP/qir"
-          git -C "$RUNNER_TEMP/qir" fetch -q --depth 1 https://github.com/quic-interop/quic-interop-runner.git "$RUNNER_COMMIT"
+          fetched=
+          for owner in $RUNNER_OWNERS; do
+            src="https://github.com/$owner/quic-interop-runner.git"
+            # A missing or private repository answers with a credential
+            # prompt; with no terminal, git fails it at once instead.
+            if GIT_TERMINAL_PROMPT=0 git -C "$RUNNER_TEMP/qir" fetch -q --depth 1 "$src" "$RUNNER_COMMIT"; then
+              fetched=$src
+              break
+            fi
+            echo "::warning::could not fetch $RUNNER_COMMIT from $src"
+          done
+          if [ -z "$fetched" ]; then
+            echo "::error::no quic-interop-runner of RUNNER_OWNERS serves $RUNNER_COMMIT"
+            exit 1
+          fi
+          test "$(git -C "$RUNNER_TEMP/qir" rev-parse FETCH_HEAD)" = "$RUNNER_COMMIT"
+          echo "runner $RUNNER_COMMIT from $fetched"
           git -C "$RUNNER_TEMP/qir" checkout -q FETCH_HEAD
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --no-deps --require-hashes -r tests/interop/runner-requirements.txt

@@ -12014,6 +12014,50 @@ if (dealtHere("selfHosting")) {
         ),
       wineSteps.map((step) => step.split("\n")[0]).join("\n") || "no step installs wine64"
     )
+    // The step that uploads build/windows-exe/ for the windows-native job runs
+    // there too: no other shard links a Windows program, and an upload from
+    // one would fail on its missing directory.
+    const uploadSteps = ciJob(ciYmlText, "test")
+      .split(/\n(?= {6}- name: )/)
+      .filter((step) => step.includes("build/windows-exe/"))
+    check(
+      `ci.yml: the \`test\` job uploads build/windows-exe/ in one step, in the windows section's shard, ${windowsShard}`,
+      windowsShard !== undefined &&
+        uploadSteps.length === 1 &&
+        uploadSteps[0].includes(
+          `if: \${{ !cancelled() && matrix.shard == ${windowsShard} && steps.suite.outputs.suite != 'false' }}\n`
+        ) &&
+        uploadSteps[0].includes("name: windows-exe\n") &&
+        ciJob(ciYmlText, "windows-native").includes("name: windows-exe\n"),
+      uploadSteps.map((step) => step.split("\n")[0]).join("\n") || "no step uploads build/windows-exe/"
+    )
+    // Git for Windows refuses to check out any tree holding a reserved device
+    // name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or not, so the
+    // windows-native job checks nothing out and the artifact carries every
+    // fixture directory its programs read.
+    const nativeJob = ciJob(ciYmlText, "windows-native")
+    const fixtureDirs = [
+      "tests/cases/",
+      "tests/fuzz/corpus/json-value/",
+      "tests/json-conformance/",
+      "tests/json-schema-suite/",
+      "tests/json-schema-suite-format/",
+      "tests/json-suite/",
+      "tests/yaml-suite/",
+    ]
+    const missingFixtures = fixtureDirs.filter((d) => !(uploadSteps[0] ?? "").includes(`            ${d}\n`))
+    check(
+      "ci.yml: the windows-native job checks nothing out, and the windows-exe artifact carries the fixture directories its programs read",
+      !/actions\/checkout@/.test(nativeJob) &&
+        missingFixtures.length === 0 &&
+        nativeJob.includes("working-directory: ${{ runner.temp }}/windows-exe\n"),
+      [
+        /actions\/checkout@/.test(nativeJob) ? "windows-native has an actions/checkout step" : "",
+        ...missingFixtures.map((d) => `the upload step does not carry ${d}`),
+      ]
+        .filter(Boolean)
+        .join("\n") || "the run step does not run from the artifact's root"
+    )
   }
 
   // `--delegate-ir-checks` (DELEGATE_IR_CHECKS) hands a link program's compile
@@ -16964,10 +17008,32 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       ["ffi_buffer_late_load", "pwrite"],
       ["ffi_string_return", "setenv"],
       ["ffi_struct_param", "getrlimit, setrlimit"],
+      ["ffi_string_param", "setenv, unsetenv"],
     ])
+    // Cases that spawn a POSIX program, which Windows has none of: they test
+    // the spawn builtins against `sh`, `sleep` and the like, so they are not
+    // run here. The Windows spawns are pinned by this section's own checks.
+    const posixPrograms = new Map([
+      ["caps_process_spawn", "sh"],
+      ["caps_process_spawn_piped", "sh"],
+      ["caps_process_spawn_piped_within", "sh"],
+      ["caps_process_wait", "sleep"],
+      ["io_spawn", "sh"],
+      ["io_spawn_piped", "sh, cat, echo, head, true, yes"],
+      ["io_spawn_piped_within", "sh, yes"],
+      ["io_spawn_to", "sh"],
+      ["io_spawn_to_inherit", "sh"],
+      ["mem_spawn_piped_scope", "sh"],
+      ["os_kill", "sleep"],
+      ["os_spawn", "sh"],
+      ["os_wait", "sleep"],
+    ])
+    // Cases whose fixtures are POSIX special files that Windows has no form
+    // of: `tests/run.js` makes them with `mkfifo` and a Unix socket bind.
+    const posixFixtures = new Map([["file_open_errors", "a FIFO and a Unix socket"]])
     const eligible = (only && "windows".includes(only) ? cases : selectedCases).filter((name) => {
       const side = (ext) => path.join(casesDir, `${name}.${ext}`)
-      if (posixFfi.has(name)) {
+      if (posixFfi.has(name) || posixPrograms.has(name) || posixFixtures.has(name)) {
         return false
       }
       if (!fs.existsSync(side("out")) || fs.existsSync(side("c")) || fs.existsSync(side("env"))) {
@@ -17103,7 +17169,120 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       )
     }
 
+    // What CI's windows-native job runs on windows-latest (.github/workflows/
+    // ci.yml): every .exe that passed here, and the spawn harness, listed in
+    // manifest.json for tests/windows/run-manifest.mjs.
+    const exeDir = path.join(root, "build", "windows-exe")
+    fs.rmSync(exeDir, { recursive: true, force: true })
+    fs.mkdirSync(exeDir, { recursive: true })
+    // tests/nish/windows-spawn.ts: argv quoting, batch refusal, spawn, wait, kill
+    // and modes, checked from inside a Windows program, beside the two
+    // programs it starts. Its answer is its exit status.
+    const spawnDir = path.join(winDir, "spawn")
+    const harnessFiles = ["nish_spawn.exe", "argv_echo.exe", "dacl.exe"]
+    const runSpawnHarness = async () => {
+      fs.rmSync(spawnDir, { recursive: true, force: true })
+      fs.mkdirSync(spawnDir, { recursive: true })
+      const linkTo = (src, exe) =>
+        spawnAsync(
+          NISH,
+          withAllowPanics(NISH, [src, "-o", path.join(spawnDir, `${exe}-ir`) + "/", "--link", path.join(spawnDir, exe), "--target", WINDOWS]),
+          { cwd: root, encoding: "utf8", env: winEnv, timeout: 300_000, killSignal: "SIGKILL" }
+        )
+      const steps = [
+        await linkTo(path.join(root, "tests", "nish", "windows-spawn.ts"), "nish_spawn.exe"),
+        await linkTo(path.join(casesDir, "argv_echo.ts"), "argv_echo.exe"),
+        await spawnAsync(
+          "clang",
+          [
+            `--target=${WINDOWS}`,
+            "--sysroot=/usr",
+            "-municode",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            path.join(root, "tests", "windows", "dacl.c"),
+            "-fuse-ld=lld",
+            "-ladvapi32",
+            "-o",
+            path.join(spawnDir, "dacl.exe"),
+          ],
+          { cwd: root, encoding: "utf8", timeout: 300_000, killSignal: "SIGKILL" }
+        ),
+      ]
+      const failed = steps.find((r) => r.status !== 0)
+      if (failed) {
+        return { built: false, status: failed.status, death: null, stdout: failed.stdout, stderr: failed.stderr }
+      }
+      // A Windows path to the directory: the Z: drive is Wine's view of /.
+      const zDir = `Z:${spawnDir.replaceAll("/", "\\")}`
+      const run = await inNativeLane(() =>
+        runNative("nish_spawn", "wine", [path.join(spawnDir, "nish_spawn.exe"), zDir], {
+          env: { ...winEnv, WINEPATH: zDir },
+        })
+      )
+      return { built: true, ...run }
+    }
+    // tests/windows/run-manifest.mjs does the same before each native run. A
+    // file case reads the fixture `prepareFileCases` made under that name, so
+    // its files stay.
+    const clearCaseState = (name) => {
+      if (fileFixtureCases.includes(name)) {
+        return
+      }
+      const testDir = path.join(root, "build", "test")
+      fs.mkdirSync(testDir, { recursive: true })
+      for (const entry of fs.readdirSync(testDir)) {
+        if (entry.startsWith(`${name}.`)) {
+          fs.rmSync(path.join(testDir, entry), { recursive: true, force: true })
+        }
+      }
+    }
+    // The std_ tests/link programs that read files through nish:fs, each
+    // linked for the triple and judged by its expected.code and expected.out
+    // from the repository root, where they find their fixtures under tests/.
+    // std_compress_gzip_files is left out: it spawns POSIX `gzip`.
+    const stdLinkPrograms = [
+      "std_json_conformance",
+      "std_json_equal",
+      "std_json_format",
+      "std_json_tokenizer",
+      "std_json_typed",
+      "std_json_value",
+      "std_yaml_conformance",
+    ]
+    /** Link `tests/link/<name>/main.ts` for Windows, run it under Wine, keep its .exe when it matches. */
+    const runStdProgram = async (name) => {
+      const dir = path.join(linkDir, name)
+      const exe = path.join(winDir, `${name}.exe`)
+      const argsFile = path.join(dir, "args")
+      const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+      const linked = await spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [path.join(dir, "main.ts"), ...args, "-o", path.join(winDir, `${name}-ir`) + "/", "--link", exe, "--target", WINDOWS]),
+        { cwd: root, encoding: "utf8", env: winEnv, timeout: 300_000, killSignal: "SIGKILL" }
+      )
+      fs.rmSync(path.join(winDir, `${name}-ir`), { recursive: true, force: true })
+      if (linked.status !== 0) {
+        return { name, ok: false, detail: `link: ${detail(linked)}` }
+      }
+      const run = await inNativeLane(() => runNative(`link/${name}`, "wine", [exe], { cwd: root, env: winEnv }))
+      const wantCode = Number(fs.readFileSync(path.join(dir, "expected.code"), "utf8").trim())
+      const want = untrail(fs.readFileSync(path.join(dir, "expected.out"), "utf8").trim())
+      const ok = run.death === null && run.status === wantCode && winStdout(run).trim() === want
+      if (ok) {
+        fs.renameSync(exe, path.join(exeDir, `${name}.exe`))
+      }
+      fs.rmSync(exe, { force: true })
+      return {
+        name,
+        ok,
+        detail: `${run.death ?? ""}\n--- expected exit ${wantCode}\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
+      }
+    }
     let results
+    let harness = null
+    let stdRuns = []
     try {
       results = await pool(eligible, defaultJobs(), async (name) => {
         const exe = path.join(winDir, `${name}.exe`)
@@ -17122,17 +17301,29 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         }
         const argvFile = path.join(casesDir, `${name}.argv`)
         const argv = fs.existsSync(argvFile) ? fs.readFileSync(argvFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+        // A case that keeps state under build/test/ clears it with `rm -rf`,
+        // which Windows has no program for: clear `<name>.*` here instead.
+        clearCaseState(name)
         const run = await inNativeLane(() => runNative(name, "wine", [exe, ...argv], { env: winEnv }))
         const want = untrail(fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8"))
+        const ok = run.death === null && run.status === 0 && winStdout(run) === want
+        // A case that passed here is run again natively by CI's
+        // windows-native job, from the manifest written below.
+        if (ok) {
+          fs.renameSync(exe, path.join(exeDir, `${name}.exe`))
+        }
         fs.rmSync(exe, { force: true })
         fs.rmSync(path.join(winDir, `${name}-ir`), { recursive: true, force: true })
         return {
           name,
-          ok: run.death === null && run.status === 0 && winStdout(run) === want,
+          argv,
+          ok,
           label: `windows: ${name}: the .exe under Wine matches .out`,
           detail: `${run.death ?? ""}\n--- expected\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
         }
       })
+      harness = await runSpawnHarness()
+      stdRuns = await pool(stdLinkPrograms, defaultJobs(), runStdProgram)
     } finally {
       // cmd.exe exits at the end of its stdin; one that does not is killed.
       kept.stdin.end()
@@ -17140,6 +17331,65 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       await keptExit
       clearTimeout(stuck)
     }
+    check(
+      `windows: tests/nish/windows-spawn.ts (argv quoting, batch refusal, spawn, wait, kill, modes) links and exits 0 under Wine`,
+      harness.built && harness.death === null && harness.status === 0,
+      `${harness.built ? "ran" : "did not build"}: ${harness.death ?? ""} ${detail(harness)}`
+    )
+    if (harness.built && harness.status === 0) {
+      for (const f of harnessFiles) {
+        fs.copyFileSync(path.join(spawnDir, f), path.join(exeDir, f))
+      }
+    }
+    // The manifest: each .exe that passed with its arguments, and the harness
+    // with "{dir}" for the directory the job downloads it into.
+    // A file case is left out: its fixture is made here, by
+    // `prepareFileCases`, and the job's fresh checkout has none.
+    const manifest = results
+      .filter((r) => r.ok && !fileFixtureCases.includes(r.name))
+      .map((r) => ({ exe: `${r.name}.exe`, argv: r.argv }))
+      .sort((x, y) => (x.exe < y.exe ? -1 : 1))
+    if (harness.built && harness.status === 0) {
+      manifest.push({ exe: "nish_spawn.exe", argv: ["{dir}", "--native"] })
+    }
+    for (const r of stdRuns) {
+      check(`windows: link/${r.name}: the .exe under Wine exits with expected.code and prints expected.out`, r.ok, r.detail)
+      if (r.ok) {
+        manifest.push({ exe: `${r.name}.exe`, argv: [] })
+      }
+    }
+    // What the manifest holds when every program passed here: each case that
+    // linked (a file case aside), the harness and the std_ programs. A Wine
+    // failure leaves its program out of `programs`, and run-manifest.mjs
+    // fails on a manifest that holds fewer than `expected`, so the native job
+    // never passes on a shortened list.
+    const expectedPrograms =
+      results.filter((r) => !r.refused && !fileFixtureCases.includes(r.name)).length + 1 + stdLinkPrograms.length
+    fs.writeFileSync(
+      path.join(exeDir, "manifest.json"),
+      JSON.stringify({ expected: expectedPrograms, programs: manifest }, null, 2) + "\n"
+    )
+    // run-manifest.mjs refuses a manifest shorter than its count, and one
+    // that does not name the harness, before it runs anything.
+    const shortDir = path.join(winDir, "short-manifest")
+    fs.rmSync(shortDir, { recursive: true, force: true })
+    fs.mkdirSync(shortDir, { recursive: true })
+    const shortRuns = [
+      { expected: 2, programs: [{ exe: "nish_spawn.exe", argv: [] }] },
+      { expected: 1, programs: [{ exe: "acc_arena.exe", argv: [] }] },
+    ].map((m) => {
+      fs.writeFileSync(path.join(shortDir, "manifest.json"), JSON.stringify(m))
+      return spawnSync(process.execPath, [path.join(root, "tests", "windows", "run-manifest.mjs"), shortDir], {
+        cwd: winDir,
+        encoding: "utf8",
+        timeout: 30_000,
+      })
+    })
+    check(
+      `windows: tests/windows/run-manifest.mjs refuses a manifest with fewer programs than expected, or without the harness, with status 2`,
+      shortRuns.every((r) => r.status === 2),
+      shortRuns.map((r) => `status ${r.status}: ${r.stdout}${r.stderr}`).join("\n")
+    )
     const refused = results.filter((r) => r.refused).map((r) => r.name)
     const ran = results.filter((r) => !r.refused)
     for (const r of ran) {
@@ -17176,11 +17426,14 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     console.log(
       `      windows: ${posixFfi.size} cases not run, their FFI declares POSIX libc functions mingw-w64 lacks: ${[...posixFfi].map(([n, fns]) => `${n} (${fns})`).join(" ")}`
     )
-    check(
-      `windows: every case the POSIX-FFI list names exists`,
-      [...posixFfi.keys()].every((n) => cases.includes(n)),
-      [...posixFfi.keys()].filter((n) => !cases.includes(n)).join(" ")
+    console.log(
+      `      windows: ${posixPrograms.size} cases not run, they spawn POSIX programs: ${[...posixPrograms].map(([n, p]) => `${n} (${p})`).join(" ")}`
     )
+    console.log(
+      `      windows: ${posixFixtures.size} cases not run, their fixtures are POSIX special files: ${[...posixFixtures].map(([n, f]) => `${n} (${f})`).join(" ")}`
+    )
+    const unlisted = [...posixFfi.keys(), ...posixPrograms.keys(), ...posixFixtures.keys()].filter((n) => !cases.includes(n))
+    check(`windows: every case the POSIX lists name exists`, unlisted.length === 0, unlisted.join(" "))
   }
 }
 
@@ -51587,6 +51840,20 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/idle-x11.c",
       ],
     },
+    windows: {
+      // The windows section on a Linux shard links every case and the spawn
+      // harness for the triple; the windows-native job runs what it uploaded.
+      "node tests/run.js windows": [
+        ...importsOf("tests/run.js"),
+        "scripts/build.sh",
+        "src/c-symbols.ts",
+        "runtime/runtime-os.c",
+        "runtime/runtime-host.c",
+        "tests/nish/windows-spawn.ts",
+        "tests/windows/dacl.c",
+      ],
+      "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
+    },
   }
   const commandGaps = Object.entries(laneCommands).flatMap(([lane, commands]) => [
     ...(ciScope.LANES.some((l) => l.name === lane) ? [] : [`${lane}: not a lane`]),
@@ -51598,7 +51865,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   ])
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (27) of all nine lanes",
+    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (29) of all ten lanes",
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )

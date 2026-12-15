@@ -17817,7 +17817,11 @@ are not all in `[0, length)`; and the second check of a compound store
   `String.fromBytes(bytes, 0, 2)`), and from `start <= end` between two
   locals, which a guard, a copy (`const from = i`) or an offset
   (`const j = i + 1`) records, an increment of the larger keeps, and an
-  increment of the smaller or a decrement of the larger drops;
+  increment of the smaller or a decrement of the larger drops; from another
+  string's or array's length a guard keeps within the receiver's
+  (`if (p.length <= s.length)` proves `s.slice(p.length)`), which a rebind of
+  either drops and, with an array on either side, any call
+  (`tests/link/bounds_length_guard`, `bounds_length_guard_refused`);
   `dst.set(src)` or `dst.set(src, 0)` under `src.length <= dst.length`, and
   no other offset yet; and a buffer window
   `[off, off + len)` whose `off` is 0 and `len` within the buffer, whose
