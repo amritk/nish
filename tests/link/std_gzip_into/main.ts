@@ -264,6 +264,22 @@ const suite = (): i32 => {
   }
   t.ok("the same bytes as GzipFixedCompressor on 40 seeded inputs", agree)
 
+  // The feed twice in one array, a byte apart: a call on the first copy
+  // fills the table, and the second, alone at its offset, matches nothing
+  // before it. Its old entries sit `len + 1` keys back plus the window gap.
+  const twice: u8[] = new Array<u8>(len * 2 + 1)
+  for (let i: i32 = 0; i < len; i++) {
+    twice[i] = body[i]
+    twice[len + 1 + i] = body[i]
+  }
+  const lead: u8[] = new Array<u8>(gzipFixedBound(len))
+  gzipInto(twice, 0, len, lead, 0)
+  const tail: u8[] = new Array<u8>(n)
+  t.ok(
+    "the second copy at its offset is the feed's member, after a call on the first",
+    gzipInto(twice, len + 1, len, tail, 0) === n && same(tail, first, n),
+  )
+
   // Every dst length from 0 to n + 8, the member at 7: it fits exactly when
   // 7 + n bytes are there, and the 7 bytes before it are never touched.
   let sweep: boolean = true
