@@ -17284,9 +17284,10 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // A `--threads` program imports the same eight (S3b): winpthreads links
     // statically, which runStdProgram checks of each one it links.
     const winDlls = "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll"
+    const readobj = "llvm-readobj"
     /** The DLLs `exe` imports, lowercased and sorted, with llvm-readobj's result. */
     const importedDlls = (exe) => {
-      const imports = spawnSync("llvm-readobj", ["--coff-imports", exe], { encoding: "utf8", timeout: 60000 })
+      const imports = spawnSync(readobj, ["--coff-imports", exe], { encoding: "utf8", timeout: 60000 })
       const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
       return { imports, dlls: dlls.join(" ") }
     }
