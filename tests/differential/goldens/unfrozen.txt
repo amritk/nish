@@ -86,6 +86,8 @@ cases/arr_bounds_while_conj added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_continue added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_router added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_then_step added after R6: no rewriter to freeze it with
+cases/arr_field_header_facts added after R6: no rewriter to freeze it with
+cases/arr_field_header_facts_interface added after R6: no rewriter to freeze it with
 cases/arr_filter added after R6: no rewriter to freeze it with
 cases/arr_find_index added after R6: no rewriter to freeze it with
 cases/arr_foreach added after R6: no rewriter to freeze it with
@@ -206,6 +208,7 @@ cases/cf_label_walks added after R6: no rewriter to freeze it with
 cases/cg_sec_element_store_moves added after R6: no rewriter to freeze it with
 cases/cls_boxed_array added after R6: no rewriter to freeze it with
 cases/cls_boxed_array_push added after R6: no rewriter to freeze it with
+cases/cls_field_compound_loop added after R6: no rewriter to freeze it with
 cases/cls_field_init added after R6: no rewriter to freeze it with
 cases/cls_field_init_arena added after R6: no rewriter to freeze it with
 cases/cls_inline_array added after R6: no rewriter to freeze it with
