@@ -5766,3 +5766,54 @@ node bench/sqlite-feed/run.mjs --validate
 node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24 --base ../base/build/nish
 ```
 <!-- sqlite-feed-base:end -->
+
+## The sqlite-feed fixed keys as inline stores, timed against 1f7fcef5
+
+`bench/sqlite-feed/main.ts`'s `after` path wrote its six fixed JSON keys (`{"posts":[`, `{"id":`, `,"body":`, `,"created_at":`, `,"author":`, `,"like_count":`) with `Out.bytes`, and the four in `writePost`, the arrow `Cursor.withRecord` lends the record to, called it out of line, where `std/bytes.ts`'s `copyBytes` calls libc `memmove` with a length it cannot see ("What the sqlite-feed copies" above: 80 calls and 1,080 libc instructions a feed). They now go through `Out.key` (`bench/sqlite-feed/out.ts`): each key is a `nish:simd` `u8x16` built once by `keyOf` when the `Feed` is made, and `Out.key` makes room for 16 bytes, stores all 16 with one `vmovups`, and advances `end` by the key's length; the bytes past it are overwritten by what follows and never written out, since the answer ends at `end`. `writePost` still calls `Out.key` out of line four times a post; `Feed.after` inlines its two. `before`, the submission's path, still writes the keys from `Feed.frag` with `Out.bytes`, so `check` compares the two forms byte for byte. Nothing in SQLite, its compile options or the runtime changed, and nothing is cached.
+
+Callgrind with `--separate-callers=1` on `-g` builds for `--cpu x86-64-v3`, `after` only, `feed.db` at 2,000 feeds and `overflow.db` at 200. Base: `main` at 1f7fcef5. Build: the commit that adds this section.
+
+| Run | Base | Build | A feed |
+| --- | ---: | ---: | ---: |
+| `feed.db`, `after`, whole program | 164,881,226 | 160,467,177 | −2,207 (−2.68%) |
+| `overflow.db`, `after`, whole program | 447,957,278 | 447,515,870 | −2,207 (−0.10%) |
+
+On `feed.db` the base's `after` spends 3,040,000 instructions in `Out.bytes` from the lent arrow, 2,240,000 in its inlined `copyBytes` and 2,160,000 in `__memcpy_avx_unaligned_erms` over 160,000 calls; the build has no call to `Out.bytes`, `copyBytes` or `memmove` on `after` outside `Out.grow` and SQLite's `copyPayload`, and spends 4,160,000 in `Out.key` (160,000 calls, 26 instructions each).
+
+`node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --base <nish>` on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), 12 timed rounds after a warm-up, so 12 build/base pairs per row. Base: 1f7fcef5, its own `bench/sqlite-feed` built by its own compiler. Build: the commit that adds this section; its compiler, `std/` and runtime are 1f7fcef5's, so the difference is `bench/sqlite-feed/main.ts` and `out.ts`. The base wrote the build's 4,793 bytes on `feed.db` and 356,207 on `overflow.db` in both forms. ns per feed (20 posts):
+
+| Database | Form | Side | Min | Median | IQR |
+| --- | --- | --- | ---: | ---: | ---: |
+| `feed.db` | `before` | build | 4,435.4 | 4,682.4 | 409.7 |
+| `feed.db` | `before` | base | 4,454.0 | 4,563.9 | 288.0 |
+| `feed.db` | `before` | base copy | 4,439.0 | 4,559.9 | 197.3 |
+| `feed.db` | `after` | build | 4,533.3 | 4,810.7 | 342.7 |
+| `feed.db` | `after` | base | 4,678.6 | 5,057.4 | 281.7 |
+| `feed.db` | `after` | base copy | 4,682.4 | 4,954.9 | 354.6 |
+| `overflow.db` | `before` | build | 301,953 | 309,791 | 11,846 |
+| `overflow.db` | `before` | base | 303,678 | 313,811 | 11,241 |
+| `overflow.db` | `before` | base copy | 302,327 | 309,264 | 11,203 |
+| `overflow.db` | `after` | build | 294,001 | 299,942 | 8,136.4 |
+| `overflow.db` | `after` | base | 295,177 | 300,061 | 8,231.8 |
+| `overflow.db` | `after` | base copy | 295,263 | 301,260 | 3,129.7 |
+
+| Database | Form | Build/base, min | Build/base, median | Band (copy/base), min | Band, median |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `feed.db` | `before` | −0.4% | +2.6% | −0.3% | −0.1% |
+| `feed.db` | `after` | −3.1% | −4.9% | +0.1% | −2.0% |
+| `overflow.db` | `before` | −0.6% | −1.3% | −0.4% | −1.4% |
+| `overflow.db` | `after` | −0.4% | −0.0% | +0.0% | +0.4% |
+
+Verdict: **kept.** `feed.db` `after`, the row the change reaches, is 3.1% faster by min against a band of 0.1%, and 4.9% faster by median against a band of 2.0%; callgrind puts it at 2.7% fewer instructions. `feed.db` `before`, whose code did not change, moved 2.6% by median, so a median difference under about 3% here is noise. On `overflow.db` the keys are 2,207 of about 2.24 million instructions a feed, and neither form moves past its band. The band is one copy against one base over 12 rounds, a single A-vs-A reading.
+
+Reproduce, from `main`:
+
+```sh
+git worktree add ../base 1f7fcef5
+(cd ../base && npm ci && npm run build)
+npm run build
+node bench/sqlite-feed/run.mjs --validate
+node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --base ../base/build/nish
+build/nish bench/sqlite-feed/main.ts -o sf/ --link sf/app --cpu x86-64-v3 --allow-panics -g
+valgrind --tool=callgrind --separate-callers=1 sf/app after build/bench/sqlite-feed/feed.db 2000   # overflow.db at 200
+```

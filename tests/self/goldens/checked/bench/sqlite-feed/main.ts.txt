@@ -2654,6 +2654,8 @@ import Database from "nish/sqlite" -> struct Database
 import openDatabase from "nish/sqlite" -> function @nish.openDatabase
 import Out from "./out" -> struct Out
 import bytesOf from "./out" -> function @bytesOf
+import keyOf from "./out" -> function @keyOf
+import u8x16 from "nish:simd" -> builtin u8x16
 import Rec from "./rec" -> struct Rec
 const FEED: i32 = 20
 const RANGE_MAX: i32 = 256
@@ -2678,7 +2680,7 @@ struct Fields (class) size=48 align=8
   method type -> @Fields.type
   method size -> @Fields.size
   method int -> @Fields.int
-struct Feed (class) size=120 align=8
+struct Feed (class) size=224 align=16
   field recent: Cursor index=0 offset=0
   field posts: Cursor index=1 offset=8
   field users: Cursor index=2 offset=16
@@ -2690,10 +2692,16 @@ struct Feed (class) size=120 align=8
   field urs: Rec[] index=8 offset=64 initialized
   field frag: u8[][] index=9 offset=72
   field feedOpen: u8[] index=10 offset=80
-  field out: Out index=11 offset=88
-  field post: Fields index=12 offset=96
-  field user: Fields index=13 offset=104
-  field author: i64 index=14 offset=112 initialized
+  field keyPosts: u8x16 index=11 offset=96
+  field keyId: u8x16 index=12 offset=112
+  field keyBody: u8x16 index=13 offset=128
+  field keyCreated: u8x16 index=14 offset=144
+  field keyAuthor: u8x16 index=15 offset=160
+  field keyLikes: u8x16 index=16 offset=176
+  field out: Out index=17 offset=192
+  field post: Fields index=18 offset=200
+  field user: Fields index=19 offset=208
+  field author: i64 index=20 offset=216 initialized
   constructor -> @Feed.constructor
   method countLikes -> @Feed.countLikes
   method idsAndLikes -> @Feed.idsAndLikes
@@ -2806,8 +2814,8 @@ function Fields.int(this: Fields, b: readonly u8[], k: i32): i64 -> @Fields.int 
 function Feed.constructor(this: Feed, recent: Cursor, posts: Cursor, users: Cursor, likeIx: Cursor): void -> @Feed.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: likeIx posts recent users
-  calls: Out.constructor Rec.constructor bytesOf nish_alloc_struct nish_array_grow
-  pointer this: size=120 writesThrough=true captured=false
+  calls: Out.constructor Rec.constructor bytesOf keyOf nish_alloc_struct nish_array_grow
+  pointer this: size=224 writesThrough=true captured=false
   pointer recent: size=16 writesThrough=true captured=true
   pointer posts: size=16 writesThrough=true captured=true
   pointer users: size=16 writesThrough=true captured=true
@@ -2819,16 +2827,22 @@ function Feed.constructor(this: Feed, recent: Cursor, posts: Cursor, users: Curs
   callee +3:7 bytesOf -> @bytesOf
   callee +4:7 bytesOf -> @bytesOf
   callee +6:21 bytesOf -> @bytesOf
-  callee +7:16 new Out -> @Out.constructor
-  local +10:14 k: i32 (let)
-  callee +12:21 new Rec -> @Rec.constructor
-  callee +13:21 new Rec -> @Rec.constructor
+  callee +7:21 keyOf -> @keyOf
+  callee +8:18 keyOf -> @keyOf
+  callee +9:20 keyOf -> @keyOf
+  callee +10:23 keyOf -> @keyOf
+  callee +11:22 keyOf -> @keyOf
+  callee +12:21 keyOf -> @keyOf
+  callee +13:16 new Out -> @Out.constructor
+  local +16:14 k: i32 (let)
+  callee +18:21 new Rec -> @Rec.constructor
+  callee +19:21 new Rec -> @Rec.constructor
 function Feed.countLikes(this: Feed, id: i64): i64 -> @Feed.countLikes [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cursor.countRange
   escaping: id
   calls: nish.Cursor.countRange
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:11 n: Result<i32, i32> (const)
   callee +0:15 Cursor.countRange -> @nish.Cursor.countRange
@@ -2836,7 +2850,7 @@ function Feed.idsAndLikes(this: Feed): i32 -> @Feed.idsAndLikes [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: Feed.countLikes nish.Cursor.countRange nish.Cursor.first nish.Cursor.next nish.Cursor.rowid nish_panic_index nish_panic_overflow
-  pointer this: size=120 writesThrough=false captured=false passedTo=Feed.countLikes#0
+  pointer this: size=224 writesThrough=false captured=false passedTo=Feed.countLikes#0
   stackSites=3 stackLocals=2
   local -12:11 ix: Cursor (const)
   local -11:11 ids: i64[] (const)
@@ -2862,7 +2876,7 @@ function Feed.onPost(this: Feed, id: i64, step: boolean): i32 -> @Feed.onPost [m
   sharedWrite: via nish.Cursor.previous
   escaping: id
   calls: nish.Cursor.previous nish.Cursor.rowid nish.Cursor.seekRowid
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   local +0:11 posts: Cursor (const)
   local +2:13 q: Result<boolean, i32> (const)
@@ -2875,7 +2889,7 @@ function Feed.readPostRecord(this: Feed, id: i64, step: boolean, pr: Rec): i32 -
   sharedWrite: via Feed.onPost
   escaping: id step
   calls: Feed.onPost Rec.read Rec.type
-  pointer this: size=120 writesThrough=false captured=false passedTo=Feed.onPost#0
+  pointer this: size=224 writesThrough=false captured=false passedTo=Feed.onPost#0
   pointer pr: size=64 writesThrough=true captured=false passedTo=Rec.read#0 Rec.type#0
   stackSites=0 stackLocals=0
   local +0:11 on: i32 (const)
@@ -2886,7 +2900,7 @@ function Feed.readAuthorRecord(this: Feed, pr: Rec, ur: Rec): i32 -> @Feed.readA
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cursor.seekRowid
   calls: Rec.int Rec.read Rec.type nish.Cursor.seekRowid
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   pointer pr: size=64 writesThrough=false captured=false passedTo=Rec.int#0 Rec.type#0 Rec.type#0
   pointer ur: size=64 writesThrough=true captured=false passedTo=Rec.read#0 Rec.type#0
   stackSites=1 stackLocals=1
@@ -2903,7 +2917,7 @@ function Feed.writePostHead(this: Feed, id: i64, pr: Rec, ur: Rec, out: Out): vo
   sharedWrite: via Out.bytes
   escaping: id
   calls: Out.bytes Out.int Out.string Rec.size Rec.start nish_panic_index
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   pointer pr: size=64 writesThrough=false captured=false passedTo=Rec.start#0 Rec.size#0 Rec.start#0 Rec.size#0
   pointer ur: size=64 writesThrough=false captured=false passedTo=Rec.start#0 Rec.size#0
   pointer out: size=24 writesThrough=true captured=false passedTo=Out.bytes#0 Out.int#0 Out.bytes#0 Out.string#0 Out.bytes#0 Out.string#0 Out.bytes#0 Out.string#0 Out.bytes#0
@@ -2927,7 +2941,7 @@ function Feed.before(this: Feed): boolean -> @Feed.before [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Feed.idsAndLikes
   calls: Feed.idsAndLikes Feed.readAuthorRecord Feed.readPostRecord Feed.writePostHead Out.byte Out.bytes Out.int Out.reset nish_panic_index nish_panic_overflow
-  pointer this: size=120 writesThrough=false captured=false passedTo=Feed.idsAndLikes#0 Feed.readPostRecord#0 Feed.readAuthorRecord#0 Feed.writePostHead#0
+  pointer this: size=224 writesThrough=false captured=false passedTo=Feed.idsAndLikes#0 Feed.readPostRecord#0 Feed.readAuthorRecord#0 Feed.writePostHead#0
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:20 Feed.idsAndLikes -> @Feed.idsAndLikes
@@ -2952,8 +2966,8 @@ function Feed.writePost(this: Feed, view: readonly u8[], id: i64): boolean -> @F
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: id
-  calls: Fields.int Fields.read Fields.size Fields.start Fields.type Out.bytes Out.int Out.string nish_panic_index
-  pointer this: size=120 writesThrough=true captured=false
+  calls: Fields.int Fields.read Fields.size Fields.start Fields.type Out.int Out.key Out.string
+  pointer this: size=224 writesThrough=true captured=false
   pointer view: size=0 writesThrough=false captured=false passedTo=Fields.read#1 Fields.int#1 Out.string#1 Out.string#1
   stackSites=0 stackLocals=0
   local -9:11 f: Fields (const)
@@ -2963,22 +2977,22 @@ function Feed.writePost(this: Feed, view: readonly u8[], id: i64): boolean -> @F
   callee -4:7 Fields.type -> @Fields.type
   callee +0:19 Fields.int -> @Fields.int
   local +1:11 out: Out (const)
-  callee +2:5 Out.bytes -> @Out.bytes
+  callee +2:5 Out.key -> @Out.key
   callee +3:5 Out.int -> @Out.int
-  callee +4:5 Out.bytes -> @Out.bytes
+  callee +4:5 Out.key -> @Out.key
   callee +5:5 Out.string -> @Out.string
   callee +5:22 Fields.start -> @Fields.start
   callee +5:34 Fields.size -> @Fields.size
-  callee +6:5 Out.bytes -> @Out.bytes
+  callee +6:5 Out.key -> @Out.key
   callee +7:5 Out.string -> @Out.string
   callee +7:22 Fields.start -> @Fields.start
   callee +7:34 Fields.size -> @Fields.size
-  callee +8:5 Out.bytes -> @Out.bytes
+  callee +8:5 Out.key -> @Out.key
 function Feed.writeAuthor(this: Feed, view: readonly u8[]): boolean -> @Feed.writeAuthor [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Fields.read
   calls: Fields.read Fields.size Fields.start Fields.type Out.string
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   pointer view: size=0 writesThrough=false captured=false passedTo=Fields.read#1 Out.string#1
   stackSites=0 stackLocals=0
   local +0:11 f: Fields (const)
@@ -2991,8 +3005,8 @@ function Feed.after(this: Feed): boolean -> @Feed.after [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Feed.idsAndLikes
   escaping: this
-  calls: Feed.idsAndLikes Feed.onPost Out.byte Out.bytes Out.int Out.reset nish.Cursor.seekRowid nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow0 nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow1 nish_panic_index nish_panic_overflow
-  pointer this: size=120 writesThrough=true captured=true passedTo=Feed.idsAndLikes#0 Feed.onPost#0
+  calls: Feed.idsAndLikes Feed.onPost Out.byte Out.int Out.key Out.reset nish.Cursor.seekRowid nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow0 nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow1 nish_panic_index nish_panic_overflow
+  pointer this: size=224 writesThrough=true captured=true passedTo=Feed.idsAndLikes#0 Feed.onPost#0
   stackSites=3 stackLocals=3
   local +0:11 n: i32 (const)
   callee +0:20 Feed.idsAndLikes -> @Feed.idsAndLikes
@@ -3000,7 +3014,7 @@ function Feed.after(this: Feed): boolean -> @Feed.after [method]
   local +6:11 feed: Feed (const)
   local +7:11 out: Out (const)
   callee +8:5 Out.reset -> @Out.reset
-  callee +9:5 Out.bytes -> @Out.bytes
+  callee +9:5 Out.key -> @Out.key
   local +10:14 k: i32 (let)
   local +11:13 id: i64 (const)
   callee +12:11 Feed.onPost -> @Feed.onPost
@@ -3013,7 +3027,7 @@ function Feed.after(this: Feed): boolean -> @Feed.after [method]
   local +26:13 a: Result<boolean, i32> (const)
   callee +26:17 Cursor.withRecord<boolean, (view) => ...> -> @nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow1
   callee +26:73 Feed.writeAuthor -> @Feed.writeAuthor
-  callee +30:7 Out.bytes -> @Out.bytes
+  callee +30:7 Out.key -> @Out.key
   callee +31:7 Out.int -> @Out.int
   callee +32:7 Out.byte -> @Out.byte
   callee +34:5 Out.byte -> @Out.byte
@@ -3074,7 +3088,7 @@ function (view) => ...(view: readonly u8[], feed: Feed, id: i64): boolean -> @Fe
   escaping: id
   calls: Feed.writePost
   pointer view: size=0 writesThrough=false captured=false passedTo=Feed.writePost#1
-  pointer feed: size=120 writesThrough=true captured=false passedTo=Feed.writePost#0
+  pointer feed: size=224 writesThrough=true captured=false passedTo=Feed.writePost#0
   stackSites=0 stackLocals=0
   callee +0:73 Feed.writePost -> @Feed.writePost
 function (view) => ...(view: readonly u8[], feed: Feed): boolean -> @Feed.after$arrow1
@@ -3082,6 +3096,6 @@ function (view) => ...(view: readonly u8[], feed: Feed): boolean -> @Feed.after$
   sharedWrite: via Feed.writeAuthor
   calls: Feed.writeAuthor
   pointer view: size=0 writesThrough=false captured=false passedTo=Feed.writeAuthor#1
-  pointer feed: size=120 writesThrough=false captured=false passedTo=Feed.writeAuthor#0
+  pointer feed: size=224 writesThrough=false captured=false passedTo=Feed.writeAuthor#0
   stackSites=0 stackLocals=0
   callee +0:73 Feed.writeAuthor -> @Feed.writeAuthor
