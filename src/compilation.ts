@@ -1398,7 +1398,12 @@ export class Compilation {
     }
     this.twinsCompared.add(picked)
     let k = 0
-    while (k < this.twinPicked.length && k < this.twinNatives.length && k < this.twinOthers.length && k < this.twinTargets.length) {
+    while (
+      k < this.twinPicked.length &&
+      k < this.twinNatives.length &&
+      k < this.twinOthers.length &&
+      k < this.twinTargets.length
+    ) {
       if (this.twinPicked[k] === picked) {
         const nativePath = this.twinNatives[k]
         const twinPath = this.twinOthers[k]
@@ -1502,7 +1507,15 @@ export class Compilation {
       const windows = this.opts.target === WINDOWS_TRIPLE
       const wasmPaired = hasFile(wasmPath)
       const windowsPaired = hasFile(windowsPath)
-      const path = wasmPaired && wasm ? wasmPath : windowsPaired && windows ? windowsPath : nativePath
+      let path = nativePath
+      let moduleName = nativeName
+      if (wasmPaired && wasm) {
+        path = wasmPath
+        moduleName = wasmTwinOf(nativeName)
+      } else if (windowsPaired && windows) {
+        path = windowsPath
+        moduleName = windowsTwinOf(nativeName)
+      }
       if (wasmPaired) {
         this.recordTwin(path, nativePath, wasmPath, "wasm32")
       }
@@ -1511,12 +1524,7 @@ export class Compilation {
       }
       const std: ResolvedModule = {
         path: path,
-        name:
-          wasmPaired && wasm
-            ? wasmTwinOf(nativeName)
-            : windowsPaired && windows
-              ? windowsTwinOf(nativeName)
-              : nativeName,
+        name: moduleName,
         packageName: CLI,
         error: "",
       }
@@ -1692,7 +1700,12 @@ export class Compilation {
     if (partner.status === MANIFEST_FOUND && partner.target !== target) {
       const partnerPath = joinPath([packageDir, partner.target])
       const wasmPicked = targeted.length > 0
-      this.recordTwin(resolvedPath, wasmPicked ? partnerPath : resolvedPath, wasmPicked ? resolvedPath : partnerPath, "wasm32")
+      this.recordTwin(
+        resolvedPath,
+        wasmPicked ? partnerPath : resolvedPath,
+        wasmPicked ? resolvedPath : partnerPath,
+        "wasm32"
+      )
     }
     const resolved: ResolvedModule = {
       path: resolvedPath,

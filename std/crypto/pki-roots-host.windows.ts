@@ -8,13 +8,18 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
+// biome-ignore-all lint/style/useNamingConvention: the declarations name C symbols
 import { realpathSync } from "nish:fs"
+import { tryCopyBytes } from "nish/bytes"
 
 /** `runtime/runtime-os.c`: the `ROOT` store as `[u32 BE length][DER]` records, written only when all fit in `n`. */
 declare function nishpki_store_read(buf: u8[], n: u64): i32
 
 /** The most certificates one read of the store keeps, as `PKI_ROOTS_MAX_ROOTS` bounds a load. */
 const PKI_ROOTS_HOST_MAX_CERTS: i32 = 4096
+
+/** The most bytes the store's records fill: `NISHPKI_STORE_MAX` in `runtime/runtime-os.c`. */
+const PKI_ROOTS_HOST_MAX_BYTES: i32 = 16777216
 
 /**
  * Where `path` leads when that is a regular file, or `null`. `fileOpen` on
@@ -55,11 +60,12 @@ export const pkiRootsHostListSeparator = (): i32 => 59
  */
 export const pkiRootsHostStore = (): u8[][] => {
   const out: u8[][] = []
-  let size: i32 = nishpki_store_read([], toU64(0))
+  const none: u8[] = []
+  let size: i32 = nishpki_store_read(none, toU64(none.length))
   for (let attempt: i32 = 0; attempt < 2 && size > 0; attempt = attempt + 1) {
     const buf: u8[] = new Array<u8>(size)
-    const got: i32 = nishpki_store_read(buf, toU64(size))
-    if (got >= 0 && got <= size) {
+    const got: i32 = nishpki_store_read(buf, toU64(buf.length))
+    if (got >= 0 && got <= toI32(buf.length)) {
       pkiRootsHostSplit(out, buf, got)
       return out
     }
@@ -68,22 +74,34 @@ export const pkiRootsHostStore = (): u8[][] => {
   return out
 }
 
-/** Cuts `buf[0 .. n)` into its length-prefixed records; a record that runs past `n` ends the list. */
+/**
+ * Cuts `buf[0 .. n)` into its length-prefixed records; a record that runs
+ * past `n`, or one of 16 MiB or more, ends the list.
+ */
 const pkiRootsHostSplit = (out: u8[][], buf: u8[], n: i32): void => {
   const end: i32 = n < toI32(buf.length) ? n : toI32(buf.length)
   let at: i32 = 0
-  while (at + 4 <= end && toI32(out.length) < PKI_ROOTS_HOST_MAX_CERTS) {
-    // The length's last byte: the other three sit just below it.
-    const last: i32 = at + 3
-    if (last < 3 || last >= buf.length) {
+  while (toI32(out.length) < PKI_ROOTS_HOST_MAX_CERTS) {
+    // `at` stays under 2^25 (each step adds at most 2^24 + 4 and the store
+    // is under 16 MiB), so `at + 4` and `from + len` cannot overflow.
+    if (at < 0 || at > PKI_ROOTS_HOST_MAX_BYTES || at + 4 > end || at + 4 > toI32(buf.length)) {
       return
     }
-    const len: i32 =
-      (toI32(buf[last - 3]) << 24) | (toI32(buf[last - 2]) << 16) | (toI32(buf[last - 1]) << 8) | toI32(buf[last])
-    if (len < 0 || len > end - at - 4) {
+    // The last byte is read first: once it is in range the three below it are proved.
+    const b3: i32 = toI32(buf[at + 3])
+    const b2: i32 = toI32(buf[at + 2])
+    const b1: i32 = toI32(buf[at + 1])
+    const b0: i32 = toI32(buf[at])
+    const len: i32 = (b1 << 16) | (b2 << 8) | b3
+    const from: i32 = at + 4
+    if (b0 !== 0 || len < 0 || len > PKI_ROOTS_HOST_MAX_BYTES || len > end - from) {
       return
     }
-    out.push(buf.slice(at + 4, at + 4 + len))
-    at = at + 4 + len
+    const der: u8[] = new Array<u8>(len)
+    if (!tryCopyBytes(der, 0, buf, from, len)) {
+      return
+    }
+    out.push(der)
+    at = from + len
   }
 }
