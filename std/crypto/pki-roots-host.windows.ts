@@ -10,7 +10,6 @@
  */
 // biome-ignore-all lint/style/useNamingConvention: the declarations name C symbols
 import { realpathSync } from "nish:fs"
-import { tryCopyBytes } from "nish/bytes"
 
 /** `runtime/runtime-os.c`: the `ROOT` store as `[u32 BE length][DER]` records, written only when all fit in `n`. */
 declare function nishpki_store_read(buf: u8[], n: u64): i32
@@ -107,8 +106,10 @@ const pkiRootsHostSplit = (out: u8[][], buf: u8[], n: i32): void => {
       return
     }
     const der: u8[] = new Array<u8>(len)
-    if (!tryCopyBytes(der, 0, buf, from, len)) {
-      return
+    // A local copy, not `nish/bytes`: importing it would put its variable-time
+    // scan kernels in std/crypto's IR (BYTES-2, docs/security/bytes.md).
+    for (let i: i32 = 0; i < len; i++) {
+      der[i] = buf[from + i]
     }
     out.push(der)
     at = from + len
