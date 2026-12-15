@@ -194,14 +194,28 @@ for it. Setup:
 - Every column printed its pinned checksum: `b8d427bd` at 148 B, `db5499e7`
   at 507 B.
 
-`base` was main's std, and the branch's std carried the cut described under
-"Not pursued". Each cell is a median in ns, with the column's spread in
-brackets:
+`base` was main's std at ae8f4320. The other columns were the std of commit
+94ed8b644, which carried the cut listed under "Built and dropped". That
+commit was dropped and `main` cannot reach it, so its `std/crypto/hmac.ts`
+change is kept here as [`hmac-scratch.patch`](hmac-scratch.patch), the diff
+from ae8f4320. To rebuild the run, at a tree whose `std/crypto/hmac.ts` is
+ae8f4320's:
+
+```sh
+git apply bench/jwt-verify/hmac-scratch.patch
+node bench/jwt-verify/run.mjs --base <ref> --rounds 11 --only verify
+git apply -R bench/jwt-verify/hmac-scratch.patch
+```
+
+Each cell is a median in ns, with the column's spread in brackets:
 
 | case | nish | nish-copy | base | v3 avx2 | v3-copy avx2 | base v3 avx2 |
 | --- | --- | --- | --- | --- | --- | --- |
-| verify 148 B | 837.6 (4.3%) | 830.9 (−0.8%) | 816.8 (−2.5%) | 1,126.3 (11.2%) | 1,125.0 (−0.1%) | 1,133.6 (+0.7%, 17.8%) |
+| verify 148 B | 837.6 (4.3%) | 830.9 (−0.8%) | 816.8 (−2.5%) | 1,126.3 (11.2%) | 1,125.0 (−0.1%) | 1,133.6 (+0.6%, 17.8%) |
 | verify 507 B | 2,475.8 (9.0%) | 2,480.6 (+0.2%) | 2,377.1 (−4.0%) | 3,255.4 (7.5%) | 3,251.0 (−0.1%) | 3,250.8 (−0.1%, 16.6%) |
+
+The changes are recomputed from the printed medians; the bench printed
++0.7% for `base v3 avx2` at 148 B from the unrounded ones.
 
 The bands, each copy against its own build:
 
@@ -213,12 +227,57 @@ The bands, each copy against its own build:
 What the run shows:
 
 - **Under avx2 at x86-64-v3, the cut does not move verify.**
-  - At 507 B, `base v3 avx2` sits 0.1% from `v3 avx2`, inside the ±0.1% band.
-  - At 148 B, main is 0.7% slower. That is outside the band, but main's
-    column spread 17.8% over its 22 rounds, against 11.2% for `v3 avx2`, and
-    the result was not repeated.
+  - At 507 B, `base v3 avx2` is −0.14% from `v3 avx2`, and the copy of the
+    same bytes is −0.13%: the two cannot be told apart.
+  - At 148 B, main is 0.6% slower. That is outside the ±0.1% band, but
+    main's column spread 17.8% over its 22 rounds, against 11.2% for
+    `v3 avx2`, and the result was not repeated.
 - **At the default build, main was faster on both shapes, outside the band**:
   −2.5% at 148 B and −4.0% at 507 B.
+
+### Where a verify spends its instructions
+
+`perf` is not installed in the container this was measured in, so this is
+an instruction profile, not a time profile: callgrind's self `Ir` by
+function, on a `-g` build of `main.ts` (`--profile speed --cpu x86-64-v3
+--allow-panics`, main's std at ae8f4320), under `NISH_SHA256=avx2`, 20,000
+iterations a kernel. Valgrind runs the AVX2 body, so the hash is the one
+measured above. Each cell is the share of the kernel's instructions, then
+the instructions a token:
+
+| function | verify 148 B | verify 507 B | midstate 104 B | midstate 463 B |
+| --- | --- | --- | --- | --- |
+| `nish_sha256_block_avx2` | 33.8% · 6,284 | 34.0% · 18,852 | 78.5% · 6,285 | 91.2% · 18,853 |
+| `jwtDecode` and `JwtJson.*` | 46.7% · 8,691 | 54.7% · 30,351 | — | — |
+| `sha256Absorb` | 4.0% · 749 | 1.2% · 669 | 9.3% · 749 | 3.2% · 669 |
+| `Sha256.digestInto` | 1.7% · 312 | 0.5% · 285 | 3.9% · 312 | 1.4% · 285 |
+| `hmacKeyedVerify` | 1.9% · 358 | 0.6% · 358 | — | — |
+| `hmacKeyedTag` | 1.5% · 279 | 0.5% · 279 | — | — |
+| `JwtVerifier.checkClaims` | 1.4% · 268 | 1.1% · 620 | — | — |
+| `memset` (the wipes) | 1.3% · 243 | 0.4% · 243 | 1.4% · 112 | 0.5% · 112 |
+| `nish_sha256_compress` | 0.5% · 90 | 0.5% · 270 | 1.1% · 90 | 1.3% · 270 |
+| `Sha256.digest` | 0.3% · 60 | 0.1% · 60 | — | — |
+| `nish_arena_release` | 0.2% · 38 | under 0.1% | — | — |
+| `hmacCopySha256` | — | — | 1.5% · 122 | 0.6% · 122 |
+
+A dash is a function the kernel's loop never calls: it runs once in the
+program's setup or not at all, under 0.05% of the kernel's instructions
+(the largest are the midstate `jwtDecode` cells, 2 and 9 instructions a
+token over the 20,000). The rest is code inlined into `nish_main` (6.5% and
+6.2% of verify, 3.9% and 1.5% of midstate) and functions under 0.1% each.
+What it rules out:
+
+- **`jwtDecode`** is the largest cost after the hash, 47% and 55% of a
+  verify, but its base64url and JSON parsing are outside this stage.
+- **The digest allocation** is `Sha256.digest`'s own 60 instructions and
+  the arena release's 38: about 0.5% of a 148 B verify, under the `nish`
+  band of ±0.8%.
+- **The HMAC wrapper**, `hmacKeyedVerify` and `hmacKeyedTag` together, is
+  637 instructions: 3.4% of a 148 B verify and 1.1% at 507 B.
+- **The scratch was not a cut worth trying.** It removes only the digest
+  allocation, at most the 0.5% above, and it added 7 instructions a verify
+  under soft SHA-256 (below). The profile was taken after the cut was
+  dropped, so it did not inform the choice.
 
 ## Not pursued
 
@@ -233,7 +292,7 @@ Ideas weighed and left unbuilt, so they carry no measurement:
 
 | idea | measured | why dropped |
 | --- | --- | --- |
-| `HmacKey` owns a 64-byte scratch, and a keyed tag, copy or verify finishes in it instead of allocating a digest per call | See the table above. Under `NISH_SHA256=avx2` at x86-64-v3, it moved verify −0.1% at 507 B, inside the ±0.1% band, and −0.7% at 148 B, where main's column spread 17.8%. At the default build, main was 2.5% and 4.0% faster. Under callgrind with soft SHA-256 (`node bench/run.mjs --instructions`), it counted 84,212 more instructions on `crypto-jwt-verify`: +0.031%, 7 a verify. | No gain clears the band, and the instruction count rises. `hmac.ts` and `jwt.ts` stay as on main. |
+| `HmacKey` owns a 64-byte scratch, and a keyed tag, copy or verify finishes in it instead of allocating a digest per call (commit 94ed8b644, [`hmac-scratch.patch`](hmac-scratch.patch)) | See the table above. Under `NISH_SHA256=avx2` at x86-64-v3, it moved verify −0.14% at 507 B, where the copy moved −0.13%, and −0.6% at 148 B, where main's column spread 17.8%. At the default build, main was 2.5% and 4.0% faster. Under callgrind with soft SHA-256 (`node bench/run.mjs --instructions`), it counted 84,212 more instructions on `crypto-jwt-verify`: +0.031%, 7 a verify. | No gain clears the band, and the instruction count rises. `hmac.ts` and `jwt.ts` stay as on main. |
 
 The profile this was aimed at puts `nish_sha256_block_avx2` at 0.27% of the
 machine and `jwtDecode` at 0.06%. The projected machine share of a cut is
