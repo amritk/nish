@@ -163,7 +163,9 @@ struct nish_uring_stats {
   /* `enters` by cause, summing to it, indexed by UR_EC_*: a flush that
    * submits, a wait (direct, or the test hook's), a re-entry for
    * IORING_SQ_TASKRUN, one for IORING_SQ_CQ_OVERFLOW, and one after an
-   * eventfd wake (`nish_uring_wait`). */
+   * eventfd wake (`nish_uring_wait`). A re-entry with both flags up counts
+   * as TASKRUN, so the overflow count is the drains made with TASKRUN down,
+   * while `overflow_drains` counts both. */
   int64_t enters_by[5];
 };
 
@@ -546,7 +548,8 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
 
-/* Why an enter was made, for the stats' `enters_by` (`uring-enters`). */
+/* Why an enter was made, for the stats' `enters_by` (`uring-enters`). A
+ * re-entry with TASKRUN and CQ_OVERFLOW both up is UR_EC_TASKRUN. */
 enum { UR_EC_SUBMIT, UR_EC_WAIT, UR_EC_TASKRUN, UR_EC_OVERFLOW, UR_EC_WAKE };
 
 static int ur_enter(struct ur_ring *r, uint32_t submit, uint32_t wait, uint32_t flags, int cause) {
