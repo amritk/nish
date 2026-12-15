@@ -423,7 +423,7 @@ const GZIP_INTO_CRC = new Int32Array(GZIP_CRC_WORDS)
 
 /** Fills `t`, eight tables of 256, the first time it is called on it. */
 const gzipCrcTables = (t: Int32Array): void => {
-  if (toI32(t.length) !== GZIP_CRC_WORDS || uncheckedGet(t, 1) !== 0) {
+  if (toI32(t.length) !== GZIP_CRC_WORDS || t[1] !== 0) {
     return
   }
   for (let i: i32 = 0; i < 256; i += 1) {
@@ -431,11 +431,13 @@ const gzipCrcTables = (t: Int32Array): void => {
     for (let k: i32 = 0; k < 8; k += 1) {
       c = (c & 1) !== 0 ? -306674912 ^ (c >>> 1) : c >>> 1
     }
-    uncheckedSet(t, i, c)
+    t[i] = c
   }
   for (let i: i32 = 256; i < GZIP_CRC_WORDS; i += 1) {
-    const prev: i32 = uncheckedGet(t, i - 256)
-    uncheckedSet(t, i, (prev >>> 8) ^ uncheckedGet(t, prev & 255))
+    const back: i32 = i - 256
+    const prev: i32 = t[back]
+    const low: i32 = prev & 255
+    t[i] = (prev >>> 8) ^ t[low]
   }
 }
 
@@ -461,20 +463,25 @@ const gzipCrc = (t: Int32Array, buf: u8[], off: i32, len: i32): i64 => {
   const whole: i32 = toI32(toI64(end) - toI64(len & 7))
   while (p < whole && p >= 0 && p <= 2147483639) {
     const lo: i32 = c ^ gzipLoad32(buf, p)
-    const hi: i32 = gzipLoad32(buf, p + 4)
-    c =
-      uncheckedGet(t, 1792 + (lo & 255)) ^
-      uncheckedGet(t, 1536 + ((lo >>> 8) & 255)) ^
-      uncheckedGet(t, 1280 + ((lo >>> 16) & 255)) ^
-      uncheckedGet(t, 1024 + (lo >>> 24)) ^
-      uncheckedGet(t, 768 + (hi & 255)) ^
-      uncheckedGet(t, 512 + ((hi >>> 8) & 255)) ^
-      uncheckedGet(t, 256 + ((hi >>> 16) & 255)) ^
-      uncheckedGet(t, hi >>> 24)
+    const q: i32 = p + 4
+    if (q > 2147483643) {
+      return -1
+    }
+    const hi: i32 = gzipLoad32(buf, q)
+    const a0: i32 = 1792 + (lo & 255)
+    const a1: i32 = 1536 + ((lo >>> 8) & 255)
+    const a2: i32 = 1280 + ((lo >>> 16) & 255)
+    const a3: i32 = 1024 + (lo >>> 24)
+    const b0: i32 = 768 + (hi & 255)
+    const b1: i32 = 512 + ((hi >>> 8) & 255)
+    const b2: i32 = 256 + ((hi >>> 16) & 255)
+    const b3: i32 = hi >>> 24
+    c = t[a0] ^ t[a1] ^ t[a2] ^ t[a3] ^ t[b0] ^ t[b1] ^ t[b2] ^ t[b3]
     p += 8
   }
   while (p < end && p >= 0) {
-    c = uncheckedGet(t, (c ^ toI32(uncheckedGet(buf, p))) & 255) ^ (c >>> 8)
+    const k: i32 = (c ^ toI32(uncheckedGet(buf, p))) & 255
+    c = t[k] ^ (c >>> 8)
     p += 1
   }
   return toI64(toU32(~c))

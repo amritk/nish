@@ -2525,11 +2525,11 @@ export const fixedDeflateBound = (n: i32): i32 => {
 export const fixedDeflateTables = (work: Int32Array): void => {
   // A literal's entry always holds its length, so word 0 is 0 only before
   // the tables are built.
-  if (toI32(work.length) !== FIXED_DEFLATE_WORDS || uncheckedGet(work, 0) !== 0) {
+  if (toI32(work.length) !== FIXED_DEFLATE_WORDS || work[0] !== 0) {
     return
   }
   for (let b: i32 = 0; b < 256; b += 1) {
-    uncheckedSet(work, b, deflateFixedLitCode(b) | (deflateFixedLitLength(b) << 16))
+    work[b] = deflateFixedLitCode(b) | (deflateFixedLitLength(b) << 16)
   }
   for (let s: i32 = 0; s < 29; s += 1) {
     const base: i32 = deflateLengthBase(s)
@@ -2556,13 +2556,15 @@ export const fixedDeflateTables = (work: Int32Array): void => {
       extra <= 5;
       l += 1
     ) {
-      uncheckedSet(work, 253 + l, deflateFixedLitCode(257 + s) | ((l - base) << n) | ((n + extra) << 16))
+      const li: i32 = 253 + l
+      work[li] = deflateFixedLitCode(257 + s) | ((l - base) << n) | ((n + extra) << 16)
     }
   }
   for (let d: i32 = 0; d < 30; d += 1) {
     const lo: i32 = deflateDistBase(d)
     const extra: i32 = deflateDistExtra(d)
-    uncheckedSet(work, 1024 + d, deflateReverse(d, 5) | (extra << 5) | (lo << 10))
+    const di: i32 = 1024 + d
+    work[di] = deflateReverse(d, 5) | (extra << 5) | (lo << 10)
     // Distances 1 to 256 directly; above, by (distance - 1) >> 7 from 256 on.
     let hi: i32 = 32769
     if (d < 29) {
@@ -2571,9 +2573,11 @@ export const fixedDeflateTables = (work: Int32Array): void => {
     }
     for (let dist: i32 = lo; dist < hi && dist >= 1 && dist <= 32768; dist += 1) {
       if (dist <= 256) {
-        uncheckedSet(work, 511 + dist, d)
+        const ni: i32 = 511 + dist
+        work[ni] = d
       } else {
-        uncheckedSet(work, 768 + ((dist - 1) >> 7), d)
+        const fi: i32 = 768 + ((dist - 1) >> 7)
+        work[fi] = d
       }
     }
   }
@@ -2623,7 +2627,7 @@ export const fixedDeflateRun = (
   if (!deflateWindow(src, off, len) || !deflateWindow(out, at, room)) {
     return DEFLATE_ERR_WINDOW
   }
-  if (toI32(work.length) !== FIXED_DEFLATE_WORDS || uncheckedGet(work, 0) === 0) {
+  if (toI32(work.length) !== FIXED_DEFLATE_WORDS || work[0] === 0) {
     return DEFLATE_NO_ROOM
   }
   // `deflateWindow` has checked both windows, so neither end is -1.
@@ -2635,14 +2639,18 @@ export const fixedDeflateRun = (
   // This call's entries are `base + (q - off) + 1`, all within [base + 1,
   // base + len]; the next call's base is past them by a window and one, so
   // none of them is ever within a window of a later key.
-  let base: i32 = uncheckedGet(work, FIXED_BASE_AT)
+  let base: i32 = work[FIXED_BASE_AT]
   const span: i64 = toI64(len) + toI64(FIXED_WINDOW + 1)
   if (base < 0 || toI64(base) + span > toI64(2147483647)) {
     work.fill(0, FIXED_HEAD_AT, FIXED_BASE_AT)
     base = 0
   }
+  // The fill keeps the length, but the prover reads it again after a call.
+  if (toI32(work.length) !== FIXED_DEFLATE_WORDS) {
+    return DEFLATE_NO_ROOM
+  }
   const after: i64 = toI64(base) + span
-  uncheckedSet(work, FIXED_BASE_AT, after > toI64(2147483647) ? -1 : toI32(after))
+  work[FIXED_BASE_AT] = after > toI64(2147483647) ? -1 : toI32(after)
   // `kb + q` is the key of position `q`, at most `base + len`.
   const kb: i64 = toI64(base) - toI64(off) + toI64(1)
   const shift: i32 = 32 - FIXED_HASH_BITS
@@ -2679,13 +2687,13 @@ export const fixedDeflateRun = (
       // [off, pc); any other, 0 included, puts it before `off` or past the
       // window, and is no match.
       const hi: i32 = FIXED_HEAD_AT + h
-      const seen: i32 = uncheckedGet(work, hi)
+      const seen: i32 = work[hi]
       const key: i64 = kb + toI64(pc)
-      uncheckedSet(work, hi, toI32(key))
+      work[hi] = toI32(key)
       const dd: i64 = key - toI64(seen)
       if (dd >= toI64(1) && dd <= toI64(FIXED_WINDOW)) {
         const dv: i32 = toI32(dd)
-        const cand: i32 = pc - dv
+        const cand: i32 = dv >= 1 && dv <= FIXED_WINDOW && pc >= 0 ? pc - dv : -1
         if (cand >= off && cand >= 0 && cand <= 2147483639) {
           dist = dv
           const ci: integer<0, 2147483639> = cand
@@ -2711,7 +2719,8 @@ export const fixedDeflateRun = (
     }
     let c: i32 = c0
     if (matched === 0) {
-      const lc: i32 = uncheckedGet(work, toI32(uncheckedGet(src, pc)))
+      const sb: i32 = toI32(uncheckedGet(src, pc))
+      const lc: i32 = work[sb]
       const ln: i32 = lc >> 16
       bb = bb | (toU64(toU32(lc & 0xffff)) << toU64(c0))
       c = c0 + ln
@@ -2723,14 +2732,23 @@ export const fixedDeflateRun = (
       if (mt < 4 || mt > 258 || dv < 1 || dv > FIXED_WINDOW) {
         return DEFLATE_NO_ROOM
       }
-      const lc: i32 = uncheckedGet(work, 253 + mt)
+      const mi: i32 = 253 + mt
+      const lc: i32 = work[mi]
       const ln: i32 = lc >> 16
       const d1: i32 = dv - 1
-      const d: i32 = dv <= 256 ? uncheckedGet(work, 512 + d1) : uncheckedGet(work, 768 + (d1 >> 7))
+      let d: i32 = 0
+      if (dv <= 256) {
+        const dk: i32 = 512 + (d1 & 255)
+        d = work[dk]
+      } else {
+        const dk: i32 = 768 + (d1 >> 7)
+        d = work[dk]
+      }
       if (d < 0 || d > 29) {
         return DEFLATE_NO_ROOM
       }
-      const de: i32 = uncheckedGet(work, 1024 + d)
+      const ei: i32 = 1024 + d
+      const de: i32 = work[ei]
       const dn: i32 = (de >> 5) & 31
       bb = bb | (toU64(toU32(lc & 0xffff)) << toU64(c0))
       const c1: i32 = c0 + ln
@@ -2753,7 +2771,8 @@ export const fixedDeflateRun = (
           const qi: integer<0, 2147483639> = q
           const hq: i32 = deflateHash(deflateLoad32(src, qi), shift)
           if (hq >= 0 && hq < FIXED_HASH_SIZE) {
-            uncheckedSet(work, FIXED_HEAD_AT + hq, toI32(kb + toI64(q)))
+            const qk: i32 = FIXED_HEAD_AT + hq
+            work[qk] = toI32(kb + toI64(q))
           }
         }
       }
