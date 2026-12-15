@@ -546,7 +546,7 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
 
-/* Why an enter was made, for the stats' `enters_*` (`uring-enters`). */
+/* Why an enter was made, for the stats' `enters_by` (`uring-enters`). */
 enum { UR_EC_SUBMIT, UR_EC_WAIT, UR_EC_TASKRUN, UR_EC_OVERFLOW, UR_EC_WAKE };
 
 static int ur_enter(struct ur_ring *r, uint32_t submit, uint32_t wait, uint32_t flags, int cause) {

@@ -43055,6 +43055,23 @@ server.on("exit", (code, sig) => {
             end[12] >= sig[12],
           on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstdout: ${on.out}\nstderr: ${on.err}`
         )
+        // The `uring-enters` line (#3189): the same `enters` by cause, each
+        // cause's count summing to the `uring-stats` line's `enters`.
+        const enters = (why) => {
+          const m = new RegExp(
+            `^uring-enters ${why} port=\\d+ enters=(\\d+) submit=(\\d+) wait=(\\d+) taskrun=(\\d+) overflow=(\\d+) wake=(\\d+)$`,
+            "m"
+          ).exec(on?.err ?? "")
+          return m === null ? null : m.slice(1).map(Number)
+        }
+        const esig = enters("signal")
+        const eend = enters("close")
+        const sums = (e, stats) => e !== null && stats !== null && e[0] === stats[6] && e[1] + e[2] + e[3] + e[4] + e[5] === e[0]
+        check(
+          "net_ring: NISH_URING_STATS=1 prints a uring-enters line beside uring-stats whose submit, wait, taskrun, overflow and wake enters sum to its enters",
+          sums(esig, sig) && sums(eend, end) && esig[1] >= 1 && eend[1] >= esig[1],
+          on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstderr: ${on.err}`
+        )
         const off = drive("")
         check(
           "net_ring: without NISH_URING_STATS a ring server installs no SIGUSR1 handler: the signal ends it and it prints no ring stats",
