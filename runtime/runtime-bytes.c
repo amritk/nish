@@ -904,7 +904,19 @@ int32_t nish_json_put_string(uint8_t *buf, int32_t len, int32_t at, const uint8_
   buf[o++] = 0x22;
 #if defined(NISH_SIMD_SSE2)
   int64_t cap = len, n = to - from;
-  if (n > 32) return __atomic_load_n(&nish_json_long, __ATOMIC_RELAXED)(buf, o, cap, src, i, to);
+  if (n > 32) {
+#if defined(__AVX2__)
+    /* Built for AVX2 (`--cpu x86-64-v3`), the stored walk is almost always the
+       AVX2 one: call it directly when it is, which measured 2.2% and 2.6% faster
+       a field-mix object than the indirect call (bench/json-fields, docs/BENCHMARKS.md),
+       and keep the indirect call for a `NISH_SIMD` pin. */
+    nish_json_long_path f = __atomic_load_n(&nish_json_long, __ATOMIC_RELAXED);
+    if (f == nish_json_put_avx2) return nish_json_put_avx2(buf, o, cap, src, i, to);
+    return f(buf, o, cap, src, i, to);
+#else
+    return __atomic_load_n(&nish_json_long, __ATOMIC_RELAXED)(buf, o, cap, src, i, to);
+#endif
+  }
   if (n >= 4) return nish_json_put_short(buf, o, cap, src, i, to);
   return nish_json_put_tiny(buf, o, cap, src, i, to);
 #else
