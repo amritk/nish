@@ -264,7 +264,7 @@ shown).
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
-| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, tagged unions, and lossless numbers |
+| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
@@ -1128,6 +1128,82 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+### Following a `$ref`
+
+An OpenAPI document points from one schema to another with
+`{ "$ref": "#/components/schemas/Pet" }`. By default `$ref` is a key like any
+other, so a class with no field for it refuses it as unknown. The option
+`ref: true` gives it a field: the class's `ref`, a `string | null` initialized
+to `null`, reads `$ref` (optional) and is written back as `"$ref"`.
+
+Decoding still reads the input once and keeps the ref as text. Once the whole
+document is decoded, `jsonResolveRef` follows the ref through a table you name,
+and on through that entry's own ref, to the first schema that has none. It
+answers the table's own object, so nothing is copied:
+
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode, jsonResolveRef } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true, optional: ["type"] };
+  ref: string | null = null;
+  type: string | null = null;
+}
+
+class Components {
+  schemas: Map<string, Schema>;
+
+  constructor() {
+    this.schemas = new Map<string, Schema>();
+  }
+}
+
+const bytesOf = (s: string): u8[] => {
+  const out = new Array<u8>(toI32(s.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(s.length); i += 1) {
+    out[i] = toU8(s.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(
+    `{"schemas":{"Pet":{"type":"object"},"Animal":{"$ref":"#/components/schemas/Pet"}}}`,
+  );
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const c = new Components();
+  if (jsonDecode(d, c) !== 0) {
+    return 1;
+  }
+  const animal = c.schemas.get("Animal");
+  if (animal === undefined) {
+    return 1;
+  }
+  const pet = jsonResolveRef(c.schemas, "#/components/schemas", animal,
+    (s: Schema): string | null => s.ref);
+  if (pet.ok) {
+    const type = pet.value.type;
+    if (type !== null) {
+      console.log(type); // object
+    }
+  }
+  return 0;
+};
+```
+
+A ref is accepted only as the prefix, a `/` and one entry name, where `~1`
+reads as `/` and `~0` as `~`. Every other ref answers an `Err` with its code,
+and nothing outside the table is read:
+
+| Code | The ref |
+| --- | --- |
+| `JSON_DECODE_REF_EXTERNAL` | does not start with `#`: another file or a URL, which is never fetched |
+| `JSON_DECODE_REF_POINTER` | points elsewhere in the document, more than one level down, or holds a percent-escape or a bad `~` |
+| `JSON_DECODE_REF_MISSING` | names an entry the table does not have |
+| `JSON_DECODE_REF_CYCLE` | leads back to an entry the chain has already passed |
+| `JSON_DECODE_REF_DEPTH` | has not ended after `JSON_REF_MAX_HOPS` (32) hops |
 
 ### Tagged unions
 

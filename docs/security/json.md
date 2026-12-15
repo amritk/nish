@@ -607,6 +607,28 @@ no one kind are refused at compile time (`json_reject_unwrap_same_kind`,
 `json_reject_unwrap_same_kind_nested`, `json_reject_unwrap_mixed`,
 `json_reject_unwrap_no_kind`), so the pick is never ambiguous.
 
+**A `$ref` is followed only through the table it is given.** With a class's
+`ref: true` option, decoding keeps `$ref` as text in the field `ref` and reads
+nothing it names; `jsonResolveRef` (`std/json-typed.ts`) then reads only the
+`Map` the caller passes, and answers that map's own object. Each line below is
+from `tests/link/json_ref`'s `expected.out`, and the mutants run in review
+(each guard removed in turn) failed at least one of them. A ref that does not
+start with `#` is `JSON_DECODE_REF_EXTERNAL` and is never opened ("external: a
+URL is refused, never fetched", "external: a file is refused, never read",
+"external: an empty ref"). A `#` ref that is not the table's prefix, a `/` and
+one name is `JSON_DECODE_REF_POINTER` ("pointer: two levels below the table",
+"pointer: elsewhere in the document", "pointer: the table's name run into an
+entry's", "pointer: a percent-escape", "pointer: a `~` that is not `~0` or
+`~1`"). A chain that names an entry twice is `JSON_DECODE_REF_CYCLE` ("cycle:
+two schemas that name each other", "cycle: a schema that names itself", "cycle:
+a loop one shorter than the cap is a loop"), and one that has not ended after
+`JSON_REF_MAX_HOPS` (32) hops is `JSON_DECODE_REF_DEPTH` ("depth: a chain of
+JSON_REF_MAX_HOPS refs is followed", "depth: one more ref is refused", "depth: a
+loop longer than the cap ends at the cap"), so one call does at most 32 table
+lookups and keeps at most 32 names. A class without the option refuses `$ref`
+as an unknown key, as before ("off: a class without the option refuses `$ref`
+as unknown").
+
 **The arena** is flat over 1,000 decodes of one body into one object ("reuse:
 Arena.used() is flat over 1,000 decodes into one object"), and 100 decodes of
 changed strings keep the strings and nothing else ("reuse: 100 changed
@@ -621,6 +643,8 @@ strings keep only the strings").
 - `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
   `json_kind_union`: the `JsonRaw` and kind-picked union lines quoted above
   (JSON-22).
+- `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
+  `json_ref`: the `$ref` lines quoted above.
 - `link/std_json_typed: each of the ${lines.length} lines decoded and encoded natively is JSON.stringify(JSON.parse(line))`
 - `link/std_json_typed: each of the ${optionsLines.length} lines of JsonNumber fields decoded and encoded natively keeps every number's source text`
 - `link/std_json_typed: each of the ${kindsLines.length} lines of u64, enums and maps decoded and encoded natively is JSON.stringify(JSON.parse(line)), u64 exact`

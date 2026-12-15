@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1058
+export const RULE_COUNT: i32 = 1059
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -333,6 +333,8 @@ const diagnosticRules = (): string[] => [
   "NL2651",
   "` (supported: number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)",
   "NL2039",
+  ": `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field",
+  "NL2867",
   "` besides: Node copies every own field of the instance a value holds, and the native copy only the interface's, so spread a value of a class type, or set the fields by name",
   "NL3055",
   "` may spread `null`, which under Node copies no field at all: narrow it first, taking a member into a local to do so (`const s = o.f; if (s !== null) { ... { ...s } ... }`)",

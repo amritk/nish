@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 858 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 859 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8948,7 +8948,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag` and `unwrap`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap` and `ref`
 ```
 
 ## NL2495
@@ -16296,4 +16296,36 @@ The message of an error contains:
 
 ```log
 `: an unwrapped variant is picked by the JSON kind of its value, so its field is a string, a number, a `boolean`, an enum, an array, a class or a `Map`, with no `| null`, and not a union or a `JsonRaw`, whose kind is not one
+```
+
+## NL2867
+
+The message of an error contains:
+
+```log
+…: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
+```
+
+[`nl2867_json_ref.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2867_json_ref.ts):
+
+```ts
+// NL2867: typed JSON's `ref` option names a class with no field `ref`.
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true };
+  type: string = "";
+}
+
+export const main = (): i32 => {
+  const src = new Array<u8>(2);
+  const d = new JsonDecoder(src, 0, 2, new JsonLimits());
+  jsonDecode(d, new Schema());
+  return d.failed;
+};
+```
+
+```log
+`Schema.json`'s `ref` is `true`, and `Schema` has no field `ref`: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
 ```

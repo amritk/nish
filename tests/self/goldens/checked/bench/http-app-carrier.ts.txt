@@ -43548,6 +43548,7 @@ import JSON_TOK_STRING from "nish/json-tokenizer" -> const JSON_TOK_STRING
 import JSON_TOK_TRUE from "nish/json-tokenizer" -> const JSON_TOK_TRUE
 import JsonLimits from "nish/json-tokenizer" -> struct JsonLimits
 import JsonTokenizer from "nish/json-tokenizer" -> struct JsonTokenizer
+import Map from "nish/collections" -> generic class Map
 const JSON_DECODE_OK: i32 = 0 [exported]
 const JSON_DECODE_TYPE: i32 = -20 [exported]
 const JSON_DECODE_RANGE: i32 = -21 [exported]
@@ -43556,7 +43557,18 @@ const JSON_DECODE_DUPLICATE: i32 = -23 [exported]
 const JSON_DECODE_MISSING: i32 = -24 [exported]
 const JSON_DECODE_MAP_LIMIT: i32 = -25 [exported]
 const JSON_DECODE_TAG: i32 = -26 [exported]
+const JSON_DECODE_REF_EXTERNAL: i32 = -40 [exported]
+const JSON_DECODE_REF_POINTER: i32 = -41 [exported]
+const JSON_DECODE_REF_MISSING: i32 = -42 [exported]
+const JSON_DECODE_REF_CYCLE: i32 = -43 [exported]
+const JSON_DECODE_REF_DEPTH: i32 = -44 [exported]
 const JSON_TYPED_ERASED: string = "nish/json-typed: jsonDecode, jsonDecodeUnion and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
+const JSON_REF_MAX_HOPS: i32 = 32 [exported]
+const JSON_REF_PERCENT: i32 = 37
+const JSON_REF_SLASH: i32 = 47
+const JSON_REF_ZERO: i32 = 48
+const JSON_REF_ONE: i32 = 49
+const JSON_REF_TILDE: i32 = 126
 struct JsonNumber (class) size=16 align=8 exported
   field bytes: u8[] index=0 offset=0
   field count: i32 index=1 offset=8 initialized

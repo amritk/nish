@@ -271,6 +271,15 @@ function jsonUnwrapMisuse(ctx: CheckContext, info: StructInfo, node: Node, detai
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
+function jsonRefMisuse(ctx: CheckContext, info: StructInfo, node: Node, detail: string): void -> @jsonRefMisuse
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  calls: CheckContext.error nish_str_concat
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer info: size=192 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
+  stackSites=0 stackLocals=0
+  callee +0:3 CheckContext.error -> @CheckContext.error
 function jsonReadUnwrap(ctx: CheckContext, info: StructInfo, value: Node): void -> @jsonReadUnwrap
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -291,12 +300,31 @@ function jsonReadUnwrap(ctx: CheckContext, info: StructInfo, value: Node): void 
   local -11:14 other: FieldInfo (const)
   callee -10:29 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
   callee -9:7 jsonUnwrapMisuse -> @jsonUnwrapMisuse
+function jsonReadRef(ctx: CheckContext, info: StructInfo, prop: Node): void -> @jsonReadRef
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: StructInfo.field TypeTable.isNullable TypeTable.stripNull TypeTable.typeName jsonRefMisuse nish_panic_index nish_str_concat
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonRefMisuse#0 jsonRefMisuse#0 jsonRefMisuse#0 jsonRefMisuse#0
+  pointer info: size=192 writesThrough=false captured=false passedTo=jsonRefMisuse#1 StructInfo.field#0 jsonRefMisuse#1 jsonRefMisuse#1 jsonRefMisuse#1
+  pointer prop: size=40 writesThrough=false captured=false passedTo=jsonRefMisuse#2 jsonRefMisuse#2 jsonRefMisuse#2
+  stackSites=0 stackLocals=0
+  local -22:9 value: Node (const)
+  callee -17:5 jsonRefMisuse -> @jsonRefMisuse
+  local -14:9 field: FieldInfo | null (const)
+  callee -14:17 StructInfo.field -> @StructInfo.field
+  callee -12:5 jsonRefMisuse -> @jsonRefMisuse
+  local -9:9 type: i32 (const)
+  callee -8:8 TypeTable.isNullable -> @TypeTable.isNullable
+  callee -8:38 TypeTable.stripNull -> @TypeTable.stripNull
+  callee -7:5 jsonRefMisuse -> @jsonRefMisuse
+  callee -7:81 TypeTable.typeName -> @TypeTable.typeName
+  callee -3:5 jsonRefMisuse -> @jsonRefMisuse
 function checkJsonOptions(ctx: CheckContext, info: StructInfo): void -> @checkJsonOptions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CheckContext.error CheckedProgram.isJsonTyped StringSet.add StringSet.constructor StringSet.has StringSet.size TypeTable.typeName jsonDuplicate jsonNotLiteral jsonOptionsShapeMessage jsonPresenceMisuse jsonReadOptional jsonReadPresence jsonReadRename jsonReadTag jsonReadUnwrap jsonSpread jsonUnwrapMisuse nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 jsonNotLiteral#0 jsonSpread#0 CheckContext.error#0 jsonDuplicate#0 jsonReadRename#0 jsonReadOptional#0 jsonReadTag#0 jsonReadUnwrap#0 jsonReadPresence#0 jsonUnwrapMisuse#0 jsonPresenceMisuse#0 jsonDuplicate#0
-  pointer info: size=192 writesThrough=true captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonDuplicate#1 jsonReadRename#1 jsonReadOptional#1 jsonReadTag#1 jsonReadUnwrap#1 jsonReadPresence#1 jsonUnwrapMisuse#1 jsonPresenceMisuse#1 jsonDuplicate#1
+  calls: CheckContext.error CheckedProgram.isJsonTyped StringSet.add StringSet.constructor StringSet.has StringSet.size TypeTable.typeName jsonDuplicate jsonNotLiteral jsonOptionsShapeMessage jsonPresenceMisuse jsonReadOptional jsonReadPresence jsonReadRef jsonReadRename jsonReadTag jsonReadUnwrap jsonRefMisuse jsonSpread jsonUnwrapMisuse nish_panic_index nish_str_concat nish_str_eq
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 jsonNotLiteral#0 jsonSpread#0 CheckContext.error#0 jsonDuplicate#0 jsonReadRename#0 jsonReadOptional#0 jsonReadTag#0 jsonReadUnwrap#0 jsonReadRef#0 jsonReadPresence#0 jsonUnwrapMisuse#0 jsonPresenceMisuse#0 jsonRefMisuse#0 jsonDuplicate#0
+  pointer info: size=192 writesThrough=true captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonDuplicate#1 jsonReadRename#1 jsonReadOptional#1 jsonReadTag#1 jsonReadUnwrap#1 jsonReadRef#1 jsonReadPresence#1 jsonUnwrapMisuse#1 jsonPresenceMisuse#1 jsonRefMisuse#1 jsonDuplicate#1
   stackSites=2 stackLocals=2
   callee -1:67 CheckedProgram.isJsonTyped -> @CheckedProgram.isJsonTyped
   callee +2:64 CheckedProgram.isJsonTyped -> @CheckedProgram.isJsonTyped
@@ -311,27 +339,30 @@ function checkJsonOptions(ctx: CheckContext, info: StructInfo): void -> @checkJs
   local +24:14 prop: Node (const)
   callee +29:7 jsonSpread -> @jsonSpread
   local +35:11 option: string (const)
-  callee +44:7 CheckContext.error -> @CheckContext.error
-  callee +50:10 StringSet.add -> @StringSet.add
-  callee +51:7 jsonDuplicate -> @jsonDuplicate
-  callee +55:7 jsonReadRename -> @jsonReadRename
-  callee +57:7 jsonReadOptional -> @jsonReadOptional
-  callee +59:7 jsonReadTag -> @jsonReadTag
-  callee +61:7 jsonReadUnwrap -> @jsonReadUnwrap
-  callee +63:7 jsonReadPresence -> @jsonReadPresence
-  callee +69:7 StringSet.has -> @StringSet.has
-  callee +69:30 StringSet.size -> @StringSet.size
-  callee +70:5 jsonUnwrapMisuse -> @jsonUnwrapMisuse
-  local +75:14 field: FieldInfo (const)
-  local +77:13 what: string (const)
-  callee +78:7 jsonPresenceMisuse -> @jsonPresenceMisuse
-  local +89:9 keys: StringSet (const)
-  callee +89:16 new StringSet -> @StringSet.constructor
-  local +90:14 field: FieldInfo (const)
-  callee +91:32 StringSet.add -> @StringSet.add
-  local +92:11 other: string (let)
-  local +93:18 f: FieldInfo (const)
-  callee +98:7 jsonDuplicate -> @jsonDuplicate
+  callee +45:7 CheckContext.error -> @CheckContext.error
+  callee +51:10 StringSet.add -> @StringSet.add
+  callee +52:7 jsonDuplicate -> @jsonDuplicate
+  callee +56:7 jsonReadRename -> @jsonReadRename
+  callee +58:7 jsonReadOptional -> @jsonReadOptional
+  callee +60:7 jsonReadTag -> @jsonReadTag
+  callee +62:7 jsonReadUnwrap -> @jsonReadUnwrap
+  callee +64:7 jsonReadRef -> @jsonReadRef
+  callee +66:7 jsonReadPresence -> @jsonReadPresence
+  callee +72:7 StringSet.has -> @StringSet.has
+  callee +72:30 StringSet.size -> @StringSet.size
+  callee +73:5 jsonUnwrapMisuse -> @jsonUnwrapMisuse
+  local +78:14 field: FieldInfo (const)
+  local +80:13 what: string (const)
+  callee +81:7 jsonPresenceMisuse -> @jsonPresenceMisuse
+  local +92:14 field: FieldInfo (const)
+  callee +95:9 jsonRefMisuse -> @jsonRefMisuse
+  local +104:9 keys: StringSet (const)
+  callee +104:16 new StringSet -> @StringSet.constructor
+  local +105:14 field: FieldInfo (const)
+  callee +106:32 StringSet.add -> @StringSet.add
+  local +107:11 other: string (let)
+  local +108:18 f: FieldInfo (const)
+  callee +113:7 jsonDuplicate -> @jsonDuplicate
 function jsonRouteRole(template: TemplateInfo): i32 -> @jsonRouteRole [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isJsonTyped nish_str_eq
