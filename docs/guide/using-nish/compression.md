@@ -411,8 +411,7 @@ outside its array); send the body as it is then. `gzipFixedBound(n)` bytes
 always hold the member. Module storage is one copy per process, so a
 `parallelMap` body or a spawned task that calls it is refused.
 
-<!-- allow-panics: calls `std/compress/gzip.ts` code that reaches `std/compress/deflate.ts` and `std/compress/checksum.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { gzipFixedBound, gzipInto } from "nish/compress/gzip";
 
