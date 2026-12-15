@@ -1262,12 +1262,15 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 
 A game in a page needs WebGPU, and not every browser that visits has it.
 `gfxSupport` asks before any module is fetched, the same way `startGfx`
-does, and answers why not: `"no-webgpu"` (the browser has no WebGPU, or has
-it switched off), `"no-adapter"` (it has WebGPU but no GPU answered:
+does, and answers why not: `"insecure"` (the page was served over plain
+http from an address other than localhost, and browsers give WebGPU only to
+a secure page), `"no-webgpu"` (the browser has no WebGPU, or has it switched
+off), `"no-adapter"` (it has WebGPU but no GPU answered:
 hardware acceleration off, or the GPU or its driver blocked) or
 `"no-device"` (the adapter would not open a device). Its `advice` is a
 sentence or two to show the viewer, worded for their browser: Firefox on
-Linux, for one, is told the `about:config` setting that turns WebGPU on.
+Linux, for one, is told the `about:config` setting that turns WebGPU on, and
+Chrome the `chrome://flags` entry.
 
 ```js
 import { gfxSupport, startGfx } from "nish/page/gfx";

@@ -3265,9 +3265,11 @@ export const gfxBrowserOf = (userAgent) => {
 
 /**
  * What a page tells its viewer when a nish/gfx game cannot run, for `reason`
- * (a `GfxSupport`'s: "no-webgpu", "no-adapter" or "no-device") in the browser
+ * (a `GfxSupport`'s: "insecure", "no-webgpu", "no-adapter" or "no-device") in the browser
  * `userAgent` names: what is missing, then what the viewer can do about it.
- * The three reasons ask different things of the viewer: a browser without
+ * The reasons ask different things of the viewer: a page served over plain
+ * http needs another address, since browsers keep `navigator.gpu` from an
+ * insecure page whatever they support; a browser without
  * WebGPU needs another browser, a newer one or a setting; one with WebGPU and
  * no adapter has acceleration off or the GPU or its driver blocked; an
  * adapter that opens no device may be a passing state a reload clears.
@@ -3281,6 +3283,9 @@ export const gfxUnsupportedAdvice = (reason, userAgent) => {
   // chrome://gpu's "Graphics Feature Status" names WebGPU's state and the
   // blocklist entry behind it; Edge serves the same page as edge://gpu.
   const why = family === "chromium" ? " The browser's chrome://gpu page (edge://gpu in Edge) says why." : "";
+  if (reason === "insecure") {
+    return "This page was not served over https or from localhost, and browsers give WebGPU only to a secure page, so it cannot run here. Open it at an https:// address or on localhost.";
+  }
   if (reason === "no-webgpu") {
     const head = "This browser has no WebGPU, so this page cannot run here.";
     switch (family) {
@@ -3290,6 +3295,8 @@ export const gfxUnsupportedAdvice = (reason, userAgent) => {
         return `${head} Firefox for Android may not run WebGPU yet; Chrome on this device may.`;
       case "firefox":
         return `${head} Firefox turns WebGPU on by default only on some systems: update Firefox, or set dom.webgpu.enabled to true in about:config and reload this page.`;
+      case "chromium":
+        return `${head} Chrome and Edge turn WebGPU on by default only on some systems: update the browser, or turn on "Unsafe WebGPU Support" in chrome://flags (edge://flags in Edge) and restart it.`;
       case "apple":
         return `${head} Safari runs WebGPU from version 26: update to iOS, iPadOS or macOS 26 or later.`;
       default:
@@ -3307,14 +3314,17 @@ export const gfxUnsupportedAdvice = (reason, userAgent) => {
 
 /**
  * Asks `gpu` for an adapter, then the adapter for a device: the device and
- * its adapter, or the first step that answered nothing, as a reason. Both
+ * its adapter, or the first step that answered nothing, as a reason. With no
+ * `gpu` on a page that is not `secure`, the reason is "insecure" rather than
+ * "no-webgpu": the browser hid WebGPU from the page, and no setting or other
+ * browser would change that. Both
  * startGfx and gfxSupport ask through here, so a page's check and its start
  * cannot disagree about what counts as support. A request that throws counts
  * as one that answered nothing.
  */
-const requestGpu = async (gpu) => {
+const requestGpu = async (gpu, secure) => {
   if (typeof gpu?.requestAdapter !== "function") {
-    return { adapter: null, device: null, reason: "no-webgpu" };
+    return { adapter: null, device: null, reason: secure ? "no-webgpu" : "insecure" };
   }
   const adapter = await Promise.resolve()
     .then(() => gpu.requestAdapter())
@@ -3334,13 +3344,13 @@ const requestGpu = async (gpu) => {
  * destroys the device. A page calls it once at load to say why before the
  * viewer clicks, rather than after a module has downloaded for nothing.
  *
- * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`
- * @returns `ok`, the `reason` when not ("no-webgpu", "no-adapter" or "no-device"), the adapter's name when it is, and the viewer's `advice`
+ * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
+ * @returns `ok`, the `reason` when not ("insecure", "no-webgpu", "no-adapter" or "no-device"), the adapter's name when it is, and the viewer's `advice`
  */
 export const gfxSupport = async (options = {}) => {
   const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
   const userAgent = options.userAgent ?? globalThis.navigator?.userAgent ?? "";
-  const { adapter, device, reason } = await requestGpu(gpu);
+  const { adapter, device, reason } = await requestGpu(gpu, options.secure ?? globalThis.isSecureContext !== false);
   if (reason !== "") {
     return { ok: false, reason, adapter: null, advice: gfxUnsupportedAdvice(reason, userAgent) };
   }
@@ -3447,11 +3457,11 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     throw new TypeError("nish/page/gfx: `start` returned without calling runApp");
   }
   const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
-  const { adapter, device, reason } = await requestGpu(gpu);
+  const { adapter, device, reason } = await requestGpu(gpu, globalThis.isSecureContext !== false);
   const adapterName = adapterNameOf(adapter?.info);
   if (device === null) {
     ending();
-    // One code for all three, which callers already test for; `reason` and
+    // One code for every reason, which callers already test for; `reason` and
     // `advice` say which and what the viewer can do, as gfxSupport does.
     const e = new Error("nish/page/gfx: no WebGPU adapter answers");
     e.code = "no-adapter";

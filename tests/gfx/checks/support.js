@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url"
 import { writePage } from "./audio.js"
 
 /** How many checks support-run.mjs makes. */
-const CHECKS = 14
+const CHECKS = 16
 
 /** Each guard the run reaches, the edit that drops it, and the check that must then fail. */
 const PAGE_MUTANTS = [
@@ -20,6 +20,18 @@ const PAGE_MUTANTS = [
     was: 'if (typeof gpu?.requestAdapter !== "function") {',
     to: "if (false) {",
     fails: "support: a browser with no navigator.gpu is no-webgpu",
+  },
+  {
+    guard: "the insecure page's own reason",
+    was: 'reason: secure ? "no-webgpu" : "insecure" };',
+    to: 'reason: "no-webgpu" };',
+    fails: "support: an insecure page with no navigator.gpu is insecure, and told to use https or localhost",
+  },
+  {
+    guard: "Chromium's own no-WebGPU advice",
+    was: 'case "chromium":',
+    to: 'case "chromium-gone":',
+    fails: "advice: Chrome with no WebGPU is pointed at chrome://flags, not told to try Chrome",
   },
   {
     guard: "the adapter request's catch",

@@ -517,8 +517,8 @@ export declare function gameInfo(text: string): GfxInfoValue[];
  */
 export declare function adapterNameOf(info: unknown): string | null;
 
-/** Why a page cannot run a nish/gfx game: no WebGPU, no adapter answering it, or no device opened on the adapter. */
-export type GfxUnsupportedReason = "no-webgpu" | "no-adapter" | "no-device";
+/** Why a page cannot run a nish/gfx game: a page served over plain http, no WebGPU, no adapter answering it, or no device opened on the adapter. */
+export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no-device";
 
 /** The browser family `gfxUnsupportedAdvice` words its advice for. */
 export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
@@ -553,10 +553,10 @@ export declare function gfxUnsupportedAdvice(reason: GfxUnsupportedReason, userA
  * fetched: it requests an adapter and a device as `startGfx` does, then
  * destroys the device.
  *
- * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`
+ * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
  * @returns whether it can, why not, the adapter's name, and the viewer's advice
  */
-export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string }): Promise<GfxSupport>;
+export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string; secure?: boolean }): Promise<GfxSupport>;
 
 /** A game `startGfx` started. */
 export interface GfxGame {

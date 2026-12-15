@@ -46,6 +46,10 @@ await answer("support: a browser with no navigator.gpu is no-webgpu", async () =
   const s = await gfxSupport({ gpu: {}, userAgent: UA.chrome })
   return s.ok === false && s.reason === "no-webgpu" && s.advice.startsWith("This browser has no WebGPU")
 })
+await answer("support: an insecure page with no navigator.gpu is insecure, and told to use https or localhost", async () => {
+  const s = await gfxSupport({ gpu: {}, userAgent: UA.firefoxLinux, secure: false })
+  return s.ok === false && s.reason === "insecure" && s.advice.includes("https:// address or on localhost")
+})
 await answer("support: an adapter request answering null is no-adapter", async () => {
   const s = await gfxSupport({ gpu: gpuWith(null), userAgent: UA.chrome })
   return s.ok === false && s.reason === "no-adapter" && s.advice.includes("no GPU adapter answered")
@@ -124,6 +128,10 @@ await answer("advice: Chrome, on Windows and on Android, is chromium and is poin
   gfxBrowserOf(UA.chromeAndroid) === "chromium" &&
   gfxUnsupportedAdvice("no-adapter", UA.chrome).includes("chrome://gpu")
 )
+await answer("advice: Chrome with no WebGPU is pointed at chrome://flags, not told to try Chrome", () => {
+  const a = gfxUnsupportedAdvice("no-webgpu", UA.chrome)
+  return a.includes("chrome://flags") && !a.includes("Try a recent Chrome")
+})
 await answer("advice: Firefox is not pointed at chrome://gpu", () =>
   !gfxUnsupportedAdvice("no-adapter", UA.firefoxWindows).includes("chrome://gpu")
 )
