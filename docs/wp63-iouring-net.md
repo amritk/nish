@@ -601,15 +601,18 @@ has every figure):
 | --- | --- | --- | --- |
 | A | `ur_catch_up` stores each ring's provided-buffer tail once per poll, not once per buffer | rejected | user µs −8.1% against the base in one run (band 2.6%), +10.2% in a 7-round rerun (band 0.9%); callgrind inside the base's own band |
 | B | `ur_reap` loads the CQ mask and tail once, reloading the tail only when the head meets it | rejected | user µs −1.2%, inside a 4.1% band |
-| C | `nr_send` finds the slot once (queued bytes and send in one call); `nish_net_write2` likewise | rejected | user µs +12.4% against a 4.1% band; +12.5 instructions a request, because the new call is not inlined under `-flto` |
+| C | `nr_send` finds the slot once (queued bytes and send in one call); `nish_net_write2` likewise | rejected | +12.5 instructions a request in the send path (201.5 against 189.0, the same in both base runs); its timed run (+12.4%) is not attributed to it, as `ref` moved in that run (1.93 µs against 2.47 and 2.45) |
 | E | `nr_pump` drops its trailing pass that answers 0 | rejected unbuilt | that pass's catch-up gives the lent buffers back; without it `nish_uring_sleep_ms` answers 0 and a batch window sleeps a poll slice |
-| F | `nr_pump` reads events without the `NR_EVENTS` array | rejected unbuilt | one stack write and read an event; the alternative is a callback into `nr_*` state from inside a reap |
+| F | `nr_pump` reads events without the `NR_EVENTS` array | rejected unbuilt | at most 29.0 instructions a request (the event's 8.0 of stores and `nr_dispatch`'s 21.0 of reads), against the base's own band of 163.8; the alternative is a callback into `nr_*` state from inside a reap |
 
 No candidate changes the number of `io_uring_enter` calls a request (every
 system call in a window is one, counted by the runtime's counter and by
-`strace -c -f`). The server's user time is about 2 µs of 13 to 16 a
-request on that day, and what these candidates touch is a few hundred
-instructions of 10,000: below what 5 to 7 interleaved rounds can resolve.
+`strace -f`). The server's user time is about 2 µs of 13 to 16 a
+request on that day, and the code these candidates change lies inside the
+ring runtime's 858.1 to 929.1 instructions of about 10,000: below what 5 to
+7 interleaved rounds can resolve. Every per-completion bounds and
+generation check reads a field of its own completion, so none can run
+once per batch; the BENCHMARKS.md record lists them.
 
 ## 6. The sandbox
 
