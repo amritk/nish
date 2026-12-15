@@ -5799,7 +5799,7 @@ The one variant left, tried: `record_of` copies the local part itself from `sqli
   int rc = sqlite3BtreePayload(cur->bt, amt, *sz - amt, cur->buf + amt);
 ```
 
-It printed the same checksum as `main` (3774960132 over 200 feeds). Where its instructions moved, as `record_of`'s three caller contexts in the run, which add up to the whole program's change:
+It printed the same checksum as `main` (3774960132 over 200 feeds). Where its instructions moved, as `record_of`'s three caller contexts in the run, which account for all but 6 of the whole program's change (the other 6 are outside `record_of`):
 
 | `record_of` context, inclusive | Calls | `main` | Variant | Change |
 | --- | ---: | ---: | ---: | ---: |
