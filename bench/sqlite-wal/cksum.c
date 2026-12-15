@@ -64,7 +64,8 @@ static void fill(void){
 ** 24-byte WAL header with no aIn, the 32-byte checkpoint header, the 8-byte
 ** frame header and the page sizes 512 to 65536, chained from a random aIn),
 ** then random lengths from 8 to 65536 with random aIn and offsets, to
-** 100,000 cases in each byte order, every one on fresh random bytes.
+** 100,000 cases in each byte order. The fixed cases each fill the buffer
+** with fresh random bytes; the random ones refill it every 16 cases.
 */
 static int validate(uint64_t seed){
   rngState = seed ? seed : 1;

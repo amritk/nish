@@ -2685,6 +2685,26 @@ to what the challenge's reference query gives under `node:sqlite`. Its figures
 are in [docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
 and [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#cursorwithrecord-against-cursorrecord).
 
+### The WAL write path
+
+`sqlite-wal/` measures SQLite's WAL write path without patching it: the
+frame checksum `walChecksumBytes` against an AVX2 prototype of our own
+(`proto.h`), a commit of 50 single-row inserts against a scratch copy of
+`sqlite3.c` with the prototype spliced in, and how much checkpoint sorting
+(`walMerge`) a commit pays for, from a copy that counts it. `run.mjs` writes
+the copies under `build/bench/sqlite-wal/`; `runtime/sqlite/` is only read.
+
+```
+node bench/sqlite-wal/run.mjs [--validate] [--pairs N] [--commits N] [--dir PATH]
+```
+
+`--validate` checks the prototype equal to upstream on 200,002 inputs in both
+byte orders, and checks that every build writes byte-identical WAL and
+database files over 3000 commits. A timed run interleaves `upstream`, a
+byte-identical `copy` (the noise band) and `proto`. Its figures, the
+projected machine share and the route a real change would take are in
+[sqlite-wal/README.md](sqlite-wal/README.md).
+
 ## PostgreSQL
 
 `postgres/run.mjs` measures what
