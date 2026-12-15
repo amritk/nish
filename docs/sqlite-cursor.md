@@ -655,6 +655,102 @@ to 11 bytes, a 130-column header, keys on overflow pages) at every integer
 width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
 against SQL's.
 
+### What a seek costs, and what was tried
+
+`walk-seek-random` (`bench/sqlite/main.ts`) makes 20 `seekRowid` calls a
+call, each to a rowid drawn by a xorshift from 1 to twice the post count, so
+about half of them land in a gap. On the feed database it takes 313.6 ns a seek
+at `--cpu x86-64-v3`. The C cursor twin, which calls
+`sqlite3BtreeTableMoveto` with no adapter between, takes 304.0 ns. Nearly all
+of a seek is SQLite's descent, not the adapter. The figures and the commands
+are in [BENCHMARKS.md](BENCHMARKS.md#the-cursor-hot-path-item-by-item).
+
+Where the descent goes comes from valgrind 3.22's cachegrind and callgrind,
+run on the C twin's `walk-seek-random` (2,000 calls, 40,000 seeks), at about
+1,267 instructions and 6 L1 data read misses a seek:
+
+- `sqlite3BtreeTableMoveto` itself takes 65% of the read misses. Most of them
+  are on the line that skips a cell's payload-size varint
+  (`while( 0x80 <= *(pCell++) )`, 41% of all misses), which is the first touch
+  of each cell the binary search probes. A miss is cell content the search has
+  not read before, not page bookkeeping.
+- `moveToChild` and the page fetch under it (`getAndInitPage`, then
+  `getPageNormal` and `pcache1Fetch`) take about 230 instructions a seek, and
+  `moveToRoot` about 99.
+
+Five changes were measured against `ae8f4320`, each in interleaved rounds
+beside a byte-identical copy of the build (the A-vs-A band). One shipped:
+
+- **The handle lookup.** Under `THREADSAFE=0`, `seekRowid`,
+  `previousRowid`, `record` and `countRange` make no mutex call (read from
+  the `clang -S` output for the adapter). Under `THREADSAFE=2` each of the two calls sits behind a
+  NULL test, which a `NOMUTEX` open passes. A cache miss that indexed the slot
+  table inline, rather than calling `cursor_lookup`, left `feed-cursor-walk`
+  4 ns from base against a 47 ns band. It was dropped.
+- **A seek on the current leaf.** A fast path in
+  `unlocked_cursor_seek_rowid` searched only the cursor's leaf when the cursor
+  was valid on an intKey leaf and the key lay between that leaf's first and
+  last rowids. It set `ix`, `info` and the flags as `sqlite3BtreeTableMoveto`
+  would, and skipped `moveToRoot`. It rested on this B-tree invariant:
+  - a table's leaves hold disjoint, ordered rowid ranges, and their cells are
+    in ascending order;
+  - so a key between a leaf's first and last cells is on that leaf or in no
+    leaf;
+  - so a descent from the root ends on the same page at the same cell.
+
+  The cursor being `CURSOR_VALID` means the page is still current, since a
+  write saves or invalidates every cursor on the table. The path hit
+  19 of 40,000 seeks on `walk-seek-random` and 1,999 of 42,000 on
+  `feed-cursor-walk`. It gained nothing outside either band and was dropped.
+  SQLite's own shortcuts already answer a seek to the current row or the next
+  one.
+- **Keeping interior pages pinned.** The profile points away from this. A seek
+  rarely stays on its leaf, so `moveToRoot` releasing that leaf costs little.
+  Pinning the interior pages could save at most the fetch path, about 330 of
+  the 1,267 instructions a seek. It would leave the cell misses, which are
+  most of the time. It needs edits to `sqlite3.c` and is a follow-up, not done
+  here.
+- **The record copy.** `record()` copies the payload once (one `memcpy` from
+  `sqlite3BtreePayloadFetch`, or `sqlite3BtreePayload` across overflow pages)
+  into the cursor's buffer, which grows only to the largest record and is
+  kept. A million calls on 948-byte records left peak RSS at 4,992 KiB, as
+  before them. `withRecord` (the view) is 4.7% faster than `record` on
+  `notes-small`, and that needs no change here.
+- **The range count**, the one change kept, follows.
+
+`countRange` seeks once with `sqlite3BtreeIndexMoveto`, then walks forward.
+Each entry's first field is read in place by `first_int` when the record's
+header-length varint is one byte and the field's serial type is an integer: 1
+to 6 (a sign-extended big-endian integer of 1, 2, 3, 4, 6 or 8 bytes), 8 (0) or
+9 (1). It is read by the adapter's `serial_int`, and
+`int_order` compares it with the key as an `int64_t`, reversing the sign
+under `DESC`. Any other entry (NULL, a REAL, text, a blob, a longer header, or
+a record shorter than its field) takes `sqlite3VdbeRecordCompare` as before. The
+two agree on every integer-typed first field, so the counts are the same.
+
+On `feed-cursor-count` a call takes 7,926 ns against 8,580 on base, a gain
+that clears the 188 ns band by more than three times. Over the 81 entries of the
+20 newest posts, `count_range` takes 970 to 1,046 ns against 1,276 to 1,384
+on base. A seek and 81 `sqlite3BtreeNext` calls with no compare, which is
+`sqlite3BtreeCount`'s walk, take 268 to 308 ns.
+
+`tests/link/std_sqlite_cursor_count` counts over keys stored in one, two and
+eight bytes (`-1`, `-300`, `INT64_MIN`), in both orders, beside NULLs, a REAL
+and text. It fails when `int_order` drops the `DESC` reversal, when
+`serial_int` stops sign-extending, and when `first_int` lets type 7 (a REAL)
+through. `first_int`'s other refusals are untested: a record shorter than its
+first field and a serial type of 10 or 11. A valid database never stores
+either, so no test reaches them; they guard a corrupt page.
+
+`tests/runtime/sqlite-seek-test.c` checks `seekRowid` against a fresh
+cursor's cold `sqlite3BtreeTableMoveto`. It covers tables of one, two and
+three levels, with gaps, deleted rows and the `INT64_MIN` and `INT64_MAX`
+keys. Every present rowid, every gap, one below the first and one above the
+last are sought in random order. For each seek it compares the answer, the
+rowid and the record bytes, then the `next`, `previous`, `nextRowid` and
+`previousRowid` that follow. It failed (exit 15) on the leaf fast path with
+its range widened by one cell.
+
 ## The build decision
 
 `runtime/sqlite/nish-sqlite.c` starts with `#include "sqlite3.c"`, and

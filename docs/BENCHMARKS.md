@@ -4943,6 +4943,31 @@ The other workloads, the same three pairs: the least min and the median of the t
 - Build, one at the median: `notes-overflow` +493 ns, against a largest band of 1,851.
 - `--threads` build: `notes-kb` +227 at the min, and `insert` +346 and `insert-txn` +152 at the median. That group has no copy and so no band, but each rise is smaller than every IQR its workload printed in that group (at least 1,866, 1,323 and 450 ns).
 - Every `walk-*` workload falls at both its min and its median in both groups.
+
+### The cursor hot path, item by item
+
+The commit that adds this section adds `walk-seek-random` to the bench, a `--cpu` option to `bench/sqlite/run.mjs`, and to `runtime/sqlite/nish-sqlite.c` the in-place integer compare in `count_range` (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). The bench code is that of this section's commit, the squash commit of the pull request that adds it. Its base side is main at `ae8f4320`: `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workload too. SQLite 3.54.1 on every side. Host: Intel Xeon @ 2.10GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3.
+
+Each run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base ae8f4320 --no-rust --rounds 12 --only feed,feed-cursor-walk,walk-seek-random,feed-cursor-count`, with `runtime/sqlite/nish-sqlite.c` holding the candidate. The band is the build against its byte-identical copy, interleaved with it. `walk-seek-random` makes 20 seeks a call, so its ns per seek is ns per call ÷ 20. Median (IQR), ns:
+
+| Candidate | Workload | Build | Copy | Base | C cursor | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Count compare in place (kept) | `feed-cursor-walk`, per call | 10,742 (1,205) | 12,132 (3,239) | 10,731 (1,057) | 10,785 (1,243) | 1,389 (12.9%) | −11 |
+| | `walk-seek-random`, per seek | 323.1 (16.7) | 317.6 (36.5) | 328.3 (18.5) | 322.0 (11.7) | 109 a call (1.7%) | +105 a call (1.6%) |
+| | `feed-cursor-count`, per call | 7,926 (599) | 8,114 (600) | 8,580 (691) | — | 188 (2.4%) | **+654 (8.3%)** |
+| Inline handle-lookup miss (dropped) | `feed-cursor-walk`, per call | 10,832 (519) | 10,786 (550) | 10,828 (649) | 10,610 (619) | 47 (0.4%) | −4 |
+| | `walk-seek-random`, per seek | 317.2 (19.6) | 311.7 (7.5) | 307.7 (16.7) | 307.6 (15.9) | 109 a call (1.7%) | −190 a call (−3.0%) |
+| | `feed-cursor-count`, per call | 8,362 (1,473) | 8,278 (367) | 8,499 (683) | — | 84 (1.0%) | +138 (1.6%) |
+| Seek on the current leaf (dropped) | `feed-cursor-walk`, per call | 10,513 (1,014) | 10,811 (386) | 10,572 (474) | 10,537 (496) | 298 (2.8%) | +59 |
+| | `walk-seek-random`, per seek | 329.5 (28.4) | 334.4 (17.7) | 321.7 (18.3) | 308.7 (18.3) | 99 a call (1.5%) | −155 a call (−2.4%) |
+| | `feed-cursor-count`, per call | 8,268 (514) | 8,355 (309) | 8,263 (527) | — | 87 (1.0%) | −5 |
+
+**Only the count compare clears its band: `feed-cursor-count` falls 654 ns a call at the median, 3.5 times its 188 ns band; at the min it falls 1,029 ns against a 521 ns band.**
+- Its `feed-cursor-walk` and `walk-seek-random` rows do not call `count_range`, and both differences lie inside their bands.
+- The inline lookup miss leaves `feed-cursor-walk` 4 ns from base against a 47 ns band, and runs `walk-seek-random` 3.0% slower. The leaf seek hit 19 of 40,000 seeks on `walk-seek-random` and 1,999 of 42,000 on `feed-cursor-walk`, and runs `walk-seek-random` 2.4% slower. Each slowdown is larger than its band, so both were dropped.
+- The three runs were taken one after another on the same host, so a figure is compared only within its run: base's `walk-seek-random` reads 307.7, 321.7 and 328.3 ns a seek across them.
+
+A C reference, built once against this section's adapter and once against base's, times `count_range` over the 81 likes entries of the 20 newest posts. Over five runs of each, alternating, a call takes 970 to 1,046 ns after and 1,276 to 1,384 ns before. A seek with `sqlite3BtreeIndexMoveto` and 81 `sqlite3BtreeNext` calls with no compare, `sqlite3BtreeCount`'s walk, takes 268 to 308 ns, so most of what remains of a count is its compares.
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->
