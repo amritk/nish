@@ -3262,12 +3262,12 @@ function decodesNumbers(program: CheckedProgram, table: TypeTable, sig: Function
   local +0:9 instance: Instantiation | null (const)
   local +4:9 roots: StructInfo[] (const)
   callee +4:17 jsonRootsOf -> @jsonRootsOf
-  callee +5:72 TypeTable.isNullable -> @TypeTable.isNullable
-  local +8:14 field: FieldInfo (const)
-  callee +9:10 isScalarArgument -> @isScalarArgument
-  local +14:14 callee: FunctionSig (const)
-  callee +14:24 jsonRouteCallees -> @jsonRouteCallees
-  local +15:11 owner: StructInfo | null (const)
+  callee +9:5 TypeTable.isNullable -> @TypeTable.isNullable
+  local +13:14 field: FieldInfo (const)
+  callee +14:10 isScalarArgument -> @isScalarArgument
+  local +19:14 callee: FunctionSig (const)
+  callee +19:24 jsonRouteCallees -> @jsonRouteCallees
+  local +20:11 owner: StructInfo | null (const)
 function markJsonRoute(program: CheckedProgram, table: TypeTable, sig: FunctionSig, facts: FunctionFacts): BodilessStance -> @markJsonRoute
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3

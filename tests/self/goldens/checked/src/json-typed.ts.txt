@@ -40,11 +40,11 @@ const JSON_FIELD_UNION: i32 = 8 [exported]
 const JSON_FIELD_UNION_ARRAY: i32 = 9 [exported]
 const JSON_FIELD_TAG: i32 = 10 [exported]
 const JSON_OPTIONS: string = "json" [exported]
-const JSON_KIND_STRING: i32 = 1 [exported]
-const JSON_KIND_NUMBER: i32 = 2 [exported]
-const JSON_KIND_BOOLEAN: i32 = 3 [exported]
-const JSON_KIND_ARRAY: i32 = 4 [exported]
-const JSON_KIND_OBJECT: i32 = 5 [exported]
+const JSON_KIND_STRING: i32 = 1
+const JSON_KIND_NUMBER: i32 = 2
+const JSON_KIND_BOOLEAN: i32 = 3
+const JSON_KIND_ARRAY: i32 = 4
+const JSON_KIND_OBJECT: i32 = 5
 const JSON_UNWRAP_DEPTH: i32 = 16
 struct JsonField (class) size=64 align=8 exported
   field field: FieldInfo | null index=0 offset=0
@@ -279,18 +279,18 @@ function jsonReadUnwrap(ctx: CheckContext, info: StructInfo, value: Node): void 
   pointer info: size=192 writesThrough=true captured=false passedTo=jsonUnwrapMisuse#1 jsonOptionField#1 jsonHasTag#1 jsonUnwrapMisuse#1 jsonUnwrapMisuse#1
   pointer value: size=40 writesThrough=false captured=false passedTo=jsonIsStringLiteral#0 jsonUnwrapMisuse#2 jsonStringLiteral#0 jsonOptionField#2 jsonUnwrapMisuse#2 jsonUnwrapMisuse#2
   stackSites=0 stackLocals=0
-  callee -19:8 jsonIsStringLiteral -> @jsonIsStringLiteral
-  callee -18:5 jsonUnwrapMisuse -> @jsonUnwrapMisuse
-  local -15:9 name: string (const)
-  callee -15:16 jsonStringLiteral -> @jsonStringLiteral
-  local -14:9 field: FieldInfo | null (const)
-  callee -14:17 jsonOptionField -> @jsonOptionField
-  callee -10:7 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
-  callee -10:50 jsonHasTag -> @jsonHasTag
-  callee -9:5 jsonUnwrapMisuse -> @jsonUnwrapMisuse
-  local -6:14 other: FieldInfo (const)
-  callee -5:29 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
-  callee -4:7 jsonUnwrapMisuse -> @jsonUnwrapMisuse
+  callee -29:8 jsonIsStringLiteral -> @jsonIsStringLiteral
+  callee -28:5 jsonUnwrapMisuse -> @jsonUnwrapMisuse
+  local -25:9 name: string (const)
+  callee -25:16 jsonStringLiteral -> @jsonStringLiteral
+  local -24:9 field: FieldInfo | null (const)
+  callee -24:17 jsonOptionField -> @jsonOptionField
+  callee -20:7 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
+  callee -20:50 jsonHasTag -> @jsonHasTag
+  callee -19:5 jsonUnwrapMisuse -> @jsonUnwrapMisuse
+  local -11:14 other: FieldInfo (const)
+  callee -10:29 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
+  callee -9:7 jsonUnwrapMisuse -> @jsonUnwrapMisuse
 function checkJsonOptions(ctx: CheckContext, info: StructInfo): void -> @checkJsonOptions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

@@ -529,7 +529,7 @@ function emitJsonNumberBody(emitter: Emitter, part: JsonPart): void -> @emitJson
   callee +4:5 jsonCallMethod -> @jsonCallMethod
   callee +6:5 jsonCallSig -> @jsonCallSig
   callee +6:26 jsonHelper -> @jsonHelper
-  callee +8:3 IRFunction.emit -> @IRFunction.emit
+  callee +11:3 IRFunction.emit -> @IRFunction.emit
 function emitJsonUnwrapBody(emitter: Emitter, part: JsonPart): void -> @emitJsonUnwrapBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonPartInfo
@@ -1359,11 +1359,11 @@ function emitJsonDecodeKindUnionBody(emitter: Emitter, part: JsonPart, f: JsonFi
   local +53:11 target: string (const)
   callee +53:20 IRFunction.emitValue -> @IRFunction.emitValue
   callee +54:5 IRFunction.emit -> @IRFunction.emit
-  callee +54:27 jsonRequestPart -> @jsonRequestPart
-  callee +55:5 IRFunction.emit -> @IRFunction.emit
-  callee +55:34 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +57:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +58:3 IRFunction.emit -> @IRFunction.emit
+  callee +55:21 jsonRequestPart -> @jsonRequestPart
+  callee +57:5 IRFunction.emit -> @IRFunction.emit
+  callee +57:34 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +59:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +60:3 IRFunction.emit -> @IRFunction.emit
 function emitJsonDecodeEnumArrayBody(emitter: Emitter, part: JsonPart, f: JsonField): void -> @emitJsonDecodeEnumArrayBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock
