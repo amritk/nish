@@ -425,7 +425,8 @@ export const main = (): number => {
     }
   }
   const n: i32 = toI32(body.length);
-  const out: u8[] = new Array<u8>(gzipFixedBound(16384)); // once
+  const room: i32 = gzipFixedBound(16384);
+  const out: u8[] = new Array<u8>(toU32(room > 0 ? room : 0)); // once
   const m: i32 = gzipInto(body, 0, n, out, 0);
   if (m < 0) {
     console.log("send it as it is");
