@@ -1188,6 +1188,7 @@ case "$profile" in
       inputs+=("$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-bytes.c")
     fi
     # IR that builds a string (`+`, a template, `String(x)`, a number's digits)
+    # or reads a number from one (`parseFloat`, `Number`, `parseInt`, #3178)
     # calls runtime-text.c, which compiles freestanding for wasm32 (WP50 stage 4).
     # It is added the same way, only for such IR and only when the caller has not
     # named it; it allocates through runtime-wasm.c's arena, so that is linked too.
@@ -1196,7 +1197,7 @@ case "$profile" in
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         */runtime-text.c|runtime-text.c) text_named=1 ;;
-        *.ll) if grep -qE '@nish_(str_|f64_format|json_put_f64)' "$i"; then text_wanted=1; fi ;;
+        *.ll) if grep -qE '@nish_(str_|f64_format|json_put_f64|parse_number)' "$i"; then text_wanted=1; fi ;;
       esac
     done
     if [ "$text_wanted" = 1 ] && [ "$text_named" = 0 ]; then
@@ -1204,13 +1205,28 @@ case "$profile" in
     fi
     # IR compiled for the host rounds through runtime-simd.c's `nish_floor` and its
     # kin behind the constructor `nish_round_init` (#943). runtime-wasm.c has their
-    # wasm32 bodies, and it is added the same way when such IR does not name it.
+    # wasm32 bodies, and it is added the same way when such IR does not name it;
+    # so too for the four freestanding answers it gives in libc's place (#3178):
+    # `console.log`'s `nish_print`, `secureZero`'s `nish_wipe`, and
+    # `process.platform` and `process.arch`.
     wasm_named=0
     round_wanted=0
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         */runtime-wasm.c|runtime-wasm.c) wasm_named=1 ;;
-        *.ll) if grep -q '@nish_round_init' "$i"; then round_wanted=1; fi ;;
+        *.ll) if grep -qE '@nish_(round_init|print|wipe|platform|arch)\(' "$i"; then round_wanted=1; fi ;;
+      esac
+    done
+    # `--profile wasm` exports every function the link defines, so the four
+    # answers above and runtime-text.c's number reader are compiled only for IR
+    # that names them; a module that does not keeps main's bytes (#3178).
+    libc_wanted=0
+    parse_wanted=0
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll)
+          if grep -qE '@nish_(print|wipe|platform|arch)\(' "$i"; then libc_wanted=1; fi
+          if grep -q '@nish_parse_number(' "$i"; then parse_wanted=1; fi ;;
       esac
     done
     if [ "$text_wanted" = 1 ]; then round_wanted=1; fi
@@ -1300,6 +1316,8 @@ case "$profile" in
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown -Oz -nostdlib -mbulk-memory -ffp-contract=off)
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
+    if [ "$libc_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_LIBC); fi
+    if [ "$parse_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_PARSE_NUMBER); fi
     # A threaded page also traces with simd (WP101 S4): -msimd128 lowers a nish:simd
     # vector to wasm's 128-bit lanes instead of one lane at a time. Every browser
     # with shared-memory threads runs simd128 too.
