@@ -220,9 +220,7 @@ constructor, and applies, in order:
      `io_uring_setup` and `io_uring_register` kill, and `io_uring_enter`,
      the one call a premade ring needs, is let through only when its first
      argument is one of the descriptors step 5 wrote back, and kills
-     otherwise, or always when no ring was made, and kills whenever its
-     flags carry `IORING_ENTER_REGISTERED_RING` (NURING-69); with both,
-     none kills;
+     otherwise, or always when no ring was made; with both, none kills;
    - without `fs.write`, or with it only beneath directories: the mode,
      owner, times and extended-attribute writes, and `file_setattr` (469),
      answer `EPERM`;
@@ -287,21 +285,6 @@ counted. Three findings are counted, and all three are fixed:
   `close_range` answers ENOSYS. `dup`, `fcntl(F_DUPFD)`, `recvmsg` and
   `pidfd_getfd` take only free numbers, which no ring's number ever is, and
   exec is killed (NURING-36, fixed).
-- **An enter by registered ring index kills.** Outside the sandbox the
-  layer registers each ring it makes for itself with
-  `IORING_REGISTER_RING_FDS` and enters it by that index with
-  `IORING_ENTER_REGISTERED_RING` (NURING-69). The first argument is then an
-  index into the thread's registered rings, not a descriptor, so the number
-  match above would not hold for it. Under `net` without `process.spawn`
-  the layer makes no ring of its own: the premade rings are never
-  registered and enter by descriptor, and `io_uring_register` kills, so no
-  index can exist. The filter still kills any enter whose fourth argument's
-  low word has bit `0x10` set, before the number match, so an index that
-  equals a premade ring's number is refused too: defence in depth. Checked
-  by `sandbox: an io_uring_enter with IORING_ENTER_REGISTERED_RING dies of
-  SIGSYS, even on a premade ring's number (<mode>)`, which fails in both
-  modes with the guard's mask set to 0, while the descriptor enter beside
-  it still passes.
 - **A pathname Unix listener needs `fs.write`.** Landlock counts binding a
   socket file as MAKE_SOCK, a write, so `unixListen` on a path under `net`
   alone is -13 and leaves no file. The capability pass grants `net` for the
@@ -634,9 +617,6 @@ mode:
 - `sandbox: \`nish.netRings\` 3 premakes 3 rings`
 - `sandbox: on a kernel that refuses DEFER_TASKRUN no ring is premade and the probe answers EINVAL (NURING-33)`
 - `net_ring: under --sandbox a full set of premade rings answers -23 and makes no ring past them`, in the `net_ring` section
-- `sandbox: without --sandbox an io_uring_enter by registered index reaches the kernel (the control)`
-- `sandbox: an io_uring_enter on premade ring 0's descriptor reaches the kernel (<mode>)`
-- `sandbox: an io_uring_enter with IORING_ENTER_REGISTERED_RING dies of SIGSYS, even on a premade ring's number (<mode>)` (NURING-69)
 
 Where this kernel refuses `io_uring_setup` to an unconfined process, the
 premade-ring checks are skipped by name (`sandbox: this kernel refuses
