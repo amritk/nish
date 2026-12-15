@@ -10407,6 +10407,7 @@ export const greet = (d: JsonDecoder, w: JsonWriter): i32 => {
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
 %struct.JsonTokenizer = type { %struct.nish_array*, i64, i64, i64, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.JsonLimits = type { i32, i32, i32, i32 }
+%struct.Map$str$$JsonRaw = type { i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
@@ -10469,6 +10470,8 @@ declare noundef zeroext i1 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* nound
 declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, i8* noundef nonnull noalias readonly align 8) #1
+declare void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56) nocapture) #1
+declare void @nish.JsonDecoder.restField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56)) #1
 declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #0
 declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
@@ -11012,6 +11015,7 @@ export const writeExpr = (w: JsonWriter, e: Expr): void => {
 %struct.JsonWriter = type { %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.JsonDecoder = type { %struct.JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32, i32 }
 %struct.JsonTokenizer = type { %struct.nish_array*, i64, i64, i64, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
+%struct.Map$str$$JsonRaw = type { i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.JsonLimits = type { i32, i32, i32, i32 }
@@ -11070,6 +11074,8 @@ declare noundef zeroext i1 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* nound
 declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56) nocapture) #0
+declare void @nish.JsonDecoder.restField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56)) #0
 declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #0
@@ -11560,6 +11566,7 @@ export const writeType = (w: JsonWriter, t: SchemaType): void => {
 %struct.JsonWriter = type { %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.JsonDecoder = type { %struct.JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32, i32 }
 %struct.JsonTokenizer = type { %struct.nish_array*, i64, i64, i64, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
+%struct.Map$str$$JsonRaw = type { i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.JsonLimits = type { i32, i32, i32, i32 }
@@ -11613,6 +11620,8 @@ declare noundef zeroext i1 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* nound
 declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56) nocapture) #0
+declare void @nish.JsonDecoder.restField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56)) #0
 declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #0
@@ -11967,6 +11976,7 @@ export const given = (d: JsonDecoder): boolean => {
 %struct.Patch = type { i32, i1 }
 %struct.JsonDecoder = type { %struct.JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32, i32 }
 %struct.JsonTokenizer = type { %struct.nish_array*, i64, i64, i64, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
+%struct.Map$str$$JsonRaw = type { i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.JsonLimits = type { i32, i32, i32, i32 }
@@ -11993,6 +12003,8 @@ declare noundef zeroext i1 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* nound
 declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56) nocapture) #0
+declare void @nish.JsonDecoder.restField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture, %struct.Map$str$$JsonRaw* noundef nonnull align 8 dereferenceable(56)) #0
 declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #1
 declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(40) nocapture) #0
