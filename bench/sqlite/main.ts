@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|notes|notesview|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -53,6 +53,20 @@
 //   interior level, the leaves: read off the seeded file's page headers), so
 //   a seek from the root walks three pages. twin-cursor.c runs the same
 //   seeks with sqlite3BtreeTableMoveto, the call the adapter makes.
+// - seek-near: SEEKS `seekRowid` calls a call on the same users cursor, the
+//   first to an id the xorshift generator draws over 1 to USERS and each
+//   after it within 8 ids of the one before (a step of -8 to +8, drawn by
+//   the same generator, kept inside 1 to USERS), so most land on the leaf
+//   the cursor is already on, some on the row it is on. A hit folds as
+//   walk-seek-random's do.
+// - count-near and count-random: COUNTS `countRange(id, id, out)` calls a
+//   call on one cursor over likes_post_id_idx (2,000,000 entries), opened
+//   once on one read transaction before the timed loop, each count folded.
+//   count-near counts 20 consecutive post ids downwards from one the
+//   generator draws among the newest NEAR posts, as a page of the feed
+//   reads its posts' likes one post at a time, so each range sits next to
+//   the one before and near the index's end; count-random draws each id
+//   over 1 to POSTS, so the counts spread over the whole index.
 // - notes: the record walk, on a database `twin notes-seed` makes (small,
 //   KB-sized or overflowing rows): one cursor on the notes table, opened
 //   before the timed loop; a call seeks a random id and reads 20 consecutive
@@ -571,6 +585,80 @@ const seekRandom = (users: Cursor, x0: u32, f: Fold, found: i32[]): u32 => {
   return x
 }
 
+/** The xorshift step every drawn id here takes. */
+const xorshift = (x0: u32): u32 => {
+  let x: u32 = x0 ^ (x0 << 13)
+  x = x ^ (x >> 17)
+  return x ^ (x << 5)
+}
+
+/**
+ * One seek-near call: SEEKS ids on `users`, the first drawn over 1 to USERS
+ * and each after it within 8 of the one before, each hit's rowid and
+ * username folded as `seekRandom` folds them. Answers the next state.
+ */
+const seekNear = (users: Cursor, x0: u32, f: Fold, found: i32[]): u32 => {
+  let x: u32 = xorshift(x0)
+  let id: i64 = toI64(x % toU32(USERS)) + 1
+  for (let j: i32 = 0; j < SEEKS; j += 1) {
+    if (j > 0) {
+      x = xorshift(x)
+      id += toI64(x % 17) - 8
+      if (id < 1) {
+        id = 1
+      } else if (id > toI64(USERS)) {
+        id = toI64(USERS)
+      }
+    }
+    const at = users.seekRowid(id)
+    if (at.isErr()) {
+      found[1] = 1
+    } else if (at.value) {
+      found[0] += 1
+      f.add(toU32(id))
+      if (!f.cursorText(users, 1)) {
+        found[1] = 1
+      }
+    }
+  }
+  return x
+}
+
+/** The counts a count-near or count-random call makes. */
+const COUNTS: i32 = 20
+/** The newest posts a count-near call's first id is drawn from. */
+const NEAR: i32 = 20000
+
+/**
+ * One count-near (`near`) or count-random call: COUNTS one-id `countRange`
+ * calls on `likes` into `counts`, each count folded; ids from the xorshift
+ * state `x0`. Answers the next state; a count that failed sets `found[1]`.
+ */
+const countIds = (likes: Cursor, near: boolean, x0: u32, f: Fold, counts: i64[], found: i32[]): u32 => {
+  let x: u32 = x0
+  let id: i64 = 0
+  if (near) {
+    x = xorshift(x)
+    id = toI64(POSTS) - toI64(x % toU32(NEAR))
+  }
+  for (let j: i32 = 0; j < COUNTS; j += 1) {
+    if (!near) {
+      x = xorshift(x)
+      id = toI64(x % toU32(POSTS)) + 1
+    }
+    const n = likes.countRange(id, id, counts)
+    if (n.isErr()) {
+      found[1] = 1
+    } else {
+      found[0] += 1
+      f.add(toU32(id))
+      f.add(toU32(counts[0]))
+    }
+    id -= 1
+  }
+  return x
+}
+
 /** The rows a walk-*-wide call reads. */
 const WIDE: i32 = 5000
 /** The walks, each also run `-wide`. */
@@ -682,7 +770,7 @@ export const main = (): number => {
   const argc: i32 = toI32(process.argv.length)
   if (argc !== 4 && argc !== 5) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
     )
     return 2
   }
@@ -836,6 +924,36 @@ export const main = (): number => {
       for (let i: i32 = 0; i < count; i += 1) {
         found[1] = 0
         x = seekRandom(users.value, x, f, found)
+        failed += found[1]
+      }
+      t1 = monotonicNanos()
+      rows = found[0]
+    } else {
+      failed = count
+    }
+    if (db.endRead().isErr()) {
+      failed += 1
+    }
+  } else if (mode === "seek-near" || mode === "count-near" || mode === "count-random") {
+    if (db.beginRead().isErr()) {
+      return 2
+    }
+    const seeking: boolean = mode === "seek-near"
+    const cur = seeking
+      ? db.openCursor("users", "id,username,created_at")
+      : db.openCursor("likes_post_id_idx", "post_id,rowid")
+    if (cur.isOk()) {
+      const found: i32[] = [0, 0]
+      const counts: i64[] = new Array<i64>(1)
+      let x: u32 = 2463534242
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        found[1] = 0
+        if (seeking) {
+          x = seekNear(cur.value, x, f, found)
+        } else {
+          x = countIds(cur.value, mode === "count-near", x, f, counts, found)
+        }
         failed += found[1]
       }
       t1 = monotonicNanos()

@@ -1435,7 +1435,10 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
  * than a plain descent: the step fetches the leaf before, and SQLite's seek
  * steps forward from it again (docs/sqlite-cursor.md, "What a read fetches").
  * It reads the cursor's state and key; it assigns no SQLite field, and moves
- * the cursor only through SQLite's own functions, as `next` does. */
+ * the cursor only through SQLite's own functions, as `next` does. A search of
+ * the cursor's own leaf first, as `countRange` makes, was measured twice and
+ * not kept: it slowed far seeks (docs/sqlite-cursor.md, "What a seek costs,
+ * and what was tried"). */
 static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid) {
   if (cur == NULL || cur->is_index) return -SQLITE_MISUSE;
   BtCursor *bt = cur->bt;
@@ -1805,19 +1808,171 @@ static int first_int(const u8 *p, u32 sz, int64_t *v) {
   return 1;
 }
 
+/* Whether index cell `i` of `pg` sorts before (-1) or after (1) a count's
+ * seek key, whose one value `k` is an integer and whose `default_rc` is 1, so
+ * an entry whose first field equals `k` sorts after the key and none sorts
+ * equal; `desc` when the index's first column is DESC. An integer first
+ * field of serial type 1 to 6 is read in place: the eight bytes that end
+ * where the field ends, byte swapped and shifted down with its sign, as
+ * `unlocked_cursor_rowid` reads a rowid; they start at most 7 bytes before
+ * the record, inside the page. Any other entry goes to SQLite's record
+ * compare, as the walk's do. 0 when the record is not all on the page, runs
+ * past it on a corrupt page, or the compare failed: the reads and bounds
+ * `indexCellCompare` makes, which answers "unknown" for the same cells. The
+ * caller then seeks from the root. A speed build inlines it into each of
+ * `leaf_seek`'s compares; a size build keeps one copy. */
+#ifndef __OPTIMIZE_SIZE__
+__attribute__((always_inline))
+#endif
+static inline int cell_order(MemPage *pg, int i, UnpackedRecord *key, int64_t k, int desc) {
+  const u8 *c = findCellPastPtr(pg, i);
+  int n = c[0];
+  if (n <= pg->max1bytePayload) {
+    c += 1;
+  } else if (!(c[1] & 0x80) && (n = ((n & 0x7f) << 7) + c[1]) <= pg->maxLocal) {
+    c += 2;
+  } else {
+    return 0;
+  }
+  if (c + n > pg->aDataEnd) return 0;
+  u32 hdr = c[0], t = c[1];
+  if (hdr >= 2 && hdr < 0x80 && t - 1 < 6) {
+    u32 w = sqlite3SmallTypeSizes[t];
+    if (hdr + w <= (u32)n && c + hdr + w >= pg->aData + 8) {
+      uint64_t u;
+      memcpy(&u, c + hdr + w - 8, 8);
+      u32 shift = 64 - 8 * w;
+      int64_t v = (int64_t)(__builtin_bswap64(u) << shift) >> shift;
+      return (desc ? v > k : v < k) ? -1 : 1;
+    }
+  }
+  int r = sqlite3VdbeRecordCompare(n, c, key);
+  if (key->errCode) return 0;
+  return r < 0 ? -1 : 1;
+}
+
+/* Puts index cursor `bt` on cell `i` of the page it is on, as
+ * `sqlite3BtreeIndexMoveto` leaves a cursor it has placed. */
+static void leaf_place(BtCursor *bt, int i) {
+  bt->ix = (u16)i;
+  bt->info.nSize = 0;
+  bt->curFlags &= ~(BTCF_ValidNKey | BTCF_ValidOvfl | BTCF_AtLast);
+}
+
+/* A count's seek made from where the cursor already is. When `bt` is on a
+ * leaf and the first entry that sorts after `key` (see `cell_order`) is on
+ * that leaf, or is past the index's end, this puts the cursor there with
+ * `*res` as `sqlite3BtreeIndexMoveto` answers it and returns 1, having read
+ * only cells of that leaf, which the cursor already holds. Otherwise it
+ * returns 0 with the cursor where it was, and the caller seeks from the
+ * root: then it has cost two compares.
+ *
+ * It relies on the order of an index B-tree: a leaf's cells are a run of
+ * consecutive entries, so when one of its cells sorts before the key and a
+ * later one after it, the first entry after the key lies between them, on
+ * the leaf. `CURSOR_VALID` means the pages it holds are current: a write
+ * through the adapter frees the connection's cursors (`nishsqlite_authorize`),
+ * as do a rollback and the read's end, SQLite saves every cursor on a tree
+ * any other write changes (CURSOR_REQUIRESEEK), and another connection's
+ * writes are not seen inside this read.
+ * It reads `BtCursor` and `MemPage` fields of SQLite 3.54.1 (`eState`,
+ * `pPage`, `ix`, `iPage`, `apPage`, `aiIdx`, `info`, `curFlags`; `leaf`,
+ * `intKey`, `isInit`, `nCell`, `aCellIdx`, `aData`, `aDataEnd`, `maxLocal`,
+ * `max1bytePayload`), the ones SQLite's own last-page check in
+ * `sqlite3BtreeIndexMoveto` reads. */
+static int leaf_seek(BtCursor *bt, UnpackedRecord *key, int64_t k, int desc, int *res) {
+  if (bt->eState != CURSOR_VALID) return 0;
+  MemPage *pg = bt->pPage;
+  int last = pg->nCell - 1;
+  if (!pg->leaf || pg->intKey || !pg->isInit || bt->ix > last) return 0;
+  /* Cell lo sorts before the key and cell hi after it, -1 and last + 1
+   * standing for the entries either side of the leaf. The cursor's cell
+   * gives the direction, and the leaf's far end whether the answer is on
+   * the leaf; a binary search between the two then finds it. */
+  int lo = bt->ix, hi = last + 1;
+  int c = cell_order(pg, lo, key, k, desc);
+  if (c == 0) return 0;
+  if (c > 0) {
+    hi = lo;
+    lo = -1;
+    if (hi > 0) {
+      if ((c = cell_order(pg, 0, key, k, desc)) == 0) return 0;
+      if (c < 0) {
+        lo = 0;
+      } else {
+        hi = 0;
+      }
+    }
+    /* Every cell sorts after the key: the index's first entry, or not on
+     * this leaf. */
+    if (lo < 0 && bt->iPage > 0) return 0;
+  } else if (lo < last) {
+    if ((c = cell_order(pg, last, key, k, desc)) == 0) return 0;
+    if (c > 0) {
+      hi = last;
+    } else {
+      lo = last;
+    }
+  }
+  if (hi > last) {
+    /* Every cell sorts before the key: past the index's end, or not on this
+     * leaf. */
+    if (!cursorOnLastPage(bt)) return 0;
+    leaf_place(bt, last);
+    *res = -1;
+    return 1;
+  }
+  while (hi - lo > 1) {
+    int mid = lo + ((hi - lo) >> 1);
+    if ((c = cell_order(pg, mid, key, k, desc)) == 0) return 0;
+    if (c < 0) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  leaf_place(bt, hi);
+  *res = 1;
+  return 1;
+}
+
+/* sqlite3BtreeNext for the count's walk, except on the index's last entry,
+ * where it answers SQLITE_DONE and leaves the cursor on that entry: a step
+ * past it leaves the cursor on no page, and the next count's seek with
+ * nothing to start from. A step within a leaf is made here, as
+ * `sqlite3BtreeNext` makes it (SQLite 3.54.1: the cell index, the cached
+ * cell's size and the two flags it clears), and costs no call. */
+static inline int count_next(BtCursor *bt) {
+  MemPage *pg = bt->pPage;
+  if (bt->eState == CURSOR_VALID && pg->leaf) {
+    if (bt->ix + 1 < pg->nCell) {
+      bt->ix++;
+      bt->info.nSize = 0;
+      bt->curFlags &= ~(BTCF_ValidNKey | BTCF_ValidOvfl);
+      return SQLITE_OK;
+    }
+    if (cursorOnLastPage(bt)) return SQLITE_DONE;
+  }
+  return sqlite3BtreeNext(bt, 0);
+}
+
 /* Counts an index's entries whose first key column is k, for each k in
  * [lo, hi], into the cursor's `counts[k - lo]` (read back with
  * `count_at`), in one seek and one forward walk: each entry's first field is
  * read in place as an integer (`first_int`) and compared with k as one, or,
  * for any other record, compared by SQLite's record compare; no record is
  * unpacked. It uses the kept key's first value, so it leaves no seek key
- * set, and leaves the cursor on no row. `n` is the caller's room, which
- * bounds the buffer: it grows to the largest span asked and is kept. It
- * answers the entries counted, or
- * negated: SQLITE_MISUSE for a table cursor, SQLITE_MISMATCH for an index
- * whose first key column does not store integers as integers, SQLITE_RANGE
- * for lo > hi or a span longer than `n`, SQLITE_NOMEM, SQLITE_TOOBIG past
- * INT32_MAX entries, and SQLite's code when a page cannot be read. */
+ * set, and leaves the cursor on no row: `next`, `previous` and every read
+ * answer SQLITE_MISUSE after it. Its B-tree cursor stays on the entry the
+ * walk stopped at, the first past the span or the index's last
+ * (`count_next`), so the next count's seek can start from that leaf
+ * (`leaf_seek`), and on the last leaf so can SQLite's own. `n` is the
+ * caller's room, which bounds the buffer: it grows to the largest span asked
+ * and is kept. It answers the entries counted, or negated: SQLITE_MISUSE
+ * for a table cursor, SQLITE_MISMATCH for an index whose first key column
+ * does not store integers as integers, SQLITE_RANGE for lo > hi or a span
+ * longer than `n`, SQLITE_NOMEM, SQLITE_TOOBIG past INT32_MAX entries, and
+ * SQLite's code when a page cannot be read. */
 static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, int64_t hi, uint64_t n) {
   if (cur == NULL || !cur->is_index) return -SQLITE_MISUSE;
   if (!cur->int_first) return -SQLITE_MISMATCH;
@@ -1840,8 +1995,9 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
   sqlite3VdbeMemSetInt64(k, desc ? hi : lo);
   UnpackedRecord *key = seek_key(cur, 1, 1);
   int res = 0;
-  int rc = sqlite3BtreeIndexMoveto(cur->bt, key, &res);
-  if (rc == SQLITE_OK && res < 0) rc = sqlite3BtreeNext(cur->bt, 0);
+  int rc = SQLITE_OK;
+  if (!leaf_seek(cur->bt, key, k->u.i, desc, &res)) rc = sqlite3BtreeIndexMoveto(cur->bt, key, &res);
+  if (rc == SQLITE_OK && res < 0) rc = count_next(cur->bt);
   key->default_rc = 0;
   int32_t total = 0;
   while (rc == SQLITE_OK) {
@@ -1877,7 +2033,7 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
       out[at]++;
       total++;
     }
-    rc = sqlite3BtreeNext(cur->bt, 0);
+    rc = count_next(cur->bt);
   }
 done:
   sqlite3VdbeMemSetNull(k);

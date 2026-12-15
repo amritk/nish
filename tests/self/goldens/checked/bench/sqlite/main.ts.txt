@@ -1369,6 +1369,8 @@ const INSERT_SQL: string = "INSERT INTO posts (user_id, body) VALUES (?, ?) RETU
 const NOTES_RUN: i32 = 20
 const NOTE_FIELDS: i32 = 6
 const SEEKS: i32 = 20
+const COUNTS: i32 = 20
+const NEAR: i32 = 20000
 const WIDE: i32 = 5000
 const WALK_COUNT: i32 = 6
 struct Fold (class) size=16 align=8
@@ -1721,6 +1723,47 @@ function seekRandom(users: Cursor, x0: u32, f: Fold, found: i32[]): u32 -> @seek
   callee -2:16 Cursor.seekRowid -> @nish.Cursor.seekRowid
   callee +3:7 Fold.add -> @Fold.add
   callee +4:12 Fold.cursorText -> @Fold.cursorText
+function xorshift(x0: u32): u32 -> @xorshift
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:7 x: u32 (let)
+function seekNear(users: Cursor, x0: u32, f: Fold, found: i32[]): u32 -> @seekNear
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: x0
+  calls: Fold.add Fold.cursorText nish.Cursor.seekRowid nish_panic_div nish_panic_index nish_panic_overflow xorshift
+  pointer users: size=16 writesThrough=false captured=false passedTo=nish.Cursor.seekRowid#0 Fold.cursorText#1
+  pointer f: size=16 writesThrough=true captured=false passedTo=Fold.add#0 Fold.cursorText#0
+  pointer found: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local -14:7 x: u32 (let)
+  callee -14:16 xorshift -> @xorshift
+  local -13:7 id: i64 (let)
+  local -12:12 j: i32 (let)
+  callee -10:11 xorshift -> @xorshift
+  local -2:11 at: Result<boolean, i32> (const)
+  callee -2:16 Cursor.seekRowid -> @nish.Cursor.seekRowid
+  callee +3:7 Fold.add -> @Fold.add
+  callee +4:12 Fold.cursorText -> @Fold.cursorText
+function countIds(likes: Cursor, near: boolean, x0: u32, f: Fold, counts: i64[], found: i32[]): u32 -> @countIds
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: x0
+  calls: Fold.add nish.Cursor.countRange nish_panic_div nish_panic_index nish_panic_overflow xorshift
+  pointer likes: size=16 writesThrough=false captured=false passedTo=nish.Cursor.countRange#0
+  pointer f: size=16 writesThrough=true captured=false passedTo=Fold.add#0 Fold.add#0
+  pointer counts: size=0 writesThrough=true captured=false passedTo=nish.Cursor.countRange#3
+  pointer found: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local -13:7 x: u32 (let)
+  local -12:7 id: i64 (let)
+  callee -10:9 xorshift -> @xorshift
+  local -7:12 j: i32 (let)
+  callee -5:11 xorshift -> @xorshift
+  local -2:11 n: Result<i32, i32> (const)
+  callee -2:15 Cursor.countRange -> @nish.Cursor.countRange
+  callee +3:7 Fold.add -> @Fold.add
+  callee +4:7 Fold.add -> @Fold.add
 function walkMode(mode: string): i32 -> @walkMode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_eq
@@ -1766,8 +1809,8 @@ function walkOnce(k: i32, posts: Cursor, s: i64, n: i32, f: Fold): i32 -> @walkO
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: Fold.add Fold.constructor Fold.post NoteRecord.constructor NoteRecord.read NoteRecord.readView RowReads.constructor feedByCursors llvm.fptosi.sat.i32.f64 nish.Cursor.last nish.Cursor.next nish.Cursor.rowid nish.Cursor.seekRowid nish.Cursor.selectRow nish.Database.begin nish.Database.beginRead nish.Database.close nish.Database.commit nish.Database.endRead nish.Database.exec nish.Database.openCursor nish.Database.prepare nish.Statement.bindI64 nish.Statement.bindTextBytes nish.Statement.columnI64 nish.Statement.columnInto nish.Statement.finalize nish.Statement.reset nish.Statement.step nish.openDatabase nish_alloc_struct nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic nish_panic_div nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 nish_write seekRandom walkFeed walkFeedCounted walkFeedRows walkMode walkOnce walkStart
-  stackSites=36 stackLocals=10
+  calls: Fold.add Fold.constructor Fold.post NoteRecord.constructor NoteRecord.read NoteRecord.readView RowReads.constructor countIds feedByCursors llvm.fptosi.sat.i32.f64 nish.Cursor.last nish.Cursor.next nish.Cursor.rowid nish.Cursor.seekRowid nish.Cursor.selectRow nish.Database.begin nish.Database.beginRead nish.Database.close nish.Database.commit nish.Database.endRead nish.Database.exec nish.Database.openCursor nish.Database.prepare nish.Statement.bindI64 nish.Statement.bindTextBytes nish.Statement.columnI64 nish.Statement.columnInto nish.Statement.finalize nish.Statement.reset nish.Statement.step nish.openDatabase nish_alloc_struct nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic nish_panic_div nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_str_from_u64 nish_write seekNear seekRandom walkFeed walkFeedCounted walkFeedRows walkMode walkOnce walkStart
+  stackSites=40 stackLocals=12
   local +0:9 argc: i32 (const)
   local +7:9 mode: string (const)
   local +8:9 count: i32 (const)
@@ -1838,69 +1881,81 @@ function main(): i32 -> @nish_main [exported entry]
   local +154:16 i: i32 (let)
   callee +156:13 seekRandom -> @seekRandom
   callee +164:9 Database.endRead -> @nish.Database.endRead
-  callee +167:14 walkMode -> @walkMode
-  local +168:11 k: i32 (const)
-  callee +168:20 walkMode -> @walkMode
-  local +169:11 n: i32 (const)
-  callee +170:9 Database.beginRead -> @nish.Database.beginRead
-  local +173:11 posts: Result<Cursor, SqliteError> (const)
-  callee +173:19 Database.openCursor -> @nish.Database.openCursor
-  local +175:13 walk: i32 (const)
-  local +177:16 i: i32 (let)
-  local +178:15 r: i32 (const)
-  callee +178:19 walkOnce -> @walkOnce
-  callee +178:47 walkStart -> @walkStart
-  callee +189:9 Database.endRead -> @nish.Database.endRead
-  local +197:11 view: boolean (const)
-  callee +198:9 Database.beginRead -> @nish.Database.beginRead
-  local +201:11 notes: Result<Cursor, SqliteError> (const)
-  callee +201:19 Database.openCursor -> @nish.Database.openCursor
-  local +203:13 cur: Cursor (const)
-  local +204:13 rec: NoteRecord (const)
-  callee +204:19 new NoteRecord -> @NoteRecord.constructor
-  local +206:13 last: Result<boolean, i32> (const)
-  callee +206:20 Cursor.last -> @nish.Cursor.last
-  local +207:13 total: i64 (const)
-  callee +207:54 Cursor.rowid -> @nish.Cursor.rowid
-  local +209:15 starts: u32 (const)
-  local +210:13 x: u32 (let)
-  local +212:18 i: i32 (let)
-  local +216:17 s: Result<boolean, i32> (const)
-  callee +216:21 Cursor.seekRowid -> @nish.Cursor.seekRowid
-  local +217:15 on: boolean (let)
-  local +221:20 k: i32 (let)
-  callee +223:26 NoteRecord.readView -> @NoteRecord.readView
-  callee +223:49 NoteRecord.read -> @NoteRecord.read
-  local +227:21 nx: Result<boolean, i32> (const)
-  callee +227:26 Cursor.next -> @nish.Cursor.next
-  callee +242:9 Database.endRead -> @nish.Database.endRead
-  local +246:11 txn: boolean (const)
-  local +249:11 bodies: u8[] (const)
-  local +250:14 k: i32 (let)
-  local +251:13 len: i32 (const)
-  local +252:16 j: i32 (let)
-  callee +258:9 Database.exec -> @nish.Database.exec
-  local +261:11 prepared: Result<Statement, SqliteError> (const)
-  callee +261:22 Database.prepare -> @nish.Database.prepare
-  local +266:11 st: Statement (const)
-  callee +268:16 Database.begin -> @nish.Database.begin
-  local +271:14 i: i32 (let)
-  local +272:13 k: i32 (const)
-  callee +273:11 Statement.bindI64 -> @nish.Statement.bindI64
-  callee +276:11 Statement.bindTextBytes -> @nish.Statement.bindTextBytes
-  local +279:13 r: Result<boolean, i32> (const)
-  callee +279:17 Statement.step -> @nish.Statement.step
-  callee +282:9 Fold.add -> @Fold.add
-  callee +282:21 Statement.columnI64 -> @nish.Statement.columnI64
-  local +284:15 n: Result<i32, i32> (const)
-  callee +284:19 Statement.columnInto -> @nish.Statement.columnInto
-  callee +286:11 Fold.add -> @Fold.add
-  callee +293:11 Statement.reset -> @nish.Statement.reset
-  callee +297:16 Database.commit -> @nish.Database.commit
-  callee +301:9 Statement.finalize -> @nish.Statement.finalize
-  callee +304:9 Database.exec -> @nish.Database.exec
-  callee +307:9 Database.exec -> @nish.Database.exec
-  callee +314:7 Database.close -> @nish.Database.close
+  callee +168:9 Database.beginRead -> @nish.Database.beginRead
+  local +171:11 seeking: boolean (const)
+  local +172:11 cur: Result<Cursor, SqliteError> (const)
+  callee +173:9 Database.openCursor -> @nish.Database.openCursor
+  callee +174:9 Database.openCursor -> @nish.Database.openCursor
+  local +176:13 found: i32[] (const)
+  local +177:13 counts: i64[] (const)
+  local +178:11 x: u32 (let)
+  local +180:16 i: i32 (let)
+  callee +183:15 seekNear -> @seekNear
+  callee +185:15 countIds -> @countIds
+  callee +194:9 Database.endRead -> @nish.Database.endRead
+  callee +197:14 walkMode -> @walkMode
+  local +198:11 k: i32 (const)
+  callee +198:20 walkMode -> @walkMode
+  local +199:11 n: i32 (const)
+  callee +200:9 Database.beginRead -> @nish.Database.beginRead
+  local +203:11 posts: Result<Cursor, SqliteError> (const)
+  callee +203:19 Database.openCursor -> @nish.Database.openCursor
+  local +205:13 walk: i32 (const)
+  local +207:16 i: i32 (let)
+  local +208:15 r: i32 (const)
+  callee +208:19 walkOnce -> @walkOnce
+  callee +208:47 walkStart -> @walkStart
+  callee +219:9 Database.endRead -> @nish.Database.endRead
+  local +227:11 view: boolean (const)
+  callee +228:9 Database.beginRead -> @nish.Database.beginRead
+  local +231:11 notes: Result<Cursor, SqliteError> (const)
+  callee +231:19 Database.openCursor -> @nish.Database.openCursor
+  local +233:13 cur: Cursor (const)
+  local +234:13 rec: NoteRecord (const)
+  callee +234:19 new NoteRecord -> @NoteRecord.constructor
+  local +236:13 last: Result<boolean, i32> (const)
+  callee +236:20 Cursor.last -> @nish.Cursor.last
+  local +237:13 total: i64 (const)
+  callee +237:54 Cursor.rowid -> @nish.Cursor.rowid
+  local +239:15 starts: u32 (const)
+  local +240:13 x: u32 (let)
+  local +242:18 i: i32 (let)
+  local +246:17 s: Result<boolean, i32> (const)
+  callee +246:21 Cursor.seekRowid -> @nish.Cursor.seekRowid
+  local +247:15 on: boolean (let)
+  local +251:20 k: i32 (let)
+  callee +253:26 NoteRecord.readView -> @NoteRecord.readView
+  callee +253:49 NoteRecord.read -> @NoteRecord.read
+  local +257:21 nx: Result<boolean, i32> (const)
+  callee +257:26 Cursor.next -> @nish.Cursor.next
+  callee +272:9 Database.endRead -> @nish.Database.endRead
+  local +276:11 txn: boolean (const)
+  local +279:11 bodies: u8[] (const)
+  local +280:14 k: i32 (let)
+  local +281:13 len: i32 (const)
+  local +282:16 j: i32 (let)
+  callee +288:9 Database.exec -> @nish.Database.exec
+  local +291:11 prepared: Result<Statement, SqliteError> (const)
+  callee +291:22 Database.prepare -> @nish.Database.prepare
+  local +296:11 st: Statement (const)
+  callee +298:16 Database.begin -> @nish.Database.begin
+  local +301:14 i: i32 (let)
+  local +302:13 k: i32 (const)
+  callee +303:11 Statement.bindI64 -> @nish.Statement.bindI64
+  callee +306:11 Statement.bindTextBytes -> @nish.Statement.bindTextBytes
+  local +309:13 r: Result<boolean, i32> (const)
+  callee +309:17 Statement.step -> @nish.Statement.step
+  callee +312:9 Fold.add -> @Fold.add
+  callee +312:21 Statement.columnI64 -> @nish.Statement.columnI64
+  local +314:15 n: Result<i32, i32> (const)
+  callee +314:19 Statement.columnInto -> @nish.Statement.columnInto
+  callee +316:11 Fold.add -> @Fold.add
+  callee +323:11 Statement.reset -> @nish.Statement.reset
+  callee +327:16 Database.commit -> @nish.Database.commit
+  callee +331:9 Statement.finalize -> @nish.Statement.finalize
+  callee +334:9 Database.exec -> @nish.Database.exec
+  callee +337:9 Database.exec -> @nish.Database.exec
+  callee +344:7 Database.close -> @nish.Database.close
 function (view) => ...(view: readonly u8[], rec: NoteRecord, id: i64, f: Fold): boolean -> @NoteRecord.readView$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via NoteRecord.decode

@@ -472,7 +472,10 @@ LE, then one `sqlite3BtreeNext` or `sqlite3BtreePrevious` when the cursor
 landed on the wrong side.
 
 `countRange` seeks the same way to the first entry at or after `lo` (`hi`
-under `DESC`), sets `default_rc` to 0, and walks with `sqlite3BtreeNext`. Each
+under `DESC`), sets `default_rc` to 0, and walks with `sqlite3BtreeNext`; a
+seek whose key the cursor's own leaf brackets searches that leaf alone, and
+the walk steps within a leaf itself (see "Seeking from the cursor's own
+leaf"). Each
 entry's record (`sqlite3BtreePayloadFetch`, or copied as a column read copies
 it) is compared with the one-value key: equal counts it, after it moves `k` on
 in index order and compares again, and past the last `k` the walk ends. A
@@ -549,7 +552,9 @@ inherent:
 - **Index `first`, one per level:** a descent from a fresh cursor fetches the
   root and every level below it. `next` and `rowid` then stay in the leaf.
 - **`countRange`, one per level:** all of it is the seek to `k`; the walk over
-  the like entries stays in the leaf it lands in.
+  the like entries stays in the leaf it lands in. The feed's count is the
+  first move of a reopened cursor, so it descends; a count on a cursor whose
+  last count stopped on the leaf that holds `k` fetches no page.
 - **Posts, 3 + 1:** the first post is a fresh descent, root and two levels;
   the 19 after it step back within leaves and cross one leaf edge.
 - **Authors, 41:** 20 unrelated rowids. The first descent is 3; each of the
@@ -709,7 +714,15 @@ beside a byte-identical copy of the build (the A-vs-A band). One shipped:
   `walk-seek-random` 2.4% slower, more than the band, and gained nothing on
   `feed-cursor-walk`, so it was dropped.
   SQLite's own shortcuts already answer a seek to the current row or the next
-  one.
+  one. A second version, bounded by the parent's cells either side of the
+  leaf (so a key in the gap past a leaf's last cell is placed there too) and
+  left to SQLite for its own same-row, next-row and last-row cases, was
+  measured beside `countRange`'s leaf seek (see "Seeking from the cursor's
+  own leaf"). It made 20 seeks within 8 rowids of each other 38% faster
+  (2,184 → 1,356 ns a call), and `walk-seek-random` 2.3 to 2.8% slower across
+  two runs against bands of 0.6%; a version that always declined the leaf
+  search ran it 2 to 3% slower too, so the cost is as much the code's
+  placement as its work. Far seeks must not slow, so it was dropped again.
 - **Keeping interior pages pinned.** The profile points away from this. A seek
   rarely stays on its leaf, so `moveToRoot` releasing that leaf costs little.
   Pinning the interior pages could save at most the fetch path, about 397 of
@@ -756,6 +769,88 @@ rowid and the record bytes, then the `next`, `previous`, `nextRowid` and
 its range widened by one cell. That mutant ran against the fast-path
 prototype before it was dropped; this tree has no fast path, so it cannot be
 re-run here.
+
+### Seeking from the cursor's own leaf
+
+A feed page counts each post's likes with `countRange(id, id)` on one
+cursor, newest post first, so each count's key is just below the last one's.
+Before this change every count descended from the root: the walk ended on
+the entry past the last key, or, past the index's last entry,
+`sqlite3BtreeNext` left the cursor at the root on no row. SQLite's
+`sqlite3BtreeIndexMoveto` shortcuts only a key at or after the cursor's last
+cell, or on the index's last leaf. Two changes keep the next count on the
+leaf, in `runtime/sqlite/nish-sqlite.c`:
+
+- **`leaf_seek`.** When the cursor is `CURSOR_VALID` on an index leaf, it
+  compares the key with the cell the cursor is on, then with the leaf's
+  first cell (key before it) or last (key after it). A key the leaf brackets
+  is binary-searched between those cells, and the cursor is placed on the
+  first cell at or after the key, as `sqlite3BtreeIndexMoveto` with
+  `default_rc` +1 places it (answering res > 0). A key before the leaf's
+  first cell is left to SQLite unless the leaf is the root. A key after its
+  last cell, when no leaf follows (`cursorOnLastPage`), places the cursor on
+  that last cell with res < 0, so the count's step past it ends the count as
+  before; on any other leaf it is left to SQLite. A neighbouring leaf, read
+  through the parent's divider cells, was tried too, and added more compares
+  to the common path than it saved.
+- **`count_next`.** The walk steps within a leaf by moving `ix` on and
+  clearing the cached cell, which is what `sqlite3BtreeNext` does there, and
+  on the index's last entry (the last cell of the last leaf) it ends the walk
+  without moving, so the cursor stays on that entry instead of the root.
+  Anywhere else it is `sqlite3BtreeNext`.
+
+The compare (`cell_order`) reads an integer first field of serial type 1 to
+6 in place, as `first_int` does, and any other record through
+`sqlite3VdbeRecordCompare`; a cell whose record leaves its page, or a
+compare that sets `errCode`, stops the leaf seek and the count descends from
+the root. The answer cannot change. The leaf seek runs on a cursor whose
+pages are current: a write through the adapter frees every cursor
+(`nishsqlite_authorize`), and a write that bypasses it leaves SQLite's
+cursors on the changed tree in `CURSOR_REQUIRESEEK`, which the leaf seek
+declines. Index entries are unique and ordered across a B-tree's leaves, so
+the first entry at or after a key the leaf brackets is on that leaf, and on
+the last leaf an entry after its last cell is in no leaf.
+
+The Nish contract is the same: a count leaves the `Cursor` on no row, so
+`next`, `previous` and the column reads answer `SQLITE_MISUSE` after it. Only
+the B-tree cursor under it keeps the entry the walk stopped on, which no
+Nish call reads.
+
+This reads and sets fields of SQLite's own structures that are not its API:
+`BtCursor`'s `eState`, `ix`, `iPage`, `pPage`, `info.nSize` and `curFlags`
+(`BTCF_ValidNKey`, `BTCF_ValidOvfl`, `BTCF_AtLast`), `MemPage`'s `leaf`,
+`intKey`, `isInit`, `nCell`, `maxLocal`, `aData`, `aDataEnd` and its cell
+index, and the static `findCellPastPtr` and `cursorOnLastPage`, as they are
+in SQLite 3.54.1, the amalgamation `runtime/sqlite/sqlite3.c` holds. A new
+SQLite needs `tests/runtime/sqlite-leaf-seek-test.c` to pass before it is
+taken.
+
+`tests/runtime/sqlite-leaf-seek-test.c` builds ASC, DESC, overflowing,
+one-leaf and empty indexes on 512-byte pages and counts every key and gap,
+near keys, spans, runs of 40 consecutive keys down and up, and counts after
+`first`, `last`, a seek, a write that saved the cursor, and on a fresh
+cursor. Each count is compared with SQL's `count(*)`, each cursor's final
+place with a cold cursor's, and wherever `leaf_seek` answers, its entry with
+`sqlite3BtreeIndexMoveto`'s from the root. Each of these mutants fails it: a
+binary search that lands a cell early, a key equal to a cell sorting before
+it, no first-cell guard off the root, no last-page check past the leaf,
+`DESC` ignored, no sign extension of the in-place integer, the leaf seek
+taken on a `CURSOR_REQUIRESEEK` cursor, and `count_next` ending the walk at
+any leaf's end. Four of `cell_order`'s guards are read from the code only (a
+record that leaves its page, one past `aDataEnd`, an integer field past the
+record's end, an 8-byte load before the page's start): a valid database
+gives none of them, and no test fails without them
+([security/sqlite.md](security/sqlite.md) SQL-7). Neither does
+`count_next` keeping the cached cell size, since the walk reads the
+payload afresh.
+
+`bench/sqlite`'s `count-near` makes 20 one-key counts a call on
+`likes_post_id_idx`, from a post near the newest down one post at a time;
+`count-random` makes 20 at random posts, which the leaf seek rarely
+places. Interleaved against main
+([BENCHMARKS.md](BENCHMARKS.md#countrange-from-the-cursors-own-leaf)):
+`count-near` 3,565 → 1,961 ns a call, `feed-cursor-count` 4,830 → 4,636,
+and `count-random` 15,039 → 15,181, inside its band.
 
 ## The build decision
 

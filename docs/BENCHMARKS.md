@@ -5230,6 +5230,38 @@ The seek profile is valgrind 3.22 on the C cursor twin, `bench/sqlite/twin-curso
 | `moveToRoot`, inclusive instructions (callgrind) | 1,981,574 | 3,961,574 | 99 |
 
 In the 2,000-call run, `sqlite3BtreeTableMoveto`'s own lines take 159,259 of the 243,816 read misses (65.3%), and one of them, `while( 0x80 <= *(pCell++) )`, takes 100,818 (41.4%).
+### countRange from the cursor's own leaf
+
+The commit that adds this section adds `seek-near`, `count-near` and `count-random` to the bench, and to `runtime/sqlite/nish-sqlite.c` the leaf seek and the in-leaf step of `count_range` (`docs/sqlite-cursor.md`, "Seeking from the cursor's own leaf"). Its base side is main at `373c925a`, `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workloads too. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
+
+The run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base 373c925a --no-rust --rounds 12 --only feed,feed-cursor-walk,walk-seek-random,seek-near,count-near,count-random,feed-cursor-count`: 12 interleaved rounds of the build, its byte-identical copy (the band) and base. `count-near` makes 20 one-key `countRange` calls a call on `likes_post_id_idx`, from a post at most 20,000 below the newest down one post at a time; `count-random` makes 20 at posts drawn from all of them; `seek-near` makes 20 `seekRowid` calls on `users` within 8 rowids of each other, which this change does not touch. Median (IQR), ns a call:
+
+| Workload | Build | Copy | Base | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- |
+| `count-near` | 1,961 (11) | 1,955 (10) | 3,565 (109) | 6 (0.3%) | **+1,604 (45.0% of base)** |
+| `feed-cursor-count` | 4,636 (20) | 4,632 (33) | 4,830 (27) | 4 (0.1%) | **+194 (4.0% of base)** |
+| `count-random` | 15,181 (251) | 15,060 (455) | 15,039 (351) | 121 (0.8%); min 227 (1.5%) | −143 (−0.9%) |
+| `feed` | 11,364 (80) | 11,361 (108) | 11,614 (254) | 3 (0.0%) | +249 |
+| `feed-cursor-walk` | 6,380 (63) | 6,407 (186) | 6,254 (95) | 28 (0.4%) | −125 (−2.0%) |
+| `walk-seek-random` | 3,258 (33) | 3,185 (37) | 3,230 (59) | 73 (2.2%) | −28 (−0.9%) |
+| `seek-near` | 2,210 (53) | 2,116 (50) | 2,182 (42) | 93 (4.2%) | −28 (−1.3%) |
+
+Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the run's `nish` (build) and `nish-variant` (base) binaries, as the difference of a 1,000-call and a 3,000-call run over 2,000:
+
+| Workload | Base | Build | Change |
+| --- | ---: | ---: | ---: |
+| `count-near` | 61,749 | 35,492 | −42.5% |
+| `feed-cursor-count` | 91,009 | 89,135 | −2.1% |
+| `count-random` | 68,075 | 70,375 | +3.4% |
+| `feed-cursor-walk` | 126,960 | 126,960 | 0 |
+| `walk-seek-random`, `seek-near`, `feed` | — | — | 0 |
+
+**`count-near` falls 45% and `feed-cursor-count` 4.0%, each by more than 40 times its band.**
+- `count-near`'s counts mostly stay on the leaf the last one ended on; `feed-cursor-count`'s one count a pass gains from the walk stepping within a leaf itself and stopping on the index's last entry.
+- `count-random`'s counts rarely land on the cursor's leaf, so most pay two compares more before they descend: 3.4% more instructions, and a time 0.9% from base, inside its 1.5% band at the min.
+- `feed-cursor-walk`, `walk-seek-random`, `seek-near` and `feed` do not call `count_range` and run the same instructions on both sides. `feed-cursor-walk` read 2.0% slower here, and 0.8 to 3.0% slower in three earlier runs of the same build, against bands of 0.2 to 1.2%: with no instruction changed, that is the adapter's code placement, which also moved `walk-seek-random` by 2 to 3% in runs of a stub that only declined.
+
+A `seekRowid` leaf seek, bounded by the parent's cells either side of the leaf, was measured in the same runs and dropped (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). With it, `seek-near` fell 2,184 → 1,356 ns a call (−38%, band 0), but `walk-seek-random` rose 3,224 → 3,315 and 3,196 → 3,271 ns (+2.8% and +2.3%) against bands of 0.6%; in a scratch harness at `-O2 -march=x86-64-v3` its instructions went 958 → 429 a seek on `seek-near` and 1,139 → 1,200 (+5.4%) on random seeks. Each of the two changes was also measured alone, under `NISH_SQLITE_CFLAGS` switches the candidate carried: without the `seekRowid` change, `walk-seek-random` was 0.4% from base against a 1.2% band. The dropped code and its switches are not in this commit, so those figures cannot be rerun from main.
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->
