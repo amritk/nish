@@ -17367,9 +17367,9 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     )
 
     // What the Windows runtime does not have yet is refused before anything
-    // compiles, with status 2 and the flag named.
+    // compiles, with status 2 and the flag named. `--threads` was refused here
+    // until WP79 S3b; the threaded programs below link and run with it.
     for (const [flag, says] of [
-      ["--threads", `--link --target ${WINDOWS}: --threads is not yet ported to Windows`],
       ["--debug-arena", `--link --target ${WINDOWS}: --debug-arena is not yet ported to Windows`],
       ["--sandbox", `--sandbox confines a Linux process; ${WINDOWS} has no Landlock and no seccomp`],
     ]) {
@@ -17466,6 +17466,12 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // client round trip (net_tls_client_tcp), and fetch over http and https
     // against servers the program starts, one in a child it spawns of itself
     // (net_http_fetch, net_http_fetch_tls).
+    // Then WP79 S3b's: std_sqlite's file database round trip, in WAL mode,
+    // on SQLITE_OS_WIN; and on winpthreads, under `--threads`, a data-parallel
+    // reduction (par_reduce, whose args file names no `--threads`, so it is
+    // given here), SQLite compiled with SQLITE_THREADSAFE=2
+    // (sqlite_link_threads) and a connection used from a spawned thread
+    // (std_sqlite_with_record_threads).
     const stdLinkPrograms = [
       "std_json_conformance",
       "std_json_equal",
@@ -17479,13 +17485,19 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       "net_tls_client_tcp",
       "net_http_fetch",
       "net_http_fetch_tls",
+      "std_sqlite",
+      ["par_reduce", "--threads"],
+      "sqlite_link_threads",
+      "std_sqlite_with_record_threads",
     ]
     /** Link `tests/link/<name>/main.ts` for Windows, run it under Wine, keep its .exe when it matches. */
-    const runStdProgram = async (name) => {
+    const runStdProgram = async (entry) => {
+      const [name, ...extra] = typeof entry === "string" ? [entry] : entry
       const dir = path.join(linkDir, name)
       const exe = path.join(winDir, `${name}.exe`)
       const argsFile = path.join(dir, "args")
       const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+      args.push(...extra.filter((flag) => !args.includes(flag)))
       const linked = await spawnAsync(
         NISH,
         withAllowPanics(NISH, [path.join(dir, "main.ts"), ...args, "-o", path.join(winDir, `${name}-ir`) + "/", "--link", exe, "--target", WINDOWS]),
@@ -17583,7 +17595,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         const linked = await linkCase(name, exe)
         // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
         // `scripts/build.sh` refuses a module that calls a runtime unit with no
-        // Windows port (SQLite, the graphics shim) with "not yet ported" on
+        // Windows port (the graphics shim) with "not yet ported" on
         // stderr, which nish passes on as a failed link, status 3.
         const checkerRefused = linked.status === 1 && /"code":"NL2861"/.test(linked.stdout)
         const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
