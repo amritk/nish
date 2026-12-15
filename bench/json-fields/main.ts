@@ -6,7 +6,8 @@
 // (natively the runtime's `nish_json_put_string`); the two integers through
 // `putDecimalI32`. The 64 posts of the pool are drawn as bench/sqlite/twin.c's
 // seed draws them: a body of one to three sentences of four to fourteen words
-// (about 20 to 500 bytes, so most take the long walk), a 24-byte timestamp
+// (24 to 265 bytes in this pool, median 119: 62 take the long walk, two of 32
+// bytes or fewer the short one), a 24-byte timestamp
 // and an `adjective_noun_n` author (both the short walk). Four bodies in 64
 // hold a byte that needs an escape: two a quote, two a newline.
 //

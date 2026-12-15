@@ -25,14 +25,16 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 73 programs executes
+//     --instructions    count the instructions each of the 74 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
 //                       tolerance; with --update, rewrite the baseline (a PR that
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
-//                       repeats each run (default 1)
+//                       repeats each run (default 1). Here --only also takes
+//                       `std`, `gfx` and `json`, which name the std/ programs,
+//                       the nish/gfx program and the JSON field-mix writer
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -962,8 +964,8 @@ const runInstructions = () => {
     fail(`bench/instructions.json must list ${names.join(", ")} in that order; it lists ${listed.join(", ")}`)
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
-  // --instructions; `std` and `gfx` name the std/ and nish/gfx programs,
-  // which only this mode counts.
+  // --instructions; `std` names the std/ programs and each ENTRY_COUNTED
+  // group (`gfx`, `json`) its rows, which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
     if (
@@ -971,7 +973,7 @@ const runInstructions = () => {
       name !== "maps" &&
       name !== "crypto" &&
       name !== "std" &&
-      name !== "gfx" &&
+      !ENTRY_COUNTED.some((b) => b.group === name) &&
       !names.includes(name)
     ) {
       fail(`unknown benchmark \`${name}\``)
