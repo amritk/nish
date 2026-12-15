@@ -973,6 +973,26 @@ int32_t nish_file_close(int32_t fd) { (void)fd; return -38; }
 /* Output has nowhere to go either. */
 void nish_write(const void *s, int32_t fd, _Bool newline) { (void)s; (void)fd; (void)newline; }
 
+/* ---- What runtime.c and runtime-os.c answer with libc or the OS, given
+ * here without either (#3178). Each builtin is capability-free, so the
+ * compiler takes it on wasm32, and before these the link then failed on the
+ * name. `secureZero` keeps runtime.c's volatile loop, which no optimizer drops;
+ * `process.platform` and `process.arch` are "unknown", as docs/LANGUAGE.md
+ * gives them on a target with no triple. scripts/build.sh adds this file for
+ * IR that calls any of them, with NISH_WASM_LIBC, so `--profile wasm`, which
+ * exports what it defines, adds them to no other module; tests/run.js's
+ * `wasm-parse-number` links all four. */
+#ifdef NISH_WASM_LIBC
+void nish_print(const void *s) { nish_write(s, 1, 1); }
+__attribute__((noinline)) void nish_wipe(nish_array *bytes) {
+  volatile char *p = bytes->data;
+  for (uint64_t i = 0; i < bytes->len; i++) p[i] = 0;
+}
+static const struct { uint64_t len; char data[8]; } nish_unknown_text = {7, "unknown"};
+const void *nish_platform(void) { return &nish_unknown_text; }
+const void *nish_arch(void) { return &nish_unknown_text; }
+#endif
+
 /* ---- Rounding (#943): IR compiled for the host calls these and registers a
  * constructor that passes `nish_round_init` libm's three routines
  * (runtime-simd.c has the native ones). On wasm32 each is the one

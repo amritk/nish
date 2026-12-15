@@ -938,15 +938,18 @@ if (chromium !== null) {
   )
 }
 
-// With no WebGPU the page says so, disables the cards, and a click fetches no
-// module. A disabled card's click runs nothing, so each card is enabled again
-// before it is clicked: the click reaches run(), and its adapter guard is what
+// With no WebGPU the page says so in nish/page/gfx's words, disables the cards
+// and marks each "Needs WebGPU", and a click fetches no module. A disabled
+// card's click runs nothing, so each card is enabled again before it is
+// clicked: the click reaches run(), and its support guard is what
 // keeps the module unfetched (startGfx fetches the module before it asks for
 // an adapter, so without the guard each click requests a .wasm).
 const NONE = `(async () => {
   const until = performance.now() + 5000;
   while (document.body.dataset.state === "idle" && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
   const disabled = [...document.querySelectorAll(".card")].every((c) => c.disabled);
+  // Read while the cards are still disabled: the mark is on a disabled card.
+  const mark = getComputedStyle(document.querySelector(".card .shot"), "::before").content;
   for (const card of document.querySelectorAll(".card")) {
     card.disabled = false;
     card.click();
@@ -956,6 +959,8 @@ const NONE = `(async () => {
     gpu: navigator.gpu === undefined ? "none" : String(await navigator.gpu.requestAdapter()),
     state: document.body.dataset.state,
     notice: document.getElementById("notice").textContent,
+    reason: document.body.dataset.webgpu,
+    mark,
     disabled,
     cards: document.querySelectorAll(".card").length,
     canvas: document.querySelector("#stage canvas") !== null,
@@ -965,11 +970,13 @@ if (chromium !== null) {
   const none = await inChromium({ route, expression: NONE, webgpu: false, chromium })
   const value = none.value ?? {}
   check(
-    "gfx-demos: with no WebGPU the page says so, disables every card, and a click on a card enabled again fetches no module",
+    "gfx-demos: with no WebGPU the page says so, disables and marks every card, and a click on a card enabled again fetches no module",
     none.error === undefined &&
       value.gpu === "none" &&
       value.state === "no-webgpu" &&
-      value.notice.includes("no WebGPU adapter") &&
+      value.reason === "no-webgpu" &&
+      value.notice.startsWith("This browser has no WebGPU, so this page cannot run here.") &&
+      value.mark === '"Needs WebGPU"' &&
       value.disabled === true &&
       value.cards === DEMOS.length &&
       value.canvas === false &&

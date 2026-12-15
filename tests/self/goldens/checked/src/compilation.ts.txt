@@ -83,7 +83,6 @@ import deterministicRefusals from "./capabilities" -> function @deterministicRef
 import hostlessOnFreestandingWasm from "./capabilities" -> function @hostlessOnFreestandingWasm
 import everyCapabilityName from "./capabilities" -> function @everyCapabilityName
 import optInCapabilities from "./capabilities" -> function @optInCapabilities
-import windowsPortStage from "./capabilities" -> function @windowsPortStage
 import windowsRefusal from "./capabilities" -> function @windowsRefusal
 import windowsRefusedModule from "./capabilities" -> function @windowsRefusedModule
 import DependencyReach from "./capability-report" -> struct DependencyReach
@@ -1532,7 +1531,7 @@ function Compilation.hostEntries(this: Compilation): FunctionSig[] -> @Compilati
 function Compilation.refuseWindowsBuiltins(this: Compilation): void -> @Compilation.refuseWindowsBuiltins [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
-  calls: Compilation.analyze Compilation.hostEntries Compilation.libraryRoot Compilation.reportWindows DiagnosticSink.report FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex isBuiltinSpecifier isStdModule nish_array_grow nish_panic_index nish_str_concat nish_str_eq windowsBuiltinName windowsCallSites windowsPortStage windowsRefusal windowsRefusedModule
+  calls: Compilation.analyze Compilation.hostEntries Compilation.libraryRoot Compilation.reportWindows DiagnosticSink.report FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex isBuiltinSpecifier isStdModule nish_array_grow nish_panic_index nish_str_concat nish_str_eq windowsBuiltinName windowsCallSites windowsRefusal windowsRefusedModule
   pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.libraryRoot#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportWindows#0
   stackSites=6 stackLocals=6
   local +0:16 unit: ModuleUnit (const)
@@ -1580,12 +1579,10 @@ function Compilation.refuseWindowsBuiltins(this: Compilation): void -> @Compilat
   callee +61:22 windowsBuiltinName -> @windowsBuiltinName
   local +62:15 refused: string (const)
   callee +62:25 windowsRefusal -> @windowsRefusal
-  local +63:15 stage: string (const)
-  callee +63:49 windowsPortStage -> @windowsPortStage
-  callee +64:57 StringMap.get -> @StringMap.get
-  callee +65:11 StringMap.set -> @StringMap.set
-  callee +66:11 Compilation.reportWindows -> @Compilation.reportWindows
-function Compilation.reportWindows(this: Compilation, index: FunctionIndex, order: i32[], via: i32[], viaSite: Node[], q: i32, call: Node, name: string, refused: string, stage: string): void -> @Compilation.reportWindows [exported method]
+  callee +63:35 StringMap.get -> @StringMap.get
+  callee +64:11 StringMap.set -> @StringMap.set
+  callee +65:11 Compilation.reportWindows -> @Compilation.reportWindows
+function Compilation.reportWindows(this: Compilation, index: FunctionIndex, order: i32[], via: i32[], viaSite: Node[], q: i32, call: Node, name: string, refused: string): void -> @Compilation.reportWindows [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   escaping: call name q
@@ -1611,9 +1608,9 @@ function Compilation.reportWindows(this: Compilation, index: FunctionIndex, orde
   callee +15:30 SourceFile.lineOf -> @SourceFile.lineOf
   callee +15:58 SourceFile.columnOf -> @SourceFile.columnOf
   local +25:11 what: string (const)
-  local +29:11 chain: string[] (const)
-  local +30:14 h: i32 (let)
-  callee +35:5 DiagnosticSink.report -> @DiagnosticSink.report
+  local +26:11 chain: string[] (const)
+  local +27:14 h: i32 (let)
+  callee +32:5 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.reportHostless(this: Compilation, source: SourceFile, site: Node, chain: WitnessHop[]): void -> @Compilation.reportHostless [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseHostTzdata
@@ -2517,7 +2514,7 @@ function Compilation.reportWideSpread(this: Compilation, copy: SpreadCopy, cls: 
   calls: DiagnosticSink.report TypeTable.typeName nish_str_concat
   pointer this: size=320 writesThrough=false captured=false
   pointer copy: size=32 writesThrough=false captured=false
-  pointer cls: size=184 writesThrough=false captured=false
+  pointer cls: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 DiagnosticSink.report -> @DiagnosticSink.report
   callee +4:22 TypeTable.typeName -> @TypeTable.typeName

@@ -152,6 +152,23 @@ body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display
 }
 .card:focus-visible .play { opacity: 1; transform: scale(1); background: var(--violet); border-color: var(--violet); }
 .card:disabled .play { display: none; }
+/* Where no demo can run (gallery.mjs sets data-webgpu to the reason), each
+   card keeps its screenshot, greyed, under a mark saying what it lacks. */
+body[data-webgpu] .card:disabled .shot::before {
+  content: "Needs WebGPU";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--warn);
+  background: rgba(10, 11, 18, 0.75);
+  color: var(--warn);
+  font: 13px var(--mono);
+  white-space: nowrap;
+}
 .card h2 { margin: 0; padding: 0 18px; font-size: 20px; letter-spacing: -0.01em; }
 .card p { margin: 0; padding: 0 18px; color: var(--dim); font-size: 15px; flex: 1; }
 .size, .threads { padding: 0 18px; font: 12.5px var(--mono); }

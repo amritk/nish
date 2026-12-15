@@ -517,6 +517,47 @@ export declare function gameInfo(text: string): GfxInfoValue[];
  */
 export declare function adapterNameOf(info: unknown): string | null;
 
+/** Why a page cannot run a nish/gfx game: a page served over plain http, no WebGPU, no adapter answering it, or no device opened on the adapter. */
+export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no-device";
+
+/** The browser family `gfxUnsupportedAdvice` words its advice for. */
+export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
+
+/** What `gfxSupport` answers. */
+export type GfxSupport =
+  | { readonly ok: true; readonly reason: ""; readonly adapter: string | null; readonly advice: "" }
+  | { readonly ok: false; readonly reason: GfxUnsupportedReason; readonly adapter: null; readonly advice: string };
+
+/**
+ * The browser family a page's no-WebGPU advice is worded for. It decides only
+ * the wording: support is tested by asking the browser, never by family.
+ *
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns the family
+ */
+export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
+
+/**
+ * What a page tells its viewer when a nish/gfx game cannot run: what is
+ * missing, then what the viewer can do about it in the browser `userAgent`
+ * names.
+ *
+ * @param reason - why the game cannot run
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns one or two sentences, or "" for any other reason
+ */
+export declare function gfxUnsupportedAdvice(reason: GfxUnsupportedReason, userAgent: string): string;
+
+/**
+ * Whether this page can run a nish/gfx game, asked before any module is
+ * fetched: it requests an adapter and a device as `startGfx` does, then
+ * destroys the device.
+ *
+ * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
+ * @returns whether it can, why not, the adapter's name, and the viewer's advice
+ */
+export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string; secure?: boolean }): Promise<GfxSupport>;
+
 /** A game `startGfx` started. */
 export interface GfxGame {
   /** The module's exports, as its loader returned them. */
@@ -556,7 +597,7 @@ export interface GfxGame {
  * @param canvas - the canvas to draw on; its backing size becomes the app's
  * @param wasmUrl - the module's URL, read against the page's base URL
  * @param options - the loader, its imports, the GPU, the workers, the error callback
- * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter answers, and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
+ * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
  */
 export declare function startGfx(canvas: HTMLCanvasElement, wasmUrl: string | URL, options?: GfxOptions): Promise<GfxGame>;
 

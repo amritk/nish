@@ -37,8 +37,10 @@ import JsonField from "./json-typed" -> struct JsonField
 import jsonDecodeMethod from "./json-typed" -> function @jsonDecodeMethod
 import jsonEncodeHelper from "./json-typed" -> function @jsonEncodeHelper
 import jsonFieldOf from "./json-typed" -> function @jsonFieldOf
+import jsonOnWire from "./json-typed" -> function @jsonOnWire
 import jsonRootsOf from "./json-typed" -> function @jsonRootsOf
 import jsonScalarMethod from "./json-typed" -> function @jsonScalarMethod
+import jsonUnwrapKind from "./json-typed" -> function @jsonUnwrapKind
 import jsonWireTag from "./json-typed" -> function @jsonWireTag
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FieldInfo from "./program" -> struct FieldInfo
@@ -93,9 +95,9 @@ function JsonPart.constructor(this: JsonPart, kind: i32, info: StructInfo | null
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: home info kind name receiver value
   pointer this: size=56 writesThrough=true captured=false
-  pointer info: size=184 writesThrough=true captured=true
+  pointer info: size=192 writesThrough=true captured=true
   pointer value: size=64 writesThrough=true captured=true
-  pointer receiver: size=184 writesThrough=true captured=true
+  pointer receiver: size=192 writesThrough=true captured=true
   pointer home: size=936 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function jsonPartName(kind: i32, subject: string): string -> @jsonPartName
@@ -108,7 +110,7 @@ function jsonRequestPart(emitter: Emitter, kind: i32, info: StructInfo | null, v
   escaping: kind
   calls: TypeTable.nameOf jsonPartName jsonQueuePart jsonUnionSubject nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonQueuePart#0
-  pointer info: size=184 writesThrough=true captured=true passedTo=jsonQueuePart#2
+  pointer info: size=192 writesThrough=true captured=true passedTo=jsonQueuePart#2
   pointer value: size=64 writesThrough=true captured=true passedTo=jsonUnionSubject#0 jsonQueuePart#3
   pointer from: size=56 writesThrough=false captured=false passedTo=jsonQueuePart#4
   stackSites=0 stackLocals=0
@@ -130,7 +132,7 @@ function jsonQueuePart(emitter: Emitter, kind: i32, info: StructInfo | null, val
   escaping: kind name tag
   calls: JsonPart.constructor StringSet.add nish_alloc_struct nish_array_grow
   pointer emitter: size=448 writesThrough=false captured=false
-  pointer info: size=184 writesThrough=true captured=true passedTo=JsonPart.constructor#2
+  pointer info: size=192 writesThrough=true captured=true passedTo=JsonPart.constructor#2
   pointer value: size=64 writesThrough=true captured=true passedTo=JsonPart.constructor#3
   pointer from: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -143,7 +145,7 @@ function jsonRequestIn(emitter: Emitter, info: StructInfo, tag: string, from: Js
   escaping: tag
   calls: jsonPartName jsonQueuePart nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonQueuePart#0
-  pointer info: size=184 writesThrough=true captured=true passedTo=jsonQueuePart#2
+  pointer info: size=192 writesThrough=true captured=true passedTo=jsonQueuePart#2
   pointer from: size=56 writesThrough=false captured=false passedTo=jsonQueuePart#4
   stackSites=0 stackLocals=0
   callee +0:3 jsonQueuePart -> @jsonQueuePart
@@ -158,7 +160,7 @@ function jsonFail(emitter: Emitter, message: string): void -> @jsonFail
 function jsonObjectType(info: StructInfo): string -> @jsonObjectType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
-  pointer info: size=184 writesThrough=false captured=false
+  pointer info: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function jsonCallMethod(emitter: Emitter, receiver: StructInfo, name: string, self: string, args: string[]): string -> @jsonCallMethod
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -166,7 +168,7 @@ function jsonCallMethod(emitter: Emitter, receiver: StructInfo, name: string, se
   escaping: name
   calls: StructInfo.method jsonCallSig jsonFail jsonObjectType nish_array_grow nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonFail#0 jsonCallSig#0
-  pointer receiver: size=184 writesThrough=false captured=false passedTo=StructInfo.method#0 jsonObjectType#0
+  pointer receiver: size=192 writesThrough=false captured=false passedTo=StructInfo.method#0 jsonObjectType#0
   pointer args: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 sig: FunctionSig | null (const)
@@ -182,7 +184,7 @@ function jsonNoEntry(emitter: Emitter, map: StructInfo, name: string): string ->
   escaping: name
   calls: StructInfo.method noEntryOperand
   pointer emitter: size=448 writesThrough=false captured=false passedTo=noEntryOperand#0
-  pointer map: size=184 writesThrough=false captured=false passedTo=StructInfo.method#0
+  pointer map: size=192 writesThrough=false captured=false passedTo=StructInfo.method#0
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
   callee +0:15 StructInfo.method -> @StructInfo.method
@@ -221,18 +223,19 @@ function jsonHelper(emitter: Emitter, part: JsonPart, name: string): FunctionSig
 function jsonFieldsOf(emitter: Emitter, info: StructInfo): JsonField[] -> @jsonFieldsOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonFail
-  calls: FieldInfo.inline jsonFail jsonFieldOf nish_array_grow nish_str_concat
+  calls: FieldInfo.inline jsonFail jsonFieldOf jsonOnWire nish_array_grow nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonFail#0
-  pointer info: size=184 writesThrough=false captured=false
+  pointer info: size=192 writesThrough=false captured=false passedTo=jsonOnWire#0
   stackSites=0 stackLocals=0
   local +0:9 out: JsonField[] (const)
   local +1:14 field: FieldInfo (const)
+  callee +2:10 jsonOnWire -> @jsonOnWire
   local +5:11 f: JsonField | null (const)
   callee +5:15 jsonFieldOf -> @jsonFieldOf
   callee +6:23 FieldInfo.inline -> @FieldInfo.inline
   callee +7:7 jsonFail -> @jsonFail
 function jsonValueClass(emitter: Emitter, f: JsonField): StructInfo -> @jsonValueClass
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=184
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=192
   sharedWrite: via jsonFail
   calls: TypeTable.typeName jsonFail nish_str_concat structInfoOf
   pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonFail#0 structInfoOf#0
@@ -243,7 +246,7 @@ function jsonValueClass(emitter: Emitter, f: JsonField): StructInfo -> @jsonValu
   callee +2:28 TypeTable.typeName -> @TypeTable.typeName
   callee +3:12 structInfoOf -> @structInfoOf
 function jsonValueMap(emitter: Emitter, f: JsonField): StructInfo -> @jsonValueMap
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=184
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=192
   sharedWrite: via jsonFail
   calls: TypeTable.typeName jsonFail nish_str_concat structInfoOf
   pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonFail#0 structInfoOf#0
@@ -304,7 +307,7 @@ function JsonPlace.constructor(this: JsonPlace, info: StructInfo | null, object:
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: field info object slot type
   pointer this: size=40 writesThrough=true captured=false
-  pointer info: size=184 writesThrough=true captured=true
+  pointer info: size=192 writesThrough=true captured=true
   pointer field: size=112 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function jsonLoad(emitter: Emitter, place: JsonPlace): string -> @jsonLoad
@@ -454,7 +457,7 @@ function jsonLibraryReach(emitter: Emitter, library: CheckedProgram): FunctionSi
   callee +33:35 StringSet.has -> @StringSet.has
   callee +33:59 mapIntrinsicOf -> @mapIntrinsicOf
 function jsonPartInfo(emitter: Emitter, part: JsonPart): StructInfo -> @jsonPartInfo
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=184
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=192
   sharedWrite: via jsonFail
   calls: jsonFail nish_arena_mark nish_arena_release nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonFail#0
@@ -475,9 +478,9 @@ function jsonPartValue(emitter: Emitter, part: JsonPart): JsonField -> @jsonPart
 function emitJsonPart(emitter: Emitter, part: JsonPart): IRFunction -> @emitJsonPart
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=184
   sharedWrite: +0:3
-  calls: Emitter.declareType IRFunction.constructor IRFunction.emit IRParam.constructor emitJsonDecodeArrayBody emitJsonDecodeBody emitJsonDecodeMapBody emitJsonDecodeUnionBody emitJsonEncodeArrayBody emitJsonEncodeBody emitJsonEncodeMapBody emitJsonEncodeUnionBody emitJsonNumberBody emitNewWithoutArguments jsonObjectType jsonPartInfo nish_alloc_struct nish_array_grow nish_str_concat
-  pointer emitter: size=448 writesThrough=true captured=false passedTo=jsonPartInfo#0 jsonPartInfo#0 Emitter.declareType#0 emitJsonNumberBody#0 emitJsonDecodeBody#0 emitJsonDecodeUnionBody#0 emitJsonEncodeUnionBody#0 emitJsonDecodeArrayBody#0 emitJsonDecodeMapBody#0 jsonPartInfo#0 emitNewWithoutArguments#0 emitJsonEncodeBody#0 emitJsonEncodeMapBody#0 emitJsonEncodeArrayBody#0
-  pointer part: size=56 writesThrough=false captured=false passedTo=jsonPartInfo#1 jsonPartInfo#1 emitJsonNumberBody#1 emitJsonDecodeBody#1 emitJsonDecodeUnionBody#1 emitJsonEncodeUnionBody#1 emitJsonDecodeArrayBody#1 emitJsonDecodeMapBody#1 jsonPartInfo#1 emitJsonEncodeBody#1 emitJsonEncodeMapBody#1 emitJsonEncodeArrayBody#1
+  calls: Emitter.declareType IRFunction.constructor IRFunction.emit IRParam.constructor emitJsonDecodeArrayBody emitJsonDecodeBody emitJsonDecodeMapBody emitJsonDecodeUnionBody emitJsonEncodeArrayBody emitJsonEncodeBody emitJsonEncodeMapBody emitJsonEncodeUnionBody emitJsonNumberBody emitJsonUnwrapBody emitNewWithoutArguments jsonObjectType jsonPartInfo nish_alloc_struct nish_array_grow nish_str_concat
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=jsonPartInfo#0 jsonPartInfo#0 Emitter.declareType#0 emitJsonNumberBody#0 emitJsonUnwrapBody#0 emitJsonDecodeBody#0 emitJsonDecodeUnionBody#0 emitJsonEncodeUnionBody#0 emitJsonDecodeArrayBody#0 emitJsonDecodeMapBody#0 jsonPartInfo#0 emitNewWithoutArguments#0 emitJsonEncodeBody#0 emitJsonEncodeMapBody#0 emitJsonEncodeArrayBody#0
+  pointer part: size=56 writesThrough=false captured=false passedTo=jsonPartInfo#1 jsonPartInfo#1 emitJsonNumberBody#1 emitJsonUnwrapBody#1 emitJsonDecodeBody#1 emitJsonDecodeUnionBody#1 emitJsonEncodeUnionBody#1 emitJsonDecodeArrayBody#1 emitJsonDecodeMapBody#1 jsonPartInfo#1 emitJsonEncodeBody#1 emitJsonEncodeMapBody#1 emitJsonEncodeArrayBody#1
   stackSites=0 stackLocals=0
   local -24:9 params: IRParam[] (const)
   local -23:9 isArray: boolean (const)
@@ -495,19 +498,21 @@ function emitJsonPart(emitter: Emitter, part: JsonPart): IRFunction -> @emitJson
   callee +0:16 new IRFunction -> @IRFunction.constructor
   callee +3:5 Emitter.declareType -> @Emitter.declareType
   local +5:9 subject: StructInfo | null (const)
-  callee +7:5 emitJsonNumberBody -> @emitJsonNumberBody
-  callee +9:5 emitJsonDecodeBody -> @emitJsonDecodeBody
-  callee +11:5 emitJsonDecodeUnionBody -> @emitJsonDecodeUnionBody
-  callee +13:5 emitJsonEncodeUnionBody -> @emitJsonEncodeUnionBody
-  callee +15:5 emitJsonDecodeArrayBody -> @emitJsonDecodeArrayBody
-  callee +17:5 emitJsonDecodeMapBody -> @emitJsonDecodeMapBody
-  local +19:11 info: StructInfo (const)
-  callee +19:18 jsonPartInfo -> @jsonPartInfo
-  callee +20:5 IRFunction.emit -> @IRFunction.emit
-  callee +20:35 emitNewWithoutArguments -> @emitNewWithoutArguments
-  callee +22:5 emitJsonEncodeBody -> @emitJsonEncodeBody
-  callee +24:5 emitJsonEncodeMapBody -> @emitJsonEncodeMapBody
-  callee +26:5 emitJsonEncodeArrayBody -> @emitJsonEncodeArrayBody
+  local +6:9 whole: boolean (const)
+  callee +8:5 emitJsonNumberBody -> @emitJsonNumberBody
+  callee +10:5 emitJsonUnwrapBody -> @emitJsonUnwrapBody
+  callee +12:5 emitJsonDecodeBody -> @emitJsonDecodeBody
+  callee +14:5 emitJsonDecodeUnionBody -> @emitJsonDecodeUnionBody
+  callee +16:5 emitJsonEncodeUnionBody -> @emitJsonEncodeUnionBody
+  callee +18:5 emitJsonDecodeArrayBody -> @emitJsonDecodeArrayBody
+  callee +20:5 emitJsonDecodeMapBody -> @emitJsonDecodeMapBody
+  local +22:11 info: StructInfo (const)
+  callee +22:18 jsonPartInfo -> @jsonPartInfo
+  callee +23:5 IRFunction.emit -> @IRFunction.emit
+  callee +23:35 emitNewWithoutArguments -> @emitNewWithoutArguments
+  callee +25:5 emitJsonEncodeBody -> @emitJsonEncodeBody
+  callee +27:5 emitJsonEncodeMapBody -> @emitJsonEncodeMapBody
+  callee +29:5 emitJsonEncodeArrayBody -> @emitJsonEncodeArrayBody
 function emitJsonNumberBody(emitter: Emitter, part: JsonPart): void -> @emitJsonNumberBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonPartInfo
@@ -524,7 +529,28 @@ function emitJsonNumberBody(emitter: Emitter, part: JsonPart): void -> @emitJson
   callee +4:5 jsonCallMethod -> @jsonCallMethod
   callee +6:5 jsonCallSig -> @jsonCallSig
   callee +6:26 jsonHelper -> @jsonHelper
-  callee +8:3 IRFunction.emit -> @IRFunction.emit
+  callee +11:3 IRFunction.emit -> @IRFunction.emit
+function emitJsonUnwrapBody(emitter: Emitter, part: JsonPart): void -> @emitJsonUnwrapBody
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via jsonPartInfo
+  calls: IRFunction.emit JsonPlace.constructor emitJsonDecodeValue emitJsonEncodeValue emitJsonStopIfFailed jsonFail jsonFieldsOf jsonPartInfo loadField nish_str_concat
+  pointer emitter: size=448 writesThrough=true captured=false passedTo=jsonPartInfo#0 jsonFieldsOf#0 jsonFail#0 emitJsonDecodeValue#0 emitJsonStopIfFailed#0 emitJsonEncodeValue#0 loadField#0
+  pointer part: size=56 writesThrough=false captured=false passedTo=jsonPartInfo#1 emitJsonDecodeValue#1 emitJsonStopIfFailed#1 emitJsonEncodeValue#1
+  stackSites=1 stackLocals=0
+  local +0:9 info: StructInfo (const)
+  callee +0:16 jsonPartInfo -> @jsonPartInfo
+  local +1:9 fields: JsonField[] (const)
+  callee +1:18 jsonFieldsOf -> @jsonFieldsOf
+  local +2:9 f: JsonField | null (const)
+  local +3:9 field: FieldInfo | null (const)
+  callee +5:5 jsonFail -> @jsonFail
+  callee +6:5 IRFunction.emit -> @IRFunction.emit
+  callee +10:5 emitJsonDecodeValue -> @emitJsonDecodeValue
+  callee +10:43 new JsonPlace -> @JsonPlace.constructor
+  callee +12:5 emitJsonStopIfFailed -> @emitJsonStopIfFailed
+  callee +13:5 emitJsonEncodeValue -> @emitJsonEncodeValue
+  callee +13:43 loadField -> @loadField
+  callee +15:3 IRFunction.emit -> @IRFunction.emit
 function JsonDispatch.constructor(this: JsonDispatch, keys: string[], targets: string[], unknown: string): void -> @JsonDispatch.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: keys targets unknown
@@ -1165,21 +1191,22 @@ function jsonTagFieldOf(emitter: Emitter, info: StructInfo, union: i32): FieldIn
   escaping: union
   calls: StructInfo.field TypeTable.tagNameOf
   pointer emitter: size=448 writesThrough=false captured=false
-  pointer info: size=184 writesThrough=false captured=false passedTo=StructInfo.field#0
+  pointer info: size=192 writesThrough=false captured=false passedTo=StructInfo.field#0
   stackSites=0 stackLocals=0
   callee +0:3 StructInfo.field -> @StructInfo.field
   callee +0:14 TypeTable.tagNameOf -> @TypeTable.tagNameOf
 function emitJsonDecodeUnionBody(emitter: Emitter, part: JsonPart): void -> @emitJsonDecodeUnionBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Emitter.stringConstant IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock JsonDispatch.constructor TypeTable.memberValue TypeTable.tagNameOf emitJsonDispatch jsonBranch jsonCallMethod jsonFail jsonObjectType jsonPartValue jsonRequestIn jsonRequestPart jsonTagFieldOf jsonWireTag nish_array_grow nish_str_concat nish_str_from_i32
-  pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonPartValue#0 jsonTagFieldOf#0 jsonFail#0 jsonCallMethod#0 Emitter.stringConstant#0 jsonBranch#0 emitJsonDispatch#0 jsonTagFieldOf#0 jsonBranch#0 jsonBranch#0 jsonRequestPart#0 jsonCallMethod#0 jsonRequestIn#0 jsonCallMethod#0
-  pointer part: size=56 writesThrough=false captured=false passedTo=jsonPartValue#1 emitJsonDispatch#1 jsonRequestPart#4 jsonRequestIn#3
+  calls: Emitter.stringConstant IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock JsonDispatch.constructor TypeTable.memberValue TypeTable.tagNameOf emitJsonDecodeKindUnionBody emitJsonDispatch jsonBranch jsonCallMethod jsonFail jsonObjectType jsonPartValue jsonRequestIn jsonRequestPart jsonTagFieldOf jsonWireTag nish_array_grow nish_str_concat nish_str_from_i32
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonPartValue#0 emitJsonDecodeKindUnionBody#0 jsonTagFieldOf#0 jsonFail#0 jsonCallMethod#0 Emitter.stringConstant#0 jsonBranch#0 emitJsonDispatch#0 jsonTagFieldOf#0 jsonBranch#0 jsonBranch#0 jsonRequestPart#0 jsonCallMethod#0 jsonRequestIn#0 jsonCallMethod#0
+  pointer part: size=56 writesThrough=false captured=false passedTo=jsonPartValue#1 emitJsonDecodeKindUnionBody#1 emitJsonDispatch#1 jsonRequestPart#4 jsonRequestIn#3
   stackSites=5 stackLocals=1
-  local -18:9 fn: IRFunction (const)
-  local -17:9 f: JsonField (const)
-  callee -17:13 jsonPartValue -> @jsonPartValue
-  local -16:9 variants: StructInfo[] (const)
+  local -22:9 fn: IRFunction (const)
+  local -21:9 f: JsonField (const)
+  callee -21:13 jsonPartValue -> @jsonPartValue
+  local -20:9 variants: StructInfo[] (const)
+  callee -18:5 emitJsonDecodeKindUnionBody -> @emitJsonDecodeKindUnionBody
   local -15:9 tagName: string (const)
   callee -15:19 TypeTable.tagNameOf -> @TypeTable.tagNameOf
   local -14:9 self: string (const)
@@ -1262,6 +1289,81 @@ function emitJsonDecodeUnionBody(emitter: Emitter, part: JsonPart): void -> @emi
   callee +54:3 IRFunction.emit -> @IRFunction.emit
   callee +55:3 IRFunction.placeBlock -> @IRFunction.placeBlock
   callee +56:3 IRFunction.emit -> @IRFunction.emit
+function emitJsonDecodeKindUnionBody(emitter: Emitter, part: JsonPart, f: JsonField): void -> @emitJsonDecodeKindUnionBody
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via jsonFail
+  calls: IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.memberValue jsonBranch jsonCallMethod jsonFail jsonObjectType jsonRequestPart jsonTagFieldOf jsonUnwrapKind nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
+  pointer emitter: size=448 writesThrough=false captured=false passedTo=jsonFail#0 jsonCallMethod#0 jsonTagFieldOf#0 jsonBranch#0 jsonBranch#0 jsonRequestPart#0 jsonRequestPart#0
+  pointer part: size=56 writesThrough=false captured=false passedTo=jsonRequestPart#4 jsonRequestPart#4
+  pointer f: size=64 writesThrough=false captured=false
+  stackSites=4 stackLocals=3
+  local +0:9 fn: IRFunction (const)
+  local +1:9 self: string (const)
+  callee +1:19 jsonObjectType -> @jsonObjectType
+  local +2:9 kinds: i32[] (const)
+  local +3:7 mask: i32 (let)
+  local +4:14 info: StructInfo (const)
+  local +5:11 kind: i32 (const)
+  callee +5:18 jsonUnwrapKind -> @jsonUnwrapKind
+  callee +7:7 jsonFail -> @jsonFail
+  local +13:9 kind: string (const)
+  callee +13:16 jsonCallMethod -> @jsonCallMethod
+  local +14:9 failed: IRBlock (const)
+  callee +14:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +15:9 blocks: IRBlock[] (const)
+  local +16:9 labels: string[] (const)
+  local +17:14 k: i32 (const)
+  local +18:11 block: IRBlock (const)
+  callee +18:19 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +22:3 IRFunction.emit -> @IRFunction.emit
+  local +23:7 k: i32 (let)
+  local +26:11 info: StructInfo (const)
+  local +27:11 block: IRBlock (const)
+  local +29:11 field: FieldInfo | null (const)
+  callee +29:19 jsonTagFieldOf -> @jsonTagFieldOf
+  local +30:11 member: i32 (const)
+  callee +30:41 TypeTable.memberValue -> @TypeTable.memberValue
+  local +32:11 object: string (const)
+  callee +33:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +34:11 held: IRBlock (const)
+  callee +34:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +35:11 reuse: IRBlock (const)
+  callee +35:19 IRFunction.newBlock -> @IRFunction.newBlock
+  local +36:11 make: IRBlock (const)
+  callee +36:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +37:11 into: IRBlock (const)
+  callee +37:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +38:11 absent: string (const)
+  callee +38:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +39:5 jsonBranch -> @jsonBranch
+  callee +40:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +41:11 ptr: string (const)
+  callee +41:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +42:11 tag: string (const)
+  callee +42:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +43:11 same: string (const)
+  callee +43:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +44:5 jsonBranch -> @jsonBranch
+  callee +45:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +46:11 old: string (const)
+  callee +46:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +47:5 IRFunction.emit -> @IRFunction.emit
+  callee +48:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +49:11 made: string (const)
+  callee +49:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +49:50 jsonRequestPart -> @jsonRequestPart
+  local +50:11 madeEdge: string (const)
+  callee +50:22 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +51:5 IRFunction.emit -> @IRFunction.emit
+  callee +52:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +53:11 target: string (const)
+  callee +53:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +54:5 IRFunction.emit -> @IRFunction.emit
+  callee +55:21 jsonRequestPart -> @jsonRequestPart
+  callee +57:5 IRFunction.emit -> @IRFunction.emit
+  callee +57:34 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +59:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +60:3 IRFunction.emit -> @IRFunction.emit
 function emitJsonDecodeEnumArrayBody(emitter: Emitter, part: JsonPart, f: JsonField): void -> @emitJsonDecodeEnumArrayBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock

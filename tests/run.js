@@ -44758,6 +44758,60 @@ if (!only || "wasm-host".includes(only)) {
           JSON.stringify(addExports) === JSON.stringify(["add", "memory"]),
           `exports: ${addExports.join(", ")}`
         )
+
+        // `-g` on a wasm link keeps the `name` section (so V8's profiler and devtools
+        // name a function, not `wasm-function[N]`) and the runtime's DWARF; a plain
+        // link strips both (#3176).
+        /** The function names in a module's `name` section (subsection 1); null without one. */
+        const functionNames = (file) => {
+          const sections = WebAssembly.Module.customSections(new WebAssembly.Module(fs.readFileSync(file)), "name")
+          if (sections.length === 0) return null
+          const bytes = new Uint8Array(sections[0])
+          let at = 0
+          const leb = () => {
+            let value = 0
+            let shift = 0
+            let byte
+            do {
+              byte = bytes[at++]
+              value |= (byte & 0x7f) << shift
+              shift += 7
+            } while (byte & 0x80)
+            return value >>> 0
+          }
+          const names = []
+          while (at < bytes.length) {
+            const id = bytes[at++]
+            const size = leb()
+            const end = at + size
+            if (id === 1) {
+              for (let count = leb(); count > 0; count--) {
+                leb()
+                const length = leb()
+                names.push(Buffer.from(bytes.subarray(at, at + length)).toString("utf8"))
+                at += length
+              }
+            }
+            at = end
+          }
+          return names
+        }
+        const dwarfOf = (file) =>
+          WebAssembly.Module.customSections(new WebAssembly.Module(fs.readFileSync(file)), ".debug_info").length > 0
+        for (const profile of ["wasm-host", "wasm"]) {
+          const debugOut = at(`arrays.${profile}.g.wasm`)
+          const debugLink = wasmHostLink([arraysLl, runtimeWasm], ["-g", "-o", debugOut, "--profile", profile])
+          const names = debugLink.status === 0 ? functionNames(debugOut) : null
+          check(
+            `wasm-host: a -g --profile ${profile} link keeps a name section naming sumF64 and the runtime's DWARF`,
+            names !== null && names.includes("sumF64") && names.includes("nish_alloc_array") && dwarfOf(debugOut),
+            `${shown(debugLink)}\nnames: ${names === null ? "no name section" : names.join(", ")}`
+          )
+        }
+        check(
+          "wasm-host: a plain --profile wasm-host link has no name section and no DWARF",
+          functionNames(at("arrays.wasm")) === null && !dwarfOf(at("arrays.wasm"))
+        )
         const inlined = await import(pathToFileURL(at("arrays.bytes.mjs")).href)
         check(
           "wasm-host: --inline writes the module's bytes as `export const bytes`",
@@ -45760,6 +45814,73 @@ if (!only || "host-import-text".includes(only)) {
       "host-import-text: the parity corpus formats every value in wasm byte for byte as it does natively",
       wasmOut.status === 0 && wasmOut.stdout === expected,
       shown(wasmOut)
+    )
+  }
+}
+
+// tests/host-import/numbers (#3178): `parseFloat` lowers to `nish_parse_number`,
+// which only runtime.c's strtod answered, so a wasm32 program that decodes an
+// f64 with typed JSON compiled and then failed at wasm-ld. runtime-text.c now
+// carries a freestanding, correctly rounded reader for wasm32. numbers.ts is
+// the corpus (parseFloat, Number, parseInt and a typed-JSON f64 field), built
+// native and for wasm32 and compared line for line. round-trip.mjs then decodes
+// 2000 numbers past the fast path, plus halfway points, against JSON.parse, and
+// calls the other builtins that only runtime.c gave: console.log, secureZero,
+// process.platform and process.arch. Named so the `host-import` filter runs it.
+if (!only || "host-import-wasm-parse-number".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-parse-number: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-numbers")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    for (const name of fs.readdirSync(path.join(root, "tests", "host-import", "numbers"))) {
+      fs.copyFileSync(path.join(root, "tests", "host-import", "numbers", name), path.join(dir, name))
+    }
+    const at = (name) => path.join(dir, name)
+    const limit = { cwd: root, encoding: "utf8", timeout: 300000 }
+    const compiled = spawnNish([at("main.ts"), "--target", "wasm32", "--emit-dts", at("main.d.ts"), "-o", at("out") + "/"], limit)
+    check("wasm-parse-number: a typed-JSON program with an f64 field compiles for wasm32", compiled.status === 0, shown(compiled))
+    const lls = compiled.status === 0 ? fs.readdirSync(at("out")).filter((name) => name.endsWith(".ll")).map((name) => at(`out/${name}`)) : []
+    const linked =
+      compiled.status === 0
+        ? spawnSync("bash", ["scripts/build.sh", ...lls, "runtime/runtime-wasm.c", "-o", at("main.wasm"), "--profile", "wasm-host"], limit)
+        : compiled
+    check(
+      "wasm-parse-number: it links for wasm-host, nish_parse_number, nish_print, nish_wipe, nish_platform and nish_arch all defined",
+      linked.status === 0,
+      shown(linked)
+    )
+    const native = spawnNish([at("parity-main.ts"), "--link", at("parity-native")], limit)
+    const nativeOut = native.status === 0 ? spawnSync(at("parity-native"), [], { encoding: "utf8", timeout: 60000 }) : native
+    check("wasm-parse-number: the corpus runs natively", nativeOut.status === 0 && nativeOut.stdout.split("\n").length > 70, shown(nativeOut))
+    const run =
+      linked.status === 0
+        ? spawnSync(process.execPath, ["--import", TS_TRANSFORM, "--no-warnings", at("round-trip.mjs")], {
+            cwd: dir,
+            encoding: "utf8",
+            timeout: 120000,
+          })
+        : linked
+    const lines = run.status === 0 ? run.stdout.split("\n") : []
+    const corpusLines = nativeOut.status === 0 ? nativeOut.stdout.split("\n").filter((line) => line !== "") : []
+    check(
+      "wasm-parse-number: parseFloat, Number, parseInt and a typed-JSON f64 answer in wasm bit for bit as natively",
+      corpusLines.length > 0 && lines.slice(0, corpusLines.length).join("\n") === corpusLines.join("\n"),
+      shown(run)
+    )
+    const slow = lines.find((line) => line.startsWith("slow ")) ?? ""
+    const slowCount = Number(slow.split(" ")[1])
+    check(
+      "wasm-parse-number: 2000 slow-path numbers and the halfway points read in wasm as JSON.parse reads them",
+      slowCount >= 2000 && slow.endsWith(" wrong []"),
+      shown(run)
+    )
+    check(
+      "wasm-parse-number: process.platform and process.arch answer `unknown`, secureZero zeroes, console.log returns",
+      lines.includes("where unknown unknown wiped 0 logs 7"),
+      shown(run)
     )
   }
 }
