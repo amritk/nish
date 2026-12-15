@@ -1,0 +1,1 @@
+main.ts:5:34: error: `1 === n % 2` is false for every negative odd `n` (i32), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `0 !== n % 2`

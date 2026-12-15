@@ -77,7 +77,7 @@ const setupCopy = (s: Setup): Setup => {
 /** The settings byte the fuzz target reads (tests/fuzz/targets/http1.ts). */
 const setupOf = (config: i32): Setup => {
   const s = new Setup()
-  if (config % 2 === 1) {
+  if (config % 2 !== 0) {
     s.maxTarget = 16
     s.maxHeaderBytes = 64
     s.maxHeaders = 4
@@ -92,8 +92,8 @@ const setupOf = (config: i32): Setup => {
   } else if (chunk === 3) {
     s.maxChunk = 16
   }
-  s.decline = (config / 16) % 2 === 1
-  s.fresh = (config / 32) % 2 === 1
+  s.decline = (config / 16) % 2 !== 0
+  s.fresh = (config / 32) % 2 !== 0
   return s
 }
 

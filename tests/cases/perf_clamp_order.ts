@@ -18,12 +18,13 @@ export const main = (): number => {
   const a = s.substring(k, (k = s.length));
   console.log(`a [${a}] ${a.length}`);
 
-  // The same assignment one level down, in both arms of a conditional, where
-  // the merge keeps it -- so reaching the call is not the same as being
-  // written at the top of the argument.
+  // The same kind of assignment one level down, one in each arm of a
+  // conditional: each arm bounds `m` by `s.length`, so the merge keeps that
+  // fact -- and reaching the call is not the same as being written at the top
+  // of the argument.
   let m = -4;
   const pick = true;
-  const b = s.substring(m, pick ? (m = s.length) : (m = s.length));
+  const b = s.substring(m, pick ? (m = s.length) : (m = s.length - 1));
   console.log(`b [${b}] ${b.length}`);
 
   // The other direction: a call in argument 1 takes nothing away from a bound

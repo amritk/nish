@@ -935,8 +935,16 @@ const RUNTIME_TERM_TEXT_BUDGET = 2048
  * level to both pointers through `nish_run_level` 158 (`nish_run_resolve` 249 to 136,
  * `nish_run_avx2` 228 to 222, `nish_run_base` 8 to 5). The AVX2 walk takes an 8,192-byte
  * plain string from 13,004 Ir to 4,038.
+ * **5,442 bytes** on 2026-12-15 with clang 18.1.3 on linux-x64 (5,120 to 5,504), with
+ * the writer's plain paths down from six saved registers to three (bench/json-fields): the AVX2
+ * walk split into a 239-byte entry that copies blocks with no stop and ends on one
+ * overlapping block, handing a stop to the old walk, now `nish_json_put_avx2_walk`
+ * 824; the 4- to 32-byte path 524 to 445, its escape out of line in
+ * `nish_json_put_escaped` 241; the 16-byte find folded into `nish_json_plain_end`
+ * (172 + 321 to 472). A field-mix object built for x86-64-v3 goes from 1,398 Ir to
+ * 1,370 (docs/BENCHMARKS.md). The ceiling leaves 62 bytes.
  */
-const RUNTIME_BYTES_TEXT_BUDGET = 5120
+const RUNTIME_BYTES_TEXT_BUDGET = 5504
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-sandbox.c`
  * -- the confinement `--sandbox` applies (WP37, docs/security/sandbox.md):
@@ -1310,8 +1318,13 @@ export const SQLITE_BUILD_DEFINES = [
  * frame writes into a per-thread buffer and flushes it at a barrier, an unlock, a sync, a
  * read, a truncate, a size query, a close and a commit frame's page (docs/sqlite-vfs.md).
  * Raised to the next 256-byte boundary.
+ * Measured **13,680 bytes** on 2026-12-15 (567,919 for the unit), over that 13,460, once
+ * `countRange` compares an integer first key in place instead of through
+ * `sqlite3VdbeRecordCompare` (docs/sqlite-cursor.md): `nishsqlite_cursor_count_range`
+ * 653 → 873, the header and serial-type guards and the signed compare inlined into its
+ * walk. Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 13568
+const RUNTIME_SQLITE_TEXT_BUDGET = 13824
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

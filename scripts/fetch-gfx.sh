@@ -4,6 +4,10 @@
 #
 #   scripts/fetch-gfx.sh            fetch them, unless build/gfx/<platform>/ has them
 #   scripts/fetch-gfx.sh --force    fetch and build them again, whatever is there
+#   scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu
+#                                   fetch them for a Windows cross-link from Linux
+#                                   (`nish --target x86_64-w64-windows-gnu`), into
+#                                   build/gfx/windows-x86_64/
 #
 # Each download is checked against its pinned sha256 before anything reads
 # it, and a mismatch stops the script with nothing installed. wgpu-native
@@ -13,7 +17,13 @@
 # libSDL3.a with the Wayland, X11 and offscreen video drivers on Linux and the
 # Cocoa and offscreen ones on macOS, and with audio: the PipeWire, PulseAudio
 # and ALSA backends on Linux, Core Audio on macOS, and SDL's dummy driver on
-# both. The Wayland, X11, PipeWire, PulseAudio and ALSA client libraries are
+# both. For --target x86_64-w64-windows-gnu, wgpu-native's mingw ("gnu") build
+# is taken, and SDL is built from the same source with mingw-w64's gcc and g++
+# as the cross compilers (SDL's Windows build compiles a few C++ units), with
+# the Windows and offscreen video drivers and the WASAPI and DirectSound audio
+# backends: SDL's own mingw devel tarball ships only SDL3.dll and its import
+# library, and a Windows link is -static, so the .exe carries SDL inside it and
+# ships no DLL. The Wayland, X11, PipeWire, PulseAudio and ALSA client libraries are
 # opened at run time, not linked, so a binary that draws offscreen and plays
 # no sound needs none of them (SDL's default for each); a backend whose
 # headers the build machine lacks is left out, and the dummy driver remains.
@@ -30,10 +40,14 @@ set -eu
 cd "$(dirname "$0")/.."
 
 force=""
+target=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -h | --help) sed -n '2,/^set -eu$/{/^set -eu$/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
     --force) force=1; shift ;;
+    --target)
+      [ $# -ge 2 ] || { printf 'fetch-gfx: --target takes a triple\n' >&2; exit 2; }
+      target=$2; shift 2 ;;
     *) printf 'fetch-gfx: unknown argument %s (try --help)\n' "$1" >&2; exit 2 ;;
   esac
 done
@@ -50,7 +64,14 @@ sdl_base="https://github.com/libsdl-org/SDL/releases/download/release-$sdl_versi
 sdl_tarball="SDL3-$sdl_version.tar.gz"
 sdl_sha256=f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f
 
-case "$(uname -s)-$(uname -m)" in
+# The platform: the host's, or the one --target names. Only Windows is fetched
+# for another machine; a Linux --target links against the host's own install.
+case "$target" in
+  "") host="$(uname -s)-$(uname -m)" ;;
+  x86_64-w64-windows-gnu) host=Windows-x86_64 ;;
+  *) printf 'fetch-gfx: --target takes x86_64-w64-windows-gnu, not %s\n' "$target" >&2; exit 2 ;;
+esac
+case "$host" in
   Linux-x86_64)
     platform=linux-x86_64
     wgpu_zip=wgpu-linux-x86_64-release.zip
@@ -67,12 +88,17 @@ case "$(uname -s)-$(uname -m)" in
     platform=macos-aarch64
     wgpu_zip=wgpu-macos-aarch64-release.zip
     wgpu_sha256=a5797a37b1adf720bcd5dcffb291edbbd5b7b14be0a3874c28e6393a655a7a3e ;;
+  Windows-x86_64)
+    platform=windows-x86_64
+    wgpu_zip=wgpu-windows-x86_64-gnu-release.zip
+    wgpu_sha256=d471e3614733c1d4ddd61bfd19868356477d0d37bf531bf8c6cb64a7f579bd2a ;;
   *) printf 'fetch-gfx: no pinned wgpu-native for %s-%s\n' "$(uname -s)" "$(uname -m)" >&2; exit 2 ;;
 esac
 
 dest="build/gfx/$platform"
 stamp="$dest/.fetched"
 want="wgpu-native $wgpu_version, SDL $sdl_version with audio"
+if [ -n "$target" ]; then want="$want, for $target"; fi
 # An install is there when its stamp names these versions and every file
 # scripts/build.sh requires under a prefix is present; anything less is fetched
 # again.
@@ -88,7 +114,11 @@ if [ -z "$force" ] && installed; then
   exit 0
 fi
 
-for tool in curl unzip tar cmake ninja; do
+tools="curl unzip tar cmake ninja"
+if [ "$platform" = windows-x86_64 ]; then
+  tools="$tools x86_64-w64-mingw32-gcc x86_64-w64-mingw32-g++ x86_64-w64-mingw32-windres"
+fi
+for tool in $tools; do
   command -v "$tool" >/dev/null 2>&1 || { printf 'fetch-gfx: %s is not on PATH\n' "$tool" >&2; exit 2; }
 done
 
@@ -137,6 +167,9 @@ tar -xzf "$work/sdl.tar.gz" -C "$work"
 case "$platform" in
   linux-*) drivers="-DSDL_WAYLAND=ON -DSDL_X11=ON -DSDL_OFFSCREEN=ON -DSDL_PIPEWIRE=ON -DSDL_PULSEAUDIO=ON -DSDL_ALSA=ON -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_OSS=OFF" ;;
   macos-*) drivers="-DSDL_COCOA=ON -DSDL_OFFSCREEN=ON" ;;
+  # The cross build: CMAKE_SYSTEM_NAME makes CMake take the mingw compilers as
+  # another machine's and look for no host library.
+  windows-*) drivers="-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres -DSDL_OFFSCREEN=ON -DSDL_WASAPI=ON -DSDL_DIRECTX=ON" ;;
 esac
 # Only video, events and audio are used: camera, haptics, joysticks, sensors,
 # SDL's own GPU API and its tests are left out, so the library is smaller and

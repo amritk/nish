@@ -214,7 +214,7 @@ export const main = (): i32 => {
   for (let width: i32 = 2; width <= 6; width += 1) {
     for (let round: i32 = 0; round < 5; round += 1) {
       const pw: u8[][] = sixPasswords(state);
-      if (round % 2 === 1) {
+      if (round % 2 !== 0) {
         pw[5] = pw[0];
       }
       const lanes: i32 = randomLanes(state, width);

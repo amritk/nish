@@ -3,7 +3,10 @@
 // one, a two-column one and a NUMERIC column's, across keys with no entries,
 // the first and last key, a span running past the last key, and the ends of
 // the i64 range, where hi - lo does not fit an i64. The column also holds
-// NULLs, a REAL and a TEXT value, which equal no integer. Each refusal is
+// NULLs, a REAL and a TEXT value, which equal no integer, and keys SQLite
+// stores in one, two, three, four, six and eight bytes (-1, -300, then each
+// of 2^23 - 1, 2^31 - 1 and 2^47 - 1 with the key one past it, which needs
+// the next width), each pinned by a range in both orders. Each refusal is
 // pinned with `out` left as it was: a table cursor (MISUSE), an index whose
 // first column is TEXT (MISMATCH), lo > hi and a span longer than `out`
 // (RANGE). Last, a seek and count loop run after a first pass allocates
@@ -31,6 +34,10 @@ declare function sqlite3_memory_highwater(reset: i32): i64;
 const MIN: i64 = -4294967296 * 2147483648;
 /** The largest i64, 2^63 - 1. */
 const MAX: i64 = -(MIN + 1);
+/** The largest key SQLite stores in four bytes, 2^31 - 1. */
+const B4: i64 = 2147483647;
+/** The largest key SQLite stores in six bytes, 2^47 - 1. */
+const B6: i64 = 140737488355327;
 
 /** `SELECT count(*) FROM tbl WHERE col = k`. */
 const sqlCount = (db: Database, tbl: string, col: string, k: i64): i64 => {
@@ -91,7 +98,10 @@ export const main = (): i32 => {
   }
   const db = opened.value;
   // a = x % 13 skips 4 and 9; keys 0 and 12 are the first and last small
-  // ones. Then NULLs, a REAL between 2 and 3, a TEXT, and the two i64 ends.
+  // ones. Then NULLs, a REAL between 2 and 3, a TEXT, the two i64 ends, and
+  // -1 and -300, negative values SQLite stores in one and two bytes, then
+  // the largest three-, four- and six-byte keys, each with the key one past
+  // it, which needs the next width.
   const setup =
     "CREATE TABLE t (a INTEGER, b TEXT);" +
     "CREATE INDEX t_a ON t (a);" +
@@ -104,7 +114,10 @@ export const main = (): i32 => {
     "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 400)" +
     " INSERT INTO t SELECT x % 13, 'b' || x FROM c WHERE x % 13 NOT IN (4, 9);" +
     "INSERT INTO t VALUES (NULL, 'null1'), (NULL, 'null2'), (2.5, 'real'), ('zz', 'text')," +
-    " (9223372036854775807, 'max'), (9223372036854775807, 'max2'), (-9223372036854775808, 'min');" +
+    " (9223372036854775807, 'max'), (9223372036854775807, 'max2'), (-9223372036854775808, 'min')," +
+    " (-1, 'neg1'), (-1, 'neg1b'), (-300, 'neg300')," +
+    " (8388607, 'b3'), (8388608, 'b4lo'), (8388608, 'b4lo2'), (2147483647, 'b4'), (2147483648, 'b6lo')," +
+    " (140737488355327, 'b6'), (140737488355327, 'b6b'), (140737488355328, 'b8lo');" +
     "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 60)" +
     " INSERT INTO n SELECT CASE x % 4 WHEN 0 THEN (x % 7) || '.0' WHEN 1 THEN x % 7 WHEN 2 THEN (x % 7) + 0.5 ELSE '0' || (x % 7) END FROM c;" +
     "INSERT INTO s VALUES ('1'), ('2'), ('2');";
@@ -127,12 +140,20 @@ export const main = (): i32 => {
   pin(t, db, asc, "asc", "t", "a", toI64(10), toI64(40));
   pin(t, db, asc, "asc", "t", "a", MAX - toI64(3), MAX);
   pin(t, db, asc, "asc", "t", "a", MIN, MIN + toI64(3));
+  pin(t, db, asc, "asc", "t", "a", toI64(-301), toI64(-299));
+  pin(t, db, asc, "asc", "t", "a", toI64(8388606), toI64(8388609));
+  pin(t, db, asc, "asc", "t", "a", B4 - toI64(1), B4 + toI64(2));
+  pin(t, db, asc, "asc", "t", "a", B6 - toI64(1), B6 + toI64(2));
   pin(t, db, desc, "desc", "t", "a", toI64(-2), toI64(14));
   pin(t, db, desc, "desc", "t", "a", toI64(12), toI64(12));
   pin(t, db, desc, "desc", "t", "a", toI64(0), toI64(0));
   pin(t, db, desc, "desc", "t", "a", toI64(10), toI64(40));
   pin(t, db, desc, "desc", "t", "a", MAX - toI64(3), MAX);
   pin(t, db, desc, "desc", "t", "a", MIN, MIN + toI64(3));
+  pin(t, db, desc, "desc", "t", "a", toI64(-301), toI64(-299));
+  pin(t, db, desc, "desc", "t", "a", toI64(8388606), toI64(8388609));
+  pin(t, db, desc, "desc", "t", "a", B4 - toI64(1), B4 + toI64(2));
+  pin(t, db, desc, "desc", "t", "a", B6 - toI64(1), B6 + toI64(2));
   pin(t, db, ab, "two columns", "t", "a", toI64(-2), toI64(14));
   pin(t, db, num, "numeric", "n", "x", toI64(-1), toI64(8));
 

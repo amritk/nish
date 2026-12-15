@@ -13,6 +13,7 @@ target, so you can copy it to that machine and run it there.
 | an x86-64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target x86_64-unknown-linux-gnu` |
 | to try it on this machine | `qemu-aarch64 -L /usr/aarch64-linux-gnu ./app` |
 | a Windows x86-64 executable | `nish app.ts --link app.exe --target x86_64-w64-windows-gnu` |
+| a Windows executable that draws | [`sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu`](#a-program-that-draws), then the same |
 
 The flags are described on [the CLI page](cli.md#compiling-ir-and-binaries).
 
@@ -102,9 +103,10 @@ and needs neither a sysroot nor lld. A cross link takes the `debug`,
 `speed` and `size` profiles; a profile-guided build (`--pgo-generate`,
 `--pgo-use`) is not cross-linked.
 
-A program that imports `nish:gfx` does not cross-link yet: its link reads the
-host's SDL3 and wgpu libraries, which are the wrong architecture, so it fails
-at the link with the linker's error.
+A program that imports `nish/gpu` or `nish:gfx` cross-links only for
+[Windows](#a-program-that-draws). For another Linux architecture its link reads
+the host's SDL3 and wgpu libraries, which are the wrong architecture, so it
+fails at the link with the linker's error.
 
 ## Windows
 
@@ -180,6 +182,27 @@ status 2 and the chain of calls that reaches it:
 
 The same refusals hold without `--link`, so writing the IR for this target
 checks a program for them too.
+
+### A program that draws
+
+A program that imports `nish/gpu` or `nish:gfx` links for Windows against
+Windows builds of wgpu-native and SDL3, and draws with Direct3D 12.
+`scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu` downloads wgpu-native's
+mingw build and builds SDL3 from source with mingw-w64's compilers, so it
+needs the C++ compiler, CMake and Ninja too:
+
+```sh
+sudo apt-get install gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 cmake ninja-build lld
+sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu
+nish examples/gfx/triangle.ts --link triangle.exe --target x86_64-w64-windows-gnu
+```
+
+They go into `build/gfx/windows-x86_64/`, where a Windows link looks for them;
+`NISH_GFX_PREFIX` names another install. Both are linked in statically, so the
+`.exe` is the one file to copy, and it imports only DLLs Windows ships (the
+ones above, and `user32`, `gdi32`, `ole32`, `winmm` and the others SDL3 and
+wgpu-native call; Direct3D 12 itself is loaded when the program runs). Without the libraries the link stops before it starts and
+names the `fetch-gfx.sh` command to run. Run the program on Windows.
 
 ## The build cache
 

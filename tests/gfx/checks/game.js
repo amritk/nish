@@ -20,6 +20,7 @@ import {
   GFX_RUN_WAIT_EVENTS,
 } from "../../../runtime/page-gfx.mjs"
 import { typeCheckProject } from "../../typecheck.js"
+import { SPRITE_FRAMES_LINE, SPRITE_PIXELS, SPRITE_WAIT_LINE } from "../sprite-pixels.mjs"
 
 // What tests/gfx/clock.ts prints, one line a rule.
 const CLOCK_LINES = [
@@ -574,15 +575,6 @@ const typeChecks = ({ check, shown, root, buildDir }) => {
   )
 }
 
-// What examples/gfx/sprites.ts draws, read from its last frame: the clear,
-// the white rect, the atlas's red texel and its green one. Native frames are
-// SIZE (64) pixels a side; the page's canvas is 512, eight times that.
-const SPRITE_PIXELS = [
-  ["background", 32, 2, "0,0,51,255"],
-  ["rect", 8, 8, "255,255,255,255"],
-  ["red", 48, 16, "255,0,0,255"],
-  ["green", 16, 48, "0,255,0,255"],
-]
 const PAGE_SCALE = 8
 
 // Where scripts/fetch-gfx.sh installs SDL3 and wgpu-native, as tests/gfx.js finds it.
@@ -630,7 +622,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   const lines = ran.stdout.split("\n")
   check(
     "gfx: runApp offscreen on a fake 60 Hz clock draws 5 frames and runs 4 steps",
-    lines.includes("frames 5 steps 4"),
+    lines.includes(SPRITE_FRAMES_LINE),
     ran.stdout
   )
   for (const [name, , , want] of SPRITE_PIXELS) {
@@ -642,7 +634,7 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   }
   check(
     "gfx: runApp under GFX_RUN_WAIT_EVENTS offscreen draws one frame, waits out the other 4 turns, and runs no step",
-    lines.includes("wait frames 1 waits 4 steps 0"),
+    lines.includes(SPRITE_WAIT_LINE),
     ran.stdout
   )
 }

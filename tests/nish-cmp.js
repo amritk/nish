@@ -14437,6 +14437,9 @@ const BIT_COUNTS = "add Math.ctz64, Math.clz64, Math.popcount64, Math.ctz32 and 
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
 
+/** Diagnostics S4's release-note words: the squash subject carries them verbatim. */
+const CORRECTNESS_RULES = "correctness rules for code that compiles and is wrong"
+
 /** This change's release-note words: the squash subject carries them verbatim. */
 const CONST_WIDTHS = "fold module constants of every fixed-width numeric type"
 const constWidths = () =>
@@ -15384,6 +15387,20 @@ const FLIP_REAL_NAMES_DECLARED = [
 
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
+  // Diagnostics S4: each negative provokes one of the new rules (NL2868 to
+  // NL2872), which the reference does not have.
+  ...[
+    "tests/link/correctness_empty_block_fix/main.ts",
+    "tests/link/correctness_remainder_fix/main.ts",
+    "tests/link/correctness_same_arms/main.ts",
+    "tests/link/correctness_same_code_review/main.ts",
+    "tests/link/correctness_switch_member/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CORRECTNESS_RULES,
+    why: "the program is refused by a correctness rule new in this change (same branches or arms, an empty block, a signed remainder tested against 1, or a switch that names no case for a member), which the reference compiles",
+  })),
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
   {
@@ -28448,6 +28465,10 @@ const DECLARED = [
       "tests/link/bounds_wide_literal_divisor/main.ts": ["exit"],
       "tests/link/std_temporal_deny_panics/main.ts": ["exit"],
     }
+  ),
+  ...byFinding(TEMPORAL_LAST_SITES)(
+    "a bench new after that change: `batches` is a const quotient by the literal SLOTS, a range the WP87 S5 prover reads and the seed's does not, so the candidate drops the overflow checks of `b * SLOTS + s` (twice, with `b < batches`) and of `batches * SLOTS` (twice), four multiplies and two adds, and the values after them renumber",
+    { "bench/json-fields/main.ts": ["main.ll"] }
   ),
   // WP86 S3: YamlLineIndex column and byteColumn answer a Result.
   ...byFinding(WP86_S3_ERROR_CHECKS)(
