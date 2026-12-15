@@ -830,7 +830,11 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "vsscanf" ||
   name === "waitpid" ||
   name === "wcrtomb" ||
+  name === "wcschr" ||
+  name === "wcscpy" ||
   name === "wcslen" ||
+  name === "wcsncmp" ||
+  name === "wcspbrk" ||
   name === "wctomb" ||
   name === "write" ||
   name === "writev"

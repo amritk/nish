@@ -27,10 +27,11 @@ typedef int nish_host_unused;
    prints and computes reaches. `GetSystemTimePreciseAsFileTime` counts 100 ns
    ticks from 1601, so the Unix epoch is 11,644,473,600 seconds in, and
    `BCryptGenRandom` with the system-preferred RNG is the kernel's CSPRNG with
-   no algorithm handle to open or leak. The rest of this file (a file's
-   modification time, its owner and mode, the effective user and the signal
-   descriptor) is refused at compile time on this target (src/capabilities.ts)
-   and is not defined here. */
+   no algorithm handle to open or leak. A file's modification time
+   (`statMtimeSync`, S3) is defined in runtime-os.c's Windows block beside the
+   other file calls. The rest of this file (a file's owner and mode, the
+   effective user and the signal descriptor) is refused at compile time on this
+   target (src/capabilities.ts) and is not defined here. */
 #include <windows.h>
 #include <bcrypt.h>
 #include <errno.h>

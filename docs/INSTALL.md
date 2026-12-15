@@ -108,8 +108,10 @@ and the runtime is built with clang on a POSIX toolchain. Use
 [WSL](https://learn.microsoft.com/windows/wsl/install) with Ubuntu and follow
 the Ubuntu steps inside it.
 
-A Linux machine can build a Windows executable for a program that uses only
-the core runtime: [Cross-compiling](guide/using-nish/cross-compiling.md#windows).
+A Linux machine can build a Windows executable for a program that uses the
+core runtime, files, the environment, the terminal and child processes (not
+yet the network, `nish:async`, SQLite or threads):
+[Cross-compiling](guide/using-nish/cross-compiling.md#windows).
 
 ## 2. Install the compiler
 

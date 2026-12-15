@@ -17,7 +17,10 @@ export const main = (): number => {
   const missing = realpathSync("no-such-path-9f3c1a");
   console.log(`missing: ${missing === null ? "<null>" : "<resolved>"}`);
   const here = realpathSync(".");
-  console.log(`dot: ${here === null ? "<null>" : here.startsWith("/") ? "absolute" : "relative"}`);
+  // Absolute is a leading `/`, or on Windows a drive letter and the `/` the
+  // runtime hands back (`C:/x/y`, docs/wp79-windows-target.md §4.1).
+  const absolute = here !== null && (here.startsWith("/") || here.slice(1, 3) === ":/");
+  console.log(`dot: ${here === null ? "<null>" : absolute ? "absolute" : "relative"}`);
   // The narrowing is an ordinary `T | null` one: inside the guard the value is
   // a `string` and carries string methods, with no cast anywhere.
   if (here !== null) {

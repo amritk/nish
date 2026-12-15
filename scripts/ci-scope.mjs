@@ -301,6 +301,23 @@ export const LANES = [
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },
+  {
+    name: "windows",
+    jobs: ["windows-native"],
+    names: ["windows (windows-latest, native)"],
+    // An estimate until a run records the job: an artifact download and
+    // about 800 short programs.
+    minutes: 4,
+    // It builds nothing: it runs the .exe files the `test` job's windows
+    // section linked (tests/run.js, so the compiler, the runtime and every
+    // case and harness under tests/), with tests/windows/run-manifest.mjs
+    // from the same artifact, which also carries tests/cases and the
+    // std_ programs' fixture directories (the job checks nothing out). tests/run.js
+    // imports bench/*.mjs before any section runs.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
 ]
 
 /** Why a pull request turns a `pullRequests: false` lane off. */
