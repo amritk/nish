@@ -658,25 +658,31 @@ against SQL's.
 ### What a seek costs, and what was tried
 
 `walk-seek-random` (`bench/sqlite/main.ts`) makes 20 `seekRowid` calls a
-call, each to a rowid drawn by a xorshift from 1 to twice the post count, so
-about half of them land in a gap. On the feed database it takes 313.6 ns a seek
-at `--cpu x86-64-v3`. The C cursor twin, which calls
-`sqlite3BtreeTableMoveto` with no adapter between, takes 304.0 ns. Nearly all
-of a seek is SQLite's descent, not the adapter. The figures and the commands
-are in [BENCHMARKS.md](BENCHMARKS.md#the-cursor-hot-path-item-by-item).
+call on the `users` table, each to a rowid drawn by a xorshift from 1 to
+100,000, twice the 50,000 users. The table's rowids are 1 to 50,000 with no
+gap, so about half the seeks hit a row and half miss past the last one. That
+table is three levels deep on 4 KiB pages (a root, an interior level, the
+leaves), so a seek from the root reads three pages. In each of the three runs in
+[BENCHMARKS.md](BENCHMARKS.md#the-cursor-hot-path-item-by-item), base Nish
+and the C cursor twin, which calls `sqlite3BtreeTableMoveto` with no adapter
+between, lie within 13 ns a seek of each other (0.1, 6.3 and 13.0 ns, at
+medians of 307.6 to 322.0 ns for the twin): nearly all of a seek is SQLite's
+descent, not the adapter.
 
-Where the descent goes comes from valgrind 3.22's cachegrind and callgrind,
-run on the C twin's `walk-seek-random` (2,000 calls, 40,000 seeks), at about
-1,267 instructions and 6 L1 data read misses a seek:
+Where the descent goes comes from valgrind 3.22's cachegrind and callgrind on
+the C twin's `walk-seek-random`, as the difference between a 1,000-call and a
+2,000-call run: about 1,246 instructions and 6 L1 data read misses a seek,
+the record read on a hit included (the runs are in
+[BENCHMARKS.md](BENCHMARKS.md#the-cursor-hot-path-item-by-item)):
 
-- `sqlite3BtreeTableMoveto` itself takes 65% of the read misses. Most of them
-  are on the line that skips a cell's payload-size varint
-  (`while( 0x80 <= *(pCell++) )`, 41% of all misses), which is the first touch
-  of each cell the binary search probes. A miss is cell content the search has
-  not read before, not page bookkeeping.
-- `moveToChild` and the page fetch under it (`getAndInitPage`, then
-  `getPageNormal` and `pcache1Fetch`) take about 230 instructions a seek, and
-  `moveToRoot` about 99.
+- In the 2,000-call run, `sqlite3BtreeTableMoveto`'s own lines take 65% of
+  the read misses. Most of them are on the line that skips a cell's
+  payload-size varint (`while( 0x80 <= *(pCell++) )`, 41% of all misses),
+  which is the first touch of each cell the binary search probes. A miss is
+  cell content the search has not read before, not page bookkeeping.
+- `moveToChild`, with the page fetch under it (`getAndInitPage`, then
+  `getPageNormal` and `pcache1Fetch`), takes about 298 instructions a seek,
+  and `moveToRoot` about 99, both inclusive.
 
 Five changes were measured against `ae8f4320`, each in interleaved rounds
 beside a byte-identical copy of the build (the A-vs-A band). One shipped:
@@ -699,23 +705,26 @@ beside a byte-identical copy of the build (the A-vs-A band). One shipped:
   - so a descent from the root ends on the same page at the same cell.
 
   The cursor being `CURSOR_VALID` means the page is still current, since a
-  write saves or invalidates every cursor on the table. The path hit
-  19 of 40,000 seeks on `walk-seek-random` and 1,999 of 42,000 on
-  `feed-cursor-walk`. It gained nothing outside either band and was dropped.
+  write saves or invalidates every cursor on the table. It ran
+  `walk-seek-random` 2.4% slower, more than the band, and gained nothing on
+  `feed-cursor-walk`, so it was dropped.
   SQLite's own shortcuts already answer a seek to the current row or the next
   one.
 - **Keeping interior pages pinned.** The profile points away from this. A seek
   rarely stays on its leaf, so `moveToRoot` releasing that leaf costs little.
-  Pinning the interior pages could save at most the fetch path, about 330 of
-  the 1,267 instructions a seek. It would leave the cell misses, which are
+  Pinning the interior pages could save at most the fetch path, about 397 of
+  the 1,246 instructions a seek. It would leave the cell misses, which are
   most of the time. It needs edits to `sqlite3.c` and is a follow-up, not done
   here.
 - **The record copy.** `record()` copies the payload once (one `memcpy` from
   `sqlite3BtreePayloadFetch`, or `sqlite3BtreePayload` across overflow pages)
   into the cursor's buffer, which grows only to the largest record and is
-  kept. A million calls on 948-byte records left peak RSS at 4,992 KiB, as
-  before them. `withRecord` (the view) is 4.7% faster than `record` on
-  `notes-small`, and that needs no change here.
+  kept. A scratch C program (not in the tree) made a 2,000-row table in which
+  every tenth record is a 9,000-byte blob on overflow pages and the rest are
+  under 100 bytes, read 1,000 records to warm up, then made a million
+  `record()` calls (948,584,000 bytes, 948.6 a record). Peak RSS was
+  5,008 KiB before the million and after them, so the buffer does not grow
+  per call. Nothing here changes it.
 - **The range count**, the one change kept, follows.
 
 `countRange` seeks once with `sqlite3BtreeIndexMoveto`, then walks forward.
@@ -730,15 +739,18 @@ two agree on every integer-typed first field, so the counts are the same.
 
 On `feed-cursor-count` a call takes 7,926 ns against 8,580 on base, a gain
 that clears the 188 ns band by more than three times. Over the 81 entries of the
-20 newest posts, `count_range` takes 970 to 1,046 ns against 1,276 to 1,384
-on base. A seek and 81 `sqlite3BtreeNext` calls with no compare, which is
-`sqlite3BtreeCount`'s walk, take 268 to 308 ns.
+20 newest posts, a C reference times `count_range` at a median of 1,042.7 ns
+a call against 1,350.5 on base, over five alternating rounds; a byte-identical
+copy of the build lies a median of 22 ns from it. A seek and 81
+`sqlite3BtreeNext` calls with no compare, which is `sqlite3BtreeCount`'s walk,
+took 277.5 to 311.9 ns in the same rounds.
 
-`tests/link/std_sqlite_cursor_count` counts over keys stored in one, two and
-eight bytes (`-1`, `-300`, `INT64_MIN`), in both orders, beside NULLs, a REAL
-and text. It fails when `int_order` drops the `DESC` reversal, when
-`serial_int` stops sign-extending, and when `first_int` lets type 7 (a REAL)
-through. `first_int`'s other refusals are untested: a record shorter than its
+`tests/link/std_sqlite_cursor_count` counts over keys stored in one, two,
+three, four, six and eight bytes (`-1`, `-300`, 2^23−1 and 2^23, 2^31−1 and
+2^31, 2^47−1 and 2^47, `INT64_MIN`), in both orders, beside NULLs, a REAL and
+text. It fails when `int_order` drops the `DESC` reversal, when `serial_int`
+stops sign-extending or decodes a three- or six-byte key as a shorter one, and
+when `first_int` lets type 7 (a REAL) through. `first_int`'s other refusals are untested: a record shorter than its
 first field and a serial type of 10 or 11. A valid database never stores
 either, so no test reaches them; they guard a corrupt page.
 
@@ -749,7 +761,9 @@ keys. Every present rowid, every gap, one below the first and one above the
 last are sought in random order. For each seek it compares the answer, the
 rowid and the record bytes, then the `next`, `previous`, `nextRowid` and
 `previousRowid` that follow. It failed (exit 15) on the leaf fast path with
-its range widened by one cell.
+its range widened by one cell. That mutant ran against the fast-path
+prototype before it was dropped; this tree has no fast path, so it cannot be
+re-run here.
 
 ## The build decision
 

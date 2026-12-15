@@ -12,8 +12,8 @@ are named by the "SQLite's compile-time options" section of
 `scripts/build.sh`.
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
-it is patched. The reviews of the adapter found four Low findings: one is
-fixed, three are open ([Findings](#findings)).
+it is patched. The reviews of the adapter found five Low findings: one is
+fixed, four are open ([Findings](#findings)).
 
 ## Scope
 
@@ -396,7 +396,9 @@ Tests:
   and `previousRowid` after each seek ("sqlite-link: seekRowid lands where a
   cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next
   move and record match"). It failed (exit 15) on a seek-within-the-current-leaf
-  fast path with its range widened by one cell; that fast path was measured
+  fast path with its range widened by one cell. That mutant was run against
+  the fast-path prototype, before it was dropped, and cannot be re-run from
+  this tree, which no longer has the fast path; the fast path was measured
   and not kept (`docs/sqlite-cursor.md`, "What a seek costs, and what was
   tried"), so the adapter's seek is SQLite's own descent.
 - `tests/link/std_sqlite_cursor_count`: `countRange` checked against
@@ -406,9 +408,11 @@ Tests:
   of `out` past the span is checked untouched. Each refusal: a table cursor
   (`SQLITE_MISUSE`), a TEXT first column (`SQLITE_MISMATCH`), `lo > hi`, a
   span one longer than `out`, `MIN..MAX` and an empty `out` (`SQLITE_RANGE`).
-  Its keys stored in one, two and eight bytes (`-1`, `-300`, `INT64_MIN`), in
+  Its keys stored in one, two, three, four, six and eight bytes (`-1`,
+  `-300`, 2^23−1 and 2^23, 2^31−1 and 2^31, 2^47−1 and 2^47, `INT64_MIN`), in
   both orders, fail it when the in-place compare drops the `DESC` reversal,
-  stops sign-extending, or takes serial type 7 (a REAL) as an integer. Its
+  stops sign-extending, decodes a three- or six-byte key as a shorter one, or
+  takes serial type 7 (a REAL) as an integer. Its
   record-size bound and its refusal of serial types 10 and 11 are untested
   (SQL-6 under [Findings](#findings)).
   `tests/run.js` (`sqlite-link`, "std_sqlite_cursor_count's countRange

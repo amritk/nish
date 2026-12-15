@@ -1,6 +1,7 @@
 /* The C twin of bench/sqlite/main.ts's feed-cursor-walk and
- * walk-seek-random: the same walk of the feed through SQLite's B-tree cursors, written against the B-tree's own
- * functions instead of through nish/sqlite's cursor adapter
+ * walk-seek-random: the same walk of the feed through SQLite's B-tree
+ * cursors, written against the B-tree's own functions instead of through
+ * nish/sqlite's cursor adapter
  * (runtime/sqlite/nish-sqlite.c). SQLite's B-tree functions are static in
  * the amalgamation, so this file includes runtime/sqlite/sqlite3.c and is
  * built as one unit with it, as the adapter is. `bench/sqlite/run.mjs`

@@ -6,7 +6,7 @@
 // calls SQLite's B-tree functions directly, as the module's adapter does,
 // without the adapter.
 //
-//   npm run build && node bench/sqlite/run.mjs [--validate | --instructions] [--rounds N] [--no-rust] [--variant V | --base REV] [--only W,...] [--compiler <nish>]
+//   npm run build && node bench/sqlite/run.mjs [--validate | --instructions] [--rounds N] [--no-rust] [--variant V | --base REV] [--only W,...] [--cpu V] [--compiler <nish>]
 //     --validate  one run of each side at small counts: rows, checksums and
 //                 failures must agree, nothing is timed
 //     --instructions
@@ -237,7 +237,7 @@ if (baseRev !== null) {
 // takes the connection's mutex.
 // walk-seek-random is 20 `Cursor.seekRowid` calls a call on users, each id
 // from a fixed-seed generator over twice the table's ids (half found, spread
-// over the whole table): it reports ns per seek (`perRow`) and runs on
+// over the whole table): it reports ns per seek (`perRow`, `unit`) and runs on
 // twin-cursor.c too (`cursorTwin`), with no `same`.
 /** A walk's name at its width. */
 const walkName = (name, wide) => (wide ? `${name}-wide` : name)
@@ -276,7 +276,7 @@ const ALL_WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
   { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", cursorTwin: true },
-  { name: "walk-seek-random", count: validate ? 50 : 20000, cursorTwin: true, perRow: 20 },
+  { name: "walk-seek-random", count: validate ? 50 : 20000, cursorTwin: true, perRow: 20, unit: "seek" },
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
@@ -963,10 +963,11 @@ for (let w = 0; w < WORKLOADS.length; w++) {
   }
   const perRow = WORKLOADS[w].perRow
   if (perRow !== undefined) {
+    const unit = WORKLOADS[w].unit ?? "row"
     for (const k of ranBy(WORKLOADS[w])) {
       console.log(
-        `  ${labels[k].padEnd(10)} median ${(median(times[w][k]) / perRow).toFixed(1)} ns/row,` +
-          ` IQR ${(iqr(times[w][k]) / perRow).toFixed(1)} ns/row`
+        `  ${labels[k].padEnd(10)} median ${(median(times[w][k]) / perRow).toFixed(1)} ns/${unit},` +
+          ` IQR ${(iqr(times[w][k]) / perRow).toFixed(1)} ns/${unit}`
       )
     }
   }
@@ -981,8 +982,10 @@ for (let w = 0; w < WORKLOADS.length; w++) {
   }
   if (WORKLOADS[w].cursorTwin) {
     // Per walked row as well as per request: each call walks the same rows.
+    // A seek workload's `rows` counts hits, not seeks, so it reports per
+    // seek through `perRow` above instead.
     const walked = Number(/^rows (\d+)/.exec(answers[w])[1]) / WORKLOADS[w].count
-    for (const k of ranBy(WORKLOADS[w])) {
+    for (const k of perRow === undefined ? ranBy(WORKLOADS[w]) : []) {
       const xs = times[w][k].map((call) => call / walked)
       console.log(
         `  ${labels[k].padEnd(10)} min ${ns(min(xs))}/walked row, median ${ns(median(xs))}/walked row`
