@@ -46,6 +46,7 @@ import {
   DEFLATE_ERR_WINDOW,
   DEFLATE_NO_ROOM,
   Deflater,
+  FIXED_DEFLATE_WORDS,
   FixedDeflater,
   INFLATE_DONE,
   INFLATE_NEED_INPUT,
@@ -53,8 +54,11 @@ import {
   Inflater,
   deflateBound,
   fixedDeflateBound,
+  fixedDeflateRun,
+  fixedDeflateTables,
 } from "nish/compress/deflate"
 import { copyBytes } from "nish/bytes"
+import { uncheckedGet, uncheckedSet } from "nish:unsafe"
 
 /** A gzip header that is not one: the wrong magic, a method other than DEFLATE, a reserved flag, or a bad header CRC. */
 export const GZIP_ERR_HEADER: i32 = -9
@@ -399,6 +403,131 @@ export class GzipFixedCompressor {
       ? DEFLATE_NO_ROOM
       : gzipTrailer(out, end, this.crc.update(toU32(0), src, off, len), toU32(len))
   }
+}
+
+/**
+ * `gzipInto`'s fixed-Huffman work array: the code tables, the hash table and
+ * its base (`fixedDeflateTables`), filled on the first call.
+ */
+const GZIP_INTO_WORK = new Int32Array(FIXED_DEFLATE_WORDS)
+
+/** The words of `GZIP_INTO_CRC`: eight tables of 256. */
+const GZIP_CRC_WORDS: i32 = 2048
+
+/**
+ * `gzipInto`'s CRC-32 tables, slicing by eight: `[k * 256 + b]` is the CRC
+ * of byte `b` followed by `k` zero bytes, as `Crc32` builds them. Filled on
+ * the first call; word 1, the CRC of byte 1, is never 0 once it is.
+ */
+const GZIP_INTO_CRC = new Int32Array(GZIP_CRC_WORDS)
+
+/** Fills `t`, eight tables of 256, the first time it is called on it. */
+const gzipCrcTables = (t: Int32Array): void => {
+  if (toI32(t.length) !== GZIP_CRC_WORDS || uncheckedGet(t, 1) !== 0) {
+    return
+  }
+  for (let i: i32 = 0; i < 256; i += 1) {
+    let c: i32 = i
+    for (let k: i32 = 0; k < 8; k += 1) {
+      c = (c & 1) !== 0 ? -306674912 ^ (c >>> 1) : c >>> 1
+    }
+    uncheckedSet(t, i, c)
+  }
+  for (let i: i32 = 256; i < GZIP_CRC_WORDS; i += 1) {
+    const prev: i32 = uncheckedGet(t, i - 256)
+    uncheckedSet(t, i, (prev >>> 8) ^ uncheckedGet(t, prev & 255))
+  }
+}
+
+/** The little-endian 32-bit word at `b[p .. p + 4)`; the caller has checked the range. */
+const gzipLoad32 = (b: u8[], p: integer<0, 2147483643>): i32 =>
+  toI32(uncheckedGet(b, p)) |
+  (toI32(uncheckedGet(b, p + 1)) << 8) |
+  (toI32(uncheckedGet(b, p + 2)) << 16) |
+  (toI32(uncheckedGet(b, p + 3)) << 24)
+
+/**
+ * The CRC-32 of `buf[off .. off + len)`, eight bytes a step over the tables
+ * `gzipCrcTables` filled, or -1 when the window is outside `buf` or `t` is
+ * not of their length.
+ */
+const gzipCrc = (t: Int32Array, buf: u8[], off: i32, len: i32): i64 => {
+  if (!gzipInside(buf, off, len) || toI32(t.length) !== GZIP_CRC_WORDS) {
+    return -1
+  }
+  let c: i32 = -1
+  let p: i32 = off
+  const end: i32 = toI32(toI64(off) + toI64(len))
+  const whole: i32 = toI32(toI64(end) - toI64(len & 7))
+  while (p < whole && p >= 0 && p <= 2147483639) {
+    const lo: i32 = c ^ gzipLoad32(buf, p)
+    const hi: i32 = gzipLoad32(buf, p + 4)
+    c =
+      uncheckedGet(t, 1792 + (lo & 255)) ^
+      uncheckedGet(t, 1536 + ((lo >>> 8) & 255)) ^
+      uncheckedGet(t, 1280 + ((lo >>> 16) & 255)) ^
+      uncheckedGet(t, 1024 + (lo >>> 24)) ^
+      uncheckedGet(t, 768 + (hi & 255)) ^
+      uncheckedGet(t, 512 + ((hi >>> 8) & 255)) ^
+      uncheckedGet(t, 256 + ((hi >>> 16) & 255)) ^
+      uncheckedGet(t, hi >>> 24)
+    p += 8
+  }
+  while (p < end && p >= 0) {
+    c = uncheckedGet(t, (c ^ toI32(uncheckedGet(buf, p))) & 255) ^ (c >>> 8)
+    p += 1
+  }
+  return toI64(toU32(~c))
+}
+
+/**
+ * Compresses `src[srcOff .. srcOff + srcLen)` into `dst` from `dstOff` as one
+ * gzip member holding one fixed-Huffman block, for small payloads such as an
+ * HTTP response body: the header (no name, modification time 0, `XFL` 4,
+ * `OS` 255), the block, then the CRC-32 and the length. The block is
+ * `GzipFixedCompressor`'s, matches up to 32 KB back, and the same input gives
+ * the same bytes on every call. Its tables live in module storage, filled by
+ * the first call, so no call allocates. Never writes past `dst.length`.
+ *
+ * Module storage is one copy per process: a `parallelMap` body that calls it
+ * is refused, as any body that writes shared memory is. Its CRC-32 runs on
+ * its own table, not on the hardware kernel `Crc32` reaches.
+ *
+ * @param src The array that holds the data to compress.
+ * @param srcOff Where in `src` the data starts.
+ * @param srcLen How many bytes of data to compress.
+ * @param dst The caller's array the member is written into, from `dstOff`
+ *   to its end; `gzipFixedBound(srcLen)` bytes always hold the member.
+ * @param dstOff Where in `dst` the member starts.
+ * @returns The member's length in bytes, so the member is
+ *   `dst[dstOff .. dstOff + result)`; or -1 (`DEFLATE_NO_ROOM`) when it does
+ *   not fit before `dst`'s end, after which the bytes from `dstOff` on may
+ *   have been overwritten and mean nothing, while those before it are left
+ *   as they were; or `GZIP_ERR_WINDOW` when the source window is outside
+ *   `src` or `dstOff` is outside `dst`, with nothing written. A caller that
+ *   tests `< 0` and sends the body as it is handles both.
+ */
+export const gzipInto = (src: u8[], srcOff: i32, srcLen: i32, dst: u8[], dstOff: i32): i32 => {
+  if (!gzipInside(src, srcOff, srcLen) || !gzipInside(dst, dstOff, 0)) {
+    return GZIP_ERR_WINDOW
+  }
+  const room: i64 = toI64(toI32(dst.length)) - toI64(dstOff) - toI64(GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE)
+  if (room < 0) {
+    return DEFLATE_NO_ROOM
+  }
+  fixedDeflateTables(GZIP_INTO_WORK)
+  gzipCrcTables(GZIP_INTO_CRC)
+  const body: i32 = gzipWriteHeader(dst, dstOff, 1)
+  if (body < 0) {
+    return DEFLATE_NO_ROOM
+  }
+  const end: i32 = fixedDeflateRun(GZIP_INTO_WORK, src, srcOff, srcLen, dst, body, toI32(room))
+  const crc: i64 = gzipCrc(GZIP_INTO_CRC, src, srcOff, srcLen)
+  if (end < 0 || crc < 0) {
+    return DEFLATE_NO_ROOM
+  }
+  const after: i32 = gzipTrailer(dst, end, toU32(crc), toU32(srcLen))
+  return after < 0 ? DEFLATE_NO_ROOM : toI32(toI64(after) - toI64(dstOff))
 }
 
 /**
