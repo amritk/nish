@@ -269,7 +269,7 @@ for design in "${order[@]}"; do
   timeout 5 cat <&3 | sed 's/^Date: [^\r]*/Date: -/' >"$out/ident.$design" || true
   exec 3>&-
   stop
-  if [ "$(grep -c '^HTTP/1.1 ' "$out/ident.$design")" -ne 4 ]; then
+  if [ "$(grep -o 'HTTP/1.1 [0-9][0-9][0-9] ' "$out/ident.$design" | wc -l)" -ne 4 ]; then
     echo "run.sh: $design did not answer the identity script's 4 requests:" >&2
     cat -A "$out/ident.$design" >&2
     exit 1
