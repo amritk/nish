@@ -125,6 +125,11 @@ cites in `tests/run.js`, recomputes every figure from its source (the budget
 constant, the script's printed output, the recorded run), and states in its
 body how many it checked.
 
+A `bench/*/README.md` that records a measurement follows the same rules as
+`docs/BENCHMARKS.md`: each table names a commit `main` can reach, each "inside
+the band" is checked against the band the run printed, and a mean over unlike
+events (a checkpoint and a plain commit) is not quoted as a typical cost.
+
 **A bound a record lists names the check that fails without it.** A new
 row in `docs/security/*.md` that states a limit (a cap, a freed buffer, a
 growth bound) cites the `tests/run.js` check or `tests/link` case that fails
@@ -168,6 +173,11 @@ tolerance; a fall only prints a note, and `--instructions --update` locks the
 gain in. `--update` refuses a rise unless `--raise <row> --why <text>` names
 it, which records a `raises` entry; `scripts/instruction-raises.mjs` fails a
 raise with no entry.
+
+In a cloud session, `node bench/run.mjs --instructions --check` is read
+against the same check run at the base commit in the same container, never
+against `bench/instructions.json` alone: the container's counts drift from the
+committed baseline with no source change.
 
 A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
 comment, a `@param` per parameter and a `@returns` for a non-`void` return:

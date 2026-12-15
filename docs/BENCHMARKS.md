@@ -866,8 +866,8 @@ This PR against `main`, whole program: `feed.db` `before` 168,532,448 → 167,27
 
 Follow-ups, outside this change:
 
-- **`writePost`'s key copies** (`bench/sqlite-feed/main.ts`, `std/bytes.ts`'s `copyBytes`): 80 libc calls and 1,080 instructions a feed in `after` that `before` does not make. Inlining `Out.bytes` into the lent arrow, or writing the keys from constants the compiler sees, would make them inline stores as in `before`.
-- **SQLite's overflow copy** (`runtime/sqlite/nish-sqlite.c`, `copyPayload` under `accessPayload`): 31,813 instructions a feed in `after` on `overflow.db`. Reading an overflow body in place would need SQLite's own page walk, not a change to the writer.
+- **`writePost`'s key copies** (`bench/sqlite-feed/main.ts`, `std/bytes.ts`'s `copyBytes`): 80 libc calls and 1,080 instructions a feed in `after` that `before` does not make. Inlining `Out.bytes` into the lent arrow, or writing the keys from constants the compiler sees, would make them inline stores as in `before`. Answered in [The sqlite-feed fixed keys as inline stores, timed against 1f7fcef5](#the-sqlite-feed-fixed-keys-as-inline-stores-timed-against-1f7fcef5) (#3224): the keys are now 16-byte inline stores, 2.7% fewer instructions on `feed.db` `after`.
+- **SQLite's overflow copy** (`runtime/sqlite/nish-sqlite.c`, `copyPayload` under `accessPayload`): 31,813 instructions a feed in `after` on `overflow.db`. Reading an overflow body in place would need SQLite's own page walk, not a change to the writer. Answered in [The Nish-side record copy under `copyPayload`: no change](#the-nish-side-record-copy-under-copypayload-no-change) (#3223): changing only the Nish-side copy cannot cut it by more than noise, so the runtime is unchanged.
 
 Toolchain: the same machine and versions as above. Reproduce:
 
@@ -5720,6 +5720,65 @@ Throughput, requests a second, median of seven rounds of five seconds at keep-al
 The copy pairs are the noise band: `main`'s copy sits 40.7%, 41.2% and 41.1% below `main` on `ping`, `query` and `body`, this PR's copy 18.4% below this PR on `ping` and 8.1% and 35.2% above it on `query` and `body`, and base's copy within 11.8% of base. Every side's spread overlaps every other side's in every scenario, so the run resolves no throughput difference between any two sides. This PR's medians sit 43.9% below `main`'s on `ping`, 0.3% below on `query` and 30.0% below on `body`; on `ping` that is past the 40.7% `main`'s own copy sits below it, but this PR's spread (77,360–195,376) overlaps `main`'s (110,811–223,613), and this PR's median is 5.4% below that of `main`'s copy. The run cannot resolve a throughput change on this PR's squash commit, in either direction. Its peak RSS on `query` did move: 3 MB, against 30 MB for `main` and 23 MB for `main`'s copy, the parameter-read leak `bench/README.md` ("HTTP") describes.
 <!-- http-lazy-slots:end -->
 
+## The ring's enters and setup flags (#3189)
+
+Two setup flags and one enter cut were measured, each alone, against the build of the enters counter below. None is kept. The counter is the only change this stage keeps: `NISH_URING_STATS` (and `--uring-stats` in `bench/http-server-ring/run.sh`) now prints a second line, `uring-enters`, after `uring-stats`, with the same `enters` split by cause (`submit`, `wait`, `taskrun`, `overflow`, `wake`). A re-entry with both `IORING_SQ_TASKRUN` and `IORING_SQ_CQ_OVERFLOW` up counts as `taskrun`, so `overflow` counts only the drains made with `TASKRUN` down, while the layer's own `overflow_drains` count, which `uring-test.c` reads, counts both. The `uring-stats` line keeps its fields. (The form this PR keeps holds the five counts as one array in the stats copy, for `.text`; the enter path is the same.) The candidates' code is not in `main`; the prose below says what each one changed, and each diff is a commit of #3221 (`671bedd1`, `f93f1c36` and `cca2a5db`, in that order), which the pull request's commit list keeps after the squash merge.
+
+- **`IORING_SETUP_NO_SQARRAY`.** Every ring was made without the submission-queue index array, so the kernel reads SQEs in ring order and the layer stops writing one index per SQE. A kernel that refuses the flag (before 6.6) got the ring without it.
+- **Registered ring descriptors.** Each unrestricted ring registered its own descriptor with `IORING_REGISTER_RING_FDS` and entered with `IORING_ENTER_REGISTERED_RING`, which skips the kernel's descriptor lookup on each enter. A refused registration fell back to the descriptor. Premade (`--sandbox`) rings kept entering by descriptor, since the sandbox's ring rows kill `io_uring_register`.
+- **The flush's enter counted as the task-work pass.** `ur_service` reaps, flushes the submission queue (an enter with `GETEVENTS` while SQEs wait), and then makes a second enter, with nothing to submit, when the kernel flagged `IORING_SQ_TASKRUN`. The cut counted the flush's enter as that pass, so a flag raised before the flush asked for the second enter only when the flush brought back `taskrun_worth` (16) completions or more. It changed when completions are seen: "net_ring: writes to a peer that does not read answer -11 within the kernel's buffers and the send area, and every byte arrives" failed in 4 runs of 4, with `netWrite2 with an empty first range answered 8144 on a full send area` (`tests/link/net_ring_sink`), most likely because a send's completion that the second enter would have run stayed queued as task work. It was reverted unmeasured: a change in behaviour, not a cost cut.
+
+**How each was measured.** The base is `96ad03cb`, the enters counter alone on `cc6483b3`: the pre-squash form of this PR's own change, which `main` does not reach, and which differs from the squash commit only in how the stats copy holds the five counts (below), built into its own `build/nish` and run as design `ref`. Each candidate was that runtime with the one change, run as design `ring` and its copy twin `ring-copy`. The bench code is `cc6483b3`'s, which `main` reaches; none of the candidates changes `bench/`. One 4-core KVM container on kernel 6.18.44, on 2026-12-15. Before the rounds, all three designs answered the identity script byte for byte as `ref` did. Each run was:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler <base>/build/nish --cpu x86-64-v3 --uring-stats
+```
+
+`perf` is not installed in that container, so the enters a request come from the runtime's own counter, cross-checked by the harness's untimed window under `strace -f`, which counts every system call. Medians per answer (lowest to highest over the five rounds):
+
+| run | design | srv µs | user µs | sys µs | enters |
+| --- | --- | --- | --- | --- | --- |
+| NO_SQARRAY | ring | 11.23 (8.92–11.97) | 1.62 (1.45–1.88) | 9.35 (7.30–10.52) | 0.565 (0.454–0.606) |
+| NO_SQARRAY | ring-copy | 10.43 (9.65–11.52) | 1.43 (1.25–1.97) | 8.85 (8.23–10.27) | 0.522 (0.489–0.582) |
+| NO_SQARRAY | ref | 11.20 (10.22–12.02) | 1.83 (1.60–2.05) | 9.30 (8.57–10.42) | 0.573 (0.516–0.626) |
+| ring fds | ring | 12.95 (10.92–15.42) | 1.97 (1.60–3.05) | 10.92 (9.32–13.02) | 0.665 (0.543–0.769) |
+| ring fds | ring-copy | 12.85 (12.55–15.52) | 2.10 (1.93–2.62) | 10.90 (10.63–12.90) | 0.648 (0.610–0.795) |
+| ring fds | ref | 13.75 (12.38–16.65) | 2.12 (1.85–2.30) | 11.57 (10.53–14.35) | 0.715 (0.605–0.916) |
+
+The band (ring-copy against ring) and each candidate against the base (ring against ref), at the medians:
+
+| run | band srv | band user | band sys | band p99 | ring vs ref srv | ring vs ref user | ring vs ref sys | ring vs ref p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| NO_SQARRAY | −7.1% | −11.7% | −5.3% | −10.6% | +0.3% | −11.5% | +0.5% | −2.7% |
+| ring fds | −0.8% | +6.6% | −0.2% | +2.5% | −5.8% | −7.1% | −5.6% | 0.0% |
+
+NO_SQARRAY's user time is 11.5% under the base's, inside the 11.7% that the same build's two copies differ by, and its system time and enters do not move. The registered descriptors' ring sits 5.8% under the base in server CPU, and its own copy sits 6.5% under the base (12.85 against 13.75); every column's spread overlaps the base's. What the change saves is one descriptor lookup an enter, at the ring's 0.665 enters a request (the counter's median in that run).
+
+**System calls.** One window of each design under `strace -f`, untimed, counted between `loadgen`'s two marks; every system call in each window was `io_uring_enter`:
+
+| run | ring | ring-copy | ref |
+| --- | ---: | ---: | ---: |
+| NO_SQARRAY | 0.741 | 0.739 | 0.685 |
+| ring fds | 0.764 | 0.770 | 0.769 |
+
+Each figure is one window, untimed and slowed by `strace`, so it has no spread, and it sits 8% to 42% above the same side's counter median in the timed rounds of its run (`ref`'s 0.769 against 0.715 in the registered-descriptor run at the low end, `ring-copy`'s 0.739 against 0.522 in the NO_SQARRAY run at the high end): the two count different windows, not the same one twice. The traced windows show no flag making the server enter less; the counter's medians put each candidate's `ring` within its own copy's distance of `ref` (0.565 and 0.522 against 0.573; 0.665 and 0.648 against 0.715), with every spread overlapping.
+
+**Why each enter is made.** The `uring-enters` line of the registered-descriptor run's traced `ring` server (the cause of each enter does not depend on how the ring is named) read, at its last print, `enters=344163 submit=172027 wait=1477 taskrun=170659 overflow=0 wake=0`, and `uring-stats` read `taskrun_stale=1`. The strace log of the same process held 344,677 `io_uring_enter` calls, of which 171,165 submitted nothing and waited for nothing (the task-work pass), 1,472 waited for one completion (`nish_uring_wait_direct`), and every other one submitted at least one SQE. So half the enters a request submit, and every one of those carries SQEs, since `ur_flush` enters only while SQEs wait. The other half run task work the kernel flagged; the flag was stale (up over an empty list) once in 170,659. Waits are 0.4%. No enter that submits nothing and runs nothing is left to cut; the one way to fold the task-work pass into the flush is the cut above, which changed behaviour. Deferring the flush into the next wait was not tried, as it delays every response until the loop sleeps.
+
+**Instructions.** `bash bench/http-server-ring/callgrind.sh --compiler <build> --cpu x86-64-v3 --top 12` (64 connections, 22,000 less 2,000 requests), instructions per request:
+
+| row | `cc6483b3` | `96ad03cb` (the counter) |
+| --- | ---: | ---: |
+| process | 9,454.2 | 9,453.2 |
+| ring runtime | 963.4 | 962.4 |
+| `runtime-uring.c:nr_pump` | 302.4 | 301.8 |
+| `runtime-net.c:nr_pump` | 159.9 | 159.9 |
+| `nish_uring_wait_direct` | 9.6 | 9.7 |
+
+The two process rows differ by one instruction in 9,454, which is noise, not a measure of the counter: its one increment an enter (0.52 to 0.72 enters a request by the counter's medians) is below what this run resolves. The figures were taken on `96ad03cb`, before the five counts became one array (`f12caac5`); that reshape changes only `nish_uring_stats` and `nr_stats_print`, which run when the stats are printed, and `callgrind.sh` does not set `NISH_URING_STATS`, so the measured path is the same code. The twelve costliest functions are the same twelve, at the same counts to the instruction outside `nr_pump`.
+
 <!-- sqlite-feed-base:begin -->
 
 ## The sqlite-feed copies, timed against 93e32903 (#3215)
@@ -5804,7 +5863,46 @@ On `feed.db` the base's `after` spends 3,040,000 instructions in `Out.bytes` fro
 | `overflow.db` | `before` | −0.6% | −1.3% | −0.4% | −1.4% |
 | `overflow.db` | `after` | −0.4% | −0.0% | +0.0% | +0.4% |
 
-Verdict: **kept.** `feed.db` `after`, the row the change reaches, is 3.1% faster by min against a band of 0.1%, and 4.9% faster by median against a band of 2.0%; callgrind puts it at 2.7% fewer instructions. `feed.db` `before`, whose code did not change, moved 2.6% by median, so a median difference under about 3% here is noise. On `overflow.db` the keys are 2,207 of about 2.24 million instructions a feed, and neither form moves past its band. The band is one copy against one base over 12 rounds, a single A-vs-A reading.
+Those 12 pairs are the first reading, kept as the earlier record. `feed.db` `after`, the row the change reaches, was 3.1% faster by min against a band of 0.1%, and 4.9% faster by median against a band of 2.0%; `feed.db` `before`, whose code did not change, moved 2.6% by median. Its band was one copy against one base over 12 rounds, a single A-vs-A reading.
+
+#### Re-timed over 24 pairs, with two A-vs-A runs
+
+The same command at `--rounds 24` on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), the 12-pair run's model, run from fea05200's checkout (the commit that adds this section; its `bench/sqlite-feed/run.mjs` is 1f7fcef5's), with `--base` 1f7fcef5's compiler. The base again wrote the build's 4,793 bytes on `feed.db` and 356,207 on `overflow.db` in both forms before anything was timed. Then each commit alone, `node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24` in its own checkout, whose copy is its own build, so its band is A against A. ns per feed (20 posts):
+
+| Database | Form | Side | Min | Median | IQR |
+| --- | --- | --- | ---: | ---: | ---: |
+| `feed.db` | `before` | build | 4,465.7 | 5,011.9 | 1,118.1 |
+| `feed.db` | `before` | base | 4,402.0 | 5,443.4 | 2,081.6 |
+| `feed.db` | `before` | base copy | 4,457.4 | 4,921.4 | 1,415.5 |
+| `feed.db` | `after` | build | 4,653.6 | 5,828.9 | 1,249.4 |
+| `feed.db` | `after` | base | 4,706.2 | 5,286.1 | 1,236.0 |
+| `feed.db` | `after` | base copy | 4,643.2 | 5,329.5 | 944.2 |
+| `overflow.db` | `before` | build | 301,694 | 324,484 | 37,281 |
+| `overflow.db` | `before` | base | 309,105 | 327,359 | 20,746 |
+| `overflow.db` | `before` | base copy | 302,758 | 320,693 | 24,873 |
+| `overflow.db` | `after` | build | 300,261 | 326,302 | 23,859 |
+| `overflow.db` | `after` | base | 298,175 | 320,408 | 22,945 |
+| `overflow.db` | `after` | base copy | 298,925 | 326,475 | 29,301 |
+
+| Database | Form | Build/base, min | Build/base, median | Band (copy/base), min | Band, median | fea05200 A-vs-A, min | median | 1f7fcef5 A-vs-A, min | median |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `feed.db` | `before` | +1.4% | −7.9% | +1.3% | −9.6% | −1.0% | +2.1% | −0.5% | +10.4% |
+| `feed.db` | `after` | −1.1% | +10.3% | −1.3% | +0.8% | +2.9% | −5.0% | +0.7% | +11.8% |
+| `overflow.db` | `before` | −2.4% | −0.9% | −2.1% | −2.0% | −0.9% | +2.2% | +0.9% | +3.1% |
+| `overflow.db` | `after` | +0.7% | +1.8% | +0.3% | +1.9% | −0.9% | +4.1% | +0.2% | +5.2% |
+
+The A-vs-A columns are each run's copy against its build, from these printed rows:
+
+| Database | Form | fea05200 build, min | median | copy, min | median | 1f7fcef5 build, min | median | copy, min | median |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `feed.db` | `before` | 4,503.4 | 4,989.8 | 4,457.7 | 5,096.7 | 4,426.5 | 5,109.4 | 4,406.4 | 5,640.1 |
+| `feed.db` | `after` | 4,479.7 | 5,450.7 | 4,608.7 | 5,175.8 | 4,702.3 | 5,898.9 | 4,733.1 | 6,592.3 |
+| `overflow.db` | `before` | 307,422 | 317,108 | 304,747 | 323,955 | 300,354 | 321,096 | 302,946 | 330,936 |
+| `overflow.db` | `after` | 301,134 | 313,972 | 298,403 | 326,889 | 296,901 | 306,134 | 297,621 | 322,093 |
+
+Row by row, the pair run's interquartile ranges are 2.7 to 7.2 times the 12-pair run's on `feed.db` and 1.8 to 9.4 times on `overflow.db`, so this machine was noisier during these runs; that is the condition the figures hold for.
+
+Verdict: **kept, on the instruction count; the timing cannot see the change.** On `feed.db` `after` the build is 1.1% faster than the base by min, inside the 1.3% its own copy-against-base band shows, and 10.3% slower by median, where that row's three bands reach +11.8% by median. Neither repeats the 12-pair run's 3.1% by min or 4.9% by median, so the re-time does not confirm that reading. The +2.6% on `feed.db` `before` does not hold: the same unchanged code is now 7.9% faster by median against a −9.6% band, and the six bands' medians on `feed.db` run from −9.6% to +11.8%, so a median difference in that span is noise here. On `overflow.db` the medians are −0.9% (`before`, band −2.0%) and +1.8% (`after`, band +1.9%), and the mins −2.4% and +0.7% against bands of −2.1% and +0.3%; `before`, whose code did not change, is the one 2.4% faster by min. What the change does is the callgrind count above: 2,207 fewer instructions a feed in `after`, 2.68% of `feed.db`'s program and 0.10% of `overflow.db`'s.
 
 Reproduce, from `main`:
 
@@ -5813,7 +5911,8 @@ git worktree add ../base 1f7fcef5
 (cd ../base && npm ci && npm run build)
 npm run build
 node bench/sqlite-feed/run.mjs --validate
-node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --base ../base/build/nish
+node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --base ../base/build/nish   # --rounds 24 for the re-time
+(cd ../base && node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24)   # 1f7fcef5 A-vs-A; fea05200's from a checkout of it
 build/nish bench/sqlite-feed/main.ts -o sf/ --link sf/app --cpu x86-64-v3 --allow-panics -g
 valgrind --tool=callgrind --separate-callers=1 sf/app after build/bench/sqlite-feed/feed.db 2000   # overflow.db at 200
 ```
