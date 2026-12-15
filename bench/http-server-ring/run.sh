@@ -82,6 +82,8 @@ server_cpus=0
 designs="ring ring-copy epoll epoll-copy"
 batch="32 200"
 ref_compiler=""
+cpu=""
+syscalls=1
 body=0
 uring_stats=0
 out="${TMPDIR:-/tmp}/http-server-ring"
@@ -98,11 +100,13 @@ while [ $# -gt 0 ]; do
   --compiler) compiler_path="$2"; shift ;;
   --batch) batch="$2"; shift ;;
   --ref-compiler) ref_compiler="$2"; shift ;;
+  --cpu) cpu="$2"; shift ;;
+  --no-syscalls) syscalls=0 ;;
   --out) out="$2"; shift ;;
   --body) body="$2"; shift ;;
   --uring-stats) uring_stats=1 ;;
   *)
-    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--body N] [--uring-stats] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
+    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--body N] [--uring-stats] [--no-syscalls] [--cpu LEVEL] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -127,22 +131,30 @@ if [ -n "$server_cpus" ]; then
   if [ -n "$load_cpus" ]; then load_pin=(taskset -c "$load_cpus"); fi
 fi
 
+if [ "$syscalls" = 1 ] && ! command -v strace >/dev/null; then
+  echo "run.sh: the syscall count needs strace; install it or pass --no-syscalls" >&2
+  exit 2
+fi
 mkdir -p "$out"
 gcc -O2 -Wall -Wextra -o "$out/loadgen" "$root/bench/http-server-ring/loadgen.c"
 # A bench program builds the way the suite builds its cases
 # (`scripts/nish-compiler.sh` -> `nish_allow_panics`).
 . "$root/scripts/nish-compiler.sh"
-nish_compiler "$compiler_path"
-nish_allow_panics "${compiler[@]}"
-# shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
-"${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null
+# --cpu reaches every build, the reference's too, so a before/after sets
+# two runtimes at the same CPU level.
+cpu_args=()
+if [ -n "$cpu" ]; then cpu_args=(--cpu "$cpu"); fi
+# Builds server.ts with compiler $1 into $2.
+build() {
+  nish_compiler "$1"
+  nish_allow_panics "${compiler[@]}"
+  # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
+  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu_args[@]+"${cpu_args[@]}"} "$root/bench/http-server-ring/server.ts" --link "$2" >/dev/null
+}
+build "$compiler_path" "$out/server"
 cp "$out/server" "$out/server-copy"
 cmp "$out/server" "$out/server-copy"
-if [ -n "$ref_compiler" ]; then
-  nish_compiler "$ref_compiler"
-  nish_allow_panics "${compiler[@]}"
-  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$root/bench/http-server-ring/server.ts" --link "$out/server-ref" >/dev/null
-fi
+if [ -n "$ref_compiler" ]; then build "$ref_compiler" "$out/server-ref"; fi
 read -r -a batch_args <<<"$batch"
 if [ "${#batch_args[@]}" -ne 2 ]; then
   echo "run.sh: --batch takes two figures, minEvents and maxWaitUs: $batch" >&2
@@ -228,11 +240,52 @@ if ! head -1 "$out/response" | grep -q '^HTTP/1.1 200' || [ "$(tail -c 5 "$out/r
   cat -A "$out/response" >&2
   exit 1
 fi
-echo "# response: $bytes bytes; $conns connections; request body $body bytes; rates $rates; ${seconds} s windows after ${warmup} s; server on CPUs ${server_cpus:-any}"
+echo "# response: $bytes bytes; $conns connections; request body $body bytes; rates $rates; ${seconds} s windows after ${warmup} s; server on CPUs ${server_cpus:-any}; cpu ${cpu:-baseline}"
+
+# Byte identity: one keep-alive connection sends a fixed script, pipelined
+# in one write (the route's GET, a POST whose body spans several 2 KiB
+# receive buffers, an unknown path's 404, and a GET that asks to close), and
+# each design's answers, with the Date header's value blanked, must equal
+# the reference's byte for byte: ref when --designs runs it, else the first
+# design. A cut that changes what a design sends fails the run here, before
+# any timing.
+ident_body=$((body > 5000 ? body : 5000))
+{
+  printf 'GET /baseline11?a=1&b=2 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\n\r\n'
+  printf 'POST /baseline11?a=3&b=4 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nContent-Length: %d\r\n\r\n' "$ident_body"
+  head -c "$ident_body" /dev/zero | tr '\0' 0
+  printf 'GET /missing HTTP/1.1\r\nHost: 127.0.0.1:8080\r\n\r\n'
+  printf 'GET /baseline11?a=5&b=6 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nConnection: close\r\n\r\n'
+} >"$out/ident.req"
+read -r -a order <<<"$designs"
+ident_ref="${order[0]}"
+for design in "${order[@]}"; do
+  if [ "$design" = ref ]; then ident_ref=ref; fi
+done
+for design in "${order[@]}"; do
+  start "$design"
+  exec 3<>"/dev/tcp/127.0.0.1/$port"
+  cat "$out/ident.req" >&3
+  timeout 5 cat <&3 | sed 's/^Date: [^\r]*/Date: -/' >"$out/ident.$design" || true
+  exec 3>&-
+  stop
+  if [ "$(grep -c '^HTTP/1.1 ' "$out/ident.$design")" -ne 4 ]; then
+    echo "run.sh: $design did not answer the identity script's 4 requests:" >&2
+    cat -A "$out/ident.$design" >&2
+    exit 1
+  fi
+done
+for design in "${order[@]}"; do
+  if ! cmp -s "$out/ident.$ident_ref" "$out/ident.$design"; then
+    echo "run.sh: $design's answers differ from $ident_ref's (Date blanked):" >&2
+    diff <(cat -A "$out/ident.$ident_ref") <(cat -A "$out/ident.$design") >&2 || true
+    exit 1
+  fi
+done
+echo "# identical: ${order[*]} answer the identity script ($(wc -c <"$out/ident.$ident_ref") bytes) as $ident_ref does"
 
 results="$out/results.txt"
 : >"$results"
-read -r -a order <<<"$designs"
 for round in $(seq "$rounds"); do
   for rate in $rates; do
     for design in "${order[@]}"; do
@@ -257,13 +310,73 @@ for round in $(seq "$rounds"); do
   order=("${order[@]:1}" "${order[0]}")
 done
 
+# The syscall count: after the timed rounds, one more window per design and
+# rate with the server under `strace -f`, never inside a timed round (strace
+# stops the server at every syscall). loadgen -s signals the server at the
+# window's two edges, strace logs both signals, and every syscall line
+# between them counts: syscalls_req is their number over the window's
+# answers, uring_req the io_uring_enter lines among them, and enters_req the
+# runtime's own enters counter over the same window, which uring_req
+# cross-checks. A design that is not on a ring is not signalled (SIGUSR1
+# would end it), so it has no window edges and prints n/a.
+counts="$out/syscalls.txt"
+: >"$counts"
+if [ "$syscalls" = 1 ]; then
+  for rate in $rates; do
+    for design in "${order[@]}"; do
+      start "$design"
+      if [ "$ring" != 1 ]; then
+        stop
+        echo "label=$design rate=$rate syscalls_req=n/a" | tee -a "$counts"
+        continue
+      fi
+      strace -f -qq -o "$out/strace.log" -p "$pid" &
+      spid=$!
+      for _ in $(seq 100); do
+        if [ "$(sed -n 's/^TracerPid:[[:space:]]*//p' "/proc/$pid/status")" != 0 ]; then break; fi
+        sleep 0.05
+      done
+      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -B "$body" -l "$design" -s)
+      stop
+      wait "$spid" 2>/dev/null || true
+      enters=$({ grep '^uring-stats signal' "$out/server.log" || true; } | sed -n 's/.* enters=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
+      node -e '
+        const [log, line, enters] = process.argv.slice(1)
+        const kv = Object.fromEntries(line.split(" ").map((t) => t.split("=")))
+        const answered = Number(kv.answered)
+        // A line is `<pid> name(args) = ret`, or the two halves of a call
+        // another thread interrupted: `name(args <unfinished ...>` counts
+        // and `<... name resumed>` does not.
+        const by = new Map()
+        let edges = 0
+        for (const l of require("fs").readFileSync(log, "utf8").split("
+")) {
+          const body = l.replace(/^\d+\s+/, "")
+          if (body.startsWith("--- SIGUSR1")) { edges++; continue }
+          if (edges !== 1 || body.startsWith("<...") || body.startsWith("+++") || body.startsWith("---")) continue
+          const m = /^([a-z0-9_]+)\(/.exec(body)
+          if (m) by.set(m[1], (by.get(m[1]) ?? 0) + 1)
+        }
+        const [e0, e1] = enters.trim().split(" ").map(Number)
+        const per = (n) => (n / answered).toFixed(3)
+        const all = [...by.values()].reduce((a, b) => a + b, 0)
+        const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${k}:${per(n)}`).join(",")
+        const ok = edges >= 2 && answered > 0
+        process.stdout.write(`label=${kv.label} rate=${process.argv[4]} answered=${kv.answered} syscalls_req=${ok ? per(all) : "n/a"} uring_req=${ok ? per(by.get("io_uring_enter") ?? 0) : "n/a"} enters_req=${ok && Number.isFinite(e1) ? per(e1 - e0) : "n/a"} by=${ok ? top : "n/a"}\n`)
+      ' "$out/strace.log" "$line" "$enters" "$rate" | tee -a "$counts"
+    done
+  done
+fi
+
 # The summary: per rate and design, the median over rounds of CPU per request,
 # p99 and mean, the largest max seen, and starved and lost summed; then each
 # design against its copy (the band) and ring against epoll.
-node - "$results" <<'EOF'
+node - "$results" "$counts" <<'EOF'
 const fs = require("fs")
-const rows = fs.readFileSync(process.argv[2], "utf8").trim().split("\n").map((l) =>
+const parse = (path) => fs.readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((l) =>
   Object.fromEntries(l.split(" ").map((kv) => kv.split("="))))
+const rows = parse(process.argv[2])
+const counted = parse(process.argv[3])
 // A field loadgen printed as n/a is NaN here, and is left out of the median.
 const median = (xs) => {
   const s = xs.filter(Number.isFinite).sort((a, b) => a - b), m = s.length >> 1
@@ -275,30 +388,48 @@ for (const rate of rates) {
   const by = {}
   for (const r of rows.filter((r) => r.rate === rate)) (by[r.label] ??= []).push(r)
   console.log(`\nrate ${rate} req/s`)
-  console.log("design               runs  rps_med   srv_us_med  enters_req  sleeps_req  req_win  p50_ms_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed  nobufs_s_med")
+  console.log("design               runs  rps_med   srv_us_med  user_us_med  sys_us_med  enters_req  sleeps_req  req_win  p50_ms_med  p99_ms_med  mean_ms_med  max_ms_max  starved  lost  closed  nobufs_s_med")
   const med = {}
   for (const [d, rs] of Object.entries(by)) {
     const m = (k) => median(rs.map((r) => Number(r[k])))
     const er = median(rs.map((r) => Number(r.enters) / Number(r.answered)))
-    med[d] = { srv: m("srv_us"), p99: m("p99_ms"), mean: m("mean_ms") }
+    med[d] = { srv: m("srv_us"), user: m("srv_user_us"), sys: m("srv_sys_us"), p99: m("p99_ms"), mean: m("mean_ms") }
     const sum = (k) => rs.reduce((a, r) => a + Number(r[k]), 0)
     const mx = Math.max(...rs.map((r) => Number(r.max_ms)))
     const ers = Number.isFinite(er) ? er.toFixed(3) : "n/a"
     const rw = median(rs.map((r) => Number(r.answered) / Number(r.windows)))
     const rws = Number.isFinite(rw) ? rw.toFixed(1) : "n/a"
-    console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${rws.padStart(7)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}${rs.some((r) => r.nobufs_s !== undefined) ? "  " + m("nobufs_s").toFixed(0).padStart(12) : ""}`)
+    console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${med[d].user.toFixed(2).padStart(11)}  ${med[d].sys.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${rws.padStart(7)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}${rs.some((r) => r.nobufs_s !== undefined) ? "  " + m("nobufs_s").toFixed(0).padStart(12) : ""}`)
+  }
+  // The spread over rounds of each design's user and sys µs per request,
+  // lowest to highest: what one round can move by on its own.
+  for (const [d, rs] of Object.entries(by)) {
+    const span = (k) => {
+      const xs = rs.map((r) => Number(r[k])).filter(Number.isFinite)
+      return `${Math.min(...xs).toFixed(2)}..${Math.max(...xs).toFixed(2)}`
+    }
+    if (rs.length > 1) console.log(`spread ${d}: srv_us ${span("srv_us")}, user_us ${span("srv_user_us")}, sys_us ${span("srv_sys_us")}`)
   }
   const pct = (a, b) => `${(((a - b) / b) * 100).toFixed(1)}%`
+  const cmp = (a, b) =>
+    `srv_us ${pct(a.srv, b.srv)}, user_us ${pct(a.user, b.user)}, sys_us ${pct(a.sys, b.sys)}, p99 ${pct(a.p99, b.p99)}, mean ${pct(a.mean, b.mean)}`
   for (const [d, c] of [["ring", "ring-copy"], ["ring-batch", "ring-batch-copy"], ["epoll", "epoll-copy"]]) {
-    if (med[d] && med[c]) console.log(`band ${d} vs ${c}: srv_us ${pct(med[c].srv, med[d].srv)}, p99 ${pct(med[c].p99, med[d].p99)}, mean ${pct(med[c].mean, med[d].mean)}`)
+    if (med[d] && med[c]) console.log(`band ${d} vs ${c}: ${cmp(med[c], med[d])}`)
   }
   // A suffixed batch design is set against ring and against the reference
   // runtime at the same window.
-  const pairs = [["ring", "epoll"], ["ring-batch", "ring"], ["ref-batch", "ref"], ["ring-batch", "ref-batch"]]
+  const pairs = [["ring", "epoll"], ["ring", "ref"], ["ring-batch", "ring"], ["ref-batch", "ref"], ["ring-batch", "ref-batch"]]
   for (const d of Object.keys(med).filter((d) => d.startsWith("ring-batch@")))
     pairs.push([d, "ring"], [d, d.replace("ring-batch@", "ref-batch@")])
   for (const [a, b] of pairs) {
-    if (med[a] && med[b]) console.log(`${a} vs ${b}: srv_us ${pct(med[a].srv, med[b].srv)}, p99 ${pct(med[a].p99, med[b].p99)}, mean ${pct(med[a].mean, med[b].mean)}`)
+    if (med[a] && med[b]) console.log(`${a} vs ${b}: ${cmp(med[a], med[b])}`)
+  }
+  const these = counted.filter((r) => r.rate === rate)
+  if (these.length > 0) {
+    console.log("syscalls (one window under strace -f after the rounds, not timed)")
+    console.log("design               syscalls_req  uring_req  enters_req  by")
+    for (const r of these)
+      console.log(`${r.label.padEnd(20)} ${String(r.syscalls_req).padStart(12)}  ${String(r.uring_req ?? "n/a").padStart(9)}  ${String(r.enters_req ?? "n/a").padStart(10)}  ${r.by ?? "n/a"}`)
   }
 }
 EOF
