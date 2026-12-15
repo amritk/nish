@@ -44643,6 +44643,60 @@ if (!only || "wasm-host".includes(only)) {
           JSON.stringify(addExports) === JSON.stringify(["add", "memory"]),
           `exports: ${addExports.join(", ")}`
         )
+
+        // `-g` on a wasm link keeps the `name` section (so V8's profiler and devtools
+        // name a function, not `wasm-function[N]`) and the runtime's DWARF; a plain
+        // link strips both (#3176).
+        /** The function names in a module's `name` section (subsection 1); null without one. */
+        const functionNames = (file) => {
+          const sections = WebAssembly.Module.customSections(new WebAssembly.Module(fs.readFileSync(file)), "name")
+          if (sections.length === 0) return null
+          const bytes = new Uint8Array(sections[0])
+          let at = 0
+          const leb = () => {
+            let value = 0
+            let shift = 0
+            let byte
+            do {
+              byte = bytes[at++]
+              value |= (byte & 0x7f) << shift
+              shift += 7
+            } while (byte & 0x80)
+            return value >>> 0
+          }
+          const names = []
+          while (at < bytes.length) {
+            const id = bytes[at++]
+            const size = leb()
+            const end = at + size
+            if (id === 1) {
+              for (let count = leb(); count > 0; count--) {
+                leb()
+                const length = leb()
+                names.push(Buffer.from(bytes.subarray(at, at + length)).toString("utf8"))
+                at += length
+              }
+            }
+            at = end
+          }
+          return names
+        }
+        const dwarfOf = (file) =>
+          WebAssembly.Module.customSections(new WebAssembly.Module(fs.readFileSync(file)), ".debug_info").length > 0
+        for (const profile of ["wasm-host", "wasm"]) {
+          const debugOut = at(`arrays.${profile}.g.wasm`)
+          const debugLink = wasmHostLink([arraysLl, runtimeWasm], ["-g", "-o", debugOut, "--profile", profile])
+          const names = debugLink.status === 0 ? functionNames(debugOut) : null
+          check(
+            `wasm-host: a -g --profile ${profile} link keeps a name section naming sumF64 and the runtime's DWARF`,
+            names !== null && names.includes("sumF64") && names.includes("nish_alloc_array") && dwarfOf(debugOut),
+            `${shown(debugLink)}\nnames: ${names === null ? "no name section" : names.join(", ")}`
+          )
+        }
+        check(
+          "wasm-host: a plain --profile wasm-host link has no name section and no DWARF",
+          functionNames(at("arrays.wasm")) === null && !dwarfOf(at("arrays.wasm"))
+        )
         const inlined = await import(pathToFileURL(at("arrays.bytes.mjs")).href)
         check(
           "wasm-host: --inline writes the module's bytes as `export const bytes`",

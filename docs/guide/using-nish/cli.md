@@ -217,6 +217,12 @@ likely to add to it:
   `perf buildid-cache -a app.debug` match the shipped `app` with the DWARF
   in `app.debug`, and source lines come back for it. (`strip -g` keeps the
   symbol table, so function names resolve without the debug file.)
+
+  A wasm module built with `-g` (`--profile wasi` here, and `scripts/build.sh
+  -g` with `wasm` or `wasm-host`) keeps its `name` section and its DWARF, so a
+  V8 CPU profile and the browser's devtools name each function instead of
+  showing `wasm-function[N]`. A module built without `-g` has neither:
+  [Profiling a wasm module](interop.md#profiling-a-wasm-module).
 - **`--number-mode f64`** — makes a bare `number` a 64-bit float rather than
   the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
   thing in both modes. [`--compat`](compat.md) implies it.
