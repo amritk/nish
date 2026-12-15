@@ -948,6 +948,8 @@ const NONE = `(async () => {
   const until = performance.now() + 5000;
   while (document.body.dataset.state === "idle" && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
   const disabled = [...document.querySelectorAll(".card")].every((c) => c.disabled);
+  // Read while the cards are still disabled: the mark is on a disabled card.
+  const mark = getComputedStyle(document.querySelector(".card .shot"), "::before").content;
   for (const card of document.querySelectorAll(".card")) {
     card.disabled = false;
     card.click();
@@ -958,7 +960,7 @@ const NONE = `(async () => {
     state: document.body.dataset.state,
     notice: document.getElementById("notice").textContent,
     reason: document.body.dataset.webgpu,
-    mark: getComputedStyle(document.querySelector(".card .shot"), "::before").content,
+    mark,
     disabled,
     cards: document.querySelectorAll(".card").length,
     canvas: document.querySelector("#stage canvas") !== null,
