@@ -1,0 +1,1 @@
+`Schema.json`'s `ref` is `true`, and the field `ref` has no initializer: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field

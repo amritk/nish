@@ -28,7 +28,7 @@
 
 import { isSortInstance } from "./arrays"
 import { HoistedHeader, isResizeCall } from "./attributes"
-import { NO_RECORD, isAwait, recordReaches, recordStoreType } from "./bounds"
+import { NO_RECORD, isAwait, isBuiltinConversion, recordReaches, recordStoreType } from "./bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./emit-builtins"
@@ -2111,10 +2111,16 @@ class AppendRange {
 /** `node` is the identifier `name`. */
 const isIdentNamed = (node: Node, name: string): boolean => node.kind === NodeKind.Ident && node.text === name
 
+/** `call` is the builtin `toI32` or `toI64`, which keeps an integer's low bits and never panics. */
+const isIntegerConversion = (emitter: Emitter, call: Node): boolean =>
+  call.kind === NodeKind.Call &&
+  (isBuiltinConversion(emitter.program, call, "toI32") || isBuiltinConversion(emitter.program, call, "toI64"))
+
 /**
  * `node` has the same value on every iteration of the loop and costs nothing
  * to evaluate twice: a literal, an identifier other than the loop variable,
- * or `+`, `-` and `*` of those, every part typed `type`. The loop body is one
+ * the builtin `toI32` or `toI64` of such a value typed `i32` or `i64`, or
+ * `+`, `-` and `*` of those, every part typed `type`. The loop body is one
  * `push`, which writes an array and never a local, so such a value cannot
  * move while the loop runs. Its signed arithmetic can still overflow, and
  * that panics where the first iteration would.
@@ -2131,6 +2137,11 @@ const isInvariant = (emitter: Emitter, node: Node, name: string, type: i32): boo
   }
   if (node.kind === NodeKind.Ident) {
     return node.text !== name
+  }
+  if (isIntegerConversion(emitter, node)) {
+    const arg = node.children[1].children[0]
+    const argType = emitter.typeOf(arg)
+    return (argType === T_I32 || argType === T_I64) && isInvariant(emitter, arg, name, argType)
   }
   if (node.kind === NodeKind.Binary && (node.text === "+" || node.text === "-" || node.text === "*")) {
     return (
@@ -2166,16 +2177,69 @@ const soleExpression = (body: Node): Node | null => {
   return body.kind === NodeKind.ExprStmt && !isOptionalChain(body.children[0]) ? body.children[0] : null
 }
 
+/** The operands of a chain of `&&`, left to right, into `out`. */
+const conjunctsOf = (node: Node, out: Node[]): void => {
+  if (node.kind === NodeKind.Binary && node.text === "&&") {
+    conjunctsOf(node.children[0], out)
+    conjunctsOf(node.children[1], out)
+    return
+  }
+  out.push(node)
+}
+
+/** `j < B` for the loop variable `j` and an invariant `B`. */
+const isBoundTest = (emitter: Emitter, node: Node, name: string): boolean => {
+  if (node.kind !== NodeKind.Binary || node.text !== "<" || !isIdentNamed(node.children[0], name)) {
+    return false
+  }
+  const type = emitter.typeOf(node.children[0])
+  return (type === T_I32 || type === T_I64) && isInvariant(emitter, node.children[1], name, type)
+}
+
+/** `src.length`, or the builtin `toI32` or `toI64` of it, for the array named `src`. */
+const isLengthOf = (emitter: Emitter, node: Node, src: string): boolean => {
+  if (isIntegerConversion(emitter, node)) {
+    return isLengthOf(emitter, node.children[1].children[0], src)
+  }
+  return node.kind === NodeKind.Member && node.text === "length" && isIdentNamed(node.children[0], src)
+}
+
+/**
+ * `test`, one more operand of the loop's `&&` condition beside its bound,
+ * holds on every iteration the copy stands for: `j >= 0`, or `j` below
+ * `src.length` for the array a bare `src[j]` reads. The copy is taken only
+ * once `src[J]` and `src[B - 1]` are known in range, and `j` climbs between
+ * them, so neither test can stop the loop early; `src.length` cannot shrink
+ * while the loop only pushes. With an offset neither follows, and the loop
+ * stays as it is written.
+ */
+const isRangeGuard = (emitter: Emitter, test: Node, name: string, src: string): boolean => {
+  if (test.kind !== NodeKind.Binary || !isIdentNamed(test.children[0], name)) {
+    return false
+  }
+  const rhs = test.children[1]
+  if (test.text === ">=") {
+    return rhs.kind === NodeKind.Number && rhs.text === "0"
+  }
+  return test.text === "<" && isLengthOf(emitter, rhs, src)
+}
+
 /**
  * `stmt` as an `AppendRange`, or `null` when it is any other loop. The loop
  * variable is a signed 32- or 64-bit integer, both arrays are named by an
  * identifier and hold one value type that is a number or a boolean, and the
- * index is `j`, `P + j` or `j + P` for an invariant `P`.
+ * index is `j`, `P + j` or `j + P` for an invariant `P`. The condition is
+ * `j < B`, or, for a bare `src[j]`, an `&&` chain of that and the range
+ * guards `isRangeGuard` reads, as `std/array.ts`'s `slice` writes it.
  */
 const appendRangeOf = (emitter: Emitter, stmt: Node): AppendRange | null => {
   const init = stmt.children[0]
-  const cond = stmt.children[1]
-  if (init.kind !== NodeKind.Var || init.children[0].children.length !== 1 || cond.kind !== NodeKind.Binary) {
+  const whole = stmt.children[1]
+  if (
+    init.kind !== NodeKind.Var ||
+    init.children[0].children.length !== 1 ||
+    whole.kind !== NodeKind.Binary
+  ) {
     return null
   }
   const declared = init.children[0].children[0].children[0]
@@ -2183,6 +2247,21 @@ const appendRangeOf = (emitter: Emitter, stmt: Node): AppendRange | null => {
     return null
   }
   const name = declared.text
+  const tests: Node[] = []
+  conjunctsOf(whole, tests)
+  let at: i32 = -1
+  for (let k: i32 = 0; k < tests.length; k++) {
+    if (isBoundTest(emitter, tests[k], name)) {
+      if (at >= 0) {
+        return null
+      }
+      at = k
+    }
+  }
+  if (at < 0) {
+    return null
+  }
+  const cond = tests[at]
   const counter = cond.children[0]
   const type = emitter.typeOf(counter)
   if ((type !== T_I32 && type !== T_I64) || cond.text !== "<" || !isIdentNamed(counter, name)) {
@@ -2225,9 +2304,14 @@ const appendRangeOf = (emitter: Emitter, stmt: Node): AppendRange | null => {
     return null
   }
   if (isIdentNamed(index, name)) {
+    for (let k: i32 = 0; k < tests.length; k++) {
+      if (k !== at && !isRangeGuard(emitter, tests[k], name, src.text)) {
+        return null
+      }
+    }
     return new AppendRange(name, type, bound, null, counter, dst, src, elem)
   }
-  if (index.kind !== NodeKind.Binary || index.text !== "+") {
+  if (tests.length !== 1 || index.kind !== NodeKind.Binary || index.text !== "+") {
     return null
   }
   const left = index.children[0]
@@ -2258,7 +2342,8 @@ const addWithOverflow = (emitter: Emitter, ty: string, lhs: string, rhs: string)
  * when every push it would make is known to succeed before the first: the
  * loop runs at least once, `P + J` and `P + B - 1` do not overflow and both
  * index `src`, and `dst` can hold the result. Then the capacity is grown
- * once, up front, the elements `src[P + J .. P + B)` are copied after
+ * once, up front (an empty `dst` too short for the result gets a block of
+ * exactly its length), the elements `src[P + J .. P + B)` are copied after
  * `dst`'s last, `dst.length` is stored once, and the loop is skipped.
  * Anything else falls through to the loop as it is written, which panics or
  * fails where it always did, so the copy changes no behaviour, only the cost:
@@ -2288,6 +2373,8 @@ export const emitAppendRange = (emitter: Emitter, stmt: Node, end: IRBlock): boo
   const inRange = fn.newBlock("append.range")
   const room = fn.newBlock("append.room")
   const growTest = fn.newBlock("append.cap")
+  const empty = fn.newBlock("append.empty")
+  const exact = fn.newBlock("append.exact")
   const grow = fn.newBlock("append.grow")
   const copy = fn.newBlock("append.copy")
 
@@ -2326,23 +2413,33 @@ export const emitAppendRange = (emitter: Emitter, stmt: Node, end: IRBlock): boo
   const len = loadLength(emitter, dst)
   const need = fn.emitValue(`add i64 ${len}, ${count}`)
   const tooLong = fn.emitValue(`icmp ugt i64 ${need}, ${I32_MAX}`)
+  const size = elementSize(emitter, range.elem)
+  const bytes = size === 1 ? count : fn.emitValue(`mul nuw nsw i64 ${count}, ${size}`)
   fn.emit(`br i1 ${tooLong}, label %${slow.label}, label %${growTest.label}`)
 
   fn.placeBlock(growTest)
   const cap = loadHeaderField(emitter, dst, 1, "i64")
   const short = fn.emitValue(`icmp ult i64 ${cap}, ${need}`)
-  fn.emit(`br i1 ${short}, label %${grow.label}, label %${copy.label}`)
+  fn.emit(`br i1 ${short}, label %${empty.label}, label %${copy.label}`)
+
+  fn.placeBlock(empty)
+  const none = fn.emitValue(`icmp eq i64 ${len}, 0`)
+  fn.emit(`br i1 ${none}, label %${exact.label}, label %${grow.label}`)
+
+  // `dst` holds nothing to keep, so it gets exactly `need` slots, once, where
+  // growing would double from four and copy the prefix at every step.
+  fn.placeBlock(exact)
+  const data = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${bytes})`)
+  storeHeaderField(emitter, dst, 2, data, "i8*")
+  storeHeaderField(emitter, dst, 1, need, "i64")
+  fn.emit(`br label %${copy.label}`)
 
   fn.placeBlock(grow)
   storeHeaderField(emitter, dst, 0, cap, "i64")
-  fn.emit(
-    `call void ${emitter.useRuntime("nish_array_grow")}(${HEADER_PTR} ${dst}, i64 ${elementSize(emitter, range.elem)})`
-  )
+  fn.emit(`call void ${emitter.useRuntime("nish_array_grow")}(${HEADER_PTR} ${dst}, i64 ${size})`)
   fn.emit(`br label %${growTest.label}`)
 
   fn.placeBlock(copy)
-  const size = elementSize(emitter, range.elem)
-  const bytes = size === 1 ? count : fn.emitValue(`mul nuw nsw i64 ${count}, ${size}`)
   emitter.declare(
     `declare void @${MEMCPY}(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)`
   )

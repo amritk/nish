@@ -269,7 +269,7 @@ shown).
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
-| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, tagged unions, and lossless numbers |
+| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
@@ -824,8 +824,8 @@ register and no schema to write: the compiler writes the code from the class's
 fields at each call. A field can be an `i32`, `u32`, `i64`, `u64`, `f64`,
 `boolean`, `string`, an `enum` of either kind, another class, an array of any of those,
 a `Map` with `string` keys whose values are any of those, or a `string`, a
-class, an array or a map with `| null`; and a `JsonNumber`, which keeps a
-number's text exactly.
+class, an array or a map with `| null`; a `JsonNumber`, which keeps a
+number's text exactly; and a `JsonRaw`, which keeps any value's text.
 
 <!-- nish:ok -->
 ```ts
@@ -1134,6 +1134,82 @@ export const main = (): i32 => {
 };
 ```
 
+### Following a `$ref`
+
+An OpenAPI document points from one schema to another with
+`{ "$ref": "#/components/schemas/Pet" }`. By default `$ref` is a key like any
+other, so a class with no field for it refuses it as unknown. The option
+`ref: true` gives it a field: the class's `ref`, a `string | null` initialized
+to `null`, reads `$ref` (optional) and is written back as `"$ref"`.
+
+Decoding still reads the input once and keeps the ref as text. Once the whole
+document is decoded, `jsonResolveRef` follows the ref through a table you name,
+and on through that entry's own ref, to the first schema that has none. It
+answers the table's own object, so nothing is copied:
+
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode, jsonResolveRef } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true, optional: ["type"] };
+  ref: string | null = null;
+  type: string | null = null;
+}
+
+class Components {
+  schemas: Map<string, Schema>;
+
+  constructor() {
+    this.schemas = new Map<string, Schema>();
+  }
+}
+
+const bytesOf = (s: string): u8[] => {
+  const out = new Array<u8>(toI32(s.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(s.length); i += 1) {
+    out[i] = toU8(s.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(
+    `{"schemas":{"Pet":{"type":"object"},"Animal":{"$ref":"#/components/schemas/Pet"}}}`,
+  );
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const c = new Components();
+  if (jsonDecode(d, c) !== 0) {
+    return 1;
+  }
+  const animal = c.schemas.get("Animal");
+  if (animal === undefined) {
+    return 1;
+  }
+  const pet = jsonResolveRef(c.schemas, "#/components/schemas", animal,
+    (s: Schema): string | null => s.ref);
+  if (pet.ok) {
+    const type = pet.value.type;
+    if (type !== null) {
+      console.log(type); // object
+    }
+  }
+  return 0;
+};
+```
+
+A ref is accepted only as the prefix, a `/` and one entry name, where `~1`
+reads as `/` and `~0` as `~`. Every other ref answers an `Err` with its code,
+and nothing outside the table is read:
+
+| Code | The ref |
+| --- | --- |
+| `JSON_DECODE_REF_EXTERNAL` | does not start with `#`: another file or a URL, which is never fetched |
+| `JSON_DECODE_REF_POINTER` | points elsewhere in the document, more than one level down, or holds a percent-escape or a bad `~` |
+| `JSON_DECODE_REF_MISSING` | names an entry the table does not have |
+| `JSON_DECODE_REF_CYCLE` | leads back to an entry the chain has already passed |
+| `JSON_DECODE_REF_DEPTH` | has not ended after `JSON_REF_MAX_HOPS` (32) hops |
+
 ### Tagged unions
 
 A field, an array element or a whole document can be a
@@ -1211,6 +1287,114 @@ A recursive union, such as an expression tree whose variants hold other
 expressions, works too: each union gets one decoding and one encoding
 function that every use calls. A `Map<string, Expr>` field holds a union as
 its values, and each value is decoded and encoded through that same function.
+
+### Values told apart by their JSON kind
+
+Some formats put different kinds of value in one field with no tag at all. A
+JSON Schema's `type` is `"string"` or `["string", "null"]`, and its
+`additionalProperties` is `true` or a schema. Give each variant
+`unwrap`, naming the one field it has besides its tag: the variant is then read
+and written as that field's value alone, and the union's decoder picks the
+variant from the value's first character, `"` for a string, `[` for an array,
+`{` for an object, `t` or `f` for a `boolean`, and `-` or a digit for a number.
+Each variant must be a different kind, and either every variant of a union is
+unwrapped or none is. `null` is no variant's kind: make the field `| null`.
+
+<!-- nish:ok -->
+```ts
+import { JsonWriter } from "nish/json";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecodeUnion, jsonEncode } from "nish/json-typed";
+
+enum TypeKind {
+  One,
+  Many,
+}
+
+class TypeOne {
+  static readonly json = { unwrap: "name" };
+  readonly kind: TypeKind.One = TypeKind.One;
+  name: string = "";
+}
+
+class TypeMany {
+  static readonly json = { unwrap: "names" };
+  readonly kind: TypeKind.Many = TypeKind.Many;
+  names: string[] = [];
+}
+
+type SchemaType = TypeOne | TypeMany;
+
+const none = (): SchemaType => new TypeOne();
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`["string","null"]`);
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const t = jsonDecodeUnion(d, none());
+  if (d.failed !== 0) {
+    return 1;
+  }
+  if (t.kind === TypeKind.Many) {
+    console.log(t.names.length); // 2
+  }
+  const w = new JsonWriter(new Array<u8>(64), 0);
+  jsonEncode(w, t);
+  console.log(w.text()); // ["string","null"]
+  return 0;
+};
+```
+
+A value of a kind no variant takes is `JSON_DECODE_TYPE`.
+
+### Any value: `JsonRaw`
+
+A `JsonRaw` field takes any one JSON value, of any kind, and keeps it as the
+text it was written in, like Go's `json.RawMessage`: use it for a schema's
+`default`, `example`, `const` or `enum`. The value is still checked: malformed
+text and anything past your `JsonLimits` fail the decode as they would
+anywhere else. A repeated key inside it is kept, not refused. Read it with
+`text()`, and parse that with `nish/json-value` when you need to look inside;
+set it with `setBytes`, which answers whether the bytes are one JSON value.
+
+<!-- nish:ok -->
+```ts
+import { JsonWriter } from "nish/json";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, JsonRaw, jsonDecode, jsonEncode } from "nish/json-typed";
+
+class Property {
+  static readonly json = { rename: { fallback: "default" } };
+  name: string = "";
+  fallback: JsonRaw = new JsonRaw();
+}
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`{"name":"tags","default":["a", {"b": 1}]}`);
+  const p = new Property();
+  const code = jsonDecode(new JsonDecoder(body, 0, toI32(body.length), new JsonLimits()), p);
+  console.log(p.fallback.text()); // ["a", {"b": 1}]
+  const w = new JsonWriter(new Array<u8>(128), 0);
+  jsonEncode(w, p);
+  console.log(w.text()); // {"name":"tags","default":["a", {"b": 1}]}
+  return code;
+};
+```
 
 All three calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in

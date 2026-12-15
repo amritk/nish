@@ -98,8 +98,10 @@ import {
   jsonDecodeMethod,
   jsonEncodeHelper,
   jsonFieldOf,
+  jsonOnWire,
   jsonRootsOf,
   jsonScalarMethod,
+  jsonUnwrapKind,
   jsonWireTag,
 } from "./json-typed"
 import {
@@ -334,7 +336,7 @@ const jsonHelper = (emitter: Emitter, part: JsonPart, name: string): FunctionSig
 const jsonFieldsOf = (emitter: Emitter, info: StructInfo): JsonField[] => {
   const out: JsonField[] = []
   for (const field of info.fields) {
-    if (field.jsonOffWire) {
+    if (!jsonOnWire(info, field)) {
       continue
     }
     const f = jsonFieldOf(emitter.program, emitter.table, field)
@@ -659,8 +661,11 @@ const emitJsonPart = (emitter: Emitter, part: JsonPart): IRFunction => {
     emitter.declareType(ARRAY_TYPE)
   }
   const subject = part.info
-  if (subject !== null && subject.jsonNumber && (part.kind === PART_DECODE || part.kind === PART_ENCODE)) {
+  const whole = part.kind === PART_DECODE || part.kind === PART_ENCODE
+  if (subject !== null && (subject.jsonNumber || subject.jsonRaw) && whole) {
     emitJsonNumberBody(emitter, part)
+  } else if (subject !== null && subject.jsonUnwrap.length > 0 && whole) {
+    emitJsonUnwrapBody(emitter, part)
   } else if (part.kind === PART_DECODE || part.kind === PART_DECODE_IN) {
     emitJsonDecodeBody(emitter, part)
   } else if (part.kind === PART_DECODE_UNION) {
@@ -685,18 +690,47 @@ const emitJsonPart = (emitter: Emitter, part: JsonPart): IRFunction => {
 }
 
 /**
- * `JsonNumber`'s decoding and encoding, which are not its fields': the number
- * is read whole, as the text it was written in (`JsonDecoder.number`), and
- * written back byte for byte (`jsonEncodeNumber`).
+ * `JsonNumber`'s and `JsonRaw`'s decoding and encoding, which are not their
+ * fields': the number, or any one value, is read whole, as the text it was
+ * written in (`JsonDecoder.number`, `JsonDecoder.raw`), and written back byte
+ * for byte (`jsonEncodeNumber`, `jsonEncodeRaw`).
  */
 const emitJsonNumberBody = (emitter: Emitter, part: JsonPart): void => {
   const info = jsonPartInfo(emitter, part)
   const self = `${jsonObjectType(part.receiver)} %r`
   const value = `${jsonObjectType(info)} %v`
   if (part.kind === PART_DECODE) {
-    jsonCallMethod(emitter, part.receiver, "number", "%r", [value])
+    jsonCallMethod(emitter, part.receiver, info.jsonRaw ? "raw" : "number", "%r", [value])
   } else {
-    jsonCallSig(emitter, jsonHelper(emitter, part, "jsonEncodeNumber"), [self, value])
+    jsonCallSig(emitter, jsonHelper(emitter, part, info.jsonRaw ? "jsonEncodeRaw" : "jsonEncodeNumber"), [
+      self,
+      value,
+    ])
+  }
+  emitter.fn.emit("ret void")
+}
+
+/**
+ * An unwrapped variant's decoding and encoding: its one field's value alone,
+ * with no object around it, read into the field and written from it. The tag
+ * is not on the wire; the union's decoding chose the variant by the value's
+ * kind.
+ */
+const emitJsonUnwrapBody = (emitter: Emitter, part: JsonPart): void => {
+  const info = jsonPartInfo(emitter, part)
+  const fields = jsonFieldsOf(emitter, info)
+  const f: JsonField | null = fields.length === 1 ? fields[0] : null
+  const field: FieldInfo | null = f === null ? null : f.field
+  if (f === null || field === null) {
+    jsonFail(emitter, `\`${info.name}\` unwraps no one field`)
+    emitter.fn.emit("ret void")
+    return
+  }
+  if (part.kind === PART_DECODE) {
+    emitJsonDecodeValue(emitter, part, f, new JsonPlace(info, "%v", field, "", field.type))
+  } else {
+    emitJsonStopIfFailed(emitter, part)
+    emitJsonEncodeValue(emitter, part, f, loadField(emitter, info, "%v", field))
   }
   emitter.fn.emit("ret void")
 }
@@ -1462,6 +1496,10 @@ const emitJsonDecodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
   const fn = emitter.fn
   const f = jsonPartValue(emitter, part)
   const variants = f.variants
+  if (variants.length > 0 && variants[0].jsonUnwrap.length > 0) {
+    emitJsonDecodeKindUnionBody(emitter, part, f)
+    return
+  }
   const tagName = emitter.table.tagNameOf(f.union)
   const self = `${jsonObjectType(part.receiver)} %r`
   const wires: string[] = []
@@ -1532,6 +1570,77 @@ const emitJsonDecodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
   fn.placeBlock(unknown)
   jsonCallMethod(emitter, part.receiver, "unknownTag", "%r", [])
   fn.emit(`br label %${failed.label}`)
+  fn.placeBlock(failed)
+  fn.emit(`ret ${UNION_TYPE} %v`)
+}
+
+/**
+ * A union whose variants are unwrapped: `unionKind` reads the kind of the
+ * value's first token, one byte, and fails the decoding when no variant is
+ * that kind; a `switch` on it then decodes the variant of that kind into the
+ * variant `%v` holds when it is that one, or into a new one. The token stays
+ * held, so the variant's decoding reads it as its first.
+ */
+const emitJsonDecodeKindUnionBody = (emitter: Emitter, part: JsonPart, f: JsonField): void => {
+  const fn = emitter.fn
+  const self = `${jsonObjectType(part.receiver)} %r`
+  const kinds: i32[] = []
+  let mask = 0
+  for (const info of f.variants) {
+    const kind = jsonUnwrapKind(emitter.program, emitter.table, info)
+    if (kind <= 0 || kind > 5) {
+      jsonFail(emitter, `\`${info.name}\` is no one JSON kind`)
+      return
+    }
+    kinds.push(kind)
+    mask = mask | (1 << kind)
+  }
+  const kind = jsonCallMethod(emitter, part.receiver, "unionKind", "%r", [`i32 ${mask}`])
+  const failed = fn.newBlock("json.failed")
+  const blocks: IRBlock[] = []
+  const labels: string[] = []
+  for (const k of kinds) {
+    const block = fn.newBlock("json.variant")
+    blocks.push(block)
+    labels.push(`i32 ${k}, label %${block.label}`)
+  }
+  fn.emit(`switch i32 ${kind}, label %${failed.label} [ ${labels.join(" ")} ]`)
+  let k = 0
+  while (k < f.variants.length && k < blocks.length) {
+    // Both read before any call, which ends what the loop's test proved.
+    const info = f.variants[k]
+    const block = blocks[k]
+    k = k + 1
+    const field = jsonTagFieldOf(emitter, info, f.union)
+    const member = field === null ? 0 : emitter.table.memberValue(field.type)
+    // Spelled here, not by `jsonObjectType`, so the pass leaves no callee's memory behind.
+    const object = `%struct.${info.name}*`
+    fn.placeBlock(block)
+    const held = fn.newBlock("json.held")
+    const reuse = fn.newBlock("json.reuse")
+    const make = fn.newBlock("json.make")
+    const into = fn.newBlock("json.into")
+    const absent = fn.emitValue(`icmp eq ${UNION_TYPE} %v, null`)
+    jsonBranch(emitter, absent, make.label, held.label)
+    fn.placeBlock(held)
+    const ptr = fn.emitValue(`getelementptr inbounds %union.tagged, ${UNION_TYPE} %v, i32 0, i32 0`)
+    const tag = fn.emitValue(`load i32, i32* ${ptr}, align 4`)
+    const same = fn.emitValue(`icmp eq i32 ${tag}, ${member}`)
+    jsonBranch(emitter, same, reuse.label, make.label)
+    fn.placeBlock(reuse)
+    const old = fn.emitValue(`bitcast ${UNION_TYPE} %v to ${object}`)
+    fn.emit(`br label %${into.label}`)
+    fn.placeBlock(make)
+    const made = fn.emitValue(`call ${object} @${jsonRequestPart(emitter, PART_NEW, info, null, part)}()`)
+    const madeEdge = fn.currentBlock().label
+    fn.emit(`br label %${into.label}`)
+    fn.placeBlock(into)
+    const target = fn.emitValue(`phi ${object} [ ${old}, %${reuse.label} ], [ ${made}, %${madeEdge} ]`)
+    fn.emit(
+      `call void @${jsonRequestPart(emitter, PART_DECODE, info, null, part)}(${self}, ${object} ${target})`
+    )
+    fn.emit(`ret ${UNION_TYPE} ${fn.emitValue(`bitcast ${object} ${target} to ${UNION_TYPE}`)}`)
+  }
   fn.placeBlock(failed)
   fn.emit(`ret ${UNION_TYPE} %v`)
 }

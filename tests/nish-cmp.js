@@ -30406,11 +30406,162 @@ const DECLARED = [
     changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
     why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
   },
+  // #3170: nish/json-typed gains JsonRaw, JsonDecoder.raw and unionKind, and the `unwrap` option.
+  ...[
+    { program: "bench/json-feed.ts", file: "json-feed.h" },
+    { program: "bench/json-feed.ts", file: "json-typed.ll" },
+    { program: "docs/cookbook/json-union.ts", file: "json-union.ll" },
+  ].map(({ program, file }) => ({
+    program,
+    file,
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "nish/json-typed declares the new JsonRaw class and JsonDecoder's raw and unionKind methods, so the module itself gains their bodies, and a module or header that links it gains %struct.JsonRaw and their declarations, the types and values after them renumbering; the bodies a class without `unwrap` or a JsonRaw field reaches are unchanged",
+  })),
+  ...["docs/cookbook/json-kind-union.ts", "tests/link/json_kind_union/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
+  })),
+  // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "exit",
+    changelog: "follow a `$ref` in typed JSON",
+    why: "a case new in this change: its classes set `static readonly json = { ref: true }`, an option the reference's typed JSON does not have, so the reference refuses it",
+  },
   {
     program: "tests/link/bounds_length_guard/main.ts",
     file: "exit",
     changelog: "prove a range bound read off another holder's length",
     why: "a case new in this change: it slices by another string's or array's length under `if (p.length <= s.length)`, which the reference's prover cannot read, so it refuses the slice under --deny-panics",
+  },
+  // #3177: an array slice of numbers or booleans copies in one memcpy into an exactly sized result.
+  ...["cost", "mixed", "refused", "reuse"].map((name) => ({
+    program: `tests/link/net_http_server_h2c_lazy_${name}/main.ts`,
+    file: "net_tls_record_common_bytes.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a wasm32 program: its byte slices now copy in one memcpy into a result allocated at its final length; a default run hides this behind the sidecar build both compilers refuse",
+  })),
+  {
+    program: "tests/cases/arr_map_f64.ts",
+    file: "arr_map_f64.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_bounds.ts",
+    file: "arr_slice_bounds.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_bulk.ts",
+    file: "arr_slice_bulk.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a case new in this change: its u8, i32 and boolean slices lower to one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_saturate.ts",
+    file: "arr_slice_saturate.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/deny_panics_ranges.ts",
+    file: "deny_panics_ranges.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/deny_panics_ranges_shapes.ts",
+    file: "deny_panics_ranges_shapes.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/perf_collections_loop.ts",
+    file: "perf_collections_loop.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/perf_collections_quiet.ts",
+    file: "perf_collections_quiet.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "bench/std-regex.ts",
+    file: "regex.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/compress_stream_window/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_p384/main.ts",
+    file: "suite.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_sha1/main.ts",
+    file: "checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_sha1_f64/main.ts",
+    file: "checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_http2_frame_f64/main.ts",
+    file: "net_http2_frame_checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_proto_classes/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_f64/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_forged/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_soak/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/std_array_slice_proven/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
   },
 ]
 

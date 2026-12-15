@@ -1,0 +1,1 @@
+main.ts:36:22: error: `Boxed` and `Float` are both written in `Boxed | Float` as a number: a decoder picks an unwrapped variant by the JSON kind of the value's first token, so each variant of a union is a different kind
