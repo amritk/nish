@@ -165,11 +165,6 @@ one-round run is never the evidence, and a pointer to `docs/BENCHMARKS.md`
 does not replace the table. The body also says "No API change" or links the
 migration note.
 
-**A rejected perf candidate stays reachable.** A PR that measures a
-candidate and drops it pushes the candidate's commit as a tag
-(`perf/<topic>/<candidate>`) before the squash, and the record cites that
-tag: a squash merge drops the branch commits a record names.
-
 **A settled follow-up links its answer.** A PR that settles a
 `docs/BENCHMARKS.md` follow-up bullet edits that bullet to link the new
 section.
