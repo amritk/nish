@@ -21,6 +21,14 @@
  * 9, and `OS` 255 ("unknown"), so the same input gives the same bytes on
  * every machine.
  *
+ * **Small bodies.** `gzipInto(src, off, len, dst, at)` writes one member
+ * holding one fixed-Huffman block, the fastest path here for a body of a few
+ * KB, with tables in module storage, so there is nothing to construct and no
+ * call allocates. It answers the member's length, or a negative code when the
+ * member does not fit or a window is outside its array; a caller sends the
+ * body as it is on `< 0`. `gzipFixedBound(len)` bytes always hold the member.
+ * `GzipFixedCompressor` writes the same bytes from tables it owns.
+ *
  * **Reading is strict.** A header with a method other than 8 or a reserved
  * flag bit is `GZIP_ERR_HEADER`; `FEXTRA`, `FNAME`, `FCOMMENT` and `FHCRC` are
  * read and skipped, the header CRC checked. A wrong CRC-32 is `GZIP_ERR_CRC`,
@@ -346,7 +354,7 @@ export const gzipFixedBound = (n: i32): i32 => {
 
 /**
  * A gzip compressor for short inputs: a `FixedDeflater` (one fixed-Huffman
- * block, 16 KB window) and the CRC-32 tables, allocated once. Each call
+ * block, 32 KB window) and the CRC-32 tables, allocated once. Each call
  * depends on its input alone. Not shared between threads.
  */
 export class GzipFixedCompressor {

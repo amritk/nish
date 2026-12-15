@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Small JSON bodies: `GzipFixedCompressor` (fixed Huffman, the HTTP small-body
 // path) against `GzipCompressor` at `DEFLATE_FAST`, on feed-shaped JSON of
-// about 1, 2, 4, 8 and 16 KB.
+// about 1, 2, 4, 8 and 16 KB and on feed-small.mjs's 20-post feed (about
+// 3.6 KB, the last row).
 //
-//   node bench/gzip/small.mjs [--rounds N] [--calls N] [--compiler path]
+//   node bench/gzip/small.mjs [--rounds N] [--calls N] [--compiler path] [--cpu level]
 //
 // Writes the bodies (feed.mjs's `feedJson`, the largest item count under each
 // size) to build/bench/gzip/, builds small.ts with the compiler (default
-// build/nish, `--profile speed`), runs it `--rounds` times (default 9),
+// build/nish, `--profile speed`, and `--cpu` when given, such as
+// `x86-64-v3`), runs it `--rounds` times (default 9),
 // `--calls` calls a row (default 20000), and prints the median µs per call,
 // the gzip size and ratio per encoder, and zlib -1's size for scale.
 import { spawnSync } from "node:child_process"
@@ -16,6 +18,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import zlib from "node:zlib"
 import { feedJson } from "./feed.mjs"
+import { feedSmallJson } from "./feed-small.mjs"
 import { withAllowPanics } from "../../tests/allow-panics.js"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -28,6 +31,7 @@ const flag = (name, fallback) => {
 const rounds = Number(flag("--rounds", "9"))
 const calls = flag("--calls", "20000")
 const compiler = flag("--compiler", path.join(root, "build", "nish"))
+const cpu = flag("--cpu", null)
 
 /** Runs a command, failing the bench with its output when it fails. */
 const run = (cmd, args) => {
@@ -50,6 +54,9 @@ for (const kb of [1, 2, 4, 8, 16]) {
   fs.writeFileSync(file, feedJson(n))
   files.push(file)
 }
+const feedSmall = path.join(out, "small-feed-20.json")
+fs.writeFileSync(feedSmall, feedSmallJson())
+files.push(feedSmall)
 run(
   compiler,
   withAllowPanics(compiler, [
@@ -58,6 +65,7 @@ run(
     `${out}/`,
     "--link",
     path.join(out, "gzip-small"),
+    ...(cpu === null ? [] : ["--cpu", cpu]),
   ])
 )
 
@@ -74,9 +82,11 @@ for (let r = 0; r < rounds; r++) {
     rows.set(key, row)
   }
 }
+/** The lowest and highest µs per call over the rounds, as `lo–hi`. */
+const spread = (xs) => `${(Math.min(...xs) / 1000).toFixed(2)}–${(Math.max(...xs) / 1000).toFixed(2)}`
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
-console.log(`${rounds} rounds of ${calls} calls; median\n`)
-console.log("| body | DEFLATE_FAST µs | size | fixed µs | size | fixed time | fixed size | zlib -1 size |")
+console.log(`${rounds} rounds of ${calls} calls${cpu === null ? "" : `, --cpu ${cpu}`}; median\n`)
+console.log("| body | DEFLATE_FAST µs | size | fixed µs (spread) | size | fixed time | fixed size | zlib -1 size |")
 console.log("| --- | --- | --- | --- | --- | --- | --- | --- |")
 for (const file of files) {
   const text = fs.readFileSync(file)
@@ -86,7 +96,7 @@ for (const file of files) {
   const tx = median(fixed.ns) / 1000
   console.log(
     `| ${text.length} | ${tf.toFixed(2)} | ${fast.size} (${((100 * fast.size) / text.length).toFixed(1)}%) | ` +
-      `${tx.toFixed(2)} | ${fixed.size} (${((100 * fixed.size) / text.length).toFixed(1)}%) | ` +
+      `${tx.toFixed(2)} (${spread(fixed.ns)}) | ${fixed.size} (${((100 * fixed.size) / text.length).toFixed(1)}%) | ` +
       `${(tx / tf).toFixed(2)}x | ${(fixed.size / fast.size).toFixed(3)}x | ${zlib.gzipSync(text, { level: 1 }).length} |`
   )
 }

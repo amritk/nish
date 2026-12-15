@@ -341,9 +341,9 @@ dropped. After each call, `decision` says what happened and why:
 does for your traffic.
 
 Bodies up to `fixedLimit` (16 KB) go through a small-body encoder: one
-fixed-Huffman block, no state kept between calls. On 0.5 to 16 KB of JSON
-it runs two to four times faster than `DEFLATE_FAST`, and its output is
-about a third larger. Larger bodies use the level you gave. To force one
+fixed-Huffman block with a 32 KB window, whose output depends on the body
+alone. On 0.5 to 16 KB of JSON it runs 2.5 to 5.5 times faster than
+`DEFLATE_FAST`, and its output is about a third larger. Larger bodies use the level you gave. To force one
 encoder for every size, set `encoder` to `HTTP_ENCODER_FIXED` or
 `HTTP_ENCODER_LEVEL`.
 
@@ -400,6 +400,41 @@ an attacker who can make requests learn the secret from the compressed length,
 a byte at a time (the BREACH attack). Compress responses that carry no secret,
 or none that sits beside attacker-controlled text; the record is
 [docs/security/compress.md](../../security/compress.md).
+
+## Small responses with nothing to build
+
+`gzipInto(src, off, len, dst, at)` writes the same member as the small-body
+encoder, but from tables in module storage: there is no compressor to build or
+keep, and no call allocates. It answers the member's length, or a negative
+number when `dst` runs out of room before the member ends (or a window is
+outside its array); send the body as it is then. `gzipFixedBound(n)` bytes
+always hold the member. Module storage is one copy per process, so a
+`parallelMap` body or a spawned task that calls it is refused.
+
+<!-- allow-panics: calls `std/compress/gzip.ts` code that reaches `std/compress/deflate.ts` and `std/compress/checksum.ts` panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { gzipFixedBound, gzipInto } from "nish/compress/gzip";
+
+export const main = (): number => {
+  const text: string = '{"id":7,"name":"seven","tags":["a","b","c"]},';
+  const body: u8[] = [];
+  for (let k: i32 = 0; k < 20; k++) {
+    for (let i: i32 = 0; i < toI32(text.length); i++) {
+      body.push(toU8(text.charCodeAt(i)));
+    }
+  }
+  const n: i32 = toI32(body.length);
+  const out: u8[] = new Array<u8>(gzipFixedBound(16384)); // once
+  const m: i32 = gzipInto(body, 0, n, out, 0);
+  if (m < 0) {
+    console.log("send it as it is");
+    return 0;
+  }
+  console.log(`${n} bytes -> ${m}`);
+  return 0;
+};
+```
 
 ## Compressed request bodies
 
