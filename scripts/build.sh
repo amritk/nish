@@ -627,8 +627,9 @@ if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cr
 # from ws2_32.dll, the trusted roots of the certificate store from
 # crypt32.dll and the DNS servers from iphlpapi.dll, whose import libraries
 # mingw-w64 ships; clang's mingw driver names shell32 (argv) and kernel32 on
-# every link already. An import library brings its DLL in only when the
-# program calls into it.
+# every link already. The runtime's objects link whole, so every program
+# imports all eight DLLs, each on every Windows install (tests/run.js pins
+# the list).
 if [ "$windows" = 1 ]; then
   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
   gc=(-Wl,--gc-sections); strip_flag=(-s); elf=()

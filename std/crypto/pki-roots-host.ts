@@ -46,3 +46,11 @@ export const pkiRootsHostListSeparator = (): i32 => 58
  * @returns An empty list.
  */
 export const pkiRootsHostStore = (): u8[][] => []
+
+/**
+ * Whether the defaults read `pkiSystemBundles()` and `/etc/ssl/certs`, the
+ * paths where this host's system keeps its roots.
+ *
+ * @returns `true`: the files are the system's roots here.
+ */
+export const pkiRootsHostReadsFiles = (): boolean => true

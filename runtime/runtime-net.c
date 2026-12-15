@@ -144,6 +144,10 @@ static int32_t nish_net_err(int e) {
   case WSAEMSGSIZE: return -90;
   case WSAENOBUFS: return -105;
   case WSAEFAULT: return -14;
+  /* Winsock not started: every entry that takes a socket starts it first
+     (`nish_net_sock`), so this is a start-up that failed, before which no
+     socket can exist, and the descriptor is one never opened. */
+  case WSANOTINITIALISED: return -9;
   default: return -5;
   }
 }
@@ -166,6 +170,24 @@ static BOOL CALLBACK nish_wsa_init(PINIT_ONCE once, PVOID param, PVOID *ctx) {
   nish_wsa_ok = WSAStartup(MAKEWORD(2, 2), &d) == 0;
   return TRUE;
 }
+
+/* Starts Winsock if nothing has yet: 1 when it is up. */
+static int nish_wsa(void) {
+  InitOnceExecuteOnce(&nish_wsa_once, nish_wsa_init, NULL, NULL);
+  return nish_wsa_ok;
+}
+
+/* 1 when `fd` may name a socket and Winsock is up, so a Winsock call may be
+   made with it; every exported function that takes a socket asks this before
+   its first Winsock call, and answers -9 when it is 0. A Winsock call made
+   before `WSAStartup` fails with `WSANOTINITIALISED`, so without the start
+   here a program whose first call takes a descriptor (`netRead` on a value
+   it never opened) is not answered as the other platforms answer it. A loop
+   id (`(fd & 3) == 3`) is never a socket: the kernel ignores a handle's two
+   low bits, so loop id `(i << 2) | 3` names the same object as socket handle
+   `i << 2`, and handing it to Winsock would read or write that socket (RT-W9).
+   A negative value is no handle Winsock hands out. */
+static int nish_net_sock(int32_t fd) { return fd >= 0 && (fd & 3) != 3 && nish_wsa(); }
 
 /* A new socket that no child process inherits (`WSA_FLAG_NO_HANDLE_INHERIT`,
    set as it is made, so no `spawn` on another thread can catch it between
@@ -253,6 +275,7 @@ int32_t nish_net_address(nish_array *out, const nish_str *host, int32_t port) {
 }
 
 int32_t nish_net_local_port(int32_t fd) {
+  if (!nish_net_sock(fd)) return -9;
   nish_sockaddr s;
   int n = sizeof s;
   if (getsockname(NISH_SOCK(fd), &s.sa, &n) != 0) return nish_net_fail();
@@ -334,6 +357,7 @@ int32_t nish_net_ring_premake(int32_t n, int32_t *fds) {
    accept loop (RT-W4). */
 int32_t nish_tcp_accept(int32_t fd, nish_array *peer) {
   if (peer->len < NISH_ADDR_BYTES) return -22;
+  if (!nish_net_sock(fd)) return -9;
   nish_sockaddr s;
   int n = sizeof s;
   SOCKET c = accept(NISH_SOCK(fd), &s.sa, &n);
@@ -356,17 +380,20 @@ int32_t nish_tcp_accept(int32_t fd, nish_array *peer) {
 }
 
 int32_t nish_net_read(int32_t fd, nish_array *buf, int64_t off, int64_t len) {
+  if (!nish_net_sock(fd)) return -9;
   int n = recv(NISH_SOCK(fd), buf->data + off, len > INT_MAX ? INT_MAX : (int)len, 0);
   return n < 0 ? nish_net_fail() : n;
 }
 
 int32_t nish_net_write(int32_t fd, const nish_array *buf, int64_t off, int64_t len) {
+  if (!nish_net_sock(fd)) return -9;
   int n = send(NISH_SOCK(fd), buf->data + off, len > INT_MAX ? INT_MAX : (int)len, 0);
   return n < 0 ? nish_net_fail() : n;
 }
 
 int32_t nish_net_write2(int32_t fd, const nish_array *a, int64_t aoff, int64_t alen, const nish_array *b,
                         int64_t boff, int64_t blen) {
+  if (!nish_net_sock(fd)) return -9;
   if (blen > (int64_t)INT32_MAX - alen) blen = (int64_t)INT32_MAX - alen;
   WSABUF v[2] = {{(ULONG)alen, a->data + aoff}, {(ULONG)blen, b->data + boff}};
   DWORD sent = 0;
@@ -377,6 +404,7 @@ int32_t nish_net_write2(int32_t fd, const nish_array *a, int64_t aoff, int64_t a
 /* `SD_RECEIVE`, `SD_SEND` and `SD_BOTH` are 0, 1 and 2, as the SHUT_ names. */
 int32_t nish_net_shutdown(int32_t fd, int32_t how) {
   if ((uint32_t)how > 2) return -22;
+  if (!nish_net_sock(fd)) return -9;
   return shutdown(NISH_SOCK(fd), how) != 0 ? nish_net_fail() : 0;
 }
 
@@ -399,7 +427,8 @@ typedef struct nish_poll_loop {
   /* Where the next wait starts reporting, so one busy socket at the front of
      the table cannot keep every later one from being answered. */
   int32_t start;
-  /* The `WSAPOLLFD`s of the last wait, grown with the table. */
+  /* The `WSAPOLLFD`s of the last wait, grown with the table, and for each
+     the entry's token and its index in the table. */
   WSAPOLLFD *pfd;
   int32_t *pidx;
   int32_t pcap;
@@ -460,6 +489,7 @@ static void nish_poll_drop(nish_poll_loop *L, int32_t i) {
    an `events` outside 0..3 is -22 and a descriptor that is no socket -9. */
 static int32_t nish_poll_ctl(int32_t loop, int op, int32_t fd, int32_t events, int32_t token) {
   if (op != NISH_POLL_REMOVE && (uint32_t)events > 3) return -22;
+  if (!nish_net_sock(fd)) return -9;
   SOCKET s = NISH_SOCK(fd);
   if (op == NISH_POLL_ADD) {
     int type = 0;
@@ -526,7 +556,7 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
   if (L->pcap < L->n) {
     WSAPOLLFD *pfd = realloc(L->pfd, (size_t)L->n * sizeof *pfd);
     if (pfd != NULL) L->pfd = pfd;
-    int32_t *pidx = realloc(L->pidx, (size_t)L->n * sizeof *pidx);
+    int32_t *pidx = realloc(L->pidx, (size_t)L->n * 2 * sizeof *pidx);
     if (pidx != NULL) L->pidx = pidx;
     if (pfd == NULL || pidx == NULL) {
       ReleaseSRWLockExclusive(&nish_loops_lock);
@@ -543,7 +573,8 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
     L->pfd[k].fd = E->s;
     L->pfd[k].events = (SHORT)(((E->events & 1) ? POLLRDNORM : 0) | ((E->events & 2) ? POLLWRNORM : 0));
     L->pfd[k].revents = 0;
-    L->pidx[k] = E->token;
+    L->pidx[2 * k] = E->token;
+    L->pidx[2 * k + 1] = i;
     k++;
   }
   WSAPOLLFD *pfd = L->pfd;
@@ -553,6 +584,7 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
     Sleep(timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
     return 0;
   }
+  if (!nish_wsa()) return -5;
   int got = WSAPoll(pfd, (ULONG)k, timeout_ms < 0 ? -1 : timeout_ms);
   if (got < 0) return nish_net_fail();
   int32_t *out = (int32_t *)ready->data;
@@ -563,14 +595,17 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
     if (r == 0) continue;
     int32_t ev = ((r & (POLLRDNORM | POLLRDBAND)) ? 1 : 0) | ((r & POLLWRNORM) ? 2 : 0) |
                  ((r & (POLLHUP | POLLERR | POLLNVAL)) ? 4 : 0);
-    out[2 * n] = tokens[j];
+    out[2 * n] = tokens[2 * j];
     out[2 * n + 1] = ev;
     n++;
-    last = j;
+    last = tokens[2 * j + 1];
   }
+  /* The next wait starts after the table entry last reported: `last` is its
+     index in the table, not in `pfd`, which skips the entries that watch
+     nothing. */
   AcquireSRWLockExclusive(&nish_loops_lock);
   L = nish_poll_loop_at(loop);
-  if (L != NULL && last >= 0) L->start = first + last + 1;
+  if (L != NULL && last >= 0) L->start = last + 1;
   ReleaseSRWLockExclusive(&nish_loops_lock);
   return n;
 }
@@ -645,11 +680,13 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
   default:
     return -22;
   }
+  if (!nish_net_sock(fd)) return -9;
   return setsockopt(NISH_SOCK(fd), level, name, (const char *)&value, sizeof value) != 0 ? nish_net_fail() : 0;
 }
 
 /* `netMss(fd)`: `TCP_MAXSEG` of a connected socket, or -1. */
 int32_t nish_net_mss(int32_t fd) {
+  if (!nish_net_sock(fd)) return -1;
   nish_sockaddr peer;
   int len = sizeof peer;
   if (getpeername(NISH_SOCK(fd), &peer.sa, &len) != 0) return -1;
@@ -682,6 +719,7 @@ int32_t nish_tcp_connect(const nish_array *addr) {
 }
 
 int32_t nish_connect_result(int32_t fd) {
+  if (!nish_net_sock(fd)) return -9;
   int e = 0;
   int len = sizeof e;
   if (getsockopt(NISH_SOCK(fd), SOL_SOCKET, SO_ERROR, (char *)&e, &len) != 0) return nish_net_fail();
@@ -726,6 +764,7 @@ int32_t nish_udp_send_to(int32_t fd, const nish_array *buf, int64_t off, int64_t
                          int32_t segment, int32_t ecn) {
   if (to->len < NISH_ADDR_BYTES || (uint32_t)segment > 65535 || (uint32_t)ecn > 3) return -22;
   if (segment > 0 || ecn > 0) return -95;
+  if (!nish_net_sock(fd)) return -9;
   SOCKET s = NISH_SOCK(fd);
   int n = nish_net_send_one(s, nish_net_family(s), buf->data + off, len, (const unsigned char *)to->data);
   return n < 0 ? nish_net_fail() : n;
@@ -737,6 +776,7 @@ int32_t nish_udp_send_to(int32_t fd, const nish_array *buf, int64_t off, int64_t
 int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len, nish_array *from,
                            nish_array *meta) {
   if (from->len < NISH_ADDR_BYTES || meta->len < 2) return -22;
+  if (!nish_net_sock(fd)) return -9;
   nish_sockaddr s;
   int n = sizeof s;
   int room = len > INT_MAX ? INT_MAX : (int)len;
@@ -779,6 +819,7 @@ int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array 
     if (sg > 0) seg = 1;
   }
   if (seg) return -95;
+  if (!nish_net_sock(fd)) return -9;
   SOCKET s = NISH_SOCK(fd);
   int af = n > 0 ? nish_net_family(s) : 0;
   int32_t done = 0;
@@ -801,6 +842,7 @@ int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t
   if ((uint64_t)n * (uint64_t)stride > buf->len || lens->len < (uint64_t)n ||
       from->len < (uint64_t)n * NISH_ADDR_BYTES)
     return -22;
+  if (!nish_net_sock(fd)) return -9;
   int32_t done = 0;
   for (; done < n; done++) {
     nish_sockaddr s;
@@ -915,6 +957,7 @@ int32_t nish_unix_connect(const nish_str *path) {
 }
 
 int32_t nish_unix_accept(int32_t fd) {
+  if (!nish_net_sock(fd)) return -9;
   SOCKET c = accept(NISH_SOCK(fd), NULL, NULL);
   return c == INVALID_SOCKET ? nish_net_fail() : nish_net_own(c);
 }

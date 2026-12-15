@@ -569,7 +569,7 @@ linked, and what differs is below it, each part under its own record.
 
 | Below the client | On Windows | Record |
 | --- | --- | --- |
-| Sockets and the poll loop `nish:async` waits on | the Winsock port of `runtime/runtime-net.c`, waiting with `WSAPoll` | [`runtime.md`](runtime.md#the-windows-network-runtime-wp79-s4) (RT-W1 to RT-W8), [`async.md`](async.md) (ASYNC-22, ASYNC-23) |
+| Sockets and the poll loop `nish:async` waits on | the Winsock port of `runtime/runtime-net.c`, waiting with `WSAPoll` | [`runtime.md`](runtime.md#the-windows-network-runtime-wp79-s4) (RT-W1 to RT-W9), [`async.md`](async.md) (ASYNC-22, ASYNC-23) |
 | The system's nameservers and hosts file, read by `httpClientLookupAsync` and `dial` through `dnsLoadSystem` | `std/net/dns-host.windows.ts`: what `GetNetworkParams` reports, and the hosts file under `%SystemRoot%`, never `C:\etc` | [`dns.md`](dns.md) (DNS-8 fixed, DNS-9 open) |
 | The system roots `loadTrust` and `httpClientLoadTrust` read when the caller names none | `std/crypto/pki-roots-host.windows.ts`: the `ROOT` store through crypt32, read only when neither `SSL_CERT_FILE` nor `SSL_CERT_DIR` is set | [`crypto-pki.md`](crypto-pki.md) (PKI-R9, PKI-R10 open, PKI-R11) |
 

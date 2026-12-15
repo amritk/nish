@@ -7,6 +7,7 @@ The two questions `nish/crypto/pki-roots` asks the operating system: whether a p
 ```ts
 import {
   pkiRootsHostListSeparator,
+  pkiRootsHostReadsFiles,
   pkiRootsHostRegular,
   pkiRootsHostStore,
 } from "nish/crypto/pki-roots-host";
@@ -17,6 +18,12 @@ import {
 <scalar-card title="pki​Roots​Host​List​Separator" icon="phosphor/regular/function" href="#pkirootshostlistseparator">
 
 The character that separates the directories of `SSL_CERT_DIR`, as OpenSSL's `LIST_SEPARATOR_CHAR` does on this host.
+
+</scalar-card>
+
+<scalar-card title="pki​Roots​Host​Reads​Files" icon="phosphor/regular/function" href="#pkirootshostreadsfiles">
+
+Whether the defaults read `pkiSystemBundles()` and `/etc/ssl/certs`, the paths where this host's system keeps its roots.
 
 </scalar-card>
 
@@ -57,6 +64,21 @@ const pkiRootsHostListSeparator: () => i32
 <scalar-field name="returns" type="i32">
 
 `:` (58).
+
+</scalar-field>
+
+### pkiRootsHostReadsFiles
+
+Whether the defaults read `pkiSystemBundles()` and `/etc/ssl/certs`, the
+paths where this host's system keeps its roots.
+
+```ts
+const pkiRootsHostReadsFiles: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+`true`: the files are the system's roots here.
 
 </scalar-field>
 

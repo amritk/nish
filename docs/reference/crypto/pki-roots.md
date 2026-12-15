@@ -50,7 +50,7 @@ The roots of an explicit lookup: `file` when it is not `null`, then the first of
 
 <scalar-card title="pki​Load​System​Roots" icon="phosphor/regular/function" href="#pkiloadsystemroots">
 
-The roots this program should trust: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set and not empty, and otherwise the first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, with the `ROOT` system store on Windows.
+The roots this program should trust: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set and not empty, and otherwise the first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on Windows the `ROOT` system store alone.
 
 </scalar-card>
 
@@ -84,9 +84,10 @@ The order (docs/security/crypto-pki.md, "Where the roots come from"):
    those: the file, and every directory of the list (`:`-separated, or
    `;` on Windows). There is no fallback, so naming a file that is
    missing trusts nothing.
-2. Otherwise the first file of `pkiSystemBundles()` that exists, the
-   directory `/etc/ssl/certs` beside it, and on Windows the `ROOT`
-   system store, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
+2. Otherwise the first file of `pkiSystemBundles()` that exists and the
+   directory `/etc/ssl/certs` beside it; on Windows, where those paths
+   are drive-rooted and any user can create them, the `ROOT` system
+   store alone, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
 
 Only a path that leads to a regular file is read. A directory gives every
 entry named `*.pem`, `*.crt` or OpenSSL's hash form `xxxxxxxx.N`, not its
@@ -210,8 +211,8 @@ A new `PkiRoots`, as `pkiLoadRoots` gives it, with the system
 
 The roots this program should trust: those `SSL_CERT_FILE` and
 `SSL_CERT_DIR` name when either is set and not empty, and otherwise the
-first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, with the
-`ROOT` system store on Windows.
+first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on
+Windows the `ROOT` system store alone.
 
 ```ts
 const pkiLoadSystemRoots: () => PkiRoots

@@ -2,7 +2,7 @@
 
 The record of two modules of #987, toward #480. `nish/crypto/pki-roots`:
 where a program's root certificates come from, what the loader does with a
-file it cannot use, and what it bounds (PKI-R1 to PKI-R11). `nish/crypto/pki`:
+file it cannot use, and what it bounds (PKI-R1 to PKI-R12). `nish/crypto/pki`:
 whether the chain a TLS server sent leads to one of those roots and names the
 host dialled, and what one call may cost ([Path validation](#path-validation-nishcryptopki),
 PKI-1 to PKI-33). Both are written with the code rather than after an audit,
@@ -37,8 +37,10 @@ Accepted and not counted:
 Fixed: the `skipped` count's overflow check, the module's last panic site,
 is gone; the count stops at `PKI_ROOTS_MAX_SKIPPED` (PKI-R8).
 
-On Windows (WP79 S4) the defaults are the machine's ROOT store, read through
-crypt32, and a set variable still keeps it out (PKI-R9). Open: the store
+On Windows (WP79 S4) the defaults are the machine's ROOT store alone, read
+through crypt32, and a set variable still keeps it out (PKI-R9). Fixed: the
+defaults also read the POSIX bundles and `/etc/ssl/certs`, which on Windows
+are `C:\etc\ssl\...`, a directory any user can create (PKI-R12). Open: the store
 reader's bounds and the twin's separator and file-type rule have no check
 that fails without them (PKI-R10). Accepted and not counted: the store's
 trust settings are not consulted (PKI-R11).
@@ -49,8 +51,8 @@ trust settings are not consulted (PKI-R11).
 | --- | --- |
 | `std/crypto/pki.ts` | `pkiVerifyServer`, `pkiMatchHostname`, `pkiVerifySignature`, `pkiTrustStore`, `pkiDistrustSpki`, `pkiReason`, `PkiTrustStore`, `PkiResult`, and every private helper: `PkiSearch`, `pkiExtend`, `pkiCandidate`, `pkiIsDistrusted`, `pkiNote`, `pkiLeafCode`, `pkiLeafProfileCode`, `pkiSubscriberKeyCode`, `pkiSerialSound`, `pkiSanDnsSound`, `pkiIssuerCode`, `pkiKeyIdsCode`, `pkiCriticalitySound`, `pkiTimeCode`, `pkiConstraintsCode`, `pkiSelfIssued`, `pkiDirAllowed`, `pkiIpAllowed`, `pkiIpWithin`, `pkiIpMappedPrefix`, `pkiIpV4Within`, `pkiIpExcludedBy`, `pkiDnsAllowed`, `pkiSubtreeRoot`, `pkiDnsWithin`, `pkiCheckSignature`, `pkiSignatureCode`, `pkiEcdsaCode`, `pkiRsaCode`, `pkiRsaKeyCode`, `pkiHostDns`, `pkiDnsMatch`, `pkiParseIp`, `pkiParseIpv6`, `pkiParseIpv4`, `pkiHexDigit`, `pkiDigit`, `pkiLabelCount`, `pkiValidDns`, `pkiStripDot`, `pkiFoldEqualAt`, `pkiLower`, `pkiHex`, `pkiHexNibble`, `pkiBytesEqual` |
 | `std/crypto/pki-roots.ts` | `pkiLoadSystemRoots`, `pkiLoadRootsFor`, `pkiLoadRoots`, `pkiSystemBundles`, `pkiRootsDirEntry`, `PkiRoots`; `PkiRootsLoad`, `pkiRootsKeep`, `pkiRootsBlock`, `pkiRootsSplit`, `pkiRootsFile`, `pkiRootsDir`, `pkiRootsSplitDirs`, `pkiRootsIsDigit`, `pkiRootsIsHex`, `pkiRootsSkip`, `pkiRootsLineKind`, `pkiRootsHex`, `pkiRootsHexDigit`, `PKI_ROOTS_SYSTEM_STORE` |
-| `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`: the host's half, compiled for every target but Windows |
-| `std/crypto/pki-roots-host.windows.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostSplit`: the Windows twin, compiled in its place for `x86_64-w64-windows-gnu` (WP79 S4) |
+| `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the host's half, compiled for every target but Windows |
+| `std/crypto/pki-roots-host.windows.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`, `pkiRootsHostSplit`: the Windows twin, compiled in its place for `x86_64-w64-windows-gnu` (WP79 S4) |
 | `runtime/runtime-os.c` | `nishpki_store_read`, the Windows ROOT store's reader (WP79 S4) |
 
 Out of scope:
@@ -108,9 +110,11 @@ the tests call with fixture paths in place of the environment and `/etc`:
    regular file, and then the directory `/etc/ssl/certs`. A root found in both
    is kept once, from the bundle.
 
-On Windows the defaults are step 2's bundles and directory, which a Windows
-machine does not have, and then every certificate of the local machine's and
-the user's ROOT store. `nishpki_store_read` in `runtime/runtime-os.c` opens it
+On Windows the defaults are every certificate of the local machine's and the
+user's ROOT store, and nothing else: step 2's paths are drive-rooted there,
+so `/etc/ssl/certs` is `C:\etc\ssl\certs` on the current drive, which any
+user can create (PKI-R12). The twin's `pkiRootsHostReadsFiles` answers false,
+and `pkiLoadSystemRoots` then passes no bundle and no directory. `nishpki_store_read` in `runtime/runtime-os.c` opens it
 with `CertOpenSystemStoreW(0, L"ROOT")` and walks it with
 `CertEnumCertificatesInStore`, writing each certificate's DER as a
 big-endian `u32` length and its bytes. `pkiRootsHostStore` in the Windows twin
@@ -318,8 +322,39 @@ defaults names `<system store>` as its only source and keeps at least one
 root (checks 1 and 2), and that a load with `SSL_CERT_FILE` naming a missing
 file keeps no root and names no source (check 3). CI's windows job runs the
 same executable natively. Test: `windows: tests/nish/windows-pki-roots.ts
-(the ROOT store reaches pkiLoadRootsFor) links and exits 0 under Wine`. With
-the store read in both branches, check 3 fails and the program exits 3.
+(the ROOT store reaches pkiLoadRootsFor, and pkiLoadSystemRoots reads no
+planted C:\etc\ssl file) links and exits 0 under Wine`. With the store read
+in both branches, check 3 fails and the program exits 3. Check 4 is
+PKI-R12's.
+
+### PKI-R12 (High, fixed): on Windows the defaults read `C:\etc\ssl`, which any user can plant
+
+**Before.** `pkiLoadSystemRoots` passed `[PKI_SYSTEM_DIR]` and
+`pkiSystemBundles()` on every target. On Windows those paths are
+drive-rooted, so with neither variable set a program read
+`C:\etc\ssl\certs\ca-certificates.crt`, the other bundles and every entry
+of `C:\etc\ssl\certs` (or the same paths on whatever drive it ran from)
+before the ROOT store. A new directory at a drive's root is one any
+authenticated user may create by default, so another account on the machine
+could add a root every such program trusted: a TLS server it chose would pass
+`pkiVerifyServer` for any host.
+
+**After.** The host modules export `pkiRootsHostReadsFiles`: true in
+`std/crypto/pki-roots-host.ts` and false in the Windows twin.
+`pkiLoadSystemRoots` passes the bundles and the directory only when it is
+true, so a Windows load of the defaults reads the ROOT store alone. A set
+`SSL_CERT_FILE` or `SSL_CERT_DIR` still reads what it names, as on every
+target: whoever sets the environment chooses the roots.
+
+Test: check 4 of `tests/nish/windows-pki-roots.ts`, which the windows section
+of `tests/run.js` runs from the Wine prefix's C: drive with a root
+(`tests/fuzz/corpus/x509-pem/cert-openssl-ca.pem`) planted at
+`C:\etc\ssl\certs\ca-certificates.crt`, `C:\etc\ssl\cert.pem` and
+`C:\etc\ssl\certs\planted.pem`, and removed after the run. It calls
+`pkiLoadSystemRoots` and requires `<system store>` as its only source. Run
+once with the bundles and directory passed on every target, the program
+exits 4 and names the planted files. CI's native run has no planted file, so
+there check 4 checks only that the load names the store alone.
 
 ### PKI-R10 (Low, open): the Windows twin's bounds are untested
 

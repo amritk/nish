@@ -16,9 +16,10 @@
  *      those: the file, and every directory of the list (`:`-separated, or
  *      `;` on Windows). There is no fallback, so naming a file that is
  *      missing trusts nothing.
- *   2. Otherwise the first file of `pkiSystemBundles()` that exists, the
- *      directory `/etc/ssl/certs` beside it, and on Windows the `ROOT`
- *      system store, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
+ *   2. Otherwise the first file of `pkiSystemBundles()` that exists and the
+ *      directory `/etc/ssl/certs` beside it; on Windows, where those paths
+ *      are drive-rooted and any user can create them, the `ROOT` system
+ *      store alone, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
  *
  * Only a path that leads to a regular file is read. A directory gives every
  * entry named `*.pem`, `*.crt` or OpenSSL's hash form `xxxxxxxx.N`, not its
@@ -44,7 +45,12 @@
  */
 import { readdirSync, readFileSync } from "nish:fs"
 import { getenv } from "nish:process"
-import { pkiRootsHostListSeparator, pkiRootsHostRegular, pkiRootsHostStore } from "nish/crypto/pki-roots-host"
+import {
+  pkiRootsHostListSeparator,
+  pkiRootsHostReadsFiles,
+  pkiRootsHostRegular,
+  pkiRootsHostStore,
+} from "nish/crypto/pki-roots-host"
 import { X509Certificate, pemToDer, x509ParseCertificate } from "nish/crypto/x509"
 
 /** The largest file read as roots: 16 MiB, some eighty times a full Mozilla bundle. A bigger one counts as one skip. */
@@ -438,11 +444,16 @@ export const pkiLoadRootsFor = (
 /**
  * The roots this program should trust: those `SSL_CERT_FILE` and
  * `SSL_CERT_DIR` name when either is set and not empty, and otherwise the
- * first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, with the
- * `ROOT` system store on Windows.
+ * first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on
+ * Windows the `ROOT` system store alone.
  *
  * @returns A new `PkiRoots`, read afresh on every call; empty when nothing
  *   was found.
  */
 export const pkiLoadSystemRoots = (): PkiRoots =>
-  pkiLoadRootsFor(getenv("SSL_CERT_FILE"), getenv("SSL_CERT_DIR"), [PKI_SYSTEM_DIR], pkiSystemBundles())
+  pkiLoadRootsFor(
+    getenv("SSL_CERT_FILE"),
+    getenv("SSL_CERT_DIR"),
+    pkiRootsHostReadsFiles() ? [PKI_SYSTEM_DIR] : [],
+    pkiRootsHostReadsFiles() ? pkiSystemBundles() : []
+  )

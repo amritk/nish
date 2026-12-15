@@ -41705,6 +41705,7 @@ import readdirSync from "nish:fs" -> builtin readdirSync
 import readFileSync from "nish:fs" -> builtin readFileSync
 import getenv from "nish:process" -> builtin getenv
 import pkiRootsHostListSeparator from "nish/crypto/pki-roots-host" -> function @nish.pkiRootsHostListSeparator
+import pkiRootsHostReadsFiles from "nish/crypto/pki-roots-host" -> function @nish.pkiRootsHostReadsFiles
 import pkiRootsHostRegular from "nish/crypto/pki-roots-host" -> function @nish.pkiRootsHostRegular
 import pkiRootsHostStore from "nish/crypto/pki-roots-host" -> function @nish.pkiRootsHostStore
 import X509Certificate from "nish/crypto/x509" -> struct X509Certificate
@@ -41915,10 +41916,12 @@ function pkiLoadRootsFor(certFile: string | null, certDir: string | null, dirs: 
 function pkiLoadSystemRoots(): PkiRoots -> @nish.pkiLoadSystemRoots [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.pkiLoadRootsFor
-  calls: nish.pkiLoadRootsFor nish.pkiSystemBundles nish_getenv
-  stackSites=1 stackLocals=0
+  calls: nish.pkiLoadRootsFor nish.pkiRootsHostReadsFiles nish.pkiSystemBundles nish_getenv
+  stackSites=3 stackLocals=0
   callee +0:3 pkiLoadRootsFor -> @nish.pkiLoadRootsFor
-  callee +0:86 pkiSystemBundles -> @nish.pkiSystemBundles
+  callee +3:5 pkiRootsHostReadsFiles -> @nish.pkiRootsHostReadsFiles
+  callee +4:5 pkiRootsHostReadsFiles -> @nish.pkiRootsHostReadsFiles
+  callee +4:32 pkiSystemBundles -> @nish.pkiSystemBundles
 module std/crypto/pki-roots-host.ts [package nish]
 import realpathSync from "nish:fs" -> builtin realpathSync
 function pkiRootsHostRegular(path: string): string | null -> @nish.pkiRootsHostRegular [exported]
@@ -41933,6 +41936,9 @@ function pkiRootsHostListSeparator(): i32 -> @nish.pkiRootsHostListSeparator [ex
   stackSites=0 stackLocals=0
 function pkiRootsHostStore(): u8[][] -> @nish.pkiRootsHostStore [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function pkiRootsHostReadsFiles(): boolean -> @nish.pkiRootsHostReadsFiles [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 module std/net/router.ts [package nish]
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet

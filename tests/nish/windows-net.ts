@@ -1,5 +1,5 @@
 // WP79 S4: the Winsock port's own guards (docs/security/runtime.md, "The
-// Windows network runtime (WP79 S4)", RT-W1 to RT-W8). The windows section of
+// Windows network runtime (WP79 S4)", RT-W1 to RT-W9). The windows section of
 // tests/run.js links it as `nish_net.exe` and runs it under Wine; CI's
 // windows job runs the same file natively. Wine 9 has no AF_UNIX, so there
 // check 7's pair is the loopback TCP fallback; natively it is AF_UNIX. The
@@ -93,6 +93,14 @@ export const main = (): number => {
   const got = netRead(fds[1], buf, 0, 8);
   if (wrote !== 3 || got !== 3 || buf[2] !== toU8(3)) {
     return fail(7, `the pair carried ${got} of ${wrote} bytes`);
+  }
+
+  // 8 (RT-W9): a number with both low bits set is a loop id's form, and the
+  // kernel ignores those bits, so `fds[0] | 3` names the same socket as
+  // `fds[0]`: the write is refused, -9, before Winsock sees the number.
+  const aliased = netWrite(fds[0] | 3, data, 0, 3);
+  if (aliased !== -9) {
+    return fail(8, `a write to socket ${fds[0]} | 3 answered ${aliased}; want -9`);
   }
 
   netClose(fds[0]);

@@ -17400,13 +17400,23 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // with no arguments: 0, or the number of the check that failed.
     const winHarnesses = [
       // The ROOT store reaches pkiLoadRootsFor; neither SSL_ variable is set.
-      { src: "windows-pki-roots.ts", exe: "nish_pki_roots.exe", what: "the ROOT store reaches pkiLoadRootsFor" },
+      // It runs from the prefix's C: drive with a root planted where the
+      // POSIX defaults look, C:\etc\ssl\certs\ca-certificates.crt,
+      // C:\etc\ssl\cert.pem and C:\etc\ssl\certs, which any Windows user
+      // can create: pkiLoadSystemRoots must read the store alone (PKI-R12).
+      {
+        src: "windows-pki-roots.ts",
+        exe: "nish_pki_roots.exe",
+        what: "the ROOT store reaches pkiLoadRootsFor, and pkiLoadSystemRoots reads no planted C:\\etc\\ssl file",
+        onDriveC: true,
+        plantRoots: true,
+      },
       // Windows's nameservers, read by nishdns_config_read, reach dnsLoadSystem.
       // It runs from the prefix's C: drive, so a drive-rooted `/etc/hosts`
       // would be C:\etc\hosts, which is missing, and not the host's own file
       // that Wine shows on Z:.
       { src: "windows-dns-config.ts", exe: "nish_dns_config.exe", what: "GetNetworkParams's nameservers and the SystemRoot hosts file reach dnsLoadSystem", onDriveC: true },
-      // The Winsock port's guards, RT-W1 to RT-W8 in docs/security/runtime.md.
+      // The Winsock port's guards, RT-W1 to RT-W9 in docs/security/runtime.md.
       { src: "windows-net.ts", exe: "nish_net.exe", what: "the Winsock port's guards hold (docs/security/runtime.md RT-W)" },
     ]
     /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
@@ -17426,7 +17436,22 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       delete env.SSL_CERT_FILE
       delete env.SSL_CERT_DIR
       const driveC = path.join(winDir, "prefix", "drive_c")
-      const run = await inNativeLane(() => runNative(h.exe, "wine", [exe], h.onDriveC === true ? { env, cwd: driveC } : { env }))
+      const planted = path.join(driveC, "etc", "ssl")
+      if (h.plantRoots === true) {
+        const pem = fs.readFileSync(path.join(root, "tests", "fuzz", "corpus", "x509-pem", "cert-openssl-ca.pem"))
+        fs.mkdirSync(path.join(planted, "certs"), { recursive: true })
+        fs.writeFileSync(path.join(planted, "certs", "ca-certificates.crt"), pem)
+        fs.writeFileSync(path.join(planted, "cert.pem"), pem)
+        fs.writeFileSync(path.join(planted, "certs", "planted.pem"), pem)
+      }
+      let run
+      try {
+        run = await inNativeLane(() => runNative(h.exe, "wine", [exe], h.onDriveC === true ? { env, cwd: driveC } : { env }))
+      } finally {
+        if (h.plantRoots === true) {
+          fs.rmSync(path.join(driveC, "etc"), { recursive: true, force: true })
+        }
+      }
       const ok = run.death === null && run.status === 0
       if (ok) {
         fs.renameSync(exe, path.join(exeDir, h.exe))

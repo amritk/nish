@@ -75,6 +75,15 @@ export const pkiRootsHostStore = (): u8[][] => {
 }
 
 /**
+ * Whether the defaults read `pkiSystemBundles()` and `/etc/ssl/certs`. On
+ * Windows those paths are drive-rooted, `C:\etc\ssl\...`, a directory any
+ * user can create, so the defaults are the `ROOT` store alone (PKI-R12).
+ *
+ * @returns `false`: no file is read unless a variable names it.
+ */
+export const pkiRootsHostReadsFiles = (): boolean => false
+
+/**
  * Cuts `buf[0 .. n)` into its length-prefixed records; a record that runs
  * past `n`, or one of 16 MiB or more, ends the list.
  */

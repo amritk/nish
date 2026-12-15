@@ -256,6 +256,26 @@ static void nish_async_table_add(nish_task *t) {
   nish_async_tasks[nish_async_task_count++] = t;
 }
 
+#if defined(_WIN32)
+/* Winsock answers WSANOTINITIALISED until WSAStartup has run in the process,
+   and a program can wait on a socket before any std/net call started it: the
+   waits start it themselves, once. WSAStartup counts its callers, so the start
+   in runtime-net.c and this one do not clash (docs/security/runtime.md,
+   RT-W9). */
+static INIT_ONCE nish_async_wsa_once = INIT_ONCE_STATIC_INIT;
+static int nish_async_wsa_ok;
+static BOOL CALLBACK nish_async_wsa_init(PINIT_ONCE once, PVOID arg, PVOID *ctx) {
+  (void)once; (void)arg; (void)ctx;
+  WSADATA data;
+  nish_async_wsa_ok = WSAStartup(MAKEWORD(2, 2), &data) == 0;
+  return TRUE;
+}
+static int nish_async_wsa(void) {
+  InitOnceExecuteOnce(&nish_async_wsa_once, nish_async_wsa_init, NULL, NULL);
+  return nish_async_wsa_ok;
+}
+#endif
+
 static int64_t nish_async_now(void) {
 #if defined(_WIN32)
   static LARGE_INTEGER freq;
@@ -632,6 +652,7 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
      waits has the wait answer for whatever the number names next
      (docs/security/async.md, ASYNC-22). */
   int type = 0, len = (int)sizeof type;
+  if (!nish_async_wsa()) return nish_async_fired_now(slot, 0);
   if (getsockopt((SOCKET)(uint32_t)fd, SOL_SOCKET, SO_TYPE, (char *)&type, &len) != 0)
     return nish_async_fired_now(slot, 0);
   nish_async_waits[slot].fd = fd;
@@ -766,7 +787,7 @@ static void nish_async_block(void) {
       int64_t ms = (wait_ns + 999999) / 1000000;
       timeout = ms > 0x7fffffff ? 0x7fffffff : (int)ms;
     }
-    int got = WSAPoll(fds, n, timeout);
+    int got = nish_async_wsa() ? WSAPoll(fds, n, timeout) : -1;
     if (got < 0) nish_async_fail_fd_waits();
     /* A hangup, an error or a socket closed under the wait wakes it too: the
        read or write that follows reports which. */

@@ -7,6 +7,7 @@ Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in plac
 ```ts
 import {
   pkiRootsHostListSeparator,
+  pkiRootsHostReadsFiles,
   pkiRootsHostRegular,
   pkiRootsHostStore,
 } from "nish/crypto/pki-roots-host.windows";
@@ -17,6 +18,12 @@ import {
 <scalar-card title="pki​Roots​Host​List​Separator" icon="phosphor/regular/function" href="#pkirootshostlistseparator">
 
 The character that separates the directories of `SSL_CERT_DIR`, as OpenSSL's `LIST_SEPARATOR_CHAR` does on this host.
+
+</scalar-card>
+
+<scalar-card title="pki​Roots​Host​Reads​Files" icon="phosphor/regular/function" href="#pkirootshostreadsfiles">
+
+Whether the defaults read `pkiSystemBundles()` and `/etc/ssl/certs`.
 
 </scalar-card>
 
@@ -55,6 +62,22 @@ const pkiRootsHostListSeparator: () => i32
 <scalar-field name="returns" type="i32">
 
 `;` (59), since a Windows path holds a `:` after its drive letter.
+
+</scalar-field>
+
+### pkiRootsHostReadsFiles
+
+Whether the defaults read `pkiSystemBundles()` and `/etc/ssl/certs`. On
+Windows those paths are drive-rooted, `C:\etc\ssl\...`, a directory any
+user can create, so the defaults are the `ROOT` store alone (PKI-R12).
+
+```ts
+const pkiRootsHostReadsFiles: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+`false`: no file is read unless a variable names it.
 
 </scalar-field>
 
