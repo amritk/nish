@@ -53,9 +53,10 @@
  * `HmacKey` keys a `Secret<u8[]>` once, for a key MACed with many times (a
  * JWT verifier's HS key): it keeps the inner and outer midstates (RFC 2104
  * §4) as a `Secret<u64[]>`, and `hmacKeyedVerify` / `hmacKeyedInto` copy them
- * into the key's own hashers per message instead of absorbing the key again.
- * Each call wipes the copy, the hashers and the inner digest before it
- * answers; `HmacKey.wipe()` zeroes the pads (see "A key held keyed" below).
+ * into the key's own hashers per message instead of absorbing the key again,
+ * and finish the tag in a scratch the key owns. Each call wipes the copy, the
+ * hashers and the scratch before it answers; `HmacKey.wipe()` zeroes the pads
+ * (see "A key held keyed" below).
  *
  * `pbkdf2HmacSha256` is PBKDF2 with HMAC-SHA-256 (RFC 8018 §5.2), the key
  * derivation SCRAM-SHA-256 runs over a password: the password goes in as a
@@ -1329,9 +1330,11 @@ export const pbkdf2HmacSha256 = (
 // handed (NL2450), and a hasher made per tag stores its arrays in its fields,
 // which no arena block may release around (NL2424). So each tag copies the
 // midstates out with `expose`, resumes the two hashers the key owns from the
-// copy, wipes the copy, feeds and finishes them and wipes them; what it
-// allocates — the copy and the two digests — dies inside the arena block of
-// `hmacKeyedInto` and `hmacKeyedVerify`. That is the shape
+// copy, wipes the copy, feeds and finishes them and wipes them. A SHA-256
+// tag finishes its inner digest and its tag in the key's own scratch, wiped
+// before each call answers; what a tag allocates — the copy, and the SHA-512
+// family's two digests — dies inside the arena block of `hmacKeyedInto` and
+// `hmacKeyedVerify`. That is the shape
 // `p256SignSha256Into` has (`std/crypto/p256.ts`): a plain copy of a secret
 // step's answer, used in caller-owned scratch and wiped before return.
 
@@ -1440,8 +1443,9 @@ const hmacMidstates512 = (out: u64[], inner: u64[], outer: u64[]): void => {
  * key. The key itself is read only inside `exposeWith`, and the hashers that
  * keyed it are wiped; the caller still owns and wipes the `Secret` it passed.
  *
- * The key also owns two hashers of its family, made once, that each tag is
- * computed in and that are wiped before the tag call returns. One key is
+ * The key also owns two hashers of its family and a 128-byte scratch, made
+ * once, that each tag is computed in and that are wiped before the tag call
+ * returns. One key is
  * therefore used by one computation at a time, as a `Sha256` is.
  */
 export class HmacKey {
@@ -1522,7 +1526,7 @@ export class HmacKey {
     return hmacTagSize(this.hash)
   }
 
-  /** Zero both keyed chaining values and the work hashers; the key MACs nothing after. */
+  /** Zero both keyed chaining values, the work hashers and the scratch; the key MACs nothing after. */
   wipe(): void {
     this.live = false
     wipe(this.pads)
@@ -1571,9 +1575,10 @@ const hmacResume512 = (h: Sha512, mid: u64[], at: i32): void => {
 
 /**
  * The tag of `data[off .. off + len)`, a window both callers check first (so
- * no `update` here answers `false`), under `key`, as a fresh array the caller
- * wipes: the midstates copied out of their `Secret`, both hashers resumed, fed
- * and finished, and the copy, the inner digest and both hashers wiped after.
+ * no `update` here answers `false`), under `key`, written at
+ * `key.scratch[SHA512_SIZE ..]`, which the caller wipes: the midstates copied
+ * out of their `Secret`, both hashers resumed, fed and finished, and the copy,
+ * the inner digest and both hashers wiped after.
  */
 const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): void => {
   const mid: u64[] = expose(key.pads, hmacCopyWords)
@@ -1616,7 +1621,8 @@ const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): void => {
 /**
  * The tag of `data[off .. off + len)` under `key`, written at
  * `out[at .. at + key.size())`. A wiped key, or a window outside its array,
- * writes nothing and answers `false` before anything is read. It runs in an
+ * writes nothing and answers `false` before anything is read. It finishes the
+ * tag in the key's scratch and wipes it after the copy out; it runs in an
  * arena block of its own and stores nothing, so a tag leaves the arena where
  * it was.
  *
@@ -1643,7 +1649,11 @@ export const hmacKeyedInto = (key: HmacKey, data: u8[], off: i32, len: i32, out:
   const tag: u8[] = key.scratch
   let p: i32 = at
   let q: i32 = SHA512_SIZE
-  for (let i: i32 = 0; i < size && q >= 0 && q < toI32(tag.length) && p >= 0 && p < toI32(out.length); i += 1) {
+  for (
+    let i: i32 = 0;
+    i < size && q >= 0 && q < toI32(tag.length) && p >= 0 && p < toI32(out.length);
+    i += 1
+  ) {
     out[p] = tag[q]
     p += 1
     q += 1
@@ -1655,7 +1665,8 @@ export const hmacKeyedInto = (key: HmacKey, data: u8[], off: i32, len: i32, out:
 /**
  * Whether `tag[tagAt .. tagAt + key.size())` is the tag of
  * `data[off .. off + len)` under `key`, compared in constant time and the
- * computed tag wiped, since it is the one tag a forger needs. A message or
+ * key's scratch, which holds the computed tag, wiped, since that is the one
+ * tag a forger needs. A message or
  * tag window that does not fit answers `false`. It runs in an arena block of
  * its own and stores nothing.
  *
