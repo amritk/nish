@@ -864,7 +864,7 @@ wasm_objects() {
 }
 # What a wasm link strips: everything but what runs, unless -g keeps the names
 # and the DWARF for a profiler or a debugger.
-wasm_strip=(-Wl,--strip-all)
+wasm_strip=("-Wl,--strip-all")
 if [ "$debug" = 1 ]; then wasm_strip=(); fi
 # A CC named by a relative path is named from here, not from a unit's directory.
 case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
