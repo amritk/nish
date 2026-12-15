@@ -1861,51 +1861,51 @@ function appendRangeOf(emitter: Emitter, stmt: Node): AppendRange | null -> @app
   stackSites=1 stackLocals=1
   local +0:9 init: Node (const)
   local +1:9 whole: Node (const)
-  local +5:9 declared: Node (const)
-  local +9:9 name: string (const)
-  local +10:9 tests: Node[] (const)
-  callee +11:3 conjunctsOf -> @emit_arrays$.conjunctsOf
-  local +12:7 at: i32 (let)
-  local +13:12 k: i32 (let)
-  callee +14:9 isBoundTest -> @isBoundTest
-  local +24:9 cond: Node (const)
-  local +25:9 counter: Node (const)
-  local +26:9 type: i32 (const)
-  callee +26:16 Emitter.typeOf -> @Emitter.typeOf
-  callee +27:67 isIdentNamed -> @isIdentNamed
-  local +30:9 bound: Node (const)
-  callee +31:8 isInvariant -> @emit_arrays$.isInvariant
-  callee +31:52 isUnitStep -> @isUnitStep
-  local +34:9 call: Node | null (const)
-  callee +34:16 soleExpression -> @soleExpression
-  local +38:9 callee: Node (const)
-  local +39:9 dst: Node (const)
-  local +40:9 access: Node (const)
-  local +47:9 src: Node (const)
-  local +48:9 dstType: i32 (const)
-  callee +48:19 Emitter.typeOf -> @Emitter.typeOf
-  local +49:9 srcType: i32 (const)
-  callee +49:19 Emitter.typeOf -> @Emitter.typeOf
-  callee +50:8 TypeTable.isArray -> @TypeTable.isArray
-  callee +50:43 TypeTable.isArray -> @TypeTable.isArray
-  local +53:9 elem: i32 (const)
-  callee +53:16 TypeTable.refOf -> @TypeTable.refOf
-  callee +55:14 TypeTable.refOf -> @TypeTable.refOf
-  callee +58:5 inlineStruct -> @inlineStruct
-  local +62:9 index: Node (const)
-  callee +63:7 Emitter.typeOf -> @Emitter.typeOf
-  callee +66:7 isIdentNamed -> @isIdentNamed
-  local +67:14 k: i32 (let)
-  callee +68:24 isRangeGuard -> @isRangeGuard
-  callee +72:12 new AppendRange -> @AppendRange.constructor
-  local +77:9 left: Node (const)
-  local +78:9 right: Node (const)
-  callee +79:7 isIdentNamed -> @isIdentNamed
-  callee +79:36 isInvariant -> @emit_arrays$.isInvariant
-  callee +80:12 new AppendRange -> @AppendRange.constructor
-  callee +82:7 isIdentNamed -> @isIdentNamed
-  callee +82:35 isInvariant -> @emit_arrays$.isInvariant
-  callee +83:12 new AppendRange -> @AppendRange.constructor
+  local +9:9 declared: Node (const)
+  local +13:9 name: string (const)
+  local +14:9 tests: Node[] (const)
+  callee +15:3 conjunctsOf -> @emit_arrays$.conjunctsOf
+  local +16:7 at: i32 (let)
+  local +17:12 k: i32 (let)
+  callee +18:9 isBoundTest -> @isBoundTest
+  local +28:9 cond: Node (const)
+  local +29:9 counter: Node (const)
+  local +30:9 type: i32 (const)
+  callee +30:16 Emitter.typeOf -> @Emitter.typeOf
+  callee +31:67 isIdentNamed -> @isIdentNamed
+  local +34:9 bound: Node (const)
+  callee +35:8 isInvariant -> @emit_arrays$.isInvariant
+  callee +35:52 isUnitStep -> @isUnitStep
+  local +38:9 call: Node | null (const)
+  callee +38:16 soleExpression -> @soleExpression
+  local +42:9 callee: Node (const)
+  local +43:9 dst: Node (const)
+  local +44:9 access: Node (const)
+  local +51:9 src: Node (const)
+  local +52:9 dstType: i32 (const)
+  callee +52:19 Emitter.typeOf -> @Emitter.typeOf
+  local +53:9 srcType: i32 (const)
+  callee +53:19 Emitter.typeOf -> @Emitter.typeOf
+  callee +54:8 TypeTable.isArray -> @TypeTable.isArray
+  callee +54:43 TypeTable.isArray -> @TypeTable.isArray
+  local +57:9 elem: i32 (const)
+  callee +57:16 TypeTable.refOf -> @TypeTable.refOf
+  callee +59:14 TypeTable.refOf -> @TypeTable.refOf
+  callee +62:5 inlineStruct -> @inlineStruct
+  local +66:9 index: Node (const)
+  callee +67:7 Emitter.typeOf -> @Emitter.typeOf
+  callee +70:7 isIdentNamed -> @isIdentNamed
+  local +71:14 k: i32 (let)
+  callee +72:24 isRangeGuard -> @isRangeGuard
+  callee +76:12 new AppendRange -> @AppendRange.constructor
+  local +81:9 left: Node (const)
+  local +82:9 right: Node (const)
+  callee +83:7 isIdentNamed -> @isIdentNamed
+  callee +83:36 isInvariant -> @emit_arrays$.isInvariant
+  callee +84:12 new AppendRange -> @AppendRange.constructor
+  callee +86:7 isIdentNamed -> @isIdentNamed
+  callee +86:35 isInvariant -> @emit_arrays$.isInvariant
+  callee +87:12 new AppendRange -> @AppendRange.constructor
 function addWithOverflow(emitter: Emitter, ty: string, lhs: string, rhs: string): string[] -> @addWithOverflow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
@@ -2025,19 +2025,19 @@ function emitAppendRange(emitter: Emitter, stmt: Node, end: IRBlock): boolean ->
   callee +73:3 IRFunction.placeBlock -> @IRFunction.placeBlock
   callee +74:3 storeHeaderField -> @storeHeaderField
   callee +75:3 IRFunction.emit -> @IRFunction.emit
-  callee +76:18 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +78:3 IRFunction.emit -> @IRFunction.emit
-  callee +80:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +81:3 Emitter.declare -> @Emitter.declare
-  local +84:9 to: string (const)
-  callee +84:14 elementBytes -> @elementBytes
-  local +85:9 from: string (const)
-  callee +85:16 elementBytes -> @elementBytes
+  callee +75:24 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +76:3 IRFunction.emit -> @IRFunction.emit
+  callee +78:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +79:3 Emitter.declare -> @Emitter.declare
+  local +82:9 to: string (const)
+  callee +82:14 elementBytes -> @elementBytes
+  local +83:9 from: string (const)
+  callee +83:16 elementBytes -> @elementBytes
+  callee +84:3 IRFunction.emit -> @IRFunction.emit
+  callee +84:82 elementAccess -> @elementAccess
+  callee +85:3 storeHeaderField -> @storeHeaderField
   callee +86:3 IRFunction.emit -> @IRFunction.emit
-  callee +86:82 elementAccess -> @elementAccess
-  callee +87:3 storeHeaderField -> @storeHeaderField
-  callee +88:3 IRFunction.emit -> @IRFunction.emit
-  callee +90:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +88:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function holdsName(node: Node, name: string): boolean -> @holdsName
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
