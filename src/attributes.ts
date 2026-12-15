@@ -177,6 +177,7 @@ import {
   TypeTable,
 } from "./types"
 import { isWasmBuild } from "./visibility"
+import { Emitter } from "./emit"
 import {
   fusedCalleesOf,
   isMapRoute,
@@ -8783,6 +8784,37 @@ export const functionAttributes = (f: FunctionFacts): string[] => {
     attrs.push("readonly")
   }
   return attrs
+}
+
+/**
+ * `, !nonnull !N, !dereferenceable !N, !align !N` for a load of an array value
+ * out of a class field or an array slot, or `""` under
+ * `--no-optimize-attributes` and for any type that is not an array (a nullable
+ * array is `K_NULLABLE`, so it never gets here).
+ *
+ * The proof is the `K_ARRAY` parameter's below: every array value points at a
+ * full header, allocated by the arena or built by a literal. A slot holds only
+ * such values, because nothing can put null in one: the checker refuses a read
+ * of a field before the constructor assigns it, a method call or a use of
+ * `this` before then, and a `new Array<T[]>(n)` that would zero-fill slots with
+ * null. Two zero-filled `T[][]` stores are written in full before any read:
+ * `parallelMap`'s result (`fillsEverySlot`) and `sortWith`'s scratch. The
+ * callers leave out the slots whose bytes are not a header pointer of ours
+ * alone: a `link` field (a 32-bit offset, decoded separately), an inline or
+ * boxed fixed-length array field (no pointer slot, or one whose data is
+ * null), a `declare class` layout that C writes and zero-fills, and an
+ * interface field, whose record may be inline in element storage. Without
+ * `!align` LLVM does not hoist the data
+ * pointer's load out of a loop, so all three go together.
+ */
+export const arrayLoadFacts = (emitter: Emitter, type: i32): string => {
+  if (!emitter.opts.optimizeAttributes || !emitter.table.isArray(type)) {
+    return ""
+  }
+  const none = emitter.metadata("!{}")
+  const bytes = emitter.metadata(`!{i64 ${ARRAY_HEADER_BYTES}}`)
+  const align = emitter.metadata("!{i64 8}")
+  return `, !nonnull ${none}, !dereferenceable ${bytes}, !align ${align}`
 }
 
 export const paramAttributes = (

@@ -27,7 +27,7 @@
 // negative index fail too.
 
 import { isSortInstance } from "./arrays"
-import { HoistedHeader, isResizeCall } from "./attributes"
+import { arrayLoadFacts, HoistedHeader, isResizeCall } from "./attributes"
 import { NO_RECORD, isAwait, isBuiltinConversion, recordReaches, recordStoreType } from "./bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { Emitter, LoopTarget } from "./emit"
@@ -1043,7 +1043,7 @@ const loadElement = (emitter: Emitter, base: ArrayBase, elem: i32, idx: string):
   }
   const ty = emitter.llvm(elem)
   return emitter.fn.emitValue(
-    `load ${ty}, ${ty}* ${slot}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}`
+    `load ${ty}, ${ty}* ${slot}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}${arrayLoadFacts(emitter, elem)}`
   )
 }
 

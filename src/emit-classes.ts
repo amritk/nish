@@ -23,6 +23,7 @@ import { emitFfiNullTest, emitRangedStore } from "./emit-builtins"
 import { rootClosureStructs } from "./emit-root"
 import { emitPackedResult, emitResultReturningCall, resultTypeDecl } from "./emit-result"
 import { fieldTbaa } from "./tbaa"
+import { arrayLoadFacts } from "./attributes"
 import {
   emitArrayLength,
   emitArrayMethodCall,
@@ -53,7 +54,7 @@ import { intrinsicType, omittedDefaults } from "./emit-util"
 import { internalErrorFor } from "./ice"
 import { isGuardedAccess } from "./parallel"
 import { Node, NodeKind } from "./nodes"
-import { FieldInfo, FunctionSig, StructInfo } from "./program"
+import { FieldInfo, FunctionSig, STRUCT_INTERFACE, StructInfo } from "./program"
 import { ARRAY_TYPE } from "./runtime"
 import { irEscape } from "./strings"
 import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "./types"
@@ -92,7 +93,9 @@ export const loadField = (emitter: Emitter, info: StructInfo, receiver: string, 
   if (field.link) {
     return decodeLink(emitter, ty, emitter.fn.emitValue(`load i32, i32* ${ptr}, align 4${tbaa}`))
   }
-  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
+  const shared = info.kind === STRUCT_INTERFACE || info.layout || field.boxed || field.inline()
+  const facts = shared ? "" : arrayLoadFacts(emitter, field.type)
+  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}${facts}`)
 }
 
 export const storeField = (
