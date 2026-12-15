@@ -866,8 +866,8 @@ This PR against `main`, whole program: `feed.db` `before` 168,532,448 → 167,27
 
 Follow-ups, outside this change:
 
-- **`writePost`'s key copies** (`bench/sqlite-feed/main.ts`, `std/bytes.ts`'s `copyBytes`): 80 libc calls and 1,080 instructions a feed in `after` that `before` does not make. Inlining `Out.bytes` into the lent arrow, or writing the keys from constants the compiler sees, would make them inline stores as in `before`.
-- **SQLite's overflow copy** (`runtime/sqlite/nish-sqlite.c`, `copyPayload` under `accessPayload`): 31,813 instructions a feed in `after` on `overflow.db`. Reading an overflow body in place would need SQLite's own page walk, not a change to the writer.
+- **`writePost`'s key copies** (`bench/sqlite-feed/main.ts`, `std/bytes.ts`'s `copyBytes`): 80 libc calls and 1,080 instructions a feed in `after` that `before` does not make. Inlining `Out.bytes` into the lent arrow, or writing the keys from constants the compiler sees, would make them inline stores as in `before`. Answered in [The sqlite-feed fixed keys as inline stores, timed against 1f7fcef5](#the-sqlite-feed-fixed-keys-as-inline-stores-timed-against-1f7fcef5) (#3224): the keys are now 16-byte inline stores, 2.7% fewer instructions on `feed.db` `after`.
+- **SQLite's overflow copy** (`runtime/sqlite/nish-sqlite.c`, `copyPayload` under `accessPayload`): 31,813 instructions a feed in `after` on `overflow.db`. Reading an overflow body in place would need SQLite's own page walk, not a change to the writer. Answered in [The Nish-side record copy under `copyPayload`: no change](#the-nish-side-record-copy-under-copypayload-no-change) (#3223): changing only the Nish-side copy cannot cut it by more than noise, so the runtime is unchanged.
 
 Toolchain: the same machine and versions as above. Reproduce:
 
