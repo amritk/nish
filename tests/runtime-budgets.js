@@ -1323,8 +1323,13 @@ export const SQLITE_BUILD_DEFINES = [
  * `sqlite3VdbeRecordCompare` (docs/sqlite-cursor.md): `nishsqlite_cursor_count_range`
  * 653 → 873, the header and serial-type guards and the signed compare inlined into its
  * walk. Raised to the next 256-byte boundary.
+ * Measured **14,430 bytes** on 2026-12-15, over that 13,680, once `countRange` seeks
+ * from the leaf its cursor is on and steps its walk within a leaf (docs/sqlite-cursor.md,
+ * "Seeking from the cursor's own leaf"): `nishsqlite_cursor_count_range` 873 → 1,254,
+ * with `leaf_seek` inlined, plus `cell_order` 254 and `count_next` 82 kept out of line
+ * at -Oz. Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 13824
+const RUNTIME_SQLITE_TEXT_BUDGET = 14592
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
