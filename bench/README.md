@@ -2739,7 +2739,7 @@ seeks the same rows and reads each with `Cursor.withRecord`, decoding the lent
 view with the same fast path. Both write the same bytes.
 
 ```
-npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--compiler <nish>]
+npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--cpu <cpu>] [--compiler <nish>] [--base <nish>]
 ```
 
 The database is `bench/sqlite`'s: the challenge's schema, seeded by `twin.c`
@@ -2750,7 +2750,11 @@ for byte, and each round runs every workload on both; the copy's difference
 is the noise band. The report is ns a feed, min, median and IQR over 12
 rounds by default. `--validate` times nothing: it checks that the two forms
 write the same bytes and print the same checksum, and that the answer parses
-to what the challenge's reference query gives under `node:sqlite`. Its figures
+to what the challenge's reference query gives under `node:sqlite`. `--cpu` is
+passed to every build. `--base <nish>` also builds that compiler's checkout's
+own `bench/sqlite-feed` and times it in the same rounds, after checking that
+both sides write the same bytes; the band is then the base against its own
+copy. Its figures
 are in [docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
 and [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#cursorwithrecord-against-cursorrecord).
 
