@@ -178,8 +178,10 @@ if (validate) {
       objects.push({
         id: 500000 - f * 20 - k,
         body: p.body,
+        // biome-ignore lint/style/useNamingConvention: the feed's field name
         created_at: p.createdAt,
         author: p.author,
+        // biome-ignore lint/style/useNamingConvention: the feed's field name
         like_count: p.likes,
       })
     }
@@ -216,7 +218,7 @@ if (!fs.readFileSync(banded).equals(fs.readFileSync(copy))) {
   fail(`the copy is not byte-identical to ${banded}`)
 }
 
-const sorted = (xs) => [...xs].sort((a, b) => a - b)
+const sorted = (xs) => [...xs].sort((x, y) => x - y)
 /** The `q` quantile of `xs`, linearly interpolated. */
 const quantile = (xs, q) => {
   const s = sorted(xs)
