@@ -596,19 +596,12 @@ export class RuntimeTable {
     this.add(exit)
     // The file calls answer 0 or a positive errno, which the builtin makes its
     // `Result`, `nish_read_file` its string through the out-pointer. None is
-    // `willreturn`: every one of them, `nish_read_file_or_null` included,
-    // blocks in `open()` on a FIFO until something opens its other end.
+    // `willreturn`: every one of them blocks in `open()` on a FIFO until
+    // something opens its other end.
     this.add(
       mayNotReturn(
         "nish_read_file",
         `declare noundef i32 @nish_read_file(${STR_NOCAP}, i8** noundef nonnull nocapture writeonly)`,
-        EFFECT_WRITE
-      )
-    )
-    this.add(
-      mayNotReturn(
-        "nish_read_file_or_null",
-        `declare noalias noundef align 8 i8* @nish_read_file_or_null(${STR_NOCAP})`,
         EFFECT_WRITE
       )
     )
@@ -626,7 +619,7 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
-    // `renameSync`, `unlinkSync`, `writeFileBytesSync` and `writeBytes`
+    // `renameSync`, `unlinkSync`, `writeFileSync`'s bytes form and `writeBytes`
     // (runtime-os.c): an errno for an answer rather than an exit,
     // but not `willreturn` for the reason above (an `open` or a `write` to a
     // FIFO or a full pipe waits). Each only reads its array.
@@ -645,7 +638,7 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
-    // `writeFileSyncMode`, `createFileExclusiveSync` and `mkdirSyncMode`: an
+    // `writeFileSync`'s mode form, `createFileSync` and `mkdirSyncMode`: an
     // errno for an answer as above, the mode a plain `i32`.
     this.add(
       mayNotReturn(
@@ -703,6 +696,8 @@ export class RuntimeTable {
     // `mkdir`, then `nish_is_dir` when it failed: it changes the file system,
     // so `write`, and the path is only read and never retained (`STR_NOCAP`).
     this.add(plain("nish_mkdir", `declare zeroext i1 @nish_mkdir(${STR_NOCAP})`, EFFECT_WRITE))
+    // `mkdirSyncResult`: `nish_mkdir`'s two calls with the errno kept.
+    this.add(plain("nish_mkdir_status", `declare noundef i32 @nish_mkdir_status(${STR_NOCAP})`, EFFECT_WRITE))
     // WP14 §7a. One `stat`, answering only "is there a directory here?", which
     // is the question `-o <dir>` asks. `EFFECT_WRITE` rather than read for the
     // reason `nish_parse_number` is not readonly: a failed `stat` stores
@@ -814,6 +809,15 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `readdirSyncResult`: the same listing through an out-pointer, the
+    // `opendir` errno answered beside it.
+    this.add(
+      plain(
+        "nish_readdir_list",
+        `declare noundef i32 @nish_readdir_list(${STR_NOCAP}, %struct.nish_array** noundef nonnull nocapture writeonly)`,
+        EFFECT_WRITE
+      )
+    )
     // The clock is not memory either, and that is the whole reason this is not
     // `readnone`: two reads with work between them are two different answers,
     // and a `readnone` pair would fold into one and measure zero. `willreturn`
@@ -844,23 +848,29 @@ export class RuntimeTable {
     this.add(
       plain("nish_realpath", `declare noalias noundef align 8 i8* @nish_realpath(${STR_NOCAP})`, EFFECT_WRITE)
     )
-    // WP34 N2: `readFileBytesSync`. `nish_readdir`'s shape — a fresh array
-    // header per call, so `noalias`, and null for a file that cannot be read,
-    // so no `nonnull` — for `nish_read_file_or_null`'s reasons: it allocates,
-    // and the file is not memory LLVM tracks, so two reads either side of a
-    // `writeFileSync` must not fold into one. Not `willreturn`, for the FIFO
-    // `nish_read_file_or_null` can block on.
+    // `realpathSyncResult`: the same resolution through an out-pointer, the
+    // `realpath` errno answered beside it.
+    this.add(
+      plain(
+        "nish_realpath_into",
+        `declare noundef i32 @nish_realpath_into(${STR_NOCAP}, i8** noundef nonnull nocapture writeonly)`,
+        EFFECT_WRITE
+      )
+    )
+    // `readBytesSync`: `nish_read_file`'s shape, the fresh header through
+    // the out-pointer, null with an errno. Not `willreturn`, for the FIFO
+    // `nish_read_file` can block on.
     this.add(
       mayNotReturn(
-        "nish_read_file_bytes",
-        `declare noalias align 8 %struct.nish_array* @nish_read_file_bytes(${STR_NOCAP})`,
+        "nish_read_bytes",
+        `declare noundef i32 @nish_read_bytes(${STR_NOCAP}, %struct.nish_array** noundef nonnull nocapture writeonly)`,
         EFFECT_WRITE
       )
     )
     // WP44, runtime/runtime-os.c: a regular file a window at a time. Each is a
     // write, as every file builtin is: the descriptor table and the file are
     // kernel state, so two `fileReadAt`s never fold into one. None is
-    // `willreturn`, for `nish_read_file_bytes`'s reason: a file on a network or
+    // `willreturn`, for `nish_read_bytes`'s reason: a file on a network or
     // FUSE file system can block as long as it likes, and so can its `close`.
     // The window is `nocapture`, written and never kept; nothing allocates.
     this.add(
@@ -912,6 +922,15 @@ export class RuntimeTable {
     // not memory LLVM tracks, so two reads either side of a `writeFileSync`
     // must not fold, and a failed `stat` stores `errno`.
     this.add(plain("nish_stat_mtime", `declare double @nish_stat_mtime(${STR_NOCAP})`, EFFECT_WRITE))
+    // `statMtimeSyncResult`: the same `stat` through an out-pointer, its errno
+    // answered beside it.
+    this.add(
+      plain(
+        "nish_stat_mtime_into",
+        `declare noundef i32 @nish_stat_mtime_into(${STR_NOCAP}, double* noundef nonnull nocapture writeonly)`,
+        EFFECT_WRITE
+      )
+    )
     // #386, runtime-host.c (RT-9): `nish_stat_mtime`'s shape and for its
     // reasons. `lstat` and `access` read the file system, which is not memory
     // LLVM tracks, and a failure stores `errno`, so neither may fold across a
@@ -919,6 +938,15 @@ export class RuntimeTable {
     // answer a caller compares with the file system's, and it costs nothing to
     // order it with them.
     this.add(plain("nish_lstat_owner_mode", `declare i64 @nish_lstat_owner_mode(${STR_NOCAP})`, EFFECT_WRITE))
+    // `lstatOwnerModeSyncResult`: the same `lstat` through an out-pointer, its
+    // errno answered beside it.
+    this.add(
+      plain(
+        "nish_lstat_owner_mode_into",
+        `declare noundef i32 @nish_lstat_owner_mode_into(${STR_NOCAP}, i64* noundef nonnull nocapture writeonly)`,
+        EFFECT_WRITE
+      )
+    )
     this.add(plain("nish_euid", "declare i64 @nish_euid()", EFFECT_WRITE))
     this.add(
       plain("nish_is_executable", `declare zeroext i1 @nish_is_executable(${STR_NOCAP})`, EFFECT_WRITE)
@@ -1105,6 +1133,25 @@ export class RuntimeTable {
       new RuntimeFunction(
         "nish_udp_recv_from",
         `declare noundef i32 @nish_udp_recv_from(i32 noundef, ${NET_BUFFER}, i64 noundef, i64 noundef, ${NET_BUFFER}, ${NET_BUFFER})`,
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
+    // The batch calls: `sendmmsg` / `recvmmsg` on Linux, one `sendmsg` /
+    // `recvmsg` a message on Darwin. Their `i32` is a count or a negative
+    // errno, which the call site makes a `Result`.
+    this.add(
+      new RuntimeFunction(
+        "nish_udp_send_batch",
+        `declare noundef i32 @nish_udp_send_batch(i32 noundef, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, i32 noundef)`,
+        attrs1("nounwind"),
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      new RuntimeFunction(
+        "nish_udp_recv_batch",
+        `declare noundef i32 @nish_udp_recv_batch(i32 noundef, ${NET_BUFFER}, i32 noundef, i32 noundef, ${NET_BUFFER}, ${NET_BUFFER})`,
         attrs1("nounwind"),
         EFFECT_WRITE
       )
@@ -1735,9 +1782,15 @@ export class RuntimeTable {
     this.addIntrinsic("llvm.minimum.f32", "float", "float, float")
     this.addIntrinsic("llvm.maximum.f32", "float", "float, float")
     this.addIntrinsic("llvm.copysign.f32", "float", "float, float")
-    // `Math.clz32`, with `i1 false` so that a zero answers 32 as JavaScript's
-    // does, rather than poison.
+    // The `Math` bit counts. `ctlz` and `cttz` are called with `i1 false` so
+    // that a zero answers the width (32 for `Math.clz32`, as JavaScript's
+    // does), rather than poison.
     this.addIntrinsic("llvm.ctlz.i32", "i32", "i32, i1")
+    this.addIntrinsic("llvm.cttz.i32", "i32", "i32, i1")
+    this.addIntrinsic("llvm.ctpop.i32", "i32", "i32")
+    this.addIntrinsic("llvm.ctlz.i64", "i64", "i64, i1")
+    this.addIntrinsic("llvm.cttz.i64", "i64", "i64, i1")
+    this.addIntrinsic("llvm.ctpop.i64", "i64", "i64")
     this.buildVectorIntrinsics()
   }
 

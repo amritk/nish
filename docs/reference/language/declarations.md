@@ -287,7 +287,8 @@ having no top-level code and therefore no initialisation order.
 - **The type annotation is required**, as on every other top-level declaration
   (`` Module constant `answer` needs a type annotation ``,
   `tests/cases/reject_const_no_annotation`), and so is an initialiser.
-- **The type must be `i32`, `i64`, `f64`, `number`, `boolean`, or `string`.**
+- **The type must be a number type — `i32`, `i64`, `u8`, `u16`, `u32`,
+  `u64`, `f32`, `f64` or `number` — or `boolean` or `string`.**
   A class or interface constant would need an allocation, and there is
   no code to run it (`` must be a number, boolean, string, or a `readonly`
   array of numbers ``, `tests/cases/reject_ffi_handle_module_binding`). There
@@ -298,40 +299,68 @@ having no top-level code and therefore no initialisation order.
 - **The initialiser is an ordinary Nish expression restricted to literals
   and other constants**: the operators of [Operators](expressions.md#operators) over numeric,
   boolean, and string literals, other module constants (declared anywhere in
-  the module, or imported), and parentheses. Anything else — a call, a `new` (other than
-  [module storage](#module-storage)'s), a local, a parameter — is
+  the module, or imported), parentheses, and the
+  [numeric conversions](builtins.md#numeric-conversions) `toI32`, `toI64`, `toU8`,
+  `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
+  call, a `new` (other than [module storage](#module-storage)'s), a local, a
+  parameter — is
   `` A module constant's initialiser must be a literal, another constant, or arithmetic over them ``
-  (`tests/cases/reject_const_not_constant`, `reject_const_unknown_name`).
+  (`tests/cases/reject_const_not_constant`, `reject_const_unknown_name`,
+  `reject_const_non_conversion_call`).
   There is deliberately no second, larger language inside `const`: what a
   constant computes, it computes as the runtime expression would, but it
   computes less.
   "Arithmetic" here is `+ - * / %`, the comparisons, `!`, `&&`, `||`, unary
-  minus and string `+`. The shift and bitwise operators (`<< >> >>> & | ^ ~`)
-  are refused in a constant and in a [constant table](#constant-tables)'s
-  element alike, whatever their operands' type, not folded. Write the
-  value out (`8`, not `1 << 3`), or compute it at run time.
+  minus and string `+`, and on the integer types the shift and bitwise
+  operators `<< >> >>> & | ^ ~`. Each folds to the instruction's answer: the
+  shift count is masked to the width, `>>` shifts in the sign on a signed type
+  and zeros on an unsigned one, `>>>` shifts in zeros at the type's width, and
+  a conversion keeps the low bits of an integer and saturates a float, as
+  [Numeric conversions](builtins.md#numeric-conversions) says, so
+  `const M2: u64 = (toU64(HI) << 32) | toU64(LO)` is the value the same
+  expression computes at run time (`tests/cases/const_bitwise`). On `f32` and
+  `f64` a shift or bitwise operator is
+  `` Unsupported operator `<<` on f32 in a constant `` (`reject_const_f32_shift`).
 - **Folding follows the language's own arithmetic**, whichever mode the
   compiler is in, because a constant must compute what the instruction it
   replaces computes. By default that instruction is checked, so a fold that
   overflows is
   `` attempt to compute with overflow in a constant `` — the run-time
   operation would panic, and a constant has no run time to panic at
-  (`tests/cases/reject_const_overflow_arith`). A wrap the program means is
+  (`tests/cases/reject_const_overflow_arith`, `reject_const_i64_overflow`). A wrap the program means is
   written `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`, the
-  one call a constant's initialiser may make, and that fold wraps:
+  one call besides the conversions a constant's initialiser may make, and that fold wraps:
   `const WRAPPED: i32 = wrappingAdd(2147483647, 1)` is `-2147483648`
   (`tests/cases/unsafe_wrapping`). Negation is arithmetic too, so `-2147483648` is fine
   (its result fits) while `-(-2147483648)` is refused. A bare
   integer literal takes the width of the constant it initialises, so `const BIG: i64 = 1000000000 * 10` is computed in
   64 bits (`const_i64`). Mixing widths is an error, as it is anywhere else
-  (`reject_const_mixed_widths`). `f64` folds in IEEE-754 (`const_f64`), and
-  `+` on two strings concatenates at compile time, interning the result once
-  (`const_string`).
+  (`reject_const_mixed_widths`, `reject_const_bitwise_widths`). Unsigned
+  `+ - *` wraps, in a constant as at run time, so `const B: u8 = 200 + 100`
+  is `44`. `f64` folds in IEEE-754 (`const_f64`); `f32` rounds its literal to
+  the nearest float once and each operation's result again, as the `float`
+  instruction does, so `const NEAR2: f32 = 2500` is the float the loop compares
+  against (`const_f32`). `+` on two strings concatenates at compile time,
+  interning the result once (`const_string`).
+- **An integer constant's literal is read from its digits**, never through a
+  double, so an `i64` or `u64` constant may write a value past 2^53 exactly:
+  `const MASK: u64 = 0x1111111111111111`, `const MAX: i64 =
+  9223372036854775807`, and `-9223372036854775808`, the one literal past
+  the range a constant may write, under the minus that makes it fit
+  (`tests/cases/const_u64_mask`, `const_i64_minmax`). A `u64` past 2^63 is the
+  unsigned number it spells: it prints, compares and divides as that. A
+  literal past the type is `` Literal `9223372036854775808` does not fit in
+  i64 `` (`reject_const_i64_literal_range`, `reject_const_u64_literal_range`),
+  and an exponent literal past 2^53 on an integer type (`1e18`), which the
+  parser has already rounded, is `` exceeds 2^53 and cannot be written exactly ``
+  (`reject_const_i64_exponent`). A function body reads its literals the same
+  way (see "Numeric literals"), and an `f64` or `number` constant reads its
+  literal as a double, as before.
 - **The two failures the divisor check catches at run time are refused at
   compile time** instead: `1 / 0` and `MIN / -1` in a constant are
   `attempt to divide by zero in a constant` and
   `attempt to divide with overflow in a constant`
-  (`tests/cases/reject_const_div_zero`; see
+  (`tests/cases/reject_const_div_zero`, `reject_const_u64_div_zero`; see
   [Checked integer division](expressions.md#checked-integer-division)).
 - **A value that does not fit its annotation is an error, not a wrap**:
   `const TOO_BIG: i32 = 3000000000` is `` Constant `TOO_BIG` does not fit in i32 ``
@@ -379,7 +408,14 @@ load the bounds prover has already discharged.
   other module constants and arithmetic over them
   (`tests/cases/reject_const_array_nonconst`) — and must fit the element type:
   `256` in a `readonly u8[]` is `` Element 2 of constant table `XS` does not fit
-  in u8 `` (`tests/cases/reject_const_array_element`). An empty literal is
+  in u8 `` (`tests/cases/reject_const_array_element`). A bare integer in an
+  element folds at `i32`, or at `i64` in a `u32` or `i64` table, and is checked
+  against the element type rather than wrapped; a conversion to the element
+  type, and the operators over its result, fold at that type, so
+  `[1 << 3, toU32(-1)]` is a `readonly u32[]` of `8` and `4294967295`
+  (`tests/cases/const_array_bits`). A conversion to any other type is
+  `` declared i32 but its value is u32 `` (`reject_const_array_conversion`).
+  An empty literal is
   refused (`` has no elements ``, `reject_const_array_empty`).
 - **Writing is refused like any write to a `readonly` array**: an element
   store, `push`, `pop` or any other mutating method
@@ -3257,6 +3293,43 @@ from the whole-program facts, and each rule is reported there:
   `reject_par_private_object_field_rng`, `_array_rng`, `_for_of`, `_held`,
   `_kept`). Freshness is not followed through a call: an object a helper made
   and returned is not one this call made.
+- **What an object this call made allocated for itself is its own too.** A
+  field its constructor fills with `new`, an array literal or `new Array`, a
+  field a class with no constructor initializes (`seen: i32[] = []`,
+  `hits: Counter = new Counter()`), and a field filled with the answer of a
+  helper handed only numbers, booleans and strings whose every `return` is
+  memory it allocated (`new`, a literal, a `const` array it filled, or such a
+  helper's answer) hold nothing the caller can see, so a body may write
+  through them: `const r = new Reader(4); r.read(x)` where `Reader` holds a
+  `Stack` it built (`tests/link/par_owned_ctor`, `par_owned_init`,
+  `par_owned_helper`, `thread_task_owned`). A helper handed a pointer, one
+  `return` that answers a parameter, a method that puts the caller's memory in
+  the field, or a constructor that hands `this` to the caller leaves the write
+  shared, and refused
+  (`tests/cases/reject_par_owned_helper_of_capture`, `_helper_returns_param`,
+  `_repoint`, `_this_out`, `reject_thread_task_owned_helper_of_capture`).
+  An object that holds the caller's memory in one field owns its other
+  fields: what each field holds is read through the constructor that filled
+  it, through the constructors of the objects it holds, and through each
+  method a constructor calls on `this` (`this.reset(src, off, len)`), whose
+  own stores say where it puts what it is handed. So a body may write a
+  `seen` array its constructor allocated beside the `src` it keeps, a
+  `Reader` may hold a `Scanner` that keeps `src`, and a body may build and
+  step a `JsonTokenizer` over the caller's bytes, or `jsonDecode` them with a
+  `JsonDecoder` it made into a class of numbers, booleans and enums
+  (`tests/link/par_owned_beside_capture`, `par_owned_nested`,
+  `par_json_tokenizer`, `par_json_decode`). A write into the field that holds
+  the caller's memory or below it, in the object or in one it holds; a
+  method that moves that memory into another field, itself or through a
+  method it calls on `this`, or a field filled from it under another name; a
+  constructor that hands `this` to a plain function, or whose method on
+  `this` writes through what it is handed, itself or through a function it
+  calls; and a decoder or an object to fill that the caller holds, all leave
+  the write shared, and refused
+  (`tests/cases/reject_par_owned_param_field_write`, `_nested_src_write`,
+  `_repoint_beside`, `_method_alias`, `_method_relay`, `_alias_field`,
+  `_this_to_call`, `_ctor_method_write`, `_ctor_method_helper`,
+  `_json_shared_decoder`, `_json_shared_out`).
 - **What the function allocates dies with its element.** A function may build
   strings, arrays and objects on the way to its result. They are given back
   after every element: the function gets an arena scope of its own, so each
@@ -3281,9 +3354,14 @@ from the whole-program facts, and each rule is reported there:
   NL9012, because every element pays for the allocation and the release:
   `` the body of this `parallelMapInto` allocates per element: `label` answers `i32` but allocates on every call, so each thread marks and releases its arena around every element. Compute the answer without building a string, an array or an object to save both ``.
   Two things make that release unsound, and each is refused. An allocation
-  stored into memory, which the escape analysis stops following, is
-  `` `width` allocates at main.ts:21:21 and stores the allocation into memory, and `parallelMapInto` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored ``
-  (`tests/cases/reject_par_alloc_escapes`). And a function that reads or moves
+  stored into memory the caller can see would outlive its element. A body
+  that writes no such memory stores its allocations only into memory it
+  allocated during the same element, so nothing older can come to hold them
+  and the release is sound whatever it stores where
+  (`tests/link/par_owned_ctor`). A body that does write the caller's memory
+  is refused for the write, and for the allocation it may have left there:
+  `` `(r) => ...` allocates at main.ts:18:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there ``
+  (`tests/wordings/nl2352_field_store`). And a function that reads or moves
   the arena would see the arena of whichever thread ran the element:
   `` `used` reads or moves the arena, and `parallelMapInto` runs it on several threads that each have an arena of their own: a parallel body may not call `Arena.mark` or `Arena.used`, nor open a `using a = arena()` block, nor call `region`, `regionWith`, `child`, `childWith`, `enter`, `enterWith` or `free` (`nish:region`) ``
   (`tests/cases/reject_par_arena`).
@@ -3946,7 +4024,17 @@ element's arena, which a task does not share, and each rule is reported at the
   (`reject_thread_task_own_declarator_binds_arg`). A helper's fresh answer
   that holds the caller's memory, `[ys]` or `new H(ys)`, is the task's at its
   top level only, so a write below it is refused
-  (`reject_thread_task_own_fresh_holds_array`, `_new`, `_object`). That
+  (`reject_thread_task_own_fresh_holds_array`, `_new`, `_object`). An object
+  the task makes owns what it allocated for itself, as in a
+  [parallel body](#data-parallelism-nishthreads): a field a class with no
+  constructor initializes, and a field its constructor fills with the answer
+  of a helper handed no pointer that answers only memory it allocated
+  (`tests/link/thread_task_owned`); handed the argument, the helper's answer
+  may hold it, and a write below it is refused
+  (`reject_thread_task_owned_helper_of_capture`). An object that holds the
+  spawner's memory in one field owns its other fields, as in a parallel
+  body, so a task may `jsonDecode` its record with a `JsonDecoder` it made
+  over the spawner's bytes (`tests/link/thread_task_json_decode`). That
   refusal starts with what to write: `` make scratch only this task uses inside it, because an object handed in as the argument is shared memory even when the `spawn` made it, since where an argument was made is not tracked. Write memory the tasks share only through the guard of a `Mutex`; hand a value the parent needs back as the task's answer, or run it on the thread that called it, `out[0] = bump(c)` ``.
   A task inside a task, or
   inside a data-parallel body, is refused by this rule, because a scope's join
@@ -6755,6 +6843,33 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   the TypeScript reading calls the same functions.
 - **A call to a host function is an `ffi` call**: `--deny ffi` refuses it and
   `--emit-capabilities` names it.
+- **The standard library has page modules of its own** (WP101 S1b). A
+  `std/` module imports `nish/gfx/page`, a host module with no file whose
+  text the compiler holds (`src/page-modules.ts`), and the page's runtime
+  supplies it: its functions are wasm imports from module `nish/page/gfx`,
+  beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
+  `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
+  is a buffer window as below, so `gfxPresentPixels` lends the caller's array
+  to the page with no copy. In a build no page instantiates, a native one or
+  `--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
+  linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
+  does. A call to it is no `ffi` call: it only takes the caller's pixels for
+  the frame, so `--deny ffi` and `--deterministic` let a program that presents
+  a buffer build (`tests/gfx/checks/present.js`). A program outside `std/`
+  that imports it is refused (NL3064,
+  `` `nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx` ``;
+  `tests/link/reject_page_module_user`).
+
+  ```llvm
+  ; --target wasm32
+  declare i32 @nishPageGfxPresent(i8*, i32, i32, i32, i32) #3
+  attributes #3 = { "wasm-import-module"="nish/page/gfx" "wasm-import-name"="nishPageGfxPresent" }
+  ; natively
+  define weak i32 @nishPageGfxPresent(i8* %p0, i32 %p1, i32 %p2, i32 %p3, i32 %p4) {
+  entry:
+    ret i32 zeroinitializer
+  }
+  ```
 
 **An array crosses as a buffer window: the array, then `at: u32, n: u32`**
 (`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The host lends the page

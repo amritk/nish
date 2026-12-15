@@ -74,12 +74,12 @@ export const main = (): number => {
     console.error(`unknown workload ${workload}`)
     return 2
   }
-  const read: string | null = readFileSyncOrNull(process.argv[2])
-  if (read === null) {
+  const read = readFileSync(process.argv[2])
+  if (read.isErr()) {
     console.error(`cannot read ${process.argv[2]}`)
     return 1
   }
-  const text: string = read
+  const text: string = read.value
   const iterations: i32 = toI32(parseInt(process.argv[3]))
   const walking: boolean = workload === "walk"
   let s: YamlStream = parseYaml("")

@@ -3059,6 +3059,57 @@ For the head stage, reusing the response head within a Date tick in `std/net/htt
 
 The miss case is `bench/http1-request`'s `varied`, at 4,201 instructions a request.
 
+### `/plaintext` at the parent of #1532 against `main` (#2649)
+
+[#2649](https://github.com/amritk/nish/issues/2649) asked whether `urlIsHostPort`, the check [#1532](https://github.com/amritk/nish/pull/1532) added that the one `Host` is a host and an optional port, is what raised `/plaintext` from 3,873 to 4,125 Ir per request. It is. On one VM, the commit #1532 squashed to costs 412 Ir per request more than its parent, and 391 of those are `urlIsHostPort`'s self time. `urlHostEnd` now finds the port and checks the host in one pass, and it skips the numeric-label scan for a host whose last byte cannot end a number. That takes `urlIsHostPort` from 412.3 to 152.2 Ir per request, and `/plaintext` from 4,108 to 3,841, which is below the parent of #1532.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| Sources | parent of #1532: `867f8356`; #1532: `723a82f4`; `main`: `f94cd24a`. Each was built by `npm run build` from its own `src/` and seed, and profiled by its own `bench/techempower/profile.sh` and entry. Fix: this PR's squash commit, whose bench code is `f94cd24a`'s |
+| Command | `bash bench/techempower/profile.sh --only plaintext --top 40`: wrk, 256 connections, 16 pipelined; phases of 5 s (perf, strace) and 10 s (callgrind) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 logical cores, a shared cloud VM |
+| Tools | perf 6.8.12, valgrind-3.22.0, wrk debian/4.1.0-4build2 |
+
+| | parent of #1532 | #1532 | `main` | fix |
+| --- | ---: | ---: | ---: | ---: |
+| explicit Ir per request (callgrind) | 3,871 | 4,283 | 4,108 | 3,841 |
+| async Ir per request | 6,081 | 6,482 | 5,952 | 5,692 |
+| responses in the callgrind window | 568,048 | 510,928 | 597,200 | 625,168 |
+| system calls per request (strace -c) | 0.128 | 0.128 | 0.128 | 0.129 |
+| req/s under perf | 1,640,625 | 1,825,687 | 1,786,356 | 1,634,847 |
+| server CPU µs per request | 0.61 | 0.55 | 0.56 | 0.61 |
+
+Self Ir per request by frame, explicit entry. The parser frame was renamed between #1532 and `main`, from `http1Next` to `Http1Connection.nextRequest`. A dash is a frame that is not among the frames the run listed:
+
+| frame | parent of #1532 | #1532 | `main` | fix |
+| --- | ---: | ---: | ---: | ---: |
+| `http1Next` / `Http1Connection.nextRequest` | 2,324.1 | 2,344.0 | 2,172.9 | 2,168.7 |
+| `TfbServer.resume` | 446.5 | 446.6 | 469.6 | 468.7 |
+| `urlIsHostPort` | — | 390.8 | 412.3 | 152.2 |
+| the handler arrow | 364.8 | 365.0 | 296.2 | 295.6 |
+| `http1ServerKept` | 304.9 | 304.8 | 138.7 | 138.4 |
+| `http1ServerSame8` | — | — | 126.4 | 126.2 |
+| `http1TakeLine` | 120.8 | 120.8 | 110.7 | 110.5 |
+| `http1ServerSame4` | 127.5 | 127.5 | 105.3 | 105.1 |
+| `http1WriteResponseHead` | 4.7 | 5.2 | 103.5 | 103.3 |
+| `memcpy` | 53.0 | 53.1 | 62.0 | 61.9 |
+| `Http1Connection.bodyRoom` | 52.2 | 52.2 | — | — |
+| `nish_arena_release` | 36.2 | 36.2 | — | — |
+
+- **Parent of #1532 to #1532**, the one commit: +412 Ir per request. `urlIsHostPort` is new, at 390.8, and `http1Next` rises by 19.9. Every other listed frame moves by 0.5 or less.
+- **Parent of #1532 to `main`**: +237. `main`'s other changes cut 175 elsewhere: the handler arrow, `http1ServerKept` and `http1Next` fell, and `http1WriteResponseHead` and `http1ServerSame8` rose. Without `urlIsHostPort`'s 412.3, `main` would sit below the parent.
+- **`main` to the fix**: −267. `urlIsHostPort` falls by 260.1, and no other listed frame moves by more than 4.2.
+- **What was cut.** Each request's `Host` is `tfb-server`. Before the fix, `urlHostEnd` made three passes over it:
+  - `urlFind` for the port's `:`;
+  - a `urlIsUnreserved` call per byte;
+  - `urlLooksNumeric` over the last label.
+
+  Now one loop does the first two, and it tests a lowercase letter before calling `urlIsUnreserved`. A label that reads as a number ends in a digit, a hex letter or the `x` of a bare `0x`, so a host ending in any other byte skips the third pass. `tests/link/net_url_parse` refuses `0xab`, `0XAB`, `0xaf`, `a.0x` and `0xab.` as hosts and accepts `cafe` and `a.box`. Each of those cases fails when one part of the last-byte test is removed.
+- **req/s and CPU.** These rows move against the Ir rows. The VM is shared, so this section draws no conclusion from them.
+- **The issue's figure.** It was 4,125, from the follow-up at `9533b5d5` on another VM. This run measures `main` at 4,108.
+- **Instruction rows.** `node bench/run.mjs --instructions --check` was run against `f94cd24a`'s `std/net/url.ts` and against the fix, both on this VM under valgrind 3.22.0. Only `std-http1` moves between the two, and it falls, from 113,602,826 to 113,410,826 (−0.169%); no row rises between them. Both figures sit above the file's baseline of 113,292,236, which was recorded under valgrind 3.26.0, so this run compares the two library versions with each other, not with the file, and `bench/instructions.json` is left as it is.
+
 ### Commands
 
 ```sh
@@ -3734,6 +3785,35 @@ ns per request, median (min–max) and ratio of medians to `old`; the RSS row is
 Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
 <!-- http-conn-hot-block:end -->
 
+<!-- http-conn-soa:begin -->
+## Http1Server with a slot-indexed struct-of-arrays hot block
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Issue #2650 built the second idea from issue #1225: `Http1Server`'s private slot arrays (`at`, `rested`, `restedMss`, `owner`, `armed`) become one `i64[]` of four words a slot. It was measured with `bench/http1-conn` against `main` and gives no gain, so it is not adopted. [bench/http1-conn/README.md](https://github.com/amritk/nish/blob/main/bench/http1-conn/README.md), "Measured: a slot-indexed hot block on `Http1Server`, no gain", has the misses per function. No earlier shape called `Http1Server`, so this record adds a `server` shape, which serves the shipped `Http1Server` over loopback TCP. The machine's `ulimit -n` is 20,000 and cannot be raised, so that shape runs 9,950 connections, not 10,000.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| nish | `main` at f94cd24a (`old`) against f94cd24a with `bench/http1-conn/soa-hot-block.patch` applied (`new`; the patch lands with this record), both built by `build/nish` at `--profile speed`; the bench code is `bench/http1-conn`, added by the squash commit of [#2997](https://github.com/amritk/nish/pull/2997) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM (L1d 48 KiB and L2 2 MiB a core, L3 504 MiB), Linux 6.18.44-fc-v1523, Node v22.23.5, pinned to core 1 |
+| Runs | 15 interleaved rounds, each the fastest of 5 batches; 200,000 requests a batch, 20,000 in the `-dram` shapes, which sweep a 1 GiB eviction ring between requests, and 50,000 in `server`; cold, idle and direct over 10,000 connections, `server` over 9,950 |
+| Command | `git apply bench/http1-conn/soa-hot-block.patch`, `node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base f94cd24a`, then `bash bench/http1-conn/misses.sh` |
+
+| shape | old | old′ | new |
+| --- | ---: | ---: | ---: |
+| hot | 230.2 (221.6–240.2) | 231.5 (221.7–237.0) 1.006 | 233.0 (223.8–237.2) 1.012 |
+| cold | 242.3 (234.6–308.6) | 247.7 (232.3–311.1) 1.022 | 243.6 (233.5–318.0) 1.005 |
+| idle | 338.4 (321.1–345.5) | 331.1 (321.2–369.1) 0.979 | 321.0 (311.7–337.9) 0.949 |
+| direct | 321.8 (312.7–343.4) | 321.5 (312.8–379.5) 0.999 | 316.2 (303.0–327.8) 0.983 |
+| idle-dram | 549.9 (532.3–620.5) | 543.0 (529.7–652.2) 0.988 | 526.4 (504.9–607.1) 0.957 |
+| direct-dram | 530.1 (509.9–591.5) | 525.2 (514.5–604.8) 0.991 | 529.5 (506.6–590.5) 0.999 |
+| server | 4705.9 (4403.9–5518.2) | 4764.8 (4516.8–5952.1) 1.013 | 4769.0 (4266.9–5652.0) 1.013 |
+| peak RSS per idle connection, bytes | 1105 (1104–1105) | 1105 (1105–1106) | 1105 (1105–1106) |
+
+The table gives ns per request as median (min–max), with the ratio of medians to `old`. The RSS row is the median (min–max) of 5 runs of 10,000 connections less 0, each after 1 request with `idleInput` on. It is `IdlePool`'s, which builds no `Http1Server`, so it reads the same on every build by construction. The block itself grows a slot's table from 32 bytes (`fds` and the five arrays it replaces) to 36 (`fds` and four `i64` words); that was computed from the types, not measured. `old′` is the same binary as `old`, so each shape's `old′` ratio is its band. Only `server` runs the changed code. Its band of medians is ±1.3%, and `new` is +1.3% against `old`. Its rounds spread from their median by 6.4% under to 17.3% over on `old`, 5.2% under to 24.9% over on `old′` and 10.5% under to 18.5% over on `new`, so the timing cannot show a gain of a few percent either way: the verdict rests on cachegrind, below, where the block saves no D1 read miss. No gain. The other shapes call no `Http1Server` code, and cachegrind gives them identical totals on both builds. Their moves are noise: `idle` reads 0.949 and `idle-dram` 0.957 on unchanged code.
+
+Under cachegrind, `server` runs 20,000 requests less 0 over 9,950 connections. A request reads data 1,610 times on `main` and 1,534 with the block, and writes 619 and 615 times. It misses D1 on reads 0.56 times on both builds (11,276 and 11,263 in all). The misses move and are not saved. On `main`, 10,020 fall in `Http1Server` code: `attach`, `lent`'s read of `at[slot]` and the code inlined into the bench's `serve`. With the block, 10,003 fall in `attach`'s read of the slot's third word, one request in two, since two 32-byte slots share a line. A request takes about 4.7 µs and four system calls (strace: two `sendto` and two `recvfrom`). Four runs of 200,000 requests over 9,950 connections, setup included, took 0.99 to 1.09 s of system time and 0.10 to 0.17 s of user time each. `idle`, `direct` and `idle-dram` give identical totals on both builds: `idle` has 1,204,558 D1 read misses, and `idle-dram` 33,768,885 LL misses (the parked-flag section's 33,856,519 is another run, at `3a5bbbaf`). The patch was tested with the block in the tree (`node tests/run.js net_http1_server`: 1,581 passed; `budget`: 215 passed). The NL9007 ratchet was not run with it, because it changes no `src/` file. `run.mjs` builds `new` from the working tree, so a run without the patch applied times two identical builds; its base blob is `31a842f6`, `std/net/http1-server.ts` at f94cd24a.
+<!-- http-conn-soa:end -->
+
 <!-- http-idle-bytes:begin -->
 ## What an idle keep-alive connection costs Http1Server
 
@@ -4317,9 +4397,9 @@ The server µs and the p99 are medians of 5, with the min to max in brackets; th
 
 **The batch against the nap.** At 18,000 both `@64` builds cost less than the nap a request: 25.51 and 23.51 µs against 30.26, which is 15.7% and 22.3% less. At 90,000 `ring@64` costs 13.3% less than the nap, 18.51 against 21.35 µs, and `ring-copy@64` costs 1.0% more, 21.56. That spread is the 16.5% between the two identical builds, so at 90,000 the batch is level with the nap within noise, not cheaper than it. The per-round ranges overlap at both Cs. Against `ring@1` the batch reads 6.4% less CPU at 18,000, inside the 7.8% identical-build spread. At 90,000 it reads 16.4% less, inside the 16.5% spread too, since `ring-copy@64` is 2.7% under `ring@1`. The cost is latency: the batch adds 1.1 to 1.5 ms to the median, and the nap adds 0.8 to 1.0 ms. At 90,000, where the CPU is level, the batch's median p50 is about 0.67 ms worse than the nap's: 1.62 ms against 0.95 (1.81 for `ring-copy@64`).
 
-**What the window now does.** Each server's `NISH_URING_STATS=1` line is printed on the `SIGUSR1` that `run.sh` sends halfway through the window, and counts from the server's start to then, warm-up included. The counts are totals, not per request. At 18,000, `ring@64` entered the ring 34,199 to 42,761 times across its rounds, inside the nap's 32,476 to 61,928 and under half of `ring@1`'s 80,920 to 92,623. It counted one window wait per window (6,631 to 7,472 windows): each window sleeps its one 1 ms slice and pumps once. At 90,000 `ring@64` entered the ring more than the nap: 57,866 to 92,410 times against 42,393 to 54,134, every round above the nap's highest, and under `ring@1`'s 104,061 to 194,938. Window waits again equal windows (6,210 to 6,781). The run does not say how much of a request's CPU the enters account for.
+**What the window now does.** Each server's `NISH_URING_STATS=1` line is printed on the `SIGUSR1` that `run.sh` sent, at that run's code, warmup plus half the window after loadgen's launch, and counts from the server's start to then, warm-up included. The counts are totals, not per request. At 18,000, `ring@64` entered the ring 34,199 to 42,761 times across its rounds, inside the nap's 32,476 to 61,928 and under half of `ring@1`'s 80,920 to 92,623. It counted one window wait per window (6,631 to 7,472 windows): each window sleeps its one 1 ms slice and pumps once. At 90,000 `ring@64` entered the ring more than the nap: 57,866 to 92,410 times against 42,393 to 54,134, every round above the nap's highest, and under `ring@1`'s 104,061 to 194,938. Window waits again equal windows (6,210 to 6,781). The run does not say how much of a request's CPU the enters account for.
 
-**Memory.** The `PSS MB` column is read by `bench/fd-limit/loadgen.c` from `smaps_rollup` after the window ends. At 18,000 every design's PSS reads 12.7 to 13.1 MB. At 90,000 it reads 34.2 to 34.5 MB in the last rounds, the batch 34.2 against the nap's 34.5. That holds for this after-window column only: the mid-window `smaps` copies `run.sh` takes on `SIGUSR1` give medians of 29.2 MB for `ring@64` against 27.5 for the nap. What the batch does change is the send pool: `ring@64` made up to 2,690 pool buffers at 90,000 (`pool_new`) against at most 182 for `ring@1`, and kept at most 160 of them cached (16 KiB each, 2.5 MiB). The nap made up to 2,516. `pool_new` counts every buffer allocated: a returned buffer past the ring's cache, 32 buffers on that run's code, is freed, so the 2,690 were not live at once. A pool buffer is in the malloc heap, whose mid-window median was 6.0 MB, so the pool explains at most about 6 MB of the owner's 55 to 75 MB rise on 0.46.0, which this run did not reproduce (`docs/security/net-uring.md`, NURING-59, open).
+**Memory.** The `PSS MB` column is read by `bench/fd-limit/loadgen.c` from `smaps_rollup` after the window ends. At 18,000 every design's PSS reads 12.7 to 13.1 MB. At 90,000 it reads 34.2 to 34.5 MB in the last rounds, the batch 34.2 against the nap's 34.5. That holds for this after-window column only: the `smaps` copies that run's `run.sh` took on `SIGUSR1`, warmup plus half the window after loadgen's launch, give medians of 29.2 MB for `ring@64` against 27.5 for the nap. What the batch does change is the send pool: `ring@64` made up to 2,690 pool buffers at 90,000 (`pool_new`) against at most 182 for `ring@1`, and kept at most 160 of them cached (16 KiB each, 2.5 MiB). The nap made up to 2,516. `pool_new` counts every buffer allocated: a returned buffer past the ring's cache, 32 buffers on that run's code, is freed, so the 2,690 were not live at once. A pool buffer is in the malloc heap, whose median at that `SIGUSR1` copy was 6.0 MB, so the pool explains at most about 6 MB of the owner's 55 to 75 MB rise on 0.46.0, which this run did not reproduce (`docs/security/net-uring.md`, NURING-59, open).
 
 **At a slower think.** `bash bench/handler-ring/run.sh --conns 18000 --think 30 --warmup 31 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, 600 requests a second: `ring@64` cost 63.34 µs a request against 61.66 for `ring@1`, 2.7% more (2.72%), at the edge of a 2.7% band, with p50 +1.11 ms and p99 +1.15 ms. The nap cost 80.00, 29.7% more than `ring@1`.
 
@@ -4385,7 +4465,7 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. The 
 
 `run.sh` runs the arms in interleaved rounds, with the order rotated each round. `out/rsp` and `in/rsp` are the TCP segments `/proc/net/snmp` counted (`OutSegs`, `InSegs`) over loadgen's window, divided by the responses in it, as `bench/handler-ring/segs.c` samples them every 10 ms. The counters belong to the network namespace, so they count the server's segments and the load generator's, data and pure ACKs alike, on loopback.
 
-Bench code as #2251 adds it (`bench/handler-ring/run.sh` and `segs.c`; the run used them at that pull request's branch commit `c664c0ed`, and the one later change, which narrows `run.sh`'s identical-build check to the requested `-base` designs, changes no binary or printed field), on an Intel Xeon @ 2.10GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, with a hard `RLIMIT_NOFILE` of 20,000 that every server runs under. The server is pinned to CPU 0 and the load to CPUs 1 to 3, with `--nodb` (`BENCH_NODB=1`: every server answers `/plaintext`'s 129 bytes without a query). 5 rounds at each count:
+Bench code `13e36187`, #2251's squash commit on `main` (`bench/handler-ring/run.sh` and `segs.c`). The run used them at a branch commit of that pull request that the squash left out of `main`'s history; `segs.c` is the same at both, and `run.sh` differs only in the one later change, which narrows its identical-build check to the requested `-base` designs and changes no binary or printed field. The run was on an Intel Xeon @ 2.10GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, with a hard `RLIMIT_NOFILE` of 20,000 that every server runs under. The server is pinned to CPU 0 and the load to CPUs 1 to 3, with `--nodb` (`BENCH_NODB=1`: every server answers `/plaintext`'s 129 bytes without a query). 5 rounds at each count:
 
 ```sh
 bash bench/handler-ring/run.sh --nodb --conns 18000 --base-compiler <before>/build/nish \
@@ -4423,7 +4503,23 @@ After against before, as `run.sh` prints it (the change in server CPU a request 
 | 96,000 | ring | 3.9% less | 3.4% |
 | 96,000 | h1-ring | 0.5% more | 3.9% |
 
-**Packets per response: no change.** The before and after builds counted the same segments per response at each count: 3.000 at 18,000 connections, and 3.001 to 3.002 at 96,000 (the copy, 3.001 to 3.003). On this loopback route, before #2252 already sent no more segments a response than after it, so this run shows nothing the coalescing removed from the wire. The run does not count SENDs (it reads no `nish_uring_stats`), so it does not show how many the after build coalesced on this route either. These counts are the namespace's, request and ACKs included; a route that splits a response's sends across segments, which this one does not show, is where a change would appear.
+**Packets per response: no change.** The before and after builds counted the same segments per response at each count: 3.000 at 18,000 connections, and 3.001 to 3.002 at 96,000 (the copy, 3.001 to 3.003). On this loopback route, before #2252 already sent no more segments a response than after it, so this run shows nothing the coalescing removed from the wire. The run does not count SENDs (it reads no `nish_uring_stats`), so it does not show how many the after build coalesced on this route either; a later run does, below. These counts are the namespace's, request and ACKs included; a route that splits a response's sends across segments, which this one does not show, is where a change would appear.
+
+**SENDs per response under load: 1.00 (issue #2260).** A later run counted the ring's SENDs, with `BENCH_URING_STATS=1`. `run.sh` then runs `bench/handler-ring/poke.sh` beside each round's load. It waits until every connection is up, then the warmup and a quarter of the window, and signals the server twice, a quarter of the window apart; the ring prints its cumulative `sends` count at each signal. Each signal is stamped on loadgen's clock, and `bench/handler-ring/sends.awk` prints `sends_rsp=n/a` unless both fall inside the window (`win_lo` to `win_hi`). Otherwise it divides the rise between the two counts by the window's rate (`rps`) times the time between the signals and prints `sends_rsp`, with `sig_a` and `sig_b`, the signals' times after `win_lo`. In every round below both fell inside the 10-second window: the first 2.43 to 2.53 seconds after it opened, the second 4.94 to 5.05, about 2.5 seconds apart. An earlier version of this run timed the signals from loadgen's start instead; at 96,000 connections, which took 4.1 to 5.1 seconds to come up in these rounds, that version signalled warmup plus a quarter of the window and warmup plus half of it after loadgen's launch, about 6.5 and 9 seconds at `--warmup 4`, while the window opens at the connect time plus the warmup, about 8.1 to 9.1 seconds. The first signal fell before the window in every round, so no round's interval lay inside it; those figures are withdrawn and replaced by these re-runs. The responses are loadgen's window rate times that time, not a count of those seconds' own responses, an estimate that holds while the rate is steady, as loadgen's fixed 30,000 a second at 18,000 connections is, and its closed loop of about 24,000 at 96,000 stays. Bench code: #2897's squash commit on `main`, which adds `bench/handler-ring/poke.sh` and `sends.awk`. The run was on the same kind of host (an Intel Xeon, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, hard `RLIMIT_NOFILE` 20,000), with the after build only:
+
+```sh
+BENCH_URING_STATS=1 bash bench/handler-ring/run.sh --nodb --conns 18000 --designs "ring ring-copy"
+BENCH_URING_STATS=1 bash bench/handler-ring/run.sh --nodb --conns 96000 --think 4 --warmup 4 --designs "ring ring-copy"
+```
+
+| C | design | sends/rsp, median of 5 (min–max) | out/rsp | req/s (median) |
+| ---: | --- | --- | ---: | ---: |
+| 18,000 | ring | 1.000 (0.998–1.002) | 3.001 | 30,001 |
+| 18,000 | ring-copy | 1.000 (0.998–1.003) | 3.000 | 30,001 |
+| 96,000 | ring | 0.998 (0.993–1.000) | 3.003 | 23,963 |
+| 96,000 | ring-copy | 0.999 (0.996–1.001) | 3.002 | 23,968 |
+
+Every round held every connection and lost no request (`send_failed`, `closed` and `lat_lost` 0). One SEND a response is what `uring-test coalesce` and `netwrite` count without load (NURING-40 in [`docs/security/net-uring.md`](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md)): under 18,000 and 96,000 connections, `server.ts`'s head and body still leave as one SEND. The spread around 1.000, at most 0.7% (0.993), is not read as SENDs gained or lost: the responses are an estimate, and this run does not separate the two. The `h1-ring` designs and the before build were not run: `ring-base`'s runtime predates the stats dump and prints no count. The run's CPU and latency are not compared with the table above, a different session's host load.
 
 **CPU per request: three of four comparisons inside the noise band, and no gain claimed.** The fourth, `ring` at 96,000, is 3.9% less against a 3.4% band; the same design at 18,000 is 0.4% more, and the per-round figures overlap (after 14.25 to 15.71 µs, before 14.38 to 15.97), so this run does not claim it as a gain.
 
@@ -4463,6 +4559,73 @@ The bands, each design's copy against it at the medians: at 10,000, CPU −5.3% 
 **The verdict: the rings did not win.** The firm result is at 100,000: at the medians ring spent 24.8% more server CPU a request than epoll (7.86 against 6.30 µs), against bands up to 3.3%, and the copies agree, ring-copy against epoll-copy +17.8%. At 10,000 the result holds at the medians only: ring spent 23.0% more (9.35 against 7.60 µs, bands up to 9.2%), but the two designs' ranges overlap (7.85–11.45 against 6.40–9.70 µs), and ring-copy against epoll-copy is +6.6%, inside the band, so the copies agree in direction only. The extra is mostly system time. On latency, at 10,000 ring's median p99 was 9.2% and its median mean 14.0% above epoll's, against bands up to 6.2% and 6.5%, by 0.024 and 0.013 ms; their ranges overlap as well (p99 0.234–0.356 against 0.238–0.308 ms, mean 0.091–0.136 against 0.081–0.106 ms), so that too holds at the medians only. At 100,000 the latency bands are wider than any gap (p99 +11.6%, mean −5.3%, against 64.1% and 36.0%), so the run says nothing about latency there. Nothing in the run shows the rings ahead. CPU per request carries half of HttpArena's latency score, so the entry stays on flag 0; switching it to flag 8 is a later follow-up, to be taken only on a run where the rings win.
 
 What this does not say: these are one server process on loopback with 1,024 connections, which the epoll design holds with 1,029 descriptors; the rings' case in WP63 S4 ([above](#io_uring-under-the-handler-wp63-s4)) was connection counts past the descriptor limit, which HttpArena's latency profiles do not reach. Nor is it HttpArena's own harness or rate for latency-1m.
+### The per-request cost at 10,000 connections (#3189)
+
+The baseline the uring-net-cost plan (#3189) measures its changes against: what one answer costs the ring server, split into user time, system time, `io_uring_enter` calls and all system calls, at 10,000 keep-alive connections and 20,000 requests a second. The bench code is that of this subsection's commit, the squash commit of the pull request that added it. The servers were built by `build/nish` at `ae8f4320`, that pull request's base, which it does not change in `src/`, `std/` or `runtime/`. The build targets x86-64-v3 (`--cpu x86-64-v3`). Design **ref** is the same `server.ts` built by the 0.66.0 release (`build/seed/bin/nish`) from that release's own `runtime/` and `std/`, also for x86-64-v3. Each window is 20 seconds after a 3-second warm-up. The server runs on CPU 0 and the load on CPUs 1 to 3, with the three designs in an order rotated by one each round, for 5 rounds. The machine is an Intel Xeon @ 2.30GHz with 4 vCPUs and 15 GiB, kernel 6.18.44, with clang 18.1.3, on 2026-12-15:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --ref-compiler build/seed/bin/nish --cpu x86-64-v3
+```
+
+Before the rounds, all three designs answered the identity script (392 bytes, `Date` blanked) byte for byte as `ref` did. Every window held all 10,000 connections: none closed, none starved and no latency sample was lost. Each window answered between 399,989 and 400,013 requests.
+
+Medians of 5 (lowest to highest), per answer. `srv` is the server's user plus system time, and `user` and `sys` are its two parts (`/proc/<pid>/stat`, tick-grained). Each is a median on its own, so `user` + `sys` need not equal `srv`. `enters` is the runtime's `io_uring_enter` counter over the window's answers:
+
+| design | srv µs | user µs | sys µs | enters | p99 ms | mean ms |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| ring | 9.72 (8.20–10.80) | 1.25 (1.20–1.65) | 8.42 (6.95–9.60) | 0.489 | 0.356 | 0.131 |
+| ring-copy | 9.72 (7.62–11.55) | 1.45 (1.05–1.62) | 8.10 (6.57–9.95) | 0.492 | 0.372 | 0.131 |
+| ref | 10.17 (8.17–12.52) | 1.50 (0.97–1.80) | 8.40 (7.20–11.02) | 0.502 | 0.372 | 0.134 |
+
+**The band.** ring-copy against ring, at the medians: srv 0.0%, user +16.0%, sys −3.8%, p99 +4.5%, mean 0.0%. Each design's lowest-to-highest range is wider still: ring-copy's srv runs from 7.62 to 11.55 µs over its five rounds. A 0.0% srv band at the medians is luck, not a sign of precision. A change has to move a figure by more than that band before this bench can tell it apart from noise. At 5 rounds, user time is the noisiest of the three, because it is about 1.3 µs of a tick-grained count.
+
+**ring against ref** (the 0.66.0 release's runtime): srv −4.4%, user −16.7%, sys +0.2%, p99 −4.3%, mean −2.2%. Only srv lies past its band at the medians, and user sits at its band's edge (16.7% against 16.0%). Their per-round ranges overlap almost entirely: srv 8.20–10.80 against 8.17–12.52 µs, and user 1.20–1.65 against 0.97–1.80 µs. So this run shows no difference between the two runtimes.
+
+**System calls.** After the rounds, one more window of each design ran under `strace -f`, untimed. The table counts every system call between `loadgen`'s two `SIGUSR1` marks, over that window's answers:
+
+| design | all syscalls | `io_uring_enter` | counter | most frequent |
+| --- | ---: | ---: | ---: | --- |
+| ring | 0.748 | 0.748 | 0.748 | `io_uring_enter` 0.748, `rt_sigreturn` 0.000, `write` 0.000 |
+| ring-copy | 0.678 | 0.678 | 0.678 | `io_uring_enter` 0.678, `rt_sigreturn` 0.000, `write` 0.000 |
+| ref | 0.725 | 0.725 | 0.725 | `io_uring_enter` 0.725, `rt_sigreturn` 0.000, `write` 0.000 |
+
+Inside a window, every system call the server makes is `io_uring_enter`. The other two calls are the signal marks and their prints, which round to 0.000 a request. The traced counts are higher than the timed `enters` (0.678 to 0.748 against 0.489 to 0.502) because strace slows the server, and a slower server gathers fewer completions per wait. The traced counts are only for comparing calls with each other, not with the timed rows.
+
+Each design's counter equals strace's `io_uring_enter` count over the same window, to three places. A cross-check over a ring server's whole life gave the same result. `strace -c -f -e trace=io_uring_enter` counted 154,205 calls (107 of them errors) and the counter said 154,154. The 51 calls between them (0.03%) are the calls after the last signal, which the counter had not yet printed when the server was killed. Replacing `perf stat` with the counter therefore loses nothing.
+
+**Where user time goes.** `bash bench/http-server-ring/callgrind.sh --conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3 --top 25` was run with the same build. It counts per request between 20,000 and 60,000 keep-alive requests over 10,000 connections (valgrind 3.22.0, one ring). The process retires 10,000.1 instructions a request (callgrind's cycle estimate: 11,570.3). The ring runtime's own functions take 894.7 of them: `runtime-uring.c:nr_pump` 283.1, `runtime-uring.c:nr_send` 154.0, `runtime-net.c:nr_pump` 150.9, `nish_net_read` 132.7, `nr_collect_from` 73.6, `nish_net_write` 52.0 and `runtime-net.c:nr_send` 35.0. Counting the calls they make to libc's `free` (296.5) and `malloc` (288.0) gives 1,480.4. The whole process's 25 costliest functions by self cost (inlined code counted in, each named by the file that defines it, so `runtime-net.c:nr_pump` includes `runtime-uring.c`'s inlined pump):
+
+| # | function | Ir/req |
+| ---: | --- | ---: |
+| 1 | `http1-server.ts` `Http1Connection.nextRequest` | 1,248.7 |
+| 2 | `http-server.ts` `HttpServer.drivePass` | 776.9 |
+| 3 | `http1-codec.ts` `http1WriteResponseHead` | 613.0 |
+| 4 | `http1-server.ts` `Http1Server.attach` | 546.5 |
+| 5 | `http-server.ts` `HttpServerRequest.query` | 521.0 |
+| 6 | `runtime-net.c` `nr_pump` | 441.0 |
+| 7 | `url.ts` `urlIsHostPort` | 368.0 |
+| 8 | `http1-server.ts` `Http1Server.settle` | 316.8 |
+| 9 | `router.ts` `Router.match` | 282.0 |
+| 10 | `http1-server.ts` `Http1Connection.respond` | 251.0 |
+| 11 | `http1-server.ts` `Http1Server.lent` | 236.5 |
+| 12 | `http-server.ts` `HttpServer.turnWith` | 235.2 |
+| 13 | `malloc.c` `_int_malloc` | 221.8 |
+| 14 | `server.ts` `nish_main` | 211.0 |
+| 15 | `runtime-net.c` `nr_send` | 193.0 |
+| 16 | `http-server.ts` `HttpServer.admit` | 192.0 |
+| 17 | `runtime.c` `nish_arena_release` | 190.0 |
+| 18 | `http1-server.ts` `Http1Server.send` | 174.4 |
+| 19 | `router.ts` `Router.walk` | 170.0 |
+| 20 | `http-server.ts` `HttpServer.live` | 160.0 |
+| 21 | `http1-codec.ts` `http1TakeLine` | 156.3 |
+| 22 | `http-server.ts` `HttpServer.start` | 153.0 |
+| 23 | `url.ts` `urlIsIpv4` | 151.0 |
+| 24 | `http1-server.ts` `Http1Connection.park` | 147.5 |
+| 25 | `memmove-vec-unaligned-erms.S` `__memcpy_avx_unaligned_erms` | 141.0 |
+
+What this says: system time is about 87% of the server's CPU a request (8.42 of 9.72 µs at the medians), with 0.49 `io_uring_enter` calls a request. In user space, the ring runtime is 894.7 of 10,000.1 instructions, and the HTTP/1 layer above it, led by request parsing and the drive loop, is most of the rest. What this does not say: callgrind counts instructions under its own scheduling, not a timed run's batching. Its cycle figure is a model, not a measurement. And everything here is one server on loopback, where the client's CPUs pay part of the handshake and receive work.
+
 <!-- http-server-ring:end -->
 
 <!-- http-server-batch:begin -->
@@ -4545,6 +4708,60 @@ What this does not say: these runs are one process on loopback with 1,024 connec
 - **One failed run.** One of four runs of `bench/ring-inplace` on this runtime stopped with `request 17492 answered event 0`. The three runs after it passed, and the stop has not been reproduced. That bench's waits are a plain `pollWait` on a descriptor loop, which this change does not touch.
 - **`node bench/run.mjs --instructions --check`.** It fails 29 of its 69 rows on this box. Every row reads the same count when built by the `5187046d` compiler, so the failure is the box's, not this change's.
 <!-- http-server-batch:end -->
+
+<!-- http-server-burst:begin -->
+## A connection burst on an io_uring listener
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `bench/http-server-ring/burst.sh` (bench/README.md, "Connection bursts on a ring listener") runs the server and route of "io_uring under the http-server façade". It opens `--conns` keep-alive connections at a fixed `--cps` connects a second, each sending one request the moment it is up and then idling. It then offers `--rate` requests a second over the same connections for a 10 s steady window. An event is a connection's first answer in the burst and an answer in the steady window.
+
+**The columns:**
+- `tc_us` is `perf stat`'s task-clock on the server per event: user and system time. perf's counters are switched on at the window's first edge and off at its last, so they cover the same span as the answers.
+- `enters` is `io_uring_enter` calls per event, and `cs` is context switches per event.
+- `minflt` is minor faults per event.
+- `q_max` is the listener's deepest accept queue, sampled every 10 ms.
+- Every figure is the median of the rounds, taken column by column, with the lowest and highest round's `tc_us` beside it.
+
+On the ring designs, every burst took 3 completions and 1 accept SQE per connection, and no run overflowed the accept queue. The box is an Intel Xeon, 4 vCPUs, 15.7 GiB, kernel 6.18.44, with the server on CPU 0 and the load on CPUs 1 to 3, and `RLIMIT_NOFILE` 20,000. Under that limit a wide ring holds at most 20,000 connections and a narrow one at most 16,384. The bench code is that of this section's commit, the squash commit of the pull request that added it. The server was built by `build/nish` at `5869a18c` on `main`, which this pull request leaves unchanged in `src/`, `std/` and `runtime/`.
+
+**15,000 connections at 5,000/s, then 5,000 requests/s, 3 rounds (one ring):**
+
+| design | phase | `tc_us` (low–high) | `enters` | `cs` | `minflt` | `q_max` | p50 / p99 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ring-wide | burst | 25.72 (24.35–29.62) | 3.258 | 0.530 | 0.113 | 5 | 0.075 / 0.300 |
+| ring-wide | steady | 21.85 (20.58–22.13) | 2.565 | 0.531 | 0.001 | | 0.056 / 0.246 |
+| ring | burst | 25.19 (25.13–35.08) | 2.569 | 0.383 | 0.105 | 4 | 0.095 / 0.268 |
+| ring | steady | 22.55 (19.34–23.96) | 2.470 | 0.506 | 0.003 | | 0.059 / 0.242 |
+| epoll | burst | 31.44 (23.52–33.46) | 0 | 0.448 | 0.028 | 5 | 0.105 / 0.332 |
+| epoll | steady | 19.23 (18.23–20.11) | 0 | 0.545 | 0.000 | | 0.052 / 0.166 |
+
+**50,000 connections at 5,000/s, then 5,000 requests/s, 3 rounds (three rings for ring-wide, four for ring):**
+
+| design | phase | `tc_us` (low–high) | `enters` | `cs` | `minflt` | `q_max` | p50 / p99 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ring-wide | burst | 23.41 (22.87–24.67) | 1.167 | 0.161 | 0.110 | 52 | 1.104 / 9.600 |
+| ring-wide | steady | 18.63 (18.34–19.69) | 0.214 | 0.036 | 0.000 | | 3.296 / 9.600 |
+| ring | burst | 20.93 (19.27–21.29) | 1.097 | 0.156 | 0.121 | 52 | 1.648 / 9.600 |
+| ring | steady | 17.55 (17.35–18.33) | 0.230 | 0.040 | 0.002 | | 3.104 / 9.600 |
+
+At 50,000 connections, epoll holds 16,920 descriptors under the limit of 20,000. In one round its burst took 143 s against 10 s, 349 connections a second, and overflowed the accept queue 259,080 times, so it is left out of the table.
+
+**200,000 connections at 20,000/s, then 20,000 requests/s, 1 round, ring-wide (eleven rings):**
+
+| phase | `tc_us` | `enters` | `cs` | `minflt` | `q_max` | p50 / p99 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| burst | 19.60 | 0.256 | 0.013 | 0.089 | 231 | 4.288 / 11.136 |
+| steady | 18.58 | 0.086 | 0.007 | 0.000 | | 5.056 / 10.624 |
+
+The generator kept to its schedule: 19,996 connections a second, at most 3.1 ms behind it, with no overflow of the 4,096-deep accept queue.
+
+**What the tables show:**
+- **A burst event costs 1.05 to 1.26 times a steady one on a ring.** That range runs from 19.60 against 18.58 µs at 20,000/s on eleven rings to 23.41 against 18.63 µs at 5,000/s on three, nowhere near twice. On one ring the burst pays 2.6 to 3.9 µs over steady, and 0.1 to 0.7 more `io_uring_enter` a connection in the median (3.26 against 2.57 per event on ring-wide). Epoll's burst pays more there: 31.44 against 19.23 µs, its rounds spread from 23.52 to 33.46. Once the server is busy the enters batch: at 20,000/s there are 0.26 per connection, and the premium is 1.0 µs.
+- **Faults are not the cost.** A connection takes 0.089 to 0.121 minor faults on a ring and 0.028 on epoll.
+- **A set of several rings answers in milliseconds when idle.** On three or four rings, steady p50 is 3.1 to 3.3 ms and p99 9.6 ms, against about 0.06 ms and 0.25 ms on one. Between events the set sleeps in `epoll_wait`, bounded by 10 ms because an eventfd wake can be lost on this kernel (NURING-8 in `docs/security/net-uring.md`).
+- **Loopback understates the handshake.** The server's half of each handshake runs in softirq on the sending CPU, the client's. A server with remote clients pays it on the CPUs that take the NIC's interrupts, its own on a single vCPU.
+
+What this does not say: these are loopback runs on 4 vCPUs. A 1 vCPU server with remote clients was not measured, and neither was a kernel other than 6.18.44.
+<!-- http-server-burst:end -->
 
 <!-- mul-high:begin -->
 ## The `mulHigh` builtin in P-256 and the JSON tokenizer (WP41 S1)
@@ -5101,7 +5318,7 @@ Read by each side's least count:
 
 ### A loop that asks for steps
 
-The "loop" side is `bench/http1-server.ts` at 082ebba1 with its `run` changed by the driver, a copy kept out of the tree: before `this.answer(r)` it calls `this.h.before(r)` until it returns a negative, and on `HANDLER_NEXT` calls `this.h.after(r)` until it returns a negative, then answers. Neither route is bound to a step, so each request runs one `before` and one `after`, each answering `HANDLER_NEXT` at once. It measures `HttpHandler`'s pair only; `HttpServer`'s `before` and `after` run the same algorithm, with an `own` check in front; their cost was not measured. The other sides and every setting are as above, with "head" `bench/http1-server.ts` unchanged at 082ebba1; the six binaries are counted in 3 interleaved rounds.
+The "loop" side is `bench/http1-server.ts` at 082ebba1 with its `run` changed by the driver, a copy kept out of the tree: before `this.answer(r)` it calls `this.h.before(r)` until it returns a negative, and on `HANDLER_NEXT` calls `this.h.after(r)` until it returns a negative, then answers. Neither route is bound to a step, so each request runs one `before` and one `after`, each answering `HANDLER_NEXT` at once. It measures `HttpHandler`'s pair only; [`HttpServer`'s pair, beside `HttpHandler`'s](#httpservers-pair-beside-httphandlers-wp43-s6) measures both with an in-tree bench. The other sides and every setting are as above, with "head" `bench/http1-server.ts` unchanged at 082ebba1; the six binaries are counted in 3 interleaved rounds.
 
 | route | requests | head commit | main | main copy | head | head copy | loop | loop copy |
 | --- | ---: | --- | --- | --- | --- | --- | --- | --- |
@@ -5117,6 +5334,47 @@ Read by each side's least count:
 - So the 2,000 requests more add 53,625 and 50,007 to loop's gap over head, and 53,625 and 52,000 to the copies' gap: 25.0 to 26.8 instructions a request for one `before` and one `after` on a route bound to no step. The spread is one round's move, 1,625 and 1,993 instructions, as in the first table.
 - For scale, head's 2,000 requests more cost 12,418,000 instructions on `/plaintext` and 15,139,993 on `/id`, 6,209 and 7,570 a request, so the pair adds about 0.4% on `/plaintext` and 0.3% on `/id`.
 - head against main in this run: 3,795 more at 2,000 requests on both routes, 3,795 (`/plaintext`) and 5,788 (`/id`) at 4,000; the copies 5,392 (`/plaintext`) and 3,767 (`/id`) at 2,000 and 3,767 and 3,464 at 4,000. That is the first table's once-a-process cost plus one round's move, none of it a request's.
+
+### `HttpServer`'s pair, beside `HttpHandler`'s (WP43 S6)
+
+`bench/http-steps/` counts the same pair on both servers: `server.ts` serves the two routes with `HttpServer`, `handler.ts` with `HttpHandler`, and each loop calls `before` and `after` on every request only when started with steps 1 (the "steps" side) and calls neither when started with steps 0 (the "none" side). One binary serves both sides, so start-up and every other path are the same code. Neither route is bound to a step.
+
+| | |
+| --- | --- |
+| Date | 2026-12-11 |
+| nish | a build of this branch's `src/`, which is `main`'s at f2bbd034 (nish 0.64.0), `--profile speed`; the programs are `bench/http-steps/` at this section's commit, the squash commit of the pull request that adds both to `main`. Only the branch's side was built: its `std/` differs from `main`'s at f2bbd034 only in `std/net/http1-server.ts`'s doc comments |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 logical cores |
+| Runs | as above; each binary and a byte-identical copy counted as both sides in 3 interleaved rounds |
+| Command | `node bench/http-steps/run.mjs --compiler build/nish-test` |
+
+Each cell is the whole process's instruction count as the three rounds' counts.
+
+`HttpServer`:
+
+| route | requests | none | steps | none copy | steps copy |
+| --- | ---: | --- | --- | --- | --- |
+| `/plaintext` | 2,000 | 15,038,966 ×3 | 15,282,968 15,282,968 15,284,152 | 15,038,964 ×3 | 15,282,966 ×3 |
+| `/plaintext` | 4,000 | 29,680,966 ×3 | 30,170,152 30,168,968 30,170,152 | 29,680,964 29,682,148 29,680,964 | 30,170,150 30,168,966 30,170,150 |
+| `/id/42?name=x` | 2,000 | 16,274,928 16,276,093 16,274,928 | 16,520,095 16,518,930 16,520,095 | 16,274,926 ×3 | 16,518,928 ×3 |
+| `/id/42?name=x` | 4,000 | 32,152,928 ×3 | 32,642,095 32,640,930 32,642,095 | 32,152,926 32,154,091 32,152,926 | 32,640,928 32,640,928 32,642,093 |
+
+`HttpHandler`:
+
+| route | requests | none | steps | none copy | steps copy |
+| --- | ---: | --- | --- | --- | --- |
+| `/plaintext` | 2,000 | 11,623,241 11,624,426 11,623,241 | 11,669,243 11,669,243 11,670,428 | 11,623,225 ×3 | 11,670,412 11,669,227 11,670,412 |
+| `/plaintext` | 4,000 | 22,889,241 22,890,426 22,889,241 | 22,982,428 22,981,243 22,982,428 | 22,889,225 22,890,410 22,889,225 | 22,981,227 ×3 |
+| `/id/42?name=x` | 2,000 | 12,891,203 ×3 | 12,937,205 ×3 | 12,891,187 ×3 | 12,938,355 12,937,189 12,938,355 |
+| `/id/42?name=x` | 4,000 | 25,425,203 25,426,369 25,425,203 | 25,518,371 25,517,205 25,517,205 | 25,425,187 25,425,187 25,426,353 | 25,517,189 25,518,355 25,517,189 |
+
+Every binary answered `/plaintext` with `200` and `Hello, World!` and `/id/42?name=x` with `200` and `42 x`. Read by each side's least count:
+
+- `HttpServer`: steps costs 244,002 instructions more than none at 2,000 requests and 488,002 at 4,000, on both routes, and so do the copies: 122.00 instructions a request for one `before` and one `after`.
+- `HttpHandler`: steps costs 46,002 instructions more than none at 2,000 requests and 92,002 at 4,000, on both routes, and so do the copies: 23.00 instructions a request for the pair. On both servers the 2 instructions left over are paid once a process.
+- One binary's count moves by up to 1,185 instructions between rounds; the least counts give the same gaps in every pair, so the per-request figures carry no spread.
+- For scale, none's 2,000 requests more cost `HttpServer` 14,642,000 instructions on `/plaintext` and 15,878,000 on `/id`, 7,321 and 7,939 a request, so its pair adds about 1.7% and 1.5%. They cost `HttpHandler` 11,266,000 and 12,534,000, 5,633 and 6,267 a request, so its pair adds about 0.4% on both.
+- `HttpServer`'s pair costs 99 instructions a request more than `HttpHandler`'s. Its `before` and `after` each call the private `own` check first, and the emitted IR of `own` (`nish.HttpServer.own` in the bench's `http-server.ll`) opens an arena scope on entry and closes it on return (`nish_arena_mark`, `nish_arena_release`), on every call, for the string its panic message builds. That is read from the IR, not measured per function: the binary is stripped. `own` also runs in front of `start` and `end`, which `send` reaches, and the server's other request methods, so the none side pays it too.
+- The S5 run above measured 25.0 to 26.8 instructions for `HttpHandler`'s pair on a copy of `bench/http1-server.ts`; this bench's 23.00 is a different program, with no spread across rounds.
 <!-- http-steps:end -->
 
 <!-- brotli-measure:begin -->
@@ -5181,3 +5439,63 @@ The verdict is **no-go**:
   back.
 - gzip 1-auto scores 1,482 under gzip 1, inside the 2,341 band.
 <!-- brotli-measure:end -->
+
+<!-- web-frameworks:begin -->
+## the-benchmarker/web-frameworks entry (WP90 S2)
+
+[bench/web-frameworks/](https://github.com/amritk/nish/blob/main/bench/web-frameworks/README.md) is the `nish/http-server` entry for the scenario v2 workload of [the-benchmarker/web-frameworks](https://github.com/the-benchmarker/web-frameworks). It is pinned to upstream commit `84788f2e0abcf8be53f0472f298f1691200e64f7`. This section records that the entry exists and how it is checked. It holds no figures: none have been measured here, and upstream publishes its own.
+
+| Entry | Routes | Checked by | Figures |
+| --- | --- | --- | --- |
+| `nish/http-server` | v2: `/`, `/user/:id`, `POST /user`, `/serialization`, `/deserialization`, `/upload` | `tests/link/web_frameworks_entry`, and upstream's `.spec/run.rb` against a local server (bench/web-frameworks/README.md) | none recorded |
+<!-- web-frameworks:end -->
+
+<!-- httparena-held-rss:begin -->
+## HttpArena entry: h2c by preface under a million slots (WP39 G7)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `bench/httparena/held-rss.sh` runs the HttpArena entry's 8080 process with one worker holding 1,048,576 HTTP/1.1 slots and TLS off, and reads its VmRSS 2 s after it starts listening (idle) and 10 s into a 14 s `wrk -t 2 -c 16000` run on `/baseline11?a=1&b=2` (holding). Code: `held-rss.sh`, `bench/httparena/` and `std/net/http-server.ts` as of the squash commit on `main` of the pull request that fixes #2703; the **before** side is main `f94cd24a`. Each side was built with `nish --allow-panics main.ts --link <bin> --profile speed`. **h2c** is the entry, which takes h2c on 8080 by its preface; **h2c-copy** is a byte-identical copy of that binary, and its gap from h2c is the noise band; **none** is the entry with `listenHttp1`'s h2c argument `null` (a scratch build, not committed: in `bench/httparena/server.ts`, `fd2 >= 0 ? null : new Http2Config()` in the `listenHttp1` call becomes `null`); **before** is the entry from before a slot's HTTP/2 stream table waited for the preface. Five rounds, sides in an order rotated by one each round; medians, the range in brackets. Machine: a 4-CPU cloud container, Linux 6.18.44, node v22.23.5, 16 GB. These are that container's figures, not HttpArena's server's.
+
+| Side | Idle RSS (kB) | Holding RSS (kB) |
+| --- | --- | --- |
+| h2c | 158,612 [158,580–158,664] | 185,404 [182,220–187,460] |
+| h2c-copy | 158,564 [158,520–158,580] | 185,836 [182,656–191,136] |
+| none | 134,992 [134,976–135,024] | 160,608 [160,588–164,728] |
+| before | 1,022,680 [1,022,620–1,022,696] | 1,047,280 [1,046,156–1,049,880] |
+
+h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 kB holding. At the medians h2c idles 23,620 kB above none, about 23 bytes a slot, and holds 24,796 kB above it; before idled 887,688 kB above none. The 22 bytes a slot that remain are the six arrays the HTTP/2 side indexes by slot (`h2Grow` in `std/net/http-server.ts`), which every slot gets whether or not it sees a preface. `wrk`'s request rates on this box were noise and are not recorded.
+<!-- httparena-held-rss:end -->
+
+<!-- http-lazy-slots:begin -->
+## Http1Server lazy slots: start-up RSS and throughput (WP39 H1, #744)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. `node bench/http.mjs --only startup --rounds 9` and `--only ping,query,body --rounds 7 --duration 5`, the harness at `b99633d8`, each side's `bench/http1-server.ts` built from its own tree with `--allow-panics --profile speed`, all sides interleaved in one run on 2026-12-11. Machine: four cores, Intel(R) Xeon(R) Processor @ 2.30GHz, Linux 6.18.44, node v22.23.5, wrk 4.1.0, the server pinned to CPU 0 and wrk to CPUs 1–3. Sides: base is `da92b6b3` (every slot built up front), lazy is #734's squash commit `4765ef2e`, `main` is `b99633d8`, and "this PR" is this PR's squash commit, whose bench code its branch head built; each copy is its side's binary byte for byte. The `RssAnon` figures are a separate run of seven starts a side. Each binary's size: lazy 142,896 bytes, `main` 339,784, this PR 338,952.
+
+Start-up, median time from spawn to the first answer and the RSS then, 36 starts a side (nine rounds of four):
+
+| slots | base | base's copy | lazy | `main` | `main`'s copy | this PR | its copy |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16,384 | 23.9 ms, 65.3 MB | 23.9 ms, 65.3 MB | 3.0 ms, 2.6 MB | 3.1 ms, 2.5 MB | 3.5 ms, 2.5 MB | 3.1 ms, 2.5 MB | 3.9 ms, 2.5 MB |
+| 1,024 | 3.9 ms, 5.8 MB | 3.9 ms, 5.8 MB | 2.9 ms, 1.8 MB | 2.9 ms, 2.3 MB | 2.9 ms, 2.3 MB | 3.0 ms, 2.3 MB | 3.1 ms, 2.3 MB |
+
+Anonymous RSS (`RssAnon`, KB) at the first answer, median of seven starts, a separate run:
+
+| slots | lazy | `main` | this PR |
+| ---: | ---: | ---: | ---: |
+| 1,024 | 276 | 524 | 516 |
+| 16,384 | 1,016 | 804 | 740 |
+| 65,536 | 3,344 | 1,692 | 1,432 |
+
+Throughput, requests a second, median of seven rounds of five seconds at keep-alive c=500 (against base), the rounds' spread, and peak RSS:
+
+| side | ping | query | body |
+| --- | ---: | ---: | ---: |
+| base | 111,580 [78,583–142,294], 65 MB | 83,805 [68,181–227,681], 65 MB | 78,841 [69,742–201,216], 67 MB |
+| base's copy | 98,422 (−11.8%) [74,895–201,926], 65 MB | 85,418 (+1.9%) [73,210–169,008], 65 MB | 74,236 (−5.8%) [70,065–175,075], 67 MB |
+| lazy | 150,681 (+35.0%) [86,375–221,368], 4 MB | 94,599 (+12.9%) [70,076–176,063], 4 MB | 80,408 (+2.0%) [67,885–101,358], 7 MB |
+| `main` | 207,610 (+86.1%) [110,811–223,613], 3 MB | 159,299 (+90.1%) [77,288–213,131], 30 MB | 143,694 (+82.3%) [78,222–165,570], 3 MB |
+| `main`'s copy | 123,090 (+10.3%) [87,364–150,710], 3 MB | 93,609 (+11.7%) [74,194–186,208], 23 MB | 84,642 (+7.4%) [68,989–185,969], 3 MB |
+| this PR | 116,495 (+4.4%) [77,360–195,376], 3 MB | 158,747 (+89.4%) [84,160–230,029], 3 MB | 100,648 (+27.7%) [81,845–209,054], 3 MB |
+| this PR's copy | 95,017 (−14.8%) [82,832–196,987], 3 MB | 171,589 (+104.7%) [80,569–264,464], 3 MB | 136,088 (+72.6%) [94,193–179,596], 3 MB |
+
+The copy pairs are the noise band: `main`'s copy sits 40.7%, 41.2% and 41.1% below `main` on `ping`, `query` and `body`, this PR's copy 18.4% below this PR on `ping` and 8.1% and 35.2% above it on `query` and `body`, and base's copy within 11.8% of base. Every side's spread overlaps every other side's in every scenario, so the run resolves no throughput difference between any two sides. This PR's medians sit 43.9% below `main`'s on `ping`, 0.3% below on `query` and 30.0% below on `body`; on `ping` that is past the 40.7% `main`'s own copy sits below it, but this PR's spread (77,360–195,376) overlaps `main`'s (110,811–223,613), and this PR's median is 5.4% below that of `main`'s copy. The run cannot resolve a throughput change on this PR's squash commit, in either direction. Its peak RSS on `query` did move: 3 MB, against 30 MB for `main` and 23 MB for `main`'s copy, the parameter-read leak `bench/README.md` ("HTTP") describes.
+<!-- http-lazy-slots:end -->

@@ -7,54 +7,56 @@
  * The demos the gallery shows, in its order: each is web/<name>.ts, with the
  * title, line and card colour its card shows. A `threads` demo runs
  * nish:parallel and is built `--threads`: on a cross-origin isolated page its
- * pieces run on a pool of workers, and its card says how many threads ran.
+ * pieces run on a pool of workers, and its card says how many threads ran. A
+ * `maxPixelRatio` above 0 caps the device pixel ratio the page backs that
+ * demo's canvas at (a fill-rate-bound demo on a dense screen): the trails'
+ * ten full-screen bloom and tone-map passes a frame are capped at 1.5.
  */
 export const DEMOS = [
   {
-    name: "raymarch",
-    title: "Raymarch",
-    hue: "#3a2a5c",
-    line: "A signed-distance scene marched per pixel in a fragment shader: soft shadows, ambient occlusion and fog. Keys 1 to 4 pick a preset; drag or touch to turn the view, which eases back when let go. Tab changes the style, and the resolution drops on its own when frames run slow.",
+    name: "fluid",
+    title: "Fluid",
+    hue: "#3a3f47",
+    line: "Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 20 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.",
   },
   {
-    name: "diorama",
-    title: "Diorama",
-    hue: "#5c3a2a",
-    line: "A paper theatre of layered cards, lit and blurred with depth of field, then inked by a post-processing chain. Space or a tap switches between the orbit and the side view; drag to turn the orbit, and in the side view the arrows (or a touch held at either side) walk the character. Tab changes the style. The resolution drops on its own when frames run slow.",
-  },
-  {
-    name: "particles",
-    title: "Particles",
-    hue: "#1f4a5c",
-    line: "Tens of thousands of particles stepped on the CPU in Nish and drawn as one instanced batch, with trails and a palette that drifts.",
-  },
-  {
-    name: "sprites",
-    title: "Sprites",
-    hue: "#2a5c3a",
-    line: "A small sprite game: an atlas, a camera and a fixed-step clock, the building blocks of nish/gfx/sprite.",
-  },
-  {
-    name: "styles",
-    title: "Styles",
-    hue: "#5c2a4a",
-    line: "One scene through every post-processing style the demos share: CRT, ink, pixel, bloom and more. Tab steps through them.",
-  },
-  {
-    name: "swarm",
-    title: "Swarm",
-    hue: "#5c4a1f",
-    line: "A flock of boids stepped in bands across wasm threads by nish:parallel, each band on a worker of the page's pool, and drawn as one instanced batch. Add ?workers=N to pick the pool's size.",
+    name: "raytrace",
+    title: "Ray tracer",
+    hue: "#5c2a3a",
+    line: "Glass, mirror and matte spheres traced on the CPU in bands of rows across wasm threads by nish:parallel, four pixels at a time with simd, and refined to a clean image while the camera rests. Drag to orbit, scroll or pinch to dolly. Add ?workers=N to pick the pool's size.",
     threads: true,
   },
   {
-    name: "terrain",
-    title: "Terrain",
-    hue: "#2a4a5c",
-    line: "A heightfield eroded and shaded in rows split across wasm threads by nish:parallel, then lit and fogged on the GPU. Add ?workers=N to pick the pool's size.",
-    threads: true,
+    name: "nave",
+    title: "Nave",
+    hue: "#4a3a5c",
+    line: "A gothic nave raymarched in one fragment shader at the page's own size: repeated columns and pointed arches, a marble floor that reflects them, light shafts through tall windows, soft shadows and ambient occlusion. Drag or touch to orbit, the wheel or a pinch to zoom; let go and the camera glides on, then slowly orbits by itself. Slow frames lower the step counts, never the resolution.",
+  },
+  {
+    name: "arena",
+    title: "Arena",
+    hue: "#4a1f5c",
+    line: "A neon twin-stick shooter: a vector ship, enemies and shots drawn crisp at the canvas's size, glows that light the floor through alpha-blended light sprites, synth sound and a score and lives HUD. WASD and the mouse, a gamepad (which rumbles on a hit) or two on-screen touch sticks play it; left alone, a bot plays until you do.",
+  },
+  {
+    name: "trails",
+    title: "Trails",
+    hue: "#123a5c",
+    line: "A 3D arena where four runners each leave a wall of light behind them and the last one running takes the round. The scene is drawn in HDR with depth: a grid floor, then instanced blocks and trail walls read from storage buffers, fog into a gradient sky, then a five-level bloom and one ACES pass to the screen. A and D or the arrows, a gamepad, or a touch on either half of the screen turn a quarter; left alone, a bot runs until you do.",
+    maxPixelRatio: 1.5,
   },
 ]
+
+/**
+ * The attribute a card's button carries for its demo's `maxPixelRatio`, with
+ * its leading space, or "" for a demo with no cap. gallery.mjs reads it when
+ * the card starts its demo.
+ */
+export const capAttribute = ({ maxPixelRatio }) =>
+  maxPixelRatio > 0 ? ` data-max-pixel-ratio="${maxPixelRatio}"` : ""
+
+/** The size of a demo's screenshot (shoot.mjs), which its card's image keeps the shape of. */
+export const SHOT = { width: 640, height: 360 }
 
 /** `n` with a comma between each group of three digits, the same in every locale. */
 export const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",")

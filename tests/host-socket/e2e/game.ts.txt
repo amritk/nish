@@ -1,0 +1,34 @@
+// The end-to-end game for nish/page/game: the least `nish/host/game` asks of
+// one (init, step, draw and a size), and wire.ts's calls of `nish/host/socket`
+// for tests/host-socket/e2e/check.mjs and bench.mjs to drive. `step` counts,
+// so the harness can tell the page's loop ran the pump around a real step.
+import { gameSetSize } from "nish/host/game"
+
+import { wireBuffered, wireCloseCode, wireDial, wirePut, wirePutMany, wireState, wireTake, wireTakeMany } from "./wire.ts"
+
+export const dial = (): boolean => wireDial()
+export const put = (at: i32, n: i32): boolean => wirePut(at, n)
+export const take = (at: i32): i32 => wireTake(at)
+export const putMany = (n: i32, count: i32): i32 => wirePutMany(n, count)
+export const takeMany = (n: i32): i32 => wireTakeMany(n)
+export const state = (): i32 => wireState()
+export const closeCode = (): i32 => wireCloseCode()
+export const buffered = (): i32 => wireBuffered()
+
+const STEPS = new Int32Array(1)
+
+export const init = (seed: i32): void => {
+  gameSetSize(16, 16)
+  STEPS[0] = 0
+}
+
+export const step = (nowMs: f64): void => {
+  STEPS[0] = STEPS[0] + 1
+}
+
+export const draw = (alpha: f64, frameMs: f64): void => {}
+
+/** How many steps the page has run. */
+export const steps = (): i32 => STEPS[0]
+
+export const main = (): void => {}

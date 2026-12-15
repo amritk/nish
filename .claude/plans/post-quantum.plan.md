@@ -12,17 +12,17 @@ stages:
     issue: 2709
     todos:
       - id: pq-s1-floor
-        content: Raise RSA_MIN_BITS to 2048 in std/crypto/rsa.ts and add rsaParsePublicKeyBits for callers that must tell a short key from a malformed one — see PQ S1
-        status: pending
+        content: Raise RSA_MIN_BITS to 2048 in std/crypto/rsa.ts and add rsaParsePublicKeyBits for callers that must tell a short key from a malformed one — see PQ S1 — done in #2833 (462f3f5f)
+        status: completed
       - id: pq-s1-callers
-        content: Move std/crypto/pki.ts and std/net/tls/verify.ts onto rsaParsePublicKeyBits so PKI_ERR_WEAK_KEY still fires on a 1024-bit key, and drop jwt.ts's now-redundant bits check — see PQ S1
-        status: pending
+        content: Move std/crypto/pki.ts and std/net/tls/verify.ts onto rsaParsePublicKeyBits so PKI_ERR_WEAK_KEY still fires on a 1024-bit key, and drop jwt.ts's now-redundant bits check — see PQ S1 — done in #2833 (462f3f5f)
+        status: completed
       - id: pq-s1-tests
-        content: Update tests/link/crypto_rsa (expected.out, mutate.py, suite.ts) and the 1024-bit fixtures in crypto_jwt, crypto_pki and net_tls_rsa_server so each refusal is pinned by a check that fails without the floor — see PQ S1
-        status: pending
+        content: Update tests/link/crypto_rsa (expected.out, mutate.py, suite.ts) and the 1024-bit fixtures in crypto_jwt, crypto_pki and net_tls_rsa_server so each refusal is pinned by a check that fails without the floor — see PQ S1 — done in #2833 (462f3f5f)
+        status: completed
       - id: pq-s1-docs
-        content: Update docs/security/crypto-rsa.md (RSA-3, the floor paragraph), docs/guide/using-nish/standard-library.md, std/README.md and regenerate docs/reference — see PQ S1
-        status: pending
+        content: Update docs/security/crypto-rsa.md (RSA-3, the floor paragraph), docs/guide/using-nish/standard-library.md, std/README.md and regenerate docs/reference — see PQ S1 — done in #2833 (462f3f5f)
+        status: completed
   - id: pq-s2-sha3
     title: PQ S2 — SHA-3 and SHAKE (FIPS 202) in std/crypto/sha3
     goal: std/crypto/sha3 gives SHA3-256, SHA3-512, SHAKE128 and SHAKE256 (streaming squeeze), spec-first, with NIST vectors, and no panic site a deny-panics caller can reach.
@@ -30,17 +30,17 @@ stages:
     issue: 2710
     todos:
       - id: pq-s2-spec
-        content: Write specs/fips202-sha3.md and generate contracts/fips202-sha3.json and test/spec/fips202-sha3.ts from it before any code — see PQ S2
-        status: pending
+        content: Write specs/fips202-sha3.md and generate contracts/fips202-sha3.json and test/spec/fips202-sha3.ts from it before any code — see PQ S2 — done in #2834 (4015072e)
+        status: completed
       - id: pq-s2-module
-        content: Add std/crypto/sha3.ts with Keccak-f[1600] on u64 lanes, one-shot sha3_256 and sha3_512, and Shake128 and Shake256 with absorb and squeezeInto — see PQ S2
-        status: pending
+        content: Add std/crypto/sha3.ts with Keccak-f[1600] on u64 lanes, one-shot sha3_256 and sha3_512, and Shake128 and Shake256 with absorb and squeezeInto — see PQ S2 — done in #2834 (4015072e)
+        status: completed
       - id: pq-s2-tests
-        content: Add tests/link/crypto_sha3 and crypto_sha3_f64 with NIST CAVP short, long and Monte-Carlo vectors and a SHAKE squeeze split across calls — see PQ S2
-        status: pending
+        content: Add tests/link/crypto_sha3 and crypto_sha3_f64 with NIST CAVP short, long and Monte-Carlo vectors and a SHAKE squeeze split across calls — see PQ S2 — done in #2834 (4015072e)
+        status: completed
       - id: pq-s2-record
-        content: Add docs/security/crypto-sha3.md with its README row, a bench/instructions.json row, the guide entry and the reference page — see PQ S2
-        status: pending
+        content: Add docs/security/crypto-sha3.md with its README row, a bench/instructions.json row, the guide entry and the reference page — see PQ S2 — done in #2834 (4015072e), and the crypto-sha3-256 row of bench/instructions.json in #3123
+        status: completed
   - id: pq-s3-mlkem
     title: PQ S3 — ML-KEM-768 (FIPS 203) in std/crypto/mlkem
     goal: std/crypto/mlkem does ML-KEM-768 KeyGen, Encaps and Decaps with implicit rejection, the decapsulation key and shared secret held as Secret and wiped, constant time by the project's discipline and fixture, and passes the NIST ACVP and C2SP accumulated vectors.
@@ -48,23 +48,23 @@ stages:
     issue: 2711
     todos:
       - id: pq-s3-spec
-        content: Write specs/fips203-mlkem.md and generate its contract and test/spec pin before any code — see PQ S3
-        status: pending
+        content: Write specs/fips203-mlkem.md and generate its contract and test/spec pin before any code — see PQ S3 — done in #2992 (41ab3f56)
+        status: completed
       - id: pq-s3-module
-        content: Add std/crypto/mlkem.ts with NTT over Z_3329, compress and decompress, the byte encodings, K-PKE and the ML-KEM-768 KeyGen, Encaps and Decaps, deterministic forms taking their randomness — see PQ S3
-        status: pending
+        content: Add std/crypto/mlkem.ts with NTT over Z_3329, compress and decompress, the byte encodings, K-PKE and the ML-KEM-768 KeyGen, Encaps and Decaps, deterministic forms taking their randomness — see PQ S3 — done in #2992 (41ab3f56)
+        status: completed
       - id: pq-s3-checks
-        content: Add the encapsulation-key modulus check and the decapsulation-key hash check of FIPS 203 §7.2 and §7.3 as refusals, each with a failing case — see PQ S3
-        status: pending
+        content: Add the encapsulation-key modulus check and the decapsulation-key hash check of FIPS 203 §7.2 and §7.3 as refusals, each with a failing case — see PQ S3 — done in #2992 (41ab3f56)
+        status: completed
       - id: pq-s3-ct
-        content: Make Decaps compare the re-encrypted ciphertext by OR-folding every byte difference into one u32 and taking ctEq of it with zero, choose K or K-bar word by word with ctSelect on that mask, and add a tests/ct-asm.js fixture that fails on a branching compare — see PQ S3
-        status: pending
+        content: Make Decaps compare the re-encrypted ciphertext by OR-folding every byte difference into one u32 and taking ctEq of it with zero, choose K or K-bar word by word with ctSelect on that mask, and add a tests/ct-asm.js fixture that fails on a branching compare — see PQ S3 — done in #2992 (41ab3f56)
+        status: completed
       - id: pq-s3-vectors
-        content: Add tests/link/crypto_mlkem and crypto_mlkem_f64 with ACVP keyGen, encap and decap vectors, the C2SP 10000-iteration accumulated vector, and a mutate.py that kills each refusal — see PQ S3
-        status: pending
+        content: Add tests/link/crypto_mlkem and crypto_mlkem_f64 with ACVP keyGen, encap and decap vectors, the C2SP 10000-iteration accumulated vector, and a mutate.py that kills each refusal — see PQ S3 — done in #2992 (41ab3f56)
+        status: completed
       - id: pq-s3-record
-        content: Add docs/security/crypto-mlkem.md with its README row, a bench row, the guide entry and the reference page — see PQ S3
-        status: pending
+        content: Add docs/security/crypto-mlkem.md with its README row, a bench row, the guide entry and the reference page — see PQ S3 — done in #2992 (41ab3f56)
+        status: completed
   - id: pq-s4-tls-client
     title: PQ S4 — X25519MLKEM768 on the TLS client
     goal: The TLS client offers X25519MLKEM768 (0x11EC) first by default with an x25519 fallback, sends its hybrid share in the first ClientHello, handles a HelloRetryRequest onto either group, and completes a handshake against a Go crypto/tls server restricted to the hybrid group.
@@ -72,26 +72,26 @@ stages:
     issue: 2712
     todos:
       - id: pq-s4-codec
-        content: Add TLS_GROUP_X25519MLKEM768 and its share lengths (1216 out, 1120 back) to std/net/tls/codec.ts and accept them in the key_share reader — see PQ S4
-        status: pending
+        content: Add TLS_GROUP_X25519MLKEM768 and its share lengths (1216 out, 1120 back) to std/net/tls/codec.ts and accept them in the key_share reader — see PQ S4 — done in #3050 (4519f8ff)
+        status: completed
       - id: pq-s4-client
-        content: Teach std/net/tls/client.ts to generate the hybrid share from 64 more bytes of entropy, split the server share ML-KEM first then x25519, derive the 64-byte shared secret, and wipe the ML-KEM key when the server picks another group — see PQ S4
-        status: pending
+        content: Teach std/net/tls/client.ts to generate the hybrid share from 64 more bytes of entropy, split the server share ML-KEM first then x25519, derive the 64-byte shared secret, and wipe the ML-KEM key when the server picks another group — see PQ S4 — done in #3050 (4519f8ff)
+        status: completed
       - id: pq-s4-entropy
-        content: Change the TlsClient constructor so it takes the 64-byte ML-KEM seed beside the x25519 and p256 keys, and move its 19 callers in std/net (fetch, tls-tcp, postgres-carrier, tls/record-client), tests/link and tests/fuzz — see PQ S4
-        status: pending
+        content: Change the TlsClient constructor so it takes the 64-byte ML-KEM seed beside the x25519 and p256 keys, and move its 19 callers in std/net (fetch, tls-tcp, postgres-carrier, tls/record-client), tests/link and tests/fuzz — see PQ S4 — done in #3050 (4519f8ff)
+        status: completed
       - id: pq-s4-default
-        content: Make the hybrid group the default first share in the client config, keeping x25519 and secp256r1 offered — see PQ S4
-        status: pending
+        content: Make the hybrid group the default first share in the client config, keeping x25519 and secp256r1 offered — see PQ S4 — done in #3050 (4519f8ff)
+        status: completed
       - id: pq-s4-pins
-        content: Drop the classical-only groups pin in std/net/postgres-carrier.ts so Postgres gets the hybrid default, and add a tests/run.js check that fails when any std/ TlsClientConfig leaves X25519MLKEM768 out of its groups — see PQ S4
-        status: pending
+        content: Drop the classical-only groups pin in std/net/postgres-carrier.ts so Postgres gets the hybrid default, and add a tests/run.js check that fails when any std/ TlsClientConfig leaves X25519MLKEM768 out of its groups — see PQ S4 — done in #3050 (4519f8ff)
+        status: completed
       - id: pq-s4-interop
-        content: Add a tests/run.js check that builds a Go crypto/tls server offering only X25519MLKEM768 and completes a handshake with std/net/tls, a counted skip without Go, failing when the group is removed — see PQ S4
-        status: pending
+        content: Add a tests/run.js check that builds a Go crypto/tls server offering only X25519MLKEM768 and completes a handshake with std/net/tls, a counted skip without Go, failing when the group is removed — see PQ S4 — done in #3050 (4519f8ff)
+        status: completed
       - id: pq-s4-record
-        content: Update docs/security/tls.md, fetch.md and postgres.md with the new share, its lengths and the wipe, and the guide's TLS page — see PQ S4
-        status: pending
+        content: Update docs/security/tls.md, fetch.md and postgres.md with the new share, its lengths and the wipe, and the guide's TLS page — see PQ S4 — done in #3050 (4519f8ff)
+        status: completed
   - id: pq-s5-tls-server
     title: PQ S5 — X25519MLKEM768 on the TLS server and QUIC
     goal: The TLS server on TCP and under QUIC picks X25519MLKEM768 whenever a client lists it, asking with a HelloRetryRequest when the client sent no hybrid share, encapsulates to its share and answers with a 1120-byte share, and a ClientHello that spans two QUIC Initial packets is reassembled and accepted.
@@ -99,20 +99,20 @@ stages:
     issue: 2713
     todos:
       - id: pq-s5-server
-        content: Accept and prefer the hybrid group in std/net/tls.ts's group choice, encapsulate with 32 bytes of server entropy, and send a HelloRetryRequest for it when the client listed it without a share, even if an x25519 share came — see PQ S5
-        status: pending
+        content: Accept and prefer the hybrid group in std/net/tls.ts's group choice, encapsulate with 32 bytes of server entropy, and send a HelloRetryRequest for it when the client listed it without a share, even if an x25519 share came — see PQ S5 — done in #3082 (a470fb77)
+        status: completed
       - id: pq-s5-quic
-        content: Grow QUIC_CONN_ENTROPY_SIZE in std/net/quic.ts for the encapsulation randomness and move every pin of 104 — see PQ S5
-        status: pending
+        content: Grow QUIC_CONN_ENTROPY_SIZE in std/net/quic.ts for the encapsulation randomness and move every pin of 104 — see PQ S5 — done in #3082 (a470fb77)
+        status: completed
       - id: pq-s5-initial
-        content: Add a check that a hybrid ClientHello split across two Initial packets is reassembled and handshakes, and that the server's amplification limit still holds with the larger flight — see PQ S5
-        status: pending
+        content: Add a check that a hybrid ClientHello split across two Initial packets is reassembled and handshakes, and that the server's amplification limit still holds with the larger flight — see PQ S5 — done in #3082 (a470fb77)
+        status: completed
       - id: pq-s5-interop
-        content: Add a Go crypto/tls client check against the nish TLS server over TCP restricted to X25519MLKEM768, failing when the group is removed — see PQ S5
-        status: pending
+        content: Add a Go crypto/tls client check against the nish TLS server over TCP restricted to X25519MLKEM768, failing when the group is removed — see PQ S5 — done in #3082 (a470fb77)
+        status: completed
       - id: pq-s5-record
-        content: Update docs/security/tls.md, quic.md and http3.md, the guide's server pages, and bench/instructions.json for the handshake rows — see PQ S5
-        status: pending
+        content: Update docs/security/tls.md, quic.md and http3.md, the guide's server pages, and bench/instructions.json for the handshake rows — see PQ S5 — done in #3082 (a470fb77), with no bench/instructions.json row to move, and std/README.md documents the 64-byte ephemeralPrivate in #3123
+        status: completed
   - id: pq-s6-signatures
     title: PQ S6 — design post-quantum signatures (ML-DSA, SLH-DSA)
     goal: A design note settles which of ML-DSA-65 and SLH-DSA std/crypto adds, verify-only or also sign, and where they plug in (x509, pki, tls/verify, jwt), and the owner accepts or defers it.
@@ -120,8 +120,8 @@ stages:
     issue: 2714
     todos:
       - id: pq-s6-design
-        content: Write docs/wp-pq-signatures.md weighing ML-DSA-65 and SLH-DSA against what certificates and JWTs carry today, the SHAKE reuse from S2, and the stages a build would take — see PQ S6
-        status: pending
+        content: Write docs/wp-pq-signatures.md weighing ML-DSA-65 and SLH-DSA against what certificates and JWTs carry today, the SHAKE reuse from S2, and the stages a build would take — see PQ S6 — done in #2832 (5749b23b)
+        status: completed
 ---
 
 # Post-quantum key exchange in TLS, and a 2048-bit RSA floor

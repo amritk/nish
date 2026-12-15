@@ -1,0 +1,190 @@
+# Cross-compiling
+
+On a Linux machine, `nish --link --target` builds a binary for another
+machine: for [Windows on x86-64](#windows), or for the other 64-bit Linux
+architecture: an ARM64 (`aarch64`) binary on an x86-64 machine,
+or an x86-64 one on an ARM64 machine. The binary carries your program, the
+Nish runtime and SQLite (when your program uses it), all compiled for the
+target, so you can copy it to that machine and run it there.
+
+| You want | Run |
+| --- | --- |
+| an ARM64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target aarch64-unknown-linux-gnu` |
+| an x86-64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target x86_64-unknown-linux-gnu` |
+| to try it on this machine | `qemu-aarch64 -L /usr/aarch64-linux-gnu ./app` |
+| a Windows x86-64 executable | `nish app.ts --link app.exe --target x86_64-w64-windows-gnu` |
+
+The flags are described on [the CLI page](cli.md#compiling-ir-and-binaries).
+
+## What you need
+
+A cross link needs two things beyond what a native link needs:
+
+- **The target's C library and headers**, which the build links against.
+  On Debian and Ubuntu, install the target's `libc6-dev` cross package and its
+  GCC support library, then point `NISH_SYSROOT` at `/`:
+
+  ```sh
+  # on x86-64, for ARM64
+  sudo apt-get install libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
+  # on ARM64, for x86-64
+  sudo apt-get install libc6-dev-amd64-cross libgcc-13-dev-amd64-cross
+  ```
+
+  Those packages put the libraries under `/usr/aarch64-linux-gnu/` (or
+  `/usr/x86_64-linux-gnu/`) and name them by absolute paths there, which is why
+  the sysroot is `/` and not that directory. `NISH_SYSROOT` can also be the
+  root of a whole system of the target's architecture, such as a mounted disk
+  image.
+- **lld**, the LLVM linker (`ld.lld`), which links for every architecture.
+  The GNU linker links only for its own, so a cross link always uses lld. The
+  `lld` package installs it.
+
+The C compiler is the same `clang` a native link uses.
+
+## An example
+
+This program builds natively, and for the other architecture with the
+commands above:
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  console.log("hello from the other architecture");
+  return 0;
+};
+```
+
+Built on an x86-64 machine with `--target aarch64-unknown-linux-gnu`, `file`
+reports an ARM64 binary:
+
+```
+app: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, ...
+```
+
+To run it on the machine that built it, install `qemu-user` and give the
+emulator the target's libraries:
+
+```sh
+qemu-aarch64 -L /usr/aarch64-linux-gnu ./app
+```
+
+The binary prints the same output, and exits with the same status, as the
+native build of the same program.
+
+## What is refused
+
+A cross link that cannot be done is a usage error: `nish` exits with status
+2, before it compiles anything, and names what is missing.
+
+- **No sysroot.** Without `NISH_SYSROOT`, with it empty, or naming no
+  directory (that case adds `; <path> is not a directory`). A relative path
+  is read from where you run `nish`:
+
+  ```log
+  error: --link --target aarch64-unknown-linux-gnu needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: `/` on Debian and Ubuntu with the target's libc6-dev cross package installed
+  ```
+
+- **No lld.** With no `ld.lld` on `PATH`:
+
+  ```log
+  error: --link --target aarch64-unknown-linux-gnu links with lld, and ld.lld is not on PATH; install lld
+  ```
+
+- **A macOS target.** A macOS binary links against Apple's SDK, so it is
+  built on a Mac. Without `--link`, `--target aarch64-apple-darwin` still
+  writes the IR.
+- **A Linux target from macOS.** A Mac does not link a Linux binary yet;
+  build it on Linux.
+
+`--target` with the host's own triple (or `--target host`) is a native link
+and needs neither a sysroot nor lld. A cross link takes the `debug`,
+`speed` and `size` profiles; a profile-guided build (`--pgo-generate`,
+`--pgo-use`) is not cross-linked.
+
+A program that imports `nish:gfx` does not cross-link yet: its link reads the
+host's SDL3 and wgpu libraries, which are the wrong architecture, so it fails
+at the link with the linker's error.
+
+## Windows
+
+On Linux, `--target x86_64-w64-windows-gnu` builds a Windows executable
+(`x86_64-pc-windows-gnu` and `x86_64-w64-mingw32` name the same target). It
+links against mingw-w64, the GNU toolchain's Windows C library, with lld:
+
+```sh
+sudo apt-get install gcc-mingw-w64-x86-64 lld
+nish app.ts --link app.exe --target x86_64-w64-windows-gnu
+```
+
+On Debian and Ubuntu that package puts mingw-w64 under
+`/usr/x86_64-w64-mingw32/`, so `NISH_SYSROOT` defaults to `/usr` and needs no
+setting. Elsewhere, set it to the directory holding `x86_64-w64-mingw32/`.
+The executable imports only DLLs every Windows install has (`KERNEL32`,
+`ADVAPI32`, `SHELL32`, `bcrypt` and `msvcrt`).
+
+To run it on the Linux machine that built it, install Wine:
+
+```sh
+sudo apt-get install wine
+wine ./app.exe
+```
+
+### What a Windows build has yet
+
+A Windows build carries the core runtime (memory, strings, `console` output,
+`process.exit`, the clock and randomness) and the operating system:
+
+- **Files and directories** take and give UTF-8 paths, with `/` or `\`
+  between components and a drive letter at the front (`C:/data`). A path past
+  the old 260-character limit works without any setting. A private mode (`0o600`,
+  `0o700`) gives the file an access list that only your user can read; the
+  other mode bits mean nothing on Windows. A symbolic link or junction as the
+  last component of a path a no-follow call opens fails with `ELOOP`, as on
+  Linux.
+- **The environment and the terminal** read the Windows environment and the
+  console: raw mode, the window size and key reads go through the Windows
+  console API.
+- **Child processes** (`spawnSync`, `spawn`, `spawnPiped` and the rest) start
+  the program directly, never through `cmd.exe`, with each argument quoted so
+  the child's C runtime reads back exactly the array you passed. A `.bat` or
+  `.cmd` file is refused (it would run under `cmd.exe`, which parses its
+  arguments again), and a name not found on `PATH` fails as it does on Linux.
+  The current directory is searched only when `PATH` names it. `kill` with signal
+  9 or 15 ends the child, which then exits with `128 + signal`, as a shell
+  reports it on Linux.
+
+A program that reaches anything else is refused when it compiles, with exit
+status 2 and the chain of calls that reaches it:
+
+- **The network and `nish:async`** are not yet ported (WP79 S4):
+
+  ```log
+  `async.sleep` is not yet ported to `x86_64-w64-windows-gnu` (WP79 S4 ports it)
+  ```
+
+- **SQLite** (`std/sqlite.ts`) is refused when the program links, and the
+  data-parallel forms with `--threads` (below); WP79 S3b ports both.
+- **What Windows does not have** is refused for good: POSIX signals, user ids
+  and mode bits, handing a child the program's descriptors, and passing
+  descriptors over a Unix socket. So is an import of `nish/sync/shm`,
+  `nish/sync/ring` (shared memory), `nish/net/prefork` or the HTTP/3 server:
+
+  ```log
+  `signalFd` reaches POSIX signals, which `x86_64-w64-windows-gnu` does not have — the chain that reaches it: main.ts:9:18 calls watch, main.ts:6:26 calls signalFd
+  ```
+
+- **`--threads`, `--debug-arena` and `--sandbox`** are refused before anything
+  compiles: the Windows runtime has the one arena, and `--sandbox` confines a
+  Linux process.
+
+The same refusals hold without `--link`, so writing the IR for this target
+checks a program for them too.
+
+## The build cache
+
+A cross link keeps its compiled runtime and SQLite in the
+[build cache](cli.md#running-a-program-nish-run) beside the native ones, keyed by the
+target and the sysroot (a Windows link keeps only the runtime units Windows
+has), so a second cross link compiles only your program,
+and switching between the native and the cross build rebuilds neither.

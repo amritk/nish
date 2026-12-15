@@ -1,9 +1,9 @@
 endsWith .txt: true
-readFileSyncOrNull: null
-readFileBytesSync: null
+readFileSync: err
+readBytesSync: err
 isDirectorySync: false
-readdirSync: null
-realpathSync: null
+readdirSync: err
+realpathSync: err
 getenv: null
 spawnSync: -1
 spawnSync argument: -1

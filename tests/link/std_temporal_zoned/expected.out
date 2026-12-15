@@ -10,6 +10,8 @@ zdt|2024-01-15T17:30:00Z[America/New_York] => 2024-01-15T12:30:00-05:00[America/
 zdt|2024-01-15[America/New_York] => 2024-01-15T00:00:00-05:00[America/New_York]
 zdt|2024-01-15T12:30[Asia/Kolkata] => 2024-01-15T12:30:00+05:30[Asia/Kolkata]
 zdt|2024-01-15T12:30:00+05:30[Asia/Kolkata][u-ca=iso8601] => 2024-01-15T12:30:00+05:30[Asia/Kolkata]
+zdt|2024-01-15T12:30:00+05:30[!Asia/Kolkata] => 2024-01-15T12:30:00+05:30[Asia/Kolkata]
+zdt|2024-01-15T12:30:00+05:30[!Asia/Kolkata][u-ca=iso8601] => 2024-01-15T12:30:00+05:30[Asia/Kolkata]
 zdt|2024-03-10T02:30:00[America/New_York] => 2024-03-10T03:30:00-04:00[America/New_York]
 zdt|2024-03-10T01:59:59[America/New_York] => 2024-03-10T01:59:59-05:00[America/New_York]
 zdt|2024-03-10T03:00:00[America/New_York] => 2024-03-10T03:00:00-04:00[America/New_York]

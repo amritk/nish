@@ -4,7 +4,7 @@
 import { ZonedDateTime, zonedDateTimeFrom } from "nish/temporal"
 
 export const main = (): i32 => {
-  const moment: ZonedDateTime = zonedDateTimeFrom("2024-03-10T12:00:00+00:00[UTC]")
-  console.log(moment.toString())
+  const moment: Result<ZonedDateTime, string> = zonedDateTimeFrom("2024-03-10T12:00:00+00:00[UTC]")
+  console.log(moment.ok ? moment.value.toString() : moment.error)
   return 0
 }

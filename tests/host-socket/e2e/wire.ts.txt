@@ -1,0 +1,62 @@
+// What both end-to-end games call of `nish/host/socket`: thin calls of the
+// module, and scratch bytes the harness reads and writes as a game's buffer.
+// tests/host-socket/e2e/game.ts.txt (for nish/page/game) and gfx.ts.txt (for
+// nish/page/gfx) export a function over each, as an entry module cannot
+// re-export, so the two page runtimes pump the same code.
+import {
+  socketBufferedAmount,
+  socketCloseCode,
+  socketConnect,
+  socketReceive,
+  socketSend,
+  socketState,
+} from "nish/host/socket"
+
+/** A message's bytes, out or in. */
+export const SCRATCH = new Array<u8>(262144)
+
+/** Connects to `/ws` on the page's own host. */
+export const wireDial = (): boolean => socketConnect("/ws")
+
+/** Sends `n` scratch bytes from `at`. */
+export const wirePut = (at: i32, n: i32): boolean => socketSend(SCRATCH, at, n)
+
+/** Takes the next message into the scratch bytes at `at`. */
+export const wireTake = (at: i32): i32 => socketReceive(SCRATCH, at)
+
+/**
+ * Sends the same `n` scratch bytes until `count` are sent or the ring is
+ * full, and answers how many went: the speed script's sending side.
+ */
+export const wirePutMany = (n: i32, count: i32): i32 => {
+  let sent: i32 = 0
+  while (sent < count && socketSend(SCRATCH, 0, n)) {
+    sent++
+  }
+  return sent
+}
+
+/**
+ * Takes every waiting message into the scratch bytes at 0 and answers how
+ * many there were, or -1 when one was not `n` bytes long: the speed script's
+ * receiving side.
+ */
+export const wireTakeMany = (n: i32): i32 => {
+  let got: i32 = 0
+  while (true) {
+    const r: i32 = socketReceive(SCRATCH, 0)
+    if (r < 0) {
+      return got
+    }
+    if (r !== n) {
+      return -1
+    }
+    got++
+  }
+}
+
+export const wireState = (): i32 => socketState()
+
+export const wireCloseCode = (): i32 => socketCloseCode()
+
+export const wireBuffered = (): i32 => socketBufferedAmount()

@@ -13,14 +13,16 @@
 //
 // Usage: server <port> <slots> <ring> [<minEvents> <maxWaitUs>]. With <ring> 1 the listener is opened
 // with `tcpListenFlags` flag 8 (`NET_LISTEN_RING`), so its connections live
-// in io_uring slots; with 0 it is opened with flag 0, on descriptors. It
+// in io_uring slots; with 2 with flags 8 and 16 (`NET_LISTEN_RING_WIDE`), so
+// each ring holds up to 65,536 of them; with 0 it is opened with flag 0, on
+// descriptors. It
 // prints `listening <port> rings <netRingState()>` once the server is built
 // (1 when the kernel took rings, 0 when it was not asked) and serves until it
 // is killed. <minEvents> and <maxWaitUs>, 1 and 0 when left out, are
 // `HttpServerLimits.minEvents` and `maxWaitUs`: with both above their
 // defaults a turn on ring slots gathers up to <minEvents> readiness events
 // for at most <maxWaitUs> microseconds (`pollWaitBatchUs`).
-import { NET_LISTEN_RING, netRingState, tcpListenFlags } from "nish:net"
+import { NET_LISTEN_RING, NET_LISTEN_RING_WIDE, netRingState, tcpListenFlags } from "nish:net"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { Http1Config } from "nish/net/http1-server"
 import { Router, RouterLimits } from "nish/net/router"
@@ -86,19 +88,25 @@ const bytes = (text: string): u8[] => {
 export const main = (): i32 => {
   const argv: string[] = process.argv
   if (argv.length !== 4 && argv.length !== 6) {
-    console.log("usage: server <port> <slots> <ring 0|1> [<minEvents> <maxWaitUs>]")
+    console.log("usage: server <port> <slots> <ring 0|1|2> [<minEvents> <maxWaitUs>]")
     return 2
   }
   const port: i32 = argNumber(argv[1])
   const slots: i32 = argNumber(argv[2])
-  const ring: boolean = argv[3] === "1"
+  const ring: boolean = argv[3] === "1" || argv[3] === "2"
+  const wide: boolean = argv[3] === "2"
   const minEvents: i32 = argv.length === 6 ? argNumber(argv[4]) : 1
   const maxWaitUs: i32 = argv.length === 6 ? argNumber(argv[5]) : 0
   if (port < 0 || slots < 0 || minEvents < 1 || minEvents > 65536 || maxWaitUs < 0 || maxWaitUs > 1000000) {
-    console.log("usage: server <port> <slots> <ring 0|1> [<minEvents> <maxWaitUs>]")
+    console.log("usage: server <port> <slots> <ring 0|1|2> [<minEvents> <maxWaitUs>]")
     return 2
   }
-  const listener: i32 = tcpListenFlags("127.0.0.1", port, 4096, ring ? NET_LISTEN_RING : 0)
+  const listener: i32 = tcpListenFlags(
+    "127.0.0.1",
+    port,
+    4096,
+    ring ? NET_LISTEN_RING | (wide ? NET_LISTEN_RING_WIDE : 0) : 0
+  )
   if (listener < 0) {
     console.log(`listen failed: ${listener}`)
     return 1

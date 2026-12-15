@@ -25,6 +25,1639 @@
  * compiling against the header a C host sees is what keeps a definition here
  * from drifting from the contract it is published under.
  */
+#ifdef _WIN32
+/* Windows (WP79): the exit, `writeBytes` to stdout, the two clocks, the CPU
+   and memory counts and which machine this is (S2), and files, directories,
+   the environment, priorities and subprocesses (S3), on the wide Win32 API
+   with UTF-8 paths (docs/wp79-windows-target.md §3.1 and §4). A subprocess
+   with chosen descriptors (`spawnWithFds`) has no Windows form; the checker
+   refuses it on this target (src/capabilities.ts). */
+#include <windows.h>
+#include <aclapi.h>
+#include <bcrypt.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <io.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+#include "nish.h"
+
+void nish_exit(int32_t code) { exit(code); }
+
+/* Every active logical CPU on the machine, in every processor group, capped
+   by a positive `NISH_NUM_THREADS` as on the other hosts, and at least 1. The
+   process's affinity mask is not read: a process confined to fewer CPUs still
+   sees the machine's count. */
+int64_t nish_cpu_online(void) {
+  int64_t n = (int64_t)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+  if (n < 1) n = 1;
+  const char *env = getenv("NISH_NUM_THREADS");
+  if (env) {
+    char *end;
+    long long want = strtoll(env, &end, 10);
+    if (end != env && *end == 0 && want > 0 && want < n) n = (int64_t)want;
+  }
+  return n;
+}
+
+/* `totalMemory()`: the machine's physical memory, or -1 when it does not say. */
+int64_t nish_total_memory(void) {
+  MEMORYSTATUSEX m;
+  m.dwLength = sizeof m;
+  return GlobalMemoryStatusEx(&m) ? (int64_t)m.ullTotalPhys : -1;
+}
+
+/* `monotonicNanos()`: the performance counter in nanoseconds. The counter's
+   frequency is fixed at boot, and the split into whole seconds and a
+   remainder keeps the multiply inside an i64 for any uptime. */
+int64_t nish_monotonic_nanos(void) {
+  LARGE_INTEGER c, f;
+  QueryPerformanceCounter(&c);
+  QueryPerformanceFrequency(&f);
+  int64_t s = c.QuadPart / f.QuadPart, r = c.QuadPart % f.QuadPart;
+  return s * 1000000000 + r * 1000000000 / f.QuadPart;
+}
+
+/* `wallClockNanos()`: nanoseconds since the Unix epoch, from the 100 ns ticks
+   since 1601 that `GetSystemTimePreciseAsFileTime` answers. */
+int64_t nish_wall_clock_nanos(void) {
+  FILETIME ft;
+  GetSystemTimePreciseAsFileTime(&ft);
+  int64_t t = (int64_t)(((uint64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
+  return (t - 116444736000000000LL) * 100;
+}
+
+/* `writeBytes(bytes, off, len)` (nish:io): the bytes `[off, off + len)` on
+   stdout, which the runtime has put in binary mode, through msvcrt's `_write`
+   in chunks its `unsigned` count holds, finishing a short write. It answers
+   `len`, or the negative errno of the write that failed (`-EIO` for one that
+   wrote nothing), as on the other hosts. */
+int32_t nish_write_bytes(const nish_array *bytes, int64_t off, int64_t len) {
+  if (len == 0) return 0;
+  const char *p = bytes->data + off;
+  int64_t done = 0;
+  while (done < len) {
+    int64_t left = len - done;
+    int k = _write(1, p + done, (unsigned)(left < (1 << 30) ? left : (1 << 30)));
+    if (k <= 0) return k < 0 && errno > 0 ? -errno : -EIO;
+    done += k;
+  }
+  return (int32_t)len;
+}
+
+/* ---- Files, directories, the environment and subprocesses (WP79 S3,
+   docs/wp79-windows-target.md §3.1 and §4). Every answer is the one the POSIX
+   half below gives, in Linux's errno numbering whatever the host: the numbers
+   are written as literals, since msvcrt's <errno.h> spells some differently
+   (its ENOTEMPTY is 41) and has no ELOOP. Paths are UTF-8 and reach the wide
+   API through `nish_wpath`; nothing goes through the ANSI code page. */
+
+#define NISH_LENGTH_MAX 2147483647
+#define NISH_PIPED_CAP (16u << 20)
+
+/* The errno a Win32 error stands for, in Linux's numbering (§4.4). An error
+   with no row is EIO (5). */
+static int nish_win_errno(DWORD e) {
+  switch (e) {
+  case ERROR_FILE_NOT_FOUND:
+  case ERROR_PATH_NOT_FOUND:
+  case ERROR_INVALID_DRIVE:
+  case ERROR_BAD_NETPATH:
+  case ERROR_BAD_NET_NAME: return 2;
+  case ERROR_ACCESS_DENIED:
+  case ERROR_WRITE_PROTECT: return 13;
+  case ERROR_PRIVILEGE_NOT_HELD: return 1;
+  case ERROR_FILE_EXISTS:
+  case ERROR_ALREADY_EXISTS: return 17;
+  case ERROR_DIR_NOT_EMPTY: return 39;
+  case ERROR_SHARING_VIOLATION:
+  case ERROR_LOCK_VIOLATION: return 16;
+  case ERROR_DIRECTORY: return 20;
+  case ERROR_FILENAME_EXCED_RANGE: return 36;
+  case ERROR_INVALID_HANDLE: return 9;
+  case ERROR_TOO_MANY_OPEN_FILES: return 24;
+  case ERROR_DISK_FULL:
+  case ERROR_HANDLE_DISK_FULL: return 28;
+  case ERROR_NOT_SAME_DEVICE: return 18;
+  case ERROR_CANT_RESOLVE_FILENAME: return 40;
+  case ERROR_NOT_ENOUGH_MEMORY:
+  case ERROR_OUTOFMEMORY: return 12;
+  case ERROR_INVALID_PARAMETER:
+  case ERROR_INVALID_NAME:
+  case ERROR_BAD_PATHNAME: return 22;
+  default: return 5;
+  }
+}
+
+/* The streaming reads' set (docs/wp44-streaming-files.md §3), as
+   `nish_fs_err` keeps it on the other hosts: any other errno is -5. */
+static int32_t nish_win_fs_err(int e) {
+  switch (e) {
+  case 2: case 6: case 9: case 13: case 20: case 21: case 22: case 23: case 24: case 29: case 36: case 40: return -e;
+  default: return -5;
+  }
+}
+
+static int nish_wlower(wchar_t c) { return c >= L'A' && c <= L'Z' ? c + 32 : c; }
+
+/* Whether `[s, s + n)` names a device (§4.1): CON, PRN, AUX, NUL, CONIN$,
+   CONOUT$, or COM or LPT and one digit, a superscript 1 to 3 among them,
+   compared without case on the part before the first `.` with trailing spaces
+   dropped, since Windows resolves `nul.txt` and `NUL ` to the device. */
+static int nish_win_device(const wchar_t *s, size_t n) {
+  size_t k = 0;
+  while (k < n && s[k] != L'.') k++;
+  while (k > 0 && s[k - 1] == L' ') k--;
+  static const wchar_t *names[] = { L"con", L"prn", L"aux", L"nul", L"conin$", L"conout$" };
+  for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+    size_t m = wcslen(names[i]), j = 0;
+    if (m != k) continue;
+    while (j < m && nish_wlower(s[j]) == names[i][j]) j++;
+    if (j == m) return 1;
+  }
+  if (k == 4) {
+    int com = nish_wlower(s[0]) == 'c' && nish_wlower(s[1]) == 'o' && nish_wlower(s[2]) == 'm';
+    int lpt = nish_wlower(s[0]) == 'l' && nish_wlower(s[1]) == 'p' && nish_wlower(s[2]) == 't';
+    wchar_t d = s[3];
+    if ((com || lpt) && ((d >= L'0' && d <= L'9') || d == 0xB9 || d == 0xB2 || d == 0xB3)) return 1;
+  }
+  return 0;
+}
+
+/* A UTF-8 string as a fresh NUL-terminated UTF-16 one, or 0 with `*err` 22
+   (EINVAL) for bytes that are not UTF-8 and 2 for a NUL inside it. */
+static wchar_t *nish_wide(const nish_str *s, int *err) {
+  if (s->len > 32767 * 3) { *err = 36; return 0; }
+  if (strlen(s->data) != s->len) { *err = 2; return 0; }
+  int n = s->len ? MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s->data, (int)s->len, 0, 0) : 0;
+  if (s->len && n <= 0) { *err = 22; return 0; }
+  wchar_t *w = malloc(((size_t)n + 1) * sizeof *w);
+  if (!w) { *err = 12; return 0; }
+  if (n) MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s->data, (int)s->len, w, n);
+  w[n] = 0;
+  return w;
+}
+
+/* A path for the wide API (§4.1), or 0 with an errno in `*err` before any
+   Win32 call that touches the file system: 2 for an empty path or one holding
+   a NUL, 22 for bytes that are not UTF-8, for `*?<>"|`, a `:` past the drive,
+   a component ending in `.` or a space, a device name, or a `\\?\` or `\\.\`
+   prefix the caller wrote, and 36 past 32767 units. `/` becomes `\`. A path of
+   248 units or more, CreateDirectoryW's limit and below MAX_PATH, is made
+   absolute and given the `\\?\` (or `\\?\UNC\`) prefix, which lifts the limit. */
+static wchar_t *nish_wpath(const nish_str *path, int *err) {
+  if (path->len == 0) { *err = 2; return 0; }
+  wchar_t *w = nish_wide(path, err);
+  if (!w) return 0;
+  size_t n = wcslen(w);
+  if (n > 32767) { free(w); *err = 36; return 0; }
+  for (size_t i = 0; i < n; i++)
+    if (w[i] == L'/') w[i] = L'\\';
+  if (n >= 4 && w[0] == L'\\' && w[1] == L'\\' && (w[2] == L'?' || w[2] == L'.') && w[3] == L'\\') { free(w); *err = 22; return 0; }
+  size_t start = n >= 2 && w[1] == L':' && ((w[0] | 32) >= L'a' && (w[0] | 32) <= L'z') ? 2 : 0;
+  for (size_t i = 0; i < n; i++) {
+    wchar_t c = w[i];
+    if (c < 32 || c == L'*' || c == L'?' || c == L'<' || c == L'>' || c == L'"' || c == L'|' || (c == L':' && i >= start)) { free(w); *err = 22; return 0; }
+  }
+  for (size_t i = start; i < n;) {
+    while (i < n && w[i] == L'\\') i++;
+    size_t b = i;
+    while (i < n && w[i] != L'\\') i++;
+    size_t m = i - b;
+    if (m == 0 || (m == 1 && w[b] == L'.') || (m == 2 && w[b] == L'.' && w[b + 1] == L'.')) continue;
+    if (w[i - 1] == L'.' || w[i - 1] == L' ' || nish_win_device(w + b, m)) { free(w); *err = 22; return 0; }
+  }
+  if (n < 248) return w;
+  DWORD full = GetFullPathNameW(w, 0, 0, 0);
+  wchar_t *f = full ? malloc(((size_t)full + 8) * sizeof *f) : 0;
+  if (!f) { free(w); *err = full ? 12 : 22; return 0; }
+  int unc = 0;
+  DWORD got = GetFullPathNameW(w, full, f + 8, 0);
+  free(w);
+  if (!got || got >= full) { free(f); *err = 22; return 0; }
+  wchar_t *p = f + 8;
+  if (p[0] == L'\\' && p[1] == L'\\') { unc = 1; p += 2; }
+  const wchar_t *pre = unc ? L"\\\\?\\UNC\\" : L"\\\\?\\";
+  size_t pl = wcslen(pre);
+  memmove(f + pl, p, (wcslen(p) + 1) * sizeof *f);
+  memcpy(f, pre, pl * sizeof *f);
+  return f;
+}
+
+/* UTF-16 to an arena string; a lone surrogate becomes U+FFFD (§4.1), so one
+   such name cannot fail a whole directory listing. */
+static nish_str *nish_from_wide(const wchar_t *w, int n) {
+  int m = n ? WideCharToMultiByte(CP_UTF8, 0, w, n, 0, 0, 0, 0) : 0;
+  if (n && m <= 0) return 0;
+  nish_str *s = nish_alloc_struct(8 + (uint64_t)m + 1);
+  if (m) WideCharToMultiByte(CP_UTF8, 0, w, n, s->data, m, 0, 0);
+  s->len = (uint64_t)m;
+  s->data[m] = 0;
+  return s;
+}
+
+/* Whether a reparse tag is a link the POSIX writers' `O_NOFOLLOW` refuses
+   (§4.3): a symbolic link or a junction. Other tags (a OneDrive placeholder,
+   a deduplicated file) are files and open as usual. */
+static int nish_win_link_tag(DWORD tag) { return tag == IO_REPARSE_TAG_SYMLINK || tag == IO_REPARSE_TAG_MOUNT_POINT; }
+
+/* CreateFileW for the runtime's file calls: sharing read, write and delete,
+   as a POSIX descriptor never locks a file. Every `writer` opens the path
+   itself with FILE_FLAG_OPEN_REPARSE_POINT, and refuses a symbolic link or
+   junction there with ELOOP (40), closing what it opened (§4.3, the POSIX
+   writers' `O_NOFOLLOW`); any other reparse tag, a WSL symbolic link
+   (IO_REPARSE_TAG_LX_SYMLINK) included, is opened as the file it is. A directory, which CreateFileW refuses without
+   FILE_FLAG_BACKUP_SEMANTICS, answers EISDIR (21), or ELOOP for a writer whose
+   path is a link to one. 0 and the errno in `*err` on failure. */
+static HANDLE nish_open_w(const wchar_t *w, DWORD access, DWORD disp, DWORD flags, SECURITY_ATTRIBUTES *sa, int writer, int *err) {
+  DWORD f = FILE_ATTRIBUTE_NORMAL | flags | (writer ? FILE_FLAG_OPEN_REPARSE_POINT : 0);
+  HANDLE h = CreateFileW(w, access | (writer ? FILE_READ_ATTRIBUTES : 0), FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, sa, disp, f, 0);
+  if (h == INVALID_HANDLE_VALUE) {
+    DWORD e = GetLastError();
+    DWORD at = e == ERROR_ACCESS_DENIED ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES;
+    if (at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY)) {
+      *err = 21;
+      if (writer && (at & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        WIN32_FIND_DATAW d;
+        HANDLE fh = FindFirstFileW(w, &d);
+        if (fh != INVALID_HANDLE_VALUE) {
+          if (nish_win_link_tag(d.dwReserved0)) *err = 40;
+          FindClose(fh);
+        }
+      }
+    } else {
+      *err = nish_win_errno(e);
+    }
+    return 0;
+  }
+  /* CreateFileW's last error tells an OPEN_ALWAYS caller whether the file
+     was there before; keep it past the tag query. */
+  DWORD opened = GetLastError();
+  if (writer) {
+    FILE_ATTRIBUTE_TAG_INFO t;
+    if (!GetFileInformationByHandleEx(h, FileAttributeTagInfo, &t, sizeof t)) {
+      *err = nish_win_errno(GetLastError());
+      CloseHandle(h);
+      return 0;
+    }
+    if ((t.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && nish_win_link_tag(t.ReparseTag)) {
+      *err = 40;
+      CloseHandle(h);
+      return 0;
+    }
+  }
+  SetLastError(opened);
+  return h;
+}
+
+/* The whole file at `path` into a fresh arena string, with the POSIX half's
+   answers: EISDIR for a directory, EFBIG past NISH_LENGTH_MAX. A file whose
+   size the disk does not say (a pipe, a console) is read to its end. */
+static int32_t nish_read_into(const nish_str *path, nish_str **out) {
+  *out = 0;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return err;
+  HANDLE h = nish_open_w(w, GENERIC_READ, OPEN_EXISTING, 0, 0, 0, &err);
+  free(w);
+  if (!h) return err;
+  int32_t rc = 0;
+  if (GetFileType(h) == FILE_TYPE_DISK) {
+    LARGE_INTEGER size;
+    if (!GetFileSizeEx(h, &size)) rc = nish_win_errno(GetLastError());
+    else if (size.QuadPart > NISH_LENGTH_MAX) rc = 27;
+    else {
+      uint64_t len = (uint64_t)size.QuadPart, got = 0;
+      nish_str *s = nish_alloc_struct(8 + len + 1);
+      while (got < len) {
+        DWORD k = 0;
+        if (!ReadFile(h, s->data + got, (DWORD)(len - got), &k, 0)) { rc = nish_win_errno(GetLastError()); break; }
+        if (k == 0) break;
+        got += k;
+      }
+      if (!rc) {
+        s->len = got;
+        s->data[got] = 0;
+        *out = s;
+      }
+    }
+  } else {
+    nish_array a = { 0, 0, 0 };
+    for (;;) {
+      if (a.len == a.cap) nish_array_grow(&a, 1);
+      DWORD k = 0, room = (DWORD)(a.cap - a.len < (1u << 30) ? a.cap - a.len : (1u << 30));
+      if (!ReadFile(h, a.data + a.len, room, &k, 0)) {
+        DWORD e = GetLastError();
+        if (e != ERROR_BROKEN_PIPE && e != ERROR_HANDLE_EOF) rc = nish_win_errno(e);
+        break;
+      }
+      if (k == 0) break;
+      a.len += k;
+      if (a.len > NISH_LENGTH_MAX) { rc = 27; break; }
+    }
+    if (!rc) *out = nish_str_new(a.data ? a.data : "", a.len);
+  }
+  CloseHandle(h);
+  return rc;
+}
+
+int32_t nish_read_bytes(const nish_str *path, nish_array **out) {
+  nish_str *s;
+  int32_t rc = nish_read_into(path, &s);
+  *out = 0;
+  if (rc) return rc;
+  nish_array *a = nish_alloc_struct(sizeof *a);
+  *a = (nish_array){ s->len, s->len, s->data };
+  *out = a;
+  return 0;
+}
+
+int32_t nish_read_file(const nish_str *path, nish_str **out) { return nish_read_into(path, out); }
+
+/* All `n` bytes to `h`, 0 or a negative errno (-EIO for a write of nothing). */
+static int32_t nish_put_all_h(HANDLE h, const char *p, uint64_t n) {
+  for (uint64_t done = 0; done < n;) {
+    DWORD k = 0, want = (DWORD)(n - done < (1u << 30) ? n - done : (1u << 30));
+    if (!WriteFile(h, p + done, want, &k, 0)) return -nish_win_errno(GetLastError());
+    if (k == 0) return -5;
+    done += k;
+  }
+  return 0;
+}
+
+/* Empty an open file: the POSIX writers' `O_TRUNC`, after the link test. */
+static int32_t nish_truncate_h(HANDLE h) {
+  LARGE_INTEGER z = { 0 };
+  if (!SetFilePointerEx(h, z, 0, FILE_BEGIN) || !SetEndOfFile(h)) return -nish_win_errno(GetLastError());
+  return 0;
+}
+
+/* `writeFileSync` and `appendFileSync` (text): a positive errno or 0. The
+   file is opened at the path, refusing a link there (§4.3); a write opens
+   with OPEN_ALWAYS and empties the file only after that test, and an append
+   holds FILE_APPEND_DATA alone, so every write lands at the end. */
+static int32_t nish_put_file(const nish_str *path, const nish_str *data, int append) {
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return err;
+  DWORD access = append ? FILE_APPEND_DATA | SYNCHRONIZE : GENERIC_WRITE;
+  HANDLE h = nish_open_w(w, access, OPEN_ALWAYS, 0, 0, 1, &err);
+  free(w);
+  if (!h) return err;
+  int32_t r = append ? 0 : nish_truncate_h(h);
+  if (!r) r = nish_put_all_h(h, data->data, data->len);
+  CloseHandle(h);
+  return -r;
+}
+int32_t nish_write_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, 0); }
+int32_t nish_append_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, 1); }
+
+/* An absolute path for FILE_RENAME_INFO, which the NT layer resolves without
+   a current directory. */
+static wchar_t *nish_full_w(const wchar_t *w) {
+  DWORD n = GetFullPathNameW(w, 0, 0, 0);
+  wchar_t *f = n ? malloc((size_t)n * sizeof *f) : 0;
+  if (f && (GetFullPathNameW(w, n, f, 0) == 0)) { free(f); f = 0; }
+  return f;
+}
+
+/* mingw's FILE_INFO_BY_HANDLE_CLASS stops before these two Windows 10
+   classes; the values are the SDK's. */
+#define NISH_FILE_DISPOSITION_INFO_EX ((FILE_INFO_BY_HANDLE_CLASS)21)
+#define NISH_FILE_RENAME_INFO_EX ((FILE_INFO_BY_HANDLE_CLASS)22)
+
+/* `renameSync(from, to)` (§4.4): FileRenameInfoEx with POSIX semantics and
+   replace, so a file another process holds open is still replaced, as
+   rename(2) replaces it; a link at `from` is opened as itself and moved as a
+   link. Where the volume or Windows version does not take the Ex form
+   (ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED), MoveFileExW with
+   MOVEFILE_REPLACE_EXISTING. Across volumes -EXDEV (18), nothing moved. */
+int32_t nish_rename(const nish_str *from, const nish_str *to) {
+  if (strlen(from->data) != from->len || strlen(to->data) != to->len) return -22;
+  int err = 0;
+  wchar_t *f = nish_wpath(from, &err);
+  if (!f) return -err;
+  wchar_t *t = nish_wpath(to, &err);
+  if (!t) { free(f); return -err; }
+  int32_t rc = 0;
+  HANDLE h = CreateFileW(f, DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING,
+                         FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, 0);
+  wchar_t *full = h != INVALID_HANDLE_VALUE ? nish_full_w(t) : 0;
+  if (h == INVALID_HANDLE_VALUE) rc = -nish_win_errno(GetLastError());
+  else if (!full) rc = -22;
+  else {
+    size_t n = wcslen(full);
+    size_t size = sizeof(FILE_RENAME_INFO) + n * sizeof(wchar_t);
+    FILE_RENAME_INFO *info = calloc(1, size);
+    if (!info) rc = -12;
+    else {
+      info->Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+      info->FileNameLength = (DWORD)(n * sizeof(wchar_t));
+      memcpy(info->FileName, full, (n + 1) * sizeof(wchar_t));
+      if (!SetFileInformationByHandle(h, NISH_FILE_RENAME_INFO_EX, info, (DWORD)size)) {
+        DWORD e = GetLastError();
+        if (e == ERROR_INVALID_PARAMETER || e == ERROR_NOT_SUPPORTED) rc = 1;
+        else rc = -nish_win_errno(e);
+      }
+      free(info);
+    }
+  }
+  free(full);
+  if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+  if (rc == 1) rc = MoveFileExW(f, t, MOVEFILE_REPLACE_EXISTING) ? 0 : -nish_win_errno(GetLastError());
+  free(f);
+  free(t);
+  return rc;
+}
+
+/* `unlinkSync(path)` (§4.4): FileDispositionInfoEx with delete, POSIX
+   semantics and the read-only attribute ignored, so the name goes at once
+   even while another process holds the file and a 0444 file goes as unlink(2)
+   removes one; FileDispositionInfo where the Ex form is refused. A link is
+   removed, not the file it names. A directory is -EISDIR (21), as on Linux. */
+int32_t nish_unlink(const nish_str *path) {
+  if (strlen(path->data) != path->len) return -22;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return -err;
+  HANDLE h = nish_open_w(w, DELETE | FILE_READ_ATTRIBUTES, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, 0, 0, &err);
+  free(w);
+  if (!h) return -err;
+  /* Opened with backup semantics, so a link to a directory (a directory
+     symlink or a junction) opens as itself and goes; a real directory is
+     -EISDIR. */
+  BY_HANDLE_FILE_INFORMATION bi;
+  if (GetFileInformationByHandle(h, &bi) && (bi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(bi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+    CloseHandle(h);
+    return -21;
+  }
+  FILE_DISPOSITION_INFO_EX ex = { FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS | 0x10 /* IGNORE_READONLY_ATTRIBUTE */ };
+  int32_t rc = 0;
+  if (!SetFileInformationByHandle(h, NISH_FILE_DISPOSITION_INFO_EX, &ex, sizeof ex)) {
+    DWORD e = GetLastError();
+    if (e == ERROR_INVALID_PARAMETER || e == ERROR_NOT_SUPPORTED) {
+      FILE_DISPOSITION_INFO d = { TRUE };
+      if (!SetFileInformationByHandle(h, FileDispositionInfo, &d, sizeof d)) rc = -nish_win_errno(GetLastError());
+    } else {
+      rc = -nish_win_errno(e);
+    }
+  }
+  CloseHandle(h);
+  return rc;
+}
+
+int32_t nish_write_file_bytes(const nish_str *path, const nish_array *bytes) {
+  if (strlen(path->data) != path->len) return -22;
+  if (bytes->len > NISH_LENGTH_MAX) return -27;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return -err;
+  HANDLE h = nish_open_w(w, GENERIC_WRITE, OPEN_ALWAYS, 0, 0, 1, &err);
+  free(w);
+  if (!h) return -err;
+  int32_t r = nish_truncate_h(h);
+  if (!r) r = nish_put_all_h(h, bytes->data, bytes->len);
+  if (!CloseHandle(h) && r == 0) r = -nish_win_errno(GetLastError());
+  return r < 0 ? r : (int32_t)bytes->len;
+}
+
+/* ---- Streaming reads: an msvcrt descriptor over the file's handle, so the
+   number a program holds is the small integer the other hosts give and
+   `_close` releases the handle with it. */
+int32_t nish_file_open(const nish_str *path) {
+  if (path->len == 0 || strlen(path->data) != path->len) return -2;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return nish_win_fs_err(err);
+  HANDLE h = nish_open_w(w, GENERIC_READ, OPEN_EXISTING, 0, 0, 0, &err);
+  free(w);
+  if (!h) return nish_win_fs_err(err);
+  if (GetFileType(h) != FILE_TYPE_DISK) { CloseHandle(h); return -22; }
+  int fd = _open_osfhandle((intptr_t)h, _O_RDONLY | _O_BINARY);
+  if (fd < 0) { CloseHandle(h); return -24; }
+  return fd;
+}
+
+int32_t nish_file_read_at(int32_t fd, nish_array *buf, int64_t off, int64_t len, int64_t pos) {
+  if (pos < 0 || len > INT64_MAX - pos) return -22;
+  if (len == 0) return 0;
+  if (fd < 0) return -9;
+  HANDLE h = (HANDLE)_get_osfhandle(fd);
+  if (h == INVALID_HANDLE_VALUE) return -9;
+  OVERLAPPED ov = { 0 };
+  ov.Offset = (DWORD)(uint64_t)pos;
+  ov.OffsetHigh = (DWORD)((uint64_t)pos >> 32);
+  DWORD k = 0;
+  if (!ReadFile(h, buf->data + off, (DWORD)(len < (1 << 30) ? len : (1 << 30)), &k, &ov)) {
+    DWORD e = GetLastError();
+    return e == ERROR_HANDLE_EOF ? 0 : nish_win_fs_err(nish_win_errno(e));
+  }
+  return (int32_t)k;
+}
+
+int64_t nish_file_size(int32_t fd) {
+  if (fd < 0) return -9;
+  HANDLE h = (HANDLE)_get_osfhandle(fd);
+  if (h == INVALID_HANDLE_VALUE) return -9;
+  LARGE_INTEGER s;
+  return GetFileSizeEx(h, &s) ? (int64_t)s.QuadPart : nish_win_fs_err(nish_win_errno(GetLastError()));
+}
+
+int32_t nish_file_close(int32_t fd) {
+  if (fd < 0) return -9;
+  return _close(fd) == 0 ? 0 : -9;
+}
+
+/* ---- An owner-only DACL (§4.2): the mode's group and other bits are clear,
+   so the file or directory gets a protected DACL with one entry, full access
+   for the user this process runs as, and inherits nothing from its parent.
+   `nish_owner_sd` fills `sd` and answers the ACL to free, or 0 and an errno. */
+static PACL nish_owner_sd(SECURITY_DESCRIPTOR *sd, int dir, int *err) {
+  HANDLE tok;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) { *err = nish_win_errno(GetLastError()); return 0; }
+  union { TOKEN_USER u; char b[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE]; } tu;
+  DWORD got = 0;
+  BOOL ok = GetTokenInformation(tok, TokenUser, &tu, sizeof tu, &got);
+  CloseHandle(tok);
+  if (!ok) { *err = nish_win_errno(GetLastError()); return 0; }
+  PSID sid = tu.u.User.Sid;
+  DWORD size = sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(sid);
+  PACL acl = malloc(size);
+  if (!acl) { *err = 12; return 0; }
+  DWORD inherit = dir ? OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE : 0;
+  if (!InitializeAcl(acl, size, ACL_REVISION) || !AddAccessAllowedAceEx(acl, ACL_REVISION, inherit, FILE_ALL_ACCESS, sid) ||
+      !InitializeSecurityDescriptor(sd, SECURITY_DESCRIPTOR_REVISION) || !SetSecurityDescriptorDacl(sd, TRUE, acl, FALSE) ||
+      !SetSecurityDescriptorControl(sd, SE_DACL_PROTECTED, SE_DACL_PROTECTED)) {
+    *err = nish_win_errno(GetLastError());
+    free(acl);
+    return 0;
+  }
+  return acl;
+}
+
+/* The mode writers (§4.2): `writeFileSync(path, data, mode)` and
+   `createFileSync`. A mode outside 0..0777 is -EINVAL first, as elsewhere.
+   With the group and other bits clear the file is created with the owner-only
+   DACL, and a file already there gets it (SetSecurityInfo, which needs
+   WRITE_DAC: a file this user may write but not re-permission answers -EACCES
+   untouched) before a byte of it is cut. A mode without 0200 leaves the file
+   read-only once written. `exclusive` is CREATE_NEW: -EEXIST for anything at
+   the path, a link included; a winner whose write fails removes the file. */
+static int32_t nish_put_file_mode(const nish_str *path, const nish_str *data, int exclusive, int32_t mode) {
+  if (strlen(path->data) != path->len || mode < 0 || mode > 0777) return -22;
+  if (data->len > NISH_LENGTH_MAX) return -27;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return -err;
+  int owner = (mode & 077) == 0;
+  SECURITY_DESCRIPTOR sd;
+  SECURITY_ATTRIBUTES sa = { sizeof sa, &sd, FALSE };
+  PACL acl = owner ? nish_owner_sd(&sd, 0, &err) : 0;
+  if (owner && !acl) { free(w); return -err; }
+  DWORD access = GENERIC_WRITE | (owner ? WRITE_DAC | READ_CONTROL : 0);
+  HANDLE h = nish_open_w(w, access, exclusive ? CREATE_NEW : OPEN_ALWAYS, 0, owner ? &sa : 0, 1, &err);
+  int32_t r = h ? 0 : -err;
+  int existed = h && !exclusive && GetLastError() == ERROR_ALREADY_EXISTS;
+  if (!r && existed && owner &&
+      SetSecurityInfo(h, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, 0, 0, acl, 0) != ERROR_SUCCESS)
+    r = -13;
+  if (!r && !exclusive) r = nish_truncate_h(h);
+  if (!r) r = nish_put_all_h(h, data->data, data->len);
+  if (!r) {
+    FILE_BASIC_INFO b;
+    if (GetFileInformationByHandleEx(h, FileBasicInfo, &b, sizeof b)) {
+      DWORD want = mode & 0200 ? b.FileAttributes & ~FILE_ATTRIBUTE_READONLY : b.FileAttributes | FILE_ATTRIBUTE_READONLY;
+      if (want != b.FileAttributes) {
+        b.FileAttributes = want ? want : FILE_ATTRIBUTE_NORMAL;
+        if (!SetFileInformationByHandle(h, FileBasicInfo, &b, sizeof b)) r = -nish_win_errno(GetLastError());
+      }
+    }
+  }
+  if (h && !CloseHandle(h) && r == 0) r = -nish_win_errno(GetLastError());
+  if (r < 0 && h && exclusive) DeleteFileW(w);
+  free(acl);
+  free(w);
+  return r < 0 ? r : (int32_t)data->len;
+}
+
+int32_t nish_write_file_mode(const nish_str *path, const nish_str *data, int32_t mode) { return nish_put_file_mode(path, data, 0, mode); }
+int32_t nish_create_file_exclusive(const nish_str *path, const nish_str *data, int32_t mode) { return nish_put_file_mode(path, data, 1, mode); }
+
+/* `mkdirSyncMode(path, mode)`: one directory, the owner-only DACL (inherited
+   by what is created inside it) when the mode's group and other bits are
+   clear, the parent's inherited DACL otherwise. */
+int32_t nish_mkdir_mode(const nish_str *path, int32_t mode) {
+  if (strlen(path->data) != path->len || mode < 0 || mode > 0777) return -22;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return -err;
+  int owner = (mode & 077) == 0;
+  SECURITY_DESCRIPTOR sd;
+  SECURITY_ATTRIBUTES sa = { sizeof sa, &sd, FALSE };
+  PACL acl = owner ? nish_owner_sd(&sd, 1, &err) : 0;
+  int32_t r = owner && !acl ? -err : CreateDirectoryW(w, owner ? &sa : 0) ? 0 : -nish_win_errno(GetLastError());
+  free(acl);
+  free(w);
+  return r;
+}
+
+/* What the path names, following links, as stat(2) does: 0 and `*d`, or an
+   errno. FILE_FLAG_BACKUP_SEMANTICS opens a directory; access 0 asks for no
+   right to the file's data. */
+static int nish_win_stat(const nish_str *path, BY_HANDLE_FILE_INFORMATION *d) {
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return err;
+  HANDLE h = CreateFileW(w, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+  free(w);
+  if (h == INVALID_HANDLE_VALUE) return nish_win_errno(GetLastError());
+  int r = GetFileInformationByHandle(h, d) ? 0 : nish_win_errno(GetLastError());
+  CloseHandle(h);
+  return r;
+}
+
+_Bool nish_is_dir(const nish_str *path) {
+  BY_HANDLE_FILE_INFORMATION d;
+  return nish_win_stat(path, &d) == 0 && (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+int32_t nish_mkdir_status(const nish_str *path) {
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (w) {
+    err = CreateDirectoryW(w, 0) ? 0 : nish_win_errno(GetLastError());
+    free(w);
+  }
+  if (!err) return 0;
+  return nish_is_dir(path) ? 0 : err;
+}
+
+_Bool nish_mkdir(const nish_str *path) { return nish_mkdir_status(path) == 0; }
+
+/* `readdirSync(path)`: the names in the directory, `.` and `..` left out,
+   sorted by byte, as the POSIX half sorts them. */
+int32_t nish_readdir_list(const nish_str *path, nish_array **out) {
+  *out = 0;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return err;
+  size_t n = wcslen(w);
+  wchar_t *pat = malloc((n + 3) * sizeof *pat);
+  if (!pat) { free(w); return 12; }
+  memcpy(pat, w, n * sizeof *pat);
+  free(w);
+  if (n && pat[n - 1] != L'\\') pat[n++] = L'\\';
+  pat[n++] = L'*';
+  pat[n] = 0;
+  WIN32_FIND_DATAW d;
+  HANDLE fh = FindFirstFileExW(pat, FindExInfoBasic, &d, FindExSearchNameMatch, 0, FIND_FIRST_EX_LARGE_FETCH);
+  free(pat);
+  if (fh == INVALID_HANDLE_VALUE) {
+    DWORD e = GetLastError();
+    /* A path that names a file is ENOTDIR, as opendir(3) answers. */
+    if (e == ERROR_PATH_NOT_FOUND || e == ERROR_INVALID_NAME) {
+      BY_HANDLE_FILE_INFORMATION st;
+      if (nish_win_stat(path, &st) == 0 && !(st.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return 20;
+    }
+    return nish_win_errno(e);
+  }
+  nish_array *a = nish_alloc_struct(sizeof *a);
+  *a = (nish_array){ 0, 0, 0 };
+  int rc = 0;
+  do {
+    const wchar_t *nm = d.cFileName;
+    if ((nm[0] == L'.' && nm[1] == 0) || (nm[0] == L'.' && nm[1] == L'.' && nm[2] == 0)) continue;
+    nish_str *s = nish_from_wide(nm, (int)wcslen(nm));
+    if (!s) { rc = 22; break; }
+    if (a->len == a->cap) nish_array_grow(a, sizeof(nish_str *));
+    ((nish_str **)a->data)[a->len++] = s;
+  } while (FindNextFileW(fh, &d));
+  if (!rc && GetLastError() != ERROR_NO_MORE_FILES) rc = nish_win_errno(GetLastError());
+  FindClose(fh);
+  if (rc) return rc;
+  nish_str **v = (nish_str **)a->data;
+  uint64_t i = a->len / 2, end = a->len;
+  while (end > 1) {
+    nish_str *s;
+    if (i) {
+      s = v[--i];
+    } else {
+      s = v[--end];
+      v[end] = v[0];
+    }
+    uint64_t j = i, c;
+    while ((c = 2 * j + 1) < end) {
+      if (c + 1 < end && strcmp(v[c]->data, v[c + 1]->data) < 0) c++;
+      if (strcmp(s->data, v[c]->data) >= 0) break;
+      v[j] = v[c];
+      j = c;
+    }
+    v[j] = s;
+  }
+  *out = a;
+  return 0;
+}
+
+nish_array *nish_readdir(const nish_str *path) {
+  nish_array *a;
+  nish_readdir_list(path, &a);
+  return a;
+}
+
+/* `getenv(name)` (§3.1): GetEnvironmentVariableW, so a value is read as
+   UTF-16 and given back as UTF-8 whatever the code page; null for a variable
+   that is not set, or a name holding a NUL or `=`. */
+nish_str *nish_getenv(const nish_str *name) {
+  int err = 0;
+  if (name->len == 0 || memchr(name->data, '=', name->len)) return 0;
+  wchar_t *w = nish_wide(name, &err);
+  if (!w) return 0;
+  nish_str *s = 0;
+  DWORD cap = 256;
+  for (;;) {
+    wchar_t *buf = malloc((size_t)cap * sizeof *buf);
+    if (!buf) break;
+    SetLastError(0);
+    DWORD n = GetEnvironmentVariableW(w, buf, cap);
+    if (n == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND) { free(buf); break; }
+    if (n < cap) {
+      s = nish_from_wide(buf, (int)n);
+      free(buf);
+      break;
+    }
+    free(buf);
+    cap = n;
+  }
+  free(w);
+  return s;
+}
+
+/* `realpathSync(path)` (§4.1): the final path of the file the path opens,
+   links followed, as `C:/x/y` or `//server/share/x`. */
+int32_t nish_realpath_into(const nish_str *path, nish_str **out) {
+  *out = 0;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return err;
+  HANDLE h = CreateFileW(w, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+  free(w);
+  if (h == INVALID_HANDLE_VALUE) return nish_win_errno(GetLastError());
+  DWORD n = GetFinalPathNameByHandleW(h, 0, 0, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+  wchar_t *buf = n ? malloc(((size_t)n + 1) * sizeof *buf) : 0;
+  int rc = 0;
+  if (!buf) rc = n ? 12 : nish_win_errno(GetLastError());
+  else if ((n = GetFinalPathNameByHandleW(h, buf, n + 1, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS)) == 0) rc = nish_win_errno(GetLastError());
+  CloseHandle(h);
+  if (!rc) {
+    wchar_t *p = buf;
+    if (!wcsncmp(p, L"\\\\?\\UNC\\", 8)) {
+      p += 6;
+      p[0] = L'\\';
+      p[1] = L'\\';
+    } else if (!wcsncmp(p, L"\\\\?\\", 4)) {
+      p += 4;
+    }
+    for (wchar_t *q = p; *q; q++)
+      if (*q == L'\\') *q = L'/';
+    *out = nish_from_wide(p, (int)wcslen(p));
+    if (!*out) rc = 22;
+  }
+  free(buf);
+  return rc;
+}
+
+nish_str *nish_realpath(const nish_str *path) {
+  nish_str *s;
+  nish_realpath_into(path, &s);
+  return s;
+}
+
+/* `statMtimeSync(path)`: the last write time in milliseconds since the Unix
+   epoch, links followed. */
+int32_t nish_stat_mtime_into(const nish_str *path, double *out) {
+  BY_HANDLE_FILE_INFORMATION d;
+  int e = nish_win_stat(path, &d);
+  if (e) return e;
+  int64_t t = (int64_t)(((uint64_t)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime);
+  *out = (double)(t - 116444736000000000LL) / 1e4;
+  return 0;
+}
+
+double nish_stat_mtime(const nish_str *path) {
+  double ms;
+  return nish_stat_mtime_into(path, &ms) == 0 ? ms : __builtin_nan("");
+}
+
+/* PATHEXT's extensions, `.COM;.EXE;.BAT;.CMD` when it is not set, into a
+   fresh string the caller frees. */
+static wchar_t *nish_pathext(void) {
+  DWORD n = GetEnvironmentVariableW(L"PATHEXT", 0, 0);
+  wchar_t *p = malloc(((size_t)(n ? n : 1) + 32) * sizeof *p);
+  if (!p) return 0;
+  if (!n || !GetEnvironmentVariableW(L"PATHEXT", p, n)) wcscpy(p, L".COM;.EXE;.BAT;.CMD");
+  return p;
+}
+
+/* Whether the last `.`-suffix of `w` is one of PATHEXT's entries, without case. */
+static int nish_has_pathext(const wchar_t *w) {
+  const wchar_t *dot = 0;
+  for (const wchar_t *q = w; *q; q++) {
+    if (*q == L'\\' || *q == L'/') dot = 0;
+    else if (*q == L'.') dot = q;
+  }
+  if (!dot) return 0;
+  wchar_t *list = nish_pathext();
+  int hit = 0;
+  for (wchar_t *e = list; list && *e && !hit;) {
+    wchar_t *semi = wcschr(e, L';');
+    size_t m = semi ? (size_t)(semi - e) : wcslen(e);
+    if (m && m == wcslen(dot)) {
+      size_t j = 0;
+      while (j < m && nish_wlower(e[j]) == nish_wlower(dot[j])) j++;
+      hit = j == m;
+    }
+    e += m + (semi ? 1 : 0);
+  }
+  free(list);
+  return hit;
+}
+
+/* `isExecutableSync(path)` (§3.1): a regular file whose extension PATHEXT
+   lists, which is what Windows runs by name. */
+bool nish_is_executable(const nish_str *path) {
+  BY_HANDLE_FILE_INFORMATION d;
+  if (nish_win_stat(path, &d) || (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  bool r = w && nish_has_pathext(w);
+  free(w);
+  return r;
+}
+
+/* ---- Priorities (§3.1). */
+
+/* A priority class as a rank on nice's scale: lower is more favoured. */
+static int nish_class_rank(DWORD c) {
+  switch (c) {
+  case IDLE_PRIORITY_CLASS: return 2;
+  case BELOW_NORMAL_PRIORITY_CLASS: return 1;
+  case NORMAL_PRIORITY_CLASS: return 0;
+  default: return -1;
+  }
+}
+
+/* `setNice(n)`: 0..19 or -EINVAL, as on the other hosts; 0 is the normal
+   class, 1 to 9 below normal and 10 to 19 idle. A class more favoured than
+   the one the process has is -EACCES, as an unprivileged nice(2) is. */
+int32_t nish_set_nice(int32_t n) {
+  if (n < 0 || n > 19) return -22;
+  int want = n == 0 ? 0 : n < 10 ? 1 : 2;
+  DWORD cls = want == 0 ? NORMAL_PRIORITY_CLASS : want == 1 ? BELOW_NORMAL_PRIORITY_CLASS : IDLE_PRIORITY_CLASS;
+  DWORD cur = GetPriorityClass(GetCurrentProcess());
+  if (!cur) return -nish_win_errno(GetLastError());
+  if (want < nish_class_rank(cur)) return -13;
+  return SetPriorityClass(GetCurrentProcess(), cls) ? 0 : -nish_win_errno(GetLastError());
+}
+
+int32_t nish_set_idle_priority(void) {
+  return SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS) ? 0 : -nish_win_errno(GetLastError());
+}
+
+/* `setCpuAffinity(cpu)`: the calling thread to the one CPU, which must be in
+   its current mask (the first processor group's 64): narrowing only, as the
+   POSIX half allows, and -EINVAL for any other with the mask left as it was. */
+int32_t nish_set_cpu_affinity(int32_t cpu) {
+  if (cpu < 0 || cpu > 63) return -22;
+  HANDLE t = GetCurrentThread();
+  DWORD_PTR old = SetThreadAffinityMask(t, (DWORD_PTR)1 << cpu);
+  if (!old) return GetLastError() == ERROR_INVALID_PARAMETER ? -22 : -nish_win_errno(GetLastError());
+  if (!((old >> cpu) & 1)) {
+    SetThreadAffinityMask(t, old);
+    return -22;
+  }
+  return 0;
+}
+
+/* ---- Subprocesses (§4.6, §4.7). */
+
+/* A child's exit code as spawnSync answers it: unchanged, except that the
+   three that would read as the spawns' own -1, -2 and -3 are their low byte. */
+static int32_t nish_win_exit_code(DWORD c) { return c >= 0xFFFFFFFDu ? (int32_t)(c & 0xFF) : (int32_t)c; }
+
+/* Append `arg` to the command line `*b` by the MSVCRT rules (§4.6): as it is
+   when it is not empty and holds no space, tab, newline or `"`; otherwise in
+   quotes, with each `"` written `\"` and each run of `\` before a `"` (the
+   closing one included) doubled. */
+static int nish_quote(wchar_t **b, size_t *len, size_t *cap, const wchar_t *arg) {
+  size_t n = wcslen(arg);
+  size_t need = *len + 2 * n + 4;
+  if (need > *cap) {
+    size_t c = need * 2;
+    wchar_t *nb = realloc(*b, c * sizeof *nb);
+    if (!nb) return 0;
+    *b = nb;
+    *cap = c;
+  }
+  wchar_t *o = *b + *len;
+  if (*len) *o++ = L' ';
+  if (n && !wcspbrk(arg, L" \t\n\v\"")) {
+    memcpy(o, arg, n * sizeof *o);
+    o += n;
+  } else {
+    *o++ = L'"';
+    for (size_t i = 0;; i++) {
+      size_t slashes = 0;
+      while (i < n && arg[i] == L'\\') { slashes++; i++; }
+      if (i == n) {
+        for (size_t k = 0; k < 2 * slashes; k++) *o++ = L'\\';
+        break;
+      }
+      if (arg[i] == L'"') {
+        for (size_t k = 0; k < 2 * slashes + 1; k++) *o++ = L'\\';
+      } else {
+        for (size_t k = 0; k < slashes; k++) *o++ = L'\\';
+      }
+      *o++ = arg[i];
+    }
+    *o++ = L'"';
+  }
+  *len = (size_t)(o - *b);
+  return 1;
+}
+
+/* Whether `p` names a file to run: there, and not a directory. */
+static int nish_win_runnable(const wchar_t *p) {
+  DWORD a = GetFileAttributesW(p);
+  return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+/* A batch file by its resolved name (§4.6): `.bat` or `.cmd` in any case,
+   after the trailing dots and spaces Windows drops. CreateProcessW would run
+   one through cmd.exe, which reparses the command line by its own rules. */
+static int nish_win_batch(const wchar_t *p) {
+  size_t n = wcslen(p);
+  while (n && (p[n - 1] == L'.' || p[n - 1] == L' ')) n--;
+  if (n < 4 || p[n - 4] != L'.') return 0;
+  wchar_t e[3] = { (wchar_t)nish_wlower(p[n - 3]), (wchar_t)nish_wlower(p[n - 2]), (wchar_t)nish_wlower(p[n - 1]) };
+  return (e[0] == 'b' && e[1] == 'a' && e[2] == 't') || (e[0] == 'c' && e[1] == 'm' && e[2] == 'd');
+}
+
+/* The program for `argv[0]` (§4.6), resolved here so CreateProcessW is
+   always handed lpApplicationName and never searches on its own: a name with
+   a separator or a drive is used as given; a bare name is tried in each PATH
+   directory, as given and then with each PATHEXT extension. The current
+   directory is searched only when PATH names it. 0 and `*err` 2 when nothing
+   is found, and `*err` 22 for a `:` past the drive, as `nish_wpath` refuses
+   one: `x.bat::$DATA` names the batch file's own stream and would slip past
+   the extension test. */
+static wchar_t *nish_win_resolve(const wchar_t *name, int *err) {
+  size_t drive = ((name[0] | 32) >= L'a' && (name[0] | 32) <= L'z' && name[1] == L':') ? 2 : 0;
+  if (wcschr(name + drive, L':')) { *err = 22; return 0; }
+  if (wcschr(name, L'\\') || wcschr(name, L'/') || drive) {
+    wchar_t *p = _wcsdup(name);
+    if (!p) { *err = 12; return 0; }
+    for (wchar_t *q = p; *q; q++)
+      if (*q == L'/') *q = L'\\';
+    if (nish_win_runnable(p)) return p;
+    free(p);
+    *err = 2;
+    return 0;
+  }
+  *err = 2;
+  DWORD pn = GetEnvironmentVariableW(L"PATH", 0, 0);
+  wchar_t *path = pn ? malloc((size_t)pn * sizeof *path) : 0;
+  if (!path || !GetEnvironmentVariableW(L"PATH", path, pn)) { free(path); return 0; }
+  wchar_t *exts = nish_pathext();
+  size_t nl = wcslen(name);
+  wchar_t *found = 0;
+  for (wchar_t *seg = path; *seg && !found;) {
+    wchar_t *semi = wcschr(seg, L';');
+    size_t dl = semi ? (size_t)(semi - seg) : wcslen(seg);
+    wchar_t *next = seg + dl + (semi ? 1 : 0), *d = seg;
+    if (dl >= 2 && d[0] == L'"' && d[dl - 1] == L'"') { d++; dl -= 2; }
+    if (dl) {
+      wchar_t *c = malloc((dl + nl + 40) * sizeof *c);
+      if (!c) break;
+      memcpy(c, d, dl * sizeof *c);
+      size_t at = dl;
+      if (c[at - 1] != L'\\' && c[at - 1] != L'/') c[at++] = L'\\';
+      memcpy(c + at, name, (nl + 1) * sizeof *c);
+      if (wcschr(name, L'.') && nish_win_runnable(c)) found = c;
+      for (wchar_t *e = exts; !found && e && *e;) {
+        wchar_t *es = wcschr(e, L';');
+        size_t el = es ? (size_t)(es - e) : wcslen(e);
+        if (el && el < 32) {
+          memcpy(c + at + nl, e, el * sizeof *c);
+          c[at + nl + el] = 0;
+          if (nish_win_runnable(c)) found = c;
+        }
+        e += el + (es ? 1 : 0);
+      }
+      if (!found) free(c);
+    }
+    seg = next;
+  }
+  free(exts);
+  free(path);
+  return found;
+}
+
+/* Start `argv` with `std[0..2]` as its standard handles (each may be 0),
+   answering the process handle in `*proc` and its pid, or a negative errno:
+   -EINVAL for an empty argv, a NUL, bytes that are not UTF-8, a command line
+   past 32767 units or a batch file, -ENOENT for a program not found. Only the
+   three handles reach the child (PROC_THREAD_ATTRIBUTE_HANDLE_LIST), each as
+   an inheritable copy made for this call and closed after it, so nothing else
+   this process holds is inherited, whatever its inherit flag. */
+static int32_t nish_win_start(const nish_array *argv, HANDLE std[3], HANDLE *proc) {
+  if (argv->len == 0 || argv->len > 32767) return -22;
+  const nish_str *const *av = (const nish_str *const *)argv->data;
+  wchar_t *cmd = 0, *app = 0;
+  size_t len = 0, cap = 0;
+  int32_t rc = 0;
+  for (uint64_t i = 0; i < argv->len && !rc; i++) {
+    int err = 0;
+    wchar_t *w = nish_wide(av[i], &err);
+    if (!w) { rc = -22; break; }
+    if (i == 0) {
+      app = nish_win_resolve(w, &err);
+      if (!app) rc = -err;
+      else if (nish_win_batch(app)) rc = -22;
+    }
+    if (!rc && !nish_quote(&cmd, &len, &cap, w)) rc = -12;
+    free(w);
+  }
+  if (!rc && len > 32766) rc = -22;
+  if (!rc) cmd[len] = 0; /* nish_quote leaves room for it */
+  HANDLE dup[3] = { 0, 0, 0 }, list[3];
+  int n = 0;
+  HANDLE self = GetCurrentProcess();
+  for (int k = 0; k < 3 && !rc; k++) {
+    if (!std[k] || std[k] == INVALID_HANDLE_VALUE) continue;
+    if (!DuplicateHandle(self, std[k], self, &dup[k], 0, TRUE, DUPLICATE_SAME_ACCESS)) {
+      dup[k] = 0;
+      rc = -nish_win_errno(GetLastError());
+      break;
+    }
+    list[n++] = dup[k];
+  }
+  LPPROC_THREAD_ATTRIBUTE_LIST attrs = 0;
+  if (!rc && n) {
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(0, 1, 0, &size);
+    attrs = malloc(size);
+    if (!attrs || !InitializeProcThreadAttributeList(attrs, 1, 0, &size)) {
+      free(attrs);
+      attrs = 0;
+      rc = -12;
+    } else if (!UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, list, (SIZE_T)n * sizeof(HANDLE), 0, 0)) {
+      rc = -nish_win_errno(GetLastError());
+    }
+  }
+  PROCESS_INFORMATION pi;
+  if (!rc) {
+    STARTUPINFOEXW si;
+    memset(&si, 0, sizeof si);
+    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = dup[0];
+    si.StartupInfo.hStdOutput = dup[1];
+    si.StartupInfo.hStdError = dup[2];
+    si.lpAttributeList = attrs;
+    if (!CreateProcessW(app, cmd, 0, 0, n > 0, CREATE_UNICODE_ENVIRONMENT | (attrs ? EXTENDED_STARTUPINFO_PRESENT : 0), 0, 0, &si.StartupInfo, &pi))
+      rc = -nish_win_errno(GetLastError());
+  }
+  if (attrs) {
+    DeleteProcThreadAttributeList(attrs);
+    free(attrs);
+  }
+  for (int k = 0; k < 3; k++)
+    if (dup[k]) CloseHandle(dup[k]);
+  free(cmd);
+  free(app);
+  if (rc) return rc;
+  CloseHandle(pi.hThread);
+  *proc = pi.hProcess;
+  return (int32_t)pi.dwProcessId;
+}
+
+/* This process's own standard handles, which a spawned child inherits. */
+static void nish_win_std(HANDLE std[3]) {
+  std[0] = GetStdHandle(STD_INPUT_HANDLE);
+  std[1] = GetStdHandle(STD_OUTPUT_HANDLE);
+  std[2] = GetStdHandle(STD_ERROR_HANDLE);
+}
+
+/* A file a spawnSyncTo stream goes to: created or emptied, a link at its
+   name refused (§4.3), as the POSIX child opens it with O_NOFOLLOW. */
+static HANDLE nish_win_redirect(const nish_str *path) {
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return 0;
+  HANDLE h = nish_open_w(w, GENERIC_WRITE, OPEN_ALWAYS, 0, 0, 1, &err);
+  free(w);
+  if (h && nish_truncate_h(h)) {
+    CloseHandle(h);
+    h = 0;
+  }
+  return h;
+}
+
+static int32_t nish_win_wait(HANDLE proc) {
+  DWORD code;
+  int32_t r = WaitForSingleObject(proc, INFINITE) == WAIT_OBJECT_0 && GetExitCodeProcess(proc, &code) ? nish_win_exit_code(code) : -1;
+  CloseHandle(proc);
+  return r;
+}
+
+static int32_t nish_spawn_impl(const nish_array *argv, const nish_str *out, const nish_str *err) {
+  HANDLE std[3], proc, files[2] = { 0, 0 };
+  nish_win_std(std);
+  const nish_str *to[2] = { out, err };
+  for (int k = 0; k < 2; k++) {
+    if (!to[k]) continue;
+    files[k] = nish_win_redirect(to[k]);
+    if (!files[k]) {
+      if (files[0]) CloseHandle(files[0]);
+      return -1;
+    }
+    std[1 + k] = files[k];
+  }
+  int32_t pid = nish_win_start(argv, std, &proc);
+  for (int k = 0; k < 2; k++)
+    if (files[k]) CloseHandle(files[k]);
+  return pid < 0 ? -1 : nish_win_wait(proc);
+}
+
+int32_t nish_spawn(const nish_array *argv) { return nish_spawn_impl(argv, 0, 0); }
+
+int32_t nish_spawn_to(const nish_array *argv, const nish_str *out, const nish_str *err) {
+  return nish_spawn_impl(argv, out->len ? out : 0, err->len ? err : 0);
+}
+
+/* The children `spawn` started and no `waitPid` has reaped: pid and process
+   handle. The handle keeps the pid from being reused while it is held, so
+   `kill` and `waitPid` reach the child the pid named when it started. */
+static struct nish_child { DWORD pid; HANDLE h; } *nish_children;
+static size_t nish_child_count, nish_child_cap;
+
+static struct nish_child *nish_child_find(DWORD pid) {
+  for (size_t i = 0; i < nish_child_count; i++)
+    if (nish_children[i].pid == pid) return &nish_children[i];
+  return 0;
+}
+
+int32_t nish_spawn_child(const nish_array *argv) {
+  if (nish_child_count == nish_child_cap) {
+    size_t c = nish_child_cap ? nish_child_cap * 2 : 8;
+    struct nish_child *t = realloc(nish_children, c * sizeof *t);
+    if (!t) return -12;
+    nish_children = t;
+    nish_child_cap = c;
+  }
+  HANDLE std[3], proc;
+  nish_win_std(std);
+  int32_t pid = nish_win_start(argv, std, &proc);
+  if (pid < 0) return pid;
+  nish_children[nish_child_count++] = (struct nish_child){ (DWORD)pid, proc };
+  return pid;
+}
+
+/* A named pipe for one of spawnPiped's streams: the parent's end overlapped,
+   the child's end synchronous. The name is fresh from BCryptGenRandom, the
+   server is created with FILE_FLAG_FIRST_PIPE_INSTANCE and one instance and
+   refuses remote clients, and the client must be this process: a pipe someone
+   else reached first fails the call. `in` is the child's stdin: the parent
+   writes. 0 on success. */
+static int nish_win_pipe(int in, HANDLE *parent, HANDLE *child) {
+  *parent = *child = 0; /* a failure leaves nothing for the caller to close */
+  unsigned char r[16];
+  if (BCryptGenRandom(0, r, sizeof r, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return -1;
+  wchar_t name[64] = L"\\\\.\\pipe\\nish-";
+  size_t at = wcslen(name);
+  for (int k = 0; k < 16; k++) {
+    name[at++] = L"0123456789abcdef"[r[k] >> 4];
+    name[at++] = L"0123456789abcdef"[r[k] & 15];
+  }
+  name[at] = 0;
+  DWORD open = (in ? PIPE_ACCESS_OUTBOUND : PIPE_ACCESS_INBOUND) | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE;
+  *parent = CreateNamedPipeW(name, open, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, 65536, 0, 0);
+  if (*parent == INVALID_HANDLE_VALUE) {
+    *parent = 0;
+    return -1;
+  }
+  *child = CreateFileW(name, in ? GENERIC_READ : GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+  ULONG pid = 0;
+  if (*child == INVALID_HANDLE_VALUE || !GetNamedPipeClientProcessId(*parent, &pid) || pid != GetCurrentProcessId()) {
+    if (*child != INVALID_HANDLE_VALUE) CloseHandle(*child);
+    CloseHandle(*parent);
+    *parent = *child = 0;
+    return -1;
+  }
+  return 0;
+}
+
+/* One parent end of spawnPiped: its handle (0 once closed), the overlapped
+   operation in flight on it, and whether one is. */
+typedef struct {
+  HANDLE h;
+  OVERLAPPED ov;
+  int busy;
+} nish_wstream;
+
+/* Close a stream, first cancelling and waiting out an operation in flight,
+   whose buffer is the caller's. */
+static void nish_wstream_close(nish_wstream *s) {
+  if (!s->h) return;
+  if (s->busy) {
+    DWORD k;
+    CancelIoEx(s->h, &s->ov);
+    GetOverlappedResult(s->h, &s->ov, &k, TRUE);
+    s->busy = 0;
+  }
+  CloseHandle(s->h);
+  s->h = 0;
+}
+
+int32_t nish_spawn_piped_within(const nish_array *argv, const nish_array *in, nish_array *out, nish_array *err, int32_t timeout_ms) {
+  int timed = timeout_ms >= 0;
+  int64_t deadline = timed ? nish_monotonic_nanos() + (int64_t)timeout_ms * 1000000 : 0;
+  nish_wstream s[3];
+  HANDLE child[3] = { 0, 0, 0 }, proc = 0;
+  memset(s, 0, sizeof s);
+  int32_t rc = -1;
+  for (int k = 0; k < 3; k++) {
+    if (nish_win_pipe(k == 0, &s[k].h, &child[k])) {
+      s[k].h = 0;
+      goto done;
+    }
+    s[k].ov.hEvent = CreateEventW(0, TRUE, FALSE, 0);
+    if (!s[k].ov.hEvent) goto done;
+  }
+  if (nish_win_start(argv, child, &proc) < 0) goto done;
+  for (int k = 0; k < 3; k++) {
+    CloseHandle(child[k]);
+    child[k] = 0;
+  }
+  rc = 0;
+  nish_array *dst[3] = { 0, out, err };
+  uint64_t got[3] = { 0, 0, 0 }, sent = 0, n = in->len;
+  if (!n) nish_wstream_close(&s[0]);
+  while (s[0].h || s[1].h || s[2].h) {
+    for (int k = 0; k < 3; k++) {
+      if (!s[k].h || s[k].busy) continue;
+      BOOL ok;
+      ResetEvent(s[k].ov.hEvent);
+      if (k == 0) {
+        uint64_t left = n - sent;
+        ok = WriteFile(s[0].h, in->data + sent, (DWORD)(left < 65536 ? left : 65536), 0, &s[0].ov);
+      } else {
+        nish_array *a = dst[k];
+        if (a->len == a->cap) nish_array_grow(a, 1);
+        uint64_t room = a->cap - a->len, left = NISH_PIPED_CAP + 1 - got[k];
+        uint64_t want = room < left ? room : left;
+        ok = ReadFile(s[k].h, a->data + a->len, (DWORD)(want < (1u << 30) ? want : (1u << 30)), 0, &s[k].ov);
+      }
+      if (ok || GetLastError() == ERROR_IO_PENDING) s[k].busy = 1;
+      else nish_wstream_close(&s[k]);
+    }
+    HANDLE ev[3];
+    int idx[3], m = 0;
+    for (int k = 0; k < 3; k++)
+      if (s[k].busy) { ev[m] = s[k].ov.hEvent; idx[m++] = k; }
+    if (!m) continue;
+    DWORD wait = INFINITE;
+    if (timed) {
+      int64_t left = deadline - nish_monotonic_nanos();
+      if (left <= 0) { rc = -3; break; }
+      wait = (DWORD)((left + 999999) / 1000000);
+    }
+    DWORD w = WaitForMultipleObjects((DWORD)m, ev, FALSE, wait);
+    if (w == WAIT_TIMEOUT) { rc = -3; break; }
+    if (w >= WAIT_OBJECT_0 + (DWORD)m) { rc = -1; break; }
+    int k = idx[w - WAIT_OBJECT_0];
+    DWORD done_k = 0;
+    BOOL ok = GetOverlappedResult(s[k].h, &s[k].ov, &done_k, FALSE);
+    s[k].busy = 0;
+    if (!ok) { nish_wstream_close(&s[k]); continue; }
+    if (k == 0) {
+      sent += done_k;
+      if (sent == n) nish_wstream_close(&s[0]);
+    } else {
+      dst[k]->len += done_k;
+      got[k] += done_k;
+      if (got[k] > NISH_PIPED_CAP) {
+        dst[k]->len--;
+        rc = -2;
+        break;
+      }
+    }
+  }
+  for (int k = 0; k < 3; k++) nish_wstream_close(&s[k]);
+  if (rc) TerminateProcess(proc, 137);
+  if (timed && !rc) {
+    int64_t left = deadline - nish_monotonic_nanos();
+    if (left <= 0 || WaitForSingleObject(proc, (DWORD)((left + 999999) / 1000000)) == WAIT_TIMEOUT) {
+      rc = -3;
+      TerminateProcess(proc, 137);
+    }
+  }
+  {
+    DWORD code;
+    if (WaitForSingleObject(proc, INFINITE) != WAIT_OBJECT_0 || !GetExitCodeProcess(proc, &code)) {
+      if (!rc) rc = -1;
+    } else if (!rc) {
+      rc = nish_win_exit_code(code);
+    }
+  }
+done:
+  for (int k = 0; k < 3; k++) {
+    nish_wstream_close(&s[k]);
+    if (s[k].ov.hEvent) CloseHandle(s[k].ov.hEvent);
+    if (child[k]) CloseHandle(child[k]);
+  }
+  if (proc) CloseHandle(proc);
+  return rc;
+}
+
+int32_t nish_spawn_piped(const nish_array *argv, const nish_array *in, nish_array *out, nish_array *err) {
+  return nish_spawn_piped_within(argv, in, out, err, -1);
+}
+
+/* `kill(pid, sig)` (§4.7). */
+int32_t nish_kill(int32_t pid, int32_t sig) {
+  if (pid <= 0 || !(sig == 0 || sig == 2 || sig == 9 || sig == 15)) return -22;
+  if (sig == 2) return -95;
+  struct nish_child *c = nish_child_find((DWORD)pid);
+  HANDLE h = c ? c->h : OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+  if (!h) {
+    DWORD e = GetLastError();
+    return e == ERROR_ACCESS_DENIED ? -1 : e == ERROR_INVALID_PARAMETER ? -3 : -nish_win_errno(e);
+  }
+  int32_t rc = 0;
+  if (WaitForSingleObject(h, 0) == WAIT_OBJECT_0) rc = c ? 0 : -3;
+  else if (sig && !TerminateProcess(h, 128 + (UINT)sig)) rc = GetLastError() == ERROR_ACCESS_DENIED ? -1 : -nish_win_errno(GetLastError());
+  if (!c) CloseHandle(h);
+  return rc;
+}
+
+/* `waitPid(pid, flags)` (§4.7): `[pid, status]` for a reaped child of the
+   table, `[0, 0]` under WNOHANG while none has exited, `[-ECHILD, 0]` for a
+   pid the table does not hold or -1 with an empty table, and `[-EINVAL, 0]`
+   for a pid below -1 or 0, or a flag other than 1. More than 64 children are
+   waited on 64 at a time, 10 ms each, round the table. */
+nish_array *nish_wait_pid(int32_t pid, int32_t flags) {
+  nish_array *out = nish_alloc_array(sizeof(int32_t), 2);
+  int32_t *w = (int32_t *)out->data;
+  w[1] = 0;
+  if ((pid <= 0 && pid != -1) || (flags & ~1)) {
+    w[0] = -22;
+    return out;
+  }
+  int hang = !(flags & 1);
+  size_t hit = (size_t)-1;
+  if (pid > 0) {
+    struct nish_child *c = nish_child_find((DWORD)pid);
+    if (!c) {
+      w[0] = -10;
+      return out;
+    }
+    if (WaitForSingleObject(c->h, hang ? INFINITE : 0) == WAIT_OBJECT_0) hit = (size_t)(c - nish_children);
+  } else if (!nish_child_count) {
+    w[0] = -10;
+    return out;
+  } else {
+    for (size_t base = 0;;) {
+      HANDLE hs[MAXIMUM_WAIT_OBJECTS];
+      size_t m = nish_child_count - base < MAXIMUM_WAIT_OBJECTS ? nish_child_count - base : MAXIMUM_WAIT_OBJECTS;
+      for (size_t i = 0; i < m; i++) hs[i] = nish_children[base + i].h;
+      DWORD wait = !hang ? 0 : nish_child_count <= MAXIMUM_WAIT_OBJECTS ? INFINITE : 10;
+      DWORD r = WaitForMultipleObjects((DWORD)m, hs, FALSE, wait);
+      if (r < WAIT_OBJECT_0 + m) {
+        hit = base + (r - WAIT_OBJECT_0);
+        break;
+      }
+      if (r != WAIT_TIMEOUT) break;
+      base += m;
+      if (base >= nish_child_count) {
+        if (!hang) break;
+        base = 0;
+      }
+    }
+  }
+  if (hit == (size_t)-1) {
+    w[0] = 0;
+    return out;
+  }
+  DWORD code = 0;
+  GetExitCodeProcess(nish_children[hit].h, &code);
+  w[0] = (int32_t)nish_children[hit].pid;
+  w[1] = nish_win_exit_code(code);
+  CloseHandle(nish_children[hit].h);
+  nish_children[hit] = nish_children[--nish_child_count];
+  return out;
+}
+
+
+/* The terminal builtins, `nish:term` (S3, docs/wp79-windows-target.md §2 and
+   §4.5): runtime-term.c's POSIX half in the console API's terms, kept here
+   because runtime-os.c is the unit a Windows link pairs with runtime.c. stdin and stdout are the handles
+   behind msvcrt's descriptors 0 and 1; `isTerminal(fd)` asks `GetConsoleMode`
+   of the handle behind `fd`.
+ *
+ * Raw mode clears `ENABLE_LINE_INPUT` and `ENABLE_ECHO_INPUT` and sets
+ * `ENABLE_VIRTUAL_TERMINAL_INPUT`, so keys arrive as the escape bytes
+ * `std/term-io.ts` parses. `ENABLE_PROCESSED_INPUT` stays, as `ISIG` does on
+ * POSIX, so Ctrl-C still ends the program. The mode that was there is saved
+ * by each `setRawMode(true)` that enters raw mode and put back by
+ * `setRawMode(false)`, by an atexit handler, by every panic
+ * (`nish_fatal_hook`), and by a console control handler for Ctrl-C, Ctrl-Break
+ * and a closed console, which restores and then lets the default handler end
+ * the program. There is no Ctrl-Z to catch: a console has no job control.
+ *
+ * Readiness: a console is ready when a key-down event that carries a
+ * character waits; other events (key releases, focus, resizing, the mouse)
+ * are read off and dropped, since `ReadFile` waits through them. A pipe is
+ * ready when `PeekNamedPipe` counts a byte or reports the writer gone; a pipe
+ * cannot be waited on, so a wait on one asks again every millisecond to ten.
+ * Anything else, a file or the null device, is always ready. */
+
+static HANDLE nish_term_handle(int fd) {
+  intptr_t h = _get_osfhandle(fd);
+  return h == -1 || h == -2 ? INVALID_HANDLE_VALUE : (HANDLE)h;
+}
+
+static int nish_term_console(HANDLE h) {
+  DWORD m;
+  return h != INVALID_HANDLE_VALUE && GetConsoleMode(h, &m);
+}
+
+/* 1 when a key-down with a character waits on the console `h`, after
+   dropping every event before it that is not one; 0 when none does, and a
+   negated errno when the console cannot be read. */
+static int nish_term_key_waits(HANDLE h) {
+  for (;;) {
+    INPUT_RECORD r;
+    DWORD n = 0;
+    if (!PeekConsoleInputW(h, &r, 1, &n)) return -5;
+    if (n == 0) return 0;
+    if (r.EventType == KEY_EVENT && r.Event.KeyEvent.bKeyDown && r.Event.KeyEvent.uChar.UnicodeChar != 0) return 1;
+    if (!ReadConsoleInputW(h, &r, 1, &n)) return -5;
+  }
+}
+
+/* As `nish_stdin_ready` on POSIX: 1 when stdin is readable within
+   `timeout_ms` (negative waits for ever), its end and an error included, 0
+   when it is not. */
+static int nish_stdin_ready(int32_t timeout_ms) {
+  HANDLE h = nish_term_handle(0);
+  if (h == INVALID_HANDLE_VALUE) return 1;
+  int64_t end = timeout_ms > 0 ? nish_monotonic_nanos() + timeout_ms * 1000000LL : 0;
+  int console = nish_term_console(h);
+  int pipe = !console && GetFileType(h) == FILE_TYPE_PIPE;
+  if (!console && !pipe) return 1;
+  for (int naps = 0;; naps++) {
+    if (console) {
+      int r = nish_term_key_waits(h);
+      if (r != 0) return 1;
+    } else {
+      DWORD avail = 0;
+      if (!PeekNamedPipe(h, 0, 0, 0, &avail, 0) || avail > 0) return 1;
+    }
+    if (timeout_ms == 0) return 0;
+    DWORD wait = INFINITE;
+    if (timeout_ms > 0) {
+      int64_t left = (end - nish_monotonic_nanos()) / 1000000;
+      if (left <= 0) return 0;
+      wait = (DWORD)left;
+    }
+    if (console) {
+      WaitForSingleObject(h, wait);
+    } else {
+      DWORD nap = naps < 10 ? 1 : 10;
+      Sleep(wait < nap ? wait : nap);
+    }
+  }
+}
+
+/* `readStdin(buf, off, len)`: the count, 0 at the end, -11 when nothing
+   waits; a broken pipe is the end of the stream, as on POSIX. */
+int32_t nish_read_stdin(nish_array *buf, int64_t off, int64_t len) {
+  if (nish_stdin_ready(0) == 0) return -11;
+  HANDLE h = nish_term_handle(0);
+  if (h == INVALID_HANDLE_VALUE) return -9;
+  DWORD got = 0;
+  if (ReadFile(h, buf->data + off, (DWORD)(len > 0x7fffffff ? 0x7fffffff : len), &got, 0)) return (int32_t)got;
+  DWORD e = GetLastError();
+  return e == ERROR_BROKEN_PIPE || e == ERROR_HANDLE_EOF ? 0 : -5;
+}
+
+bool nish_wait_stdin(int32_t timeout_ms) { return nish_stdin_ready(timeout_ms) != 0; }
+
+/* `isTerminal(fd)`: a console handle. */
+bool nish_is_terminal(int32_t fd) { return nish_term_console(nish_term_handle(fd)); }
+
+/* `terminalSize()`: the window of the console on stdout, or stderr when
+   stdout is not one, as `[columns, rows]`; `[-25, 0]` when neither is. */
+nish_array *nish_terminal_size(void) {
+  nish_array *out = nish_alloc_array(sizeof(int32_t), 2);
+  int32_t *w = (int32_t *)out->data;
+  CONSOLE_SCREEN_BUFFER_INFO i;
+  if (GetConsoleScreenBufferInfo(nish_term_handle(1), &i) || GetConsoleScreenBufferInfo(nish_term_handle(2), &i)) {
+    w[0] = i.srWindow.Right - i.srWindow.Left + 1;
+    w[1] = i.srWindow.Bottom - i.srWindow.Top + 1;
+  } else {
+    w[0] = -25;
+    w[1] = 0;
+  }
+  return out;
+}
+
+static DWORD nish_term_saved;
+static volatile LONG nish_term_raw;
+static int nish_term_armed;
+/* The restore bytes, and their count once published; -1 once written. The
+   control handler runs on a thread of its own, so the count is taken by an
+   atomic exchange, as on POSIX. */
+static char nish_term_bytes[NISH_TERM_RESTORE_MAX];
+static LONG nish_term_out;
+
+static void nish_term_finish(void) {
+  LONG n = InterlockedExchange(&nish_term_out, -1);
+  if (n > 0) {
+    HANDLE o = nish_term_handle(1);
+    const char *p = nish_term_bytes;
+    while (n > 0) {
+      DWORD w = 0;
+      if (!WriteFile(o, p, (DWORD)n, &w, 0) || w == 0) break;
+      p += w;
+      n -= (LONG)w;
+    }
+  }
+  if (InterlockedExchange(&nish_term_raw, 0)) SetConsoleMode(nish_term_handle(0), nish_term_saved);
+}
+
+static BOOL WINAPI nish_term_ctrl(DWORD type) {
+  (void)type;
+  nish_term_finish();
+  return FALSE;
+}
+
+static void nish_term_arm(void) {
+  if (nish_term_armed) return;
+  nish_term_armed = 1;
+  atexit(nish_term_finish);
+  SetConsoleCtrlHandler(nish_term_ctrl, TRUE);
+}
+
+/* `setRawMode(on)`: 0, -25 when stdin is not a console, -5 when the console
+   refuses the mode. */
+int32_t nish_set_raw_mode(bool on) {
+  HANDLE h = nish_term_handle(0);
+  if (!on) {
+    if (InterlockedExchange(&nish_term_raw, 0)) SetConsoleMode(h, nish_term_saved);
+    return 0;
+  }
+  if (nish_term_raw) return 0;
+  DWORD m;
+  if (h == INVALID_HANDLE_VALUE || !GetConsoleMode(h, &m)) return -25;
+  nish_term_saved = m;
+  nish_term_arm();
+  DWORD raw = (m & ~(DWORD)(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT)) | ENABLE_PROCESSED_INPUT | ENABLE_VIRTUAL_TERMINAL_INPUT;
+  if (!SetConsoleMode(h, raw)) return -5;
+  FlushConsoleInputBuffer(h);
+  nish_term_raw = 1;
+  nish_fatal_hook = nish_term_finish;
+  return 0;
+}
+
+/* `setTerminalRestore(bytes)`: as on POSIX, -7 past `NISH_TERM_RESTORE_MAX`
+   bytes and -25 when stdout is not a console, both storing nothing. */
+int32_t nish_set_terminal_restore(const nish_str *bytes) {
+  uint64_t n = bytes->len;
+  if (n > NISH_TERM_RESTORE_MAX) return -7;
+  if (n > 0 && !nish_term_console(nish_term_handle(1))) return -25;
+  if (nish_term_out < 0) return 0;
+  nish_term_out = 0;
+  if (n > 0) {
+    nish_term_arm();
+    memcpy(nish_term_bytes, bytes->data, n);
+    nish_term_out = (LONG)n;
+    nish_fatal_hook = nish_term_finish;
+  }
+  return 0;
+}
+
+/* `process.platform` and `process.arch`: Node's spellings for this target. */
+static const struct { uint64_t len; char data[6]; } nish_platform_text = { 5, "win32" };
+static const struct { uint64_t len; char data[4]; } nish_arch_text = { 3, "x64" };
+const nish_str *nish_platform(void) { return (const nish_str *)&nish_platform_text; }
+const nish_str *nish_arch(void) { return (const nish_str *)&nish_arch_text; }
+#else
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE /* `sched_getaffinity`, `sched_setaffinity` and `CPU_COUNT`, for
                        `nish_cpu_online` and `nish_set_cpu_affinity` */
@@ -128,7 +1761,8 @@ static int32_t nish_read_into(const nish_str *path, nish_str **out) {
   }
   off_t len = lseek(fd, 0, SEEK_END);
   /* A file longer than a length can say is refused before anything is
-     allocated, as an unreadable one is: `EFBIG` here, null from the twins.
+     allocated, as an unreadable one is: `EFBIG` here, which
+     `readFileSync` and `readBytesSync` answer as their `Err`.
      The bytes read below are never more than `len`, so a file that grows
      meanwhile cannot pass the limit either. */
   if (len < 0 || len > NISH_LENGTH_MAX) {
@@ -155,26 +1789,24 @@ static int32_t nish_read_into(const nish_str *path, nish_str **out) {
   return 0;
 }
 
-/* `readFileSyncOrNull(path)`: null where `readFileSync` answers its errno. */
-nish_str *nish_read_file_or_null(const nish_str *path) {
-  nish_str *s;
-  nish_read_into(path, &s);
-  return s;
-}
-
-/* `readFileBytesSync(path)` (WP34 N2): the same read, handed to the language as
-   a `u8[]`. The bytes are not copied a second time: `nish_read_file_or_null`
-   has already put them in the arena behind their 8-byte length, 8-aligned, so
-   the header points `data` there with `len == cap`, and the NUL written after
-   them is simply never indexed. Nothing on the way assumes UTF-8, so a zero
+/* `readBytesSync(path)`: the same read, handed to the language as a `u8[]`
+   through `*out` with 0, or a positive errno and a null `*out`, as
+   `nish_read_file` answers (WP34 N2 added the bytes read). The
+   bytes are not copied a second time: `nish_read_into` has already put them
+   in the arena behind their 8-byte length, 8-aligned, so the header points
+   `data` there with `len == cap`, and the NUL written after them is simply
+   never indexed. Nothing on the way assumes UTF-8, so a zero
    byte and a byte of 0x80 or above come back as they are on disk. A `push`
    onto the result grows it into a fresh block, as it would any full array. */
-nish_array *nish_read_file_bytes(const nish_str *path) {
-  nish_str *s = nish_read_file_or_null(path);
-  if (!s) return 0;
+int32_t nish_read_bytes(const nish_str *path, nish_array **out) {
+  nish_str *s;
+  *out = 0;
+  int32_t e = nish_read_into(path, &s);
+  if (e) return e;
   nish_array *a = nish_alloc_struct(sizeof *a);
   *a = (nish_array){ s->len, s->len, s->data };
-  return a;
+  *out = a;
+  return 0;
 }
 
 /* `readFileSync(path)`: 0 and the file in `*out`, or a positive errno and a
@@ -221,7 +1853,7 @@ int32_t nish_write_file(const nish_str *path, const nish_str *data) { return nis
 int32_t nish_append_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, O_APPEND); }
 
 /* ---- Replacing and removing files: `renameSync`, `unlinkSync` and
-   `writeFileBytesSync`. Each answers 0
+   `writeFileSync(path, bytes)`. Each answers 0
    (or the bytes written) on success and a negative errno otherwise, so a
    program that writes a file beside its target and renames it over the
    target owns its own diagnostic. A path holding a NUL answers -EINVAL before
@@ -247,7 +1879,7 @@ int32_t nish_unlink(const nish_str *path) {
   return unlink(p) == 0 ? 0 : -errno;
 }
 
-/* `writeFileBytesSync(path, bytes)`: every element of a `u8[]` to the file,
+/* `writeFileSync(path, bytes)`: every element of a `u8[]` to the file,
    opened as `writeFileSync` opens it (`O_NOFOLLOW`, `O_CLOEXEC`, `O_TRUNC`,
    0644 before the umask) and written through `nish_put_all`, a short write
    finished and `EINTR` retried. It answers the length written or the negative
@@ -360,7 +1992,7 @@ int32_t nish_file_close(int32_t fd) {
 }
 
 /* ---- Files and directories with an explicit mode (docs/security/runtime.md,
-   RT-24 to RT-26): `writeFileSyncMode`, `createFileExclusiveSync` and
+   RT-24 to RT-26): `writeFileSync(path, data, mode)`, `createFileSync` and
    `mkdirSyncMode`. Each answers a value and never exits, as the writers just
    above do. A mode outside 0..0777 is -EINVAL before any system call: the
    setuid, setgid and sticky bits are refused, not applied, so the mode asked
@@ -396,14 +2028,13 @@ static int32_t nish_put_file_mode(const nish_str *path, const nish_str *data, in
 #endif
 }
 
-/* `writeFileSyncMode(path, data, mode)`: `writeFileSync` with the mode given
-   and an answer instead of an exit. A link at the path is refused (-ELOOP on
+/* `writeFileSync(path, data, mode)`: the text form with the mode given. A link at the path is refused (-ELOOP on
    Linux) and the file it names is untouched (RT-25). */
 int32_t nish_write_file_mode(const nish_str *path, const nish_str *data, int32_t mode) {
   return nish_put_file_mode(path, data, O_TRUNC, mode);
 }
 
-/* `createFileExclusiveSync(path, data, mode)`: `O_EXCL`, so the path is
+/* `createFileSync(path, data, mode)`: `O_EXCL`, so the path is
    created by this call or the call answers -EEXIST, a link there included,
    dangling or not. Of N processes racing for one path exactly one wins, which
    is what a lock file needs; a winner whose write then fails removes the file
@@ -442,7 +2073,7 @@ int32_t nish_write_bytes(const nish_array *bytes, int64_t off, int64_t len) {
 
 /* ---- Directories and subprocesses (WP14 D4): what a driver needs to create
    its own output directory and shell out for `--link`. Both answer a value
-   instead of exiting, as `nish_read_file_or_null` does — there are no
+   instead of exiting, as `nish_read_file` does — there are no
    exceptions, so the caller owns the diagnostic — and so does the `stat`
    beside them (WP14 §7a), which is what tells `-o <dir>` from `-o <file>`.
    Contracts: nish.h. */
@@ -459,8 +2090,16 @@ _Bool nish_is_dir(const nish_str *path) {
 /* One directory, not recursive. The retry is the `stat` above rather than
    `errno == EEXIST` so that a plain file at the path answers false, which is
    what the promise "a directory is there afterwards" means. */
-_Bool nish_mkdir(const nish_str *path) {
-  return mkdir(nish_cpath(path), 0777) == 0 || nish_is_dir(path);
+_Bool nish_mkdir(const nish_str *path) { return nish_mkdir_status(path) == 0; }
+
+/* `mkdirSyncResult(path)`: `nish_mkdir`'s promise with the reason kept. 0
+   when a directory is there afterwards, else the errno of the
+   `mkdir` that failed, positive (a plain file at the path is EEXIST). The
+   errno is read before the `stat`, which may set its own. */
+int32_t nish_mkdir_status(const nish_str *path) {
+  if (mkdir(nish_cpath(path), 0777) == 0) return 0;
+  int32_t e = errno;
+  return nish_is_dir(path) ? 0 : e;
 }
 
 #ifdef __linux__
@@ -1083,15 +2722,24 @@ int32_t nish_set_cpu_affinity(int32_t cpu) {
    so a missing directory is a diagnostic the caller writes and not an exit. An
    empty directory is an empty array, which is a different answer. */
 nish_array *nish_readdir(const nish_str *path) {
+  nish_array *a;
+  nish_readdir_list(path, &a);
+  return a;
+}
+
+/* `readdirSyncResult(path)`: the listing `nish_readdir` answers, into `*out`,
+   with 0, or NULL there and the errno of the `opendir` that failed. */
+int32_t nish_readdir_list(const nish_str *path, nish_array **out) {
+  *out = 0;
 #ifdef __wasi__
   /* The WASI form of this is a different contract, not a port of this one:
      `fd_readdir` lists a preopened directory rather than a path, and the wasi
-     profile has no check in the default run. NULL until it has both. */
+     profile has no check in the default run. ENOSYS until it has both. */
   (void)path;
-  return 0;
+  return ENOSYS;
 #else
   DIR *d = opendir(nish_cpath(path));
-  if (!d) return 0;
+  if (!d) return errno;
   nish_array *a = nish_alloc_struct(sizeof *a);
   *a = (nish_array){ 0, 0, 0 };
   const struct dirent *e;
@@ -1129,7 +2777,8 @@ nish_array *nish_readdir(const nish_str *path) {
     }
     v[j] = s;
   }
-  return a;
+  *out = a;
+  return 0;
 #endif
 }
 
@@ -1151,7 +2800,7 @@ int64_t nish_monotonic_nanos(void) { return nish_clock_nanos(CLOCK_MONOTONIC); }
 int64_t nish_wall_clock_nanos(void) { return nish_clock_nanos(CLOCK_REALTIME); }
 
 /* A C string copied into the arena, or NULL for NULL: the shape of every
-   answer libc hands back by pointer, `getenv`'s here and `realpath`'s below. */
+   answer libc hands back by pointer, `getenv`'s here. */
 static nish_str *nish_str_or_null(const char *v) { return v ? nish_str_new(v, strlen(v)) : 0; }
 
 /* ---- The environment (WP19 R1): `getenv(name)`, the one environment read the
@@ -1199,12 +2848,25 @@ nish_str *nish_getenv(const nish_str *name) {
    It is a preprocessor test rather than a declaration of our own because the
    old libc.a has no definition to link. */
 nish_str *nish_realpath(const nish_str *path) {
+  nish_str *s;
+  nish_realpath_into(path, &s);
+  return s;
+}
+
+/* `realpathSyncResult(path)`: the resolved path into `*out`, with 0, or NULL
+   there and the errno of the `realpath` that failed (ENOSYS on the old
+   wasi-libc above, which has none). */
+int32_t nish_realpath_into(const nish_str *path, nish_str **out) {
+  *out = 0;
 #if defined(__wasi__) && !defined(DT_SOCK)
   (void)path;
-  return 0;
+  return ENOSYS;
 #else
   char buf[PATH_MAX];
-  return nish_str_or_null(realpath(nish_cpath(path), buf));
+  const char *r = realpath(nish_cpath(path), buf);
+  if (!r) return errno;
+  *out = nish_str_new(r, strlen(r));
+  return 0;
 #endif
 }
 
@@ -1243,3 +2905,4 @@ NISH_TEXT(nish_arch_text, "unknown");
 
 const nish_str *nish_platform(void) { return (const nish_str *)&nish_platform_text; }
 const nish_str *nish_arch(void) { return (const nish_str *)&nish_arch_text; }
+#endif /* _WIN32 */

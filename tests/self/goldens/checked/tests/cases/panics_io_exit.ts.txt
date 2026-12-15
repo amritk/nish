@@ -7,16 +7,16 @@ function save(path: string): Result<void, i32> -> @save
   calls: nish_append_file nish_write_file
   stackSites=3 stackLocals=0
 function load(path: string): string -> @load
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_read_file
-  calls: nish_arena_mark nish_arena_release nish_read_file
+  calls: nish_read_file
   stackSites=0 stackLocals=0
 function tryLoad(path: string): string -> @tryLoad
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_read_file_or_null
-  calls: nish_read_file_or_null
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_read_file
+  calls: nish_read_file
   stackSites=0 stackLocals=0
-  local +0:9 text: string | null (const)
+  local +0:9 read: Result<string, i32> (const)
 function fill(bytes: u8[]): boolean -> @fill
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:40

@@ -14,7 +14,7 @@
 //      `close` inside the loop: both empty `w`, so the next index panics.
 //      This fails if the compiler took either call to leave `w`'s length or
 //      data as they were (`markShmWindow`, `resizesArray`).
-import { readFileSyncOrNull } from "nish:fs"
+import { readFileSync } from "nish:fs"
 import { monotonicNanos, spawnSync, spawnSyncTo } from "nish:process"
 import { copyBytes } from "nish/bytes"
 import { createRegion, openRegion, SharedRegion, unlinkRegion } from "nish/sync/shm"
@@ -112,7 +112,8 @@ const panics = (t: Suite, name: string, what: string, needle: string): void => {
   const err: string = `build/sync-shm-window-${what}.err`
   const rc: i32 = spawnSyncTo([process.argv[0], "child", name, what], "", err)
   t.eqI32(`${what}: the child exits 1`, rc, 1)
-  const text: string | null = readFileSyncOrNull(err)
+  const textRead = readFileSync(err)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   t.contains(`${what}: and says why`, text === null ? "" : text, needle)
 }
 

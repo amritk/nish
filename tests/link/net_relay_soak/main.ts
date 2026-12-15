@@ -14,7 +14,7 @@
 //
 // `serve <port file> <report> <total> <every>` is the relay half, which the
 // other two start.
-import { readFileSyncOrNull } from "nish:fs";
+import { readFileSync } from "nish:fs";
 import { pollCreate, pollWait } from "nish:net";
 import { spawnSync } from "nish:process";
 import { writeError } from "nish:io";
@@ -117,7 +117,8 @@ const oneLine = (text: string): string => {
 const relayState = (files: string): string => {
   const alive: boolean = spawnSync(["sh", "-c", `kill -0 $(cat ${files}.pid) 2> /dev/null`]) === 0;
   // Its stderr, where a panic or a failed bind goes; the last 600 bytes of it, which is where the reason is.
-  const log: string | null = readFileSyncOrNull(`${files}.log`);
+  const logRead = readFileSync(`${files}.log`);
+  const log: string | null = logRead.isErr() ? null : logRead.value;
   const tail: string = log === null ? "" : log.length > 600 ? log.substring(toI32(log.length) - 600, toI32(log.length)) : log;
   return `the relay is ${alive ? "still running" : "gone"}; its stderr: ${tail.length === 0 ? "(empty)" : oneLine(tail)}`;
 };
@@ -136,7 +137,8 @@ const drive = (t: Suite, total: i32, files: string): void => {
   const report: string = `${files}.report`;
   let port: i64 = -1;
   for (let k: i32 = 0; k < 500 && port < 0; k++) {
-    const text: string | null = readFileSyncOrNull(portFile);
+    const textRead = readFileSync(portFile);
+    const text: string | null = textRead.isErr() ? null : textRead.value;
     port = text !== null ? numberAt(text, n32(0)) : -1;
     if (port < 0) {
       nap(n32(20));
@@ -155,7 +157,8 @@ const drive = (t: Suite, total: i32, files: string): void => {
   }
   let text: string = "";
   for (let k: i32 = 0; k < 500 && toI32(text.indexOf("done ")) < 0; k++) {
-    const got: string | null = readFileSyncOrNull(report);
+    const gotRead = readFileSync(report);
+    const got: string | null = gotRead.isErr() ? null : gotRead.value;
     text = got !== null ? got : "";
     if (toI32(text.indexOf("done ")) < 0) {
       nap(n32(20));

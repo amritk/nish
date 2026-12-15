@@ -1062,6 +1062,7 @@ static void test_udp_steer(void) {
 }
 
 #include <signal.h>
+#include <sys/resource.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -1071,29 +1072,36 @@ static void poll_interrupt(int sig) { (void)sig; }
 /* The readiness loop of runtime-net.c: what `net_loop_calls` and the
    Node-driven `net_loop_two` cannot reach. The loop descriptor is
    close-on-exec; a negative token comes back as it went in; one wait reports
-   at most 64 descriptors however long `ready` is, and the rest stay ready for
-   the next; a `ready` shorter than 2 is -22; and a signal that interrupts a
+   at most 256 descriptors (NISH_POLL_CHUNK) however long `ready` is, and the
+   rest stay ready for the next; a `ready` shorter than 2 is -22; and a signal that interrupts a
    wait answers 0 at once rather than waiting out the timeout. */
 static void test_poll(void) {
   int32_t loop = nish_poll_create();
   assert(loop >= 0);
   assert((fcntl(loop, F_GETFD) & FD_CLOEXEC) != 0);
   const nish_str *loopback = nish_str_new("127.0.0.1", 9);
-  enum { MANY = 70 };
+  enum { MANY = 270, CHUNK = 256 };
+  /* MANY sockets past a runner's soft descriptor limit (256 on macOS) would
+     fail to open, not test the cap: lift the soft limit toward the hard one. */
+  struct rlimit nofile;
+  if (getrlimit(RLIMIT_NOFILE, &nofile) == 0 && nofile.rlim_cur < MANY + 64) {
+    nofile.rlim_cur = nofile.rlim_max < MANY + 64 ? nofile.rlim_max : MANY + 64;
+    setrlimit(RLIMIT_NOFILE, &nofile);
+  }
   int32_t fds[MANY];
   for (int i = 0; i < MANY; i++) {
     fds[i] = nish_udp_bind(loopback, 0, 0);
     assert(fds[i] >= 0);
     expect_i64(nish_poll_add(loop, fds[i], 2, -1000 - i), 0, "a writable socket watched");
   }
-  static int32_t pairs[200];
-  nish_array ready = {200, 200, (char *)pairs};
-  expect_i64(nish_poll_wait(loop, &ready, 0), 64, "one wait reports at most 64");
-  for (int i = 0; i < 64; i++) {
+  static int32_t pairs[600];
+  nish_array ready = {600, 600, (char *)pairs};
+  expect_i64(nish_poll_wait(loop, &ready, 0), CHUNK, "one wait reports at most 256");
+  for (int i = 0; i < CHUNK; i++) {
     int32_t token = pairs[2 * i];
     assert(token <= -1000 && token > -1000 - MANY && pairs[2 * i + 1] == 2);
   }
-  expect_i64(nish_poll_wait(loop, &ready, 0), 64, "and they are still ready at the next");
+  expect_i64(nish_poll_wait(loop, &ready, 0), CHUNK, "and they are still ready at the next");
   nish_array one = {1, 1, (char *)pairs};
   expect_i64(nish_poll_wait(loop, &one, 0), -22, "a ready array of one number");
   for (int i = 0; i < MANY; i++) {
@@ -1151,8 +1159,7 @@ static void test_poll(void) {
 int ftruncate(int, off_t);
 int symlink(const char *, const char *);
 
-nish_str *nish_read_file_or_null(const nish_str *);
-nish_array *nish_read_file_bytes(const nish_str *);
+int32_t nish_read_bytes(const nish_str *, nish_array **);
 nish_array *nish_readdir(const nish_str *);
 _Bool nish_is_dir(const nish_str *);
 _Bool nish_mkdir(const nish_str *);
@@ -1238,8 +1245,8 @@ static int sec_status(pid_t child) {
 }
 
 static int sec_file_is(const char *path, const char *want) {
-  nish_str *got = nish_read_file_or_null(lit(path));
-  return got && got->len == strlen(want) && memcmp(got->data, want, got->len) == 0;
+  nish_str *got = NULL;
+  return nish_read_file(lit(path), &got) == 0 && got->len == strlen(want) && memcmp(got->data, want, got->len) == 0;
 }
 
 /* `strcmp`, counted while `sec_counting` is set. The definition here is the
@@ -1523,18 +1530,18 @@ static void test_security(void) {
   mkdir(dir, 0777);
 
   /* RT-1: a file of 2^31 bytes (sparse, so it costs no disk) is unreadable:
-     null from the two readers that answer null, and EFBIG from readFileSync.
-     Under i32 mode its length would read back as -2^31. */
+     EFBIG from readBytesSync and from readFileSync. Under i32 mode
+     its length would read back as -2^31. */
   snprintf(path, sizeof path, "%s/big.bin", dir);
   int big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, 2147483648LL) == 0, "RT-1", "a sparse 2^31-byte file could not be made");
   close(big);
   pid_t child = fork();
-  if (child == 0) _exit(nish_read_file_or_null(lit(path)) == NULL ? 0 : 3);
-  sec_check(sec_status(child) == 0, "RT-1", "readFileSyncOrNull of a 2^31-byte file was not null");
-  child = fork();
-  if (child == 0) _exit(nish_read_file_bytes(lit(path)) == NULL ? 0 : 3);
-  sec_check(sec_status(child) == 0, "RT-1", "readFileBytesSync of a 2^31-byte file was not null");
+  if (child == 0) {
+    nish_array *bytes = NULL;
+    _exit(nish_read_bytes(lit(path), &bytes) == EFBIG && bytes == NULL ? 0 : 3);
+  }
+  sec_check(sec_status(child) == 0, "RT-1", "readBytesSync of a 2^31-byte file was not EFBIG");
   nish_str *unread = NULL;
   sec_check(nish_read_file(lit(path), &unread) == EFBIG, "RT-1", "readFileSync of a 2^31-byte file was not EFBIG");
   unlink(path);
@@ -1626,8 +1633,8 @@ static void test_security(void) {
   size_t n = strlen(path);
   memcpy(path + n, "\0.png", 6);
   nish_str *nul = nish_str_new(path, n + 5);
-  sec_check(nish_read_file_or_null(nul) == NULL, "RT-3", "readFileSyncOrNull read the file before the NUL");
-  sec_check(nish_read_file_bytes(nul) == NULL, "RT-3", "readFileBytesSync read the file before the NUL");
+  nish_array *nul_bytes = NULL;
+  sec_check(nish_read_bytes(nul, &nul_bytes) != 0 && nul_bytes == NULL, "RT-3", "readBytesSync read the file before the NUL");
   sec_check(isnan(nish_stat_mtime(nul)), "RT-3", "statMtimeSync answered for the file before the NUL");
   nish_str *nul_dir = nish_str_new("build\0x", 7);
   sec_check(!nish_is_dir(nul_dir), "RT-3", "isDirectorySync answered for the directory before the NUL");
@@ -1877,8 +1884,9 @@ static void test_security(void) {
   nish_write_file(lit(path), lit("x"));
   sec_check(sec_cloexec == FD_CLOEXEC, "RT-12", "writeFileSync's descriptor is not close-on-exec");
   sec_cloexec = -1;
-  nish_read_file_or_null(lit(path));
-  sec_check(sec_cloexec == FD_CLOEXEC, "RT-12", "readFileSyncOrNull's descriptor is not close-on-exec");
+  nish_str *read_back = NULL;
+  nish_read_file(lit(path), &read_back);
+  sec_check(sec_cloexec == FD_CLOEXEC, "RT-12", "readFileSync's descriptor is not close-on-exec");
   sec_watch = 0;
 
   /* RT-13: a `pread` or a `write` that a signal interrupts before it moves a
@@ -1888,9 +1896,10 @@ static void test_security(void) {
   snprintf(path, sizeof path, "%s/eintr.txt", dir);
   nish_write_file(lit(path), lit("hello"));
   sec_pread_eintr = 1;
-  nish_str *whole = nish_read_file_or_null(lit(path));
-  sec_check(sec_pread_eintr == 0 && whole && whole->len == 5 && memcmp(whole->data, "hello", 5) == 0, "RT-13",
-            "readFileSyncOrNull took an interrupted pread for the end of the file");
+  nish_str *whole = NULL;
+  int32_t whole_err = nish_read_file(lit(path), &whole);
+  sec_check(sec_pread_eintr == 0 && whole_err == 0 && whole->len == 5 && memcmp(whole->data, "hello", 5) == 0, "RT-13",
+            "readFileSync took an interrupted pread for the end of the file");
   sec_pread_eintr = 0;
   child = fork();
   if (child == 0) {

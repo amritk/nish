@@ -13,8 +13,10 @@ if [ $# -ne 1 ]; then
   exit 2
 fi
 src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/server.ts"
-begins=$(grep -c '^ *// bench:batch begin$' "$src")
-ends=$(grep -c '^ *// bench:batch end$' "$src")
+# grep -c prints 0 and exits 1 on no match, which set -e would stop at
+# before the message below; `|| true` keeps the count.
+begins=$(grep -c '^ *// bench:batch begin$' "$src" || true)
+ends=$(grep -c '^ *// bench:batch end$' "$src" || true)
 # A marker renamed or dropped would leave the batch lines in, and the base
 # build would fail far from here: refuse an unpaired or missing marker.
 if [ "$begins" -eq 0 ] || [ "$begins" -ne "$ends" ]; then

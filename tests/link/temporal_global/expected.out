@@ -10,3 +10,4 @@ P1D
 P365D
 0
 0
+RangeError: PlainDate: day 29 is outside 1 to 28

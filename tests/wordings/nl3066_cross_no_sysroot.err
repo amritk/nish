@@ -1,0 +1,1 @@
+--link --target aarch64-unknown-linux-gnu needs NISH_SYSROOT, the directory holding that triple's glibc and its headers: `/` on Debian and Ubuntu with the target's libc6-dev cross package installed

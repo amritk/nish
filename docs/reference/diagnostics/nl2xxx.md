@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 852 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 859 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -668,15 +668,15 @@ The message of an error contains:
 [`nl2054_literal_u64.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2054_literal_u64.ts):
 
 ```ts
-// NL2054: An unsigned literal past 2^53 was already rounded by the parser, and the message names the width.
+// NL2054: An unsigned exponent literal past 2^53 was already rounded by the parser, and the message names the width.
 export const main = (): i32 => {
-  const x: u64 = 18014398509481985;
+  const x: u64 = 2e16;
   return 0;
 };
 ```
 
 ```log
-Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the u64 value instead
+Literal `2e16` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the u64 value instead
 ```
 
 ## NL2055
@@ -690,15 +690,15 @@ The message of an error contains:
 [`nl2055_literal_i64.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2055_literal_i64.ts):
 
 ```ts
-// NL2055: The i64 half of the 2^53 rule, which has a sentence of its own because the width is fixed.
+// NL2055: The i64 half of the exponent rule, which has a sentence of its own because the width is fixed.
 export const main = (): i32 => {
-  const x: i64 = 18014398509481985;
+  const x: i64 = 2e16;
   return 0;
 };
 ```
 
 ```log
-Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead
+Literal `2e16` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead
 ```
 
 ## NL2056
@@ -3923,12 +3923,12 @@ Unsupported operator `…
 [`nl2259_constant_bitwise.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2259_constant_bitwise.ts):
 
 ```ts
-// NL2259: Constant folding is add, subtract, multiply and divide; anything else names itself.
-const MASK: i32 = 1 & 3;
+// NL2259: Shifts and bitwise operators fold on integer constants only; a float names the operator it was handed.
+const MASK: f32 = 1.0 << 2.0;
 ```
 
 ```log
-Unsupported operator `&` in a constant
+Unsupported operator `<<` on f32 in a constant
 ```
 
 ## NL2260
@@ -3964,12 +3964,12 @@ Unsupported unary operator `…
 [`nl2261_constant_complement.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2261_constant_complement.ts):
 
 ```ts
-// NL2261: Constant folding has `-` and `!` and nothing else, and names the operator it was handed.
-const MASK: i32 = ~1;
+// NL2261: `~` folds on integer constants only, and names the operator it was handed.
+const MASK: f64 = ~1.5;
 ```
 
 ```log
-Unsupported unary operator `~` on i32 in a constant
+Unsupported unary operator `~` on f64 in a constant
 ```
 
 ## NL2262
@@ -5344,7 +5344,7 @@ The message of an error contains:
 ` runs it on threads whose arenas are freed when they exit: a parallel body may not allocate (a string, an array, an object or a `Result`)
 ```
 
-**Retired**: the first parallel loops' strict rule that a parallel body may not allocate at all; a body's allocations are recycled per element since, and what is refused instead is NL2351 (the arena) and NL2352 (an allocation that escapes), pinned by tests/cases/reject_par_arena and reject_par_alloc_escapes
+**Retired**: the first parallel loops' strict rule that a parallel body may not allocate at all; a body's allocations are recycled per element since, and what is refused instead is NL2351 (the arena) and NL2352 (an allocation that escapes), pinned by tests/cases/reject_par_arena and tests/wordings/nl2352_field_store
 
 ## NL2347
 
@@ -5491,7 +5491,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored…
+…` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there…
 ```
 
 [`nl2352_field_store.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2352_field_store.ts):
@@ -5524,7 +5524,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`(r) => ...` allocates at tests/wordings/nl2352_field_store.ts:18:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const r of rows) { r.label = `row ${r.n}`; ys.push(r.n) } ``
+`(r) => ...` allocates at tests/wordings/nl2352_field_store.ts:18:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const r of rows) { r.label = `row ${r.n}`; ys.push(r.n) } ``
 ```
 
 [`nl2352_push_captured.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2352_push_captured.ts):
@@ -5548,7 +5548,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`(x) => ...` allocates at tests/wordings/nl2352_push_captured.ts:9:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const x of xs) { seen.push(`${x}`); ys.push(x * 2) } ``
+`(x) => ...` allocates at tests/wordings/nl2352_push_captured.ts:9:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and one that writes memory its caller can see may leave an allocation there; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const x of xs) { seen.push(`${x}`); ys.push(x * 2) } ``
 ```
 
 ## NL2353
@@ -8948,7 +8948,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence` and `tag`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap` and `ref`
 ```
 
 ## NL2495
@@ -16143,27 +16143,21 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch
+`Math.ctz64` expects an i64 or a u64, got …
 ```
 
-[`nl2856_same_branches.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2856_same_branches.ts):
+[`nl2856_math_ctz64_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2856_math_ctz64_arg.ts):
 
 ```ts
-// NL2856: an `if` whose two branches run the same code tests its condition
-// for nothing.
-const sign = (n: i32): i32 => {
-  if (n < 0) {
-    return 1;
-  } else {
-    return 1;
-  }
+// NL2856: `Math.ctz64` counts the trailing zeros of a 64-bit integer, so a float is refused.
+export const main = (): i32 => {
+  const x: f64 = 1.5;
+  return Math.ctz64(x);
 };
-
-export const main = (): i32 => sign(-4) - 1;
 ```
 
 ```log
-Both branches of this `if` run the same code, so `n < 0` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch
+`Math.ctz64` expects an i64 or a u64, got f64 (convert with toI64 or toU64)
 ```
 
 ## NL2857
@@ -16171,21 +16165,21 @@ Both branches of this `if` run the same code, so `n < 0` decides nothing; make o
 The message of an error contains:
 
 ```log
-…`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone
+`Math.clz64` expects an i64 or a u64, got …
 ```
 
-[`nl2857_same_arms.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2857_same_arms.ts):
+[`nl2857_math_clz64_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2857_math_clz64_arg.ts):
 
 ```ts
-// NL2857: a conditional whose two arms are the same tests its condition for
-// nothing.
-const low = (n: i32): i32 => (n > 2 ? n & 1 : n & 1);
-
-export const main = (): i32 => low(2);
+// NL2857: `Math.clz64` counts the leading zeros of a 64-bit integer, so a 32-bit one is refused.
+export const main = (): i32 => {
+  const x: i32 = 1;
+  return Math.clz64(x);
+};
 ```
 
 ```log
-Both arms of `n > 2 ? n & 1 : n & 1` are `n & 1`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone
+`Math.clz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)
 ```
 
 ## NL2858
@@ -16193,27 +16187,21 @@ Both arms of `n > 2 ? n & 1 : n & 1` are `n & 1`, so its condition decides nothi
 The message of an error contains:
 
 ```log
-…, or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)
+`Math.popcount64` expects an i64 or a u64, got …
 ```
 
-[`nl2858_empty_block.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2858_empty_block.ts):
+[`nl2858_math_popcount64_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2858_math_popcount64_arg.ts):
 
 ```ts
-// NL2858: an empty `else` block is a branch whose code was never written.
-const clamp = (n: i32): i32 => {
-  let r = n;
-  if (n > 10) {
-    r = 10;
-  } else {
-  }
-  return r;
+// NL2858: `Math.popcount64` counts the set bits of a 64-bit integer, so a 32-bit one is refused.
+export const main = (): i32 => {
+  const x: i32 = 1;
+  return Math.popcount64(x);
 };
-
-export const main = (): i32 => clamp(3) - 3;
 ```
 
 ```log
-This `else` block is empty; delete the `else`, or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)
+`Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)
 ```
 
 ## NL2859
@@ -16221,21 +16209,21 @@ This `else` block is empty; delete the `else`, or fill it with what it was meant
 The message of an error contains:
 
 ```log
-…), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `…
+`Math.ctz32` expects an i32 or a u32, got …
 ```
 
-[`nl2859_signed_remainder.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2859_signed_remainder.ts):
+[`nl2859_math_ctz32_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2859_math_ctz32_arg.ts):
 
 ```ts
-// NL2859: `n % 2 === 1` on a signed integer is false for every negative odd
-// `n`, since `-3 % 2` is `-1`.
-const isOdd = (n: i32): boolean => n % 2 === 1;
-
-export const main = (): i32 => (isOdd(-3) ? 0 : 1);
+// NL2859: `Math.ctz32` counts the trailing zeros of a 32-bit integer, so a 64-bit one is refused.
+export const main = (): i32 => {
+  const x: i64 = 1;
+  return Math.ctz32(x);
+};
 ```
 
 ```log
-`n % 2 === 1` is false for every negative odd `n` (i32), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `n % 2 !== 0`
+`Math.ctz32` expects an i32 or a u32, got i64 (convert with toI32 or toU32)
 ```
 
 ## NL2860
@@ -16243,33 +16231,99 @@ export const main = (): i32 => (isOdd(-3) ? 0 : 1);
 The message of an error contains:
 
 ```log
-…` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do
+`Math.popcount32` expects an i32 or a u32, got …
 ```
 
-[`nl2860_switch_missing_member.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2860_switch_missing_member.ts):
+[`nl2860_math_popcount32_arg.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2860_math_popcount32_arg.ts):
 
 ```ts
-// NL2860: a `switch` over an enum with no `default` that names no `case` for
-// a member runs none of its clauses for that member.
-enum Color {
-  Red,
-  Green,
-  Blue,
-}
-
-const code = (c: Color): i32 => {
-  switch (c) {
-    case Color.Red:
-      return 1;
-    case Color.Green:
-      return 2;
-  }
-  return 0;
+// NL2860: `Math.popcount32` counts the set bits of a 32-bit integer, so a 64-bit one is refused.
+export const main = (): i32 => {
+  const x: i64 = 1;
+  return Math.popcount32(x);
 };
-
-export const main = (): i32 => code(Color.Blue);
 ```
 
 ```log
-This `switch` names no `case` for `Color.Blue` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do
+`Math.popcount32` expects an i32 or a u32, got i64 (convert with toI32 or toU32)
+```
+
+## NL2861
+
+The message of an error contains:
+
+```log
+…, which `x86_64-w64-windows-gnu` does not have
+```
+
+## NL2862
+
+The message of an error contains:
+
+```log
+` is not yet ported to `x86_64-w64-windows-gnu` (WP79 …
+```
+
+## NL2863
+
+The message of an error contains:
+
+```log
+…: an unwrapped variant is read and written as one field's value alone, so `unwrap` names, as a string literal, the one field a class has besides its tag, and the class gives no other option
+```
+
+## NL2864
+
+The message of an error contains:
+
+```log
+…: a decoder picks an unwrapped variant by the JSON kind of the value's first token, so each variant of a union is a different kind
+```
+
+## NL2865
+
+The message of an error contains:
+
+```log
+`, whose other variants are unwrapped: a decoder picks a union's variant either by the JSON kind of its value or by its tag key, so every variant of a union is unwrapped or none is
+```
+
+## NL2866
+
+The message of an error contains:
+
+```log
+`: an unwrapped variant is picked by the JSON kind of its value, so its field is a string, a number, a `boolean`, an enum, an array, a class or a `Map`, with no `| null`, and not a union or a `JsonRaw`, whose kind is not one
+```
+
+## NL2867
+
+The message of an error contains:
+
+```log
+…: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
+```
+
+[`nl2867_json_ref.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2867_json_ref.ts):
+
+```ts
+// NL2867: typed JSON's `ref` option names a class with no field `ref`.
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true };
+  type: string = "";
+}
+
+export const main = (): i32 => {
+  const src = new Array<u8>(2);
+  const d = new JsonDecoder(src, 0, 2, new JsonLimits());
+  jsonDecode(d, new Schema());
+  return d.failed;
+};
+```
+
+```log
+`Schema.json`'s `ref` is `true`, and `Schema` has no field `ref`: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
 ```

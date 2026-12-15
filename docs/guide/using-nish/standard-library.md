@@ -122,49 +122,94 @@ const size = (path: string): Result<number, i32> => {
 `nish:fs` is where a program replaces a file in one step: write the new
 contents beside the target, then `renameSync` the temporary over it, so a
 reader sees the old file or the new one and never half of either.
-`renameSync`, `unlinkSync`, `writeFileBytesSync` and the mode-taking writes
-below answer a number instead
-of exiting: `0` (or the bytes written) on success and a negative errno on
-failure, such as `-2` for a missing path or `-18` when the two names are on
-different filesystems, so the program decides what to say.
+`renameSync` and `unlinkSync` answer a `Result<void, i32>` instead of
+exiting: `Ok` on success and `Err` of the positive errno on failure, such as
+`Err(2)` for a missing path or `Err(18)` when the two names are on different
+filesystems, so the program decides what to say. `readFileSync`,
+`readBytesSync`, `writeFileSync` (every form) and `createFileSync` answer a
+`Result` the same way, and the program must handle every one of them: a
+dropped `Result` is refused.
 
-Bytes that are not text, a `u8[]` from `readFileBytesSync` or a codec, go out
-as they are through `writeFileBytesSync` and, on stdout, `writeBytes` from
+`mkdirSync`, `mkdirSyncMode`, `readdirSync` and `realpathSync` answer a
+`Result` too. `mkdirSync` is `Ok` when a directory is there afterwards, one
+that already existed included, and `Err(17)` for a plain file; `readdirSync`
+answers `Ok` of the names sorted by their UTF-8 bytes, and `realpathSync`
+`Ok` of the resolved path:
+
+```ts
+const listing = (dir: string): Result<string[], i32> => {
+  mkdirSync(dir).orReturn()
+  return readdirSync(dir)
+}
+```
+
+Until #2981 these six answered a negative number, `false` or `null`. Their
+`…Result` names (`renameSyncResult`, `mkdirSyncResult`, …) still compile as
+deprecated aliases kept for the rolling freeze; call the plain name.
+
+Bytes that are not text go in and out as they are: `readBytesSync(path)`
+answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
+from it or a codec. On stdout, `writeBytes` from
 `nish:io`; see [File
 I/O](../../reference/language/builtins.md#file-io). A
 native string built by `String.fromBytes` carries any bytes, and `write` and
 `writeFileSync` send it as it is, but under `--emit-ts` `String.fromBytes`
 decodes UTF-8 and an invalid sequence becomes U+FFFD, so `writeBytes` and
-`writeFileBytesSync` are the route that is exact everywhere.
-
-A file too big to hold whole is read a window at a time. `fileOpen(path)`
-answers an `i32` descriptor for a regular file, or a negative errno (`-2`
-missing, `-21` a directory); `fileReadAt(fd, buf, off, len, pos)` reads at
-most `len` bytes from byte `pos` (an `i64`) into `buf` at `off` and answers
-the count, `0` at the end; `fileClose(fd)` gives the descriptor back, once.
-The buffer is yours, so memory stays the size of the window:
+`writeFileSync(path, bytes)` are the route that is exact everywhere.
 
 ```ts
 export const main = (): number => {
-  const fd = fileOpen("big.log");
-  if (fd < 0) {
-    console.log(`open failed: ${fd}`);
+  const r = readBytesSync("logo.png");
+  if (!r.ok) {
+    console.log(`read failed: ${r.error}`);
     return 1;
   }
+  const w = writeFileSync("logo-copy.png", r.value);
+  if (!w.ok) {
+    console.log(`write failed: ${w.error}`);
+    return 1;
+  }
+  return 0;
+};
+```
+
+The older `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and
+`createFileExclusiveSync` are gone: the compiler refuses a call to one and
+names the form above that replaces it.
+
+A file too big to hold whole is read a window at a time. `fileOpen(path)`
+answers `Ok` of an `i32` descriptor for a regular file, or `Err` of the
+positive errno (`Err(2)` missing, `Err(21)` a directory);
+`fileReadAt(fd, buf, off, len, pos)` reads at most `len` bytes from byte `pos`
+(an `i64`) into `buf` at `off` and answers `Ok` of the count, `Ok(0)` at the
+end; `fileClose(fd)` gives the descriptor back, once, and answers `Err(9)` for
+one already closed. The buffer is yours, so memory stays the size of the
+window:
+
+```ts
+export const main = (): number => {
+  const opened = fileOpen("big.log");
+  if (opened.isErr()) {
+    console.log(`open failed: ${opened.error}`);
+    return 1;
+  }
+  const fd = opened.value;
   const buf: u8[] = new Array<u8>(65536);
   let pos: i64 = toI64(0);
   while (true) {
-    const n = fileReadAt(fd, buf, 0, buf.length, pos);
-    if (n < 0) {
-      console.log(`read failed: ${n}`);
+    const read = fileReadAt(fd, buf, 0, buf.length, pos);
+    if (read.isErr()) {
+      console.log(`read failed: ${read.error}`);
       break;
     }
-    if (n === 0) {
+    if (read.value === 0) {
       break;
     }
-    pos = pos + toI64(n);
+    pos = pos + toI64(read.value);
   }
-  fileClose(fd);
+  if (fileClose(fd).isErr()) {
+    console.log("close failed");
+  }
   console.log(`read ${pos} bytes`);
   return 0;
 };
@@ -176,25 +221,45 @@ HTTP this way. All four need `fs.read`, work natively, under Node and under
 `--profile wasi`, and are refused on freestanding `wasm32` (NL2718); see
 [File I/O](../../reference/language/builtins.md#a-file-a-window-at-a-time).
 
+`fileSize(fd)` answers a `Result<i64, i32>`, and `lstatOwnerModeSync` and
+`statMtimeSync` answer `Result<i64, i32>` and `Result<f64, i32>`, `Err` of
+the errno where they answered `-1` and `NaN` before #2981. Every one of them
+must be handled, the close's included:
+
+<!-- nish:ok -->
+```ts
+const size = (path: string): Result<i64, i32> => {
+  const fd = fileOpen(path).orReturn()
+  const n = fileSize(fd)
+  fileClose(fd).orReturn()
+  return n
+}
+```
+
+Their `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) still
+compile as deprecated aliases kept for the rolling freeze; call the plain
+name.
+
 Writing a secret to disk, a key or a token, takes three things
-`writeFileSync` does not give. `writeFileSyncMode(path, data, 0o600)` leaves
+`writeFileSync` does not give. `writeFileSync(path, data, 0o600)` leaves
 the file at exactly the mode you name, set before the first byte is written,
 so the umask cannot widen it and a file that was `0644` is narrowed before it
 holds the secret.
 
-A symbolic link at `path` is refused with a negative errno
-(`-40` on Linux) and the file it names is left alone, so nobody can point your
+A symbolic link at `path` is refused with `Err(40)` on Linux and the file it names is left alone, so nobody can point your
 write somewhere else. And to replace a secret in one step, write it at `0600`
 to a temporary beside the target and `renameSync` the temporary over it: a
 reader then sees the old secret or the new one, never half of either.
 
-`createFileExclusiveSync(path, data, mode)` is the same write as
-`writeFileSyncMode`, but it fails with `-17` when the name already exists, so
+`createFileSync(path, data, mode)` is the same write, but it answers
+`Err(17)` when the name already exists and leaves that file alone, so
 of any number of processes racing for one path exactly one wins: a lock file,
 released with `unlinkSync`. `mkdirSyncMode(path, 0o700)` makes a directory only
 you can enter; the umask still applies to a directory, which only ever narrows
-it. A mode past `0o777`, the setuid, setgid and sticky bits included, is `-22`
-and nothing is made. The numbers are the platform's errno values (Linux's
+it, and it answers `Err(17)` when the path already exists. A mode past
+`0o777`, the setuid, setgid and sticky bits included, is `Err(22)` and
+nothing is made. Neither the mode form nor
+`createFileSync` works under `--profile wasi`, where each answers ENOSYS. The numbers are the platform's errno values (Linux's
 shown).
 
 | Module | What it gives you |
@@ -204,7 +269,7 @@ shown).
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
-| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, tagged unions, and lossless numbers |
+| [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
@@ -222,6 +287,7 @@ shown).
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
+| [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
@@ -758,8 +824,8 @@ register and no schema to write: the compiler writes the code from the class's
 fields at each call. A field can be an `i32`, `u32`, `i64`, `u64`, `f64`,
 `boolean`, `string`, an `enum` of either kind, another class, an array of any of those,
 a `Map` with `string` keys whose values are any of those, or a `string`, a
-class, an array or a map with `| null`; and a `JsonNumber`, which keeps a
-number's text exactly.
+class, an array or a map with `| null`; a `JsonNumber`, which keeps a
+number's text exactly; and a `JsonRaw`, which keeps any value's text.
 
 <!-- nish:ok -->
 ```ts
@@ -1068,6 +1134,82 @@ export const main = (): i32 => {
 };
 ```
 
+### Following a `$ref`
+
+An OpenAPI document points from one schema to another with
+`{ "$ref": "#/components/schemas/Pet" }`. By default `$ref` is a key like any
+other, so a class with no field for it refuses it as unknown. The option
+`ref: true` gives it a field: the class's `ref`, a `string | null` initialized
+to `null`, reads `$ref` (optional) and is written back as `"$ref"`.
+
+Decoding still reads the input once and keeps the ref as text. Once the whole
+document is decoded, `jsonResolveRef` follows the ref through a table you name,
+and on through that entry's own ref, to the first schema that has none. It
+answers the table's own object, so nothing is copied:
+
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode, jsonResolveRef } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true, optional: ["type"] };
+  ref: string | null = null;
+  type: string | null = null;
+}
+
+class Components {
+  schemas: Map<string, Schema>;
+
+  constructor() {
+    this.schemas = new Map<string, Schema>();
+  }
+}
+
+const bytesOf = (s: string): u8[] => {
+  const out = new Array<u8>(toI32(s.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(s.length); i += 1) {
+    out[i] = toU8(s.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(
+    `{"schemas":{"Pet":{"type":"object"},"Animal":{"$ref":"#/components/schemas/Pet"}}}`,
+  );
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const c = new Components();
+  if (jsonDecode(d, c) !== 0) {
+    return 1;
+  }
+  const animal = c.schemas.get("Animal");
+  if (animal === undefined) {
+    return 1;
+  }
+  const pet = jsonResolveRef(c.schemas, "#/components/schemas", animal,
+    (s: Schema): string | null => s.ref);
+  if (pet.ok) {
+    const type = pet.value.type;
+    if (type !== null) {
+      console.log(type); // object
+    }
+  }
+  return 0;
+};
+```
+
+A ref is accepted only as the prefix, a `/` and one entry name, where `~1`
+reads as `/` and `~0` as `~`. Every other ref answers an `Err` with its code,
+and nothing outside the table is read:
+
+| Code | The ref |
+| --- | --- |
+| `JSON_DECODE_REF_EXTERNAL` | does not start with `#`: another file or a URL, which is never fetched |
+| `JSON_DECODE_REF_POINTER` | points elsewhere in the document, more than one level down, or holds a percent-escape or a bad `~` |
+| `JSON_DECODE_REF_MISSING` | names an entry the table does not have |
+| `JSON_DECODE_REF_CYCLE` | leads back to an entry the chain has already passed |
+| `JSON_DECODE_REF_DEPTH` | has not ended after `JSON_REF_MAX_HOPS` (32) hops |
+
 ### Tagged unions
 
 A field, an array element or a whole document can be a
@@ -1145,6 +1287,114 @@ A recursive union, such as an expression tree whose variants hold other
 expressions, works too: each union gets one decoding and one encoding
 function that every use calls. A `Map<string, Expr>` field holds a union as
 its values, and each value is decoded and encoded through that same function.
+
+### Values told apart by their JSON kind
+
+Some formats put different kinds of value in one field with no tag at all. A
+JSON Schema's `type` is `"string"` or `["string", "null"]`, and its
+`additionalProperties` is `true` or a schema. Give each variant
+`unwrap`, naming the one field it has besides its tag: the variant is then read
+and written as that field's value alone, and the union's decoder picks the
+variant from the value's first character, `"` for a string, `[` for an array,
+`{` for an object, `t` or `f` for a `boolean`, and `-` or a digit for a number.
+Each variant must be a different kind, and either every variant of a union is
+unwrapped or none is. `null` is no variant's kind: make the field `| null`.
+
+<!-- nish:ok -->
+```ts
+import { JsonWriter } from "nish/json";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecodeUnion, jsonEncode } from "nish/json-typed";
+
+enum TypeKind {
+  One,
+  Many,
+}
+
+class TypeOne {
+  static readonly json = { unwrap: "name" };
+  readonly kind: TypeKind.One = TypeKind.One;
+  name: string = "";
+}
+
+class TypeMany {
+  static readonly json = { unwrap: "names" };
+  readonly kind: TypeKind.Many = TypeKind.Many;
+  names: string[] = [];
+}
+
+type SchemaType = TypeOne | TypeMany;
+
+const none = (): SchemaType => new TypeOne();
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`["string","null"]`);
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const t = jsonDecodeUnion(d, none());
+  if (d.failed !== 0) {
+    return 1;
+  }
+  if (t.kind === TypeKind.Many) {
+    console.log(t.names.length); // 2
+  }
+  const w = new JsonWriter(new Array<u8>(64), 0);
+  jsonEncode(w, t);
+  console.log(w.text()); // ["string","null"]
+  return 0;
+};
+```
+
+A value of a kind no variant takes is `JSON_DECODE_TYPE`.
+
+### Any value: `JsonRaw`
+
+A `JsonRaw` field takes any one JSON value, of any kind, and keeps it as the
+text it was written in, like Go's `json.RawMessage`: use it for a schema's
+`default`, `example`, `const` or `enum`. The value is still checked: malformed
+text and anything past your `JsonLimits` fail the decode as they would
+anywhere else. A repeated key inside it is kept, not refused. Read it with
+`text()`, and parse that with `nish/json-value` when you need to look inside;
+set it with `setBytes`, which answers whether the bytes are one JSON value.
+
+<!-- nish:ok -->
+```ts
+import { JsonWriter } from "nish/json";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, JsonRaw, jsonDecode, jsonEncode } from "nish/json-typed";
+
+class Property {
+  static readonly json = { rename: { fallback: "default" } };
+  name: string = "";
+  fallback: JsonRaw = new JsonRaw();
+}
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`{"name":"tags","default":["a", {"b": 1}]}`);
+  const p = new Property();
+  const code = jsonDecode(new JsonDecoder(body, 0, toI32(body.length), new JsonLimits()), p);
+  console.log(p.fallback.text()); // ["a", {"b": 1}]
+  const w = new JsonWriter(new Array<u8>(128), 0);
+  jsonEncode(w, p);
+  console.log(w.text()); // {"name":"tags","default":["a", {"b": 1}]}
+  return code;
+};
+```
 
 All three calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in
@@ -2775,6 +3025,102 @@ export const main = (): i32 => {
 };
 ```
 
+## `nish/host/socket`
+
+`nish/host/socket` gives a game built with `--target wasm32` one WebSocket.
+The game declares no import: it writes a request and its messages into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) finds
+that storage by name and pumps a browser `WebSocket` around each step.
+
+| Call | Does |
+| --- | --- |
+| `socketConnect(url)` | asks the page to connect; `false` when a connection is open or on its way, or the URL is past 1,024 bytes |
+| `socketSend(src, at, n)` | queues one binary message of up to 262,140 bytes; `false` when it was not queued |
+| `socketReceive(dst, at)` | copies the oldest message into `dst` and answers its length, `SOCKET_EMPTY` (-1) with none waiting, or `SOCKET_SHORT` (-2) when `dst` is too small (the message stays) |
+| `socketState()` | `SOCKET_IDLE`, `SOCKET_CONNECTING`, `SOCKET_OPEN`, `SOCKET_CLOSING` or `SOCKET_CLOSED` |
+| `socketCloseCode()` | why the last connection ended, once it is closed |
+| `socketBufferedAmount()` | the bytes the browser had not yet sent when the last step ended |
+| `socketLastError()` | why the last connect or send answered `false`: `SOCKET_TOO_LONG`, `SOCKET_UNSUPPORTED`, or 0 for a reason that may pass |
+| `socketClose(code)` | asks the page to close, with 1000 or a code from 3000 to 4999 |
+
+The page acts between steps, so nothing changes during one: after
+`socketConnect` answers `true` the state still reads as before, and the next
+step sees `SOCKET_CONNECTING`, then `SOCKET_OPEN` or `SOCKET_CLOSED`. A URL
+starting with `/` is the page's own host (`wss:` on an `https:` page); a whole
+`ws:` or `wss:` URL is used as given, and the page refuses any other, closing
+with code 1006.
+
+Messages are binary and arrive whole, in order. A send that answers `false`
+with `socketLastError()` at 0 was refused for now (the socket is not open yet,
+or the outbound storage is full): send it again on a later step. One with
+`SOCKET_TOO_LONG` can never be sent. Inbound, the page holds what does not fit
+in the module's storage in a queue of its own, 4 MiB unless the page's
+`socket: { maxQueuedBytes }` option says otherwise, each waiting message
+counted as its bytes and 256 more, and moves it in as the game reads. A game
+that stops reading does not grow the page without bound: past that queue the
+connection closes with 1009, as it does for one message
+past 1,048,572 bytes. A text message closes it with 1003. Messages that arrived
+before a close can still be read after it, until the next `socketConnect`.
+
+Every byte `socketReceive` hands over came from the network. Parse it as you
+would any untrusted input, and remember that a page's socket is the browser's:
+the capabilities a build denies say nothing about it
+([`docs/security/host-socket.md`](../../security/host-socket.md)).
+
+On a native target the module compiles and every call answers: `socketConnect`
+and `socketSend` answer `false` with `SOCKET_UNSUPPORTED`, and the state stays
+`SOCKET_IDLE`, so one source builds both ways without a branch.
+
+<!-- nish:ok -->
+```ts
+import {
+  SOCKET_CLOSED,
+  SOCKET_IDLE,
+  SOCKET_OPEN,
+  SOCKET_UNSUPPORTED,
+  socketConnect,
+  socketLastError,
+  socketReceive,
+  socketSend,
+  socketState,
+} from "nish/host/socket";
+
+const HELLO: readonly u8[] = [104, 105];
+
+// What the game remembers between steps.
+class Link {
+  asked: boolean = false;
+  greeted: boolean = false;
+  received: u32 = 0;
+}
+
+// Called once a step by the page's loop.
+const step = (link: Link, message: u8[]): void => {
+  const state: i32 = socketState();
+  if (!link.asked && (state === SOCKET_IDLE || state === SOCKET_CLOSED)) {
+    link.asked = socketConnect("/ws");
+    link.greeted = false;
+  }
+  if (state === SOCKET_OPEN && !link.greeted) {
+    link.greeted = socketSend(HELLO, 0, 2);
+  }
+  // Drain what arrived, whatever the state: messages outlive a close.
+  while (socketReceive(message, 0) >= 0) {
+    link.received += 1;
+  }
+};
+
+export const main = (): i32 => {
+  const link = new Link();
+  const message: u8[] = new Array<u8>(1024);
+  step(link, message);
+  // Natively there is no page, and the module says so.
+  console.log(socketLastError() === SOCKET_UNSUPPORTED);
+  console.log(link.received);
+  return 0;
+};
+```
+
 ## `nish/base64`
 
 `nish/base64` writes standard base64 (RFC 4648 §4): the alphabet
@@ -2831,10 +3177,11 @@ significant.
 | `u64` | `getU64LE`, `getU64BE` | `setU64LE`, `setU64BE` |
 | `i32` | `getI32LE`, `getI32BE` | `setI32LE`, `setI32BE` |
 | `i64` | `getI64LE`, `getI64BE` | `setI64LE`, `setI64BE` |
+| `f32` | `getF32LE`, `getF32BE` | `setF32LE`, `setF32BE` |
 | `f64` | `getF64LE`, `getF64BE` | `setF64LE`, `setF64BE` |
 
-A signed width is the same bytes read as two's complement, and an `f64` is
-its IEEE 754 bits. There is no `f32`.
+A signed width is the same bytes read as two's complement, and an `f32` or
+`f64` is its IEEE 754 bits, a NaN's payload included.
 
 <!-- nish:ok -->
 ```ts
@@ -2871,7 +3218,7 @@ not calls here: `setU32LE(b, 0, toU32(n))` after `if (b.length >= 4)` builds.
 
 Natively every function answers for every value. Under Node the `u16` and
 `u32` functions are expected to answer the same, but the 64-bit ones, the
-`i32` ones and `f64` do not yet: the Node prelude's conversions saturate where native ones wrap.
+`i32` ones and the `f32` and `f64` ones do not yet: the Node prelude's conversions saturate where native ones wrap.
 
 ### Runs and copies
 
@@ -3183,6 +3530,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/sha256` | `sha256(data)`, and `Sha256`, a streaming hasher (`update`, `updateAll(data)` for a whole array, `copy`, `digest`, and `digestInto(out, at)`, which writes the digest into your array and answers `false` when the window does not fit). A second `digest` or `digestInto` writes the same digest again rather than panicking, and a `copy` of a finished hasher is finished too; `update` and `updateAll` answer `false`, absorbing nothing, after the digest or for a window outside the array, so check the answer (`tryUpdate` is the same answer under its older name) |
 | `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` (`update` answers `false`, absorbing nothing, for a window outside the array or after the digest, so check the answer; `tryUpdate` is the same answer under its older name; a second `digest` answers the same digest) |
 | `nish/crypto/sha3` | SHA-3 (FIPS 202): `sha3_256` and `sha3_512`, `shake128(data, length)` and `shake256(data, length)` for as many output bytes as you ask for, and the streaming `Shake128` and `Shake256` (`absorb` the message in parts, then `squeezeInto(out, at, length)` as often as you like: the output is one stream). `absorb` once squeezing has begun, or a window outside `out`, answers `false` and changes nothing, so check the answer; `reset` starts a new message |
+| `nish/crypto/mlkem` | ML-KEM-768 (FIPS 203), a post-quantum key exchange: `mlkem768EncapsulationKey(seed)` and `mlkem768DecapsulationKey(seed)` make the receiver's two keys from 64 random bytes you draw, `mlkem768EncapsCiphertext(ek, m)` and `mlkem768EncapsSharedSecret(ek, m)` give the sender the ciphertext to send and the 32-byte shared secret from 32 random bytes `m`, and `mlkem768Decaps(dk, ct)` gives the receiver the same secret. The seed, `m`, the decapsulation key and the shared secret are each a `Secret<u8[]>`. A key or ciphertext of the wrong length, an encapsulation key with a coefficient of q or more, or a decapsulation key whose stored hash is wrong answers `null`; a tampered ciphertext of the right length is not refused but decapsulates to an unrelated secret, as FIPS 203 requires |
 | `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array, allocates nothing, and answers `false` when the window does not fit; `HmacSha256.update` answers `false` for a bad window or after the tag, a second `digest` answers an empty array and a second `digestInto` answers `false`; `HmacSha384` and `HmacSha512` answer the same way), `HmacSha256Scratch` and `HmacSha384Scratch`, which compute in caller-owned memory and whose `begin`, `update` and `finishInto` answer `false` for a window outside its array (`tryBegin` and `tryFinishInto` are the same answers under their older names), `HmacKey`, a key held keyed, built as `new HmacKey(HmacHash.Sha256, secret)` (or `HmacHash.Sha384`, `HmacHash.Sha512`), whose `hmacKeyedInto` answers `false` for a wiped key or a window outside its array, and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
 | `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet. The windowed forms (`hkdfExtractInto`, `hkdfExpandInto`, `hkdfExpandLabelInto`) take the hash as `HkdfHash.Sha256` or `HkdfHash.Sha384` (`hkdfHashLength` gives its digest length; a plain number is refused at compile time). Nothing here panics on its input: `hkdfExpandLabelSha256`, its SHA-384 form and the `Secret` forms answer `null` for a label, context or length out of range, a label that is not ASCII (one byte per character, as every TLS and QUIC label is) or a key shorter than the hash, and the `Into` and `Held` forms answer `false` for that or for a window outside the output, writing nothing; the `try*` names are kept and give the same answers |
 | `nish/crypto/scram` | the SCRAM-SHA-256 client's arithmetic (RFC 5802, RFC 7677): `scramSha256SaltedPassword(password, salt, iterations)`, which takes and answers a `Secret<u8[]>` and answers `null` below one iteration, and `scramSha256ClientProof` and `scramSha256ServerSignature`, which take that and the AuthMessage you built and answer 32 plain bytes; the keys between are wiped. Compare the server's signature with `timingSafeEqual`, and cap a server's iteration count before you call. `nish/net/postgres` logs in with it |
@@ -3266,6 +3614,79 @@ export const main = (): i32 => {
 $ nish run xof.ts
 Ophdp0_iJbIEXBcta9OQvYVfCG4-nVJbRr_iRRFDFTI
 JWKTR1iSQnYdMfgmukt1ew
+false
+```
+
+ML-KEM is a key exchange in two messages: the receiver sends its
+encapsulation key, and the sender answers with a ciphertext. Both ends then
+hold the same 32-byte secret, to key an AEAD or feed HKDF. You draw the
+randomness, 64 bytes for a key pair and 32 for each exchange.
+
+<!-- nish:ok -->
+```ts
+import {
+  mlkem768Decaps, mlkem768DecapsulationKey, mlkem768EncapsCiphertext,
+  mlkem768EncapsSharedSecret, mlkem768EncapsulationKey,
+} from "nish/crypto/mlkem";
+import { timingSafeEqual } from "nish/crypto/ct";
+import { Secret, exposeWith, secret, wipe } from "nish:secret";
+
+// The receiver's side: decapsulate `ct`, and compare with the sender's secret.
+const receive = (dk: Secret<u8[]>, ct: u8[], sent: Secret<u8[]>): boolean => {
+  const got: Secret<u8[]> | null = mlkem768Decaps(dk, ct);
+  if (got === null) {
+    return false;
+  }
+  const same: boolean = exposeWith(got, sent, (a: u8[], b: Secret<u8[]>): boolean =>
+    exposeWith(b, a, timingSafeEqual));
+  wipe(got);
+  return same;
+};
+
+export const main = (): i32 => {
+  // The receiver: a fresh 64-byte seed d || z gives both keys.
+  const seedBytes: u8[] = new Array<u8>(64);
+  if (crypto.getRandomValues(seedBytes).isErr()) {
+    return 1;
+  }
+  const seed: Secret<u8[]> = secret(seedBytes);
+  const ek: u8[] | null = mlkem768EncapsulationKey(seed);
+  const dk: Secret<u8[]> | null = mlkem768DecapsulationKey(seed);
+  wipe(seed);
+  if (ek === null || dk === null) {
+    if (dk !== null) {
+      wipe(dk);
+    }
+    return 1;
+  }
+  // The sender: 32 fresh bytes m give the ciphertext and its shared secret.
+  const mBytes: u8[] = new Array<u8>(32);
+  const drawn: boolean = crypto.getRandomValues(mBytes).isOk();
+  const m: Secret<u8[]> = secret(mBytes);
+  const ct: u8[] | null = drawn ? mlkem768EncapsCiphertext(ek, m) : null;
+  const sent: Secret<u8[]> | null = drawn ? mlkem768EncapsSharedSecret(ek, m) : null;
+  wipe(m);
+  if (ct === null || sent === null) {
+    if (sent !== null) {
+      wipe(sent);
+    }
+    wipe(dk);
+    return 1;
+  }
+  console.log(ct.length);
+  console.log(receive(dk, ct, sent));
+  // A ciphertext that is not 1088 bytes is refused.
+  console.log(receive(dk, [], sent));
+  wipe(sent);
+  wipe(dk);
+  return 0;
+};
+```
+
+```console
+$ nish run kem.ts
+1088
+true
 false
 ```
 

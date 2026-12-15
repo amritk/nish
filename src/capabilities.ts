@@ -241,6 +241,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "toF64" ||
     name === "f64ToBits" ||
     name === "bitsToF64" ||
+    name === "bitsToF32" ||
     name === "f32ToBits" ||
     name === "ctSelect" ||
     name === "ctEq" ||
@@ -279,6 +280,11 @@ export const builtinCapability = (name: string): i32 => {
     name === "Math.min" ||
     name === "Math.max" ||
     name === "Math.clz32" ||
+    name === "Math.ctz32" ||
+    name === "Math.popcount32" ||
+    name === "Math.clz64" ||
+    name === "Math.ctz64" ||
+    name === "Math.popcount64" ||
     name === "Math.imul" ||
     name === "Arena.mark" ||
     name === "Arena.used" ||
@@ -316,10 +322,11 @@ export const builtinCapability = (name: string): i32 => {
   }
   if (
     name === "readFileSync" ||
-    name === "readFileSyncOrNull" ||
-    name === "readFileBytesSync" ||
+    name === "readBytesSync" ||
     name === "readdirSync" ||
     name === "realpathSync" ||
+    name === "readdirSyncResult" ||
+    name === "realpathSyncResult" ||
     name === "isDirectorySync" ||
     name === "lstatOwnerModeSync" ||
     name === "isExecutableSync" ||
@@ -328,7 +335,12 @@ export const builtinCapability = (name: string): i32 => {
     name === "fileOpen" ||
     name === "fileReadAt" ||
     name === "fileSize" ||
-    name === "fileClose"
+    name === "fileClose" ||
+    name === "fileOpenResult" ||
+    name === "fileReadAtResult" ||
+    name === "fileSizeResult" ||
+    name === "fileCloseResult" ||
+    name === "lstatOwnerModeSyncResult"
   ) {
     return CAP_FS_READ
   }
@@ -338,12 +350,14 @@ export const builtinCapability = (name: string): i32 => {
     name === "writeFileSync" ||
     name === "appendFileSync" ||
     name === "mkdirSync" ||
-    name === "writeFileBytesSync" ||
     name === "renameSync" ||
     name === "unlinkSync" ||
-    name === "writeFileSyncMode" ||
-    name === "createFileExclusiveSync" ||
-    name === "mkdirSyncMode"
+    name === "createFileSync" ||
+    name === "mkdirSyncMode" ||
+    name === "renameSyncResult" ||
+    name === "unlinkSyncResult" ||
+    name === "mkdirSyncResult" ||
+    name === "mkdirSyncModeResult"
   ) {
     return CAP_FS_WRITE
   }
@@ -389,7 +403,8 @@ export const builtinCapability = (name: string): i32 => {
     name === "Date.now" ||
     name === "monotonicNanos" ||
     name === "wallClockNanos" ||
-    name === "statMtimeSync"
+    name === "statMtimeSync" ||
+    name === "statMtimeSyncResult"
   ) {
     return CAP_CLOCK
   }
@@ -410,4 +425,63 @@ export const builtinCapability = (name: string): i32 => {
     return CAP_EXIT
   }
   return CAP_UNLABELLED
+}
+
+/**
+ * WP79 S2: what `name` reaches that `x86_64-w64-windows-gnu` does not have,
+ * or `""` when Windows has it (`docs/wp79-windows-target.md` §3.2). Each of
+ * these is refused for good, not waiting on a later stage: the compile says so
+ * at the call (`Compilation.refuseWindowsBuiltins`) rather than leaving the
+ * link to fail on a runtime symbol the Windows runtime never defines.
+ */
+export const windowsRefusal = (name: string): string => {
+  if (name === "signalFd" || name === "readSignal") {
+    return "POSIX signals"
+  }
+  if (name === "lstatOwnerModeSync" || name === "lstatOwnerModeSyncResult" || name === "geteuid") {
+    return "POSIX user ids and mode bits"
+  }
+  if (name === "spawnWithFds") {
+    return "handing a child the descriptors the program holds"
+  }
+  if (name === "sendFd" || name === "recvFd" || name === "peerCredentials" || name === "unixListenMode") {
+    return "passing descriptors and peer credentials over a Unix socket"
+  }
+  return ""
+}
+
+/**
+ * WP79: the stage that ports `name` to `x86_64-w64-windows-gnu`, or `""`
+ * when one has (`docs/wp79-windows-target.md` §3.1). S2 ported the core
+ * runtime and S3 the files, environment, terminal and processes, so every
+ * label but the network's is answered; the `nish:async` calls carry no label
+ * and wait on S4 with the network. A builtin added to `builtinCapability`
+ * under the network label lands on S4 without a row here.
+ */
+export const windowsPortStage = (name: string): string => {
+  if (name.startsWith("async.") || builtinCapability(name) === CAP_NET) {
+    return "S4"
+  }
+  return ""
+}
+
+/**
+ * WP79 S2: what a `std/` module reaches that `x86_64-w64-windows-gnu` does
+ * not have, by its name under `std/`, or `""`. An import of one is refused at
+ * the import (`Compilation.refuseWindowsBuiltins`): the two `sync` modules
+ * are built on `runtime-shm.c`, which the Windows link leaves out; prefork
+ * re-executes itself per worker on `SO_REUSEPORT`; and the HTTP/3 server's
+ * batched UDP path is GSO's, which the plan leaves out.
+ */
+export const windowsRefusedModule = (name: string): string => {
+  if (name === "std/sync/shm.ts" || name === "std/sync/ring.ts") {
+    return "POSIX shared memory"
+  }
+  if (name === "std/net/prefork.ts") {
+    return "a worker process per core sharing one port"
+  }
+  if (name === "std/net/http3-server.ts") {
+    return "batched UDP sends"
+  }
+  return ""
 }

@@ -217,13 +217,13 @@ stages:
     todos:
       - id: self-wait-release
         content: Start only after the release carrying S1 to S6 is the seed in build/seed — see WP67 S8 — the compiler keeps its own causes
-        status: pending
+        status: completed
       - id: self-inventory
         content: List every src/ site that converts one Result error into another — see WP67 S8 — the compiler keeps its own causes
-        status: pending
+        status: completed
       - id: self-adopt
         content: Keep the cause at every listed site (context, wrap or a class that implements Error), then turn the guard on for src/ — see WP67 S8 — the compiler keeps its own causes
-        status: pending
+        status: completed
 ---
 
 # WP67 — TypeScript's Error as the base, Failure as the error everyone uses, and every error keeps its cause chain
@@ -659,6 +659,12 @@ The page also covers the rest:
 **Owns:** `src/**`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
 
 **Depends on:** S1 to S6 merged and shipped in a release that is the seed in `build/seed/` (the rolling freeze). Not buildable before that release.
+
+**As built (owner's decision on #2576): closed as met, nothing to change.** 0.59.0 shipped S1 to S6 and is the seed. Its NL2851 refuses a dropped cause in every module but `std/failure.ts`, and the seed builds `src/`, so `src/` already compiles under the guard with zero hits. The inventory is empty. `src/` builds no `Err(...)`, and its three `Result` locals convert none:
+- `src/break-director.ts` and `src/break.ts` (`fb.tryResize`) return on `Err`.
+- `src/break.ts` (`runTerminal`) prints a fixed sentence.
+
+Section 10 of the design note records this.
 
 Per D6, the compiler adopts causes for its own errors once the rolling freeze allows it. `src/` may not use `Error`, `Failure`, `context`, `findCause`, the chain builtins or a guarded `cause` until a release ships them and that release is the seed. S8:
 1. waits for that release;

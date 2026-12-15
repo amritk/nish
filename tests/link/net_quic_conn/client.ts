@@ -40,7 +40,7 @@ import {
 import { QuicTransportParameters } from "nish/net/quic-conn-params";
 import { QuicConnection } from "nish/net/quic";
 import { tlsSignEcdsaP256 } from "nish/net/tls";
-import { TLS_GROUP_X25519, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_VERSION_13 } from "nish/net/tls/codec";
+import { TLS_GROUP_X25519, TLS_GROUP_X25519MLKEM768, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_VERSION_13 } from "nish/net/tls/codec";
 import {
   TLS_AES_256_GCM_SHA384,
   TLS_CHACHA20_POLY1305_SHA256,
@@ -55,18 +55,17 @@ import {
   cat,
   clientFinish,
   clientHello,
-  clientPrivate,
+  clientHybridShare,
+  clientSharedOf,
   extAlpn,
   extKeyShare,
   extQuic,
   extSignatureAlgorithms,
   extSupportedGroups,
   extSupportedVersions,
-  serverShareOf,
   standardWith,
   transcriptHash,
 } from "../net_tls_common/client";
-import { copyOf, x25519Plain } from "../crypto_x25519/plain";
 import { secretCopy } from "../net_tls_common/secrets";
 import { leafPrivate, leafPublic } from "../net_tls_common/server";
 import { fromHex } from "../crypto_x509/hex";
@@ -185,6 +184,20 @@ export const qcHello = (suites: i32[], alpn: string, params: u8[]): u8[] => {
   return clientHello(suites, standardWith(more));
 };
 
+/**
+ * A ClientHello listing X25519MLKEM768 then x25519, with a share for the
+ * first only: 1216 bytes of key share, so the hello outgrows one Initial.
+ */
+export const qcHybridHello = (suites: i32[], params: u8[]): u8[] =>
+  clientHello(suites, [
+    extSupportedVersions([TLS_VERSION_13]),
+    extSupportedGroups([TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519]),
+    extSignatureAlgorithms([TLS_SIGNATURE_ECDSA_SECP256R1_SHA256]),
+    extKeyShare([TLS_GROUP_X25519MLKEM768], [clientHybridShare()]),
+    extAlpn(["nish-echo"]),
+    extQuic(params),
+  ]);
+
 /** A ClientHello that offers x25519 without a share, which the server answers with a HelloRetryRequest. */
 export const qcHelloWithoutShare = (suites: i32[], params: u8[]): u8[] => {
   const none: u8[][] = [];
@@ -282,7 +295,7 @@ export const qcShortWith = (c: QcClient, keys: QuicKeys | null, keyPhase: boolea
 /** A 1-RTT packet of `payload` to the server's first ID. */
 export const qcShort = (c: QcClient, payload: u8[]): u8[] => qcShortTo(c, c.serverScid, payload, n32(0));
 
-/** Appends the CRYPTO frames of a payload to the level's stream; the server sends them in order. */
+/** Appends the CRYPTO frames of a payload to the level's stream: those that reach past its end, in order. */
 const qcTakeCrypto = (stream: u8[], payload: u8[]): void => {
   const frame = new QuicFrame();
   let at: i32 = 0;
@@ -290,8 +303,11 @@ const qcTakeCrypto = (stream: u8[], payload: u8[]): void => {
     if (quicParseFrame(frame, payload, at, toI32(payload.length)) !== n64(0) || frame.end <= at) {
       return;
     }
-    if (frame.type === QUIC_FRAME_CRYPTO && frame.offset === toI64(toI32(stream.length))) {
-      for (let k: i32 = frame.dataStart; k < frame.dataStart + frame.dataLength && k < toI32(payload.length); k++) {
+    const have: i64 = toI64(toI32(stream.length));
+    if (frame.type === QUIC_FRAME_CRYPTO && frame.offset <= have && frame.offset + toI64(frame.dataLength) > have) {
+      // A resend can start before what the stream has: only its new bytes are taken.
+      const skip: i32 = toI32(have - frame.offset);
+      for (let k: i32 = frame.dataStart + skip; k < frame.dataStart + frame.dataLength && k < toI32(payload.length); k++) {
         if (k >= 0) {
           stream.push(payload[k]);
         }
@@ -464,10 +480,8 @@ export const qcHandshakeKeys = (c: QcClient, serverHello: u8[]): void => {
 export const qcFinish = (c: QcClient, serverHello: u8[]): void => {
   const h: i32 = c.hashLength;
   c.view = clientFinish(h, c.before, serverHello, c.cryptoHandshake, leafPublic());
-  const shared: u8[] | null = x25519Plain(clientPrivate(), serverShareOf(serverHello));
-  const none: u8[] = [];
   const early: Secret<u8[]> = tlsEarlySecret(h);
-  const ecdhe: Secret<u8[]> = secret(copyOf(shared === null ? none : shared));
+  const ecdhe: Secret<u8[]> = secret(clientSharedOf(serverHello));
   const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(h, early, ecdhe);
   wipe(early);
   wipe(ecdhe);

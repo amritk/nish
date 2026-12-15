@@ -117,8 +117,8 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * Measured 1,251 bytes on 2026-09-14 with clang 18.1.3 on linux-x64 (`.text` 1,216 plus
  * `.text.unlikely.` 35, which is `nish_io_fail`), for the file I/O, the directory and
  * subprocess calls, `getenv`, the monotonic clock and the two constant host strings. It
- * was 1,190 until WP21 S2 put the `fstat`/`S_ISDIR` guard in `nish_read_file_or_null`,
- * which is 61 of those bytes and is what makes reading a directory answer null rather
+ * was 1,190 until WP21 S2 put the `fstat`/`S_ISDIR` guard in the reader (now
+ * `nish_read_into`), which is 61 of those bytes and is what makes reading a directory answer null rather
  * than ask the arena for `LONG_MAX`.
  *
  * **Raised to 1,536 on 2026-09-20 by `nish_realpath`**, which is what the paragraph
@@ -142,7 +142,7 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * WP34 N2's `nish_read_file_bytes` (`readFileBytesSync`) spends **46** of the 189:
  * measured **1,393 bytes** on 2026-09-28 (`.text` 1,358 plus `.text.unlikely.` 35) with
  * clang 18 on linux-x64, leaving 143. It is that small because it reads nothing itself:
- * it hands the bytes `nish_read_file_or_null` already put in the arena to a fresh array
+ * it hands the bytes `nish_read_into` already put in the arena to a fresh array
  * header, so there is one read path and one `S_ISDIR` guard for both builtins.
  *
  * It measured **1,530 bytes** at the head WP34 N12 started from, 6 under the ceiling.
@@ -216,7 +216,7 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * `nish_file_size` 50, `nish_file_close` 27 (each before the refusal of a negative descriptor,
  * -9 before the call, which WASI would otherwise answer -22, which added 26 across the three) and `nish_fs_err` 96, the errno table by name
  * that gives Darwin and WASI Linux's numbers (its 76-byte jump table is `.rodata`). They
- * are file reads beside `nish_read_file_or_null`, and §7 links them into a WASI build
+ * are file reads beside `nish_read_into`, and §7 links them into a WASI build
  * through this file, so they are here rather than in a unit of their own. The budget is the
  * next 256-byte boundary, leaving 183. The 480 bytes are the same before and after
  * `spawnPipedWithin` (5,338 from 4,858 without it).
@@ -229,8 +229,22 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * 32): `nish_file_close` tells `runtime-host.c` when the descriptor it closes is the
  * signal pipe (a weak call to `nish_signal_fd_closing`, so that this file still links
  * beside only `runtime.c` and `runtime-text.c`), +21. The ceiling stands, leaving 106.
+ *
+ * **Raised to 6,144 for the path bridges** (#2888: `mkdirSyncResult`, `readdirSyncResult`,
+ * `realpathSyncResult`), measured **5,999 bytes** on 2026-12-07, same toolchain, from
+ * 5,840 at the merge-base (#2903 grew the file past the 5,782 above without recording
+ * it): under `-ffunction-sections`, `nish_mkdir_status` 63, `nish_readdir_list` 413 and
+ * `nish_realpath_into` 85 carry the errno out, and `nish_mkdir` (39 → 13), `nish_readdir`
+ * (388 → 27) and `nish_realpath` (39 → 27) become calls that keep their old answers, +162
+ * across the six against the file's +159. `src/` still calls the old names under the
+ * rolling freeze, so both entries stay. The budget is the next 256-byte boundary,
+ * leaving 145.
+ *
+ * **5,972 bytes** on 2026-12-11, same toolchain, from 5,999: `readFileBytesSync` is
+ * gone (#2604), and `nish_read_file_bytes` with it, -27. Its replacement
+ * `readBytesSync` was already `nish_read_bytes`. The ceiling stands, leaving 172.
  */
-const RUNTIME_OS_TEXT_BUDGET = 5888
+const RUNTIME_OS_TEXT_BUDGET = 6144
 /**
  * Ceiling on the same `runtime.c` compiled with `-DNISH_THREADS=1`, which is the build
  * `--threads` links (WP20 T0): the arena and the RNG seed become `_Thread_local`.
@@ -566,6 +580,14 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * once `crypto.getRandomValues` answers a `Result` and its twin is gone: one
  * `nish_random_fill` answers 0 or a positive errno, and the panic, its `.text.unlikely.`
  * and `nish_random_try_fill` go, -73; the ceiling stands at 1,024, leaving 252.
+ *
+ * **866 bytes** on 2026-12-07 with clang 18.1.3 on linux-x64, all `.text`, 772 before,
+ * for the stat bridges (#2889: `statMtimeSyncResult`, `lstatOwnerModeSyncResult`):
+ * under `-ffunction-sections`, `nish_stat_mtime_into` 97 and `nish_lstat_owner_mode_into`
+ * 67 carry the errno out, and `nish_stat_mtime` (87 → 30) and `nish_lstat_owner_mode`
+ * (50 → 37) become calls to them that keep their answers, +94 across the four. `src/`
+ * still calls the old names under the rolling freeze, so both entries stay; the ceiling
+ * stands at 1,024, leaving 158.
  */
 const RUNTIME_HOST_TEXT_BUDGET = 1024
 /**
@@ -695,8 +717,36 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `nr_poll_wait` +31 for the wait's bound in microseconds, 273 in all. With the read in
  * place above merged in the unit measures 15,704, past the 15,616 ceiling: raised to
  * 15,872, the next 256-byte boundary, leaving 168.
+ *
+ * **17,079 bytes** on 2026-12-07 with clang 18.1.3 on linux-x64, 15,716 on `main` before,
+ * once `udpSendBatch` and `udpRecvBatch` send and take many datagrams a call (#2904):
+ * `nish_udp_send_batch` 750 and `nish_udp_recv_batch` 613, each checking every range
+ * before its first system call and building the kernel's records for up to 64 messages
+ * on the stack; nothing else moved. Raised to 17,152, the next 256-byte boundary,
+ * leaving 73.
+ *
+ * **17,221 bytes** on 2026-12-09 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
+ * once a pollWait that finds events after a direct wait returns them without another pump,
+ * and one about to sleep in epoll first asks each set whether its eventfds were left unread
+ * (`nish_uring_fd_arm`) and pumps once more if so (#2957): `nr_poll_wait` 939 → 1,081;
+ * nothing else moved. Raised to 17,408, the next 256-byte boundary, leaving 187.
+ *
+ * **17,079 bytes** on 2026-12-10 with clang 18.1.3 on linux-x64, 17,221 on `main` before,
+ * once both of #2957's early returns are reverted (#2961): `nr_poll_wait` 1,081 → 939, its
+ * return after a direct wait and its arm before an epoll sleep gone; nothing else moved.
+ * Lowered back to 17,152, leaving 73.
+ *
+ * **17,417 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 17,079 on `main` before,
+ * once a slot's first queue is 256 bytes with a second cache of 512-byte queues, the pump
+ * polls the rings without reading their eventfds and a pollWait reads them before it sleeps
+ * in epoll (#3015): `nr_rbuf_take_sz` 100 in place of `nr_rbuf_take` 40; `nr_rbuf_give`
+ * 114 → 192, the second cache; `nish_net_close` 897 → 952, `nr_close_listener` inlined and
+ * freeing it; `nr_pump` 1,738 → 1,736, `nish_uring_poll` in place of the eventfd reads;
+ * `nr_poll_wait` 939 → 1,088, the return with slots ready and nothing to watch, the read of
+ * the eventfds and the bound asked again after it; `nr_views_spill` -6, `nish_poll_wait` +2,
+ * `nr_poll_wait_batch` +2. Raised to 17,664, the next 256-byte boundary, leaving 247.
  */
-const NET_TEXT_BUDGET = 15872
+const NET_TEXT_BUDGET = 17664
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1085,8 +1135,28 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * the stale mark; `ur_service` +106, the mark set, cleared and counted; `ur_due` 63 and
  * `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out of line;
  * `nish_uring_wait` -10. Raised to 12,288, the next 256-byte boundary, leaving 111.
+ *
+ * **12,317 bytes** on 2026-12-09 with clang 18.1.3 on linux-x64, 12,177 on `main` before,
+ * once a wait of 0 after a direct wait skips the eventfds when no ring is flagged and
+ * `nish_uring_fd_arm` asks the caller for the one wait of 0 that reads them before it sleeps
+ * on `nish_uring_fd` (#2957): `nish_uring_wait` 1,143 → 1,233, the skip and the stale mark
+ * cleared; `nish_uring_wait_direct` 609 → 636, the mark set; `nish_uring_fd_arm` 23, new.
+ * Raised to 12,544, the next 256-byte boundary, leaving 227.
+ *
+ * **12,177 bytes** on 2026-12-10 with clang 18.1.3 on linux-x64, 12,261 on `main` before,
+ * once the stale mark and `nish_uring_fd_arm` are reverted and every wait of 0 that finds
+ * nothing reads the eventfds again (#2961): `nish_uring_wait` 1,177 → 1,143;
+ * `nish_uring_wait_direct` 636 → 609; `nish_uring_fd_arm` gone (23). Lowered back to
+ * 12,288, leaving 111.
+ *
+ * **12,416 bytes** on 2026-12-11 with clang 18.1.3 on linux-x64, 12,177 on `main` before,
+ * once `nish_uring_poll` services the rings with work without reading their eventfds and
+ * `nish_uring_drain_efd` reads them for a caller about to sleep on `nish_uring_fd` (#3015):
+ * `nish_uring_poll` 825, the first pass of a wait out of line; `nish_uring_wait` 1,143 →
+ * 423, which calls it; `nish_uring_drain_efd` 119; `ur_top_up` +17, `ur_service` -2.
+ * Raised to 12,544, the next 256-byte boundary, leaving 128.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12288
+const RUNTIME_URING_TEXT_BUDGET = 12544
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
@@ -1235,8 +1305,13 @@ export const SQLITE_BUILD_DEFINES = [
  * back and where the lend hides the tables (87), and an index cursor's rowid is read in
  * place from its record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid`
  * and `previousRowid` read through too. Raised to the next 256-byte boundary.
+ * Measured **13,460 bytes** on 2026-12-12 (567,699 for the unit), 11,936 on `main` before
+ * it, with `nish-wal`, the Linux VFS over SQLite's `unix` that coalesces sequential WAL
+ * frame writes into a per-thread buffer and flushes it at a barrier, an unlock, a sync, a
+ * read, a truncate, a size query, a close and a commit frame's page (docs/sqlite-vfs.md).
+ * Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 12032
+const RUNTIME_SQLITE_TEXT_BUDGET = 13568
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
@@ -1417,8 +1492,12 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * Moved to **111,496 bytes** (+8) by relay's panic-free std (examples-strict
  * S8c): an `Http3Connection` keeps `fault`, the string naming the rule a
  * configuration breaks, where it panicked in the constructor.
+ *
+ * Moved to **111,528 bytes** (+32) by X25519MLKEM768 on the server (PQ S5): a
+ * `QuicConnection`'s ephemeral key holds the ML-KEM draw after the x25519
+ * scalar, `TLS_SERVER_EPHEMERAL_SIZE` (64) bytes where it held 32.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 111496
+export const HTTP3_SERVER_SLOT_BYTES = 111528
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
@@ -1603,11 +1682,12 @@ export const WASM_THREADS_CODE_FLAGS = [
  * 2026-11-10): client.ts, sim.ts and nish/host/ring compiled with `--host
  * examples/wasm-arena/host.ts --memory 4` (the page's own build), one `.ll` each,
  * linked with no runtime-wasm.c. Its `.wasm` is the whole simulation, the
- * renderer's instance packing and the input ring: 11,388 bytes (gzip 5,520, brotli
- * 5,027) since it builds without `--allow-panics` (examples-strict S5, measured
- * 2026-11-27), and the inline module 34,364 (gzip 6,882, brotli 6,021); its loader is
- * 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight module-storage
- * views and the two host imports that take a string.
+ * renderer's instance packing and the input ring: 10,995 bytes (gzip 5,355, brotli
+ * 4,956), and the inline module 33,183 (gzip 6,686, brotli 5,868), measured
+ * 2026-12-13 (WP102 S2): the link no longer exports the standard library's own
+ * functions, so `--gc-sections` drops the ring functions the page never calls. Its
+ * loader is 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight
+ * module-storage views and the two host imports that take a string.
  */
 export const WASM_HOST_SIZE_BUDGETS = [
   {
@@ -1648,9 +1728,9 @@ export const WASM_HOST_SIZE_BUDGETS = [
     host: "examples/wasm-arena/host.ts",
     memory: 4,
     runtime: false,
-    wasm: [11388, 5520, 5027],
+    wasm: [10995, 5355, 4956],
     loader: [10767, 3522, 3090],
-    inline: [34364, 6882, 6021],
+    inline: [33183, 6686, 5868],
   },
 ]
 

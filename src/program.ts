@@ -36,7 +36,7 @@ import {
   isSecretModule,
 } from "./std-modules"
 import { Local } from "./symbols"
-import { ABI_HOST, T_F32, T_F64, TypeTable } from "./types"
+import { ABI_HOST, T_F32, T_F64, T_U64, TypeTable } from "./types"
 
 /** What a `FunctionSig` is: a free function, a method, or a constructor. */
 export const ROLE_FUNCTION: i32 = 0
@@ -1196,6 +1196,11 @@ export class FieldInfo {
    */
   optional: boolean
   /**
+   * The field `ref` of a class whose `json` options say `ref: true`: read
+   * from the key `$ref`, optional, and followed by `jsonResolveRef`.
+   */
+  jsonRef: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1249,6 +1254,7 @@ export class FieldInfo {
     this.jsonOptional = false
     this.jsonPresence = null
     this.jsonOffWire = false
+    this.jsonRef = false
   }
 
   /** Whether the array this field holds lives inside the object (`inlineCapacity`). */
@@ -1362,6 +1368,8 @@ export class StructInfo {
   collected: boolean
   /** `nish/json-typed`'s `JsonNumber`, which typed JSON reads and writes as one number. */
   jsonNumber: boolean
+  /** `nish/json-typed`'s `JsonRaw`, which typed JSON reads and writes as any one value, verbatim. */
+  jsonRaw: boolean
   /** `nish/threads`'s `AtomicI32` or `AtomicI64`, whose methods the emitter writes (`markAtomicClass`). */
   atomic: boolean
   /**
@@ -1388,6 +1396,12 @@ export class StructInfo {
    * name.
    */
   jsonTag: string
+  /**
+   * Typed JSON: the field a union's variant is read and written as, from the
+   * `unwrap` of its `static readonly json`, so that the variant is picked by
+   * the JSON kind of its value; `""` for a variant picked by its tag key.
+   */
+  jsonUnwrap: string
   /**
    * WP53 §4a, WP89 S5a. A class that owns a native object is a handle class:
    * it declares a `CPtr` field or a `[Symbol.dispose]`, its owned fields are
@@ -1458,7 +1472,9 @@ export class StructInfo {
     this.collected = false
     this.jsonOptions = null
     this.jsonTag = ""
+    this.jsonUnwrap = ""
     this.jsonNumber = false
+    this.jsonRaw = false
     this.atomic = false
     this.handle = false
     this.owned = []
@@ -1513,7 +1529,9 @@ export class StructInfo {
  * A module constant. It emits no symbol — every reference folds to the value —
  * so this record is the whole of its existence. The value lives in the field
  * its type selects: `intValue` for the integer widths and `boolean`,
- * `floatValue` for `f32` and `f64`, `textValue` for `string`.
+ * `floatValue` for `f32` and `f64`, `textValue` for `string`. A `u64` is held
+ * as its bits, so one at 2^63 or above reads as a negative `intValue`: a
+ * reader that takes `intValue` as the number asks `intIsExact` first.
  */
 export class ConstInfo {
   name: string
@@ -1583,6 +1601,11 @@ export class ConstInfo {
     this.scope = null
     this.folded = false
     this.folding = false
+  }
+
+  /** Whether `intValue` is the number itself: false for a `u64` past `i64`'s top, held as its bits. */
+  intIsExact(): boolean {
+    return this.type !== T_U64 || this.intValue >= toI64(0)
   }
 }
 

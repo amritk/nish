@@ -20,7 +20,7 @@
 //   4  `after`'s outermost add overflows: (1 + 0) + MAX
 //   5  an inner add of `after` overflows, under one more: ((0 + MAX) + 1) + 1
 
-/** `i64`'s MAX, 2^63 - 1: a literal past 2^53 cannot be written exactly. */
+/** `i64`'s MAX, 2^63 - 1, computed from smaller literals. */
 const max64 = (): i64 => {
   const half: i64 = toI64(1073741824) * toI64(1073741824) * toI64(4)
   return half - toI64(1) + half

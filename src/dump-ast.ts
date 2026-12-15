@@ -22,11 +22,12 @@ export const main = (): number => {
     return 2
   }
   const path = process.argv[1]
-  const source = readFileSyncOrNull(path)
-  if (source === null) {
+  const read = readFileSync(path)
+  if (read.isErr()) {
     console.error(`dump_ast: cannot read ${path}`)
     return 1
   }
+  const source = read.value
 
   const parser = new Parser(new SourceFile(path, source))
   const file = parser.parseSourceFile()

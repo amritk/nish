@@ -180,7 +180,7 @@ export const QUIC_FRAME_MAX_ACK_RANGES: i32 = 32
 /** The `ackRanges` slots: a smallest and a largest per range. */
 const QUIC_FRAME_ACK_SLOTS: i32 = QUIC_FRAME_MAX_ACK_RANGES * 2
 
-/** A stream count's ceiling, 2^60 (RFC 9000 §4.6, §19.11). Spelled as a product: an `i64` literal past 2^53 is refused. */
+/** A stream count's ceiling, 2^60 (RFC 9000 §4.6, §19.11), spelled as the product 2^30 × 2^30. */
 const QUIC_FRAME_MAX_STREAMS: i64 = 1073741824 * 1073741824
 
 /** The length of a stateless reset token (RFC 9000 §10.3). */

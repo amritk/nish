@@ -14,7 +14,7 @@
 //   2  i32 `base + i` with base = MIN and i from -2: the first add is below
 //      MIN, so the guard is the low end and nothing prints
 const MAX: i32 = 2147483647
-// 2^63 - 1, built from literals 2^53 can hold exactly.
+// 2^63 - 1, built from literals below 2^53.
 const MAX64: i64 = 9007199254740991 * 1024 + 1023
 
 /** Prints `base + i` for i in [from, to). */

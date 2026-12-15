@@ -5,7 +5,7 @@
 // and the walk carries on past it — ending at `` Cannot find package ``, the
 // same sentence from each. It went differently in three ways before: stage0
 // stopped at the candidate because it asked `stat` rather than reading, and
-// stage1 asked `nish_read_file_or_null`, which opened the directory, took
+// stage1's file read (now `nish_read_into`) opened the directory, took
 // `LONG_MAX` from `lseek` and died with `out of memory`. One tree, three
 // answers, none of them shared.
 import { seed } from "pkg_dir_manifest";

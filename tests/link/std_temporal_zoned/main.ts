@@ -58,72 +58,72 @@ const rounding = (c: string): RoundOptions => ({
 })
 
 /** What the case `op` answers for its arguments `a` and `b` and its options `c`. */
-const answer = (op: string, a: string, b: string, c: string): string => {
+const answer = (op: string, a: string, b: string, c: string): Result<string, string> => {
   if (op === "zdt") {
     const z: ZonedDateTime | null = zonedDateTimeFromOrNull(a)
-    return z === null ? "RangeError" : z.toString()
+    return Ok(z === null ? "RangeError" : z.toString())
   }
   if (op === "zdt.locale") {
-    return zonedDateTimeFrom(a).toLocaleString()
+    return Ok(zonedDateTimeFrom(a).orReturn().toLocaleString())
   }
   if (op === "zdt.fields") {
-    return zonedFields(zonedDateTimeFrom(a))
+    return Ok(zonedFields(zonedDateTimeFrom(a).orReturn()))
   }
   if (op === "zdt.hoursInDay") {
-    return `${zonedDateTimeFrom(a).hoursInDay}`
+    return Ok(`${zonedDateTimeFrom(a).orReturn().hoursInDay}`)
   }
   if (op === "zdt.startOfDay") {
-    return zonedDateTimeFrom(a).startOfDay().toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().startOfDay().orReturn().toString())
   }
   if (op === "zdt.next") {
-    return transition(zonedDateTimeFrom(a).getTimeZoneTransition("next"))
+    return Ok(transition(zonedDateTimeFrom(a).orReturn().getTimeZoneTransition("next").orReturn()))
   }
   if (op === "zdt.previous") {
-    return transition(zonedDateTimeFrom(a).getTimeZoneTransition("previous"))
+    return Ok(transition(zonedDateTimeFrom(a).orReturn().getTimeZoneTransition("previous").orReturn()))
   }
   if (op === "zdt.add") {
-    return zonedDateTimeFrom(a).add(durationFrom(b)).toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().add(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "zdt.subtract") {
-    return zonedDateTimeFrom(a).subtract(durationFrom(b)).toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().subtract(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "zdt.until") {
-    return zonedDateTimeFrom(a).until(zonedDateTimeFrom(b), difference(c)).toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().until(zonedDateTimeFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "zdt.since") {
-    return zonedDateTimeFrom(a).since(zonedDateTimeFrom(b), difference(c)).toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().since(zonedDateTimeFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "zdt.compare") {
-    return `${zonedDateTimeCompare(zonedDateTimeFrom(a), zonedDateTimeFrom(b))}`
+    return Ok(`${zonedDateTimeCompare(zonedDateTimeFrom(a).orReturn(), zonedDateTimeFrom(b).orReturn())}`)
   }
   if (op === "zdt.equals") {
-    return `${zonedDateTimeFrom(a).equals(zonedDateTimeFrom(b))}`
+    return Ok(`${zonedDateTimeFrom(a).orReturn().equals(zonedDateTimeFrom(b).orReturn())}`)
   }
   if (op === "zdt.withTimeZone") {
-    return zonedDateTimeFrom(a).withTimeZone(b).toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().withTimeZone(b).orReturn().toString())
   }
   if (op === "zdt.toInstant") {
-    return zonedDateTimeFrom(a).toInstant().toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().toInstant().toString())
   }
   if (op === "zdt.epochNanoseconds") {
-    return `${zonedDateTimeFrom(a).epochNanosecondsI64()}`
+    return Ok(`${zonedDateTimeFrom(a).orReturn().epochNanosecondsI64().orReturn()}`)
   }
   if (op === "zdt.toPlainDateTime") {
-    return zonedDateTimeFrom(a).toPlainDateTime().toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().toPlainDateTime().toString())
   }
   if (op === "instant.zoned") {
-    return instantFrom(a).toZonedDateTimeISO(b).toString()
+    return Ok(instantFrom(a).orReturn().toZonedDateTimeISO(b).orReturn().toString())
   }
   if (op === "date.zoned") {
-    return plainDateFrom(a).toZonedDateTime(b).toString()
+    return Ok(plainDateFrom(a).orReturn().toZonedDateTime(b).orReturn().toString())
   }
   if (op === "datetime.zoned") {
-    return plainDateTimeFrom(a).toZonedDateTime(b).toString()
+    return Ok(plainDateTimeFrom(a).orReturn().toZonedDateTime(b).orReturn().toString())
   }
   if (op === "zdt.round") {
-    return zonedDateTimeFrom(a).round(rounding(b)).toString()
+    return Ok(zonedDateTimeFrom(a).orReturn().round(rounding(b)).orReturn().toString())
   }
-  return `unknown operation ${op}`
+  return Ok(`unknown operation ${op}`)
 }
 
 export const main = (): i32 => {
@@ -149,7 +149,8 @@ export const main = (): i32 => {
         b = b.substring(0, third)
       }
     }
-    console.log(`${line} => ${answer(op, a, b, c)}`)
+    const said = answer(op, a, b, c)
+    console.log(`${line} => ${said.ok ? said.value : said.error}`)
   }
   return 0
 }

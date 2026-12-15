@@ -1,0 +1,1 @@
+--link build/test/wordings-cross/app --target aarch64-apple-darwin

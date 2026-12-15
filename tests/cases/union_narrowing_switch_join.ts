@@ -1,7 +1,7 @@
 // A `switch` joins what each of its exits holds: every `break` and the fall
 // off its last clause. The case that matches no clause of a `switch` with no
 // `default` is pinned by tests/link/correctness_dependency_switch, since the
-// root package may not leave a member out (NL2860).
+// root package may not leave a member out (NL2872).
 enum Kind {
   A,
   B,

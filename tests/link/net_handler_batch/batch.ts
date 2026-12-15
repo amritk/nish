@@ -29,6 +29,11 @@
 //   no ring source (`nr_batch`'s `held`).
 // - `twoSets`: a ring listener while a second ring set is live (`nr_batch`
 //   waits on one set, never on several).
+// `PROMPT_CEILING` (200 ms) is half of maxWaitMs, so it splits the two
+// outcomes: a guarded turn takes about 0 ms, and an unguarded one the whole
+// 400 ms window. A slow runner would have to add 200 ms to a guarded turn to
+// fail it, and a removed guard would have to lose 200 ms to pass. The
+// summary line prints the longest guarded turn.
 import { HandlerLimits, HttpHandler, HttpRequest } from "nish/net/handler"
 import { Router, RouterLimits } from "nish/net/router"
 import {
@@ -153,8 +158,14 @@ const spin = (h: HttpHandler, timeoutMs: i32, queued: i32): i64 => {
   return -1
 }
 
+/** The longest turn any `prompt` call passed, printed with the summary so a run records the ceiling's margin. */
+const longestPrompt = new Array<i64>(1)
+
 /** Checks that `took`, a longest turn, came in under `PROMPT_CEILING`, printing why when not. */
 const prompt = (what: string, took: i64): boolean => {
+  if (took > longestPrompt[0]) {
+    longestPrompt[0] = took
+  }
   if (took < toI64(0)) {
     console.log(`${what}: the request never arrived`)
     return false
@@ -302,6 +313,8 @@ export const main = (): i32 => {
   console.log(
     `batch: ${CLIENTS} answered at minEvents 64, a pending request held ${LATE_FLOOR}+ ms at maxWaitMs ${LATE_WAIT}, and minEvents 1 did not hold it`
   )
-  console.log("prompt at minEvents 64: wait(0), a deferred queue, epoll beside a live ring set, and two live ring sets")
+  console.log(
+    `prompt at minEvents 64: wait(0), a deferred queue, epoll beside a live ring set, and two live ring sets (longest turn ${longestPrompt[0]} ms, ceiling ${PROMPT_CEILING})`
+  )
   return 0
 }

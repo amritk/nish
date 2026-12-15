@@ -31,7 +31,7 @@
 // <self> env-child`, which prints what it loaded on one line. With neither
 // variable set the child is compared with the parent's own load of the system
 // defaults, so the check holds whatever the host's /etc holds.
-import { mkdirSync, readFileSyncOrNull, realpathSync, writeFileSync } from "nish:fs"
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "nish:fs"
 import { spawnSync, spawnSyncTo } from "nish:process"
 import { Suite } from "nish/testing"
 import { derToPem, pemToDer } from "nish/crypto/x509"
@@ -71,13 +71,12 @@ const line = (store: PkiRoots): string => `${names(store)}|${store.sources.join(
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = realpathSync("/proc/self/exe")
-  return exe !== null ? exe : process.argv[0]
+  return realpathSync("/proc/self/exe").unwrapOr(process.argv[0])
 }
 
 /** The child's line for `pkiLoadSystemRoots` under `vars` (`NAME=value`), or why there is none. */
 const child = (tag: string, vars: string[]): string => {
-  mkdirSync("build/pki-roots-env")
+  mkdirSync("build/pki-roots-env").isOk()
   const out: string = `build/pki-roots-env/${tag}.out`
   const argv: string[] = ["env", "-u", "SSL_CERT_FILE", "-u", "SSL_CERT_DIR"]
   for (let i: i32 = 0; i < toI32(vars.length); i = i + 1) {
@@ -86,7 +85,8 @@ const child = (tag: string, vars: string[]): string => {
   argv.push(selfPath())
   argv.push("env-child")
   const code: i32 = spawnSyncTo(argv, out, "")
-  const text: string | null = readFileSyncOrNull(out)
+  const textRead = readFileSync(out)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   if (code !== 0 || text === null) {
     return `the child exited ${code}`
   }
@@ -262,12 +262,13 @@ const bundleSuite = (): i32 => {
 
 const capSuite = (): i32 => {
   const t = new Suite("pki-roots: a FIFO, and the caps")
-  const a: string | null = readFileSyncOrNull(`${F}env-file.pem`)
+  const aRead = readFileSync(`${F}env-file.pem`)
+  const a: string | null = aRead.isErr() ? null : aRead.value
   if (a === null) {
     t.fail("root A reads", "fixtures/env-file.pem is missing")
     return t.done()
   }
-  mkdirSync("build/pki-roots-caps")
+  mkdirSync("build/pki-roots-caps").isOk()
   // Root A, padded with comment lines to one byte past the cap.
   const row: string[] = []
   for (let i: i32 = 0; i < 1023; i = i + 1) {
@@ -304,7 +305,7 @@ const capSuite = (): i32 => {
   shape(t, "a FIFO is not read", pkiLoadRoots(fifo, [], []), "", "", 0)
   shape(t, "a FIFO is not the bundle found", pkiLoadRoots(null, [], [fifo, `${F}bundle-second.pem`]), "C", `${F}bundle-second.pem`, 0)
 
-  mkdirSync("build/pki-roots-caps/many")
+  mkdirSync("build/pki-roots-caps/many").isOk()
   for (let i: i32 = 0; i <= PKI_ROOTS_MAX_FILES; i = i + 1) {
     if (writeFileSync(`build/pki-roots-caps/many/${i + 10000}.pem`, "").isErr()) {
       return 1

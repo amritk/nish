@@ -1,0 +1,34 @@
+send ok 6
+b 3 1 2
+c 5 7 4
+200 back true in one call true
+empty err 11
+cut ok 1 4 9 6 0
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+nothing sent err 11 err 11
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+err 22
+nothing taken ok 1 5
+zero ok 0 ok 0
+clamped err 11 err 22
+send clamped ok 1024
+fails first err 97
+fails at 64 ok 64
+fails at 66 ok 66
+0

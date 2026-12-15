@@ -68,6 +68,7 @@ import { SGR_CYAN, SGR_RED, SGR_YELLOW, Style } from "../std/cli"
 import { codeFor } from "./codes"
 import { compareStrings, jsonQuote, splitByte, StringBuilder } from "./strings"
 import { StringMap } from "./map"
+import { HOST_IMPORT_MODULE } from "./page-modules"
 
 const CH_LF: i32 = 10
 const CH_CR: i32 = 13
@@ -103,6 +104,12 @@ export class SourceFile {
    */
   host: boolean
   /**
+   * The wasm import module a host module's functions come from: `host` for a
+   * page's `--host` file, and the specifier for one of the page's own modules
+   * (`src/page-modules.ts`), which the loader leaves to the page's imports.
+   */
+  importModule: string
+  /**
    * The package this file belongs to when it is a dependency's, read off where
    * its import resolved (WP21 S3): the name `package.json` gives it, or empty
    * for the root package's own files and the standard library's. A diagnostic
@@ -118,6 +125,7 @@ export class SourceFile {
     this.path = path
     this.text = text
     this.host = false
+    this.importModule = HOST_IMPORT_MODULE
     this.dependency = ""
     this.dependencyVersion = ""
     this.starts = []

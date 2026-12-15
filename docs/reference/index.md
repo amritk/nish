@@ -44,13 +44,13 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 23 modules.
+Drawing into a frame of pixels and making short sounds: 27 modules.
 
 </scalar-card>
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 6 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 8 modules.
 
 </scalar-card>
 
@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 59 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 24 modules.
+Hashes, ciphers, signatures, certificates and passwords: 25 modules.
 
 </scalar-card>
 
@@ -176,13 +176,17 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | --- | --- |
 | [`nish/gfx`](gfx.md) | The game loop: a game is three hooks and its settings, and `runApp` runs them in a window until it closes. |
 | [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/module-twins.ts`). |
+| [`nish/gfx/actions`](gfx/actions.md) | Named actions a `nish/gfx` game reads instead of keys: "jump" rather than space, the south button and a click, and "move" rather than the arrows, the left stick and a touch stick. |
+| [`nish/gfx/audio`](gfx/audio.md) | The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
+| [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
+| [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |
 | [`nish/gpu/buffer.wasm32`](gpu/buffer.wasm32.md) |  |
 | [`nish/gpu/context`](gpu/context.md) |  |
@@ -204,6 +208,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | --- | --- |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
+| [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |
+| [`nish/host/socket.wasm32`](host/socket.wasm32.md) | One WebSocket for a game built for `wasm32`, pumped by the page that runs it. |
 | [`nish/host/text`](host/text.md) | Text in module storage, for a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §7). |
 | [`nish/sync/ring`](sync/ring.md) | Bounded lock-free queues of byte records in a shared region, for handing work between processes on different cores. |
 | [`nish/sync/shm`](sync/shm.md) | Memory that several processes map at once, and the atomics that order what they write to it. |
@@ -297,6 +303,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/hkdf`](crypto/hkdf.md) | HKDF as RFC 5869 defines it, over HMAC-SHA-256 and HMAC-SHA-384. |
 | [`nish/crypto/hmac`](crypto/hmac.md) | HMAC as RFC 2104 defines it, over SHA-256, SHA-384 and SHA-512. |
 | [`nish/crypto/jwt`](crypto/jwt.md) | JSON Web Tokens in the JWS compact serialization: verify one and check its claims, or sign one. |
+| [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |

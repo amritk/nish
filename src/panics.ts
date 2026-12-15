@@ -337,7 +337,11 @@ export const builtinPanicKind = (name: string): i32 => {
   // the range of their buffer the way `dst.set(src, at)` does, through the
   // slice panic (`emitNetCall`).
   if (
-    (isNetExport(name) || isTermExport(name) || name === "writeBytes" || name === "fileReadAt") &&
+    (isNetExport(name) ||
+      isTermExport(name) ||
+      name === "writeBytes" ||
+      name === "fileReadAt" ||
+      name === "fileReadAtResult") &&
     netRangeBuffer(name) >= 0
   ) {
     return PANIC_SLICE
@@ -1556,7 +1560,7 @@ const arrayLengthAdvice = (program: CheckedProgram, table: TypeTable, node: Node
   const type = program.nodeTypes[length.id]
   const n = length.kind === NodeKind.Ident ? length.text : "n"
   const constant = program.nodeConstants[length.id]
-  if (constant !== null && constant.folded && constant.intValue < toI64(0)) {
+  if (constant !== null && constant.folded && constant.intIsExact() && constant.intValue < toI64(0)) {
     return `\`${n}\` is a negative constant, and \`new Array\` panics on a negative length: give it a value of 0 or more`
   }
   if (type >= 0 && table.baseOf(type) === T_I32) {

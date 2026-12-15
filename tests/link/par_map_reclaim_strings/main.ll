@@ -592,30 +592,20 @@ bounds.ok:
   %10 = trunc i64 %9 to i32
   %11 = sub nsw i32 %10, 1
   %12 = sext i32 %11 to i64
-  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %ws, i64 0, i32 0
-  %14 = load i64, i64* %13, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %15 = icmp ult i64 %12, %14
-  br i1 %15, label %bounds.ok.1, label %bounds.fail.1
-
-bounds.fail.1:
-  call void @nish_panic_index(i64 %12, i64 %14)
-  unreachable
-
-bounds.ok.1:
-  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %ws, i64 0, i32 2
-  %17 = load i8*, i8** %16, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %18 = bitcast i8* %17 to i8**
-  %19 = getelementptr inbounds i8*, i8** %18, i64 %12
-  %20 = load i8*, i8** %19, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  store i8* %20, i8** %b.addr, align 8
-  %21 = load i8*, i8** %b.addr, align 8
-  %22 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 1
-  store i8* %21, i8** %22, align 8, !tbaa !20
-  %23 = load i8*, i8** %a.addr, align 8
-  %24 = bitcast i8* %23 to i64*
-  %25 = load i64, i64* %24, align 8
-  %26 = trunc i64 %25 to i32
-  ret i32 %26
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %ws, i64 0, i32 2
+  %14 = load i8*, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %15 = bitcast i8* %14 to i8**
+  %16 = getelementptr inbounds i8*, i8** %15, i64 %12
+  %17 = load i8*, i8** %16, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i8* %17, i8** %b.addr, align 8
+  %18 = load i8*, i8** %b.addr, align 8
+  %19 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 1
+  store i8* %18, i8** %19, align 8, !tbaa !20
+  %20 = load i8*, i8** %a.addr, align 8
+  %21 = bitcast i8* %20 to i64*
+  %22 = load i64, i64* %21, align 8
+  %23 = trunc i64 %22 to i32
+  ret i32 %23
 }
 
 define internal noundef i32 @keepAliased(%struct.Holder* noundef nonnull align 8 dereferenceable(32) nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %ws) #1 {

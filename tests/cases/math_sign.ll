@@ -9,9 +9,7 @@ declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_f64(double noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i64(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_u64(i64 noundef) #2
-declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare double @llvm.copysign.f64(double, double) #0
-declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64) #0
 declare float @llvm.copysign.f32(float, float) #0
 
 define noundef double @signF64(double noundef %x) #0 {
@@ -166,87 +164,78 @@ entry:
   %64 = call i8* @nish_str_concat(i8* %60, i8* %63)
   %65 = call i8* @nish_str_concat(i8* %64, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
   %66 = load i64, i64* %low.addr, align 8
-  %67 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 0, i64 %66)
-  %68 = extractvalue { i64, i1 } %67, 0
-  %69 = extractvalue { i64, i1 } %67, 1
-  br i1 %69, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  %70 = call i64 @signWide(i64 %68)
-  %71 = call i8* @nish_str_from_i64(i64 %70)
-  %72 = call i8* @nish_str_concat(i8* %65, i8* %71)
-  %73 = call i8* @nish_str_concat(i8* %72, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %74 = load i64, i64* %high.addr, align 8
-  %75 = call i64 @signUWide(i64 %74)
-  %76 = call i8* @nish_str_from_u64(i64 %75)
-  %77 = call i8* @nish_str_concat(i8* %73, i8* %76)
-  %78 = call i8* @nish_str_concat(i8* %77, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %79 = sext i32 0 to i64
-  %80 = call i64 @signUWide(i64 %79)
-  %81 = call i8* @nish_str_from_u64(i64 %80)
-  %82 = call i8* @nish_str_concat(i8* %78, i8* %81)
-  call void @nish_print(i8* %82)
+  %67 = sub nsw i64 0, %66
+  %68 = call i64 @signWide(i64 %67)
+  %69 = call i8* @nish_str_from_i64(i64 %68)
+  %70 = call i8* @nish_str_concat(i8* %65, i8* %69)
+  %71 = call i8* @nish_str_concat(i8* %70, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %72 = load i64, i64* %high.addr, align 8
+  %73 = call i64 @signUWide(i64 %72)
+  %74 = call i8* @nish_str_from_u64(i64 %73)
+  %75 = call i8* @nish_str_concat(i8* %71, i8* %74)
+  %76 = call i8* @nish_str_concat(i8* %75, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %77 = sext i32 0 to i64
+  %78 = call i64 @signUWide(i64 %77)
+  %79 = call i8* @nish_str_from_u64(i64 %78)
+  %80 = call i8* @nish_str_concat(i8* %76, i8* %79)
+  call void @nish_print(i8* %80)
   store float 0x0000000000000000, float* %zero32.addr, align 4
-  %83 = load float, float* %zero32.addr, align 4
-  %84 = fneg float %83
-  %85 = call float @signF32(float %84)
-  %86 = fpext float %85 to double
-  store double %86, double* %negZero32.addr, align 8
-  %87 = fneg float 0x4004000000000000
-  %88 = call float @signF32(float %87)
-  %89 = fpext float %88 to double
-  %90 = call i8* @nish_str_from_f64(double %89)
-  %91 = call i8* @nish_str_concat(i8* %90, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %92 = call float @signF32(float 0x4008000000000000)
-  %93 = fpext float %92 to double
-  %94 = call i8* @nish_str_from_f64(double %93)
-  %95 = call i8* @nish_str_concat(i8* %91, i8* %94)
-  %96 = call i8* @nish_str_concat(i8* %95, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %97 = load double, double* %one.addr, align 8
-  %98 = load double, double* %negZero32.addr, align 8
-  %99 = fdiv double %97, %98
-  %100 = call i8* @nish_str_from_f64(double %99)
-  %101 = call i8* @nish_str_concat(i8* %96, i8* %100)
-  %102 = call i8* @nish_str_concat(i8* %101, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %103 = load float, float* %zero32.addr, align 4
-  %104 = load float, float* %zero32.addr, align 4
-  %105 = fdiv float %103, %104
-  %106 = call float @signF32(float %105)
-  %107 = fpext float %106 to double
-  %108 = call i8* @nish_str_from_f64(double %107)
-  %109 = call i8* @nish_str_concat(i8* %102, i8* %108)
-  call void @nish_print(i8* %109)
+  %81 = load float, float* %zero32.addr, align 4
+  %82 = fneg float %81
+  %83 = call float @signF32(float %82)
+  %84 = fpext float %83 to double
+  store double %84, double* %negZero32.addr, align 8
+  %85 = fneg float 0x4004000000000000
+  %86 = call float @signF32(float %85)
+  %87 = fpext float %86 to double
+  %88 = call i8* @nish_str_from_f64(double %87)
+  %89 = call i8* @nish_str_concat(i8* %88, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %90 = call float @signF32(float 0x4008000000000000)
+  %91 = fpext float %90 to double
+  %92 = call i8* @nish_str_from_f64(double %91)
+  %93 = call i8* @nish_str_concat(i8* %89, i8* %92)
+  %94 = call i8* @nish_str_concat(i8* %93, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %95 = load double, double* %one.addr, align 8
+  %96 = load double, double* %negZero32.addr, align 8
+  %97 = fdiv double %95, %96
+  %98 = call i8* @nish_str_from_f64(double %97)
+  %99 = call i8* @nish_str_concat(i8* %94, i8* %98)
+  %100 = call i8* @nish_str_concat(i8* %99, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %101 = load float, float* %zero32.addr, align 4
+  %102 = load float, float* %zero32.addr, align 4
+  %103 = fdiv float %101, %102
+  %104 = call float @signF32(float %103)
+  %105 = fpext float %104 to double
+  %106 = call i8* @nish_str_from_f64(double %105)
+  %107 = call i8* @nish_str_concat(i8* %100, i8* %106)
+  call void @nish_print(i8* %107)
   store i8 255, i8* %byte.addr, align 1
   store i16 65535, i16* %half.addr, align 2
-  %110 = load i8, i8* %byte.addr, align 1
-  %111 = call i8 @signU8(i8 %110)
-  %112 = zext i8 %111 to i64
-  %113 = call i8* @nish_str_from_u64(i64 %112)
-  %114 = call i8* @nish_str_concat(i8* %113, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %115 = trunc i32 0 to i8
-  %116 = call i8 @signU8(i8 %115)
-  %117 = zext i8 %116 to i64
-  %118 = call i8* @nish_str_from_u64(i64 %117)
-  %119 = call i8* @nish_str_concat(i8* %114, i8* %118)
-  %120 = call i8* @nish_str_concat(i8* %119, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %121 = load i16, i16* %half.addr, align 2
-  %122 = call i16 @signU16(i16 %121)
-  %123 = zext i16 %122 to i64
-  %124 = call i8* @nish_str_from_u64(i64 %123)
-  %125 = call i8* @nish_str_concat(i8* %120, i8* %124)
-  %126 = call i8* @nish_str_concat(i8* %125, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %127 = trunc i32 0 to i16
-  %128 = call i16 @signU16(i16 %127)
-  %129 = zext i16 %128 to i64
-  %130 = call i8* @nish_str_from_u64(i64 %129)
-  %131 = call i8* @nish_str_concat(i8* %126, i8* %130)
-  call void @nish_print(i8* %131)
+  %108 = load i8, i8* %byte.addr, align 1
+  %109 = call i8 @signU8(i8 %108)
+  %110 = zext i8 %109 to i64
+  %111 = call i8* @nish_str_from_u64(i64 %110)
+  %112 = call i8* @nish_str_concat(i8* %111, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %113 = trunc i32 0 to i8
+  %114 = call i8 @signU8(i8 %113)
+  %115 = zext i8 %114 to i64
+  %116 = call i8* @nish_str_from_u64(i64 %115)
+  %117 = call i8* @nish_str_concat(i8* %112, i8* %116)
+  %118 = call i8* @nish_str_concat(i8* %117, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %119 = load i16, i16* %half.addr, align 2
+  %120 = call i16 @signU16(i16 %119)
+  %121 = zext i16 %120 to i64
+  %122 = call i8* @nish_str_from_u64(i64 %121)
+  %123 = call i8* @nish_str_concat(i8* %118, i8* %122)
+  %124 = call i8* @nish_str_concat(i8* %123, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %125 = trunc i32 0 to i16
+  %126 = call i16 @signU16(i16 %125)
+  %127 = zext i16 %126 to i64
+  %128 = call i8* @nish_str_from_u64(i64 %127)
+  %129 = call i8* @nish_str_concat(i8* %124, i8* %128)
+  call void @nish_print(i8* %129)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 3)
-  unreachable
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #1 {
@@ -259,7 +248,6 @@ entry:
 attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}

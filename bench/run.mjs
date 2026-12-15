@@ -25,7 +25,7 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 69 programs executes
+//     --instructions    count the instructions each of the 73 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -690,16 +690,17 @@ const PINNED_CHECKSUM = { NISH_CRC32: "soft", NISH_ADLER32: "soft" }
  * (`main <kernel> <size> <iterations>`), at the size and iterations
  * bench/instructions.json names beside the count. One kernel stands for each
  * code path std/crypto has: AES-GCM, ChaCha20-Poly1305, SHA-256, SHA-512,
- * HMAC-SHA-256, an HKDF extract and expand, the three curves, a TLS 1.3
- * handshake and an X.509 parse; `crypto-jwt-verify` is bench/jwt-verify's
- * program (`main`), whose `size` is its token shape. `--only crypto` names
- * them all.
+ * SHA3-256, HMAC-SHA-256, an HKDF extract and expand, the three curves, a TLS
+ * 1.3 handshake, an X.509 parse and an ML-KEM-768 decapsulation;
+ * `crypto-jwt-verify` is bench/jwt-verify's program (`main`), whose `size` is
+ * its token shape. `--only crypto` names them all.
  */
 const CRYPTO_COUNTED = [
   { name: "crypto-aes128gcm-seal", family: "aead", kernel: "aes128gcm-seal" },
   { name: "crypto-chacha20poly1305-seal", family: "aead", kernel: "chacha20poly1305-seal" },
   { name: "crypto-sha256", family: "hash", kernel: "sha256" },
   { name: "crypto-sha512", family: "hash", kernel: "sha512" },
+  { name: "crypto-sha3-256", family: "hash", kernel: "sha3-256" },
   { name: "crypto-hmac-sha256", family: "hash", kernel: "hmac-sha256" },
   { name: "crypto-hkdf-sha256", family: "hash", kernel: "hkdf-sha256" },
   { name: "crypto-x25519", family: "curves", kernel: "x25519" },
@@ -707,6 +708,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-ed25519-sign", family: "curves", kernel: "ed25519-sign" },
   { name: "crypto-tls13", family: "handshake", kernel: "tls13" },
   { name: "crypto-x509-parse", family: "x509", kernel: "x509-parse" },
+  { name: "crypto-mlkem768-decaps", family: "kem", kernel: "mlkem768-decaps" },
   { name: "crypto-jwt-verify", family: "jwt-verify", kernel: "verify", main: "jwt-verify/main.ts" },
 ]
 
@@ -820,28 +822,19 @@ const STD_COUNTED = [
 ]
 
 /**
- * The nish/gfx programs counted with nothing drawn: each is its `entry`,
- * compiled where it stands (it imports its demo's simulation by a relative
- * path, so it is not copied as `bench/<name>.ts` is), and run with `args`
- * built from the `n` bench/instructions.json names. The count takes in the
- * seeding and the process's start, a small part of it. `--only gfx` names
- * them all.
+ * The nish/gfx program counted with nothing drawn, gfx-raytrace alone now:
+ * it is its `entry`, compiled where it stands (it imports its demo's kernel
+ * by a relative path, so it is not copied as `bench/<name>.ts` is), and run
+ * with `args` built from the `n` bench/instructions.json names. The count
+ * takes in the seeding and the process's start, a small part of it.
+ * `--only gfx` names every row the list holds.
  */
 const GFX_COUNTED = [
   {
-    name: "gfx-swarm",
-    entry: "bench/gfx-swarm/main.ts",
-    what: "seeding n boids and one SIMD swarmStep of them on one thread",
-    args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
-  },
-  {
-    name: "gfx-terrain",
-    entry: "bench/gfx-terrain/main.ts",
-    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
-    // n frames, not a wider map: making a 256-texel map costs about 538
-    // million instructions and a frame about 11 million, so at n = 128 the
-    // frames are about 73% of the count and a renderer change moves the row.
-    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
+    name: "gfx-raytrace",
+    entry: "bench/gfx-raytrace/main.ts",
+    what: "tracing n samples a pixel of a 160x90 ray tracer frame",
+    args: (n) => ["--size", "160x90", "--samples", String(n)],
   },
 ]
 

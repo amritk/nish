@@ -641,6 +641,7 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "reallocf" ||
   name === "realpath" ||
   name === "recv" ||
+  name === "recvmmsg" ||
   name === "recvmsg" ||
   name === "remainder" ||
   name === "remainderf" ||
@@ -684,6 +685,7 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "sched_yield" ||
   name === "select" ||
   name === "send" ||
+  name === "sendmmsg" ||
   name === "sendmsg" ||
   name === "setbuf" ||
   name === "setitimer" ||
@@ -828,7 +830,11 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "vsscanf" ||
   name === "waitpid" ||
   name === "wcrtomb" ||
+  name === "wcschr" ||
+  name === "wcscpy" ||
   name === "wcslen" ||
+  name === "wcsncmp" ||
+  name === "wcspbrk" ||
   name === "wctomb" ||
   name === "write" ||
   name === "writev"

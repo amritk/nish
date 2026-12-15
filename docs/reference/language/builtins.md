@@ -35,11 +35,15 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:panic`](../nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](../nish-fs.md)** exports `readFileSync`,
-`readFileSyncOrNull`, `readFileBytesSync`, `writeFileSync`,
-`appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`,
-`writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSync`,
+`readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
+`unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`.
+`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, the path
+bridges `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
+`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult`, and the
+descriptor and stat bridges `fileOpenResult`, `fileReadAtResult`,
+`fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` and
+`statMtimeSyncResult`.
 
 **[`nish:process`](../nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -64,7 +68,8 @@ and `io_nish_import_global` and comparing the two bodies.
 `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netMss`,
 `netSetOption` and its option ids `NET_TCP_NODELAY`, `NET_TCP_QUICKACK`,
 `NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
-`connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
+`connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `udpSendBatch`,
+`udpRecvBatch`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
 `pollWaitBatchUs`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
@@ -215,6 +220,8 @@ The reference for each member of `Math`, with its parameters, its answer and its
 | `Math.abs` | any numeric `T` | `T` | none |
 | `Math.min`, `Math.max` | `T, T` | `T` | none |
 | `Math.clz32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.ctz32`, `Math.popcount32` | `i32 \| u32` | `integer<0, 32>` | none |
+| `Math.clz64`, `Math.ctz64`, `Math.popcount64` | `i64 \| u64` | `integer<0, 64>` | none |
 | `Math.sign` | any numeric `T` | `T` | none |
 | `Math.imul` | two of `i32 \| u32` | `i32` | none |
 | `Math.random` | nothing | `f64` | write |
@@ -317,6 +324,30 @@ operand type is refused rather than converted.
 - *Tests:* `math_clz32`; `reject_math_clz32_type`
   (`` `Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
 
+**`Math.ctz32(x: i32 | u32): integer<0, 32>`** answers the trailing zero
+bits of `x`'s 32 bits and **`Math.popcount32(x: i32 | u32): integer<0, 32>`**
+its set bits; **`Math.clz64`**, **`Math.ctz64`** and **`Math.popcount64`**
+take an `i64 | u64` and answer the leading zero, trailing zero and set bits
+of its 64 bits as an `integer<0, 64>`. JavaScript has none of the five. An
+`i64` counts its two's-complement bits, as a `u64` with the same bits does,
+so `Math.popcount64(toI64(-1))` is `64` and `Math.clz64` of a negative is
+`0`. Zero is defined: `Math.ctz32(0)` is `32`, and `Math.clz64(0)` and
+`Math.ctz64(0)` are `64`. The answers are ranged like `Math.clz32`'s, so
+`63 - Math.clz64(w)`, the index of a word's highest set bit, and
+`63 - Math.ctz64(w)` need no overflow check. Any other operand type, a
+32-bit integer to a 64-bit member included, is refused rather than
+converted, for `Math.clz32`'s reason.
+
+- *Lowering:* `llvm.cttz.i32` with `i1 false` and `llvm.ctpop.i32`;
+  `llvm.ctlz.i64` and `llvm.cttz.i64` with `i1 false` and `llvm.ctpop.i64`,
+  each followed by a `trunc` of the `i64` answer to `i32`. Under
+  `--emit-ts` the five are helpers in `runtime/core/numbers.mjs`, the 64-bit
+  three over a `BigInt` masked to 64 bits.
+- *Tests:* `math_bitcount32`, `math_bitcount64`; `reject_math_ctz64_type`
+  (`` `Math.ctz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64) ``),
+  `reject_math_popcount32_type`
+  (`` `Math.popcount32` expects an i32 or a u32, got f64 (convert with toI32 or toU32) ``).
+
 **`Math.sign(x: T): T` for any numeric `T`** answers `-1`, `0` or `1` in
 `x`'s own type (a ranged `x` answers its base type). A float `-0` and `NaN`
 come back as JavaScript gives them.
@@ -356,21 +387,24 @@ argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
 The global `Temporal` is the subset of TC39's Temporal that
 [`nish/temporal`](../temporal.md) implements, with no import: the ISO
 8601 calendar's dates, times, date-times, durations and instants, and no time
-zone. A module that writes `Temporal.PlainDate.from(s)`, `new
-Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` or a type
+zone. A module that writes `Temporal.PlainDate.from(s)`,
+`Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`, `Temporal.Now.instant()` or a type
 `Temporal.PlainDate` is compiled as if it imported that name from
 `nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
-module's class and a call is its function. The same source runs under Node's
-own `Temporal` and prints the same lines, which the emit-ts differential holds
-it to. The reference for each member is its doc comment in
+module's class and a call is its function. A call that can fail returns a
+`Result` where Node's `Temporal` throws, so only a source whose calls cannot
+fail, the clock, the `compare` of every class but `Duration`, and the
+methods that return a plain value, runs unchanged under Node's own `Temporal`; the
+emit-ts differential holds that subset to the same lines. The reference for each member is its doc comment in
 [`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
 
 | Spelling | Is | Effect |
 | --- | --- | --- |
-| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, in `new` and as a type | none |
-| `Temporal.X.from(s: string)` | the parse; a string it cannot read panics | none |
-| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
-| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
+| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, as a type | none |
+| `Temporal.X.of(...)` | the value built from its fields, a `Result` | none |
+| `Temporal.X.from(s: string)` | the parse, a `Result` | none |
+| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32`; for `Duration`, a `Result`, whose error is the `RangeError` a year, month or week raises | none |
+| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant, a `Result` that refuses a fraction or a value outside Temporal's range | none |
 | `Temporal.Now.instant()` | the wall clock now | `clock` |
 
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class
@@ -393,7 +427,9 @@ that imports `nish/temporal`.
   `d.until("2024-03-01")`;
 - a member the subset does not name, `Temporal.ZonedDateTime` or
   `Temporal.Now.plainDateISO()`;
-- `new Temporal.Instant(...)`, whose argument is a `bigint`;
+- `new Temporal.X(...)`, whose fields are checked: the message names
+  `Temporal.X.of(...)`, and for `Temporal.Instant`, whose argument is a
+  `bigint`, `Temporal.Instant.fromEpochMilliseconds`;
 - `Temporal` used as a value, `const T = Temporal`.
 
 **An options bag is an object literal.** `until`, `since`, `round`,
@@ -405,13 +441,18 @@ default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "m
 names only the options it changes. Left out, each method takes Temporal's
 defaults: `until` and `since` answer in days for a date or a date-time, hours
 for a time and seconds for an instant, and `add` and `with` constrain a day
-past a month's end. A unit, mode or increment Temporal refuses panics.
+past a month's end. A unit, mode or increment Temporal refuses is an error,
+as below.
 
-**A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
-range, a string `from` cannot parse, a duration with mixed signs, the program
-panics with a message that starts `RangeError:`. `nish/temporal`'s
-`plainDateFromOrNull`, its `...OrNull` twin for each other class, and
-`tryPlainDateFrom` are the forms that answer instead.
+**A failure is a `Result`.** Where Temporal throws a `RangeError` or a
+`TypeError`, a value out of range, a string `from` cannot parse, a duration
+with mixed signs, an option it refuses, the call returns `Err` with the text
+the exception would carry, which starts `RangeError:` or `TypeError:`. `of`,
+`from`, `add`, `subtract`, `until`, `since`, `round`, `with` and `total`
+return a `Result`; `.orReturn()` passes an error up, as for any `Result`. A
+method that cannot fail, `toString`, `equals`, `negated`, a field, returns its
+value. `nish/temporal`'s `plainDateFromOrNull`, and its `...OrNull` twin for
+each other class, answer `null` instead.
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
@@ -419,7 +460,8 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
   `tests/link/temporal_global_until_options`; the negatives
   `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
-  `temporal_global_outside`, `temporal_global_new_instant`.
+  `temporal_global_outside`, `temporal_global_new_instant`,
+  `temporal_global_new_checked`.
 
 ## Numeric conversions
 
@@ -436,6 +478,7 @@ The reference for each conversion, with its parameter and its answer, is its doc
 | `f64ToBits` | `f64` | `i64` |
 | `f32ToBits` | `f32` | `i32` |
 | `bitsToF64` | `i64` | `f64` |
+| `bitsToF32` | `i32` | `f32` |
 | `Number` | `string \| i32 \| i64 \| f64 \| boolean` | `f64` |
 | `parseInt` | `string` | `i32` |
 | `parseFloat` | `string` | `f64` |
@@ -512,6 +555,22 @@ for every `x` except `NaN`, which is not `===` to itself.
 
 - *Tests:* `conv_f64_bits`; `reject_bitstof64_type`.
 
+**`bitsToF32(b: i32): f32`** is the inverse of `f32ToBits`: the `f32` those
+32 bits are, never a converted value. `bitsToF32(0x3FC00000)` is `1.5`,
+`bitsToF32(1)` is the smallest subnormal, and `bitsToF32(f32ToBits(x)) === x`
+for every `x` except `NaN`. The result is the exact pattern, NaN payloads
+included: nothing canonicalises it, under [`--deterministic`](#--deterministic)
+too, where only a read of the bits back through `f32ToBits` gives
+`0x7FC00000`.
+
+- *Lowering:* one `bitcast i32 to float`, so a function that only
+  reinterprets bits stays `readnone`. Under Node, `runtime/nish.mjs` supplies
+  it from a `DataView`; a JS number cannot carry an f32 NaN payload, so there
+  a NaN pattern gives some NaN.
+- *Tests:* `conv_f32_bits_inverse`; `reject_bitstof32_type`
+  (`` `bitsToF32` expects an argument of type i32, got f64 ``),
+  `reject_bitstof32_i64`.
+
 **`Number(x: string | i32 | i64 | f64 | boolean): f64`** parses a string with
 JavaScript's `Number(s)` rules (below). A `boolean` converts with `true` as
 `1`, and an `f64` is the identity. A numeric literal argument is typed `f64`
@@ -545,8 +604,11 @@ gives `0`). Under [`--deterministic`](#--deterministic) a string goes to
 `std/math.ts`'s `parseFloatExact` instead, which reads a `0x` integer the
 same on every target.
 
-- *Lowering:* `strtod`.
-- *Tests:* `parse_numbers`.
+- *Lowering:* `strtod` natively; on `--target wasm32`, which has no C
+  library, a freestanding reader in `runtime/runtime-text.c` that rounds
+  correctly as `strtod` does and answers the same bits for every input,
+  hex included.
+- *Tests:* `parse_numbers`; `tests/run.js` `wasm-parse-number`.
 
 The string parsers accept only ASCII whitespace (` \t\n\v\f\r`), not the
 Unicode spaces JavaScript also trims. `Number(s)` trims it on both sides and
@@ -1123,7 +1185,8 @@ that caller. This builtin is the store that stays (#385).
 - **The lowering is one call**, `call void @nish_wipe(%struct.nish_array* %key)`,
   declared `nounwind willreturn` and `nocapture` without `readonly` and with no
   memory attribute, so LLVM may not treat it as a store it can drop.
-  `nish_wipe` in `runtime/runtime.c` writes each byte through a `volatile`
+  `nish_wipe` in `runtime/runtime.c` (and in `runtime/runtime-wasm.c` for a
+  `--target wasm32` build) writes each byte through a `volatile`
   pointer, which the C standard makes behaviour no optimisation may remove
   even once LTO has inlined the body, and is `noinline` besides, so the call
   stays visible in a disassembly. [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#securezero)
@@ -1163,15 +1226,17 @@ it (#386; [security/cli.md](../../security/cli.md), CLI-7 and CLI-9).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `lstatOwnerModeSync` | `string` | `i64` | write |
+| `lstatOwnerModeSync` | `string` | `Result<i64, i32>` | write |
 | `geteuid` | nothing | `i64` | write |
 | `isExecutableSync` | `string` | `boolean` | write |
 
-**`lstatOwnerModeSync(path: string): i64`** does one `lstat` of `path`. It
-answers the owner's uid in the high 32 bits and `st_mode` (the file type and
-the permission bits) in the low 32, or **-1** when the path does not resolve
-or holds a NUL. A symbolic link answers for **itself**, not for what it
-names.
+**`lstatOwnerModeSync(path: string): Result<i64, i32>`** does one `lstat`
+of `path`. It answers `Ok` of the owner's uid in the high 32 bits and
+`st_mode` (the file type and the permission bits) in the low 32, or `Err` of
+the errno the `lstat` set: `Err(2)` for a path that does not resolve or holds
+a NUL, `Err(20)` for a plain file as a parent, `Err(13)` EACCES. A symbolic
+link answers for **itself**, not for what it names. A dropped result is
+refused.
 
 - *Tests:* `owner_checks`; `reject_owner_arity`, `reject_owner_i32`,
   `reject_owner_wasm`.
@@ -1192,14 +1257,15 @@ does not resolve or holds a NUL.
   they describe the same file however the path changes in between; two calls
   could describe two. Take them apart with `(om >> 32) & 0xffffffff` (the
   owner) and `om & 0xfff` (the permission bits) or `om & 0xf000` (the type:
-  `0x8000` a regular file, `0x4000` a directory, `0xa000` a symbolic link).
+  `0x8000` a regular file, `0x4000` a directory, `0xa000` a symbolic link),
+  where `om` is the `Ok` value.
   The mask is not optional: a uid is unsigned and one of 2^31 or more fills
   bit 63, which `>>` on an `i64` copies down, so `om >> 32` alone answers a
   negative owner for a file such a user owns and never equals their
   `geteuid()`. `>>>` would say the same natively, but a BigInt has no `>>>`, so
   the mask is the spelling that reads the same under Node (`owner_checks`). A uid fills
-  32 bits, so the answer is an `i64` in both number modes, as `geteuid`'s is,
-  and an `i32` is refused rather than truncated
+  32 bits, so the `Ok` value is an `i64` in both number modes, as `geteuid`'s
+  is, and an `i32` is refused rather than truncated
   (`` Cannot initialize i32 variable `om` with i64 ``, `reject_owner_i32`).
 - **Not following a link is the point.** A directory that is a symbolic link
   to one this user owns is not a directory this user owns, and the test of a
@@ -1216,10 +1282,12 @@ does not resolve or holds a NUL.
   Each takes exactly its arguments (NL2061, `reject_owner_arity`,
   `reject_owner_euid_arity`), and a path is a `string`
   (`reject_owner_type`).
-- **The lowering is one call each,** `call i64 @nish_lstat_owner_mode(i8* %p)`,
-  `call i64 @nish_euid()` and `call zeroext i1 @nish_is_executable(i8* %p)`,
-  declared `nounwind willreturn` and ordered with every write, because the file
-  system is not memory LLVM tracks and a failure stores `errno`
+- **The lowering is one call each,** `nish_lstat_owner_mode_into`, which
+  answers the errno and stores the word through a pointer the `Result` is
+  built from, `call i64 @nish_euid()` and
+  `call zeroext i1 @nish_is_executable(i8* %p)`, declared `nounwind
+  willreturn` and ordered with every write, because the file system is not
+  memory LLVM tracks and a failure stores `errno`
   ([IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#lstatownermodesync-geteuid-and-isexecutablesync)).
 - **Globals, and not in a `nish:` module** yet, as `secureZero` is.
 
@@ -1822,7 +1890,7 @@ as UTF-8 byte strings. It is read-only.
 **`process.platform: string`** is the operating system the **program** is
 running on, spelled as Node spells it: `"linux"`, `"darwin"`, or
 `"unknown"` for anything this compiler has no target triple for (every WASI
-build included).
+build included, and every `--target wasm32` build).
 
 - *Tests:* `io_host`; `reject_platform_assign`
   (`` Cannot assign to `process.platform` ``).
@@ -1866,20 +1934,43 @@ Reference: [`nish:fs`](../nish-fs.md).
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
 | `readFileSync` | `string` | `Result<string, i32>` | write |
-| `readFileSyncOrNull` | `string` | `string \| null` | write |
-| `readFileBytesSync` | `string` | `u8[] \| null` | write |
+| `readBytesSync` | `string` | `Result<u8[], i32>` | write |
 | `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `writeFileSync` | `string, readonly u8[]` | `Result<void, i32>` | write |
+| `writeFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `appendFileSync` | `string, string` | `Result<void, i32>` | write |
-| `writeFileBytesSync` | `string, readonly u8[]` | `i32` | write |
-| `renameSync` | `string, string` | `i32` | write |
-| `unlinkSync` | `string` | `i32` | write |
-| `writeFileSyncMode` | `string, string, i32` | `i32` | write |
-| `createFileExclusiveSync` | `string, string, i32` | `i32` | write |
-| `mkdirSyncMode` | `string, i32` | `i32` | write |
-| `fileOpen` | `string` | `i32` | write |
-| `fileReadAt` | `i32, u8[], i32, i32, i64` | `i32` | write |
-| `fileSize` | `i32` | `i64` | write |
-| `fileClose` | `i32` | `i32` | write |
+| `renameSync` | `string, string` | `Result<void, i32>` | write |
+| `unlinkSync` | `string` | `Result<void, i32>` | write |
+| `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
+| `mkdirSyncMode` | `string, i32` | `Result<void, i32>` | write |
+| `fileOpen` | `string` | `Result<i32, i32>` | write |
+| `fileReadAt` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | write |
+| `fileSize` | `i32` | `Result<i64, i32>` | write |
+| `fileClose` | `i32` | `Result<void, i32>` | write |
+
+Every file builtin answers a `Result` whose `Err` is the **positive** errno.
+Twelve of them answered something else before #2981: `renameSync`,
+`unlinkSync`, `mkdirSyncMode` and the four [window](#a-file-a-window-at-a-time)
+calls a negative errno, `mkdirSync` a `boolean`, `readdirSync` and
+`realpathSync` `null`, `statMtimeSync` NaN and `lstatOwnerModeSync` `-1`. A
+call whose answer is dropped is refused, as for every `Result`, so a call made
+for its effect handles the answer: `.orReturn()` passes the failure on,
+`.isErr()` tests it, and `.unwrapOr(v)` says what a failure means here.
+
+```typescript
+const publish = (tmp: string, dest: string): Result<void, i32> => {
+  renameSync(tmp, dest).orReturn();
+  return Ok();
+};
+```
+
+Four older names are gone, and a call to one, or an import of it from
+`nish:fs`, is refused by name with its replacement: `readFileBytesSync` is
+`readBytesSync(path)`, `writeFileBytesSync` is `writeFileSync(path, bytes)`,
+`writeFileSyncMode` is `writeFileSync(path, data, mode)` and
+`createFileExclusiveSync` is `createFileSync(path, data, mode)`, each
+answering a `Result` where the old name answered `null` or a negative errno
+(`fs_file_twins_gone`).
 
 **`readFileSync(path: string): Result<string, i32>`** reads the whole file
 as one arena string, or answers `Err` of the positive errno of the read that
@@ -1900,24 +1991,19 @@ answers `Err(27)` where a native build reads it.
   (`` `readFileSync` expects an argument of type string, got i32 ``),
   `reject_read_result_discarded`.
 
-**`readFileSyncOrNull(path: string): string | null`** is the same read,
-with `null` where the other answers `Err` (WP14 B3): `null` for exactly the
-set of paths `readFileSync` answers an `Err` for, a **directory** included.
-It is deprecated in favour of `readFileSync`, whose `Err` carries the errno. The result is narrowed with `if (text !== null)` like any other
-nullable.
+**`readBytesSync(path: string): Result<u8[], i32>`** answers the file's
+**bytes**, as they are on disk, or `Err` of exactly the errno `readFileSync`
+answers for that path (`Err(2)` for a missing one, WASI's numbering on a WASI
+build). The `u8[]` has `length === capacity` and belongs to the program, which
+may return it out of the scope that read it. It never exits or panics on an
+I/O error, a dropped result is refused, and a `wasm32` build has none, as for
+`readFileSync`. Under Node and `--emit-ts` it is a Nish `Result` of
+`Array.from(fs.readFileSync(path))`.
 
-- *Tests:* `io_streams`; `reject_readfile_or_null_unchecked`.
-
-**`readFileBytesSync(path: string): u8[] | null`** answers the file's
-**bytes**, as they are on disk, or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for. The
-result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
-`if (b !== null)`. A `wasm32` build has no `readFileBytesSync`, as it has no
-`readFileSync`. The TypeScript reading is class A (WP34 N2).
-
-- *Tests:* `bytes_read`, `bytes_read_import`, `mem_read_bytes_scope`;
-  `reject_bytes_read_unchecked`, `reject_bytes_read_arity` (NL2061),
-  `reject_bytes_read_type` (NL2268).
+- *Tests:* `file_result_forms` (every byte value round trips, natively, under
+  WASI and `--emit-ts`), `fs_mode`, `bytes_read`, `bytes_read_import`,
+  `mem_read_bytes_scope`; `reject_read_bytes_result_discarded`,
+  `reject_bytes_read_arity` (NL2061).
 
 **`writeFileSync(path: string, data: string): Result<void, i32>`** creates
 or truncates the file (`0644`) and writes, answering `Ok()` or `Err` of the
@@ -1928,108 +2014,163 @@ I/O error, and a dropped result is refused, as for `readFileSync`.
 
 - *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
+**`writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>`** is
+the byte form: it creates or truncates the file (`0644`) and writes the
+array's bytes as they are, answering as the string form does, a symbolic
+link as the last component refused with `Err(40)`.
+
+- *Tests:* `file_result_forms`, `fs_mode` (the bytes `0, 128, 255` read back),
+  `io_write_file_bytes`, `io_write_bytes`;
+  `reject_write_bytes_result_discarded`, `reject_write_file_bytes_type`
+  (NL2268), `reject_write_file_bytes_wasm`.
+
+**`writeFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
+is the mode form: the string form with the file left at exactly `mode`. An
+`fchmod(2)` sets it **before the first byte is written**, so the umask cannot
+widen it and a wider existing file is narrowed before it holds the new
+contents. A descriptor opened before is not revoked. The file is written
+**in place**: a failure leaves it empty or partial, and a file this process
+may write but does not own is emptied before `Err(1)` (EPERM), so a secret
+that replaces another goes through a temporary and `renameSync`. A symbolic
+link as the last component is refused with `Err(40)` (ELOOP), its target
+untouched. A mode outside `0..0o777` is `Err(22)` (the setuid, setgid and
+sticky bits are refused, not applied). A WASI build answers `Err` of ENOSYS
+(`52`).
+
+- *Tests:* `file_result_forms`, `io_write_file_mode`, `caps_fs_mode`,
+  `fs_mode` (mode `600` read back by `stat`, umask `022` and `077`, a `0644`
+  file narrowed, `Err(13)` in a directory it cannot write when not run as
+  root); `reject_write_mode_result_discarded`, `reject_write_file_mode_wasm`.
+
 **`appendFileSync(path: string, data: string): Result<void, i32>`** creates
 or appends and writes, answering as `writeFileSync` does. A symbolic link as
 the last component is refused, as for `writeFileSync`.
 
 - *Tests:* `io_files`; `reject_append_result_discarded`.
 
-**`writeFileBytesSync(path: string, bytes: readonly u8[]): i32`** creates or
-truncates the file (`0644`) and writes the array's bytes as they are. A
-symbolic link as the last component is refused (`-40` ELOOP). It
-**answers** `bytes.length` or a negative errno, never a panic.
-
-- *Tests:* `io_write_file_bytes`, `io_write_bytes`;
-  `reject_write_file_bytes_arity`, `reject_write_file_bytes_type` (NL2268),
-  `reject_write_file_bytes_wasm`.
-
-**`renameSync(from: string, to: string): i32`** is `rename(2)`: `from`
-replaces `to` in one step, so a reader sees the old file or the new one and
-never neither. It answers `0`, or a negative errno; `-18` **EXDEV** across
-file systems, since nothing is copied. Never a panic.
+**`renameSync(from: string, to: string): Result<void, i32>`** is
+`rename(2)`: `from` replaces `to` in one step, so a reader sees the old file
+or the new one and never neither. It answers `Ok`, or `Err` of the errno:
+`Err(2)` for a missing `from`, `Err(18)` **EXDEV** across file systems, since
+nothing is copied, and `Err(22)` for a NUL in either path. Never a panic, and
+a dropped result is refused.
 
 - *Tests:* `io_rename`, `caps_fs_replace`; `reject_rename_arity`,
   `reject_rename_type`, `reject_rename_wasm`.
 
-**`unlinkSync(path: string): i32`** is `unlink(2)`: it removes the name, and
-a symbolic link itself rather than what it names. A **directory is refused**
-(`-21` EISDIR on Linux, `-1` EPERM where the kernel answers so), with no
-fallback to `rmdir`. It answers `0`, or a negative errno. Never a panic.
+**`unlinkSync(path: string): Result<void, i32>`** is `unlink(2)`: it removes
+the name, and a symbolic link itself rather than what it names. A **directory
+is refused** (`Err(21)` EISDIR on Linux, `Err(1)` EPERM where the kernel
+answers so), with no fallback to `rmdir`. It answers `Ok`, or `Err` of the
+errno: `Err(2)` for a missing path, `Err(22)` for a NUL in it. Never a panic,
+and a dropped result is refused.
 
 - *Tests:* `io_unlink`, `caps_fs_replace`; `reject_unlink_arity`,
   `reject_unlink_type`, `reject_unlink_wasm`.
 
-**`writeFileSyncMode(path: string, data: string, mode: i32): i32`** is
-`writeFileSync` with the file left at exactly `mode`. An `fchmod(2)` sets it
-**before the first byte is written**, so the umask cannot widen it and a
-wider existing file is narrowed before it holds the new contents. A
-descriptor opened before is not revoked. The file is written **in place**: a
-failure leaves it empty or partial, and a file this process may write but
-does not own is emptied before `-1` EPERM, so a secret that replaces another
-goes through a temporary and `renameSync`. A symbolic link as the last
-component is refused (`-40` ELOOP), its target untouched. A mode outside
-`0..0o777` is `-22` (the setuid, setgid and sticky bits are refused, not
-applied). It answers the length written, or a negative errno. Never a panic.
+**`createFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
+is `O_CREAT|O_EXCL` at exactly `mode`, set as for the mode form of
+`writeFileSync`. It answers `Ok()`, `Err(17)` (EEXIST) when any name is
+already at `path`, a dangling symbolic link included, which is never followed
+and whose bytes it leaves, or `Err` of the errno the mode form of
+`writeFileSync` answers. Exactly one of any number of racing processes wins,
+so it is a lock file; a winner whose write fails removes the file before it
+answers. A WASI build answers `Err` of ENOSYS (`52`). A dropped result is
+refused.
 
-- *Tests:* `io_write_file_mode`, `caps_fs_mode`, `fs_mode` (modes read back
-  by `stat`, umask `022` and `077`); `reject_write_file_mode_arity`,
-  `reject_write_file_mode_type`, `reject_write_file_mode_wasm`.
+- *Tests:* `file_result_forms`, `io_create_exclusive`, `fs_mode` (mode `600`,
+  `Err(17)` the second time with the first bytes kept, eight children race
+  and one wins, a failed write leaves no file);
+  `reject_create_file_result_discarded`, `reject_create_exclusive_arity`,
+  `reject_create_exclusive_type`, `reject_create_exclusive_wasm`.
 
-**`createFileExclusiveSync(path: string, data: string, mode: i32): i32`** is
-`O_CREAT|O_EXCL` at exactly `mode`, set as for `writeFileSyncMode`. It
-answers `-17` **EEXIST** when any name is already there, a dangling symbolic
-link included, which is never followed. Exactly one of any number of racing
-processes wins, so it is a lock file; a winner whose write fails removes the
-file before it answers. It answers the length written, or a negative errno.
-Never a panic.
-
-- *Tests:* `io_create_exclusive`, `fs_mode` (eight children race, one wins;
-  a failed write leaves no file); `reject_create_exclusive_arity`,
-  `reject_create_exclusive_type`, `reject_create_exclusive_mode_type`,
-  `reject_create_exclusive_wasm`.
-
-**`mkdirSyncMode(path: string, mode: i32): i32`** is `mkdir(2)` of one level
-at `mode`, with the process umask applied. An existing name is `-17` EEXIST,
-its mode never changed; a mode outside `0..0o777` (the sticky, setuid and
-setgid bits included) is `-22`. It answers `0`, or a negative errno. Never a
-panic.
+**`mkdirSyncMode(path: string, mode: i32): Result<void, i32>`** is
+`mkdir(2)` of one level at `mode`, with the process umask applied. It is `Ok`
+only when this call made the directory: an existing name, a directory
+included, is `Err(17)` EEXIST, its mode never changed, which is where it
+differs from `mkdirSync`. A mode outside `0..0o777` (the sticky, setuid and
+setgid bits included), or a NUL in `path`, is `Err(22)`. Never a panic, and a
+dropped result is refused.
 
 - *Tests:* `io_mkdir_mode`, `caps_fs_mode`, `fs_mode`;
   `reject_mkdir_mode_arity`, `reject_mkdir_mode_type`,
   `reject_mkdir_mode_mode_type`, `reject_mkdir_mode_wasm`.
 
+### The path bridges
+
+`renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
+`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are
+`renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync` and
+`realpathSync` under a second name. They came first (#2888), so code could
+take the `Result` shape while the real names still answered the old way.
+Since #2981 the real names answer the same `Result`, and each bridge is a
+**deprecated** alias, kept only while the compiler's seed is a release that
+predates the change (the rolling freeze); it goes once the seed has it. Call
+the real name. A bridge takes its real name's arguments, gives its answer,
+needs its capability and is refused where it is, a dropped result included
+(`` `Result<void, i32>` must be handled, not discarded ``). They are exported
+by `nish:fs` and global.
+
+| Function | Takes | Gives | Effect |
+| --- | --- | --- | --- |
+| `renameSyncResult` | `string, string` | `Result<void, i32>` | write |
+| `unlinkSyncResult` | `string` | `Result<void, i32>` | write |
+| `mkdirSyncResult` | `string` | `Result<void, i32>` | write |
+| `mkdirSyncModeResult` | `string, i32` | `Result<void, i32>` | write |
+| `readdirSyncResult` | `string` | `Result<string[], i32>` | write |
+| `realpathSyncResult` | `string` | `Result<string, i32>` | write |
+
+Under `--emit-ts` the Node host answers the same numbers for both names.
+
+- *Tests:* `io_path_bridges`; `reject_path_bridge_result_discarded`.
+
 ### A file a window at a time
 
-`readFileBytesSync` answers the whole file; these four read it **a window at
+`readBytesSync` answers the whole file; these four read it **a window at
 a time** into a `u8[]` the program owns, so memory follows the window rather
 than the file, and a file past 2^31 − 1 bytes is readable (WP44,
-[wp44-streaming-files.md](https://github.com/amritk/nish/blob/main/docs/wp44-streaming-files.md)). No call allocates. Every
-answer that is not a count is the **negated Linux errno, on every platform**,
-WASI and Node included: `-2` not found, `-6` a Unix-domain socket (`ENXIO`),
-`-9` a bad descriptor, `-13` permission denied, `-20` a component is not a
-directory, `-21` a directory, `-22` not a regular file or a refused position,
-`-23`/`-24` descriptors exhausted, `-29` not seekable, `-36` name too long,
-`-40` too many symbolic links, and `-5` for any other failure, WASI's
-`ENOTCAPABLE` among them. They are exported by `nish:fs` and global.
+[wp44-streaming-files.md](https://github.com/amritk/nish/blob/main/docs/wp44-streaming-files.md)). No call allocates a
+buffer: since #2981 a call allocates only the `Result` it answers (the
+`nish_alloc_struct` after each `nish_file_*` call in
+`tests/cases/file_read_at.ll`). Each answers a `Result`, and every `Err` is the **Linux errno, on every platform**,
+WASI and Node included: `2` not found, `6` a Unix-domain socket (`ENXIO`),
+`9` a bad descriptor, `13` permission denied, `20` a component is not a
+directory, `21` a directory, `22` not a regular file or a refused position,
+`23`/`24` descriptors exhausted, `29` not seekable, `36` name too long,
+`40` too many symbolic links, and `5` for any other failure, WASI's
+`ENOTCAPABLE` among them. A dropped result is refused. They are exported by
+`nish:fs` and global.
 
-**`fileOpen(path: string): i32`** opens a **regular file** for reading and
-answers its descriptor (`>= 0`), or a negative errno. It opens with
+```typescript
+const firstBytes = (path: string, buf: u8[]): Result<i32, i32> => {
+  const fd = fileOpen(path).orReturn();
+  const n = fileReadAt(fd, buf, 0, buf.length, toI64(0));
+  fileClose(fd).orReturn();
+  return n;
+};
+```
+
+**`fileOpen(path: string): Result<i32, i32>`** opens a **regular file** for
+reading and answers `Ok` of its descriptor (`>= 0`), or `Err` of the errno. It
+opens with
 `O_CLOEXEC`, so a spawned child does not inherit it, and `O_NONBLOCK`, so a
 FIFO with no writer cannot hang it. Anything that is not a regular file is
-closed again and refused: a directory is `-21`, a FIFO or a device `-22`, and
-a Unix-domain socket `-6`, as `open(2)` answers for one. An empty path, or one
-holding a NUL, is `-2` before the file system is asked. Symbolic links are
+closed again and refused: a directory is `Err(21)`, a FIFO or a device
+`Err(22)`, and a Unix-domain socket `Err(6)`, as `open(2)` answers for one. An
+empty path, or one holding a NUL, is `Err(2)` before the file system is
+asked. Symbolic links are
 followed.
 
 - *Tests:* `file_read_at`, `file_open_errors`.
 
-**`fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32`** reads
+**`fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>`** reads
 at most `len` bytes of the file from byte `pos` into `buf[off, off + len)`,
 with `pread(2)`: there is no cursor, so one descriptor serves any number of
-readers. It answers the count, `0` at or past the end of the file, or a
-negative errno. **A short read is allowed** before the end: loop until `0`, or
-until the size planned for is read. `len` of `0` answers `0`. A `pos` below
-`0`, or a `pos + len` past 2^63 − 1, is `-22` before the kernel is asked. The
+readers. It answers `Ok` of the count, `Ok(0)` at or past the end of the
+file, or `Err` of the errno. **A short read is allowed** before the end: loop
+until `Ok(0)`, or until the size planned for is read. `len` of `0` answers
+`Ok(0)`. A `pos` below `0`, or a `pos + len` past 2^63 − 1, is `Err(22)`
+before the kernel is asked. The
 window is [checked](#bounds) as `netRead`'s is, and `buf` is written, so a
 `readonly u8[]` is refused (`` Cannot `fileReadAt` through readonly u8[] ``)
 and another element type is NL2402, as `netRead`'s are.
@@ -2038,17 +2179,18 @@ and another element type is NL2402, as `netRead`'s are.
   `file_read_at_bounds`, `file_size_large`, `mem_file_stream_flat`;
   `reject_file_read_readonly`, `reject_file_read_element`.
 
-**`fileSize(fd: i32): i64`** answers the file's size in bytes now, or a
-negative errno. **The size can change**: a file may shrink or grow between
+**`fileSize(fd: i32): Result<i64, i32>`** answers `Ok` of the file's size in
+bytes now, or `Err` of the errno. **The size can change**: a file may shrink or grow between
 `fileSize` and the reads, so a reader that gets `0` before the size it planned
 for has a file that shrank, and a server that has sent `Content-Length` must
 close the connection there.
 
 - *Tests:* `file_read_at`, `file_size_large`.
 
-**`fileClose(fd: i32): i32`** closes the descriptor and answers `0` or a
-negative errno; either way the descriptor is gone. It is never retried. A
-call on a closed descriptor is `-9`, as is one on a negative descriptor
+**`fileClose(fd: i32): Result<void, i32>`** closes the descriptor and
+answers `Ok` or `Err` of the errno; either way the descriptor is gone. It is
+never retried. A call on a closed descriptor is `Err(9)`, as is one on a
+negative descriptor
 (under Node too, where `fs` would throw a range error), but nothing checks a use after close: the
 number may already name another file the program opened since (recorded
 open, [docs/security/runtime.md](../../security/runtime.md), RT-50).
@@ -2065,14 +2207,50 @@ Under `--profile wasi` they read through WASI's `path_open`, `fd_pread` and
 `wasm32` build has no file system to read**, and a call is refused at check
 time: `` `fileOpen` reads a file, and a freestanding wasm32 build has no file
 system to read (build with `--profile wasi`) `` (NL2718;
-`reject_file_open_wasm`). The `--profile wasm` runtime defines the four
-answering `-38` (`ENOSYS`), so a link that names them never fails.
+`reject_file_open_wasm`). The `--profile wasm` runtime defines the C
+functions behind the four, answering ENOSYS (38), so a link that names them
+never fails.
 
-The ones that answer an `i32` answer the platform's errno values,
-untranslated, and the same numbers under Node; the ones shown here are
-Linux's, so compare against a negative result. A `wasm32` build has none of
-these, and a WASI build answers `-ENOSYS` from the three that take a mode, as
-WASI has no file modes to set.
+### The descriptor and stat bridges
+
+`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
+`lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `fileOpen`,
+`fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and
+`statMtimeSync` under a second name (#2889), **deprecated** as the
+[path bridges](#the-path-bridges) are: kept only while the compiler's seed
+predates #2981, when the real names took the same `Result`. Call the real
+name. A bridge takes its real name's arguments and gives its answer, checks
+`fileReadAt`'s window and panics the same way, and is refused where its real
+name is, a dropped result included. They are exported by `nish:fs` and
+global.
+
+| Function | Takes | Gives | Capability |
+| --- | --- | --- | --- |
+| `fileOpenResult` | `string` | `Result<i32, i32>` | `fs.read` |
+| `fileReadAtResult` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | `fs.read` |
+| `fileSizeResult` | `i32` | `Result<i64, i32>` | `fs.read` |
+| `fileCloseResult` | `i32` | `Result<void, i32>` | `fs.read` |
+| `lstatOwnerModeSyncResult` | `string` | `Result<i64, i32>` | `fs.read` |
+| `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
+
+Natively, under Node and under `--profile wasi`, the four descriptor calls
+answer `Err(2)` for a missing path or a NUL in it, `Err(21)` for a directory,
+`Err(9)` for a closed descriptor and `Err(22)` for a negative position under
+either name: `runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on
+every target, in place of WASI's own (`EBADF` 8, `ENOENT` 44). Both names of
+the two stat calls are refused on every `wasm32` build, `--profile wasi`
+included. Under `--emit-ts` the Node host answers the same numbers.
+
+- *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
+
+The three that take a mode, `writeFileSync`'s mode form,
+`createFileSync` and `mkdirSyncMode`, answer the platform's errno
+values, untranslated, and the same numbers under Node; the ones shown here
+are Linux's, so compare an `Err` against the platform's number. The window
+functions above are the exception: `runtime-os.c`'s `nish_fs_err` gives
+them Linux's numbers on every target. A `wasm32` build has none of the mode
+functions, and a WASI build answers `Err` of ENOSYS from all three, as WASI
+has no file modes to set.
 
 **Bytes out, and the string route.** A native string is `{len, bytes}`,
 never validated as UTF-8, and `write`, `writeError`, `writeFileSync` and
@@ -2083,15 +2261,16 @@ as it came in (`tests/cases/io_write_bytes`, compared with
 prelude (`runtime/nish.mjs`) `String.fromBytes` makes each byte one UTF-16
 unit, which leaves as UTF-8, so a byte above 127 becomes two; under
 `--emit-ts` the bytes decode as UTF-8 and a byte that is not UTF-8 becomes
-U+FFFD. `writeBytes` and `writeFileBytesSync` send a `u8[]` as it is on
+U+FFFD. `writeBytes` and the byte form of `writeFileSync` send a `u8[]` as it is on
 every host, and are the route for bytes that are not text.
 
-Paths are relative to the working directory. `readFileSync`,
-`readFileSyncOrNull` and `readFileBytesSync` treat a file longer than
+Paths are relative to the working directory. `readFileSync`
+and `readBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
 byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
-or `Err` of ENOENT, whichever that builtin answers — where Node refuses it by
+or `Err` of ENOENT, whichever that builtin answers, and `Err(22)` from the
+calls whose answers above name EINVAL for it — where Node refuses it by
 throwing ([docs/security/runtime.md](../../security/runtime.md), RT-1, RT-3, RT-4). These are globals, not
 `import { readFileSync } from "fs"` (bare imports are rejected), and so are
 `write`, `writeError` and `panic` above. A user function of the same name
@@ -2103,19 +2282,21 @@ Reference: [`nish:fs`](../nish-fs.md), [`nish:process`](../nish-process.md).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `mkdirSync` | `string` | `boolean` | write |
+| `mkdirSync` | `string` | `Result<void, i32>` | write |
 | `isDirectorySync` | `string` | `boolean` | write |
 | `spawnSync` | `string[]` | `number` | write |
 | `spawnSyncTo` | `string[], string, string` | `number` | write |
 | `spawnPiped` | `string[], readonly u8[], u8[], u8[]` | `i32` | write |
-| `readdirSync` | `string` | `string[] \| null` | write |
-| `realpathSync` | `string` | `string \| null` | write |
+| `readdirSync` | `string` | `Result<string[], i32>` | write |
+| `realpathSync` | `string` | `Result<string, i32>` | write |
 
-**`mkdirSync(path: string): boolean`** creates **one** directory, mode
-`0777 & ~umask`, not recursive, exactly like Node's `fs.mkdirSync(p)` with
-no options. It answers `true` when a directory exists at `path` once the
-call returns, whoever made it; `false` for every other outcome, a plain file
-at `path` included.
+**`mkdirSync(path: string): Result<void, i32>`** creates **one** directory,
+mode `0777 & ~umask`, not recursive, exactly like Node's `fs.mkdirSync(p)`
+with no options. It answers `Ok` when a directory exists at `path` once the
+call returns, whoever made it, and otherwise `Err` of the errno of the
+`mkdir` that failed: `Err(17)` for a plain file at `path`, `Err(2)` for a
+missing parent or a NUL in `path`, `Err(13)` EACCES. A dropped result is
+refused.
 
 - *Tests:* `io_mkdir`; `reject_mkdir_arity`, `reject_mkdir_type`.
 
@@ -2184,28 +2365,39 @@ turns an exit 0 into `-3`, and is left running. The arguments are checked as
   `reject_spawn_piped_within_wasm`,
   `reject_using_arena_spawn_piped_within`.
 
-**`readdirSync(path: string): string[] | null`** answers the directory's
-entries, **sorted ascending by bytes**, without `.` and `..`. It answers
-`null` when the directory cannot be read at all, a *different* answer from
-the empty array of an empty directory. A WASI build always answers `null`:
-`fd_readdir` lists a preopened directory rather than a path, which is a
-different contract and not a port of this one.
+**`readdirSync(path: string): Result<string[], i32>`** answers `Ok` of the
+directory's entries, **sorted ascending by bytes**, without `.` and `..`. It
+answers `Err` of the `opendir` errno when the directory cannot be read at
+all, a *different* answer from the `Ok` of an empty array that an empty
+directory gives: `Err(2)` for a missing path or a NUL in it, `Err(20)` for a
+plain file, `Err(13)` EACCES. A WASI build always answers `Err(52)`, WASI's
+ENOSYS: `fd_readdir` lists a preopened directory rather than a path, which is
+a different contract and not a port of this one. The listing is read only
+once the error is handled
+(`` Cannot read `value` of `Result<string[], i32>` before the error is handled ``,
+`reject_readdir_unchecked`).
+
+```typescript
+const none: string[] = [];
+const names = readdirSync(dir).unwrapOr(none);
+```
 
 - *Tests:* `io_readdir`, `io_readdir_null`; `reject_readdir_arity`,
   `reject_readdir_type`, `reject_readdir_unchecked`.
 
-**`realpathSync(path: string): string | null`** answers `path` resolved to
-an **absolute** path with no symbolic link, `.`, `..` or repeated
-separator, or `null` when it does not resolve. POSIX `realpath` needs every
-component but the last to exist, so "does not resolve" is one answer rather
-than several, and the answer the caller asked for rather than an error. The
-result is copied into the arena and narrowed with `if (p !== null)` like any
-other nullable (WP19 §5a item 4).
+**`realpathSync(path: string): Result<string, i32>`** answers `Ok` of
+`path` resolved to an **absolute** path with no symbolic link, `.`, `..` or
+repeated separator, or `Err` of the `realpath` errno when it does not
+resolve: `Err(2)` for a missing component or a NUL in `path`, `Err(20)`
+ENOTDIR, `Err(40)` ELOOP. POSIX `realpath` needs every component but the
+last to exist. The path is copied into the arena, and the `Ok` value is an
+ordinary string, read after an `isOk()` test or through `unwrapOr` like any
+other `Result`. Before #2981 it answered `string | null` (WP19 §5a item 4).
 
 - *Tests:* `io_realpath`; `reject_realpath_arity`, `reject_realpath_type`.
 
 All five answer a value where they could have exited, for the reason
-`readFileSyncOrNull` answers `null` (WP14 B3): the language has no exceptions,
+`readFileSync` answers an `Err` (WP14 B3): the language has no exceptions,
 so a driver has to be able to turn the failure into its own diagnostic. They
 exist so that a compiler written in Nish can create its own `-o dir/`,
 tell `-o out` meaning a directory from `-o out` meaning a file, and shell out
@@ -2379,7 +2571,7 @@ Reference: [`nish:fs`](../nish-fs.md), [`nish:process`](../nish-process.md), and
 | --- | --- | --- | --- |
 | `Date.now` | nothing | `f64` | write |
 | `crypto.getRandomValues` | `u8[]` | `Result<u8[], i32>` | write |
-| `statMtimeSync` | `string` | `f64` | write |
+| `statMtimeSync` | `string` | `Result<f64, i32>` | write |
 | `signalFd` | nothing | `i32` | write |
 | `readSignal` | `i32` | `i32` | write |
 
@@ -2426,14 +2618,16 @@ reader of the answer is `.isOk()` or `.isErr()`, the array stays
   `reject_os_crypto_member`, `reject_os_crypto_value`,
   `reject_thread_region_random`.
 
-**`statMtimeSync(path: string): f64`** answers the modification time in
-milliseconds since the epoch, **with the sub-millisecond fraction** kept. It
-is computed as Node's `mtimeMs` is (seconds × 1e3 plus nanoseconds ÷ 1e6,
-in doubles), so the two print the same digits. It answers **NaN** when the
-path cannot be stat'd, because an `f64` has no `null`
-([Nullable types](types.md#nullable-types)); test it with `m !== m`. `stat` follows a
-symbolic link, and a directory has a time of its own. Also exported by
-`nish:fs`.
+**`statMtimeSync(path: string): Result<f64, i32>`** answers `Ok` of the
+modification time in milliseconds since the epoch, **with the
+sub-millisecond fraction** kept. It is computed as Node's `mtimeMs` is
+(seconds × 1e3 plus nanoseconds ÷ 1e6, in doubles), so the two print the
+same digits. A path that cannot be stat'd is `Err` of the errno the `stat`
+set: `Err(2)` for a missing path or a NUL in it, `Err(20)` ENOTDIR, `Err(13)`
+EACCES. Before #2981 it answered NaN there, since an `f64` has no `null`
+([Nullable types](types.md#nullable-types)). `stat` follows a symbolic link, and a
+directory has a time of its own. A dropped result is refused. Also exported
+by `nish:fs`.
 
 - *Tests:* `os_mtime`, `os_mtime_import`; `reject_os_mtime_type`,
   `reject_os_mtime_arity`, `reject_os_mtime_nullable`.
@@ -2499,8 +2693,8 @@ to reach `` (NL2404; `reject_os_now_wasm`, `reject_os_random_wasm`,
 `Date.now` is **class A**: Node's is the same floored `CLOCK_REALTIME`, and the
 `os_` block of `tests/run.js` holds both readings between two reads of Node's
 own clock. `statMtimeSync` is **class A** under `runtime/nish.mjs`, which answers
-`fs.statSync(path, { throwIfNoEntry: false })?.mtimeMs`, or NaN: the `os_`
-block sets a file's mtime to a fraction of a millisecond and requires the
+`Ok` of `fs.statSync(path).mtimeMs`, or `Err` of the errno Node's throw
+carries: the `os_` block sets a file's mtime to a fraction of a millisecond and requires the
 native build and the prelude both to print Node's `mtimeMs` for it.
 `crypto.getRandomValues` is **class A under the prelude** and class C without
 it: Node's own takes only a typed array and a `u8[]` is a plain `Array` there,
@@ -2973,8 +3167,7 @@ answers for a datagram socket, on both (`net_udp_calls`). A number rather than a
 `Result`, because no builtin answers one and a failure here is routine, and
 because a number allocates nothing. It follows the shape `signalFd` set, where
 a negative `i32` is a failure, and adds the errno to it: `signalFd` and
-`readSignal` answer a plain `-1` for any failure (and `readFileBytesSync`
-answers `null`), while a `nish:net` call says which failure it was, so a loop
+`readSignal` answer a plain `-1` for any failure, while a `nish:net` call says which failure it was, so a loop
 tells "would block" from "the peer has gone" without asking again. No
 `nish:net` call touches the arena (`net_tcp_echo` serves two hundred messages
 in a loop whose pass scope gives back what each pass builds, and prints `flat`
@@ -3104,6 +3297,8 @@ if (connectResult(fd) === 0) {
 | `udpBind` | `string, i32, i32` | `i32` | write |
 | `udpSendTo` | `i32`, a range, `to`, `segment`, `ecn` | `i32` | write |
 | `udpRecvFrom` | `i32`, a range, `from`, `meta` | `i32` | write |
+| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `i32` | `Result<i32, i32>` | write |
+| `udpRecvBatch` | `i32`, `buf`, `stride`, `i32`, `lens`, `from` | `Result<i32, i32>` | write |
 
 **`udpBind(host: string, port: i32, flags: i32): i32`** answers a datagram
 socket, non-blocking and close-on-exec, bound as `tcpListen`'s is, `"::"` and
@@ -3142,6 +3337,49 @@ sender in `from`, its **GRO** segment size in `meta[0]` and its ECN bits in
   `net_udp_bounds`; `reject_net_udp_readonly`, `reject_net_udp_meta_readonly`,
   `reject_net_udp_meta_element`, `reject_net_udp_element`,
   `reject_net_udp_region`.
+
+**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], n: i32): Result<i32, i32>`**
+sends `n` messages, message `i` being `buf[offs[i], offs[i] + lens[i])` to the
+18-byte address at `addrs[addrOffs[i]]`, cut into datagrams of `segs[i]` bytes
+when that is above `0`, as `udpSendTo`'s `segment` is. It answers `Ok` with the
+count of messages sent, short when the kernel took fewer or refused a later
+message, or `Err` with the positive errno the kernel refused the first one
+with: `Err(97)` for an IPv6 address on an IPv4 socket on Linux.
+
+**`udpRecvBatch(fd: i32, buf: u8[], stride: i32, n: i32, lens: i32[], from: u8[]): Result<i32, i32>`**
+takes up to `n` waiting datagrams without blocking, datagram `i` into
+`buf[i * stride, (i + 1) * stride)`, cut to `stride`, its length into
+`lens[i]` and its sender into `from[i * 18, (i + 1) * 18)`. It answers `Ok`
+with the count taken, or `Err(11)` when none was waiting. It passes no
+control buffer, so on a socket bound with `UDP_GRO` (flag 2) one slot can
+hold a coalesced run whose segment size is not reported: read such a socket
+with `udpRecvFrom`.
+
+- *Arguments:* both check every argument before the first system call, in the
+  runtime rather than the compiled code: a negative `n` or `stride`, a `stride`
+  of `0` with `n` above `0`, an index
+  array shorter than `n`, a message range outside `buf`, an address outside
+  `addrs`, a `segs[i]` outside `0..65535`, a `buf` shorter than `n * stride`
+  (in 64 bits, so no product wraps) or a `from` shorter than `n * 18` is
+  `Err(22)`, and nothing is sent or taken. At most 1,024 messages a call: a
+  larger `n` is clamped before these checks, so they hold the arrays to the
+  clamped count, and the count answered says how many went. `n` of `0` is
+  `Ok(0)` with no system call.
+- *Lowering:* on Linux one `sendmmsg`, with a `UDP_SEGMENT` control message on
+  each message whose `segs[i]` is above `0`, or one `recvmmsg` with
+  `MSG_DONTWAIT`, per 64 messages, the kernel's records built on the stack; a
+  short chunk ends the call. On Darwin a `sendmsg` or `recvmsg` each, and a
+  `segs[i]` above `0` anywhere in the batch is `Err(95)` before anything is
+  sent. The answer is a `Result`, so a call standing as a statement is refused
+  as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
+- *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
+  in one call, the stride cut, 19 refusals, the 12 send ones sending nothing
+  and the 7 receive ones taking nothing from a socket with a datagram
+  waiting, the clamp on both calls, a send of 1,100 answering `Ok(1024)`, and
+  a message the kernel refuses first, at a chunk's start and mid-chunk),
+  `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
+  `Err(95)` with nothing sent); `net_udp_batch_dropped`,
+  `net_udp_batch_element`, `net_udp_batch_readonly`.
 
 A datagram carries no stream, so an echo is `udpRecvFrom` and then `udpSendTo`
 back to `from`, which is already an address; the `net_` block of
@@ -3219,7 +3457,7 @@ too.
 **`pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32`** waits until a
 watched descriptor is ready or `timeoutMs` passes, **forever for a negative
 one**, and writes a token and events pair per ready descriptor into `ready`,
-**`4` added for a hang-up or an error**. It answers the count, at most 64, or
+**`4` added for a hang-up or an error**. It answers the count, at most 256, or
 **`0` on a timeout**.
 
 - *Lowering:* not `willreturn`, because it can wait forever.
@@ -3236,7 +3474,7 @@ batches. It writes and answers as `pollWait` does.
 - An idle loop is not woken every `maxWaitMs`: the second wait starts only
   once the first event is in, and an idle call answers `0` at `timeoutMs`.
 - `ready`'s length caps the batch: a call never waits for more pairs than
-  `ready.length / 2`, or than 64, holds.
+  `ready.length / 2`, or than 256, holds.
 - The second wait takes the ring's completions only. A descriptor in the
   loop that becomes ready meanwhile, a UDP socket, a timer's pipe or
   `signalFd()`, is reported **at most `maxWaitMs` late**, by this call or the
@@ -3460,7 +3698,8 @@ writes, and a range outside it panics with the same words, `slice out of range:
 `off` or `len` fails it. A `peer`, `out`, `to` or `from`
 array shorter than 18 bytes, or a `meta` shorter than 2, is not a panic but
 `-22`, from the runtime, because the length is the argument's
-property rather than the program's arithmetic. So is a `ready` shorter than 2,
+property rather than the program's arithmetic. The batch calls check all of
+theirs that way, as `Err(22)` (`net_udp_batch`). So is a `ready` shorter than 2,
 and `pollWait` never writes past `ready.length`, so it has no range to check.
 
 ### Types, threads and wasm
@@ -3476,7 +3715,9 @@ and `pollWait` never writes past `ready.length`, so it has no range to check.
   `` `udpRecvFrom` fills an `i32[]`, got u8[] `` (NL2406;
   `reject_net_udp_meta_element`), and so is `pollWait`'s `ready`, whose tokens
   are the program's own `i32`s (`` `pollWait` fills an `i32[]`, got u8[] ``,
-  `reject_net_poll_element`), and so is `unixSocketPair`'s `fds`
+  `reject_net_poll_element`), and so are the offsets, lengths and segment sizes
+  of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
+  `net_udp_batch_element`), and so is `unixSocketPair`'s `fds`
   (`` `unixSocketPair` fills an `i32[]`, got u8[] ``,
   `reject_net_unix_pair_element`), and so are `recvFd`'s `fd` and
   `peerCredentials`'s `out` (`reject_net_unix_scm_element`,
@@ -3496,7 +3737,7 @@ and `pollWait` never writes past `ready.length`, so it has no range to check.
   `reject_net_unix_scm_readonly`, `reject_net_unix_scm_buf_readonly`,
   `reject_net_unix_peer_readonly`), a parameter one of
   them fills is never `readonly` in the IR, and `netWrite`'s `buf`,
-  `netWrite2`'s `a` and `b`, `udpSendTo`'s `buf` and `to` and `sendFd`'s `buf` may be `readonly` (`net_udp_calls`, `net_write2_bounds`).
+  `netWrite2`'s `a` and `b`, `udpSendTo`'s `buf` and `to`, every array `udpSendBatch` takes and `sendFd`'s `buf` may be `readonly` (`net_udp_calls`, `net_write2_bounds`, `net_udp_batch`). `udpRecvBatch`'s `buf`, `lens` and `from` are written, and a `readonly` one is refused (`net_udp_batch_readonly`).
 - **Threads.** Every call changes the kernel's state of a socket, which is a
   write its caller can see, and a loop is a socket's state as much as its
   bytes, so none may be made in a `scope()` task
@@ -4052,8 +4293,8 @@ that are not a valid string. Natively the string's bytes are the array's, so
 UTF-16 unit, as `fromCharCode` makes it, so ASCII agrees and a byte above
 127 does not (a C row, [wp33-round-trip.md](https://github.com/amritk/nish/blob/main/docs/wp33-round-trip.md) §3.2); under
 `--emit-ts` the bytes decode as UTF-8, a sequence that is not UTF-8 to
-U+FFFD. Bytes that are not text go out through `writeBytes` and
-`writeFileBytesSync`, which agree on every host. `src/` does not call it
+U+FFFD. Bytes that are not text go out through `writeBytes` and the byte
+form of `writeFileSync`, which agree on every host. `src/` does not call it
 until the release that ships it (the rolling freeze).
 
 - *Lowering:* one range check, one allocation and one `memcpy`
@@ -4246,7 +4487,7 @@ whole.
   checker **proves** the two buffers distinct, and records the proof for the
   emitter: when either operand is an array literal or a `new` written at the
   call, or when both are different `const` locals each initialised with a
-  fresh allocation — a literal, a `new` or a `readFileBytesSync` — since a
+  fresh allocation — a literal or a `new` — since a
   second name for either buffer would not be such a local
   (`bytes_set_disjoint`). A parameter, a field, a `let` and a self-copy are
   "not proven", which is the `memmove` and never wrong (`bytes_set_self`).
@@ -5134,6 +5375,8 @@ export const main = (): i32 => {
   | `Map<string, V>`, `Map<string, V> \| null`, for any `V` in this table, `\| null` or not, a `Map` included | an object whose keys are the map's, each value a `V`, and `null` for the second | the object's keys in order, each value decoded as a `V` and `set` | the map's entries in its order, each value encoded as a `V` |
   | a [tagged union](types.md#discriminated-unions) `U` of declared classes, `U \| null`, `U[]` | an object whose tag key names its variant, and `null` for the second | the tag's string, then that variant's decoding, into the object the field holds when its tag matches | the tag first, then the variant's own encoding |
   | `JsonNumber` from `nish/json-typed`, alone, `\| null`, in an array or as a `Map`'s value | any number, kept as the text it is written in | `d.number(n)`, which copies the number's bytes into `n` | `jsonEncodeNumber`, which writes them back |
+  | `JsonRaw` from `nish/json-typed`, alone, `\| null`, in an array or as a `Map`'s value | any one value, kept as the text it is written in | `d.raw(r)`, which checks the value and copies its bytes into `r` | `jsonEncodeRaw`, which writes them back |
+  | a union `U` of unwrapped variants, `U \| null`, `U[]` | the value of the variant whose kind its first token is, and `null` for the second | `d.unionKind(kinds)`, then that variant's field's decoding | that variant's field's encoding, with no object around it |
 
   `` `jsonEncode` cannot handle `Sample.ratio`, which is `f32`: a field read or written as JSON is an `i32`, `u32`, `i64`, `f64`, `boolean`, `string` or a declared class, an array of one of those, or a `string`, a class or an array with `| null` ``
   (NL2485, `tests/cases/json_reject_field_type`; two classes down through an
@@ -5256,7 +5499,8 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional` and `presence` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap` and `ref` | NL2494 | `json_reject_options_unknown` |
+  | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
   | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice` |
@@ -5265,6 +5509,7 @@ export const main = (): i32 => {
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
   | a presence field that is not a `boolean`, is `readonly`, is the field it records, records two fields, is recorded by a presence field of its own or is renamed or made optional; a field recorded twice | NL2592 | `json_reject_presence_not_boolean`, `json_reject_presence_readonly`, `json_reject_presence_itself`, `json_reject_presence_shared`, `json_reject_presence_of_presence`, `json_reject_presence_recorded`, `json_reject_presence_renamed`, `json_reject_presence_optional`, `reject_json_presence_twice` |
+  | `ref` that is not `true` or `false`, or `ref: true` on a class with no field `ref`, whose `ref` is not a `string \| null`, has no initializer, or is renamed or made optional by another option | NL2867 | `json_reject_ref_not_boolean`, `json_reject_ref_no_field`, `json_reject_ref_type`, `json_reject_ref_no_initializer`, `json_reject_ref_optional`, `json_reject_ref_renamed`, `tests/link/json_ref_refused` |
 
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
@@ -5317,6 +5562,35 @@ export const main = (): i32 => {
   that is not `| null` is `JSON_DECODE_TYPE`, so the patch is refused before
   any of it is applied (`examples/merge-patch.ts`,
   `tests/link/json_merge_patch`).
+- **`ref` follows a `$ref`.** `$ref` is an ordinary key unless a class asks
+  otherwise. `ref: true` reads it into the class's field `ref`, a
+  `string | null` with an initializer, which a value without the key leaves
+  `null`:
+
+  ```typescript
+  class Schema {
+    static readonly json = { ref: true, optional: ["type"] };
+    ref: string | null = null;
+    type: string = "";
+  }
+  ```
+
+  The decode stays one pass and stores the ref's text: it follows nothing,
+  copies nothing and inlines nothing, because a ref may name a schema the
+  input has not reached yet. `jsonResolveRef(table, base, value, refOf)` then
+  follows the chain lazily: `refOf` reads a value's ref (`(s: Schema) =>
+  s.ref`), and each ref must be `base`, a `/` and one name, unescaped by the
+  JSON Pointer rules (`~1` is `/`, `~0` is `~`), which `table` must hold. It
+  answers the first value with no ref, or a `Result` error: a ref that does
+  not start with `#` is `JSON_DECODE_REF_EXTERNAL` (nothing is ever fetched);
+  one that is not `base` and one name, or holds a `%` or a bad `~`, is
+  `JSON_DECODE_REF_POINTER`; a name the table lacks is
+  `JSON_DECODE_REF_MISSING`; a chain that names an entry twice is
+  `JSON_DECODE_REF_CYCLE`; and one still a ref after `JSON_REF_MAX_HOPS` (32)
+  hops is `JSON_DECODE_REF_DEPTH`. The ref field encodes as `"$ref"`, `null`
+  where there is none. Only the key changes, so a class without `ref` compiles
+  to the code it did before (`tests/link/json_ref`, an OpenAPI document with a
+  loop and a ref to another file). Its misuses are NL2867, in the table above.
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction
@@ -5332,6 +5606,26 @@ export const main = (): i32 => {
   when `t` is one JSON number and answers whether it was. A new one holds
   `0`. Its methods run under Node, and `tests/run.js` holds them to the
   native lines (`readers.ts`).
+- **A `JsonRaw` is any value's text.** `JsonRaw`, from `nish/json-typed`,
+  holds one JSON value of any kind as the bytes it was written in, as Go's
+  `json.RawMessage` does: a field of it takes a string, a number, `true`,
+  `false`, `null`, an array or an object, and encodes it back byte for byte,
+  so a JSON Schema's `default`, `example`, `const` or `enum` keeps what the
+  document wrote (`tests/link/json_kind_union`, "default"). The decoder's
+  tokenizer steps over the value before it is copied, so it is checked as the
+  rest of the input is: malformed text is `JSON_TOK_ERR_SYNTAX`, a nesting
+  deeper than `JsonLimits.maxDepth` counts from the top of the input is
+  `JSON_TOK_ERR_DEPTH` and a string past `maxStringBytes` is
+  `JSON_TOK_ERR_STRING_LIMIT` ("raw bad", "raw deep", "raw long"). The keys
+  of an object inside it are matched to nothing, so a repeated key is kept as
+  written, not `JSON_DECODE_DUPLICATE` ("raw dup"): read the text with
+  `nish/json-value` to hold it to that rule. The copy carries no blank from
+  around the value. Decoding into one reuses its bytes, so it allocates only
+  when a value is longer than any it held before, and a class with no
+  `JsonRaw` field is decoded as before. `text()` answers the value's text and
+  `setBytes(src, off, len)` sets it when those bytes are one JSON value, with
+  no blank around it, under the default `JsonLimits`, and answers whether
+  they were. A new one holds `null`.
 - **A `Map<string, V>` is an object.** Decoding empties the map the field
   holds once the object opens, then reads each key as a new string and its
   value as a `V`, made fresh for the key (a zero, `""`, the enum's first member,
@@ -5426,6 +5720,52 @@ export const main = (): i32 => {
   above recurses through them (`tests/link/json_tagged_union`). A
   `Map<string, Expr>` field decodes each value through that same function
   and encodes it through the other.
+- **An unwrapped union is picked by its value's
+  kind.** A JSON Schema writes `"type": "string"` and
+  `"type": ["string", "null"]` in one field, and `additionalProperties` as
+  `true` or as a schema: a value with no tag, told apart only by its JSON
+  kind. A variant of a tagged union that gives `unwrap`, a string literal
+  naming the one field it has besides its tag, is read and written as that
+  field's value alone, with no object and no tag around it, and a union of
+  such variants is decoded by looking at the value's first token, with no
+  reading ahead and no rewind: `"` is a string, `-` or a digit a number,
+  `t` or `f` a `boolean`, `[` an array and `{` an object:
+
+  ```typescript
+  enum TypeKind { One, Many }
+  class TypeOne {
+    static readonly json = { unwrap: "name" };
+    readonly kind: TypeKind.One = TypeKind.One;
+    name: string = "";
+  }
+  class TypeMany {
+    static readonly json = { unwrap: "names" };
+    readonly kind: TypeKind.Many = TypeKind.Many;
+    names: string[] = [];
+  }
+  type SchemaType = TypeOne | TypeMany;
+
+  const t = jsonDecodeUnion(d, first);  // "string", or ["string","null"]
+  jsonEncode(w, t);                     // the same text back
+  ```
+
+  The field's kind is its type's: a string or a string enum is a string, an
+  integer, an `f64`, a numeric enum or a `JsonNumber` a number, a `boolean`
+  one, an array an array, a class that is itself unwrapped its own field's kind, and any other class
+  or a `Map` an object. A value of a kind
+  no variant takes, `null` included, is `JSON_DECODE_TYPE` ("type number",
+  "extra string"); `null` is no variant's kind, so a field that may be `null`
+  is a `U | null`, which reads `null` as it does for any union ("type null").
+  The decoder reuses `prev` when the value's variant is `prev`'s and makes a
+  new one otherwise, as a tagged union's does ("reuse", "swap"). Each union
+  is checked where a call reaches it: two variants of one kind are NL2864
+  (`json_reject_unwrap_same_kind`, `json_reject_unwrap_same_kind_nested`), a union with some variants unwrapped and
+  some not NL2865 (`json_reject_unwrap_mixed`), and an unwrapped field with
+  no one kind, `| null`, a union or a `JsonRaw`, NL2866
+  (`json_reject_unwrap_no_kind`). The unwrapped variant's own `kind` field is
+  never on the wire: the decoder knows it from the variant it picked. A
+  variant used alone, as a class, decodes and encodes its field's value the
+  same way. A class that gives no `unwrap` is decoded and encoded as before.
 - **Decoding reuses what `out` holds.** A nested object is decoded into the
   object its field holds, an array's elements into the elements it has, with
   new ones made past its end and the rest dropped, and a string field keeps
@@ -5483,13 +5823,13 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `statMtimeSyncResult` |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readFileSyncOrNull`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `writeFileBytesSync`, `renameSync`, `unlinkSync` (`caps_fs_replace`), `writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSyncMode` (`caps_fs_mode`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |

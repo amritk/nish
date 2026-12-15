@@ -1,0 +1,4 @@
+# <kernel> <size> <iterations> <checksum>, written by `node bench/crypto/run.mjs --validate --write-expected`.
+mlkem768-keygen 64 3 21128955
+mlkem768-encaps 32 3 e56ce5c8
+mlkem768-decaps 1088 3 01cd6d55

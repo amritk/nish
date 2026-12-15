@@ -135,18 +135,23 @@ stages:
   - id: s2-conn-tls
     title: WP71 S2h — connections-1m-tls, a million held TLS 1.3 sessions on port 8081, after S2a
     goal: The entry holds HttpArena's connections-1m-tls fleet of TLS 1.3 sessions on 8081, listening on every loopback address, passes validate.sh for it, and records the TLS state one held session costs.
-    verification: node tests/run.js httparena_entry passes with the held-TLS checks; validate.sh nish passes with connections-1m-tls in meta.json; bench/httparena/README.md records bytes per held TLS session
-    labels: [deferred]
+    verification: node tests/run.js httparena_entry && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs; validate.sh nish passes with connections-1m-tls in meta.json, in an HttpArena checkout at the commit bench/httparena/README.md names
     issue: 2314
     todos:
+      - id: conn-tls-harness
+        content: Re-read HttpArena's connections-1m-tls profile and scripts/validate.sh at its current commit (port, address range, rate, TLS version, what validate.sh checks for it) before relying on any of it, and name that commit in bench/httparena/README.md — see WP71 S2h
+        status: pending
       - id: conn-tls-listener
-        content: Listen on 0.0.0.0 on 8081 with the façade's HTTP/1.1-over-TLS listener from S2a, sized for its share of 1,000,000 sessions — see WP71 S2h
+        content: Size each worker's 8081 HTTP/1.1-over-TLS slots for its share of 1,000,000 sessions with the steering headroom 8080 gets from arenaSlots (today they get MIN_SLOTS, 16,384, the even share at 64 workers with none), within the 1,048,576 one server holds across cleartext and TLS, without growing 8443's HTTP/2-over-TLS slots, whose stream tables are allocated up front; keep 0.0.0.0 and no idle close under 5 s; add connections-1m-tls to meta.json — see WP71 S2h
         status: pending
       - id: conn-tls-link-test
-        content: Extend tests/link/httparena_entry to /baseline11 over TLS 1.3 on 127.0.0.2 and 127.0.0.32 — see WP71 S2h
+        content: Extend tests/link/httparena_entry to /baseline11 over TLS 1.3 on 127.0.0.2 and on the last address of the range validate.sh checks, recording the skip on a host that does not answer loopback aliases — see WP71 S2h
         status: pending
       - id: conn-tls-measure
-        content: Measure the memory one held TLS 1.3 session costs the entry, and record it in bench/httparena/README.md — see WP71 S2h
+        content: Measure the memory one held TLS 1.3 session costs the entry, and what an unused TLS slot costs, by the method of README.md "Memory per held connection" with TLS 1.3 clients, and record both in bench/httparena/README.md with the machine, the commit and the fleet held; a std change that would cut it is recorded as an open finding, not made — see WP71 S2h
+        status: pending
+      - id: conn-tls-validate
+        content: Pass scripts/validate.sh nish with connections-1m-tls subscribed, record its counts and HttpArena commit in README.md's Validation section, and show connections-1m-tls as built in docs/wp71-httparena.md §3 — see WP71 S2h
         status: pending
   - id: s3-iouring
     title: WP71 S3 — io_uring under the nish/net/http-server façade, checked and measured on the CPU-scored profiles
@@ -289,6 +294,14 @@ The link test's extra addresses are loopback aliases, which Linux answers on all
 **Waits on** S2a's HTTP/1.1 over TLS on 8081, and through it WP39 G7 (#2010) and RSA certificates (#481).
 
 `connections-1m-tls` is S2g over TLS 1.3 on 8081, over `127.0.0.1` to `127.0.0.32`. Every connection handshakes once and then carries its requests encrypted. The client hands each session to kernel TLS, so what the profile adds is the TLS state the server keeps per session. TLS 1.3 is the only version the generator offers. The stage listens on `0.0.0.0` on 8081 and measures and records the bytes one held session costs.
+
+**Owns:** `bench/httparena/**`, `tests/link/httparena_entry/**`, `docs/wp71-httparena.md` (its §3 row and S2h text), `tests/nish-cmp.js` (only entries naming those programs). The same files S2a–S2f owned (the owner's decision of 2026-12-01 on #2314).
+
+Refined at pickup on 2026-12-10 against `main` @ 092c566c:
+
+- **8081's slots.** With `slots` 0, `server.ts` gives the TLS listener `MIN_SLOTS` (16,384) a worker: on HttpArena's 64-CPU cpuset that is 1,048,576 in all, the even share of the fleet with no room for the uneven steering README.md's "Held connections" describes, so a worker handed more than its share refuses sessions. The same `tlsSlots` also sizes 8443's HTTP/2-over-TLS listener, whose stream tables are allocated for every slot up front, so 8081 is sized on its own.
+- **Addresses.** README.md records that `validate.sh` checked `/baseline11` on `127.0.0.2` and `127.0.0.160` for `connections-1m`; the stage re-reads which addresses it checks for `connections-1m-tls` and tests the last one.
+- **Measuring.** The sandbox caps a process at 20,000 descriptors, so the fleet measured is the largest it holds, as in S2g; a million is not claimed.
 
 ## WP71 S3 — io_uring under the nish/net/http-server façade, checked and measured on the CPU-scored profiles
 

@@ -526,8 +526,8 @@ interface StringConstructor {
    * is that character, and a range that cuts one is bytes that are not a valid
    * string. Natively the string's bytes are the array's, so `write` or
    * `writeFileSync` sends any bytes back out unchanged; bytes that are not text
-   * go out through `writeBytes` and `writeFileBytesSync`, which agree on every
-   * host. Capability: none.
+   * go out through `writeBytes` and `writeFileSync(path, bytes)`, which agree
+   * on every host. Capability: none.
    *
    * @param bytes the buffer to read.
    * @param start the first byte taken.
@@ -754,8 +754,8 @@ declare function toU32(x: number | boolean): u32;
  * `x` as a `u64`. Widening sign-extends a signed source, so `toU64(-1: i32)`
  * is 2^64 - 1, as `-1i32 as u64` is in Rust; a float saturates into
  * `0 .. 2^64 - 1`, so a negative value is 0. From an `i64` the bits do not
- * move. The largest `u64` values cannot be written as literals (past 2^53), so
- * they are built this way: `toU64(0) - toU64(1)` is 2^64 - 1. Capability: none.
+ * move. The largest `u64` values can be written as literals (read exactly from
+ * their digits) or built this way: `toU64(0) - toU64(1)` is 2^64 - 1. Capability: none.
  *
  * @param x the value to convert.
  * @returns `x` in 64 unsigned bits.
@@ -810,6 +810,18 @@ declare function bitsToF64(bits: i64): f64;
  * @returns the same 32 bits as an `i32`.
  */
 declare function f32ToBits(x: f32): i32;
+/**
+ * The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted
+ * value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest
+ * subnormal. Natively the result is the exact pattern, NaN payloads included;
+ * under Node a NaN pattern gives some NaN, since a JS number cannot carry an
+ * f32 NaN payload. An argument that is not an `i32` is refused, as
+ * `` `bitsToF32` expects an argument of type i32, got f64 ``. Capability: none.
+ *
+ * @param bits the 32 bits to read as a float.
+ * @returns the `f32` those bits are.
+ */
+declare function bitsToF32(bits: i32): f32;
 
 // ---- Constant time (WP34 N6) ------------------------------------------------
 
@@ -922,29 +934,29 @@ declare function secureZero(bytes: u8[]): void;
 /**
  * One `lstat` of `path`, so a symbolic link answers for itself and not for what
  * it names: the owner's uid in the high 32 bits and `st_mode` (the file type
- * and the permission bits) in the low 32, or -1 when the path does not resolve
- * or holds a NUL (#386). Both come out of one `lstat`, so they describe the
- * same file however the path changes in between.
+ * and the permission bits) in the low 32 (#386). Both come out of one `lstat`,
+ * so they describe the same file however the path changes in between.
  *
- * Take them apart with `(om >> 32) & 0xffffffff` (the owner) and `om & 0xfff`
- * (the permission bits) or `om & 0xf000` (the type: `0x8000` a regular file,
- * `0x4000` a directory, `0xa000` a symbolic link). The mask on the owner is not
- * optional: a uid of 2^31 or more fills bit 63, which `>>` on an `i64` copies
- * down, so `om >> 32` alone answers a negative owner that never equals
- * `geteuid()`.
+ * Take the `Ok` value apart with `(om >> 32) & 0xffffffff` (the owner) and
+ * `om & 0xfff` (the permission bits) or `om & 0xf000` (the type: `0x8000` a
+ * regular file, `0x4000` a directory, `0xa000` a symbolic link). The mask on the
+ * owner is not optional: a uid of 2^31 or more fills bit 63, which `>>` on an
+ * `i64` copies down, so `om >> 32` alone answers a negative owner that never
+ * equals `geteuid()`.
  *
- * The answer is an `i64` in both number modes, and an `i32` variable is refused
- * rather than truncated (`` Cannot initialize i32 variable `om` with i64 ``).
- * It takes a `string` path and exactly one argument. A wasm32 build is refused,
- * with `` `lstatOwnerModeSync` reaches the operating system, and a wasm32 build
- * has none to reach ``. Under Node the runtime shim packs `fs.lstatSync`'s
- * `uid` and `mode` the same way as a BigInt. It is a global, not a `nish:`
- * export. Capability: fs.read.
+ * The `Ok` value is an `i64` in both number modes. It takes a `string` path and
+ * exactly one argument, and a result the program drops is refused. A wasm32
+ * build is refused, with `` `lstatOwnerModeSync` reaches the operating system,
+ * and a wasm32 build has none to reach ``. Under Node the runtime shim packs
+ * `fs.lstatSync`'s `uid` and `mode` the same way as a BigInt. It is a global,
+ * not a `nish:` export. Capability: fs.read.
  *
  * @param path the path to stat, not followed through a final link.
- * @returns `(uid << 32) | st_mode`, or -1.
+ * @returns `Ok` of `(uid << 32) | st_mode`, or `Err` of the errno the `lstat`
+ *   set: `Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)`
+ *   ENOTDIR for a plain file as a parent, `Err(13)` EACCES.
  */
-declare function lstatOwnerModeSync(path: string): i64;
+declare function lstatOwnerModeSync(path: string): Result<i64, i32>;
 /**
  * The effective user id, the one to compare an owner from `lstatOwnerModeSync`
  * with; compare it with `(om >> 32) & 0xffffffff`. The answer is an `i64` in
@@ -1231,85 +1243,77 @@ declare function panic(message: string): never;
  */
 declare function readFileSync(path: string): Result<string, i32>;
 /**
- * The same read, answering `null` for every path `readFileSync` answers an
- * `Err` for: a missing path, a directory, a parent that cannot be searched, a
- * pipe with no length to ask for. The call subsumes an `existsSync` and has no
- * time-of-check race. The result is narrowed with `if (text !== null)` like
- * any other nullable. The 2^31 - 1 byte limit and the NUL rule of
- * `readFileSync` apply. Capability: fs.read.
- *
- * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
- * @param path the file to read.
- * @returns its contents, or `null`.
- */
-declare function readFileSyncOrNull(path: string): string | null;
-/**
- * The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
+ * The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte,
  * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
- * `length` is the file's size — or `null` for exactly the paths
- * `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
- * cannot be searched. The array is an ordinary arena
- * `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
- * longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
- * I/O and so no `readFileBytesSync`. Under Node the answer is
- * `Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
+ * `length` is the file's size. A path it cannot read answers the errno
+ * `readFileSync` answers: `Err(2)` (ENOENT) for a missing path, `Err(13)`
+ * (EACCES), `Err(21)` (EISDIR) for a directory, `Err(27)` (EFBIG) past 2^31 - 1
+ * bytes. The array is an ordinary `u8[]` with `length === capacity`, which the
+ * program owns and may return or keep. Never an exit and never a panic; a
+ * result the program drops is refused. A `wasm32` build has no file I/O and so
+ * no `readBytesSync`; a WASI build answers WASI's numbering of the errno
+ * (`Err(44)` for a missing path), as `readFileSync` does there. Under Node and
+ * `--emit-ts` the answer is a Nish `Result` of `Array.from(fs.readFileSync(path))`.
+ * Capability: fs.read.
  *
- * @deprecated Use `readFileSync`, which answers a `Result`; a native string
- *   holds the file's bytes unchanged.
  * @param path the file to read.
- * @returns its bytes, or `null`.
+ * @returns `Ok` of its bytes, or `Err` of a positive errno.
  */
-declare function readFileBytesSync(path: string): u8[] | null;
+declare function readBytesSync(path: string): Result<u8[], i32>;
 /**
  * Open a regular file to read a window at a time (WP44): read-only,
  * close-on-exec and non-blocking, so a FIFO or a device never waits. A
- * directory is refused with `-21` and any other kind that is not a regular
- * file with `-22`, the descriptor closed again first. Pair it with `fileClose`
- * in a `try`/`finally`. A freestanding `wasm32` build refuses the call (NL2718);
- * `--profile wasi` reads through WASI. Capability: fs.read.
+ * directory is refused with `Err(21)` and any other kind that is not a regular
+ * file with `Err(22)`, the descriptor closed again first. Pair it with
+ * `fileClose` in a `try`/`finally`. A result the program drops is refused. A
+ * freestanding `wasm32` build refuses the call (NL2718); `--profile wasi` reads
+ * through WASI. Capability: fs.read.
  *
  * @param path the file to open; a NUL in it is refused as a missing path is.
- * @returns a descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
- *   `-13` EACCES, `-20` ENOTDIR, `-21` EISDIR, `-22` EINVAL for a FIFO or
- *   device, `-6` ENXIO for a socket, `-23` ENFILE, `-24` EMFILE, `-36`
- *   ENAMETOOLONG, `-40` ELOOP; anything else is `-5` EIO.
+ * @returns `Ok` of a descriptor (`>= 0`), or `Err` of a positive Linux errno:
+ *   `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
+ *   or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
+ *   ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
  */
-declare function fileOpen(path: string): i32;
+declare function fileOpen(path: string): Result<i32, i32>;
 /**
  * Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
  * len)`, without moving any shared offset (`pread`). The window is checked as
  * `buf.slice` checks it and panics the same way when it falls outside `buf`.
- * The array is never grown: memory follows the window. Capability: fs.read.
+ * The array is never grown: memory follows the window. A result the program
+ * drops is refused. Capability: fs.read.
  *
  * @param fd a descriptor from `fileOpen`.
  * @param buf the array the bytes land in; its length is unchanged.
  * @param off where in `buf` the first byte lands.
  * @param len the most bytes to read.
  * @param pos the file offset to read from, an `i64`.
- * @returns the bytes read, `0` at end of file (and for a `len` of `0`, even on
- *   a closed or negative descriptor), or a negative errno: `-22`
- *   EINVAL for a negative `pos` or one where `pos + len` overflows, `-9` EBADF
- *   for a closed or negative descriptor, `-21` EISDIR, `-29` ESPIPE; anything
- *   else is `-5` EIO.
+ * @returns `Ok` of the bytes read, `Ok(0)` at end of file (and for a `len` of
+ *   `0`, even on a closed or negative descriptor), or `Err` of a positive errno:
+ *   `22` EINVAL for a negative `pos` or one where `pos + len` overflows, `9`
+ *   EBADF for a closed or negative descriptor, `21` EISDIR, `29` ESPIPE;
+ *   anything else is `5` EIO.
  */
-declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
+declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
 /**
  * The file's size in bytes now, from `fstat`: a file may grow or shrink between
- * this and a read, which then answers what is there. Capability: fs.read.
+ * this and a read, which then answers what is there. A result the program drops
+ * is refused. Capability: fs.read.
  *
  * @param fd a descriptor from `fileOpen`.
- * @returns the size, an `i64` past 2^31 when the file is, or a negative errno
- *   (`-9` EBADF for a closed descriptor).
+ * @returns `Ok` of the size, an `i64` past 2^31 when the file is, or `Err` of a
+ *   positive errno (`Err(9)` EBADF for a closed descriptor).
  */
-declare function fileSize(fd: i32): i64;
+declare function fileSize(fd: i32): Result<i64, i32>;
 /**
- * Close a descriptor `fileOpen` gave. A second close answers `-9`, unless the
- * number has been handed out again since, so close once. Capability: fs.read.
+ * Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
+ * the number has been handed out again since, so close once. A result the
+ * program drops is refused. Capability: fs.read.
  *
  * @param fd a descriptor from `fileOpen`.
- * @returns `0`, or a negative errno (`-9` EBADF).
+ * @returns `Ok`, or `Err` of a positive errno (`Err(9)` EBADF).
  */
-declare function fileClose(fd: i32): i32;
+declare function fileClose(fd: i32): Result<void, i32>;
 /**
  * The file's contents replaced by `data`, created at 0644 when missing. A
  * symbolic link as the last component of the path is refused rather than
@@ -1327,6 +1331,46 @@ declare function fileClose(fd: i32): i32;
  */
 declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
+ * The file's contents replaced by `bytes`, created at 0644 when missing, every
+ * byte written as it is, 0x00 and 0x80 to 0xff included: `readBytesSync`'s
+ * other half. A symbolic link as the last component is refused with `Err(40)`
+ * (ELOOP), and a path that cannot be written answers its errno as the string
+ * form does: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+ * `Err(21)` (EISDIR), `Err(22)` (EINVAL) for a NUL in `path`. Never an exit and
+ * never a panic; a result the program drops is refused. A `wasm32` build
+ * refuses it. Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param bytes its new contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
+ */
+declare function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+/**
+ * The file's contents replaced by `data`, the file exactly `mode` (`0o600` for
+ * a secret) before a byte of `data` is in it, whatever the umask or a file
+ * already there had: the open passes `mode` and an `fchmod(2)` sets it before
+ * the first write, so a file that was 0644 is narrowed before it holds the new
+ * contents. A descriptor opened before, while the file was wider, is not
+ * revoked. A symbolic link at the path is refused with `Err(40)` (ELOOP), its
+ * target untouched. The file is truncated and written in place, so a crash or a
+ * failed write leaves it empty or partial, and a file this process may write
+ * but does not own is emptied before the mode change answers `Err(1)` (EPERM);
+ * for a file that must be the old one or the new one, write a temporary name
+ * beside the target and move it over with `renameSync`. Never an exit and never
+ * a panic; a result the program drops is refused. A `wasm32` build refuses it,
+ * and a WASI build answers `Err` of ENOSYS, as WASI has no file modes to set.
+ * Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param data its new contents.
+ * @param mode the file's mode, 0..0o777.
+ * @returns `Ok()`, or `Err` of a positive errno: `22` (EINVAL) for a mode
+ *   outside 0..0o777, the setuid, setgid and sticky bits included (they are
+ *   refused, not applied), or a NUL in `path`; `2` (ENOENT) for a missing
+ *   directory; `13` (EACCES); `40` (ELOOP) for the refused link.
+ */
+declare function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+/**
  * `data` added at the end of the file, created at 0644 when missing. A
  * symbolic link as the last component is refused, and a failure answers its
  * errno, as for `writeFileSync`. Capability: fs.write.
@@ -1337,126 +1381,88 @@ declare function writeFileSync(path: string, data: string): Result<void, i32>;
  */
 declare function appendFileSync(path: string, data: string): Result<void, i32>;
 /**
- * The file's contents replaced by `bytes`, created at 0644 when missing, the
- * array's bytes written as they are: `readFileBytesSync`'s other half. A
- * symbolic link as the last component is refused, as for `writeFileSync`.
- * Never an exit and never a panic. A `wasm32` build refuses it.
- * Capability: fs.write.
- *
- * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
- *   sends its bytes unchanged.
- * @param path the file to write.
- * @param bytes its new contents.
- * @returns the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
- *   for a missing directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the
- *   refused link, `-22` EINVAL for a NUL in `path`.
- */
-declare function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;
-/**
  * `rename(2)`: `from` takes the name `to`, replacing a file already there in
  * one step on one file system, so a reader sees the old file or the new one and
  * never neither — write a temporary next to the target, then rename it over.
- * Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+ * Never a panic, and a result the program drops is refused. A `wasm32` build
+ * refuses it. Capability: fs.write.
  *
  * @param from the name moved.
  * @param to the name it takes.
- * @returns 0, or a negative errno: `-2` ENOENT for a missing `from`, `-18`
- *   EXDEV when the two are on different file systems (nothing is copied: write
- *   the temporary in the target's directory), `-21` EISDIR or `-20` ENOTDIR for
- *   a file against a directory, `-22` EINVAL for a NUL in either path.
+ * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+ *   `from`, `Err(18)` EXDEV when the two are on different file systems (nothing
+ *   is copied: write the temporary in the target's directory), `Err(21)` EISDIR
+ *   or `Err(20)` ENOTDIR for a file against a directory, `Err(22)` EINVAL for a
+ *   NUL in either path.
  */
-declare function renameSync(from: string, to: string): i32;
+declare function renameSync(from: string, to: string): Result<void, i32>;
 /**
  * `unlink(2)`: the name `path` removed, and a symbolic link itself rather than
  * what it names. A directory is refused, not removed, with no fallback to
- * `rmdir`. Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+ * `rmdir`. Never a panic, and a result the program drops is refused. A `wasm32`
+ * build refuses it. Capability: fs.write.
  *
  * @param path the name to remove.
- * @returns 0, or a negative errno: `-2` ENOENT for a missing path, `-21` EISDIR
- *   on Linux or `-1` EPERM where the kernel answers so, for a directory, `-22`
- *   EINVAL for a NUL in `path`.
+ * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+ *   path, `Err(21)` EISDIR on Linux or `Err(1)` EPERM where the kernel answers
+ *   so, for a directory, `Err(22)` EINVAL for a NUL in `path`.
  */
-declare function unlinkSync(path: string): i32;
+declare function unlinkSync(path: string): Result<void, i32>;
 /**
- * `writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600`
- * for a secret) before a byte of `data` is in it, whatever the umask or a file
- * already there had. The open passes `mode` and an `fchmod(2)` sets it before
- * the first byte is written, so the umask cannot widen it, a file that already
- * existed at 0644 is narrowed before it holds the new contents, and no reader
- * that opens it afterwards finds the secret under the old mode.
- *
- * A descriptor opened before, while the file was wider, is not revoked and
- * still reads what is written. A symbolic link at the path is refused (-40),
- * its target untouched. The file is truncated and written in place, so a crash
- * or a failed write leaves it empty or partial, and a file this process may
- * write but does not own is emptied before the mode change answers -1
- * (`EPERM`).
- *
- * For a file that must be the old one or the new one, write a temporary name
- * beside the target with this and move it over with `renameSync`. Never an exit
- * and never a panic. A `wasm32` build refuses it, and a WASI build answers
- * `-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
- *
- * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
- *   0644, so set a narrower mode first some other way.
- * @param path the file to write.
- * @param data its new contents.
- * @param mode the file's mode, 0..0o777.
- * @returns the byte count, or a negative errno: -22 for a mode outside
- *   0..0o777, the setuid, setgid and sticky bits included (they are refused, not
- *   applied), or a NUL in `path`; `-2` ENOENT for a missing directory; `-13`
- *   EACCES; -40 for the refused link.
- */
-declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
-/**
- * `data` in a new file of exactly `mode` (set as for `writeFileSyncMode`),
- * created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any
- * name is, a dangling symbolic link included, which is never followed. Of
- * several processes racing for one path exactly one succeeds, so it takes a
+ * `data` in a new file of exactly `mode` (set as the mode form of
+ * `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT |
+ * O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link
+ * included, which is never followed, and the file there keeps its bytes. Of
+ * several processes racing for one path exactly one gets `Ok`, so it takes a
  * lock: create it, and `unlinkSync` it to release. A write that fails after the
  * create removes the file, so a failed create never leaves a half-written lock
- * behind. Never an exit and never a panic. A `wasm32` build refuses it, and a
- * WASI build answers `-ENOSYS`. Capability: fs.write.
+ * behind. Never an exit and never a panic; a result the program drops is
+ * refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ * ENOSYS. Capability: fs.write.
  *
  * @param path the file to create.
  * @param data its contents.
  * @param mode the file's mode, 0..0o777.
- * @returns the byte count, or a negative errno as for `writeFileSyncMode`, `-17`
- *   when something is already at `path`.
+ * @returns `Ok()`, or `Err` of a positive errno: `17` (EEXIST) when something
+ *   is already at `path`, else as for the mode form of `writeFileSync`.
  */
-declare function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+declare function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
 /**
  * `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
  * under any umask that leaves the owner's bits, as every usual one does; a
- * wider mode may come out narrower). A path already there is -17 EEXIST and its
- * mode is left as it was, never changed. Never a panic. A `wasm32` build refuses
- * it, and a WASI build answers `-ENOSYS`. Capability: fs.write.
+ * wider mode may come out narrower). `Ok` only when this call made it: a path
+ * already there, a directory included, is `Err(17)` EEXIST and its mode is left
+ * as it was, never changed. Never a panic, and a result the program drops is
+ * refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ * ENOSYS. Capability: fs.write.
  *
  * @param path the directory to make.
  * @param mode its mode before the umask, 0..0o777.
- * @returns 0, or a negative errno: `-2` ENOENT for a missing parent; -22 for a
+ * @returns `Ok`, or `Err` of a positive errno: `Err(17)` EEXIST for any path
+ *   already there, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a
  *   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
  *   in `path`.
  */
-declare function mkdirSyncMode(path: string, mode: i32): i32;
+declare function mkdirSyncMode(path: string, mode: i32): Result<void, i32>;
 /**
  * One directory, not recursive, mode `0777 & ~umask`, exactly like Node's
  * `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a
- * reason to create it. Answers a value where it could have exited, so a program
- * can turn the failure into its own diagnostic. `isDirectorySync` is the `stat`
- * half of it. Capability: fs.write.
+ * reason to create it. `Ok` when a directory exists at `path` once the call
+ * returns, whether this call made it or it was already there. A result the
+ * program drops is refused. `isDirectorySync` is the `stat` half of it.
+ * Capability: fs.write.
  *
  * @param path the directory to make.
- * @returns `true` when a directory exists at `path` once the call returns,
- *   whether this call created it or it was already there; `false` for every
- *   other outcome, a plain file at `path` included.
+ * @returns `Ok`, or `Err` of the errno of the `mkdir` that failed: `Err(17)`
+ *   EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent or a
+ *   NUL in `path`, `Err(13)` EACCES.
  */
-declare function mkdirSync(path: string): boolean;
+declare function mkdirSync(path: string): Result<void, i32>;
 /**
  * Whether a directory is at `path` right now. One `stat`, and never an exit.
  * The answer is a fact about the file system as the call runs and can be stale
  * by the time the caller acts on it: `mkdirSync` is still the call that decides
- * whether a directory was made, and `readFileSyncOrNull` is still the way to
+ * whether a directory was made, and `readFileSync` is still the way to
  * read a file without racing a check against it. Capability: fs.read.
  *
  * @param path the path to ask about.
@@ -1469,32 +1475,157 @@ declare function isDirectorySync(path: string): boolean;
  * order, which neither `readdir(3)` nor Node's `fs.readdirSync` sorts) and
  * without `.` or `..`; every other dotfile is an entry. The sort is by bytes
  * like every string comparison here, so it agrees with Node's `.sort()` for
- * ASCII names and can differ for names that are not. `null` when the directory
- * cannot be read at all — a missing path, a plain file, a parent that cannot be
- * searched.
- *
- * An empty directory is an empty array, so the null check is about the
- * directory and not about its contents. A WASI build always answers `null`:
- * `fd_readdir` lists a preopened directory rather than a path, which is a
- * different contract. Capability: fs.read.
+ * ASCII names and can differ for names that are not. An empty directory is `Ok`
+ * of an empty array, so an `Err` is about the directory and not about its
+ * contents. A result the program drops is refused. A WASI build answers `Err`
+ * of WASI's ENOSYS (52): `fd_readdir` lists a preopened directory rather than a
+ * path, which is a different contract. Capability: fs.read.
  *
  * @param path the directory to list.
- * @returns the entry names, or `null`.
+ * @returns `Ok` of the entry names, or `Err` of the errno of the `opendir` that
+ *   failed: `Err(2)` ENOENT for a missing path or a NUL in it, `Err(20)` ENOTDIR
+ *   for a plain file, `Err(13)` EACCES.
  */
-declare function readdirSync(path: string): string[] | null;
+declare function readdirSync(path: string): Result<string[], i32>;
 /**
  * `path` with every symbolic link resolved and every `.`, `..` and repeated
- * separator removed, as an absolute path — or `null` when it does not resolve,
- * a path that does not exist included. Every component but the last must exist
- * for POSIX `realpath` to answer at all, so "does not resolve" is one answer
- * rather than several. The bytes are copied into the arena, so the result is an
- * ordinary string, narrowed with `if (p !== null)` like any other nullable.
- * Capability: fs.read.
+ * separator removed, as an absolute path. Every component but the last must
+ * exist for POSIX `realpath` to answer at all. The bytes are copied into the
+ * arena, so the `Ok` value is an ordinary string. A result the program drops is
+ * refused. Capability: fs.read.
  *
  * @param path the path to resolve.
- * @returns the resolved path, or `null`.
+ * @returns `Ok` of the resolved path, or `Err` of the errno of the `realpath`
+ *   that failed: `Err(2)` ENOENT for a path that does not exist or holds a NUL,
+ *   `Err(20)` ENOTDIR, `Err(40)` ELOOP.
  */
-declare function realpathSync(path: string): string | null;
+declare function realpathSync(path: string): Result<string, i32>;
+/**
+ * `renameSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param from the name moved.
+ * @param to the name it takes.
+ * @returns what `renameSync` returns.
+ * @deprecated bridge for the rolling freeze; call `renameSync`.
+ */
+declare function renameSyncResult(from: string, to: string): Result<void, i32>;
+/**
+ * `unlinkSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the name to remove.
+ * @returns what `unlinkSync` returns.
+ * @deprecated bridge for the rolling freeze; call `unlinkSync`.
+ */
+declare function unlinkSyncResult(path: string): Result<void, i32>;
+/**
+ * `mkdirSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the directory to make.
+ * @returns what `mkdirSync` returns.
+ * @deprecated bridge for the rolling freeze; call `mkdirSync`.
+ */
+declare function mkdirSyncResult(path: string): Result<void, i32>;
+/**
+ * `mkdirSyncMode` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the directory to make.
+ * @param mode its mode before the umask, 0..0o777.
+ * @returns what `mkdirSyncMode` returns.
+ * @deprecated bridge for the rolling freeze; call `mkdirSyncMode`.
+ */
+declare function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
+/**
+ * `readdirSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the directory to list.
+ * @returns what `readdirSync` returns.
+ * @deprecated bridge for the rolling freeze; call `readdirSync`.
+ */
+declare function readdirSyncResult(path: string): Result<string[], i32>;
+/**
+ * `realpathSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the path to resolve.
+ * @returns what `realpathSync` returns.
+ * @deprecated bridge for the rolling freeze; call `realpathSync`.
+ */
+declare function realpathSyncResult(path: string): Result<string, i32>;
+/**
+ * `fileOpen` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the file to open; a NUL in it is refused as a missing path is.
+ * @returns what `fileOpen` returns.
+ * @deprecated bridge for the rolling freeze; call `fileOpen`.
+ */
+declare function fileOpenResult(path: string): Result<i32, i32>;
+/**
+ * `fileReadAt` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param fd a descriptor from `fileOpen`.
+ * @param buf the array the bytes land in; its length is unchanged.
+ * @param off where in `buf` the first byte lands.
+ * @param len the most bytes to read.
+ * @param pos the file offset to read from, an `i64`.
+ * @returns what `fileReadAt` returns.
+ * @deprecated bridge for the rolling freeze; call `fileReadAt`.
+ */
+declare function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
+/**
+ * `fileSize` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param fd a descriptor from `fileOpen`.
+ * @returns what `fileSize` returns.
+ * @deprecated bridge for the rolling freeze; call `fileSize`.
+ */
+declare function fileSizeResult(fd: i32): Result<i64, i32>;
+/**
+ * `fileClose` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param fd a descriptor from `fileOpen`.
+ * @returns what `fileClose` returns.
+ * @deprecated bridge for the rolling freeze; call `fileClose`.
+ */
+declare function fileCloseResult(fd: i32): Result<void, i32>;
+/**
+ * `lstatOwnerModeSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the path to stat, not followed through a final link.
+ * @returns what `lstatOwnerModeSync` returns.
+ * @deprecated bridge for the rolling freeze; call `lstatOwnerModeSync`.
+ */
+declare function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
+/**
+ * `statMtimeSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
+ *
+ * @param path the file to stat.
+ * @returns what `statMtimeSync` returns.
+ * @deprecated bridge for the rolling freeze; call `statMtimeSync`.
+ */
+declare function statMtimeSyncResult(path: string): Result<f64, i32>;
 /**
  * Run `argv[0]`, searched on `PATH`, with `argv` as its argument vector, and
  * wait for it. The child inherits this process's environment, streams and
@@ -1704,7 +1835,9 @@ declare function waitPid(pid: i32, flags: i32): i32[];
  * it. A program asks it to decide how many workers to start; it reads the count
  * again on each call. Under Node it is `os.availableParallelism()` lowered by
  * `NISH_NUM_THREADS`, and since Node reads no cgroup quota, inside a container
- * with one the two can differ. A `wasm32` build refuses it (NL2404). It writes
+ * with one the two can differ. On `x86_64-w64-windows-gnu` it is every active
+ * CPU in every processor group, lowered by `NISH_NUM_THREADS`: no affinity mask
+ * is read. A `wasm32` build refuses it (NL2404). It writes
  * nothing and may be called in a task. Also exported by `nish:process`.
  * Capability: none.
  *
@@ -1814,17 +1947,16 @@ declare function wallClockNanos(): i64;
  * sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs`
  * is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print
  * the same digits. `stat` follows a symbolic link, and a directory has a time of
- * its own. An `f64` has no `null`, so a path that cannot be stat'd answers NaN,
- * JavaScript's own answer for a time that is not one; test it with `m !== m`. A
- * `wasm32` build and the `wasi` profile have no host to reach and refuse it
- * (NL2404). Under Node it is `fs.statSync(path, { throwIfNoEntry: false
- * })?.mtimeMs`, or NaN. Also exported by `nish:fs`. Capability: clock.
+ * its own. A result the program drops is refused. A `wasm32` build and the
+ * `wasi` profile have no host to reach and refuse it (NL2404). Also exported by
+ * `nish:fs`. Capability: clock.
  *
  * @param path the file to stat.
- * @returns milliseconds since the epoch, or NaN when it cannot be stat'd —
- *   missing, or a parent that cannot be searched.
+ * @returns `Ok` of milliseconds since the epoch, or `Err` of the errno the
+ *   `stat` set: `Err(2)` ENOENT for a missing path or one holding a NUL,
+ *   `Err(20)` ENOTDIR, `Err(13)` EACCES.
  */
-declare function statMtimeSync(path: string): f64;
+declare function statMtimeSync(path: string): Result<f64, i32>;
 /**
  * A descriptor that becomes readable when SIGTERM or SIGINT arrives. It is the
  * read end of a pipe that a `sigaction` handler in the runtime's C writes one
@@ -2180,6 +2312,78 @@ declare function udpSendTo(
  */
 declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[], meta: i32[]): i32;
 /**
+ * Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
+ * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
+ * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
+ * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
+ * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
+ * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+ * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
+ * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
+ * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
+ * wasm32 and the WASI profile (NL2404). Capability: net.
+ *
+ * @param fd the UDP socket.
+ * @param buf the bytes of every message; may be `readonly`.
+ * @param offs at least `n` slots: message `i`'s first byte in `buf`; may be `readonly`.
+ * @param lens at least `n` slots: message `i`'s length; `offs[i] + lens[i]` past `buf.length`, or
+ *   either negative, is Err(22). May be `readonly`.
+ * @param addrs the destination addresses, 18 bytes each; may be `readonly`.
+ * @param addrOffs at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
+ *   messages may share one; an address that does not fit in `addrs` is Err(22). May be
+ *   `readonly`.
+ * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
+ *   outside 0..65535 is Err(22). May be `readonly`.
+ * @param n how many messages, from 0; a negative one is Err(22). One above 1,024 is clamped to
+ *   1,024 before the slot and range checks, which then hold the arrays to the clamped count.
+ * @returns Ok with the count of messages sent, short when the kernel took fewer or refused a later
+ *   message, or Err with the positive errno the kernel refused the first message with: Err(97)
+ *   for an IPv6 address on an IPv4 socket on Linux.
+ */
+declare function udpSendBatch(
+  fd: i32,
+  buf: readonly u8[],
+  offs: readonly i32[],
+  lens: readonly i32[],
+  addrs: readonly u8[],
+  addrOffs: readonly i32[],
+  segs: readonly i32[],
+  n: i32
+): Result<i32, i32>;
+/**
+ * Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) *
+ * stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes
+ * at `from[i * 18]`. On Linux the datagrams come 64 at a time in one `recvmmsg` with
+ * `MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
+ * clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
+ * receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+ * On a socket bound with flag 2 (`UDP_GRO`) one slot can hold a coalesced run of datagrams
+ * whose segment size this call does not report: read such a socket with `udpRecvFrom`.
+ *
+ * Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
+ * is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
+ * time on wasm32 and the WASI profile (NL2404). Capability: net.
+ *
+ * @param fd the UDP socket.
+ * @param buf the buffer filled, at least `n * stride` bytes.
+ * @param stride each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
+ *   above 0 is Err(22).
+ * @param n the most datagrams taken, from 0; a negative one is Err(22). One above 1,024 is
+ *   clamped to 1,024 before the size checks, which then hold the arrays to the clamped count.
+ * @param lens at least `n` slots, receiving each datagram's length after the cut.
+ * @param from at least `n * 18` bytes, receiving each sender in the 18-byte form.
+ * @returns Ok with the count of datagrams taken, or Err with a positive errno when the first
+ *   receive failed: Err(11) when none was waiting.
+ */
+declare function udpRecvBatch(
+  fd: i32,
+  buf: u8[],
+  stride: i32,
+  n: i32,
+  lens: i32[],
+  from: u8[]
+): Result<i32, i32>;
+/**
  * A readiness loop, level-triggered: epoll on Linux, kqueue on Darwin. The descriptor is
  * close-on-exec. A descriptor still ready when the program waits again is reported again, so a loop
  * that handles one pair of several, or leaves a datagram unread, loses nothing. Nothing here
@@ -2268,7 +2472,7 @@ declare function pollRemove(loop: i32, fd: i32): i32;
  * @param loop the loop from `pollCreate`.
  * @param ready receives the pairs; shorter than 2 is -22.
  * @param timeoutMs the most milliseconds to wait; negative: forever (-1).
- * @returns how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready for
+ * @returns how many pairs, at most `ready.length / 2` and at most 256 (the rest stay ready for
  *   the next wait), 0 on a timeout, or a negative errno.
  */
 declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
@@ -2281,8 +2485,11 @@ declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
  * `maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
  * wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
  * The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
- * listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
- * second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
+ * listener answers as `pollWait` does; so does Darwin by its code, which no CI run has executed
+ * (the macOS network job is off). A descriptor that becomes ready during the
+ * second wait, `signalFd()` included, is left to the next call, which takes it at once but waits
+ * its own window if its batch is short, so a loop of these calls reports it up to twice
+ * `maxWaitMs` after it came. `minEvents` of 1 or
  * less, or a `maxWaitMs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
  * parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
  * read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
@@ -2293,7 +2500,7 @@ declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
  * @param timeoutMs the most milliseconds to wait for the first event; negative: forever (-1).
  * @param minEvents the pairs a batch waits for once the first is in.
  * @param maxWaitMs the most milliseconds the batch waits after the first event.
- * @returns how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+ * @returns how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
  *   negative errno.
  */
 declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
@@ -2310,9 +2517,12 @@ declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvent
  * without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
  * rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
  * short window there costs up to a millisecond a slice. The batch counts the slots and listeners
- * of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
- * does. A descriptor that becomes ready during the second wait, `signalFd()` included, is
- * reported at most `maxWaitUs` late, or the next millisecond in the slices. `minEvents` of 1 or
+ * of a `NET_LISTEN_RING` listener; a loop with no ring listener answers as `pollWait` does, and
+ * so does Darwin by its code, which no CI run has executed (the macOS network job is off). A
+ * descriptor that becomes ready during the second wait, `signalFd()` included, is left to the
+ * next call, which takes it at once but waits its own window if its batch is short, so a
+ * loop of these calls reports it up to twice `maxWaitUs` after it came (each window rounded up to
+ * the millisecond in the slices). `minEvents` of 1 or
  * less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
  * parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
  * read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
@@ -2323,7 +2533,7 @@ declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvent
  * @param timeoutMs the most milliseconds to wait for the first event; negative: forever (-1).
  * @param minEvents the pairs a batch waits for once the first is in.
  * @param maxWaitUs the most microseconds the batch waits after the first event.
- * @returns how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+ * @returns how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
  *   negative errno.
  */
 declare function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
@@ -2877,33 +3087,35 @@ declare var crypto: {
  *
  *     const text = readFileSync("config.json");
  *     if (text.isOk()) {
- *       if (writeFileSync("config.tmp", text.value).isOk()) renameSync("config.tmp", "config.bak");
+ *       if (writeFileSync("config.tmp", text.value).isOk()) {
+ *         const moved = renameSync("config.tmp", "config.bak");
+ *         if (moved.isErr()) writeError(`rename: errno ${moved.error}\n`);
+ *       }
  *     }
  *
  * Each export is the global of the same name, renamed: the compiler emits the
  * same IR for either spelling. Paths are relative to the working directory.
- * The calls that answer an `i32` answer the same numbers under Node, where
- * `runtime/nish.mjs` turns the error Node throws into `-errno` from its `code`
- * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `-22`).
- * `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
- * instead, its `Err` the positive errno, on every host.
+ * Every call that can fail answers a `Result`, its `Err` the positive errno,
+ * on every host, and a result the program drops is refused. Under Node,
+ * `runtime/nish.mjs` takes the errno from the `code` of the error Node throws
+ * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `22`).
  *
- * A `wasm32` build has none of these, and a WASI build answers `-ENOSYS` from
- * the three that take a mode. Every negative errno is the platform's own,
- * untranslated: the numbers shown here are Linux's, and another kernel's differ
- * (`ELOOP` is `-62` on Darwin), so compare against a negative result. A file
+ * A `wasm32` build has none of these, and a WASI build answers `Err` of
+ * ENOSYS (52 there) from the three that take a mode. Every errno is the platform's
+ * own, untranslated: the numbers shown here are Linux's, and another kernel's
+ * differ (`ELOOP` is `62` on Darwin), so test `isErr()` rather than a number. A file
  * longer than 2^31 - 1 bytes is one the read calls cannot read, in both number
  * modes. A path that holds a NUL byte is refused as a missing path is.
  *
  * **Bytes and strings.** A native string is never validated as UTF-8, so
  * `writeFileSync` and `appendFileSync` send its bytes as they are; under the
  * prelude and under `--emit-ts` a string is UTF-16 and a byte above 127 does
- * not survive. `readFileBytesSync` and `writeFileBytesSync` move a `u8[]`
- * unchanged on every host and are the route for bytes that are not text.
+ * not survive. `readBytesSync` and the byte form of `writeFileSync` move a
+ * `u8[]` unchanged on every host and are the route for bytes that are not text.
  *
  * **Atomic replacement.** Write a temporary beside the target, then
  * `renameSync` it over: a reader sees the old file or the new one and never
- * neither. `writeFileSyncMode` writes in place, so a secret that replaces
+ * neither. The mode form of `writeFileSync` writes in place, so a secret that replaces
  * another goes through the same temporary and rename.
  *
  * The rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#file-io
@@ -2920,73 +3132,71 @@ declare module "nish:fs" {
    */
   export function readFileSync(path: string): Result<string, i32>;
   /**
-   * The same read as `readFileSync`, answering `null` where that call
-   * answers an `Err`: a missing path, a directory, a parent that cannot be
-   * searched, a pipe with no length to ask for. It subsumes an `existsSync`
-   * and has no time-of-check race; narrow the result with
-   * `if (text !== null)`.
-   *
-   * @deprecated Use `readFileSync`, which answers a `Result` carrying the errno.
-   * @param path The file to read.
-   * @returns The file's contents, or `null` when it cannot be read as a file.
-   */
-  export function readFileSyncOrNull(path: string): string | null;
-  /**
    * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
    * byte, a byte of `0x80` or above and an invalid sequence all come back
-   * unchanged. The array is an ordinary arena `u8[]` whose `length` is the
-   * file's size and equals its capacity. Under Node the answer is
-   * `Array.from(fs.readFileSync(path))` or `null`.
+   * unchanged. The array is an ordinary `u8[]` whose `length` is the file's
+   * size, which the program owns and may return or keep. A path it cannot
+   * read answers the errno `readFileSync` answers (`Err(2)` for a missing
+   * path). Never an exit; a dropped result is refused.
    *
-   * @deprecated Use `readFileSync`, which answers a `Result`; a native string
-   *   holds the file's bytes unchanged.
    * @param path The file to read.
-   * @returns The bytes, or `null` for exactly the paths `readFileSyncOrNull`
-   *   answers `null` for.
+   * @returns `Ok` of the bytes, or `Err` of a positive errno.
    */
-  export function readFileBytesSync(path: string): u8[] | null;
+  export function readBytesSync(path: string): Result<u8[], i32>;
   /**
-   * Open a regular file to read a window at a time: read-only, close-on-exec
-   * and non-blocking. A directory is `-21`, any other kind that is not a
-   * regular file `-22`. Close it with `fileClose` in a `finally`.
+   * Open a regular file to read a window at a time (WP44): read-only,
+   * close-on-exec and non-blocking, so a FIFO or a device never waits. A
+   * directory is refused with `Err(21)` and any other kind that is not a regular
+   * file with `Err(22)`, the descriptor closed again first. Pair it with
+   * `fileClose` in a `try`/`finally`. A result the program drops is refused. A
+   * freestanding `wasm32` build refuses the call (NL2718); `--profile wasi` reads
+   * through WASI. Capability: fs.read.
    *
-   * @param path The file to open.
-   * @returns A descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
-   *   `-13` EACCES, `-20` ENOTDIR, `-21` EISDIR, `-22` for a FIFO or device,
-   *   `-6` ENXIO for a socket, `-23` ENFILE, `-24` EMFILE, `-36` ENAMETOOLONG,
-   *   `-40` ELOOP; anything else is `-5` EIO.
+   * @param path the file to open; a NUL in it is refused as a missing path is.
+   * @returns `Ok` of a descriptor (`>= 0`), or `Err` of a positive Linux errno:
+   *   `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
+   *   or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
+   *   ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
    */
-  export function fileOpen(path: string): i32;
+  export function fileOpen(path: string): Result<i32, i32>;
   /**
-   * Read up to `len` bytes from file offset `pos` into `buf[off .. off + len)`
-   * (`pread`). The window panics as `buf.slice` does when it falls outside
-   * `buf`; the array is never grown.
+   * Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
+   * len)`, without moving any shared offset (`pread`). The window is checked as
+   * `buf.slice` checks it and panics the same way when it falls outside `buf`.
+   * The array is never grown: memory follows the window. A result the program
+   * drops is refused. Capability: fs.read.
    *
-   * @param fd A descriptor from `fileOpen`.
-   * @param buf The array the bytes land in.
-   * @param off Where in `buf` the first byte lands.
-   * @param len The most bytes to read.
-   * @param pos The file offset, an `i64`.
-   * @returns The bytes read, `0` at end of file (and for a `len` of `0`, even
-   *   on a closed or negative descriptor), or a negative errno: `-22`
-   *   for a negative or overflowing `pos`, `-9` for a closed or negative
-   *   descriptor, `-21` EISDIR, `-29` ESPIPE; anything else is `-5` EIO.
+   * @param fd a descriptor from `fileOpen`.
+   * @param buf the array the bytes land in; its length is unchanged.
+   * @param off where in `buf` the first byte lands.
+   * @param len the most bytes to read.
+   * @param pos the file offset to read from, an `i64`.
+   * @returns `Ok` of the bytes read, `Ok(0)` at end of file (and for a `len` of
+   *   `0`, even on a closed or negative descriptor), or `Err` of a positive errno:
+   *   `22` EINVAL for a negative `pos` or one where `pos + len` overflows, `9`
+   *   EBADF for a closed or negative descriptor, `21` EISDIR, `29` ESPIPE;
+   *   anything else is `5` EIO.
    */
-  export function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
+  export function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
   /**
-   * The file's size in bytes now, from `fstat`.
+   * The file's size in bytes now, from `fstat`: a file may grow or shrink between
+   * this and a read, which then answers what is there. A result the program drops
+   * is refused. Capability: fs.read.
    *
-   * @param fd A descriptor from `fileOpen`.
-   * @returns The size, or a negative errno.
+   * @param fd a descriptor from `fileOpen`.
+   * @returns `Ok` of the size, an `i64` past 2^31 when the file is, or `Err` of a
+   *   positive errno (`Err(9)` EBADF for a closed descriptor).
    */
-  export function fileSize(fd: i32): i64;
+  export function fileSize(fd: i32): Result<i64, i32>;
   /**
-   * Close a descriptor `fileOpen` gave; close it once.
+   * Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
+   * the number has been handed out again since, so close once. A result the
+   * program drops is refused. Capability: fs.read.
    *
-   * @param fd A descriptor from `fileOpen`.
-   * @returns `0`, or a negative errno (`-9` EBADF).
+   * @param fd a descriptor from `fileOpen`.
+   * @returns `Ok`, or `Err` of a positive errno (`Err(9)` EBADF).
    */
-  export function fileClose(fd: i32): i32;
+  export function fileClose(fd: i32): Result<void, i32>;
   /**
    * Create or truncate the file at mode `0644` and write `data`. A symbolic
    * link as the last component of `path` is refused with `Err(40)`, where Node
@@ -2999,6 +3209,33 @@ declare module "nish:fs" {
    */
   export function writeFileSync(path: string, data: string): Result<void, i32>;
   /**
+   * Create or truncate the file at mode `0644` and write the array's bytes as
+   * they are: `readBytesSync`'s other half. A symbolic link as the last
+   * component is refused with `Err(40)`, and any other failure answers its
+   * errno (`Err(2)` for a missing directory). A dropped result is refused.
+   *
+   * @param path The file to write.
+   * @param bytes The bytes to write.
+   * @returns `Ok()`, or `Err` of a positive errno.
+   */
+  export function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
+  /**
+   * Write `data` to a file that is exactly `mode` before its first byte is
+   * written, whatever the umask or a file already there had: the open passes
+   * `mode` and an `fchmod(2)` sets it. Written in place, so a crash or a
+   * failed write leaves it empty or partial; a symbolic link as the last
+   * component is refused with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
+   * refused.
+   *
+   * @param path The file to write.
+   * @param data The bytes of the string, sent as they are.
+   * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
+   *   bits are refused with `Err(22)`, not applied.
+   * @returns `Ok()`, or `Err` of a positive errno: `22` EINVAL, `2` ENOENT,
+   *   `13` EACCES, `40` ELOOP, `1` EPERM.
+   */
+  export function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
+  /**
    * Create the file or append to it, and write `data`. A symbolic link as the
    * last component of `path` is refused, and a failure answers its errno, as
    * for `writeFileSync`.
@@ -3009,117 +3246,85 @@ declare module "nish:fs" {
    */
   export function appendFileSync(path: string, data: string): Result<void, i32>;
   /**
-   * Create or truncate the file at mode `0644` and write the array's bytes as
-   * they are: `readFileBytesSync`'s other half. A symbolic link as the last
-   * component is refused, as for `writeFileSync`. It never panics.
-   *
-   * @deprecated Use `writeFileSync`, which answers a `Result`; a native string
-   *   sends its bytes unchanged.
-   * @param path The file to write.
-   * @param bytes The bytes to write.
-   * @returns `bytes.length`, or a negative errno: `-2` ENOENT for a missing
-   *   directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the refused link,
-   *   `-22` EINVAL for a NUL in `path`.
-   */
-  export function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;
-  /**
    * `rename(2)`: `from` takes the name `to`, replacing a file already there in
-   * one step, so a reader sees the old file or the new one and never neither.
-   * Nothing is copied across file systems: write the temporary in the target's
-   * directory. Never a panic.
+   * one step on one file system, so a reader sees the old file or the new one and
+   * never neither — write a temporary next to the target, then rename it over.
+   * Never a panic, and a result the program drops is refused. A `wasm32` build
+   * refuses it. Capability: fs.write.
    *
-   * @param from The current name.
-   * @param to The new name.
-   * @returns `0`, or a negative errno: `-2` ENOENT for a missing `from`, `-18`
-   *   EXDEV when the two are on different file systems, `-21` EISDIR or `-20`
-   *   ENOTDIR for a file against a directory, `-22` EINVAL for a NUL in either
-   *   path.
+   * @param from the name moved.
+   * @param to the name it takes.
+   * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+   *   `from`, `Err(18)` EXDEV when the two are on different file systems (nothing
+   *   is copied: write the temporary in the target's directory), `Err(21)` EISDIR
+   *   or `Err(20)` ENOTDIR for a file against a directory, `Err(22)` EINVAL for a
+   *   NUL in either path.
    */
-  export function renameSync(from: string, to: string): i32;
+  export function renameSync(from: string, to: string): Result<void, i32>;
   /**
-   * `unlink(2)`: remove the name, and a symbolic link itself rather than what
-   * it names. A directory is refused, not removed: there is no fallback to
-   * `rmdir`. Never a panic.
+   * `unlink(2)`: the name `path` removed, and a symbolic link itself rather than
+   * what it names. A directory is refused, not removed, with no fallback to
+   * `rmdir`. Never a panic, and a result the program drops is refused. A `wasm32`
+   * build refuses it. Capability: fs.write.
    *
-   * @param path The name to remove.
-   * @returns `0`, or a negative errno: `-2` ENOENT for a missing path, `-21`
-   *   EISDIR for a directory on Linux or `-1` EPERM where the kernel answers
-   *   so, `-22` EINVAL for a NUL in `path`.
+   * @param path the name to remove.
+   * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+   *   path, `Err(21)` EISDIR on Linux or `Err(1)` EPERM where the kernel answers
+   *   so, for a directory, `Err(22)` EINVAL for a NUL in `path`.
    */
-  export function unlinkSync(path: string): i32;
+  export function unlinkSync(path: string): Result<void, i32>;
   /**
-   * Create or truncate the file and write `data`, as `writeFileSync` does,
-   * with the file left at exactly `mode` (`0o600` for a secret). The open
-   * passes `mode` and an `fchmod(2)` sets it before the first byte is written,
-   * so the umask cannot widen it, a file that already existed at `0644` is
-   * narrowed before it holds the new contents, and no reader that opens it
-   * afterwards finds the secret under the old mode. A descriptor opened before,
-   * while the file was wider, is not revoked and still reads what is written.
-   *
-   * The file is truncated and written in place, not through a temporary: a
-   * crash or a failed write leaves it empty or partial, and a file this process
-   * may write but does not own is emptied before the mode change answers `-1`
-   * EPERM. To replace a secret, write it to a temporary beside the target and
-   * `renameSync` it over. A symbolic link as the last component is refused
-   * with `-40` ELOOP, its target untouched. Never a panic.
-   *
-   * @deprecated Use `writeFileSync`, which answers a `Result`. It writes at
-   *   0644, so set a narrower mode first some other way.
-   * @param path The file to write.
-   * @param data The bytes of the string, sent as they are.
-   * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
-   *   bits are refused, not applied.
-   * @returns The length written, or a negative errno: `-22` EINVAL for a mode
-   *   outside `0..0o777` or a NUL in `path`, `-2` ENOENT for a missing
-   *   directory, `-13` EACCES, `-40` ELOOP for the refused link, `-1` EPERM as
-   *   above.
-   */
-  export function writeFileSyncMode(path: string, data: string, mode: i32): i32;
-  /**
-   * `O_CREAT|O_EXCL`: create `path` at exactly `mode`, set as for
-   * `writeFileSyncMode`, and write `data`. Exactly one of any number of
-   * processes racing for one path wins, so it is a lock file: create it, and
-   * `unlinkSync` it to release. A winner whose write then fails removes the
-   * file before it answers, so a failed create never leaves a half-written lock
-   * behind. Never a panic.
+   * `O_CREAT|O_EXCL`: create `path` at exactly `mode` and write `data`, or
+   * answer `Err(17)` when any name is already there (a dangling symbolic link
+   * included, which is never followed), the file there keeping its bytes.
+   * Exactly one of any number of processes racing for one path gets `Ok`, so
+   * it takes a lock file; `unlinkSync` releases it. A winner whose write then
+   * fails removes the file before it answers. A WASI build answers `Err` of
+   * ENOSYS. A dropped result is refused.
    *
    * @param path The file to create.
    * @param data The bytes of the string, sent as they are.
-   * @param mode The file's mode, `0..0o777`, as for `writeFileSyncMode`.
-   * @returns The length written, `-17` EEXIST when any name is already at
-   *   `path` (a dangling symbolic link included, which is never followed), or
-   *   another negative errno as for `writeFileSyncMode`.
+   * @param mode The file's mode, `0..0o777`, as for the mode form of
+   *   `writeFileSync`.
+   * @returns `Ok()`, or `Err` of a positive errno: `17` EEXIST, or another as
+   *   for the mode form of `writeFileSync`.
    */
-  export function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+  export function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
   /**
-   * `mkdir(2)` of one level at `mode`. The kernel applies the process umask to
-   * `mode`: a `0o700` directory stays `0o700` under any umask that leaves the
-   * owner's bits, and a wider mode may come out narrower. An existing name
-   * keeps its mode, never changed. Never a panic.
+   * `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
+   * under any umask that leaves the owner's bits, as every usual one does; a
+   * wider mode may come out narrower). `Ok` only when this call made it: a path
+   * already there, a directory included, is `Err(17)` EEXIST and its mode is left
+   * as it was, never changed. Never a panic, and a result the program drops is
+   * refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+   * ENOSYS. Capability: fs.write.
    *
-   * @param path The directory to create; its parent must exist.
-   * @param mode The directory's mode, `0..0o777`; the sticky, setuid and
-   *   setgid bits are refused.
-   * @returns `0`, or a negative errno: `-17` EEXIST for a name already there,
-   *   `-2` ENOENT for a missing parent, `-22` EINVAL for a mode outside
-   *   `0..0o777` or a NUL in `path`.
+   * @param path the directory to make.
+   * @param mode its mode before the umask, 0..0o777.
+   * @returns `Ok`, or `Err` of a positive errno: `Err(17)` EEXIST for any path
+   *   already there, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a
+   *   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
+   *   in `path`.
    */
-  export function mkdirSyncMode(path: string, mode: i32): i32;
+  export function mkdirSyncMode(path: string, mode: i32): Result<void, i32>;
   /**
-   * Create one directory at mode `0777 & ~umask`. It is not recursive, exactly
-   * like Node's `fs.mkdirSync(p)` with no options, so a missing parent is a
-   * failure and not a reason to create it.
+   * One directory, not recursive, mode `0777 & ~umask`, exactly like Node's
+   * `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a
+   * reason to create it. `Ok` when a directory exists at `path` once the call
+   * returns, whether this call made it or it was already there. A result the
+   * program drops is refused. `isDirectorySync` is the `stat` half of it.
+   * Capability: fs.write.
    *
-   * @param path The directory to create.
-   * @returns `true` when a directory exists at `path` once the call returns,
-   *   whether this call created it or it was already there; `false` for every
-   *   other outcome, a plain file at `path` included.
+   * @param path the directory to make.
+   * @returns `Ok`, or `Err` of the errno of the `mkdir` that failed: `Err(17)`
+   *   EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent or a
+   *   NUL in `path`, `Err(13)` EACCES.
    */
-  export function mkdirSync(path: string): boolean;
+  export function mkdirSync(path: string): Result<void, i32>;
   /**
    * One `stat` of `path`. The answer can be stale by the time the caller acts
    * on it: `mkdirSync` is still the call that decides whether a directory was
-   * made, and `readFileSyncOrNull` the way to read a file without racing a
+   * made, and `readFileSync` the way to read a file without racing a
    * check against it.
    *
    * @param path The path to ask about.
@@ -3129,39 +3334,179 @@ declare module "nish:fs" {
    */
   export function isDirectorySync(path: string): boolean;
   /**
-   * The directory's entries, sorted ascending by bytes, without `.` and `..`;
-   * every other dotfile is an entry. The sort makes a listing the same on
-   * every machine; it agrees with Node's `.sort()` for ASCII names and can
-   * differ for names that are not.
+   * The directory's entries, sorted ascending by bytes (not by the file system's
+   * order, which neither `readdir(3)` nor Node's `fs.readdirSync` sorts) and
+   * without `.` or `..`; every other dotfile is an entry. The sort is by bytes
+   * like every string comparison here, so it agrees with Node's `.sort()` for
+   * ASCII names and can differ for names that are not. An empty directory is `Ok`
+   * of an empty array, so an `Err` is about the directory and not about its
+   * contents. A result the program drops is refused. A WASI build answers `Err`
+   * of WASI's ENOSYS (52): `fd_readdir` lists a preopened directory rather than a
+   * path, which is a different contract. Capability: fs.read.
    *
-   * @param path The directory to list.
-   * @returns The sorted entries, an empty array for an empty directory, or
-   *   `null` when the directory cannot be read at all (a missing path, a plain
-   *   file, a parent that cannot be searched). A WASI build always answers
-   *   `null`.
+   * @param path the directory to list.
+   * @returns `Ok` of the entry names, or `Err` of the errno of the `opendir` that
+   *   failed: `Err(2)` ENOENT for a missing path or a NUL in it, `Err(20)` ENOTDIR
+   *   for a plain file, `Err(13)` EACCES.
    */
-  export function readdirSync(path: string): string[] | null;
+  export function readdirSync(path: string): Result<string[], i32>;
   /**
    * `path` with every symbolic link resolved and every `.`, `..` and repeated
-   * separator removed. Every component but the last must exist for POSIX
-   * `realpath` to answer at all. The bytes are copied into the arena, so the
-   * result is an ordinary string; narrow it with `if (p !== null)`.
+   * separator removed, as an absolute path. Every component but the last must
+   * exist for POSIX `realpath` to answer at all. The bytes are copied into the
+   * arena, so the `Ok` value is an ordinary string. A result the program drops is
+   * refused. Capability: fs.read.
    *
-   * @param path The path to resolve.
-   * @returns The absolute resolved path, or `null` when it does not resolve,
-   *   which a path that does not exist is.
+   * @param path the path to resolve.
+   * @returns `Ok` of the resolved path, or `Err` of the errno of the `realpath`
+   *   that failed: `Err(2)` ENOENT for a path that does not exist or holds a NUL,
+   *   `Err(20)` ENOTDIR, `Err(40)` ELOOP.
    */
-  export function realpathSync(path: string): string | null;
+  export function realpathSync(path: string): Result<string, i32>;
   /**
-   * The path's modification time, following symbolic links, as Node's
-   * `mtimeMs`: milliseconds since the epoch with the sub-millisecond fraction
-   * kept.
+   * `renameSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
-   * @param path The path to `stat`.
-   * @returns The modification time, or NaN when the path cannot be stat'd
-   *   (missing, or a parent that cannot be searched), which `m !== m` tests.
+   * @param from the name moved.
+   * @param to the name it takes.
+   * @returns what `renameSync` returns.
+   * @deprecated bridge for the rolling freeze; call `renameSync`.
    */
-  export function statMtimeSync(path: string): f64;
+  export function renameSyncResult(from: string, to: string): Result<void, i32>;
+  /**
+   * `unlinkSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param path the name to remove.
+   * @returns what `unlinkSync` returns.
+   * @deprecated bridge for the rolling freeze; call `unlinkSync`.
+   */
+  export function unlinkSyncResult(path: string): Result<void, i32>;
+  /**
+   * `mkdirSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param path the directory to make.
+   * @returns what `mkdirSync` returns.
+   * @deprecated bridge for the rolling freeze; call `mkdirSync`.
+   */
+  export function mkdirSyncResult(path: string): Result<void, i32>;
+  /**
+   * `mkdirSyncMode` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param path the directory to make.
+   * @param mode its mode before the umask, 0..0o777.
+   * @returns what `mkdirSyncMode` returns.
+   * @deprecated bridge for the rolling freeze; call `mkdirSyncMode`.
+   */
+  export function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
+  /**
+   * `readdirSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param path the directory to list.
+   * @returns what `readdirSync` returns.
+   * @deprecated bridge for the rolling freeze; call `readdirSync`.
+   */
+  export function readdirSyncResult(path: string): Result<string[], i32>;
+  /**
+   * `realpathSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param path the path to resolve.
+   * @returns what `realpathSync` returns.
+   * @deprecated bridge for the rolling freeze; call `realpathSync`.
+   */
+  export function realpathSyncResult(path: string): Result<string, i32>;
+  /**
+   * `fileOpen` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param path the file to open; a NUL in it is refused as a missing path is.
+   * @returns what `fileOpen` returns.
+   * @deprecated bridge for the rolling freeze; call `fileOpen`.
+   */
+  export function fileOpenResult(path: string): Result<i32, i32>;
+  /**
+   * `fileReadAt` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param fd a descriptor from `fileOpen`.
+   * @param buf the array the bytes land in; its length is unchanged.
+   * @param off where in `buf` the first byte lands.
+   * @param len the most bytes to read.
+   * @param pos the file offset to read from, an `i64`.
+   * @returns what `fileReadAt` returns.
+   * @deprecated bridge for the rolling freeze; call `fileReadAt`.
+   */
+  export function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
+  /**
+   * `fileSize` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param fd a descriptor from `fileOpen`.
+   * @returns what `fileSize` returns.
+   * @deprecated bridge for the rolling freeze; call `fileSize`.
+   */
+  export function fileSizeResult(fd: i32): Result<i64, i32>;
+  /**
+   * `fileClose` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param fd a descriptor from `fileOpen`.
+   * @returns what `fileClose` returns.
+   * @deprecated bridge for the rolling freeze; call `fileClose`.
+   */
+  export function fileCloseResult(fd: i32): Result<void, i32>;
+  /**
+   * The global `lstatOwnerModeSync` under its bridge name: `Ok` of `(uid << 32) |
+   * st_mode` from one `lstat`, which does not follow a final symbolic link, else
+   * `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
+   * holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
+   * EACCES), as the global answers. The result must be handled. A `wasm32` build refuses it. Capability: fs.read. Its twin
+   * `lstatOwnerModeSync` is a global only, not exported by `nish:fs`.
+   *
+   * @param path the path to stat, not followed through a final link.
+   * @returns `Ok` of the owner-and-mode word, or `Err` of a positive errno.
+   * @deprecated bridge for the rolling freeze; call the global `lstatOwnerModeSync`.
+   */
+  export function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
+  /**
+   * `statMtimeSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
+   *
+   * @param path the file to stat.
+   * @returns what `statMtimeSync` returns.
+   * @deprecated bridge for the rolling freeze; call `statMtimeSync`.
+   */
+  export function statMtimeSyncResult(path: string): Result<f64, i32>;
+  /**
+   * The modification time of `path` in milliseconds since the epoch, with the
+   * sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs`
+   * is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print
+   * the same digits. `stat` follows a symbolic link, and a directory has a time of
+   * its own. A result the program drops is refused. A `wasm32` build and the
+   * `wasi` profile have no host to reach and refuse it (NL2404). Also exported by
+   * `nish:fs`. Capability: clock.
+   *
+   * @param path the file to stat.
+   * @returns `Ok` of milliseconds since the epoch, or `Err` of the errno the
+   *   `stat` set: `Err(2)` ENOENT for a missing path or one holding a NUL,
+   *   `Err(20)` ENOTDIR, `Err(13)` EACCES.
+   */
+  export function statMtimeSync(path: string): Result<f64, i32>;
 }
 
 /**
@@ -3786,6 +4131,75 @@ declare module "nish:net" {
    */
   export function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[], meta: i32[]): i32;
   /**
+   * Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
+   * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
+   * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
+   * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
+   * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
+   * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+   * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
+   * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
+   * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
+   * wasm32 and the WASI profile (NL2404). Capability: net.
+   *
+   * @param fd the UDP socket.
+   * @param buf the bytes of every message; may be `readonly`.
+   * @param offs at least `n` slots: message `i`'s first byte in `buf`; may be `readonly`.
+   * @param lens at least `n` slots: message `i`'s length; `offs[i] + lens[i]` past `buf.length`, or
+   *   either negative, is Err(22). May be `readonly`.
+   * @param addrs the destination addresses, 18 bytes each; may be `readonly`.
+   * @param addrOffs at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
+   *   messages may share one; an address that does not fit in `addrs` is Err(22). May be
+   *   `readonly`.
+   * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
+   *   outside 0..65535 is Err(22). May be `readonly`.
+   * @param n how many messages, from 0; a negative one is Err(22).
+   * @returns Ok with the count of messages sent, short when the kernel took fewer, or Err with a
+   *   positive errno when the first message failed: Err(11) when the send buffer is full.
+   */
+  export function udpSendBatch(
+    fd: i32,
+    buf: readonly u8[],
+    offs: readonly i32[],
+    lens: readonly i32[],
+    addrs: readonly u8[],
+    addrOffs: readonly i32[],
+    segs: readonly i32[],
+    n: i32
+  ): Result<i32, i32>;
+  /**
+   * Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) *
+   * stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes
+   * at `from[i * 18]`. On Linux the datagrams come 64 at a time in one `recvmmsg` with
+   * `MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
+   * clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
+   * receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+   * On a socket bound with flag 2 (`UDP_GRO`) one slot can hold a coalesced run of datagrams
+   * whose segment size this call does not report: read such a socket with `udpRecvFrom`.
+   *
+   * Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
+   * is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
+   * time on wasm32 and the WASI profile (NL2404). Capability: net.
+   *
+   * @param fd the UDP socket.
+   * @param buf the buffer filled, at least `n * stride` bytes.
+   * @param stride each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
+   *   above 0 is Err(22).
+   * @param n the most datagrams taken, from 0; a negative one is Err(22).
+   * @param lens at least `n` slots, receiving each datagram's length after the cut.
+   * @param from at least `n * 18` bytes, receiving each sender in the 18-byte form.
+   * @returns Ok with the count of datagrams taken, or Err with a positive errno when the first
+   *   receive failed: Err(11) when none was waiting.
+   */
+  export function udpRecvBatch(
+    fd: i32,
+    buf: u8[],
+    stride: i32,
+    n: i32,
+    lens: i32[],
+    from: u8[]
+  ): Result<i32, i32>;
+  /**
    * A readiness loop: a descriptor, close-on-exec, that watches others,
    * level-triggered. Epoll on Linux; kqueue on Darwin, from whose filters the
    * runtime builds epoll's answers.
@@ -3839,7 +4253,7 @@ declare module "nish:net" {
    * @param ready The array the pairs are written into.
    * @param timeoutMs The most milliseconds to wait; any negative number waits
    *   forever.
-   * @returns The count of pairs, at most `ready.length / 2` and at most 64
+   * @returns The count of pairs, at most `ready.length / 2` and at most 256
    *   (the rest are still ready at the next wait), `0` on a timeout, or `-22`
    *   for a `ready` shorter than 2.
    */
@@ -3852,8 +4266,10 @@ declare module "nish:net" {
    * timeout, `minEvents` is checked once per slice of `maxWaitMs / 8`
    * rounded up instead. An idle loop is not woken every `maxWaitMs`.
    * `pollWaitBatchUs` takes the window in microseconds.
-   * A descriptor that becomes ready during the second wait is reported at
-   * most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
+   * A descriptor that becomes ready during the second wait is left to the
+   * next call, which waits its own window if its batch is short, so a loop
+   * of these calls reports it up to twice `maxWaitMs` after it came. A loop
+   * with no ring listener, and Darwin, answer
    * as `pollWait` does.
    *
    * @param loop The loop.
@@ -3864,7 +4280,7 @@ declare module "nish:net" {
    * @param minEvents The pairs a batch waits for once the first is in.
    * @param maxWaitMs The most milliseconds the batch waits after the first
    *   event.
-   * @returns The count of pairs, at most `ready.length / 2` and at most 64,
+   * @returns The count of pairs, at most `ready.length / 2` and at most 256,
    *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
    */
   export function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
@@ -3878,7 +4294,8 @@ declare module "nish:net" {
    * is already queued. Where the ring cannot wait with a timeout, the window
    * is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds.
    * An idle loop is not woken every `maxWaitUs`. A loop with no ring
-   * listener, and Darwin, answer as `pollWait` does.
+   * listener answers as `pollWait` does, and so does Darwin by its code,
+   * which no CI run has executed (the macOS network job is off).
    *
    * @param loop The loop.
    * @param ready The array the pairs are written into; its length caps the
@@ -3888,7 +4305,7 @@ declare module "nish:net" {
    * @param minEvents The pairs a batch waits for once the first is in.
    * @param maxWaitUs The most microseconds the batch waits after the first
    *   event.
-   * @returns The count of pairs, at most `ready.length / 2` and at most 64,
+   * @returns The count of pairs, at most `ready.length / 2` and at most 256,
    *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
    */
   export function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
@@ -6211,6 +6628,62 @@ interface Math {
    */
   clz32(x: number): number;
   /**
+   * The trailing zero bits of `x`'s 32 bits (an `i32` and a `u32` are the
+   * same bits), so `0` answers `32`. JavaScript has no `ctz32`. The answer is
+   * ranged, so `31 - Math.ctz32(w)` needs no overflow check. Any other operand
+   * type is refused rather than converted: "`Math.ctz32` expects an i32 or a
+   * u32, got f64 (convert with toI32 or toU32)". Capability: none.
+   *
+   * @param x an `i32` or a `u32`.
+   * @returns an `integer<0, 32>`.
+   */
+  ctz32(x: number): number;
+  /**
+   * The set bits of `x`'s 32 bits (an `i32` and a `u32` are the same bits),
+   * so `-1` answers `32`. JavaScript has no `popcount32`. Any other operand
+   * type is refused rather than converted: "`Math.popcount32` expects an i32
+   * or a u32, got f64 (convert with toI32 or toU32)". Capability: none.
+   *
+   * @param x an `i32` or a `u32`.
+   * @returns an `integer<0, 32>`.
+   */
+  popcount32(x: number): number;
+  /**
+   * The leading zero bits of `x`'s 64 bits (an `i64` counts its
+   * two's-complement bits, so a negative answers `0`), and `0` answers `64`.
+   * JavaScript has no `clz64`. The answer is ranged, so `63 - Math.clz64(w)`,
+   * the index of a word's highest set bit, needs no overflow check. Any other
+   * operand type, an `i32` included, is refused rather than converted:
+   * "`Math.clz64` expects an i64 or a u64, got i32 (convert with toI64 or
+   * toU64)". Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  clz64(x: number): number;
+  /**
+   * The trailing zero bits of `x`'s 64 bits, so `0` answers `64`: the index of
+   * a bitset's lowest set bit. JavaScript has no `ctz64`. Any other operand
+   * type, an `i32` included, is refused rather than converted: "`Math.ctz64`
+   * expects an i64 or a u64, got i32 (convert with toI64 or toU64)".
+   * Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  ctz64(x: number): number;
+  /**
+   * The set bits of `x`'s 64 bits (an `i64` counts its two's-complement bits,
+   * so `-1` answers `64`). JavaScript has no `popcount64`. Any other operand
+   * type, an `i32` included, is refused rather than converted:
+   * "`Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64
+   * or toU64)". Capability: none.
+   *
+   * @param x an `i64` or a `u64`.
+   * @returns an `integer<0, 64>`.
+   */
+  popcount64(x: number): number;
+  /**
    * `-1`, `0` or `1` in `x`'s own type (a ranged `x` answers its base type);
    * a float's `-0` and `NaN` come back as JavaScript gives them, and an
    * unsigned `x` answers `0` or `1`. A non-number is refused: "`Math.sign`
@@ -6916,16 +7389,19 @@ interface Set<T> {
 /**
  * The global `Temporal`: the subset of TC39's Temporal that this version binds
  * to `nish/temporal` (docs/LANGUAGE.md -> `Temporal`). `Temporal.PlainDate.from(s)`,
- * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
- * `Temporal.PlainDate` are that module's functions and classes, so a program
- * that names them prints the same lines natively and under Node's own
- * `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
+ * `Temporal.PlainTime.of(13, 5, 0, 0, 0, 0)`, `Temporal.Now.instant()` and a type
+ * written `Temporal.PlainDate` are that module's functions and classes. A call
+ * that can fail returns a `Result` where Node's `Temporal` throws, so only a
+ * program whose calls cannot fail prints the same lines natively and under
+ * Node's own `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
  * `since`, `round`, `total` and `with` take Temporal's options objects, and a
  * property bag or a string where a `Temporal.Duration` or another value is
  * taken is refused at compile time with a message naming the spelling the
  * subset has. A value out
- * of range, or a string `from` cannot parse, panics with a message starting
- * `RangeError:`, as Temporal throws one.
+ * of range, or a string `from` cannot parse, is an `Err` whose text starts
+ * `RangeError:` or `TypeError:`, the message Temporal's exception carries.
+ * No class has a public constructor: `new Temporal.X(...)` is refused, naming
+ * `Temporal.X.of(...)`, which checks the fields and returns a `Result`.
  *
  * `lib.esnext.temporal` declares the whole of `Temporal`; this file is checked
  * against `lib.es2022`, which has none, so this is the declaration `tsc` reads.
@@ -6975,7 +7451,7 @@ declare namespace Temporal {
 
   /** How `with` treats a field out of range. */
   interface AssignOptions {
-    /** `"constrain"` (the default) clamps the field; `"reject"` panics. */
+    /** `"constrain"` (the default) clamps the field; `"reject"` answers an `Err`. */
     overflow?: string;
   }
 
@@ -7010,20 +7486,22 @@ declare namespace Temporal {
 
   /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
   class PlainDate {
+    /** Refused: `new Temporal.PlainDate` is written `Temporal.PlainDate.of`, which checks the fields. */
+    private constructor();
     /**
-     * The date with these ISO fields; one out of range panics. Capability: none.
+     * The date with these ISO fields. Capability: none.
      * @param isoYear The year; the date must fall in Temporal's range, -271821-04-19 to +275760-09-13.
      * @param isoMonth The month, 1 to 12.
      * @param isoDay The day of the month, 1 to its last day.
+     * @returns The date, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(isoYear: i32, isoMonth: i32, isoDay: i32);
+    static of(isoYear: i32, isoMonth: i32, isoDay: i32): Result<PlainDate, string>;
     /**
-     * Parse an ISO 8601 date, `"2024-02-29"`; a string it cannot read panics.
-     * Capability: none.
+     * Parse an ISO 8601 date, `"2024-02-29"`. Capability: none.
      * @param text The date, which may carry a time, an offset and annotations it ignores.
-     * @returns The date it names.
+     * @returns The date it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainDate;
+    static from(text: string): Result<PlainDate, string>;
     /**
      * Order two dates. Capability: none.
      * @param a The first date.
@@ -7078,62 +7556,65 @@ declare namespace Temporal {
     /**
      * The date a duration later, constraining a day past a month's end. Capability: none.
      * @param duration The duration to add.
-     * @returns The later date.
+     * @returns The later date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainDate;
+    add(duration: Duration): Result<PlainDate, string>;
     /**
      * The date a duration earlier. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier date.
+     * @returns The earlier date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainDate;
+    subtract(duration: Duration): Result<PlainDate, string>;
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days unless `options` names other units.
+     * @returns The difference, in days unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainDate, options?: DifferenceOptions): Duration;
+    until(other: PlainDate, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days unless `options` names other units.
+     * @returns The difference, in days unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainDate, options?: DifferenceOptions): Duration;
+    since(other: PlainDate, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This date with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new date.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new date, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainDateLike, options?: AssignOptions): PlainDate;
+    with(fields: PlainDateLike, options?: AssignOptions): Result<PlainDate, string>;
     /**
      * This date at a time of day. Capability: none.
      * @param time The time.
-     * @returns The date-time.
+     * @returns The date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    toPlainDateTime(time: PlainTime): PlainDateTime;
+    toPlainDateTime(time: PlainTime): Result<PlainDateTime, string>;
   }
 
   /** A wall-clock time of day, with no date and no time zone. */
   class PlainTime {
+    /** Refused: `new Temporal.PlainTime` is written `Temporal.PlainTime.of`, which checks the fields. */
+    private constructor();
     /**
-     * The time with these fields; one out of range panics. Capability: none.
+     * The time with these fields. Capability: none.
      * @param hour The hour, 0 to 23.
      * @param minute The minute, 0 to 59.
      * @param second The second, 0 to 59.
      * @param millisecond The millisecond, 0 to 999.
      * @param microsecond The microsecond, 0 to 999.
      * @param nanosecond The nanosecond, 0 to 999.
+     * @returns The time, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(hour?: i32, minute?: i32, second?: i32, millisecond?: i32, microsecond?: i32, nanosecond?: i32);
+    static of(hour: i32, minute: i32, second: i32, millisecond: i32, microsecond: i32, nanosecond: i32): Result<PlainTime, string>;
     /**
-     * Parse an ISO 8601 time, `"13:05"`; a string it cannot read panics. Capability: none.
+     * Parse an ISO 8601 time, `"13:05"`. Capability: none.
      * @param text The time, or a date-time whose time it takes.
-     * @returns The time it names.
+     * @returns The time it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainTime;
+    static from(text: string): Result<PlainTime, string>;
     /**
      * Order two times. Capability: none.
      * @param a The first time.
@@ -7172,48 +7653,50 @@ declare namespace Temporal {
     /**
      * The time a duration later, wrapping past midnight. Capability: none.
      * @param duration The duration to add.
-     * @returns The later time.
+     * @returns The later time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainTime;
+    add(duration: Duration): Result<PlainTime, string>;
     /**
      * The time a duration earlier, wrapping past midnight. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier time.
+     * @returns The earlier time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainTime;
+    subtract(duration: Duration): Result<PlainTime, string>;
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in hours and smaller units unless `options` names other units.
+     * @returns The difference, in hours and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainTime, options?: DifferenceOptions): Duration;
+    until(other: PlainTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in hours and smaller units unless `options` names other units.
+     * @returns The difference, in hours and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainTime, options?: DifferenceOptions): Duration;
+    since(other: PlainTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This time rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded time.
+     * @returns The rounded time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): PlainTime;
+    round(options: RoundOptions): Result<PlainTime, string>;
     /**
      * This time with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new time.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainTimeLike, options?: AssignOptions): PlainTime;
+    with(fields: PlainTimeLike, options?: AssignOptions): Result<PlainTime, string>;
   }
 
   /** A calendar date and a wall-clock time, with no time zone. */
   class PlainDateTime {
+    /** Refused: `new Temporal.PlainDateTime` is written `Temporal.PlainDateTime.of`, which checks the fields. */
+    private constructor();
     /**
-     * The date-time with these fields; one out of range panics. Capability: none.
+     * The date-time with these fields. Capability: none.
      * @param isoYear The year.
      * @param isoMonth The month, 1 to 12.
      * @param isoDay The day of the month.
@@ -7223,25 +7706,25 @@ declare namespace Temporal {
      * @param millisecond The millisecond, 0 to 999.
      * @param microsecond The microsecond, 0 to 999.
      * @param nanosecond The nanosecond, 0 to 999.
+     * @returns The date-time, or an `Err` with the `RangeError` text when a field is out of range.
      */
-    constructor(
+    static of(
       isoYear: i32,
       isoMonth: i32,
       isoDay: i32,
-      hour?: i32,
-      minute?: i32,
-      second?: i32,
-      millisecond?: i32,
-      microsecond?: i32,
-      nanosecond?: i32
-    );
+      hour: i32,
+      minute: i32,
+      second: i32,
+      millisecond: i32,
+      microsecond: i32,
+      nanosecond: i32
+    ): Result<PlainDateTime, string>;
     /**
-     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`; a string it cannot read
-     * panics. Capability: none.
+     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`. Capability: none.
      * @param text The date-time; a date alone is taken at midnight.
-     * @returns The date-time it names.
+     * @returns The date-time it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): PlainDateTime;
+    static from(text: string): Result<PlainDateTime, string>;
     /**
      * Order two date-times. Capability: none.
      * @param a The first date-time.
@@ -7312,9 +7795,9 @@ declare namespace Temporal {
     /**
      * The same date at another time. Capability: none.
      * @param time The time.
-     * @returns The date-time.
+     * @returns The date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    withPlainTime(time: PlainTime): PlainDateTime;
+    withPlainTime(time: PlainTime): Result<PlainDateTime, string>;
     /**
      * Whether two date-times are the same. Capability: none.
      * @param other The other date-time.
@@ -7324,49 +7807,50 @@ declare namespace Temporal {
     /**
      * The date-time a duration later. Capability: none.
      * @param duration The duration to add.
-     * @returns The later date-time.
+     * @returns The later date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): PlainDateTime;
+    add(duration: Duration): Result<PlainDateTime, string>;
     /**
      * The date-time a duration earlier. Capability: none.
      * @param duration The duration to subtract.
-     * @returns The earlier date-time.
+     * @returns The earlier date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): PlainDateTime;
+    subtract(duration: Duration): Result<PlainDateTime, string>;
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days and smaller units unless `options` names other units.
+     * @returns The difference, in days and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    until(other: PlainDateTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in days and smaller units unless `options` names other units.
+     * @returns The difference, in days and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    since(other: PlainDateTime, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This date-time rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded date-time.
+     * @returns The rounded date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): PlainDateTime;
+    round(options: RoundOptions): Result<PlainDateTime, string>;
     /**
      * This date-time with some fields replaced. Capability: none.
      * @param fields The fields to replace.
-     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
-     * @returns The new date-time.
+     * @param options `{ overflow: "reject" }` answers an `Err` for a field out of range instead of constraining it.
+     * @returns The new date-time, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    with(fields: PlainDateTimeLike, options?: AssignOptions): PlainDateTime;
+    with(fields: PlainDateTimeLike, options?: AssignOptions): Result<PlainDateTime, string>;
   }
 
   /** An amount of time in calendar and clock units, all of one sign. */
   class Duration {
+    /** Refused: `new Temporal.Duration` is written `Temporal.Duration.of`, which checks the fields. */
+    private constructor();
     /**
-     * The duration with these fields; mixed signs or a field out of range panic.
-     * Capability: none.
+     * The duration with these fields. Capability: none.
      * @param years The years.
      * @param months The months.
      * @param weeks The weeks.
@@ -7377,34 +7861,34 @@ declare namespace Temporal {
      * @param milliseconds The milliseconds.
      * @param microseconds The microseconds.
      * @param nanoseconds The nanoseconds.
+     * @returns The duration, or an `Err` with the `RangeError` text for mixed signs or a field out of range.
      */
-    constructor(
-      years?: i64,
-      months?: i64,
-      weeks?: i64,
-      days?: i64,
-      hours?: i64,
-      minutes?: i64,
-      seconds?: i64,
-      milliseconds?: i64,
-      microseconds?: i64,
-      nanoseconds?: i64
-    );
+    static of(
+      years: i64,
+      months: i64,
+      weeks: i64,
+      days: i64,
+      hours: i64,
+      minutes: i64,
+      seconds: i64,
+      milliseconds: i64,
+      microseconds: i64,
+      nanoseconds: i64
+    ): Result<Duration, string>;
     /**
-     * Parse an ISO 8601 duration, `"P1DT2H"`; a string it cannot read panics.
-     * Capability: none.
+     * Parse an ISO 8601 duration, `"P1DT2H"`. Capability: none.
      * @param text The duration.
-     * @returns The duration it names.
+     * @returns The duration it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static from(text: string): Duration;
+    static from(text: string): Result<Duration, string>;
     /**
-     * Order two durations by length; one with calendar units other than days panics.
-     * Capability: none.
+     * Order two durations by length. Capability: none.
      * @param a The first duration.
      * @param b The second duration.
-     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`.
+     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`, or
+     *   an `Err` with the `RangeError` text when either has years, months or weeks.
      */
-    static compare(a: Duration, b: Duration): i32;
+    static compare(a: Duration, b: Duration): Result<i32, string>;
     /** The years. */
     readonly years: i64;
     /** The months. */
@@ -7450,54 +7934,59 @@ declare namespace Temporal {
      */
     abs(): Duration;
     /**
-     * The sum of two durations; calendar units other than days panic. Capability: none.
+     * The sum of two durations; years, months or weeks are an `Err`. Capability: none.
      * @param other The duration to add.
-     * @returns The sum, balanced up to its largest unit.
+     * @returns The sum, balanced up to its largest unit, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(other: Duration): Duration;
+    add(other: Duration): Result<Duration, string>;
     /**
-     * The difference of two durations; calendar units other than days panic.
+     * The difference of two durations; years, months or weeks are an `Err`.
      * Capability: none.
      * @param other The duration to subtract.
-     * @returns The difference, balanced up to its largest unit.
+     * @returns The difference, balanced up to its largest unit, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(other: Duration): Duration;
+    subtract(other: Duration): Result<Duration, string>;
     /**
      * This duration rounded and balanced, in days and smaller units. Capability: none.
      * @param options The units, increment and mode to round with.
-     * @returns The rounded duration.
+     * @returns The rounded duration, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): Duration;
+    round(options: RoundOptions): Result<Duration, string>;
     /**
      * This duration as a count of one unit, day or smaller. Capability: none.
      * @param options The unit to count in.
-     * @returns The count, with a fraction.
+     * @returns The count, with a fraction, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    total(options: TotalOptions): f64;
+    total(options: TotalOptions): Result<f64, string>;
   }
 
   /** An exact point in time, counted from the Unix epoch in nanoseconds. */
   class Instant {
     /**
      * Temporal's constructor takes a `bigint`, which Nish has no type for, so
-     * `new Temporal.Instant` is refused: write `Temporal.Instant.from` or
-     * `Temporal.Instant.fromEpochMilliseconds`.
+     * `new Temporal.Instant` is refused: write `Temporal.Instant.of`,
+     * `Temporal.Instant.from` or `Temporal.Instant.fromEpochMilliseconds`.
      */
     private constructor();
     /**
-     * Parse an ISO 8601 instant, which needs an offset or `Z`; a string it cannot
-     * read panics. Capability: none.
-     * @param text The instant, `"2024-02-29T12:00:00Z"`.
-     * @returns The instant it names.
+     * The instant some seconds and nanoseconds from the epoch. Capability: none.
+     * @param epochSeconds The whole seconds since 1970-01-01T00:00:00Z.
+     * @param nanoseconds The nanoseconds past them.
+     * @returns The instant, or an `Err` with the `RangeError` text for a value outside Temporal's range.
      */
-    static from(text: string): Instant;
+    static of(epochSeconds: i64, nanoseconds: i64): Result<Instant, string>;
     /**
-     * The instant some milliseconds from the epoch; a fraction or a value out of
-     * range panics. Capability: none.
-     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
-     * @returns The instant.
+     * Parse an ISO 8601 instant, which needs an offset or `Z`. Capability: none.
+     * @param text The instant, `"2024-02-29T12:00:00Z"`.
+     * @returns The instant it names, or an `Err` with the `RangeError` text for a string it cannot read.
      */
-    static fromEpochMilliseconds(epochMilliseconds: f64): Instant;
+    static from(text: string): Result<Instant, string>;
+    /**
+     * The instant some milliseconds from the epoch. Capability: none.
+     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
+     * @returns The instant, or an `Err` with the `RangeError` text for a fraction or a value out of range.
+     */
+    static fromEpochMilliseconds(epochMilliseconds: f64): Result<Instant, string>;
     /**
      * Order two instants. Capability: none.
      * @param a The first instant.
@@ -7524,36 +8013,36 @@ declare namespace Temporal {
      */
     equals(other: Instant): boolean;
     /**
-     * The instant a duration later; days or a larger unit panic. Capability: none.
+     * The instant a duration later; days or a larger unit are an `Err`. Capability: none.
      * @param duration The duration to add, in hours and smaller units.
-     * @returns The later instant.
+     * @returns The later instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    add(duration: Duration): Instant;
+    add(duration: Duration): Result<Instant, string>;
     /**
-     * The instant a duration earlier; days or a larger unit panic. Capability: none.
+     * The instant a duration earlier; days or a larger unit are an `Err`. Capability: none.
      * @param duration The duration to subtract, in hours and smaller units.
-     * @returns The earlier instant.
+     * @returns The earlier instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    subtract(duration: Duration): Instant;
+    subtract(duration: Duration): Result<Instant, string>;
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in seconds and smaller units unless `options` names other units.
+     * @returns The difference, in seconds and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    until(other: Instant, options?: DifferenceOptions): Duration;
+    until(other: Instant, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
      * @param options The units and rounding to answer in; left out, Temporal's defaults.
-     * @returns The difference, in seconds and smaller units unless `options` names other units.
+     * @returns The difference, in seconds and smaller units unless `options` names other units, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    since(other: Instant, options?: DifferenceOptions): Duration;
+    since(other: Instant, options?: DifferenceOptions): Result<Duration, string>;
     /**
      * This instant rounded to `smallestUnit`. Capability: none.
      * @param options The unit, increment and mode to round with.
-     * @returns The rounded instant.
+     * @returns The rounded instant, or an `Err` with the `RangeError` text where Temporal throws.
      */
-    round(options: RoundOptions): Instant;
+    round(options: RoundOptions): Result<Instant, string>;
   }
 }

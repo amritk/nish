@@ -87,26 +87,34 @@ provide("writeError", shim.writeError);
 provide("writeBytes", shim.writeBytes);
 provide("panic", shim.panic);
 provide("readFileSync", shim.readFileSync);
-provide("readFileSyncOrNull", shim.readFileSyncOrNull);
-provide("readFileBytesSync", shim.readFileBytesSync);
-// WP44: a regular file read a window at a time; the errors are Linux's
-// negated errno on every platform, as `runtime-os.c` answers them.
+provide("readBytesSync", shim.readBytesSync);
+// WP44: a regular file read a window at a time. Each answers a `Result`
+// whose `Err` is Linux's errno on every platform, as `runtime-os.c` answers
+// it; the `…Result` names are the same functions (#2981).
 provide("fileOpen", shim.fileOpen);
 provide("fileReadAt", shim.fileReadAt);
 provide("fileSize", shim.fileSize);
 provide("fileClose", shim.fileClose);
+provide("fileOpenResult", shim.fileOpen);
+provide("fileReadAtResult", shim.fileReadAt);
+provide("fileSizeResult", shim.fileSize);
+provide("fileCloseResult", shim.fileClose);
 provide("writeFileSync", shim.writeFileSync);
 provide("appendFileSync", shim.appendFileSync);
-provide("writeFileBytesSync", shim.writeFileBytesSync);
 provide("renameSync", shim.renameSync);
 provide("unlinkSync", shim.unlinkSync);
-provide("writeFileSyncMode", shim.writeFileSyncMode);
-provide("createFileExclusiveSync", shim.createFileExclusiveSync);
+provide("createFileSync", shim.createFileSync);
 provide("mkdirSyncMode", shim.mkdirSyncMode);
 provide("mkdirSync", shim.mkdirSync);
 provide("isDirectorySync", shim.isDirectorySync);
 provide("readdirSync", shim.readdirSync);
 provide("realpathSync", shim.realpathSync);
+provide("renameSyncResult", shim.renameSync);
+provide("unlinkSyncResult", shim.unlinkSync);
+provide("mkdirSyncResult", shim.mkdirSync);
+provide("mkdirSyncModeResult", shim.mkdirSyncMode);
+provide("readdirSyncResult", shim.readdirSync);
+provide("realpathSyncResult", shim.realpathSync);
 provide("spawnSync", shim.spawnSync);
 provide("spawnSyncTo", shim.spawnSyncTo);
 provide("spawnPiped", shim.spawnPiped);
@@ -133,6 +141,7 @@ for (const name of ["setNice", "setIdlePriority"]) {
 provide("setCpuAffinity", shim.setCpuAffinity);
 provide("getenv", shim.getenv);
 provide("statMtimeSync", shim.statMtimeSync);
+provide("statMtimeSyncResult", shim.statMtimeSync);
 provide("signalFd", shim.signalFd);
 provide("readSignal", shim.readSignal);
 
@@ -154,6 +163,8 @@ for (const name of [
   "udpBind",
   "udpSendTo",
   "udpRecvFrom",
+  "udpSendBatch",
+  "udpRecvBatch",
   "pollCreate",
   "pollAdd",
   "pollModify",
@@ -252,6 +263,7 @@ provide("toU64", (x) => shim.convert(x, "f64", "u64"));
 provide("f64ToBits", shim.f64ToBits);
 provide("bitsToF64", shim.bitsToF64);
 provide("f32ToBits", shim.f32ToBits);
+provide("bitsToF32", shim.bitsToF32);
 
 // Constant time (WP34 N6). Pure functions of their operands, so the answers
 // agree with a native run; the timing does not, and is not claimed here.
@@ -267,6 +279,7 @@ provide("secureZero", shim.secureZero);
 // The RT-9 owner checks (#386): one `lstat`, the effective uid and
 // `access(X_OK)`, answered as `runtime-host.c` answers them.
 provide("lstatOwnerModeSync", shim.lstatOwnerModeSync);
+provide("lstatOwnerModeSyncResult", shim.lstatOwnerModeSync);
 provide("geteuid", shim.geteuid);
 provide("isExecutableSync", shim.isExecutableSync);
 

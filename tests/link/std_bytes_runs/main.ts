@@ -105,6 +105,15 @@ export const main = (): i32 => {
   console.log(`copy down: ${spaced(down)}`)
   copyBytes(down, 8, src, 8, 0)
   console.log(`copy none: ${spaced(down)}`)
+  // Windows at both ends: `src`'s last three bytes onto `ends`' first three,
+  // `src`'s first two onto `ends`' last two, then all of `src` at once.
+  const ends: u8[] = [toU8(0), toU8(0), toU8(0), toU8(0), toU8(0)]
+  copyBytes(ends, 0, src, 5, 3)
+  copyBytes(ends, 3, src, 0, 2)
+  console.log(`copy ends: ${spaced(ends)}`)
+  const whole: u8[] = [toU8(0), toU8(0), toU8(0), toU8(0), toU8(0), toU8(0), toU8(0), toU8(0)]
+  copyBytes(whole, 0, src, 0, 8)
+  console.log(`copy whole: ${spaced(whole)}`)
 
   // tryCopyBytes: the same copies answer true; each range copyBytes would
   // panic on answers false and leaves `dst` as it was.
@@ -113,6 +122,9 @@ export const main = (): i32 => {
   console.log(`try up: ${upOk} ${spaced(t)}`)
   const downOk: boolean = tryCopyBytes(t, 0, t, 2, 6)
   console.log(`try down: ${downOk} ${spaced(t)}`)
+  const e: u8[] = [toU8(0), toU8(0), toU8(0), toU8(0), toU8(0)]
+  const endsOk: boolean = tryCopyBytes(e, 0, src, 5, 3) && tryCopyBytes(e, 3, src, 0, 2)
+  console.log(`try ends: ${endsOk} ${spaced(e)}`)
   const refused: boolean[] = [
     tryCopyBytes(t, 3, src, 0, 6),
     tryCopyBytes(t, 0, src, 4, 5),

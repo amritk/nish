@@ -55,8 +55,8 @@
  *  with a length guard, so that the literal indices after it compile with no
  *  bounds check.
  *
- *  And constants above 2^53, which no literal can spell, are `p256FiatWord64`
- *  of their halves. The scalar functions use the 32-bit field functions' four
+ *  And constants above 2^53 are `p256FiatWord64` of their halves, as fiat's
+ *  32-bit words print them. The scalar functions use the 32-bit field functions' four
  *  helpers, which fiat generates identically for both. The scalar
  *  inverse, `p256ScalarInverse`, and the field's, `p256FieldInvert`, are
  *  libsecp256k1's 32-bit safegcd (`modinv32`), function for function; the
@@ -206,7 +206,7 @@ const p256FiatCmovznzU32 = (arg1: u32, arg2: u32, arg3: u32): u32 => ctSelect(ct
 
 /**
  * A `u64` from its two halves: how the 64-bit port writes fiat's constants
- * above 2^53, which no literal can.
+ * above 2^53, in the 32-bit words fiat prints.
  */
 const p256FiatWord64 = (hi: u32, lo: u32): u64 => (toU64(hi) << 32) | toU64(lo)
 

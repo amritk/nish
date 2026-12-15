@@ -1476,7 +1476,7 @@ export class JsonDocument {
       return toU64(0)
     }
     const ten: u64 = toU64(10)
-    // 2^64 - 1 has no literal: 2^16 - 1 widened twice.
+    // 2^64 - 1, built from 2^16 - 1 widened twice (it predates wide literals).
     const quarter: u64 = toU64(65535)
     const half: u64 = (quarter << toU64(16)) | quarter
     const max: u64 = (half << toU64(32)) | half

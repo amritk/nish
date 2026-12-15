@@ -55,7 +55,7 @@ import { structOf, walkReaderOf } from "./members"
 import { isChannelClass, isIteratorMethod } from "./parallel"
 import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "./fusion"
-import { builtinNameOf, isOptionalChain, unwrapParens } from "./emit-util"
+import { isOptionalChain, unwrapParens } from "./emit-util"
 import { terminatesControlFlow } from "./builtins"
 import { checkKeptCause, rejectDiscardedResult } from "./result"
 import { handsOkThrough } from "./failure"
@@ -90,7 +90,7 @@ import { JSON_OPTIONS, jsonOptionsShapeMessage } from "./json-typed"
 import { caseValue, foldConstant } from "./constants"
 import { annotationSpelling, elementSpelling, isFreshArrayExpression, typedArraySpelling } from "./arrays"
 import { Local, STORAGE_LOCAL, Scope, TypeOrigin } from "./symbols"
-import { isInteger, T_ERROR, T_STRING, T_VOID } from "./types"
+import { isInteger, T_ERROR, T_STRING, T_U64, T_VOID } from "./types"
 import {
   flowBegin,
   flowDoCondition,
@@ -509,7 +509,7 @@ const checkDeclarator = (
     holdMembers(ctx, scope, local, initializer)
   }
   if (local !== null && !mutable && ctx.table.isArray(ctx.table.stripNull(type))) {
-    local.fresh = allocatesArray(ctx, initializer)
+    local.fresh = isFreshArrayExpression(initializer)
   }
 }
 
@@ -649,26 +649,6 @@ const declareAwaitAll = (ctx: CheckContext, decl: Node, scope: Scope): void => {
     }
     declareLocal(ctx, scope, name, name, name.text, type, false, null)
   }
-}
-
-/**
- * WP34 N2: `init` allocates the array it answers — a literal, a `new`, or a
- * `readFileBytesSync`, whose buffer the runtime copies the file into — so a
- * `const` bound to it names a buffer nothing else does (`Local.fresh`).
- */
-const allocatesArray = (ctx: CheckContext, init: Node): boolean => {
-  if (isFreshArrayExpression(init)) {
-    return true
-  }
-  const e = unwrapParens(init)
-  if (
-    e.kind !== NodeKind.Call ||
-    e.children[0].kind !== NodeKind.Ident ||
-    ctx.program.nodeCallees[e.id] !== null
-  ) {
-    return false
-  }
-  return builtinNameOf(ctx.program, e) === "readFileBytesSync"
 }
 
 /**
@@ -1896,11 +1876,21 @@ const checkCaseLabel = (
     )
     return
   }
+  // A `u64` label is quoted by its bits read unsigned, so a literal at or
+  // above 2^63 reads as the source spells it rather than below zero.
+  if (type === T_U64) {
+    value.unsigned = true
+  }
+  let duplicate = false
   for (const previous of seen) {
     if (previous === value.value) {
-      ctx.error(label, `Duplicate \`case\` label \`${value.value}\` in this \`switch\``)
-      return
+      duplicate = true
+      break
     }
+  }
+  if (duplicate) {
+    ctx.error(label, `Duplicate \`case\` label \`${value.text()}\` in this \`switch\``)
+    return
   }
   seen.push(value.value)
   ctx.program.nodeCaseValues[clause.id] = value.value

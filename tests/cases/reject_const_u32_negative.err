@@ -1,0 +1,1 @@
+Negative literal `-1` where u32 is expected (u32 is unsigned)

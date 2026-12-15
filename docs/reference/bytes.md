@@ -7,6 +7,8 @@ Fixed-width integers and doubles read from, and written into, a byte array at an
 ```ts
 import {
   copyBytes,
+  getF32BE,
+  getF32LE,
   getF64BE,
   getF64LE,
   getI32BE,
@@ -21,6 +23,8 @@ import {
   getU64LE,
   putDecimalI32,
   putDecimalI64,
+  setF32BE,
+  setF32LE,
   setF64BE,
   setF64LE,
   setI32BE,
@@ -69,6 +73,18 @@ export const main = (): i32 => {
 <scalar-card title="copy​Bytes" icon="phosphor/regular/function" href="#copybytes">
 
 `count` bytes of `src` from `from` written over `dst` from `at`, as one copy: where `dst` and `src` are one array and the two ranges overlap, the bytes land as if every one were read before any was written, as `copyWithin` promises.
+
+</scalar-card>
+
+<scalar-card title="get​F32​BE" icon="phosphor/regular/function" href="#getf32be">
+
+The `f32` whose IEEE 754 bits are `getU32BE`'s.
+
+</scalar-card>
+
+<scalar-card title="get​F32​LE" icon="phosphor/regular/function" href="#getf32le">
+
+The `f32` whose IEEE 754 bits are `getU32LE`'s.
 
 </scalar-card>
 
@@ -153,6 +169,18 @@ The `u64` whose bytes, least significant first, are `b[off]` to `b[off + 7]`.
 <scalar-card title="put​Decimal​I64" icon="phosphor/regular/function" href="#putdecimali64">
 
 `putDecimalI32` for an `i64`, from 1 to 19 digits: the same bytes, the same `-1`, and the same minimum, `-9223372036854775808`, found as a `u64` without negating it.
+
+</scalar-card>
+
+<scalar-card title="set​F32​BE" icon="phosphor/regular/function" href="#setf32be">
+
+Writes `v`'s IEEE 754 bits as `setU32BE` does.
+
+</scalar-card>
+
+<scalar-card title="set​F32​LE" icon="phosphor/regular/function" href="#setf32le">
+
+Writes `v`'s IEEE 754 bits as `setU32LE` does.
 
 </scalar-card>
 
@@ -319,9 +347,9 @@ shift-and-or. This module is that loop written once:
 **Every function takes the array and the offset of its first byte; the `LE`
 name puts the least significant byte there, the `BE` name the most
 significant.** The widths are `u16`, `u32` and `u64`, the signed `i32` and
-`i64`, which are the same bytes read as two's complement, and `f64`, whose
-bytes are its IEEE 754 bits (`f64ToBits`). There is no `f32`: the language
-has no bit cast for one.
+`i64`, which are the same bytes read as two's complement, and `f32` and
+`f64`, whose bytes are their IEEE 754 bits (`f32ToBits` and `bitsToF32`,
+`f64ToBits` and `bitsToF64`).
 
 <scalar-detail title="Each function checks its whole window once, first, through `bytesWindow`">
 
@@ -353,8 +381,9 @@ multiplied in rather than shifted and each byte written is masked before
 its `toU8`: there `<<` turns bit 31 into a sign and the prelude's `toU8`
 and `toU32` saturate, and natively the multiply and the mask fold into the
 shift and the truncation. The others do not yet answer there: the `i32`
-functions cross between signed and unsigned with `toI32` and `toU32`, which
-the prelude saturates too (`setI32LE(b, 0, -2)` writes zeros), and the
+functions, and the `f32` ones built on them, cross between signed and
+unsigned with `toI32` and `toU32`, which the prelude saturates too
+(`setI32LE(b, 0, -2)` writes zeros), and the
 64-bit functions and `f64` meet its BigInt `u64` and `i64`, which `toU8`
 refuses.
 
@@ -438,6 +467,60 @@ Where in `src` the copied bytes start.
 <scalar-field name="count" type="i32" required>
 
 How many bytes to copy; zero copies nothing.
+
+</scalar-field>
+
+### getF32BE
+
+The `f32` whose IEEE 754 bits are `getU32BE`'s.
+
+```ts
+const getF32BE: (b: u8[], off: i32) => f32
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes the number is read from; they are not changed.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` its first byte is; it covers `b[off]` to
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+
+</scalar-field>
+
+<scalar-field name="returns" type="f32">
+
+The float whose bits the four bytes are.
+
+</scalar-field>
+
+### getF32LE
+
+The `f32` whose IEEE 754 bits are `getU32LE`'s.
+
+```ts
+const getF32LE: (b: u8[], off: i32) => f32
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes the number is read from; they are not changed.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` its first byte is; it covers `b[off]` to
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+
+</scalar-field>
+
+<scalar-field name="returns" type="f32">
+
+The float whose bits the four bytes are.
 
 </scalar-field>
 
@@ -854,6 +937,62 @@ The value written.
 
 The index one past the last byte written, or -1, with nothing
   written, when `at` is negative or the bytes do not all fit in `dst`.
+
+</scalar-field>
+
+### setF32BE
+
+Writes `v`'s IEEE 754 bits as `setU32BE` does.
+
+```ts
+const setF32BE: (b: u8[], off: i32, v: f32) => void
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes written into; only the four at `off` change.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` the first byte goes; it covers `b[off]` to
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+
+</scalar-field>
+
+<scalar-field name="v" type="f32" required>
+
+The float to store, as its IEEE 754 bits; natively a NaN's
+  payload is kept.
+
+</scalar-field>
+
+### setF32LE
+
+Writes `v`'s IEEE 754 bits as `setU32LE` does.
+
+```ts
+const setF32LE: (b: u8[], off: i32, v: f32) => void
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+The bytes written into; only the four at `off` change.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `b` the first byte goes; it covers `b[off]` to
+  `b[off + 3]`, and an offset whose bytes are not all in `b` panics.
+
+</scalar-field>
+
+<scalar-field name="v" type="f32" required>
+
+The float to store, as its IEEE 754 bits; natively a NaN's
+  payload is kept.
 
 </scalar-field>
 

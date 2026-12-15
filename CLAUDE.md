@@ -25,8 +25,10 @@ call `walk.missType()`, never take the "not bound" branch.
 ## Definition of done
 
 Locally, before pushing: `npm run check`, `npm run lint`, and
-`node tests/run.js <filter>` for every section or program the change touches
-(plus the `src/` runs below). **The full-suite gate is CI**: every
+`node tests/run.js <filter>` for every section or program the change touches;
+a change to `src/` adds `node tests/run.js performance` and
+`WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
+fails on any new index `src/bounds.ts` cannot prove (#3056, #3076). **The full-suite gate is CI**: every
 `test (…, shard N/9)` row green on the current head, each shard's summary read
 for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). Run
 the whole `npm test` locally only when the change is to the suite itself
@@ -96,6 +98,18 @@ case or `tests/run.js` check that reaches it and fails when its guard is
 removed; one no test can reach is named as untested in the PR body and in
 its area's `docs/security/` record.
 
+**A test cited for a change fails without it.** A new accept, refuse or keep
+branch in `src/` (a kept form, a guard, an exemption), and a `std/` change
+that a `tests/link` case or `tests/run.js` check is cited for, land with a
+case that fails when that branch or change is reverted: run it once with the
+change reverted before citing it.
+
+**A gfx check kills a mutant.** A behaviour a `tests/gfx/checks/*.js` check
+is written for (an ease, a hysteresis, a pinned scale, a reached guard in
+`runtime/page-gfx.mjs`) lands with a mutant entry in that check file that
+removes it and expects the check to fail; a guard no mutant fails is recorded
+as untested in `docs/security/gfx.md`, never cited as covered.
+
 **A record states only what its code or its recorded run does.** In
 `docs/security/*.md` and `docs/BENCHMARKS.md`, check each "only", "cannot"
 and "never" against the code's real match (a seccomp row matches syscall
@@ -123,6 +137,12 @@ record's open findings as untested, not in its bounds table.
 or `tests/link` case that fails when that property's guard is removed. A
 claim that no other route reaches a resource lists the exported functions it
 checked, and how many.
+
+**An "allocates nothing" claim names its cases and its pin.** A doc, comment
+or record that says code allocates nothing states the types or paths it holds
+for, names any that still allocate (a packed `Result`, a computed message), and
+cites the `.ll` or `tests/run.js` check that fails when an allocation comes
+back.
 
 **A bench side is the code it names.** A side called an existing copy calls
 the shipped function itself, with its callers' argument types and input
@@ -170,6 +190,12 @@ from before the rule are pinned by `PRE_RULE_SHA256` and only go, with
 `--update-baseline`; a `cites:` line there, with its reason, is for an RFC the
 file cites and does not implement.
 
+A spec PR runs `vector spec mutate --base <a ref without the module's lines>`
+on every contract it adds or changes and puts each allowed survivor in
+`contracts/<n>.survivors.json` (never the generated contract), with a reason
+that holds for every RFC-valid input; a survivor a valid input kills gets a
+row instead.
+
 **Attacker-facing code ships with its security record.** A new `std/net` or
 `std/crypto` module, `runtime/*.c` file, or builtin or `nish:` module that reads
 the network, the terminal or another process lands with its `docs/security/`
@@ -212,10 +238,18 @@ runner hands node: it proves behaviour by the exit status of a helper it
 builds, never by a tool's message text or the test process's own descriptor
 count ([`.claude/testing.md`](.claude/testing.md#checks-that-spawn-a-process)).
 
+**A check that starts a server, a browser or a child process bounds every wait.**
+In `tests/run.js` and the harnesses it spawns, every `spawnSync` has a `timeout`
+and every awaited connect, message or close has a deadline that fails the check
+by name: a hang is a red check, never a stuck shard
+([`.claude/testing.md`](.claude/testing.md#checks-that-spawn-a-process)).
+
 **Generated goldens are regenerated, never edited or merged by hand.**
 `tests/self/goldens/checked/` (one file per module) moves with any change to
-`src/`, `std/`, a positive `tests/cases/*.ts` or a `bench/**/*.ts` program
-(it pins those too): rewrite it with
+`src/`, `std/`, a positive `tests/cases/*.ts`, a `bench/*.ts` or a
+`bench/<dir>/main.ts` program (it pins those too; `tests/self/corpus.js` walks
+one level, so a deeper program such as
+`bench/web-frameworks/nish/http-server/` has no golden): rewrite it with
 `node tests/self/goldens.js --update` (`--seed build/seed/bin/nish` without
 `build/nish`) and read the diff. To take in `main`, run `npm run sync-main`: it
 merges, regenerates the goldens and stages them without committing. Sync after
@@ -230,16 +264,27 @@ new positive `tests/cases/*` is registered with
 `docs/LANGUAGE.md`: rewrite it with `node scripts/gen-reference.mjs`; CI's
 `--check` fails on a stale, extra or hand-edited page
 ([`docs/README.md`](docs/README.md#the-library-reference)). A change to
-`nish --help` text or `scripts/build.sh`, or a merge of `main` that touches
-either, regenerates `examples/break-web/help.ts` and `docs/site/break/` with
-`node examples/break-web/build.mjs` in the same PR (`--check` exits 0): the
-break-web checks in the `test` shards pin both against the compiler's
-`--help`. A conflict in those files is regenerated, never resolved by hand.
+`nish --help` text, `scripts/build.sh`, `runtime/runtime-wasm.c`,
+`runtime/page*.mjs` or any `std/` module `examples/break-web/game.ts` reaches
+through its imports (a doc comment counts: the manifest hashes the file), or a
+merge of `main` that touches one, regenerates `examples/break-web/help.ts` and
+`docs/site/break/` with `node examples/break-web/build.mjs` in the same PR:
+run `node examples/break-web/build.mjs --check` before pushing any `std/` or
+`runtime/` change. A conflict in those files is regenerated, never resolved by
+hand.
 `docs/IR_COOKBOOK.md` is generated too, by `docs/cookbook/regen.sh`, and
 moves with any codegen change its entries show: run
 `NISH=build/nish bash docs/cookbook/regen.sh --check` before pushing a `src/`
 change. CI's `examples` job runs it after the smoke build, so a red `examples`
 job with every example passing is usually this.
+
+**The gfx demos gallery hashes its inputs.** A change to `runtime/nish.h`,
+`runtime/runtime-wasm.c`, `runtime/runtime-parallel.c`,
+`runtime/runtime-cross.c`, `runtime/page-gfx.mjs`, `runtime/page.mjs`,
+`scripts/build.sh` or a demo's sources stales `demos/manifest.json`:
+rebuild it with `node examples/gfx/demos/build.mjs` in the same PR (`--check`
+exits 0), or the `gfx-demos` section of a `test` shard goes red
+(`node tests/run.js gfx-demos`).
 
 **nish-cmp hides a wasm32 program behind its sidecars.** A default run reports
 a wasm32 program whose sidecar build both compilers refuse as "refused by
@@ -264,6 +309,13 @@ the docs, `.claude/`, `CLAUDE.md` and source comments for the old location.
 A builtin whose answer changes greps its old answer across
 `docs/LANGUAGE.md`, `docs/guide/` and `runtime/nish.d.ts`. A security record
 whose counts change updates its row in `docs/security/README.md`.
+
+**A fuzz declaration declares its rule, not its neighbourhood.** A
+`DECLARED_CHECKS` predicate in `tests/differential/fuzz.js` accepts only the
+drops its prover rule justifies. For each way it follows a value (a slot, a
+loop-carried value, an overwrite, a call, an arithmetic chain), its self-checks
+build a near miss the rule cannot justify and expect `false`, so a predicate
+widened later fails its own self-check.
 
 **A sweep of "every site" lands with a check that fails on a missed one.**
 A change that must reach every compile of a program, every call of a helper

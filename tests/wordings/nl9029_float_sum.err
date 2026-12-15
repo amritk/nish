@@ -1,0 +1,1 @@
+this loop adds the elements of `xs` into `acc` one at a time, and LLVM keeps a floating-point sum in source order, so it stays scalar: add 2 lanes at once with `nish:simd` — `v = add(v, loadF64x2(xs, i))` from `splatF64x2(0)` while `i <= xs.length - 2`, then `sum(v)` and the elements left over — which rounds in a different order, so the last bits of the total can differ

@@ -352,7 +352,8 @@ export class JcSuiteFile {
 
 /** Every y_ file of JSONTestSuite, in name order; `null` when the corpus does not read. */
 export const jcSuiteFiles = (): JcSuiteFile[] | null => {
-  const text = readFileSyncOrNull(JC_SUITE_PATH);
+  const textRead = readFileSync(JC_SUITE_PATH);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return null;
   }

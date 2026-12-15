@@ -22,20 +22,20 @@ nish app.ts --sandbox          # IR only: the .ll carries the sandbox
 ```
 
 Take a program that reads one file and does nothing else. It calls
-`readFileSyncOrNull`, which answers `null` when the file cannot be read, and
+`readFileSync`, which answers an `Err` when the file cannot be read, and
 tests for it:
 
 <!-- nish:ok -->
 ```ts
-import { readFileSyncOrNull } from "nish:fs"
+import { readFileSync } from "nish:fs"
 
 export const main = (): number => {
-  const text = readFileSyncOrNull("/etc/hostname")
-  if (text === null) {
+  const text = readFileSync("/etc/hostname")
+  if (text.isErr()) {
     console.log("cannot read /etc/hostname")
     return 1
   }
-  console.log(text.length > 0)
+  console.log(text.value.length > 0)
   return 0
 }
 ```
@@ -95,7 +95,10 @@ made at start for ring listeners, matched by descriptor number, unless it
 reaches `process.spawn` too; see [Ring listeners](#ring-listeners)). On a kernel whose Landlock
 is ABI 6 or later, so is signalling a process outside the sandbox and
 connecting to an abstract Unix socket created outside it, even when `main`
-reaches `signal`; the program can still signal itself. The other
+reaches `signal`; the program can still signal itself. The kernel keyring
+(`add_key`, `request_key`, `keyctl`) is refused too, with `EPERM` rather than
+by ending the program, so a library that looks for a key there finds none;
+a program a dependency is granted to spawn inherits that refusal. The other
 capabilities — `clock`, `entropy`, `env`, `exit`, `tty`, `ffi`, `unsafe` —
 withhold nothing. A program reaches `clock` through `Date.now` and through
 anything that calls it, a `Failure`'s

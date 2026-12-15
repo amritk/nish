@@ -1,0 +1,251 @@
+{
+  "version": "0.61.0",
+  "date": "2026-12-07",
+  "tag": "v0.61.0",
+  "range": {
+    "from": "v0.60.0",
+    "to": "96c68643c"
+  },
+  "entries": [
+    {
+      "id": "count-ring-sends-per-response-under-handler-ring",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "count ring SENDs per response under handler-ring load, name the reachable bench commit",
+      "body": "handler-ring now prints SENDs per response under load. bench/handler-ring/poke.sh signals the server twice, a quarter of the window apart, once loadgen's connections are up and its window is open. sends.awk divides the ring SEND count between the two stats lines by the responses loadgen counted between them. It prints n/a unless both signals fall inside loadgen's window.\n\nThe record gives 1.00 SENDs per response at 18,000 and 96,000 connections (#2260). BENCHMARKS names a bench commit main can reach. The earlier smaps copies are attributed to the launch-timed signal that took them.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/run.js handler-ring checks (sends.awk fixtures",
+        "poke.sh signal spacing)"
+      ],
+      "commits": [
+        "978f448"
+      ],
+      "pr": 2897,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "add-bitstof32-the-inverse-of-f32tobits-2905",
+      "type": "feat",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "add bitsToF32, the inverse of f32ToBits",
+      "body": "`bitsToF32(bits: i32): f32` reads 32 bits as an `f32` without converting\nthem, the inverse of `f32ToBits`, beside `bitsToF64`. Reading a\nlittle-endian float out of a byte buffer no longer means building an f64\nbit pattern by hand and narrowing it, which mishandled subnormals.\n\nIt lowers to one `bitcast i32 to float`, effect none, and is exact for\nevery pattern: it is not routed through `--deterministic` NaN\ncanonicalisation, so a NaN payload reaches the bitcast unchanged. Under\nNode it goes through the shim's shared `DataView`; a JS number cannot\ncarry an f32 NaN payload, so there a NaN pattern gives back some NaN.\n\nRefs: docs/LANGUAGE.md (conversion table), docs/RUN_UNDER_NODE.md\nTests: tests/cases/conv_f32_bits_inverse, tests/cases/reject_bitstof32_type, tests/cases/reject_bitstof32_i64\nVerified: adversarial review 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6385dc0"
+      ],
+      "pr": 2905,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "add-math-ctz64-math-clz64-math-popcount64-math",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "add Math.ctz64, Math.clz64, Math.popcount64, Math.ctz32 and Math.popcount32",
+      "body": "Math gains five bit counts beside Math.clz32. Math.ctz64, Math.clz64 and\nMath.popcount64 take an i64 or a u64 and answer integer<0, 64>;\nMath.ctz32 and Math.popcount32 take an i32 or a u32 and answer\ninteger<0, 32>. Zero is defined: ctz64(0) and clz64(0) are 64, ctz32(0)\nis 32. Each lowers to one LLVM intrinsic (llvm.cttz and llvm.ctlz with\nis_zero_poison false, llvm.ctpop), has capability none, and its ranged\nanswer lets `63 - Math.clz64(w)` compile with no overflow check. Under\n--emit-ts the 64-bit counts run on BigInt shims and the 32-bit ones on\nNumber shims in nish/runtime. A wrong operand type is refused with\nNL2856 to NL2860.\n\nTests: tests/cases/math_bitcount64, tests/cases/math_bitcount32, tests/link/reject_math_*_type\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5e3b762"
+      ],
+      "pr": 2907,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "temporal-s-fallible-calls-return-a-result-2906",
+      "type": "feat",
+      "scope": "std",
+      "breaking": true,
+      "title": "temporal's fallible calls return a Result",
+      "body": "* feat(std)!: temporal's fallible calls return a Result (WP87 S3)\n\nWork in progress: the fallible std/temporal.ts calls return a Result and\nthe throwing constructors are sealed behind free-function factories.\n\nRefs: #2309\n\n* feat(std): temporal's fallible calls return a Result, WIP\n\nDuration's toString stays a plain string, nowInstant cannot fail, and new\nTemporal.X is refused with a message naming its of.\n\nRefs: #2309\n\n* test(checker): the global Temporal's link tests take its Results\n\nThe global's programs unwrap each fallible call with orReturn, the corpus\nprogram keeps only the calls that cannot fail, and a new negative pins the\nrefusal of `new Temporal.PlainDate`, which names its `of`.\n\n* test(std): temporal tests take its Results\n\nThe temporal link programs, the generated now, tzdata and options programs\nand the capability goldens unwrap the Results temporal's fallible calls\nnow return, and print the RangeError text where they expected a panic.\n\n* test(std): tests/std-panics.json drops temporal's panic and slice sites\n\n* test(std): the temporal benches take its Results\n\nThe arith and format benches build their values through the Result\nfactories and unwrap each fallible call with orReturn.\n\n* perf(std): keep temporal's parse and format at main's instruction counts\n\nThe Result forms put a heap-allocated Ok on the date and instant parse\npaths and pushed the fraction writer out of line. Those paths now use\nthe sticky overflow helpers and check once at the end, and the fraction\nwriter counts its trailing zeros from the two digit groups it has\nalready split instead of scanning the buffer back.\n\nTests: tests/link/temporal_global_until_options, tests/link/std_temporal\n\n* docs(std): temporal's guide and rules take its Results\n\nThe dates-and-times guide, LANGUAGE.md's Temporal section and the WP64\ndesign note now say a failing Temporal call answers a Result whose Err\ntext starts RangeError:, that new Temporal.X(...) is refused naming\nTemporal.X.of, and that parity with Node holds only for calls that\ncannot fail. The library reference is regenerated.\n\n* test(self): regenerate the checked goldens for temporal's Results\n\n* fix(std): temporal passes check and lint after its Result forms\n\nDrops the unread temporalDurationProblem and the longest-field count\ndurationFromOrNull no longer needs, marks the constructors' seal\nparameter unused, spells the fraction trim without nested ternaries,\nand formats the module and its benches.\n\n* test(std): temporal's caps pins and nish-cmp entries follow its Results\n\nThe caps goldens of caps_temporal_now, _plain and _zone move with\nstd/temporal.ts's lines, and tests/nish-cmp.js declares the programs that\ncall durationOf or PlainDate.from's Result, and temporal_global_new_checked,\nwhich only one compiler builds.\n\n* test(self): regenerate temporal's checked goldens after its formatting pass\n\n* fix(std): durationCompare's equal answer is an i32 under --number-mode f64\n\n* fix(checker): name a Temporal class used as a constructor without assuming `new`\n\nThe refusal for `Temporal.PlainDate(...)` and `new Temporal.PlainDate(...)`\nnow reads \"as a constructor\", and docs/LANGUAGE.md and the dates guide say\nthat `Temporal.Duration.compare` and `Temporal.Instant.fromEpochMilliseconds`\nanswer a `Result`.\n\nTests: tests/link/temporal_global_new_checked\n\n* docs(std): name durationOf where temporal's comments named the constructor\n\n* test(std): reach every new failing return of temporal's factories\n\nA link case calls each Result-answering factory and durationCompare on the\nvalue each guard refuses, beside the nearest value it accepts, so removing\nany of the twelve guards changes the expected output. LANGUAGE.md's\nTemporal example now spells PlainTime.of with the six arguments the global\nbinds, which compiles.\n\nTests: tests/link/std_temporal_of_errs\n\n* test(std): declare the temporal error case's exit difference in nish-cmp\n\nThe seed's standard library has no durationOf, so it refuses\ntests/link/std_temporal_of_errs; the entry records that under this\nstage's changelog words.\n\nTests: tests/nish-cmp.js\n\n* docs(checker): spell Temporal's fallible calls as Results in the cookbook and declarations\n\nThe cookbook's Temporal entry, runtime/nish.d.ts's Temporal namespace,\nstd/README.md and the temporal-tz security record now name the Result\nforms the global binds: `of` with every argument, `from`, the fallible\ninstance methods, no public constructor, and an Err where Temporal\nthrows.\n\nRefs: docs/IR_COOKBOOK.md\n\n* test(self): regenerate the checked golden of the Temporal cookbook entry\n\nThe cookbook entry now type-checks, so its golden holds the checked dump\nin place of the refusal.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "836b869"
+      ],
+      "pr": 2906,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "add-result-shaped-byte-mode-and-exclusive-create",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "add Result-shaped byte, mode and exclusive-create file builtins",
+      "body": "Adds Result-shaped forms of the file builtins, so a program can match on a\nfile error instead of checking a sentinel:\n\n- `writeFileSync(path, bytes)` writes a `u8[]` and answers `Result<void, i32>`.\n- `writeFileSync(path, data, mode)` writes at exactly `mode` (`fchmod` before\n  the first byte, `O_NOFOLLOW`) and answers `Result<void, i32>`.\n- `readBytesSync(path)` answers `Result<u8[], i32>`.\n- `createFileSync(path, data, mode)` creates exclusively (`O_EXCL`), answers\n  `Err(17)` when the path exists (a dangling link included) and leaves no file\n  when its write fails.\n\nErrors are the positive errno. A mode outside `0..0o777` is `Err(22)` before\nanything is opened. Under WASI the mode forms answer `Err(52)`. The forms reuse\nthe runtime calls of `writeFileSyncMode`, `writeFileBytesSync` and\n`createFileExclusiveSync`, which stay as deprecated twins until the bridge\nreleases (#2888, #2889). `docs/security/runtime.md` RT-24 and RT-25 record each\nguard with the check that fails without it.\n\nRefs: docs/security/runtime.md (RT-24, RT-25)\nTests: tests/cases/file_result_forms, tests/cases/reject_*_result_discarded,\ntests/cases/reject_{write_file_sync,create_file_sync,read_bytes_sync}_*,\ntests/run.js fs_mode (Result forms, native and runtime/nish.mjs)\n\nFixes #2887\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b55eda2"
+      ],
+      "pr": 2903,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "a-literal-takes-a-float-sibling-s-or",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "a literal takes a float sibling's or a float binding's type",
+      "body": "In the default i32 number mode, a numeric literal operand now takes a float\nsibling's type whatever that sibling's shape, so\n`const a: f64 = 6.283185307179586 * this.rng.f64()` and\n`this.x = 500 + 9000 * u` (u: f64) compile instead of being refused. A\nmethod call's return type is known to a literal beside it. A float\ndeclared type (f64 or f32) reaches through `+ - * / %` into arithmetic on\nliterals alone, so `const f: f64 = 0.1 + 0.2` is float arithmetic.\n\nAn integer context still does not reach an operand\n(`const b: u8 = 1 + 2` stays refused), a literal beside an integer-typed\nsibling keeps that sibling's type (`toF64(100 + i * 10)` stays an i32 sum\nconverted once), and `1.5 + n` with n: i32 is still a non-integer literal.\n\nRefs: docs/LANGUAGE.md#numeric-literals\nTests: tests/cases/f64_literal_float_sibling, tests/cases/f64_literal_int_sibling, tests/cases/reject_literal_float_int_sibling\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "719346a"
+      ],
+      "pr": 2908,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "udpsendbatch-and-udprecvbatch-in-nish-net-2909",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "udpSendBatch and udpRecvBatch in nish:net",
+      "body": "nish:net gains two batched UDP calls. udpSendBatch sends up to 1,024 messages in one sendmmsg, each message a range of a shared byte array to an 18-byte address taken from an offset into a shared address array, and cut into GSO segments by a per-message UDP_SEGMENT control message when its segment size is above 0. udpRecvBatch takes up to 1,024 waiting datagrams in one recvmmsg with MSG_DONTWAIT, each into its own stride of a buffer with its length and sender.\n\nBoth answer Result<i32, i32>: Ok with how many messages the kernel took, or Err with a positive errno. Every argument is checked before the first system call, and any refused one answers Err(22) with nothing sent or taken. Nothing waiting answers Err(11). A count above 1,024 is clamped, and n of 0 answers Ok(0). On Darwin the calls fall back to a sendmsg and recvmsg loop, and a segment size above 0 answers Err(95) before anything is sent. Dropping the Result is refused, as for every Result. The checks are recorded as RT-60 in docs/security/runtime.md.\n\nRefs: docs/LANGUAGE.md, docs/guide/using-nish/networking.md\nTests: tests/cases/net_udp_batch, tests/cases/net_udp_batch_gso, tests/cases/net_udp_batch_dropped, tests/cases/net_udp_batch_element, tests/cases/net_udp_batch_readonly\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9bded1b"
+      ],
+      "pr": 2909,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "a-loopback-bench-of-udpsendbatch-and-udprecvbatch-against",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "a loopback bench of udpSendBatch and udpRecvBatch against single sends",
+      "body": "Adds bench/udp-batch, a loopback bench that sends and receives 64-message batches through udpSendBatch and udpRecvBatch against the same datagrams through udpSendTo and udpRecvFrom, in interleaved runs. The record in bench/README.md gives the medians and spread per side: on a shared 4-CPU VM the batch side received 1.28x faster at the median, and its send gain (1.06x) is inside the run-to-run spread. The batch side made 0.031 system calls per datagram against 2.0 for single sends.\n\nRefs: bench/README.md\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "3e9cf0c"
+      ],
+      "pr": 2914,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "fold-module-constants-of-every-fixed-width-numeric",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "fold module constants of every fixed-width numeric type",
+      "body": "A module constant may now be of any fixed-width numeric type: i32, i64, u8, u16, u32, u64 or f32. Its initialiser may be a literal, or arithmetic, `<< >> >>> & | ^ ~` and the `toX` conversions over literals and other constants. So `const NEAR2: f32 = 2500`, `const MASK: u64 = 0x1111111111111111` and `const M2: u64 = (toU64(hi) << 32) | toU64(lo)` compile, as do i64's minimum and maximum.\n\nEach constant folds to the value the instruction gives at run time, held at its width:\n- A shift count is masked to the width.\n- Unsigned arithmetic wraps.\n- A fold the instruction would panic on is refused: signed overflow, a division by zero, a literal out of range, or a negated literal under an unsigned type.\n\nA 64-bit integer constant's literal is read exactly past 2^53. The 2^53 refusal stays for f64 and `number`. Constant tables fold at their element width, and `case` labels take a constant of every integer type. The bounds prover, the codegen and `--emit-ts` read a u64 at or above 2^63 as unsigned.\n\nRefs: docs/LANGUAGE.md#module-constants\nTests: tests/cases/const_f32, tests/cases/const_u64_mask, tests/cases/const_i64_minmax, tests/cases/const_case_unsigned, tests/cases/const_table_narrow_shift\nVerified: pr-adversary 2 rounds plus 2 delta reviews, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5869a18"
+      ],
+      "pr": 2911,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "pin-copybytes-windows-at-both-ends-and-bench",
+      "type": "test",
+      "breaking": false,
+      "title": "pin copyBytes windows at both ends and bench 13-byte records against a byte walk",
+      "body": "* test: pin copyBytes windows at both ends and bench 13-byte records against a byte walk\n\nstd_bytes_runs now copies a window from the end of one array onto the start\nof another, and the reverse, plus a whole-array copy, through copyBytes and\ntryCopyBytes. Native output (llvm.memmove) and the --emit-ts output under\nNode (the walk) match expected.out.\n\nbench/runtime-copies gains `records`, 64 copies of 13-byte records an\niteration through copyBytes, and `records-walk`, the same records through a\nloop the bench wrote in copyBytesWalk's forward shape. Both print the same\nchecksum.\n\nMeasured: 3,733 against 9,826 instructions an iteration (about 95 fewer a\nrecord); 358.1 ns against 563.3 to 601.9 ns median, bands ±1.8% and ±6.4%\nTests: tests/link/std_bytes_runs\n\n* test: regenerate checked goldens for the runtime-copies records cases",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e6af1df"
+      ],
+      "pr": 2924,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "f32-accessors-in-nish-bytes-2925",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "f32 accessors in nish/bytes",
+      "body": "nish/bytes gains getF32LE, getF32BE, setF32LE and setF32BE beside the f64 and integer accessors. Each checks its 4-byte window first and panics naming the function, as the f64 ones do; the getters read the bits through getI32LE/BE and bitsToF32, and the setters store the f32ToBits bytes directly, as setF64LE does, so no unproven window site is added.\n\nFixes #2924\n\nVerified: CI green on 1299625 (25 success, 10 skipped by their own if:), every test shard read (skips environmental only: gfx, OpenSSL, aarch64 crt, nish-cmp run in its own jobs); std-panics, std_bytes and downstream-report sections pass; diff within the stage's Owns plus the regenerated tests/std-panics.json.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2c4f91c"
+      ],
+      "pr": 2925,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "a-numeric-literal-passed-to-a-method-takes",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "a numeric literal passed to a method takes its parameter's type",
+      "body": "In i32 number mode a method argument now takes its parameter's declared type, as a function argument does: methods, the Map get probe and walk open. A fraction or out-of-range literal for an integer parameter is refused with the function wording.\n\nFixes #2913",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "90fe7f6"
+      ],
+      "pr": 2926,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "result-shaped-bridges-for-the-path-file-builtins",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "Result-shaped bridges for the path file builtins",
+      "body": "Six path file builtins gain Result-shaped twins that say why a call failed: mkdirSyncResult, mkdirSyncModeResult, readdirSyncResult, realpathSyncResult, renameSyncResult and unlinkSyncResult answer Ok with their twin's value or Err with the errno. Natively they go through new runtime-os.c entry points that report the status the old ones dropped; under Node they map the thrown error's code to the same number. A path holding a NUL names nothing and answers an errno before any call is made.\n\nTests: tests/cases/io_path_bridges\nRefs: docs/security/runtime.md (RT-61)\n\nFixes #2888",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a741d19"
+      ],
+      "pr": 2928,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    },
+    {
+      "id": "read-i64-and-u64-literals-above-2-53",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "read i64 and u64 literals above 2^53 exactly in function bodies",
+      "body": "## Summary\n\nAn integer literal checked against `i64` or `u64` in a function body is now read from its digits instead of through a double. Positions: locals, arguments, returns, fields, array elements and case labels. Spellings: decimal, hex, binary and octal, with separators. #2911 did this for module constants, and body literals still went through a double. So `9007199254740993` silently became `...992`, and `0xDEADBEEFCAFEBABE` was refused as \"exceeds 2^53\" even though the backends could emit it exactly.\n\nSuch a literal is now refused only when:\n- it is outside the type. `i64`'s minimum, 2^63, is accepted only under a minus.\n- it is an exponent literal past 2^53 (NL2054/NL2055), whose digits the parser has already rounded.\n\nNative, wasm32 and `--emit-ts` agree.\n\nPart of #2922\nFixes #2915\n\n## Changes\n\n- `src/expressions.ts` (`checkNumericLiteral`): a non-exponent `i64`/`u64` literal is checked with `wideLiteralFits` against its exact digits. Exponent literals keep the 2^53 rule.\n- `src/constants.ts`: one `bitsFit` rule, used by both body literals and module constants. `u64` takes every value it holds, other types only values below 2^63, and 2^63 only negated at `i64`. `isI64MinLiteral` is exported and shares the 2^63 test.\n- `src/bounds.ts`: the overflow prover's unary-minus branch reads `-9223372036854775808` as `i64`'s minimum. Without that branch, `anyLiteral` reads 2^63 as a wrapped negative, and `above` in `wide_literal_i64` fails the default no-panic compile with an overflow refusal.\n- Tests:\n  - new positive cases: `tests/cases/wide_literal_i64` and `tests/cases/wide_literal_u64` (`.ts`/`.out`/`.ll`)\n  - new negatives: `reject_{i64,u64}_wide_literal_precision`\n  - `reject_{i64,u64}_literal_precision`, `nl2054_literal_u64` and `nl2055_literal_i64` now use the exponent literal `2e16`, which is still refused\n- `tests/nish-cmp.js`: `file: \"exit\"` `DECLARED` entries for `wide_literal_i64` and `wide_literal_u64`, which the reference refuses.\n- Docs: `docs/LANGUAGE.md`, `docs/guide/language/types.md` and `docs/AI.md` state the new rule. `docs/reference/`, the self goldens and the differential goldens are regenerated.\n\n### Bounds audit\n\n- Every `anyLiteral` caller treats a negative read as \"no literal\", so a wrapped 2^63 can't make the prover claim a wrong range. This guard is untested defence: removing it leaves every verdict unchanged (criterion 7, see Review round 2).\n- The prover judges overflow only at `i32`/`i64`. The negated `i64` minimum is the one case that needed a branch, and `above(k)` in `wide_literal_i64` fails without it.\n- The `noteMask` path can't receive a wrong proof: by typing, a `u64` literal never reaches it as `i64`.\n\n### Out-of-scope stale comments\n\nThese files are outside this stage's globs, so they are left unchanged. Each comment still says a body literal past 2^53 is refused:\n- `tests/cases/acc_width_i64.ts:23`\n- `tests/cases/ovf_matrix.ts:26`\n- `tests/cases/neg_literal_i64_min.ts:1-3`\n- `tests/link/crypto_sha2_lengths/checks.ts:47`\n\nKnown minor issue, message text only: a diagnostic that quotes a `u64` case label at or above 2^63 shows it as negative.\n\n### Exact LLVM IR for the added snippets\n\nThe negative cases `reject_i64_wide_literal_precision`, `reject_u64_wide_literal_precision`, `nl2054_literal_u64` and `nl2055_literal_i64` are refused and produce no IR. Their errors are pinned in their `.err` files.\n\n<details><summary><code>tests/cases/wide_literal_i64.ll</code></summary>\n\n```llvm\n@.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c\" \\00\" }, align 8\n@.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c\"true\\00\" }, align 8\n@.str.2 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c\"false\\00\" }, align 8\n\ndeclare void @nish_free_arena() #2\ndeclare noundef i64 @nish_arena_mark() #2\ndeclare void @nish_arena_release(i64 noundef) #2\ndeclare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0\ndeclare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2\ndeclare noalias noundef nonnull align 8 i8* @nish_str_from_i64(i64 noundef) #2\n\ndefine internal void @show(i64 noundef %lo, i64 noundef %hi) #0 {\nentry:\n  %arena.mark = call i64 @nish_arena_mark()\n  %0 = call i8* @nish_str_from_i64(i64 %lo)\n  %1 = call i8* @nish_str_concat(i8* %0, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))\n  %2 = call i8* @nish_str_from_i64(i64 %hi)\n  %3 = call i8* @nish_str_concat(i8* %1, i8* %2)\n  call void @nish_print(i8* %3)\n  call void @nish_arena_release(i64 %arena.mark)\n  ret void\n}\n\ndefine internal noundef i64 @least() #1 {\nentry:\n  ret i64 -9223372036854775808\n}\n\ndefine internal noundef i64 @above(i64 noundef %k) #1 {\nentry:\n  %0 = icmp sge i64 %k, 0\n  br i1 %0, label %land.rhs, label %land.end\n\nland.rhs:\n  %1 = icmp slt i64 %k, 10\n  br label %land.end\n\nland.end:\n  %2 = phi i1 [ false, %entry ], [ %1, %land.rhs ]\n  br i1 %2, label %if.then, label %if.end\n\nif.then:\n  %3 = add nsw i64 -9223372036854775808, %k\n  ret i64 %3\n\nif.end:\n  ret i64 0\n}\n\ndefine noundef i32 @nish_main() #0 {\nentry:\n  %lo.addr = alloca i64, align 8\n  %hi.addr = alloca i64, align 8\n  %odd.addr = alloca i64, align 8\n  %arena.mark = call i64 @nish_arena_mark()\n  store i64 -9223372036854775808, i64* %lo.addr, align 8\n  store i64 9223372036854775807, i64* %hi.addr, align 8\n  store i64 9007199254740993, i64* %odd.addr, align 8\n  %0 = load i64, i64* %lo.addr, align 8\n  %1 = call i8* @nish_str_from_i64(i64 %0)\n  call void @nish_print(i8* %1)\n  %2 = load i64, i64* %hi.addr, align 8\n  %3 = call i8* @nish_str_from_i64(i64 %2)\n  call void @nish_print(i8* %3)\n  %4 = load i64, i64* %odd.addr, align 8\n  %5 = call i8* @nish_str_from_i64(i64 %4)\n  call void @nish_print(i8* %5)\n  %6 = load i64, i64* %odd.addr, align 8\n  %7 = icmp eq i64 %6, 9007199254740992\n  %8 = select i1 %7, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)\n  call void @nish_print(i8* %8)\n  call void @show(i64 -9223372036854775808, i64 9223372036854775807)\n  call void @show(i64 -9223372036854775807, i64 9223372036854775807)\n  %9 = call i64 @least()\n  %10 = load i64, i64* %lo.addr, align 8\n  %11 = icmp eq i64 %9, %10\n  %12 = select i1 %11, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)\n  call void @nish_print(i8* %12)\n  %13 = call i64 @above(i64 7)\n  %14 = call i8* @nish_str_from_i64(i64 %13)\n  call void @nish_print(i8* %14)\n  call void @nish_arena_release(i64 %arena.mark)\n  ret i32 0\n}\n\ndefine noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {\nentry:\n  %0 = call i32 @nish_main()\n  call void @nish_free_arena()\n  ret i32 %0\n}\n\nattributes #0 = { nounwind \"probe-stack\"=\"inline-asm\" }\nattributes #1 = { nounwind willreturn readnone \"probe-stack\"=\"inline-asm\" }\nattributes #2 = { nounwind willreturn \"probe-stack\"=\"inline-asm\" }\n\n!llvm.module.flags = !{!0, !1, !2, !3, !4}\n!0 = !{i32 8, !\"cf-protection-branch\", i32 1}\n!1 = !{i32 8, !\"cf-protection-return\", i32 1}\n!2 = !{i32 8, !\"branch-target-enforcement\", i32 1}\n!3 = !{i32 8, !\"sign-return-address\", i32 1}\n!4 = !{i32 4, !\"probe-stack\", !\"inline-asm\"}\n```\n</details>\n\n<details><summary><code>tests/cases/wide_literal_u64.ll</code></summary>\n\n```llvm\n%struct.Box = type { i64 }\n%struct.nish_array = type { i64, i64, i8* }\n\n@.str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c\"max\\00\" }, align 8\n@.str.1 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c\"odd\\00\" }, align 8\n@.str.2 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c\"other\\00\" }, align 8\n@.str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c\" \\00\" }, align 8\n\ndeclare void @nish_free_arena() #0\ndeclare noundef i64 @nish_arena_mark() #0\ndeclare void @nish_arena_release(i64 noundef) #0\ndeclare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #2\ndeclare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0\ndeclare noalias noundef nonnull align 8 i8* @nish_str_from_u64(i64 noundef) #0\n\ndefine internal void @Box.constructor(%struct.Box* noundef nonnull noalias align 8 dereferenceable(8) nocapture %this, i64 noundef %v) #0 {\nentry:\n  %0 = getelementptr inbounds %struct.Box, %struct.Box* %this, i32 0, i32 0\n  store i64 %v, i64* %0, align 8, !tbaa !4\n  ret void\n}\n\ndefine internal noundef i64 @top() #1 {\nentry:\n  ret i64 -2401053089206453570\n}\n\ndefine internal noundef nonnull align 8 i8* @pick(i64 noundef %x) #1 {\nentry:\n  switch i64 %x, label %sw.default [\n    i64 -1, label %sw.case\n    i64 9007199254740993, label %sw.case.1\n  ]\n\nsw.case:\n  ret i8* bitcast ({ i64, [4 x i8] }* @.str.0 to i8*)\n\nsw.case.1:\n  ret i8* bitcast ({ i64, [4 x i8] }* @.str.1 to i8*)\n\nsw.default:\n  ret i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)\n}\n\ndefine internal void @show(i64 noundef %x) #2 {\nentry:\n  %arena.mark = call i64 @nish_arena_mark()\n  %0 = call i8* @nish_str_from_u64(i64 %x)\n  %1 = call i8* @nish_str_concat(i8* %0, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))\n  %2 = call i8* @pick(i64 %x)\n  %3 = call i8* @nish_str_concat(i8* %1, i8* %2)\n  call void @nish_print(i8* %3)\n  call void @nish_arena_release(i64 %arena.mark)\n  ret void\n}\n\ndefine noundef i32 @nish_main() #2 {\nentry:\n  %mask.addr = alloca i64, align 8\n  %all.addr = alloca i64, align 8\n  %b.addr = alloca %struct.Box*, align 8\n  %Box.obj = alloca %struct.Box, align 8\n  %xs.addr = alloca %struct.nish_array*, align 8\n  %arr.hdr = alloca %struct.nish_array, align 8\n  %arr.data = alloca [2 x i64], align 8\n  %x.addr = alloca i64, align 8\n  %forof.idx = alloca i64, align 8\n  %arena.mark = call i64 @nish_arena_mark()\n  store i64 1229782938247303441, i64* %mask.addr, align 8\n  store i64 -1, i64* %all.addr, align 8\n  %0 = load i64, i64* %mask.addr, align 8\n  %1 = call i8* @nish_str_from_u64(i64 %0)\n  call void @nish_print(i8* %1)\n  %2 = load i64, i64* %all.addr, align 8\n  %3 = call i8* @nish_str_from_u64(i64 %2)\n  call void @nish_print(i8* %3)\n  call void @show(i64 -1)\n  call void @show(i64 -9223372036854775808)\n  call void @Box.constructor(%struct.Box* %Box.obj, i64 -9223372036854775807)\n  store %struct.Box* %Box.obj, %struct.Box** %b.addr, align 8\n  %4 = load %struct.Box*, %struct.Box** %b.addr, align 8\n  %5 = getelementptr inbounds %struct.Box, %struct.Box* %4, i32 0, i32 0\n  %6 = load i64, i64* %5, align 8, !tbaa !4\n  %7 = call i8* @nish_str_from_u64(i64 %6)\n  call void @nish_print(i8* %7)\n  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0\n  store i64 2, i64* %8, align 8, !alias.scope !8, !noalias !9, !tbaa !13\n  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1\n  store i64 2, i64* %9, align 8, !alias.scope !8, !noalias !9, !tbaa !14\n  %10 = bitcast [2 x i64]* %arr.data to i8*\n  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2\n  store i8* %10, i8** %11, align 8, !alias.scope !8, !noalias !9, !tbaa !15\n  %12 = bitcast i8* %10 to i64*\n  %13 = getelementptr inbounds i64, i64* %12, i64 0\n  store i64 9007199254740993, i64* %13, align 8, !alias.scope !9, !noalias !8, !tbaa !17\n  %14 = getelementptr inbounds i64, i64* %12, i64 1\n  store i64 -1, i64* %14, align 8, !alias.scope !9, !noalias !8, !tbaa !17\n  store %struct.nish_array* %arr.hdr, %struct.nish_array** %xs.addr, align 8\n  %15 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8\n  store i64 0, i64* %forof.idx, align 8\n  br label %forof.cond\n\nforof.cond:\n  %16 = load i64, i64* %forof.idx, align 8\n  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0\n  %18 = load i64, i64* %17, align 8, !alias.scope !8, !noalias !9, !tbaa !13\n  %19 = icmp ult i64 %16, %18\n  br i1 %19, label %forof.body, label %forof.end\n\nforof.body:\n  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 2\n  %21 = load i8*, i8** %20, align 8, !alias.scope !8, !noalias !9, !tbaa !15\n  %22 = bitcast i8* %21 to i64*\n  %23 = getelementptr inbounds i64, i64* %22, i64 %16\n  %24 = load i64, i64* %23, align 8, !alias.scope !9, !noalias !8, !tbaa !17\n  store i64 %24, i64* %x.addr, align 8\n  %25 = load i64, i64* %x.addr, align 8\n  call void @show(i64 %25)\n  br label %forof.inc\n\nforof.inc:\n  %26 = load i64, i64* %forof.idx, align 8\n  %27 = add i64 %26, 1\n  store i64 %27, i64* %forof.idx, align 8\n  br label %forof.cond\n\nforof.end:\n  %28 = call i64 @top()\n  %29 = call i8* @nish_str_from_u64(i64 %28)\n  call void @nish_print(i8* %29)\n  call void @nish_arena_release(i64 %arena.mark)\n  ret i32 0\n}\n\ndefine noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #2 {\nentry:\n  %0 = call i32 @nish_main()\n  call void @nish_free_arena()\n  ret i32 %0\n}\n\nattributes #0 = { nounwind willreturn \"probe-stack\"=\"inline-asm\" }\nattributes #1 = { nounwind willreturn readnone \"probe-stack\"=\"inline-asm\" }\nattributes #2 = { nounwind \"probe-stack\"=\"inline-asm\" }\n\n!llvm.module.flags = !{!18, !19, !20, !21, !22}\n!0 = !{!\"nish TBAA\"}\n!1 = !{!\"omnipotent char\", !0, i64 0}\n!2 = !{!\"i64\", !1, i64 0}\n!3 = !{!\"Box\", !2, i64 0}\n!4 = !{!3, !2, i64 0}\n!5 = !{!\"nish array\"}\n!6 = !{!\"header\", !5}\n!7 = !{!\"elements\", !5}\n!8 = !{!6}\n!9 = !{!7}\n!10 = !{!\"header i64\", !1, i64 0}\n!11 = !{!\"header ptr\", !1, i64 0}\n!12 = !{!\"array header\", !10, i64 0, !10, i64 8, !11, i64 16}\n!13 = !{!12, !10, i64 0}\n!14 = !{!12, !10, i64 8}\n!15 = !{!12, !11, i64 16}\n!16 = !{!\"element i64\", !1, i64 0}\n!17 = !{!16, !16, i64 0}\n!18 = !{i32 8, !\"cf-protection-branch\", i32 1}\n!19 = !{i32 8, !\"cf-protection-return\", i32 1}\n!20 = !{i32 8, !\"branch-target-enforcement\", i32 1}\n!21 = !{i32 8, !\"sign-return-address\", i32 1}\n!22 = !{i32 4, !\"probe-stack\", !\"inline-asm\"}\n```\n</details>\n\n## Testing\n\nThe compiler was rebuilt from this head with `npm run build`. Results:\n- `npm run check`, `npm run lint`, `npm run lint:dead` and `node docs/check-links.mjs`: pass.\n- `node tests/run.js` with the filters `wide_literal`, `literal_precision`, `nl205` and `const_`: pass.\n- `node tests/run.js performance`: pass.\n- `node tests/self/goldens.js --update`: regenerated and committed. `node scripts/gen-reference.mjs --check`, `node scripts/gen-diagnostic-codes.mjs --check` and `NISH=build/nish bash docs/cookbook/regen.sh --check`: pass.\n- `WASI_SYSROOT=/usr node tests/run.js wasi`: **143 passed, 57 failed, for an environment reason.** This container's `/usr` has no wasi-libc headers: builds stop at `'bits/libc-header-start.h' file not found`. No failure involves a literal. CI's shards are the gate for this section.\n- `node tests/nish-cmp.js` and `node tests/nish-cmp.js --no-sidecars`: `wide_literal_i64` and `wide_literal_u64` are declared, and `node tests/nish-cmp.js tests/cases/wide_literal_i64.ts tests/cases/wide_literal_u64.ts` reports 0 undeclared. Other undeclared differences appear: `src/emit-ts-edits.ts` and `tests/link/std_release_no_panics` in both runs, plus `tests/link/cause_kept` and `tests/link/using_declarator_exit` without sidecars. None involves a literal. The local reference is the 0.58.0 seed while the tree is at 0.60, so these likely come from that version gap rather than this change.\n- `--emit-ts`: the differential run agrees on both new cases (2/2), and the wasm32 IR constants match native.\n\n- [x] `npm run check` passes\n- [ ] Every CI `test (…, shard N/9)` row green and undegraded on the current head (pending)\n- [x] `node tests/run.js <filter>` passes for each section or program the change touches (except `wasi`, environment reason above)\n- [x] `npm run lint` passes\n- [x] Markdown changed: `node docs/check-links.mjs` passes\n- [x] `docs/LANGUAGE.md` updated; this change adds no new IR shape, so the cookbook check passes unchanged\n\n## Related issues\n\nPart of #2922\nFixes #2915\n\n## Review round 1\n\n- **B1**: `tests/run.js` runs each `wide_literal_*` case on wasm32 (`--profile wasi`) as well, and skips with a SKIP line when there is no `WASI_SYSROOT`. All of them pass locally with `WASI_SYSROOT=/usr`.\n- **B2**: the stale comments in `std/`, `runtime/nish.d.ts`, `tests/cases`, `tests/link`, `bench/` and `docs/wp32-map.md` are reworded, with their line counts unchanged. `docs/reference` is regenerated, and `gen-reference --check` passes.\n- **B3**: `-9223372036854775808` used to crash the compiler as a class field default, a case label and a default parameter. It now negates with a wrap at all three. `tests/cases/wide_literal_i64_min` pins each one on all three targets.\n- **B3 siblings probed**: return, ternary arm, array element, assignment, comparison, call argument and constructor argument all compile correctly. Compound assignment is refused by the overflow rule. One sibling is still open: `const o: O = { v: -9223372036854775808 }`, an object-literal field, is refused with \"does not fit in i32\" because its field literal is not contextually typed. It is not fixed here.\n- **B4**: `tests/cases/wide_literal_bounds` places u64 literals at or above 2^63 at index, mask, divisor and comparison positions, and pins each verdict in its `.panics` golden. Mutation result: dropping the type gates in `provesByRange` and `rangeFacts` alone does **not** change that golden. What keeps these sites unproven is `anyLiteral` reading such a literal below zero, which every caller takes as no literal. The case and the `anyLiteral` comment now say exactly that.\n- **N3, N4**: `wide_literal_i64` now also passes decimal `9223372036854775807` as a call argument. `reject_u16_literal_precision` is new.\n- **Checks run locally**:\n  - `check`, `lint`, `lint:dead`, `check-links`, `gen-reference --check`, `gen-diagnostic-codes --check`, cookbook `--check`.\n  - `tests/run.js` sections: `wide_literal`, `literal_precision`, `nl205`, `const_`, `neg_literal_i64_min`, `acc_width_i64`, `ovf_matrix`, `ovf_loop_guard`, `ct_asm_p256`, `crypto_sha2_lengths`, `std_postgres`, `std_sqlite_cursor_record`, `performance`, and `wasi` with `WASI_SYSROOT=/usr`. All passed with no skips.\n  - nish-cmp: the 4 differences are all declared, and none are undeclared.\n\n## Review round 2\n\n- **B4**: the `anyLiteral` guard is recorded as untested defence. A mutant guard (`literal >= toI64(0)` → `e.kind === NodeKind.Number`) gives a byte-identical `wide_literal_bounds.panics`, and so does dropping the type gates. No case tells the mutant apart, so **criterion 7 is untested**. The `src/bounds.ts` comment and the case header now say that `.panics` pins the verdicts, not the guard.\n- **B-NEW-1**: `x << -9223372036854775808` no longer crashes. `perfConstantInt` (`src/checker.ts`) and `constantCount` (`src/emit-ops.ts`) both take a magnitude that reads below zero as no constant, so the count is masked at run time (to 0 for an `i64`). The other `parseIntegerLiteral` sites that negate already wrap (`wrappingSub`) or are guarded by `fitsInI32`. `tests/cases/wide_literal_i64_min` pins `sh(5) === 5` on native, wasm32 (`--profile wasi`) and `--emit-ts`.\n- **N1**: deferred. A bare literal shift count of 2^31 or more (including 2^64 - 1 at `u64`) still gets no \"at or beyond width\" warning, because `perfConstantInt` folds nothing past 2^31. The fix is small, but pinning its warning needs a new `tests/run.js` check next to the `perf_overflow` one, and that is outside this stage's files.\n- **N2**: not fixed. The duplicate-`case` message still prints a `u64` label at or above 2^63 as negative. This is the known message-text issue listed above.\n- **N3**: `std/crypto/sha512.ts` now says FIPS 180-4 prints each constant as one 64-bit word, and that this file spells each as two 32-bit halves. `docs/reference/crypto/sha512.md` is regenerated.\n- **N4**: reworded `std/crypto/jwt.ts:972`, `std/json-value.ts:1479`, `std/sqlite.ts:294` and `examples/arrays.ts:31`, with each file's line count unchanged.\n- **Checks run locally at 7f9d71737**:\n  - `check`, `lint`, `lint:dead`, `check-links`, `gen-reference --check`, cookbook `--check`, and self goldens (3 updated).\n  - `tests/run.js` sections, all with `WASI_SYSROOT=/usr`: `wide_literal` (40), `emit-ts` (494), `differential` (23), `performance` (479), `wasi` (203), `perf_overflow` (31). All passed with 0 skips.\n  - nish-cmp on the `wide_literal_*` cases: 4 declared differences, 0 undeclared.\n- **Merge of `main` (783f1f6a1)**: the PR conflicted with `main`. The one conflict, in `tests/nish-cmp.js`, keeps both sides. After rebuilding, the self goldens, differential goldens and reference are unchanged, and `gen-diagnostic-codes --check` and break-web `--check` pass. The checks and sections above all passed again on the merge.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "96c6864"
+      ],
+      "pr": 2927,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-07"
+    }
+  ]
+}

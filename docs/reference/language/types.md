@@ -341,14 +341,17 @@ not see the sign.
 as TypeScript reads it (#267): `0b1010` is 10, `0o17` is 15, `1_000` is 1000
 and `1e5` is 100000 as an `i32`, an `i64`, an `f64`, a module constant or a
 bound of `integer<Lo, Hi>` (`tests/cases/literal_spellings`). A binary or
-octal literal past 2^53 rounds once, to the double TypeScript reads. An
+octal literal past 2^53 rounds once, to the double TypeScript reads, in a
+floating-point context; at `i64` or `u64` it is read exactly (below). An
 exponent is an integer when its value is one, so `100e-2` is the integer 1 and
 `1e-1` in an integer position is `` Non-integer literal `1e-1` where i32 is
 expected `` (`reject_literal_exponent_fraction`); a point always spells a
 float. The range rules below read the same value, so `1e10` and a 33-bit
 `0b` literal are `` Literal `1e10` does not fit in i32 ``
-(`reject_literal_exponent_overflow`, `reject_literal_binary_overflow`), and an
-`i64` module constant past 2^53 is refused as an `i64` literal is
+(`reject_literal_exponent_overflow`, `reject_literal_binary_overflow`). An
+`i64` module constant spelled with an exponent past 2^53 is refused as an `i64`
+literal is, and one spelled with digits past the `i64` range is
+`` Literal `99999999999999999999` does not fit in i64 ``
 (`reject_literal_const_precision`).
 
 A numeric literal has the mode's default type (`i32`, or `f64` in f64 mode)
@@ -362,6 +365,8 @@ takes that type (`src/expressions.ts`, `checkNumericLiteral`;
 | `return` | `return 5` in a function returning `i64` | `i64` |
 | argument to a user function | `square(5)` with `x: i64` | `i64` |
 | other operand of a binary operator with a known type | `x * 2`, `2 * x`, `x < 5`, `x = 5` | the other operand's type |
+| other operand of a binary operator whose type is `f64` or `f32`, whatever its shape | `6.28 * this.rng.f64()`, `500 + 9000 * u` with `u: f64` | `f64` / `f32` |
+| operand of `+ - * / %` whose other operand gives none, inside a context in this table that wants `f64` or `f32` | `const f: f64 = 0.1 + 0.2` | `f64` / `f32` (`tests/cases/f64_literal_float_sibling`) |
 | `Math.min` / `Math.max` | `Math.max(x, 0)` | the other operand's type |
 | f64-only `Math.*`, `toF64` | `Math.sqrt(2)`, `toF64(3)` | `f64` |
 | `toF32` | `toF32(2.75)` | `f32` |
@@ -370,6 +375,7 @@ takes that type (`src/expressions.ts`, `checkNumericLiteral`;
 | element of an array literal whose own context is a `T[]` | `const bytes: u8[] = [0, 255]` | `u8` |
 | a class field's literal initializer | `b: u8 = 255` | `u8` |
 | argument to a constructor | `new Pixel(255, 0, 0)` | the parameter's type |
+| argument to a method, a `Map`'s `get` or a walk | `p.set(0.25)` with `v: f64`, `m.get(5)` on a `Map<i64, V>` | the parameter's type (`tests/cases/method_arg_literal`) |
 | a field or element assignment target | `p.b = 255`, `bytes[i] = 255` | the field's / element's type |
 | a ternary arm, from the conditional's own context | `const x: f64 = c ? 1.5 : 2.5` | `f64` (`tests/cases/f64_ternary_literal`) |
 
@@ -377,7 +383,7 @@ takes that type (`src/expressions.ts`, `checkNumericLiteral`;
 `-1 / z` and `(1) / z` with `z: f64` type their literal from `z` exactly as
 `1 / z` does, and so do `-1 * big` on an `i64` and `-1 < z`
 (`tests/cases/math_literal_operand_forms`). The other operand still has to be
-one of the shapes "known type" names below, so `-1 * (cp >> 6)` in f64 mode is
+one of the shapes "known type" names below, or have a float type, so `-1 * (cp >> 6)` in f64 mode is
 refused for the same reason `0xc0 | (cp >> 6)` is
 (`tests/cases/reject_neg_literal_unpeekable`). **The table is the whole list**, so a
 position that is not on it leaves the literal at the mode's default however
@@ -388,28 +394,52 @@ of type u8, got i32 `` and has to be written `toU8(255)`
 same position in f64 mode); nor is a `Result` payload, so `Ok(3)` for a
 `Result<i32, string>` is refused in f64 mode
 (`tests/cases/reject_res_ok_f64`), as `unwrapOr`'s fallback is
-(`reject_res_unwrap_or_f64`); and nor is a **method's** argument, which is why
-the table says a user *function* and a constructor — `b.get(-1)` on a method
-whose parameter is an `i32` is an f64 in f64 mode
-(`tests/cases/reject_method_arg_literal`).
+(`reject_res_unwrap_or_f64`). A method's argument *is* on it, as a function's
+and a constructor's are: `b.get(-1)` on a method whose parameter is an `i32`
+is an `i32` in f64 mode (`tests/cases/method_arg_literal_f64_mode`), and a
+literal that does not fit the parameter is refused with the words a function's
+call gives, `` Non-integer literal `1.5` where i32 is expected ``
+(`reject_method_arg_fraction`) and `` Literal `300` does not fit in u8 ``
+(`reject_method_arg_u8_range`).
 `xs.push(3)` and `xs.indexOf(3)` are on the list only through a receiver that
 is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
-left operand, a variable, a field or element of one of those, or a call to a
+left operand, a variable, a field or element of one of those, a call to a
 user function or to
-`toI32/toI64/toU8/toU16/toU32/toU64/toF64`. Only the literal's *immediate* context counts: in i32
-mode `const f: f64 = 0.1 + 0.2` is rejected because `0.1` is an operand of
-`+` whose other operand has no known type yet; write `const a: f64 = 0.1;
-const f = a + 0.2` *(CLI only)*. The same rule refuses `const b: u8 = 1 + 2`,
-which is a sum of two `i32` literals rather than a literal in a `u8` context
-(`tests/cases/reject_bin_operand_context`), and `0xc0 | (cp >> 6)` in f64 mode,
-because a shift is not one of the shapes "known type" names however plainly it
-is an integer: give it a name first, or write `toI32(0xc0)`. A literal in an integer context must be integral
+`toI32/toI64/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
+`this.rng.f64()`). An operand of any other shape gives the literal its type
+only when that type is `f64` or `f32`: in i32 mode `6.283185307179586 *
+this.rng.f64()` and `500 + 9000 * u` with `u: f64` are float arithmetic
+(`tests/cases/f64_literal_float_sibling`). A context that wants `f64` or
+`f32` reaches through `+`, `-`, `*`, `/` and `%` only into arithmetic on
+literals alone, where no operand gives a type: `const f: f64 = 0.1 + 0.2` and
+`const g: f32 = 0.5 * 2` are float arithmetic in i32 mode. An operand that
+checks to an integer type gives its literal sibling that type instead, so
+`toF64(100 + i * 10)` with `i: i32` is `i32` arithmetic converted once
+(`tests/cases/f64_literal_int_sibling`), and `const h: f64 = (1 + 2) * u`
+with `u: f64` is refused, an `i32` sum meeting an f64. An integer context
+never reaches an operator's operands: `const b: u8 = 1 + 2` is refused, a sum
+of two `i32` literals rather than a literal in a `u8` context
+(`tests/cases/reject_bin_operand_context`), and so is `0xc0 | (cp >> 6)` in
+f64 mode, because a shift is neither one of the shapes "known type" names nor
+a float however plainly it is an integer: give it a name first, or write
+`toI32(0xc0)`. A fraction beside an integer operand takes that integer type,
+so `1.5 + n` with `n: i32` is `` Non-integer literal `1.5` where i32 is expected ``
+(`tests/cases/reject_literal_float_int_sibling`). A literal in an integer context must be integral
 (`` Non-integer literal `1.5` where i64 is expected ``,
-`tests/cases/reject_i64_literal_float`); in an `i64` context it must also be
-at most 2^53 in magnitude (`` exceeds 2^53 and cannot be written exactly ``,
-`tests/cases/reject_i64_literal_precision`; an unsigned context has the same
-rule, `reject_u64_literal_precision`) because a numeric literal is read as a
-double, as TypeScript reads it, so a larger one is already rounded. Every one of these messages quotes the
+`tests/cases/reject_i64_literal_float`). **An `i64` or `u64` literal is read
+from its digits**, never through a double, wherever it stands: a local, an
+argument, a return, a field, an array element or a case label, in decimal, hex,
+binary or octal, with separators. So one past 2^53 is the integer written,
+`0x1111111111111111` and `9007199254740993` included, and a `u64` past 2^63 is
+the unsigned number it spells (`tests/cases/wide_literal_u64`,
+`wide_literal_i64`). It is refused only outside its type,
+`` Literal `123456789012345678901` does not fit in i64 ``
+(`tests/cases/reject_i64_literal_precision`, `reject_u64_literal_precision`,
+`reject_i64_wide_literal_precision`, `reject_u64_wide_literal_precision`), or
+when it is an exponent literal past 2^53 in magnitude, which the parser has
+already rounded to a double: `const x: i64 = 2e16` is
+`` Literal `2e16` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead ``
+(NL2055, and NL2054 for an unsigned width). Every one of these messages quotes the
 literal **as it is written**, not as the parser cooked it: `0x1FF` reads back
 as `0x1FF` and a rounded literal as the digits in the file. The one exception
 is a separator, which the parser drops, so `1_000_000_000_000` in an `i32`
@@ -418,17 +448,13 @@ and fit the width: `const b: u8 = -1` is
 `` Negative literal `-1` where u8 is expected (u8 is unsigned) ``
 (`tests/cases/reject_u_negative_literal`) and `const b: u8 = 256` is
 `` Literal `256` does not fit in u8 ``
-(`tests/cases/reject_u_literal_too_wide`). The largest `u64` values are past
-2^53 and cannot be written at all; build them arithmetically
-(`toU64(0) - toU64(1)` is 2^64 - 1, `tests/cases/u_print`). The same holds for
-the `i64` minimum, -2^63: `-9223372036854775808` is refused like any literal
-past 2^53 (NL2055), although 2^63 happens to be an exact double and its
-negation fits. The 2^53 bound is what keeps every literal exact in both
-readings, and admitting this value would be a one-literal exception to it for
-no gain: in the TypeScript reading `i64` is `number`, so the value is a double
-there anyway (NL8009). Build it from the widest literal instead:
-`const lo: i64 = -9007199254740992; const min: i64 = lo << 10;` is -2^63
-(`tests/cases/neg_literal_i64_min`).
+(`tests/cases/reject_u_literal_too_wide`). The largest `u64` is written as it
+is, `0xFFFF_FFFF_FFFF_FFFF`, and so is the `i64` minimum, -2^63, as
+`-9223372036854775808`: 2^63 is past `i64`'s maximum, and the minus is what
+makes it fit, so written bare it is
+`` Literal `9223372036854775808` does not fit in i64 ``. `--emit-ts` writes
+each of these as a `bigint` literal of the same digits, so every backend prints
+the same integer (`tests/differential/emit-ts.js`).
 
 ## Unsigned integers
 

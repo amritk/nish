@@ -1,5 +1,5 @@
 // `Color.Blue` runs none of the clauses, and nothing says that is meant
-// (NL2860).
+// (NL2872).
 enum Color {
   Red,
   Green,

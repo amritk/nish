@@ -115,7 +115,7 @@ const pump = (conn: Http1Connection, served: Served, at: i64): i64 => {
       conn.abort()
       return IDLE
     }
-    const n: i32 = fileReadAt(served.file, window, 0, want, pos)
+    const n: i32 = fileReadAt(served.file, window, 0, want, pos).unwrapOr(toI32(-1))
     // `fileReadAt` answers at most `want`; anything else is a failed read.
     if (n <= 0 || n > toI32(window.length)) {
       conn.abort()
@@ -157,7 +157,7 @@ const serve = (served: Served, listener: i32): i32 => {
     // No timeout and no idle close: a client that stops reading keeps its
     // slot, one of 64, until it goes away. A real server would time it out.
     const n: i32 = pollWait(loop, ready, -1)
-    // `pollWait` fills at most 64 pairs, all inside `ready`; the tests on `k`
+    // `pollWait` fills at most `ready.length / 2` pairs; the tests on `k`
     // and `word` say so, and never cut the loop short.
     for (let k: i32 = 0; k < n && k < 64; k++) {
       const word: i32 = 2 * k
@@ -216,17 +216,20 @@ export const main = (): i32 => {
     console.log("usage: file-server <path> <port>   (port 0 picks a free one)")
     return 2
   }
-  const file: i32 = fileOpen(args[1])
-  if (file < 0) {
-    console.error(`file-server: cannot open ${args[1]}: ${file}`)
+  const path: string = args[1]
+  const port: string = args[2]
+  const opened = fileOpen(path)
+  if (opened.isErr()) {
+    console.error(`file-server: cannot open ${path}: errno ${opened.error}`)
     return 1
   }
-  const size: i64 = fileSize(file)
+  const file: i32 = opened.value
+  const size: i64 = fileSize(file).unwrapOr(toI64(-1))
   if (size < 0 || size > toI64(2147483647)) {
-    console.error(`file-server: ${args[1]} is ${size} bytes; a Content-Length here holds at most 2^31 - 1`)
+    console.error(`file-server: ${path} is ${size} bytes; a Content-Length here holds at most 2^31 - 1`)
     return 1
   }
-  const listener: i32 = tcpListen("127.0.0.1", parseInt(args[2]), 1024)
+  const listener: i32 = tcpListen("127.0.0.1", parseInt(port), 1024)
   if (listener < 0) {
     console.error(`file-server: listen failed ${listener}`)
     return 1

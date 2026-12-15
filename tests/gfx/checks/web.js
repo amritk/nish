@@ -1178,6 +1178,127 @@ const wasmComputeGuardChecks = ({ has, check, skip, shown, nish, root, buildDir 
   )
 }
 
+/**
+ * WP101 S1: tests/gfx/native-size-web.ts for wasm32, started by
+ * nish/page/gfx in headless Chromium at a deviceScaleFactor of 2 on a canvas
+ * a stylesheet lays out at 100 by 60 CSS pixels. startGfx sizes the canvas,
+ * GFX_FRAMEBUFFER_WINDOW and the frame texture at 200 by 120 device pixels,
+ * and the program paints and presents every one of them.
+ */
+const nativeSizePageChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/native-size-web.ts is not built")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-native-size-web")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const compiled = spawnSync(
+    nish,
+    [
+      path.join("tests", "gfx", "native-size-web.ts"),
+      "--target",
+      "wasm32",
+      "--emit-dts",
+      path.join(dir, "main.d.ts"),
+      "-o",
+      `${dir}${path.sep}`,
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  const lls = compiled.status === 0 ? fs.readdirSync(dir).filter((f) => f.endsWith(".ll")) : []
+  const linked =
+    compiled.status === 0
+      ? spawnSync(
+          "bash",
+          [
+            path.join(root, "scripts", "build.sh"),
+            ...lls.map((f) => path.join(dir, f)),
+            path.join(root, "runtime", "runtime-wasm.c"),
+            "-o",
+            path.join(dir, "main.wasm"),
+            "--profile",
+            "wasm-host",
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+      : compiled
+  check(
+    "gfx: tests/gfx/native-size-web.ts builds for wasm32 with its loader",
+    linked.status === 0 && fs.existsSync(path.join(dir, "main.wasm")),
+    shown(linked)
+  )
+  if (linked.status !== 0) {
+    return
+  }
+  const read = spawnSync(
+    process.execPath,
+    [
+      path.join(root, "tests", "gfx", "chromium.js"),
+      dir,
+      "--gfx",
+      "--after",
+      "sized",
+      "--scale",
+      "2",
+      "--box",
+      "100x60",
+    ],
+    { cwd: root, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024 }
+  )
+  let answer = null
+  try {
+    answer = JSON.parse(read.stdout)
+  } catch {
+    answer = { error: shown(read) }
+  }
+  if (answer.skip !== undefined) {
+    skip(`gfx: ${answer.skip}, so the page is not drawn at a device pixel ratio of 2`)
+    return
+  }
+  if (answer.adapter === false) {
+    skip(
+      "gfx: no GPU adapter answered (Chromium's WebGPU), so the page is not drawn at a device pixel ratio of 2"
+    )
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
+  check(
+    "gfx: nish/page/gfx at a device pixel ratio of 2 sizes a canvas laid out at 100 by 60 CSS pixels, and GFX_FRAMEBUFFER_WINDOW, at 200 by 120",
+    answer.error === undefined &&
+      answer.ratio === 2 &&
+      answer.width === 200 &&
+      answer.height === 120 &&
+      answer.answered === "2000120" &&
+      (answer.errors ?? []).length === 0 &&
+      (answer.failures ?? []).length === 0,
+    detail
+  )
+  // Each device pixel holds its own x and y, so a frame drawn at 100 by 60
+  // and stretched, or a corner left unpainted, reads back wrong.
+  let wrong = pixels.length === 200 * 120 * 4 ? 0 : -1
+  let first = ""
+  let at = 0
+  for (let y = 0; y < 120 && wrong >= 0; y++) {
+    for (let x = 0; x < 200; x++) {
+      const p = pixels.slice(at, at + 4)
+      at += 4
+      if (p[0] !== x || p[1] !== y || p[2] !== 0x40 || p[3] !== 255) {
+        if (wrong === 0) {
+          first = `(${x}, ${y}) = ${p.join(",")}`
+        }
+        wrong++
+      }
+    }
+  }
+  check(
+    "gfx: nish/page/gfx at a device pixel ratio of 2 shows every one of the 200 by 120 pixels the program presents, one to one",
+    wrong === 0,
+    `${wrong} wrong, first ${first}; ${detail}`
+  )
+}
+
 /** WP89 S7: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
@@ -1186,4 +1307,5 @@ export default (helpers) => {
   wasmGuardChecks(helpers)
   wasmComputeGuardChecks(helpers)
   browserChecks(helpers)
+  nativeSizePageChecks(helpers)
 }

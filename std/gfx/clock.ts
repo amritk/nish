@@ -221,6 +221,8 @@ export const GFX_APP_FULLSCREEN: i32 = 6
 export const GFX_APP_WIDTH: i32 = 7
 /** `GFX_APP`'s slot for the window's height in pixels. */
 export const GFX_APP_HEIGHT: i32 = 8
+/** `GFX_APP`'s slot for the highest device pixel ratio the canvas is backed at, 0 for no cap. */
+export const GFX_APP_MAX_PIXEL_RATIO: i32 = 15
 
 /**
  * An app's settings, where both runners read them: `runApp` writes them, and

@@ -104,7 +104,7 @@ export const p256FiatCmovznzU32 = (arg1: u32, arg2: u32, arg3: u32): u32 => ctSe
 
 /**
  * A `u64` from its two halves: how the 64-bit port writes fiat's constants
- * above 2^53, which no literal can.
+ * above 2^53, in the 32-bit words fiat prints.
  */
 const p256FiatWord64 = (hi: u32, lo: u32): u64 => (toU64(hi) << 32) | toU64(lo)
 

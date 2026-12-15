@@ -1,0 +1,10 @@
+twin open: same
+twin size: same
+size: 11
+twin read: same
+read: "file"
+twin close: same
+close again: err 9
+size closed: err 9
+read closed: err 9
+open missing: err 2

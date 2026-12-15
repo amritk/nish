@@ -12,6 +12,7 @@
 
 import { attachOverloads } from "./overloads"
 import { recordAccumulation } from "./accumulate"
+import { removedFileTwin } from "./builtins"
 import {
   checkExportedLayouts,
   aliasType,
@@ -23,7 +24,13 @@ import {
 import { annotationSpelling, checkElementReferences } from "./arrays"
 import { checkExpression, WANT_INFERRED } from "./expressions"
 import { checkDefiniteAssignment } from "./assignment"
-import { enumMemberValue, foldConstant, isTableElement, parseIntegerLiteral } from "./constants"
+import {
+  enumMemberValue,
+  foldConstant,
+  isConstantType,
+  isTableElement,
+  parseIntegerLiteral,
+} from "./constants"
 import { CheckContext, NUMBER_MODE_F64 } from "./context"
 import {
   isBuiltinSpecifier,
@@ -60,6 +67,7 @@ import {
   resolveTemplateConstraints,
 } from "./generics"
 import { moduleSymbolQualifier } from "./packages"
+import { checkSimdHints } from "./simd-hints"
 import {
   FLAG_ABSTRACT,
   FLAG_COMPUTED,
@@ -74,7 +82,7 @@ import {
 } from "./nodes"
 import { StringMap, StringSet } from "./map"
 import {
-  isTemporalClassName,
+  isTemporalTypeName,
   scanTemporalNames,
   TEMPORAL_GLOBAL,
   TEMPORAL_SPECIFIER,
@@ -171,20 +179,7 @@ import {
   signatureStructTypes,
 } from "./structs"
 import { handleHeaderMessage, isHandleFieldAnnotation } from "./handles"
-import {
-  T_BOOL,
-  T_ERROR,
-  T_F64,
-  T_I32,
-  T_I64,
-  T_STRING,
-  T_U16,
-  T_U32,
-  T_U8,
-  T_VOID,
-  TypeTable,
-  intBits,
-} from "./types"
+import { T_ERROR, T_I32, T_STRING, T_U16, T_U32, T_U8, T_VOID, TypeTable, intBits } from "./types"
 
 export class Checker {
   ctx: CheckContext
@@ -517,7 +512,7 @@ export class Checker {
       this.program.imports.push(
         new ImportBinding(TEMPORAL_SPECIFIER, temporalExport(local), local, at[i], at[i])
       )
-      if (isTemporalClassName(local)) {
+      if (isTemporalTypeName(local)) {
         this.program.typeNames.add(local)
       }
       i = i + 1
@@ -1253,14 +1248,7 @@ export class Checker {
         this.collectTable(decl, name, exported, type)
         continue
       }
-      if (
-        type !== T_ERROR &&
-        type !== T_I32 &&
-        type !== T_I64 &&
-        type !== T_F64 &&
-        type !== T_BOOL &&
-        type !== T_STRING
-      ) {
+      if (type !== T_ERROR && !isConstantType(type)) {
         const spelled = this.ctx.table.typeName(type)
         this.ctx.error(
           decl.children[1],
@@ -1760,7 +1748,9 @@ export class Checker {
     if (exported === null) {
       this.ctx.error(
         imp.node,
-        `Module \`${imp.specifier}\` has no export \`${imp.importedName}\` (it exports ${nishModuleExports(imp.specifier)})`
+        removedFileTwin(imp.importedName) !== ""
+          ? `Module \`${imp.specifier}\` has no export \`${imp.importedName}\`: it was removed; ${removedFileTwin(imp.importedName)}`
+          : `Module \`${imp.specifier}\` has no export \`${imp.importedName}\` (it exports ${nishModuleExports(imp.specifier)})`
       )
       return
     }
@@ -2976,6 +2966,7 @@ const walkPerformance = (walk: PerfWalk, node: Node): void => {
   if (node.kind === NodeKind.Arrow) {
     return
   }
+  checkSimdHints(walk.ctx, node)
   if (node.kind === NodeKind.For) {
     walkPerformance(walk, node.children[0])
     walk.loops.push(node)
@@ -3902,8 +3893,7 @@ const isLocalRef = (ctx: CheckContext, expr: Node, local: Local): boolean => {
 // warning nobody can act on is worse than no warning.
 
 /** The builtins that hand back freshly allocated memory by plain identifier. */
-const perfIsReadBuiltin = (name: string): boolean =>
-  name === "readFileSync" || name === "readFileSyncOrNull" || name === "readFileBytesSync"
+const perfIsReadBuiltin = (name: string): boolean => name === "readFileSync" || name === "readBytesSync"
 
 /**
  * `expr` allocates from the arena in a way the checker can see for itself: a
@@ -4279,8 +4269,9 @@ const perfConstantInt = (expr: Node): PerfConst => {
     if (!isNonNegativeInteger(e.text)) {
       return perfNoConst()
     }
+    // A literal at or past 2^63 reads below zero, and is no constant here.
     const value = parseIntegerLiteral(e.text)
-    return value > FOLD_LIMIT ? perfNoConst() : new PerfConst(true, value)
+    return value < 0 || value > FOLD_LIMIT ? perfNoConst() : new PerfConst(true, value)
   }
   if (e.kind === NodeKind.Unary && e.text === "-" && e.flags === FLAG_PREFIX) {
     const operand = perfConstantInt(e.children[0])
@@ -4410,17 +4401,34 @@ const checkShiftCount = (walk: PerfWalk, expr: Node): void => {
   if (bits === 0) {
     return
   }
-  const count = perfConstantInt(expr.children[1])
   const width = toI64(bits)
-  if (!count.ok || count.value < 0 || count.value < width) {
+  const wide = wideU64Count(expr.children[1])
+  const count = wide.ok ? wide : perfConstantInt(expr.children[1])
+  if (!count.ok || (!wide.ok && (count.value < 0 || count.value < width))) {
     return
   }
+  // The count is masked to its low bits; the width is a power of two.
+  const spelled = wide.ok ? `${toU64(count.value)}` : `${count.value}`
   ctx.performance(
     expr.children[1],
-    `the shift count ${count.value} is at or beyond the ${bits} bits of the operand, so it is masked to ` +
-      `${count.value % width} and this shifts by that instead: mask the count yourself if that is intended, or ` +
+    `the shift count ${spelled} is at or beyond the ${bits} bits of the operand, so it is masked to ` +
+      `${count.value & (width - 1)} and this shifts by that instead: mask the count yourself if that is intended, or ` +
       `shift a wider value — \`${expr.text}\` never shifts a value out of existence here`
   )
+}
+
+/**
+ * A literal shift count at or above 2^63, which only a `u64` count can hold:
+ * its bits read below zero as an `i64`, so `perfConstantInt` refuses it, yet
+ * it is past every operand's width. Its value is those bits.
+ */
+const wideU64Count = (count: Node): PerfConst => {
+  const e = unwrapPerfParens(count)
+  if (e.kind !== NodeKind.Number || !isNonNegativeInteger(e.text)) {
+    return perfNoConst()
+  }
+  const value = parseIntegerLiteral(e.text)
+  return value < 0 ? new PerfConst(true, value) : perfNoConst()
 }
 
 /** The first place a module names `Map` and `Set`, in a type or after `new` (WP32). */

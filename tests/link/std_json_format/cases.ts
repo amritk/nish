@@ -79,7 +79,8 @@ const jftFields = (line: string): string[] => {
 /** Every case, in key order; empty when the file is missing or a record is malformed. */
 export const jftLoadCases = (): JftCase[] => {
   const cases: JftCase[] = [];
-  const text = readFileSyncOrNull(JFT_CASES_PATH);
+  const textRead = readFileSync(JFT_CASES_PATH);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return cases;
   }

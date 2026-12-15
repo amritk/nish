@@ -227,8 +227,9 @@ export const isArrayWriteMethod = (name: string): boolean =>
  * `secureZero(bytes)` (#385) are `w`;
  * a `nish:net` call (WP34 N5) is its signature, whose `w` arguments are
  * `netAddress`'s `out`, `tcpAccept`'s `peer`, `netRead`'s `buf` and
- * `udpRecvFrom`'s `buf` and `from`, and whose `m` arguments are
- * `udpRecvFrom`'s `meta` and `pollWait`'s `ready`; `readStdin` is `netRead`'s
+ * `udpRecvFrom`'s and `udpRecvBatch`'s `buf` and `from`, and whose `m`
+ * arguments are `udpRecvFrom`'s `meta`, `pollWait`'s `ready` and
+ * `udpRecvBatch`'s `lens` (a `v`, an `i32[]` only read, is not written); `readStdin` is `netRead`'s
  * letters less the descriptor and `fileReadAt` its letters with an `i64` `l`
  * after (`bufferSignature`); `uncheckedSet` is `w`, for its
  * receiver; `spawnPiped` is `rrww`, for the two arrays it appends the child's

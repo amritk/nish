@@ -1,5 +1,5 @@
 // An empty `if` block with code in the `else` is the test written the wrong
-// way round (NL2858).
+// way round (NL2870).
 const clamp = (n: i32): i32 => {
   let r = n;
   if (n <= 10) {

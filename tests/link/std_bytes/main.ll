@@ -16,10 +16,18 @@
 @.str.12 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"i64 be \00" }, align 8
 @.str.13 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"f64 le \00" }, align 8
 @.str.14 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"f64 be \00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"ends \00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"f32 \00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" le \00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c" be \00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"f32 nan \00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
+@.str.21 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"ends \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare noundef float @nish.getF32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare noundef float @nish.getF32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
 declare noundef double @nish.getF64BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
 declare noundef double @nish.getF64LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
 declare noundef i32 @nish.getI32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
@@ -32,6 +40,8 @@ declare noundef i32 @nish.getU32BE(%struct.nish_array* noundef nonnull align 8 d
 declare noundef i32 @nish.getU32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
 declare noundef i64 @nish.getU64BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
 declare noundef i64 @nish.getU64LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare void @nish.setF32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, float noundef) #0
+declare void @nish.setF32LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, float noundef) #0
 declare void @nish.setF64BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, double noundef) #0
 declare void @nish.setF64LE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, double noundef) #0
 declare void @nish.setI32BE(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #0
@@ -359,6 +369,17 @@ entry:
   %low.addr = alloca i32, align 4
   %wide.addr = alloca i64, align 8
   %negative.addr = alloca i64, align 8
+  %floats.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %arr.data = alloca [4 x float], align 8
+  %x.addr = alloca float, align 4
+  %forof.idx = alloca i64, align 8
+  %le.addr = alloca i8*, align 8
+  %leBack.addr = alloca i32, align 4
+  %leSwapped.addr = alloca i32, align 4
+  %nan.addr = alloca float, align 4
+  %nanLe.addr = alloca float, align 4
+  %nanBe.addr = alloca float, align 4
   %arena.mark = call i64 @nish_arena_mark()
   store i32 3, i32* %at.addr, align 4
   %0 = call %struct.nish_array* @filled(i32 16)
@@ -632,28 +653,194 @@ entry:
   %240 = call i8* @nish_str_from_f64(double %239)
   %241 = call i8* @nish_str_concat(i8* %236, i8* %240)
   call void @nish_print(i8* %241)
-  %242 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
-  call void @nish.setU32BE(%struct.nish_array* %242, i32 0, i32 16909060)
-  %243 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
-  call void @nish.setU32LE(%struct.nish_array* %243, i32 12, i32 16909060)
-  %244 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
-  %245 = call i64 @nish_arena_mark()
-  %246 = call i8* @hex(%struct.nish_array* %244, i32 0, i32 16)
-  %247 = call i8* @nish_arena_keep(i64 %245, i8* %246)
-  %248 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.15 to i8*), i8* %247)
-  %249 = call i8* @nish_str_concat(i8* %248, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
-  %250 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
-  %251 = call i32 @nish.getU32BE(%struct.nish_array* %250, i32 0)
-  %252 = zext i32 %251 to i64
-  %253 = call i8* @nish_str_from_u64(i64 %252)
-  %254 = call i8* @nish_str_concat(i8* %249, i8* %253)
-  %255 = call i8* @nish_str_concat(i8* %254, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
-  %256 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
-  %257 = call i32 @nish.getU32LE(%struct.nish_array* %256, i32 12)
-  %258 = zext i32 %257 to i64
-  %259 = call i8* @nish_str_from_u64(i64 %258)
-  %260 = call i8* @nish_str_concat(i8* %255, i8* %259)
-  call void @nish_print(i8* %260)
+  %242 = fneg float 0x0000000000000000
+  %243 = fdiv float 0x3FF0000000000000, 0x0000000000000000
+  %244 = bitcast i32 1 to float
+  %245 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 4, i64* %245, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %246 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 4, i64* %246, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %247 = bitcast [4 x float]* %arr.data to i8*
+  %248 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %247, i8** %248, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %249 = bitcast i8* %247 to float*
+  %250 = getelementptr inbounds float, float* %249, i64 0
+  store float 0x3FF8000000000000, float* %250, align 4, !alias.scope !4, !noalias !3, !tbaa !18
+  %251 = getelementptr inbounds float, float* %249, i64 1
+  store float %242, float* %251, align 4, !alias.scope !4, !noalias !3, !tbaa !18
+  %252 = getelementptr inbounds float, float* %249, i64 2
+  store float %243, float* %252, align 4, !alias.scope !4, !noalias !3, !tbaa !18
+  %253 = getelementptr inbounds float, float* %249, i64 3
+  store float %244, float* %253, align 4, !alias.scope !4, !noalias !3, !tbaa !18
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %floats.addr, align 8
+  %254 = load %struct.nish_array*, %struct.nish_array** %floats.addr, align 8
+  store i64 0, i64* %forof.idx, align 8
+  br label %forof.cond
+
+forof.cond:
+  %255 = load i64, i64* %forof.idx, align 8
+  %256 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %254, i64 0, i32 0
+  %257 = load i64, i64* %256, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %258 = icmp ult i64 %255, %257
+  br i1 %258, label %forof.body, label %forof.end
+
+forof.body:
+  %259 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %254, i64 0, i32 2
+  %260 = load i8*, i8** %259, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %261 = bitcast i8* %260 to float*
+  %262 = getelementptr inbounds float, float* %261, i64 %255
+  %263 = load float, float* %262, align 4, !alias.scope !4, !noalias !3, !tbaa !18
+  store float %263, float* %x.addr, align 4
+  %264 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %265 = load i8*, i8** %264, align 8
+  %266 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %267 = load i64, i64* %266, align 8
+  %268 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %269 = load i32, i32* %at.addr, align 4
+  %270 = load float, float* %x.addr, align 4
+  call void @nish.setF32LE(%struct.nish_array* %268, i32 %269, float %270)
+  %271 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %272 = load i32, i32* %at.addr, align 4
+  %273 = call i64 @nish_arena_mark()
+  %274 = call i8* @hex(%struct.nish_array* %271, i32 %272, i32 4)
+  %275 = call i8* @nish_arena_keep(i64 %273, i8* %274)
+  store i8* %275, i8** %le.addr, align 8
+  %276 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %277 = load i32, i32* %at.addr, align 4
+  %278 = call float @nish.getF32LE(%struct.nish_array* %276, i32 %277)
+  %279 = bitcast float %278 to i32
+  store i32 %279, i32* %leBack.addr, align 4
+  %280 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %281 = load i32, i32* %at.addr, align 4
+  %282 = call float @nish.getF32BE(%struct.nish_array* %280, i32 %281)
+  %283 = bitcast float %282 to i32
+  store i32 %283, i32* %leSwapped.addr, align 4
+  %284 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %285 = load i32, i32* %at.addr, align 4
+  %286 = load float, float* %x.addr, align 4
+  call void @nish.setF32BE(%struct.nish_array* %284, i32 %285, float %286)
+  %287 = load float, float* %x.addr, align 4
+  %288 = bitcast float %287 to i32
+  %289 = call i8* @nish_str_from_i32(i32 %288)
+  %290 = call i8* @nish_str_concat(i8* bitcast ({ i64, [5 x i8] }* @.str.15 to i8*), i8* %289)
+  %291 = call i8* @nish_str_concat(i8* %290, i8* bitcast ({ i64, [5 x i8] }* @.str.16 to i8*))
+  %292 = load i8*, i8** %le.addr, align 8
+  %293 = call i8* @nish_str_concat(i8* %291, i8* %292)
+  %294 = call i8* @nish_str_concat(i8* %293, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %295 = load i32, i32* %leBack.addr, align 4
+  %296 = call i8* @nish_str_from_i32(i32 %295)
+  %297 = call i8* @nish_str_concat(i8* %294, i8* %296)
+  %298 = call i8* @nish_str_concat(i8* %297, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %299 = load i32, i32* %leSwapped.addr, align 4
+  %300 = call i8* @nish_str_from_i32(i32 %299)
+  %301 = call i8* @nish_str_concat(i8* %298, i8* %300)
+  %302 = call i8* @nish_str_concat(i8* %301, i8* bitcast ({ i64, [5 x i8] }* @.str.17 to i8*))
+  %303 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %304 = load i32, i32* %at.addr, align 4
+  %305 = call i64 @nish_arena_mark()
+  %306 = call i8* @hex(%struct.nish_array* %303, i32 %304, i32 4)
+  %307 = call i8* @nish_arena_keep(i64 %305, i8* %306)
+  %308 = call i8* @nish_str_concat(i8* %302, i8* %307)
+  %309 = call i8* @nish_str_concat(i8* %308, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %310 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %311 = load i32, i32* %at.addr, align 4
+  %312 = call float @nish.getF32BE(%struct.nish_array* %310, i32 %311)
+  %313 = bitcast float %312 to i32
+  %314 = call i8* @nish_str_from_i32(i32 %313)
+  %315 = call i8* @nish_str_concat(i8* %309, i8* %314)
+  %316 = call i8* @nish_str_concat(i8* %315, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %317 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %318 = load i32, i32* %at.addr, align 4
+  %319 = call float @nish.getF32LE(%struct.nish_array* %317, i32 %318)
+  %320 = bitcast float %319 to i32
+  %321 = call i8* @nish_str_from_i32(i32 %320)
+  %322 = call i8* @nish_str_concat(i8* %316, i8* %321)
+  call void @nish_print(i8* %322)
+  %323 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %324 = load i8*, i8** %323, align 8
+  %325 = icmp eq i8* %324, %265
+  br i1 %325, label %pass.rewind, label %pass.free
+
+pass.rewind:
+  %326 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %267, i64* %326, align 8
+  br label %pass.done
+
+pass.free:
+  %327 = ptrtoint i8* %265 to i64
+  %328 = add i64 %327, %267
+  call void @nish_arena_release(i64 %328)
+  br label %pass.done
+
+pass.done:
+  br label %forof.inc
+
+forof.inc:
+  %329 = load i64, i64* %forof.idx, align 8
+  %330 = add i64 %329, 1
+  store i64 %330, i64* %forof.idx, align 8
+  br label %forof.cond
+
+forof.end:
+  %331 = bitcast i32 2143289345 to float
+  store float %331, float* %nan.addr, align 4
+  %332 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %333 = load i32, i32* %at.addr, align 4
+  %334 = load float, float* %nan.addr, align 4
+  call void @nish.setF32LE(%struct.nish_array* %332, i32 %333, float %334)
+  %335 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %336 = load i32, i32* %at.addr, align 4
+  %337 = call float @nish.getF32LE(%struct.nish_array* %335, i32 %336)
+  store float %337, float* %nanLe.addr, align 4
+  %338 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %339 = load i32, i32* %at.addr, align 4
+  %340 = load float, float* %nan.addr, align 4
+  call void @nish.setF32BE(%struct.nish_array* %338, i32 %339, float %340)
+  %341 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %342 = load i32, i32* %at.addr, align 4
+  %343 = call float @nish.getF32BE(%struct.nish_array* %341, i32 %342)
+  store float %343, float* %nanBe.addr, align 4
+  %344 = load float, float* %nanLe.addr, align 4
+  %345 = load float, float* %nanLe.addr, align 4
+  %346 = fcmp une float %344, %345
+  %347 = select i1 %346, i8* bitcast ({ i64, [5 x i8] }* @.str.19 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.20 to i8*)
+  %348 = call i8* @nish_str_concat(i8* bitcast ({ i64, [9 x i8] }* @.str.18 to i8*), i8* %347)
+  %349 = call i8* @nish_str_concat(i8* %348, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %350 = load float, float* %nanBe.addr, align 4
+  %351 = load float, float* %nanBe.addr, align 4
+  %352 = fcmp une float %350, %351
+  %353 = select i1 %352, i8* bitcast ({ i64, [5 x i8] }* @.str.19 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.20 to i8*)
+  %354 = call i8* @nish_str_concat(i8* %349, i8* %353)
+  %355 = call i8* @nish_str_concat(i8* %354, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %356 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %357 = load i32, i32* %at.addr, align 4
+  %358 = call i64 @nish_arena_mark()
+  %359 = call i8* @hex(%struct.nish_array* %356, i32 %357, i32 4)
+  %360 = call i8* @nish_arena_keep(i64 %358, i8* %359)
+  %361 = call i8* @nish_str_concat(i8* %355, i8* %360)
+  call void @nish_print(i8* %361)
+  %362 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  call void @nish.setU32BE(%struct.nish_array* %362, i32 0, i32 16909060)
+  %363 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  call void @nish.setU32LE(%struct.nish_array* %363, i32 12, i32 16909060)
+  %364 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %365 = call i64 @nish_arena_mark()
+  %366 = call i8* @hex(%struct.nish_array* %364, i32 0, i32 16)
+  %367 = call i8* @nish_arena_keep(i64 %365, i8* %366)
+  %368 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.21 to i8*), i8* %367)
+  %369 = call i8* @nish_str_concat(i8* %368, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %370 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %371 = call i32 @nish.getU32BE(%struct.nish_array* %370, i32 0)
+  %372 = zext i32 %371 to i64
+  %373 = call i8* @nish_str_from_u64(i64 %372)
+  %374 = call i8* @nish_str_concat(i8* %369, i8* %373)
+  %375 = call i8* @nish_str_concat(i8* %374, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %376 = load %struct.nish_array*, %struct.nish_array** %b.addr, align 8
+  %377 = call i32 @nish.getU32LE(%struct.nish_array* %376, i32 12)
+  %378 = zext i32 %377 to i64
+  %379 = call i8* @nish_str_from_u64(i64 %378)
+  %380 = call i8* @nish_str_concat(i8* %375, i8* %379)
+  call void @nish_print(i8* %380)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -672,7 +859,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!17, !18, !19, !20, !21}
+!llvm.module.flags = !{!19, !20, !21, !22, !23}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -690,8 +877,10 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !14 = !{!13, !13, i64 0}
 !15 = !{!"element ptr", !6, i64 0}
 !16 = !{!15, !15, i64 0}
-!17 = !{i32 8, !"cf-protection-branch", i32 1}
-!18 = !{i32 8, !"cf-protection-return", i32 1}
-!19 = !{i32 8, !"branch-target-enforcement", i32 1}
-!20 = !{i32 8, !"sign-return-address", i32 1}
-!21 = !{i32 4, !"probe-stack", !"inline-asm"}
+!17 = !{!"element float", !6, i64 0}
+!18 = !{!17, !17, i64 0}
+!19 = !{i32 8, !"cf-protection-branch", i32 1}
+!20 = !{i32 8, !"cf-protection-return", i32 1}
+!21 = !{i32 8, !"branch-target-enforcement", i32 1}
+!22 = !{i32 8, !"sign-return-address", i32 1}
+!23 = !{i32 4, !"probe-stack", !"inline-asm"}

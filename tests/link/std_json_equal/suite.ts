@@ -269,7 +269,8 @@ const jssSchema = (doc: JsonDocument, schema: i32, data: i32): i32 => {
  * not, and one that the file holds `tests` tests.
  */
 export const jssRunFile = (t: Suite, file: string, tests: i32): void => {
-  const text = readFileSyncOrNull(JSS_CASES_PATH);
+  const textRead = readFileSync(JSS_CASES_PATH);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     t.fail(`${file}: the suite`, `${JSS_CASES_PATH} is missing`);
     return;

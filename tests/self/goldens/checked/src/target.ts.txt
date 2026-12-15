@@ -3,7 +3,9 @@
 entry: src/target.ts
 const X86_64_LINUX_LAYOUT: string = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 const X86_64_DARWIN_LAYOUT: string = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+const X86_64_WINDOWS_LAYOUT: string = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 const WASM32_LAYOUT: string = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20"
+const WINDOWS_TRIPLE: string = "x86_64-w64-windows-gnu" [exported]
 const HARDENING_ATTRS: string = "\"probe-stack\"=\"inline-asm\"" [exported]
 struct Target (class) size=16 align=8 exported
   field triple: string index=0 offset=0

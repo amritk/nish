@@ -30,6 +30,9 @@ import { unlinkSync } from "nish:fs";
 /** The socket file `connected` makes, keyed by the driver's pid as its other scratch files are. */
 const pathOf = (pid: i32): string => `build/test/nus-peer-${pid}.sock`;
 
+/** An `unlinkSync` answer as the status the driver prints: 0, or the errno negated, as the net calls answer theirs. */
+const status = (r: Result<void, i32>): i32 => (r.ok ? 0 : 0 - r.error);
+
 /** A stream pair whose end 1 is closed: what end 0 sends meets a peer that has gone. */
 const widowed = (): i32 => {
   const fds: i32[] = new Array<i32>(2);
@@ -192,11 +195,11 @@ export const peer = (fd: i32, k: i32): i32 => {
 /** The `k`th of a listener at `pid`'s path, a connect to it and the accept of that connect on `listener`. */
 export const connected = (k: i32, listener: i32, pid: i32): i32 => {
   if (k === 0) {
-    unlinkSync(pathOf(pid));
+    unlinkSync(pathOf(pid)).isOk();
     return unixListen(pathOf(pid), 4, 0);
   }
   return k === 1 ? unixConnect(pathOf(pid)) : unixAccept(listener);
 };
 
 /** Remove the socket file `connected` made for `pid`. */
-export const release = (pid: i32): i32 => unlinkSync(pathOf(pid));
+export const release = (pid: i32): i32 => status(unlinkSync(pathOf(pid)));

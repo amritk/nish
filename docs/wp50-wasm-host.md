@@ -807,7 +807,14 @@ The second figures in the explicit column are examples-strict S3's (#2385), meas
 So `--export-all` costs 68% of the hello world and 26% of a module with arrays.
 `--profile wasm-host` exports the program's exported functions, its exported
 module storage, and the runtime entry points the loader calls (the arena mark,
-release and allocation), and nothing else. `--gc-sections` is already applied.
+release and allocation), and nothing else. A standard library function is not
+in the list (WP102 S2): its symbol carries the `nish.` package prefix, the loader
+names only the program's own functions, and an export is a root `--gc-sections`
+keeps, so listing them shipped every function of each `nish/` module the program
+imports. Leaving them out took `examples/wasm-arena`'s module from 13,061 bytes
+(gzip 6,238, brotli 5,641) to 10,995 (5,355, 4,956) with the byte ring in
+`nish/host/ring`; `node tests/run.js wasm-host-exports` fails when one comes
+back. `--gc-sections` is already applied.
 `build.sh` runs `wasm-opt -Oz --strip-target-features` when it is on `PATH` and
 records in the build line whether it ran (binaryen 132: `add.wasm` 106 bytes,
 `arrays.wasm` 1,851, since both answer their overflows). clang 18 also runs a `wasm-opt` it finds itself after an
@@ -958,6 +965,7 @@ module, and `--gc-sections` drops whatever a program does not use.
 | --- | --- |
 | Imports (§3) | nothing: an import attribute is written only for a function imported from a host module |
 | `std` helpers (§11) | nothing: a module a program does not import is not compiled |
+| `nish/host/socket` ([WP102](wp102-host-socket.md)) | nothing, by the row above: its storage is declared in the module. Two `wasm-host` programs that differ by the one import are built by `node tests/run.js host-socket-size`: the one without it has no `SOCKET_` entry in its layout, no socket unit, no socket export and a memory of 131,072 bytes, less than the socket's storage ("host-socket-size: the module without the import has no SOCKET_ entry in its layout, no socket unit and no socket export", "host-socket-size: and its memory is smaller than the socket's storage, so it holds none of it"). The one with it gains 1,311,824 bytes of zero-filled module storage, the sum of its four fixed arrays ([WP102 §3](wp102-host-socket.md#3-the-storage)), in a memory of 1,441,792 bytes, and its `.wasm` file is 1,256 bytes against 978, because zero-filled storage is not in the file ("host-socket-size: the module that imports nish/host/socket lays out four SOCKET_ arrays, 1311824 bytes, in a memory that holds them"). `examples/wasm-arena`'s `client.wasm`, which does not import it, is the same bytes before and after the commit that added the module ([WP102 §14](wp102-host-socket.md#14-measured)) |
 | `HostHandle` (§4) | nothing: a new type |
 | Module storage (§5) | nothing: a new construct, with no global unless one is declared |
 | Panic sites (§6) | nothing natively. In a wasm build, one `i32` argument per panic call, and the `nish.panic` import only under `--profile wasm-host` |

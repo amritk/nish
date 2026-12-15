@@ -32,7 +32,7 @@ import { fromHex, toHex } from "../crypto_x509/hex";
 import { n32, n64 } from "../net_quic_frame/typed";
 import { partsSlotChecks } from "./slots";
 
-/** 2^62 − 1, as a product: an `i64` literal past 2^53 is refused. */
+/** 2^62 − 1, as a product. */
 const MAX_VARINT: i64 = 1073741824 * 4294967296 - 1;
 
 /** The `quic_transport_parameters` RFC 9001 A.2's client sends (the extension's body). */

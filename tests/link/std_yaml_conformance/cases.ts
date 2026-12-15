@@ -75,7 +75,8 @@ const ycFields = (line: string): string[] => {
 /** Every case, in key order; empty when the file is missing or a record is malformed. */
 export const ycLoadCases = (): YcCase[] => {
   const cases: YcCase[] = [];
-  const text = readFileSyncOrNull(YC_CASES_PATH);
+  const textRead = readFileSync(YC_CASES_PATH);
+  const text: string | null = textRead.isErr() ? null : textRead.value;
   if (text === null) {
     return cases;
   }

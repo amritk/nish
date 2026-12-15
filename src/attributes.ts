@@ -40,7 +40,7 @@ import { WIPE_MEMSET } from "./emit-secret"
 import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "./secret"
 import { isRegionIntrinsic } from "./region-check"
 import { isShmSource, isShmWindowIntrinsic } from "./shm-window"
-import { jsonRouteCallees, jsonRouteOf } from "./json-typed"
+import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "./json-typed"
 import { openedHandle, ownedCloses } from "./handles"
 import { layoutClass } from "./structs"
 import {
@@ -53,6 +53,7 @@ import {
   panicTailCallees,
 } from "./emit-builtins"
 import { isBuiltinFunction } from "./builtins"
+import { PAGE_GFX_IMPORT_MODULE } from "./page-modules"
 import { isExecutorCall, netOption } from "./nish-modules"
 import { numericLiteralValue } from "./constants"
 import { builtinCapability, CAP_FFI, CAP_NONE, CAP_UNLABELLED, CAPABILITY_COUNT } from "./capabilities"
@@ -141,6 +142,7 @@ import {
   MAP_GET_OR_INSERT,
   PAR_MAP,
   ROLE_CONSTRUCTOR,
+  ROLE_FUNCTION,
   StructInfo,
 } from "./program"
 import {
@@ -153,7 +155,7 @@ import {
   RuntimeTable,
 } from "./runtime"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "./symbols"
-import { checksOverflow, isBuiltinConversion } from "./bounds"
+import { checksOverflow, isAwait, isBuiltinConversion } from "./bounds"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
 import { isResultConstructor, resultLayout } from "./result"
 import {
@@ -480,9 +482,10 @@ export class MemPath {
 
 /**
  * What a stored value may be (`FactCollector.valueOf`): memory of the
- * parameters in `params`, of the objects in `owns`, anything (`unknown`), or
- * objects made by the constructors in `ctors`. With all four empty it is a
- * number, a string, `null` or a fresh allocation of such values: clean.
+ * parameters in `params`, of the objects in `owns`, anything (`unknown`),
+ * objects made by the constructors in `ctors`, or what the functions in
+ * `fresh` answer. With all five empty it is a number, a string, `null` or a
+ * fresh allocation of such values: clean.
  */
 export class ValueDesc {
   params: string[]
@@ -490,6 +493,14 @@ export class ValueDesc {
   ctors: string[]
   /** `ctors` resolved in the table being propagated, `null` for one not in it (`FactGraph`). */
   ctorFacts: (FunctionFacts | null)[]
+  /**
+   * The functions whose answer the value is, each called with plain arguments
+   * only: clean while the function answers only memory it allocated
+   * (`FunctionFacts.returnsForeign`), anything once it may not.
+   */
+  fresh: string[]
+  /** `fresh` resolved, as `ctorFacts` is. */
+  freshFacts: (FunctionFacts | null)[]
   unknown: boolean
 
   constructor() {
@@ -497,6 +508,8 @@ export class ValueDesc {
     this.owns = []
     this.ctors = []
     this.ctorFacts = []
+    this.fresh = []
+    this.freshFacts = []
     this.unknown = false
   }
 }
@@ -506,6 +519,66 @@ const DIRT_STORE: i32 = 0 // a value stored into the slot: active while the valu
 const DIRT_INIT: i32 = 1 // `const o = new C(...)`: active when `C` keeps an argument that is not clean
 const DIRT_ESCAPE: i32 = 2 // the object used as a value the analysis does not follow: active from the start
 const DIRT_CALL: i32 = 3 // the object handed to a call: active once the callee writes what it is handed
+
+/**
+ * How a `DirtMark` is read below its slot: as written (`COMPOSE_NONE`), or
+ * through what the call that filled it records of its receiver, a constructor
+ * (`COMPOSE_CTOR`: a `new` of a known constructor, its marks on `this`) or a
+ * method (`COMPOSE_METHOD`: what it stores into the object it is called on),
+ * so that a field one keeps of the caller's is told apart from one it made
+ * (`markCovers`).
+ */
+const COMPOSE_NONE: i32 = 0
+const COMPOSE_CTOR: i32 = 1
+const COMPOSE_METHOD: i32 = 2
+
+/**
+ * How many constructors, methods and callees `markCovers`, `methodKeeps`,
+ * and `writesRooted` follow down before they give up and answer
+ * what the mark or the parameter says as a whole.
+ */
+const COMPOSE_DEPTH: i32 = 8
+
+/** What one of those walks finds: nothing, a hit, or something it cannot follow (`WALK_WHOLE`). */
+const WALK_NONE: i32 = 0
+const WALK_HIT: i32 = 1
+const WALK_WHOLE: i32 = 2
+
+/**
+ * How many classes without a constructor `noteImplicitInit` follows through
+ * their `new` initializers before it gives up and leaves the object unknown.
+ */
+const IMPLICIT_INIT_DEPTH: i32 = 8
+
+/** How deep `FactCollector.isFreshAnswer` reads a returned expression before it gives up. */
+const FRESH_ANSWER_DEPTH: i32 = 16
+
+/**
+ * The constructors that `new C()` of `info`, a class with no constructor,
+ * runs through its field initializers, into `out`, following a made class
+ * that has none either (`FactCollector.noteImplicitInit`); false past
+ * `IMPLICIT_INIT_DEPTH` classes.
+ */
+const implicitCtors = (info: StructInfo, out: string[], depth: i32): boolean => {
+  if (depth >= IMPLICIT_INIT_DEPTH) {
+    return false
+  }
+  for (const field of info.fields) {
+    const made = field.initNew
+    if (made === null) {
+      continue
+    }
+    const ctor = made.ctor
+    if (ctor === null) {
+      if (!implicitCtors(made, out, depth + 1)) {
+        return false
+      }
+    } else {
+      out.push(ctor.name)
+    }
+  }
+  return true
+}
 
 /**
  * Memory below an object of this call's own (`ROOT_OWN`) that may be memory
@@ -518,12 +591,19 @@ export class DirtMark {
   root: string
   steps: string
   params: string[]
-  /** For `DIRT_STORE`, the value; for `DIRT_INIT`, the constructor in `ctor` and one value per argument. */
+  /**
+   * For `DIRT_STORE`, the value; for `DIRT_INIT`, and a `DIRT_STORE` of a
+   * `new` (`COMPOSE_CTOR`), the constructor in `ctor` and one value per
+   * argument; for a method's receiver (`COMPOSE_METHOD`), the method in
+   * `ctor` and one value per argument after the receiver.
+   */
   value: ValueDesc | null
   args: ValueDesc[]
   ctor: string
   /** `ctor` resolved in the table being propagated, or `null` (`FactGraph`). */
   ctorFacts: FunctionFacts | null
+  /** A `COMPOSE_*`: whether `markCovers` reads the mark through `ctor`. */
+  compose: i32
   kind: i32
   below: boolean
   active: boolean
@@ -537,6 +617,7 @@ export class DirtMark {
     this.args = []
     this.ctor = ""
     this.ctorFacts = null
+    this.compose = COMPOSE_NONE
     this.kind = kind
     this.below = below
     this.active = kind === DIRT_ESCAPE
@@ -544,13 +625,19 @@ export class DirtMark {
   }
 }
 
-/** A value stored somewhere a parameter reaches (`name`), or somewhere unknown (`name` ""): what may pollute it (`PointerParamFacts.polluted`). */
+/**
+ * A value stored somewhere a parameter reaches (`name`, at `steps` below
+ * it), or somewhere unknown (`name` ""): what may pollute it
+ * (`PointerParamFacts.polluted`), and where (`methodKeeps`).
+ */
 class ParamStore {
   name: string
+  steps: string
   value: ValueDesc
 
-  constructor(name: string, value: ValueDesc) {
+  constructor(name: string, steps: string, value: ValueDesc) {
     this.name = name
+    this.steps = steps
     this.value = value
   }
 }
@@ -597,6 +684,8 @@ export class ArgEdge {
    * (`writesAnArgument`).
    */
   via: string
+  /** For an argument after a method's receiver, the receiver's edge of the same call (`keptOnly`), or `null`. */
+  recv: ArgEdge | null
 
   constructor(callee: string, index: i32, param: string, owner: PrivateArray | null, path: MemPath) {
     this.callee = callee
@@ -608,6 +697,7 @@ export class ArgEdge {
     this.heldBy = ""
     this.index = index
     this.via = ""
+    this.recv = null
   }
 
   /** Whether the argument is memory only the caller reaches: a private array no callee keeps. */
@@ -652,6 +742,13 @@ export class FunctionFacts {
    * fails closed rather than leaving the pure defaults.
    */
   stanceStated: boolean
+  /**
+   * A bodiless instance that hands its receiver (parameter 0) only to the
+   * callees its `argEdges` name, and does nothing else with it, so the walks
+   * that follow a receiver (`ownWrites`) may follow it through them: a typed
+   * JSON decoding into a class of numbers (`markJsonRoute`).
+   */
+  walksReceiver: boolean
   /**
    * WP29 P1: the function writes memory its caller could observe, directly or
    * through a callee (fixpoint over the call graph). `effect` is the wrong
@@ -754,6 +851,26 @@ export class FunctionFacts {
    */
   keepsUnknown: boolean
   /**
+   * The function may answer memory it did not allocate during the call
+   * (fixpoint, rising). It starts true, and only `noteReturnsFresh` clears
+   * it, for a plain function every `return` of which is a fresh value: so a
+   * function whose facts no walk built is never taken for fresh. It rises
+   * again when the function writes shared memory, which is how a fresh value
+   * could also be kept somewhere older, or when a function it returns the
+   * answer of (`freshCalls`) may, or a constructor it returns a `new` of
+   * (`freshCtors`) keeps something unknown. A call of a function that stays
+   * clear, with plain arguments, is a clean value (`ValueDesc.fresh`).
+   */
+  returnsForeign: boolean
+  /** The functions whose answer this one returns as its own (`returnsForeign`). */
+  freshCalls: string[]
+  /** `freshCalls` resolved (`FactGraph`). */
+  freshCallFacts: (FunctionFacts | null)[]
+  /** The constructors of the objects this one returns a `new` of (`returnsForeign`). */
+  freshCtors: string[]
+  /** `freshCtors` resolved (`FactGraph`). */
+  freshCtorFacts: (FunctionFacts | null)[]
+  /**
    * The user callees reached other than through a call whose arguments are
    * composed: a fused lookup, a walk's methods, a routed map instance. Their
    * `sharedWrite` reaches this function whole.
@@ -850,6 +967,8 @@ export class FunctionFacts {
   returnsAllocation: boolean
   /** The returned array may hold elements the call allocated (escape.ts, `isListingCall`). */
   returnsFreshElements: boolean
+  /** The returned `Result`'s payload may be memory the call allocated (escape.ts, `isPayloadCall`). */
+  returnsFreshPayload: boolean
   /** The parameter whose elements the call fills with strings it allocated, or -1 (escape.ts, `fillsParam`). */
   fillsParam: i32
   /**
@@ -1021,6 +1140,7 @@ export class FunctionFacts {
     this.hasTrap = false
     this.resizesArray = false
     this.stanceStated = false
+    this.walksReceiver = false
     this.sharedWrite = false
     this.atomic = false
     this.writesPastParams = false
@@ -1036,6 +1156,11 @@ export class FunctionFacts {
     this.dirt = []
     this.paramStores = []
     this.keepsUnknown = false
+    this.returnsForeign = true
+    this.freshCalls = []
+    this.freshCallFacts = []
+    this.freshCtors = []
+    this.freshCtorFacts = []
     this.wholeCallees = new StringSet()
     this.routed = false
     this.privateArrays = []
@@ -1075,6 +1200,7 @@ export class FunctionFacts {
     this.allocEscapes = false
     this.returnsAllocation = false
     this.returnsFreshElements = false
+    this.returnsFreshPayload = false
     this.fillsParam = -1
     this.readsArenaState = false
     this.opensArena = false
@@ -2843,8 +2969,10 @@ class FactCollector {
     if (fresh) {
       this.noteFreshInit(key, init)
     } else {
-      // `new Secret(v)` stores `v` in `value`: one more object of this call's own.
-      this.noteStore(key, ".value", init.children[1].children[0])
+      // `new Secret(v)` stores `v` in `value`: one more object of this call's
+      // own. A record made there stays whole, whatever its constructor keeps
+      // (`reject_thread_wipe_secret_ctor_param`, docs/security/secret.md).
+      this.noteStore(key, ".value", init.children[1].children[0], false)
     }
     return key
   }
@@ -2904,7 +3032,7 @@ class FactCollector {
     const type = program.nodeTypes[init.id]
     if (init.kind === NodeKind.Array) {
       for (const element of init.children) {
-        this.noteStore(key, "[]", element)
+        this.noteStore(key, "[]", element, true)
       }
       return
     }
@@ -2913,14 +3041,14 @@ class FactCollector {
       // shorthand `{ k }` included, in its one child.
       for (const property of init.children) {
         if (property.kind === NodeKind.Property && property.children.length > 0) {
-          this.noteStore(key, `.${property.text}`, property.children[0])
+          this.noteStore(key, `.${property.text}`, property.children[0], true)
         } else if (property.kind === NodeKind.Spread) {
           // `...s` stores each field it copies with what `s` reaches, the
           // root a written-out `f: s.f` would name.
           const copy = program.nodeSpreadCopies[property.id]
           if (copy !== null) {
             for (const name of copy.fields) {
-              this.noteStore(key, `.${name}`, property.children[0])
+              this.noteStore(key, `.${name}`, property.children[0], true)
             }
           } else {
             // Which fields it copies is unknown, so anything below the
@@ -2938,17 +3066,215 @@ class FactCollector {
     if (type < 0 || !this.table.isStruct(type)) {
       return // `new Array(n)`: nothing but zeros and nulls
     }
-    const ctor = constructorOf(program, this.table, intrinsicType(program, init))
+    const made = intrinsicType(program, init)
+    const ctor = constructorOf(program, this.table, made)
+    if (ctor === null) {
+      const info = program.struct(this.table.nameOf(made))
+      if (info !== null && this.noteImplicitInit(key, info)) {
+        return
+      }
+    }
     const mark = new DirtMark(DIRT_INIT, key, "", true)
+    this.noteMade(mark, ctor, init.children[2].children)
+    this.facts.dirt.push(mark)
+  }
+
+  /**
+   * `mark` records an object `ctor` makes from `args`: the constructor, and
+   * what each argument is, read through the constructor's own marks on
+   * `this` when it is known (`COMPOSE_CTOR`).
+   */
+  noteMade(mark: DirtMark, ctor: FunctionSig | null, args: Node[]): void {
     mark.ctor = ctor === null ? "" : ctor.name
-    for (const arg of init.children[2].children) {
+    mark.compose = ctor === null ? COMPOSE_NONE : COMPOSE_CTOR
+    for (const arg of args) {
       const value = this.valueOf(arg)
       mark.args.push(value)
       for (const name of value.params) {
         mark.params.push(name)
       }
     }
-    this.facts.dirt.push(mark)
+  }
+
+  /**
+   * The name of the function `v` calls when `v` is a call of a plain function
+   * (not a method, not foreign) whose every argument is a plain value, so the
+   * answer can reach nothing the caller holds unless the function returns
+   * something it did not allocate (`returnsForeign`); "" otherwise.
+   */
+  freshCallee(v: Node): string {
+    if (v.kind !== NodeKind.Call) {
+      return ""
+    }
+    const program = this.unit.program
+    const callee = program.nodeCallees[v.id]
+    if (callee === null) {
+      return ""
+    }
+    if (callee.owner !== null || callee.foreign() || callee.role !== ROLE_FUNCTION) {
+      return ""
+    }
+    for (const arg of v.children[1].children) {
+      const type = program.nodeTypes[unwrapParens(arg).id]
+      if (type < 0 || !this.isPlainValue(type)) {
+        return ""
+      }
+    }
+    return callee.name
+  }
+
+  /**
+   * Clear `returnsForeign` for a plain function every `return` of which, in
+   * `body`, is a fresh value (`isFreshAnswer`), and record what it returns
+   * the answers or the constructions of for the fixpoint.
+   */
+  noteReturnsFresh(body: Node): void {
+    const sig = this.sig
+    if (sig.owner !== null || sig.foreign() || sig.role !== ROLE_FUNCTION) {
+      return
+    }
+    const returned: Node[] = []
+    const bound: string[] = []
+    if (body.kind === NodeKind.Block) {
+      returnsAndBindings(body, returned, bound)
+    } else {
+      returned.push(body)
+    }
+    const calls: string[] = []
+    const ctors: string[] = []
+    for (const r of returned) {
+      if (!this.isFreshAnswer(body, r, calls, ctors, 0)) {
+        return
+      }
+    }
+    this.facts.returnsForeign = false
+    this.facts.freshCalls = calls
+    this.facts.freshCtors = ctors
+  }
+
+  /**
+   * Whether `e`, returned from `body`, is a value only this call allocated,
+   * built of plain values and other such values: no value at all (a bare
+   * `return`), a plain value, `null`, `new Array`, a `new`, array or
+   * object literal of such parts, a `const` array of plain elements bound to
+   * an array literal or `new Array`, or the answer of a function call, whose
+   * own answer the fixpoint judges (`freshCalls`). A `new` records the
+   * constructor that runs (`freshCtors`), or for a class with none the
+   * constructors its initializers run (`implicitCtors`).
+   */
+  isFreshAnswer(body: Node, e: Node, calls: string[], ctors: string[], depth: i32): boolean {
+    if (depth >= FRESH_ANSWER_DEPTH) {
+      return false
+    }
+    const program = this.unit.program
+    const table = this.table
+    const v = unwrapParens(e)
+    if (v.kind === NodeKind.Empty || v.kind === NodeKind.Null) {
+      return true
+    }
+    const type = program.nodeTypes[v.id]
+    if (type < 0) {
+      return false
+    }
+    if (this.isPlainValue(type)) {
+      return true
+    }
+    if (v.kind === NodeKind.New && table.isArray(type)) {
+      return true
+    }
+    if (v.kind === NodeKind.New && table.isStruct(type)) {
+      const made = intrinsicType(program, v)
+      const ctor = constructorOf(program, table, made)
+      if (ctor !== null) {
+        ctors.push(ctor.name)
+      } else {
+        const info = program.struct(table.nameOf(made))
+        if (info === null || !implicitCtors(info, ctors, 0)) {
+          return false
+        }
+      }
+      return this.areFreshAnswers(body, v.children[2].children, calls, ctors, depth)
+    }
+    if (v.kind === NodeKind.Array) {
+      return this.areFreshAnswers(body, v.children, calls, ctors, depth)
+    }
+    if (v.kind === NodeKind.Object) {
+      for (const property of v.children) {
+        if (property.kind !== NodeKind.Property || property.children.length === 0) {
+          return false
+        }
+        if (!this.isFreshAnswer(body, property.children[0], calls, ctors, depth + 1)) {
+          return false
+        }
+      }
+      return true
+    }
+    if (v.kind === NodeKind.Conditional) {
+      return (
+        this.isFreshAnswer(body, v.children[1], calls, ctors, depth + 1) &&
+        this.isFreshAnswer(body, v.children[2], calls, ctors, depth + 1)
+      )
+    }
+    if (v.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[v.id]
+      if (
+        local === null ||
+        local.mutable ||
+        !table.isArray(local.type) ||
+        !this.isPlainValue(table.refOf(local.type))
+      ) {
+        return false
+      }
+      return isFreshArrayLocal(table, local, this.declarationOf(body, local))
+    }
+    if (v.kind === NodeKind.Call) {
+      const callee = program.nodeCallees[v.id]
+      if (callee === null) {
+        return false
+      }
+      if (callee.owner !== null || callee.foreign() || callee.role !== ROLE_FUNCTION) {
+        return false
+      }
+      calls.push(callee.name)
+      return this.areFreshAnswers(body, v.children[1].children, calls, ctors, depth)
+    }
+    return false
+  }
+
+  /** Whether every one of `parts` is a fresh answer (`isFreshAnswer`). */
+  areFreshAnswers(body: Node, parts: Node[], calls: string[], ctors: string[], depth: i32): boolean {
+    for (const part of parts) {
+      if (!this.isFreshAnswer(body, part, calls, ctors, depth + 1)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /**
+   * What `new C()` of `info`, a class with no constructor, puts in the object
+   * `key`: what its field initializers store, which is all that runs. An
+   * initializer is a constant, an array literal of constants, or a `new` with
+   * constant arguments (`FieldInfo.initNew`, `initArgs`), so none can name a
+   * parameter or anything a caller holds, and the only way one may put
+   * foreign memory in the object is through the constructor of a class it
+   * makes: a `DIRT_INIT` with no arguments for each such constructor, which
+   * `settleDirt` activates only when it keeps something unknown, and the same
+   * walk again for a made class that has no constructor either
+   * (`implicitCtors`). Answers false, leaving the caller's unknown mark, past
+   * `IMPLICIT_INIT_DEPTH` classes.
+   */
+  noteImplicitInit(key: string, info: StructInfo): boolean {
+    const ctors: string[] = []
+    if (!implicitCtors(info, ctors, 0)) {
+      return false
+    }
+    for (const name of ctors) {
+      const mark = new DirtMark(DIRT_INIT, key, "", true)
+      mark.ctor = name
+      this.facts.dirt.push(mark)
+    }
+    return true
   }
 
   /**
@@ -2958,28 +3284,63 @@ class FactCollector {
    */
   noteSlotStore(slot: MemPath, value: Node): void {
     if (slot.kind === ROOT_OWN) {
-      this.noteStore(slot.name, slot.steps, value)
+      this.noteStore(slot.name, slot.steps, value, true)
       return
     }
     if (slot.kind === ROOT_NONE) {
       return
     }
     const desc = this.valueOf(value)
-    if (desc.params.length > 0 || desc.owns.length > 0 || desc.ctors.length > 0 || desc.unknown) {
-      this.facts.paramStores.push(new ParamStore(slot.kind === ROOT_PARAM ? slot.name : "", desc))
+    if (
+      desc.params.length > 0 ||
+      desc.owns.length > 0 ||
+      desc.ctors.length > 0 ||
+      desc.fresh.length > 0 ||
+      desc.unknown
+    ) {
+      this.facts.paramStores.push(
+        new ParamStore(
+          slot.kind === ROOT_PARAM ? slot.name : "",
+          slot.kind === ROOT_PARAM ? slot.steps : "",
+          desc
+        )
+      )
     }
   }
 
-  /** `value` stored into the slot `steps` of the object `key`: a `DIRT_STORE` unless it is plainly clean. */
-  noteStore(key: string, steps: string, value: Node): void {
+  /**
+   * `value` stored into the slot `steps` of the object `key`: a `DIRT_STORE`
+   * unless it is plainly clean, read through the constructor of a `new` when
+   * `compose` says so.
+   */
+  noteStore(key: string, steps: string, value: Node, compose: boolean): void {
     const desc = this.valueOf(value)
-    if (desc.params.length === 0 && desc.owns.length === 0 && desc.ctors.length === 0 && !desc.unknown) {
+    if (
+      desc.params.length === 0 &&
+      desc.owns.length === 0 &&
+      desc.ctors.length === 0 &&
+      desc.fresh.length === 0 &&
+      !desc.unknown
+    ) {
       return
     }
     const mark = new DirtMark(DIRT_STORE, key, steps, false)
     mark.value = desc
-    for (const name of desc.params) {
-      mark.params.push(name)
+    // `this.tok = new JsonTokenizer(src, ...)`: what the slot holds is what
+    // the constructor keeps, field by field, as for a `const` made by one.
+    const program = this.unit.program
+    const v = unwrapParens(value)
+    const type = program.nodeTypes[v.id]
+    const ctor: FunctionSig | null =
+      compose && v.kind === NodeKind.New && type >= 0 && this.table.isStruct(type)
+        ? constructorOf(program, this.table, intrinsicType(program, v))
+        : null
+    if (ctor !== null) {
+      this.noteMade(mark, ctor, v.children[2].children)
+    } else {
+      for (const name of desc.params) {
+        mark.params.push(name)
+      }
     }
     this.facts.dirt.push(mark)
   }
@@ -3060,6 +3421,13 @@ class FactCollector {
           desc.unknown = true
         }
       }
+      return
+    }
+    // The answer of a plain function handed only plain values is what it
+    // allocated, while it answers only that (`returnsForeign`).
+    const fresh = this.freshCallee(v)
+    if (fresh.length > 0) {
+      desc.fresh.push(fresh)
       return
     }
     const path = this.pathOf(v)
@@ -3386,7 +3754,33 @@ class FactCollector {
       this.noteWholeReach(callee.name, receiver)
       this.noteTableStores(call, receiver)
     } else if (owner !== null && receiver !== null) {
+      const first = this.facts.argEdges.length
       this.noteArgument(callee, receiver, 0)
+      const recv: ArgEdge | null = first < this.facts.argEdges.length ? this.facts.argEdges[first] : null
+      const mark: DirtMark | null = recv === null ? null : recv.dirt
+      if (recv !== null && mark !== null) {
+        // An object of this call's own a method is called on holds what the
+        // method stores into it, where it stores it (`COMPOSE_METHOD`). The
+        // mark stays of unknown origin, which is what it says wherever the
+        // method cannot be followed (`markCovers`).
+        mark.compose = COMPOSE_METHOD
+        mark.ctor = callee.name
+        for (const arg of call.children[1].children) {
+          const value = this.valueOf(arg)
+          mark.args.push(value)
+          for (const name of value.params) {
+            mark.params.push(name)
+          }
+        }
+      }
+      const after = this.facts.argEdges.length
+      this.noteArgumentList(callee, call.children[1].children, 1)
+      let i = after
+      while (i < this.facts.argEdges.length) {
+        this.facts.argEdges[i].recv = recv
+        i = i + 1
+      }
+      return
     }
     this.noteArgumentList(callee, call.children[1].children, callee.owner !== null ? 1 : 0)
   }
@@ -3869,7 +4263,10 @@ class FactCollector {
     }
     this.facts.callees.add(callee.name)
     this.facts.wholeCallees.add(callee.name)
-    if (this.known !== null) {
+    // WP101 S1b: the page's own module (`nish/gfx/page`) is std's, and only
+    // takes the caller's pixels for the frame: it is no `ffi`, so a
+    // `--deterministic` page that presents a buffer still builds.
+    if (this.known !== null && !pageModuleFunction(callee)) {
       this.facts.offerCapability(CAP_FFI, callee.sourceName, call, 0)
     }
     // WP27 S3.1: a string that may hold a NUL is searched for one before C
@@ -4735,6 +5132,7 @@ const collectStatedFacts = (
     facts.allocEscapes = memory.allocEscapes
     facts.returnsAllocation = memory.returnsAllocation
     facts.returnsFreshElements = memory.returnsFreshElements
+    facts.returnsFreshPayload = memory.returnsFreshPayload
     facts.fillsParam = memory.fillsParam
     facts.callSites = memory.callSites
     facts.escapingNodes = memory.escapingNodes
@@ -4883,6 +5281,7 @@ const collectStatedFacts = (
   if (body !== null) {
     collector.findPrivateArrays(body)
     collector.visit(body)
+    collector.noteReturnsFresh(body)
   }
   // A constructor's prologue stores the field initialisers, a variant's tag
   // among them, into `this` before the body runs (`emitConstructorPrologue`),
@@ -5408,6 +5807,41 @@ const markShmWindow = (facts: FunctionFacts): BodilessStance => {
 }
 
 /**
+ * Whether `sig`, a typed JSON decoding, decodes into a class every field of
+ * which is a number, a `boolean` or an enum, calling only the decoder's own
+ * methods: the decoding then makes nothing and stores no pointer into `out`
+ * (`markJsonRoute`).
+ */
+const decodesNumbers = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean => {
+  const instance = sig.instance
+  if (instance === null || instance.typeArgs.length !== 1 || sig.paramTypes.length !== 2) {
+    return false
+  }
+  const roots = jsonRootsOf(program, table, instance.typeArgs[0])
+  if (
+    roots.length !== 1 ||
+    roots[0].jsonNumber ||
+    roots[0].jsonRaw ||
+    table.isNullable(instance.typeArgs[0])
+  ) {
+    return false
+  }
+  for (const field of roots[0].fields) {
+    if (!isScalarArgument(table, field.type)) {
+      return false
+    }
+  }
+  // Every callee the code reaches is a method of the decoder.
+  for (const callee of jsonRouteCallees(program, table, sig)) {
+    const owner = callee.owner
+    if (callee.role === ROLE_CONSTRUCTOR || owner === null || owner.type !== sig.paramTypes[0]) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * Typed JSON: an instantiation of `jsonDecode` or `jsonEncode` is never called
  * and never defined. Every call of it is lowered in place to code written from
  * the class's fields (`src/emit-json.ts`), and its source body is Node's, so
@@ -5452,6 +5886,7 @@ const markJsonRoute = (
   if (route !== JSON_DECODE && route !== JSON_DECODE_UNION) {
     return new BodilessStance(statesNothing(), statesNothing(), false)
   }
+  const numbers = route === JSON_DECODE && receiver !== null && decodesNumbers(program, table, sig)
   facts.effect = EFFECT_WRITE
   facts.sharedWrite = true
   facts.allocates = true
@@ -5463,6 +5898,25 @@ const markJsonRoute = (
   handsParamsTo(facts, "nish_alloc_struct")
   // A union's decoding answers `prev`, or an object it made.
   facts.returnsAllocation = route === JSON_DECODE_UNION
+  if (numbers && receiver !== null) {
+    // Into a class of numbers, `booleans` and enums, the code reads the
+    // input only through the decoder's methods, each handed the decoder as
+    // its receiver, and stores a number into a field of `out`: so what it
+    // does with the decoder is what those methods do (`walksReceiver`), and
+    // with `out` a write of its own slots, keeping nothing and storing
+    // nothing but numbers.
+    for (const callee of jsonRouteCallees(program, table, sig)) {
+      facts.argEdges.push(
+        new ArgEdge(callee.name, 0, receiver.name, null, new MemPath(ROOT_PARAM, receiver.name, ""))
+      )
+    }
+    facts.walksReceiver = true
+    return new BodilessStance(
+      statesNothing(),
+      new ParamStance(STANCE_WRITES_SLOTS, STANCE_KEEPS_NONE, false),
+      false
+    )
+  }
   // What it makes is stored below `out`: a region or a task that hands it
   // an object of another's is told so (`judgeCallee`), as for a body that
   // stores a fresh allocation there. And it is kept there past the call,
@@ -5498,8 +5952,8 @@ const analyzeInstanceEscapes = (
 
 /**
  * Record in `known` each function whose result now says it returns fresh
- * elements, fills a parameter or keeps no element of one; answer the new
- * ones.
+ * elements or a fresh `Result` payload, fills a parameter or keeps no element
+ * of one; answer the new ones.
  */
 const markFreshElements = (escapes: EscapeSet, sigs: FunctionSig[], known: FactsTable): StringSet => {
   const added = new StringSet()
@@ -5508,6 +5962,10 @@ const markFreshElements = (escapes: EscapeSet, sigs: FunctionSig[], known: Facts
     const f = known.get(sig.name)
     if (result !== null && f !== null && result.returnsFreshElements && !f.returnsFreshElements) {
       f.returnsFreshElements = true
+      added.add(sig.name)
+    }
+    if (result !== null && f !== null && result.returnsFreshPayload && !f.returnsFreshPayload) {
+      f.returnsFreshPayload = true
       added.add(sig.name)
     }
     if (result !== null && f !== null && result.fillsParam >= 0 && f.fillsParam < 0) {
@@ -5589,7 +6047,8 @@ export const analyzeFunctions = (
   }
   // A function that returns an array of fresh elements makes each call of it
   // a listing its callers follow, and a caller that returns the listing on
-  // returns fresh elements in turn. The set only grows, so this settles; each
+  // returns fresh elements in turn; a `Result` with a fresh payload is
+  // followed the same way. The set only grows, so this settles; each
   // round re-reads only the callers of what the last one added.
   let added = markFreshElements(escapes, sigs, first)
   while (added.size() > 0) {
@@ -5874,11 +6333,12 @@ const collectRound = (
 }
 
 /**
- * Whether evaluating `node` can run a call or a constructor: a superset of
- * `mayResize` in `src/emit-arrays.ts`, which the fixpoint narrows.
+ * Whether evaluating `node` can run a call or a constructor, or suspend at an
+ * `await` while another task runs: a superset of `mayResize` in
+ * `src/emit-arrays.ts`, which the fixpoint narrows.
  */
 const callsAnything = (node: Node): boolean => {
-  if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
+  if (node.kind === NodeKind.Call || node.kind === NodeKind.New || isAwait(node)) {
     return true
   }
   for (const child of node.children) {
@@ -6016,6 +6476,8 @@ class GraphReads {
   facts: FactsTable
   reader: i32
   seen: i32[]
+  /** `closed[g]` is the last reader `closeFrom` walked g for. */
+  closed: i32[]
   from: i32[]
   to: i32[]
 
@@ -6023,10 +6485,75 @@ class GraphReads {
     this.facts = facts
     this.reader = -1
     this.seen = []
+    this.closed = []
     this.from = []
     this.to = []
     while (this.seen.length < facts.list.length) {
       this.seen.push(-1)
+      this.closed.push(-1)
+    }
+  }
+
+  /**
+   * Every function the walks that follow an object through the calls that
+   * fill or write it (`markCovers`, `methodKeeps`, `ownWrites`,
+   * `writesRooted`) may read on `f`'s visit, past `f`'s own callees: from
+   * each composed mark, each call handed an object of `f`'s own and each
+   * argument after one's receiver, the constructors, methods and callees they
+   * follow and the constructors and functions the values they test name.
+   * Taken whole, without the walks' depth, so a reader depends on more than
+   * it may read and never on less.
+   */
+  closeOver(f: FunctionFacts): void {
+    for (const d of f.dirt) {
+      if (d.compose !== COMPOSE_NONE) {
+        this.closeFrom(d.ctor)
+      }
+    }
+    for (const edge of f.argEdges) {
+      if (edge.path.kind === ROOT_OWN || edge.recv !== null) {
+        this.closeFrom(edge.callee)
+      }
+    }
+  }
+
+  /** `closeOver` from the function `name`, once per reader. */
+  closeFrom(name: string): void {
+    const g = this.resolve(name)
+    const at = this.facts.indexOf(name)
+    if (g === null || at < 0 || at >= this.closed.length || this.closed[at] === this.reader) {
+      return
+    }
+    this.closed[at] = this.reader
+    for (const d of g.dirt) {
+      if (d.compose !== COMPOSE_NONE) {
+        this.closeFrom(d.ctor)
+      }
+      const value = d.value
+      if (value !== null) {
+        this.closeValue(value)
+      }
+      for (const arg of d.args) {
+        this.closeValue(arg)
+      }
+    }
+    for (const store of g.paramStores) {
+      this.closeValue(store.value)
+    }
+    for (const edge of g.argEdges) {
+      if (edge.path.kind === ROOT_PARAM || edge.path.kind === ROOT_UNKNOWN) {
+        this.closeFrom(edge.callee)
+      }
+    }
+  }
+
+  /** The constructors and functions `value` names, which `valueUnknown` reads. */
+  closeValue(value: ValueDesc): void {
+    for (const name of value.ctors) {
+      this.resolve(name)
+    }
+    for (const name of value.fresh) {
+      this.resolve(name)
     }
   }
 
@@ -6044,11 +6571,15 @@ class GraphReads {
     return this.facts.list[g]
   }
 
-  /** `value.ctors` resolved into `value.ctorFacts`. */
+  /** `value.ctors` resolved into `value.ctorFacts`, and `value.fresh` into `value.freshFacts`. */
   resolveValue(value: ValueDesc): void {
     value.ctorFacts = []
     for (const name of value.ctors) {
       value.ctorFacts.push(this.resolve(name))
+    }
+    value.freshFacts = []
+    for (const name of value.fresh) {
+      value.freshFacts.push(this.resolve(name))
     }
   }
 }
@@ -6101,6 +6632,15 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     }
     for (const store of f.paramStores) {
       reads.resolveValue(store.value)
+    }
+    reads.closeOver(f)
+    f.freshCallFacts = []
+    for (const name of f.freshCalls) {
+      f.freshCallFacts.push(reads.resolve(name))
+    }
+    f.freshCtorFacts = []
+    for (const name of f.freshCtors) {
+      f.freshCtorFacts.push(reads.resolve(name))
     }
     fi = fi + 1
   }
@@ -6351,6 +6891,9 @@ const differsFrom = (f: FunctionFacts, g: FunctionFacts): string => {
   if (f.leaksItself !== g.leaksItself) {
     return "leaksItself"
   }
+  if (f.returnsForeign !== g.returnsForeign) {
+    return "returnsForeign"
+  }
   return ""
 }
 
@@ -6374,6 +6917,13 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
     changed = true
   }
   if (settleKeeps(f)) {
+    changed = true
+  }
+  if (
+    !f.returnsForeign &&
+    (f.sharedWrite || answersForeign(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))
+  ) {
+    f.returnsForeign = true
     changed = true
   }
   // A pointer-returning callee that allocates makes its result an allocation of this function.
@@ -6779,42 +7329,471 @@ const markAll = (f: FunctionFacts): boolean => {
 }
 
 /**
- * Whether `steps` starts with `prefix`, at a step boundary: equal, or followed
- * by the next `.f` or `[]`. `strict` asks for a step more. Compares codes, so
- * a fixpoint pass allocates nothing.
+ * The code at `i` in the steps `a` followed by `b`, or -1 outside them, so a
+ * path joined from two parts is read without building it.
  */
-const stepsUnder = (prefix: string, steps: string, strict: boolean): boolean => {
-  if (steps.length < prefix.length) {
+const joinedCode = (a: string, b: string, i: i32): i32 => {
+  if (i < 0) {
+    return -1
+  }
+  if (i < a.length) {
+    return a.charCodeAt(i)
+  }
+  const j = i - a.length
+  return j >= 0 && j < b.length ? b.charCodeAt(j) : -1
+}
+
+/**
+ * Whether the steps `a` then `b`, read from `from`, start with `prefix` at a
+ * step boundary: equal, or followed by the next `.f` or `[]`. `strict` asks
+ * for a step more. Compares codes rather than joining `a` and `b`.
+ */
+const tailUnder = (prefix: string, a: string, b: string, from: i32, strict: boolean): boolean => {
+  const n = a.length + b.length - from
+  if (from < 0 || n < prefix.length) {
     return false
   }
   let i = 0
-  while (i < prefix.length && i < steps.length) {
-    if (prefix.charCodeAt(i) !== steps.charCodeAt(i)) {
+  while (i < prefix.length) {
+    if (prefix.charCodeAt(i) !== joinedCode(a, b, from + i)) {
       return false
     }
     i = i + 1
   }
-  if (steps.length === prefix.length) {
+  if (n === prefix.length) {
     return !strict
   }
-  const next = steps.charCodeAt(prefix.length)
+  const next = joinedCode(a, b, from + prefix.length)
   return next === 46 || next === 91 // `.` or `[`
+}
+
+/** Whether `steps` starts with the steps `a` then `b` read from `from`, at a step boundary (`tailUnder`, turned round). */
+const underTail = (a: string, b: string, from: i32, steps: string): boolean => {
+  const n = a.length + b.length - from
+  if (from < 0 || n < 0 || steps.length < n) {
+    return false
+  }
+  let i = 0
+  while (i < n && i < steps.length) {
+    if (steps.charCodeAt(i) !== joinedCode(a, b, from + i)) {
+      return false
+    }
+    i = i + 1
+  }
+  if (n >= steps.length) {
+    return true
+  }
+  const next = steps.charCodeAt(n)
+  return next === 46 || next === 91 // `.` or `[`
+}
+
+/** `a` then `b`, built only when neither is empty. */
+const joinSteps = (a: string, b: string): string => {
+  if (a.length === 0) {
+    return b
+  }
+  return b.length === 0 ? a : `${a}${b}`
+}
+
+/**
+ * Whether one of `names`, parameters of `g`, is one whose argument `mask`
+ * says may be foreign: bit i for the parameter at index i (`this` is 0), and
+ * every parameter past index 30, or not found, may be. -1 says all may be,
+ * which is what a function's own parameters are to it.
+ */
+const namesIn = (g: FunctionFacts, names: string[], mask: i32): boolean => {
+  for (const name of names) {
+    const at = g.paramNames.indexOf(name)
+    if (at < 0 || at > 30 || (mask & (1 << at)) !== 0) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * The parameters of the constructor or method a composed mark `d` of `g`
+ * reads through (`DirtMark.compose`) whose argument may be foreign, as a
+ * `namesIn` mask: each argument that is memory of unknown origin or names a
+ * parameter of `g` that `mask` says may be, and a method's receiver (bit 0)
+ * when the object it is called on is dirty at all (`isDirty`): what a method
+ * moves from one slot of its receiver to another is whatever the receiver
+ * held. An argument past index 30 has no bit, and `namesIn` counts it.
+ */
+const argMask = (g: FunctionFacts, d: DirtMark, mask: i32): i32 => {
+  let bits = 0
+  if (d.compose === COMPOSE_METHOD && isDirty(g, d.root)) {
+    bits = 1
+  }
+  let i = 0
+  for (const arg of d.args) {
+    i = i + 1
+    if (i > 30) {
+      break
+    }
+    if (valueUnknown(g, arg) || namesIn(g, arg.params, mask)) {
+      bits = bits | (1 << i)
+    }
+  }
+  return bits
+}
+
+/** Whether a mark of `g`'s own objects names its parameter `name`: an object of its own may hold it, and a store or a write through that object reaches it. */
+const aliasedOwn = (g: FunctionFacts, name: string): boolean => {
+  for (const d of g.dirt) {
+    if (d.params.indexOf(name) >= 0) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Whether the mark `d` of `g`, whose parameters `mask` says may be foreign
+ * (`namesIn`), covers a write into the slots of the object at the steps `a`
+ * then `b` from `from` below `d.root`, and into everything below that object
+ * too when `below`. A mark read as written covers its slot and what lies
+ * below it (`DirtMark`). A composed one covers only what the call that made
+ * or filled the object keeps there (`composedCovers`): a write into the slots
+ * of a `new` itself, or into a field its constructor filled with memory of
+ * its own, lands in nothing foreign. It falls back to the mark as written
+ * past `COMPOSE_DEPTH` and wherever the walk cannot follow, and a method's
+ * mark, which stays of unknown origin (`DIRT_CALL`), then covers everything
+ * below the object, as it did before the method was followed.
+ */
+const markCovers = (
+  g: FunctionFacts,
+  d: DirtMark,
+  mask: i32,
+  a: string,
+  b: string,
+  from: i32,
+  below: boolean,
+  depth: i32
+): boolean => {
+  if (!d.active) {
+    return false
+  }
+  if (d.compose !== COMPOSE_NONE && depth < COMPOSE_DEPTH) {
+    let found = WALK_NONE
+    if (tailUnder(d.steps, a, b, from, false)) {
+      found = composedCovers(g, d, mask, a, b, from + d.steps.length, below, depth)
+    } else if (below && underTail(a, b, from, d.steps)) {
+      found = composedCovers(g, d, mask, "", "", 0, true, depth)
+    }
+    if (found !== WALK_WHOLE) {
+      return found === WALK_HIT
+    }
+  }
+  const counts = d.unknown || (d.params.length > 0 && namesIn(g, d.params, mask))
+  return counts && (tailUnder(d.steps, a, b, from, d.below) || (below && underTail(a, b, from, d.steps)))
+}
+
+/**
+ * `markCovers` inside the object a composed mark `d` of `g` stands for, the
+ * write at `a` then `b` from `from` now counted from that object: a
+ * constructor's (`COMPOSE_CTOR`) own marks on `this`, each read under which
+ * of its parameters `d`'s arguments make foreign, or what a method stores into
+ * its receiver (`methodKeeps`).
+ */
+const composedCovers = (
+  g: FunctionFacts,
+  d: DirtMark,
+  mask: i32,
+  a: string,
+  b: string,
+  from: i32,
+  below: boolean,
+  depth: i32
+): i32 => {
+  const h = d.ctorFacts
+  if (h === null || h.stanceStated) {
+    return WALK_WHOLE
+  }
+  if (d.compose === COMPOSE_METHOD) {
+    return methodKeeps(h, 0, argMask(g, d, mask), a, b, from, below, depth + 1)
+  }
+  const inner = argMask(g, d, mask)
+  for (const e of h.dirt) {
+    if (e.root === "this" && markCovers(h, e, inner, a, b, from, below, depth + 1)) {
+      return WALK_HIT
+    }
+  }
+  return WALK_NONE
+}
+
+/**
+ * Whether `h`, handed an object as its parameter `k`, stores into it memory
+ * that may be foreign where a write into the slots of the object at `a` then
+ * `b` from `from` below it, and below that when `below`, would reach it: a
+ * value of unknown origin, or one naming a parameter `mask` says may be
+ * foreign (`namesIn`), stored at the steps the store names (`ParamStore`),
+ * and what each callee `h` hands the parameter or a part of it stores
+ * there in turn, under every parameter, followed down `COMPOSE_DEPTH`
+ * callees. `WALK_WHOLE` where it may store somewhere the walk does not
+ * follow: a bodiless or routed callee, one not in the table, the parameter
+ * kept (`captured`, a constructor's `keptInThis`), held by an object of
+ * `h`'s own (`aliasedOwn`), or a store into memory of unknown origin.
+ */
+const methodKeeps = (
+  h: FunctionFacts | null,
+  k: i32,
+  mask: i32,
+  a: string,
+  b: string,
+  from: i32,
+  below: boolean,
+  depth: i32
+): i32 => {
+  if (h === null || depth >= COMPOSE_DEPTH || h.stanceStated || h.routed) {
+    return WALK_WHOLE
+  }
+  const pp = h.pointerParamAt(k)
+  if (pp === null || pp.captured || aliasedOwn(h, pp.name)) {
+    return WALK_WHOLE
+  }
+  for (const s of h.paramStores) {
+    if (s.name.length === 0) {
+      if (!valueClean(h, s.value)) {
+        return WALK_WHOLE
+      }
+    } else if (s.name === pp.name && (valueUnknown(h, s.value) || namesIn(h, s.value.params, mask))) {
+      if (tailUnder(s.steps, a, b, from, false) || (below && underTail(a, b, from, s.steps))) {
+        return WALK_HIT
+      }
+    }
+  }
+  for (const e of h.argEdges) {
+    const t = e.target
+    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(e.index)
+    if (e.path.kind === ROOT_UNKNOWN) {
+      // What `pollutePath` reads as a store into every parameter.
+      if (e.owner === null && (tp === null || tp.polluted)) {
+        return WALK_WHOLE
+      }
+      continue
+    }
+    if (e.path.kind !== ROOT_PARAM || e.path.name !== pp.name) {
+      continue
+    }
+    if (t === null || tp === null || tp.captured || (t.freshThis && (t.keepsUnknown || tp.keptInThis))) {
+      return WALK_WHOLE
+    }
+    if (!tp.polluted) {
+      continue
+    }
+    let found = WALK_NONE
+    if (tailUnder(e.path.steps, a, b, from, false)) {
+      found = methodKeeps(t, e.index, -1, a, b, from + e.path.steps.length, below, depth + 1)
+    } else if (below && underTail(a, b, from, e.path.steps)) {
+      found = methodKeeps(t, e.index, -1, "", "", 0, true, depth + 1)
+    }
+    if (found !== WALK_NONE) {
+      return found
+    }
+  }
+  return WALK_NONE
+}
+
+/**
+ * The calls `ownWrites` has entered for one question: callee, parameter and
+ * steps below the object. A call met again adds nothing the first visit does
+ * not, so a recursive method (the tokenizer's `value` and `skip`) is walked
+ * once instead of until the depth runs out.
+ */
+class OwnWalk {
+  callees: FunctionFacts[] = []
+  params: i32[] = []
+  steps: string[] = []
+
+  /**
+   * Records a visit to `h`'s parameter `k` at the steps `a`.
+   * @param h - The callee.
+   * @param k - The parameter's index.
+   * @param a - The steps below the object.
+   * @returns Whether this visit is the first.
+   */
+  enter(h: FunctionFacts, k: i32, a: string): boolean {
+    for (let i = 0; i < this.callees.length && i < this.params.length && i < this.steps.length; i++) {
+      if (this.callees[i] === h && this.params[i] === k && this.steps[i] === a) {
+        return false
+      }
+    }
+    this.callees.push(h)
+    this.params.push(k)
+    this.steps.push(a)
+    return true
+  }
+}
+
+/**
+ * How many callees `ownWrites` follows down one chain before it answers
+ * `WALK_WHOLE`. Deeper than `COMPOSE_DEPTH`: a decode reaches the
+ * tokenizer's `fail` eight calls down (`jsonDecode`, `i32`, `integer`,
+ * `take`, `next`, `value`, `string`, `escapeCodePoint`), and `OwnWalk`
+ * already stops a call met twice.
+ */
+const OWN_DEPTH: i32 = 32
+
+/**
+ * Whether `h`, handed as its parameter `k` the object at the steps `a` below
+ * `f`'s own object `root`, writes memory `f`'s marks say may be foreign: each
+ * slot it writes rooted at that parameter (`memWrites`), at `a` and the
+ * write's own steps, and what each callee it hands the parameter or a part of
+ * it writes, followed down `OWN_DEPTH` callees, each call once (`walk`).
+ * `WALK_WHOLE` where a write may land where the walk does not follow: a
+ * bodiless or routed callee (but a receiver `walksReceiver` hands on), one
+ * not in the table, one that writes memory past its parameters
+ * (`writesElsewhere`), the parameter kept (`captured`) or held by an object
+ * of `h`'s own (`aliasedOwn`), a write through memory of unknown origin, or a
+ * table call on it.
+ */
+const ownWrites = (
+  f: FunctionFacts,
+  root: string,
+  a: string,
+  h: FunctionFacts | null,
+  k: i32,
+  depth: i32,
+  walk: OwnWalk
+): i32 => {
+  if (h === null || depth >= OWN_DEPTH || h.routed || h.writesElsewhere) {
+    return WALK_WHOLE
+  }
+  if (h.stanceStated && !(k === 0 && h.walksReceiver)) {
+    return WALK_WHOLE
+  }
+  const pp = h.pointerParamAt(k)
+  if (pp === null || pp.captured || aliasedOwn(h, pp.name)) {
+    return WALK_WHOLE
+  }
+  if (!walk.enter(h, k, a)) {
+    return WALK_NONE
+  }
+  for (const path of h.memWrites) {
+    if (path.kind === ROOT_UNKNOWN) {
+      return WALK_WHOLE
+    }
+    if (path.kind === ROOT_PARAM && path.name === pp.name && reachesForeignAt(f, root, a, path.steps)) {
+      return WALK_HIT
+    }
+  }
+  for (const edge of h.wholeReaches) {
+    if (edge.path.kind === ROOT_UNKNOWN || (edge.path.kind === ROOT_PARAM && edge.path.name === pp.name)) {
+      return WALK_WHOLE
+    }
+  }
+  for (const edge of h.argEdges) {
+    if (edge.path.kind !== ROOT_PARAM || edge.path.name !== pp.name) {
+      continue
+    }
+    const t = edge.target
+    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(edge.index)
+    if (tp === null) {
+      return WALK_WHOLE
+    }
+    if (!tp.writesReach && !tp.writesThrough) {
+      continue
+    }
+    const found = ownWrites(f, root, joinSteps(a, edge.path.steps), t, edge.index, depth + 1, walk)
+    if (found !== WALK_NONE) {
+      return found
+    }
+  }
+  return WALK_NONE
+}
+
+/**
+ * Whether a call along `edge`, which hands the callee an object of `f`'s own,
+ * writes memory that may not be `f`'s, `deep` past the slots it is handed:
+ * the marks over the object say some of it may be foreign
+ * (`reachesForeign`), and the callee's writes rooted at the parameter land
+ * in such memory (`ownWrites`). A table's receiver taken whole is judged as a
+ * whole. Unlike the rest of the fixpoint, it allocates: each call builds an
+ * `OwnWalk`, and `ownWrites` joins the steps of every call it enters
+ * (`joinSteps`).
+ */
+const ownEdgeWrites = (f: FunctionFacts, edge: ArgEdge, deep: boolean): boolean => {
+  const path = edge.path
+  if (!reachesForeign(f, path.name, path.steps, deep)) {
+    return false
+  }
+  return (
+    edge.index < 0 ||
+    ownWrites(f, path.name, path.steps, edge.target, edge.index, 0, new OwnWalk()) !== WALK_NONE
+  )
+}
+
+/**
+ * Whether `h` writes anything rooted at its parameter `k` while the call
+ * runs: a slot of it or below (`memWrites`), a table call on it, or what a
+ * callee it hands it or a part of it writes, followed down `COMPOSE_DEPTH`
+ * callees; and yes for anything the walk cannot read: a bodiless or routed
+ * callee, one not in the table, one that writes memory past its parameters,
+ * a write through memory of unknown origin, or the parameter held by an
+ * object of `h`'s own.
+ */
+const writesRooted = (h: FunctionFacts | null, k: i32, depth: i32): boolean => {
+  if (h === null || depth >= COMPOSE_DEPTH || h.stanceStated || h.routed || h.writesElsewhere) {
+    return true
+  }
+  const pp = h.pointerParamAt(k)
+  if (pp === null || aliasedOwn(h, pp.name)) {
+    return true
+  }
+  for (const path of h.memWrites) {
+    if (path.kind === ROOT_UNKNOWN || (path.kind === ROOT_PARAM && path.name === pp.name)) {
+      return true
+    }
+  }
+  for (const edge of h.wholeReaches) {
+    if (edge.path.kind === ROOT_UNKNOWN || (edge.path.kind === ROOT_PARAM && edge.path.name === pp.name)) {
+      return true
+    }
+  }
+  for (const edge of h.argEdges) {
+    if (edge.path.kind !== ROOT_PARAM || edge.path.name !== pp.name) {
+      continue
+    }
+    const t = edge.target
+    const tp: PointerParamFacts | null = t === null ? null : t.pointerParamAt(edge.index)
+    if (tp === null) {
+      return true
+    }
+    if ((tp.writesReach || tp.writesThrough) && writesRooted(t, edge.index, depth + 1)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Whether `edge`, an argument after the receiver of a method called on an
+ * object of the caller's own, writes nothing even though the method's
+ * parameter `writesShared`: the method writes nothing rooted at it while it
+ * runs (`writesRooted`), so the flag is its keeping it (`escapeParam`), and a
+ * write through what it keeps is judged where it is made: into the receiver,
+ * by the mark the call leaves on it (`COMPOSE_METHOD`), and anywhere else as
+ * a write through a parameter, an object of the caller's own or memory of
+ * unknown origin. A constructor that hands `src` to `this.reset(src)` then
+ * writes no more through `src` than one that stores it itself
+ * (`writesArgument`).
+ */
+const keptOnly = (edge: ArgEdge): boolean => {
+  const recv = edge.recv
+  return recv !== null && recv.path.kind === ROOT_OWN && !writesRooted(edge.target, edge.index, 0)
 }
 
 /**
  * A write into the object at `steps` below the object `root` of `f`'s own,
  * and below it too when `below`: mark what the active `DirtMark`s over it say
- * the memory may be. Memory no mark covers is `f`'s own, and marks nothing.
+ * the memory may be (`markCovers`). Memory no mark covers is `f`'s own, and
+ * marks nothing.
  */
 const markForeign = (f: FunctionFacts, root: string, steps: string, below: boolean): boolean => {
   let changed = false
   for (const d of f.dirt) {
-    if (!d.active || d.root !== root) {
-      continue
-    }
-    const over = stepsUnder(d.steps, steps, d.below)
-    const under = below && stepsUnder(steps, d.steps, false)
-    if (!over && !under) {
+    if (d.root !== root || !markCovers(f, d, -1, steps, "", 0, below, 0)) {
       continue
     }
     if (d.unknown) {
@@ -6839,12 +7818,17 @@ const markForeign = (f: FunctionFacts, root: string, steps: string, below: boole
  */
 const reachesForeign = (f: FunctionFacts, root: string, steps: string, below: boolean): boolean => {
   for (const d of f.dirt) {
-    if (!d.active || d.root !== root) {
-      continue
+    if (d.root === root && markCovers(f, d, -1, steps, "", 0, below, 0)) {
+      return true
     }
-    const over = stepsUnder(d.steps, steps, d.below)
-    const under = below && stepsUnder(steps, d.steps, false)
-    if ((over || under) && (d.unknown || d.params.length > 0)) {
+  }
+  return false
+}
+
+/** `reachesForeign` of a write into the slots of the object at the steps `a` then `b`, joined without building them. */
+const reachesForeignAt = (f: FunctionFacts, root: string, a: string, b: string): boolean => {
+  for (const d of f.dirt) {
+    if (d.root === root && markCovers(f, d, -1, a, b, 0, false, 0)) {
       return true
     }
   }
@@ -6905,10 +7889,7 @@ const markStores = (f: FunctionFacts, path: MemPath): boolean => {
   }
   let changed = false
   for (const d of f.dirt) {
-    if (!d.active || d.root !== path.name) {
-      continue
-    }
-    if (!stepsUnder(d.steps, path.steps, d.below) && !stepsUnder(path.steps, d.steps, false)) {
+    if (d.root !== path.name || !markCovers(f, d, -1, path.steps, "", 0, true, 0)) {
       continue
     }
     if (d.unknown) {
@@ -7031,9 +8012,19 @@ const keepsAnything = (ctors: (FunctionFacts | null)[]): boolean => {
   return false
 }
 
+/** Whether a function in `fresh` (`ValueDesc.freshFacts`) may answer memory it did not allocate, or is unknown. */
+const answersForeign = (fresh: (FunctionFacts | null)[]): boolean => {
+  for (const g of fresh) {
+    if (g === null || g.returnsForeign) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Whether `value`, as `f` sees it now, may be memory of unknown origin: an object of `f`'s own that is dirty, or a constructor that keeps anything. */
 const valueUnknown = (f: FunctionFacts, value: ValueDesc): boolean => {
-  if (value.unknown || keepsAnything(value.ctorFacts)) {
+  if (value.unknown || keepsAnything(value.ctorFacts) || answersForeign(value.freshFacts)) {
     return true
   }
   for (const key of value.owns) {
@@ -7049,10 +8040,8 @@ const settleDirt = (f: FunctionFacts, d: DirtMark): boolean => {
   let active = d.active
   let unknown = d.unknown
   const value = d.value
-  if (d.kind === DIRT_STORE && value !== null) {
-    unknown = unknown || valueUnknown(f, value)
-    active = active || unknown || value.params.length > 0
-  } else if (d.kind === DIRT_INIT) {
+  if (d.kind === DIRT_INIT) {
+    // A `new` in a `const`: what its constructor keeps of each argument.
     const g = d.ctorFacts
     if (g === null || g.keepsUnknown) {
       active = true
@@ -7071,6 +8060,9 @@ const settleDirt = (f: FunctionFacts, d: DirtMark): boolean => {
         }
       }
     }
+  } else if (d.kind === DIRT_STORE && value !== null) {
+    unknown = unknown || valueUnknown(f, value)
+    active = active || unknown || value.params.length > 0
   }
   if (active === d.active && unknown === d.unknown) {
     return false
@@ -7121,7 +8113,7 @@ const pastBelow = (f: FunctionFacts, edge: ArgEdge): i32 => {
     return PAST_ELSEWHERE
   }
   if (edge.path.kind === ROOT_OWN) {
-    return reachesForeign(f, edge.path.name, edge.path.steps, true) ? PAST_ELSEWHERE : PAST_NONE
+    return ownEdgeWrites(f, edge, true) ? PAST_ELSEWHERE : PAST_NONE
   }
   return edge.path.kind === ROOT_PARAM ? PAST_BELOW : PAST_ELSEWHERE
 }
@@ -7289,7 +8281,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
         changed = true
       }
     }
-    if (!edgeWrites(edge)) {
+    if (!edgeWrites(edge) || keptOnly(edge)) {
       continue
     }
     // WP29: an object this call made itself (`ROOT_OWN`) is memory no caller,
@@ -7302,7 +8294,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
     // (`callWrites`), which is all the parent's region rule reads.
     if (edge.path.kind === ROOT_OWN) {
       const deep = target === null || target.writesDeep
-      if (reachesForeign(f, edge.path.name, edge.path.steps, deep) && markPastWrite(f, true)) {
+      if (ownEdgeWrites(f, edge, deep) && markPastWrite(f, true)) {
         changed = true
       }
       continue
@@ -7344,7 +8336,7 @@ const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
     if (named && pastBelow(f, edge) !== PAST_NONE) {
       return true
     }
-    if (!named || !edgeWrites(edge)) {
+    if (!named || !edgeWrites(edge) || keptOnly(edge)) {
       continue
     }
     // An object of the caller's own is a shared write only where it may hold
@@ -7355,7 +8347,7 @@ const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
     }
     const g = edge.target
     const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(edge.index)
-    if (reachesForeign(f, edge.path.name, edge.path.steps, target === null || target.writesDeep)) {
+    if (ownEdgeWrites(f, edge, target === null || target.writesDeep)) {
       return true
     }
   }
@@ -7583,6 +8575,12 @@ const bodyMayExtend = (
 export const hostFunction = (sig: FunctionSig): boolean => {
   const origin = sig.origin
   return origin !== null && origin.host
+}
+
+/** Whether foreign `sig` is a function of the page's own module (`src/page-modules.ts`), which std imports. */
+const pageModuleFunction = (sig: FunctionSig): boolean => {
+  const origin = sig.origin
+  return origin !== null && origin.host && origin.importModule === PAGE_GFX_IMPORT_MODULE
 }
 
 /**

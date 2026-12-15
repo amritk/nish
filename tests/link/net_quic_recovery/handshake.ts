@@ -27,6 +27,10 @@ import {
   qcSendHello,
 } from "../net_quic_conn/client";
 import { qcDefaultConfig, qcServer } from "../net_quic_conn/common";
+import { quicPushAck } from "nish/net/quic-frame";
+import { qcHybridHello, qcReceive } from "../net_quic_conn/client";
+import { cat, clientHello, extAlpn, extKeyShare, extQuic, extSignatureAlgorithms, extSupportedGroups, extSupportedVersions, transcriptHash } from "../net_tls_common/client";
+import { TLS_GROUP_X25519, TLS_GROUP_X25519MLKEM768, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256, TLS_VERSION_13 } from "nish/net/tls/codec";
 import { rcAck, rcCount, rcLose, rcSign } from "./conn";
 
 /** When every check here starts: 2025-10-09 in milliseconds since the epoch. */
@@ -252,6 +256,113 @@ const hsAmplification = (t: Suite): void => {
   t.ok("still inside the limit", p.conn.bytesSent <= p.conn.bytesReceived * n64(3));
 };
 
+
+/** `bytes[from .. to)`. */
+const hsPart = (bytes: u8[], from: i32, to: i32): u8[] => {
+  const out: u8[] = [];
+  for (let k: i32 = from; k < to && k < toI32(bytes.length); k++) {
+    if (k >= 0) {
+      out.push(bytes[k]);
+    }
+  }
+  return out;
+};
+
+/** The server's datagrams taken, the `k`th lost for each `k` in `lost` and the rest read by the client. */
+const hsDeliver = (conn: QuicConnection, c: QcClient, lost: i32[]): void => {
+  let k: i32 = 0;
+  let out: u8[] | null = conn.takeDatagram(c.now);
+  while (out !== null) {
+    if (lost.indexOf(k) < 0) {
+      c.datagrams.push(out);
+      qcReceive(c, out);
+    }
+    k++;
+    out = conn.takeDatagram(c.now);
+  }
+};
+
+/** How many packets the server's Initial space has in flight, or -1 when it has none to count. */
+const hsInitialInFlight = (conn: QuicConnection): i32 => {
+  const sent = conn.recovery.space(n32(0));
+  return sent === null ? n32(-1) : sent.inFlight;
+};
+
+/**
+ * The interop runner's `handshakeloss` case against ngtcp2 after #3082: the
+ * server's preference for X25519MLKEM768 costs a HelloRetryRequest, and the
+ * hybrid flight that follows is three datagrams. With the HelloRetryRequest
+ * lost once, the flight's last datagram lost, and the probe timeout's whole
+ * burst lost, the client acknowledges the flight's first two Initials and an
+ * early resend: every Initial carrying the flight's tail is then declared
+ * lost, so the Initial space has nothing in flight, and the Handshake probes
+ * the client cannot acknowledge without that tail keep the congestion window
+ * full. The tail waited on the window forever and the server sent only
+ * Handshake probes; now a space whose lost CRYPTO data is queued probes too.
+ */
+const hsHybridTailLost = (t: Suite): void => {
+  const scid: u8[] = fromHex(CLIENT_SCID);
+  const params: u8[] = quicEncodeTransportParameters(qcParams(scid, n64(65536)));
+  const conn = qcServer(qcDefaultConfig());
+  const c = new QcClient(TLS_AES_128_GCM_SHA256, scid);
+  c.now = HS_T0;
+  const none: u8[][] = [];
+  const noKeys: i32[] = [];
+  const hello1: u8[] = clientHello([TLS_AES_128_GCM_SHA256], [
+    extSupportedVersions([TLS_VERSION_13]),
+    extSupportedGroups([TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519]),
+    extSignatureAlgorithms([TLS_SIGNATURE_ECDSA_SECP256R1_SHA256]),
+    extKeyShare(noKeys, none),
+    extAlpn(["nish-echo"]),
+    extQuic(params),
+  ]);
+  conn.receive(qcInitial(c, qcCrypto(n64(0), hello1), n32(1200)), c.now);
+  hsDeliver(conn, c, [n32(0)]);
+  c.now = conn.deadline();
+  conn.handleTimer(c.now);
+  const kept: i32[] = [];
+  hsDeliver(conn, c, kept);
+  const hrr: u8[] = cat([c.cryptoInitial]);
+  t.ok("the HelloRetryRequest, lost once, arrives at the probe timeout", toI32(hrr.length) > n32(0));
+  // The client's second ClientHello, split over two Initials as a hybrid share needs.
+  const hello2: u8[] = qcHybridHello([TLS_AES_128_GCM_SHA256], params);
+  c.before = cat([[toU8(254), toU8(0), toU8(0), toU8(32)], transcriptHash(n32(32), hello1), hrr, hello2]);
+  const half: i32 = toI32(hello2.length) / 2;
+  const base: i64 = toI64(toI32(hello1.length));
+  c.now = c.now + n64(30);
+  conn.receive(qcInitial(c, cat([rcAck(n64(1), n64(2), n64(0)), qcCrypto(base, hsPart(hello2, n32(0), half))]), n32(1200)), c.now);
+  conn.receive(qcInitial(c, qcCrypto(base + toI64(half), hsPart(hello2, half, toI32(hello2.length))), n32(1200)), c.now);
+  rcSign(conn);
+  // The flight is packets 3, 4 and 5; the network loses the third datagram.
+  const flight: i32 = toI32(c.datagrams.length);
+  hsDeliver(conn, c, [n32(2)]);
+  const read: i32 = toI32(c.cryptoInitial.length);
+  c.now = conn.deadline();
+  conn.handleTimer(c.now);
+  t.ok("the probe timeout sends, and the network loses all of it", rcLose(conn, c.now) > n32(0));
+  // The client repeats its first half 40 ms on, and is answered by an early resend, packet 8.
+  c.now = c.now + n64(40);
+  conn.receive(qcInitial(c, qcCrypto(base, hsPart(hello2, n32(0), half)), n32(1200)), c.now);
+  hsDeliver(conn, c, kept);
+  // It acknowledges 3, 4 and 8, which declares every Initial with the tail lost.
+  c.now = c.now + n64(30);
+  const ack: u8[] = [];
+  quicPushAck(ack, [n64(8), n64(8), n64(3), n64(4)], n32(2), n64(0));
+  conn.receive(qcInitial(c, ack, n32(1200)), c.now);
+  hsDeliver(conn, c, kept);
+  t.eqI32("the Initial space has nothing in flight", hsInitialInFlight(conn), n32(0));
+  t.ok("while the flight's tail waits to be sent again", conn.initial.cryptoResendLow >= n64(0));
+  t.ok("and the client still lacks it", toI32(c.cryptoInitial.length) === read);
+  c.now = conn.deadline();
+  conn.handleTimer(c.now);
+  hsDeliver(conn, c, kept);
+  t.ok("the next probe timeout sends the tail, and the client has it", toI32(c.cryptoInitial.length) > read);
+  t.eqI32("so it has the whole flight", toI32(c.cryptoInitial.length), toI32(hrr.length) + n32(1178));
+  t.ok("and reads it", qcReadFlight(c, flight, toI32(hrr.length)));
+  qcExchange(conn, c, qcFinishedPacket(c));
+  t.ok("and its Finished completes the handshake", conn.state === QUIC_STATE_CONNECTED);
+};
+
 /** Every check of the handshake flight under loss. */
 export const recoveryHandshakeChecks = (t: Suite): void => {
   hsSecondProbeArrives(t);
@@ -260,4 +371,5 @@ export const recoveryHandshakeChecks = (t: Suite): void => {
   hsNoEarlyResend(t);
   hsHandshakePing(t);
   hsAmplification(t);
+  hsHybridTailLost(t);
 };

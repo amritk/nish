@@ -42,7 +42,7 @@ const entryKey = path.relative(root, normalEntry).split(path.sep).join("/")
  * A key's text, or null. A `std/` key is the library's file, read from the
  * library beside this script, and anything else is the program's, read from
  * under `root`. A file that is not there is the compiler's diagnostic to give
- * (`readFileSyncOrNull`, WP14 B3), not a Node stack trace: it is left out of
+ * (`readFileSync`'s `Err`, WP14 B3), not a Node stack trace: it is left out of
  * the filesystem and the message comes from the right place.
  */
 const read = (key) => {

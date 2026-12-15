@@ -1,5 +1,5 @@
 // A `switch` over a union's tag that leaves a variant out falls past every
-// clause for that variant (NL2860).
+// clause for that variant (NL2872).
 enum Kind {
   Circle,
   Square,

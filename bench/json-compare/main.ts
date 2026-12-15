@@ -265,12 +265,12 @@ export const main = (): number => {
     return 2
   }
   const workload: string = process.argv[1]
-  const read: u8[] | null = readFileBytesSync(process.argv[2])
-  if (read === null) {
+  const read: Result<u8[], i32> = readBytesSync(process.argv[2])
+  if (read.isErr()) {
     console.error(`cannot read ${process.argv[2]}`)
     return 1
   }
-  const doc: u8[] = read
+  const doc: u8[] = read.value
   const iterations: i32 = toI32(parseInt(process.argv[3]))
   const at: i32 = toI32(parseInt(process.argv[4]))
   let elapsed: i64 = -1

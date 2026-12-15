@@ -1,1 +1,1 @@
-main.ts:5:50: error: `until` with an extra argument is outside the subset of Temporal this version binds: write `.until(other)`, or `.until(other, { largestUnit: "month" })` with an options bag
+main.ts:6:64: error: `until` with an extra argument is outside the subset of Temporal this version binds: write `.until(other)`, or `.until(other, { largestUnit: "month" })` with an options bag

@@ -1,0 +1,40 @@
+PASS  decode: the document decodes
+PASS  decode: a schema with no `$ref` holds null
+PASS  decode: a field's `$ref` is kept as text
+PASS  resolve: a ref answers the table's own object, not a copy
+PASS  resolve: a ref back to the schema that holds it is no loop
+PASS  resolve: a value with no ref is its own answer
+PASS  resolve: a chain is followed to its end
+PASS  resolve: `~1` names an entry with a `/`
+PASS  resolve: `~0` names an entry with a `~`
+PASS  resolve: a sibling of `$ref` is decoded, and the target answers
+PASS  decode: a sibling of `$ref` is kept
+PASS  cycle: two schemas that name each other
+PASS  cycle: a schema that names itself
+PASS  external: a URL is refused, never fetched
+PASS  external: a file is refused, never read
+PASS  external: an empty ref
+PASS  pointer: two levels below the table
+PASS  pointer: elsewhere in the document
+PASS  pointer: the table itself
+PASS  pointer: the table's name run into an entry's
+PASS  pointer: another table of the same length
+PASS  pointer: a percent-escape
+PASS  pointer: a `~` that is not `~0` or `~1`
+PASS  pointer: a `~` at the end
+PASS  missing: a name the table lacks
+PASS  depth: a chain of JSON_REF_MAX_HOPS refs decodes
+PASS  depth: a chain of JSON_REF_MAX_HOPS refs is followed
+PASS  depth: one more ref decodes
+PASS  depth: one more ref is refused
+PASS  depth: a loop longer than the cap decodes
+PASS  depth: a loop longer than the cap ends at the cap
+PASS  cycle: a loop one shorter than the cap decodes
+PASS  cycle: a loop one shorter than the cap is a loop
+PASS  decode: `$ref` twice is a duplicate
+PASS  decode: a key `ref` is unknown
+PASS  off: a class without the option refuses `$ref` as unknown
+PASS  encode: writes the field under `$ref`
+PASS  encode: what it writes decodes
+PASS  encode: and holds the same ref
+json_ref: 39 passed, 0 failed, 0 skipped

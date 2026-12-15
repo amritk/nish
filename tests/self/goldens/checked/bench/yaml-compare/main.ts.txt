@@ -3894,10 +3894,10 @@ function walk(s: YamlStream, read: boolean): Counts -> @walk
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: llvm.fptosi.sat.i32.f64 nish.YamlStream.documentCount nish.parseYaml nish_alloc_struct nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_read_file_or_null nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_write walk
+  calls: llvm.fptosi.sat.i32.f64 nish.YamlStream.documentCount nish.parseYaml nish_alloc_struct nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic_index nish_panic_overflow nish_parse_number nish_print nish_read_file nish_str_concat nish_str_eq nish_str_from_i32 nish_str_from_i64 nish_write walk
   stackSites=0 stackLocals=0
   local +0:9 workload: string (const)
-  local +5:9 read: string | null (const)
+  local +5:9 read: Result<string, i32> (const)
   local +10:9 text: string (const)
   local +11:9 iterations: i32 (const)
   local +12:9 walking: boolean (const)

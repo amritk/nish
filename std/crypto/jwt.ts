@@ -969,8 +969,8 @@ class JwtJson {
     if (negative) {
       this.pos = this.step(this.pos, toI32(1))
     }
-    // 2^63 has no literal (NL2055): 1 shifted up 63 bits. A bare literal
-    // would be a double under Node, where a `u64` is a BigInt.
+    // 2^63, built as 1 shifted up 63 bits. This code predates wide literals
+    // in bodies, and the shift reads the same under Node's BigInt `u64`.
     const most: u64 = toU64(1) << toU64(63)
     const limit: u64 = negative ? most : most - toU64(1)
     this.value = toU64(0)

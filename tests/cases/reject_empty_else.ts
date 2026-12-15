@@ -1,5 +1,5 @@
 // An empty `else` does nothing; it is a branch whose code was never written
-// (NL2858).
+// (NL2870).
 const clamp = (n: i32): i32 => {
   let r = n;
   if (n > 10) {

@@ -53,7 +53,8 @@ export const jtCorpusChecks = (t: Suite): void => {
   } else {
     t.fail("JSONTestSuite: every n_ file is refused", nAccepted.join(", "));
   }
-  const recorded = readFileSyncOrNull(JT_I_VERDICTS_PATH);
+  const recordedRead = readFileSync(JT_I_VERDICTS_PATH);
+  const recorded: string | null = recordedRead.isErr() ? null : recordedRead.value;
   if (recorded === null) {
     t.fail("JSONTestSuite: every i_ verdict is the one i-verdicts.txt records", `no ${JT_I_VERDICTS_PATH}`);
     return;

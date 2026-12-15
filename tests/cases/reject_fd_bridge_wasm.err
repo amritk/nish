@@ -1,0 +1,6 @@
+reject_fd_bridge_wasm.ts:6:18: error: `fileOpenResult` reads a file, and a freestanding wasm32 build has no file system to read (build with `--profile wasi`)
+reject_fd_bridge_wasm.ts:7:16: error: `fileReadAtResult` reads a file, and a freestanding wasm32 build has no file system to read (build with `--profile wasi`)
+reject_fd_bridge_wasm.ts:8:16: error: `fileSizeResult` reads a file, and a freestanding wasm32 build has no file system to read (build with `--profile wasi`)
+reject_fd_bridge_wasm.ts:9:18: error: `fileCloseResult` reads a file, and a freestanding wasm32 build has no file system to read (build with `--profile wasi`)
+reject_fd_bridge_wasm.ts:10:17: error: `lstatOwnerModeSyncResult` reaches the operating system, and a wasm32 build has none to reach
+reject_fd_bridge_wasm.ts:11:17: error: `statMtimeSyncResult` reaches the operating system, and a wasm32 build has none to reach

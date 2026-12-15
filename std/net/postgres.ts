@@ -818,7 +818,7 @@ export class PgText {
     // and is held to 2^63 for a negative value and 2^63 - 1 otherwise, so
     // that the most negative i64 fits.
     const lastDigit: u64 = negative ? toU64(8) : toU64(7)
-    // 2^63 divided by ten, which a literal cannot spell exactly.
+    // 2^63 divided by ten, spelled as its high and low nine digits.
     const maxTenth: u64 = toU64(922337203) * toU64(1000000000) + toU64(685477580)
     let acc: u64 = toU64(0)
     while (i < end) {

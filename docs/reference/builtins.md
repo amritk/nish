@@ -36,6 +36,12 @@ How many CPUs the program may use, with or without `--threads`: the smallest of 
 
 </scalar-card>
 
+<scalar-card title="bits​To​F32" icon="phosphor/regular/function" href="#bitstof32">
+
+The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest subnormal.
+
+</scalar-card>
+
 <scalar-card title="bits​To​F64" icon="phosphor/regular/function" href="#bitstof64">
 
 The inverse of `f64ToBits`: `bitsToF64(f64ToBits(x)) === x` for every `x` except `NaN`, which is not `===` to itself.
@@ -54,9 +60,9 @@ How the connection of a `tcpConnect` went, asked once `fd` is writable.
 
 </scalar-card>
 
-<scalar-card title="create​File​Exclusive​Sync" icon="phosphor/regular/function" href="#createfileexclusivesync">
+<scalar-card title="create​File​Sync" icon="phosphor/regular/function" href="#createfilesync">
 
-`data` in a new file of exactly `mode` (set as for `writeFileSyncMode`), created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any name is, a dangling symbolic link included, which is never followed.
+`data` in a new file of exactly `mode` (set as the mode form of `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT | O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link included, which is never followed, and the file there keeps its bytes.
 
 </scalar-card>
 
@@ -102,9 +108,21 @@ Close a descriptor `fileOpen` gave.
 
 </scalar-card>
 
+<scalar-card title="file​Close​Result" icon="phosphor/regular/function" href="#filecloseresult">
+
+`fileClose` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
+
+</scalar-card>
+
 <scalar-card title="file​Open" icon="phosphor/regular/function" href="#fileopen">
 
 Open a regular file to read a window at a time (WP44): read-only, close-on-exec and non-blocking, so a FIFO or a device never waits.
+
+</scalar-card>
+
+<scalar-card title="file​Open​Result" icon="phosphor/regular/function" href="#fileopenresult">
+
+`fileOpen` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -114,9 +132,21 @@ Read up to `len` bytes from byte `pos` of the file into `buf[off .. off + len)`,
 
 </scalar-card>
 
+<scalar-card title="file​Read​At​Result" icon="phosphor/regular/function" href="#filereadatresult">
+
+`fileReadAt` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
+
+</scalar-card>
+
 <scalar-card title="file​Size" icon="phosphor/regular/function" href="#filesize">
 
 The file's size in bytes now, from `fstat`: a file may grow or shrink between this and a read, which then answers what is there.
+
+</scalar-card>
+
+<scalar-card title="file​Size​Result" icon="phosphor/regular/function" href="#filesizeresult">
+
+`fileSize` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -164,7 +194,13 @@ Send `sig` to `pid`.
 
 <scalar-card title="lstat​Owner​Mode​Sync" icon="phosphor/regular/function" href="#lstatownermodesync">
 
-One `lstat` of `path`, so a symbolic link answers for itself and not for what it names: the owner's uid in the high 32 bits and `st_mode` (the file type and the permission bits) in the low 32, or -1 when the path does not resolve or holds a NUL (#386).
+One `lstat` of `path`, so a symbolic link answers for itself and not for what it names: the owner's uid in the high 32 bits and `st_mode` (the file type and the permission bits) in the low 32 (#386).
+
+</scalar-card>
+
+<scalar-card title="lstat​Owner​Mode​Sync​Result" icon="phosphor/regular/function" href="#lstatownermodesyncresult">
+
+`lstatOwnerModeSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -183,6 +219,18 @@ One directory, not recursive, mode `0777 & ~umask`, exactly like Node's `fs.mkdi
 <scalar-card title="mkdir​Sync​Mode" icon="phosphor/regular/function" href="#mkdirsyncmode">
 
 `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact under any umask that leaves the owner's bits, as every usual one does; a wider mode may come out narrower).
+
+</scalar-card>
+
+<scalar-card title="mkdir​Sync​Mode​Result" icon="phosphor/regular/function" href="#mkdirsyncmoderesult">
+
+`mkdirSyncMode` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
+
+</scalar-card>
+
+<scalar-card title="mkdir​Sync​Result" icon="phosphor/regular/function" href="#mkdirsyncresult">
+
+`mkdirSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -330,27 +378,21 @@ Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `
 
 </scalar-card>
 
+<scalar-card title="read​Bytes​Sync" icon="phosphor/regular/function" href="#readbytessync">
+
+The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte, a byte of 0x80 or above and an invalid sequence all come back unchanged, and `length` is the file's size.
+
+</scalar-card>
+
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's own: undefined behaviour unless `p` is a live C string, since nothing proves the bytes end (a dangling or freed pointer, or a buffer with no `NUL`).
 
 </scalar-card>
 
-<scalar-card title="read​File​Bytes​Sync" icon="phosphor/regular/function" href="#readfilebytessync">
-
-The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, a byte of 0x80 or above and an invalid sequence all come back unchanged, and `length` is the file's size — or `null` for exactly the paths `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that cannot be searched.
-
-</scalar-card>
-
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
 The whole file as one string, or the errno of the read that failed: `Err(2)` (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a directory, `Err(20)` (ENOTDIR) for a parent that is not a directory.
-
-</scalar-card>
-
-<scalar-card title="read​File​Sync​Or​Null" icon="phosphor/regular/function" href="#readfilesyncornull">
-
-The same read, answering `null` for every path `readFileSync` answers an `Err` for: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
 
 </scalar-card>
 
@@ -378,9 +420,21 @@ The directory's entries, sorted ascending by bytes (not by the file system's ord
 
 </scalar-card>
 
+<scalar-card title="readdir​Sync​Result" icon="phosphor/regular/function" href="#readdirsyncresult">
+
+`readdirSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
+
+</scalar-card>
+
 <scalar-card title="realpath​Sync" icon="phosphor/regular/function" href="#realpathsync">
 
-`path` with every symbolic link resolved and every `.`, `..` and repeated separator removed, as an absolute path — or `null` when it does not resolve, a path that does not exist included.
+`path` with every symbolic link resolved and every `.`, `..` and repeated separator removed, as an absolute path.
+
+</scalar-card>
+
+<scalar-card title="realpath​Sync​Result" icon="phosphor/regular/function" href="#realpathsyncresult">
+
+`realpathSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -393,6 +447,12 @@ Read at most `len` bytes into `buf[off..]` from the Unix socket `sock`, and the 
 <scalar-card title="rename​Sync" icon="phosphor/regular/function" href="#renamesync">
 
 `rename(2)`: `from` takes the name `to`, replacing a file already there in one step on one file system, so a reader sees the old file or the new one and never neither — write a temporary next to the target, then rename it over.
+
+</scalar-card>
+
+<scalar-card title="rename​Sync​Result" icon="phosphor/regular/function" href="#renamesyncresult">
+
+`renameSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -486,6 +546,12 @@ The modification time of `path` in milliseconds since the epoch, with the sub-mi
 
 </scalar-card>
 
+<scalar-card title="stat​Mtime​Sync​Result" icon="phosphor/regular/function" href="#statmtimesyncresult">
+
+`statMtimeSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
+
+</scalar-card>
+
 <scalar-card title="tcp​Accept" icon="phosphor/regular/function" href="#tcpaccept">
 
 The next waiting connection, as a descriptor of its own, non-blocking and close-on-exec, with the peer's address written into `peer`.
@@ -576,9 +642,21 @@ A datagram socket, non-blocking and close-on-exec, bound to a numeric host and p
 
 </scalar-card>
 
+<scalar-card title="udp​Recv​Batch" icon="phosphor/regular/function" href="#udprecvbatch">
+
+Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) * stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes at `from[i * 18]`.
+
+</scalar-card>
+
 <scalar-card title="udp​Recv​From" icon="phosphor/regular/function" href="#udprecvfrom">
 
 The next datagram, or several GRO coalesced, into `buf[off, off + len)` in one `recvmsg`, cut to `len` if it is longer.
+
+</scalar-card>
+
+<scalar-card title="udp​Send​Batch" icon="phosphor/regular/function" href="#udpsendbatch">
+
+Up to `n` datagrams in as few system calls as the kernel allows: message `i` is `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`.
 
 </scalar-card>
 
@@ -636,6 +714,12 @@ Two connected sockets into `fds[0]` and `fds[1]`, non-blocking and close-on-exec
 
 </scalar-card>
 
+<scalar-card title="unlink​Sync​Result" icon="phosphor/regular/function" href="#unlinksyncresult">
+
+`unlinkSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
+
+</scalar-card>
+
 <scalar-card title="wait​Pid" icon="phosphor/regular/function" href="#waitpid">
 
 Reap a child and answer a fresh two-element array (the language has no tuple).
@@ -690,21 +774,9 @@ Wait for stdin to be readable, or `timeoutMs` milliseconds to pass: the frame cl
 
 </scalar-card>
 
-<scalar-card title="write​File​Bytes​Sync" icon="phosphor/regular/function" href="#writefilebytessync">
-
-The file's contents replaced by `bytes`, created at 0644 when missing, the array's bytes written as they are: `readFileBytesSync`'s other half.
-
-</scalar-card>
-
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
 The file's contents replaced by `data`, created at 0644 when missing.
-
-</scalar-card>
-
-<scalar-card title="write​File​Sync​Mode" icon="phosphor/regular/function" href="#writefilesyncmode">
-
-`writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600` for a secret) before a byte of `data` is in it, whatever the umask or a file already there had.
 
 </scalar-card>
 
@@ -1024,7 +1096,9 @@ when that is a positive number — which can lower the count and never raise
 it. A program asks it to decide how many workers to start; it reads the count
 again on each call. Under Node it is `os.availableParallelism()` lowered by
 `NISH_NUM_THREADS`, and since Node reads no cgroup quota, inside a container
-with one the two can differ. A `wasm32` build refuses it (NL2404). It writes
+with one the two can differ. On `x86_64-w64-windows-gnu` it is every active
+CPU in every processor group, lowered by `NISH_NUM_THREADS`: no affinity mask
+is read. A `wasm32` build refuses it (NL2404). It writes
 nothing and may be called in a task. Also exported by `nish:process`.
 Capability: none.
 
@@ -1035,6 +1109,31 @@ const availableParallelism: () => i32
 <scalar-field name="returns" type="i32">
 
 at least 1.
+
+</scalar-field>
+
+### bitsToF32
+
+The inverse of `f32ToBits`: the `f32` those 32 bits are, never a converted
+value: `bitsToF32(0x3FC00000)` is `1.5`, and `bitsToF32(1)` is the smallest
+subnormal. Natively the result is the exact pattern, NaN payloads included;
+under Node a NaN pattern gives some NaN, since a JS number cannot carry an
+f32 NaN payload. An argument that is not an `i32` is refused, as
+`` `bitsToF32` expects an argument of type i32, got f64 ``. Capability: none.
+
+```ts
+const bitsToF32: (bits: i32) => f32
+```
+
+<scalar-field name="bits" type="i32" required>
+
+the 32 bits to read as a float.
+
+</scalar-field>
+
+<scalar-field name="returns" type="f32">
+
+the `f32` those bits are.
 
 </scalar-field>
 
@@ -1104,23 +1203,25 @@ the connecting socket.
 
 </scalar-field>
 
-### createFileExclusiveSync
+### createFileSync
 
-`data` in a new file of exactly `mode` (set as for `writeFileSyncMode`),
-created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any
-name is, a dangling symbolic link included, which is never followed. Of
-several processes racing for one path exactly one succeeds, so it takes a
+`data` in a new file of exactly `mode` (set as the mode form of
+`writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT |
+O_EXCL`): `Err(17)` (EEXIST) when any name is, a dangling symbolic link
+included, which is never followed, and the file there keeps its bytes. Of
+several processes racing for one path exactly one gets `Ok`, so it takes a
 lock: create it, and `unlinkSync` it to release. A write that fails after the
 create removes the file, so a failed create never leaves a half-written lock
-behind. Never an exit and never a panic. A `wasm32` build refuses it, and a
-WASI build answers `-ENOSYS`. Capability: fs.write.
+behind. Never an exit and never a panic; a result the program drops is
+refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ENOSYS. Capability: fs.write.
 
 ```ts
-const createFileExclusiveSync: (
+const createFileSync: (
   path: string,
   data: string,
   mode: i32,
-) => i32
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -1141,10 +1242,10 @@ the file's mode, 0..0o777.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-the byte count, or a negative errno as for `writeFileSyncMode`, `-17`
-  when something is already at `path`.
+`Ok()`, or `Err` of a positive errno: `17` (EEXIST) when something
+  is already at `path`, else as for the mode form of `writeFileSync`.
 
 </scalar-field>
 
@@ -1339,11 +1440,12 @@ the same 64 bits as an `i64`.
 
 ### fileClose
 
-Close a descriptor `fileOpen` gave. A second close answers `-9`, unless the
-number has been handed out again since, so close once. Capability: fs.read.
+Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
+the number has been handed out again since, so close once. A result the
+program drops is refused. Capability: fs.read.
 
 ```ts
-const fileClose: (fd: i32) => i32
+const fileClose: (fd: i32) => Result<void, i32>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -1352,9 +1454,31 @@ a descriptor from `fileOpen`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`0`, or a negative errno (`-9` EBADF).
+`Ok`, or `Err` of a positive errno (`Err(9)` EBADF).
+
+</scalar-field>
+
+### fileCloseResult
+
+`fileClose` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const fileCloseResult: (fd: i32) => Result<void, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+a descriptor from `fileOpen`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+what `fileClose` returns.
 
 </scalar-field>
 
@@ -1362,13 +1486,14 @@ a descriptor from `fileOpen`.
 
 Open a regular file to read a window at a time (WP44): read-only,
 close-on-exec and non-blocking, so a FIFO or a device never waits. A
-directory is refused with `-21` and any other kind that is not a regular
-file with `-22`, the descriptor closed again first. Pair it with `fileClose`
-in a `try`/`finally`. A freestanding `wasm32` build refuses the call (NL2718);
-`--profile wasi` reads through WASI. Capability: fs.read.
+directory is refused with `Err(21)` and any other kind that is not a regular
+file with `Err(22)`, the descriptor closed again first. Pair it with
+`fileClose` in a `try`/`finally`. A result the program drops is refused. A
+freestanding `wasm32` build refuses the call (NL2718); `--profile wasi` reads
+through WASI. Capability: fs.read.
 
 ```ts
-const fileOpen: (path: string) => i32
+const fileOpen: (path: string) => Result<i32, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -1377,12 +1502,34 @@ the file to open; a NUL in it is refused as a missing path is.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
 
-a descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
-  `-13` EACCES, `-20` ENOTDIR, `-21` EISDIR, `-22` EINVAL for a FIFO or
-  device, `-6` ENXIO for a socket, `-23` ENFILE, `-24` EMFILE, `-36`
-  ENAMETOOLONG, `-40` ELOOP; anything else is `-5` EIO.
+`Ok` of a descriptor (`>= 0`), or `Err` of a positive Linux errno:
+  `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
+  or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
+  ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
+
+</scalar-field>
+
+### fileOpenResult
+
+`fileOpen` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const fileOpenResult: (path: string) => Result<i32, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to open; a NUL in it is refused as a missing path is.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+what `fileOpen` returns.
 
 </scalar-field>
 
@@ -1391,7 +1538,8 @@ a descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
 Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
 len)`, without moving any shared offset (`pread`). The window is checked as
 `buf.slice` checks it and panics the same way when it falls outside `buf`.
-The array is never grown: memory follows the window. Capability: fs.read.
+The array is never grown: memory follows the window. A result the program
+drops is refused. Capability: fs.read.
 
 ```ts
 const fileReadAt: (
@@ -1400,7 +1548,7 @@ const fileReadAt: (
   off: i32,
   len: i32,
   pos: i64,
-) => i32
+) => Result<i32, i32>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -1433,23 +1581,30 @@ the file offset to read from, an `i64`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
 
-the bytes read, `0` at end of file (and for a `len` of `0`, even on
-  a closed or negative descriptor), or a negative errno: `-22`
-  EINVAL for a negative `pos` or one where `pos + len` overflows, `-9` EBADF
-  for a closed or negative descriptor, `-21` EISDIR, `-29` ESPIPE; anything
-  else is `-5` EIO.
+`Ok` of the bytes read, `Ok(0)` at end of file (and for a `len` of
+  `0`, even on a closed or negative descriptor), or `Err` of a positive errno:
+  `22` EINVAL for a negative `pos` or one where `pos + len` overflows, `9`
+  EBADF for a closed or negative descriptor, `21` EISDIR, `29` ESPIPE;
+  anything else is `5` EIO.
 
 </scalar-field>
 
-### fileSize
+### fileReadAtResult
 
-The file's size in bytes now, from `fstat`: a file may grow or shrink between
-this and a read, which then answers what is there. Capability: fs.read.
+`fileReadAt` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
 
 ```ts
-const fileSize: (fd: i32) => i64
+const fileReadAtResult: (
+  fd: i32,
+  buf: u8[],
+  off: i32,
+  len: i32,
+  pos: i64,
+) => Result<i32, i32>
 ```
 
 <scalar-field name="fd" type="i32" required>
@@ -1458,10 +1613,78 @@ a descriptor from `fileOpen`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i64">
+<scalar-field name="buf" type="u8[]" required>
 
-the size, an `i64` past 2^31 when the file is, or a negative errno
-  (`-9` EBADF for a closed descriptor).
+the array the bytes land in; its length is unchanged.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+where in `buf` the first byte lands.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+the most bytes to read.
+
+</scalar-field>
+
+<scalar-field name="pos" type="i64" required>
+
+the file offset to read from, an `i64`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+what `fileReadAt` returns.
+
+</scalar-field>
+
+### fileSize
+
+The file's size in bytes now, from `fstat`: a file may grow or shrink between
+this and a read, which then answers what is there. A result the program drops
+is refused. Capability: fs.read.
+
+```ts
+const fileSize: (fd: i32) => Result<i64, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+a descriptor from `fileOpen`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
+
+`Ok` of the size, an `i64` past 2^31 when the file is, or `Err` of a
+  positive errno (`Err(9)` EBADF for a closed descriptor).
+
+</scalar-field>
+
+### fileSizeResult
+
+`fileSize` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const fileSizeResult: (fd: i32) => Result<i64, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+a descriptor from `fileOpen`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
+
+what `fileSize` returns.
 
 </scalar-field>
 
@@ -1544,7 +1767,7 @@ the process's effective uid.
 Whether a directory is at `path` right now. One `stat`, and never an exit.
 The answer is a fact about the file system as the call runs and can be stale
 by the time the caller acts on it: `mkdirSync` is still the call that decides
-whether a directory was made, and `readFileSyncOrNull` is still the way to
+whether a directory was made, and `readFileSync` is still the way to
 read a file without racing a check against it. Capability: fs.read.
 
 ```ts
@@ -1652,27 +1875,25 @@ the process signalled; 0 or below is -22, because `kill(2)` reads
 
 One `lstat` of `path`, so a symbolic link answers for itself and not for what
 it names: the owner's uid in the high 32 bits and `st_mode` (the file type
-and the permission bits) in the low 32, or -1 when the path does not resolve
-or holds a NUL (#386). Both come out of one `lstat`, so they describe the
-same file however the path changes in between.
+and the permission bits) in the low 32 (#386). Both come out of one `lstat`,
+so they describe the same file however the path changes in between.
 
-Take them apart with `(om >> 32) & 0xffffffff` (the owner) and `om & 0xfff`
-(the permission bits) or `om & 0xf000` (the type: `0x8000` a regular file,
-`0x4000` a directory, `0xa000` a symbolic link). The mask on the owner is not
-optional: a uid of 2^31 or more fills bit 63, which `>>` on an `i64` copies
-down, so `om >> 32` alone answers a negative owner that never equals
-`geteuid()`.
+Take the `Ok` value apart with `(om >> 32) & 0xffffffff` (the owner) and
+`om & 0xfff` (the permission bits) or `om & 0xf000` (the type: `0x8000` a
+regular file, `0x4000` a directory, `0xa000` a symbolic link). The mask on the
+owner is not optional: a uid of 2^31 or more fills bit 63, which `>>` on an
+`i64` copies down, so `om >> 32` alone answers a negative owner that never
+equals `geteuid()`.
 
-The answer is an `i64` in both number modes, and an `i32` variable is refused
-rather than truncated (`` Cannot initialize i32 variable `om` with i64 ``).
-It takes a `string` path and exactly one argument. A wasm32 build is refused,
-with `` `lstatOwnerModeSync` reaches the operating system, and a wasm32 build
-has none to reach ``. Under Node the runtime shim packs `fs.lstatSync`'s
-`uid` and `mode` the same way as a BigInt. It is a global, not a `nish:`
-export. Capability: fs.read.
+The `Ok` value is an `i64` in both number modes. It takes a `string` path and
+exactly one argument, and a result the program drops is refused. A wasm32
+build is refused, with `` `lstatOwnerModeSync` reaches the operating system,
+and a wasm32 build has none to reach ``. Under Node the runtime shim packs
+`fs.lstatSync`'s `uid` and `mode` the same way as a BigInt. It is a global,
+not a `nish:` export. Capability: fs.read.
 
 ```ts
-const lstatOwnerModeSync: (path: string) => i64
+const lstatOwnerModeSync: (path: string) => Result<i64, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -1681,9 +1902,35 @@ the path to stat, not followed through a final link.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i64">
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
 
-`(uid << 32) | st_mode`, or -1.
+`Ok` of `(uid << 32) | st_mode`, or `Err` of the errno the `lstat`
+  set: `Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)`
+  ENOTDIR for a plain file as a parent, `Err(13)` EACCES.
+
+</scalar-field>
+
+### lstatOwnerModeSyncResult
+
+`lstatOwnerModeSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const lstatOwnerModeSyncResult: (
+  path: string,
+) => Result<i64, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the path to stat, not followed through a final link.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
+
+what `lstatOwnerModeSync` returns.
 
 </scalar-field>
 
@@ -1714,12 +1961,13 @@ never: the program ends.
 
 One directory, not recursive, mode `0777 & ~umask`, exactly like Node's
 `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a
-reason to create it. Answers a value where it could have exited, so a program
-can turn the failure into its own diagnostic. `isDirectorySync` is the `stat`
-half of it. Capability: fs.write.
+reason to create it. `Ok` when a directory exists at `path` once the call
+returns, whether this call made it or it was already there. A result the
+program drops is refused. `isDirectorySync` is the `stat` half of it.
+Capability: fs.write.
 
 ```ts
-const mkdirSync: (path: string) => boolean
+const mkdirSync: (path: string) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -1728,11 +1976,11 @@ the directory to make.
 
 </scalar-field>
 
-<scalar-field name="returns" type="boolean">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-`true` when a directory exists at `path` once the call returns,
-  whether this call created it or it was already there; `false` for every
-  other outcome, a plain file at `path` included.
+`Ok`, or `Err` of the errno of the `mkdir` that failed: `Err(17)`
+  EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent or a
+  NUL in `path`, `Err(13)` EACCES.
 
 </scalar-field>
 
@@ -1740,12 +1988,17 @@ the directory to make.
 
 `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
 under any umask that leaves the owner's bits, as every usual one does; a
-wider mode may come out narrower). A path already there is -17 EEXIST and its
-mode is left as it was, never changed. Never a panic. A `wasm32` build refuses
-it, and a WASI build answers `-ENOSYS`. Capability: fs.write.
+wider mode may come out narrower). `Ok` only when this call made it: a path
+already there, a directory included, is `Err(17)` EEXIST and its mode is left
+as it was, never changed. Never a panic, and a result the program drops is
+refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ENOSYS. Capability: fs.write.
 
 ```ts
-const mkdirSyncMode: (path: string, mode: i32) => i32
+const mkdirSyncMode: (
+  path: string,
+  mode: i32,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -1760,11 +2013,65 @@ its mode before the umask, 0..0o777.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-0, or a negative errno: `-2` ENOENT for a missing parent; -22 for a
+`Ok`, or `Err` of a positive errno: `Err(17)` EEXIST for any path
+  already there, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a
   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
   in `path`.
+
+</scalar-field>
+
+### mkdirSyncModeResult
+
+`mkdirSyncMode` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const mkdirSyncModeResult: (
+  path: string,
+  mode: i32,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the directory to make.
+
+</scalar-field>
+
+<scalar-field name="mode" type="i32" required>
+
+its mode before the umask, 0..0o777.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+what `mkdirSyncMode` returns.
+
+</scalar-field>
+
+### mkdirSyncResult
+
+`mkdirSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const mkdirSyncResult: (path: string) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the directory to make.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+what `mkdirSync` returns.
 
 </scalar-field>
 
@@ -2568,7 +2875,7 @@ the most milliseconds to wait; negative: forever (-1).
 
 <scalar-field name="returns" type="i32">
 
-how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready for
+how many pairs, at most `ready.length / 2` and at most 256 (the rest stay ready for
   the next wait), 0 on a timeout, or a negative errno.
 
 </scalar-field>
@@ -2583,8 +2890,11 @@ without timed waits, and a set of several rings once idle, check `minEvents` onc
 `maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
 wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
 The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
-listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
-second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
+listener answers as `pollWait` does; so does Darwin by its code, which no CI run has executed
+(the macOS network job is off). A descriptor that becomes ready during the
+second wait, `signalFd()` included, is left to the next call, which takes it at once but waits
+its own window if its batch is short, so a loop of these calls reports it up to twice
+`maxWaitMs` after it came. `minEvents` of 1 or
 less, or a `maxWaitMs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
 parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
 read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
@@ -2632,7 +2942,7 @@ the most milliseconds the batch waits after the first event.
 
 <scalar-field name="returns" type="i32">
 
-how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
   negative errno.
 
 </scalar-field>
@@ -2651,9 +2961,12 @@ wait starts only once an event is in. Where the ring cannot wait with a timeout 
 without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
 rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
 short window there costs up to a millisecond a slice. The batch counts the slots and listeners
-of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
-does. A descriptor that becomes ready during the second wait, `signalFd()` included, is
-reported at most `maxWaitUs` late, or the next millisecond in the slices. `minEvents` of 1 or
+of a `NET_LISTEN_RING` listener; a loop with no ring listener answers as `pollWait` does, and
+so does Darwin by its code, which no CI run has executed (the macOS network job is off). A
+descriptor that becomes ready during the second wait, `signalFd()` included, is left to the
+next call, which takes it at once but waits its own window if its batch is short, so a
+loop of these calls reports it up to twice `maxWaitUs` after it came (each window rounded up to
+the millisecond in the slices). `minEvents` of 1 or
 less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
 parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
 read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
@@ -2701,8 +3014,39 @@ the most microseconds the batch waits after the first event.
 
 <scalar-field name="returns" type="i32">
 
-how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+how many pairs, at most `ready.length / 2` and at most 256, 0 on a timeout, or a
   negative errno.
+
+</scalar-field>
+
+### readBytesSync
+
+The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte,
+a byte of 0x80 or above and an invalid sequence all come back unchanged, and
+`length` is the file's size. A path it cannot read answers the errno
+`readFileSync` answers: `Err(2)` (ENOENT) for a missing path, `Err(13)`
+(EACCES), `Err(21)` (EISDIR) for a directory, `Err(27)` (EFBIG) past 2^31 - 1
+bytes. The array is an ordinary `u8[]` with `length === capacity`, which the
+program owns and may return or keep. Never an exit and never a panic; a
+result the program drops is refused. A `wasm32` build has no file I/O and so
+no `readBytesSync`; a WASI build answers WASI's numbering of the errno
+(`Err(44)` for a missing path), as `readFileSync` does there. Under Node and
+`--emit-ts` the answer is a Nish `Result` of `Array.from(fs.readFileSync(path))`.
+Capability: fs.read.
+
+```ts
+const readBytesSync: (path: string) => Result<u8[], i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to read.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;u8[], i32&gt;">
+
+`Ok` of its bytes, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -2748,34 +3092,6 @@ a copy of the bytes before the first `NUL`.
 
 </scalar-field>
 
-### readFileBytesSync
-
-The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
-a byte of 0x80 or above and an invalid sequence all come back unchanged, and
-`length` is the file's size — or `null` for exactly the paths
-`readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
-cannot be searched. The array is an ordinary arena
-`u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
-longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
-I/O and so no `readFileBytesSync`. Under Node the answer is
-`Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
-
-```ts
-const readFileBytesSync: (path: string) => u8[] | null
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to read.
-
-</scalar-field>
-
-<scalar-field name="returns" type="u8[] | null">
-
-its bytes, or `null`.
-
-</scalar-field>
-
 ### readFileSync
 
 The whole file as one string, or the errno of the read that failed: `Err(2)`
@@ -2803,31 +3119,6 @@ the file to read.
 <scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
 `Ok` of its contents, or `Err` of a positive errno.
-
-</scalar-field>
-
-### readFileSyncOrNull
-
-The same read, answering `null` for every path `readFileSync` answers an
-`Err` for: a missing path, a directory, a parent that cannot be searched, a
-pipe with no length to ask for. The call subsumes an `existsSync` and has no
-time-of-check race. The result is narrowed with `if (text !== null)` like
-any other nullable. The 2^31 - 1 byte limit and the NUL rule of
-`readFileSync` apply. Capability: fs.read.
-
-```ts
-const readFileSyncOrNull: (path: string) => string | null
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to read.
-
-</scalar-field>
-
-<scalar-field name="returns" type="string | null">
-
-its contents, or `null`.
 
 </scalar-field>
 
@@ -2969,17 +3260,14 @@ The directory's entries, sorted ascending by bytes (not by the file system's
 order, which neither `readdir(3)` nor Node's `fs.readdirSync` sorts) and
 without `.` or `..`; every other dotfile is an entry. The sort is by bytes
 like every string comparison here, so it agrees with Node's `.sort()` for
-ASCII names and can differ for names that are not. `null` when the directory
-cannot be read at all — a missing path, a plain file, a parent that cannot be
-searched.
-
-An empty directory is an empty array, so the null check is about the
-directory and not about its contents. A WASI build always answers `null`:
-`fd_readdir` lists a preopened directory rather than a path, which is a
-different contract. Capability: fs.read.
+ASCII names and can differ for names that are not. An empty directory is `Ok`
+of an empty array, so an `Err` is about the directory and not about its
+contents. A result the program drops is refused. A WASI build answers `Err`
+of WASI's ENOSYS (52): `fd_readdir` lists a preopened directory rather than a
+path, which is a different contract. Capability: fs.read.
 
 ```ts
-const readdirSync: (path: string) => string[] | null
+const readdirSync: (path: string) => Result<string[], i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -2988,24 +3276,48 @@ the directory to list.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string[] | null">
+<scalar-field name="returns" type="Result&lt;string[], i32&gt;">
 
-the entry names, or `null`.
+`Ok` of the entry names, or `Err` of the errno of the `opendir` that
+  failed: `Err(2)` ENOENT for a missing path or a NUL in it, `Err(20)` ENOTDIR
+  for a plain file, `Err(13)` EACCES.
+
+</scalar-field>
+
+### readdirSyncResult
+
+`readdirSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const readdirSyncResult: (
+  path: string,
+) => Result<string[], i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the directory to list.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;string[], i32&gt;">
+
+what `readdirSync` returns.
 
 </scalar-field>
 
 ### realpathSync
 
 `path` with every symbolic link resolved and every `.`, `..` and repeated
-separator removed, as an absolute path — or `null` when it does not resolve,
-a path that does not exist included. Every component but the last must exist
-for POSIX `realpath` to answer at all, so "does not resolve" is one answer
-rather than several. The bytes are copied into the arena, so the result is an
-ordinary string, narrowed with `if (p !== null)` like any other nullable.
-Capability: fs.read.
+separator removed, as an absolute path. Every component but the last must
+exist for POSIX `realpath` to answer at all. The bytes are copied into the
+arena, so the `Ok` value is an ordinary string. A result the program drops is
+refused. Capability: fs.read.
 
 ```ts
-const realpathSync: (path: string) => string | null
+const realpathSync: (path: string) => Result<string, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -3014,9 +3326,35 @@ the path to resolve.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string | null">
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
-the resolved path, or `null`.
+`Ok` of the resolved path, or `Err` of the errno of the `realpath`
+  that failed: `Err(2)` ENOENT for a path that does not exist or holds a NUL,
+  `Err(20)` ENOTDIR, `Err(40)` ELOOP.
+
+</scalar-field>
+
+### realpathSyncResult
+
+`realpathSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const realpathSyncResult: (
+  path: string,
+) => Result<string, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the path to resolve.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
+
+what `realpathSync` returns.
 
 </scalar-field>
 
@@ -3095,10 +3433,14 @@ the bytes read, 0 at the end of the stream, -11 when nothing is waiting, or a
 `rename(2)`: `from` takes the name `to`, replacing a file already there in
 one step on one file system, so a reader sees the old file or the new one and
 never neither — write a temporary next to the target, then rename it over.
-Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+Never a panic, and a result the program drops is refused. A `wasm32` build
+refuses it. Capability: fs.write.
 
 ```ts
-const renameSync: (from: string, to: string) => i32
+const renameSync: (
+  from: string,
+  to: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="from" type="string" required>
@@ -3113,12 +3455,44 @@ the name it takes.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-0, or a negative errno: `-2` ENOENT for a missing `from`, `-18`
-  EXDEV when the two are on different file systems (nothing is copied: write
-  the temporary in the target's directory), `-21` EISDIR or `-20` ENOTDIR for
-  a file against a directory, `-22` EINVAL for a NUL in either path.
+`Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+  `from`, `Err(18)` EXDEV when the two are on different file systems (nothing
+  is copied: write the temporary in the target's directory), `Err(21)` EISDIR
+  or `Err(20)` ENOTDIR for a file against a directory, `Err(22)` EINVAL for a
+  NUL in either path.
+
+</scalar-field>
+
+### renameSyncResult
+
+`renameSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const renameSyncResult: (
+  from: string,
+  to: string,
+) => Result<void, i32>
+```
+
+<scalar-field name="from" type="string" required>
+
+the name moved.
+
+</scalar-field>
+
+<scalar-field name="to" type="string" required>
+
+the name it takes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+what `renameSync` returns.
 
 </scalar-field>
 
@@ -3734,14 +4108,12 @@ The modification time of `path` in milliseconds since the epoch, with the
 sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs`
 is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print
 the same digits. `stat` follows a symbolic link, and a directory has a time of
-its own. An `f64` has no `null`, so a path that cannot be stat'd answers NaN,
-JavaScript's own answer for a time that is not one; test it with `m !== m`. A
-`wasm32` build and the `wasi` profile have no host to reach and refuse it
-(NL2404). Under Node it is `fs.statSync(path, { throwIfNoEntry: false
-})?.mtimeMs`, or NaN. Also exported by `nish:fs`. Capability: clock.
+its own. A result the program drops is refused. A `wasm32` build and the
+`wasi` profile have no host to reach and refuse it (NL2404). Also exported by
+`nish:fs`. Capability: clock.
 
 ```ts
-const statMtimeSync: (path: string) => f64
+const statMtimeSync: (path: string) => Result<f64, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -3750,10 +4122,35 @@ the file to stat.
 
 </scalar-field>
 
-<scalar-field name="returns" type="f64">
+<scalar-field name="returns" type="Result&lt;f64, i32&gt;">
 
-milliseconds since the epoch, or NaN when it cannot be stat'd —
-  missing, or a parent that cannot be searched.
+`Ok` of milliseconds since the epoch, or `Err` of the errno the
+  `stat` set: `Err(2)` ENOENT for a missing path or one holding a NUL,
+  `Err(20)` ENOTDIR, `Err(13)` EACCES.
+
+</scalar-field>
+
+### statMtimeSyncResult
+
+`statMtimeSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const statMtimeSyncResult: (
+  path: string,
+) => Result<f64, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to stat.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;f64, i32&gt;">
+
+what `statMtimeSync` returns.
 
 </scalar-field>
 
@@ -4115,8 +4512,8 @@ the value to convert.
 `x` as a `u64`. Widening sign-extends a signed source, so `toU64(-1: i32)`
 is 2^64 - 1, as `-1i32 as u64` is in Rust; a float saturates into
 `0 .. 2^64 - 1`, so a negative value is 0. From an `i64` the bits do not
-move. The largest `u64` values cannot be written as literals (past 2^53), so
-they are built this way: `toU64(0) - toU64(1)` is 2^64 - 1. Capability: none.
+move. The largest `u64` values can be written as literals (read exactly from
+their digits) or built this way: `toU64(0) - toU64(1)` is 2^64 - 1. Capability: none.
 
 ```ts
 const toU64: (x: number | boolean) => u64
@@ -4217,6 +4614,77 @@ the socket's descriptor, or a negative errno.
 
 </scalar-field>
 
+### udpRecvBatch
+
+Up to `n` waiting datagrams, never blocking: datagram `i` lands in `buf[i * stride, (i + 1) *
+stride)`, cut to `stride` when it is longer, its length in `lens[i]` and its sender's 18 bytes
+at `from[i * 18]`. On Linux the datagrams come 64 at a time in one `recvmmsg` with
+`MSG_DONTWAIT` each, on Darwin each in its own `recvmsg`. At most 1,024 a call: a larger `n` is
+clamped. `n` of 0 is Ok(0) with no system call. Every range is checked before the first
+receive, and a refused one is Err(22) with nothing taken. The answer must be handled.
+On a socket bound with flag 2 (`UDP_GRO`) one slot can hold a coalesced run of datagrams
+whose segment size this call does not report: read such a socket with `udpRecvFrom`.
+
+Not callable in a `scope()` task or a parallel body. A call that writes `buf`, `lens` or `from`
+is refused in a scope's region on an array a task may read, as `fill` is. Refused at compile
+time on wasm32 and the WASI profile (NL2404). Capability: net.
+
+```ts
+const udpRecvBatch: (
+  fd: i32,
+  buf: u8[],
+  stride: i32,
+  n: i32,
+  lens: i32[],
+  from: u8[],
+) => Result<i32, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+the UDP socket.
+
+</scalar-field>
+
+<scalar-field name="buf" type="u8[]" required>
+
+the buffer filled, at least `n * stride` bytes.
+
+</scalar-field>
+
+<scalar-field name="stride" type="i32" required>
+
+each datagram's slot in `buf`; a longer datagram is cut to it. 0 with `n`
+  above 0 is Err(22).
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+the most datagrams taken, from 0; a negative one is Err(22). One above 1,024 is
+  clamped to 1,024 before the size checks, which then hold the arrays to the clamped count.
+
+</scalar-field>
+
+<scalar-field name="lens" type="i32[]" required>
+
+at least `n` slots, receiving each datagram's length after the cut.
+
+</scalar-field>
+
+<scalar-field name="from" type="u8[]" required>
+
+at least `n * 18` bytes, receiving each sender in the 18-byte form.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+Ok with the count of datagrams taken, or Err with a positive errno when the first
+  receive failed: Err(11) when none was waiting.
+
+</scalar-field>
+
 ### udpRecvFrom
 
 The next datagram, or several GRO coalesced, into `buf[off, off + len)` in
@@ -4291,6 +4759,93 @@ at least 2 slots, receiving [GRO segment size, ECN]: `meta[0]` the size of each
 <scalar-field name="returns" type="i32">
 
 the datagram's length, or a negative errno: -11 when none is waiting.
+
+</scalar-field>
+
+### udpSendBatch
+
+Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
+`buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
+messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
+`segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
+own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
+messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+`n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
+refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
+`udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
+wasm32 and the WASI profile (NL2404). Capability: net.
+
+```ts
+const udpSendBatch: (
+  fd: i32,
+  buf: readonly u8[],
+  offs: readonly i32[],
+  lens: readonly i32[],
+  addrs: readonly u8[],
+  addrOffs: readonly i32[],
+  segs: readonly i32[],
+  n: i32,
+) => Result<i32, i32>
+```
+
+<scalar-field name="fd" type="i32" required>
+
+the UDP socket.
+
+</scalar-field>
+
+<scalar-field name="buf" type="readonly u8[]" required>
+
+the bytes of every message; may be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="offs" type="readonly i32[]" required>
+
+at least `n` slots: message `i`'s first byte in `buf`; may be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="lens" type="readonly i32[]" required>
+
+at least `n` slots: message `i`'s length; `offs[i] + lens[i]` past `buf.length`, or
+  either negative, is Err(22). May be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="addrs" type="readonly u8[]" required>
+
+the destination addresses, 18 bytes each; may be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="addrOffs" type="readonly i32[]" required>
+
+at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
+  messages may share one; an address that does not fit in `addrs` is Err(22). May be
+  `readonly`.
+
+</scalar-field>
+
+<scalar-field name="segs" type="readonly i32[]" required>
+
+at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
+  outside 0..65535 is Err(22). May be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+how many messages, from 0; a negative one is Err(22). One above 1,024 is clamped to
+  1,024 before the slot and range checks, which then hold the arrays to the clamped count.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
+
+Ok with the count of messages sent, short when the kernel took fewer or refused a later
+  message, or Err with the positive errno the kernel refused the first message with: Err(97)
+  for an IPv6 address on an IPv4 socket on Linux.
 
 </scalar-field>
 
@@ -4641,10 +5196,11 @@ at least 2 slots, receiving the pair.
 
 `unlink(2)`: the name `path` removed, and a symbolic link itself rather than
 what it names. A directory is refused, not removed, with no fallback to
-`rmdir`. Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+`rmdir`. Never a panic, and a result the program drops is refused. A `wasm32`
+build refuses it. Capability: fs.write.
 
 ```ts
-const unlinkSync: (path: string) => i32
+const unlinkSync: (path: string) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -4653,11 +5209,33 @@ the name to remove.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-0, or a negative errno: `-2` ENOENT for a missing path, `-21` EISDIR
-  on Linux or `-1` EPERM where the kernel answers so, for a directory, `-22`
-  EINVAL for a NUL in `path`.
+`Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+  path, `Err(21)` EISDIR on Linux or `Err(1)` EPERM where the kernel answers
+  so, for a directory, `Err(22)` EINVAL for a NUL in `path`.
+
+</scalar-field>
+
+### unlinkSyncResult
+
+`unlinkSync` under the name the compiler calls while its seed predates
+the `Result` answer: the same function, the same answer, the same refusal
+of a dropped result.
+
+```ts
+const unlinkSyncResult: (path: string) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the name to remove.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+what `unlinkSync` returns.
 
 </scalar-field>
 
@@ -4934,41 +5512,6 @@ the text written.
 
 </scalar-field>
 
-### writeFileBytesSync
-
-The file's contents replaced by `bytes`, created at 0644 when missing, the
-array's bytes written as they are: `readFileBytesSync`'s other half. A
-symbolic link as the last component is refused, as for `writeFileSync`.
-Never an exit and never a panic. A `wasm32` build refuses it.
-Capability: fs.write.
-
-```ts
-const writeFileBytesSync: (
-  path: string,
-  bytes: readonly u8[],
-) => i32
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to write.
-
-</scalar-field>
-
-<scalar-field name="bytes" type="readonly u8[]" required>
-
-its new contents.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
-  for a missing directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the
-  refused link, `-22` EINVAL for a NUL in `path`.
-
-</scalar-field>
-
 ### writeFileSync
 
 The file's contents replaced by `data`, created at 0644 when missing. A
@@ -5006,33 +5549,61 @@ its new contents.
 
 </scalar-field>
 
-### writeFileSyncMode
-
-`writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600`
-for a secret) before a byte of `data` is in it, whatever the umask or a file
-already there had. The open passes `mode` and an `fchmod(2)` sets it before
-the first byte is written, so the umask cannot widen it, a file that already
-existed at 0644 is narrowed before it holds the new contents, and no reader
-that opens it afterwards finds the secret under the old mode.
-
-A descriptor opened before, while the file was wider, is not revoked and
-still reads what is written. A symbolic link at the path is refused (-40),
-its target untouched. The file is truncated and written in place, so a crash
-or a failed write leaves it empty or partial, and a file this process may
-write but does not own is emptied before the mode change answers -1
-(`EPERM`).
-
-For a file that must be the old one or the new one, write a temporary name
-beside the target with this and move it over with `renameSync`. Never an exit
-and never a panic. A `wasm32` build refuses it, and a WASI build answers
-`-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
+The file's contents replaced by `bytes`, created at 0644 when missing, every
+byte written as it is, 0x00 and 0x80 to 0xff included: `readBytesSync`'s
+other half. A symbolic link as the last component is refused with `Err(40)`
+(ELOOP), and a path that cannot be written answers its errno as the string
+form does: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+`Err(21)` (EISDIR), `Err(22)` (EINVAL) for a NUL in `path`. Never an exit and
+never a panic; a result the program drops is refused. A `wasm32` build
+refuses it. Capability: fs.write.
 
 ```ts
-const writeFileSyncMode: (
+const writeFileSync: (
+  path: string,
+  bytes: readonly u8[],
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to write.
+
+</scalar-field>
+
+<scalar-field name="bytes" type="readonly u8[]" required>
+
+its new contents.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
+
+</scalar-field>
+
+The file's contents replaced by `data`, the file exactly `mode` (`0o600` for
+a secret) before a byte of `data` is in it, whatever the umask or a file
+already there had: the open passes `mode` and an `fchmod(2)` sets it before
+the first write, so a file that was 0644 is narrowed before it holds the new
+contents. A descriptor opened before, while the file was wider, is not
+revoked. A symbolic link at the path is refused with `Err(40)` (ELOOP), its
+target untouched. The file is truncated and written in place, so a crash or a
+failed write leaves it empty or partial, and a file this process may write
+but does not own is emptied before the mode change answers `Err(1)` (EPERM);
+for a file that must be the old one or the new one, write a temporary name
+beside the target and move it over with `renameSync`. Never an exit and never
+a panic; a result the program drops is refused. A `wasm32` build refuses it,
+and a WASI build answers `Err` of ENOSYS, as WASI has no file modes to set.
+Capability: fs.write.
+
+```ts
+const writeFileSync: (
   path: string,
   data: string,
   mode: i32,
-) => i32
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -5053,12 +5624,12 @@ the file's mode, 0..0o777.
 
 </scalar-field>
 
-<scalar-field name="returns" type="i32">
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
 
-the byte count, or a negative errno: -22 for a mode outside
-  0..0o777, the setuid, setgid and sticky bits included (they are refused, not
-  applied), or a NUL in `path`; `-2` ENOENT for a missing directory; `-13`
-  EACCES; -40 for the refused link.
+`Ok()`, or `Err` of a positive errno: `22` (EINVAL) for a mode
+  outside 0..0o777, the setuid, setgid and sticky bits included (they are
+  refused, not applied), or a NUL in `path`; `2` (ENOENT) for a missing
+  directory; `13` (EACCES); `40` (ELOOP) for the refused link.
 
 </scalar-field>
 
@@ -5343,7 +5914,10 @@ interface Math
 | `atan2(y: number, x: number): number` | The angle of the point `(x, y)`, with ECMAScript's special cases (`atan2(0, -0)` is π, `atan2(-0, -0)` is −π). An `f32` argument is refused: "`Math.atan2` requires an f64 argument, got f32 (use --number-mode f64 or toF64(x))". Capability: none. |
 | `ceil(x: number): number` | The smallest integer not below `x`. Runs on the same two paths as `floor`, with the same bits on either. Capability: none. |
 | `clz32(x: number): number` | The leading zero bits of `x`'s 32 bits, JavaScript's answer (an `i32` and a `u32` are the bits ToUint32 gives), so `0` answers `32`. The answer is ranged, so `31 - Math.clz32(word & (0 - word))`, the index of a word's lowest set bit, needs no overflow check. Any other operand type is refused rather than converted: "`Math.clz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32)". Capability: none. |
+| `clz64(x: number): number` | The leading zero bits of `x`'s 64 bits (an `i64` counts its two's-complement bits, so a negative answers `0`), and `0` answers `64`. JavaScript has no `clz64`. The answer is ranged, so `63 - Math.clz64(w)`, the index of a word's highest set bit, needs no overflow check. Any other operand type, an `i32` included, is refused rather than converted: "`Math.clz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)". Capability: none. |
 | `cos(x: number): number` | The cosine. Capability: none. |
+| `ctz32(x: number): number` | The trailing zero bits of `x`'s 32 bits (an `i32` and a `u32` are the same bits), so `0` answers `32`. JavaScript has no `ctz32`. The answer is ranged, so `31 - Math.ctz32(w)` needs no overflow check. Any other operand type is refused rather than converted: "`Math.ctz32` expects an i32 or a u32, got f64 (convert with toI32 or toU32)". Capability: none. |
+| `ctz64(x: number): number` | The trailing zero bits of `x`'s 64 bits, so `0` answers `64`: the index of a bitset's lowest set bit. JavaScript has no `ctz64`. Any other operand type, an `i32` included, is refused rather than converted: "`Math.ctz64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)". Capability: none. |
 | `exp(x: number): number` | e to the power `x`. Capability: none. |
 | `floor(x: number): number` | The largest integer not above `x`. In an x86-64 module that is not a wasm build, the runtime runs SSE4.1's `roundsd` on a CPU that has it and libm's routine on one that does not, chosen once before `main`; the answers are the same bits on either path, and `NISH_SIMD=scalar` pins libm. Capability: none. |
 | `hypot(...values: number[]): number` | The length of `(x, y)`, with ECMAScript's special cases (`hypot(Infinity, NaN)` is `Infinity`). Exactly two arguments, not JavaScript's any number: a third is refused with "`Math.hypot` expects exactly 2 arguments, got 3". Capability: none. |
@@ -5351,6 +5925,8 @@ interface Math
 | `log(x: number): number` | The natural logarithm. Capability: none. |
 | `max(...values: number[]): number` | The larger of exactly two operands of one numeric type, in that type: a signed integer compares signed, an unsigned one unsigned. On floats, JavaScript's answer: a NaN operand gives NaN and `-0` is below `+0` (`Math.max(-0, 0)` is `0`). A count other than two is refused, as for `min`. A numeric literal operand takes the other operand's type. Capability: none. |
 | `min(...values: number[]): number` | The smaller of exactly two operands of one numeric type, in that type: a signed integer compares signed, an unsigned one unsigned. On floats, JavaScript's answer: a NaN operand gives NaN and `-0` is below `+0` (`Math.min(0, -0)` is `-0`). One operand is refused: "`Math.min` expects exactly 2 arguments, got 1". A numeric literal operand takes the other operand's type. Capability: none. |
+| `popcount32(x: number): number` | The set bits of `x`'s 32 bits (an `i32` and a `u32` are the same bits), so `-1` answers `32`. JavaScript has no `popcount32`. Any other operand type is refused rather than converted: "`Math.popcount32` expects an i32 or a u32, got f64 (convert with toI32 or toU32)". Capability: none. |
+| `popcount64(x: number): number` | The set bits of `x`'s 64 bits (an `i64` counts its two's-complement bits, so `-1` answers `64`). JavaScript has no `popcount64`. Any other operand type, an `i32` included, is refused rather than converted: "`Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)". Capability: none. |
 | `pow(x: number, y: number): number` | `x` to the power `y`, ECMAScript's answer where it and C99 differ: `pow(x, NaN)` and `pow(±1, ±Infinity)` are `NaN` (C gives `1`); `pow(x, ±0)` is `1`, `pow(NaN, 0)` is `1`; every other special case agrees with C. Capability: none. |
 | `random(): number` | xorshift64* in the runtime, seeded from time and pid. Capability: entropy. |
 | `round(x: number): number` | JavaScript's round-half-up, with `x`'s sign kept: `2.5` -> `3`, `-2.5` -> `-2`, `0.49999999999999994` -> `0`, and a value in `[-0.5, 0)` or `-0` itself -> `-0` (`Math.round(-0.3)` is `-0`, in Node too); `NaN` -> `NaN`. Capability: none. |
@@ -5548,7 +6124,7 @@ interface StringConstructor
 
 | Member | |
 | --- | --- |
-| `fromBytes(bytes: readonly u8[], start: number, end: number): string` | The bytes of `bytes[start..end)` as one string, with one range check, one allocation and one copy. The range is `s.slice`'s, `0 <= start <= end <= bytes.length`, checked once after all three arguments are evaluated; anything else panics with `slice out of range: [start, end) of length len` and exits 1. `bytes` is a `u8[]` reached any way an array is, `readonly` or not; a wider element or a `u8[] \| null` is refused (NL2268). Both ends are required (NL2060) and are numbers (NL2058).<br><br>Nothing validates the bytes as UTF-8: a multi-byte character copied whole is that character, and a range that cuts one is bytes that are not a valid string. Natively the string's bytes are the array's, so `write` or `writeFileSync` sends any bytes back out unchanged; bytes that are not text go out through `writeBytes` and `writeFileBytesSync`, which agree on every host. Capability: none. |
+| `fromBytes(bytes: readonly u8[], start: number, end: number): string` | The bytes of `bytes[start..end)` as one string, with one range check, one allocation and one copy. The range is `s.slice`'s, `0 <= start <= end <= bytes.length`, checked once after all three arguments are evaluated; anything else panics with `slice out of range: [start, end) of length len` and exits 1. `bytes` is a `u8[]` reached any way an array is, `readonly` or not; a wider element or a `u8[] \| null` is refused (NL2268). Both ends are required (NL2060) and are numbers (NL2058).<br><br>Nothing validates the bytes as UTF-8: a multi-byte character copied whole is that character, and a range that cuts one is bytes that are not a valid string. Natively the string's bytes are the array's, so `write` or `writeFileSync` sends any bytes back out unchanged; bytes that are not text go out through `writeBytes` and `writeFileSync(path, bytes)`, which agree on every host. Capability: none. |
 | `fromCharCode(...codes: number[]): string` | The one-byte string of `c & 0xFF`, the inverse of `charCodeAt`. One argument. A value above 127 makes a byte that is not valid UTF-8 on its own; nothing validates it. Under Node it is one UTF-16 unit, so ASCII agrees and a byte above 127 does not. Capability: none. |
 
 ### SymbolConstructor

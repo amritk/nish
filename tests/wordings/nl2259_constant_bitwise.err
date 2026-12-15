@@ -1,1 +1,1 @@
-Unsupported operator `&` in a constant
+Unsupported operator `<<` on f32 in a constant

@@ -1,0 +1,1 @@
+`nish/sync/shm` reaches POSIX shared memory, which `x86_64-w64-windows-gnu` does not have

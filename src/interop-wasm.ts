@@ -54,6 +54,7 @@ import {
 } from "./interop-abi"
 import { takesRange } from "./emit-builtins"
 import { StringSet } from "./map"
+import { HOST_IMPORT_MODULE } from "./page-modules"
 import { unwrapParens } from "./emit-util"
 import { basename, dirname, relativePath, resolvePath } from "./paths"
 import { elementStride, FunctionSig, inlineElementStruct } from "./program"
@@ -1258,7 +1259,7 @@ export const hostFunctions = (compilation: Compilation): FunctionSig[] => {
   const out: FunctionSig[] = []
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    if (!program.source.host) {
+    if (!program.source.host || program.source.importModule !== HOST_IMPORT_MODULE) {
       continue
     }
     for (const sig of program.functions) {
@@ -1280,7 +1281,7 @@ export const hostSpecifiers = (compilation: Compilation, dtsFile: string): strin
   const from = dirname(resolvePath(compilation.workingDir, dtsFile))
   for (const unit of compilation.modules) {
     const source = unit.checker.program.source
-    if (!source.host) {
+    if (!source.host || source.importModule !== HOST_IMPORT_MODULE) {
       continue
     }
     const target = relativePath(from, resolvePath(compilation.workingDir, source.path))

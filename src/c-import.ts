@@ -21,7 +21,7 @@
 // `src/c-import-model.ts`).
 // The security record is `docs/security/c-import.md`.
 
-import { writeTextFile } from "./files"
+import { realPath, writeTextFile } from "./files"
 import { CLI } from "./branding"
 import { StringMap, StringSet } from "./map"
 import { basename, dirname } from "./paths"
@@ -555,13 +555,18 @@ const CLANG_OUTPUT_MAX: i64 = 16777216
 
 /** The bytes of `path`, or null when it cannot be read or holds more than `CLANG_OUTPUT_MAX`. */
 const readCapped = (path: string): u8[] | null => {
-  const fd = fileOpen(path)
-  if (fd < 0) {
+  const opened = fileOpenResult(path)
+  if (opened.isErr()) {
     return null
   }
-  const size = fileSize(fd)
-  fileClose(fd)
-  return size < 0 || size > CLANG_OUTPUT_MAX ? null : readFileBytesSync(path)
+  const fd = opened.value
+  const size = fileSizeResult(fd)
+  fileCloseResult(fd).isOk()
+  if (size.isErr() || size.value > CLANG_OUTPUT_MAX) {
+    return null
+  }
+  const read = readBytesSync(path)
+  return read.isOk() ? read.value : null
 }
 
 /**
@@ -593,7 +598,7 @@ const runClang = (argv: string[], scratch: string): ClangRun => {
 const scratchBeside = (out: string): string => {
   for (let attempt = 0; attempt < 8; attempt++) {
     const dir = `${dirname(out)}/.nish-c-import-${hexOfI64(monotonicNanos(), 16)}`
-    if (mkdirSyncMode(dir, 448) === 0) {
+    if (mkdirSyncModeResult(dir, 448).isOk()) {
       return dir
     }
   }
@@ -1057,7 +1062,7 @@ class Importer {
 
   /** Runs clang, recording a failure when it cannot start or answers too much. */
   clang(argv: string[], input: string): ClangRun {
-    if (input.length > 0 && writeFileSyncMode(this.probePath(), input, 384) < 0) {
+    if (input.length > 0 && writeFileSync(this.probePath(), input, 384).isErr()) {
       this.fail(`cannot write the macro probe in ${this.scratch}`, 1)
       return new ClangRun()
     }
@@ -2601,13 +2606,13 @@ class Importer {
 
   /** Reads the override file; a mistake in it is a failure, never a no-op. */
   readOverrides(path: string, headerName: string): void {
-    const text = readFileSyncOrNull(path)
-    if (text === null) {
+    const read = readFileSync(path)
+    if (read.isErr()) {
       this.fail(`cannot read ${path}`, 1)
       return
     }
     this.doc.clear()
-    const root = this.doc.parseText(text)
+    const root = this.doc.parseText(read.value)
     if (root < 0) {
       this.fail(`overrides: ${path} is not JSON, or holds one key twice in an object`, 1)
       return
@@ -3623,7 +3628,7 @@ export const cImport = (argv: string[]): i32 => {
     usageError(args, `unknown target ${args.target}`)
     return 2
   }
-  const headerAbs = realpathSync(args.header)
+  const headerAbs = realPath(args.header)
   if (headerAbs === null) {
     console.error(`c-import: cannot read ${args.header}`)
     return 1
@@ -3639,12 +3644,12 @@ export const cImport = (argv: string[]): i32 => {
     )
     return 1
   }
-  const outAbs = realpathSync(args.out)
+  const outAbs = realPath(args.out)
   if (outAbs !== null && outAbs === headerAbs) {
     console.error(`c-import: -o ${args.out} is the header itself, which the module would overwrite`)
     return 1
   }
-  const overridesAbs: string | null = args.overrides.length > 0 ? realpathSync(args.overrides) : null
+  const overridesAbs: string | null = args.overrides.length > 0 ? realPath(args.overrides) : null
   if (outAbs !== null && overridesAbs !== null && outAbs === overridesAbs) {
     console.error(`c-import: -o ${args.out} is the overrides file, which the module would overwrite`)
     return 1

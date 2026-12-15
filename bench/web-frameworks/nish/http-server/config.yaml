@@ -1,0 +1,10 @@
+# The nish/net/http-server framework entry, copied to
+# nish/http-server/config.yaml in a fork (bench/web-frameworks/README.md).
+specs: v2
+
+reviewers:
+  - amritk
+
+framework:
+  website: nishlang.com/using-nish/http-server
+  version: '0.61'

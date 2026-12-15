@@ -247,6 +247,15 @@ PASS  the server never sends more than three times what it received
 PASS  the other is still owed
 PASS  and goes once the client sends more
 PASS  still inside the limit
+PASS  the HelloRetryRequest, lost once, arrives at the probe timeout
+PASS  the probe timeout sends, and the network loses all of it
+PASS  the Initial space has nothing in flight
+PASS  while the flight's tail waits to be sent again
+PASS  and the client still lacks it
+PASS  the next probe timeout sends the tail, and the client has it
+PASS  so it has the whole flight
+PASS  and reads it
+PASS  and its Finished completes the handshake
 PASS  at 1452 bytes the initial window is ten datagrams: 14520, under the 14720 cap
 PASS  a window still at the initial one becomes it
 PASS  and the minimum window is two datagrams: 2904
@@ -350,4 +359,4 @@ PASS  and the next stage of congestion avoidance starts a new epoch
 PASS  congestion 0 is NewReno
 PASS  congestion QUIC_RECOVERY_CUBIC runs CUBIC, and fits
 PASS  an unknown controller, 2 or -1, does not fit: the connection closes with INTERNAL_ERROR
-quic recovery: 352 passed, 0 failed, 0 skipped
+quic recovery: 361 passed, 0 failed, 0 skipped

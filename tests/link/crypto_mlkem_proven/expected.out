@@ -1,0 +1,6 @@
+ek: a24e16d8f8f9383a95b77050f4d9fd2f5733eec1d63ef3c23ebf9918173669a7
+K: cf4dc4b71a193b5a345f0aadabe1afbcfca56cb4879622469303b76350a303bc
+c: 59b53ea25088a7ab010aea8d187fb2542fff153cadfaaf9a4b11f47a1b2588e5
+Decaps(dk, c): cf4dc4b71a193b5a345f0aadabe1afbcfca56cb4879622469303b76350a303bc
+Decaps(dk, c with its first byte changed): fc5740b1ae9ae43ac3b8df90205198652df30e2f00b04e739a3a82e41f00eed3
+Decaps(dk, a short c): null

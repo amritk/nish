@@ -1,4 +1,4 @@
-// NL2859 carries a `fix` in --json: `x % 2 === 1` on a signed integer is
+// NL2871 carries a `fix` in --json: `x % 2 === 1` on a signed integer is
 // false for every negative odd `x`, and `x % 2 !== 0` is the test that holds
 // for all of them. The literal may sit on either side. An unsigned value is
 // never negative, so its remainder test is left alone.

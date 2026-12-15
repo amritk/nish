@@ -347,8 +347,8 @@ nish_str *nish_str_from_u64(uint64_t v);
  * one holding a NUL, answering as it answers a path that does not exist: the
  * kernel would read only the bytes before the NUL, which is a different path
  * from the one the program checked (docs/security/runtime.md, RT-3). A file
- * longer than 2^31 - 1 bytes is unreadable (`EFBIG`), as it is to `nish_read_file_or_null`
- * and `nish_read_file_bytes` too, because no string or array may be longer
+ * longer than 2^31 - 1 bytes is unreadable (`EFBIG`), as it is to
+ * `nish_read_bytes` too, because no string or array may be longer
  * (RT-1). The two writers refuse a symbolic link as the last component of the
  * path rather than follow it (RT-4). Everything from here
  * to the end of the clock section below is implemented in runtime-os.c, with
@@ -360,8 +360,6 @@ double nish_random(void);
 void nish_exit(int32_t code);
 /* 0 and the file in `*out`, or a positive errno and a null `*out`. */
 int32_t nish_read_file(const nish_str *path, nish_str **out);
-/* As above, but NULL where `nish_read_file` answers an errno. */
-nish_str *nish_read_file_or_null(const nish_str *path);
 int32_t nish_write_file(const nish_str *path, const nish_str *data);
 int32_t nish_append_file(const nish_str *path, const nish_str *data);
 
@@ -600,14 +598,19 @@ extern uint64_t nish_hash_key[2];
 
 /* ---- Directories and subprocesses (WP14 D4) -----------------------------
  * The calls a self-hosted driver needs to find its inputs and link its own
- * output. Every one of them answers a value instead of exiting, exactly as
- * `nish_read_file_or_null` does: Nish has no exceptions, so the caller
+ * output. Every one of them answers a value instead of exiting, as
+ * `nish_read_file` does: Nish has no exceptions, so the caller
  * owns the diagnostic. */
 /* `mkdirSync(path)`: create one directory, NOT recursive (mode 0777 & ~umask,
  * like Node's `fs.mkdirSync(p)` with no options). True when a directory
  * exists at `path` afterwards, whether this call created it or it was already
  * there; false for every other failure, a plain file at `path` included. */
 bool nish_mkdir(const nish_str *path);
+/* `mkdirSyncResult(path)`: `nish_mkdir` with the reason kept. 0 when a
+ * directory exists at `path` afterwards, else the errno of the `mkdir` that
+ * failed (EEXIST for a plain file at `path`), which the builtin
+ * makes its `Result`'s `Err`. `nish_mkdir` is this compared with 0. */
+int32_t nish_mkdir_status(const nish_str *path);
 /* `isDirectorySync(path)` (WP14 §7a): true when a directory exists at `path`
    as this call runs, false for everything else — a missing path, a plain file,
    a parent that cannot be searched. One `stat`, no allocation, no exit; it is
@@ -625,12 +628,19 @@ bool nish_is_dir(const nish_str *path);
  * under WASI: `fd_readdir` lists a preopened directory rather than a path, so
  * porting this there is a different contract and not a translation. */
 nish_array *nish_readdir(const nish_str *path);
-/* `readFileBytesSync(path)` (WP34 N2): the file's bytes as a `u8[]` with
- * `len == cap`, zero bytes and bytes of 0x80 and above kept as they are, or
- * NULL for every path `nish_read_file_or_null` answers NULL for. The header
- * and the bytes live in the arena, so copy what you keep before the next reset
- * or release. */
-nish_array *nish_read_file_bytes(const nish_str *path);
+/* `readdirSyncResult(path)`: the listing `nish_readdir` answers, written to
+ * `*out` with 0 answered, or NULL there and the errno of the `opendir` that
+ * failed (ENOSYS under WASI). `*out` is written on every
+ * path; `nish_readdir` is this with the status dropped. */
+int32_t nish_readdir_list(const nish_str *path, nish_array **out);
+/* `readBytesSync(path)`: 0, with the file's bytes in `*out` as a `u8[]` of
+ * `len == cap` (zero bytes and bytes of 0x80 and above kept as they are), or a positive errno (`nish_read_file`'s, ENOENT for a path
+ * holding a NUL) with `*out` set to NULL, which the builtin makes its
+ * `Result`'s `Err` and never reads. `*out` is written on every path. The
+ * header and the bytes live in the arena: the
+ * caller owns neither and copies what it keeps before the next reset or
+ * release. */
+int32_t nish_read_bytes(const nish_str *path, nish_array **out);
 /* `fileOpen(path)`, `fileReadAt(fd, buf, off, len, pos)`, `fileSize(fd)` and
  * `fileClose(fd)` (WP44): a regular file read a window at a time. `fileOpen`
  * answers a descriptor (`O_RDONLY | O_CLOEXEC | O_NONBLOCK`, so a FIFO with
@@ -648,7 +658,7 @@ int32_t nish_file_open(const nish_str *path);
 int32_t nish_file_read_at(int32_t fd, nish_array *buf, int64_t off, int64_t len, int64_t pos);
 int64_t nish_file_size(int32_t fd);
 int32_t nish_file_close(int32_t fd);
-/* `renameSync(from, to)`, `unlinkSync(path)` and `writeFileBytesSync(path,
+/* `renameSync(from, to)`, `unlinkSync(path)` and `writeFileSync(path,
  * bytes)`: rename(2), unlink(2), and every element of a `u8[]` written to a
  * file opened as `nish_write_file` opens it (`O_TRUNC`, 0644, a link refused).
  * None exits: each answers 0 (the write, the length written) or a negative
@@ -660,7 +670,7 @@ int32_t nish_file_close(int32_t fd);
 int32_t nish_rename(const nish_str *from, const nish_str *to);
 int32_t nish_unlink(const nish_str *path);
 int32_t nish_write_file_bytes(const nish_str *path, const nish_array *bytes);
-/* `writeFileSyncMode(path, data, mode)`, `createFileExclusiveSync(path, data,
+/* `writeFileSync(path, data, mode)`, `createFileSync(path, data,
  * mode)` and `mkdirSyncMode(path, mode)`: a file written, or created only if
  * nothing is at the path (`O_EXCL`), then `fchmod`ed to exactly `mode` before a
  * byte is written; a directory made with `mode & ~umask`. A link at a file's
@@ -787,6 +797,11 @@ nish_str *nish_getenv(const nish_str *name);
  * Debian package) answers NULL for every path, which a caller already
  * handles. */
 nish_str *nish_realpath(const nish_str *path);
+/* `realpathSyncResult(path)`: the path `nish_realpath` answers, written to
+ * `*out` with 0 answered, or NULL there and the errno of the `realpath` that
+ * failed (ENOSYS on a wasi-libc without one). `*out` is
+ * written on every path; `nish_realpath` is this with the status dropped. */
+int32_t nish_realpath_into(const nish_str *path, nish_str **out);
 
 /* ---- What machine this is (WP14 §7a) ------------------------------------
  * `process.platform` and `process.arch`, spelled as Node spells them:
@@ -830,6 +845,10 @@ int32_t nish_random_fill(nish_array *bytes);
  * sub-millisecond fraction, computed as Node's `mtimeMs` is, or NaN when
  * `stat` fails. Follows a symbolic link. */
 double nish_stat_mtime(const nish_str *path);
+/* `statMtimeSyncResult(path)` (#2889): the same reading written to `*out`,
+   answering 0, or the positive errno `stat` failed with (`EIO` when it set
+   none), `*out` then unwritten. */
+int32_t nish_stat_mtime_into(const nish_str *path, double *out);
 /* `signalFd()`: a descriptor that becomes readable when SIGTERM or SIGINT
  * arrives: the read end of a pipe that a `sigaction` handler writes each
  * signal's number to, whichever thread the signal lands on. Nothing is
@@ -856,6 +875,10 @@ void nish_signal_fd_closing(int32_t fd);
  * `nish_euid()`: the effective uid. `nish_is_executable(path)`:
  * `access(path, X_OK)`, for the real uid. */
 int64_t nish_lstat_owner_mode(const nish_str *path);
+/* `lstatOwnerModeSyncResult(path)` (#2889): the same word written to `*out`,
+   answering 0, or the positive errno `lstat` failed with (`EIO` when it set
+   none), `*out` then unwritten. */
+int32_t nish_lstat_owner_mode_into(const nish_str *path, int64_t *out);
 int64_t nish_euid(void);
 bool nish_is_executable(const nish_str *path);
 
@@ -915,6 +938,17 @@ bool nish_is_executable(const nish_str *path);
  * one datagram, or several `UDP_GRO` coalesced, writes the sender into `from`
  * and into `meta` (element type `int32_t`, at least 2) the segment size, 0
  * when none was coalesced, and the ECN bits.
+ * `nish_udp_send_batch(fd, buf, offs, lens, addrs, addr_offs, segs, n)` sends
+ * `n` messages (element type `int32_t` for the four index arrays), message
+ * `i` being `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
+ * `addrs[addr_offs[i]]` with `UDP_SEGMENT` `segs[i]` when above 0: one
+ * `sendmmsg` per 64 on Linux, a `sendmsg` each on Darwin, where any segment
+ * above 0 is -95. `nish_udp_recv_batch(fd, buf, stride, n, lens, from)` takes
+ * up to `n` waiting datagrams without blocking, datagram `i` into
+ * `buf[i * stride, + stride)`, cut to `stride`, its length into `lens[i]` and
+ * its sender into `from[i * 18]`; -11 when none waits. Both check every
+ * argument before the first system call (-22, nothing sent or taken), clamp
+ * `n` to 1024 and answer the count, a later failure the count before it.
  *
  * The readiness loop, level-triggered: epoll on Linux, kqueue on Darwin.
  * `nish_poll_create()` is a close-on-exec loop descriptor.
@@ -924,7 +958,7 @@ bool nish_is_executable(const nish_str *path);
  * timeout_ms)` waits at most `timeout_ms` (a negative one forever) and writes
  * into `ready` (element type `int32_t`) a token and its events, 4 added for a
  * hang-up or an error, per ready descriptor: at most `ready->len / 2` pairs
- * and at most 64 in one call. It answers the count, 0 on a timeout or an
+ * and at most 256 in one call. It answers the count, 0 on a timeout or an
  * interrupting signal, and -22 for a `ready` shorter than 2.
  *
  * Unix-domain sockets. A `path` names a socket file, or with a leading `@`
@@ -977,6 +1011,11 @@ int32_t nish_udp_send_to(int32_t fd, const nish_array *buf, int64_t off, int64_t
                          int32_t segment, int32_t ecn);
 int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len, nish_array *from,
                            nish_array *meta);
+int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
+                            const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
+                            int32_t n);
+int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
+                            nish_array *from);
 int32_t nish_poll_create(void);
 int32_t nish_poll_add(int32_t loop, int32_t fd, int32_t events, int32_t token);
 int32_t nish_poll_modify(int32_t loop, int32_t fd, int32_t events, int32_t token);

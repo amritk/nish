@@ -107,7 +107,7 @@ The checks in `tests/run.js` that hold the above:
   `expect`, and the copy the diagnostic suggests.
 - `nish:secret: every std/ caller of secret(v) compiles (${callers.length} modules)`:
   `std/net/tls.ts`, `std/crypto/x509-random.ts`, `std/crypto/hkdf.ts`,
-  `std/crypto/x25519.ts` and `std/crypto/x509.ts`.
+  `std/crypto/x25519.ts`, `std/crypto/x509.ts` and `std/crypto/mlkem.ts`.
 - `${name}: IR matches golden` and `${name}: native output matches .out`, for
   `secret_flow`, `secret_wipe`, `secret_wipe_o2`, `secret_wipe_o2_plain`,
   `secret_inferred`, `secret_wipe_o2_inferred` and

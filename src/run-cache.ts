@@ -28,6 +28,7 @@ import { CLI, RUNTIME_HEADER, VERSION } from "./branding"
 import { EmittedModule } from "./compilation"
 import { dirname } from "./paths"
 import { hexDigitLower, StringBuilder } from "./strings"
+import { WINDOWS_TRIPLE } from "./target"
 
 /**
  * The directory every entry lives under: `$XDG_CACHE_HOME/nish/run`, or
@@ -74,7 +75,7 @@ export const runtimeCacheRoot = (): string => {
  * IR that declares one of its functions. One list for both
  * keys below and for the objects a runtime entry holds.
  */
-export const runtimeUnits = (): string[] => [
+const runtimeUnits = (): string[] => [
   "runtime.c",
   "runtime-text.c",
   "runtime-os.c",
@@ -97,6 +98,35 @@ export const runtimeUnits = (): string[] => [
 ]
 
 /**
+ * The units a `--runtime-objects` build for `triple` writes, which are the
+ * objects its cache entry holds: `runtimeUnits` for a POSIX target, and for
+ * `x86_64-w64-windows-gnu` (WP79) the ones `scripts/build.sh` links there,
+ * without the network, io_uring, terminal, sandbox, shared-memory and async
+ * units it has no port of yet. Moving an object build.sh never wrote fails the
+ * whole move, and the entry is then never kept.
+ */
+export const runtimeEntryUnits = (triple: string): string[] => {
+  if (triple !== WINDOWS_TRIPLE) {
+    return runtimeUnits()
+  }
+  const posixOnly: string[] = [
+    "runtime-net.c",
+    "runtime-uring.c",
+    "runtime-term.c",
+    "runtime-sandbox.c",
+    "runtime-shm.c",
+    "runtime-async.c",
+  ]
+  const units: string[] = []
+  for (const unit of runtimeUnits()) {
+    if (posixOnly.indexOf(unit) < 0) {
+      units.push(unit)
+    }
+  }
+  return units
+}
+
+/**
  * The files of `runtime/sqlite/` a link reads, sorted by bytes: every `.c`,
  * which `scripts/build.sh` compiles (`for unit in "$sqlite_dir"/*.c`), and
  * every `.h` they can include. Read from the directory rather than listed
@@ -106,7 +136,8 @@ export const runtimeUnits = (): string[] => [
  */
 const sqliteFiles = (root: string): string[] => {
   const files: string[] = []
-  const names = readdirSync(`${root}/runtime/sqlite`)
+  const namesRead = readdirSyncResult(`${root}/runtime/sqlite`)
+  const names: string[] | null = namesRead.isOk() ? namesRead.value : null
   if (names !== null) {
     for (const name of names) {
       if (!name.startsWith(".") && (name.endsWith(".c") || name.endsWith(".h"))) {
@@ -518,8 +549,8 @@ export const sha256Hex = (text: string): string => {
  * is carried whole.
  */
 const fileFingerprint = (path: string): string => {
-  const text = readFileSyncOrNull(path)
-  return text === null ? "-" : sha256Hex(text)
+  const read = readFileSync(path)
+  return read.isErr() ? "-" : sha256Hex(read.value)
 }
 
 /** The line for `runtime/nish.h`, the header the runtime units and SQLite's units include. */
@@ -575,7 +606,8 @@ export const sqliteFingerprint = (root: string, sqliteFlags: string): string => 
 const gfxFingerprint = (root: string): string => {
   const key = new StringBuilder()
   const units: string[] = []
-  const names = readdirSync(`${root}/runtime/gfx`)
+  const namesRead = readdirSyncResult(`${root}/runtime/gfx`)
+  const names: string[] | null = namesRead.isOk() ? namesRead.value : null
   if (names !== null) {
     for (const name of names) {
       if (!name.startsWith(".") && (name.endsWith(".c") || name.endsWith(".h"))) {
@@ -589,7 +621,8 @@ const gfxFingerprint = (root: string): string => {
     key.add(`gfx-prefix ${prefix.length}\n${prefix}\n`)
     key.add(`gfx-stamp ${fileFingerprint(`${prefix}/.fetched`)}\n`)
   } else {
-    const platforms = readdirSync(`${root}/build/gfx`)
+    const platformsRead = readdirSyncResult(`${root}/build/gfx`)
+    const platforms: string[] | null = platformsRead.isOk() ? platformsRead.value : null
     if (platforms !== null) {
       addGfxStamps(key, `${root}/build/gfx`, platforms, 0)
     }
@@ -653,6 +686,16 @@ const profileLine = (
   }${arenaRange ? " --arena-range" : ""}\n`
 
 /**
+ * The line a cross link (`nish --link --target`, WP78 S1) adds to the runtime
+ * and SQLite keys: the triple the objects are compiled for and the sysroot
+ * whose headers they read. `clang --version` names only the host's target, so
+ * without it a cross build would be handed the host's objects. Empty for a
+ * native link, whose key is the bytes it was before cross linking existed.
+ */
+const crossLine = (triple: string, sysroot: string): string =>
+  triple.length > 0 ? `cross ${triple} --sysroot ${sysroot}\n` : ""
+
+/**
  * Everything a link's result depends on, as one text: a header line per
  * input to the recipe, then each module's name and IR. `name` is the file the
  * binary is kept in (`runBinaryName`), which is part of what a hit hands
@@ -710,7 +753,9 @@ export const runCacheKey = (
  * are fingerprinted; it reads no variable but `CC` for the runtime's units. A
  * `--cpu` level is on the profile line, as in `runCacheKey`: objects compiled
  * for x86-64-v3 are never handed to a baseline link, nor the other way round,
- * and `--debug-arena` is there likewise. The SQLite key below never names it:
+ * and `--debug-arena` is there likewise; a cross link's triple and sysroot
+ * are on a line of their own (`crossLine`). The SQLite key below never names
+ * the arena flag:
  * SQLite reads no arena, and its objects are compiled without the flag.
  */
 export const runtimeCacheKey = (
@@ -722,6 +767,8 @@ export const runtimeCacheKey = (
   threads: boolean,
   debugArena: boolean,
   arenaRange: boolean,
+  crossTriple: string,
+  crossSysroot: string,
   cc: string,
   ccVersion: string
 ): string => {
@@ -729,6 +776,7 @@ export const runtimeCacheKey = (
   key.add(`${CLI} ${VERSION}\n`)
   key.add("runtime-objects\n")
   key.add(profileLine(profile, cpu, debugInfo, threads, debugArena, arenaRange))
+  key.add(crossLine(crossTriple, crossSysroot))
   key.add(`cc ${cc}\n`)
   key.add(`cc-version ${ccVersion.length}\n`)
   key.add(ccVersion)
@@ -753,6 +801,8 @@ export const sqliteCacheKey = (
   cpu: string,
   debugInfo: boolean,
   threads: boolean,
+  crossTriple: string,
+  crossSysroot: string,
   cc: string,
   ccVersion: string,
   sqlite: string
@@ -761,6 +811,7 @@ export const sqliteCacheKey = (
   key.add(`${CLI} ${VERSION}\n`)
   key.add("sqlite-objects\n")
   key.add(profileLine(profile, cpu, debugInfo, threads, false, false))
+  key.add(crossLine(crossTriple, crossSysroot))
   key.add(`cc ${cc}\n`)
   key.add(`cc-version ${ccVersion.length}\n`)
   key.add(ccVersion)

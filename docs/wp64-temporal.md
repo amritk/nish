@@ -98,7 +98,7 @@ real `Temporal`.
 | `add(d: Duration \| DurationLike \| string)`: unions | Only `T \| null` | One parameter type, `Duration` | S2 refuses a string argument with NL2830, naming `Temporal.Duration.from`; the object form (`d.add({ days: 1 })`) is still refused after S4 |
 | `{ largestUnit: "year" }`, `with({ day: 1 })`: option bags with optional fields | An object literal must set every field | Not offered; each method takes Temporal's defaults | S4, built: an options class whose optional fields have literal defaults, so a literal names only the fields it changes (OQ1, decided) |
 | `epochNanoseconds: bigint` | No `bigint` value | Leaving it out: `epochMilliseconds` (`f64`) and this module's `epochSeconds` and `nanosecondOfSecond` | OQ4 |
-| `throw new RangeError(...)` | No `throw` | A panic whose message starts `RangeError:`, plus `...OrNull` parses | Kept; S2 documents it in LANGUAGE.md as the one way the builtin fails |
+| `throw new RangeError(...)` | No `throw` | A `Result` whose `Err` text starts `RangeError:`, from `of`, `from` and every method that can fail, plus `...OrNull` parses | WP87 S3: was a panic; the global binds the `Result` forms, and LANGUAGE.md documents them |
 
 An integer division in the module is written `toI64(a / b)`, which truncates
 under Node as the native `sdiv` does. Every value divided stays below 2^53,
@@ -173,7 +173,12 @@ Each stage is one PR.
    - **Decided: a failure stays a panic.** Where Temporal throws a
      `RangeError`, the global panics with a message starting `RangeError:`,
      and the `...OrNull` and `try...` forms stay imports of `nish/temporal`,
-     since they are not Temporal's.
+     since they are not Temporal's. **Superseded by WP87 S3:** every call
+     that can fail returns a `Result` whose `Err` text starts `RangeError:`.
+     `Temporal.X.of(...)` and `Temporal.X.from(...)` replace the
+     constructors, `new Temporal.X(...)` is refused with a message naming
+     `Temporal.X.of` (`tests/link/temporal_global_new_checked`), and the
+     `try...` forms are gone.
 3. **S3: `ZonedDateTime` and time zones.**
    - A TZif v1–v4 reader (RFC 9636) over `$TZDIR` or `/usr/share/zoneinfo`,
      the POSIX TZ footer rule for instants past the last transition (with its
@@ -307,7 +312,7 @@ These are all recorded on the guide page.
 - **Zone aliases (S4).** `until` and `since` on two `ZonedDateTime`s
   compare zone names as written, not canonicalised: `US/Eastern` and
   `America/New_York` are two zones, so a `largestUnit` of `day` or more
-  panics where Temporal answers.
+  answers an `Err` where Temporal answers a duration.
 - **An in-band "left out" (S4).** `with` marks a field left out with the
   least `i32` (`TEMPORAL_ABSENT_FIELD`), so that value reads as absent:
   `with({ year: -2147483648, month: 1 })` keeps the year, and
@@ -320,8 +325,11 @@ These are all recorded on the guide page.
   `halfFloor` lines (a negative `since`, a time, and an instant before 1970)
   were computed by hand: Node here has no `Temporal` to judge them, and
   CI's `check.mjs` run is the first engine to.
-- **Errors panic.** A `RangeError` is a panic, which a program cannot catch.
-  The `...OrNull` parses are the way to handle bad input.
+- **Errors are a `Result` (WP87 S3).** Where Temporal throws a `RangeError`,
+  nish answers an `Err` with the same leading text, which a program passes
+  up with `orReturn()` or matches; Temporal's thrown exception has no Nish
+  spelling, so a program that fails the same way under Node does not read
+  the same.
 
 ## 9. Open questions
 
@@ -344,6 +352,7 @@ These are all recorded on the guide page.
   (`epochNanosecondsI64`, ±292 years) is cheap, but under Node it would not be
   the `bigint` Temporal answers. A string (`"1705309500000000000"`) would be
   portable, but awkward to use.
-- **OQ5: `RangeError` as a panic.** A program reading dates from its input
-  wants a `Result`. The `...OrNull` functions answer that for parsing.
-  Constructors and arithmetic panic, as an out-of-range index does.
+- **OQ5: `RangeError` as a panic. Answered in WP87 S3.** A program reading
+  dates from its input wants a `Result`, so every call that can fail
+  returns one: `of` and `from` in place of the constructors, and the
+  arithmetic, rounding and zone methods. The `...OrNull` parses stay.

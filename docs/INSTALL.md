@@ -89,7 +89,7 @@ resource directory, next to the sysroot (as the tarball above unpacks it),
 in `<sysroot>/lib/wasm32-wasi/`, or at `WASI_BUILTINS=<file>`.
 
 The packaged wasi-libc predates wasi-libc's `realpath`, so a module linked
-against it answers `realpathSync` with `null` for every path. Use wasi-sdk's
+against it answers `realpathSync` with an `Err` for every path. Use wasi-sdk's
 sysroot (22 or later) when a program needs `realpathSync` to resolve. Then:
 
 ```bash
@@ -107,6 +107,11 @@ Windows is not supported natively yet: `scripts/build.sh` is a bash script
 and the runtime is built with clang on a POSIX toolchain. Use
 [WSL](https://learn.microsoft.com/windows/wsl/install) with Ubuntu and follow
 the Ubuntu steps inside it.
+
+A Linux machine can build a Windows executable for a program that uses the
+core runtime, files, the environment, the terminal and child processes (not
+yet the network, `nish:async`, SQLite or threads):
+[Cross-compiling](guide/using-nish/cross-compiling.md#windows).
 
 ## 2. Install the compiler
 

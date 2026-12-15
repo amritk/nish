@@ -1,0 +1,8 @@
+{"functions":[
+{"name":"masked","symbol":"masked","module":"tests/cases/wide_literal_bounds.ts","line":6,"panics":[{"kind":"index","line":8,"column":10,"proven":false}]},
+{"name":"below","symbol":"below","module":"tests/cases/wide_literal_bounds.ts","line":11,"panics":[{"kind":"index","line":13,"column":12,"proven":false}]},
+{"name":"rem","symbol":"rem","module":"tests/cases/wide_literal_bounds.ts","line":18,"panics":[{"kind":"divide","line":19,"column":13,"proven":false},{"kind":"index","line":20,"column":10,"proven":false}]},
+{"name":"above","symbol":"above","module":"tests/cases/wide_literal_bounds.ts","line":25,"panics":[{"kind":"index","line":27,"column":12,"proven":false}]},
+{"name":"within","symbol":"within","module":"tests/cases/wide_literal_bounds.ts","line":32,"panics":[{"kind":"index","line":34,"column":12,"proven":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/wide_literal_bounds.ts","line":39,"panics":[{"kind":"oom","line":41,"column":3,"allowed":true},{"kind":"call","line":41,"column":15,"callee":"masked","via":"index"},{"kind":"oom","line":42,"column":3,"allowed":true},{"kind":"call","line":42,"column":15,"callee":"below","via":"index"},{"kind":"oom","line":43,"column":3,"allowed":true},{"kind":"call","line":43,"column":15,"callee":"rem","via":"divide"},{"kind":"oom","line":44,"column":3,"allowed":true},{"kind":"call","line":44,"column":15,"callee":"above","via":"index"},{"kind":"oom","line":45,"column":3,"allowed":true}]}
+]}

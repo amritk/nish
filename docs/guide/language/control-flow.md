@@ -220,7 +220,7 @@ every member. One left out is refused, with the missing members named, since
 a member added later would fall through it unnoticed. Add the `case`, or a
 `default` that says what the rest do:
 
-<!-- nish:err NL2860 -->
+<!-- nish:err NL2872 -->
 ```ts
 enum Light {
   Red,

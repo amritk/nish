@@ -136,6 +136,7 @@ cases/arr_ref_alias_dead added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_replace added after R6: no rewriter to freeze it with
 cases/arr_slice added after R6: no rewriter to freeze it with
 cases/arr_slice_bounds added after R6: no rewriter to freeze it with
+cases/arr_slice_bulk added after R6: no rewriter to freeze it with
 cases/arr_slice_saturate added after R6: no rewriter to freeze it with
 cases/arr_some_every added after R6: no rewriter to freeze it with
 cases/arr_sort_capture added after R6: no rewriter to freeze it with
@@ -235,11 +236,20 @@ cases/compat_optional_params added after R6: no rewriter to freeze it with
 cases/compat_overloads added after R6: no rewriter to freeze it with
 cases/compat_string_switch added after R6: no rewriter to freeze it with
 cases/compat_string_switch_flow added after R6: no rewriter to freeze it with
+cases/const_array_bits added after R6: no rewriter to freeze it with
 cases/const_array_numeric added after R6: no rewriter to freeze it with
 cases/const_array_u8 added after R6: no rewriter to freeze it with
+cases/const_bitwise added after R6: no rewriter to freeze it with
+cases/const_bool_bits added after R6: no rewriter to freeze it with
+cases/const_case_unsigned added after R6: no rewriter to freeze it with
+cases/const_f32 added after R6: no rewriter to freeze it with
+cases/const_i64_minmax added after R6: no rewriter to freeze it with
 cases/const_table_byte_class added after R6: no rewriter to freeze it with
 cases/const_table_f64_folded added after R6: no rewriter to freeze it with
+cases/const_table_narrow_shift added after R6: no rewriter to freeze it with
 cases/const_table_u16_u32 added after R6: no rewriter to freeze it with
+cases/const_u64_mask added after R6: no rewriter to freeze it with
+cases/conv_f32_bits_inverse added after R6: no rewriter to freeze it with
 cases/ct_asm_p256 added after R6: no rewriter to freeze it with
 cases/ct_asm_x25519 added after R6: no rewriter to freeze it with
 cases/ct_eq_u32 added after R6: no rewriter to freeze it with
@@ -308,6 +318,8 @@ cases/explain_memory_calls added after R6: no rewriter to freeze it with
 cases/export_loader_names_no_storage added after R6: no rewriter to freeze it with
 cases/export_memory_native added after R6: no rewriter to freeze it with
 cases/f32_to_bits added after R6: no rewriter to freeze it with
+cases/f64_literal_float_sibling added after R6: no rewriter to freeze it with
+cases/f64_literal_int_sibling added after R6: no rewriter to freeze it with
 cases/f64_shortest_digits stale since R6: tests/cases/f64_shortest_digits.ts changed since the rewrite was frozen (24e59407d3b91ebb -> d37080d88f89dc4f)
 cases/failure_context_fields added after R6: no rewriter to freeze it with
 cases/failure_core_from_class added after R6: no rewriter to freeze it with
@@ -345,10 +357,12 @@ cases/ffi_string_loops added after R6: no rewriter to freeze it with
 cases/ffi_string_param added after R6: no rewriter to freeze it with
 cases/ffi_string_return added after R6: no rewriter to freeze it with
 cases/ffi_struct_param added after R6: no rewriter to freeze it with
+cases/file_fd_bridges added after R6: no rewriter to freeze it with
 cases/file_open_errors added after R6: no rewriter to freeze it with
 cases/file_read_at added after R6: no rewriter to freeze it with
 cases/file_read_at_eof added after R6: no rewriter to freeze it with
 cases/file_read_at_pos added after R6: no rewriter to freeze it with
+cases/file_result_forms added after R6: no rewriter to freeze it with
 cases/file_size_large added after R6: no rewriter to freeze it with
 cases/fnarg_arrow added after R6: no rewriter to freeze it with
 cases/fnarg_capture added after R6: no rewriter to freeze it with
@@ -409,17 +423,23 @@ cases/host_handle_native added after R6: no rewriter to freeze it with
 cases/hygiene_quiet added after R6: no rewriter to freeze it with
 cases/interop_rng_loop added after R6: no rewriter to freeze it with
 cases/io_create_exclusive added after R6: no rewriter to freeze it with
+cases/io_fd_bridges added after R6: no rewriter to freeze it with
 cases/io_files stale since R6: tests/cases/io_files.ts changed since the rewrite was frozen (64f6457560c50af4 -> bea0465e8ce81c0a)
+cases/io_host stale since R6: tests/cases/io_host.ts changed since the rewrite was frozen (968b4d308bcaf226 -> e4e7553197b06e18)
 cases/io_mkdir stale since R6: tests/cases/io_mkdir.ts changed since the rewrite was frozen (c63f68805917aca5 -> a433d7ec62f8ac4b)
 cases/io_mkdir_mode added after R6: no rewriter to freeze it with
 cases/io_nish_import stale since R6: tests/cases/io_nish_import.ts changed since the rewrite was frozen (96c582f7800517e6 -> 906df3b4e04eb32a)
 cases/io_nish_import_global stale since R6: tests/cases/io_nish_import_global.ts changed since the rewrite was frozen (0c6d4104a4618296 -> f4be080a7fa809bb)
 cases/io_nish_rename stale since R6: tests/cases/io_nish_rename.ts changed since the rewrite was frozen (4684249bf960deaf -> ecec69987084fe0b)
+cases/io_path_bridges added after R6: no rewriter to freeze it with
 cases/io_readdir stale since R6: tests/cases/io_readdir.ts changed since the rewrite was frozen (eb6adf0a6fd3a518 -> e7016a0216eac882)
 cases/io_readdir_null stale since R6: tests/cases/io_readdir_null.ts changed since the rewrite was frozen (6973202bc540e697 -> b6fc0f2a76118b88)
+cases/io_realpath stale since R6: tests/cases/io_realpath.ts changed since the rewrite was frozen (07e3d088a017ffd8 -> f4691f0198015c3a)
 cases/io_rename added after R6: no rewriter to freeze it with
 cases/io_spawn_piped added after R6: no rewriter to freeze it with
 cases/io_spawn_piped_within added after R6: no rewriter to freeze it with
+cases/io_spawn_to stale since R6: tests/cases/io_spawn_to.ts changed since the rewrite was frozen (838e303ec96a1255 -> 17b095337def9857)
+cases/io_spawn_to_inherit stale since R6: tests/cases/io_spawn_to_inherit.ts changed since the rewrite was frozen (b0661455f49c0b56 -> 17cd710eb40bd939)
 cases/io_streams stale since R6: tests/cases/io_streams.ts changed since the rewrite was frozen (003f7fca9eafb5db -> 06396c589ab83b79)
 cases/io_unlink added after R6: no rewriter to freeze it with
 cases/io_write_bytes added after R6: no rewriter to freeze it with
@@ -508,6 +528,8 @@ cases/map_type_param_shadow added after R6: no rewriter to freeze it with
 cases/map_value_result added after R6: no rewriter to freeze it with
 cases/map_value_result_by_value added after R6: no rewriter to freeze it with
 cases/math_atan2 added after R6: no rewriter to freeze it with
+cases/math_bitcount32 added after R6: no rewriter to freeze it with
+cases/math_bitcount64 added after R6: no rewriter to freeze it with
 cases/math_clz32 added after R6: no rewriter to freeze it with
 cases/math_hypot added after R6: no rewriter to freeze it with
 cases/math_imul added after R6: no rewriter to freeze it with
@@ -532,6 +554,7 @@ cases/mem_capture_forward_keep added after R6: no rewriter to freeze it with
 cases/mem_capture_read_scope added after R6: no rewriter to freeze it with
 cases/mem_capture_read_stack added after R6: no rewriter to freeze it with
 cases/mem_file_stream_flat added after R6: no rewriter to freeze it with
+cases/mem_getenv_scope stale since R6: tests/cases/mem_getenv_scope.ts changed since the rewrite was frozen (78d67350da7c2022 -> b8ddc3bec8825bb3)
 cases/mem_join_parts_alias added after R6: no rewriter to freeze it with
 cases/mem_join_parts_captured added after R6: no rewriter to freeze it with
 cases/mem_join_parts_forof added after R6: no rewriter to freeze it with
@@ -548,6 +571,7 @@ cases/mem_loop_scope_escape added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_forof added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_interior added after R6: no rewriter to freeze it with
 cases/mem_loop_scope_threads added after R6: no rewriter to freeze it with
+cases/mem_read_value_scope added after R6: no rewriter to freeze it with
 cases/mem_readdir_scope stale since R6: tests/cases/mem_readdir_scope.ts changed since the rewrite was frozen (01b245394bb86557 -> 8755257eafe33841)
 cases/mem_reclaim_guards stale since R6: tests/cases/mem_reclaim_guards.ts changed since the rewrite was frozen (e4af7d4a1888fb72 -> 034139e9618f89a5)
 cases/mem_return_array_callee added after R6: no rewriter to freeze it with
@@ -562,6 +586,8 @@ cases/mem_using_arena added after R6: no rewriter to freeze it with
 cases/mem_using_arena_or_return added after R6: no rewriter to freeze it with
 cases/mem_using_arena_tail added after R6: no rewriter to freeze it with
 cases/mem_wait_pid_scope added after R6: no rewriter to freeze it with
+cases/method_arg_literal added after R6: no rewriter to freeze it with
+cases/method_arg_literal_f64_mode added after R6: no rewriter to freeze it with
 cases/mul_high_aarch64 added after R6: no rewriter to freeze it with
 cases/mul_high_basic added after R6: no rewriter to freeze it with
 cases/mul_high_native added after R6: no rewriter to freeze it with
@@ -580,6 +606,8 @@ cases/net_tcp_connect_import added after R6: no rewriter to freeze it with
 cases/net_tcp_echo added after R6: no rewriter to freeze it with
 cases/net_tcp_import added after R6: no rewriter to freeze it with
 cases/net_tcp_reuseport added after R6: no rewriter to freeze it with
+cases/net_udp_batch added after R6: no rewriter to freeze it with
+cases/net_udp_batch_gso added after R6: no rewriter to freeze it with
 cases/net_udp_calls added after R6: no rewriter to freeze it with
 cases/net_udp_echo added after R6: no rewriter to freeze it with
 cases/net_udp_offload added after R6: no rewriter to freeze it with
@@ -659,8 +687,8 @@ cases/perf_bounds_toi32 added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_f64 added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_loop added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_user added after R6: no rewriter to freeze it with
-cases/perf_clamp_order stale since R6: tests/cases/perf_clamp_order.ts changed since the rewrite was frozen (382c725bc7b38935 -> 8e94224f395126bf)
-cases/perf_clamp_rebind stale since R6: tests/cases/perf_clamp_rebind.ts changed since the rewrite was frozen (c54ebd3ce3ab3bb7 -> 398d635f49d23efb)
+cases/perf_clamp_order stale since R6: tests/cases/perf_clamp_order.ts changed since the rewrite was frozen (382c725bc7b38935 -> f72f66fef2b50a74)
+cases/perf_clamp_rebind stale since R6: tests/cases/perf_clamp_rebind.ts changed since the rewrite was frozen (c54ebd3ce3ab3bb7 -> f6f9405299cdb042)
 cases/perf_kept_memory added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_direct added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_quiet added after R6: no rewriter to freeze it with
@@ -792,6 +820,11 @@ cases/simd_adler32 added after R6: no rewriter to freeze it with
 cases/simd_byte_runs added after R6: no rewriter to freeze it with
 cases/simd_chacha_quarter added after R6: no rewriter to freeze it with
 cases/simd_hex added after R6: no rewriter to freeze it with
+cases/simd_hint_find added after R6: no rewriter to freeze it with
+cases/simd_hint_find_simd added after R6: no rewriter to freeze it with
+cases/simd_hint_quiet added after R6: no rewriter to freeze it with
+cases/simd_hint_sum added after R6: no rewriter to freeze it with
+cases/simd_hint_sum_simd added after R6: no rewriter to freeze it with
 cases/simd_lanes added after R6: no rewriter to freeze it with
 cases/simd_load_field_loop added after R6: no rewriter to freeze it with
 cases/simd_ops_float added after R6: no rewriter to freeze it with
@@ -852,6 +885,10 @@ cases/unsafe_wrapping added after R6: no rewriter to freeze it with
 cases/wall_clock added after R6: no rewriter to freeze it with
 cases/wasm_math_std added after R6: no rewriter to freeze it with
 cases/wasm_union_generic added after R6: no rewriter to freeze it with
+cases/wide_literal_bounds added after R6: no rewriter to freeze it with
+cases/wide_literal_i64 added after R6: no rewriter to freeze it with
+cases/wide_literal_i64_min added after R6: no rewriter to freeze it with
+cases/wide_literal_u64 added after R6: no rewriter to freeze it with
 cases/wipe_bytes added after R6: no rewriter to freeze it with
 corpus/bit_fnv1a stale since R6: its flags moved: the store holds `--wrapping` and `corpus/bit_fnv1a.args` now says `(none)`
 corpus/bit_i64 stale since R6: tests/differential/corpus/bit_i64.ts changed since the rewrite was frozen (37bc5d4b4613df3f -> f7c5558235ba86d2)
@@ -867,6 +904,7 @@ corpus/int_wrap stale since R6: its flags moved: the store holds `--wrapping` an
 corpus/io_missing_file stale since R6: tests/differential/corpus/io_missing_file.ts changed since the rewrite was frozen (ce3156994fbf62c5 -> 003d71144c0f008b)
 corpus/io_panic stale since R6: tests/differential/corpus/io_panic.ts changed since the rewrite was frozen (3dca48f5cb2f1f75 -> fe96a60d2bbf92ed)
 corpus/io_roundtrip stale since R6: tests/differential/corpus/io_roundtrip.ts changed since the rewrite was frozen (65eedb356c0121dd -> e901a24f90193002)
+corpus/io_streams stale since R6: tests/differential/corpus/io_streams.ts changed since the rewrite was frozen (8fae812d765fe746 -> d61acde2c38f348d)
 corpus/loops_break_continue stale since R6: tests/differential/corpus/loops_break_continue.ts changed since the rewrite was frozen (69df8f2383113c69 -> deae47131c413cd0)
 corpus/prng_lcg stale since R6: its flags moved: the store holds `--wrapping` and `corpus/prng_lcg.args` now says `(none)`
 corpus/recursion stale since R6: its flags moved: the store holds `--wrapping` and `corpus/recursion.args` now says `(none)`

@@ -1,0 +1,1 @@
+main.ts:4:26: error: `Math.popcount64` expects an i64 or a u64, got i32 (convert with toI64 or toU64)

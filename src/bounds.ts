@@ -138,7 +138,7 @@
 import { typedArrayElement } from "./annotations"
 import { terminatesControlFlow } from "./builtins"
 import { builtinAnswerTop } from "./members"
-import { parseIntegerLiteral } from "./constants"
+import { isI64MinLiteral, parseIntegerLiteral } from "./constants"
 import {
   ATOM_ABOVE_CONST,
   ATOM_AT_END,
@@ -321,6 +321,16 @@ export class State {
   windowOff: Local[]
   windowLen: Local[]
   windowHolder: Local[]
+  /**
+   * `lo <= v <= hi`, for a local nothing assigns after its declaration (a
+   * `const`), recorded from `valueRange` of its initialiser
+   * (`walkDeclaration`): what `const q = a / b` keeps of its operands' ranges
+   * for the `q - 1` that reads it. The value never changes, so only the
+   * declaration that starts a fresh value drops it.
+   */
+  rangeVar: Local[]
+  rangeLo: i64[]
+  rangeHi: i64[]
 
   constructor(table: TypeTable) {
     this.table = table
@@ -343,6 +353,9 @@ export class State {
     this.productLeft = []
     this.productRight = []
     this.productCap = []
+    this.rangeVar = []
+    this.rangeLo = []
+    this.rangeHi = []
     this.windowOff = []
     this.windowLen = []
     this.windowHolder = []
@@ -411,6 +424,13 @@ const cloneState = (s: State): State => {
     out.windowHolder.push(s.windowHolder[k])
     k = k + 1
   }
+  k = 0
+  while (k < s.rangeVar.length) {
+    out.rangeVar.push(s.rangeVar[k])
+    out.rangeLo.push(s.rangeLo[k])
+    out.rangeHi.push(s.rangeHi[k])
+    k = k + 1
+  }
   return out
 }
 
@@ -443,6 +463,9 @@ const copyInto = (into: State, from: State): void => {
   into.windowOff = from.windowOff
   into.windowLen = from.windowLen
   into.windowHolder = from.windowHolder
+  into.rangeVar = from.rangeVar
+  into.rangeLo = from.rangeLo
+  into.rangeHi = from.rangeHi
 }
 
 // ---- Reading the state ------------------------------------------------------------
@@ -502,8 +525,9 @@ const knownAtMost = (state: State, i: Local, w: Local): boolean => {
 }
 
 /**
- * `src.length <= dst.length`, both arrays, which is what proves the length
- * check of a `parallelMapInto` call (`judgeParallelLength`).
+ * `src.length <= dst.length`, strings or arrays: what proves the length check
+ * of a `parallelMapInto` call (`judgeParallelLength`), and a range bound read
+ * off the shorter one.
  */
 const knownLengthAtMost = (state: State, src: Local, dst: Local): boolean =>
   src === dst || knownAtMost(state, src, dst)
@@ -650,6 +674,45 @@ const knownWindow = (state: State, off: Local, len: Local, w: Local): boolean =>
   return false
 }
 
+/** Where `State.rangeVar` records the `const` `v`'s range, or -1. */
+const recordedRangeAt = (state: State, v: Local): i32 => {
+  let k = 0
+  while (k < state.rangeVar.length) {
+    if (state.rangeVar[k] === v) {
+      return k
+    }
+    k = k + 1
+  }
+  return -1
+}
+
+/** The range recorded for the `const` `v` (`State.rangeVar`), or `null`. */
+const recordedRange = (state: State, v: Local): Interval | null => {
+  const k = recordedRangeAt(state, v)
+  return k >= 0 && k < state.rangeLo.length && k < state.rangeHi.length
+    ? new Interval(state.rangeLo[k], state.rangeHi[k])
+    : null
+}
+
+/** Drop the range recorded for `v`: a fresh declaration of it holds a fresh value. */
+const forgetRange = (state: State, v: Local): void => {
+  const kept: Local[] = []
+  const lows: i64[] = []
+  const highs: i64[] = []
+  let k = 0
+  while (k < state.rangeVar.length) {
+    if (state.rangeVar[k] !== v) {
+      kept.push(state.rangeVar[k])
+      lows.push(state.rangeLo[k])
+      highs.push(state.rangeHi[k])
+    }
+    k = k + 1
+  }
+  state.rangeVar = kept
+  state.rangeLo = lows
+  state.rangeHi = highs
+}
+
 const addFact = (state: State, fact: Fact): void => {
   if (fact.kind === FACT_WINDOW) {
     const off = fact.u
@@ -793,6 +856,11 @@ const mentions = (state: State, v: Local): boolean => {
     }
   }
   for (const x of state.excludedVar) {
+    if (x === v) {
+      return true
+    }
+  }
+  for (const x of state.rangeVar) {
     if (x === v) {
       return true
     }
@@ -957,6 +1025,7 @@ const forgetUpperBounds = (state: State, v: Local): void => {
   state.maxIndexVar = maxVar
   state.maxIndexValue = maxValue
   forgetExcluded(state, v)
+  forgetRange(state, v)
   forgetOrdered(state, v, true)
   forgetProduct(state, v)
   forgetWindows(state, v)
@@ -1060,6 +1129,7 @@ const forgetLowerBounds = (state: State, v: Local): void => {
   state.minValueVar = floorVar
   state.minValueValue = floorValue
   forgetExcluded(state, v)
+  forgetRange(state, v)
   forgetOrdered(state, v, false)
   forgetProduct(state, v)
   forgetWindows(state, v)
@@ -1098,7 +1168,8 @@ const forgetArrayLengths = (ctx: CheckContext, state: State): void => {
   const atHolder: Local[] = []
   k = 0
   while (k < state.atMostIndex.length) {
-    if (!ctx.table.isArray(state.atMostHolder[k].type)) {
+    // An array on either side: `xs.length <= s.length` goes with `xs`'s length.
+    if (!ctx.table.isArray(state.atMostHolder[k].type) && !ctx.table.isArray(state.atMostIndex[k].type)) {
       atIndex.push(state.atMostIndex[k])
       atHolder.push(state.atMostHolder[k])
     }
@@ -1228,6 +1299,17 @@ const intersect = (a: State, b: State): State => {
       out.windowOff.push(a.windowOff[k])
       out.windowLen.push(a.windowLen[k])
       out.windowHolder.push(a.windowHolder[k])
+    }
+    k = k + 1
+  }
+  // A range holds after the join where both sides hold one, as the hull of the two.
+  k = 0
+  while (k < a.rangeVar.length) {
+    const j = recordedRangeAt(b, a.rangeVar[k])
+    if (j >= 0 && j < b.rangeLo.length && j < b.rangeHi.length) {
+      out.rangeVar.push(a.rangeVar[k])
+      out.rangeLo.push(a.rangeLo[k] < b.rangeLo[j] ? a.rangeLo[k] : b.rangeLo[j])
+      out.rangeHi.push(a.rangeHi[k] > b.rangeHi[j] ? a.rangeHi[k] : b.rangeHi[j])
     }
     k = k + 1
   }
@@ -1458,6 +1540,14 @@ const forgetPathsRecord = (walk: BoundsWalk, state: State, stored: i32): void =>
     }
   }
 }
+
+/**
+ * Whether `node` is an `await`, where the function suspends and any other task
+ * may run before it resumes. What another task does is no call this walk can
+ * see or summarise, so a suspension leaves what an unknown call leaves
+ * (`forgetCallEffects`): a length checked before it says nothing after it.
+ */
+export const isAwait = (node: Node): boolean => node.kind === NodeKind.Unary && node.text === "await"
 
 /**
  * What a call leaves: every array length, a callee holding the same array may
@@ -1933,7 +2023,7 @@ const declaredValueRange = (ctx: CheckContext, expr: Node): DeclaredRange | null
   }
   if (e.kind === NodeKind.Ident) {
     const constant = ctx.program.nodeConstants[e.id]
-    if (constant !== null && constant.folded && isInteger(constant.type)) {
+    if (constant !== null && constant.folded && isInteger(constant.type) && constant.intIsExact()) {
       return new DeclaredRange(constant.intValue, constant.intValue)
     }
   }
@@ -1954,6 +2044,10 @@ const rangeExcludes = (range: DeclaredRange | null, n: i64): boolean =>
  */
 const provesDivisor = (walk: BoundsWalk, state: State, dividend: Node, divisor: Node): boolean => {
   const ctx = walk.ctx
+  // A positive literal of any width, `60000000000` too, is neither zero nor `-1`.
+  if (anyLiteral(divisor) >= toI64(1)) {
+    return true
+  }
   const range = constantOrDeclaredRange(walk, divisor)
   const d = indexLocal(ctx, divisor)
   const zero: i64 = 0
@@ -2042,7 +2136,10 @@ const judgePop = (walk: BoundsWalk, state: State, call: Node): void => {
  * overflow ranges read it; `literalValue`, which the bounds proofs read, stays
  * decimal-only so that the accesses it proves are the ones it proved before.
  * A literal the checker accepted fits its type, so a value read here past
- * `i64` (which `parseIntegerLiteral` wraps) is never one an `i32` operand holds.
+ * `i64` (which `parseIntegerLiteral` wraps) is never one an `i32` operand holds:
+ * a `u64` at or above 2^63, and the 2^63 under `i64`'s minimum, read below
+ * zero, and every caller takes a value below zero as no literal: a defence no
+ * test pins, since removing it leaves every `wide_literal_bounds` verdict as it is.
  */
 const anyLiteral = (expr: Node): i64 => {
   const e = unwrapBoundsParens(expr)
@@ -2258,12 +2355,20 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   if (loVar !== null && hiLength !== null && !strict) {
     out.push(new Fact(FACT_AT_MOST, loVar, hiLength, 0))
   }
-  // `src.length <= dst.length` (or `<`) between two arrays: what a
-  // `parallelMapInto(src, dst, f)` call needs (`judgeParallelLength`). Only
-  // arrays on both sides, because a string's length facts outlive a call.
-  const loArray = exactArrayLengthOf(walk, lo)
-  if (loArray !== null && hiLength !== null && ctx.table.isArray(hiLength.type) && loArray !== hiLength) {
-    out.push(new Fact(FACT_AT_MOST, loArray, hiLength, 0))
+  // `src.length <= dst.length` (or `<`) between two holders, strings or
+  // arrays: what a `parallelMapInto(src, dst, f)` call needs
+  // (`judgeParallelLength`), and what proves `s.slice(p.length)` under
+  // `if (p.length <= s.length)`. A string's length moves only when its
+  // variable is rebound, which forgets the fact; an array's can move at any
+  // call, and `forgetArrayLengths` drops the fact with an array on either side.
+  const loHolder = exactLengthOf(walk, lo)
+  if (
+    loHolder !== null &&
+    hiLength !== null &&
+    loHolder !== hiLength &&
+    (loHolder.type === T_STRING || ctx.table.isArray(loHolder.type))
+  ) {
+    out.push(new Fact(FACT_AT_MOST, loHolder, hiLength, 0))
   }
   // `i * i <= n` with `n` below a literal: `|i|` is at most the square root.
   // The product was checked or proven where the condition ran, so it is the
@@ -2343,6 +2448,12 @@ const disequalityFacts = (walk: BoundsWalk, state: State, left: Node, right: Nod
 
 const addDisequalityFacts = (walk: BoundsWalk, state: State, out: Fact[], value: Node, other: Node): void => {
   const n = constantValue(walk, other)
+  // A length is never negative, so `xs.length !== 0` is `xs.length >= 1`:
+  // `xs.length === 0 ? none : xs[0]` reads in bounds on its false side.
+  const holder: Local | null = n === 0 ? lengthOf(walk, value) : null
+  if (holder !== null) {
+    out.push(new Fact(FACT_MIN_LENGTH, holder, null, 1))
+  }
   const v = indexLocal(walk.ctx, value)
   if (v === null) {
     return
@@ -3642,7 +3753,9 @@ const exactLengthOf = (walk: BoundsWalk, expr: Node): Local | null => {
  */
 const provesWithin = (walk: BoundsWalk, state: State, bound: Node, w: Local): boolean => {
   const ctx = walk.ctx
-  if (isLocal(lengthOf(walk, bound), w)) {
+  // Another holder's length, known at most this one's: `p.length <= s.length`.
+  const holder = lengthOf(walk, bound)
+  if (holder !== null && knownLengthAtMost(state, holder, w)) {
     return true
   }
   const n = constantValue(walk, bound)
@@ -3660,7 +3773,8 @@ const provesWithin = (walk: BoundsWalk, state: State, bound: Node, w: Local): bo
   // The difference is exact (`minusLiteral`), so it is below its left side.
   const minus = minusLiteral(ctx, bound)
   if (minus !== null) {
-    if (isLocal(lengthOf(walk, minus.base), w)) {
+    const baseHolder = lengthOf(walk, minus.base)
+    if (baseHolder !== null && knownLengthAtMost(state, baseHolder, w)) {
       return true
     }
     const base = indexLocal(ctx, minus.base)
@@ -3670,16 +3784,18 @@ const provesWithin = (walk: BoundsWalk, state: State, bound: Node, w: Local): bo
 }
 
 /**
- * `from <= to`, for a range of `w`: `to` is `w`'s length and `from` is within
- * it, the two are one local or `ordered`, `to` is `from + c`, or what bounds
+ * `from <= to`: `to` is some holder's length and `from` is within that
+ * holder, the two are one local or `ordered`, `to` is `from + c`, or what bounds
  * them apart says so: the most `from` can be is no more than the least `to`
  * can be. (`from` as `to - c` never reaches here: `provesRange` first asks
  * `impliesNonNegative(from)`, which refuses a subtraction.)
  */
-const provesOrdered = (walk: BoundsWalk, state: State, from: Node, to: Node, w: Local): boolean => {
+const provesOrdered = (walk: BoundsWalk, state: State, from: Node, to: Node): boolean => {
   const ctx = walk.ctx
-  if (isLocal(exactLengthOf(walk, to), w)) {
-    return provesWithin(walk, state, from, w)
+  // `to` is exactly some holder's length: `from` within that holder is `from <= to`.
+  const toHolder = exactLengthOf(walk, to)
+  if (toHolder !== null && provesWithin(walk, state, from, toHolder)) {
+    return true
   }
   const a = indexLocal(ctx, from)
   const b = indexLocal(ctx, to)
@@ -3703,7 +3819,7 @@ const provesRange = (walk: BoundsWalk, state: State, w: Local, from: Node, to: N
   isQuietBound(walk, to) &&
   impliesNonNegative(walk, state, from) &&
   provesWithin(walk, state, to, w) &&
-  provesOrdered(walk, state, from, to, w)
+  provesOrdered(walk, state, from, to)
 
 /**
  * Whether `[off, off + count)` is inside `w` for a constant `count`, `off`
@@ -3760,7 +3876,7 @@ const provesWindow = (walk: BoundsWalk, state: State, w: Local, off: Node, len: 
     v !== null &&
     isLocal(indexLocal(ctx, rest.children[1]), v) &&
     provesWithin(walk, state, end, w) &&
-    provesOrdered(walk, state, off, end, w)
+    provesOrdered(walk, state, off, end)
   )
 }
 
@@ -3853,7 +3969,7 @@ const provesPrecondition = (walk: BoundsWalk, state: State, target: FunctionSig,
       if (q === null || !provesWindow(walk, state, w, q, p)) {
         return false
       }
-    } else if (q === null || !provesOrdered(walk, state, q, p, w)) {
+    } else if (q === null || !provesOrdered(walk, state, q, p)) {
       // `p < q`: `p` is the range's end, within `w` by the contract's own `p > toI32(w.length)`.
       return false
     }
@@ -3926,7 +4042,7 @@ const isArraySet = (ctx: CheckContext, call: Node): boolean => {
 
 /**
  * The name of a builtin buffer call that checks a `(buf, off, len)` window
- * (`emitNetCall`): `writeBytes`, `readStdin`, `fileReadAt` and the `nish:net`
+ * (`emitNetCall`): `writeBytes`, `readStdin`, `fileReadAt` (and its bridge) and the `nish:net`
  * ones, by the name the checker resolved, or "" for any other call.
  */
 const windowCallName = (ctx: CheckContext, call: Node): string => {
@@ -3936,7 +4052,13 @@ const windowCallName = (ctx: CheckContext, call: Node): string => {
   }
   const imported = ctx.program.nodeBuiltins[call.id]
   const name = imported.length > 0 ? imported : callee.text
-  if (name !== "writeBytes" && name !== "readStdin" && name !== "fileReadAt" && !isNetExport(name)) {
+  if (
+    name !== "writeBytes" &&
+    name !== "readStdin" &&
+    name !== "fileReadAt" &&
+    name !== "fileReadAtResult" &&
+    !isNetExport(name)
+  ) {
     return ""
   }
   return netRangeBuffer(name) >= 0 ? name : ""
@@ -4836,6 +4958,14 @@ const proves = (ctx: CheckContext, state: State, holder: Local, index: Node): bo
   const e = unwrapBoundsParens(index)
   if (e.kind === NodeKind.Binary && e.text === "-") {
     const c = literalValue(e.children[1])
+    // `w[w.length - c]`: a length of at least `c` keeps it non-negative, and
+    // `c >= 1` below the length, as `const last = w.length - 1` is.
+    const of = unwrapBoundsParens(e.children[0])
+    const ofHolder: Local | null =
+      c >= 1 && of.kind === NodeKind.Member && of.text === "length" ? lengthHolder(ctx, of.children[0]) : null
+    if (ofHolder !== null && ofHolder === holder) {
+      return knownMinLength(state, holder, c)
+    }
     const v = indexLocal(ctx, e.children[0])
     if (c < 1 || v === null || minValueOf(state, v) < c) {
       return false
@@ -5078,6 +5208,10 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
   if (e.kind === NodeKind.Unary) {
     const operand = e.children[0]
     walkExpression(walk, state, operand)
+    if (isAwait(e)) {
+      forgetCallEffects(walk, state)
+      return
+    }
     // `-x`, `x++` and `x--` are judged on the value read, before the step.
     judgeOverflow(walk, state, e, operand, null)
     if (e.text !== "++" && e.text !== "--") {
@@ -5763,6 +5897,9 @@ const collectEffects = (walk: BoundsWalk, node: Node, effects: Effects): void =>
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
     noteCallEffects(walk, node, effects)
   }
+  if (isAwait(node)) {
+    effects.calls = true
+  }
   if (node.kind === NodeKind.Binary && isBoundsAssignment(node.text)) {
     noteStoredField(ctx, node.children[0], effects)
     const v = localOf(ctx.program, node.children[0])
@@ -6192,6 +6329,7 @@ const walkDeclaration = (walk: BoundsWalk, state: State, decl: Node): void => {
   }
   forgetLocal(walk, state, v)
   addFacts(state, facts)
+  noteConstRange(walk, state, v, init)
   const value =
     v.mutable || !isInteger(v.type) || init.kind === NodeKind.Empty ? -1 : constantValue(walk, init)
   if (value >= 0) {
@@ -6207,6 +6345,31 @@ const walkDeclaration = (walk: BoundsWalk, state: State, decl: Node): void => {
     walk.literalStrings.push(v)
     walk.literalLengths.push(length)
   }
+}
+
+/**
+ * Record the range of a `const` integer's initialiser (`State.rangeVar`),
+ * read in the state the initialiser leaves, when that range says more than
+ * the local's own type. An initialiser that writes a local is read before
+ * the write it makes, so it records nothing.
+ */
+const noteConstRange = (walk: BoundsWalk, state: State, v: Local, init: Node): void => {
+  const ctx = walk.ctx
+  const type = ctx.table.baseOf(v.type)
+  if (v.mutable || init.kind === NodeKind.Empty || (type !== T_I32 && type !== T_I64)) {
+    return
+  }
+  if (writesAnyLocal(ctx.program, init)) {
+    return
+  }
+  const r = valueRange(walk, state, init, type)
+  const own = localRange(state, v, type)
+  if (r.lo <= own.lo && r.hi >= own.hi) {
+    return
+  }
+  state.rangeVar.push(v)
+  state.rangeLo.push(r.lo > own.lo ? r.lo : own.lo)
+  state.rangeHi.push(r.hi < own.hi ? r.hi : own.hi)
 }
 
 /**
@@ -6540,7 +6703,11 @@ const localLow = (state: State, v: Local, type: i32): i64 => {
     lo = declared.lo
   }
   const floor = minValueOf(state, v)
-  return floor >= 0 && toI64(floor) > lo ? toI64(floor) : lo
+  if (floor >= 0 && toI64(floor) > lo) {
+    lo = toI64(floor)
+  }
+  const recorded = recordedRange(state, v)
+  return recorded !== null && recorded.lo > lo ? recorded.lo : lo
 }
 
 /** The high end of `localRange`: the type's, the declared range's, or one below a recorded bound. */
@@ -6560,7 +6727,8 @@ const localHigh = (state: State, v: Local, type: i32): i64 => {
   if (reach >= 0 && hi > typeMax(type) - toI64(1) - toI64(reach)) {
     hi = typeMax(type) - toI64(1) - toI64(reach)
   }
-  return hi
+  const recorded = recordedRange(state, v)
+  return recorded !== null && recorded.hi < hi ? recorded.hi : hi
 }
 
 /**
@@ -6579,6 +6747,10 @@ const valueRange = (walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
     if (negated >= toI64(0)) {
       return new Interval(-negated, -negated)
     }
+    // `-9223372036854775808`, whose operand 2^63 `anyLiteral` cannot read.
+    if (isI64MinLiteral(e, type)) {
+      return new Interval(typeMin(T_I64), typeMin(T_I64))
+    }
   }
   const named = constantValue(walk, e)
   if (named >= 0) {
@@ -6587,7 +6759,7 @@ const valueRange = (walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
   if (e.kind === NodeKind.Ident) {
     const constant = ctx.program.nodeConstants[e.id]
     if (constant !== null) {
-      if (constant.folded && ctx.table.baseOf(constant.type) === type) {
+      if (constant.folded && ctx.table.baseOf(constant.type) === type && constant.intIsExact()) {
         return new Interval(constant.intValue, constant.intValue)
       }
       return new Interval(typeMin(type), typeMax(type))
@@ -6615,6 +6787,16 @@ const valueRange = (walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
   const masked = maskedRange(walk, state, e, type)
   if (masked !== null) {
     return masked
+  }
+  const divided = dividedRange(walk, state, e, type)
+  if (divided !== null) {
+    return divided
+  }
+  // A conditional is one of its two arms.
+  if (e.kind === NodeKind.Conditional && ctx.table.baseOf(ctx.program.nodeTypes[e.id]) === type) {
+    const yes = valueRange(walk, state, e.children[1], type)
+    const no = valueRange(walk, state, e.children[2], type)
+    return new Interval(yes.lo < no.lo ? yes.lo : no.lo, yes.hi > no.hi ? yes.hi : no.hi)
   }
   if (
     checkedArithmeticType(ctx.program, ctx.table, e) === type &&
@@ -6909,6 +7091,37 @@ const maskedRange = (walk: BoundsWalk, state: State, e: Node, type: i32): Interv
     return new Interval(a.lo >= toI64(0) ? toI64(0) : -top, a.hi <= toI64(0) ? toI64(0) : top)
   }
   return null
+}
+
+/**
+ * The range of `a / b` or `a % b` whose divisor's range is at least one:
+ * the quotient is nearest zero at the divisor's top and furthest from it at
+ * its floor, and the remainder is below the divisor's top with the dividend's
+ * sign. A divisor of at least two is what keeps a floor division's
+ * `a / b - 1` step above the least value of its type. `null` for anything
+ * else, as for `maskedRange`.
+ */
+const dividedRange = (walk: BoundsWalk, state: State, e: Node, type: i32): Interval | null => {
+  const ctx = walk.ctx
+  if (e.kind !== NodeKind.Binary || (e.text !== "/" && e.text !== "%")) {
+    return null
+  }
+  if (ctx.program.nodeTypes[e.id] < 0 || ctx.table.baseOf(ctx.program.nodeTypes[e.id]) !== type) {
+    return null
+  }
+  const b = valueRange(walk, state, e.children[1], type)
+  const low = b.lo
+  const high = b.hi
+  if (low < toI64(1)) {
+    return null
+  }
+  const a = valueRange(walk, state, e.children[0], type)
+  const zero = toI64(0)
+  if (e.text === "%") {
+    const top = high - toI64(1)
+    return new Interval(a.lo >= zero ? zero : -top, a.hi <= zero ? zero : top)
+  }
+  return new Interval(a.lo >= zero ? a.lo / high : a.lo / low, a.hi >= zero ? a.hi / low : a.hi / high)
 }
 
 // ---- Bounded accumulation -----------------------------------------------------------
@@ -8252,7 +8465,10 @@ const arithmeticSiteFacts = (
   k: i32
 ): void => {
   const ctx = walk.ctx
-  const e = unwrapBoundsParens(arg)
+  // `toI32(a / b)` passes the quotient itself, as `valueRange` reads it.
+  const bare = unwrapBoundsParens(arg)
+  const kept = identityConversionOf(ctx.program, ctx.table, bare, T_I32)
+  const e = kept !== null ? unwrapBoundsParens(kept) : bare
   if (e.kind !== NodeKind.Binary || ctx.table.baseOf(type) !== T_I32) {
     return
   }
@@ -8269,9 +8485,9 @@ const arithmeticSiteFacts = (
 }
 
 /**
- * Whether evaluating `node` could put anything in an `Effects`: a call or a
- * `new`, an assignment, or a step. `collectEffects` finds nothing in a node
- * this answers `false` for.
+ * Whether evaluating `node` could put anything in an `Effects`: a call, a
+ * `new` or an `await`, an assignment, or a step. `collectEffects` finds
+ * nothing in a node this answers `false` for.
  */
 const mayWrite = (ctx: CheckContext, node: Node): boolean => {
   if (node.kind === NodeKind.New || (node.kind === NodeKind.Call && !callsNothing(ctx, node))) {
@@ -8281,6 +8497,9 @@ const mayWrite = (ctx: CheckContext, node: Node): boolean => {
     return true
   }
   if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
+    return true
+  }
+  if (isAwait(node)) {
     return true
   }
   for (const child of node.children) {

@@ -325,6 +325,8 @@ int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
+int32_t nish_uring_poll(struct nish_uring_set *s, struct nish_uring_event *ev, int32_t cap);
+void nish_uring_drain_efd(struct nish_uring_set *s);
 int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int64_t timeout_us,
                                int64_t bound_us);
 int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
@@ -359,9 +361,10 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
 /* What a held slot's queue may still take from the kernel before the cancel
    lands; past it the connection ends with -105 (ENOBUFS). */
 #define NR_RECV_MAX (16 * 1024 * 1024)
-/* A slot's first receive queue, doubled as it fills: small enough for
-   glibc's thread cache, and freed once drained (NURING-38). */
-#define NR_RECV_FIRST 1024
+/* A slot's first receive queue, doubled as it fills: sized for typical small
+   HTTP/text requests so a backlog across hundreds of thousands of connections
+   does not inflate heap RSS, and freed once drained (NURING-38). */
+#define NR_RECV_FIRST 256
 /* The most slots per ring: a table is the kernel's memory, sized up front,
    and so is the set's record of each slot. NET_LISTEN_RING_WIDE asks for
    the larger. */
@@ -447,6 +450,8 @@ struct nr_set {
   int64_t windows, window_waits; /* batch windows, and the ring waits inside them, for the stats line */
   uint8_t **rcache; /* first-size receive queues given back, reused last in, first out */
   uint32_t nrcache;
+  uint8_t **rcache2; /* second-size (NR_RECV_SECOND) queues given back, the same way */
+  uint32_t nrcache2;
   struct nr_view *views; /* NR_VIEWS of them, made at the first view */
   uint16_t vfree;        /* the first free view, plus 1 */
   uint32_t nviews;       /* views in use */
@@ -458,18 +463,38 @@ struct nr_set {
    kept here they come back hot and cost no allocator call. */
 #define NR_RCACHE 4096
 
-/* A queue of NR_RECV_FIRST bytes: a kept one, else malloc's. */
-static uint8_t *nr_rbuf_take(struct nr_set *S) {
-  if (S->nrcache > 0) return S->rcache[--S->nrcache];
-  return malloc(NR_RECV_FIRST);
+/* The queue a first doubling makes, and how many of them a set keeps: a
+   request a little over NR_RECV_FIRST takes one from the cache rather than
+   malloc's, at most NR_RCACHE2 * NR_RECV_SECOND bytes, 512 KiB (NURING-53). */
+#define NR_RECV_SECOND (NR_RECV_FIRST * 2)
+#define NR_RCACHE2 1024
+
+/* A slot's first queue, of `nc` bytes: a kept one of that size, else malloc's. */
+static uint8_t *nr_rbuf_take_sz(struct nr_set *S, uint32_t nc) {
+  if (nc == NR_RECV_FIRST) {
+    if (S->nrcache > 0) return S->rcache[--S->nrcache];
+    return malloc(NR_RECV_FIRST);
+  }
+  if (nc == NR_RECV_SECOND) {
+    if (S->nrcache2 > 0) return S->rcache2[--S->nrcache2];
+    return malloc(NR_RECV_SECOND);
+  }
+  return malloc(nc);
 }
 
-/* `c`'s queue given back: kept when it is first-size and there is room. */
+/* `c`'s queue given back: kept when it is first- or second-size and there is room. */
 static void nr_rbuf_give(struct nr_set *S, struct nr_conn *c) {
   if (c->rbuf && c->rcap == NR_RECV_FIRST) {
     if (!S->rcache) S->rcache = malloc(NR_RCACHE * sizeof *S->rcache);
     if (S->rcache && S->nrcache < NR_RCACHE) {
       S->rcache[S->nrcache++] = c->rbuf;
+      c->rbuf = NULL;
+      return;
+    }
+  } else if (c->rbuf && c->rcap == NR_RECV_SECOND) {
+    if (!S->rcache2) S->rcache2 = malloc(NR_RCACHE2 * sizeof *S->rcache2);
+    if (S->rcache2 && S->nrcache2 < NR_RCACHE2) {
+      S->rcache2[S->nrcache2++] = c->rbuf;
       c->rbuf = NULL;
       return;
     }
@@ -550,7 +575,7 @@ static int32_t nr_views_spill(struct nr_set *S, struct nr_conn *c) {
   if (n > c->rcap) {
     uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
     while (nc < n) nc *= 2;
-    uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
+    uint8_t *p = c->rcap == 0 ? nr_rbuf_take_sz(S, nc) : realloc(c->rbuf, nc);
     if (!p) return -12;
     c->rbuf = p;
     c->rcap = nc;
@@ -779,7 +804,7 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
       if (c->rlen + n > c->rcap) {
         uint32_t nc = c->rcap ? c->rcap : NR_RECV_FIRST;
         while (nc < c->rlen + n) nc *= 2;
-        uint8_t *p = c->rcap == 0 && nc == NR_RECV_FIRST ? nr_rbuf_take(S) : realloc(c->rbuf, nc);
+        uint8_t *p = c->rcap == 0 ? nr_rbuf_take_sz(S, nc) : realloc(c->rbuf, nc);
         if (!p) goto failed;
         c->rbuf = p;
         c->rcap = nc;
@@ -815,9 +840,14 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
 static void nr_pump(struct nr_set *S) {
   struct nish_uring_event ev[NR_EVENTS];
   for (int round = 0; round < 64; round++) {
-    int n = nish_uring_wait(S->u, 0, ev, NR_EVENTS);
+    int n = nish_uring_poll(S->u, ev, NR_EVENTS);
     if (n <= 0) break;
     for (int i = 0; i < n; i++) nr_dispatch(S, &ev[i]);
+    /* No break on a short pass: the pass that answers 0 is the one whose
+       catch-up gives back what the last lent. Left lent, they are work
+       `nish_uring_sleep_ms` answers 0 for, so a batch window's ring wait
+       answers at once and the window sleeps a whole-millisecond poll(2)
+       slice instead. With no ring holding work that pass makes no syscall. */
   }
   int full = S->npend > 0 && nish_uring_full(S->u);
   uint32_t keep = 0;
@@ -1030,6 +1060,10 @@ static int32_t nr_close_listener(struct nr_set *S) {
   free(S->rcache);
   S->rcache = NULL;
   S->nrcache = 0;
+  for (uint32_t i = 0; i < S->nrcache2; i++) free(S->rcache2[i]);
+  free(S->rcache2);
+  S->rcache2 = NULL;
+  S->nrcache2 = 0;
   free(S->views);
   S->views = NULL;
   S->dead = 1;
@@ -1395,6 +1429,9 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
        reads its epoll set only once the ring's poll says the signal
        descriptor is ready; that read takes the place of NURING-18's share. */
     struct nr_set *D = room > 0 ? nr_direct(loop, &watch) : NULL;
+    /* With slots ready and no descriptor to watch, a direct wait of 0 would
+       enter the ring for nothing the pump has not just taken. */
+    if (D && n > 0 && watch < 0) return n;
     if (D) {
       int rc = nish_uring_wait_direct(D->u, watch, 1, t < 0 ? -1 : (int64_t)t * 1000, 0);
       if (rc != -EOPNOTSUPP) {
@@ -1407,7 +1444,20 @@ static int32_t nr_poll_wait(int32_t loop, int32_t *out, int max, int32_t timeout
         k = watch >= 0 && nish_uring_poll_events(D->u, 1) ? epoll_wait(loop, e, room, 0) : 0;
       }
     }
-    if (k == -2) k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
+    if (k == -2) {
+      /* The pump's polls leave each eventfd's count unread, which would wake
+         this sleep at once with nothing to do: read them first. A wake the
+         read takes leaves its ring's TASKRUN flag up, so the bound is asked
+         again after the read, and sleeps no longer than it allows for that
+         ring (`nish_uring_drain_efd`, NURING-54). */
+      if (room > 0 && t != 0) {
+        for (int32_t i = 0; i < nr_nsets; i++)
+          if (!nr_sets[i]->dead) nish_uring_drain_efd(nr_sets[i]->u);
+        for (int32_t i = 0; i < nr_nsets; i++)
+          if (!nr_sets[i]->dead) t = nish_uring_sleep_ms(nr_sets[i]->u, t);
+      }
+      k = room > 0 ? epoll_wait(loop, e, room, t) : 0;
+    }
     /* io_uring's task work interrupts the wait with no signal behind it, so
        EINTR is a wake to pump for, not an answer of 0 before the timeout. */
     if (k < 0 && errno != EINTR) return nish_net_fail();
@@ -1475,7 +1525,10 @@ static int64_t nr_now_us(void) {
    rounded up to a whole millisecond, with poll(2) on `signalFd()` alone, so
    a window costs at most eight such pumps and cannot spin. It reads no
    epoll set, so an ordinary descriptor that becomes ready meanwhile waits for
-   the next call, at most the window; on a direct loop the ring's POLL_ADD on
+   the next call, at most the window; that call's first wait takes it at once,
+   but a batch that it leaves short waits its own window too, so a loop of
+   batches reports it up to twice the window after it came (NURING-66); on a
+   direct loop the ring's POLL_ADD on
    `signalFd()`, or the slice's poll(2), ends the batch as soon as it answers,
    and the next call reports it. */
 static int nr_batch(int32_t loop, int32_t *out, int n, int max, int32_t min, int64_t max_wait_us) {
@@ -2145,6 +2198,172 @@ int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len
   return (int32_t)got;
 }
 
+/* The batch calls. At most `NISH_BATCH_MAX` messages a call, a larger `n`
+   clamped to it (the count answered is then short); the kernel's records for
+   them are built on the stack, `NISH_BATCH_CHUNK` at a time, so nothing
+   allocates. Every argument is checked before the first system call: a
+   refused one is -22 and nothing is sent or taken. */
+#define NISH_BATCH_MAX 1024
+#define NISH_BATCH_CHUNK 64
+
+/* Element `i` of an `i32[]`. */
+static int32_t nish_i32_at(const nish_array *a, int32_t i) {
+  int32_t v;
+  memcpy(&v, a->data + (size_t)i * 4, sizeof v);
+  return v;
+}
+
+/* `udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, n)`: message `i`
+   is `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
+   `addrs[addrOffs[i]]`, cut into `segs[i]`-byte datagrams by `UDP_SEGMENT`
+   when `segs[i] > 0`. Linux sends a chunk in one `sendmmsg` and stops at the
+   first short chunk; Darwin sends each in a `sendmsg` and answers -95 for any
+   segment above 0 before it sends anything. The count of messages sent, or
+   the negative errno of the first one when it failed; a later failure answers
+   the count before it. */
+int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
+                            const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
+                            int32_t n) {
+  if (n < 0) return -22;
+  if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
+  if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n)
+    return -22;
+  int gso = 0;
+  for (int32_t i = 0; i < n; i++) {
+    int64_t o = nish_i32_at(offs, i), l = nish_i32_at(lens, i), a = nish_i32_at(addr_offs, i);
+    int32_t s = nish_i32_at(segs, i);
+    if (o < 0 || l < 0 || (uint64_t)(o + l) > buf->len || a < 0 || (uint64_t)(a + NISH_ADDR_BYTES) > addrs->len ||
+        (uint32_t)s > 65535)
+      return -22;
+    gso |= s > 0;
+  }
+  int32_t done = 0;
+#if defined(__linux__)
+  (void)gso;
+  while (done < n) {
+    int k = n - done < NISH_BATCH_CHUNK ? n - done : NISH_BATCH_CHUNK;
+    struct mmsghdr mm[NISH_BATCH_CHUNK];
+    struct iovec iov[NISH_BATCH_CHUNK];
+    nish_sockaddr sa[NISH_BATCH_CHUNK];
+    /* Zeroed, so the padding `CMSG_SPACE` adds is too. */
+    union {
+      struct cmsghdr h;
+      char b[CMSG_SPACE(sizeof(uint16_t))];
+    } cm[NISH_BATCH_CHUNK];
+    memset(mm, 0, sizeof mm[0] * (size_t)k);
+    memset(cm, 0, sizeof cm[0] * (size_t)k);
+    for (int j = 0; j < k; j++) {
+      int32_t i = done + j;
+      const unsigned char *p = (const unsigned char *)addrs->data + nish_i32_at(addr_offs, i);
+      /* An IPv4 peer as an `AF_INET` address, as `nish_udp_send_to` sends it. */
+      struct msghdr *m = &mm[j].msg_hdr;
+      m->msg_namelen = nish_net_sockaddr(&sa[j], p, (p[16] << 8) | p[17], memcmp(p, nish_mapped_prefix, 12) == 0);
+      m->msg_name = &sa[j];
+      iov[j].iov_base = buf->data + nish_i32_at(offs, i);
+      iov[j].iov_len = (size_t)nish_i32_at(lens, i);
+      m->msg_iov = &iov[j];
+      m->msg_iovlen = 1;
+      int32_t s = nish_i32_at(segs, i);
+      if (s > 0) {
+        uint16_t size = (uint16_t)s;
+        cm[j].h.cmsg_level = SOL_UDP;
+        cm[j].h.cmsg_type = UDP_SEGMENT;
+        cm[j].h.cmsg_len = CMSG_LEN(sizeof size);
+        memcpy(CMSG_DATA(&cm[j].h), &size, sizeof size);
+        m->msg_control = cm[j].b;
+        m->msg_controllen = sizeof cm[j].b;
+      }
+    }
+    int r = sendmmsg(fd, mm, (unsigned)k, 0);
+    if (r < 0) return done == 0 ? nish_net_fail() : done;
+    done += r;
+    if (r < k) break;
+  }
+#else
+  if (gso) return -95;
+  if (n == 0) return 0;
+  /* Darwin's IPv6 socket takes an IPv4 peer only in its mapped form. */
+  nish_sockaddr self;
+  socklen_t sk = sizeof self;
+  int six = getsockname(fd, &self.sa, &sk) == 0 && self.sa.sa_family == AF_INET6;
+  for (; done < n; done++) {
+    const unsigned char *p = (const unsigned char *)addrs->data + nish_i32_at(addr_offs, done);
+    nish_sockaddr s;
+    socklen_t sl = nish_net_sockaddr(&s, p, (p[16] << 8) | p[17], !six && memcmp(p, nish_mapped_prefix, 12) == 0);
+    struct iovec iov = {buf->data + nish_i32_at(offs, done), (size_t)nish_i32_at(lens, done)};
+    struct msghdr m = {.msg_name = &s, .msg_namelen = sl, .msg_iov = &iov, .msg_iovlen = 1};
+    if (sendmsg(fd, &m, 0) < 0) return done == 0 ? nish_net_fail() : done;
+  }
+#endif
+  return done;
+}
+
+/* `udpRecvBatch(fd, buf, stride, n, lens, from)`: up to `n` waiting
+   datagrams, never blocking. Datagram `i` lands in `buf[i * stride, +
+   stride)`, cut to `stride` when longer, its length in `lens[i]` and its
+   sender's 18 bytes at `from[i * 18]`. Linux takes a chunk in one
+   `recvmmsg(MSG_DONTWAIT)`, Darwin each in a `recvmsg`; either stops at the
+   first short chunk or empty queue. The count taken, -11 when none was
+   waiting, or the negative errno of the first receive. No control buffer is
+   passed, so on a `UDP_GRO` socket a slot can hold a coalesced run whose
+   segment size is dropped. */
+int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
+                            nish_array *from) {
+  if (n < 0 || stride < 0 || (n > 0 && stride == 0)) return -22;
+  if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
+  if ((uint64_t)n * (uint64_t)stride > buf->len || lens->len < (uint64_t)n ||
+      from->len < (uint64_t)n * NISH_ADDR_BYTES)
+    return -22;
+  int32_t done = 0;
+  while (done < n) {
+    int k = n - done < NISH_BATCH_CHUNK ? n - done : NISH_BATCH_CHUNK;
+    nish_sockaddr sa[NISH_BATCH_CHUNK];
+    socklen_t sl[NISH_BATCH_CHUNK];
+    int32_t got[NISH_BATCH_CHUNK];
+    int r = 0;
+#if defined(__linux__)
+    struct mmsghdr mm[NISH_BATCH_CHUNK];
+    struct iovec iov[NISH_BATCH_CHUNK];
+    memset(mm, 0, sizeof mm[0] * (size_t)k);
+    for (int j = 0; j < k; j++) {
+      iov[j].iov_base = buf->data + (size_t)(done + j) * (size_t)stride;
+      iov[j].iov_len = (size_t)stride;
+      mm[j].msg_hdr.msg_name = &sa[j];
+      mm[j].msg_hdr.msg_namelen = sizeof sa[j];
+      mm[j].msg_hdr.msg_iov = &iov[j];
+      mm[j].msg_hdr.msg_iovlen = 1;
+    }
+    r = recvmmsg(fd, mm, (unsigned)k, MSG_DONTWAIT, NULL);
+    if (r < 0) return done == 0 ? nish_net_fail() : done;
+    for (int j = 0; j < r; j++) {
+      sl[j] = mm[j].msg_hdr.msg_namelen;
+      got[j] = (int32_t)mm[j].msg_len;
+    }
+#else
+    for (; r < k; r++) {
+      struct iovec iov = {buf->data + (size_t)(done + r) * (size_t)stride, (size_t)stride};
+      struct msghdr m = {.msg_name = &sa[r], .msg_namelen = sizeof sa[r], .msg_iov = &iov, .msg_iovlen = 1};
+      ssize_t g = recvmsg(fd, &m, MSG_DONTWAIT);
+      if (g < 0) {
+        if (done + r == 0) return nish_net_fail();
+        break;
+      }
+      sl[r] = m.msg_namelen;
+      got[r] = (int32_t)g;
+    }
+#endif
+    for (int j = 0; j < r; j++) {
+      int32_t i = done + j, len = got[j] < stride ? got[j] : stride;
+      memcpy(lens->data + (size_t)i * 4, &len, sizeof len);
+      nish_array at = {NISH_ADDR_BYTES, NISH_ADDR_BYTES, from->data + (size_t)i * NISH_ADDR_BYTES};
+      nish_net_put(&at, &sa[j], sl[j]);
+    }
+    done += r;
+    if (r < k) break;
+  }
+  return done;
+}
+
 /* The readiness loop. Level-triggered: a descriptor that is still ready is
    reported again by the next wait, so a program that handles one event of
    many loses none. The events a program asks for and is told of are bits: 1
@@ -2153,7 +2372,7 @@ int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len
    given. Nothing allocates: the kernel's records for one wait are on the
    stack, at most `NISH_POLL_CHUNK` of them, and whatever did not fit is still
    ready at the next wait. */
-#define NISH_POLL_CHUNK 64
+#define NISH_POLL_CHUNK 256
 #if defined(__linux__)
 #define NISH_POLL_ADD EPOLL_CTL_ADD
 #define NISH_POLL_MODIFY EPOLL_CTL_MOD

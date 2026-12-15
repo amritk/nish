@@ -16,6 +16,7 @@
 // drives the loop under Node with a fake clock and a fake frame callback.
 
 import { ringOver } from "./page.mjs";
+import { attachSocket } from "./page-socket.mjs";
 
 /** Draw a frame every display refresh (`GFX_RUN_CONTINUOUS`). */
 export const GFX_RUN_CONTINUOUS = 0;
@@ -29,6 +30,12 @@ export const GFX_MAX_STEPS_PER_FRAME = 8;
 export const GFX_MAX_STEPS_PER_SECOND = 10000;
 /** The most frames the GPU may have in flight. */
 export const GFX_MAX_FRAMES_IN_FLIGHT = 3;
+/** The frames a loop's `timing()` remembers: a second's at 240 Hz and some. */
+const TIMING_RING = 256;
+/** How far back `timing()`'s `worstMs` looks, in milliseconds. */
+const TIMING_WINDOW_MS = 1000;
+/** The weight of each new interval in `timing()`'s mean: about the last ten frames. */
+const TIMING_WEIGHT = 0.1;
 
 // GFX_APP's slots (std/gfx/clock.ts).
 const APP_STEPS_PER_SECOND = 0;
@@ -49,6 +56,13 @@ const APP_DYNAMIC = 10;
 const APP_MIN_SCALE = 11;
 const APP_MAX_SCALE = 12;
 const APP_SCALE = 13;
+// std/gfx/scale.ts's render divisor: the game draws at 1 / d of each side and
+// the page upscales it by d with a nearest sampler.
+const APP_DIVISOR = 14;
+// The most device pixels per CSS pixel the canvas is backed at, 0 for no cap.
+const APP_MAX_PIXEL_RATIO = 15;
+/** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
+const DIVISOR_MAX = 4;
 
 // The storage nish/gfx declares, which the module's `layout` must name:
 // nish/gfx imports nish/gfx/sprite, which imports nish/gfx/texture.
@@ -75,6 +89,8 @@ const NO_RING = { free: () => 0, push: () => {} };
 const ATLAS_SIDE = 1024;
 const FRAME_WIDTH = 960;
 const FRAME_HEIGHT = 540;
+// std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_MAX_LENT: the most pixels a lent frame holds.
+const FRAME_LENT_PIXELS = FRAME_WIDTH * 8192;
 const FRAMEBUFFER_ENTRY = 256;
 const TABLE_WORDS = 1032;
 const MAX_SPRITES = 16384;
@@ -98,13 +114,23 @@ const PASS_SHADER_ERROR_BYTES = 256;
 const PASS_TARGET_SCENE = 8;
 const PASS_FORMAT_RGBA8 = 0x16;
 const PASS_FORMAT_RGBA8_SRGB = 0x17;
-const PASS_UNIFORM_FLOATS = 16;
+const PASS_FORMAT_RGBA16F = 0x28;
+// A shader's depth mode: GFX_DEPTH_OFF, GFX_DEPTH_TEST, GFX_DEPTH_TEST_WRITE.
+const PASS_DEPTH_OFF = 0;
+const PASS_DEPTH_TEST = 1;
+const PASS_DEPTH_TEST_WRITE = 2;
+const PASS_DEPTH_FORMAT = "depth24plus";
+// A draw's block: GFX_PASS_UNIFORM_FLOATS, `array<vec4<f32>, 8>` at its widest.
+const PASS_UNIFORM_FLOATS = 32;
 const PASS_SLOT_BYTES = 256;
 const PASS_OP_PASS = 1;
 const PASS_OP_DRAW = 2;
 const PASS_OP_DISPATCH = 3;
+const PASS_OP_WRITE = 4;
+// GFX_MAX_WRITE_FLOATS: the floats GFX_PASS_WRITES stages in one frame.
+const PASS_MAX_WRITE_FLOATS = 65536;
 const PASS_COMMAND_FLOATS = 9;
-const PASS_SHADER_INTS = 5;
+const PASS_SHADER_INTS = 6;
 const PASS_COMPUTE_INTS = 4;
 const PASS_MAX_COMPUTES = 8;
 const PASS_MAX_STORAGES = 8;
@@ -117,7 +143,7 @@ const PASS_COMPUTE_UNIFORM_BINDING = 8;
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
 const PASS_BLEND_ADD = 2;
-const PASS_TARGET_FLOATS = 4;
+const PASS_TARGET_FLOATS = 5;
 const PASS_SHADER_BUILT = 1;
 const PASS_SHADER_DEAD = 2;
 // GFX_PASS_STATE's slots.
@@ -141,6 +167,8 @@ const PASS_GROUPS_BUILT = 16;
 const PASS_COMPUTES = 17;
 const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
+const PASS_WRITE_FLOATS = 20;
+const PASS_WRITES = 21;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -158,6 +186,7 @@ const PASS_STORAGE = [
   "GFX_PASS_UNIFORMS",
   "GFX_PASS_PENDING",
   "GFX_PASS_BINDS",
+  "GFX_PASS_WRITES",
 ];
 
 // nish/term's and std/gfx/input.ts's record constants.
@@ -169,6 +198,13 @@ const EVENT_TOUCH = 16;
 const EVENT_PAD = 17;
 const EVENT_PAD_AXIS = 18;
 const EVENT_PAD_CONNECTED = 19;
+const EVENT_WHEEL = 20;
+// std/gfx/input.ts's wheel record: pixels in 1/WHEEL_FIXED parts, at most
+// WHEEL_MAX_PX a record, a DOM line WHEEL_LINE_PX pixels.
+const WHEEL_FIXED = 256;
+const WHEEL_MAX_PX = 65536;
+const WHEEL_LINE_PX = 16;
+const RUMBLE_FULL = 65535;
 const ACTION_PRESS = 1;
 const ACTION_REPEAT = 2;
 const ACTION_RELEASE = 3;
@@ -314,6 +350,12 @@ export class FrameScheduler {
   }
 }
 
+/**
+ * The render divisor GFX_APP's slot holds, as std/gfx/scale.ts's
+ * `renderDivisor` reads it: 2 to DIVISOR_MAX, else 1.
+ */
+const renderDivisor = (d) => (d >= 2 && d <= DIVISOR_MAX ? Math.floor(d) : 1);
+
 /** The app's settings GFX_APP holds once `start` returned, each held to its range. */
 export const readSettings = (app) => {
   const n = (i, fallback) => (Number.isFinite(app[i]) ? app[i] : fallback);
@@ -330,6 +372,8 @@ export const readSettings = (app) => {
     dynamicResolution: app[APP_DYNAMIC] === 1,
     minScale: n(APP_MIN_SCALE, SCALE_MIN),
     maxScale: n(APP_MAX_SCALE, SCALE_MAX),
+    divisor: renderDivisor(app[APP_DIVISOR]),
+    maxPixelRatio: app[APP_MAX_PIXEL_RATIO] > 0 ? app[APP_MAX_PIXEL_RATIO] : 0,
   };
 };
 
@@ -466,7 +510,9 @@ export class ScaleController {
  * `workDone` it is the frame's time on the CPU. A rejected `workDone` settles
  * the frame as a resolved one does. `frameMs` (a number, or a function asked
  * once a frame) above 0 stands in for a frame's time, and `now()` is the
- * clock, for tests.
+ * clock, for tests. `size()` gives the scene's full sides, the canvas's
+ * device pixels, which a resize moves; without it they are the app's own
+ * width and height.
  *
  * With `workDone`, at most `framesInFlight` frames are on the GPU at once: a
  * turn that finds that many unsettled draws nothing and counts as a wait, so
@@ -482,7 +528,9 @@ export const createGfxLoop = ({
   cancelFrame = (h) => globalThis.cancelAnimationFrame(h),
   hooks = false,
   workDone = null,
+  socket = null,
   frameMs = 0,
+  size = null,
   now = () => globalThis.performance?.now?.() ?? Date.now(),
   onError = (e) => {
     throw e;
@@ -504,6 +552,15 @@ export const createGfxLoop = ({
   let inFlight = 0;
   /** When the last of those settled: the GPU was busy with it until then. */
   let lastSettleMs = Number.NEGATIVE_INFINITY;
+  // The drawn frames' intervals for `timing()`: an exponential mean and a
+  // ring of the last TIMING_RING (when, interval) pairs, written in place,
+  // so a frame allocates nothing for them.
+  const ringAt = new Float64Array(TIMING_RING);
+  const ringMs = new Float64Array(TIMING_RING);
+  let ringNext = 0;
+  let meanMs = 0;
+  let lastFrameAt = Number.NEGATIVE_INFINITY;
+  let lastSteps = 0;
 
   const takeRedraw = () => {
     const app = storage().GFX_APP;
@@ -537,6 +594,16 @@ export const createGfxLoop = ({
         const started = sched.clock.started;
         const steps = sched.begin(nowMs);
         storage().GFX_APP[APP_FRAME_TIME] = started ? nowMs - lastMs : 0;
+        if (started) {
+          const interval = nowMs - lastMs;
+          meanMs = meanMs > 0 ? meanMs + (interval - meanMs) * TIMING_WEIGHT : interval;
+          ringAt[ringNext] = nowMs;
+          ringMs[ringNext] = interval;
+          ringNext = (ringNext + 1) % TIMING_RING;
+        }
+        lastFrameAt = nowMs;
+        lastSteps = steps;
+        socket?.beforeStep();
         for (let i = 0; i < steps; i++) {
           if (hasStep) {
             game.step();
@@ -546,6 +613,7 @@ export const createGfxLoop = ({
         if (hasUpdate) {
           game.update(sched.clock.frameMs / 1000);
         }
+        socket?.afterStep();
         // gfxBeginFrame: no sprites, no framebuffer, the clear colour kept.
         let s = storage();
         s.GFX_RUNS[0] = 0;
@@ -555,13 +623,17 @@ export const createGfxLoop = ({
         game.draw(sched.clock.alpha);
         // views() after each call: a memory that grew has a new buffer.
         // The scene's sides this frame draws, as std/gfx.ts sizes them.
+        const [fullWidth, fullHeight] = size?.() ?? [settings.width, settings.height];
+        // A render divisor draws at 1 / d of the controller's sides, as
+        // std/gfx.ts's gfxDivided does.
+        const d = settings.divisor;
         const active = {
-          width: controller?.side(settings.width) ?? settings.width,
-          height: controller?.side(settings.height) ?? settings.height,
+          width: Math.ceil((controller?.side(fullWidth) ?? fullWidth) / d),
+          height: Math.ceil((controller?.side(fullHeight) ?? fullHeight) / d),
         };
         if (hooks) {
           storage().GFX_APP[APP_SCALE] = controller?.scale ?? 1;
-          passBeginFrame(storage(), active.width / settings.width);
+          passBeginFrame(storage(), active.width / fullWidth);
           game.scene?.(sched.clock.alpha);
           passMarkPost(storage());
           game.post?.(sched.clock.alpha);
@@ -621,6 +693,29 @@ export const createGfxLoop = ({
     stats,
     /** The frames' ScaleController, or null when the app draws at 1. */
     controller,
+    /** Frames handed to the GPU whose `workDone()` has not settled. */
+    get inFlight() {
+      return inFlight;
+    },
+    /**
+     * The drawn frames' pace, read from the record each frame keeps; asking
+     * costs a scan of at most TIMING_RING numbers and the frames nothing.
+     *
+     * @returns `fps`, 1000 over an exponential mean of the intervals between
+     *   frames (0 before two frames); `meanMs`, that mean; `worstMs`, the
+     *   longest interval among the frames drawn in the second up to the last
+     *   one (0 with none), over at most TIMING_RING frames; and `steps`, the
+     *   fixed steps the last frame ran
+     */
+    timing() {
+      let worstMs = 0;
+      for (let i = 0; i < TIMING_RING; i++) {
+        if (ringAt[i] > lastFrameAt - TIMING_WINDOW_MS && ringMs[i] > worstMs) {
+          worstMs = ringMs[i];
+        }
+      }
+      return { fps: meanMs > 0 ? 1000 / meanMs : 0, meanMs, worstMs, steps: lastSteps };
+    },
     /** Asks for a frame: an event or a resize under `GFX_RUN_WAIT_EVENTS`. */
     request() {
       sched.request();
@@ -724,6 +819,21 @@ fn fs(i: V) -> @location(0) vec4<f32> {
 const side = (v, max) => (!(v >= 1) ? 0 : v > max ? max : Math.floor(v));
 
 /**
+ * The sides of the frame GFX_FRAME slots 4 and 5 present, `[w, h]`: each
+ * floored and held to GFX_FRAMEBUFFER's 960 by 540, and both 0 when either
+ * is not a side. gfxPresent has already held them to the window too.
+ *
+ * @param {number} w the presented width
+ * @param {number} h the presented height
+ * @returns {number[]} the width and height to draw, or `[0, 0]`
+ */
+export const framebufferSides = (w, h) => {
+  const fbw = side(w, FRAME_WIDTH);
+  const fbh = side(h, FRAME_HEIGHT);
+  return fbw > 0 && fbh > 0 ? [fbw, fbh] : [0, 0];
+};
+
+/**
  * The instance records the frame's runs reach, and the runs worth a draw:
  * each `[texture, first, count]` with its texture and range in bounds. With
  * `from` and `to`, only the runs at those indexes, `from` up to `to`.
@@ -765,6 +875,8 @@ const passBeginFrame = (s, scale) => {
   st[PASS_SPLIT] = 0;
   st[PASS_SCENE_DRAWN] = 0;
   st[PASS_PASSED] = 0;
+  st[PASS_WRITE_FLOATS] = 0;
+  st[PASS_WRITES] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
@@ -814,11 +926,51 @@ const passReset = (s, format, width, height) => {
   st[PASS_SCENE_H] = Math.max(1, height);
 };
 
-/** A pass format's WebGPU name: rgba8unorm but for the sRGB one. */
-const passFormat = (format) =>
-  format === PASS_FORMAT_RGBA8_SRGB ? "rgba8unorm-srgb" : "rgba8unorm";
+/**
+ * gfxPassSceneSize's twin, for a canvas that changed size: the scene
+ * `width` by `height`, and each target `setup` declared at a divisor of it
+ * sized again as gfxPassSizeTarget sizes it.
+ */
+const passSceneSize = (s, width, height) => {
+  const st = s.GFX_PASS_STATE;
+  st[PASS_SCENE_W] = Math.max(1, width);
+  st[PASS_SCENE_H] = Math.max(1, height);
+  const t = s.GFX_PASS_TARGETS;
+  const n = st[PASS_TARGETS];
+  for (let id = 0; id < n && id < PASS_MAX_TARGETS; id++) {
+    const at = id * PASS_TARGET_FLOATS;
+    const divisor = t[at + 2];
+    if (divisor >= 1) {
+      const side = (x) => Math.min(Math.max(Math.ceil(x / divisor), 1), PASS_MAX_TARGET_SIDE);
+      t[at] = side(st[PASS_SCENE_W]);
+      t[at + 1] = side(st[PASS_SCENE_H]);
+    }
+  }
+};
 
-/** The targets `setup` declared, each `{ width, height, format }`, or null for one out of bounds. */
+/**
+ * A pass format's WebGPU name: rgba8unorm but for the sRGB one and, where
+ * `wide` allows it, the float one. The scene is never wide.
+ */
+const passFormat = (format, wide = false) => {
+  if (wide && format === PASS_FORMAT_RGBA16F) {
+    return "rgba16float";
+  }
+  return format === PASS_FORMAT_RGBA8_SRGB ? "rgba8unorm-srgb" : "rgba8unorm";
+};
+
+/** Whether declared target `t` of `s` has a depth attachment; the scene has none. */
+const passTargetDeep = (s, t) =>
+  Number.isInteger(t) &&
+  t >= 0 &&
+  t < PASS_MAX_TARGETS &&
+  t < s.GFX_PASS_STATE[PASS_TARGETS] &&
+  s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;
+
+/**
+ * The targets `setup` declared, each `{ width, height, format, depth }`, or
+ * null for one out of bounds.
+ */
 const passTargets = (s) => {
   const out = [];
   const n = s.GFX_PASS_STATE[PASS_TARGETS];
@@ -837,7 +989,8 @@ const passTargets = (s) => {
         ? {
             width: Math.floor(width),
             height: Math.floor(height),
-            format: passFormat(t[at + 3]),
+            format: passFormat(t[at + 3], true),
+            depth: t[at + 4] === 1,
           }
         : null,
     );
@@ -851,7 +1004,12 @@ const passTargets = (s) => {
  * did not, the first bytes of why: gfxPassShaderBuilt. A WGSL error is the
  * shader's, caught in an error scope, not the device's.
  *
- * @returns each shader's pipeline, or null for a dead one
+ * Each shader gets up to two pipelines: `flat` for a target with no depth
+ * attachment, which only a GFX_DEPTH_OFF shader has, and `deep` for a
+ * target with one, which a GFX_DEPTH_OFF shader has only when `setup`
+ * declared a target with depth, and which then neither tests nor writes.
+ *
+ * @returns each shader's `{ flat, deep }`, or null for a dead one
  */
 const buildPassShaders = async (device, storage, layout) => {
   let s = storage();
@@ -862,11 +1020,20 @@ const buildPassShaders = async (device, storage, layout) => {
   const pipelines = [];
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
+  // Targets are declared before the first frame, so one answer holds for
+  // every shader.
+  let anyDeep = false;
+  for (let t = 0; t < PASS_MAX_TARGETS; t++) {
+    anyDeep ||= passTargetDeep(s, t);
+  }
   for (let id = 0; id < n; id++) {
     s = storage();
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
     const blend = passBlend(s.GFX_PASS_SHADERS[at + 4]);
+    const mode = s.GFX_PASS_SHADERS[at + 5];
+    const flat = mode !== PASS_DEPTH_TEST && mode !== PASS_DEPTH_TEST_WRITE;
+    const deepened = !flat || anyDeep;
     // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
     const code = decoder.decode(
       Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
@@ -879,20 +1046,32 @@ const buildPassShaders = async (device, storage, layout) => {
       const info = await module.getCompilationInfo?.();
       why = info?.messages?.find((m) => m.type === "error")?.message ?? "";
       if (why === "") {
-        pipeline = await device.createRenderPipelineAsync({
-          layout,
-          vertex: { module, entryPoint: "vs" },
-          fragment: {
-            module,
-            entryPoint: "fs",
-            targets: [
-              blend === null
-                ? { format: passFormat(format) }
-                : { format: passFormat(format), blend },
-            ],
-          },
-          primitive: { topology: "triangle-list" },
-        });
+        const make = (depthStencil) =>
+          device.createRenderPipelineAsync({
+            layout,
+            vertex: { module, entryPoint: "vs" },
+            fragment: {
+              module,
+              entryPoint: "fs",
+              targets: [
+                blend === null
+                  ? { format: passFormat(format, true) }
+                  : { format: passFormat(format, true), blend },
+              ],
+            },
+            primitive: { topology: "triangle-list" },
+            ...(depthStencil === null ? {} : { depthStencil }),
+          });
+        pipeline = {
+          flat: flat ? await make(null) : null,
+          deep: deepened
+            ? await make({
+                format: PASS_DEPTH_FORMAT,
+                depthCompare: flat ? "always" : "less",
+                depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,
+              })
+            : null,
+        };
       }
     } catch (e) {
       why = String(e?.message ?? e);
@@ -1168,6 +1347,10 @@ export const passesDrawable = (s, storages = 0) => {
         shader < declared &&
         shader < PASS_MAX_SHADERS &&
         shaders[shader * PASS_SHADER_INTS + 3] === PASS_SHADER_BUILT &&
+        // A shader with a depth mode has no pipeline for a target with no
+        // depth attachment: gfxPassDraw's refusal, held here too.
+        (shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||
+          passTargetDeep(s, target)) &&
         commands[at + 2] >= 1 &&
         Number.isInteger(slot) &&
         slot >= 0 &&
@@ -1201,6 +1384,26 @@ export const passesDrawable = (s, storages = 0) => {
           groups >= 1 &&
           groups <= PASS_MAX_WORKGROUPS;
       }
+    } else if (op === PASS_OP_WRITE) {
+      // gfxWriteDrawable: a storage the device made, a 4-byte-aligned range
+      // inside it, and floats inside the staging buffer.
+      const storage = commands[at + 1];
+      const offset = commands[at + 2];
+      const first = commands[at + 3];
+      const floats = commands[at + 4];
+      ok =
+        Number.isInteger(storage) &&
+        storage >= 0 &&
+        storage < storages &&
+        Number.isInteger(offset) &&
+        offset >= 0 &&
+        offset % 4 === 0 &&
+        Number.isInteger(first) &&
+        first >= 0 &&
+        Number.isInteger(floats) &&
+        floats >= 1 &&
+        first + floats <= PASS_MAX_WRITE_FLOATS &&
+        offset + floats * 4 <= s.GFX_PASS_STORAGES[storage];
     } else {
       ok = false;
     }
@@ -1286,6 +1489,7 @@ export const createGfxPasses = async ({
   passReset(storage(), format, width, height);
   game.setup?.();
   const made = [];
+  let current = null;
   try {
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
     const target = (w, h, f) => {
@@ -1297,10 +1501,48 @@ export const createGfxPasses = async ({
       made.push(t);
       return t;
     };
-    const scene = target(Math.max(1, width), Math.max(1, height), sceneFormat);
-    const targets = passTargets(storage()).map((t) =>
-      t === null ? null : target(t.width, t.height, t.format),
-    );
+    // The scene and the targets sized from it, made again at each resize:
+    // kept apart from `made`, which holds what lives as long as the game.
+    const sized = (w, h) => {
+      const texture = (tw, th, f) =>
+        device.createTexture({
+          size: [tw, th],
+          format: f,
+          usage: tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST,
+        });
+      const scene = texture(Math.max(1, w), Math.max(1, h), sceneFormat);
+      const targets = [];
+      // A target's depth attachment, the size of its colour, or null.
+      const depths = [];
+      try {
+        for (const t of passTargets(storage())) {
+          targets.push(t === null ? null : texture(t.width, t.height, t.format));
+          depths.push(
+            t?.depth
+              ? device.createTexture({
+                  size: [t.width, t.height],
+                  format: PASS_DEPTH_FORMAT,
+                  usage: tex.RENDER_ATTACHMENT,
+                })
+              : null,
+          );
+        }
+      } catch (e) {
+        scene.destroy();
+        for (const t of [...targets, ...depths]) {
+          t?.destroy();
+        }
+        throw e;
+      }
+      return { scene, targets, depths };
+    };
+    current = sized(width, height);
+    const dropSized = () => {
+      current.scene.destroy();
+      for (const t of [...current.targets, ...current.depths]) {
+        t?.destroy();
+      }
+    };
     const placeholder = target(1, 1, "rgba8unorm");
     const visibility = stage.VERTEX | stage.FRAGMENT;
     const groupLayout = device.createBindGroupLayout({
@@ -1381,9 +1623,36 @@ export const createGfxPasses = async ({
       primitive: { topology: "triangle-list" },
     });
     return {
-      scene,
+      get scene() {
+        return current.scene;
+      },
+      get targets() {
+        return current.targets;
+      },
+      get depths() {
+        return current.depths;
+      },
+      /** Counts the resizes, so a renderer knows when its views are stale. */
+      generation: 0,
+      /**
+       * Sizes the scene `w` by `h` and each scaled target from it, as the
+       * native loop's outer turn does after a resize, and makes them again.
+       * A texture a submitted frame still reads is destroyed safely: WebGPU
+       * frees it once that work is done.
+       */
+      resize(w, h) {
+        const s = storage();
+        const st = s.GFX_PASS_STATE;
+        if (st[PASS_SCENE_W] === Math.max(1, w) && st[PASS_SCENE_H] === Math.max(1, h)) {
+          return;
+        }
+        passSceneSize(s, w, h);
+        const next = sized(w, h);
+        dropSized();
+        current = next;
+        this.generation++;
+      },
       sceneFormat,
-      targets,
       placeholder,
       groupLayout,
       shaders,
@@ -1395,6 +1664,7 @@ export const createGfxPasses = async ({
       nearest,
       upscale,
       destroy() {
+        dropSized();
         for (const t of made) {
           t.destroy();
         }
@@ -1403,6 +1673,9 @@ export const createGfxPasses = async ({
   } catch (e) {
     for (const t of made) {
       t.destroy();
+    }
+    if (current !== null) {
+      dropSized();
     }
     throw e;
   }
@@ -1421,6 +1694,7 @@ export const createGfxRenderer = ({
   layout,
   framesInFlight,
   passes = null,
+  divisor = 1,
 }) => {
   const usage = globalThis.GPUBufferUsage ?? {
     VERTEX: 0x20,
@@ -1430,6 +1704,7 @@ export const createGfxRenderer = ({
   const tex = globalThis.GPUTextureUsage ?? {
     TEXTURE_BINDING: 0x4,
     COPY_DST: 0x2,
+    RENDER_ATTACHMENT: 0x10,
   };
   const parts = Math.max(1, Math.min(GFX_MAX_FRAMES_IN_FLIGHT, framesInFlight));
   const instances = device.createBuffer({ size: PART_BYTES * parts, usage: usage.VERTEX | usage.COPY_DST });
@@ -1498,13 +1773,13 @@ export const createGfxRenderer = ({
       primitive: { topology: "triangle-list" },
     });
   const pipeline = spritePipeline(format);
-  const spriteGroup = (p, camera) =>
+  const spriteGroup = (p, camera, texture = frame) =>
     device.createBindGroup({
       layout: p.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: table } },
         { binding: 1, resource: atlas.createView() },
-        { binding: 2, resource: frame.createView() },
+        { binding: 2, resource: texture.createView() },
         { binding: 3, resource: { buffer: camera } },
       ],
     });
@@ -1515,8 +1790,131 @@ export const createGfxRenderer = ({
     passes === null ? null : spritePipeline(passes.sceneFormat);
   const sceneGroup =
     scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer);
-  const sceneView = passes?.scene.createView();
-  const targetViews = passes?.targets.map((t) => t?.createView() ?? null) ?? [];
+  // A game with no passes and a render divisor draws its scene into
+  // `divided`, the window's size, in the corner its camera squeezes it to,
+  // and that corner is drawn over the window by d with a nearest sampler,
+  // as std/gfx.ts's offscreen target and upscale do; the overlay goes after.
+  const dividing = passes === null && divisor > 1;
+  const dividedModule = dividing
+    ? device.createShaderModule({ code: UPSCALE_WGSL })
+    : null;
+  const dividedUpscale = dividing
+    ? device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: dividedModule, entryPoint: "vs" },
+        fragment: {
+          module: dividedModule,
+          entryPoint: "fs",
+          targets: [{ format }],
+        },
+        primitive: { topology: "triangle-list" },
+      })
+    : null;
+  const dividedSampler = dividing
+    ? device.createSampler({ magFilter: "nearest", minFilter: "nearest" })
+    : null;
+  const dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
+  // The groups a frame of GFX_FRAMEBUFFER's draws with.
+  const framed = { group, sceneGroup, dividedGroup };
+  // gfxPresentPixels's lent frame: a texture as tall as the largest buffer
+  // lent yet, and its groups; `lentSides` is the last buffer's sides.
+  let lent = null;
+  let lentSides = [0, 0];
+  /**
+   * std/gfx/framebuffer.ts's nishPageGfxPresent: writes the `width` by
+   * `height` pixels at element `at` of the i32 array at `ptr` straight from
+   * memory to the lent frame, laid out as the shader reads it. It answers 0,
+   * writing nothing, for a side below 1, more pixels than the `n` the array
+   * holds or than GFX_FRAMEBUFFER_MAX_LENT, or a range past memory's end, and
+   * 1 once the pixels are written. gfxPresentPixels holds the sides to the
+   * window before it calls.
+   */
+  const lend = (ptr, at, n, width, height) => {
+    const w = width | 0;
+    const h = height | 0;
+    if (w < 1 || h < 1) {
+      return 0;
+    }
+    const pixels = w * h;
+    const offset = (ptr >>> 0) + (at >>> 0) * 4;
+    if (pixels > n >>> 0 || pixels > FRAME_LENT_PIXELS || offset % 4 !== 0 || offset + pixels * 4 > memory.buffer.byteLength) {
+      return 0;
+    }
+    const rows = Math.ceil(pixels / FRAME_WIDTH);
+    if (lent === null || lent.rows < rows) {
+      // A texture a submitted frame still reads is destroyed safely.
+      lent?.texture.destroy();
+      const texture = device.createTexture({
+        size: [FRAME_WIDTH, Math.max(rows, FRAME_HEIGHT)],
+        format: "bgra8unorm",
+        usage: tex.TEXTURE_BINDING | tex.COPY_DST,
+      });
+      lent = {
+        texture,
+        rows: Math.max(rows, FRAME_HEIGHT),
+        group: spriteGroup(pipeline, overlayCamera, texture),
+        sceneGroup: scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer, texture),
+        dividedGroup: dividing ? spriteGroup(pipeline, cameraBuffer, texture) : null,
+      };
+    }
+    // Whole rows, then the last row's pixels: nothing past the array is read.
+    const whole = Math.floor(pixels / FRAME_WIDTH);
+    const rest = pixels % FRAME_WIDTH;
+    if (whole > 0) {
+      device.queue.writeTexture(
+        { texture: lent.texture },
+        memory.buffer,
+        { offset, bytesPerRow: FRAME_WIDTH * 4, rowsPerImage: whole },
+        [FRAME_WIDTH, whole],
+      );
+    }
+    if (rest > 0) {
+      device.queue.writeTexture(
+        { texture: lent.texture, origin: [0, whole] },
+        memory.buffer,
+        { offset: offset + whole * FRAME_WIDTH * 4 },
+        [rest, 1],
+      );
+    }
+    lentSides = [w, h];
+    return 1;
+  };
+  /** Whether GFX_FRAMEBUFFER_LENT says the frame presented is the lent one. */
+  const lentNow = () => {
+    const field = layout.GFX_FRAMEBUFFER_LENT;
+    if (lent === null || !Number.isInteger(field?.at) || field.at < 0 || field.at % 4 !== 0) {
+      return false;
+    }
+    return new Int32Array(memory.buffer, field.at, 1)[0] === 1;
+  };
+  let divided = null;
+  let dividedUp = null;
+  // Makes `divided` again when the window's sides moved.
+  const dividedTarget = (w, h) => {
+    if (divided !== null && divided.width === w && divided.height === h) {
+      return;
+    }
+    divided?.destroy();
+    divided = device.createTexture({
+      size: [w, h],
+      format,
+      usage: tex.TEXTURE_BINDING | tex.RENDER_ATTACHMENT,
+    });
+    dividedUp = device.createBindGroup({
+      layout: dividedUpscale.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: dividedSampler },
+        { binding: 1, resource: divided.createView() },
+        { binding: 2, resource: { buffer: cameraBuffer } },
+      ],
+    });
+  };
+  let sceneView = passes?.scene.createView();
+  let targetViews = passes?.targets.map((t) => t?.createView() ?? null) ?? [];
+  // Each target's depth view, or null for a target declared with none.
+  let depthViews = passes?.depths.map((t) => t?.createView() ?? null) ?? [];
+  // The passes' generation the views and bind groups were made at.
+  let generation = passes?.generation ?? 0;
   const placeholderView = passes?.placeholder.createView();
   // A target's view, or null for one not made.
   const viewOf = (t) =>
@@ -1528,7 +1926,10 @@ export const createGfxRenderer = ({
       g = device.createBindGroup({
         layout: passes.upscale.getBindGroupLayout(0),
         entries: [
-          { binding: 0, resource: passes.linear },
+          {
+            binding: 0,
+            resource: divisor > 1 ? passes.nearest : passes.linear,
+          },
           { binding: 1, resource: viewOf(t) },
           { binding: 2, resource: { buffer: cameraBuffer } },
         ],
@@ -1544,6 +1945,21 @@ export const createGfxRenderer = ({
   const groupKeys = new Int32Array(GROUPS * 4).fill(-2);
   const groups = new Array(GROUPS).fill(null);
   let groupCursor = 0;
+  // After a resize, every view and bind group of the old scene and targets
+  // is made again as a frame asks for it.
+  const refresh = () => {
+    if (passes === null || passes.generation === generation) {
+      return;
+    }
+    generation = passes.generation;
+    sceneView = passes.scene.createView();
+    targetViews = passes.targets.map((t) => t?.createView() ?? null);
+    depthViews = passes.depths.map((t) => t?.createView() ?? null);
+    upscaleGroups.clear();
+    groupKeys.fill(-2);
+    groups.fill(null);
+    groupCursor = 0;
+  };
   const groupFor = (st, b1, b2, b3, sb) => {
     for (let g = 0; g < GROUPS; g++) {
       if (
@@ -1580,6 +1996,24 @@ export const createGfxRenderer = ({
     groupKeys[4 * g + 2] = b3;
     groupKeys[4 * g + 3] = sb;
     return groups[g];
+  };
+  // gfxReplayWrites: every WRITE, in record order, one queue write each
+  // straight from the module's staging memory, before the frame's first
+  // dispatch.
+  const replayWrites = (s, to) => {
+    const commands = s.GFX_PASS_COMMANDS;
+    for (let c = 0; c < to; c++) {
+      const at = c * PASS_COMMAND_FLOATS;
+      if (commands[at] === PASS_OP_WRITE) {
+        device.queue.writeBuffer(
+          passes.storages[commands[at + 1]],
+          commands[at + 2],
+          memory.buffer,
+          layout.GFX_PASS_WRITES.at + commands[at + 3] * 4,
+          commands[at + 4] * 4,
+        );
+      }
+    }
   };
   // gfxReplayDispatches: every DISPATCH, in record order, in one compute
   // pass before the frame's first render pass.
@@ -1625,11 +2059,15 @@ export const createGfxRenderer = ({
   const replay = (encoder, s, from, to, active) => {
     const commands = s.GFX_PASS_COMMANDS;
     let pass = null;
+    // Whether the open pass has a depth attachment: it picks each draw's pipeline.
+    let deep = false;
     for (let c = from; c < to; c++) {
       const at = c * PASS_COMMAND_FLOATS;
       if (commands[at] === PASS_OP_PASS) {
         pass?.end();
         const keep = commands[at + 2] === 1;
+        const depthView = depthViews[commands[at + 1]] ?? null;
+        deep = depthView !== null;
         pass = encoder.beginRenderPass({
           colorAttachments: [
             {
@@ -1644,6 +2082,18 @@ export const createGfxRenderer = ({
               storeOp: "store",
             },
           ],
+          // nishgfx_pass_begin's twin: depth loads when colour loads, and
+          // a clear sets it to the far plane.
+          ...(deep
+            ? {
+                depthStencilAttachment: {
+                  view: depthView,
+                  depthClearValue: 1,
+                  depthLoadOp: keep ? "load" : "clear",
+                  depthStoreOp: "store",
+                },
+              }
+            : {}),
         });
         // nishgfx_pass_set_viewport's twin: the draws cover the part of
         // the target the frame's scale draws, held to the target's size, so
@@ -1654,7 +2104,12 @@ export const createGfxRenderer = ({
         const h = Math.min(activeSide(s, t, active.height, true), made?.height ?? 0);
         if (w >= 1 && h >= 1) pass.setViewport(0, 0, w, h, 0, 1);
       } else if (pass !== null && commands[at] === PASS_OP_DRAW) {
-        pass.setPipeline(passes.shaders[commands[at + 1]]);
+        const pipelines = passes.shaders[commands[at + 1]];
+        const pipeline = deep ? pipelines?.deep : pipelines?.flat;
+        if (pipeline === null || pipeline === undefined) {
+          continue;
+        }
+        pass.setPipeline(pipeline);
         pass.setBindGroup(
           0,
           groupFor(
@@ -1678,6 +2133,7 @@ export const createGfxRenderer = ({
   let firstFrame = true;
 
   const render = (s, part, active = null) => {
+    refresh();
     const textures = s.GFX_TEXTURES ?? NO_TEXTURES;
     const count = textures[0];
     let changed = count !== seen[0];
@@ -1702,9 +2158,18 @@ export const createGfxRenderer = ({
         [ATLAS_SIDE, ATLAS_SIDE],
       );
     }
-    const fbw = side(s.GFX_FRAME[4], FRAME_WIDTH);
-    const fbh = side(s.GFX_FRAME[5], FRAME_HEIGHT);
-    if (fbw > 0 && fbh > 0 && layout.GFX_FRAMEBUFFER !== undefined) {
+    let [fbw, fbh] = framebufferSides(s.GFX_FRAME[4], s.GFX_FRAME[5]);
+    if (layout.GFX_FRAMEBUFFER === undefined) {
+      fbw = 0;
+      fbh = 0;
+    }
+    // A lent frame is on the GPU already, at the sides it was lent at.
+    const lending = fbw > 0 && fbh > 0 && lentNow();
+    const groups = lending ? lent : framed;
+    if (lending) {
+      [fbw, fbh] = lentSides;
+    }
+    if (fbw > 0 && fbh > 0 && !lending) {
       // Laid out as the shader reads it: pixel i at (i % 960, i / 960).
       const rows = Math.ceil((fbw * fbh) / FRAME_WIDTH);
       device.queue.writeTexture(
@@ -1740,8 +2205,12 @@ export const createGfxRenderer = ({
     view[6] = 1;
     view[7] = 1;
     device.queue.writeBuffer(overlayCamera, 0, view);
-    const sceneW = passes?.scene.width ?? 1;
-    const sceneH = passes?.scene.height ?? 1;
+    const out = passes === null ? context.getCurrentTexture() : null;
+    if (dividing) {
+      dividedTarget(out.width, out.height);
+    }
+    const sceneW = passes?.scene.width ?? divided?.width ?? 1;
+    const sceneH = passes?.scene.height ?? divided?.height ?? 1;
     const sides = {
       width: Math.min(Math.max(active?.width ?? sceneW, 1), sceneW),
       height: Math.min(Math.max(active?.height ?? sceneH, 1), sceneH),
@@ -1774,23 +2243,49 @@ export const createGfxRenderer = ({
       }
       return pass;
     };
-    if (passes === null) {
-      const pass = sprites(
-        context.getCurrentTexture().createView(),
+    // SpriteBatch.overlay's run index, plus 1: the runs from it on go on
+    // the window after the upscale.
+    const total = Math.max(0, s.GFX_RUNS[0]);
+    const sceneRuns =
+      f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
+    if (dividing) {
+      const scenePass = sprites(
+        divided.createView(),
         "clear",
         pipeline,
-        group,
+        groups.dividedGroup,
       );
+      for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
+        scenePass.draw(6, n, 0, first);
+      }
+      scenePass.end();
+      const screen = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: out.createView(),
+            clearValue: clear,
+            loadOp: "clear",
+            storeOp: "store",
+          },
+        ],
+      });
+      screen.setPipeline(dividedUpscale);
+      screen.setBindGroup(0, dividedUp);
+      screen.draw(6);
+      screen.setPipeline(pipeline);
+      screen.setBindGroup(0, groups.group);
+      screen.setVertexBuffer(0, instances, offset, PART_BYTES);
+      for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
+        screen.draw(6, n, 0, first);
+      }
+      screen.end();
+    } else if (passes === null) {
+      const pass = sprites(out.createView(), "clear", pipeline, groups.group);
       for (const [, first, n] of runs) {
         pass.draw(6, n, 0, first);
       }
       pass.end();
     } else {
-      // SpriteBatch.overlay's run index, plus 1: the runs from it on go on
-      // the window after the upscale.
-      const total = Math.max(0, s.GFX_RUNS[0]);
-      const sceneRuns =
-        f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
       const st = s.GFX_PASS_STATE;
       const ready = passesDrawable(s, passes.storages.length);
       st[PASS_GROUPS_BUILT] = 0;
@@ -1805,6 +2300,9 @@ export const createGfxRenderer = ({
             draws * PASS_SLOT_BYTES,
           );
         }
+        if (st[PASS_WRITES] > 0) {
+          replayWrites(s, st[PASS_COMMANDS]);
+        }
         replayDispatches(encoder, s, st[PASS_COMMANDS]);
         replay(encoder, s, 0, st[PASS_SPLIT], sides);
       }
@@ -1813,7 +2311,7 @@ export const createGfxRenderer = ({
         sceneView,
         keep ? "load" : "clear",
         scenePipeline,
-        sceneGroup,
+        groups.sceneGroup,
       );
       for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
         scenePass.draw(6, n, 0, first);
@@ -1839,7 +2337,7 @@ export const createGfxRenderer = ({
       );
       screen.draw(6);
       screen.setPipeline(pipeline);
-      screen.setBindGroup(0, group);
+      screen.setBindGroup(0, groups.group);
       screen.setVertexBuffer(0, instances, offset, PART_BYTES);
       for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
         screen.draw(6, n, 0, first);
@@ -1855,9 +2353,195 @@ export const createGfxRenderer = ({
     overlayCamera.destroy();
     atlas.destroy();
     frame.destroy();
+    lent?.texture.destroy();
+    divided?.destroy();
     passes?.destroy();
   };
-  return { render, destroy };
+  return { render, destroy, lend };
+};
+
+// std/gfx/audio.ts's tables: a sound's record is [start, length, rate] in
+// GFX_SOUND_POOL; a voice's is [play, sound, volume, pan, stopped, busy,
+// played, ended]; GFX_AUDIO is [sounds, samples, muted, plays, stops,
+// silent, loaded, asked], `asked` the stops gfxStopSound made since the last
+// turn.
+const AUDIO_VOICES = 16;
+const AUDIO_SOUND_WORDS = 3;
+const AUDIO_VOICE_WORDS = 8;
+const AUDIO_SOUNDS = 0;
+const AUDIO_MUTED = 2;
+const AUDIO_PLAYS = 3;
+const AUDIO_STOPS = 4;
+const AUDIO_SILENT = 5;
+const AUDIO_LOADED = 6;
+const AUDIO_ASKED = 7;
+
+/**
+ * Plays std/gfx/audio.ts's voices with WebAudio, as std/gfx.ts's runner
+ * plays them through SDL natively. The AudioContext is made on the first
+ * `unlock()` (a pointer, key or pad press) and resumed on every later one
+ * until it runs: a browser starts one suspended without a gesture. Each
+ * sound gets one AudioBuffer, made on its first play; each play one source,
+ * through the voice's gain and panner to a master gain that mute sets to 0.
+ * `play()` runs at the top of each frame: a play is counted in GFX_AUDIO,
+ * and counted silent when muted, before the first gesture, with no
+ * AudioContext, or for a sound the browser refuses. A voice is busy for its
+ * sound's length on `now()`'s clock, heard or not, so the voice table frees
+ * the same with or without a context. A game that imports no nish/gfx/audio
+ * keeps none of the tables, and `play()` does nothing.
+ *
+ * @param options - `storage()` giving the module's storage views, and for a
+ *   check `Context` (an AudioContext class) and `now()` (milliseconds)
+ * @returns `unlock()`, `play()` and `close()`
+ */
+export const createGfxAudio = ({ storage, Context, now = () => globalThis.performance?.now?.() ?? Date.now() }) => {
+  let context = null;
+  let master = null;
+  const buffers = [];
+  const sources = [];
+  const ends = new Array(AUDIO_VOICES).fill(0);
+  const unlock = () => {
+    if (context === null) {
+      const Made = Context ?? globalThis.AudioContext ?? globalThis.webkitAudioContext;
+      if (typeof Made !== "function") {
+        return;
+      }
+      let made = null;
+      try {
+        made = new Made();
+        master = made.createGain();
+        master.connect(made.destination);
+      } catch {
+        // No context this time; the next gesture tries again.
+        master = null;
+        Promise.resolve(made?.close?.()).catch(() => {});
+        return;
+      }
+      context = made;
+    }
+    if (context.state !== "running") {
+      try {
+        Promise.resolve(context.resume?.()).catch(() => {});
+      } catch {
+        // A resume refused now is tried again on the next gesture.
+      }
+    }
+  };
+  // Sound `id`'s AudioBuffer, made once; null when the browser refuses it.
+  const bufferOf = (s, id) => {
+    if (buffers[id] !== undefined) {
+      return buffers[id];
+    }
+    const at = id * AUDIO_SOUND_WORDS;
+    const [start, length, rate] = [s.GFX_SOUND_TABLE[at], s.GFX_SOUND_TABLE[at + 1], s.GFX_SOUND_TABLE[at + 2]];
+    let buffer = null;
+    try {
+      buffer = context.createBuffer(1, length, rate);
+      buffer.copyToChannel(s.GFX_SOUND_POOL.subarray(start, start + length), 0);
+    } catch {
+      buffer = null;
+    }
+    buffers[id] = buffer;
+    return buffer;
+  };
+  const halt = (voice) => {
+    const source = sources[voice];
+    sources[voice] = undefined;
+    ends[voice] = 0;
+    try {
+      source?.stop?.();
+    } catch {
+      // A source that never started or already ended has nothing to stop.
+    }
+  };
+  // Starts sound `id` on `voice`; whether it was heard.
+  const start = (s, voice, id, volume, pan, muted) => {
+    halt(voice);
+    const at = id * AUDIO_SOUND_WORDS;
+    if (!(id >= 0 && id < s.GFX_AUDIO[AUDIO_SOUNDS] && at + 2 < s.GFX_SOUND_TABLE.length)) {
+      return false;
+    }
+    ends[voice] = now() + (s.GFX_SOUND_TABLE[at + 1] * 1000) / s.GFX_SOUND_TABLE[at + 2] + 1;
+    if (muted || context === null || context.state !== "running") {
+      return false;
+    }
+    const buffer = bufferOf(s, id);
+    if (buffer === null) {
+      return false;
+    }
+    try {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const gain = context.createGain();
+      gain.gain.value = volume;
+      source.connect(gain);
+      if (typeof context.createStereoPanner === "function") {
+        const panner = context.createStereoPanner();
+        panner.pan.value = pan;
+        gain.connect(panner);
+        panner.connect(master);
+      } else {
+        gain.connect(master);
+      }
+      source.start();
+      sources[voice] = source;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const play = () => {
+    const s = storage();
+    const audio = s?.GFX_AUDIO;
+    const table = s?.GFX_VOICE_TABLE;
+    if (audio === undefined || table === undefined || s.GFX_SOUND_TABLE === undefined || s.GFX_SOUND_POOL === undefined) {
+      return;
+    }
+    const muted = audio[AUDIO_MUTED] !== 0;
+    if (master !== null) {
+      master.gain.value = muted ? 0 : 1;
+    }
+    audio[AUDIO_LOADED] = audio[AUDIO_SOUNDS];
+    audio[AUDIO_STOPS] += audio[AUDIO_ASKED];
+    audio[AUDIO_ASKED] = 0;
+    for (let voice = 0; voice < AUDIO_VOICES; voice++) {
+      const at = voice * AUDIO_VOICE_WORDS;
+      if (at + 7 >= table.length) {
+        return;
+      }
+      const seq = table[at];
+      const stopped = table[at + 4] === seq;
+      if (table[at + 6] !== seq) {
+        table[at + 6] = seq;
+        if (stopped) {
+          // Played and stopped in one turn: nothing new starts, but a sound
+          // an earlier stop freed the voice from may still be sounding.
+          table[at + 7] = seq;
+          halt(voice);
+        } else {
+          const heard = start(s, voice, table[at + 1], table[at + 2], table[at + 3], muted);
+          audio[AUDIO_PLAYS] += 1;
+          audio[AUDIO_SILENT] += heard ? 0 : 1;
+        }
+      }
+      if (stopped && table[at + 7] !== seq) {
+        table[at + 7] = seq;
+        halt(voice);
+      }
+      if (!stopped && table[at + 5] !== 0 && !(ends[voice] > now())) {
+        table[at + 5] = 0;
+      }
+    }
+  };
+  const close = () => {
+    for (let voice = 0; voice < AUDIO_VOICES; voice++) {
+      halt(voice);
+    }
+    Promise.resolve(context?.close?.()).catch(() => {});
+    context = null;
+    master = null;
+  };
+  return { unlock, play, close };
 };
 
 const keyName = (key) =>
@@ -1888,7 +2572,7 @@ const modifiers = (e) =>
  * record, before the next frame; a pad change is read again at the next
  * poll. So the game sees every press released and the canvas's last size.
  */
-export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
+export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEvent = () => {} }) => {
   const held = new Map();
   // Records a full ring refused, by what they release: "k:" a key, "m:" a
   // mouse button, "t:" a touch id, and "resize". Sent in insertion order.
@@ -2049,6 +2733,19 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     const [x, y] = point(e);
     const dx = Number(e.deltaX) || 0;
     const dy = Number(e.deltaY) || 0;
+    // deltaMode 1 counts lines and 2 pages, which become pixels here so the
+    // game reads one unit. A non-finite delta moves nothing; a huge one is
+    // clamped, so the fixed-point word cannot overflow.
+    const unit = e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? Number(size()[1]) || 0 : 1;
+    const fixed = (d) =>
+      Number.isFinite(d * unit)
+        ? Math.round(Math.max(-WHEEL_MAX_PX, Math.min(WHEEL_MAX_PX, d * unit)) * WHEEL_FIXED)
+        : 0;
+    const px = fixed(dx);
+    const py = fixed(dy);
+    if (px !== 0 || py !== 0) {
+      push(EVENT_WHEEL, 0, 0, modifiers(e), 0, px, py);
+    }
     if (dy !== 0) {
       push(EVENT_MOUSE, dy < 0 ? MOUSE_WHEEL_UP : MOUSE_WHEEL_DOWN, 0, modifiers(e), ACTION_PRESS, x, y);
     }
@@ -2116,6 +2813,36 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       }
     }
   };
+  /**
+   * Plays the rumbles the game asked for through each pad's
+   * `vibrationActuator`, and clears every ask: a pad with no motors, or
+   * none in the slot, drops it, as SDL does natively. `rumble()` gives
+   * GFX_PAD_RUMBLE's words, four a pad: asked, low, high and milliseconds.
+   */
+  const playRumble = () => {
+    const words = rumble();
+    if (words === null || words.length < PADS * 4) {
+      return;
+    }
+    const list = globalThis.navigator?.getGamepads?.() ?? [];
+    for (let p = 0; p < PADS; p++) {
+      const at = p * 4;
+      if (words[at] === 0) {
+        continue;
+      }
+      words[at] = 0;
+      const actuator = list[p]?.vibrationActuator;
+      if (typeof actuator?.playEffect === "function") {
+        actuator
+          .playEffect("dual-rumble", {
+            duration: words[at + 3],
+            strongMagnitude: words[at + 1] / RUMBLE_FULL,
+            weakMagnitude: words[at + 2] / RUMBLE_FULL,
+          })
+          ?.catch?.(() => {});
+      }
+    }
+  };
   const anyPad = () => pads.some((p) => p !== null && p !== undefined);
   return {
     keyDown,
@@ -2131,6 +2858,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     focus,
     resize,
     pollPads,
+    playRumble,
     anyPad,
   };
 };
@@ -2339,6 +3067,297 @@ const startWorkers = async (module, memory, threads, count) => {
   return { workers, stacks };
 };
 
+
+/** A canvas side in device pixels: rounded, and kept to 1..16384. */
+const deviceSide = (n) => Math.min(Math.max(Math.round(n), 1), SCALE_MAX_SIDE);
+
+/**
+ * The device pixels per CSS pixel a canvas is backed at: the page's, or 1
+ * when it gives none, and no more than `cap` when that is above 0.
+ */
+const pixelRatio = (cap = 0) => {
+  const r = globalThis.devicePixelRatio;
+  const ratio = typeof r === "number" && r > 0 && Number.isFinite(r) ? r : 1;
+  return cap > 0 && cap < ratio ? cap : ratio;
+};
+
+/**
+ * Sizes `canvas` to its CSS box in device pixels and gives those sides.
+ * The app's own `width` and `height` set the canvas first, as they did
+ * before, so a canvas no stylesheet sizes keeps that box: a box that follows
+ * the canvas's attributes is pinned to its CSS size, or each resize to
+ * device pixels would grow it again. A canvas with no box keeps the app's
+ * sides. A `cap` above 0 is the most device pixels a CSS pixel is backed at.
+ */
+export const canvasDeviceSize = (canvas, width, height, cap = 0) => {
+  canvas.width = width;
+  canvas.height = height;
+  const box = canvas.getBoundingClientRect?.();
+  if (!(box?.width > 0 && box?.height > 0)) {
+    return [width, height];
+  }
+  canvas.width = width + 1;
+  canvas.height = height + 1;
+  const probe = canvas.getBoundingClientRect();
+  if (canvas.style !== undefined && probe.width !== box.width) {
+    canvas.style.width = `${box.width}px`;
+  }
+  if (canvas.style !== undefined && probe.height !== box.height) {
+    canvas.style.height = `${box.height}px`;
+  }
+  const ratio = pixelRatio(cap);
+  canvas.width = deviceSide(box.width * ratio);
+  canvas.height = deviceSide(box.height * ratio);
+  return [canvas.width, canvas.height];
+};
+
+/**
+ * The device-pixel sides a ResizeObserver entry reports: its
+ * devicePixelContentBoxSize where the browser gives one, else its CSS
+ * content box times devicePixelRatio, rounded. [0, 0] for an empty box. A
+ * `cap` the page's ratio is above sizes from the CSS box at `cap`, whatever
+ * device-pixel box the entry carries.
+ */
+export const observedDeviceSize = (entry, canvas, cap = 0) => {
+  const ratio = pixelRatio(cap);
+  const capped = ratio !== pixelRatio();
+  const device = entry?.devicePixelContentBoxSize?.[0];
+  if (!capped && device?.inlineSize > 0 && device?.blockSize > 0) {
+    return [deviceSide(device.inlineSize), deviceSide(device.blockSize)];
+  }
+  const box = entry?.contentRect ?? canvas.getBoundingClientRect();
+  if (!(box?.width > 0 && box?.height > 0)) {
+    return [0, 0];
+  }
+  return [deviceSide(box.width * ratio), deviceSide(box.height * ratio)];
+};
+
+/**
+ * Writes the canvas's device-pixel sides into std/gfx/framebuffer.ts's
+ * GFX_FRAMEBUFFER_WINDOW, whose layout entry is `field`; a game that keeps
+ * no such storage is left as it is.
+ */
+export const writeWindowSize = (memory, field, width, height) => {
+  if (!Number.isInteger(field?.at) || field.at < 0 || field.at % 4 !== 0 || !(field.length >= 2)) {
+    return;
+  }
+  const words = new Int32Array(memory.buffer, field.at, 2);
+  words[0] = width;
+  words[1] = height;
+};
+
+// The `count` words of a module's Int32Array field, or null when the
+// layout names none or one past the memory. Made again after a memory.grow
+// detaches the old view.
+const fieldWords = (memory, field, count) => {
+  if (!Number.isInteger(field?.at) || field.at < 0 || field.at % 4 !== 0 || !(field.length >= count)) {
+    return null;
+  }
+  let words = null;
+  return () => {
+    if (words === null || words.buffer !== memory.buffer) {
+      words = field.at + count * 4 <= memory.buffer.byteLength ? new Int32Array(memory.buffer, field.at, count) : null;
+    }
+    return words;
+  };
+};
+
+/**
+ * Follows one resize of a game's canvas. The native loop remakes its scene
+ * and targets at a new window size; here the canvas's backing store, its
+ * context and the passes follow a new device-pixel size, and the module's
+ * window bound, its input and its next frame follow every size seen. An
+ * entry with no size does nothing.
+ *
+ * @param entry - the last ResizeObserver entry, or undefined
+ * @param page - the canvas, `configure()` for its context, the passes or null, `windowSize(w, h)`, the input, `request()`, and `maxPixelRatio`, the cap on device pixels per CSS pixel or 0
+ * @returns whether the canvas took a new size
+ */
+export const followResize = (entry, { canvas, configure, passes, windowSize, input, request, maxPixelRatio = 0 }) => {
+  const [w, h] = observedDeviceSize(entry, canvas, maxPixelRatio);
+  if (w === 0) {
+    return false;
+  }
+  const remade = w !== canvas.width || h !== canvas.height;
+  if (remade) {
+    canvas.width = w;
+    canvas.height = h;
+    configure();
+    passes?.resize(w, h);
+  }
+  windowSize(w, h);
+  input.resize(w, h);
+  request();
+  return remade;
+};
+
+/** The most labelled values `info()` takes from a module's `pageInfo`. */
+const GAME_INFO_LINES = 16;
+/** The most characters of a label or a value `info()` keeps. */
+const GAME_INFO_CHARS = 80;
+
+/**
+ * A module's `pageInfo` answer as labelled values: each line "label: value"
+ * is one, cut at the first colon; a line with no colon or an empty label is
+ * skipped, and anything past GAME_INFO_LINES lines or GAME_INFO_CHARS
+ * characters is dropped.
+ *
+ * @param text - what the module's `pageInfo()` returned
+ * @returns the `{ label, value }` pairs, in order
+ */
+export const gameInfo = (text) => {
+  const out = [];
+  for (const line of String(text ?? "").split("\n")) {
+    const at = line.indexOf(":");
+    const label = at > 0 ? line.slice(0, at).trim().slice(0, GAME_INFO_CHARS) : "";
+    if (label !== "") {
+      out.push({ label, value: line.slice(at + 1).trim().slice(0, GAME_INFO_CHARS) });
+      if (out.length === GAME_INFO_LINES) {
+        break;
+      }
+    }
+  }
+  return out;
+};
+
+/**
+ * A WebGPU adapter's name from its `GPUAdapterInfo`: its description, or its
+ * vendor and architecture, or null where the browser gives neither (many
+ * withhold them).
+ *
+ * @param info - the adapter's `info`, or undefined
+ * @returns the name, or null
+ */
+export const adapterNameOf = (info) => {
+  const description = typeof info?.description === "string" ? info.description.trim() : "";
+  if (description !== "") {
+    return description;
+  }
+  const named = [info?.vendor, info?.architecture].filter((v) => typeof v === "string" && v.trim() !== "");
+  return named.length > 0 ? named.join(" ") : null;
+};
+
+/**
+ * The browser family a page's no-WebGPU advice is worded for, from its user
+ * agent: "firefox-linux", "firefox-android" and "firefox" because Firefox
+ * turns WebGPU on by platform; "apple" for Safari and for every browser on an
+ * iPhone or iPad, which are all WebKit and get WebGPU with the system;
+ * "chromium" for Chrome, Edge and the browsers built on them; else "other".
+ * The advice is all it decides: nothing here is refused by family, since a
+ * browser's own answer to `requestAdapter` is the only test of support.
+ *
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns the family
+ */
+export const gfxBrowserOf = (userAgent) => {
+  const ua = typeof userAgent === "string" ? userAgent : "";
+  if (/Firefox\//.test(ua)) {
+    // Firefox for Android names Android and not Linux; checked first anyway.
+    return /Android/.test(ua) ? "firefox-android" : /Linux/.test(ua) ? "firefox-linux" : "firefox";
+  }
+  if (/Chrome\/|Chromium\//.test(ua)) {
+    return "chromium";
+  }
+  // Every iOS browser (CriOS, FxiOS, EdgiOS) names Safari/ and not Chrome/ or
+  // Firefox/, so this one test catches them with Safari itself.
+  return /Safari\//.test(ua) ? "apple" : "other";
+};
+
+/**
+ * What a page tells its viewer when a nish/gfx game cannot run, for `reason`
+ * (a `GfxSupport`'s: "insecure", "no-webgpu", "no-adapter" or "no-device") in the browser
+ * `userAgent` names: what is missing, then what the viewer can do about it.
+ * The reasons ask different things of the viewer: a page served over plain
+ * http needs another address, since browsers keep `navigator.gpu` from an
+ * insecure page whatever they support; a browser without
+ * WebGPU needs another browser, a newer one or a setting; one with WebGPU and
+ * no adapter has acceleration off or the GPU or its driver blocked; an
+ * adapter that opens no device may be a passing state a reload clears.
+ *
+ * @param reason - why the game cannot run
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns one or two sentences, or "" for any other reason
+ */
+export const gfxUnsupportedAdvice = (reason, userAgent) => {
+  const family = gfxBrowserOf(userAgent);
+  // chrome://gpu's "Graphics Feature Status" names WebGPU's state and the
+  // blocklist entry behind it; Edge serves the same page as edge://gpu.
+  const why = family === "chromium" ? " The browser's chrome://gpu page (edge://gpu in Edge) says why." : "";
+  if (reason === "insecure") {
+    return "This page was not served over https or from localhost, and browsers give WebGPU only to a secure page, so it cannot run here. Open it at an https:// address or on localhost.";
+  }
+  if (reason === "no-webgpu") {
+    const head = "This browser has no WebGPU, so this page cannot run here.";
+    switch (family) {
+      case "firefox-linux":
+        return `${head} Firefox on Linux keeps WebGPU behind a setting: open about:config, set dom.webgpu.enabled to true, and reload this page.`;
+      case "firefox-android":
+        return `${head} Firefox for Android may not run WebGPU yet; Chrome on this device may.`;
+      case "firefox":
+        return `${head} Firefox turns WebGPU on by default only on some systems: update Firefox, or set dom.webgpu.enabled to true in about:config and reload this page.`;
+      case "chromium":
+        return `${head} Chrome and Edge turn WebGPU on by default only on some systems: update the browser, or turn on "Unsafe WebGPU Support" in chrome://flags (edge://flags in Edge) and restart it.`;
+      case "apple":
+        return `${head} Safari runs WebGPU from version 26: update to iOS, iPadOS or macOS 26 or later.`;
+      default:
+        return `${head} Try a recent Chrome, Edge or Firefox, or Safari 26 or later.`;
+    }
+  }
+  if (reason === "no-adapter") {
+    return `This browser has WebGPU, but no GPU adapter answered it, so this page cannot run here: hardware acceleration may be off, or the browser blocks this GPU or its driver.${why} Turn hardware acceleration on, update the graphics driver, or try another browser.`;
+  }
+  if (reason === "no-device") {
+    return `This browser found a GPU adapter but could not open a device on it, so this page cannot run here. Reloading the page may help.${why} If it does not, update the graphics driver or try another browser.`;
+  }
+  return "";
+};
+
+/**
+ * Asks `gpu` for an adapter, then the adapter for a device: the device and
+ * its adapter, or the first step that answered nothing, as a reason. With no
+ * `gpu` on a page that is not `secure`, the reason is "insecure" rather than
+ * "no-webgpu": the browser hid WebGPU from the page, and no setting or other
+ * browser would change that. Both
+ * startGfx and gfxSupport ask through here, so a page's check and its start
+ * cannot disagree about what counts as support. A request that throws counts
+ * as one that answered nothing.
+ */
+const requestGpu = async (gpu, secure) => {
+  if (typeof gpu?.requestAdapter !== "function") {
+    return { adapter: null, device: null, reason: secure ? "no-webgpu" : "insecure" };
+  }
+  const adapter = await Promise.resolve()
+    .then(() => gpu.requestAdapter())
+    .catch(() => null);
+  if (adapter == null) {
+    return { adapter: null, device: null, reason: "no-adapter" };
+  }
+  const device = await Promise.resolve()
+    .then(() => adapter.requestDevice())
+    .catch(() => null);
+  return device == null ? { adapter, device: null, reason: "no-device" } : { adapter, device, reason: "" };
+};
+
+/**
+ * Whether this page can run a nish/gfx game, asked before any module is
+ * fetched: it requests an adapter and a device as startGfx does, then
+ * destroys the device. A page calls it once at load to say why before the
+ * viewer clicks, rather than after a module has downloaded for nothing.
+ *
+ * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
+ * @returns `ok`, the `reason` when not ("insecure", "no-webgpu", "no-adapter" or "no-device"), the adapter's name when it is, and the viewer's `advice`
+ */
+export const gfxSupport = async (options = {}) => {
+  const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
+  const userAgent = options.userAgent ?? globalThis.navigator?.userAgent ?? "";
+  const { adapter, device, reason } = await requestGpu(gpu, options.secure ?? globalThis.isSecureContext !== false);
+  if (reason !== "") {
+    return { ok: false, reason, adapter: null, advice: gfxUnsupportedAdvice(reason, userAgent) };
+  }
+  device.destroy?.();
+  return { ok: true, reason: "", adapter: adapterNameOf(adapter.info), advice: "" };
+};
+
 /**
  * Loads the nish/gfx game at `wasmUrl`, runs its `start`, and runs its loop
  * on `canvas`.
@@ -2346,8 +3365,10 @@ const startWorkers = async (module, memory, threads, count) => {
  * The module is instantiated by its generated loader: `options.loader`, the
  * module at `options.loaderUrl`, or the `.mjs` beside the `.wasm`. It must
  * export `start`, which calls `runApp`, and `draw`; `step` and `update` are
- * called when it exports them. The canvas's backing size is the app's
- * `width` by `height`. WebGPU is `options.gpu` or `navigator.gpu`; with none,
+ * called when it exports them. The app's `width` by `height` sets the
+ * canvas's CSS box where no stylesheet does; the canvas then draws at that
+ * box's device pixels, and follows each resize of it, scene and targets
+ * included, with the module's resize event in device pixels. WebGPU is `options.gpu` or `navigator.gpu`; with none,
  * or no adapter, the promise rejects with an error whose `code` is
  * "no-adapter". A throw from the module (a panic) stops the loop and reaches
  * `options.onError`.
@@ -2375,10 +3396,19 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     throw new TypeError("nish/page/gfx: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
   }
   const threading = await threadsOf(compiled, url.href, options);
-  const imports =
+  const shared =
     threading.memory === null
       ? options.imports
       : { ...options.imports, env: { ...options.imports?.env, memory: threading.memory } };
+  // std/gfx/framebuffer.ts's host import: gfxPresentPixels lends its array
+  // to the renderer, which answers 0 until it exists.
+  const lending = { present: () => 0 };
+  const imports = {
+    ...shared,
+    "nish/page/gfx": {
+      nishPageGfxPresent: (ptr, at, n, width, height) => lending.present(ptr, at, n, width, height),
+    },
+  };
   const game = await loader.load(threading.module, imports);
   for (const name of ["start", "draw"]) {
     if (typeof game[name] !== "function") {
@@ -2390,6 +3420,11 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       throw new TypeError(`nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`);
     }
   }
+  // A game that imports nish/host/socket has its storage: the page pumps one
+  // WebSocket for it around each frame. It is attached here, where a refused
+  // layout leaves nothing to release; no WebSocket is made before the game
+  // asks for one.
+  const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
   // The workers run before start(): a game may run its first pieces there.
   const { workers, stacks } =
     threading.workers > 0 && game.threads !== undefined
@@ -2422,29 +3457,40 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     throw new TypeError("nish/page/gfx: `start` returned without calling runApp");
   }
   const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
-  const adapter = gpu === null ? null : await gpu.requestAdapter().catch(() => null);
-  const device = adapter === null ? null : await adapter.requestDevice().catch(() => null);
+  const { adapter, device, reason } = await requestGpu(gpu, globalThis.isSecureContext !== false);
+  const adapterName = adapterNameOf(adapter?.info);
   if (device === null) {
     ending();
+    // One code for every reason, which callers already test for; `reason` and
+    // `advice` say which and what the viewer can do, as gfxSupport does.
     const e = new Error("nish/page/gfx: no WebGPU adapter answers");
     e.code = "no-adapter";
+    e.reason = reason;
+    e.advice = gfxUnsupportedAdvice(reason, globalThis.navigator?.userAgent ?? "");
     throw e;
   }
   // A throw from here to the renderer leaves no game to stop: the device
   // it would have destroyed is destroyed before the error goes on.
   let renderer;
+  let context;
+  let format;
+  let passes = null;
+  // The page's cap on the backing store's pixel ratio, else the app's.
+  const maxPixelRatio =
+    options.maxPixelRatio > 0 ? options.maxPixelRatio : settings.maxPixelRatio;
+  // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
+  const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    canvas.width = settings.width;
-    canvas.height = settings.height;
-    const context = canvas.getContext("webgpu");
-    const format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
+    const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
+    context = canvas.getContext("webgpu");
+    format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
     context.configure({ device, format, alphaMode: "opaque" });
-    const passes = hooks
+    passes = hooks
       ? await createGfxPasses({
           device,
           game,
-          width: settings.width,
-          height: settings.height,
+          width,
+          height,
           canvasFormat: format,
         })
       : null;
@@ -2456,22 +3502,33 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       layout: game.layout,
       framesInFlight: settings.framesInFlight,
       passes,
+      divisor: settings.divisor,
     });
   } catch (e) {
     device.destroy();
     ending();
     throw e;
   }
+  lending.present = renderer.lend;
 
   let loop = null;
   // Set once the listeners are on; stop() may run before then.
   let observer = null;
+  // std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_WINDOW: gfxPresentPixels
+  // refuses a buffer past the canvas's device pixels.
+  const windowSize = (w, h) => writeWindowSize(game.memory, game.layout?.GFX_FRAMEBUFFER_WINDOW, w, h);
+  windowSize(canvas.width, canvas.height);
   const input = createGfxInput({
     ring: game.layout.GFX_INPUT === undefined ? NO_RING : ringOver(game.memory, game.layout.GFX_INPUT),
     canvas,
     size: () => [canvas.width, canvas.height],
+    rumble: fieldWords(game.memory, game.layout?.GFX_PAD_RUMBLE, PADS * 4) ?? (() => null),
     onEvent: () => loop?.request(),
   });
+  const audio = createGfxAudio({ storage: () => game.views().storage, Context: options.AudioContext });
+  // A pad press is a gesture too: the first one seen at a poll unlocks audio.
+  const padPressed = () =>
+    Array.from(globalThis.navigator?.getGamepads?.() ?? []).some((pad) => pad?.buttons?.some?.((b) => b?.pressed));
   const listeners = [];
   const on = (target, type, f, opts) => {
     if (typeof target?.addEventListener === "function") {
@@ -2490,7 +3547,12 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       target.removeEventListener(type, f, opts);
     }
     listeners.length = 0;
+    audio.close();
+    socket?.close();
     observer?.disconnect?.();
+    if (canvas.style !== undefined) {
+      [canvas.style.width, canvas.style.height] = pinned;
+    }
     renderer.destroy();
     device.destroy();
     ending();
@@ -2511,9 +3573,15 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     game,
     render: renderer.render,
     hooks,
+    socket,
     poll: () => {
       input.flush();
       input.pollPads();
+      input.playRumble();
+      if (input.anyPad() && padPressed()) {
+        audio.unlock();
+      }
+      audio.play();
     },
     keepPolling: input.anyPad,
     onError: fail,
@@ -2521,6 +3589,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     // scale answers; options.frameMs holds it fixed, for a check.
     workDone: () => device.queue.onSubmittedWorkDone(),
     frameMs: options.frameMs ?? 0,
+    size: () => [canvas.width, canvas.height],
   });
   // The loop waits on any workDone that does not settle. Whether a browser
   // settles a lost device's onSubmittedWorkDone is unverified, so a loss
@@ -2534,16 +3603,24 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       }
     })
     .catch((e) => console.error(e));
-  on(canvas, "keydown", input.keyDown);
+  on(canvas, "keydown", (e) => {
+    audio.unlock();
+    input.keyDown(e);
+  });
   on(canvas, "keyup", input.keyUp);
   on(canvas, "pointerdown", (e) => {
+    audio.unlock();
     canvas.focus?.({ preventScroll: true });
     if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
       Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
     }
     input.pointerDown(e);
   });
-  on(canvas, "pointerup", input.pointerUp);
+  // A touch's end activates a phone's page where its pointerdown does not.
+  on(canvas, "pointerup", (e) => {
+    audio.unlock();
+    input.pointerUp(e);
+  });
   on(canvas, "pointermove", input.pointerMove);
   on(canvas, "pointercancel", input.pointerCancel);
   on(canvas, "wheel", input.wheel, { passive: false });
@@ -2555,12 +3632,30 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   const Observer = globalThis.ResizeObserver;
   observer =
     typeof Observer === "function"
-      ? new Observer(() => {
-          const box = canvas.getBoundingClientRect();
-          input.resize(Math.round(box.width), Math.round(box.height));
+      ? new Observer((entries) => {
+          // A throw here stops the game, as one from a frame does, rather
+          // than leave the canvas and the passes at two sizes.
+          try {
+            followResize(entries?.[entries.length - 1], {
+              canvas,
+              configure: () => context.configure({ device, format, alphaMode: "opaque" }),
+              passes,
+              windowSize,
+              input,
+              request: () => loop?.request(),
+              maxPixelRatio,
+            });
+          } catch (e) {
+            fail(e);
+          }
         })
       : null;
-  observer?.observe?.(canvas);
+  try {
+    observer?.observe?.(canvas, { box: "device-pixel-content-box" });
+  } catch {
+    // A browser without device-pixel-content-box observes the CSS box.
+    observer?.observe?.(canvas);
+  }
   if (canvas.tabIndex < 0) {
     canvas.tabIndex = 0;
   }
@@ -2582,6 +3677,49 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     },
     /** Asks for a frame, as `requestRedraw()` does from inside the module. */
     request: () => loop.request(),
+    /**
+     * A snapshot of how the game runs, for a page's stats display. It reads
+     * what the loop already keeps and changes nothing: the frames keep their
+     * record whether or not anything asks, and the snapshot is built only
+     * when this is called, so a page that asks twice a second while its
+     * display shows, and not at all while it is hidden, costs the frames
+     * nothing. A module that exports `pageInfo(): string` is asked for it
+     * here, never by the loop: each "label: value" line of its answer is one
+     * entry of `game` (see `gameInfo`).
+     *
+     * @returns `fps` and `worstMs` (as the loop's `timing()` gives them);
+     *   `steps`, the fixed steps the last frame ran, and `stepsPerSecond`,
+     *   the app's rate; `width` and `height`, the canvas's backing in device
+     *   pixels; `cssWidth` and `cssHeight`, its box in CSS pixels; `ratio`,
+     *   the devicePixelRatio; `divisor`, the app's render divisor; `scale`,
+     *   the dynamic-resolution scale, or null when the app has none;
+     *   `framesInFlight`, the most frames on the GPU at once, and `inFlight`,
+     *   those there now; `adapter`, the WebGPU adapter's name, or null where
+     *   the browser gives none; `threads`, the wasm threads the game runs
+     *   on; and `game`, the module's labelled values
+     */
+    info() {
+      const { fps, worstMs, steps } = loop.timing();
+      const box = canvas.getBoundingClientRect?.() ?? { width: 0, height: 0 };
+      return {
+        fps,
+        worstMs,
+        steps,
+        stepsPerSecond: settings.stepsPerSecond,
+        width: canvas.width,
+        height: canvas.height,
+        cssWidth: box.width,
+        cssHeight: box.height,
+        ratio: globalThis.devicePixelRatio > 0 ? globalThis.devicePixelRatio : 1,
+        divisor: settings.divisor,
+        scale: loop.controller === null ? null : loop.controller.scale,
+        framesInFlight: settings.framesInFlight,
+        inFlight: loop.inFlight,
+        adapter: adapterName,
+        threads: threads.count,
+        game: typeof game.pageInfo === "function" ? gameInfo(game.pageInfo()) : [],
+      };
+    },
     stop,
   };
 };

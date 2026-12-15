@@ -19,7 +19,7 @@ import {
   openDatabase,
 } from "nish/sqlite";
 
-/** -2^53, the widest `i64` literal; `* 1024` makes it -2^63. */
+/** -2^53; `* 1024` makes it -2^63. */
 const MIN_LO: i64 = -9007199254740992;
 /** The least `i64`, a rowid the table holds. */
 const MIN_ROWID: i64 = MIN_LO * 1024;

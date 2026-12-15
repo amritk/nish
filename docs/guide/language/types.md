@@ -70,8 +70,18 @@ export const main = (): i32 => {
 
 A numeric literal is an `i32` (or `f64` in f64 mode) unless the place it is
 written asks for another type: an annotated declaration, a `return`, an
-argument to a function, or the other side of an operator whose type is
-known. That is why `const big: i64 = 9000000000` above compiles. The full
+argument to a function, a method or a constructor, or the other side of an
+operator whose type is known. That is why `const big: i64 = 9000000000` above
+compiles, and why `p.set(0.25)` compiles in the default mode when `set` takes
+an `f64`. Floats go
+further: a literal beside any `f64` or `f32` operand takes its type, and a
+float declaration reaches through arithmetic on literals alone, so in the
+default mode `6.28 * rng.next()`, `500 + 9000 * u` with `u: f64` and
+`const f: f64 = 0.1 + 0.2` are all float arithmetic, while
+`toF64(100 + i * 10)` with `i: i32` stays an `i32` sum converted once, and
+`const h: f64 = (1 + 2) * u` is refused: `1 + 2` is an `i32` sum meeting an
+`f64`. An integer declaration does not reach through an operator:
+`const b: u8 = 1 + 2` is refused, since `1 + 2` is an `i32` sum. The full
 list of those places is under
 [Numeric literals](../../reference/language/types.md#numeric-literals).
 
@@ -82,13 +92,59 @@ Sixteen bytes of numbers held as one value — four `i32` lanes, sixteen `u8`
 lanes — are the `nish:simd` vector types, on the [Vectors (SIMD)](simd.md)
 page.
 
+### Constants of every width
+
+A top-level `const` of any number type is computed by the compiler, and every
+use is the value itself. Its initializer may use the shifts and bitwise
+operators on integers, and the conversions `toI32` … `toF64`; each gives the
+value the same expression gives at run time. An `i64` or `u64` constant's
+literal is read exactly, even past 2^53:
+
+<!-- nish:ok -->
+```ts
+const HI: u32 = 0xDEADBEEF;
+const LO: u32 = 0x12345678;
+const WORD: u64 = (toU64(HI) << 32) | toU64(LO);
+const MASK: u64 = 0x1111111111111111;
+const FLAGS: u8 = (1 << 0) | (1 << 3);
+
+export const main = (): i32 => {
+  console.log(`${WORD} ${WORD & MASK} ${FLAGS}`);   // 16045690981402826360 1153220576334057488 9
+  return 0;
+};
+```
+
+A constant that would panic at run time is refused instead: a signed
+overflow, a division by zero, or a literal that does not fit its type.
+
+An `i64` or `u64` literal inside a function is read exactly too, in any radix,
+so the extremes are written as they are:
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  const all: u64 = 0xFFFF_FFFF_FFFF_FFFF;
+  const lo: i64 = -9223372036854775808;
+  console.log(`${all} ${lo}`);   // 18446744073709551615 -9223372036854775808
+  return 0;
+};
+```
+
+An exponent literal past 2^53, such as `2e16`, is refused at an integer type,
+because the parser has already rounded it to a double. The full rules are under
+[Module constants](../../reference/language/declarations.md#module-constants).
+
 ### `Math`
 
 `Math` gives the functions you know from JavaScript, with JavaScript's
 answers. `Math.sqrt`, `floor`, `ceil`, `trunc`, `round`, `sin`, `cos`, `tan`,
 `exp`, `log`, `atan2` and `hypot` take `f64`; `Math.abs`, `min`, `max` and
 `sign` take any number and answer in its type; `Math.imul` multiplies two
-`i32`s the way JavaScript's 32-bit multiply wraps. `Math.round(-0.3)` is
+`i32`s the way JavaScript's 32-bit multiply wraps. `Math.clz32`, `ctz32` and
+`popcount32` count the leading zero, trailing zero and set bits of an `i32`
+or `u32`, and `Math.clz64`, `ctz64` and `popcount64` those of an `i64` or
+`u64`; zero has 32 or 64 of either kind of zero, and the answer is a small
+range the compiler knows, so `63 - Math.clz64(w)` cannot overflow. `Math.round(-0.3)` is
 `-0`, and `Math.min` or `Math.max` with a `NaN` operand is `NaN`, as in
 JavaScript. `Math.min`, `max` and `hypot` take exactly two arguments.
 `Math.tan`, `atan2` and `hypot` are compiled from the standard library's
@@ -128,8 +184,9 @@ export const main = (): i32 => {
 ```
 
 `f64ToBits(x)` and `f32ToBits(x)` give a float's raw IEEE-754 bits, as an
-`i64` and an `i32`; the whole list of builtins is in the reference's
-[Math table](../../reference/language/builtins.md).
+`i64` and an `i32`, and `bitsToF64(b)` and `bitsToF32(b)` turn them back:
+`bitsToF32(0x3FC00000)` is `1.5`. The whole list of builtins is in the
+reference's [Math table](../../reference/language/builtins.md).
 
 ## Booleans
 

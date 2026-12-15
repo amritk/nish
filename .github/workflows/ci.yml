@@ -52,7 +52,8 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       fuzz-smoke and postgres-live then skip their steps and still report.
+#       fuzz-smoke, postgres-live and windows-native then skip their steps
+#       and still report.
 #       A pull request also defers simd-arm64, sha256-macos, gfx-macos and
 #       postgres-live, unless it changes the code only that job runs, and the
 #       aarch64 rows of bootstrap and nish-cmp-elision, to the push to main,
@@ -60,7 +61,8 @@
 #       and row (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples skip their steps
 #       only for a pull request every changed path of which the suite never
-#       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/), and
+#       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/ and the
+#       docs/*.md notes no code names), and
 #       decide that in their own first step rather than waiting on scope.
 #       `ci-gate` needs every job and fails unless each one it selected
 #       succeeded: it is the one check branch protection has to require.
@@ -102,6 +104,10 @@ permissions:
   contents: read
   # gh attestation verify, for the seed scripts/fetch-seed.sh checks.
   attestations: read
+  # ci-scope.mjs lists ci.yml's runs on release/next for the push to main
+  # that merging the Release PR makes (docs/wp10-ci.md, "The release reuses
+  # the Release PR's run"). release.yml's `ci` job grants it too.
+  actions: read
 
 # Node's on-disk V8 compile cache, for every job in this file.
 #
@@ -190,7 +196,10 @@ jobs:
   # `ci:full` label and the NISH_CI_SCOPE repository variable set to `full`.
   # A pull request whose file list it read also defers each
   # `pullRequests: false` lane it changes none of the own paths of, and
-  # writes `rows=native`.
+  # writes `rows=native`. One push turns everything off: the one that merges
+  # the Release PR, when ci-verdict.mjs finds the green dispatched run on
+  # release/next that tested its tree (`reuseRelease`); the shards' and
+  # `examples`' `--suite` step asks the same.
   # The test shards, `examples` and `lint` are never lanes and do not wait on
   # this job; the shards and `examples` decide `suite` in a first step of
   # their own (`ci-scope.mjs --suite`), and `suite` here is for the summary.
@@ -213,18 +222,23 @@ jobs:
       postgres: ${{ steps.scope.outputs.postgres }}
       gfx: ${{ steps.scope.outputs.gfx }}
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
-      # `native` on a pull request without ci:full: `bootstrap` and
-      # `nish-cmp-elision` take only the x86_64-linux seed row (the `seeds`
-      # job's `rows_native` and `cmp_native`); `all` otherwise.
+      windows: ${{ steps.scope.outputs.windows }}
+      # `native` on a pull request without ci:full and on the Release PR's
+      # reused merge: `bootstrap` and `nish-cmp-elision` take only the
+      # x86_64-linux seed row (the `seeds` job's `rows_native` and
+      # `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
       # `false` on a pull request every changed path of which the suite never
-      # reads (SUITE_UNREAD: .claude/plans/): `test` and `examples` skip.
+      # reads (SUITE_UNREAD: .claude/plans/ and the docs/*.md notes no code
+      # names), and on the Release PR's reused merge: `test` and `examples` skip.
       suite: ${{ steps.scope.outputs.suite }}
       why: ${{ steps.scope.outputs.why }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: scripts/ci-scope.mjs
+          sparse-checkout: |
+            scripts/ci-scope.mjs
+            scripts/ci-verdict.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Decide the lanes
@@ -361,7 +375,7 @@ jobs:
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
         run: node scripts/ci-scope.mjs --suite
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.suite.outputs.suite != 'false'
         with:
           # Exact: tests/differential/emit-ts-known.txt quotes Node's own
@@ -406,23 +420,45 @@ jobs:
       # with no corpus is still replayed here. gdb and
       # lldb-18 are the debuggers the `fnref` section asks what `-g` says of a
       # function reference; without them those checks are counted skips.
+      # qemu-user, libc6-dev-arm64-cross and libgcc-13-dev-arm64-cross are the
+      # aarch64 glibc sysroot and emulator the `cross_link` section links
+      # `nish --link --target aarch64-unknown-linux-gnu` against and runs the
+      # result under; without them its cross checks are counted skips.
       - name: Install LLVM 18 + lld (Ubuntu)
         if: runner.os == 'Linux' && steps.suite.outputs.suite != 'false'
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18
+          packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
+
+      # gcc-mingw-w64-x86-64 and mingw-w64-x86-64-dev are the mingw-w64
+      # sysroot (/usr) the `windows` section links `nish --link --target
+      # x86_64-w64-windows-gnu` against, and wine with wine64 runs each .exe;
+      # without them its checks are one counted skip. wine is named on its own
+      # because the install takes no recommends, and wine64 only recommends it.
+      # Wine's closure (libwine, libvpx, x264, x265, ...) is too large to pull
+      # into all nine shards at once: when it was, seven of them ran out of
+      # their three one-minute download attempts (#3076). So it is installed
+      # only in the shard the windows section runs in, the one
+      # `DEALT_SECTIONS` pins the `sqliteLink` group to (a check in
+      # tests/run.js holds this `if:` to it), under a cache key of its own.
+      - name: Install mingw-w64 + Wine (the windows section's shard)
+        if: runner.os == 'Linux' && matrix.shard == 3 && steps.suite.outputs.suite != 'false'
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: gcc-mingw-w64-x86-64 mingw-w64-x86-64-dev wine wine64
 
       # Debian ships versioned binaries (clang-18, llc-18, ...). Expose the
       # plain names through a private bin dir placed ahead of /usr/bin so the
-      # scripts and tests/run.js find `clang`, `llc`, `llvm-as`, `llvm-nm`,
+      # scripts and tests/run.js find `clang`, `llc`, `llvm-as`, `llvm-nm`, `llvm-readobj`,
       # `opt`, `ld.lld` and `wasm-ld` regardless of what the runner image ships.
       - name: Link the LLVM 18 tools by their plain names
         if: runner.os == 'Linux' && steps.suite.outputs.suite != 'false'
         run: |
           bin="$RUNNER_TEMP/llvm-bin"
           mkdir -p "$bin"
-          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld lldb; do
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-readobj llvm-tli-checker opt ld.lld wasm-ld lld lldb; do
             ln -sf "/usr/bin/$tool-18" "$bin/$tool"
           done
           echo "$bin" >> "$GITHUB_PATH"
@@ -596,6 +632,33 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: node scripts/ci-test-summary.mjs "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/test.status"
+
+      # WP79 S3: every .exe the windows section linked and passed under Wine,
+      # with the manifest that section writes and the script that runs it, for
+      # the windows-native job. Only the windows section's shard has them; it
+      # uploads after a red Test step too, since the manifest lists only the
+      # programs that passed. The fixture directories the programs read go
+      # with them, at their paths from the repository root: the native job
+      # checks nothing out, since Git for Windows refuses the whole tree over
+      # one reserved name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or
+      # not.
+      - name: Upload the Windows executables
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.suite.outputs.suite != 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-exe
+          path: |
+            build/windows-exe/
+            tests/windows/run-manifest.mjs
+            tests/cases/
+            tests/fuzz/corpus/json-value/
+            tests/json-conformance/
+            tests/json-schema-suite/
+            tests/json-schema-suite-format/
+            tests/json-suite/
+            tests/yaml-suite/
+          if-no-files-found: error
+          retention-days: 3
 
       # What this run kept, for the next push of this pull request, or, from
       # main, for every pull request's first; nothing restores another event's
@@ -823,7 +886,7 @@ jobs:
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
         run: node scripts/ci-scope.mjs --suite
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.suite.outputs.suite != 'false'
         with:
           node-version: 26.13.1
@@ -1064,11 +1127,11 @@ jobs:
         run: |
           echo "### Not selected: the bootstrap lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the bootstrap lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the bootstrap lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.bootstrap != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.bootstrap != 'false'
         with:
           node-version: 26.13.1
@@ -1254,11 +1317,11 @@ jobs:
         run: |
           echo "### Not selected: the nish_cmp lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the nish_cmp lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the nish_cmp lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.nish_cmp != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.nish_cmp != 'false'
         with:
           node-version: 26.13.1
@@ -1396,11 +1459,11 @@ jobs:
         run: |
           echo "### Not selected: the elision lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the elision lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the elision lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.elision != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.elision != 'false'
         with:
           node-version: 26.13.1
@@ -1530,7 +1593,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.1
           cache: npm
@@ -1635,11 +1698,11 @@ jobs:
         run: |
           echo "### Not selected: the simd lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the simd lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the simd lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.simd != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.simd != 'false'
         with:
           node-version: 26.13.1
@@ -1847,7 +1910,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.1
           cache: npm
@@ -1970,11 +2033,11 @@ jobs:
         run: |
           echo "### Not selected: the sha256_macos lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the sha256_macos lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the sha256_macos lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.sha256_macos != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.sha256_macos != 'false'
         with:
           node-version: 26.13.1
@@ -2072,11 +2135,11 @@ jobs:
         run: |
           echo "### Not selected: the gfx lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the gfx lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the gfx lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.gfx != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.gfx != 'false'
         with:
           node-version: 26.13.1
@@ -2126,7 +2189,10 @@ jobs:
         if: needs.scope.outputs.gfx != 'false'
         run: |
           set -o pipefail
-          node tests/run.js gfx | tee "$RUNNER_TEMP/gfx.log"
+          # "gfx checks", not "gfx": the bare word also selects the gfx-demos
+          # section by substring, which a `test` shard already runs and
+          # which needs neither the shim nor an adapter (about 6 minutes here).
+          node tests/run.js "gfx checks" | tee "$RUNNER_TEMP/gfx.log"
           grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/gfx.log"
           grep -E '^PASS  gfx: tests/gfx/triangle\.c draws a red triangle on a blue clear offscreen and reads it back$' "$RUNNER_TEMP/gfx.log"
           grep -E '^PASS  gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance$' "$RUNNER_TEMP/gfx.log"
@@ -2151,11 +2217,11 @@ jobs:
         run: |
           echo "### Not selected: the gfx_macos lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the gfx_macos lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the gfx_macos lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.gfx_macos != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.gfx_macos != 'false'
         with:
           node-version: 26.13.1
@@ -2201,10 +2267,56 @@ jobs:
         if: needs.scope.outputs.gfx_macos != 'false'
         run: |
           set -o pipefail
-          node tests/run.js gfx | tee "$RUNNER_TEMP/gfx.log"
+          # "gfx checks", not "gfx": the bare word also selects the gfx-demos
+          # section by substring, which a `test` shard already runs and
+          # which needs neither the shim nor an adapter (about 6 minutes here).
+          node tests/run.js "gfx checks" | tee "$RUNNER_TEMP/gfx.log"
           grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?\.$' "$RUNNER_TEMP/gfx.log"
           grep -E '^PASS  gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance$' "$RUNNER_TEMP/gfx.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/gfx.log" | grep -vE '^SKIP  gfx: no GPU adapter answered '; then exit 1; fi
+
+  # WP79 S3: the .exe files the `test` job's windows section linked for
+  # x86_64-w64-windows-gnu and passed under Wine, run on a real Windows. It
+  # builds nothing: tests/windows/run-manifest.mjs runs each program the
+  # manifest lists, bounded, and judges it by its exit status, the spawn,
+  # DACL and reparse harness (tests/nish/windows-spawn.ts) with `--native`, which
+  # adds the checks Wine cannot answer, and the std_ tests/link programs that
+  # read files. It checks nothing out: Git for Windows refuses to check out
+  # any tree holding a reserved device name (tests/link/ffi_nul_guarded/nul.ts),
+  # inside a sparse cone or not, so the artifact carries tests/cases and the
+  # fixture directories those programs read, and the programs run from its
+  # root, where those paths resolve as they do from the repository's.
+  windows-native:
+    name: windows (windows-latest, native)
+    needs: [scope, test]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.scope.outputs.windows == 'false' || needs.scope.outputs.suite == 'false') && 'ubuntu-latest' || 'windows-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Say why this job was not selected
+        if: needs.scope.outputs.windows == 'false' || needs.scope.outputs.suite == 'false'
+        env:
+          WHY: ${{ needs.scope.outputs.why }}
+        run: |
+          echo "### Not selected: the windows lane" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the windows lane (or the test suite whose shard builds its programs) off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        with:
+          node-version: 26.13.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        with:
+          name: windows-exe
+          path: ${{ runner.temp }}/windows-exe
+
+      - name: Run every program natively
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        shell: bash
+        working-directory: ${{ runner.temp }}/windows-exe
+        run: node tests/windows/run-manifest.mjs build/windows-exe
 
   # Every fuzz target in tests/fuzz/targets/ built under
   # -fsanitize=fuzzer,address,undefined, replayed over its seed corpus and
@@ -2225,11 +2337,11 @@ jobs:
         run: |
           echo "### Not selected: the fuzz lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the fuzz lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the fuzz lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.fuzz != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.fuzz != 'false'
         with:
           node-version: 26.13.1
@@ -2357,11 +2469,11 @@ jobs:
         run: |
           echo "### Not selected: the postgres lane" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "scripts/ci-scope.mjs turned the postgres lane off on this pull request ($WHY), so every step below was skipped. To run it, add the ci:full label and use Re-run all jobs (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the postgres lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.postgres != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.postgres != 'false'
         with:
           node-version: 26.13.1
@@ -2454,7 +2566,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.1
           cache: npm
@@ -2573,6 +2685,7 @@ jobs:
       - sha256-macos
       - gfx
       - gfx-macos
+      - windows-native
       - fuzz-smoke
       - postgres-live
       - lint

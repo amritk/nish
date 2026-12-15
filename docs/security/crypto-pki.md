@@ -279,7 +279,7 @@ Tests:
 ### PKI-R6 (Low): the size cap follows the read, and a type check precedes the open
 
 `nish:fs` has no call that gives a file's size without reading it. A file over
-the cap is therefore read whole by `readFileSyncOrNull`, up to its 2^31 − 1
+the cap is therefore read whole by `readFileSync`, up to its 2^31 − 1
 byte limit, before it is counted as a skip. A trust directory's listing is
 read whole too, before the files cap applies to its entries.
 

@@ -108,6 +108,8 @@ PASS  a reg-name with a numeric label that is not the last
 PASS  a reg-name ending in a dot
 PASS  a reg-name with unreserved punctuation
 PASS  a reg-name whose last label starts with 0x but is not hex
+PASS  a reg-name whose last label ends in a hex letter but is not a number
+PASS  a reg-name ending in x that is not 0x
 PASS  refused: no scheme
 PASS  refused: no scheme: a relative path
 PASS  refused: a scheme that starts with a digit
@@ -165,6 +167,11 @@ PASS  refused: an IPv4 address with a trailing dot
 PASS  refused: a host that is one decimal number
 PASS  refused: a host whose last label is hex
 PASS  refused: a reg-name whose last label is a number
+PASS  refused: a host whose last label is hex ending in a letter
+PASS  refused: a host whose last label is hex in capitals
+PASS  refused: a host whose last label is a bare 0x
+PASS  refused: a hex host with a trailing dot
+PASS  refused: a host whose last label is hex ending in f
 PASS  4,000 seeded strings parse and resolve without a panic, and each answer writes back to itself
 PASS  a reference /\ that a WHATWG parser reads as another host is refused
 PASS  a reference \\ is refused
@@ -184,4 +191,4 @@ PASS  an IPv6 origin is bracketed
 PASS  a host's trailing dot is kept in its origin
 PASS  so it is a different origin from the host without one
 PASS  a scheme other than http, https, ws or wss has no origin
-net_url_parse: 186 passed, 0 failed, 0 skipped
+net_url_parse: 193 passed, 0 failed, 0 skipped

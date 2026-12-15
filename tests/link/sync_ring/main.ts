@@ -19,7 +19,7 @@
 //      either kind of ring; an MPSC enqueue
 //      position written back makes tryPush answer false.
 import { getI32LE, setI32LE } from "nish/bytes"
-import { readFileSyncOrNull } from "nish:fs"
+import { readFileSync } from "nish:fs"
 import { monotonicNanos, platform, spawn, spawnSyncTo, waitPid } from "nish:process"
 import {
   attachMpscRing,
@@ -352,7 +352,8 @@ const panics = (t: Suite, name: string, what: string, needle: string): void => {
   const err: string = `build/sync-ring-${what}.err`
   const rc: i32 = spawnSyncTo([process.argv[0], "child", name, what, "0"], "", err)
   t.eqI32(`${what}: the child exits 1`, rc, 1)
-  const text: string | null = readFileSyncOrNull(err)
+  const textRead = readFileSync(err)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   t.contains(`${what}: and says why`, text === null ? "" : text, needle)
 }
 

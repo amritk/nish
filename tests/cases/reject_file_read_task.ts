@@ -16,7 +16,7 @@ export const main = (): i32 => {
   {
     using s = scope();
     s.spawn(sumOf, xs, sums, 0);
-    fileReadAt(0, xs, 0, 3, toI64(0));
+    const r = fileReadAt(0, xs, 0, 3, toI64(0)).isOk();
   }
   return sums[0];
 };

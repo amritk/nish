@@ -429,7 +429,12 @@ const constantCount = (expr: Node): ConstantCount => {
   if (inner.kind !== NodeKind.Number) {
     return new ConstantCount(false, toI64(0))
   }
+  // A literal at or past 2^63 reads below zero: its negation can overflow, so
+  // the count is masked at run time instead.
   const value = parseIntegerLiteral(inner.text)
+  if (value < 0) {
+    return new ConstantCount(false, toI64(0))
+  }
   return new ConstantCount(true, negative ? -value : value)
 }
 

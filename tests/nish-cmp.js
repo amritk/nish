@@ -1329,6 +1329,14 @@ const loopGuard = byFinding(LOOP_GUARD)
 /** The release-note words of the JSON feed S3 stage, which adds the decimal writers to nish/bytes. */
 const PUT_DECIMAL = "putDecimalI32 and putDecimalI64"
 const putDecimal = byFinding(PUT_DECIMAL)
+/** The release-note words of the stage that adds the f32 accessors to nish/bytes. */
+const BYTES_F32 = "f32 accessors in nish/bytes"
+const bytesF32 = byFinding(BYTES_F32)
+
+/** The changelog line of the change that lets a parallel body or a task own what its objects allocate. */
+const OWNED_MEMORY = "a parallel body own memory it stores into an object of its own"
+/** The changelog line of the change that reads an object's foreign memory field by field. */
+const FIELD_MEMORY = "track an object's foreign memory per field"
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -1431,6 +1439,20 @@ const protobufModule = () =>
     file: "exit",
     changelog: PROTOBUF_MODULE,
     why: "the program tests nish/net/protobuf, which is new in this release, so the seed's standard library has no such module and refuses it",
+  }))
+
+/** The changelog words of udp-batch S1, the batched UDP builtins. */
+const UDP_BATCH = "udpSendBatch and udpRecvBatch in nish:net"
+const udpBatch = () =>
+  [
+    "tests/cases/net_udp_batch.ts",
+    "tests/cases/net_udp_batch_gso.ts",
+    "docs/cookbook/builtin-net-udp-batch.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: UDP_BATCH,
+    why: "the program calls `udpSendBatch` or `udpRecvBatch`, which are new in this release, so the seed refuses them as an unknown function or a missing `nish:net` export",
   }))
 
 /** The changelog words of WP89 S2, typed arrays a declared C function borrows. */
@@ -2162,6 +2184,116 @@ const gfxFrameBenches = () =>
     why: "the bench imports nish/gfx, which the reference's standard library does not have, so the reference refuses it; a default run hides this behind the sidecar build both compilers refuse",
   }))
 
+/** The changelog words of WP101 S1, nish/gfx's native-size rendering. */
+const GFX_NATIVE_SIZE = "native-size rendering"
+/**
+ * Each corpus program WP101 S1 moves, from a `--no-sidecars` run against the
+ * same compiler over `main`'s `std/`: a default run reports them as refused by
+ * both for their sidecars.
+ */
+const gfxNativeSize = () => [
+  ...[
+    "bench/gfx-idle/main.ts",
+    "bench/gfx-sprites/main.ts",
+    "examples/game-starter/native.ts",
+    "examples/gfx/demos/harness-sprites.ts",
+    "examples/gfx/demos/harness.ts",
+    "examples/gfx/demos/hud.ts",
+    "examples/gfx/sprites.ts",
+    "tests/gfx/harness-stats.ts",
+    "tests/gfx/passes-caps.ts",
+    "tests/gfx/passes-compute.ts",
+    "tests/gfx/passes-full.ts",
+    "tests/gfx/passes-scale.ts",
+    "tests/gfx/passes-trail.ts",
+    "tests/gfx/passes.ts",
+    "tests/gfx/scale-offscreen.ts",
+    "tests/gfx/scale-window.ts",
+    "tests/gfx/sprites-offscreen.ts",
+  ].flatMap((program) =>
+    ["gfx.ll", "scale.ll"].map((file) => ({
+      program,
+      file,
+      changelog: GFX_NATIVE_SIZE,
+      why: "nish/gfx renders at the window's device-pixel size and std/gfx/scale.ts gains the render divisor it reads from GFX_APP, so gfx.ll and scale.ll change",
+    }))
+  ),
+  ...["clock.ll", "std_gfx_scale.ll"].map((file) => ({
+    program: "tests/gfx/scale.ts",
+    file,
+    changelog: GFX_NATIVE_SIZE,
+    why: "std/gfx/scale.ts gains the render divisor, which it keeps in nish/gfx/clock's GFX_APP, so the scale module changes and the program reaches the clock module it did not",
+  })),
+]
+
+/** The changelog words of WP101 S1b, the framebuffer's lend without a copy. */
+const GFX_PRESENT_LEND = "lend gfxPresentPixels's buffer to the frame without a copy"
+/**
+ * Each corpus program WP101 S1b moves, from a `--no-sidecars` run: a default
+ * run reports them as refused by both for their sidecars.
+ */
+const gfxPresentLend = () => [
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "framebuffer.ll",
+    changelog: GFX_PRESENT_LEND,
+    why: "std/gfx/framebuffer.ts presents through the nish/gfx/page host import and gains its window, resize and lend storage, so the module's globals and gfxPresent change",
+  })),
+  ...[
+    ["bench/gfx-idle/main.ts", "std_gfx_input.ll"],
+    ["bench/gfx-sprites/main.ts", "std_gfx_input.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: GFX_PRESENT_LEND,
+    why: "nish/gfx/framebuffer now imports the nish/gfx/page module, so every module after it in the program takes the next module number and its storage and constant names move",
+  })),
+]
+
+/** The changelog words of WP101 S2, game input in nish/gfx. */
+const GFX_GAME_INPUT = "an action map"
+/**
+ * Each corpus file WP101 S2 moves, from a `--no-sidecars` run: `GfxInput`
+ * gains the step's wheel deltas and a focus flag, and `GFX_INPUT_STATE` a
+ * word, so std/gfx/input.ts and every module naming `GfxInput` change. A
+ * default run reports these programs as refused by both for their sidecars.
+ */
+const gfxGameInput = () =>
+  Object.entries({
+    "bench/gfx-idle/main.ts": ["main.ll", "std_gfx_input.ll"],
+    "bench/gfx-sprites/main.ts": ["std_gfx_input.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: GFX_GAME_INPUT,
+      why: "GfxInput gains wheelX, wheelY and a lost-focus flag, and GFX_INPUT_STATE a word, so std/gfx/input.ts's IR and the struct and dereferenceable size every module naming GfxInput declares move",
+    }))
+  )
+
+/** The changelog words of WP101 S3, game audio in nish/gfx. */
+const GFX_GAME_AUDIO = "game audio in std"
+/**
+ * Each corpus file WP101 S3 moves, from a `--no-sidecars` run: nish/gfx
+ * imports std/gfx/audio.ts, so every program that draws writes an audio.ll
+ * the reference never did, and gfx.ll gains the step's voice pass.
+ */
+const gfxGameAudio = () =>
+  ["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "audio.ll",
+      changelog: GFX_GAME_AUDIO,
+      why: "nish/gfx imports the new std/gfx/audio.ts for its sound and voice tables, so a program that draws writes its module",
+    },
+    {
+      program,
+      file: "gfx.ll",
+      changelog: GFX_GAME_AUDIO,
+      why: "the frame step hands each voice's play and stop to the native shim and gfxMute's flag to the device gain, so gfx.ll gains the voice pass and its nishgfx_audio declarations",
+    },
+  ])
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -2733,6 +2865,10 @@ const COMPRESS_PANIC_FREE = "make checksum, zlib and gzip panic-free"
 const TERM_TS_PANIC_FREE = "std/term.ts panic-free"
 /** The changelog words of WP87 S1: std/temporal.ts proves or drops its panic sites and gains Result forms. */
 const TEMPORAL_PANIC_FREE = "std/temporal.ts panic-free"
+/** The changelog words of WP87 S3, whose PR subject keeps them: every fallible std/temporal.ts call answers a Result. */
+const TEMPORAL_RESULTS = "temporal's fallible calls return a Result"
+/** The changelog words of WP87 S5: the prover reads that prove std/temporal.ts's last sites. */
+const TEMPORAL_LAST_SITES = "prove temporal's last 18 sites"
 /** The changelog words of WP86 S2: std/yaml.ts proves its indexes and arithmetic, and parseYaml builds under the no-panic default. */
 const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
 /** The changelog words of WP86 S3, whose PR subject keeps them: YamlLineIndex column and byteColumn answer a Result. */
@@ -12538,6 +12674,8 @@ const openDatabaseVfs = (why, filesByProgram) =>
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
 const HTTP1_TICK = "Http1Server.tick"
+/** The changelog words of WP39 G7 (#2703): nish/net/http-server gives a slot its HTTP/2 stream table only once its first bytes are the preface. The change's commit subject carries these words verbatim. */
+const LAZY_H2_TABLES = "HTTP/2 stream state given to a slot only once its first bytes are the preface"
 /** The changelog words of WP80 S6: std/threads.ts gains checked atomic array twins, std/json-typed.ts and std/net/websocket.ts prove their windows, and the histogram-atomic example drops `--allow-panics`. The change's commit subject carries these words verbatim, which is how the changelog check finds them. */
 const WP80_EXAMPLES_FREED = "histogram-atomic example without --allow-panics"
 /** The changelog words of #2457: `Http3Connection.readHeader` answers H3_INVALID for a header block outside its window, so the method writes its connection. The change's commit subject carries these words verbatim. */
@@ -14105,8 +14243,6 @@ const WASM_THREADS = "nish:parallel on wasm threads in the browser gallery"
  * .d.ts types that field; the string reader copies out of shared memory first.
  */
 const WASM_THREADS_DECLARED = [
-  "bench/gfx-swarm/main.ts",
-  "bench/gfx-terrain/main.ts",
   "bench/par-alloc.ts",
   "bench/par-compute.ts",
   "bench/par-heavy-fold.ts",
@@ -14279,8 +14415,24 @@ const FRAMEBUFFER_PRIVATE = "make Framebuffer's fields private and its sizes fal
 /** #2595's release-note words: the squash subject carries them. */
 const STD_KEPT_SWEEP = "turn the std panics that are input or environment errors into results"
 
-// The WP87 S3 subject: the slice sites left in std/release.ts are proven.
-const RELEASE_SLICES = "Prove the slice sites left in release"
+/** The release-note words of the float-literal-operands stage: a literal beside a float, or in a float binding's arithmetic, is a float. */
+const FLOAT_LITERAL_OPERANDS = "a literal takes a float sibling's or a float binding's type"
+/** The release-note words of the method-argument stage: a method's argument takes its parameter's type as literal context. */
+const METHOD_ARG_LITERAL = "a numeric literal passed to a method takes its parameter's type"
+/** The release-note words of the change that removes `readFileSyncOrNull`. */
+const READFILE_OR_NULL_GONE = "remove readFileSyncOrNull"
+
+/** The release-note words of the change that adds `readBytesSync`, `createFileSync` and the byte and mode forms of `writeFileSync`. */
+const FILE_RESULT_FORMS = "add Result-shaped byte, mode and exclusive-create file builtins"
+
+/** The release-note words of the change that removes `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and `createFileExclusiveSync`. */
+const FILE_TWINS_GONE = "remove the four file twins in favour of the Result file forms"
+
+/** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
+const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
+
+/** #2902's bit-count stage's release-note words: the squash subject carries them verbatim. */
+const BIT_COUNTS = "add Math.ctz64, Math.clz64, Math.popcount64, Math.ctz32 and Math.popcount32"
 
 /** WP87 S4's release-note words: the squash subject carries them verbatim. */
 const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter crossings"
@@ -14288,9 +14440,520 @@ const SQLITE_CROSSINGS = "the ffi-nul and overflow sites at sqlite's adapter cro
 /** Diagnostics S4's release-note words: the squash subject carries them verbatim. */
 const CORRECTNESS_RULES = "correctness rules for code that compiles and is wrong"
 
+/** This change's release-note words: the squash subject carries them verbatim. */
+const CONST_WIDTHS = "fold module constants of every fixed-width numeric type"
+const constWidths = () =>
+  [
+    "tests/cases/const_array_bits.ts",
+    "tests/cases/const_bitwise.ts",
+    "tests/cases/const_bool_bits.ts",
+    "tests/cases/const_case_unsigned.ts",
+    "tests/cases/const_f32.ts",
+    "tests/cases/const_i64_minmax.ts",
+    "tests/cases/const_table_narrow_shift.ts",
+    "tests/cases/const_u64_mask.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CONST_WIDTHS,
+    why: "the program declares a module constant of f32, i64 or u64, folds a shift, bitwise operator or conversion, or converts a constant table's element, which the reference refuses because it folds only number constants with arithmetic",
+  }))
+
+/** This change's release-note words: the squash subject carries them verbatim. */
+const BODY_LITERALS = "read i64 and u64 literals above 2^53 exactly in function bodies"
+const bodyLiterals = () =>
+  [
+    "tests/cases/wide_literal_bounds.ts",
+    "tests/cases/wide_literal_i64.ts",
+    "tests/cases/wide_literal_i64_min.ts",
+    "tests/cases/wide_literal_u64.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: BODY_LITERALS,
+    why: "the program writes an i64 or u64 literal above 2^53 in a function body, which the reference refuses as exceeding 2^53 because it reads body literals as doubles",
+  }))
+
+const WIDE_U64_DIAGNOSTICS = "read u64 literals at or above 2^63 as unsigned"
+const wideU64Diagnostics = () => [
+  {
+    program: "tests/cases/perf_shift_u64.ts",
+    file: "exit",
+    changelog: WIDE_U64_DIAGNOSTICS,
+    why: "a case new in this change: it shifts a u64 by a literal count above 2^53, which the reference refuses as exceeding 2^53 because it reads body literals as doubles",
+  },
+]
+
+/** PQ S4's release-note words, lower-case as in its subject. */
+const PQ_HYBRID_CLIENT = "X25519MLKEM768 first on the TLS client"
+
+/**
+ * PQ S4's IR moves: std/net/tls/client.ts imports nish/crypto/mlkem (which
+ * imports nish/crypto/sha3) for its X25519MLKEM768 share, so every program
+ * that links the client gains those two modules; the client's constructor
+ * takes a fifth argument, so the seed refuses the programs that pass it.
+ */
+const PQ_HYBRID_CLIENT_DECLARED = [
+  ...[
+    ["mlkem.ll", "std/net/tls/client.ts builds and decapsulates an X25519MLKEM768 share through nish/crypto/mlkem, and this program links the TLS client, so it now writes that module"],
+    ["sha3.ll", "nish/crypto/mlkem hashes through nish/crypto/sha3, which the TLS client now reaches, and this program links the client, so it now writes that module"],
+  ].flatMap(([file, why]) =>
+    [
+      // The corpus programs that link the TLS client (through std/net/fetch.ts,
+      // std/net/postgres-carrier.ts, std/net/tls-tcp.ts or the client itself):
+      // the 259 a full nish-cmp run found writing the two modules.
+      "bench/http-app-carrier.ts",
+      "bench/http1-request/main.ts",
+      "bench/http1-server.ts",
+      "bench/httparena/main.ts",
+      "bench/pg-carrier.ts",
+      "bench/std-http1.ts",
+      "bench/techempower/main.ts",
+      "examples/file-server.ts",
+      "examples/http-app/main.ts",
+      "examples/http-get-json.ts",
+      "examples/prefork-server.ts",
+      "examples/relay/main.ts",
+      ...[
+        "net_fetch_async",
+        "net_fetch_async_deadline",
+        "net_fetch_async_dns_slow",
+        "net_fetch_async_flat",
+        "net_fetch_async_https",
+        "net_fetch_async_https_flat",
+        "net_fetch_async_overlap",
+        "net_fetch_async_policy",
+        "net_grpc",
+        "net_grpc_interop",
+        "net_handler",
+        "net_handler_batch_limits",
+        "net_handler_bomb",
+        "net_handler_dead_loop",
+        "net_handler_descriptors",
+        "net_handler_limits_panic",
+        "net_handler_open",
+        "net_handler_overlong",
+        "net_handler_pipelined_stream",
+        "net_handler_refused",
+        "net_handler_rest_close",
+        "net_handler_short",
+        "net_handler_steps",
+        "net_handler_steps_split",
+        "net_handler_try_answers",
+        "net_handler_unbegun",
+        "net_http1_server",
+        "net_http1_server_bad_config",
+        "net_http1_server_bad_head",
+        "net_http1_server_bad_head_timeout",
+        "net_http1_server_bad_linger",
+        "net_http1_server_bad_linger_bytes",
+        "net_http1_server_bad_message",
+        "net_http1_server_checked",
+        "net_http1_server_f64",
+        "net_http1_server_feed_window",
+        "net_http1_server_frame_window",
+        "net_http1_server_head_reuse",
+        "net_http1_server_implicit_end",
+        "net_http1_server_lend_park",
+        "net_http1_server_send_body",
+        "net_http1_server_send_body_window",
+        "net_http1_server_write_window",
+        "net_http2_bad_config_tls",
+        "net_http2_cleartext",
+        "net_http2_cleartext_bad_slots",
+        "net_http2_cleartext_bad_timeout",
+        "net_http2_tls",
+        "net_http2_tls_f64",
+        "net_http3",
+        "net_http3_bad_body_chunk",
+        "net_http3_bad_config",
+        "net_http3_bad_credit",
+        "net_http3_bad_local_limit",
+        "net_http3_bad_reset_budget",
+        "net_http3_bad_uni_limit",
+        "net_http3_bad_write_chunk",
+        "net_http3_ecn",
+        "net_http3_ecn_f64",
+        "net_http3_errors",
+        "net_http3_errors_f64",
+        "net_http3_f64",
+        "net_http3_server",
+        "net_http3_server_bad_config",
+        "net_http3_server_bad_head_timeout",
+        "net_http3_server_bad_idle_timeout",
+        "net_http3_server_ctor_timeout",
+        "net_http3_server_f64",
+        "net_http3_server_listen_wide",
+        "net_http3_server_refused_config",
+        "net_http3_write_window",
+        "net_http_app",
+        "net_http_date",
+        "net_http_date_f64",
+        "net_http_direct_strict",
+        "net_http_fetch",
+        "net_http_fetch_f64",
+        "net_http_fetch_tls",
+        "net_http_server",
+        "net_http_server_bad_limit",
+        "net_http_server_bad_param",
+        "net_http_server_bad_watch",
+        "net_http_server_caps",
+        "net_http_server_carriers",
+        "net_http_server_end_short",
+        "net_http_server_end_unstarted",
+        "net_http_server_foreign",
+        "net_http_server_h1_fields",
+        "net_http_server_h1_head",
+        "net_http_server_h1_slots",
+        "net_http_server_h1_tls",
+        "net_http_server_h1_tls_slots",
+        "net_http_server_h1_tls_twice",
+        "net_http_server_h1_tls_wait",
+        "net_http_server_h1_twice",
+        "net_http_server_h2_connect",
+        "net_http_server_h2_head",
+        "net_http_server_h2_refused",
+        "net_http_server_h2_slots",
+        "net_http_server_h2_twice",
+        "net_http_server_h2c",
+        "net_http_server_h2c_default_refused",
+        "net_http_server_h2c_preface",
+        "net_http_server_h2c_preface_drain",
+        "net_http_server_h2c_preface_ended",
+        "net_http_server_h2c_preface_full",
+        "net_http_server_h2c_preface_h1",
+        "net_http_server_h2c_preface_late",
+        "net_http_server_h2c_preface_partial",
+        "net_http_server_h2c_preface_pri",
+        "net_http_server_h2c_preface_release",
+        "net_http_server_h2c_preface_silent",
+        "net_http_server_h3_head",
+        "net_http_server_h3_slots",
+        "net_http_server_h3_twice",
+        "net_http_server_h3_webtransport",
+        "net_http_server_h3_zero_timeout",
+        "net_http_server_lifecycle",
+        "net_http_server_matrix",
+        "net_http_server_start_fields",
+        "net_http_server_start_length",
+        "net_http_server_start_refused",
+        "net_http_server_start_status",
+        "net_http_server_start_twice",
+        "net_http_server_steps",
+        "net_http_server_steps_full",
+        "net_http_server_steps_split",
+        "net_http_server_stream",
+        "net_http_server_take_none",
+        "net_http_server_timeouts",
+        "net_http_server_trailers_after_end",
+        "net_http_server_trailers_ended",
+        "net_http_server_trailers_fields",
+        "net_http_server_trailers_h1",
+        "net_http_server_trailers_h3",
+        "net_http_server_trailers_short",
+        "net_http_server_trailers_unstarted",
+        "net_http_server_unbegun",
+        "net_http_server_wait_tls",
+        "net_http_server_write_long",
+        "net_http_server_write_unstarted",
+        "net_http_server_write_window",
+        "net_http_server_ws",
+        "net_interop_server",
+        "net_interop_server_f64",
+        "net_loopback",
+        "net_loopback_f64",
+        "net_outbound",
+        "net_outbound_f64",
+        "net_quic_prefork",
+        "net_quic_server_wipes",
+        "net_quic_server_wipes_f64",
+        "net_quic_worker",
+        "net_relay",
+        "net_relay_bad_hello",
+        "net_relay_bad_idle",
+        "net_relay_bad_path",
+        "net_relay_bad_per_peer",
+        "net_relay_bad_pool",
+        "net_relay_bad_rate",
+        "net_relay_bad_sessions",
+        "net_relay_bad_spare",
+        "net_relay_bad_stats",
+        "net_relay_f64",
+        "net_relay_forged",
+        "net_relay_soak",
+        "net_serve",
+        "net_serve_burst",
+        "net_serve_deadline",
+        "net_serve_hangup",
+        "net_serve_head_drain",
+        "net_serve_lent_window",
+        "net_serve_pg",
+        "net_serve_pipelined_flat",
+        "net_serve_queued_wait",
+        "net_serve_raw",
+        "net_serve_server_field",
+        "net_serve_server_panic",
+        "net_serve_shutdown",
+        "net_serve_slot_reuse",
+        "net_serve_try",
+        "net_static",
+        "net_tls_memory",
+        "net_tls_memory_f64",
+        "net_tls_record_tcp",
+        "net_tls_record_tcp_f64",
+        "net_tls_resume",
+        "net_tls_resume_f64",
+        "net_tls_wipes",
+        "net_tls_wipes_f64",
+        "net_upstream",
+        "net_upstream_release",
+        "net_webtransport",
+        "net_webtransport_bad_datagrams",
+        "net_webtransport_bad_datagrams_off",
+        "net_webtransport_bad_idle",
+        "net_webtransport_bad_layer",
+        "net_webtransport_bad_pending",
+        "net_webtransport_bad_pending_high",
+        "net_webtransport_bad_rate",
+        "net_webtransport_bad_sessions",
+        "net_webtransport_bad_streams",
+        "net_webtransport_bad_streams_high",
+        "net_webtransport_close_window",
+        "net_webtransport_datagram_window",
+        "net_webtransport_f64",
+        "net_webtransport_stream_window",
+        "net_webtransport_whole_window",
+        "net_webtransport_write_window",
+        "region_sessions_soak",
+        "std_fetch_cause",
+        "std_http1_config_checked",
+        "std_http1_encoded_window",
+        "std_http1_end_head",
+        "std_http1_mss",
+        "std_http1_output_bytes",
+        "std_http_compress",
+        "std_postgres_async",
+        "std_postgres_async_cancel",
+        "std_postgres_async_caps_panic",
+        "std_postgres_async_depth_panic",
+        "std_postgres_async_double_release_panic",
+        "std_postgres_async_flat",
+        "std_postgres_async_pipeline",
+        "std_postgres_async_release_closed_panic",
+        "std_postgres_async_release_panic",
+        "std_postgres_async_seat_statement_panic",
+        "std_postgres_async_seat_ticket_panic",
+        "std_postgres_async_size_panic",
+        "std_postgres_carrier",
+        "std_postgres_carrier_attach_panic",
+        "std_postgres_carrier_batcher_panic",
+        "std_postgres_carrier_connection_panic",
+        "std_postgres_carrier_limits_panic",
+        "std_postgres_carrier_next_panic",
+        "std_postgres_carrier_open",
+        "std_postgres_carrier_request_panic",
+        "std_postgres_carrier_send_panic",
+        "std_postgres_tls",
+        "std_postgres_tls_roots_panic",
+        "std_postgres_tls_unix_panic",
+        "std_release_no_panics",
+        "tfb_async_db",
+        "tfb_async_entry",
+        "tfb_db",
+        "tfb_entry",
+        "web_frameworks_entry",
+      ].map((name) => `tests/link/${name}/main.ts`),
+    ].map((program) => ({ program, file, changelog: PQ_HYBRID_CLIENT, why })),
+  ),
+  ...[
+    ["tests/link/net_tls_client_handshake/main.ts", "the program passes the 64-byte ML-KEM seed `new TlsClient` now takes, so the seed's four-argument constructor refuses it"],
+    ["tests/link/net_tls_client_record/main.ts", "the program passes the 64-byte ML-KEM seed `new TlsClient` now takes, so the seed's four-argument constructor refuses it"],
+    ["tests/link/net_tls_client_refusals/main.ts", "the program imports nish/crypto/mlkem to answer the hybrid share, a module the seed's standard library does not have"],
+    ["tests/link/net_tls_client_tcp/main.ts", "the program imports TLS_GROUP_X25519MLKEM768, which this change adds, so the seed's standard library has no such export and refuses it"],
+  ].map(([program, why]) => ({ program, file: "exit", changelog: PQ_HYBRID_CLIENT, why })),
+  ...[
+    ["tests/link/net_http3_server_refused_config/main.ts", "main.h", "the program links the TLS client, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs and the Secret<u8[]> monomorph moves"],
+    ["tests/link/std_fetch_cause/main.ts", "main.h", "the program links the TLS client through fetch, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "main.h", "the program links the TLS client through the postgres carrier, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "client.ll", "TlsClient gains the ML-KEM decapsulation key field and the hybrid share and secret paths, so the class's layout and the module change"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "main.ll", "the carrier's opener draws 64 more bytes of entropy for the ML-KEM seed and passes it to the client, so the program's module moves"],
+    ["tests/link/std_release_no_panics/main.ts", "main.h", "the program links the TLS client, which now reaches the ML-KEM and SHA-3 modules, so the header gains their structs"],
+    ["tests/link/std_release_no_panics/main.ts", "client.ll", "TlsClient gains the ML-KEM decapsulation key field and the hybrid share and secret paths, so the class's layout and the module change"],
+    ["tests/link/std_release_no_panics/main.ts", "hkdf.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/std_release_no_panics/main.ts", "hmac.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/std_release_no_panics/main.ts", "rsa-sign.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/std_release_no_panics/main.ts", "tls.ll", "the ML-KEM module the client now reaches instantiates the u8[] wipe first, so the shared Secret<u8[]> helpers this module carries come out in another order"],
+    ["tests/link/web_frameworks_entry/main.ts", "client.ll", "TlsClient gains the ML-KEM decapsulation key field and the hybrid share and secret paths, so the class's layout and the module change"],
+  ].map(([program, file, why]) => ({ program, file, changelog: PQ_HYBRID_CLIENT, why })),
+]
+
+/** PQ S5's release-note words, as in its subject. */
+const PQ_HYBRID_SERVER = "X25519MLKEM768 on the TLS server and QUIC"
+
+/**
+ * PQ S5's IR moves: nish/crypto/mlkem gains mlkem768EncapsInto and the held
+ * randomness copy the TLS server encapsulates with, so every program that
+ * writes mlkem.ll moves; the QUIC server now reaches ML-KEM, so its programs
+ * write mlkem.ll and sha3.ll; TlsServer gains the hybrid ephemeral and the
+ * ML-KEM randomness, so the modules that lay it out move; and the seed has no
+ * mlkem768EncapsInto, so the programs that test it compile only here.
+ */
+const PQ_HYBRID_SERVER_DECLARED = [
+  ...[
+    "bench/quic-goodput.ts",
+    ...[
+      "crypto_mlkem",
+      "crypto_mlkem_f64",
+      "crypto_mlkem_proven",
+      "crypto_x509",
+      "httparena_entry",
+      "net_quic_conn",
+      "net_quic_conn_f64",
+      "net_quic_datagram",
+      "net_quic_datagram_f64",
+      "net_quic_ecn",
+      "net_quic_ecn_f64",
+      "net_quic_lifecycle",
+      "net_quic_lifecycle_f64",
+      "net_quic_lifecycle_replay",
+      "net_quic_lifecycle_replay_f64",
+      "net_quic_listener",
+      "net_quic_listener_bad_window",
+      "net_quic_listener_f64",
+      "net_quic_memory",
+      "net_quic_memory_f64",
+      "net_quic_path",
+      "net_quic_path_f64",
+      "net_quic_recovery",
+      "net_quic_recovery_f64",
+      "net_quic_stream",
+      "net_quic_stream_f64",
+      "net_quic_wipes",
+      "net_quic_wipes_f64",
+      "net_tls_client_handshake",
+      "net_tls_client_record",
+      "net_tls_client_refusals",
+      "net_tls_client_tcp",
+      "net_tls_ecdsa",
+      "net_tls_ecdsa_f64",
+      "net_tls_ext_alpn",
+      "net_tls_ext_quic",
+      "net_tls_ext_refusals",
+      "net_tls_ext_sni",
+      "net_tls_p256",
+      "net_tls_psk_wire",
+      "net_tls_psk_wire_f64",
+      "net_tls_record_f64",
+      "net_tls_record_refusals",
+      "net_tls_record_rfc8448",
+      "net_tls_record_size_limit",
+      "net_tls_record_size_limit_f64",
+      "net_tls_resume_bench",
+      "net_tls_rfc8448",
+      "net_tls_rfc8448_f64",
+      "net_tls_rsa_server",
+    ].map((name) => `tests/link/${name}/main.ts`),
+  ].map((program) => ({
+    program,
+    file: "mlkem.ll",
+    changelog: PQ_HYBRID_SERVER,
+    why: "nish/crypto/mlkem gains mlkem768EncapsInto and the held-randomness copy the TLS server encapsulates its X25519MLKEM768 share with, so the module this program writes gains those functions and renumbers what follows",
+  })),
+  ...["net_quic_conn_replay", "net_quic_conn_replay_f64", "net_quic_reset_token_window"].flatMap((name) =>
+    [
+      ["mlkem.ll", "the TLS server under QUIC now encapsulates an X25519MLKEM768 share through nish/crypto/mlkem, and this program links only the server side, so it now writes that module"],
+      ["sha3.ll", "nish/crypto/mlkem hashes through nish/crypto/sha3, which the TLS server now reaches, and this program links only the server side, so it now writes that module"],
+    ].map(([file, why]) => ({ program: `tests/link/${name}/main.ts`, file, changelog: PQ_HYBRID_SERVER, why }))
+  ),
+  ...[
+    ["tests/link/net_tls_ext_f64/main.ts", "the program checks mlkem768EncapsInto, which this change adds, so the seed's nish/crypto/mlkem has no such export and refuses it"],
+    ["tests/link/net_tls_ext_hrr/main.ts", "the program checks mlkem768EncapsInto, which this change adds, so the seed's nish/crypto/mlkem has no such export and refuses it"],
+  ].map(([program, why]) => ({ program, file: "exit", changelog: PQ_HYBRID_SERVER, why })),
+  ...[
+    ["tests/link/crypto_sha512_tls_refusals/main.ts", "main.h", "the TLS server's ClientHello reader gains the offset of the hybrid share, so the header's struct gains that field and renumbers what follows"],
+    ["tests/link/net_tls_transcript_refused/main.ts", "main.h", "the TLS server's ClientHello reader gains the offset of the hybrid share, so the header's struct gains that field and renumbers what follows"],
+    ["tests/link/net_quic_reset_token_window/main.ts", "main.h", "the QUIC server now reaches the ML-KEM and SHA-3 modules, so the header gains their structs, and TlsServer gains the hybrid ephemeral and ML-KEM randomness fields"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "http2-tls.ll", "the TLS server's accept draws 32 more bytes of entropy for the ML-KEM randomness and TlsServer gains two Secret fields, so the module that constructs it moves"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "net_tls_common_client.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields and TlsExchangeWords gains words, so this module, which lays both out, renumbers"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "net_tls_common_server.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields, so this module, which lays it out, renumbers"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "net_tls_record_common_bytes.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields and TlsExchangeWords gains words, so this module, which lays both out, renumbers"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "peer.ll", "the QUIC peer holds a TlsServer, which gains the hybrid ephemeral and ML-KEM randomness fields, and draws the larger entropy, so the module moves"],
+    ["tests/link/net_http_server_h3_zero_timeout/main.ts", "tls.ll", "the TLS server selects and answers an X25519MLKEM768 share, so TlsServer, TlsExchangeWords and the handshake functions move"],
+    ["tests/link/web_frameworks_entry/main.ts", "http2-tls.ll", "the TLS server's accept draws 32 more bytes of entropy for the ML-KEM randomness and TlsServer gains two Secret fields, so the module that constructs it moves"],
+    ["tests/link/web_frameworks_entry/main.ts", "net_tls_record_common_bytes.ll", "TlsServer gains the hybrid ephemeral and ML-KEM randomness fields and TlsExchangeWords gains words, so this module, which lays both out, renumbers"],
+    ["tests/link/web_frameworks_entry/main.ts", "tls.ll", "the TLS server selects and answers an X25519MLKEM768 share, so TlsServer, TlsExchangeWords and the handshake functions move"],
+    ["tests/link/std_postgres_carrier_open/main.ts", "tls.ll", "the TLS server selects and answers an X25519MLKEM768 share, so TlsExchangeWords gains words and the shared handshake functions move"],
+  ].map(([program, file, why]) => ({ program, file, changelog: PQ_HYBRID_SERVER, why })),
+]
+
+const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
+const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
+/** The await bounds fix's release-note words: the squash subject carries them verbatim. */
+const AWAIT_FORGETS = "forget array lengths at an await"
+/** The flip-real-names stage's release-note words, as in its subject. */
+const FLIP_REAL_NAMES = "Move src to the file bridges and flip the twelve real names to Result"
+
+/**
+ * The twelve file builtins (renameSync, unlinkSync, mkdirSync, mkdirSyncMode,
+ * readdirSync, realpathSync, fileOpen, fileReadAt, fileSize, fileClose,
+ * lstatOwnerModeSync, statMtimeSync) now answer their bridge's Result, so a
+ * program that reads that Result compiles only here, and nish/temporal-tzdata,
+ * which lists the zoneinfo tree through readdirSync, lays out the Result.
+ */
+const FLIP_REAL_NAMES_DECLARED = [
+  ...[
+    ["tests/cases/caps_fs_mode.ts", "the program reads the Result mkdirSyncMode and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/caps_fs_replace.ts", "the program reads the Result renameSync and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/cg_sec_readdir_pass_unwrap.ts", "the program unwraps the Result readdirSync now answers, where the release answers string[] | null, so the release refuses it: Cannot call `unwrapOr` on `string[] | null`"],
+    ["tests/cases/cg_sec_readdir_pass_value.ts", "the program reads the Result mkdirSync and readdirSync now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/io_mkdir_mode.ts", "the program reads the Result mkdirSyncMode now answers, where the release answers no Result, so the release refuses it: Argument 1 of `answer`: expected Result<void, i32>, got i32"],
+    ["tests/cases/io_realpath.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot read property `ok` of `string | null`"],
+    ["tests/cases/io_spawn_to.ts", "the program reads the Result unlinkSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/io_spawn_to_inherit.ts", "the program reads the Result unlinkSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/net_unix_scm.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/os_mtime.ts", "the program reads the Result statMtimeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on f64"],
+    ["tests/cases/os_mtime_import.ts", "the program reads the Result statMtimeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on f64"],
+    ["docs/cookbook/builtin-driver.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["docs/cookbook/builtin-host.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on boolean"],
+    ["docs/cookbook/builtin-owner.ts", "the program reads the Result lstatOwnerModeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on i64"],
+    ["docs/cookbook/builtin-process.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on boolean"],
+    ["docs/cookbook/builtin-realpath.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["docs/cookbook/builtin-replace-bytes.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["docs/cookbook/builtin-secret-file.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/link/async_cancel/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_fd_reuse/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_late_completion/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_region_per_task/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_region_recycle/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_slab_flat/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/net_fetch_async_policy/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_http_fetch/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_http_fetch_f64/main.ts", "the shared checks module reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_outbound/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_outbound_f64/main.ts", "the shared checks module reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_prefork/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_channels/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_no_restart/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_pin/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_unix_exchange/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/rt_sec_path_nul/main.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["tests/link/rt_sec_wasm_arena/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/std_compress_gzip_files/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/std_json_value/main.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["tests/link/web_frameworks_entry/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+  ].map(([program, why]) => ({ program, file: "exit", changelog: FLIP_REAL_NAMES, why })),
+  ...["tests/link/std_temporal/main.ts", "tests/link/std_temporal_of_errs/main.ts", "tests/link/std_temporal_zoned/main.ts"].map((program) => ({
+    program,
+    file: "temporal-tzdata.ll",
+    changelog: FLIP_REAL_NAMES,
+    why: "nish/temporal-tzdata lists the zoneinfo tree through readdirSync, which now answers Result<string[], i32>, so the module declares %struct.nish_result.arr.str.i32 and reads the Result where it tested for null",
+  })),
+]
+
 const DECLARED = [
-  // Diagnostics S4: each negative provokes one of the new rules (NL2856 to
-  // NL2860), which the reference does not have.
+  ...FLIP_REAL_NAMES_DECLARED,
+  // Diagnostics S4: each negative provokes one of the new rules (NL2868 to
+  // NL2872), which the reference does not have.
   ...[
     "tests/link/correctness_empty_block_fix/main.ts",
     "tests/link/correctness_remainder_fix/main.ts",
@@ -14322,6 +14985,8 @@ const DECLARED = [
   ...LOOP_CARRIED_DECLARED,
   ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
+  ...PQ_HYBRID_CLIENT_DECLARED,
+  ...PQ_HYBRID_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
   // #2595: the std panics that are input or environment errors answer an
@@ -14355,6 +15020,31 @@ const DECLARED = [
       why: "the program imports nish/crypto/sha3, which is new in this release, so the seed's standard library has no such module and refuses it",
     })
   ),
+  // PQ S3: nish/crypto/mlkem is new, so the seed refuses the programs that use it.
+  ...[
+    "tests/link/crypto_mlkem/main.ts",
+    "tests/link/crypto_mlkem_f64/main.ts",
+    "tests/link/crypto_mlkem_proven/main.ts",
+    "bench/crypto/kem/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
+    why: "the program imports nish/crypto/mlkem, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // PQ S3: the SHA-3 sponge is wiped with volatile stores (nish:secret's wipe),
+  // so every program that links std/crypto/sha3 has a new sha3.ll.
+  ...[
+    "tests/link/crypto_sha3/main.ts",
+    "tests/link/crypto_sha3_f64/main.ts",
+    "tests/link/crypto_sha3_proven/main.ts",
+    "bench/crypto/hash/main.ts",
+  ].map((program) => ({
+    program,
+    file: "sha3.ll",
+    changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
+    why: "std/crypto/sha3 now wipes the sponge's lanes and block with nish:secret's wipe, which the seed's sha3 zeroed with a plain loop",
+  })),
   // #2776: an all-scalar Result too wide for the packed word crosses a Nish
   // call as { i1, i64, i64 }, so a module that declares a std/ method
   // returning Result<i64, i32> declares it by value.
@@ -17400,6 +18090,7 @@ const DECLARED = [
   ...protobufModule(),
   ...protoClasses(),
   ...typedBuffers(),
+  ...udpBatch(),
   ...failureCore(),
   ...failureCoreExitFacts(),
   ...failureQueries(),
@@ -17466,8 +18157,15 @@ const DECLARED = [
   ...lentHandles(),
   ...gpuCore(),
   ...gfxFrameBenches(),
+  ...gfxNativeSize(),
+  ...gfxGameInput(),
+  ...gfxGameAudio(),
+  ...gfxPresentLend(),
   ...storageIndex(),
   ...arenaStrict(),
+  ...constWidths(),
+  ...bodyLiterals(),
+  ...wideU64Diagnostics(),
   {
     program: "tests/link/net_grpc/main.ts",
     file: "exit",
@@ -27154,6 +27852,185 @@ const DECLARED = [
     "the program calls tryPlainDate, tryPlainDateFrom and PlainDate.tryAdd, which are new in this release (WP87 S1), so the seed's standard library has no such exports and refuses it",
     { "tests/link/std_temporal_result/main.ts": ["exit"] }
   ),
+  // WP87 S3: every fallible std/temporal.ts call answers a Result.
+  ...byFinding(TEMPORAL_RESULTS)(
+    "the program calls durationOf, which is new in this release (WP87 S3): a Duration's fields are checked by a factory that answers a Result, so the seed's standard library has no such export and refuses it",
+    {
+      "bench/std-temporal-arith.ts": ["exit"],
+      "bench/std-temporal-format.ts": ["exit"],
+      "tests/link/std_temporal_duration_min/main.ts": ["exit"],
+      "tests/link/std_temporal_duration_min_ns/main.ts": ["exit"],
+      "tests/link/std_temporal_hours_range/main.ts": ["exit"],
+      "tests/link/std_temporal_of_errs/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(TEMPORAL_RESULTS)(
+    "the program calls orReturn on the Result that PlainDate.from answers with this change (WP87 S3), where the seed's answers a PlainDate, so the reference refuses it",
+    { "tests/link/caps_temporal_plain/main.ts": ["exit"] }
+  ),
+  ...byFinding(TEMPORAL_RESULTS)(
+    "a program new with this change: it writes `new Temporal.PlainDate(...)`, which the global Temporal refuses with this change (WP87 S3) because its fields are checked, naming Temporal.PlainDate.of, so only the reference, whose Temporal binds the throwing constructor, compiles it",
+    { "tests/link/temporal_global_new_checked/main.ts": ["exit"] }
+  ),
+  // WP87 S5: the prover reads a const's range, a quotient's, a remainder's,
+  // a conditional's hull, a literal divisor and a min length, and std/temporal.ts
+  // proves its last sites.
+  ...byFinding(TEMPORAL_LAST_SITES)(
+    "the panic prover now reads a `const`'s range, the range of a quotient or remainder, a conditional's hull, a literal divisor of at least 1, and a minimum length from `xs.length === 0` being false (WP87 S5), and std/temporal.ts is rewritten so it proves its last 18 sites, so the overflow, divide and index checks it proves leave these modules and the values after them renumber",
+    {
+      "bench/aes-gcm.ts": ["aes-gcm.ll"],
+      "bench/f64-format.ts": ["f64-format.ll"],
+      "src/accumulate.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/annotations.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/arena-report.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/arrays.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/assignment.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/async-check.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/attributes.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/bounds.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/build-cache.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/builtins.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/caller-contract.ts": ["arrays.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "json-typed.ll", "packages.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/capability-report.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/checker.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/compact-rule.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/compat.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/compilation.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/compile.ts": ["emit-ts-failure.ll", "fault-contract.ll", "fault-eval.ll", "packages.ll", "proto-lex.ll", "std-modules.ll", "temporal-global.ll", "upgrade.ll"],
+      "src/constants.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/context.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/contract-violation.ts": ["arrays.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "json-typed.ll", "packages.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/debug.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/declarations.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/defaults.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/dump-checked.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/dump.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-accumulate.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-arrays.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-async.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-builtins.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-classes.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-control.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-fnrefs.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-json.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-map.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ops.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-parallel.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-region.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-result.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-root.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-secret.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-shm-window.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-strings.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts-control.ts": ["emit-ts-failure.ll", "fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts-edits.ts": ["emit-ts-failure.ll", "fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts-failure.ts": ["arrays.ll", "attributes.ll", "capability-report.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-async.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "emit-ts-failure.ll", "emit-ts-numbers.ll", "emit-ts-records.ll", "emit-ts-storage.ll", "expressions.ll", "fault-contract.ll", "fault-eval.ll", "fnref-places.ll", "fusion.ll", "host-module.ll", "inline-arrays.ll", "interop-abi.ll", "json-typed.ll", "manifest.ll", "module-twins.ll", "packages.ll", "paths.ll", "portability-strings.ll", "ranges.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts-numbers.ts": ["emit-ts-failure.ll", "fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts-records.ts": ["emit-ts-failure.ll", "fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts-storage.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts-strings.ts": ["emit-ts-failure.ll", "fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-ts.ts": ["emit-ts-failure.ll", "fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit-util.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/emit.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/escape.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/expressions.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/failure-seams.ts": ["arrays.ll", "attributes.ll", "bounds.ll", "checker.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-async.ll", "emit-builtins.ll", "emit-map.ll", "emit-parallel.ll", "emit-root.ll", "expressions.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "generics.ll", "host-module.ll", "json-typed.ll", "packages.ll", "panics.ll", "parallel.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll", "validator.ll"],
+      "src/failure.ts": ["arrays.ll", "attributes.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-async.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "expressions.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "json-typed.ll", "packages.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/fault-contract.ts": ["arrays.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "json-typed.ll", "packages.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/fault-eval.ts": ["arrays.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "json-typed.ll", "packages.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/fix.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/fnref-places.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/fnrefs.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/fusion.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/generics.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/handles.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/hygiene.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/inline-arrays.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/interop-abi.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/interop-dts.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/interop-header.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/interop-napi.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/interop-wasm.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/json-typed.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/kernels.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/loop-flow.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/members.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/module-storage.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/options.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/overloads.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/packages.ts": ["packages.ll"],
+      "src/panics.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/parallel.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/portability-numbers.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/portability-records.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/portability-strings.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/portability.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/program.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/proto-cli.ts": ["arrays.ll", "capability-report.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "inline-arrays.ll", "json-typed.ll", "packages.ll", "paths.ll", "portability-strings.ll", "proto-lex.ll", "ranges.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/proto-emit.ts": ["proto-lex.ll"],
+      "src/proto-lex.ts": ["proto-lex.ll"],
+      "src/proto-parse.ts": ["proto-lex.ll"],
+      "src/ranges.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/region-check.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/region-rules.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/region.ts": ["std-modules.ll"],
+      "src/result.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/run-cache.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/secret.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/shm-window.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/simd-hints.ts": ["arrays.ll", "attributes.ll", "bounds.ll", "checker.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-async.ll", "emit-builtins.ll", "emit-map.ll", "emit-parallel.ll", "emit-root.ll", "expressions.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "generics.ll", "host-module.ll", "json-typed.ll", "packages.ll", "panics.ll", "parallel.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll", "validator.ll"],
+      "src/simd.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/statements.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/std-modules.ts": ["std-modules.ll"],
+      "src/structs.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/tbaa.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/temporal-global.ts": ["temporal-global.ll"],
+      "src/upgrade.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll", "upgrade.ll"],
+      "src/validator.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/visibility.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/watch.ts": ["fault-contract.ll", "fault-eval.ll", "packages.ll", "std-modules.ll", "temporal-global.ll"],
+      "src/window-contract.ts": ["arrays.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "json-typed.ll", "packages.ll", "paths.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "tests/cases/cf_ternary.ts": ["cf_ternary.ll"],
+      "tests/cases/i64_basic.ts": ["i64_basic.ll"],
+      "tests/cases/int_min_literal.ts": ["int_min_literal.ll"],
+      "tests/cases/math_literal_operand_forms.ts": ["math_literal_operand_forms.ll"],
+      "tests/cases/math_sign.ts": ["math_sign.ll"],
+      "tests/cases/neg_literal_int_min_hex.ts": ["neg_literal_int_min_hex.ll"],
+      "tests/cases/net_unix_fds.ts": ["net_unix_fds.ll"],
+      "tests/cases/union_narrowing_arms.ts": ["union_narrowing_arms.ll"],
+      "tests/cases/union_narrowing_join.ts": ["union_narrowing_join.ll"],
+      "tests/differential/corpus/arr_bounds_edge.ts": ["arr_bounds_edge.ll"],
+      "tests/differential/corpus/arr_push_growth.ts": ["arr_push_growth.ll"],
+      "tests/differential/corpus/arr_sort_reverse.ts": ["arr_sort_reverse.ll"],
+      "tests/differential/corpus/i64_arith.ts": ["i64_arith.ll"],
+      "tests/differential/corpus/int_abs_minmax.ts": ["int_abs_minmax.ll"],
+      "tests/differential/corpus/str_template.ts": ["str_template.ll"],
+      "tests/differential/corpus/ternary_chain.ts": ["ternary_chain.ll"],
+      "tests/link/crypto_aes_agree/main.ts": ["main.ll"],
+      "tests/link/crypto_base64url_groups/main.ts": ["main.ll"],
+      "tests/link/crypto_bcrypt/main.ts": ["checks.ll"],
+      "tests/link/crypto_bcrypt_f64/main.ts": ["checks.ll"],
+      "tests/link/module_target_std_twin/main.ts": ["arrays.ll", "capability-report.ll", "declarations.ll", "emit-accumulate.ll", "emit-arrays.ll", "emit-builtins.ll", "emit-map.ll", "emit-root.ll", "fault-contract.ll", "fault-eval.ll", "fusion.ll", "host-module.ll", "inline-arrays.ll", "json-typed.ll", "packages.ll", "paths.ll", "portability-strings.ll", "ranges.ll", "region-rules.ll", "result.ll", "secret.ll", "std-modules.ll", "temporal-global.ll"],
+      "tests/link/module_target_twin/main.ts": ["paths.ll", "std-modules.ll"],
+      "tests/link/std_bytes_decimal/main.ts": ["main.ll"],
+      "tests/link/std_temporal_of_errs/main.ts": ["main.h", "main.ll", "temporal.ll"],
+      "tests/link/std_temporal_tzdata_embedded/main.ts": ["main.h", "main.ll", "temporal.ll"],
+      "tests/link/std_temporal_tzif/main.ts": ["main.ll"],
+      "tests/link/std_temporal_zoned/main.ts": ["main.h", "main.ll", "temporal.ll"],
+      "tests/parser/names-declarations.ts": ["names-declarations.ll"],
+      "tests/parser/names-operators.ts": ["names-operators.ll"],
+    }
+  ),
+  ...byFinding(TEMPORAL_LAST_SITES)(
+    "a program new with this change: it builds under --deny-panics, which needs the prover reads and the panic-free std/temporal.ts of WP87 S5, so the reference refuses it",
+    {
+      "tests/link/bounds_const_range/main.ts": ["exit"],
+      "tests/link/bounds_quotient_argument/main.ts": ["exit"],
+      "tests/link/bounds_temporal_forms/main.ts": ["exit"],
+      "tests/link/bounds_wide_literal_divisor/main.ts": ["exit"],
+      "tests/link/std_temporal_deny_panics/main.ts": ["exit"],
+    }
+  ),
   // WP86 S3: YamlLineIndex column and byteColumn answer a Result.
   ...byFinding(WP86_S3_ERROR_CHECKS)(
     "the program calls `unwrapOr` on YamlLineIndex's column or byteColumn, which answer a Result with this change where the seed's answer an i32, so the reference refuses it",
@@ -27847,6 +28724,16 @@ const DECLARED = [
       "tests/link/net_http_server_trailers_unstarted/main.ts": ["main.ll", "taken-h2c.ll", "taken.ll"],
       "tests/link/net_static/main.ts": ["net_http_server_carriers_rig.ll"],
       "tests/link/std_http1_config_checked/main.ts": ["main.h"],
+    }
+  ),
+  // `HttpServer` gains the lazy stream table's index and free list and each
+  // slot's preface buffer, so the struct grows and every module that lays it
+  // out or names its `dereferenceable` size moves.
+  ...byFinding(LAZY_H2_TABLES)(
+    "HttpServer gains the lazy HTTP/2 stream table's index and free list and the slots' preface buffers, so the struct grows, and each module or header that lays it out or names its dereferenceable size moves",
+    {
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["main.h", "main.ll", "taken.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["main.h", "main.ll", "server.ll"],
     }
   ),
   // WP39: HttpHandler.drive holds a pipelined request behind a stream that
@@ -28796,8 +29683,6 @@ const DECLARED = [
     why: "the program joins a scopeWithStack scope with s.join(), a method the reference does not have; the candidate compiles it, or refuses a sized scope with no join (NL2852)",
   })),
   ...[
-    ["bench/gfx-swarm/main.ts", "threads.ll"],
-    ["bench/gfx-terrain/main.ts", "threads.ll"],
     ["bench/par-histogram.ts", "par-histogram.ll"],
     ["docs/cookbook/thread-channel.ts", "thread-channel.ll"],
     ["docs/cookbook/thread-cross.ts", "thread-cross.ll"],
@@ -29192,9 +30077,508 @@ const DECLARED = [
   },
   {
     program: "tests/link/std_release_no_panics/main.ts",
+    file: "release.ll",
+    changelog: READFILE_OR_NULL_GONE,
+    why: "releaseCacheRead reads the cache with readFileSync's Result where it called readFileSyncOrNull, so std/release.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/fs_readfile_or_null_gone/main.ts",
     file: "exit",
-    changelog: RELEASE_SLICES,
-    why: "release's six slice sites are proven by guards on the lengths, so a noPanic module can call releaseTagFromLocation and the cache helpers, where the seed refuses the call for its slice at std/release.ts",
+    changelog: READFILE_OR_NULL_GONE,
+    why: "a negative new in this change: it calls readFileSyncOrNull, which the seed still declares and compiles and the candidate refuses as an unknown function",
+  },
+  {
+    program: "tests/cases/file_result_forms.ts",
+    file: "exit",
+    changelog: FILE_RESULT_FORMS,
+    why: "a program new in this change: it calls readBytesSync, createFileSync or the byte and mode forms of writeFileSync, which the seed does not declare and refuses as an unknown function",
+  },
+  {
+    program: "docs/cookbook/builtin-file-results.ts",
+    file: "exit",
+    changelog: FILE_RESULT_FORMS,
+    why: "a program new in this change: it calls readBytesSync, createFileSync or the byte and mode forms of writeFileSync, which the seed does not declare and refuses as an unknown function",
+  },
+  {
+    program: "tests/cases/mem_read_value_scope.ts",
+    file: "mem_read_value_scope.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "a case new in this change: the seed brackets each function that returns `readFileSync(...).value` (or unwrapOr, expect, a ternary, a local) with an arena mark and release, freeing the bytes it returns; the candidate follows the payload read and drops the bracket, while `lengthOf`, which reads only the payload's length, keeps it",
+  },
+  {
+    program: "tests/cases/panics_io_exit.ts",
+    file: "panics_io_exit.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "the function whose `readFileSync` payload leaves it no longer calls `nish_arena_mark` and `nish_arena_release` around the read: the escape analysis follows the `.value` read to where the bytes go",
+  },
+  {
+    program: "tests/link/caps_package/main.ts",
+    file: "index.ll",
+    changelog: PAYLOAD_KEEPS_ARENA,
+    why: "as panics_io_exit: the function that hands on a `readFileSync` payload drops its `nish_arena_mark` and release, so the bytes it returns outlive its scope",
+  },
+  ...[
+    "tests/cases/math_bitcount32.ts",
+    "tests/cases/math_bitcount64.ts",
+    "docs/cookbook/builtin-math-bitcount.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: BIT_COUNTS,
+    why: "a program new in this change: it calls Math.ctz32, Math.popcount32 or a 64-bit count, builtins new in this change, so the reference refuses it as an unknown builtin",
+  })),
+  {
+    program: "tests/cases/conv_f32_bits_inverse.ts",
+    file: "exit",
+    changelog: "Add bitsToF32, the inverse of f32ToBits",
+    why: "a case new in this change: it calls bitsToF32, which the seed does not have, so the reference refuses it as an unknown function",
+  },
+  {
+    program: "tests/cases/f64_literal_float_sibling.ts",
+    file: "exit",
+    changelog: FLOAT_LITERAL_OPERANDS,
+    why: "a case new in this change: a literal beside a float operand of any shape, or inside a float binding's arithmetic, takes the float type, where the seed types it from the number mode and refuses `6.283185307179586 * this.rng.f64()`",
+  },
+  {
+    program: "tests/cases/io_path_bridges.ts",
+    file: "exit",
+    changelog: PATH_BRIDGES,
+    why: "a case new in this change: it calls the path bridges (#2888), which the release does not declare, so the release refuses it as an unknown function",
+  },
+  {
+    program: "tests/cases/io_fd_bridges.ts",
+    file: "exit",
+    changelog: FD_BRIDGES,
+    why: "a case new in this change: it calls the fd bridges (#2889), which the release does not declare, so the release refuses it as an unknown function",
+  },
+  {
+    program: "tests/cases/file_fd_bridges.ts",
+    file: "exit",
+    changelog: FD_BRIDGES,
+    why: "a case new in this change: it calls the four descriptor bridges (#2889), which the release does not declare, so the release refuses it as an unknown function",
+  },
+  {
+    program: "tests/cases/method_arg_literal.ts",
+    file: "exit",
+    changelog: METHOD_ARG_LITERAL,
+    why: "a case new in this change: a literal passed to a method's f64, f32, i64 or u8 parameter, or as a Map<i64, V> get key, takes the parameter's type, where the seed types it from the number mode and refuses `p.set(0.25)`",
+  },
+  {
+    program: "tests/cases/method_arg_literal_f64_mode.ts",
+    file: "exit",
+    changelog: METHOD_ARG_LITERAL,
+    why: "the old reject_method_arg_literal, now positive: in f64 mode `b.get(-1)` into an i32 parameter takes i32, where the seed types the literal f64 and refuses the argument",
+  },
+  ...bytesF32(
+    "nish/bytes gains getF32LE, getF32BE, setF32LE and setF32BE, each with its window-check message, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings",
+    {
+      "bench/json-feed.ts": ["bytes.ll"],
+      "bench/wp68-decimal.ts": ["bytes.ll"],
+      "tests/link/failure_render_json_quote/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_decimal/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_write_window_proved/main.ts": ["bytes.ll"],
+      "tests/link/std_compress_stream_sweep/main.ts": ["bytes.ll"],
+      "tests/link/std_fetch_cause/main.ts": ["bytes.ll"],
+      "tests/link/std_json_proven_stores/main.ts": ["bytes.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["bytes.ll"],
+      "tests/link/std_postgres_cause/main.ts": ["bytes.ll"],
+      "tests/link/std_release_no_panics/main.ts": ["bytes.ll"],
+    }
+  ),
+  {
+    program: "tests/link/std_bytes/main.ts",
+    file: "exit",
+    changelog: BYTES_F32,
+    why: "the test now round-trips f32 through getF32LE, getF32BE, setF32LE and setF32BE, which the seed's nish/bytes does not export, so the reference refuses it",
+  },
+  {
+    program: "tests/link/fs_file_twins_gone/main.ts",
+    file: "exit",
+    changelog: FILE_TWINS_GONE,
+    why: "a negative new in this change: it calls or imports a removed file twin, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "tests/link/fs_file_twins_gone_import/main.ts",
+    file: "exit",
+    changelog: FILE_TWINS_GONE,
+    why: "a negative new in this change: it calls or imports a removed file twin, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "docs/cookbook/builtin-temporal.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "bench/temporal-tzif.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/differential/corpus/temporal_global.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/caps_temporal_now/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/caps_temporal_zone/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_of_errs/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_tzif/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_temporal_zoned/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global_shadow/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/temporal_global_until_options/main.ts",
+    file: "temporal-tzif-load.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "tzifLoad reads the zone file with readBytesSync's Result where it called readFileBytesSync, so std/temporal-tzif-load.ts lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "std/net/dns.ts reads /etc/resolv.conf and /etc/hosts with readBytesSync's Result where it called readFileBytesSync, so the module lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns.ll",
+    changelog: FILE_TWINS_GONE,
+    why: "std/net/dns.ts reads /etc/resolv.conf and /etc/hosts with readBytesSync's Result where it called readFileBytesSync, so the module lowers to a Result read instead of the nullable one",
+  },
+  {
+    program: "tests/link/par_owned_ctor/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a parallel body that reads its caller's bytes stores what it allocates into objects of its own, which the seed counts as an escape (NL2352)",
+  },
+  {
+    program: "tests/link/par_owned_helper/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a constructor stores what a helper handed only numbers allocated, which the seed counts as memory of unknown origin, so the body's write through it is a shared write",
+  },
+  {
+    program: "tests/link/par_owned_init/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a class with no constructor owns what its field initializers allocate, which the seed counts as memory of unknown origin, so the body's write through it is a shared write",
+  },
+  {
+    program: "tests/link/thread_task_owned/main.ts",
+    file: "exit",
+    changelog: OWNED_MEMORY,
+    why: "a case new in this change: a task writes through fields its objects' initializers and a helper allocated, which the seed counts as memory the other tasks can see",
+  },
+  {
+    program: "tests/link/par_owned_beside_capture/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body writes an array its object's constructor allocated beside the caller's bytes it keeps, which the seed takes as a write through the whole object, the caller's",
+  },
+  {
+    program: "tests/link/par_owned_nested/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body writes the fields an object it holds allocated beside the caller's bytes, kept by a constructor and by a method it calls on `this`, which the seed takes as the caller's whole object",
+  },
+  {
+    program: "tests/link/par_json_tokenizer/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body steps a JsonTokenizer it made over the caller's bytes, whose constructor calls `this.reset(src, off, len)`, which the seed takes as keeping anything in the whole tokenizer",
+  },
+  {
+    program: "tests/link/par_json_decode/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a parallel body decodes the caller's bytes with a JsonDecoder it made into a class of numbers, which the seed takes as a write through everything the decode is handed",
+  },
+  {
+    program: "tests/link/thread_task_json_decode/main.ts",
+    file: "exit",
+    changelog: FIELD_MEMORY,
+    why: "a case new in this change: a task decodes the spawner's bytes with a JsonDecoder it made into a class of numbers, which the seed takes as a write through everything the decoder's constructor is handed",
+  },
+  // The await bounds fix: an `await` is a call that may resize every array.
+  ...[
+    ["tests/link/async_bounds_await/main.ts", "main.ll"],
+    ["tests/link/async_poller_fail/main.ts", "main.ll"],
+    ["tests/link/net_http_server_h1_tls/main.ts", "net_serve_client.ll"],
+    ["tests/link/std_release_no_panics/main.ts", "fetch.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: AWAIT_FORGETS,
+    why: "an `await` now forgets what the bounds prover knew of an array's length and counts as resizing, so a loop or store across an `await` reloads the array's header and checks its index, and the async frame no longer carries the length it loaded before the `await`",
+  })),
+  // TZ-5: `tzifRuleIsDst` counts a rule year whose start and end are one
+  // instant as an end, where it skipped the year.
+  ...[
+    "bench/temporal-tzif.ts",
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    "tests/link/caps_temporal_now/main.ts",
+    "tests/link/caps_temporal_zone/main.ts",
+    "tests/link/std_temporal_of_errs/main.ts",
+    "tests/link/std_temporal_tzdata_embedded/main.ts",
+    "tests/link/std_temporal_tzif/main.ts",
+    "tests/link/std_temporal_zoned/main.ts",
+    "tests/link/temporal_global/main.ts",
+    "tests/link/temporal_global_shadow/main.ts",
+    "tests/link/temporal_global_until_options/main.ts",
+  ].map((program) => ({
+    program,
+    file: program === "bench/temporal-tzif.ts" ? "std_temporal-tzif.ll" : "temporal-tzif.ll",
+    changelog: "a TZif rule year whose start and end meet",
+    why: "`tzifRuleIsDst` in `std/temporal-tzif.ts` no longer skips a rule year whose start and end are one instant: it counts the year's end, so the rule search's branches change in the module's IR",
+  })),
+  // WP102 S2: `std/host/ring.ts` gains the byte ring beside the i32 one.
+  {
+    program: "tests/link/std_host_byte_ring/main.ts",
+    file: "exit",
+    changelog: "a byte-record ring",
+    why: "a case new in this change: it calls byteRingPush, byteRingShift, byteRingPeekLength and byteRingFree, which the seed's nish/host/ring does not export, so the reference refuses it",
+  },
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "ring.ll",
+    changelog: "a byte-record ring",
+    why: "the wasm32 program links nish/host/ring through nish/gfx, and the module now carries the byte ring's functions beside the i32 ring's; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
+  })),
+  // WP102 S3: nish/host/socket is a module the seed's standard library lacks.
+  ...["tests/link/std_host_socket/main.ts", "tests/link/std_host_socket_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/socket and its page half",
+    why: "a case new in this change: it imports nish/host/socket, which the reference's standard library does not have, so the reference refuses it",
+  })),
+  // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
+  ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
+    program: "examples/game-net-chat/main.ts",
+    file,
+    changelog: "the game-net-chat example",
+    why: "an example new in this change, which the reference builds against its own std/: its server imports nish/net/http-server, whose TLS server has moved since the release (TlsServer gains two Secret fields, TlsClientHelloView and TlsExchangeWords grow, and mlkem gains mlkemHeldCopy), so the entry, its header and every module that names those types differ",
+  })),
+  // gfx-neon-trails S1: nish/gfx/pass gains the RGBA16F format and a target's depth attachment.
+  ...["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "pass.ll",
+      changelog: "HDR float targets and depth in nish/gfx/pass",
+      why: "std/gfx/pass.ts keeps a depth mode per shader and a depth flag per target, so GFX_PASS_SHADERS and GFX_PASS_TARGETS grow a slot per row and every function that indexes them moves; seen only under --no-sidecars, as both compilers refuse the program's sidecar build",
+    },
+    {
+      program,
+      file: "sys.ll",
+      changelog: "HDR float targets and depth in nish/gfx/pass",
+      why: "std/gpu/sys.ts declares the shim's depth bindings (nishgfx_pipeline_desc_depth and the deep offscreen target), so the module's declarations move; seen only under --no-sidecars",
+    },
+  ]),
+  // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
+  ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/gfx/mat4, column-major 4x4 matrices for a 3D camera",
+    why: "a case new in this change: it imports nish/gfx/mat4, which the reference's standard library does not have, so the reference refuses it",
+  })),
+  {
+    program: "bench/gfx-sprites/main.ts",
+    file: "main.ll",
+    changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
+    why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
+  },
+  // #3170: nish/json-typed gains JsonRaw, JsonDecoder.raw and unionKind, and the `unwrap` option.
+  ...[
+    { program: "bench/json-feed.ts", file: "json-feed.h" },
+    { program: "bench/json-feed.ts", file: "json-typed.ll" },
+    { program: "docs/cookbook/json-union.ts", file: "json-union.ll" },
+  ].map(({ program, file }) => ({
+    program,
+    file,
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "nish/json-typed declares the new JsonRaw class and JsonDecoder's raw and unionKind methods, so the module itself gains their bodies, and a module or header that links it gains %struct.JsonRaw and their declarations, the types and values after them renumbering; the bodies a class without `unwrap` or a JsonRaw field reaches are unchanged",
+  })),
+  ...["docs/cookbook/json-kind-union.ts", "tests/link/json_kind_union/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
+    why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
+  })),
+  // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "exit",
+    changelog: "follow a `$ref` in typed JSON",
+    why: "a case new in this change: its classes set `static readonly json = { ref: true }`, an option the reference's typed JSON does not have, so the reference refuses it",
+  },
+  {
+    program: "tests/link/bounds_length_guard/main.ts",
+    file: "exit",
+    changelog: "prove a range bound read off another holder's length",
+    why: "a case new in this change: it slices by another string's or array's length under `if (p.length <= s.length)`, which the reference's prover cannot read, so it refuses the slice under --deny-panics",
+  },
+  // #3177: an array slice of numbers or booleans copies in one memcpy into an exactly sized result.
+  ...["cost", "mixed", "refused", "reuse"].map((name) => ({
+    program: `tests/link/net_http_server_h2c_lazy_${name}/main.ts`,
+    file: "net_tls_record_common_bytes.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a wasm32 program: its byte slices now copy in one memcpy into a result allocated at its final length; a default run hides this behind the sidecar build both compilers refuse",
+  })),
+  {
+    program: "tests/cases/arr_map_f64.ts",
+    file: "arr_map_f64.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_bounds.ts",
+    file: "arr_slice_bounds.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_bulk.ts",
+    file: "arr_slice_bulk.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a case new in this change: its u8, i32 and boolean slices lower to one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/arr_slice_saturate.ts",
+    file: "arr_slice_saturate.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/deny_panics_ranges.ts",
+    file: "deny_panics_ranges.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/deny_panics_ranges_shapes.ts",
+    file: "deny_panics_ranges_shapes.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/perf_collections_loop.ts",
+    file: "perf_collections_loop.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/cases/perf_collections_quiet.ts",
+    file: "perf_collections_quiet.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "bench/std-regex.ts",
+    file: "regex.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/compress_stream_window/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_p384/main.ts",
+    file: "suite.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_sha1/main.ts",
+    file: "checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/crypto_sha1_f64/main.ts",
+    file: "checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_http2_frame_f64/main.ts",
+    file: "net_http2_frame_checks.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_proto_classes/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_f64/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_forged/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/net_relay_soak/main.ts",
+    file: "frames.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
+  },
+  {
+    program: "tests/link/std_array_slice_proven/main.ts",
+    file: "main.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
   },
 ]
 

@@ -1,5 +1,5 @@
 // Both branches of this `if` return the same value, so the test of `n`
-// decides nothing: one of them was meant to be different (NL2856).
+// decides nothing: one of them was meant to be different (NL2868).
 const sign = (n: i32): i32 => {
   if (n < 0) {
     return 1;

@@ -1,4 +1,4 @@
-// NL2858 carries a `fix` in --json: an empty `else` is deleted, an empty `if`
+// NL2870 carries a `fix` in --json: an empty `else` is deleted, an empty `if`
 // block with an `else` becomes the test the other way round, and an empty
 // `if` with no `else` is deleted when its condition has no call and reads
 // only this body's locals; one that reads a parameter or calls is offered for

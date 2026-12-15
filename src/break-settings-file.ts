@@ -21,11 +21,14 @@ export const breakSettingsPath = (xdg: string, home: string): string => {
 
 /** The settings kept at `path`; the defaults when `path` is "" or cannot be read as a file. */
 export const loadBreakSettings = (path: string): BreakSettings => {
-  const text: string | null = path === "" ? null : readFileSyncOrNull(path)
-  if (text === null) {
+  if (path === "") {
     return new BreakSettings()
   }
-  return parseBreakSettings(text)
+  const read = readFileSync(path)
+  if (read.isErr()) {
+    return new BreakSettings()
+  }
+  return parseBreakSettings(read.value)
 }
 
 /**
@@ -39,12 +42,12 @@ export const saveBreakSettings = (path: string, s: BreakSettings): boolean => {
     return false
   }
   const dir: string = dirname(path)
-  if (!mkdirSync(dirname(dir)) || !mkdirSync(dir)) {
+  if (mkdirSyncResult(dirname(dir)).isErr() || mkdirSyncResult(dir).isErr()) {
     return false
   }
   const temp: string = `${path}.tmp`
-  if (writeFileSyncMode(temp, formatBreakSettings(s), 0o644) < 0 || renameSync(temp, path) < 0) {
-    unlinkSync(temp)
+  if (writeFileSync(temp, formatBreakSettings(s), 0o644).isErr() || renameSyncResult(temp, path).isErr()) {
+    unlinkSyncResult(temp).isOk()
     return false
   }
   return true

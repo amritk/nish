@@ -1,4 +1,4 @@
-// NL2856 and NL2857 carry a `review` edit in --json, never a `fix`: two
+// NL2868 and NL2869 carry a `review` edit in --json, never a `fix`: two
 // branches or arms that are the same are likelier a slip than a choice, so
 // the edit that keeps one of them is offered for a person to accept. A
 // condition with a call in it gets no edit, since dropping it drops the call.

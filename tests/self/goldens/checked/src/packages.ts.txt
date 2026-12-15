@@ -63,7 +63,7 @@ function packageNameOf(modulePath: string): string -> @packageNameOf [exported]
   callee +2:18 packageRootLength -> @packageRootLength
   callee +6:10 joinSegments -> @joinSegments
 function packageSymbolPrefix(packageName: string): string -> @packageSymbolPrefix [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: packageName
   calls: nish_str_concat nish_str_eq symbolSpelling
   stackSites=0 stackLocals=0
@@ -82,8 +82,8 @@ function moduleSymbolQualifier(modulePath: string, entryPath: string): string ->
   callee +2:14 relativePath -> @relativePath
   callee +6:10 symbolSpelling -> @symbolSpelling
 function symbolSpelling(text: string, dropAt: boolean): string -> @symbolSpelling
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_panic_index nish_str_concat
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_str_concat
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor

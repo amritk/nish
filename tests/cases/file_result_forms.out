@@ -1,0 +1,11 @@
+bytes written: true
+bytes read: 256 same true from 0x80 128 churn 64
+mode written: true
+mode read: private
+created: true
+created again: 17
+lock holds: first
+missing readBytesSync: 2
+missing writeFileSync bytes: 2
+missing writeFileSync mode: 2
+missing createFileSync: 2

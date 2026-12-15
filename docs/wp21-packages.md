@@ -363,8 +363,9 @@ root package's `"nish"` policy field is read strictly and separately (#458).
 - **A target that names a directory is a missing module**, at the specifier
   (`tests/link/package_dir_target`); a `package.json` that is a directory is
   stepped past (`tests/link/package_dir_manifest`). The second needed a runtime
-  fix: `nish_read_file_or_null` now guards with `S_ISREG`, since `open` accepts
-  a directory and `lseek` answers `LONG_MAX`.
+  fix: the runtime's file read (then `nish_read_file_or_null`, now
+  `nish_read_into`) refuses a directory, since `open` accepts one and `lseek`
+  answers `LONG_MAX`.
 - **A dependency's exports are not the program's C ABI.** `--emit-header`,
   `--emit-dts` and `--emit-napi` declare the root package's functions (§4); a
   dependency's function reaches a host through a re-export from the root

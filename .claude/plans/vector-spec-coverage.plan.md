@@ -13,10 +13,10 @@ stages:
     todos:
       - id: s1-spec
         content: Write specs/rfc6455-websocket-accept.md for websocketAcceptKey with the §1.3 and §4.2.2 example as its row — see VSPEC S1
-        status: pending
+        status: completed
       - id: s1-generate
         content: Build the XML, extract contracts/rfc6455-websocket-accept.json, emit test/spec/rfc6455-websocket-accept.ts, copy rfcs/rfc6455.txt and drop the RFC6455 line with rfc-specs --update-baseline — see VSPEC S1
-        status: pending
+        status: completed
   - id: s2-checksum
     title: VSPEC S2 — RFC 1950 and RFC 1952 crc32 and adler32
     goal: std/compress/checksum.ts's RFC 1950 and RFC 1952 citations are covered by contracts whose rows come from command sources, since neither RFC prints a checksum of a sample.
@@ -143,7 +143,7 @@ stages:
 
 ## Context
 
-vector 0.7.0 is pinned in [`.vector-version`](../../.vector-version), and the 17 contracts in [`contracts/`](../../contracts/) were regenerated with it. [`scripts/rfc-specs.mjs`](../../scripts/rfc-specs.mjs) holds every RFC a `std/` file cites to a contract or a line in [`scripts/rfc-unspecified.txt`](../../scripts/rfc-unspecified.txt), which only shrinks. That list still has 235 lines.
+vector 0.7.0 was pinned in [`.vector-version`](../../.vector-version) when this plan was written, and the 17 contracts in [`contracts/`](../../contracts/) were regenerated with it. S1 bumps the pin to 0.8.0, which ships the class types, computed arguments, long repeats, UTF-8 strings, Markdown call labels and prose pairing that S8 and S9 wait on. Every contract but `rfc9636-tzif` extracts byte-identical under 0.8.0; that one's command-source rows are refused by 0.8.0's row pairing until amritk/vector#269 ships, so the next vector release is the pin after this one. [`scripts/rfc-specs.mjs`](../../scripts/rfc-specs.mjs) holds every RFC a `std/` file cites to a contract or a line in [`scripts/rfc-unspecified.txt`](../../scripts/rfc-unspecified.txt), which only shrinks. That list still has 235 lines.
 
 Regenerating the contracts showed which exports 0.7.0 can write and which it cannot. Six modules have plain-typed exports and a printed or computable vector, so they can be specced now. The rest wait on vector features: class-typed parameters most of all.
 
@@ -162,6 +162,8 @@ Regenerating the contracts showed which exports 0.7.0 can write and which it can
 `websocketAcceptKey(key: string): string` in [`std/net/websocket.ts`](../../std/net/websocket.ts). RFC 6455 §1.3 prints the key `dGhlIHNhbXBsZSBub25jZQ==` and the accept value `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`; §4.2.2 repeats the construction. Add rows from python's `base64.b64encode(hashlib.sha1(key + GUID).digest())` as command sources, and a property that every result is 28 characters of base64.
 
 `WsDecoder`, `WsAcceptKey`, `WsHandshake` and the frame writers are out of scope: they are classes or buffer writers.
+
+Done, with vector 0.8.0 pinned. The spec also holds `websocketClientKey` (§4.1) and `websocketKeyIsValid` (§4.2.1). §4.1 prints the key for the nonce 0x01 … 0x10 as `AQIDBAUGBwgJCgsMDQ4PEC==`, which is not that nonce's base64 (`…PEA==`): the row takes its value from a command, and `websocketKeyIsValid` refuses the printed spelling (R-KEY-CANONICAL). The §4.1 sentence that the nonce is random each connection is prose, not a quoted exclusion: vector 0.8.0 places an excluded quote only from the main source, and this spec's main source is itself. `spec mutate`, run against a base without `std/net/websocket.ts`, kills every mutant in the three functions; its 15 survivors are guards in shared helpers that the three cannot fail (a string's length is never negative; `websocketKeyIsValid` passes the span `[0, 24)` of a 24-byte array).
 
 ## VSPEC S2 — RFC 1950 and RFC 1952 crc32 and adler32
 

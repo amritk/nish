@@ -3180,6 +3180,22 @@ function getF64BE(b: u8[], off: i32): f64 -> @nish.getF64BE [exported]
   stackSites=0 stackLocals=0
   callee +0:3 bytesWindow -> @nish.bytesWindow
   callee +1:26 getU64BE -> @nish.getU64BE
+function getF32LE(b: u8[], off: i32): f32 -> @nish.getF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32LE -> @nish.getI32LE
+function getF32BE(b: u8[], off: i32): f32 -> @nish.getF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32BE -> @nish.getI32BE
 function setU16LE(b: u8[], off: i32, v: u16): void -> @nish.setU16LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -3282,6 +3298,24 @@ function setF64BE(b: u8[], off: i32, v: f64): void -> @nish.setF64BE [exported]
   stackSites=0 stackLocals=0
   callee -2:3 bytesWindow -> @nish.bytesWindow
   local -1:9 u: u64 (const)
+function setF32LE(b: u8[], off: i32, v: f32): void -> @nish.setF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
+function setF32BE(b: u8[], off: i32, v: f32): void -> @nish.setF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
 function bytesRunEnd(b: u8[], to: i32): i32 -> @nish.bytesRunEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: to
@@ -4380,14 +4414,13 @@ function hmacCopySha384(from: Sha384, to: Sha384): void -> @nish.hmacCopySha384 
   local +3:9 toBlock: u8[] (const)
   local +5:9 i: i32 (let)
 function HmacSha256Scratch.constructor(this: HmacSha256Scratch): void -> @nish.HmacSha256Scratch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Sha256.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -6:18 new Sha256 -> @nish.Sha256.constructor
-  callee -5:18 new Sha256 -> @nish.Sha256.constructor
-  callee -4:18 new Sha256 -> @nish.Sha256.constructor
+  callee +0:18 new Sha256 -> @nish.Sha256.constructor
+  callee +1:18 new Sha256 -> @nish.Sha256.constructor
+  callee +2:18 new Sha256 -> @nish.Sha256.constructor
 function HmacSha256Scratch.begin(this: HmacSha256Scratch, key: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256Scratch.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4487,14 +4520,13 @@ function HmacSha256Scratch.wipe(this: HmacSha256Scratch): void -> @nish.HmacSha2
   callee +0:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +1:5 hmacWipeSha256 -> @nish.hmacWipeSha256
 function HmacSha384Scratch.constructor(this: HmacSha384Scratch): void -> @nish.HmacSha384Scratch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Sha384.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -6:18 new Sha384 -> @nish.Sha384.constructor
-  callee -5:18 new Sha384 -> @nish.Sha384.constructor
-  callee -4:18 new Sha384 -> @nish.Sha384.constructor
+  callee +0:18 new Sha384 -> @nish.Sha384.constructor
+  callee +1:18 new Sha384 -> @nish.Sha384.constructor
+  callee +2:18 new Sha384 -> @nish.Sha384.constructor
 function HmacSha384Scratch.begin(this: HmacSha384Scratch, key: u8[], off: i32, len: i32): boolean -> @nish.HmacSha384Scratch.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -5823,8 +5855,7 @@ function Sha512.tryUpdate(this: Sha512, data: u8[], off: i32, len: i32): boolean
   stackSites=0 stackLocals=0
   callee +0:12 Sha512Engine.absorb -> @nish.Sha512Engine.absorb
 function Sha512.copy(this: Sha512): Sha512 -> @nish.Sha512.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Sha512Engine.copyInto
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   calls: nish.Sha512.constructor nish.Sha512Engine.copyInto nish_alloc_struct
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5865,8 +5896,7 @@ function Sha384.tryUpdate(this: Sha384, data: u8[], off: i32, len: i32): boolean
   stackSites=0 stackLocals=0
   callee +0:12 Sha512Engine.absorb -> @nish.Sha512Engine.absorb
 function Sha384.copy(this: Sha384): Sha384 -> @nish.Sha384.copy [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: via nish.Sha512Engine.copyInto
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   calls: nish.Sha384.constructor nish.Sha512Engine.copyInto nish_alloc_struct
   pointer this: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5883,7 +5913,7 @@ function Sha384.digest(this: Sha384): u8[] -> @nish.Sha384.digest [exported meth
   callee +1:5 Sha512Engine.finish -> @nish.Sha512Engine.finish
 function sha512(data: u8[]): u8[] -> @nish.sha512 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha512Engine.absorbWhole
+  sharedWrite: via nish.Sha512.digest
   calls: nish.Sha512.constructor nish.Sha512.digest nish.Sha512Engine.absorbWhole
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1
   stackSites=1 stackLocals=1
@@ -5893,7 +5923,7 @@ function sha512(data: u8[]): u8[] -> @nish.sha512 [exported]
   callee +2:10 Sha512.digest -> @nish.Sha512.digest
 function sha384(data: u8[]): u8[] -> @nish.sha384 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha512Engine.absorbWhole
+  sharedWrite: via nish.Sha384.digest
   calls: nish.Sha384.constructor nish.Sha384.digest nish.Sha512Engine.absorbWhole
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha512Engine.absorbWhole#1
   stackSites=1 stackLocals=1
@@ -6203,8 +6233,7 @@ function urlDecode(s: string, flags: i32): string | null -> @nish.urlDecode [exp
   callee +0:30 urlBytesOf -> @nish.urlBytesOf
   callee +4:10 urlDecodeString -> @nish.urlDecodeString
 function urlQueryGet(target: string, name: string): string | null -> @nish.urlQueryGet [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.UrlQuery.over
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name target
   calls: nish.UrlQuery.constructor nish.UrlQuery.over nish.urlBytesOf nish.urlDecodeString nish.urlQueryFind nish.urlQueryScan
   stackSites=2 stackLocals=1
@@ -6321,18 +6350,21 @@ function urlReadAuthority(bytes: u8[], a: i32, b: i32, u: Url): boolean -> @nish
 function urlHostEnd(bytes: u8[], h: i32, b: i32): i32 -> @nish.urlHostEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: b h
-  calls: nish.urlFind nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlFind#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
+  calls: nish.urlFind nish.urlIsDigit nish.urlIsIpv4 nish.urlIsIpv6 nish.urlIsUnreserved nish.urlLooksNumeric
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.urlFind#0 nish.urlIsIpv6#0 nish.urlLooksNumeric#0 nish.urlIsIpv4#0
   stackSites=0 stackLocals=0
   local +0:11 close: i32 (const)
   callee +0:24 urlFind -> @nish.urlFind
   callee +3:37 urlIsIpv6 -> @nish.urlIsIpv6
-  local +11:9 portAt: i32 (const)
-  callee +11:23 urlFind -> @nish.urlFind
-  local +12:7 i: i32 (let)
-  callee +13:61 urlIsUnreserved -> @nish.urlIsUnreserved
-  callee +19:7 urlLooksNumeric -> @nish.urlLooksNumeric
-  callee +19:45 urlIsIpv4 -> @nish.urlIsIpv4
+  local +13:9 n: i32 (const)
+  local +14:7 i: i32 (let)
+  local +16:11 c: i32 (const)
+  callee +21:12 urlIsUnreserved -> @nish.urlIsUnreserved
+  local +30:7 last: i32 (let)
+  local +37:9 tail: i32 (const)
+  callee +39:6 urlIsDigit -> @nish.urlIsDigit
+  callee +40:5 urlLooksNumeric -> @nish.urlLooksNumeric
+  callee +41:6 urlIsIpv4 -> @nish.urlIsIpv4
 function urlPortOf(bytes: u8[], a: i32, b: i32): i32 -> @nish.urlPortOf
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a
@@ -7022,16 +7054,15 @@ function Bench.constructor(this: Bench, pool: PgPool, address: u8[], socket: str
   stackSites=0 stackLocals=0
   callee +0:17 new Fold -> @Fold.constructor
 function Bench.id(this: Bench): i64 -> @Bench.id [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish_panic_overflow
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:9 x: u32 (let)
 function Bench.bind(this: Bench, conn: PgConnection, mode: i32, i: i32): void -> @Bench.bind [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.PgConnection.bindStart
-  calls: Bench.id nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.paramInt nish_panic_div nish_panic_overflow
+  calls: Bench.id nish.PgConnection.bindEnd nish.PgConnection.bindStart nish.PgConnection.paramInt nish_panic_div
   pointer this: size=72 writesThrough=true captured=false passedTo=Bench.id#0 Bench.id#0 Bench.id#0
   pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.paramInt#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.bindStart#0 nish.PgConnection.paramInt#0 nish.PgConnection.paramInt#0 nish.PgConnection.bindStart#0 nish.PgConnection.bindEnd#0
   stackSites=0 stackLocals=0

@@ -139,10 +139,11 @@ function StrMap.rebuild(this: StrMap): void -> @StrMap.rebuild [method]
   local -2:13 h: u32 (const)
   local +15:13 slots: i64[] (const)
   local +16:16 i: i32 (let)
-  local +23:14 i: i32 (let)
-  local +24:11 b: i32 (let)
-  callee +24:15 home -> @home
-  callee +29:25 slotOf -> @slotOf
+  local +24:11 slots: i64[] (const)
+  local +25:14 i: i32 (let)
+  local +26:11 b: i32 (let)
+  callee +26:15 home -> @home
+  callee +31:20 slotOf -> @slotOf
 function StrMap.sum(this: StrMap): u32 -> @StrMap.sum [method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=48 writesThrough=false captured=false
@@ -232,10 +233,11 @@ function IntMap.rebuild(this: IntMap): void -> @IntMap.rebuild [method]
   local -2:13 h: u32 (const)
   local +15:13 slots: i64[] (const)
   local +16:16 i: i32 (let)
-  local +23:14 i: i32 (let)
-  local +24:11 b: i32 (let)
-  callee +24:15 home -> @home
-  callee +29:25 slotOf -> @slotOf
+  local +24:11 slots: i64[] (const)
+  local +25:14 i: i32 (let)
+  local +26:11 b: i32 (let)
+  callee +26:15 home -> @home
+  callee +31:20 slotOf -> @slotOf
 function IntMap.sum(this: IntMap): u32 -> @IntMap.sum [method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=48 writesThrough=false captured=false

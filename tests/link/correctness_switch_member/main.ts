@@ -1,4 +1,4 @@
-// NL2860: a `switch` over an enum or a union's tag, with no `default`, whose
+// NL2872: a `switch` over an enum or a union's tag, with no `default`, whose
 // labels leave a member out is reported with the members it misses. A
 // `default`, or labels for every member, quiets it.
 enum Color {

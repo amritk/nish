@@ -35,6 +35,7 @@ const TRAILERS_HOLD: i32 = 13
 const STEPPED: i32 = 14
 const GUARDED: i32 = 15
 const SIZED: i32 = 16
+const LATE: i32 = 17
 
 /** `/big`'s body: more than the 65535 bytes of an HTTP/2 stream's first window. */
 export const RIG_BIG: i32 = 100000
@@ -106,11 +107,14 @@ export class Rig {
    * with no `authorization` field with 401, and `tag` adds `x-tag` after the body.
    * `size`, bound to `/sized` alone, adds the fields the server adds itself:
    * `alt-svc: clear`, and on HTTP/2 and HTTP/3 `content-length: 6`.
+   * `late`, bound to `/late` alone, answers 503 after the body has chosen
+   * its answer, in the body's place.
    */
   id: i32 = 0
   auth: i32 = 0
   tag: i32 = 0
   size: i32 = 0
+  late: i32 = 0
   /** How many requests `id` has named, the number in its `x-request-id`. */
   named: i32 = 0
   /** What the steps of the last stepped request did, in order: `id`, `auth`, `body`, `tag`. */
@@ -143,15 +147,18 @@ export class Rig {
     const stepped: RouteHandle = router.addRoute("GET", "/stepped")
     const guarded: RouteHandle = router.addRoute("GET", "/guarded")
     const sized: RouteHandle = router.addRoute("GET", "/sized")
+    const late: RouteHandle = router.addRoute("GET", "/late")
     this.id = router.step()
     this.auth = router.step()
     this.tag = router.step()
     this.size = router.step()
+    this.late = router.step()
     router.use(stepped, this.id)
     router.use(stepped, this.tag)
     router.use(guarded, this.id)
     router.use(guarded, this.auth)
     router.use(sized, this.size)
+    router.use(late, this.late)
     this.h = new HttpServer(limits, router)
     this.signed = signed
     this.h2 = new RigH2()
@@ -286,8 +293,13 @@ export class Rig {
       if (a === this.tag) {
         this.ran = `${this.ran} tag`
         h.field(r, this.tagName, this.tagValue)
+      } else if (a === this.late) {
+        h.problem(r, 503, "Service Unavailable", "")
       }
       a = h.after(r)
+    }
+    if (a === HANDLER_ANSWERED) {
+      return
     }
     switch (r.route) {
       case HELLO:
@@ -353,6 +365,7 @@ export class Rig {
       case STEPPED:
       case GUARDED:
       case SIZED:
+      case LATE:
         h.send(r, 200, this.text, this.hello, ZERO, toI32(this.hello.length))
         break
       default:

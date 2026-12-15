@@ -2,7 +2,7 @@
 // checks line for line and docs/security/gfx.md cites. It opens no GPU and
 // no window: the input ring, the touch and pad slots, the texture table and
 // the framebuffer are module arrays this file fills by hand.
-import { gfxPresent, gfxPresentPixels } from "nish/gfx/framebuffer"
+import { GFX_FRAMEBUFFER_WINDOW, gfxPresent, gfxPresentPixels } from "nish/gfx/framebuffer"
 import {
   GFX_EVENT_PAD,
   GFX_EVENT_PAD_AXIS,
@@ -176,11 +176,20 @@ export const main = (): number => {
     `update ${bit(gfxUpdateTexture(first, bytes(4)))}${bit(gfxUpdateTexture(0, bytes(4)))}${bit(gfxUpdateTexture(GFX_MAX_TEXTURES, bytes(4)))}${bit(gfxUpdateTexture(first, bytes(8)))}`
   )
 
-  // The framebuffer: 1 to 960 by 1 to 540, from a buffer at least that long.
+  // The framebuffer: 1 to 960 by 1 to 540, and no side past the window's
+  // device pixels once a runner writes them, from a buffer at least that
+  // long. Before a runner writes the window only 960x540 bounds it.
   const pixels = new Int32Array(4)
+  const wide = new Int32Array(320000)
+  const before = `${bit(gfxPresent(960, 540))}${bit(gfxPresent(961, 1))}${bit(gfxPresent(1, 541))}`
+  // An 800x400 window takes an 800x400 buffer, and refuses a side past it.
+  GFX_FRAMEBUFFER_WINDOW[0] = 800
+  GFX_FRAMEBUFFER_WINDOW[1] = 400
   console.log(
-    `present ${bit(gfxPresent(960, 540))}${bit(gfxPresent(961, 1))}${bit(gfxPresent(1, 541))}${bit(gfxPresent(0, 1))}${bit(gfxPresentPixels(pixels, 2, 2))}${bit(gfxPresentPixels(pixels, 5, 1))}`
+    `present ${before} window ${bit(gfxPresentPixels(wide, 800, 400))}${bit(gfxPresent(800, 400))}${bit(gfxPresent(801, 1))}${bit(gfxPresent(1, 401))}${bit(gfxPresent(0, 1))}${bit(gfxPresentPixels(pixels, 2, 2))}${bit(gfxPresentPixels(pixels, 5, 1))}`
   )
+  GFX_FRAMEBUFFER_WINDOW[0] = 0
+  GFX_FRAMEBUFFER_WINDOW[1] = 0
 
   // A batch stages 16384 sprites and drops the 16385th; a sprite of texture -1
   // or 256 is dropped from an empty batch.

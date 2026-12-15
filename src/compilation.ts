@@ -53,6 +53,7 @@ import { REGION_STD_SPECIFIER } from "./region"
 import { explainLayout, LayoutModule, LayoutReport } from "./compact-rule"
 import { computeLayout } from "./structs"
 import { handleDisposes, handleFindings } from "./handles"
+import { realPath } from "./files"
 import { RefModule, resolveReferences } from "./fnref-places"
 import { escapeJoinMessage, refuseHostReferences, WIDE_SET, wideSetMessage } from "./fnrefs"
 import { analyzeFunctions, AnalysisUnit, FactsTable, FunctionFacts, PointerParamFacts } from "./attributes"
@@ -85,6 +86,8 @@ import {
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
+import { builtinNameOf, dottedName, isTemporalStaticCall, receiverIsValue } from "./emit-util"
+import { WINDOWS_TRIPLE } from "./target"
 import { Options } from "./options"
 import { layoutInlineArrays } from "./inline-arrays"
 import { proveCallSiteRanges } from "./ranges"
@@ -106,6 +109,9 @@ import {
   hostlessOnFreestandingWasm,
   everyCapabilityName,
   optInCapabilities,
+  windowsPortStage,
+  windowsRefusal,
+  windowsRefusedModule,
 } from "./capabilities"
 import {
   DependencyReach,
@@ -113,6 +119,7 @@ import {
   dependencyPackages,
   dependencyWitness,
   findProgram,
+  FunctionIndex,
   functionIndex,
   gatedCapabilities,
   LiteralReach,
@@ -196,6 +203,7 @@ import {
   isCollectionsModule,
   isStdModule,
   isStdModuleName,
+  STD_DIR,
   SECRET_STD_SPECIFIER,
   stdModuleName,
   stdModuleNames,
@@ -203,6 +211,13 @@ import {
   wasmTwinOf,
 } from "./std-modules"
 import { twinMismatch } from "./module-twins"
+import {
+  HOST_IMPORT_MODULE,
+  PAGE_GFX_IMPORT_MODULE,
+  PAGE_GFX_SPECIFIER,
+  PAGE_GFX_TEXT,
+  PAGE_MODULE_REFUSAL,
+} from "./page-modules"
 import {
   TZDATA_EMBEDDED_MODULE,
   TZDATA_EMBEDDED_SPECIFIER,
@@ -419,7 +434,7 @@ export class EmittedModule {
 /** Whether a file is there to read; its text is dropped with the arena that read it. */
 const hasFile = (path: string): boolean => {
   using _a = arena()
-  return readFileSyncOrNull(path) !== null
+  return readFileSync(path).isOk()
 }
 
 /** The performance warnings whose finding is memory that stays allocated after nothing can reach it (`--deny-retention`). */
@@ -517,6 +532,10 @@ export class Compilation {
    * `hostModuleText` rather than as Nish.
    */
   hostIdentities: StringSet
+  /** The identity `nish/gfx/page` resolves to once a library module imports it, and empty before. */
+  pageIdentity: string
+  /** The library's `std/` identity with a trailing `/`, once `isLibraryFile` first asks, and empty before. */
+  stdPrefix: string
   /**
    * The whole-program attribute fixpoint, once it has been computed.
    * `analyze()` memoises it here for the reason stage0's `src/compilation.ts` memoises
@@ -638,10 +657,12 @@ export class Compilation {
     this.twinPartners = []
     this.twinsCompared = new StringSet()
     this.packageCopies = []
-    const cwd = realpathSync(".")
+    const cwd = realPath(".")
     this.workingDir = cwd === null ? "" : cwd
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
+    this.pageIdentity = ""
+    this.stdPrefix = ""
     this.hostRefused = false
     this.tzdataWaiting = []
     this.tzdataWaitingSpecifiers = []
@@ -745,8 +766,21 @@ export class Compilation {
    * whose load fails whatever it is keyed on, so it keeps the lexical key.
    */
   identityOf(path: string): string {
-    const real = realpathSync(path)
+    const real = realPath(path)
     return real === null ? resolvePath(this.workingDir, path) : real
+  }
+
+  /**
+   * Whether the module whose identity is `identity` lies under the library's
+   * `std/`, taken through `identityOf` too, so a compiler run by its absolute
+   * path (whose library root is absolute) and an entry spelled relative still
+   * agree. The prefix is built once and kept, so a call allocates nothing.
+   */
+  isLibraryFile(identity: string): boolean {
+    if (this.stdPrefix.length === 0) {
+      this.stdPrefix = `${this.identityOf(joinPath([this.libraryRoot(), STD_DIR]))}/`
+    }
+    return identity.startsWith(this.stdPrefix)
   }
 
   /**
@@ -958,14 +992,19 @@ export class Compilation {
     if (at >= 0) {
       return true
     }
-    const text = readFileSyncOrNull(path)
-    if (text === null) {
-      // A root has no importer to point at, so this is not a diagnostic with a
-      // span. Record it and let the driver report it in whichever shape was
-      // asked for; an *import* that cannot be read is reported below, against
-      // the specifier that named it.
-      this.unreadableRoot = path
-      return false
+    const page = identity === this.pageIdentity
+    let text = PAGE_GFX_TEXT
+    if (!page) {
+      const loaded = readFileSync(path)
+      if (loaded.isErr()) {
+        // A root has no importer to point at, so this is not a diagnostic with a
+        // span. Record it and let the driver report it in whichever shape was
+        // asked for; an *import* that cannot be read is reported below, against
+        // the specifier that named it.
+        this.unreadableRoot = path
+        return false
+      }
+      text = loaded.value
     }
     const host = this.hostIdentities.has(identity)
     const read: HostText | null = host ? hostModuleText(text) : null
@@ -1013,6 +1052,7 @@ export class Compilation {
     let refusals: HostRefusal[] = []
     if (read !== null) {
       source.host = true
+      source.importModule = page ? PAGE_GFX_IMPORT_MODULE : HOST_IMPORT_MODULE
       refusals = read.refusals
       for (const refusal of hostSignatureProblems(file, parser)) {
         refusals.push(refusal)
@@ -1141,7 +1181,18 @@ export class Compilation {
       if (failedDecl !== null && failedDecl === imp.decl) {
         continue
       }
-      const found = this.resolveSpecifier(dir, imp.specifier)
+      // WP101 S1b: the gfx page's own module is the library's to import, and
+      // it has no file: `discover` reads its text from `src/page-modules.ts`.
+      // A library file is the library's wherever the compile starts, so one
+      // compiled as the entry (the performance gate's) keeps the import.
+      const pageImport = imp.specifier === PAGE_GFX_SPECIFIER
+      if (pageImport && unit.packageName !== CLI && !this.isLibraryFile(identity)) {
+        checker.ctx.errorAtSpecifier(imp.decl, PAGE_MODULE_REFUSAL)
+        checker.ctx.errored = false
+        failedDecl = imp.decl
+        continue
+      }
+      const found = pageImport ? this.pageModule() : this.resolveSpecifier(dir, imp.specifier)
       if (found.error.length > 0) {
         // At the module specifier, where stage0 points
         // (`imp.node.moduleSpecifier` in stage0's `src/compilation.ts`).
@@ -1160,10 +1211,10 @@ export class Compilation {
       }
       const target = found.path
       let missing = false
-      {
+      if (!pageImport) {
         // The file's text is read only to see that it is there; the pass drops it.
         using _a = arena()
-        missing = readFileSyncOrNull(target) === null
+        missing = readFileSync(target).isErr()
       }
       if (missing) {
         checker.ctx.errorAtSpecifier(
@@ -1179,6 +1230,7 @@ export class Compilation {
       if (
         !buildsPageModule(this.opts) &&
         this.opts.emitTs.length === 0 &&
+        !pageImport &&
         this.hostIdentities.has(this.identityOf(target))
       ) {
         checker.ctx.errorAtSpecifier(
@@ -1220,6 +1272,17 @@ export class Compilation {
   }
 
   /**
+   * `nish/gfx/page` (WP101 S1b): a library module with no file, which the
+   * import loop's host-module refusal holds to a page build like any other.
+   */
+  pageModule(): ResolvedModule {
+    const path = stdModulePath(this.libraryRoot(), PAGE_GFX_SPECIFIER)
+    this.pageIdentity = this.identityOf(path)
+    this.hostIdentities.add(this.pageIdentity)
+    return { path, name: stdModuleName(PAGE_GFX_SPECIFIER), packageName: CLI, error: "" }
+  }
+
+  /**
    * The library module `specifier` names in this build: under
    * `--embed-tzdata` the time zone database `std/temporal.ts` imports is the
    * embedded one (`src/tzdata-embed.ts`), and otherwise it is what it says.
@@ -1257,10 +1320,11 @@ export class Compilation {
     ) {
       return text
     }
-    const zones = readFileSyncOrNull(normalizePath(`${this.libraryRoot()}/${TZDATA_ZONES_MODULE}`))
-    if (zones === null) {
+    const zonesRead = readFileSync(normalizePath(`${this.libraryRoot()}/${TZDATA_ZONES_MODULE}`))
+    if (zonesRead.isErr()) {
       return text
     }
+    const zones = zonesRead.value
     const sources: string[] = []
     for (const unit of this.modules) {
       if (!isStdModule(this.libraryRoot(), unit.name, unit.path)) {
@@ -1321,12 +1385,12 @@ export class Compilation {
     const wasm = isWasmBuild(this.opts)
     const nativePath = wasm ? partner : picked
     const twinPath = wasm ? picked : partner
-    const nativeText = readFileSyncOrNull(nativePath)
-    const twinText = readFileSyncOrNull(twinPath)
-    if (nativeText === null || twinText === null) {
+    const nativeRead = readFileSync(nativePath)
+    const twinRead = readFileSync(twinPath)
+    if (nativeRead.isErr() || twinRead.isErr()) {
       return ""
     }
-    const detail = twinMismatch(nativePath, nativeText, twinPath, twinText)
+    const detail = twinMismatch(nativePath, nativeRead.value, twinPath, twinRead.value)
     return detail.length === 0
       ? ""
       : `\`${twinPath}\` is the wasm32 twin of \`${nativePath}\` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: ${detail}`
@@ -1482,14 +1546,14 @@ export class Compilation {
       packageDir = foundDir.startsWith("/") ? identity : relativePath(this.workingDir, identity)
     }
     const manifestPath = joinPath([packageDir, "package.json"])
-    const manifest = readFileSyncOrNull(manifestPath)
     const mode = this.opts.numberMode === NUMBER_MODE_F64 ? "f64" : "i32"
     const otherMode = mode === "f64" ? "i32" : "f64"
     // `findPackageDir` only answers a directory whose manifest it could read, so
-    // the null here is a file that vanished between the two reads. It takes the
+    // an `Err` here is a file that vanished between the two reads. It takes the
     // same route as a manifest with nothing in it for us, which is the honest
     // answer: this compiler found no Nish entry point in that package.
-    const text = manifest === null ? "" : manifest
+    const manifest = readFileSync(manifestPath)
+    const text = manifest.unwrapOr("")
     // One package name at two real directories is two copies of it (npm's
     // duplicates, or §7's diamond), and a program compiles one copy of a
     // package: refused in words, where it used to be refused by accident as a
@@ -1543,7 +1607,7 @@ export class Compilation {
       // scan got a file out of compiles, as it did under S2. A manifest that
       // vanished between the two reads is not malformed, only gone, and takes
       // the general answer at the bottom.
-      const brokenAt = manifest === null ? -1 : manifestMalformedAt(text)
+      const brokenAt = manifest.isErr() ? -1 : manifestMalformedAt(text)
       if (brokenAt >= 0) {
         failed.error = `Package \`${parsed.name}\` has a malformed manifest: ${manifestPath}:${lineOf(text, brokenAt)}:${columnOf(text, brokenAt)} is not well-formed JSON, so this compiler could not read an entry point out of it`
         return failed
@@ -1631,7 +1695,7 @@ export class Compilation {
     while (searching && steps <= PACKAGE_WALK_LIMIT) {
       if (basename(dir) !== PACKAGE_ROOT_SEGMENT) {
         const candidate = joinPath([dir, PACKAGE_ROOT_SEGMENT, name])
-        if (readFileSyncOrNull(joinPath([candidate, "package.json"])) !== null) {
+        if (readFileSync(joinPath([candidate, "package.json"])).isOk()) {
           return candidate
         }
       }
@@ -1948,6 +2012,7 @@ export class Compilation {
     this.refuseDependencyCapabilities()
     this.refuseNarrowGrants()
     this.refuseHostlessBuiltins()
+    this.refuseWindowsBuiltins()
     if (this.sink.hasErrors()) {
       return false
     }
@@ -2119,7 +2184,7 @@ export class Compilation {
     while (i < host.list.entries.length && i < host.list.offsets.length && i < host.list.ends.length) {
       const entry = host.list.entries[i]
       const path = joinPath([dir, entry])
-      if (readFileSyncOrNull(path) === null) {
+      if (readFileSync(path).isErr()) {
         this.sink.report(
           source,
           host.list.offsets[i],
@@ -2187,12 +2252,14 @@ export class Compilation {
       this.opts.compat = false
       this.opts.compatFeatures = []
       const dir = this.manifestDirAbove(entryPath)
-      const text: string | null = dir === null ? null : readFileSyncOrNull(joinPath([dir, "package.json"]))
-      if (text !== null) {
-        const nish = manifestNish(text, PACKAGE_CONDITION)
-        if (nish.problem.length === 0 && nish.compatAt >= 0) {
-          this.opts.compat = true
-          this.opts.compatFeatures = this.compatAsked(manifestCompat(text, nish.compatAt))
+      if (dir !== null) {
+        const read = readFileSync(joinPath([dir, "package.json"]))
+        if (read.isOk()) {
+          const nish = manifestNish(read.value, PACKAGE_CONDITION)
+          if (nish.problem.length === 0 && nish.compatAt >= 0) {
+            this.opts.compat = true
+            this.opts.compatFeatures = this.compatAsked(manifestCompat(read.value, nish.compatAt))
+          }
         }
       }
     }
@@ -2266,8 +2333,8 @@ export class Compilation {
       return null
     }
     const manifestPath = joinPath([dir, "package.json"])
-    const text = readFileSyncOrNull(manifestPath)
-    return text === null ? null : new SourceFile(manifestPath, text)
+    const read = readFileSync(manifestPath)
+    return read.isErr() ? null : new SourceFile(manifestPath, read.value)
   }
 
   /**
@@ -2482,7 +2549,7 @@ export class Compilation {
       }
       return found
     }
-    const real: string | null = arg.length === 0 ? null : realpathSync(resolvePath(base, arg))
+    const real: string | null = arg.length === 0 ? null : realPath(resolvePath(base, arg))
     if (real === null || !isDirectorySync(real)) {
       this.sink.report(
         source,
@@ -2723,6 +2790,31 @@ export class Compilation {
     }
     const facts = this.analyze()
     const index = functionIndex(this, facts)
+    const judged = this.hostEntries()
+    const hostless = hostlessOnFreestandingWasm()
+    let c = 0
+    while (c < CAPABILITY_COUNT) {
+      if ((hostless & (1 << c)) !== 0) {
+        for (const sig of judged) {
+          const chain = witnessChain(index, facts, sig, c)
+          const source: SourceFile | null = chain.length > 0 ? chain[0].source : null
+          const site: Node | null = chain.length > 0 ? chain[0].site : null
+          if (source !== null && site !== null) {
+            this.reportHostless(source, site, chain)
+            break
+          }
+        }
+      }
+      c = c + 1
+    }
+  }
+
+  /**
+   * What a host can call, the functions `refuseHostlessBuiltins` and
+   * `refuseWindowsBuiltins` judge: `main`, and each exported function of the
+   * root package's own modules.
+   */
+  hostEntries(): FunctionSig[] {
     const judged: FunctionSig[] = []
     const main = this.entry().checker.program.entryMain
     let mainName = ""
@@ -2740,22 +2832,146 @@ export class Compilation {
         }
       }
     }
-    const hostless = hostlessOnFreestandingWasm()
-    let c = 0
-    while (c < CAPABILITY_COUNT) {
-      if ((hostless & (1 << c)) !== 0) {
-        for (const sig of judged) {
-          const chain = witnessChain(index, facts, sig, c)
-          const source: SourceFile | null = chain.length > 0 ? chain[0].source : null
-          const site: Node | null = chain.length > 0 ? chain[0].site : null
-          if (source !== null && site !== null) {
-            this.reportHostless(source, site, chain)
-            break
-          }
+    return judged
+  }
+
+  /**
+   * WP79 S2: refuse an `x86_64-w64-windows-gnu` build whose program reaches
+   * a builtin Windows does not have (`windowsRefusal`) or one a later stage
+   * ports (`windowsPortStage`), and each import of a `std/` module Windows
+   * does not have (`windowsRefusedModule`). Judged as `refuseHostlessBuiltins`
+   * judges a wasm32 build, from what the host can call, so a program is
+   * refused for the calls it can make and never for the ones the library
+   * keeps beside them. Unlike that one, it reports by builtin rather than by
+   * capability: a capability Windows has (the clock) holds a builtin it does
+   * not yet (`statMtimeSync`). One error per builtin, at the first call of
+   * the shortest chain that reaches it.
+   */
+  refuseWindowsBuiltins(): void {
+    if (this.opts.target !== WINDOWS_TRIPLE || this.modules.length === 0) {
+      return
+    }
+    for (const unit of this.modules) {
+      if (isStdModule(this.libraryRoot(), unit.name, unit.path)) {
+        continue
+      }
+      for (const imp of unit.checker.program.imports) {
+        const at = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
+        const what = at < 0 ? "" : windowsRefusedModule(this.modules[at].name)
+        if (what.length > 0) {
+          this.sink.report(
+            unit.source,
+            imp.node.start,
+            imp.node.end,
+            `\`${imp.specifier}\` reaches ${what}, which \`x86_64-w64-windows-gnu\` does not have`
+          )
         }
       }
-      c = c + 1
     }
+    const facts = this.analyze()
+    const index = functionIndex(this, facts)
+    // Breadth first from the entries, so each function is first reached by
+    // the shortest chain; `via` and `viaSite` are the call that reached it.
+    const order: i32[] = []
+    const via: i32[] = []
+    const viaSite: Node[] = []
+    const seen = new StringMap()
+    for (const sig of this.hostEntries()) {
+      const i = index.bySymbol.get(sig.name, -1)
+      if (i >= 0 && seen.get(sig.name, -1) < 0) {
+        seen.set(sig.name, order.length)
+        order.push(i)
+        via.push(-1)
+        viaSite.push(sig.decl)
+      }
+    }
+    let q = 0
+    while (q < order.length) {
+      const f = facts.get(index.sigs[order[q]].name)
+      if (f !== null) {
+        let e = 0
+        while (e < f.capCallees.length && e < f.capSites.length) {
+          const callee = f.capCallees[e]
+          const i = index.bySymbol.get(callee, -1)
+          if (i >= 0 && seen.get(callee, -1) < 0) {
+            seen.set(callee, order.length)
+            order.push(i)
+            via.push(q)
+            viaSite.push(f.capSites[e])
+          }
+          e = e + 1
+        }
+      }
+      q = q + 1
+    }
+    const reported = new StringMap()
+    q = 0
+    while (q < order.length) {
+      const sig = index.sigs[order[q]]
+      const unit = this.modules[index.sigModules[order[q]]]
+      const calls: Node[] = []
+      windowsCallSites(unit.checker.program, sig.decl, calls)
+      for (const call of calls) {
+        const name = windowsBuiltinName(unit.checker.program, call)
+        const refused = windowsRefusal(name)
+        const stage = refused.length > 0 ? "" : windowsPortStage(name)
+        if ((refused.length > 0 || stage.length > 0) && reported.get(name, -1) < 0) {
+          reported.set(name, 1)
+          this.reportWindows(index, order, via, viaSite, q, call, name, refused, stage)
+        }
+      }
+      q = q + 1
+    }
+  }
+
+  /** The refusal `refuseWindowsBuiltins` reports for `name`, called at `call` in the function `order[q]`, with the chain that reaches it. */
+  reportWindows(
+    index: FunctionIndex,
+    order: i32[],
+    via: i32[],
+    viaSite: Node[],
+    q: i32,
+    call: Node,
+    name: string,
+    refused: string,
+    stage: string
+  ): void {
+    const hops: string[] = []
+    let source: SourceFile | null = null
+    let site: Node = call
+    let callee = name
+    let at = q
+    // `order`, `via` and `viaSite` are one entry per function, so this bound
+    // never cuts the chain short: it is the test the prover discharges.
+    while (at >= 0 && at < order.length && at < via.length && at < viaSite.length) {
+      const next = via[at]
+      const nextSite = viaSite[at]
+      const sig = index.sigs[order[at]]
+      const hop: Node = at === q ? call : site
+      const origin = sig.origin
+      if (origin !== null) {
+        const path = index.paths[index.sigModules[order[at]]]
+        hops.push(`${path}:${origin.lineOf(hop.start)}:${origin.columnOf(hop.start)} calls ${callee}`)
+        source = origin
+      }
+      callee = sig.sourceName
+      site = next < 0 ? hop : nextSite
+      at = next
+    }
+    if (source === null) {
+      return
+    }
+    const what =
+      refused.length > 0
+        ? `\`${name}\` reaches ${refused}, which \`x86_64-w64-windows-gnu\` does not have`
+        : `\`${name}\` is not yet ported to \`x86_64-w64-windows-gnu\` (WP79 ${stage} ports it)`
+    const chain: string[] = []
+    for (let h = hops.length - 1; h >= 0; h--) {
+      if (h < hops.length) {
+        chain.push(hops[h])
+      }
+    }
+    this.sink.report(source, site.start, site.end, `${what} — the chain that reaches it: ${chain.join(", ")}`)
   }
 
   /** The refusal `refuseHostlessBuiltins` reports for `chain`, a method of its own for the reason `reportRefusal` is. */
@@ -2896,8 +3112,8 @@ export class Compilation {
     } else if (!covered) {
       covered = !literal.value.startsWith("/") || beneathAny(normalizePath(literal.value), values)
       if (!covered) {
-        const real = realpathSync(literal.value)
-        const parent = realpathSync(dirname(normalizePath(literal.value)))
+        const real = realPath(literal.value)
+        const parent = realPath(dirname(normalizePath(literal.value)))
         covered =
           (real !== null && beneathAny(real, values)) || (parent !== null && beneathAny(parent, values))
       }
@@ -2965,11 +3181,13 @@ export class Compilation {
     const manifestDir = this.manifestDirAbove(entryPath)
     const dir = manifestDir !== null ? manifestDir : dirname(normalizePath(entryPath))
     this.capabilityLockPath = joinPath([dir, capabilityLockName()])
-    const text: string | null = this.opts.updateCapabilityLock
-      ? null
-      : readFileSyncOrNull(this.capabilityLockPath)
-    if (!this.opts.updateCapabilityLock && text === null) {
-      return
+    let text: string | null = null
+    if (!this.opts.updateCapabilityLock) {
+      const stored = readFileSync(this.capabilityLockPath)
+      if (stored.isErr()) {
+        return
+      }
+      text = stored.value
     }
     const reach = dependencyPackages(this)
     const facts = this.analyze()
@@ -3138,7 +3356,7 @@ export class Compilation {
     let dir = dirname(normalizePath(path))
     let steps = 0
     while (steps < PACKAGE_WALK_LIMIT) {
-      if (readFileSyncOrNull(joinPath([dir, "package.json"])) !== null) {
+      if (readFileSync(joinPath([dir, "package.json"])).isOk()) {
         return dir
       }
       const parent = parentDirectory(dir)
@@ -5435,3 +5653,33 @@ const exportsAllOf = (specifier: string, imports: ImportBinding[], decl: Node): 
 
 /** A `"` or a `'`, the two quotes a module specifier is written in. */
 const isQuote = (byte: i32): boolean => byte === 34 || byte === 39
+
+/** Every call `node` holds, itself included, in source order: what `refuseWindowsBuiltins` names a builtin from. */
+const windowsCallSites = (program: CheckedProgram, node: Node, out: Node[]): void => {
+  if (node.kind === NodeKind.Call && node.id >= 0 && node.id < program.nodeCallees.length) {
+    out.push(node)
+  }
+  for (const child of node.children) {
+    windowsCallSites(program, child, out)
+  }
+}
+
+/**
+ * The builtin `call` reaches, named as `attributes.ts` names it (`Date.now`,
+ * `readFileSync`, `async.sleep`), or "" for a call of a function or a value.
+ * A plain identifier names a builtin only where the checker bound it to none
+ * of the program's functions.
+ */
+const windowsBuiltinName = (program: CheckedProgram, call: Node): string => {
+  const callee = call.children[0]
+  if (callee.kind === NodeKind.Member) {
+    if (!receiverIsValue(program, callee.children[0]) && !isTemporalStaticCall(program, call)) {
+      return dottedName(callee)
+    }
+    return ""
+  }
+  if (callee.kind === NodeKind.Ident && program.nodeCallees[call.id] === null) {
+    return builtinNameOf(program, call)
+  }
+  return ""
+}

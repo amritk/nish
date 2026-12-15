@@ -17,7 +17,8 @@ sockets, and the compiler refuses a call to any of them there.
 
 ## Errors are numbers
 
-Every call answers an `i32`. Zero or more is success: a descriptor, a count of
+Every call but the two [batch calls](#many-datagrams-a-call-udpsendbatch-and-udprecvbatch)
+answers an `i32`. Zero or more is success: a descriptor, a count of
 bytes, or `0`. A negative number is the failure's error number, negated, and
 the ones a loop branches on are the same on every platform:
 
@@ -528,14 +529,18 @@ export const main = (): i32 => {
   fill is slept out in steps of `maxWaitMs / 8` or 10 ms, whichever is
   longer, so at most eight.
 - The second wait watches no other descriptor, so any other descriptor in
-  the loop, `signalFd()` included, may be reported up to `maxWaitMs` late.
+  the loop, `signalFd()` included, that becomes ready during it is left to
+  the next call. That call takes it at once, but if its own batch is short
+  it waits its own window too, so a loop that calls `pollWaitBatch` sees
+  the event up to twice `maxWaitMs` after it came.
   On a loop whose only other descriptor is `signalFd()`, a signal ends the
-  batch within 10 ms, unless `signalFd()` was closed; then it too waits up
-  to `maxWaitMs`.
-- With no ring listener, with a `minEvents` of 1 or a `maxWaitMs` of 0, and
-  on macOS, it is `pollWait`.
-- The runtime fills a batch from at most 64 events, so a `minEvents` above
-  64 waits as 64 does. A process with two or more open ring listeners does
+  batch within 10 ms, unless `signalFd()` was closed; then it waits as any
+  other descriptor does.
+- With no ring listener, or with a `minEvents` of 1 or a `maxWaitMs` of 0,
+  it is `pollWait`. On macOS the code makes it `pollWait` too, but no test
+  has run there: the project's macOS network CI job is off.
+- The runtime fills a batch from at most 256 events, so a `minEvents` above
+  256 waits as 256 does. A process with two or more open ring listeners does
   not batch: each call answers as `pollWait` would.
 
 A millisecond is long next to a request a server answers in tens of
@@ -652,6 +657,66 @@ reserve are still made as before.
 Rings are off by default. What one ring process costs against five processes
 on descriptors, with an SQLite lookup per request, is measured in
 [the benchmarks](../../BENCHMARKS.md#io_uring-under-the-handler-wp63-s4).
+
+## Many datagrams a call: `udpSendBatch` and `udpRecvBatch`
+
+A UDP server that answers many peers pays one system call a datagram with
+`udpSendTo` and `udpRecvFrom`. The batch calls move up to 1,024 datagrams a
+call instead: on Linux one `sendmmsg` or `recvmmsg` for every 64.
+
+`udpSendBatch` takes the bytes of every message in one buffer, with each
+message's offset and length, and the addresses in another, with each message's
+offset into it, so messages to one peer share its 18 bytes. `segs[i]` above
+`0` cuts message `i` into datagrams of that size, as `udpSendTo`'s `segment`
+does, and `0` sends it as one datagram. `udpRecvBatch` takes whatever is
+waiting, never blocking: datagram `i` lands in its own `stride`-byte slot of
+`buf`, cut to `stride` if it is longer, with its length in `lens[i]` and its
+sender at `from[i * 18]`. On a socket bound with flag 2 (`UDP_GRO`) one slot
+can hold several datagrams the kernel joined, with no word of their size, so
+read such a socket with `udpRecvFrom`, which reports it.
+
+```ts
+import { netAddress, udpBind, udpRecvBatch, udpSendBatch } from "nish:net"
+
+const fd = udpBind("127.0.0.1", 9000, 0)
+const peer: u8[] = new Array<u8>(18)
+netAddress(peer, "127.0.0.1", 9001)
+
+// Two messages to one peer: "hi" and "there".
+const out: u8[] = [104, 105, 116, 104, 101, 114, 101]
+const sent = udpSendBatch(fd, out, [0, 2], [2, 5], peer, [0, 0], [0, 0], 2)
+if (sent.ok) {
+  console.log(`sent ${sent.value}`)
+}
+
+// Up to 32 datagrams of up to 1,500 bytes each.
+const buf: u8[] = new Array<u8>(48000)
+const lens: i32[] = new Array<i32>(32)
+const from: u8[] = new Array<u8>(576)
+const got = udpRecvBatch(fd, buf, 1500, 32, lens, from)
+if (got.ok) {
+  console.log(`took ${got.value}`)
+} else if (got.error === 11) {
+  console.log("nothing waiting")
+}
+```
+
+Both answer a `Result<i32, i32>` rather than a negative number: `Ok` with the
+count of messages sent or taken, and `Err` with the error number, positive,
+when the first one failed: `Err(11)` when nothing is waiting, and for a send
+whatever the kernel refused its first message with, such as `Err(97)` for an
+IPv6 address on an IPv4 socket on Linux. A count below `n` is not an error:
+the kernel took what it had room for, or refused the message after the last
+one counted, and the rest are yours to send again. Since the answer is a
+`Result`, the compiler refuses a call whose answer you drop.
+
+Every array is checked before anything is sent: an index array shorter than
+`n`, a message that runs past `buf`, an address that runs past `addrs`, a
+segment size above 65,535, a `stride` of `0`, or a `buf` too small for `n`
+slots of `stride` is
+`Err(22)`, and nothing goes. A larger `n` than 1,024 is cut to 1,024, which the
+count shows. On macOS each message is its own `sendmsg` or `recvmsg`, and any
+segment size above `0` is `Err(95)`, again before anything is sent.
 
 ## Socket options: `netSetOption`
 
@@ -1130,7 +1195,9 @@ at a time. Open it once with `fileOpen`, answer with `fileSize` as the
 length, and move each window from `fileReadAt` into the response with
 `Http1Connection.write`. Each connection keeps only an `i64`, how far into the
 file it has got, and every connection shares one window, so a server that
-sends a 1 GiB file holds what it holds for a 64 KiB one.
+sends a 1 GiB file holds what it holds for a 64 KiB one. All three answer a
+`Result` whose `Err` is the errno, so the descriptor and the size are read
+from their `Ok`, and below an `Err` from `fileReadAt` reads as `-1`.
 
 The output is the bound. `write` takes as much of the window as there is room
 for and answers how much, or `H1_AGAIN` when there is none; stop there, keep
@@ -1144,7 +1211,7 @@ const pump = (conn: Http1Connection, file: i32, size: i64, window: u8[], at: i64
   while (pos < size) {
     const left: i64 = size - pos
     const want: i32 = left < toI64(window.length) ? toI32(left) : toI32(window.length)
-    const n: i32 = fileReadAt(file, window, toI32(0), want, pos)
+    const n: i32 = fileReadAt(file, window, toI32(0), want, pos).unwrapOr(toI32(-1))
     if (n <= 0) {
       conn.abort() // the file shrank or failed: the length can no longer be met
       return toI64(-1)
@@ -1346,6 +1413,14 @@ call it every so often, say whenever `pollWait` returns. Once the preface is
 in, the slot has no clock of its own: close one you judge idle yourself.
 `curl --http2-prior-knowledge http://127.0.0.1:8080/` talks to it. What it
 refuses and why is its [security record](../../security/http2-cleartext.md).
+
+To serve HTTP/1.1 and h2c on one port, give the `HttpServer` façade's
+`listenHttp1` an `Http2Config`
+([Cleartext HTTP/2](http-server.md#cleartext-http2)).
+A slot there takes HTTP/2 stream state only once its first 24 bytes are the
+preface, and gives it back when the connection closes, so a port holding
+many idle HTTP/1.1 connections costs about what it would with no h2c at all
+([HTTPSRV-33](../../security/http-server.md)).
 
 ## Trusting a peer's address
 

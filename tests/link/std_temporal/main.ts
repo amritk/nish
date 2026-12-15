@@ -53,29 +53,29 @@ const yearMonthFields = (ym: PlainYearMonth): string =>
   `${ym.year} ${ym.month} ${ym.monthCode} ${ym.daysInMonth} ${ym.daysInYear} ${ym.monthsInYear} ${ym.inLeapYear} ${ym.calendarId}`
 
 /** `a` as the type `kind` names, written by its `toLocaleString`. */
-const locale = (kind: string, a: string): string => {
+const locale = (kind: string, a: string): Result<string, string> => {
   if (kind === "date") {
-    return plainDateFrom(a).toLocaleString()
+    return Ok(plainDateFrom(a).orReturn().toLocaleString())
   }
   if (kind === "time") {
-    return plainTimeFrom(a).toLocaleString()
+    return Ok(plainTimeFrom(a).orReturn().toLocaleString())
   }
   if (kind === "datetime") {
-    return plainDateTimeFrom(a).toLocaleString()
+    return Ok(plainDateTimeFrom(a).orReturn().toLocaleString())
   }
   if (kind === "duration") {
-    return durationFrom(a).toLocaleString()
+    return Ok(durationFrom(a).orReturn().toLocaleString())
   }
   if (kind === "instant") {
-    return instantFrom(a).toLocaleString()
+    return Ok(instantFrom(a).orReturn().toLocaleString())
   }
   if (kind === "ym") {
-    return plainYearMonthFrom(a).toLocaleString()
+    return Ok(plainYearMonthFrom(a).orReturn().toLocaleString())
   }
   if (kind === "md") {
-    return plainMonthDayFrom(a).toLocaleString()
+    return Ok(plainMonthDayFrom(a).orReturn().toLocaleString())
   }
-  return `unknown type ${kind}`
+  return Ok(`unknown type ${kind}`)
 }
 
 /** A parse's answer: the value's string, or `RangeError` when it was refused. */
@@ -125,136 +125,136 @@ const rounding = (c: string): RoundOptions => ({
 const assign = (c: string): AssignOptions => ({ overflow: opt(c, "overflow", "constrain") })
 
 /** What the case `op` answers for its arguments `a` and `b` and its options `c`. */
-const answer = (op: string, a: string, b: string, c: string): string => {
+const answer = (op: string, a: string, b: string, c: string): Result<string, string> => {
   if (op === "date") {
     const d: PlainDate | null = plainDateFromOrNull(a)
-    return parsed(d === null ? null : d.toString())
+    return Ok(parsed(d === null ? null : d.toString()))
   }
   if (op === "date.fields") {
-    return dateFields(plainDateFrom(a))
+    return Ok(dateFields(plainDateFrom(a).orReturn()))
   }
   if (op === "date.add") {
-    return plainDateFrom(a).add(durationFrom(b)).toString()
+    return Ok(plainDateFrom(a).orReturn().add(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "date.subtract") {
-    return plainDateFrom(a).subtract(durationFrom(b)).toString()
+    return Ok(plainDateFrom(a).orReturn().subtract(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "date.until") {
-    return plainDateFrom(a).until(plainDateFrom(b), difference(c)).toString()
+    return Ok(plainDateFrom(a).orReturn().until(plainDateFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "date.since") {
-    return plainDateFrom(a).since(plainDateFrom(b), difference(c)).toString()
+    return Ok(plainDateFrom(a).orReturn().since(plainDateFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "date.compare") {
-    return `${plainDateCompare(plainDateFrom(a), plainDateFrom(b))}`
+    return Ok(`${plainDateCompare(plainDateFrom(a).orReturn(), plainDateFrom(b).orReturn())}`)
   }
   if (op === "time") {
     const t: PlainTime | null = plainTimeFromOrNull(a)
-    return parsed(t === null ? null : t.toString())
+    return Ok(parsed(t === null ? null : t.toString()))
   }
   if (op === "time.add") {
-    return plainTimeFrom(a).add(durationFrom(b)).toString()
+    return Ok(plainTimeFrom(a).orReturn().add(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "time.subtract") {
-    return plainTimeFrom(a).subtract(durationFrom(b)).toString()
+    return Ok(plainTimeFrom(a).orReturn().subtract(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "time.until") {
-    return plainTimeFrom(a).until(plainTimeFrom(b), difference(c)).toString()
+    return Ok(plainTimeFrom(a).orReturn().until(plainTimeFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "time.since") {
-    return plainTimeFrom(a).since(plainTimeFrom(b), difference(c)).toString()
+    return Ok(plainTimeFrom(a).orReturn().since(plainTimeFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "time.compare") {
-    return `${plainTimeCompare(plainTimeFrom(a), plainTimeFrom(b))}`
+    return Ok(`${plainTimeCompare(plainTimeFrom(a).orReturn(), plainTimeFrom(b).orReturn())}`)
   }
   if (op === "datetime") {
     const dt: PlainDateTime | null = plainDateTimeFromOrNull(a)
-    return parsed(dt === null ? null : dt.toString())
+    return Ok(parsed(dt === null ? null : dt.toString()))
   }
   if (op === "datetime.add") {
-    return plainDateTimeFrom(a).add(durationFrom(b)).toString()
+    return Ok(plainDateTimeFrom(a).orReturn().add(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "datetime.subtract") {
-    return plainDateTimeFrom(a).subtract(durationFrom(b)).toString()
+    return Ok(plainDateTimeFrom(a).orReturn().subtract(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "datetime.until") {
-    return plainDateTimeFrom(a).until(plainDateTimeFrom(b), difference(c)).toString()
+    return Ok(plainDateTimeFrom(a).orReturn().until(plainDateTimeFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "datetime.since") {
-    return plainDateTimeFrom(a).since(plainDateTimeFrom(b), difference(c)).toString()
+    return Ok(plainDateTimeFrom(a).orReturn().since(plainDateTimeFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "datetime.compare") {
-    return `${plainDateTimeCompare(plainDateTimeFrom(a), plainDateTimeFrom(b))}`
+    return Ok(`${plainDateTimeCompare(plainDateTimeFrom(a).orReturn(), plainDateTimeFrom(b).orReturn())}`)
   }
   if (op === "duration") {
     const d: Duration | null = durationFromOrNull(a)
-    return parsed(d === null ? null : d.toString())
+    return Ok(parsed(d === null ? null : d.toString()))
   }
   if (op === "duration.fields") {
-    return durationFields(durationFrom(a))
+    return Ok(durationFields(durationFrom(a).orReturn()))
   }
   if (op === "duration.add") {
-    return durationFrom(a).add(durationFrom(b)).toString()
+    return Ok(durationFrom(a).orReturn().add(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "duration.subtract") {
-    return durationFrom(a).subtract(durationFrom(b)).toString()
+    return Ok(durationFrom(a).orReturn().subtract(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "duration.negated") {
-    return durationFrom(a).negated().toString()
+    return Ok(durationFrom(a).orReturn().negated().toString())
   }
   if (op === "duration.abs") {
-    return durationFrom(a).abs().toString()
+    return Ok(durationFrom(a).orReturn().abs().toString())
   }
   if (op === "duration.compare") {
-    return `${durationCompare(durationFrom(a), durationFrom(b))}`
+    return Ok(`${durationCompare(durationFrom(a).orReturn(), durationFrom(b).orReturn()).orReturn()}`)
   }
   if (op === "instant") {
     const i = instantFromOrNull(a)
-    return parsed(i === null ? null : i.toString())
+    return Ok(parsed(i === null ? null : i.toString()))
   }
   if (op === "instant.ms") {
-    const i = instantFromEpochMilliseconds(Number(a))
-    return `${i.toString()} ${i.epochMilliseconds}`
+    const i = instantFromEpochMilliseconds(Number(a)).orReturn()
+    return Ok(`${i.toString()} ${i.epochMilliseconds}`)
   }
   if (op === "instant.epochMilliseconds") {
-    return `${instantFrom(a).epochMilliseconds}`
+    return Ok(`${instantFrom(a).orReturn().epochMilliseconds}`)
   }
   if (op === "instant.epochNanoseconds") {
-    return `${instantFrom(a).epochNanosecondsI64()}`
+    return Ok(`${instantFrom(a).orReturn().epochNanosecondsI64().orReturn()}`)
   }
   if (op === "instant.add") {
-    return instantFrom(a).add(durationFrom(b)).toString()
+    return Ok(instantFrom(a).orReturn().add(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "instant.subtract") {
-    return instantFrom(a).subtract(durationFrom(b)).toString()
+    return Ok(instantFrom(a).orReturn().subtract(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "instant.until") {
-    return instantFrom(a).until(instantFrom(b), difference(c)).toString()
+    return Ok(instantFrom(a).orReturn().until(instantFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "instant.since") {
-    return instantFrom(a).since(instantFrom(b), difference(c)).toString()
+    return Ok(instantFrom(a).orReturn().since(instantFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "instant.compare") {
-    return `${instantCompare(instantFrom(a), instantFrom(b))}`
+    return Ok(`${instantCompare(instantFrom(a).orReturn(), instantFrom(b).orReturn())}`)
   }
   if (op === "time.round") {
-    return plainTimeFrom(a).round(rounding(b)).toString()
+    return Ok(plainTimeFrom(a).orReturn().round(rounding(b)).orReturn().toString())
   }
   if (op === "datetime.round") {
-    return plainDateTimeFrom(a).round(rounding(b)).toString()
+    return Ok(plainDateTimeFrom(a).orReturn().round(rounding(b)).orReturn().toString())
   }
   if (op === "instant.round") {
-    return instantFrom(a).round(rounding(b)).toString()
+    return Ok(instantFrom(a).orReturn().round(rounding(b)).orReturn().toString())
   }
   if (op === "duration.round") {
-    return durationFrom(a).round(rounding(b)).toString()
+    return Ok(durationFrom(a).orReturn().round(rounding(b)).orReturn().toString())
   }
   if (op === "duration.total") {
-    return `${durationFrom(a).total({ unit: opt(b, "unit", "") })}`
+    return Ok(`${durationFrom(a).orReturn().total({ unit: opt(b, "unit", "") }).orReturn()}`)
   }
   if (op === "date.with") {
     const fields: PlainDateLike = { year: field(b, "year"), month: field(b, "month"), day: field(b, "day") }
-    return plainDateFrom(a).with(fields, assign(c)).toString()
+    return Ok(plainDateFrom(a).orReturn().with(fields, assign(c)).orReturn().toString())
   }
   if (op === "time.with") {
     const fields: PlainTimeLike = {
@@ -265,7 +265,7 @@ const answer = (op: string, a: string, b: string, c: string): string => {
       microsecond: field(b, "microsecond"),
       nanosecond: field(b, "nanosecond"),
     }
-    return plainTimeFrom(a).with(fields, assign(c)).toString()
+    return Ok(plainTimeFrom(a).orReturn().with(fields, assign(c)).orReturn().toString())
   }
   if (op === "datetime.with") {
     const fields: PlainDateTimeLike = {
@@ -279,51 +279,51 @@ const answer = (op: string, a: string, b: string, c: string): string => {
       microsecond: field(b, "microsecond"),
       nanosecond: field(b, "nanosecond"),
     }
-    return plainDateTimeFrom(a).with(fields, assign(c)).toString()
+    return Ok(plainDateTimeFrom(a).orReturn().with(fields, assign(c)).orReturn().toString())
   }
   if (op === "ym") {
     const ym: PlainYearMonth | null = plainYearMonthFromOrNull(a)
-    return parsed(ym === null ? null : ym.toString())
+    return Ok(parsed(ym === null ? null : ym.toString()))
   }
   if (op === "ym.fields") {
-    return yearMonthFields(plainYearMonthFrom(a))
+    return Ok(yearMonthFields(plainYearMonthFrom(a).orReturn()))
   }
   if (op === "ym.add") {
-    return plainYearMonthFrom(a).add(durationFrom(b)).toString()
+    return Ok(plainYearMonthFrom(a).orReturn().add(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "ym.subtract") {
-    return plainYearMonthFrom(a).subtract(durationFrom(b)).toString()
+    return Ok(plainYearMonthFrom(a).orReturn().subtract(durationFrom(b).orReturn()).orReturn().toString())
   }
   if (op === "ym.until") {
-    return plainYearMonthFrom(a).until(plainYearMonthFrom(b), difference(c)).toString()
+    return Ok(plainYearMonthFrom(a).orReturn().until(plainYearMonthFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "ym.since") {
-    return plainYearMonthFrom(a).since(plainYearMonthFrom(b), difference(c)).toString()
+    return Ok(plainYearMonthFrom(a).orReturn().since(plainYearMonthFrom(b).orReturn(), difference(c)).orReturn().toString())
   }
   if (op === "ym.compare") {
-    return `${plainYearMonthCompare(plainYearMonthFrom(a), plainYearMonthFrom(b))}`
+    return Ok(`${plainYearMonthCompare(plainYearMonthFrom(a).orReturn(), plainYearMonthFrom(b).orReturn())}`)
   }
   if (op === "ym.toPlainDate") {
-    return plainYearMonthFrom(a).toPlainDate(parseInt(b)).toString()
+    return Ok(plainYearMonthFrom(a).orReturn().toPlainDate(parseInt(b)).orReturn().toString())
   }
   if (op === "md") {
     const md: PlainMonthDay | null = plainMonthDayFromOrNull(a)
-    return parsed(md === null ? null : md.toString())
+    return Ok(parsed(md === null ? null : md.toString()))
   }
   if (op === "md.fields") {
-    const md: PlainMonthDay = plainMonthDayFrom(a)
-    return `${md.monthCode} ${md.day} ${md.calendarId}`
+    const md: PlainMonthDay = plainMonthDayFrom(a).orReturn()
+    return Ok(`${md.monthCode} ${md.day} ${md.calendarId}`)
   }
   if (op === "md.equals") {
-    return `${plainMonthDayFrom(a).equals(plainMonthDayFrom(b))}`
+    return Ok(`${plainMonthDayFrom(a).orReturn().equals(plainMonthDayFrom(b).orReturn())}`)
   }
   if (op === "md.toPlainDate") {
-    return plainMonthDayFrom(a).toPlainDate(parseInt(b)).toString()
+    return Ok(plainMonthDayFrom(a).orReturn().toPlainDate(parseInt(b)).orReturn().toString())
   }
   if (op === "locale") {
-    return locale(a, b)
+    return Ok(locale(a, b).orReturn())
   }
-  return `unknown operation ${op}`
+  return Ok(`unknown operation ${op}`)
 }
 
 export const main = (): i32 => {
@@ -338,7 +338,8 @@ export const main = (): i32 => {
     const third: i32 = toI32(tail.indexOf("|"))
     const b: string = third < 0 ? tail : tail.substring(0, third)
     const c: string = third < 0 ? "" : tail.substring(third + 1, toI32(tail.length))
-    console.log(`${line} => ${answer(op, a, b, c)}`)
+    const said = answer(op, a, b, c)
+    console.log(`${line} => ${said.ok ? said.value : said.error}`)
   }
   return 0
 }

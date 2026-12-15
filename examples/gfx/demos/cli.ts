@@ -8,23 +8,19 @@
 import {
   demoBenchLine,
   demoReset,
-  demoStyleIndex,
   NOT_GIVEN,
   OPT,
   OPT_BENCH,
-  OPT_CYCLE,
   OPT_FRAMES,
   OPT_HEIGHT,
   OPT_HUD,
   OPT_OFFSCREEN,
-  OPT_STYLE,
   OPT_TIME,
   OPT_VSYNC,
   OPT_WIDTH,
   OPT_WINDOWED,
   SIDE_MAX,
 } from "./harness.ts"
-import { styleStateAsk } from "./style-state.ts"
 
 /**
  * The value `--size` and the other numbers read, or -1 when `text` is empty
@@ -71,13 +67,7 @@ export const demoArgs = (args: string[]): string => {
     }
     const flag = args[i]
     const value = i + 1 < args.length ? args[i + 1] : ""
-    const takes: boolean =
-      flag === "--bench" ||
-      flag === "--time" ||
-      flag === "--frames" ||
-      flag === "--size" ||
-      flag === "--style" ||
-      flag === "--cycle"
+    const takes: boolean = flag === "--bench" || flag === "--time" || flag === "--frames" || flag === "--size"
     if (takes && i + 1 >= n) {
       return `${flag} needs a value`
     }
@@ -100,7 +90,6 @@ export const demoArgs = (args: string[]): string => {
       if (OPT[OPT_TIME] < 0.0 || OPT[OPT_TIME] > SECONDS_MAX) {
         return `--time takes seconds, 0 to 86400, not \`${value}\``
       }
-      styleStateAsk(OPT[OPT_STYLE], OPT[OPT_TIME])
       skip = true
     } else if (flag === "--frames") {
       OPT[OPT_FRAMES] = numberOf(value)
@@ -116,20 +105,6 @@ export const demoArgs = (args: string[]): string => {
       }
       if (x <= 0 || !whole(OPT[OPT_WIDTH], 1.0, SIDE_MAX) || !whole(OPT[OPT_HEIGHT], 1.0, SIDE_MAX)) {
         return `--size takes WxH, each side a whole number from 1 to 16384, not \`${value}\``
-      }
-      skip = true
-    } else if (flag === "--style") {
-      const at: i32 = demoStyleIndex(value)
-      if (at < 0) {
-        return `--style takes one of none, neon, ink, pixel, riso, crt, not \`${value}\``
-      }
-      OPT[OPT_STYLE] = toF64(at)
-      styleStateAsk(OPT[OPT_STYLE], OPT[OPT_TIME])
-      skip = true
-    } else if (flag === "--cycle") {
-      OPT[OPT_CYCLE] = numberOf(value)
-      if (!whole(OPT[OPT_CYCLE], 0.0, 2147483647.0)) {
-        return `--cycle takes a whole number of draws, 0 or more, not \`${value}\``
       }
       skip = true
     }

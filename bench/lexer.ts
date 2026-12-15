@@ -85,12 +85,13 @@ export const main = (): number => {
     return 2
   }
   const path = process.argv[1]
-  const source = readFileSyncOrNull(path)
-  if (source === null) {
+  const read = readFileSync(path)
+  if (read.isErr()) {
     console.error(`lexer: cannot read ${path}`)
     console.error("usage: lexer <file.ts>")
     return 2
   }
+  const source = read.value
 
   const times: f64[] = []
   const tally = new Tally(2166136261)

@@ -1,6 +1,6 @@
 // WP89 S12's checks: the demo harness, examples/gfx/demos/harness.ts.
 // tests/gfx/harness-stats.ts pins its statistics over synthetic frame
-// times and adapterName's short buffer; examples/gfx/demos/sprites.ts, the
+// times and adapterName's short buffer; examples/gfx/demos/harness-sprites.ts, the
 // sprites game on the harness, is then run offscreen and its one --bench line read field
 // by field, and once with --bench 1 and no frame limit, which only stopApp
 // ends. Each check reads the line the program prints and its exit status,
@@ -41,8 +41,6 @@ const BENCH_FIELDS = {
   frameP99Ms: "number",
   cpuMsMedian: "number",
   gpuMsMedian: "object",
-  style: "string",
-  chainGpuMs: "object",
   scale: "number",
   allocsPerFrame: "number",
   drawArenaBytes: "number",
@@ -51,7 +49,7 @@ const BENCH_FIELDS = {
 // The frames the offscreen bench run draws, and how long the --bench 1 run
 // may take before the check calls it a loop stopApp never ended.
 const BENCH_FRAMES = 600
-// The arena bytes one draw of examples/gfx/demos/sprites.ts --hud allocates,
+// The arena bytes one draw of examples/gfx/demos/harness-sprites.ts --hud allocates,
 // measured at 536: the objects that live into the draw's own scope (the
 // batch and its camera, the game's atlas and sprites), which it frees on
 // return. A callee's temporary that dies with the callee is freed by the
@@ -90,6 +88,8 @@ const systemLibs = () =>
           "Carbon",
           "Metal",
           "QuartzCore",
+          "CoreAudio",
+          "AudioToolbox",
         ].flatMap((f) => ["-framework", f]),
         "-weak_framework",
         "UniformTypeIdentifiers",
@@ -181,7 +181,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
   }
   if (stats.status === 77) {
     skip(
-      `gfx: no GPU adapter answered (${stats.stderr.trim()}), so adapterName and examples/gfx/demos/sprites.ts's bench line are not run`
+      `gfx: no GPU adapter answered (${stats.stderr.trim()}), so adapterName and examples/gfx/demos/harness-sprites.ts's bench line are not run`
     )
     return
   }
@@ -198,9 +198,9 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
   )
 
   const exe = path.join(dir, "sprites")
-  const built = linked(path.join("examples", "gfx", "demos", "sprites.ts"), exe)
+  const built = linked(path.join("examples", "gfx", "demos", "harness-sprites.ts"), exe)
   check(
-    "gfx: examples/gfx/demos/sprites.ts links natively on the demo harness",
+    "gfx: examples/gfx/demos/harness-sprites.ts links natively on the demo harness",
     built.status === 0,
     shown(built)
   )
@@ -212,7 +212,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     timeout: 120000,
   })
   check(
-    "gfx: examples/gfx/demos/sprites.ts --offscreen --frames 600 --bench 0 --hud runs to 0",
+    "gfx: examples/gfx/demos/harness-sprites.ts --offscreen --frames 600 --bench 0 --hud runs to 0",
     ran.status === 0,
     shown(ran)
   )
@@ -249,19 +249,67 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ran.stdout
   )
   check(
-    "gfx: the --bench line of examples/gfx/demos/sprites.ts, which declares no style chain, names style none and a null chainGpuMs",
-    line.style === "none" && line.chainGpuMs === null,
-    ran.stdout
-  )
-  check(
-    "gfx: a frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
+    "gfx: a frame of examples/gfx/demos/harness-sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
     line.allocsPerFrame === 0,
     ran.stdout
   )
   check(
-    `gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)`,
+    `gfx: a draw of examples/gfx/demos/harness-sprites.ts with the HUD shown holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)`,
     line.drawArenaBytes > 0 && line.drawArenaBytes <= DRAW_ARENA_BYTES,
     ran.stdout
+  )
+
+  // The mutant: hudDraw gives the batch a new Camera2D, which outlives
+  // hudDraw in the draw's batch. A copy of the demos and the sprites game
+  // they import, so the edit reaches only this link.
+  const mutantRoot = path.join(dir, "mutant")
+  fs.mkdirSync(path.join(mutantRoot, "demos"), { recursive: true })
+  const demos = path.join(root, "examples", "gfx", "demos")
+  for (const file of fs.readdirSync(demos).filter((f) => f.endsWith(".ts"))) {
+    fs.copyFileSync(path.join(demos, file), path.join(mutantRoot, "demos", file))
+  }
+  fs.copyFileSync(
+    path.join(root, "examples", "gfx", "sprites-game.ts"),
+    path.join(mutantRoot, "sprites-game.ts")
+  )
+  const hudFile = path.join(mutantRoot, "demos", "hud.ts")
+  const HUD_EDITS = [
+    [
+      'import { Sprite, SpriteBatch } from "nish/gfx/sprite"',
+      'import { Camera2D, Sprite, SpriteBatch } from "nish/gfx/sprite"',
+    ],
+    [
+      "  batch.overlay()\n  const cam = batch.camera",
+      "  batch.overlay()\n  batch.camera = new Camera2D(batch.camera.viewWidth, batch.camera.viewHeight)\n  const cam = batch.camera",
+    ],
+  ]
+  let hud = fs.readFileSync(hudFile, "utf8")
+  const unmatched = HUD_EDITS.filter(([was]) => hud.split(was).length !== 2)
+  for (const [was, to] of HUD_EDITS) {
+    hud = hud.replace(was, to)
+  }
+  fs.writeFileSync(hudFile, hud)
+  const mutantExe = path.join(dir, "sprites-camera")
+  const mutantBuilt =
+    unmatched.length === 0 ? linked(path.join(mutantRoot, "demos", "harness-sprites.ts"), mutantExe) : null
+  const mutantRan =
+    mutantBuilt !== null && mutantBuilt.status === 0
+      ? spawnSync(mutantExe, ["--offscreen", "--frames", `${BENCH_FRAMES}`, "--bench", "0", "--hud"], {
+          encoding: "utf8",
+          timeout: 120000,
+        })
+      : null
+  const mutantLine = mutantRan !== null && mutantRan.status === 0 ? benchLine(mutantRan.stdout) : null
+  let mutantDetail = shown(mutantBuilt)
+  if (unmatched.length > 0) {
+    mutantDetail = `hud.ts no longer holds: ${unmatched.map(([was]) => was).join(" | ")}`
+  } else if (mutantRan !== null) {
+    mutantDetail = mutantRan.stdout
+  }
+  check(
+    `gfx: examples/gfx/demos/harness-sprites.ts with hudDraw giving the batch a new Camera2D holds more than ${DRAW_ARENA_BYTES} arena bytes in a draw (drawArenaBytes)`,
+    mutantLine !== null && mutantLine.drawArenaBytes > DRAW_ARENA_BYTES,
+    mutantDetail
   )
   check(
     "gfx: a real native run's frameScale is in (0, 1] and its adapter's name is not empty",
@@ -286,26 +334,13 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ["--size", "320X200"],
     ["--size", "0x0"],
     ["--size", "16385x10"],
-    ["--style", "bogus"],
-    ["--style", "NEON"],
-    ["--style"],
-    ["--cycle", "-1"],
-    ["--cycle", "2.5"],
-    ["--cycle", "2147483648"],
-    ["--cycle"],
-    ["--cycle", "NaN"],
-    ["--cycle", ""],
-    ["--cycle", "Infinity"],
-    ["--cycle", "--hud"],
-    ["--style", ""],
-    ["--style", "--hud"],
   ]
   const accepted = BAD_FLAGS.map((flags) => ({
     flags,
     run: spawnSync(exe, ["--offscreen", "--frames", "3", ...flags], { encoding: "utf8", timeout: 60000 }),
   })).filter(({ run }) => !(run.status === 2 && run.stdout === "" && run.stderr.trim().length > 0))
   check(
-    "gfx: a malformed --bench, --time, --frames, --size, --style or --cycle value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384, a style not named, a fraction of a draw) exits 2 with a line on stderr",
+    "gfx: a malformed --bench, --time, --frames or --size value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384, a fraction of a draw) exits 2 with a line on stderr",
     accepted.length === 0,
     accepted.map(({ flags, run }) => `${flags.join(" ")}: ${shown(run)}`).join("\n")
   )

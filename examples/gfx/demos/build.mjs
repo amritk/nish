@@ -1,7 +1,7 @@
-// Builds the gfx demos gallery into the directory the docs site serves at
-// /demos/ (docs/wp89-gfx.md §20):
+// Builds the gfx demos gallery into demos/, which the Cloudflare Worker in
+// wrangler.jsonc serves at demos.nishlang.com (docs/wp89-gfx.md §20, §23):
 //
-//   node examples/gfx/demos/build.mjs [--out docs/site/demos] [--nish <compiler>]
+//   node examples/gfx/demos/build.mjs [--out demos] [--nish <compiler>]
 //   node examples/gfx/demos/build.mjs --check
 //
 // <out>/<demo>.wasm    web/<demo>.ts, the demo's page entry, compiled
@@ -11,8 +11,18 @@
 //                      loads from beside the module
 // <out>/gallery.mjs    the page side, web/gallery.mjs, importing the copy of
 //                      nish/page/gfx under nish/
-// <out>/index.html     web/index.html with a card per demo, each stating its
-//                      module's size raw and gzipped
+// <out>/index.html     web/index.html with a card per demo, each showing its
+//                      screenshot and stating its module's size raw and gzipped
+// <out>/<demo>.html    the same page as the demo's own, which Cloudflare serves
+//                      at /<demo>: its title, description and link preview
+//                      name the demo, and gallery.mjs opens the demo its path
+//                      names, so each demo has an address to share
+// <out>/shots/         web/shots/<demo>.jpg, each demo as it draws, taken by
+//                      shoot.mjs from a built gallery
+// <out>/_headers       web/_headers: the response headers Cloudflare
+//                      sends, COOP and COEP among them
+// <out>/coi-sw.js      web/coi-sw.js, for a host that sends no headers
+// <out>/mark.svg       the Nish mark, docs/site/mark.svg, the page's icon
 // <out>/nish/          nish/page/gfx and the file it imports, as they ship
 // <out>/manifest.json  each demo's sizes and a hash of every input and every
 //                      served file; not the compiler's version, which a
@@ -39,12 +49,13 @@
 // LLVM), and the check compares the bytes they write, so a toolchain that
 // writes other bytes fails --check rather than being named in the manifest.
 //
-// Swarm and terrain (DEMOS' `threads`) run their simulation through
-// nish:parallel: they are compiled and linked --threads (docs/wp89-gfx.md
+// The ray tracer (DEMOS' `threads`) runs its bands through
+// nish:parallel: it is compiled and linked --threads (docs/wp89-gfx.md
 // §21), which links runtime-parallel.c and runtime-cross.c on a shared
-// memory. The page runs their pieces on a worker pool only when it is cross-
-// origin isolated; web/coi-sw.js, a service worker scoped to the gallery,
-// gives a static host's responses the two headers that make it so.
+// memory. The page runs its pieces on a worker pool only when it is cross-
+// origin isolated: _headers makes it so on Cloudflare, and where a
+// host sends no headers web/coi-sw.js, a service worker scoped to the
+// gallery, gives its responses the two that do.
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -52,7 +63,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import zlib from "node:zlib"
-import { DEMOS, sizeText } from "./gallery-list.mjs"
+import { capAttribute, DEMOS, SHOT, sizeText } from "./gallery-list.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "..", "..", "..")
@@ -86,18 +97,27 @@ const flag = (name, fallback) => {
 
 const named = flag("--nish", undefined)
 const nish = named === undefined ? path.join(root, "build", "nish") : path.resolve(named)
-const out = path.resolve(flag("--out", path.join(root, "docs", "site", "demos")))
+const out = path.resolve(flag("--out", path.join(root, "demos")))
 const checking = process.argv.includes("--check")
 const MANIFEST = "manifest.json"
 
 /** The runtime files the page needs, as they ship in the package. */
-const PAGE = ["page-gfx.mjs", "page.mjs"]
+const PAGE = ["page-gfx.mjs", "page-socket.mjs", "page.mjs"]
+
+/** The files a build copies as they are: each served name, relative to --out, and its source. */
+const COPIED = [
+  ["coi-sw.js", path.join(web, "coi-sw.js")],
+  ["_headers", path.join(web, "_headers")],
+  ["mark.svg", path.join(root, "docs", "site", "mark.svg")],
+  ...DEMOS.map(({ name }) => [`shots/${name}.jpg`, path.join(web, "shots", `${name}.jpg`)]),
+]
 
 /** Every file a build serves, relative to --out. */
 const SERVED = [
   "index.html",
+  ...DEMOS.map(({ name }) => `${name}.html`),
   "gallery.mjs",
-  "coi-sw.js",
+  ...COPIED.map(([name]) => name),
   ...PAGE.map((f) => `nish/${f}`),
   ...DEMOS.flatMap(({ name }) => [`${name}.wasm`, `${name}.mjs`]),
 ]
@@ -146,6 +166,15 @@ const gzipOf = (name, bytes) => {
  * modules are the compiler's own and move with its version.
  */
 const sources = () => {
+  // WP101 S1b: the gfx page's own module has no std/ file: the compiler
+  // holds its text in src/page-modules.ts, so that file is its source.
+  const pageModules = path.join(root, "src", "page-modules.ts")
+  const pageSpecifier = fs
+    .readFileSync(pageModules, "utf8")
+    .match(/export const PAGE_GFX_SPECIFIER: string = "([^"]+)"/)?.[1]
+  if (pageSpecifier === undefined) {
+    fail(`${key(pageModules)} names no PAGE_GFX_SPECIFIER`)
+  }
   const seen = new Set()
   const visit = (file) => {
     if (seen.has(file)) {
@@ -158,7 +187,9 @@ const sources = () => {
     const text = fs.readFileSync(file, "utf8")
     // `from "…"`, a side-effect `import "…"` and `import("…")`, in either quote.
     for (const [, , spec] of text.matchAll(/\b(?:from|import)\s*\(?\s*(["'])([^"']+)\1/g)) {
-      if (spec.startsWith("nish/")) {
+      if (spec === pageSpecifier) {
+        visit(pageModules)
+      } else if (spec.startsWith("nish/")) {
         visit(path.join(root, "std", `${spec.slice("nish/".length)}.ts`))
       } else if (spec.startsWith(".")) {
         visit(path.resolve(path.dirname(file), spec.endsWith(".ts") ? spec : `${spec}.ts`))
@@ -173,13 +204,17 @@ const sources = () => {
 
 /** The inputs, relative to the repository, each with its hash, in a stable order. */
 const inputs = () => {
+  const missing = COPIED.filter(([, file]) => !fs.existsSync(file)).map(([, file]) => key(file))
+  if (missing.length > 0) {
+    fail(`missing ${missing.join(", ")}; screenshots come from node examples/gfx/demos/shoot.mjs`)
+  }
   const files = [
     ...sources(),
     path.join(here, "build.mjs"),
     path.join(here, "gallery-list.mjs"),
     path.join(web, "gallery.mjs"),
-    path.join(web, "coi-sw.js"),
     path.join(web, "index.html"),
+    ...COPIED.map(([, file]) => file),
     path.join(root, "runtime", "runtime-wasm.c"),
     path.join(root, "runtime", "runtime-parallel.c"),
     path.join(root, "runtime", "runtime-cross.c"),
@@ -221,9 +256,10 @@ const LOCAL = [root, process.cwd(), os.homedir()].filter((p) => p.length > 1 && 
 /** The start of a path on any machine: a home or temporary directory, a Windows drive, or a file URL. */
 const ANY_PATH = /\/home\/|\/Users\/|\/root\/|\/tmp\/|\b[A-Za-z]:\\|file:\/\//
 
-/** The served files under `dir` that name a path of a machine, each with the path. */
+/** The served files under `dir` that name a path of a machine, each with the path; not the screenshots, whose bytes are pixels. */
 const leaks = (dir) =>
-  SERVED.map((name) => path.join(dir, name))
+  SERVED.filter((name) => !name.endsWith(".jpg"))
+    .map((name) => path.join(dir, name))
     .filter((file) => fs.existsSync(file))
     .map((file) => {
       const text = fs.readFileSync(file, "latin1")
@@ -244,15 +280,62 @@ const PAGE_FROM = '"../../../../runtime/page-gfx.mjs"'
 // Where the template takes the cards.
 const CARDS = "<!-- CARDS -->"
 
-/** One demo's card: its title, line and size, and the name gallery.mjs starts. */
-const card = ({ name, title, hue, line, threads }, raw, gzip) =>
+/** Where the gallery is deployed (wrangler.jsonc): a link preview's image needs a whole URL. */
+const SITE = "https://demos.nishlang.com"
+// The template's title and description, which a demo's page replaces.
+const TITLE = "<title>Demos · Nish</title>"
+const DESCRIPTION = /<meta name="description" content="[^"]*">/
+
+/** `text` safe in an HTML attribute or element. */
+const escaped = (text) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+/**
+ * The link preview of the page at `url`: its title, line and screenshot as
+ * Open Graph and Twitter card tags.
+ */
+const preview = (url, title, line, shot) =>
   [
-    `<button class="card" type="button" data-demo="${name}" style="--hue: ${hue}">`,
+    `<link rel="canonical" href="${url}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:title" content="${escaped(title)}">`,
+    `<meta property="og:description" content="${escaped(line)}">`,
+    `<meta property="og:image" content="${SITE}/${shot}">`,
+    `<meta property="og:image:width" content="${SHOT.width}">`,
+    `<meta property="og:image:height" content="${SHOT.height}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+  ].join("\n")
+
+/** The page `html`, the gallery's, as the demo `demo`'s own page. */
+const demoPage = (html, { name, title, line }) =>
+  html
+    .replace(TITLE, () => `<title>${escaped(title)} · Demos · Nish</title>`)
+    .replace(
+      DESCRIPTION,
+      () =>
+        `<meta name="description" content="${escaped(line)}">\n${preview(`${SITE}/${name}`, `${title} · Nish`, line, `shots/${name}.jpg`)}`
+    )
+
+/** Where a demo's page entry is on GitHub. */
+const SOURCE = "https://github.com/amritk/nish/blob/main/examples/gfx/demos/web"
+
+/**
+ * One demo's card: its screenshot, title, line and size, and the name
+ * gallery.mjs starts, then a link to its source beside the button.
+ */
+const card = ({ name, title, hue, line, threads, maxPixelRatio }, raw, gzip) =>
+  [
+    `<article class="tile" style="--hue: ${hue}">`,
+    `<button class="card" type="button" data-demo="${name}"${capAttribute({ maxPixelRatio })}>`,
+    `<span class="shot"><img src="shots/${name}.jpg" alt="" width="${SHOT.width}" height="${SHOT.height}" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>`,
     `<h2>${title}</h2>`,
     `<p>${line}</p>`,
     `<span class="size" data-raw="${raw}" data-gzip="${gzip}">${sizeText(raw, gzip)}</span>`,
     ...(threads ? [`<span class="threads" data-threads="">wasm threads: shown when it runs</span>`] : []),
     "</button>",
+    `<p class="tile-links"><a class="source" href="${SOURCE}/${name}.ts">${name}.ts</a><a class="share" href="${name}" title="This demo's own address, to share">/${name}</a></p>`,
+    "</article>",
   ].join("\n")
 
 /** Builds the whole gallery into the empty directory `dir`; returns each demo's sizes. */
@@ -264,6 +347,12 @@ const build = (dir) => {
   const template = fs.readFileSync(path.join(web, "index.html"), "utf8")
   if (template.split(CARDS).length !== 2) {
     fail(`web/index.html must hold ${CARDS} once; update build.mjs to match`)
+  }
+  if (
+    template.split(TITLE).length !== 2 ||
+    (template.match(new RegExp(DESCRIPTION, "g")) ?? []).length !== 1
+  ) {
+    fail(`web/index.html must hold ${TITLE} and one description once; update build.mjs to match`)
   }
   // No compiler version: the release bump moves VERSION and rebuilds only
   // what its workflow names, so a version here would make every release's
@@ -322,12 +411,24 @@ const build = (dir) => {
     fs.copyFileSync(path.join(root, "runtime", file), path.join(dir, "nish", file))
   }
   fs.writeFileSync(path.join(dir, "gallery.mjs"), gallery.replace(PAGE_FROM, '"./nish/page-gfx.mjs"'))
-  fs.copyFileSync(path.join(web, "coi-sw.js"), path.join(dir, "coi-sw.js"))
+  fs.mkdirSync(path.join(dir, "shots"))
+  for (const [name, file] of COPIED) {
+    fs.copyFileSync(file, path.join(dir, name))
+  }
   const cards = DEMOS.map((demo, i) => card(demo, record.demos[i].raw, record.demos[i].gzip)).join("\n")
+  const page = template.replace(CARDS, () => cards)
+  // The gallery's own preview shows its first demo's screenshot.
+  const shown = `shots/${DEMOS[0].name}.jpg`
   fs.writeFileSync(
     path.join(dir, "index.html"),
-    template.replace(CARDS, () => cards)
+    page.replace(
+      DESCRIPTION,
+      (tag) => `${tag}\n${preview(`${SITE}/`, "Demos · Nish", /content="([^"]*)"/.exec(tag)[1], shown)}`
+    )
   )
+  for (const demo of DEMOS) {
+    fs.writeFileSync(path.join(dir, `${demo.name}.html`), demoPage(page, demo))
+  }
   record.outputs = Object.fromEntries(
     SERVED.map((name) => [name, sha256(fs.readFileSync(path.join(dir, name)))])
   )

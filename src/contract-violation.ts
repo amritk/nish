@@ -147,7 +147,8 @@ const constantOf = (program: CheckedProgram, expr: Node | null): Known | null =>
       constant.folded &&
       !constant.table &&
       !constant.storage &&
-      isInteger(constant.type)
+      isInteger(constant.type) &&
+      constant.intIsExact()
     ) {
       return new Known(constant.intValue)
     }

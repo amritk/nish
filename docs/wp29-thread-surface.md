@@ -120,6 +120,13 @@ const total = parallelReduce(src, (a, b) => a + b, 0);
   and names the node or callee that makes the write. `readnone`/`readonly`
   would be the wrong question, because a bounds check is a write to LLVM. A
   reachability rule refuses a body that could read `dst` through its argument.
+  A write into an object the body made is shared only where that object may
+  hold the caller's memory, and that is read field by field: through the
+  constructor that filled each field, the constructors of the objects it
+  holds, and each method a constructor calls on `this` (`markCovers`,
+  `methodKeeps` and `ownWrites` in `src/attributes.ts`). So a body may write
+  the stack a reader built beside the bytes it keeps, and step a
+  `JsonTokenizer` or a `JsonDecoder` over the caller's bytes (§11).
 - **The module is ordinary Nish.** `std/threads.ts` writes both functions as
   the sequential loop that runs under Node. The compiler recognises the two
   templates by module and name, and replaces the chunk loop with a call to
@@ -220,7 +227,11 @@ The task forms change two of these:
   whatever they may hold, so once the caller's memory is inside the object
   (stored, pushed, kept by a constructor) it is refused as any shared write
   is. That is what lets a body or a task step a generator of its own
-  (`nish/random`).
+  (`nish/random`). What the object allocated for itself is its own too: a
+  field its constructor or its field initializers fill with `new` or a
+  literal, or with the answer of a helper handed no pointer that answers
+  only what it allocated (`returnsForeign`, `noteImplicitInit`), so a body
+  may build a reader that owns its stack and step it.
 
 P3 changes three of these (§4.3, §4.4):
 
@@ -530,6 +541,19 @@ the same shape as WP15 §2a's `NL2290`/`NL2291` interior-pointer rule. Hence:
   `Channel<string>`'s elements, `send` to receive. A deep copy, for an array of
   strings or an object, is not attempted: it would follow every element.
 
+**What an element allocates is released after it, and a data-parallel body
+that writes nothing its caller can see may store those allocations anywhere it
+likes.** The release is unsound only if memory older than the element comes to
+hold a pointer into it. A body without a shared write stores only into memory
+allocated during the same element, so nothing older can, and what it made is
+reachable afterwards only through its result, which crosses by copy
+(`elementContained`, `src/parallel.ts`). Bodies cannot capture a lock, a guard,
+a channel or a scope, so no guarded store or `send` slips past the shared-write
+rule. The general `contained` fact is unchanged: a callee's arena scope is
+still proved by the escape analysis alone, because a callee's caller may hold
+an older object the callee stores into (`tests/cases/mem_callee_scope_nested`),
+which in a body would be a shared write.
+
 The plan's original rule was "a worker may write through a pointer the parent
 lent it". It was not needed: P2 runs tasks only while the parent waits (§4.2),
 and P1's intrinsic does every store itself.
@@ -736,6 +760,15 @@ file at commit `c3529665`.
 
 ## 11. Open
 
+- ~~Whether an object that holds its caller's memory in one field may write
+  its own memory in another.~~ **Closed: it may.** A mark on an object a body
+  made is read through the constructor and the methods that filled it, so
+  only the fields that keep the caller's memory are the caller's (§4.1). A
+  `parallelFrom` body or a `scope().spawn` task may build and step a
+  `JsonTokenizer`, or decode with a `JsonDecoder`, over the caller's bytes
+  (`tests/link/par_json_tokenizer`, `par_json_decode`,
+  `thread_task_json_decode`); a write into a kept field stays refused
+  (`tests/cases/reject_par_owned_param_field_write`, `_nested_src_write`).
 - **Whether the partitioner belongs in the runtime or in emitted IR.** A
   partition loop is code the optimiser would like to see, and nobody has costed
   the move.

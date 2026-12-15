@@ -754,7 +754,7 @@ on", `tests/run.js:746`), and these checks expect one.
 | `sandbox: an x32 socket from ffi dies of SIGSYS` | 159 on x86-64; on AArch64 the check calls `skip("sandbox: x32 is an x86-64 ABI; the bit-30 check did not run")` |
 | `sandbox: io_uring_setup from ffi without net dies of SIGSYS` | 159 |
 | `sandbox: process_vm_writev into the parent dies of SIGSYS` | 159, and the same for `ptrace(PTRACE_ATTACH)` on the parent, under both modes |
-| `sandbox: chmod, utimensat and setxattr without fs.write fail EPERM` | `EPERM` printed for each, and the file's mode, times and attributes unchanged after the run |
+| `sandbox: chmod, utimensat, setxattr and file_setattr without fs.write fail EPERM` | `EPERM` printed for each, and the file's mode, times and attributes unchanged after the run |
 | `sandbox: open from ffi without fs.read is refused` | `EACCES` printed by the program, exit 0 |
 | `sandbox: fs.read=<dir> reads inside and not outside` | a file in one temporary directory read; a file the check writes in a second temporary directory, outside the scope, refused with `EACCES` |
 | `sandbox: a process.spawn-granted program runs a child` | the child's stdout through `spawnSync`, exit 0 |

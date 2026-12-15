@@ -5,6 +5,10 @@ import RSA_HASH_SHA256 from "nish/crypto/rsa" -> const RSA_HASH_SHA256
 import RsaPublicKey from "nish/crypto/rsa" -> struct RsaPublicKey
 import rsaParsePublicKey from "nish/crypto/rsa" -> function @nish.rsaParsePublicKey
 import rsaVerifyPss from "nish/crypto/rsa" -> function @nish.rsaVerifyPss
+import MLKEM768_CT_SIZE from "nish/crypto/mlkem" -> const MLKEM768_CT_SIZE
+import mlkem768Decaps from "nish/crypto/mlkem" -> function @nish.mlkem768Decaps
+import mlkem768DecapsulationKey from "nish/crypto/mlkem" -> function @nish.mlkem768DecapsulationKey
+import mlkem768EncapsulationKey from "nish/crypto/mlkem" -> function @nish.mlkem768EncapsulationKey
 import sha256 from "nish/crypto/sha256" -> function @nish.sha256
 import sha384 from "nish/crypto/sha512" -> function @nish.sha384
 import x25519BasePlain from "../crypto_x25519/plain" -> function @x25519BasePlain
@@ -18,6 +22,7 @@ import TLS_EXT_SIGNATURE_ALGORITHMS from "nish/net/tls/codec" -> const TLS_EXT_S
 import TLS_EXT_SUPPORTED_GROUPS from "nish/net/tls/codec" -> const TLS_EXT_SUPPORTED_GROUPS
 import TLS_EXT_SUPPORTED_VERSIONS from "nish/net/tls/codec" -> const TLS_EXT_SUPPORTED_VERSIONS
 import TLS_GROUP_X25519 from "nish/net/tls/codec" -> const TLS_GROUP_X25519
+import TLS_GROUP_X25519MLKEM768 from "nish/net/tls/codec" -> const TLS_GROUP_X25519MLKEM768
 import TLS_LEGACY_VERSION from "nish/net/tls/codec" -> const TLS_LEGACY_VERSION
 import TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 from "nish/net/tls/codec" -> const TLS_SIGNATURE_ECDSA_SECP256R1_SHA256
 import TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 from "nish/net/tls/codec" -> const TLS_SIGNATURE_RSA_PSS_RSAE_SHA256
@@ -39,6 +44,8 @@ import copyOf from "../crypto_x25519/plain" -> function @copyOf
 import plainOrEmpty from "./secrets" -> function @plainOrEmpty
 import secretCopy from "./secrets" -> function @secretCopy
 const GROUP_SECP256R1: i32 = 23 [exported]
+const X25519_SIZE: i32 = 32
+const GROUP_SIZE: i32 = 2
 const SPACES_AND_CONTEXT_HEX: string = "20202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020544c5320312e332c2073657276657220436572746966696361746556657269667900"
 struct ClientView (class) size=40 align=8 exported
   field messages: u8[][] index=0 offset=0
@@ -212,6 +219,27 @@ function clientShare(): u8[] -> @clientShare [exported]
   local +0:9 share: u8[] | null (const)
   callee +0:30 x25519BasePlain -> @x25519BasePlain
   callee +0:46 clientPrivate -> @clientPrivate
+function clientMlkemSeed(): Secret<u8[]> -> @clientMlkemSeed
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: +0:5
+  calls: nish.secret$arr.u8 nish_array_grow
+  stackSites=0 stackLocals=0
+  local -2:9 seed: u8[] (const)
+  local -1:12 k: i32 (let)
+  callee +2:10 secret<u8[]> -> @nish.secret$arr.u8
+function clientHybridShare(): u8[] -> @clientHybridShare [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via clientMlkemSeed
+  calls: cat clientMlkemSeed clientShare nish.mlkem768EncapsulationKey nish.wipe$$Secret$arr.u8 plainOrEmpty
+  stackSites=1 stackLocals=0
+  local +0:9 seed: Secret<u8[]> (const)
+  callee +0:30 clientMlkemSeed -> @clientMlkemSeed
+  local +1:9 ek: u8[] | null (const)
+  callee +1:27 mlkem768EncapsulationKey -> @nish.mlkem768EncapsulationKey
+  callee +2:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +3:10 cat -> @cat
+  callee +3:15 plainOrEmpty -> @plainOrEmpty
+  callee +3:33 clientShare -> @clientShare
 function standardExtensions(): u8[][] -> @standardExtensions [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via clientShare
@@ -251,16 +279,61 @@ function bytesFrom(message: u8[], from: i32): u8[] -> @bytesFrom [exported]
   local +0:9 out: u8[] (const)
   local +1:12 k: i32 (let)
 function serverShareOf(serverHello: u8[]): u8[] -> @serverShareOf [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_panic_index
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: bytesAt shareAt
+  pointer serverHello: size=0 writesThrough=false captured=false passedTo=bytesAt#0 shareAt#0
+  stackSites=0 stackLocals=0
+  callee +0:59 bytesAt -> @bytesAt
+  callee +0:80 shareAt -> @shareAt
+function shareAt(serverHello: u8[]): i32 -> @shareAt
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
   pointer serverHello: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 sessionLength: i32 (const)
   local +4:9 beforeSession: i32 (const)
   local +5:9 afterSession: i32 (const)
-  local +6:9 keyAt: i32 (const)
-  local +7:9 out: u8[] (const)
-  local +8:12 k: i32 (let)
+function bytesAt(bytes: u8[], at: i32, length: i32): u8[] -> @bytesAt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  calls: nish_array_grow nish_panic_overflow
+  pointer bytes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: u8[] (const)
+  local +1:12 k: i32 (let)
+function clientSharedOf(serverHello: u8[]): u8[] -> @clientSharedOf [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via x25519Plain
+  calls: bytesAt cat clientMlkemSeed clientPrivate copyOf nish.mlkem768Decaps nish.mlkem768DecapsulationKey nish.wipe$$Secret$arr.u8 nish_panic_overflow plainOrEmpty secretCopy serverShareOf shareAt x25519Plain
+  pointer serverHello: size=0 writesThrough=false captured=false passedTo=shareAt#0 bytesAt#0 serverShareOf#0 bytesAt#0 bytesAt#0
+  stackSites=1 stackLocals=0
+  local +0:9 keyAt: i32 (const)
+  callee +0:22 shareAt -> @shareAt
+  local +1:9 group: u8[] (const)
+  callee +1:23 bytesAt -> @bytesAt
+  local +2:9 none: u8[] (const)
+  callee +4:12 copyOf -> @copyOf
+  callee +4:19 plainOrEmpty -> @plainOrEmpty
+  callee +4:32 x25519Plain -> @x25519Plain
+  callee +4:44 clientPrivate -> @clientPrivate
+  callee +4:61 serverShareOf -> @serverShareOf
+  local +6:9 seed: Secret<u8[]> (const)
+  callee +6:30 clientMlkemSeed -> @clientMlkemSeed
+  local +7:9 dk: Secret<u8[]> | null (const)
+  callee +7:35 mlkem768DecapsulationKey -> @nish.mlkem768DecapsulationKey
+  callee +8:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +12:9 key: Secret<u8[]> | null (const)
+  callee +12:36 mlkem768Decaps -> @nish.mlkem768Decaps
+  callee +12:55 bytesAt -> @bytesAt
+  callee +13:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +17:9 mlkemShared: u8[] (const)
+  callee +17:29 secretCopy -> @secretCopy
+  callee +18:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +19:9 ecdh: u8[] | null (const)
+  callee +19:29 x25519Plain -> @x25519Plain
+  callee +19:41 clientPrivate -> @clientPrivate
+  callee +19:58 bytesAt -> @bytesAt
+  callee +23:10 cat -> @cat
 function transcriptHash(hashLength: i32, transcript: u8[]): u8[] -> @transcriptHash [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha384
@@ -275,84 +348,79 @@ function ClientView.constructor(this: ClientView): void -> @ClientView.construct
   stackSites=0 stackLocals=0
 function clientFinish(hashLength: i32, before: u8[], initial: u8[], handshake: u8[], leafPublic: u8[]): ClientView -> @clientFinish [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
-  sharedWrite: via x25519Plain
+  sharedWrite: via clientSharedOf
   escaping: before hashLength initial
-  calls: ClientView.constructor bytesFrom cat clientPrivate copyOf fromHex nish.p256VerifySha256 nish.rsaParsePublicKey nish.rsaVerifyPss nish.secret$arr.u8 nish.tlsDeriveSecret nish.tlsEarlySecret nish.tlsFinishedVerifyData nish.tlsHandshakeSecret nish.wipe$$Secret$arr.u8 nish.x509DerSignatureRS nish_alloc_struct plainOrEmpty sameBytes secretCopy serverShareOf splitMessages transcriptHash x25519Plain
+  calls: ClientView.constructor bytesFrom cat clientSharedOf fromHex nish.p256VerifySha256 nish.rsaParsePublicKey nish.rsaVerifyPss nish.secret$arr.u8 nish.tlsDeriveSecret nish.tlsEarlySecret nish.tlsFinishedVerifyData nish.tlsHandshakeSecret nish.wipe$$Secret$arr.u8 nish.x509DerSignatureRS nish_alloc_struct plainOrEmpty sameBytes secretCopy splitMessages transcriptHash
   pointer before: size=0 writesThrough=true captured=true
   pointer initial: size=0 writesThrough=true captured=true
   pointer handshake: size=0 writesThrough=false captured=false passedTo=splitMessages#0
   pointer leafPublic: size=0 writesThrough=false captured=false passedTo=nish.rsaParsePublicKey#0 nish.p256VerifySha256#0
-  stackSites=7 stackLocals=1
+  stackSites=6 stackLocals=0
   local +0:9 view: ClientView (const)
   callee +0:16 new ClientView -> @ClientView.constructor
   local +1:9 serverHello: u8[] (const)
-  local +2:9 shared: u8[] | null (const)
-  callee +2:31 x25519Plain -> @x25519Plain
-  callee +2:43 clientPrivate -> @clientPrivate
-  callee +2:60 serverShareOf -> @serverShareOf
-  local +3:9 none: u8[] (const)
-  local +4:9 ecdhe: Secret<u8[]> (const)
-  callee +4:31 secret<u8[]> -> @nish.secret$arr.u8
-  callee +4:38 copyOf -> @copyOf
-  local +5:9 early: Secret<u8[]> (const)
-  callee +5:31 tlsEarlySecret -> @nish.tlsEarlySecret
-  local +6:9 handshakeSecret: Secret<u8[]> | null (const)
-  callee +6:48 tlsHandshakeSecret -> @nish.tlsHandshakeSecret
-  callee +7:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +8:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +13:9 helloHash: u8[] (const)
-  callee +13:27 transcriptHash -> @transcriptHash
-  callee +13:54 cat -> @cat
-  local +14:9 clientHandshakeSecret: Secret<u8[]> | null (const)
-  callee +14:54 tlsDeriveSecret -> @nish.tlsDeriveSecret
-  callee +21:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +24:9 serverHandshakeSecret: Secret<u8[]> | null (const)
-  callee +24:54 tlsDeriveSecret -> @nish.tlsDeriveSecret
-  callee +30:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +32:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +35:32 secretCopy -> @secretCopy
-  callee +36:32 secretCopy -> @secretCopy
-  callee +37:19 splitMessages -> @splitMessages
-  callee +39:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +40:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +43:9 encryptedExtensions: u8[] (const)
-  local +44:9 certificate: u8[] (const)
-  local +45:9 certificateVerify: u8[] (const)
-  local +46:9 finished: u8[] (const)
-  local +48:11 content: u8[] (const)
-  callee +48:27 cat -> @cat
-  callee +49:7 fromHex -> @fromHex
-  callee +50:7 transcriptHash -> @transcriptHash
-  callee +50:34 cat -> @cat
-  local +53:11 scheme: i32 (const)
-  local +57:13 key: RsaPublicKey | null (const)
-  callee +57:40 rsaParsePublicKey -> @nish.rsaParsePublicKey
-  callee +59:25 rsaVerifyPss -> @nish.rsaVerifyPss
-  callee +59:73 bytesFrom -> @bytesFrom
-  local +61:13 rs: u8[] | null (const)
-  callee +61:31 x509DerSignatureRS -> @nish.x509DerSignatureRS
-  callee +61:50 bytesFrom -> @bytesFrom
-  callee +62:47 p256VerifySha256 -> @nish.p256VerifySha256
-  local +65:9 expected: u8[] (const)
-  callee +65:26 plainOrEmpty -> @plainOrEmpty
-  callee +66:5 tlsFinishedVerifyData -> @nish.tlsFinishedVerifyData
-  callee +69:7 transcriptHash -> @transcriptHash
-  callee +69:34 cat -> @cat
-  callee +72:33 sameBytes -> @sameBytes
-  callee +72:43 bytesFrom -> @bytesFrom
-  local +73:9 verifyData: u8[] (const)
-  callee +73:28 plainOrEmpty -> @plainOrEmpty
-  callee +74:5 tlsFinishedVerifyData -> @nish.tlsFinishedVerifyData
-  callee +77:7 transcriptHash -> @transcriptHash
-  callee +79:9 cat -> @cat
-  callee +83:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +84:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +85:25 cat -> @cat
+  local +2:9 ecdhe: Secret<u8[]> (const)
+  callee +2:31 secret<u8[]> -> @nish.secret$arr.u8
+  callee +2:38 clientSharedOf -> @clientSharedOf
+  local +3:9 early: Secret<u8[]> (const)
+  callee +3:31 tlsEarlySecret -> @nish.tlsEarlySecret
+  local +4:9 handshakeSecret: Secret<u8[]> | null (const)
+  callee +4:48 tlsHandshakeSecret -> @nish.tlsHandshakeSecret
+  callee +5:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +6:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +11:9 helloHash: u8[] (const)
+  callee +11:27 transcriptHash -> @transcriptHash
+  callee +11:54 cat -> @cat
+  local +12:9 clientHandshakeSecret: Secret<u8[]> | null (const)
+  callee +12:54 tlsDeriveSecret -> @nish.tlsDeriveSecret
+  callee +19:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +22:9 serverHandshakeSecret: Secret<u8[]> | null (const)
+  callee +22:54 tlsDeriveSecret -> @nish.tlsDeriveSecret
+  callee +28:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +30:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +33:32 secretCopy -> @secretCopy
+  callee +34:32 secretCopy -> @secretCopy
+  callee +35:19 splitMessages -> @splitMessages
+  callee +37:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +38:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +41:9 encryptedExtensions: u8[] (const)
+  local +42:9 certificate: u8[] (const)
+  local +43:9 certificateVerify: u8[] (const)
+  local +44:9 finished: u8[] (const)
+  local +46:11 content: u8[] (const)
+  callee +46:27 cat -> @cat
+  callee +47:7 fromHex -> @fromHex
+  callee +48:7 transcriptHash -> @transcriptHash
+  callee +48:34 cat -> @cat
+  local +51:11 scheme: i32 (const)
+  local +55:13 key: RsaPublicKey | null (const)
+  callee +55:40 rsaParsePublicKey -> @nish.rsaParsePublicKey
+  callee +57:25 rsaVerifyPss -> @nish.rsaVerifyPss
+  callee +57:73 bytesFrom -> @bytesFrom
+  local +59:13 rs: u8[] | null (const)
+  callee +59:31 x509DerSignatureRS -> @nish.x509DerSignatureRS
+  callee +59:50 bytesFrom -> @bytesFrom
+  callee +60:47 p256VerifySha256 -> @nish.p256VerifySha256
+  local +63:9 expected: u8[] (const)
+  callee +63:26 plainOrEmpty -> @plainOrEmpty
+  callee +64:5 tlsFinishedVerifyData -> @nish.tlsFinishedVerifyData
+  callee +67:7 transcriptHash -> @transcriptHash
+  callee +67:34 cat -> @cat
+  callee +70:33 sameBytes -> @sameBytes
+  callee +70:43 bytesFrom -> @bytesFrom
+  local +71:9 verifyData: u8[] (const)
+  callee +71:28 plainOrEmpty -> @plainOrEmpty
+  callee +72:5 tlsFinishedVerifyData -> @nish.tlsFinishedVerifyData
+  callee +75:7 transcriptHash -> @transcriptHash
+  callee +77:9 cat -> @cat
+  callee +81:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +82:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +83:25 cat -> @cat
 function sendHello(server: TlsServer, hello: u8[]): i32 -> @sendHello [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsServer.receive
   calls: nish.TlsServer.receive
-  pointer server: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.receive#0
+  pointer server: size=320 writesThrough=true captured=false passedTo=nish.TlsServer.receive#0
   pointer hello: size=0 writesThrough=false captured=false passedTo=nish.TlsServer.receive#2
   stackSites=0 stackLocals=0
   local +0:9 zero: i32 (const)
@@ -361,7 +429,7 @@ function sendHandshake(server: TlsServer, message: u8[]): i32 -> @sendHandshake 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsServer.receive
   calls: nish.TlsServer.receive
-  pointer server: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.receive#0
+  pointer server: size=320 writesThrough=true captured=false passedTo=nish.TlsServer.receive#0
   pointer message: size=0 writesThrough=false captured=false passedTo=nish.TlsServer.receive#2
   stackSites=0 stackLocals=0
   local +0:9 zero: i32 (const)

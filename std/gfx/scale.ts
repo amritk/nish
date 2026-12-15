@@ -25,6 +25,8 @@
  * Feeding it a frame allocates nothing.
  */
 
+import { GFX_APP } from "nish/gfx/clock"
+
 /** One step of the scale: it moves in sixteenths. */
 export const GFX_SCALE_STEP: f64 = 0.0625
 
@@ -112,6 +114,48 @@ export const gfxScaleRefreshHz = (millihz: u32): f64 => gfxScaleRate(toF64(milli
  * @returns the budget in milliseconds
  */
 export const gfxScaleBudgetMs = (hz: f64): f64 => (1000.0 / gfxScaleRate(hz)) * GFX_SCALE_BUDGET
+
+/** The largest render divisor: a game draws at no less than a quarter of each side. */
+export const GFX_RENDER_DIVISOR_MAX: i32 = 4
+
+/**
+ * `GFX_APP`'s slot for the render divisor, which `runApp` and the page read.
+ * `nish/gfx` keeps slots 9 to 13 for the page's own settings.
+ */
+const GFX_APP_RENDER_DIVISOR: i32 = 14
+
+/**
+ * Sets the render divisor `runApp` draws at: with `d` above 1, a frame draws
+ * into `ceil(width / d)` by `ceil(height / d)` pixels and is stretched over
+ * the window by `d`, each pixel a `d` by `d` block, sampled nearest so its
+ * edges stay sharp. 1, the default, draws at the window's device pixels.
+ * Set it before `runApp`; it holds for the run. `d` is held to 1 to
+ * `GFX_RENDER_DIVISOR_MAX`. With dynamic resolution on, the controller's
+ * scale applies below the divided size.
+ *
+ * @param d the divisor, 1 to 4
+ * @returns the divisor set, `d` held to 1 to 4
+ */
+export const setRenderDivisor = (d: i32): i32 => {
+  let held: i32 = d
+  if (held < 1) {
+    held = 1
+  } else if (held > GFX_RENDER_DIVISOR_MAX) {
+    held = GFX_RENDER_DIVISOR_MAX
+  }
+  GFX_APP[GFX_APP_RENDER_DIVISOR] = toF64(held)
+  return held
+}
+
+/**
+ * The render divisor `setRenderDivisor` set, 1 to 4: 1 when it was never set.
+ *
+ * @returns the divisor
+ */
+export const renderDivisor = (): i32 => {
+  const d: f64 = GFX_APP[GFX_APP_RENDER_DIVISOR]
+  return d >= 2.0 && d <= toF64(GFX_RENDER_DIVISOR_MAX) ? toI32(d) : toI32(1)
+}
 
 /**
  * The scale a game draws at: fed each frame's time, it lowers the scale

@@ -3,6 +3,8 @@
 // byte differs and the top bit is set, so an order swap or a sign-extended byte
 // shows in the output.
 import {
+  getF32BE,
+  getF32LE,
   getF64BE,
   getF64LE,
   getI32BE,
@@ -15,6 +17,8 @@ import {
   getU32LE,
   getU64BE,
   getU64LE,
+  setF32BE,
+  setF32LE,
   setF64BE,
   setF64LE,
   setI32BE,
@@ -87,6 +91,26 @@ export const main = (): i32 => {
   console.log(`f64 le ${hex(b, at, 8)} ${getF64LE(b, at)}`)
   setF64BE(b, at, 3.25)
   console.log(`f64 be ${hex(b, at, 8)} ${getF64BE(b, at)}`)
+
+  // f32 in both orders: 1.5, -0, +inf and the smallest subnormal keep their
+  // bits; a NaN read back is a NaN.
+  const floats: f32[] = [toF32(1.5), toF32(-0.0), toF32(1.0 / 0.0), bitsToF32(1)]
+  for (const x of floats) {
+    setF32LE(b, at, x)
+    const le = hex(b, at, 4)
+    const leBack = f32ToBits(getF32LE(b, at))
+    const leSwapped = f32ToBits(getF32BE(b, at))
+    setF32BE(b, at, x)
+    console.log(
+      `f32 ${f32ToBits(x)} le ${le} ${leBack} ${leSwapped} be ${hex(b, at, 4)} ${f32ToBits(getF32BE(b, at))} ${f32ToBits(getF32LE(b, at))}`,
+    )
+  }
+  const nan = bitsToF32(0x7fc00001)
+  setF32LE(b, at, nan)
+  const nanLe = getF32LE(b, at)
+  setF32BE(b, at, nan)
+  const nanBe = getF32BE(b, at)
+  console.log(`f32 nan ${nanLe !== nanLe} ${nanBe !== nanBe} ${hex(b, at, 4)}`)
 
   // The last byte in range, at both ends of the buffer.
   setU32BE(b, 0, toU32(0x01020304))

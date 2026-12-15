@@ -1,6 +1,7 @@
-// The result is `string[] | null`; it has to be narrowed before it is used, the
-// same rule `readFileSyncOrNull` answers to. An unreadable directory would
-// otherwise index a null pointer.
+// The result is `Result<string[], i32>`; its error has to be handled before
+// its `value` is read, the same rule every `Result` answers to. An unreadable
+// directory would otherwise read a list that is not there.
 const f = (dir: string): number => {
-  return readdirSync(dir).length;
+  const names = readdirSync(dir);
+  return names.value.length;
 };

@@ -139,7 +139,7 @@ counts as stale, so it cannot silence the check for longer than a day.
 
 The file-kind half of the rule (a regular file, a directory for the
 directory) is defence in depth that no test can tell from its absence: the
-runtime's `readFileSyncOrNull` answers null for anything it cannot `lseek`
+runtime's `readFileSync` answers an `Err` for anything it cannot `lseek`
 (a FIFO, a socket) and nothing readable for a device, so a cache of another
 kind is never believed even without the check. The FIFO tests below pin that
 outcome, whichever of the two refuses it.

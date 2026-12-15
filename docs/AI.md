@@ -243,6 +243,8 @@ rejects. This table is the highest-value part of the page.
 | `const c = xs.slice()` inside a loop that changes neither `c` nor `xs` | it compiles, with `NL9026`: `` `c` copies all of `xs` on every pass of this loop `` | read `xs` where it stands, or copy it once above the loop |
 | `xs.sort(cmp)` inside a loop | it compiles, with `NL9027`: `` `xs.sort` sorts all of `xs` again on every pass of this loop `` | sort once after the loop, or insert each element where a binary search puts it |
 | `m.get(a + ":" + b)` (or `` m.get(`${a}:${b}`) ``) inside a loop | it compiles, with `NL9028`: `` this `get` key is a string built on every pass of the loop `` | key the table by one number packed from the parts, or nest a `Map` per part |
+| `for (let i = 0; i < xs.length; i++) acc += xs[i]` with `xs` an `f64[]` or `f32[]` | it compiles, with an `NL9029` performance warning: the loop stays scalar because LLVM keeps a floating-point sum in source order | add 2 (`f64`) or 4 (`f32`) lanes at once with `nish:simd` (`add`, `loadF64x2`, `sum`) and add the elements left over one by one; the total can differ in its last bits ([SIMD](guide/language/simd.md#when-the-compiler-suggests-simd)) |
+| `for (let i = 0; i < xs.length; i++) if (xs[i] === c) return i` over `u8[]`, `u16[]`, `i32[]` or `u32[]` | it compiles, with an `NL9030` performance warning: LLVM does not vectorise a loop with an early exit | test a block at a time with `any(eq(loadU8x16(xs, i), splatU8x16(c)))` from `nish:simd`, then scan only the matching block and the elements left over ([SIMD](guide/language/simd.md#when-the-compiler-suggests-simd)) |
 | `new Date()` | `` `new Date()` is refused: Nish has no `Date` object; the one `Date` member is `Date.now()`, the wall clock in milliseconds `` | `Date.now()` for the wall clock, `monotonicNanos()` for elapsed time; there is no calendar |
 | `JSON.parse`, `RegExp`, `/re/` literals, `Promise` | unknown / forbidden | none of these are built in: `regexCompile(pattern, flags)` from `nish/regex` for a pattern, `jsonDecode` from `nish/json-typed` for JSON; restructure around `Promise` |
 | `for (const [k, v] of m)`, `m.entries()`, `new Map(entries)` | each refused by name | `Map` and `Set` exist, with `size`, `get`, `set` / `add`, `has`, `delete`, `clear`, `forEach`, and `keys()` / `values()` in a `for...of` — see [Map and Set](#map-and-set) |
@@ -283,11 +285,11 @@ only once the program has no other error, so they show up last.
 | the same operand on both sides: `a.w === a.w`, `xs[i] - xs[i]`, `ok && ok` | NL2715 | the other operand you meant; to compare a value with itself, copy it to a second `const` first. On a float, `x !== x` (NaN) and `x - x` are allowed |
 | `if (c) … else if (c) …`, the same condition again | NL2716 | the condition you meant for the second branch |
 | `u < 0` or `u >= 0` on a `u8`, `u16`, `u32`, `u64` | NL2717 | test before the subtraction that would wrap, or use a signed type |
-| `if (c) { a } else { a }`, both branches the same code | NL2856 | make one branch do what it was meant to, or keep one branch without the `if` |
-| `c ? x : x`, both arms the same | NL2857 | the arm you meant, or `x` alone |
-| an empty block: `if (c) {}`, `else {}`, `if (c) {} else { … }` | NL2858 | delete it, test the other way round (`if (!(c)) { … }`), or put a comment in it saying why it is empty |
-| `n % 2 === 1` (or `!== 1`) on a signed integer, false for every negative odd `n` | NL2859 | `n % 2 !== 0` (or `=== 0`) |
-| a `switch` over an enum or a union's tag that names no `case` for a member and has no `default` | NL2860 | the missing `case`, or a `default` that says what the rest do |
+| `if (c) { a } else { a }`, both branches the same code | NL2868 | make one branch do what it was meant to, or keep one branch without the `if` |
+| `c ? x : x`, both arms the same | NL2869 | the arm you meant, or `x` alone |
+| an empty block: `if (c) {}`, `else {}`, `if (c) {} else { … }` | NL2870 | delete it, test the other way round (`if (!(c)) { … }`), or put a comment in it saying why it is empty |
+| `n % 2 === 1` (or `!== 1`) on a signed integer, false for every negative odd `n` | NL2871 | `n % 2 !== 0` (or `=== 0`) |
+| a `switch` over an enum or a union's tag that names no `case` for a member and has no `default` | NL2872 | the missing `case`, or a `default` that says what the rest do |
 
 <!-- nish:err-body NL2712 -->
 ```ts
@@ -465,7 +467,10 @@ A literal is the mode's default (`i32`, or `f64` in f64 mode) **unless its
 immediate context demands another numeric type**, and the contexts that do are
 a closed list: an annotated initializer, a `return`, an argument to a user
 *function* or to a constructor, the other operand of a binary operator whose
-type is already known, `Math.min` / `Math.max`, the f64-only `Math.*` and
+type is already known (a method call included) or is `f64` / `f32` whatever
+its shape, an operand of `+ - * / %` on literals alone inside a context that
+wants `f64` / `f32` (`const f: f64 = 0.1 + 0.2`; `toF64(100 + i * 10)` stays
+`i32` arithmetic), `Math.min` / `Math.max`, the f64-only `Math.*` and
 `toF64` / `toF32`, `process.exit`, `Number`, an element of an array literal
 that itself has a `T[]` context, a class field's literal initializer, a field
 or element assignment target, a ternary arm taking the conditional's own
@@ -498,7 +503,8 @@ export const main = (): i32 => {
 ```
 
 The same rule refuses `const b: u8 = 1 + 2` — that is a sum of two `i32`
-literals, not a literal in a `u8` context. Name the value first, or convert.
+literals, not a literal in a `u8` context: only a float context reaches an
+operator's operands. Name the value first, or convert.
 
 ## Failure: `Result`, not exceptions
 
@@ -1982,15 +1988,22 @@ A top-level `const` names a value the compiler already knows. **No symbol is
 emitted and no initialiser runs** — every use lowers to the value itself.
 
 - The **type annotation is required**, and so is an initialiser.
-- The type must be `i32`, `i64`, `f64`, `number`, `boolean`, or `string`. An
-  array, class or interface constant would need an allocation, and there is no
-  code to run it.
+- The type must be a number type (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+  `f32`, `f64`, `number`), `boolean`, or `string`. A class or interface
+  constant would need an allocation, and there is no code to run it.
 - The initialiser is literals, other constants (declared anywhere, or
-  imported), and arithmetic over them. A call, a local — anything else — is
-  rejected. The one `new` allowed is module storage, below.
-- Folding uses the language's own arithmetic, so an overflowing fold is an
-  error rather than a wrap, and `1 / 0` in a constant is refused at compile
-  time.
+  imported), arithmetic over them — on integers the shifts and bitwise
+  operators too — and the conversions `toI32` … `toF64`. Any other call, a
+  local — anything else — is rejected. The one `new` allowed is module
+  storage, below.
+- Folding uses the language's own arithmetic, so a constant is the value the
+  same expression gives at run time: a signed overflow is an error rather
+  than a wrap, unsigned arithmetic wraps, `1 / 0` is refused at compile time,
+  and `const M: u64 = (toU64(HI) << 32) | toU64(LO)` is exact.
+- An `i64` or `u64` literal is read exactly, past 2^53 too, in a constant
+  and in a function body alike (`const MASK: u64 = 0x1111111111111111`,
+  `const lo: i64 = -9223372036854775808`); only one outside the type, or an
+  exponent literal past 2^53 (`2e16`, already rounded), is refused.
 
 ### Module storage
 
@@ -2761,12 +2774,15 @@ of `string | number | i64 | f64 | boolean` and are **statement position only**.
 **`Math`.** `sqrt` `floor` `ceil` `trunc` `sin` `cos` `exp` `log` (all `f64`
 argument, `f64` result), `pow(x, y)`, `round(x)`, `abs(x)` (any numeric type),
 `min(a, b)` / `max(a, b)` (exactly two, one type), `clz32(x)` (an `i32` or `u32` in,
-the leading zero bits out, 0 to 32), `random()`, and the
+the leading zero bits out, 0 to 32), `ctz32(x)` and `popcount32(x)` (the
+same in, the trailing zero or set bits out, 0 to 32), `clz64(x)`, `ctz64(x)`
+and `popcount64(x)` (an `i64` or `u64` in, 0 to 64 out), `random()`, and the
 constants `Math.PI` / `Math.E`. The f64-only ones reject an `i32`: write
 `Math.sqrt(toF64(n))`.
 
 **Conversions.** `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32`
-`toF64`; `f64ToBits(x)` / `bitsToF64(b)` reinterpret rather than convert;
+`toF64`; `f64ToBits(x)` / `bitsToF64(b)` and `f32ToBits(x)` / `bitsToF32(b)`
+reinterpret rather than convert;
 `Number(x)`, `parseInt(s)` (base 10, `i32`, no `NaN` — no digits give `0`),
 `parseFloat(s)`.
 
@@ -2940,31 +2956,34 @@ a `\u` escape `nish/json` decodes) is one unit per byte, and counts its bytes.
 
 **Files and the system.** `readFileSync(path)` (`Result<string, i32>`: the
 contents, or `Err` of the positive errno, `2` missing, `21` a directory),
-`readFileSyncOrNull(path)` (`string | null`), `readFileBytesSync(path)`
-(`u8[] | null`, the bytes as they are on disk), and a file a window at a
-time: `fileOpen(path)` (an `i32` descriptor for a regular file, or a negative
-Linux errno: `-2` missing, `-13` denied, `-21` a directory, `-22` not a
-regular file), `fileReadAt(fd, buf, off, len, pos)` (at most `len` bytes from
-`i64` byte `pos` into `buf[off, off + len)`, a `u8[]`; the count, `0` at the
-end, short reads allowed so loop; the window panics like `netRead`'s),
-`fileSize(fd)` (an `i64`, which can change between calls), `fileClose(fd)`
-(never call it twice: the number may name another file by then); all four
+`readBytesSync(path)`
+(`Result<u8[], i32>`, the bytes as they are on disk), and a file a window at a
+time: `fileOpen(path)` (`Result<i32, i32>`: `Ok` of a descriptor for a
+regular file, or `Err` of the positive Linux errno: `2` missing, `13` denied,
+`21` a directory, `22` not a regular file), `fileReadAt(fd, buf, off, len,
+pos)` (`Result<i32, i32>`: at most `len` bytes from `i64` byte `pos` into
+`buf[off, off + len)`, a `u8[]`; `Ok` of the count, `Ok(0)` at the end, short
+reads allowed so loop; the window panics like `netRead`'s),
+`fileSize(fd)` (`Result<i64, i32>`, which can change between calls),
+`fileClose(fd)` (`Result<void, i32>`, `Err(9)` for a closed descriptor; never
+call it twice: the number may name another file by then); all four
 `fs.read`, refused on freestanding `wasm32` (NL2718) but not under
 `--profile wasi`; `writeFileSync(path, data)` and
 `appendFileSync(path, data)` (`Result<void, i32>`: `Ok()`, or `Err` of the
-positive errno; drop neither, as no `Result` may be dropped), `writeFileBytesSync(path, bytes)` (a `u8[]` as
-it is; `i32`: the length, or a negative errno), `renameSync(from, to)` (`0` or
-a negative errno; atomic on one filesystem, `-18` across two, so write the
-temporary beside the target), `unlinkSync(path)` (`0` or a negative errno; a
-directory is refused), `writeFileSyncMode(path, data, mode)` (the file left
-at exactly `mode` (`0..0o777`), set before the first byte, written in place; a symbolic link refused; the
-length or a negative errno), `createFileExclusiveSync(path, data, mode)` (the
-same, but `-17` when the name exists: a lock file), `mkdirSyncMode(path, mode)`
-(`0`, `-17` when it exists, the umask applies), `writeBytes(bytes, off, len)` (a `u8[]` range to stdout
+positive errno; drop neither, as no `Result` may be dropped), `writeFileSync(path, bytes)` (a `u8[]` as
+it is; `Result<void, i32>`), `renameSync(from, to)` (`Result<void, i32>`; atomic on
+one filesystem, `Err(18)` across two, so write the temporary beside the
+target), `unlinkSync(path)` (`Result<void, i32>`; a directory is `Err(21)` or
+`Err(1)`), `writeFileSync(path, data, mode)` (the file left
+at exactly `mode`, `0..0o777`, set before the first byte and written in place;
+a symbolic link refused; `Result<void, i32>`), `createFileSync(path, data, mode)`
+(the same, but `Err(17)` when the name exists: a lock file), `mkdirSyncMode(path, mode)`
+(`Result<void, i32>`, `Err(17)` when it exists, the umask applies), `writeBytes(bytes, off, len)` (a `u8[]` range to stdout
 as it is, the length or a negative errno; the range panics like
-`netWrite`'s), `mkdirSync(path)` (one level, `boolean`),
-`isDirectorySync(path)`, `readdirSync(path)` (`string[] | null`, sorted by
-bytes, no `.`/`..`), `spawnSync(argv)`, `spawnSyncTo(argv, outPath, errPath)`,
+`netWrite`'s), `mkdirSync(path)` (one level, `Result<void, i32>`: `Ok` when a
+directory is there afterwards, an existing one included, `Err(17)` for a plain
+file), `isDirectorySync(path)`, `readdirSync(path)` (`Result<string[], i32>`,
+sorted by bytes, no `.`/`..`), `spawnSync(argv)`, `spawnSyncTo(argv, outPath, errPath)`,
 `spawnPiped(argv, stdin, stdout, stderr)` (stdin from a `u8[]`, both outputs
 appended to `u8[]`s, the status; `-2` past 16 MiB; the way to hand a child a
 secret, never argv or the environment),
@@ -2972,14 +2991,24 @@ secret, never argv or the environment),
 deadline in milliseconds, negative for none: `-3` when it passes, the child
 killed and its bytes so far kept; only the child's pid is killed),
 `getenv(name)` (`string | null` — unset and empty are different answers),
-`realpathSync(path)` (`string | null`; symbolic links resolved, absolute, and
-`null` when it does not resolve),
+`realpathSync(path)` (`Result<string, i32>`; symbolic links resolved,
+absolute, and `Err` of the errno when it does not resolve),
 `monotonicNanos()` (`i64`; elapsed time only), `wallClockNanos()` (`i64`,
 nanoseconds since the Unix epoch; the wall clock, which can step), and, for checking a path before
-trusting it, `lstatOwnerModeSync(path)` (an `i64`: the owner's uid in the high
-32 bits, `st_mode` in the low 32, `-1` when it does not resolve; a symbolic
-link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
-(`boolean`).
+trusting it, `lstatOwnerModeSync(path)` (`Result<i64, i32>`: the owner's uid in the
+high 32 bits, `st_mode` in the low 32, `Err` of the errno when it does not
+resolve; a symbolic link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
+(`boolean`). `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode`
+and `createFileExclusiveSync` are gone, and a call to one is refused: write
+`readBytesSync`, the byte and mode forms of `writeFileSync`, and
+`createFileSync`. These twelve calls (`renameSync`, `unlinkSync`,
+`mkdirSync`, `mkdirSyncMode`, `readdirSync`, `realpathSync`, the four file
+window calls, `lstatOwnerModeSync`, `statMtimeSync`) answer a `Result` whose
+`Err` is a positive errno, and a dropped one is refused: write
+`renameSync(tmp, dest).orReturn();` inside a function that answers a
+`Result`, or read `.value` after `isOk()`. Their `…Result` names
+(`renameSyncResult`, `fileOpenResult`, …) are deprecated aliases kept for the
+rolling freeze; call the plain name.
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are
@@ -2988,8 +3017,8 @@ bytes a call, from the kernel's CSPRNG; it answers a `Result<u8[], i32>` that
 must be handled: `Ok` holds the same array, filled, `Err` an errno, 22 past
 65,536 bytes or the failing source's own; it never exits, so a program built
 without `--allow-panics` calls it),
-`statMtimeSync(path)` (an `f64` of milliseconds, **NaN** — not `null` — when the
-path cannot be stat'd, so test `m !== m`), and `signalFd()` / `readSignal(fd)`:
+`statMtimeSync(path)` (`Result<f64, i32>`: `Ok` of milliseconds, `Err` of the
+errno when the path cannot be stat'd), and `signalFd()` / `readSignal(fd)`:
 call `signalFd()` once at the top of `main`, then `readSignal(fd)` blocks until
 SIGTERM or SIGINT and answers 15 or 2. None of them exists on a wasm target.
 
@@ -3819,8 +3848,8 @@ const ratio = (a: i32, d: i32): i32 => {
 };
 
 const size = (path: string): i32 => {
-  const text = readFileSyncOrNull(path);
-  return text === null ? -1 : text.length;
+  const text = readFileSync(path);
+  return text.isErr() ? -1 : text.value.length;
 };
 
 export const main = (): i32 => {
@@ -3883,7 +3912,7 @@ but never allowed: importing `nish:unsafe` is the opt-in.
 
 <!-- nish:err NL2459 --deny fs.read -->
 ```ts
-const settings = (): string => readFileSyncOrNull("settings.txt") ?? "";
+const settings = (): string => readFileSync("settings.txt").unwrapOr("");
 
 export const main = (): i32 => settings().length;
 ```
@@ -3914,7 +3943,7 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
    [the builtins list](#the-builtins-in-full).
 4. Is every parameter, return type, field and module constant annotated?
 5. Does every numeric type match exactly — no `i32` meeting `i64`, no literal
-   in an object-literal property or a method argument expecting a width?
+   in an object-literal property expecting a width?
 6. Is every `Result` read, and is every `.value` behind an `isOk()`?
 7. Is every nullable narrowed with `!== null` before it is touched?
 8. Is every local read, and does every statement do something? An unread

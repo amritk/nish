@@ -47,7 +47,7 @@ import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp";
 import { netAddress, netClose, netLocalPort, pollAdd, pollCreate, pollWait, tcpConnect, tcpListen } from "nish:net";
 import { toHex } from "../crypto_x509/hex";
 import { rfc8448Config } from "../net_tls_rfc8448/checks";
-import { rfc8448ServerApplicationTraffic, rfc8448ServerPrivate, rfc8448ServerRandom } from "../net_tls_rfc8448/trace";
+import { rfc8448ServerApplicationTraffic, rfc8448ServerEphemeral, rfc8448ServerRandom } from "../net_tls_rfc8448/trace";
 import { leafPublic, tcpConfig } from "../net_tls_common/server";
 import { clientFinish } from "../net_tls_common/client";
 import {
@@ -87,7 +87,7 @@ const acceptOrder = (t: Suite): void => {
   pollAdd(loop, listener, toI32(1), ZERO);
   const ready: i32[] = new Array<i32>(8);
   const random: u8[] = filled(32, 1);
-  const key: u8[] = filled(32, 2);
+  const key: u8[] = filled(64, 2);
   const server = new TlsTcpServer(tcpConfig([]), listener, toI32(3));
   t.ok("a pool of three builds no slot before its first accept", server.size() === 3 && toI32(server.connections.length) === 0 && toI32(server.randoms.length) === 0);
   const clients: i32[] = [];
@@ -145,7 +145,7 @@ const idleExpiry = (t: Suite): void => {
   pollAdd(loop, listener, toI32(1), ZERO);
   const ready: i32[] = new Array<i32>(8);
   const random: u8[] = filled(32, 1);
-  const key: u8[] = filled(32, 2);
+  const key: u8[] = filled(64, 2);
   const second: i64 = toI64(1000000000);
   const server = new TlsTcpServer(tcpConfig([]), listener, toI32(3));
   t.eqI32("the idle timeout is a minute by default", server.idleTimeout, toI32(60000));
@@ -215,7 +215,7 @@ const neverBuilt = (t: Suite): void => {
   t.ok("closing it and enabling tickets build nothing", toI32(server.free.length) === 0 && toI32(server.connections.length) === 0);
   t.ok(
     "an accept with no listener answers tcpAccept's -9 and builds nothing",
-    server.accept(filled(32, 1), filled(32, 2)) === -9 && toI32(server.connections.length) === 0 && toI32(server.fds.length) === 0
+    server.accept(filled(32, 1), filled(64, 2)) === -9 && toI32(server.connections.length) === 0 && toI32(server.fds.length) === 0
   );
   const vacant = server.connection(last);
   t.ok(
@@ -266,7 +266,7 @@ export const tcpChecks = (): i32 => {
 
   // --- 1. RFC 8448 §3 over a socket ---------------------------------------------
   const trace = new Loopback(rfc8448Config(), 2, SIGN_TRACE);
-  t.eqI32("accept with no connection waiting answers -11", trace.server.accept(rfc8448ServerRandom(), rfc8448ServerPrivate()), toI32(-11));
+  t.eqI32("accept with no connection waiting answers -11", trace.server.accept(rfc8448ServerRandom(), rfc8448ServerEphemeral()), toI32(-11));
   const a: i32 = trace.connect();
   t.eqI32("a Nish client connects through the loop", a, ZERO);
   trace.send(a, rfc8448ClientHelloRecord());
@@ -429,16 +429,16 @@ export const tcpChecks = (): i32 => {
   );
 
   const shortRandom: u8[] = filled(31, 7);
-  const fullKey: u8[] = filled(32, 9);
+  const fullKey: u8[] = filled(64, 9);
   t.ok(
     "a random of 31 bytes is refused with -22 before any connection is taken, and both arrays are left as they were",
-    lb.server.accept(shortRandom, fullKey) === TLS_RECORD_INVALID && toHex(fullKey) === toHex(filled(32, 9)) && toHex(shortRandom) === toHex(filled(31, 7))
+    lb.server.accept(shortRandom, fullKey) === TLS_RECORD_INVALID && toHex(fullKey) === toHex(filled(64, 9)) && toHex(shortRandom) === toHex(filled(31, 7))
   );
   const fullRandom: u8[] = filled(32, 7);
-  const shortKey: u8[] = filled(33, 9);
+  const shortKey: u8[] = filled(65, 9);
   t.ok(
-    "so is a key of 33 bytes, which stays unwiped",
-    lb.server.accept(fullRandom, shortKey) === TLS_RECORD_INVALID && toHex(shortKey) === toHex(filled(33, 9))
+    "so is a key of 65 bytes, which stays unwiped",
+    lb.server.accept(fullRandom, shortKey) === TLS_RECORD_INVALID && toHex(shortKey) === toHex(filled(65, 9))
   );
 
   // --- 4. A broken signing key, and a free slot -----------------------------------------
@@ -465,7 +465,7 @@ export const tcpChecks = (): i32 => {
   lb.shutdown();
 
   const orphan = new TlsTcpServer(tcpConfig([]), -1, 0);
-  t.ok("a pool of no slots has one; accept on a descriptor that is not a socket answers tcpAccept's -9", orphan.size() === 1 && orphan.accept(filled(32, 1), filled(32, 2)) === -9);
+  t.ok("a pool of no slots has one; accept on a descriptor that is not a socket answers tcpAccept's -9", orphan.size() === 1 && orphan.accept(filled(32, 1), filled(64, 2)) === -9);
 
   const broken = new Loopback(tcpConfig([]), 1, SIGN_BROKEN);
   const g: i32 = broken.connect();

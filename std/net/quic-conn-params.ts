@@ -121,7 +121,7 @@ export const QUIC_TP_MAX_DATAGRAM_FRAME_SIZE: i32 = 0x20
 /** The smallest `max_udp_payload_size` allowed, and every QUIC path's minimum datagram (RFC 9000 §14). */
 export const QUIC_MIN_UDP_PAYLOAD: i64 = 1200
 
-/** A stream count's ceiling, 2^60 (§18.2). A product, because an `i64` literal past 2^53 is refused. */
+/** A stream count's ceiling, 2^60 (§18.2), spelled as the product 2^30 × 2^30. */
 const QUIC_PARAMS_MAX_STREAMS: i64 = 1073741824 * 1073741824
 
 /**

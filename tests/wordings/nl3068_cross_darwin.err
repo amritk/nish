@@ -1,0 +1,1 @@
+--link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR

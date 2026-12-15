@@ -68,6 +68,15 @@ const bytes = (start: i32): u8[] => {
   return out;
 };
 
+/** The 64-byte ML-KEM seed `TlsClient` takes after its two keys: `start`, `start + 1`, ... */
+const mlkemSeed = (start: i32): u8[] => {
+  const out: u8[] = [];
+  for (let k: i32 = 0; k < 64; k++) {
+    out.push(toU8(start + k));
+  }
+  return out;
+};
+
 /** A valid secp256r1 share: the public point of the scalar 1, 2, ... 32. */
 const p256Share = (): u8[] => {
   const key: Secret<u8[]> = secret(bytes(1));
@@ -155,7 +164,7 @@ export const main = (): i32 => {
   config.groups = [TLS_GROUP_SECP256R1];
   config.shareGroup = TLS_GROUP_SECP256R1;
   const server: TlsServer = newServer(tcpConfig(["h2"]));
-  const client = new TlsClient(config, bytes(1), bytes(0x40), bytes(0x60));
+  const client = new TlsClient(config, bytes(1), bytes(0x40), bytes(0x60), mlkemSeed(0x80));
   t.eqI32("a secp256r1-only client starts", client.start(), zero);
   const ch: u8[] = client.takeOutput(TLS_LEVEL_INITIAL);
   t.eqI32("the server takes its ClientHello", server.receive(TLS_LEVEL_INITIAL, ch, zero, toI32(ch.length)), zero);
@@ -284,7 +293,8 @@ export const main = (): i32 => {
   // answered with a secp256r1 share, a second is fatal (§4.1.4).
   const twoGroups = new TlsClientConfig("localhost", []);
   twoGroups.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1];
-  const retried = new TlsClient(twoGroups, bytes(1), bytes(0x40), bytes(0x60));
+  twoGroups.shareGroup = TLS_GROUP_X25519;
+  const retried = new TlsClient(twoGroups, bytes(1), bytes(0x40), bytes(0x60), mlkemSeed(0x80));
   retried.start();
   retried.takeOutput(TLS_LEVEL_INITIAL);
   const forged: u8[] = tlsEncodeHelloRetryRequest(retried.sessionId, TLS_AES_128_GCM_SHA256, TLS_GROUP_SECP256R1);

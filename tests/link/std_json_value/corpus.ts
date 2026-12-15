@@ -105,12 +105,13 @@ const jvLoadFuzzCorpus = (): JvCase[] => {
   const cases: JvCase[] = [];
   const dir = "tests/fuzz/corpus/json-value";
   const names = readdirSync(dir);
-  if (names === null) {
+  if (names.isErr()) {
     return cases;
   }
-  for (const name of names) {
-    const bytes = readFileBytesSync(`${dir}/${name}`);
-    if (bytes !== null && bytes.length > 0) {
+  for (const name of names.value) {
+    const read = readBytesSync(`${dir}/${name}`);
+    const bytes: u8[] = read.isOk() ? read.value : [];
+    if (bytes.length > 0) {
       const text: u8[] = [];
       for (let i: i32 = 1; i < toI32(bytes.length); i += 1) {
         text.push(bytes[i]);

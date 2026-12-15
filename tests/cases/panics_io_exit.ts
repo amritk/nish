@@ -1,7 +1,6 @@
 // Panic sites: `readFileSync`, `writeFileSync` and `appendFileSync` answer a
-// `Result` with the errno, as `crypto.getRandomValues` does, and
-// `readFileSyncOrNull` answers null, so none of them is a site; only the
-// string a read allocates is (`oom`).
+// `Result` with the errno, as `crypto.getRandomValues` does, so none of them
+// is a site; only the string a read allocates is (`oom`).
 const save = (path: string): Result<void, i32> => {
   writeFileSync(path, "one\n").orReturn()
   appendFileSync(path, "two\n").orReturn()
@@ -11,11 +10,11 @@ const save = (path: string): Result<void, i32> => {
 const load = (path: string): string => readFileSync(path).unwrapOr("")
 
 const tryLoad = (path: string): string => {
-  const text = readFileSyncOrNull(path)
-  if (text === null) {
+  const read = readFileSync(path)
+  if (read.isErr()) {
     return ""
   }
-  return text
+  return read.value
 }
 
 const fill = (bytes: u8[]): boolean => crypto.getRandomValues(bytes).isOk()

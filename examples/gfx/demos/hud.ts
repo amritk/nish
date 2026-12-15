@@ -1,8 +1,7 @@
 // The demo HUD (WP89 S12): F1 shows or hides it over any demo on the
 // harness. It reads, in the window's top-left corner, the frames a second,
 // the loop thread's CPU time a frame, the scale dynamic resolution drew at,
-// the present mode the surface gave, the style chain drawn (none in a demo
-// with no chain), the GPU adapter's name and, in a demo that calls
+// the present mode the surface gave, the GPU adapter's name and, in a demo that calls
 // `hudCount`, the objects a frame drew of how many, over a graph
 // of the last 240 frame times against the display's refresh interval (60 Hz
 // when the display reports none).
@@ -18,14 +17,7 @@ import { GfxInput } from "nish/gfx/input"
 import { Sprite, SpriteBatch } from "nish/gfx/sprite"
 import { gfxAddTexture } from "nish/gfx/texture"
 import { ACTION_PRESS, EVENT_KEY, KEY_F1 } from "nish/term"
-import {
-  demoFrameCount,
-  demoFrameMs,
-  demoStyle,
-  demoStyleName,
-  demoWidth,
-  presentModeName,
-} from "./harness.ts"
+import { demoFrameCount, demoFrameMs, demoWidth, presentModeName } from "./harness.ts"
 
 // The glyphs of the bytes 32 to 95, drawn for this file: a glyph's 7 rows
 // from the top, 5 bits a row with the top row highest and a row's left pixel
@@ -305,7 +297,7 @@ const recentMs = (n: i32): f64 => {
 /**
  * Draws the HUD, when it is shown, into the demo's batch over what the demo
  * drew: call it after the demo's sprites and before `batch.end()`. It starts
- * the batch's overlay, so a style chain leaves it unstyled, and places itself
+ * the batch's overlay, so it draws over the scene's sprites, and places itself
  * by the batch's camera, which it takes as unturned.
  *
  * @param batch the frame's batch
@@ -324,7 +316,7 @@ export const hudDraw = (batch: SpriteBatch): void => {
   const line: f64 = toF64(CELL_H) * PIXEL + 2.0
   const panelW: f64 = MARGIN * 2.0 + toF64(HUD_GRAPH_FRAMES) * 2.0
   const counted: boolean = COUNT[COUNT_SET] !== 0.0
-  const panelH: f64 = MARGIN * 3.0 + line * (counted ? 7.0 : 6.0) + GRAPH_HEIGHT
+  const panelH: f64 = MARGIN * 3.0 + line * (counted ? 6.0 : 5.0) + GRAPH_HEIGHT
   box(batch, 0.0, 0.0, panelW, panelH, 0.0, 0.0, 0.0, 0.6)
   const s = new Sprite(toI32(HUD[HUD_FONT] - 1.0), 1.0, 1.0)
   s.originX = 0.0
@@ -343,9 +335,6 @@ export const hudDraw = (batch: SpriteBatch): void => {
   y = y + line
   x = text(batch, s, "PRESENT ", MARGIN, y)
   text(batch, s, presentModeName(framePresentMode()), x, y)
-  y = y + line
-  x = text(batch, s, "STYLE ", MARGIN, y)
-  text(batch, s, demoStyleName(demoStyle()), x, y)
   y = y + line
   const name = new Array<u8>(48)
   const n: i32 = adapterName(name)

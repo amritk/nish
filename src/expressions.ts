@@ -27,11 +27,13 @@ import { LANGUAGE } from "./branding"
 import { Edit } from "./diagnostics"
 import {
   caseValue,
+  hasExponent,
   isFractional,
   numericLiteralValue,
   parseIntegerLiteral,
   TWO_53,
   UNPROVED_BANG,
+  wideLiteralFits,
 } from "./constants"
 import { nullableOfChecked, resolveType } from "./annotations"
 import {
@@ -70,6 +72,7 @@ import {
   cryptoRefusal,
   dateRefusal,
   isBuiltinFunction,
+  removedFileTwin,
 } from "./builtins"
 import { BuiltinExport, isSimdExport, isSimdOp, netOption } from "./nish-modules"
 import { checkResultConstructor, isResultConstructor, narrowResultTest } from "./result"
@@ -141,6 +144,7 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_U64,
   T_VOID,
   R_UNKNOWN,
 } from "./types"
@@ -201,7 +205,7 @@ export const refuseExpressionForm = (ctx: CheckContext, node: Node): void => {
       }
       break
     case NodeKind.New:
-      // WP64 S2: `new Temporal.PlainTime(13, 5)` is answered by `checkNew`.
+      // WP64 S2: `new Temporal.PlainTime(...)` is refused by `checkNew`, naming `Temporal.PlainTime.of`.
       if (node.children[0].kind !== NodeKind.Ident && temporalDotted(node.children[0]) === "") {
         ctx.error(node.children[0], "`new` requires a class name")
       }
@@ -967,7 +971,7 @@ const computeType = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i3
     case NodeKind.Unary:
       return checkUnary(ctx, expr, scope, want)
     case NodeKind.Binary:
-      return checkBinary(ctx, expr, scope)
+      return checkBinary(ctx, expr, scope, want)
     case NodeKind.Conditional:
       return checkConditional(ctx, expr, scope, want)
     case NodeKind.Call:
@@ -1045,36 +1049,38 @@ export const checkNumericLiteral = (
   if (type === T_I32 && !fitsInI32(text, negated)) {
     return ctx.errorType(expr, `Literal \`${text}\` does not fit in i32`)
   }
-  if (isUnsigned(type)) {
-    const spelled = ctx.table.typeName(type)
-    if (negated) {
-      return ctx.errorType(
-        at,
-        `Negative literal \`-${text}\` where ${spelled} is expected (${spelled} is unsigned)`
-      )
-    }
-    // Past 2^53 the literal is already the double it rounded to, whatever the
-    // digits say, so the range check below would be answering a question about
-    // a different number. stage0 refuses it here and stage1 was compiling it.
-    if (numericLiteralValue(text) > TWO_53) {
-      return ctx.errorType(
-        expr,
-        `Literal \`${text}\` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the ${spelled} value instead`
-      )
-    }
-    // 2^bits - 1 as an f64: exact for every width up to u64, where the
-    // largest values are past 2^53 and cannot be written at all.
-    const bits = intBits(type)
-    const limit: f64 = bits === 64 ? 18446744073709551615.0 : Math.pow(2.0, toF64(bits)) - 1.0
-    if (numericLiteralValue(text) > limit) {
-      return ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
-    }
+  const wide = type === T_I64 || type === T_U64
+  if (!wide && !isUnsigned(type)) {
+    return type
   }
-  if (type === T_I64 && Math.abs(numericLiteralValue(text)) > TWO_53) {
+  const spelled = ctx.table.typeName(type)
+  if (isUnsigned(type) && negated) {
+    return ctx.errorType(
+      at,
+      `Negative literal \`-${text}\` where ${spelled} is expected (${spelled} is unsigned)`
+    )
+  }
+  if (wide && !hasExponent(text)) {
+    // Read from the digits, so a literal past 2^53 is the integer written.
+    return wideLiteralFits(text, type, negated)
+      ? type
+      : ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
+  }
+  // An exponent is read as a double, and past 2^53 that double is already
+  // the one it rounded to, whatever the digits say, so the range check
+  // below would be answering a question about a different number. Digits
+  // past 2^53 with no exponent are past every narrower width, which the
+  // check after this one says in its own words.
+  if (hasExponent(text) && numericLiteralValue(text) > TWO_53) {
     return ctx.errorType(
       expr,
-      `Literal \`${text}\` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead`
+      `Literal \`${text}\` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the ${spelled} value instead`
     )
+  }
+  // 2^bits - 1 as an f64, exact for every width below u64 (whose only
+  // literals here are exponents, at most 2^53 by now).
+  if (isUnsigned(type) && numericLiteralValue(text) > Math.pow(2.0, toF64(intBits(type))) - 1.0) {
+    return ctx.errorType(expr, `Literal \`${text}\` does not fit in ${spelled}`)
   }
   return type
 }
@@ -1497,7 +1503,7 @@ export const checkBitwiseAssignOperands = (ctx: CheckContext, expr: Node, target
   return target
 }
 
-const checkBinary = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
+const checkBinary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
   const op = expr.text
   if (op === "==" || op === "!=") {
     return ctx.errorType(expr, "Loose equality is forbidden; use === / !==")
@@ -1548,7 +1554,7 @@ const checkBinary = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
       }
     }
   }
-  return checkOperator(ctx, expr, op, expr.children[0], expr.children[1], scope)
+  return checkOperator(ctx, expr, op, expr.children[0], expr.children[1], scope, want)
 }
 
 /**
@@ -1681,12 +1687,10 @@ const pathStruct = (ctx: CheckContext, path: Node, scope: Scope): StructInfo | n
  * whenever that is a numeric type, and only otherwise whatever the surrounding
  * context asked for.
  *
- * stage0 has no `want` to thread down here at all — `contextualLiteralType`
- * reaches a literal's binary parent and asks `peekType` about the sibling, and
- * nothing above the operator is consulted (stage0's `src/checker/math.ts`). So in f64
- * mode `toF64((ij * (ij + 1)) / 2 + i + 1)` types the `1` from `ij: i32` and
- * stays integer arithmetic, where taking the `f64` the call wants would make
- * every `+` in it mix widths (bench/spectral.ts).
+ * The sibling wins over a float context: in f64 mode
+ * `toF64((ij * (ij + 1)) / 2 + i + 1)` types the `1` from `ij: i32` and stays
+ * integer arithmetic, where taking the `f64` the call wants would make every
+ * `+` in it mix widths (bench/spectral.ts).
  */
 const literalHint = (other: i32, fallback: i32): i32 => (isNumeric(other) ? other : fallback)
 
@@ -1718,17 +1722,17 @@ export const literalOperand = (node: Node): boolean => {
 }
 
 /**
- * Whether stage0's `peekType` would answer for this node — which is what
- * decides whether a bare literal on the *other* side may take its type.
+ * Whether this node's type is known before it is checked — which is what
+ * decides whether a bare literal on the *other* side may take an integer type
+ * from it (a float type it takes from any shape, `checkOperator`).
  *
  * `docs/LANGUAGE.md` spells the list out: "an already-checked left operand, a
- * variable, a field or element of one of those, or a call to a user function
- * or to `toI32`/`toI64`/…". A sub-expression that is none of those has no type
- * yet as far as that walk is concerned, so the literal stays at the mode's
+ * variable, a field or element of one of those, a call to a user function
+ * or to `toI32`/`toI64`/…, or a method call". A sub-expression that is none of
+ * those gives an integer to no literal, so the literal stays at the mode's
  * default: `0xc0 | (cp >> 6)` in f64 mode is an f64 meeting an i32 and is
  * refused, however obvious the shift's type looks (`src/lexer.ts` under
- * `--number-mode f64`, WP19 §A3). Reading the sibling's *computed* type
- * instead is more useful and is not what the language says.
+ * `--number-mode f64`, WP19 §A3).
  */
 const peekable = (node: Node): boolean => {
   if (node.kind === NodeKind.Paren) {
@@ -1737,12 +1741,39 @@ const peekable = (node: Node): boolean => {
   if (node.kind === NodeKind.Unary) {
     return node.text === "-" && peekable(node.children[0])
   }
-  // A call is peekable only when the callee is a plain name, which is how
-  // stage0 reaches a signature or a conversion builtin (`peekType`).
+  // A call is peekable when its callee is a plain name (a signature or a
+  // conversion builtin) or a member (a method, `this.rng.f64()`): either way
+  // the callee's declared return type is the call's.
   if (node.kind === NodeKind.Call) {
-    return node.children[0].kind === NodeKind.Ident
+    const callee = node.children[0].kind
+    return callee === NodeKind.Ident || callee === NodeKind.Member
   }
   return node.kind === NodeKind.Ident || node.kind === NodeKind.Member || node.kind === NodeKind.Index
+}
+
+const isArithmeticOperator = (op: string): boolean =>
+  op === "+" || op === "-" || op === "*" || op === "/" || op === "%"
+
+/**
+ * Whether this node is arithmetic on number literals alone (`0.1 + 0.2`,
+ * `-(1 + 2) / 4`): no operand gives it a type, so a float binding's is the
+ * only one it can take.
+ */
+const literalArithmetic = (node: Node): boolean => {
+  if (node.kind === NodeKind.Paren) {
+    return literalArithmetic(node.children[0])
+  }
+  if (node.kind === NodeKind.Unary) {
+    return node.text === "-" && literalArithmetic(node.children[0])
+  }
+  if (node.kind === NodeKind.Binary) {
+    return (
+      isArithmeticOperator(node.text) &&
+      literalArithmetic(node.children[0]) &&
+      literalArithmetic(node.children[1])
+    )
+  }
+  return node.kind === NodeKind.Number
 }
 
 /** `a op b` for every operator that reads both sides and writes neither. */
@@ -1752,28 +1783,37 @@ const checkOperator = (
   op: string,
   leftNode: Node,
   rightNode: Node,
-  scope: Scope
+  scope: Scope,
+  want: i32
 ): i32 => {
   // A bare literal takes its width from the other side, which is what makes
-  // `kind === 3` work when `kind` is an `i64` — and from the other side
-  // *only*. The context around the operator does not reach an operand:
-  // `docs/LANGUAGE.md` says so in as many words ("only the literal's
-  // immediate context counts"), and stage0 enforces it by reading the sibling
-  // rather than the annotation (`contextType`'s binary branch in
-  // stage0's `src/checker/math.ts`). Threading `want` in made stage1 compile
-  // `const b: u8 = 1 + 2`, which is a sum of two `i32` literals no annotation
-  // reaches (`reject_bin_operand_context`). The sibling still propagates:
-  // whichever side is checked first is what the other is checked against.
+  // `kind === 3` work when `kind` is an `i64`. An integer context around the
+  // operator does not reach an operand: threading an integer `want` in made
+  // stage1 compile `const b: u8 = 1 + 2`, a sum of two `i32` literals no
+  // annotation reaches (`reject_bin_operand_context`). A float one does, but
+  // only into arithmetic on literals alone, where no operand gives a type:
+  // `const f: f64 = 0.1 + 0.2` is float arithmetic (`docs/LANGUAGE.md`,
+  // "Numeric literals"), and `toF64(100 + i * 10)` stays `i32` arithmetic.
+  // The sibling still propagates: whichever side is checked first is what
+  // the other is checked against.
+  const floatWant = isFloat(want) && literalArithmetic(expr) ? want : -1
   let left = T_ERROR
   let right = T_ERROR
   if (literalOperand(leftNode) && !literalOperand(rightNode)) {
-    right = checkExpression(ctx, rightNode, scope, -1)
-    // The right operand has not been checked yet as far as stage0's walk is
-    // concerned — it *peeks* at the node rather than checking it — so a shape
-    // that walk does not answer for gives this literal nothing.
-    left = checkExpression(ctx, leftNode, scope, peekable(rightNode) ? literalHint(right, right) : -1)
+    right = checkExpression(ctx, rightNode, scope, floatWant)
+    // A float sibling gives the literal its type whatever its shape
+    // (`6.28 * this.rng.f64()`, `500 + 9000 * u`, `1 + (2 * 3)` in a float
+    // binding). Otherwise the sibling must be a shape whose type is known
+    // before it is checked (`peekable`); any other leaves this literal at the
+    // mode's default.
+    left = checkExpression(
+      ctx,
+      leftNode,
+      scope,
+      isFloat(right) || peekable(rightNode) ? literalHint(right, right) : -1
+    )
   } else {
-    left = checkExpression(ctx, leftNode, scope, -1)
+    left = checkExpression(ctx, leftNode, scope, floatWant)
     // The left type is what the right side is checked against, literal or not:
     // it is the sibling for a literal and the contextual type `x === null`
     // needs for the `null`.
@@ -3970,7 +4010,7 @@ const refuseCArrayConstant = (ctx: CheckContext, index: Node): boolean => {
   }
   ctx.error(
     index.children[1],
-    `Index ${at.value} is outside \`${ctx.textOf(index.children[0])}\`, a fixed-length array of ${field.cLength} elements: its indices are 0 to ${field.cLength - 1}`
+    `Index ${at.text()} is outside \`${ctx.textOf(index.children[0])}\`, a fixed-length array of ${field.cLength} elements: its indices are 0 to ${field.cLength - 1}`
   )
   return true
 }
@@ -4393,6 +4433,13 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
     // so only the names no program would mean otherwise point at the import.
     if (local === null && isSimdExport(callee.text) && !isSimdOp(callee.text)) {
       return ctx.errorType(callee, simdImportMessage(callee.text))
+    }
+    // A removed file twin names the `Result` form that replaced it.
+    if (local === null && removedFileTwin(callee.text) !== "") {
+      return ctx.errorType(
+        callee,
+        `Unknown function \`${callee.text}\`: it was removed; ${removedFileTwin(callee.text)}`
+      )
     }
     ctx.errorFix(
       callee,

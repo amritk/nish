@@ -217,12 +217,22 @@ likely to add to it:
   `perf buildid-cache -a app.debug` match the shipped `app` with the DWARF
   in `app.debug`, and source lines come back for it. (`strip -g` keeps the
   symbol table, so function names resolve without the debug file.)
+
+  A wasm module built with `-g` (`--profile wasi` here, and `scripts/build.sh
+  -g` with `wasm` or `wasm-host`) keeps its `name` section and its DWARF, so a
+  V8 CPU profile and the browser's devtools name each function instead of
+  showing `wasm-function[N]`. A module built without `-g` has neither:
+  [Profiling a wasm module](interop.md#profiling-a-wasm-module).
 - **`--number-mode f64`** — makes a bare `number` a 64-bit float rather than
   the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
   thing in both modes. [`--compat`](compat.md) implies it.
 - **`--target <triple>` or `--target host`** — stamps the IR with a target's
   data layout, for cross-compiling or for reading optimised IR by hand.
-  `--link` does not need it.
+  `--link` does not need it for the machine you are on. With `--link` and the
+  other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
+  `x86_64-unknown-linux-gnu` on ARM64), it links a binary for that machine,
+  given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
+  [Cross-compiling](cross-compiling.md).
 - **`--host <file.ts>`** — makes that file a host module: a TypeScript file
   of the page's whose exported functions a `--target wasm32` build imports
   from the page. Repeat it for each one; a root `package.json`'s

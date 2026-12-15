@@ -111,6 +111,22 @@ function getF64BE(b: u8[], off: i32): f64 -> @nish.getF64BE [exported]
   stackSites=0 stackLocals=0
   callee +0:3 bytesWindow -> @nish.bytesWindow
   callee +1:26 getU64BE -> @nish.getU64BE
+function getF32LE(b: u8[], off: i32): f32 -> @nish.getF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32LE -> @nish.getI32LE
+function getF32BE(b: u8[], off: i32): f32 -> @nish.getF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32BE -> @nish.getI32BE
 function setU16LE(b: u8[], off: i32, v: u16): void -> @nish.setU16LE [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -213,6 +229,24 @@ function setF64BE(b: u8[], off: i32, v: f64): void -> @nish.setF64BE [exported]
   stackSites=0 stackLocals=0
   callee -2:3 bytesWindow -> @nish.bytesWindow
   local -1:9 u: u64 (const)
+function setF32LE(b: u8[], off: i32, v: f32): void -> @nish.setF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
+function setF32BE(b: u8[], off: i32, v: f32): void -> @nish.setF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
 function bytesRunEnd(b: u8[], to: i32): i32 -> @nish.bytesRunEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: to
@@ -731,16 +765,16 @@ function preforkBelow2p63(x: u64): u64 -> @nish.preforkBelow2p63
   local +0:9 most: u64 (const)
 function PreforkSupervisor.constructor(this: PreforkSupervisor, config: PreforkConfig, args: string[], count: i32, loop: i32, udp: i32[]): void -> @nish.PreforkSupervisor.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish_realpath
+  sharedWrite: via nish_realpath_into
   escaping: config loop udp
-  calls: nish.preforkArgs nish_alloc_struct nish_array_grow nish_platform nish_realpath nish_str_eq
+  calls: nish.preforkArgs nish_alloc_struct nish_array_grow nish_platform nish_realpath_into nish_str_eq
   pointer this: size=88 writesThrough=true captured=false
   pointer config: size=56 writesThrough=true captured=true
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkArgs#0
   pointer udp: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:17 preforkArgs -> @nish.preforkArgs
-  local +1:11 self: string | null (const)
+  local +1:11 self: string (const)
   local +4:11 own: string[] (const)
   local +5:9 program: string (let)
   local +14:11 none: i32 (const)

@@ -17,7 +17,7 @@
 //
 // The region's name carries the driver's start time, so two runs never share
 // one, and the driver unlinks it before it reports.
-import { readFileSyncOrNull } from "nish:fs"
+import { readFileSync } from "nish:fs"
 import { monotonicNanos, platform, spawn, spawnSync, spawnSyncTo, waitPid } from "nish:process"
 import {
   ACQ_REL,
@@ -272,7 +272,8 @@ const panics = (t: Suite, name: string, what: string, needle: string): void => {
   const err: string = `build/sync-shm-${what}.err`
   const rc: i32 = spawnSyncTo([process.argv[0], "child", name, what], "", err)
   t.eqI32(`${what}: the child exits 1`, rc, 1)
-  const text: string | null = readFileSyncOrNull(err)
+  const textRead = readFileSync(err)
+  const text: string | null = textRead.isErr() ? null : textRead.value
   t.contains(`${what}: and says why`, text === null ? "" : text, needle)
 }
 

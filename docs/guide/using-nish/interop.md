@@ -114,7 +114,10 @@ is freestanding — no C library — yet `Math.sin`, `cos`, `exp`, `log`, `pow`
 and a float `%` still work: the compiler copies Nish's own versions into the
 module, about 0.6 to 2.3 KB each (raw; 0.4 to 1.3 KB gzipped), and only into a
 module that calls them. Their answers match a browser's `Math` or differ from it in
-the last bit only, and `%` is exact. An export may return a `string`, which the
+the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
+`parseInt`, and so the numbers typed JSON decodes, read the same bits as a
+native build does, correctly rounded; `process.platform` and `process.arch`
+answer `"unknown"`. An export may return a `string`, which the
 loader decodes into a JS string, and a host import may take one (see
 [Strings and the page](#strings-and-the-page) below). Functions that *take* a string, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
@@ -182,6 +185,30 @@ $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
 stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
+
+### Profiling a wasm module
+
+The `wasm`, `wasm-host` and `wasi` profiles strip the module: no function
+names and no debug information, so a CPU profile shows each function as
+`wasm-function[N]`. Pass `-g` to `build.sh`, and compile the `.ll` with
+`nish -g` for your own source lines too, and the link keeps the module's
+`name` section and its DWARF:
+
+```console
+$ nish stats.ts --target wasm32 -g --emit-dts stats.d.ts -o stats.ll
+$ $NISH/scripts/build.sh -g stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host
+```
+
+Then `node --cpu-prof` on the page's code, or the browser's Performance
+panel, names each Nish function, and devtools can step through the `.ts`
+source. With `wasm-opt` on `PATH`, `-g` still runs it, as `wasm-opt -Oz -g`,
+which keeps the names and carries the DWARF through its passes, so you
+profile the code a plain build ships, functions it inlines included; the
+build line says `wasm-opt -Oz -g`. `--strip-target-features` runs as before.
+`--inline` writes the `-g` module's bytes, names and DWARF included. A `-g`
+module is several times larger, so ship the build without `-g`; without it,
+the module is the same bytes as before.
 
 With Vite, `nish/vite` does all of this in `vite build`:
 
@@ -394,6 +421,16 @@ the loader, and the page passes nothing:
 ```js
 export default { plugins: [nish({ entries: ["src/draw.ts"], host: ["web/host.ts"] })] };
 ```
+
+The standard library has one host module of its own, `nish/gfx/page`, which a
+`nish/gfx` program never imports: `gfxPresentPixels` calls it to lend your
+pixel array to the page, and `runtime/page-gfx.mjs` supplies it, so a gfx
+page passes nothing extra: the module's functions are wasm imports from
+`nish/page/gfx`, the same name as the page's runtime module. A native build links `runtime/gfx/nish-gfx.c`'s
+definition, and any other build gets one that answers 0, so the frame is
+copied as before. Calling it is not an `ffi` call, so a `--deterministic`
+build that presents pixels still compiles. Importing it yourself is refused
+(NL3064): present pixels through `nish/gfx`.
 
 **Cross the boundary once per batch, not once per element.** A call into a
 `.node` addon costs about 30 ns and a call into wasm about 2 ns before any work
@@ -739,6 +776,8 @@ try {
   module. A taken slot is reused by a later `add`.
 - **`ringOver(memory, entry)`** is the page's half of a ring the program
   keeps with `nish/host/ring`.
+- **`byteRingOver(memory, entry)`** is the page's half of a byte ring: the
+  same, for whole messages of bytes.
 - **`reportPanic`** is the default `onPanic`.
 
 ```ts
@@ -795,6 +834,57 @@ requestAnimationFrame(function frame() {
   game.tick();
   requestAnimationFrame(frame);
 });
+```
+
+A byte ring passes whole messages of bytes the same way. The program
+declares a `Uint8Array(8 + N)` (two four-byte counts, then `N` slots) and
+uses `byteRingPush`, `byteRingShift`, `byteRingPeekLength` and
+`byteRingFree` on it; the page wraps the same storage with `byteRingOver`,
+whose `push`, `shift`, `peekLength()`, `free()` and `capacity` agree with
+them. Each message is queued as a record: its length in four bytes, then its
+bytes, so a message of `n` bytes takes `4 + n` slots and an empty message is
+a record too.
+
+- `byteRingPush(ring, src, at, n)` puts the `n` bytes of `src` from `at` as
+  one record and answers `true`, or changes nothing and answers `false` when
+  the record does not fit. The page's `push(record)` takes a `Uint8Array`.
+- `byteRingShift(ring, dst, at)` copies the next record into `dst` from `at`
+  and answers its length. It answers -1 when the ring is empty, and -2 when
+  `dst` is too short from `at`: the record stays queued, so read it again
+  with a longer `dst`. The page's `shift(dst, at)` answers the same.
+- `byteRingPeekLength(ring)` answers the next record's length (or -1) without
+  taking it, which is how to size `dst`.
+- `byteRingFree(ring)` answers the longest record that fits now, or -1 when
+  not even an empty one does.
+
+Either side can write anything into the storage, so a reader does not trust
+it: a record whose length is more than the bytes waiting makes `shift` empty
+the ring and answer -3 (`peekLength` answers -3 and changes nothing). A
+message is never split or joined, and no read or write leaves the slots.
+
+```ts
+// chat.ts
+import { byteRingShift } from "nish/host/ring";
+import { show } from "./web/host.ts";
+
+const INBOX = new Uint8Array(8 + 4096);
+const LINE = new Uint8Array(1024);
+
+export const tick = (): void => {
+  let n = byteRingShift(INBOX, LINE, 0);
+  while (n >= 0) {
+    show(LINE, 0, toU32(n));
+    n = byteRingShift(INBOX, LINE, 0);
+  }
+};
+```
+
+```js
+import { byteRingOver } from "nish/page";
+
+const chat = loadSync(bytes);
+const inbox = byteRingOver(chat.memory, chat.layout.INBOX);
+socket.onmessage = (e) => inbox.push(new Uint8Array(e.data));
 ```
 
 ### A whole page: `examples/wasm-arena`

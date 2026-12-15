@@ -248,7 +248,8 @@ export const main = (): number => {
     console.error("usage: support <cases.txt>")
     return 2
   }
-  const source = readFileSyncOrNull(process.argv[1])
+  const sourceRead = readFileSync(process.argv[1])
+  const source: string | null = sourceRead.isErr() ? null : sourceRead.value
   if (source === null) {
     console.error(`support: cannot read ${process.argv[1]}`)
     return 1

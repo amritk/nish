@@ -189,8 +189,8 @@ export const QPACK_REASON_LIMIT: i32 = 13
 const QPACK_COUNT_MAX: i32 = 2147483647
 
 /**
- * 2^62 - 1, the largest integer §4.1.1 requires. Spelled as a product: an
- * `i64` literal past 2^53 is refused. It is `QUIC_MAX_VARINT`'s value, kept
+ * 2^62 - 1, the largest integer §4.1.1 requires. Spelled as a product, which
+ * shows its derivation. It is `QUIC_MAX_VARINT`'s value, kept
  * here rather than imported so that QPACK does not pull in QUIC's packet
  * protection for one constant.
  */

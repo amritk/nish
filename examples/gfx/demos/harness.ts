@@ -20,10 +20,6 @@
 //                    same, for a screenshot or a pixel test
 //   --frames N       stop after N turns of the loop (0: no limit)
 //   --hud            start with the HUD shown (F1 toggles it)
-//   --style NAME     the style chain to start with, in a demo that has one
-//                    (none, neon, ink, pixel, riso, crt; Tab cycles them)
-//                    (default: the demo's demoDefaultStyle, else none)
-//   --cycle N        step to the next style every N draws (0: never)
 //
 // The bench line's statistics, over the frames in the ring:
 //   fpsMedian   1000 / the median frame time in ms
@@ -31,9 +27,6 @@
 //   frameP99Ms  the 99th percentile frame time, by nearest rank
 //   cpuMsMedian the median of frameCpuMs, the loop thread's work a frame
 //   gpuMsMedian null: no timestamp query is read back
-//   style       the style chain the run ended on: "none" in a demo that
-//               declared no chain (chain.ts's chainSetup)
-//   chainGpuMs  null: the chain's passes are not timed on the GPU either
 //   allocsPerFrame the arena bytes a frame leaves behind: the growth of the
 //                  arena mark at demoFrame from the second draw to the last,
 //                  over the draws between, as bench/gfx-sprites pins it at 0
@@ -56,23 +49,14 @@ import {
 } from "nish/gfx"
 import { GFX_PRESENT_FIFO, GFX_PRESENT_IMMEDIATE, GFX_PRESENT_MAILBOX } from "nish/gfx"
 import { GfxInput } from "nish/gfx/input"
-import {
-  DEMO_STYLES,
-  styleStateAsk,
-  styleStateDeclared,
-  styleStateDefault,
-  styleStateDrawn,
-  styleStateNext,
-  styleStateTime,
-} from "./style-state.ts"
-import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE, KEY_TAB } from "nish/term"
+import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE } from "nish/term"
 
 /** The frame times the ring holds: the last 4,096. */
 export const DEMO_RING: i32 = 4096
 
 // The options cli.ts's demoArgs reads, or demoReset's when no flags are read
 // (a page). A BENCH, TIME, FRAMES, WIDTH or HEIGHT of -1 is "not given".
-export const OPT = new Float64Array(11)
+export const OPT = new Float64Array(9)
 export const OPT_BENCH: i32 = 0
 export const OPT_VSYNC: i32 = 1
 export const OPT_WINDOWED: i32 = 2
@@ -82,8 +66,6 @@ export const OPT_HEIGHT: i32 = 5
 export const OPT_TIME: i32 = 6
 export const OPT_FRAMES: i32 = 7
 export const OPT_HUD: i32 = 8
-export const OPT_STYLE: i32 = 9
-export const OPT_CYCLE: i32 = 10
 
 // The frame times in ms and each frame's frameCpuMs, rings of DEMO_RING,
 // and the scratch a statistic sorts in.
@@ -127,9 +109,28 @@ export const NOT_GIVEN: f64 = -1.0
 /** The largest `--size` side, the largest target `nishgfx_offscreen_create` takes. */
 export const SIDE_MAX: f64 = 16384.0
 
+// The size a page asked for with demoPageSize, 0 until it asks. demoReset
+// leaves it: the page asks before it calls `start`, which resets the flags.
+const PAGE = new Float64Array(2)
+
+/**
+ * Notes the size a page wants its backing to be, the canvas's own shape and
+ * pixel density, so a phone held upright gets a tall frame rather than a
+ * wide one stretched. A page calls it before `start`; `demoStart` takes it
+ * over the demo's own size and under `--size`.
+ *
+ * @param width the backing's width in pixels
+ * @param height the backing's height in pixels
+ */
+export const demoPageSize = (width: i32, height: i32): void => {
+  const sized: boolean = width >= 1 && height >= 1 && toF64(width) <= SIDE_MAX && toF64(height) <= SIDE_MAX
+  PAGE[0] = sized ? toF64(width) : 0.0
+  PAGE[1] = sized ? toF64(height) : 0.0
+}
+
 /**
  * Sets every option to its value with no flags: no `--bench`, no `--size`,
- * fullscreen, no vsync, the HUD hidden and the demo's own style. cli.ts's
+ * fullscreen, no vsync, the clock running and the HUD hidden. cli.ts's
  * `demoArgs` calls it first; a page, which reads no flags, calls it instead.
  */
 export const demoReset = (): void => {
@@ -142,86 +143,7 @@ export const demoReset = (): void => {
   OPT[OPT_TIME] = NOT_GIVEN
   OPT[OPT_FRAMES] = NOT_GIVEN
   OPT[OPT_HUD] = 0.0
-  OPT[OPT_STYLE] = NOT_GIVEN
-  OPT[OPT_CYCLE] = 0.0
-  styleStateAsk(NOT_GIVEN, NOT_GIVEN)
 }
-
-/**
- * The name of style chain `at`, as `--style` takes it.
- *
- * @param at an index from 0 to `DEMO_STYLES` - 1
- * @returns the name, or "none" for an index out of range
- */
-export const demoStyleName = (at: i32): string => {
-  if (at === 1) {
-    return "neon"
-  }
-  if (at === 2) {
-    return "ink"
-  }
-  if (at === 3) {
-    return "pixel"
-  }
-  if (at === 4) {
-    return "riso"
-  }
-  if (at === 5) {
-    return "crt"
-  }
-  return "none"
-}
-
-/**
- * The index of the style chain `name` names.
- *
- * @param name a name as `--style` takes it
- * @returns its index, or -1 for a name no chain has
- */
-export const demoStyleIndex = (name: string): i32 => {
-  for (let i: i32 = 0; i < DEMO_STYLES; i++) {
-    if (demoStyleName(i) === name) {
-      return i
-    }
-  }
-  return -1
-}
-
-/**
- * Sets the style chain a demo starts on when `--style` is absent: none
- * until a demo calls this. Call it before chain.ts's `chainSetup`.
- *
- * @param name a name as `--style` takes it
- * @returns false, leaving the default as it was, for a name no chain has
- */
-export const demoDefaultStyle = (name: string): boolean => {
-  const at: i32 = demoStyleIndex(name)
-  if (at < 0) {
-    return false
-  }
-  styleStateDefault(at)
-  return true
-}
-
-/**
- * The style chain to draw this frame.
- *
- * @returns an index from 0 to `DEMO_STYLES` - 1, 0 (none) until chain.ts's `chainSetup`
- */
-export const demoStyle = (): i32 => styleStateDrawn()
-
-/** Steps to the next style chain, after crt back to none. It allocates nothing. */
-export const demoNextStyle = (): void => {
-  styleStateNext()
-}
-
-/**
- * The draws between style steps `--cycle` asked for.
- *
- * @returns the draws, 0 for no cycling
- */
-export const demoCycle = (): i32 =>
-  OPT[OPT_CYCLE] >= 1.0 && OPT[OPT_CYCLE] <= 2147483647.0 ? toI32(Math.floor(OPT[OPT_CYCLE])) : 0
 
 /**
  * Readies the frame timing and notes the window's size: call it after
@@ -230,8 +152,8 @@ export const demoCycle = (): i32 =>
  * and `demoFrames`. (The harness takes no App: an exported function's App
  * would hand its hooks to a host.)
  *
- * @param width the window's width without `--size`, in pixels
- * @param height the window's height without `--size`, in pixels
+ * @param width the window's width without `--size` or a page's size, in pixels
+ * @param height the window's height without `--size` or a page's size, in pixels
  */
 export const demoStart = (width: i32, height: i32): void => {
   for (let i: i32 = 0; i < RUN.length; i++) {
@@ -243,8 +165,13 @@ export const demoStart = (width: i32, height: i32): void => {
     OPT[OPT_HEIGHT] >= 1.0 &&
     OPT[OPT_WIDTH] <= SIDE_MAX &&
     OPT[OPT_HEIGHT] <= SIDE_MAX
-  RUN[RUN_WIDTH] = sized ? Math.floor(OPT[OPT_WIDTH]) : toF64(width)
-  RUN[RUN_HEIGHT] = sized ? Math.floor(OPT[OPT_HEIGHT]) : toF64(height)
+  const paged: boolean = PAGE[0] >= 1.0 && PAGE[1] >= 1.0
+  RUN[RUN_WIDTH] = paged ? PAGE[0] : toF64(width)
+  RUN[RUN_HEIGHT] = paged ? PAGE[1] : toF64(height)
+  if (sized) {
+    RUN[RUN_WIDTH] = Math.floor(OPT[OPT_WIDTH])
+    RUN[RUN_HEIGHT] = Math.floor(OPT[OPT_HEIGHT])
+  }
 }
 
 /**
@@ -281,7 +208,7 @@ export const demoFrames = (): i32 =>
  *
  * @returns the time, or -1 when the clock runs
  */
-export const demoTime = (): f64 => styleStateTime()
+export const demoTime = (): f64 => OPT[OPT_TIME]
 
 /**
  * Whether `--hud` asked for the HUD at the start.
@@ -304,8 +231,7 @@ export const demoResized = (width: i32, height: i32): void => {
 }
 
 /**
- * Reads a step's input: notes a resize, an Escape press ends the run, and
- * in a demo whose chain.ts `chainSetup` ran a Tab press steps to the next style.
+ * Reads a step's input: notes a resize, and an Escape press ends the run.
  * Call it once a step with what `gfxReadInput` answered.
  *
  * @param input the step's input
@@ -317,9 +243,6 @@ export const demoInput = (input: GfxInput): void => {
     const e = events[i]
     if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_ESCAPE) {
       stopApp()
-    }
-    if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_TAB && styleStateDeclared()) {
-      demoNextStyle()
     }
   }
 }
@@ -611,8 +534,6 @@ export const demoBenchLine = (demo: string): string => {
     `"frameP99Ms":${jsonNumber(p99)}`,
     `"cpuMsMedian":${jsonNumber(cpu)}`,
     `"gpuMsMedian":null`,
-    `"style":${jsonString(demoStyleName(demoStyle()))}`,
-    `"chainGpuMs":null`,
     `"scale":${jsonNumber(frameScale())}`,
     `"allocsPerFrame":${jsonNumber(allocs)}`,
     `"drawArenaBytes":${jsonNumber(held)}`,

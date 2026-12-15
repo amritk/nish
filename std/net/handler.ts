@@ -245,7 +245,7 @@ export class HandlerLimits {
    * The events one `wait` gathers before it returns, once the first is in:
    * above 1, a busy ring server takes its connections' events in fewer,
    * larger batches (`pollWaitBatch`), waiting up to `maxWaitMs` for them. A
-   * batch is at most `maxEvents` and at most 64 events, whatever this says.
+   * batch is at most `maxEvents` and at most 256 events, whatever this says.
    * It acts only on a listener `listen` opened with `ring` set, on Linux;
    * elsewhere, and at 1 (the default), `wait` is `pollWait` as before. At
    * least 1.

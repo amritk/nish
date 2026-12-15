@@ -435,7 +435,15 @@ HTTP_E_TLS`, `and the error names the alert the server sent`), and a server
 silent through the handshake is a read timeout, not a TLS failure (`a server
 that never answers the handshake is HTTP_E_READ_TIMEOUT`).
 
-A handshake whose client random or key shares the operating system cannot
+Every https request offers X25519MLKEM768 first and sends its 1,216-byte
+share in the first ClientHello, with x25519 and secp256r1 after it, from
+`TlsClient`'s default (PQ S4; tests/run.js, "tls-client-groups: fetch's
+ClientHello offers and shares X25519MLKEM768 first"); a server that does not
+speak the hybrid group asks for x25519 with one HelloRetryRequest
+(`docs/security/tls.md`). The 64-byte ML-KEM seed is drawn with the client
+random and the other keys, and zeroed on the same paths.
+
+A handshake whose client random or key shares (the ML-KEM seed among them) the operating system cannot
 draw is `HTTP_E_TLS`, "the operating system gave no randomness for the TLS
 handshake", from `fetchSync` and the async `fetch` alike, rather than the
 process exiting (#2559). The TCP connection is made before the draw, so the
@@ -448,6 +456,14 @@ connection its listener holds after both fetches and reads each once: fed,
 both fetches' connections carry bytes; starved, neither does. It fails with
 the draw's check in `httpClientTlsStart` removed (both fetches then write a
 ClientHello).
+
+That check reaches the failure on the client random, the first value drawn;
+a draw that fails later, on the 64-byte ML-KEM seed after the random and the
+classical keys succeeded, takes the same refusal and zeroes the values
+already drawn, but no test reaches it: the starved helper refuses every
+`getrandom`, so the 32-byte random fails first and the seed is never drawn.
+That path, and its zeroing, are untested, as `postgres.md`'s PG-47 records for
+the same draw in the Postgres carrier.
 
 A redirect from https to http is refused even
 when cross-origin hops are allowed (`a redirect from https to http is refused

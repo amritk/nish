@@ -28,7 +28,7 @@
 
 import { exit } from "nish:process"
 
-// 2^63 - 1 and -2^63, spelled with products of 2^52 since a literal stops at 2^53.
+// 2^63 - 1 and -2^63, spelled with products of 2^52 (written before wide literals).
 const I64_MAX: i64 = 4503599627370496 * 1024 - 1 + 4503599627370496 * 1024
 const I64_MIN: i64 = -I64_MAX - 1
 // The `Err` codes, typed so a literal means i32 in both number modes.

@@ -6,9 +6,9 @@
  *     import { TzifZone, tzifParse } from "nish/temporal-tzif";
  *
  *     export const main = (): i32 => {
- *       const bytes: u8[] | null = readFileBytesSync("/usr/share/zoneinfo/America/New_York");
- *       if (bytes === null) return 1;
- *       const zone: TzifZone | null = tzifParse(bytes);
+ *       const bytes: Result<u8[], i32> = readBytesSync("/usr/share/zoneinfo/America/New_York");
+ *       if (bytes.isErr()) return 1;
+ *       const zone: TzifZone | null = tzifParse(bytes.value);
  *       if (zone === null) return 1;
  *       console.log(`${zone.offsetAt(1710054000)}`);   // -14400: EDT
  *       return 0;
@@ -306,15 +306,15 @@ const tzifRuleIsDst = (rule: TzifRule, t: i64): boolean => {
   for (let k: i32 = 0; k < 5; k += 1) {
     const s: i64 = tzifRuleStart(rule, ys + k - 2)
     const e: i64 = tzifRuleEnd(rule, ys + k - 2)
-    if (s !== e) {
-      if (s <= t && s >= best) {
-        best = s
-        dst = true
-      }
-      if (e <= t && e > best) {
-        best = e
-        dst = false
-      }
+    // A year whose two are one instant ends daylight time there, so each year
+    // has an event and the window's answer never hangs on its width.
+    if (s !== e && s <= t && s >= best) {
+      best = s
+      dst = true
+    }
+    if (e <= t && e > best) {
+      best = e
+      dst = false
     }
   }
   return dst
@@ -579,10 +579,10 @@ const tzifRuleChange = (rule: TzifRule, t: i64, forward: boolean): i64 => {
     return t
   }
   let at: i64 = t
-  // A start or end can leave the offset as it was (a year whose dates meet,
-  // or daylight time all year); sixteen events, eight years, pass any run of
-  // those a rule can make, and bound the loop.
-  for (let step: i32 = 0; step < 16; step += 1) {
+  // Events can leave the offset as it was for decades (`M2.5.0` meets `M2.4.0`
+  // but in a February of five Sundays); any three years' leap days and weekdays
+  // come back within 40, so 100 events, two a year, reach a change if any.
+  for (let step: i32 = 0; step < 100; step += 1) {
     const ys: integer<0, 800000> = tzifYearOfDay(tzifDayOfInstant(at))
     let best: i64 = at
     // The same five years as `tzifRuleIsDst`'s.

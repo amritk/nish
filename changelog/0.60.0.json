@@ -1,0 +1,118 @@
+{
+  "version": "0.60.0",
+  "date": "2026-12-07",
+  "tag": "v0.60.0",
+  "range": {
+    "from": "v0.59.0",
+    "to": "04fd74693"
+  },
+  "entries": [
+    {
+      "id": "wp86-s5-guide-bench-opt-outs-and-security",
+      "type": "docs",
+      "scope": "std",
+      "breaking": false,
+      "title": "WP86 S5 — guide, bench opt-outs and security-record line refs",
+      "body": "* docs(std): WP86 S5 — yaml.md cites the current lines of std/yaml-json.ts\n\n* docs(std): move the line cites in docs/security/json.md to main's std/json-*\n\nEach std/json-*.ts:LINE cite in the JSON record named a line the S3 and S4 edits moved; every one now names the line of the symbol it describes.\n\n* docs(std): drop --allow-panics from the std-json-equal bench and record why three YAML benches keep it\n\nbench/std-json-equal builds with no panic opt-out, so its .args goes. The three YAML benches are refused only at their own tally and stack sites in bench/*.ts, none in std/, so they keep the flag; docs/security/yaml.md records the sites.\n\n* docs(std): name the check behind the std-json-equal opt-out and point the duplicate-field cite at its fail call",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f605394"
+      ],
+      "pr": 2876,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "suggest-nish-simd-for-loops-llvm-leaves-scalar",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "suggest nish:simd for loops LLVM leaves scalar",
+      "body": "A loop that sums an f64 array, or searches a u8 array for a byte with an early exit, stays scalar after LLVM's vectoriser: float addition is not associative and an early exit has no vector form. The checker now names the nish:simd rewrite for each (NL9029 float sum, NL9030 early-exit search), as performance warnings that --no-warn-performance silences. A loop LLVM already vectorises gets no hint.",
+      "metrics": [],
+      "refs": [
+        "docs/guide/language/simd.md"
+      ],
+      "tests": [
+        "tests/cases/simd_hint_sum",
+        "tests/cases/simd_hint_find",
+        "tests/cases/simd_hint_quiet"
+      ],
+      "commits": [
+        "7892e92"
+      ],
+      "pr": 2871,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "close-wp67-s8-with-the-compiler-s-empty",
+      "type": "docs",
+      "breaking": false,
+      "title": "close WP67 S8 with the compiler's empty cause inventory",
+      "body": "S8 was to keep the cause at every src/ site that turns one Result error into another, and then turn the dropped-cause guard on for src/. Once 0.59.0, which ships S1 to S6, became the seed, both halves were already done:\n- The seed's NL2851 applies to every module but std/failure.ts, so src/ already compiles under the guard with zero hits.\n- src/ builds no Err(...), and none of its three Result locals converts an error.\n\nFollowing the owner's decision on #2576, the stage closes as met. The design note's section 10, its status line, the docs index row and the plan's S8 section record the empty inventory.\n\nFixes #2585",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "37f34c3"
+      ],
+      "pr": 2880,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "split-remove-file-twins-into-the-result-file",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "split remove-file-twins into the Result file-builtin stages",
+      "body": "The owner decided on #2604 to move every file builtin to a Result shape instead of only removing the twins. readFileSyncOrNull goes now. Byte, mode and exclusive-create writes become Result forms (writeFileSync overloads, readBytesSync, createFileSync). The twelve path and descriptor builtins get deprecated <name>Result bridges, and the switch of their real names spans three releases under the rolling freeze.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "76a249f"
+      ],
+      "pr": 2891,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "pin-pollwaitbatch-s-mixed-loop-bound-and-fallbacks",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "pin pollWaitBatch's mixed-loop bound and fallbacks, record the 64-event cap",
+      "body": "A loop that mixes a ring listener with descriptor sources now has its wait bound pinned: a descriptor that becomes ready during a batch's second wait is left to the next call, so a loop of pollWaitBatch calls reports it up to twice maxWaitMs after it came (NURING-66, open, with the bound under test). The fallbacks are pinned by behaviour: with io_uring_setup refused, pollWaitBatch answers as pollWait does, not after its maxWaitMs.\n\nThe 64-event cap per batch is kept and recorded as decided (NURING-67), and Darwin's batch path, which answers as pollWait by its code, is recorded as never run in CI while the macOS network job is off (NURING-68). The handler-ring bench's base-source script now fails under pipefail, and the guide, nish.d.ts and the generated reference state the twice-the-window bound.\n\nFixes #2263",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5611f6d"
+      ],
+      "pr": 2896,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    },
+    {
+      "id": "remove-readfilesyncornull-a-result-whose-payload-is-read",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": true,
+      "title": "remove readFileSyncOrNull; a Result whose payload is read keeps its arena",
+      "body": "`readFileSyncOrNull` is gone: read a file with `readFileSync`, which answers `Result<string, i32>` with the errno on failure, and handle the error with `isErr()`, `unwrapOr`, `expect` or `orReturn`. The seed still declares the old name, so programs that call it now fail with an unknown-function error.\n\nThe escape analysis now follows a read of a `Result`'s payload (`.value`, `unwrapOr`, `expect`, `orReturn`) to wherever the payload goes. It does this when the `Result` comes from a call that may have allocated the payload: an allocating builtin such as `readFileSync`, or a function that returns such a payload (`FunctionFacts.returnsFreshPayload`, settled over the call graph). A function that returns the string it read no longer gets an arena scope that frees that string on return.\n\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "04fd746"
+      ],
+      "pr": 2893,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-06"
+    }
+  ]
+}

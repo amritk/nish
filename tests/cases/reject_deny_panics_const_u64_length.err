@@ -1,0 +1,1 @@
+checks a length of type `u64` before it allocates

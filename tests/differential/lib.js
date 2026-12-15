@@ -218,8 +218,8 @@ const workFor = (name) => path.join(buildDir, name.replace(/[\\/]/g, "_"))
  * design, since `tests/run.js` requires the two to emit the same IR, and under
  * `--jobs 8` one of them would read the file the other had just truncated
 (the two have since changed and are registered in `unfrozen.txt`, so
-`tests/run.js` proves the isolation with `io_spawn_to` and
-`io_spawn_to_inherit`, which write relative paths too). So
+`tests/run.js` proves the isolation with `io_spawn_to_inherit`, the one
+frozen program left that writes a relative path). So
  * nothing a program writes may be shared, and the isolation is the working
  * directory rather than the path: the sources are frozen (a changed path would
  * stale the rewrite), and a rule that every program pick a unique path is one

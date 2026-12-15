@@ -6,6 +6,7 @@
  * WebGPU, and key, pointer, touch and gamepad input read into the module's
  * input ring (docs/guide/using-nish/gfx-games.md).
  */
+import type { SocketOptions, SocketPump } from "./page-socket.js";
 
 /** Draw a frame every display refresh. */
 export declare const GFX_RUN_CONTINUOUS: 0;
@@ -117,6 +118,8 @@ export interface GfxSettings {
   readonly minScale: number;
   /** The largest scale dynamic resolution draws at. */
   readonly maxScale: number;
+  /** The app's `maxPixelRatio`: the most device pixels a CSS pixel of the canvas is backed at, 0 for no cap. */
+  readonly maxPixelRatio: number;
 }
 
 /**
@@ -147,6 +150,13 @@ export interface GfxModule {
   scene?(alpha: number): void;
   /** Records the frame's post passes and its present, when exported. */
   post?(alpha: number): void;
+  /**
+   * The game's own figures for a page's stats display, as "label: value"
+   * lines, when exported: asked only by `GfxGame.info()`, never by the loop.
+   *
+   * @returns the lines
+   */
+  pageInfo?(): string;
 }
 
 /** The loop's counters. */
@@ -159,6 +169,18 @@ export interface GfxStats {
   waits: number;
   /** Frame callbacks run. */
   callbacks: number;
+}
+
+/** The drawn frames' pace, as `GfxLoop.timing()` reads it. */
+export interface GfxTiming {
+  /** 1000 over `meanMs`: 0 before two frames. */
+  readonly fps: number;
+  /** An exponential mean of the intervals between frames, weighting about the last ten. */
+  readonly meanMs: number;
+  /** The longest interval among the frames drawn in the second up to the last one (at most 256 frames). */
+  readonly worstMs: number;
+  /** The fixed steps the last frame ran. */
+  readonly steps: number;
 }
 
 /** What `createGfxLoop` takes: the module and the page's hooks, each with a default. */
@@ -212,6 +234,8 @@ export interface GfxLoopOptions {
    * @returns a promise of the work's end
    */
   readonly workDone?: (() => PromiseLike<unknown>) | null;
+  /** The pump of the game's socket, run once around each frame's steps and update; none by default. */
+  readonly socket?: SocketPump | null;
   /** Above 0, every frame's time in milliseconds, for tests: a number, or a function asked once a frame. */
   readonly frameMs?: number | (() => number);
   /**
@@ -268,6 +292,14 @@ export interface GfxLoop {
   readonly running: boolean;
   /** The dynamic-resolution controller, or null when the frames draw at 1. */
   readonly controller: ScaleController | null;
+  /** Frames handed to the GPU whose `workDone()` has not settled. */
+  readonly inFlight: number;
+  /**
+   * The drawn frames' pace, from the record each frame keeps in place.
+   *
+   * @returns the mean rate, the worst interval of the last second and the last frame's steps
+   */
+  timing(): GfxTiming;
   /** Asks for a frame, as an event does. */
   request(): void;
   /** Schedules a callback if none is, without asking for a frame. */
@@ -310,10 +342,12 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
  * answers natively: the counts in bounds, every target named declared, every
  * shader drawn and compute shader dispatched built, every uniform slot in
  * the block, every draw's instances 1 to 4,194,304 and its storage one the
- * page made, and no draw sampling the target its own pass draws into. A
- * frame that cannot is marked not ready in `GFX_PASS_STATE`.
+ * page made, every storage write 4-byte aligned, inside a storage the page
+ * made and inside the staged floats, and no draw sampling the target its own
+ * pass draws into. A frame that cannot is marked not ready in
+ * `GFX_PASS_STATE`.
  *
- * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS` and `GFX_PASS_COMPUTES`
+ * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
  * @param storages - how many storage buffers the page made (0 by default)
  * @returns true when the frame's passes can be drawn
  */
@@ -376,6 +410,17 @@ export interface GfxOptions {
   /** Above 0, every frame's time in milliseconds for dynamic resolution, in place of the GPU's: for tests. */
   readonly frameMs?: number;
   /**
+   * Above 0, the most device pixels a CSS pixel of the canvas is backed at,
+   * in place of the app's `maxPixelRatio`: the backing store is sized at
+   * `min(devicePixelRatio, maxPixelRatio)` at the start and on every resize.
+   */
+  readonly maxPixelRatio?: number;
+  /**
+   * The socket of a game that imports `nish/host/socket`: a URL every
+   * connection goes to, and the bound on messages waiting for the game.
+   */
+  readonly socket?: SocketOptions;
+  /**
    * For a module linked `--threads`: how many Web Workers run its pieces
    * beside the page's thread, at most 64. The page's `?workers=N` when absent,
    * else one fewer than `navigator.hardwareConcurrency`. A page that is not
@@ -409,6 +454,110 @@ export interface GfxThreads {
   readonly stacks: readonly number[];
 }
 
+/** A labelled value a module's `pageInfo` reported. */
+export interface GfxInfoValue {
+  /** The text before the line's first colon, trimmed, at most 80 characters. */
+  readonly label: string;
+  /** The text after it, trimmed, at most 80 characters. */
+  readonly value: string;
+}
+
+/** A snapshot of how a game runs, as `GfxGame.info()` reads it. */
+export interface GfxInfo {
+  /** Frames a second, from the mean interval between frames. */
+  readonly fps: number;
+  /** The longest interval between frames in the last second, in milliseconds. */
+  readonly worstMs: number;
+  /** The fixed steps the last frame ran. */
+  readonly steps: number;
+  /** The app's fixed steps a second. */
+  readonly stepsPerSecond: number;
+  /** The canvas's backing width in device pixels. */
+  readonly width: number;
+  /** The canvas's backing height in device pixels. */
+  readonly height: number;
+  /** The canvas's box width in CSS pixels. */
+  readonly cssWidth: number;
+  /** The canvas's box height in CSS pixels. */
+  readonly cssHeight: number;
+  /** The page's devicePixelRatio. */
+  readonly ratio: number;
+  /** The app's render divisor: 1 draws at every pixel. */
+  readonly divisor: number;
+  /** The dynamic-resolution scale, or null when the app has none. */
+  readonly scale: number | null;
+  /** The most frames on the GPU at once. */
+  readonly framesInFlight: number;
+  /** The frames on the GPU now. */
+  readonly inFlight: number;
+  /** The WebGPU adapter's name, or null where the browser gives none. */
+  readonly adapter: string | null;
+  /** The wasm threads the game runs on. */
+  readonly threads: number;
+  /** The module's own labelled values, from its `pageInfo` export: empty without one. */
+  readonly game: readonly GfxInfoValue[];
+}
+
+/**
+ * A module's `pageInfo` answer as labelled values: each "label: value" line
+ * is one, cut at the first colon; a line with no colon or an empty label is
+ * skipped, and past 16 lines or 80 characters is dropped.
+ *
+ * @param text - what the module's `pageInfo()` returned
+ * @returns the pairs, in order
+ */
+export declare function gameInfo(text: string): GfxInfoValue[];
+
+/**
+ * A WebGPU adapter's name from its `GPUAdapterInfo`: its description, else
+ * its vendor and architecture.
+ *
+ * @param info - the adapter's `info`, or undefined
+ * @returns the name, or null where the browser gives neither
+ */
+export declare function adapterNameOf(info: unknown): string | null;
+
+/** Why a page cannot run a nish/gfx game: a page served over plain http, no WebGPU, no adapter answering it, or no device opened on the adapter. */
+export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no-device";
+
+/** The browser family `gfxUnsupportedAdvice` words its advice for. */
+export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
+
+/** What `gfxSupport` answers. */
+export type GfxSupport =
+  | { readonly ok: true; readonly reason: ""; readonly adapter: string | null; readonly advice: "" }
+  | { readonly ok: false; readonly reason: GfxUnsupportedReason; readonly adapter: null; readonly advice: string };
+
+/**
+ * The browser family a page's no-WebGPU advice is worded for. It decides only
+ * the wording: support is tested by asking the browser, never by family.
+ *
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns the family
+ */
+export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
+
+/**
+ * What a page tells its viewer when a nish/gfx game cannot run: what is
+ * missing, then what the viewer can do about it in the browser `userAgent`
+ * names.
+ *
+ * @param reason - why the game cannot run
+ * @param userAgent - the page's `navigator.userAgent`
+ * @returns one or two sentences, or "" for any other reason
+ */
+export declare function gfxUnsupportedAdvice(reason: GfxUnsupportedReason, userAgent: string): string;
+
+/**
+ * Whether this page can run a nish/gfx game, asked before any module is
+ * fetched: it requests an adapter and a device as `startGfx` does, then
+ * destroys the device.
+ *
+ * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
+ * @returns whether it can, why not, the adapter's name, and the viewer's advice
+ */
+export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string; secure?: boolean }): Promise<GfxSupport>;
+
 /** A game `startGfx` started. */
 export interface GfxGame {
   /** The module's exports, as its loader returned them. */
@@ -427,6 +576,14 @@ export interface GfxGame {
   readonly controller: ScaleController | null;
   /** Asks for a frame, as `requestRedraw()` does from inside the module. */
   request(): void;
+  /**
+   * A snapshot of how the game runs, for a page's stats display: it changes
+   * nothing, and the frames pay nothing for it, so a display asks only while
+   * it shows. The module's `pageInfo` export is called here, never by the loop.
+   *
+   * @returns the frame rate, the canvas's sizes, the scales, the GPU and the module's own figures
+   */
+  info(): GfxInfo;
   /** Ends the loop, removes the listeners, ends the workers and destroys the device. */
   stop(): void;
 }
@@ -440,7 +597,7 @@ export interface GfxGame {
  * @param canvas - the canvas to draw on; its backing size becomes the app's
  * @param wasmUrl - the module's URL, read against the page's base URL
  * @param options - the loader, its imports, the GPU, the workers, the error callback
- * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter answers, and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
+ * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
  */
 export declare function startGfx(canvas: HTMLCanvasElement, wasmUrl: string | URL, options?: GfxOptions): Promise<GfxGame>;
 

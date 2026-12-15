@@ -76,7 +76,7 @@ const nested = (n: i32): string => {
 const nullable = (n: i32): string | null => {
   let s: string | null = null;
   for (let i = 0; i < n; i++) {
-    s = getenv("HOME");
+    s = getenv("PATH");
   }
   return s;
 };

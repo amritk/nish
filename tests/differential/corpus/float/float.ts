@@ -90,8 +90,9 @@ const fromBits = (a: i32, b: i32, c: i32, d: i32): f64 =>
 
 // NaNs with a sign and a payload. Under the flag every read of one, straight or
 // after an operation that may keep or drop its payload, is the one quiet NaN.
-// There is no `bitsToF32`, so the f32 ones are the f64 ones narrowed, which
-// keeps the payload's high bits on hardware that keeps any.
+// The f32 ones are the f64 ones narrowed, which keeps the payload's high bits
+// on hardware that keeps any: `bitsToF32` is newer than the seed this corpus
+// must also compile under.
 const nans = (): void => {
   const doubles: f64[] = [
     fromBits(0xfff8, 0, 0, 0),

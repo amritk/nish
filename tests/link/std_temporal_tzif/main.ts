@@ -209,8 +209,8 @@ export const main = (): i32 => {
   console.log(`load ../etc/passwd: ${tzifLoad("../etc/passwd") === null ? "null" : "a zone"}`)
   // A TZif file under a `..` path: tzifLoad refuses the id, though the file itself parses.
   console.log(`load ../zoneinfo/UTC: ${tzifLoad("../zoneinfo/UTC") === null ? "null" : "a zone"}`)
-  const direct: u8[] | null = readFileBytesSync("/usr/share/zoneinfo/../zoneinfo/UTC")
-  const parsed: TzifZone | null = direct === null ? null : tzifParse(direct)
+  const direct: Result<u8[], i32> = readBytesSync("/usr/share/zoneinfo/../zoneinfo/UTC")
+  const parsed: TzifZone | null = direct.isErr() ? null : tzifParse(direct.value)
   console.log(`read /usr/share/zoneinfo/../zoneinfo/UTC: ${parsed === null ? "null" : "a zone"}`)
   const utc: TzifZone | null = tzifLoad("UTC")
   console.log(`load UTC: ${utc === null ? "null" : `a zone, offset ${utc.offsetAt(toI64(0))}`}`)

@@ -46,6 +46,8 @@ export class StaticRig {
   last: i32 = 0
   /** How many requests either server's program refused as not found. */
   missing: i32 = 0
+  /** How many of those `files` refused as a path that leaves the root or names what it hides. */
+  refused: i32 = 0
   /** Whether the handler's program answers through `tryServeHandler`. */
   tryMode: boolean = false
   /** In `tryMode`, the `Err` a second `tryServeHandler` of an answered request gave, or `""`. */
@@ -109,6 +111,7 @@ export class StaticRig {
     this.last = this.files.serve(this.h, r, start.value, end.value)
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1
+      this.refused += this.files.refused ? 1 : 0
       this.h.refuse(r)
     }
   }
@@ -142,6 +145,7 @@ export class StaticRig {
     }
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1
+      this.refused += this.files.refused ? 1 : 0
       this.handler.refuse(r)
     }
   }

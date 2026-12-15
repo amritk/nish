@@ -106,6 +106,17 @@ export const wipeChecks = [
   // turns a `zero` it inlined elsewhere into a `nish_wipe` call and `resume`
   // still reads 72, so `net_tls_resume` reads that secret back as zero instead.
   //
+  // X25519MLKEM768 moved the counts above, which are read before it: the
+  // server's two ML-KEM `Secret`s, `mlkemRandom` and `mlkemShared`, add 2 to
+  // `TlsServer.wipe` (27) and so to every root that reaches it (`restart`
+  // 31, the record server's `wipe`, `wipeKeys`, `checkTruncation`, `abort`
+  // and `linger` 45, `fail` 59, `handleAlert` 54, `start` 77, `advance` 775
+  // and the carrier's `close` 717 through their several sites); `exchangeKeys`
+  // 9 adds `encapsulate`'s zeroing of the randomness and of K once K is
+  // words, and `tlsHybridHandshake`'s wipe of the 64-byte input keying
+  // material, 1 each, and `resume` 75 takes those 3 with the `exchangeKeys`
+  // `opt` inlines into it.
+  //
   // `fail` calls `sendAlert`, whose seal can call `fail` again, so a root's
   // count depends on which root of this cycle is counted first: the roots are
   // counted in the order below, and each count was read in that order.
@@ -118,34 +129,34 @@ export const wipeChecks = [
       ["nish.TlsRecordServer.wipeWrite", 9],
       ["nish.TlsRecordServer.wipeRead", 9],
       ["nish.TlsRecordServer.wipeTraffic", 18],
-      ["nish.TlsRecordServer.wipe", 43],
-      ["nish.TlsRecordServer.wipeKeys", 43],
-      ["nish.TlsRecordServer.fail", 57],
-      ["nish.TlsRecordServer.checkTruncation", 43],
-      ["nish.TlsRecordServer.abort", 43],
-      ["nish.TlsRecordServer.handleAlert", 52],
+      ["nish.TlsRecordServer.wipe", 45],
+      ["nish.TlsRecordServer.wipeKeys", 45],
+      ["nish.TlsRecordServer.fail", 59],
+      ["nish.TlsRecordServer.checkTruncation", 45],
+      ["nish.TlsRecordServer.abort", 45],
+      ["nish.TlsRecordServer.handleAlert", 54],
       ["nish.TlsRecordServer.sealClose", 23],
       ["nish.TlsRecordServer.close", 24],
-      ["nish.TlsServer.exchangeKeys", 6],
+      ["nish.TlsServer.exchangeKeys", 9],
       ["nish.TlsServer.fail", 6],
       ["nish.TlsServer.wipeResumption", 1],
-      ["nish.TlsServer.wipe", 25],
-      ["nish.TlsServer.restart", 29],
-      ["nish.TlsTcpServer.close", 701],
-      ["nish.TlsTcpServer.linger", 43],
+      ["nish.TlsServer.wipe", 27],
+      ["nish.TlsServer.restart", 31],
+      ["nish.TlsTcpServer.close", 717],
+      ["nish.TlsTcpServer.linger", 45],
       ["nish.TlsRecordProtection.open", 16],
       ["nish.TlsServer.writeServerFlight", 3],
       ["nish.TlsServer.sign", 17],
       ["nish.TlsServer.handleFinished", 1],
-      ["nish.TlsRecordServer.start", 75],
-      ["nish.TlsRecordServer.advance", 760],
+      ["nish.TlsRecordServer.start", 77],
+      ["nish.TlsRecordServer.advance", 775],
       ["nish.TlsRecordServer.updateReadKeys", 58],
       ["nish.TlsServer.masterSecretStep", 9],
       ["nish.TlsServer.selectTicket", 20],
       ["nish.TlsServer.bindTicket", 8],
       ["nish.TlsServer.saltFromEarly", 1],
       ["nish.TlsServer.writeResumedHello", 3],
-      ["nish.TlsServer.resume", 72],
+      ["nish.TlsServer.resume", 75],
       ["nish.TlsServer.resumptionPsk", 1],
       ["nish.TlsServer.writeTicket", 11],
       ["nish.TlsServer.issue", 12],
@@ -155,39 +166,51 @@ export const wipeChecks = [
   // client holds the same way; `net_tls_client_record` drives both through a
   // handshake, a key update and every way a connection ends.
   //
-  // `TlsClient`: `wipeSecret` 12 (`TlsSecretPool.zero`, every arm), `wipe` 26
-  // (both private keys, 1 each, and both pools' twelve), `fail` 26 (`wipe`),
-  // the constructor 28 (the caller's two key arrays once they are copied in,
-  // 1 each, and the `fail` of a bad argument, inlined), `wipeKeys` 2 and
-  // `wipeUnpicked` 1 (`nish/net/tls`'s `tlsZeroHeld` on each private key, and on the one
-  // the server did not pick), `exchangeKeys` 9 (`wipeKeys`, 2, the ECDHE
-  // secret on its all-zero path and again with the early secret at the end,
-  // and the derivations under them; 8 while the two `wipe(shared)` returned
-  // the same value and `opt` merged them; 9 until
+  // `TlsClient`: `wipeSecret` 12 (`TlsSecretPool.zero`, every arm), `wipe` 27
+  // (both private keys and the ML-KEM seed, 1 each, and both pools' twelve),
+  // `fail` 27 (`wipe`), the constructor 30 (the caller's three key arrays once
+  // they are copied in, 1 each, and the `fail` of a bad argument, inlined),
+  // `wipeKeys` 3 and `wipeUnpicked` 2 (`nish/net/tls`'s `tlsZeroHeld` on each
+  // private key and the seed, and on the seed and the one key the server's
+  // group does not use), `exchangeKeys` 26 and `handleFinished` 19 (the
+  // server's expected verify data and the client's own, 1 each, and the
+  // derivations and pool arms under them). `exchangeKeys` is its classical
+  // path, 10 (`wipeKeys` inlined, 3; the ECDHE secret on its all-zero path
+  // and again with the early secret at the end, 3; `tlsEarlySecret`'s 2 and
+  // `tlsHandshakeSecretHeld`'s 2), and `exchangeHybrid`, 16 (`wipeKeys`
+  // inlined, 3; its own nine `wipe`s: the decapsulation key and the x25519
+  // secret on the arm where either is missing, the decapsulation key after
+  // `mlkem768Decaps`, the ML-KEM and x25519 secrets on the arm where
+  // decapsulation fails or the x25519 secret is zero, both again once they
+  // are copied into the 64-byte hybrid secret, and the early and hybrid
+  // secrets at the end; and the same 2 and 2 of derivations). ML-KEM's own
+  // wipes, in `nish.mlkem768*`, are outside these modules; `tests/run.js`'s
+  // "crypto_mlkem wipe survives -O2" pins them. Before X25519MLKEM768 it was 9: one
+  // `tlsZeroHeld` fewer in `wipeKeys` and no `exchangeHybrid`; 8 while the
+  // two `wipe(shared)` returned the same value and `opt` merged them; 9 until
   // P-256's ECDH, when a secp256r1 share took an `internal_error` path that
-  // called `wipeKeys` again) and `handleFinished` 19 (the server's expected verify data and the client's
-  // own, 1 each, and the derivations and pool arms under them). Deleting
-  // `tlsZeroHeld`'s `wipe` takes 2 from `wipeKeys`, 1 from
-  // `wipeUnpicked` and 2 from `exchangeKeys`; either Finished `secureZero`
-  // takes 1 from `handleFinished`, and either of the caller's arrays 1 from
-  // the constructor. The other wipes are of `Secret`s, which the holder and
-  // exit rules (NL2541) pin at compile time.
+  // called `wipeKeys` again. Deleting `tlsZeroHeld`'s `wipe` takes 3 from
+  // `wipeKeys`, 2 from `wipeUnpicked` and 6 from `exchangeKeys`; either
+  // Finished `secureZero` takes 1 from `handleFinished`, and any of the
+  // caller's arrays 1 from the constructor. The other wipes are of `Secret`s,
+  // which the holder and exit rules (NL2541) pin at compile time.
   //
   // `TlsRecordClient`: `wipeRead` 9 and `wipeWrite` 9 (`tlsZeroHeld`,
-  // 2, and the direction's `clear`, 7), `wipe` 47 (the four traffic secret
+  // 2, and the direction's `clear`, 7), `wipe` 48 (the four traffic secret
   // fields, both `clear`s, the three plaintext buffers, 1 each, and
-  // `TlsClient.wipe`), `fail` 61 (the alert's seal, 14, and `wipe`), `abort`
-  // 47, `handleAlert` 56 (`wipeRead` and `wipe`), `sealClose` 23 (the
-  // `close_notify`'s seal and `wipeWrite`), `close` 58 (`sealClose`, 23, and on a
+  // `TlsClient.wipe`), `fail` 62 (the alert's seal, 14, and `wipe`), `abort`
+  // 48, `handleAlert` 57 (`wipeRead` and `wipe`), `sealClose` 23 (the
+  // `close_notify`'s seal and `wipeWrite`), `close` 59 (`sealClose`, 23, and on a
   // close before the client's Finished is sealed `wipeRead`, 9, and
-  // `TlsClient.wipe`, 26), `tlsClientInstallHeld` 21
+  // `TlsClient.wipe`, 27), `tlsClientInstallHeld` 21
   // (the plain copy it installs from, 1, the keys it installs, and the
   // direction's `clear`, 7, on the arm where a derivation fails),
   // `updateReadKeys` 58 (the plain copy `tlsClientAdvanceHeld` moves on, once
   // for each hash length, the keys it installs, and the `clear`s
   // `advanceHeld` and `installHeld` run when a step or a derivation fails;
-  // 30 before those arms wiped the partly written key) and `advance` 786 (every
-  // install, the client's pool arms and the `fail`s it can reach). Deleting
+  // 30 before those arms wiped the partly written key) and `advance` 793 (every
+  // install, the client's pool arms and the `fail`s it can reach; 786 before
+  // the ML-KEM seed, whose wipe in `TlsClient.wipe` it reaches 7 times). Deleting
   // `tlsZeroHeld`'s `wipe` takes 2 from each direction's wipe and
   // every root above it; any of the three buffers' `secureZero`s 1 from
   // `wipe`, `fail`, `abort` and `handleAlert`; `tlsClientInstallHeld`'s 1
@@ -198,24 +221,24 @@ export const wipeChecks = [
     modules: TLS_MODULES,
     roots: [
       ["nish.TlsClient.wipeSecret", 12],
-      ["nish.TlsClient.wipe", 26],
-      ["nish.TlsClient.fail", 26],
-      ["nish.TlsClient.constructor", 28],
-      ["nish.TlsClient.wipeKeys", 2],
-      ["nish.TlsClient.wipeUnpicked", 1],
-      ["nish.TlsClient.exchangeKeys", 9],
+      ["nish.TlsClient.wipe", 27],
+      ["nish.TlsClient.fail", 27],
+      ["nish.TlsClient.constructor", 30],
+      ["nish.TlsClient.wipeKeys", 3],
+      ["nish.TlsClient.wipeUnpicked", 2],
+      ["nish.TlsClient.exchangeKeys", 26],
       ["nish.TlsClient.handleFinished", 19],
       ["nish.tlsClientInstallHeld", 21],
       ["nish.TlsRecordClient.wipeRead", 9],
       ["nish.TlsRecordClient.wipeWrite", 9],
-      ["nish.TlsRecordClient.wipe", 47],
-      ["nish.TlsRecordClient.fail", 61],
-      ["nish.TlsRecordClient.abort", 47],
-      ["nish.TlsRecordClient.handleAlert", 56],
+      ["nish.TlsRecordClient.wipe", 48],
+      ["nish.TlsRecordClient.fail", 62],
+      ["nish.TlsRecordClient.abort", 48],
+      ["nish.TlsRecordClient.handleAlert", 57],
       ["nish.TlsRecordClient.sealClose", 23],
-      ["nish.TlsRecordClient.close", 58],
+      ["nish.TlsRecordClient.close", 59],
       ["nish.TlsRecordClient.updateReadKeys", 58],
-      ["nish.TlsRecordClient.advance", 786],
+      ["nish.TlsRecordClient.advance", 793],
     ],
   },
   // `nish/net/tls/schedule`'s one-shot derivations take and answer `Secret`s

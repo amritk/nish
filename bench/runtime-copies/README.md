@@ -30,6 +30,8 @@ inside the band is noise.
 | --- | --- | --- |
 | `chars` | Encodes 48 bytes base64url-style: one `String.fromCharCode` per output byte, pushed to a `string[]`, then `join("")` | `base64urlEncode` (`std/crypto/base64url.ts`), the largest copy caller in `sha256-block hs256` and `jwt-verify` |
 | `small-copies` | `copyBytes` of 1 to 64 bytes between two arrays | `pg-decode params`: 12,800 copies of 1 to 64 bytes a run |
+| `records` | 64 records of 13 bytes an iteration, each copied by `copyBytes` from a table of 256 into one of a packet's 16 slots, at offsets picked from the iteration | A server writing each visible player's fixed-size record into a tick's packet |
+| `records-walk` | The same records copied by a loop this bench wrote, `copyByWalk`: `copyBytes`'s range check, then `copyBytesWalk`'s forward branch (`std/bytes.ts`), one byte at a time with each index tested | What `copyBytes` would cost if the compiler did not replace the walk with `llvm.memmove`, as under Node |
 | `grow` | A `u8[]` grown from empty to 4096 bytes by `push` | `nish_array_grow` in `hs256` |
 | `checked` | An indexed read-modify-write over a stride (`at = (at + 389) & 1023`) whose index the prover cannot bound | The checks that stay. It carries its one performance warning on purpose |
 | `json-strings` | A `JsonWriter` object of sixteen 24-byte string members (the mean; 17 to 29 bytes) | `nish_plain_base` in `http1-request json4k`, whose strings average 24 bytes |
@@ -151,6 +153,46 @@ calls of one byte for 10,000 iterations of `chars`, 16 Ir each in libc
 alone: 25% of the case. `copyBytes` of 1–64 bytes and the
 `http1` copies also reach libc, but they cost less and inlining them did not
 pay (see "Tried and dropped").
+
+## `copyBytes` against a byte walk
+
+Natively, the compiler replaces `copyBytes`'s call to its private walk with
+one `llvm.memmove` on the two data pointers (`bytesWalkOf` in
+`src/kernels.ts`, `emitBytesKernel` in `src/emit-arrays.ts`). For a constant
+count, LLVM then writes the move out itself. A 13-byte `copyBytes`, once its
+range check is inlined, is three loads (8, 4 and 1 bytes) and then three
+stores, with no loop and no libc call. The loads all come before the stores,
+which keeps `memmove`'s overlap rule. `records` measures that copy, and
+`records-walk` measures the per-byte walk it replaces, on the same records.
+Both print the same checksum.
+
+Counts are `run.mjs --instructions` (pinned counts, above): one iteration of
+64 copies, a run of 1000 less a run of 500, over 500.
+
+| Case | `Ir` an iteration | a record |
+| --- | ---: | ---: |
+| `records` | 3,733 | 58 |
+| `records-walk` | 9,826 | 154 |
+
+The walk costs 6,093 more instructions an iteration, about 95 a record. Both
+cases also spend the same checksum work: two FNV steps a record and a fold of
+the 208-byte packet.
+
+Wall time is `run.mjs --case records --case records-walk --rounds 16`,
+`--cpu x86-64`, `--profile speed`: medians in ns per iteration, with the
+min–max spread. CPU: Intel Xeon Processor, 4 cores, with avx2, bmi2, avx512f
+and sha_ni. Ubuntu clang 18. The compiler was built from `5869a18c`, which
+already lowers `copyBytes` this way.
+
+| Case | nish | nish-copy | band |
+| --- | ---: | ---: | ---: |
+| `records` | 358.1 (354.2–385.3) | 364.6 (354.7–407.6) | ±1.8% |
+| `records-walk` | 601.9 (532.9–773.2) | 563.3 (534.3–744.3) | ±6.4% |
+
+The walk takes 1.54 to 1.68 times as long as `copyBytes` per iteration (each
+`records-walk` median over each `records` median), far outside both bands.
+Both cases do the same checksum work, so the copies alone differ by more than
+that ratio.
 
 ## The cut: `join` stores a one-byte part
 
