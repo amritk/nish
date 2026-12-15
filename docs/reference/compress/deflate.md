@@ -23,6 +23,7 @@ import {
   DEFLATE_STORE,
   DeflateHuffmanScratch,
   Deflater,
+  FIXED_DEFLATE_WORDS,
   FixedDeflater,
   INFLATE_DONE,
   INFLATE_NEED_INPUT,
@@ -34,6 +35,8 @@ import {
   deflateCompress,
   deflateDecompress,
   fixedDeflateBound,
+  fixedDeflateRun,
+  fixedDeflateTables,
 } from "nish/compress/deflate";
 ```
 
@@ -83,6 +86,18 @@ The most bytes `FixedDeflater.compress` writes for `n` bytes of input: nine bits
 
 </scalar-card>
 
+<scalar-card title="fixed​Deflate​Run" icon="phosphor/regular/function" href="#fixeddeflaterun">
+
+Compresses `src[off .. off + len)` as one final fixed-Huffman block (BTYPE=01, §3.2.6) into `out[at .. at + room)`, with the tables and hash table of `work`, and answers where it ends, or `DEFLATE_NO_ROOM` as soon as it would need more than `room` bytes: a caller that only wants the output when it is smaller passes the most it will take, and an input that does not compress is abandoned part way.
+
+</scalar-card>
+
+<scalar-card title="fixed​Deflate​Tables" icon="phosphor/regular/function" href="#fixeddeflatetables">
+
+Fills a fixed-Huffman work array's code tables, and clears its hash table and base, the first time it is called on that array; after that it returns at once, so a caller may call it before every `fixedDeflateRun`.
+
+</scalar-card>
+
 <scalar-card title="Deflate​Huffman​Scratch" icon="phosphor/regular/cube" href="#deflatehuffmanscratch">
 
 The scratch `deflateLengths` sorts and folds in, sized for the 288 literal/length symbols, the largest alphabet.
@@ -97,7 +112,7 @@ A DEFLATE compressor at one level: the match finder's tables, one block of symbo
 
 <scalar-card title="Fixed​Deflater" icon="phosphor/regular/cube" href="#fixeddeflater">
 
-A one-block DEFLATE compressor in the fixed Huffman code (BTYPE=01, §3.2.6) for short inputs such as an HTTP response body: one hash probe per position, matches at most 16,384 back, no code to build or send.
+A one-block DEFLATE compressor in the fixed Huffman code (BTYPE=01, §3.2.6) for short inputs such as an HTTP response body: one hash probe per position, matches up to 32,768 back, no code to build or send.
 
 </scalar-card>
 
@@ -369,6 +384,114 @@ A size in bytes, not a position: a `room` of this many always
 
 </scalar-field>
 
+### fixedDeflateRun
+
+Compresses `src[off .. off + len)` as one final fixed-Huffman block
+(BTYPE=01, §3.2.6) into `out[at .. at + room)`, with the tables and hash
+table of `work`, and answers where it ends, or `DEFLATE_NO_ROOM` as soon as
+it would need more than `room` bytes: a caller that only wants the output
+when it is smaller passes the most it will take, and an input that does not
+compress is abandoned part way. `fixedDeflateBound(len)` always fits.
+
+One hash probe per position, matches up to 32,768 back, and the last two
+positions of each match go into the table. The table is not cleared
+between calls: its entries count from a base the call moves past the input
+and a whole window, so no entry an earlier call left is ever near enough to
+be a match, and the output is a function of the input alone. The table is
+cleared only when the base would pass 2^31 - 1. Allocates nothing.
+
+```ts
+const fixedDeflateRun: (
+  work: Int32Array,
+  src: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+  at: i32,
+  room: i32,
+) => i32
+```
+
+<scalar-field name="work" type="Int32Array" required>
+
+A work array `fixedDeflateTables` has filled, of
+  `FIXED_DEFLATE_WORDS` words; the call writes its hash table and base.
+
+</scalar-field>
+
+<scalar-field name="src" type="u8[]" required>
+
+The array that holds the data to compress.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where in `src` the data starts.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes of data to compress.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The caller's array the block is written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where in `out` the block starts.
+
+</scalar-field>
+
+<scalar-field name="room" type="i32" required>
+
+How many bytes of `out` from `at` the block may use; the
+  window `out[at .. at + room)` must lie inside `out`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index in `out` one past the block's last byte, so the
+  stream is `out[at .. result)`; or `DEFLATE_NO_ROOM`, after which the
+  bytes of `out[at .. at + room)` may have been overwritten and mean
+  nothing, and which also answers a `work` of the wrong length or not
+  yet filled, with nothing written; or `DEFLATE_ERR_WINDOW` when
+  `src[off .. off + len)` or `out[at .. at + room)` is not inside its array.
+
+</scalar-field>
+
+### fixedDeflateTables
+
+Fills a fixed-Huffman work array's code tables, and clears its hash table
+and base, the first time it is called on that array; after that it returns
+at once, so a caller may call it before every `fixedDeflateRun`. An array
+whose length is not `FIXED_DEFLATE_WORDS` is left as it is.
+
+The array holds, in order: per byte its fixed code (bit-reversed, below bit
+16) and the code's length (above); per length - 3 the length symbol's code
+and extra bits and how many bits they take; the distance-to-symbol map of
+`Deflater.distSymbol`; per distance symbol its five-bit code, its extra
+bits and its base distance; then the hash table and the base its entries
+count from.
+
+```ts
+const fixedDeflateTables: (work: Int32Array) => void
+```
+
+<scalar-field name="work" type="Int32Array" required>
+
+An array of `FIXED_DEFLATE_WORDS` words, all 0 before the first
+  call.
+
+</scalar-field>
+
 ## Classes
 
 ### DeflateHuffmanScratch
@@ -403,10 +526,11 @@ class Deflater
 
 A one-block DEFLATE compressor in the fixed Huffman code (BTYPE=01, §3.2.6)
 for short inputs such as an HTTP response body: one hash probe per position,
-matches at most 16,384 back, no code to build or send. It carries
-nothing from one call to the next: the hash table, sized to the input, is
-cleared at the start of every call, so the output is a function of the
-input alone. About 70 KB of tables; reuse one per thread.
+matches up to 32,768 back, no code to build or send. Its hash table is not
+cleared between calls; the instance carries the base its entries count
+from, and each call moves the base past every entry an earlier call left,
+so the output is still a function of the input alone (`fixedDeflateRun`).
+About 37 KB of tables; reuse one per thread.
 
 ```ts
 class FixedDeflater
@@ -415,7 +539,7 @@ class FixedDeflater
 | Member | |
 | --- | --- |
 | `new FixedDeflater()` | The tables, once. |
-| `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` as one final fixed-Huffman block into `out[at .. at + room)`, and answers where it ends, or `DEFLATE_NO_ROOM` as soon as it would need more than `room` bytes: a caller that only wants the output when it is smaller passes the most it will take, and an input that does not compress is abandoned part way. `fixedDeflateBound(len)` always fits. A window outside its array is `DEFLATE_ERR_WINDOW`, with nothing written. Answers `DEFLATE_NO_ROOM` too, writing nothing, when a table is not its size, which the constructor rules out. Allocates nothing. |
+| `compress(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32` | Compresses `src[off .. off + len)` as one final fixed-Huffman block into `out[at .. at + room)`, and answers where it ends, or `DEFLATE_NO_ROOM` as soon as it would need more than `room` bytes: a caller that only wants the output when it is smaller passes the most it will take, and an input that does not compress is abandoned part way. `fixedDeflateBound(len)` always fits. A window outside its array is `DEFLATE_ERR_WINDOW`, with nothing written. Allocates nothing. |
 
 ### InflateTable
 
@@ -450,6 +574,18 @@ class Inflater
 | `decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32` | Decompresses the raw DEFLATE stream `src[off .. off + len)` into `out` from `at`, writing at most `limit` bytes and never past `out`'s end, and answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the stream holds more, `DEFLATE_ERR_TRAILING` when bytes follow its final block, `DEFLATE_ERR_WINDOW` for a window outside its array or a negative `limit`, or another negative `DEFLATE_ERR_*` for a malformed stream. Allocates nothing. |
 | `inflate(src: u8[], ip: i32, inEnd: i32, more: boolean, out: u8[], op: i32, outEnd: i32, histStart: i32): i32` | Decodes from `src[ip .. inEnd)` into `out[op .. outEnd)`, resuming where the last call stopped: the resumable step under `decompress`, for a stream that arrives in pieces or an output buffer that is drained between calls. `GzipDecompressor`, `GzipReader` and `ZlibDecompressor` are built on it. `inPos` and `outPos` say where it stopped. A window outside its array is `DEFLATE_ERR_WINDOW`, with nothing read or written. Allocates nothing. |
 | `reset(): void` | Starts a new stream: the next `inflate` reads a first block header and whatever the last stream left in the bit buffer is dropped. A new `Inflater` is already at the start, and `decompress` resets itself; call this before reusing one for another stream through `inflate`. |
+
+## Limits
+
+<scalar-card title="9,249" icon="phosphor/regular/hash">
+
+`FIXED_DEFLATE_WORDS: i32`
+
+How many `i32` words a fixed-Huffman work array holds: the code tables, the
+hash table and its base. `fixedDeflateRun` takes an array of exactly this
+length.
+
+</scalar-card>
 
 ## Constants
 

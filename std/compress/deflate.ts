@@ -2843,11 +2843,11 @@ export const fixedDeflateRun = (
  */
 export class FixedDeflater {
   /** The code tables, the hash table and its base, as `fixedDeflateTables` lays them out. */
-  private readonly work: i32[]
+  private readonly work: Int32Array
 
   /** The tables, once. */
   constructor() {
-    this.work = new Array<i32>(FIXED_DEFLATE_WORDS)
+    this.work = new Int32Array(FIXED_DEFLATE_WORDS)
     fixedDeflateTables(this.work)
   }
 
