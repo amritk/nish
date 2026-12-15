@@ -924,13 +924,22 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   // no-panic default itself is what it tests.
   const strict = readFileSync(`${dir}/strict`).isOk();
   const argv = compilerArgv(tools, [`${dir}/main.ts`, "-o", `${outDir}/`], strict);
-  if (tools.clang) {
-    argv.push("--link");
-    argv.push(exe);
-  }
   const argsRead = readFileSync(`${dir}/args`);
   const args: string | null = argsRead.isErr() ? null : argsRead.value;
   const flags: string[] = args === null ? [] : splitWhitespace(args);
+  const targetAt = flags.indexOf("--target");
+  const refused = readFileSync(`${dir}/expected.err`).isOk();
+  // `windowsRefusal` in tests/run.js: a `--link` for x86_64-w64-windows-gnu
+  // asks for mingw-w64 before the compile runs, and answers 2 on a runner
+  // without it, so a program that must be refused for that triple compiles to
+  // IR alone and reaches the compile's own refusal.
+  const windowsRefusal =
+    refused && targetAt >= 0 && targetAt + 1 < flags.length && flags[targetAt + 1] === "x86_64-w64-windows-gnu";
+  const link = tools.clang && !windowsRefusal;
+  if (link) {
+    argv.push("--link");
+    argv.push(exe);
+  }
   // `wasmRun` in tests/run.js: a program that runs but whose `args` name a
   // wasm32 target is linked and run as a native build of the same flags. A
   // wasm32 module lays a class's pointer field out in 4 bytes, and clang swaps
@@ -938,12 +947,7 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   // pointers into 4-byte slots and dies. The wasm32 compile is still made,
   // below, and its modules verified. Only the two-token `--target wasm32` is
   // recognised, as there.
-  const targetAt = flags.indexOf("--target");
-  const wasmRun =
-    targetAt >= 0 &&
-    targetAt + 1 < flags.length &&
-    flags[targetAt + 1].startsWith("wasm32") &&
-    readFileSync(`${dir}/expected.err`).isErr();
+  const wasmRun = !refused && targetAt >= 0 && targetAt + 1 < flags.length && flags[targetAt + 1].startsWith("wasm32");
   for (let i = 0; i < flags.length; i++) {
     if (!wasmRun || (i !== targetAt && i !== targetAt + 1)) {
       argv.push(flags[i]);
@@ -951,7 +955,7 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   }
   // `linkProfile` in tests/run.js: an unoptimised link is about a third of
   // the speed one's time, and the profile never changes a byte of the IR.
-  if (tools.clang && flags.indexOf("--profile") < 0 && speedLink.indexOf(name) < 0) {
+  if (link && flags.indexOf("--profile") < 0 && speedLink.indexOf(name) < 0) {
     argv.push("--profile");
     argv.push("debug");
   }
