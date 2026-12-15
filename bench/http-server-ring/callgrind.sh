@@ -10,6 +10,10 @@
 #
 #   bash bench/http-server-ring/callgrind.sh                       # build/nish, C 64, N1 2000, N2 22000
 #   bash bench/http-server-ring/callgrind.sh --compiler /base/build/nish --conns 64 --n1 2000 --n2 22000
+#   bash bench/http-server-ring/callgrind.sh --conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3
+#
+# --cpu LEVEL builds the server for that x86-64 level (`nish --cpu`), as
+# run.sh --cpu does, so a ranking matches the build run.sh timed.
 #
 # It prints four lines, each per request:
 #   process   every instruction the server retires;
@@ -39,6 +43,7 @@ compiler_path="$root/build/nish"
 conns=64
 n1=2000
 n2=22000
+cpu=""
 out="${TMPDIR:-/tmp}/http-server-ring-callgrind"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -47,8 +52,9 @@ while [ $# -gt 0 ]; do
   --n1) n1="$2"; shift ;;
   --n2) n2="$2"; shift ;;
   --out) out="$2"; shift ;;
+  --cpu) cpu="$2"; shift ;;
   *)
-    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--out DIR]" >&2
+    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -65,7 +71,7 @@ gcc -O2 -Wall -Wextra -o "$out/reqs" "$root/bench/http-server-ring/reqs.c"
 nish_compiler "$compiler_path"
 nish_allow_panics "${compiler[@]}"
 # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
-"${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} -g "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null 2>&1
+"${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu:+--cpu "$cpu"} -g "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null 2>&1
 
 port=$((20000 + RANDOM % 20000))
 pid=""
