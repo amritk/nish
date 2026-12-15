@@ -102,14 +102,27 @@ const pkiRootsHostSplit = (out: u8[][], buf: u8[], n: i32): void => {
     const b0: i32 = toI32(buf[at])
     const len: i32 = (b1 << 16) | (b2 << 8) | b3
     const from: i32 = at + 4
-    if (b0 !== 0 || len < 0 || len > PKI_ROOTS_HOST_MAX_BYTES || len > end - from) {
+    if (
+      b0 !== 0 ||
+      len < 0 ||
+      len > PKI_ROOTS_HOST_MAX_BYTES ||
+      len > end - from ||
+      from + len > toI32(buf.length)
+    ) {
       return
     }
+    // A loop, not `nish/bytes`: importing it would put its variable-time scan
+    // kernels in std/crypto's IR (BYTES-2, docs/security/bytes.md). `der[i]`
+    // is bounded by `der.length` and `buf[j]` by its own guard (which also
+    // keeps `j++` under `buf.length`), so the copy adds no panic site.
     const der: u8[] = new Array<u8>(len)
-    // A local copy, not `nish/bytes`: importing it would put its variable-time
-    // scan kernels in std/crypto's IR (BYTES-2, docs/security/bytes.md).
-    for (let i: i32 = 0; i < len; i++) {
-      der[i] = buf[from + i]
+    let j: i32 = from
+    for (let i: i32 = 0; i < toI32(der.length); i++) {
+      if (j < 0 || j >= toI32(buf.length)) {
+        return
+      }
+      der[i] = buf[j]
+      j++
     }
     out.push(der)
     at = from + len
