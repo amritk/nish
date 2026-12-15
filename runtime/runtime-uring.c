@@ -224,7 +224,6 @@ void nish_uring_destroy(struct nish_uring_set *s);
 #define UR_SETUP_TASKRUN_FLAG (1u << 9)
 #define UR_SETUP_SINGLE_ISSUER (1u << 12)
 #define UR_SETUP_DEFER_TASKRUN (1u << 13)
-#define UR_SETUP_NO_SQARRAY (1u << 16)
 #define UR_FEAT_SINGLE_MMAP (1u << 0)
 #define UR_FEAT_NODROP (1u << 1)
 #define UR_FEAT_EXT_ARG (1u << 8)
@@ -428,7 +427,7 @@ struct ur_ring {
    * the thread that registered it (`reg_owner`) enters by it (NURING-69). */
   int reg;
   const char *reg_owner;
-  uint32_t *sq_head, *sq_tail, *sq_mask, *sq_flags;
+  uint32_t *sq_head, *sq_tail, *sq_mask, *sq_array, *sq_flags;
   uint32_t *cq_head, *cq_tail, *cq_mask;
   struct ur_sqe *sqes;
   struct ur_cqe *cqes;
@@ -594,16 +593,15 @@ static int ur_setup_try(uint32_t entries, uint32_t cq, struct ur_params *p, uint
 
 /* Make a ring fd with the set's flags. A kernel that has TASKRUN_FLAG but
  * wants COOP_TASKRUN beside it, or DEFER_TASKRUN's precondition, answers
- * -EINVAL, so the second try adds COOP_TASKRUN. Both are tried first with
- * NO_SQARRAY, which a kernel before 6.6 refuses with -EINVAL, and then
- * without it; `p->flags` says which was taken. */
+ * -EINVAL, so the second try adds COOP_TASKRUN. */
 static int ur_setup_flags(uint32_t entries, uint32_t cq, struct ur_params *p) {
   uint32_t f = UR_SETUP_SINGLE_ISSUER | UR_SETUP_DEFER_TASKRUN | UR_SETUP_TASKRUN_FLAG | UR_SETUP_SUBMIT_ALL;
   if (cq) f |= UR_SETUP_CQSIZE;
-  int fd = -EINVAL;
-  for (int i = 0; i < 4 && fd == -EINVAL; i++)
-    fd = ur_setup_try(entries, cq, p,
-                      f | (i < 2 ? UR_SETUP_NO_SQARRAY : 0) | ((i & 1) ? UR_SETUP_COOP_TASKRUN : 0));
+  int fd = ur_setup_try(entries, cq, p, f);
+  if (fd == -EINVAL) {
+    f |= UR_SETUP_COOP_TASKRUN;
+    fd = ur_setup_try(entries, cq, p, f);
+  }
   return fd;
 }
 
@@ -932,12 +930,11 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   int rc = 0;
   struct ur_params p;
   /* The ring itself, and the two features the layer cannot do without. */
-  if (restricted) {
-    uint32_t f = UR_SETUP_R_DISABLED | UR_SETUP_COOP_TASKRUN | UR_SETUP_TASKRUN_FLAG | UR_SETUP_SUBMIT_ALL |
-                 UR_SETUP_CQSIZE;
-    r->fd = ur_setup_try(z->sq_entries, z->cq_entries, &p, f | UR_SETUP_NO_SQARRAY);
-    if (r->fd == -EINVAL) r->fd = ur_setup_try(z->sq_entries, z->cq_entries, &p, f);
-  } else
+  if (restricted)
+    r->fd = ur_setup_try(z->sq_entries, z->cq_entries, &p,
+                         UR_SETUP_R_DISABLED | UR_SETUP_COOP_TASKRUN | UR_SETUP_TASKRUN_FLAG | UR_SETUP_SUBMIT_ALL |
+                             UR_SETUP_CQSIZE);
+  else
     r->fd = ur_setup_flags(z->sq_entries, z->cq_entries, &p);
   if (r->fd < 0) {
     rc = r->fd;
@@ -957,11 +954,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   }
   /* SQ and CQ share one mapping (FEAT_SINGLE_MMAP); the SQEs are another. */
   r->sq_entries = p.sq_entries;
-  /* With NO_SQARRAY there is no index array: the kernel reads SQE
-     `tail & mask`, the one ur_sqe writes, and the SQ's head and tail lie in
-     the mapping the CQ's length covers. */
-  int sqarray = !(p.flags & UR_SETUP_NO_SQARRAY);
-  size_t sq_len = sqarray ? p.sq_off.array + (size_t)p.sq_entries * sizeof(uint32_t) : 0;
+  size_t sq_len = p.sq_off.array + (size_t)p.sq_entries * sizeof(uint32_t);
   size_t cq_len = p.cq_off.cqes + (size_t)p.cq_entries * sizeof(struct ur_cqe);
   r->ring_len = sq_len > cq_len ? sq_len : cq_len;
   r->ring_map = mmap(NULL, r->ring_len, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, r->fd, UR_OFF_SQ_RING);
@@ -973,6 +966,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   r->sq_head = (uint32_t *)(void *)(m + p.sq_off.head);
   r->sq_tail = (uint32_t *)(void *)(m + p.sq_off.tail);
   r->sq_mask = (uint32_t *)(void *)(m + p.sq_off.ring_mask);
+  r->sq_array = (uint32_t *)(void *)(m + p.sq_off.array);
   r->sq_flags = (uint32_t *)(void *)(m + p.sq_off.flags);
   r->cq_head = (uint32_t *)(void *)(m + p.cq_off.head);
   r->cq_tail = (uint32_t *)(void *)(m + p.cq_off.tail);
@@ -985,12 +979,9 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
     goto fail;
   }
   r->sq_local_tail = *r->sq_tail;
-  /* SQ index i always names SQE i, so an index array is filled once here
+  /* SQ index i always names SQE i, so the index array is filled once here
    * and ur_sqe never writes it. */
-  if (sqarray) {
-    uint32_t *sq_array = (uint32_t *)(void *)(m + p.sq_off.array);
-    for (uint32_t i = 0; i < p.sq_entries; i++) sq_array[i] = i;
-  }
+  for (uint32_t i = 0; i < p.sq_entries; i++) r->sq_array[i] = i;
 
   /* The sparse file table: one entry per slot, filled by FILE_INDEX_ALLOC. */
   struct ur_rsrc_register files;

@@ -247,14 +247,11 @@ enum hook {
   HOOK_NO_SEND,
   HOOK_NO_EXT_ARG,
   HOOK_PBUF_RESV,
-  HOOK_NO_SQARRAY,
   HOOK_NO_RING_FDS
 };
 static enum hook hook;
 static int setup_calls;
 static uint32_t setup_flags_seen[4];
-/* Setups HOOK_NO_SQARRAY refused for NO_SQARRAY, and those taken with it. */
-static int nosq_refused, nosq_taken;
 
 static long test_setup(unsigned entries, void *p) {
   struct ur_params *pp = p;
@@ -264,13 +261,7 @@ static long test_setup(unsigned entries, void *p) {
     errno = EINVAL;
     return -1;
   }
-  if (hook == HOOK_NO_SQARRAY && (pp->flags & UR_SETUP_NO_SQARRAY)) {
-    nosq_refused++;
-    errno = EINVAL;
-    return -1;
-  }
   long rc = syscall(__NR_io_uring_setup, entries, p);
-  if (rc >= 0 && (pp->flags & UR_SETUP_NO_SQARRAY)) nosq_taken++;
   if (rc >= 0 && hook == HOOK_NO_NODROP) pp->features &= ~UR_FEAT_NODROP;
   if (rc >= 0 && hook == HOOK_NO_EXT_ARG) pp->features &= ~UR_FEAT_EXT_ARG;
   return rc;
@@ -723,15 +714,10 @@ static int fallback_one(int nr, int err, enum hook h, int want) {
     int o = nish_uring_open(&s, 0, NULL);
     if (o != want || s != NULL) _exit(fail("the open did not answer the probe's refusal with no set"));
     if (fd_count() != before) _exit(fail("a refused probe left a descriptor open"));
-    /* NO_SQARRAY, then NO_SQARRAY and COOP_TASKRUN, then each without
-       NO_SQARRAY. */
     if (h == HOOK_EINVAL &&
-        (setup_calls != 4 || (setup_flags_seen[0] & UR_SETUP_COOP_TASKRUN) ||
-         !(setup_flags_seen[1] & UR_SETUP_COOP_TASKRUN) || (setup_flags_seen[2] & UR_SETUP_COOP_TASKRUN) ||
-         !(setup_flags_seen[3] & UR_SETUP_COOP_TASKRUN) || !(setup_flags_seen[0] & UR_SETUP_NO_SQARRAY) ||
-         !(setup_flags_seen[1] & UR_SETUP_NO_SQARRAY) || (setup_flags_seen[2] & UR_SETUP_NO_SQARRAY) ||
-         (setup_flags_seen[3] & UR_SETUP_NO_SQARRAY)))
-      _exit(fail("an -EINVAL setup was not tried with COOP_TASKRUN, then both without NO_SQARRAY, then given up"));
+        (setup_calls != 2 || (setup_flags_seen[0] & UR_SETUP_COOP_TASKRUN) ||
+         !(setup_flags_seen[1] & UR_SETUP_COOP_TASKRUN)))
+      _exit(fail("an -EINVAL setup was not tried once more with COOP_TASKRUN, then given up"));
     _exit(0);
   }
   int status;
@@ -829,59 +815,6 @@ static int fallback_pbuf_resv(void) {
   int status;
   if (waitpid(pid, &status, 0) != pid) return fail("waitpid");
   if (!WIFEXITED(status)) return fail("the resv[0] case died of a signal");
-  return WEXITSTATUS(status);
-}
-
-/* A kernel before 6.6, which refuses NO_SQARRAY with -EINVAL: every ring,
- * a set's own or (`premade`) one `--sandbox` makes restricted, is made again
- * without it and fills its index array, and the set serves a client on it.
- * With no hook, the kernel here takes NO_SQARRAY, or the case notes it does not. */
-static int fallback_sqarray(int premade, enum hook h) {
-  fflush(NULL);
-  pid_t pid = fork();
-  if (pid < 0) return fail("fork");
-  if (pid == 0) {
-    hook = h;
-    nosq_refused = nosq_taken = 0;
-    int l = socket(AF_INET, SOCK_STREAM, 0);
-    struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
-    socklen_t al = sizeof a;
-    if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 8) != 0 ||
-        getsockname(l, (struct sockaddr *)&a, &al) != 0)
-      _exit(fail("listener"));
-    int32_t fds[65];
-    if (premade && nish_uring_premake(1, 8, fds) != 1) _exit(fail("the premade ring was not made"));
-    struct nish_uring_set *s = NULL;
-    struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
-    int rc = nish_uring_open(&s, l, &o);
-    if (rc != 0 || s == NULL) {
-      fprintf(stderr, "uring-test: NO_SQARRAY case (premade %d, hook %d): the open answered %d\n", premade, (int)h,
-              rc);
-      _exit(1);
-    }
-    if (h == HOOK_NO_SQARRAY && (nosq_refused == 0 || nosq_taken != 0))
-      _exit(fail("a ring was not made again without NO_SQARRAY"));
-    if (h == HOOK_NONE && (nosq_taken == 0 || nosq_refused != 0)) {
-      printf("note: this kernel refuses NO_SQARRAY\n");
-    }
-    int c = socket(AF_INET, SOCK_STREAM, 0);
-    if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) != 0 || write(c, "ping", 4) != 4) _exit(fail("client"));
-    struct nish_uring_event ev[EVENTS_MAX];
-    int got = 0;
-    for (int i = 0; i < 200 && !got; i++) {
-      int n = nish_uring_wait(s, 10, ev, EVENTS_MAX);
-      for (int k = 0; k < n; k++)
-        if (ev[k].kind == NISH_URING_DATA && ev[k].res == 4 && memcmp(ev[k].data, "ping", 4) == 0) got = 1;
-    }
-    if (!got) _exit(fail("a set on a ring made with or without NO_SQARRAY received nothing"));
-    close(c);
-    nish_uring_destroy(s);
-    close(l);
-    _exit(0);
-  }
-  int status;
-  if (waitpid(pid, &status, 0) != pid) return fail("waitpid");
-  if (!WIFEXITED(status)) return fail("the NO_SQARRAY case died of a signal");
   return WEXITSTATUS(status);
 }
 
@@ -1017,9 +950,7 @@ static int fallback(void) {
   rc = fallback_pbuf_resv();
   if (rc != 0) return rc;
   for (int premade = 0; premade < 2; premade++) {
-    rc = fallback_sqarray(premade, HOOK_NONE);
-    if (rc == 0) rc = fallback_sqarray(premade, HOOK_NO_SQARRAY);
-    if (rc == 0) rc = fallback_ringfd(premade, HOOK_NONE, 0);
+    rc = fallback_ringfd(premade, HOOK_NONE, 0);
     if (rc == 0) rc = fallback_ringfd(premade, HOOK_NO_RING_FDS, 0);
     if (rc == 0) rc = fallback_ringfd(premade, HOOK_NONE, 1);
     if (rc != 0) return rc;
